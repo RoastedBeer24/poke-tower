@@ -21,7 +21,8 @@ import { Modal, ItemIcon, won, HpBar } from '../components/bits';
 import { SettingsPanel } from './Settings';
 import { maxHp } from '../../game/mon';
 import { eul, eun, iga } from '../../game/battle/josa';
-import { sfx } from '../audio';
+import { sfx, music, jingle, battleTrack, biomeTrack } from '../audio';
+import { isLegendary } from '../../game/dex';
 import { Rival } from './Rival';
 import { vsSend, wireVersus } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
@@ -41,6 +42,13 @@ export function RunScreen() {
   const [view, setView] = useState<View>(() => initialView(slot?.run));
   const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
   const run = slot?.run;
+  const trackKey = !run ? '' : view.k === 'battle' ? battleTrack({ kind: view.battle.kind, region: run.region, stage: run.stage, legendary: !!view.battle.wild && isLegendary(view.battle.wild.species) })
+    : view.k === 'rival' ? battleTrack({ kind: 'pvp', region: run.region, stage: view.stage, pvp: true })
+    : view.k === 'node' ? (view.content.type === 'center' || view.content.type === 'shop' ? 'town' : view.content.type === 'trade' ? 'mystery_encounter_gen_6_gts' : biomeTrack(run.pos ? run.map.nodes[run.pos].biome : 'plains'))
+    : view.k === 'after' || view.k === 'growth' || view.k === 'stageclear' ? '' : biomeTrack(run.pos ? run.map.nodes[run.pos].biome : run.map.nodes[run.map.rows[0][0]].biome);
+  useEffect(() => {
+    if (trackKey) music(trackKey);
+  }, [trackKey]);
   if (!slot || !run) return null;
   if (run.status !== 'active') {
     setTimeout(() => go('end'), 0);
@@ -91,6 +99,7 @@ export function RunScreen() {
       });
     }
     commit();
+    if (!res.gameOver && outcome.won && !outcome.caught && battle.kind !== 'wild') jingle(battle.kind === 'boss' ? (run!.stage >= 10 ? 'bw/victory_champion' : 'bw/victory_gym') : 'bw/victory_trainer');
     if (res.gameOver) {
       if (versus) vsSend({ t: 'vs-out' });
       updateSlot(s => { checkAchievements(s.meta, run); });
@@ -356,7 +365,7 @@ function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone:
       <h2>포켓몬센터</h2>
       <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
       <div className="row">
-        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); sfx('heal'); setHealed(true); }}>회복한다</button>}
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); jingle('bw/heal'); setHealed(true); }}>회복한다</button>}
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
@@ -389,7 +398,7 @@ function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commi
               </div>
               <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
               {tab === 'buy' ? (
-                <button className="btn small primary" disabled={run.money < price} onClick={() => { run.money -= price; run.bag[k] = (run.bag[k] ?? 0) + 1; sfx('confirm'); refresh(); }}>사기</button>
+                <button className="btn small primary" disabled={run.money < price} onClick={() => { run.money -= price; run.bag[k] = (run.bag[k] ?? 0) + 1; sfx('buy'); refresh(); }}>사기</button>
               ) : (
                 <button className="btn small" disabled={itemDef(k).kind === 'key'} onClick={() => { run.money += price; run.bag[k]--; if (!run.bag[k]) delete run.bag[k]; sfx('confirm'); refresh(); }}>팔기</button>
               )}

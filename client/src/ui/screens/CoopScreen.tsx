@@ -25,7 +25,7 @@ import { GrowthQueue } from '../components/Growth';
 import { SettingsPanel } from './Settings';
 import { updateSlot } from '../save';
 import { go, toast } from '../store';
-import { sfx } from '../audio';
+import { sfx, music, battleTrack, biomeTrack, jingle } from '../audio';
 
 let hostRef: CoopHost | null = null;
 export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
@@ -62,6 +62,12 @@ export function CoopScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);
 
+  const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage })
+    : st.view.k === 'node' && (st.view.content.type === 'center' || st.view.content.type === 'shop') ? 'town'
+    : biomeTrack(st.run.pos ? st.run.map.nodes[st.run.pos].biome : 'plains');
+  useEffect(() => {
+    if (coopTrack) music(coopTrack);
+  }, [coopTrack]);
   if (!st || !room) return <div className="box"><p>방장의 게임 정보를 기다리는 중...</p><button className="btn" onClick={() => go('multi')}>대기실로</button></div>;
 
   const send = (intent: CoopIntent) => {
@@ -152,7 +158,7 @@ export function CoopScreen() {
         <div className="box col" style={{ gap: 12 }}>
           <h2>포켓몬센터</h2>
           <p>포켓몬을 회복시켜 드릴게요. (파티 화면에서 기술을 떠올릴 수 있어요)</p>
-          <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); sfx('heal'); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
+          <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); jingle('bw/heal'); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
           {readyRow}
         </div>
       );

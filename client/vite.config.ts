@@ -42,6 +42,12 @@ export default defineConfig({
               options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
+              // Music and sound effects
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'game-audio', expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] }, rangeRequests: true },
+            },
+            {
               urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,
               handler: 'CacheFirst',
               options: { cacheName: 'trainer-sprites', expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },

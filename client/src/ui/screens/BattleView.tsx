@@ -110,6 +110,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
       const ev = queue.current.shift()!;
       switch (ev.t) {
         case 'msg':
+          if (ev.text === '효과가 굉장했다!') sfx('super');
+          else if (ev.text === '효과가 별로인 듯하다...') sfx('weak');
+          else if (ev.text === '무사히 도망쳤다!') sfx('flee');
           setMessage(ev.text);
           await wait(d);
           break;
@@ -122,6 +125,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           await wait(60);
           patch(ev.side, ev.slot, { fx: '' });
           playCry(ev.species);
+          if (mon?.shiny) sfx('shiny');
           await wait(250 * anim);
           break;
         }
@@ -186,8 +190,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           running.current = false;
           onEnd(ev.outcome);
           return;
-        case 'turn':
         case 'boost':
+          sfx(ev.amount > 0 ? 'statup' : 'statdown');
+          break;
+        case 'turn':
           break;
       }
     }

@@ -1,52 +1,129 @@
 import { cryUrl } from '../game/dex';
-import { getState } from './store';
+import { getState, subscribeSettings } from './store';
+
+// Music and sound effects stream from PokeRogue's public asset repository.
+const ASSETS = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/audio';
 
 const vol = (kind: 'sfx' | 'bgm') => {
   const s = getState().settings;
   return Math.max(0, Math.min(1, s.master * s[kind]));
 };
 
+// ---------------- background music ----------------
+let current: HTMLAudioElement | null = null;
+let currentTrack = '';
+let wanted = '';
+let unlocked = false;
+let fadeTimer: ReturnType<typeof setInterval> | undefined;
+
+function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void) {
+  const from = el.volume;
+  const steps = 12;
+  let i = 0;
+  const t = setInterval(() => {
+    i++;
+    el.volume = Math.max(0, Math.min(1, from + ((to - from) * i) / steps));
+    if (i >= steps) {
+      clearInterval(t);
+      done?.();
+    }
+  }, ms / steps);
+  return t;
+}
+
+/** Switch the looping background track (no-op if it is already playing). */
+export function music(track: string) {
+  wanted = track;
+  if (!unlocked || track === currentTrack) return;
+  currentTrack = track;
+  const old = current;
+  if (old) fade(old, 0, 400, () => old.pause());
+  if (!track) {
+    current = null;
+    return;
+  }
+  const el = new Audio(`${ASSETS}/bgm/${track}.mp3`);
+  el.loop = true;
+  el.volume = 0;
+  current = el;
+  void el.play().then(
+    () => {
+      clearInterval(fadeTimer);
+      fadeTimer = fade(el, vol('bgm'), 600);
+    },
+    () => undefined,
+  );
+}
+
+/** Play a short jingle once (victory, heal, evolution), then return to the previous track. */
+export function jingle(track: string) {
+  if (!unlocked || vol('bgm') <= 0) return;
+  const back = currentTrack;
+  if (current) current.pause();
+  currentTrack = '';
+  const el = new Audio(`${ASSETS}/bgm/${track}.mp3`);
+  el.volume = vol('bgm');
+  el.onended = () => music(wanted || back);
+  void el.play().catch(() => music(back));
+}
+
+// Browsers only allow audio after the first tap / key press.
+function unlock() {
+  if (unlocked) return;
+  unlocked = true;
+  if (wanted) music(wanted);
+}
+window.addEventListener('pointerdown', unlock, { once: false, capture: true });
+window.addEventListener('keydown', unlock, { once: false, capture: true });
+
+subscribeSettings(() => {
+  if (current) current.volume = vol('bgm');
+});
+
+// ---------------- sound effects ----------------
+type Sfx = 'select' | 'confirm' | 'hit' | 'super' | 'weak' | 'faint' | 'heal' | 'ball' | 'catch' | 'level' | 'error' | 'statup' | 'statdown' | 'buy' | 'flee' | 'shiny';
+const FILES: Partial<Record<Sfx, string>> = {
+  hit: 'hit', super: 'hit_strong', weak: 'hit_weak', faint: 'faint', heal: 'restore', ball: 'pb_throw', catch: 'pb_catch',
+  level: 'level_up', statup: 'stat_up', statdown: 'stat_down', buy: 'buy', flee: 'flee', shiny: 'sparkle',
+};
+const cache: Record<string, HTMLAudioElement> = {};
+
 let ctx: AudioContext | null = null;
-function audio(): AudioContext | null {
+function synth(kind: 'select' | 'confirm' | 'error', v: number) {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
-    return ctx;
   } catch {
-    return null;
+    return;
   }
-}
-
-/** Short synthesized blips for UI feedback. */
-export function sfx(kind: 'select' | 'confirm' | 'hit' | 'super' | 'weak' | 'faint' | 'heal' | 'ball' | 'catch' | 'level' | 'error') {
-  const v = vol('sfx');
-  const a = v > 0 ? audio() : null;
-  if (!a) return;
-  const seq: Record<string, [number, number, OscillatorType][]> = {
-    select: [[880, 0.04, 'square']],
-    confirm: [[660, 0.05, 'square'], [990, 0.07, 'square']],
-    hit: [[180, 0.08, 'sawtooth'], [120, 0.08, 'sawtooth']],
-    super: [[220, 0.06, 'sawtooth'], [160, 0.06, 'sawtooth'], [110, 0.1, 'sawtooth']],
-    weak: [[140, 0.08, 'triangle']],
-    faint: [[440, 0.1, 'square'], [330, 0.1, 'square'], [220, 0.2, 'square']],
-    heal: [[523, 0.08, 'sine'], [659, 0.08, 'sine'], [784, 0.12, 'sine']],
-    ball: [[300, 0.05, 'square'], [600, 0.05, 'square']],
-    catch: [[523, 0.1, 'square'], [659, 0.1, 'square'], [784, 0.1, 'square'], [1046, 0.25, 'square']],
-    level: [[587, 0.08, 'square'], [784, 0.08, 'square'], [988, 0.16, 'square']],
-    error: [[200, 0.12, 'square']],
-  };
-  let t = a.currentTime;
-  for (const [f, d, type] of seq[kind]) {
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = type;
+  const seq: Record<string, [number, number][]> = { select: [[880, 0.04]], confirm: [[660, 0.05], [990, 0.07]], error: [[200, 0.12]] };
+  let t = ctx.currentTime;
+  for (const [f, d] of seq[kind]) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'square';
     o.frequency.value = f;
-    g.gain.setValueAtTime(v * 0.12, t);
+    g.gain.setValueAtTime(v * 0.1, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(a.destination);
+    o.connect(g).connect(ctx.destination);
     o.start(t);
     o.stop(t + d);
     t += d;
+  }
+}
+
+export function sfx(kind: Sfx) {
+  const v = vol('sfx');
+  if (v <= 0) return;
+  const file = FILES[kind];
+  if (!file) return synth(kind as 'select' | 'confirm' | 'error', v);
+  try {
+    const base = (cache[file] ??= new Audio(`${ASSETS}/se/${file}.wav`));
+    const el = base.cloneNode() as HTMLAudioElement;
+    el.volume = v * 0.6;
+    void el.play().catch(() => undefined);
+  } catch {
+    /* audio unavailable */
   }
 }
 
@@ -55,9 +132,35 @@ export function playCry(species: string) {
   if (v <= 0) return;
   try {
     const el = new Audio(cryUrl(species));
-    el.volume = v * 0.5;
+    el.volume = v * 0.45;
     void el.play().catch(() => undefined);
   } catch {
     /* audio unavailable */
   }
+}
+
+// ---------------- track choice ----------------
+const GYM = new Set(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'galar', 'paldea']);
+const ELITE = new Set(['hoenn', 'unova', 'kalos', 'alola', 'galar', 'paldea']);
+const CHAMPION: Record<string, string> = {
+  kanto: 'battle_kanto_champion', johto: 'battle_johto_champion', hoenn: 'battle_hoenn_champion_g6', sinnoh: 'battle_sinnoh_champion',
+  unova: 'battle_champion_alder', kalos: 'battle_kalos_champion', alola: 'battle_alola_champion', galar: 'battle_galar_champion', paldea: 'battle_champion_geeta',
+};
+const VILLAIN: Record<string, string> = {
+  kanto: 'battle_rocket_boss', johto: 'battle_rocket_grunt', hoenn: 'battle_aqua_magma_boss', sinnoh: 'battle_galactic_boss',
+  unova: 'battle_plasma_boss', kalos: 'battle_flare_boss', alola: 'battle_skull_boss', galar: 'battle_macro_boss', paldea: 'battle_star_boss',
+};
+
+export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
+
+export function battleTrack(opts: { kind: string; region: string; stage: number; legendary?: boolean; pvp?: boolean }): string {
+  if (opts.pvp) return opts.stage >= 11 ? 'battle_final' : 'battle_rival_3';
+  if (opts.kind === 'wild') return opts.legendary ? 'battle_legendary_kanto' : opts.stage >= 6 ? 'battle_wild_strong' : 'battle_wild';
+  if (opts.kind === 'npc') return VILLAIN[opts.region] ?? 'battle_trainer';
+  if (opts.kind === 'boss') {
+    if (opts.stage >= 10) return CHAMPION[opts.region] ?? 'battle_final';
+    if (opts.stage === 9) return ELITE.has(opts.region) ? `battle_${opts.region}_elite` : 'battle_hoenn_elite';
+    return GYM.has(opts.region) ? `battle_${opts.region}_gym` : 'battle_hoenn_gym';
+  }
+  return opts.kind === 'elite' ? 'battle_rival' : 'battle_trainer';
 }

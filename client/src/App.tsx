@@ -15,6 +15,7 @@ import { Dex, EggShop, Achievements } from './ui/screens/MetaScreens';
 import { Multi } from './ui/screens/Multi';
 import { CoopScreen } from './ui/screens/CoopScreen';
 import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
+import { music } from './ui/audio';
 
 export default function App() {
   const screen = useApp(s => s.screen);
@@ -22,6 +23,11 @@ export default function App() {
   const toastMsg = useApp(s => s.toast);
   const needsSlot = useApp(s => s.slot === null || !s.slots[s.slot]);
   usePwa();
+
+  useEffect(() => {
+    if (['title', 'auth', 'slots', 'create'].includes(screen)) music('title');
+    else if (!['map', 'coop', 'end'].includes(screen)) music('menu');
+  }, [screen]);
 
   useEffect(() => {
     void restoreSession().then(ok => ok && go('slots'));

@@ -48,6 +48,7 @@ export function setState(patch: Partial<AppState> | ((s: AppState) => Partial<Ap
   const p = typeof patch === 'function' ? patch(state) : patch;
   state = { ...state, ...p };
   if (p.settings) {
+    settingsSubs.forEach(cb => cb());
     try {
       localStorage.setItem('pt:settings', JSON.stringify(state.settings));
     } catch {
@@ -56,6 +57,12 @@ export function setState(patch: Partial<AppState> | ((s: AppState) => Partial<Ap
   }
   listeners.forEach(l => l());
 }
+const settingsSubs = new Set<() => void>();
+export function subscribeSettings(cb: () => void) {
+  settingsSubs.add(cb);
+  return () => settingsSubs.delete(cb);
+}
+
 export function useApp<T>(sel: (s: AppState) => T): T {
   return useSyncExternalStore(
     cb => {

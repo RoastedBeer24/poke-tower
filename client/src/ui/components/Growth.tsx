@@ -5,7 +5,7 @@ import { koSpecies, koMove, Dex } from '../../game/dex';
 import { eun, eul, ro } from '../../game/battle/josa';
 import { Sprite } from './Sprite';
 import { TypeBadge } from './bits';
-import { sfx, playCry } from '../audio';
+import { sfx, playCry, jingle } from '../audio';
 
 /** Resolves level-up / move / evolution events one at a time. */
 export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; mons: Mon[]; onDone: () => void }) {
@@ -86,7 +86,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
             {ev.options.map(o => (
               <button key={o} className="btn primary" onClick={() => {
                 const learned = evolve(mon, o);
-                sfx('catch');
+                jingle('bw/evolution_fanfare');
                 playCry(o);
                 setEvolving(o);
                 setQueue(q => [q[0], ...learned, ...q.slice(1)]);
