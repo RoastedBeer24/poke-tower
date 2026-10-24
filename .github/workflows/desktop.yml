@@ -1,0 +1,34 @@
+# Builds the PC app for Windows, macOS and Linux and publishes it as a GitHub Release.
+# Run it by pushing a tag like v0.1.0 (the version in desktop/package.json must match).
+# Needs the repository variable GAME_URL = the deployed game address (e.g. https://poke-tower.<name>.workers.dev).
+name: Desktop app
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci --prefix client
+          npm ci --prefix desktop
+      - name: Build and publish
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITE_API_URL: ${{ vars.GAME_URL }}
+        run: npm run release

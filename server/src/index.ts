@@ -11,8 +11,11 @@ const SESSION_DAYS = 60;
 const MAX_SLOT_BYTES = 1_500_000;
 const USERNAME = /^[a-zA-Z0-9_가-힣]{3,16}$/;
 
+// The desktop app loads the game from disk, so the API answers cross-origin requests too.
+// Auth uses a bearer token (no cookies), so a wildcard origin is safe here.
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
 const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
 const fail = (status: number, error: string) => json({ error }, status);
 
 async function body<T>(req: Request): Promise<T | null> {
@@ -136,6 +139,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       try {
         return await handleApi(req, env, url);
       } catch (e) {

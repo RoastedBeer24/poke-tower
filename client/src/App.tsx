@@ -14,12 +14,14 @@ import { End } from './ui/screens/End';
 import { Dex, EggShop, Achievements } from './ui/screens/MetaScreens';
 import { Multi } from './ui/screens/Multi';
 import { CoopScreen } from './ui/screens/CoopScreen';
+import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
 
 export default function App() {
   const screen = useApp(s => s.screen);
   const scale = useApp(s => s.settings.scale);
   const toastMsg = useApp(s => s.toast);
   const needsSlot = useApp(s => s.slot === null || !s.slots[s.slot]);
+  usePwa();
 
   useEffect(() => {
     void restoreSession().then(ok => ok && go('slots'));
@@ -46,6 +48,11 @@ export default function App() {
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {hasUpdate() && screen !== 'map' && screen !== 'coop' && (
+        <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>
+          새 버전이 있어요. <button className="btn small primary" onClick={applyUpdate}>업데이트</button>
+        </div>
+      )}
     </div>
   );
 }

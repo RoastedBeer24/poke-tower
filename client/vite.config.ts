@@ -1,7 +1,55 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath } from 'node:url';
 
-// https://vite.dev/config/
+// The desktop app loads the build from disk, so it skips the service worker.
+const desktop = process.env.BUILD_TARGET === 'desktop';
+
 export default defineConfig({
-  plugins: [react()],
-})
+  base: desktop ? './' : '/',
+  plugins: [
+    react(),
+    !desktop &&
+      VitePWA({
+        registerType: 'prompt',
+        includeAssets: ['favicon.png', 'apple-touch-icon.png'],
+        manifest: {
+          name: '포켓몬 타워',
+          short_name: '포켓몬 타워',
+          description: '200층의 탑을 오르는 포켓몬 로그라이크 팬게임',
+          lang: 'ko',
+          start_url: '/',
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#121826',
+          theme_color: '#121826',
+          icons: [
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        workbox: {
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,woff2,png}'],
+          navigateFallbackDenylist: [/^\/api\//],
+          runtimeCaching: [
+            {
+              // Pokemon / item sprites and cries
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
+              urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'trainer-sprites', expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+          ],
+        },
+      }),
+  ].filter(Boolean),
+  resolve: desktop ? { alias: { 'virtual:pwa-register': fileURLToPath(new URL('./src/ui/pwa-stub.ts', import.meta.url)) } } : undefined,
+  build: { chunkSizeWarningLimit: 9000 },
+});

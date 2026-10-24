@@ -1,0 +1,33 @@
+{
+  "name": "poke-tower-desktop",
+  "productName": "포켓몬 타워",
+  "version": "0.1.0",
+  "description": "포켓몬 타워 PC 앱",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "build:web": "cd ../client && cross-env BUILD_TARGET=desktop npx vite build --outDir ../desktop/app --emptyOutDir",
+    "start": "npm run build:web && electron .",
+    "dist": "npm run build:web && electron-builder --publish never",
+    "release": "npm run build:web && electron-builder --publish always"
+  },
+  "build": {
+    "appId": "io.github.poketower.desktop",
+    "productName": "PokeTower",
+    "files": ["main.cjs", "app/**/*"],
+    "directories": { "output": "release" },
+    "win": { "target": "nsis", "icon": "../client/public/icon-512.png" },
+    "nsis": { "oneClick": true, "perMachine": false },
+    "mac": { "target": "dmg", "icon": "../client/public/icon-512.png", "category": "public.app-category.games" },
+    "linux": { "target": "AppImage", "icon": "../client/public/icon-512.png", "category": "Game" },
+    "publish": [{ "provider": "github" }]
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
+  },
+  "devDependencies": {
+    "cross-env": "7.0.3",
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
+}
