@@ -1,0 +1,124 @@
+export type StatId = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe';
+export type Stats = Record<StatId, number>;
+export const STAT_IDS: StatId[] = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+
+export interface MoveSlot {
+  id: string;
+  pp: number;
+}
+
+export interface Mon {
+  uid: string;
+  species: string; // Showdown species id (forme included)
+  nickname?: string;
+  level: number;
+  exp: number;
+  nature: string;
+  ability: string; // ability id
+  item?: string; // held item id
+  moves: MoveSlot[];
+  evs: Stats;
+  hp: number; // current HP; 0 = fainted
+  status?: string; // brn | par | slp | frz | psn | tox
+  teraType: string;
+  gender: 'M' | 'F' | 'N';
+  shiny: boolean;
+  owner?: string; // co-op: which player owns it
+}
+
+export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';
+
+export interface RunOptions {
+  ascension: number;
+  region: RegionId | 'random';
+  gimmicks: Record<Gimmick, boolean>;
+  faint: 'revive' | 'permadeath';
+  exp: 'all' | 'participants';
+}
+
+export type RegionId = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'paldea';
+
+export type NodeType = 'battle' | 'elite' | 'event' | 'shop' | 'center' | 'trade' | 'boss';
+
+export interface MapNode {
+  id: string;
+  row: number; // 0..19 (floor - 1)
+  col: number; // 0..6
+  type: NodeType;
+  biome: string;
+  next: string[];
+  trainer?: boolean; // battle nodes: trainer (true) or wild (false)
+}
+
+export interface StageMap {
+  nodes: Record<string, MapNode>;
+  rows: string[][];
+}
+
+export interface RunStats {
+  battles: number;
+  caught: number;
+  trainers: number;
+  startedAt: number;
+}
+
+export interface Run {
+  id: string;
+  mode: 'solo' | 'coop' | 'versus';
+  rng: number;
+  options: RunOptions;
+  region: RegionId;
+  leaderOrder: number[]; // indexes into region leaders, length 8
+  stage: number; // 1..10
+  map: StageMap;
+  pos: string | null; // current node id (null = before first floor)
+  visited: string[];
+  party: Mon[];
+  box: Mon[];
+  bag: Record<string, number>;
+  money: number;
+  status: 'active' | 'won' | 'lost';
+  stats: RunStats;
+  pending?: PendingNode; // node entered but not resolved (resume after reload)
+}
+
+export interface PendingNode {
+  nodeId: string;
+  kind: NodeType;
+  data?: unknown;
+}
+
+export interface Character {
+  name: string;
+  avatar: string;
+}
+
+export interface Meta {
+  seen: string[]; // base species ids
+  caught: string[];
+  starters: string[]; // unlocked starter species ids (base forms)
+  eggMoves: string[]; // species ids with all egg moves unlocked
+  bp: number; // meta currency
+  achievements: string[];
+  title?: string;
+  clears: number;
+  bestStage: number;
+  dexRewards: number; // number of dex milestone rewards claimed
+}
+
+export interface SaveSlot {
+  slot: number;
+  character: Character;
+  meta: Meta;
+  run?: Run;
+  updatedAt: number;
+}
+
+export interface Settings {
+  master: number;
+  bgm: number;
+  sfx: number;
+  scale: number;
+  textSpeed: 'slow' | 'normal' | 'fast';
+  battleAnim: boolean;
+}

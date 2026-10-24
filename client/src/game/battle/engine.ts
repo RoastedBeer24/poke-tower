@@ -1,0 +1,262 @@
+import { Battle, Teams, Side } from '@pkmn/sim';
+import type { Pokemon as SimPokemon } from '@pkmn/sim';
+import type { Gimmick, Mon } from '../types';
+import { maxHp } from '../mon';
+import { specMeta, Dex } from '../dex';
+
+// Allow dynamax outside gen 8 when the battle enables it.
+type GimmickSet = Record<Gimmick, boolean>;
+const origCanDynamaxNow = Side.prototype.canDynamaxNow;
+Side.prototype.canDynamaxNow = function (this: Side) {
+  const g = (this.battle as unknown as { gimmicks?: GimmickSet }).gimmicks;
+  if (!g) return origCanDynamaxNow.call(this);
+  return g.dmax && !this.dynamaxUsed;
+};
+
+export type SideId = 'p1' | 'p2';
+
+export interface BattleConfig {
+  doubles?: boolean;
+  player: Mon[];
+  enemy: Mon[];
+  gimmicks: GimmickSet;
+  enemyGimmicks?: boolean; // whether the AI may use gimmicks (bosses)
+  seed: number;
+  kind: 'wild' | 'trainer' | 'pvp';
+}
+
+export interface MoveChoice {
+  kind: 'move';
+  slot: number; // move index 0-3
+  target?: number; // doubles: 1/2 foe, -1/-2 ally
+  gimmick?: 'mega' | 'zmove' | 'dynamax' | 'terastallize';
+}
+export interface SwitchChoice {
+  kind: 'switch';
+  to: number; // index in side.pokemon
+}
+export interface PassChoice {
+  kind: 'pass';
+}
+export type SlotChoice = MoveChoice | SwitchChoice | PassChoice;
+
+/** Wraps a Showdown battle. Team member names are "m{index}" so log idents map back to our Mon objects. */
+export class BattleSession {
+  battle: Battle;
+  cfg: BattleConfig;
+  private logIndex = 0;
+
+  constructor(cfg: BattleConfig) {
+    this.cfg = cfg;
+    const seedParts = [cfg.seed & 0xffff, (cfg.seed >>> 16) & 0xffff, 0x1234, 0x5678] as [number, number, number, number];
+    this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts });
+    const b = this.battle as unknown as { gimmicks: GimmickSet };
+    b.gimmicks = cfg.gimmicks;
+    const actions = this.battle.actions;
+    const origMega = actions.canMegaEvo.bind(actions);
+    const origZ = actions.canZMove.bind(actions);
+    const origTera = actions.canTerastallize.bind(actions);
+    actions.canMegaEvo = (p: SimPokemon) => (this.allowed(p, 'mega') ? origMega(p) : null);
+    actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? origZ(p) : undefined);
+    actions.canTerastallize = (p: SimPokemon) => (this.allowed(p, 'tera') ? origTera(p) : null);
+
+    // Delay start() so stored HP/status apply before the leads switch in.
+    const battle = this.battle as unknown as { start: () => void };
+    const start = battle.start;
+    battle.start = () => {};
+    this.battle.setPlayer('p1', { name: 'p1', team: Teams.pack(this.toSets(cfg.player)) });
+    this.battle.setPlayer('p2', { name: 'p2', team: Teams.pack(this.toSets(cfg.enemy)) });
+    this.applyState('p1', cfg.player);
+    this.applyState('p2', cfg.enemy);
+    // Gen 9 sides start with dynamaxUsed = true.
+    for (const sd of this.battle.sides) sd.dynamaxUsed = !cfg.gimmicks.dmax || (sd.id === 'p2' && !cfg.enemyGimmicks && cfg.kind !== 'pvp');
+    battle.start = start;
+    start.call(this.battle);
+    // Custom game formats open with team preview; keep our own order (alive members first).
+    for (const sid of ['p1', 'p2'] as const) {
+      if (this.battle[sid].requestState === 'teampreview') {
+        const order = this.battle[sid].pokemon.map((p, i) => [p, i] as const);
+        order.sort((a, b) => Number(a[0].hp === 0) - Number(b[0].hp === 0));
+        this.battle.choose(sid, 'team ' + order.map(([, i]) => i + 1).join(''));
+      }
+    }
+  }
+
+  private allowed(p: SimPokemon, g: Gimmick): boolean {
+    if (!this.cfg.gimmicks[g]) return false;
+    if (p.side.id === 'p2' && !this.cfg.enemyGimmicks && this.cfg.kind !== 'pvp') return false;
+    return true;
+  }
+
+  private toSets(mons: Mon[]) {
+    return mons.map((m, i) => ({
+      name: 'm' + i,
+      species: Dex.species.get(m.species).name,
+      item: m.item ? Dex.items.get(m.item).name : '',
+      ability: Dex.abilities.get(m.ability).name,
+      moves: m.moves.map(x => Dex.moves.get(x.id).name),
+      nature: Dex.natures.get(m.nature).name,
+      gender: m.gender === 'N' ? '' : m.gender,
+      evs: { ...m.evs },
+      ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      level: m.level,
+      shiny: m.shiny,
+      teraType: m.teraType,
+      happiness: 255,
+    }));
+  }
+
+  /** Copy current HP / status / PP onto the simulator's Pokemon before the first switch-in resolves. */
+  private applyState(side: SideId, mons: Mon[]) {
+    const simSide = this.battle[side];
+    simSide.pokemon.forEach((p, i) => {
+      const m = mons[i];
+      p.hp = Math.min(p.maxhp, Math.max(0, Math.round((m.hp / maxHp(m)) * p.maxhp)));
+      if (m.hp > 0 && p.hp === 0) p.hp = 1;
+      if (m.status) {
+        p.status = m.status as never;
+        p.statusState = { id: m.status, target: p, effectOrder: 0 } as never;
+        if (m.status === 'slp') (p.statusState as unknown as { time: number; startTime: number }).time = 2;
+        if (m.status === 'tox') (p.statusState as unknown as { stage: number }).stage = 0;
+      }
+      p.moveSlots.forEach((s, j) => {
+        if (m.moves[j]) s.pp = Math.min(s.maxpp, m.moves[j].pp);
+      });
+      if (p.hp === 0) {
+        p.fainted = true;
+        p.status = 'fnt' as never;
+        simSide.pokemonLeft--;
+      }
+    });
+  }
+
+  side(id: SideId) {
+    return this.battle[id];
+  }
+
+  /** Index into our Mon array from a sim pokemon. */
+  monIndex(p: SimPokemon): number {
+    return +p.name.slice(1);
+  }
+
+  request(id: SideId) {
+    return this.battle[id].activeRequest;
+  }
+
+  get ended() {
+    return this.battle.ended;
+  }
+
+  get winner(): SideId | 'tie' | null {
+    if (!this.battle.ended) return null;
+    if (this.battle.winner === 'p1') return 'p1';
+    if (this.battle.winner === 'p2') return 'p2';
+    return 'tie';
+  }
+
+  /** Submit choices for one side. `pass` entries are pushed directly so the slot skips its turn (used for items / balls). */
+  submit(id: SideId, choices: SlotChoice[]): string | null {
+    const side = this.battle[id];
+    const req = side.activeRequest;
+    if (!req || req.wait) return null;
+    side.clearChoice();
+    const forceSwitch = (req as { forceSwitch?: boolean[] }).forceSwitch;
+    for (let i = 0; i < choices.length; i++) {
+      const c = choices[i];
+      if (forceSwitch && !forceSwitch[i]) {
+        side.choosePass();
+        continue;
+      }
+      let ok = true;
+      if (c.kind === 'move') {
+        const g = c.gimmick;
+        const active = side.active[i];
+        const moveId = active?.moveSlots[c.slot]?.id;
+        const tgt = moveId ? this.battle.dex.moves.get(moveId).target : 'self';
+        const needsTarget = side.active.length > 1 && ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(tgt);
+        ok = side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0, (g ?? '') as never);
+      } else if (c.kind === 'switch') {
+        ok = side.chooseSwitch(String(c.to + 1));
+      } else {
+        const idx = side.choice.actions.length;
+        const pokemon = side.active[idx];
+        if (pokemon && !pokemon.fainted && !forceSwitch) {
+          side.choice.actions.push({ choice: 'pass' } as never);
+        } else ok = side.choosePass();
+      }
+      if (!ok || side.choice.error) return side.choice.error || 'invalid choice';
+    }
+    if (this.battle.allChoicesDone()) this.battle.commitChoices();
+    return null;
+  }
+
+  /** Raw log lines produced since the last call. */
+  takeLog(): string[] {
+    const lines = this.battle.log.slice(this.logIndex);
+    this.logIndex = this.battle.log.length;
+    return lines;
+  }
+
+  /** Write HP, status, PP and held item back to our Mon objects. */
+  sync(side: SideId, mons: Mon[]) {
+    for (const p of this.battle[side].pokemon) {
+      const m = mons[this.monIndex(p)];
+      if (!m) continue;
+      const max = maxHp(m);
+      m.hp = p.fainted || p.hp <= 0 ? 0 : Math.max(1, Math.round((p.hp / p.maxhp) * max));
+      if (p.volatiles['dynamax']) m.hp = Math.max(1, Math.round((p.hp / (p.maxhp)) * max));
+      const st = p.status as string;
+      m.status = st && st !== 'fnt' ? st : undefined;
+      p.baseMoveSlots.forEach((s, j) => {
+        if (m.moves[j]) m.moves[j].pp = s.pp;
+      });
+      const item = p.item as string;
+      m.item = item || undefined;
+    }
+  }
+
+  /** Apply out-of-band HP change (potion etc.) on the sim side. */
+  heal(side: SideId, index: number, amount: number) {
+    const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
+    if (!p || p.fainted) return;
+    p.sethp(Math.min(p.maxhp, p.hp + amount));
+  }
+  cureStatus(side: SideId, index: number) {
+    const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
+    if (p) p.cureStatus(true);
+  }
+  revive(side: SideId, index: number, fraction: number) {
+    const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
+    if (!p || !p.fainted) return;
+    p.fainted = false;
+    p.faintQueued = false;
+    p.subFainted = false;
+    p.status = '' as never;
+    p.hp = Math.max(1, Math.floor(p.maxhp * fraction));
+    p.side.pokemonLeft++;
+  }
+  restorePP(side: SideId, index: number, amount: number) {
+    const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
+    if (!p) return;
+    for (const s of p.moveSlots) s.pp = Math.min(s.maxpp, s.pp + amount);
+  }
+
+  /** Catch probability (gen 5+ formula with Showdown HP). */
+  catchChance(index: number, ballBonus: number): number {
+    const p = this.battle.p2.pokemon.find(x => this.monIndex(x) === index);
+    if (!p || p.fainted) return 0;
+    const rate = specMeta(p.species.id).catchRate;
+    let status = 1;
+    if (p.status === 'slp' || p.status === 'frz') status = 2.5;
+    else if (p.status) status = 1.5;
+    const a = ((3 * p.maxhp - 2 * p.hp) * rate * ballBonus * status) / (3 * p.maxhp);
+    if (a >= 255) return 1;
+    const b = 65536 / Math.pow(255 / a, 0.1875);
+    return Math.pow(b / 65536, 4);
+  }
+
+  /** Forfeit / flee: ends the battle immediately. */
+  end(winner: SideId) {
+    if (!this.battle.ended) this.battle.win(winner);
+  }
+}
