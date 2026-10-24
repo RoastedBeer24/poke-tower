@@ -49,7 +49,7 @@ export class BattleSession {
   constructor(cfg: BattleConfig) {
     this.cfg = cfg;
     const seedParts = [cfg.seed & 0xffff, (cfg.seed >>> 16) & 0xffff, 0x1234, 0x5678] as [number, number, number, number];
-    this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts });
+    this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts as never });
     const b = this.battle as unknown as { gimmicks: GimmickSet };
     b.gimmicks = cfg.gimmicks;
     const actions = this.battle.actions;
@@ -174,15 +174,15 @@ export class BattleSession {
         const moveId = active?.moveSlots[c.slot]?.id;
         const tgt = moveId ? this.battle.dex.moves.get(moveId).target : 'self';
         const needsTarget = side.active.length > 1 && ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(tgt);
-        ok = side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0, (g ?? '') as never);
+        ok = !!side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0, (g ?? '') as never);
       } else if (c.kind === 'switch') {
-        ok = side.chooseSwitch(String(c.to + 1));
+        ok = !!side.chooseSwitch(String(c.to + 1));
       } else {
         const idx = side.choice.actions.length;
         const pokemon = side.active[idx];
         if (pokemon && !pokemon.fainted && !forceSwitch) {
           side.choice.actions.push({ choice: 'pass' } as never);
-        } else ok = side.choosePass();
+        } else ok = !!side.choosePass();
       }
       if (!ok || side.choice.error) return side.choice.error || 'invalid choice';
     }

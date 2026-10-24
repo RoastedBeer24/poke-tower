@@ -22,7 +22,8 @@ export function parseIdent(s: string | undefined): Ident | null {
   if (!m) return null;
   return { side: m[1], slot: m[2] ? m[2].charCodeAt(0) - 97 : 0, index: +m[3] };
 }
-function parseHp(s: string): { hp: number; maxhp: number; status?: string } {
+function parseHp(s: string | undefined): { hp: number; maxhp: number; status?: string } {
+  if (!s) return { hp: 100, maxhp: 100 };
   const [frac, status] = s.split(' ');
   if (frac === '0') return { hp: 0, maxhp: 1, status };
   const [hp, max] = frac.split('/').map(Number);

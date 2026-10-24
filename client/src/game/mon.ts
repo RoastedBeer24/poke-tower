@@ -59,7 +59,8 @@ export function createMon(speciesId: string, opts: CreateOpts): Mon {
     gender,
     shiny: rng.chance(opts.shinyChance ?? 1 / 512),
   };
-  if (s.forceTeraType) mon.teraType = s.forceTeraType;
+  const forced = (s as unknown as { forceTeraType?: string }).forceTeraType;
+  if (forced) mon.teraType = forced;
   mon.hp = calcStats(mon).hp;
   return mon;
 }

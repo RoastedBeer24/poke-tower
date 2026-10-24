@@ -1,0 +1,242 @@
+import type { Mon, NodeType, RegionId, Run, RunOptions, Meta } from './types';
+import { Rng, uid } from './rng';
+import { generateMap } from './map';
+import { REGION_IDS } from './regions';
+import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, type TrainerData } from './trainers';
+import { rollRewards, shopStock } from './items';
+import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
+import { specMeta, baseForm, ALL_SPECIES } from './dex';
+import { createMon } from './mon';
+import { pickEvent } from './events';
+
+export const PARTY_MAX = 6;
+export const BOX_MAX = 1;
+
+export function withRng<T>(run: Run, fn: (rng: Rng) => T): T {
+  const rng = new Rng(run.rng);
+  const out = fn(rng);
+  run.rng = rng.state;
+  return out;
+}
+
+export const DEFAULT_OPTIONS: RunOptions = {
+  ascension: 0,
+  region: 'random',
+  gimmicks: { mega: true, z: true, dmax: true, tera: true },
+  faint: 'revive',
+  exp: 'all',
+};
+
+export function newRun(options: RunOptions, starter: Mon, mode: Run['mode'] = 'solo', seed?: number): Run {
+  const rng = new Rng(seed);
+  const region: RegionId = options.region === 'random' ? rng.pick(REGION_IDS) : options.region;
+  const leaderOrder = rng.shuffle([0, 1, 2, 3, 4, 5, 6, 7]);
+  const run: Run = {
+    id: uid(),
+    mode,
+    rng: rng.state,
+    options,
+    region,
+    leaderOrder,
+    stage: 1,
+    map: generateMap(rng, 1),
+    pos: null,
+    visited: [],
+    party: [starter],
+    box: [],
+    bag: { pokeball: 5, potion: 3 },
+    money: 1000,
+    status: 'active',
+    stats: { battles: 0, caught: 0, trainers: 0, startedAt: Date.now() },
+  };
+  run.rng = rng.state;
+  return run;
+}
+
+export type BattleKind = 'wild' | 'trainer' | 'elite' | 'boss' | 'npc';
+
+export interface BattleContent {
+  kind: BattleKind;
+  wild?: Mon;
+  trainer?: TrainerData;
+  queue?: TrainerData[]; // elite four: remaining opponents after this one
+  doubles?: boolean;
+}
+
+export type NodeContent =
+  | { type: 'battle'; battle: BattleContent }
+  | { type: 'shop'; stock: string[] }
+  | { type: 'center' }
+  | { type: 'event'; event: string }
+  | { type: 'trade' };
+
+export const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 : 0);
+
+/** Generate (or restore) what is behind a node. */
+export function enterNode(run: Run, nodeId: string): NodeContent {
+  if (run.pending?.nodeId === nodeId && run.pending.data) return run.pending.data as NodeContent;
+  const node = run.map.nodes[nodeId];
+  run.pos = nodeId;
+  run.visited.push(nodeId);
+  const floor = node.row + 1;
+  const content = withRng(run, (rng): NodeContent => {
+    switch (node.type as NodeType) {
+      case 'battle':
+        if (node.trainer) return { type: 'battle', battle: { kind: 'trainer', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, false) } };
+        return { type: 'battle', battle: { kind: 'wild', wild: makeWild(rng, node.biome, run.stage, floor, run.options, run.region) } };
+      case 'elite':
+        if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
+        return { type: 'battle', battle: { kind: 'elite', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, true) } };
+      case 'boss':
+        if (run.stage === 9) {
+          const four = [0, 1, 2, 3].map(i => makeEliteFour(rng, run.region, i, run.options));
+          return { type: 'battle', battle: { kind: 'boss', trainer: four[0], queue: four.slice(1) } };
+        }
+        if (run.stage === 10) return { type: 'battle', battle: { kind: 'boss', trainer: makeChampion(rng, run.region, run.options) } };
+        return { type: 'battle', battle: { kind: 'boss', trainer: makeGymLeader(rng, run.region, run.leaderOrder[run.stage - 1], run.stage, run.options) } };
+      case 'shop':
+        return { type: 'shop', stock: shopStock(rng, run.stage, run.options) };
+      case 'center':
+        return { type: 'center' };
+      case 'trade':
+        return { type: 'trade' };
+      case 'event':
+        return { type: 'event', event: pickEvent(rng, run) };
+    }
+  });
+  run.pending = { nodeId, kind: node.type, data: content };
+  return content;
+}
+
+export function resolveNode(run: Run) {
+  run.pending = undefined;
+}
+
+export interface BattleOutcome {
+  won: boolean;
+  caught?: Mon;
+  fled?: boolean;
+  defeated: { species: string; level: number }[]; // enemies knocked out
+  participants: string[]; // mon uids that battled
+}
+
+export interface AfterBattle {
+  growth: GrowthEvent[];
+  money: number;
+  rewards: string[];
+  gameOver: boolean;
+  stageClear: boolean;
+}
+
+/** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
+export function afterBattle(run: Run, content: BattleContent, outcome: BattleOutcome, partyMons: Mon[] = run.party): AfterBattle {
+  run.stats.battles++;
+  const growth: GrowthEvent[] = [];
+  const trainer = content.kind !== 'wild';
+  for (const d of outcome.defeated) {
+    const amount = expYield(specMeta(d.species).baseExp, d.level, trainer);
+    const recipients = partyMons.filter(m => !isFainted(m) && (run.options.exp === 'all' || outcome.participants.includes(m.uid)));
+    for (const m of recipients) growth.push(...gainExp(m, run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount));
+  }
+  if (run.options.faint === 'permadeath') run.party = run.party.filter(m => !isFainted(m));
+  const alive = run.party.some(m => !isFainted(m));
+  let money = 0;
+  let rewards: string[] = [];
+  let stageClear = false;
+  if (outcome.won && trainer && content.trainer) {
+    money = content.trainer.money;
+    run.money += money;
+    run.stats.trainers++;
+    rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, 3, content.kind !== 'trainer', run.party.map(m => m.species)));
+  } else if (outcome.won && !outcome.fled && !outcome.caught) {
+    rewards = withRng(run, rng => (rng.chance(0.5) ? rollRewards(rng, run.stage, run.options, 2, false, run.party.map(m => m.species)) : []));
+  }
+  if (outcome.won && content.kind === 'boss' && !content.queue?.length) stageClear = true;
+  const gameOver = !alive || (!outcome.won && !outcome.fled);
+  if (gameOver) run.status = 'lost';
+  return { growth, money, rewards, gameOver, stageClear };
+}
+
+export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
+  run.stats.caught++;
+  if (run.party.length < PARTY_MAX) {
+    run.party.push(mon);
+    return 'party';
+  }
+  if (run.box.length < BOX_MAX) {
+    run.box.push(mon);
+    return 'box';
+  }
+  return 'full';
+}
+
+export function nextStage(run: Run): boolean {
+  if (run.stage >= 10) {
+    run.status = 'won';
+    return false;
+  }
+  run.stage++;
+  withRng(run, rng => {
+    run.map = generateMap(rng, run.stage);
+  });
+  run.pos = null;
+  run.visited = [];
+  run.pending = undefined;
+  for (const m of run.party) if (run.options.faint === 'revive' || m.hp > 0) healMon(m);
+  return true;
+}
+
+export function healParty(run: Run) {
+  for (const m of run.party) healMon(m);
+  for (const m of run.box) healMon(m);
+}
+
+export function miracleTrade(run: Run, monUid: string): Mon | null {
+  const idx = run.party.findIndex(m => m.uid === monUid);
+  if (idx < 0) return null;
+  const old = run.party[idx];
+  const got = withRng(run, rng => createMon(rng.pick(ALL_SPECIES), { level: old.level, rng, shinyChance: 1 / 64 }));
+  run.party[idx] = got;
+  return got;
+}
+
+/** Meta rewards when a run ends. */
+export function runEndRewards(run: Run, meta: Meta): number {
+  const stagesCleared = run.status === 'won' ? 10 : run.stage - 1;
+  let bp = stagesCleared * 10 + (run.status === 'won' ? 50 : 0) + run.options.ascension * 5 * stagesCleared;
+  bp = Math.round(bp);
+  meta.bp += bp;
+  meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? 11 : run.stage);
+  if (run.status === 'won') meta.clears++;
+  return bp;
+}
+
+/** Record species as seen / caught; caught base forms become starters. Returns newly unlocked starters. */
+export function registerDex(meta: Meta, speciesId: string, caught: boolean): string[] {
+  const base = baseForm(speciesId);
+  const id = speciesId;
+  if (!meta.seen.includes(id)) meta.seen.push(id);
+  const unlocked: string[] = [];
+  if (caught) {
+    if (!meta.caught.includes(id)) meta.caught.push(id);
+    if (!meta.starters.includes(base)) {
+      meta.starters.push(base);
+      unlocked.push(base);
+    }
+  }
+  return unlocked;
+}
+
+export const DEX_MILESTONE = 10; // every 10 caught species -> reward
+export const DEX_REWARD_BP = 15;
+export function claimDexRewards(meta: Meta): number {
+  const earned = Math.floor(meta.caught.length / DEX_MILESTONE);
+  const n = earned - meta.dexRewards;
+  if (n <= 0) return 0;
+  meta.dexRewards = earned;
+  meta.bp += n * DEX_REWARD_BP;
+  return n * DEX_REWARD_BP;
+}
+
+export const partyAlive = (run: Run) => run.party.filter(m => !isFainted(m));
+export { maxHp };
