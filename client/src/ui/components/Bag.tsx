@@ -11,7 +11,7 @@ import { sfx } from '../audio';
 
 const ORDER = ['ball', 'heal', 'status', 'revive', 'pp', 'level', 'evo', 'tm', 'mint', 'tera', 'ability', 'held', 'mega', 'z'];
 
-export function BagPanel({ run, onChange, onGrowth }: { run: Run; onChange: () => void; onGrowth: (g: GrowthEvent[]) => void }) {
+export function BagPanel({ run, onChange, onGrowth, remote }: { run: Run; onChange: () => void; onGrowth: (g: GrowthEvent[]) => void; remote?: (key: string, monUid: string, extra?: string) => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const [choice, setChoice] = useState('');
   const keys = Object.keys(run.bag).filter(k => run.bag[k] > 0).sort((a, b) => ORDER.indexOf(itemDef(a).kind) - ORDER.indexOf(itemDef(b).kind) || itemName(a).localeCompare(itemName(b)));
@@ -20,6 +20,11 @@ export function BagPanel({ run, onChange, onGrowth }: { run: Run; onChange: () =
   const needsChoice = d?.kind === 'mint' || d?.kind === 'tera';
 
   function apply(uid: string, mode: 'use' | 'equip') {
+    if (remote) {
+      remote(sel!, uid, mode === 'use' ? choice || undefined : undefined);
+      sfx('confirm');
+      return;
+    }
     const mon = run.party.find(m => m.uid === uid)!;
     const res = mode === 'equip' ? equip(run, sel!, mon) : useOn(run, sel!, mon, choice || undefined);
     if (res.text) toast(res.text);

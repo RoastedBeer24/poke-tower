@@ -1,0 +1,104 @@
+import { api } from './api';
+
+export interface RoomMessage {
+  from: string;
+  data: { t: string; [k: string]: unknown };
+}
+type Handler = (m: RoomMessage) => void;
+type MembersHandler = (members: string[], host: string | null) => void;
+
+/** WebSocket connection to a multiplayer room with automatic reconnect. */
+export class RoomClient {
+  code: string;
+  me: string;
+  members: string[] = [];
+  host: string | null = null;
+  connected = false;
+  private ws: WebSocket | null = null;
+  private handlers = new Set<Handler>();
+  private memberHandlers = new Set<MembersHandler>();
+  private statusHandlers = new Set<(connected: boolean) => void>();
+  private closed = false;
+  private retry = 0;
+  private outbox: string[] = [];
+
+  constructor(code: string, me: string) {
+    this.code = code;
+    this.me = me;
+    this.open();
+  }
+
+  private open() {
+    const ws = new WebSocket(api.wsUrl(this.code));
+    this.ws = ws;
+    ws.onopen = () => {
+      this.connected = true;
+      this.retry = 0;
+      for (const m of this.outbox.splice(0)) ws.send(m);
+      this.statusHandlers.forEach(h => h(true));
+    };
+    ws.onmessage = e => {
+      let msg: { sys?: string; members?: string[]; host?: string | null } & RoomMessage;
+      try {
+        msg = JSON.parse(e.data as string);
+      } catch {
+        return;
+      }
+      if (msg.sys === 'members') {
+        this.members = msg.members ?? [];
+        this.host = msg.host ?? null;
+        this.memberHandlers.forEach(h => h(this.members, this.host));
+        return;
+      }
+      this.handlers.forEach(h => h(msg));
+    };
+    ws.onclose = ev => {
+      this.connected = false;
+      this.statusHandlers.forEach(h => h(false));
+      if (this.closed || ev.code === 4000) return;
+      const delay = Math.min(10000, 500 * 2 ** this.retry++);
+      setTimeout(() => !this.closed && this.open(), delay);
+    };
+  }
+
+  get isHost() {
+    return this.host === this.me;
+  }
+
+  send(data: RoomMessage['data'], to?: string) {
+    const msg = JSON.stringify({ to, data });
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
+    else this.outbox.push(msg);
+  }
+
+  on(h: Handler) {
+    this.handlers.add(h);
+    return () => this.handlers.delete(h);
+  }
+  onMembers(h: MembersHandler) {
+    this.memberHandlers.add(h);
+    h(this.members, this.host);
+    return () => this.memberHandlers.delete(h);
+  }
+  onStatus(h: (c: boolean) => void) {
+    this.statusHandlers.add(h);
+    return () => this.statusHandlers.delete(h);
+  }
+
+  close() {
+    this.closed = true;
+    this.ws?.close();
+  }
+}
+
+let current: RoomClient | null = null;
+export const getRoom = () => current;
+export function joinRoom(code: string, me: string) {
+  current?.close();
+  current = new RoomClient(code.toUpperCase(), me);
+  return current;
+}
+export function leaveRoom() {
+  current?.close();
+  current = null;
+}

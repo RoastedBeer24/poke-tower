@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Run, Mon } from '../../game/types';
+import { useMulti } from '../multi/store';
+import { vsSend, vsSubscribeBattle, vsChoose, wireVersus } from '../multi/versusClient';
+import { FINAL } from '../multi/versus';
+import { BattleView, type Feed } from './BattleView';
+import { rollRewards } from '../../game/items';
+import { withRng } from '../../game/run';
+import { itemName } from '../../game/items';
+import { eul } from '../../game/battle/josa';
+import { Sprite } from '../components/Sprite';
+import { koSpecies } from '../../game/dex';
+
+interface MatchMsg { id: string; stage: number; side: 'p1' | 'p2'; opponent: string; mine: Mon[]; theirs: Mon[] }
+
+/** Waits for the rival pairing, plays the PvP battle and reports the result. */
+export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number; onDone: (won: boolean | null, champion?: string) => void; commit: () => void }) {
+  const inbox = useMulti(s => s.vsInbox);
+  const vs = useMulti(s => s.versus);
+  const [match, setMatch] = useState<MatchMsg | null>(null);
+  const [result, setResult] = useState<{ won: boolean | null; text: string; champion?: string } | null>(null);
+  const handled = useRef(new Set<number>());
+  const started = useRef(inbox.length ? inbox[inbox.length - 1].seq : 0);
+
+  useEffect(() => {
+    wireVersus();
+    vsSend({ t: 'vs-ready', stage, team: run.party });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    for (const { seq, msg } of inbox) {
+      if (seq <= started.current || handled.current.has(seq)) continue;
+      handled.current.add(seq);
+      if (msg.t === 'vs-match' && (msg.stage as number) === stage) setMatch(msg as unknown as MatchMsg);
+      if (msg.t === 'vs-bye' && (msg.stage as number) === stage) setResult({ won: null, text: '상대가 없어 이번 라이벌전은 쉬어 간다. (보상 없음)' });
+      if (msg.t === 'vs-result' && (msg.stage as number) === stage) {
+        const won = !!msg.won;
+        let text = won ? '라이벌전에서 이겼다!' : '라이벌전에서 졌다...';
+        if (won && stage < FINAL) {
+          const [item] = withRng(run, rng => rollRewards(rng, run.stage + 1, run.options, 1, true, run.party.map(m => m.species)));
+          run.bag[item] = (run.bag[item] ?? 0) + 1;
+          commit();
+          text += ` 승리 보상으로 ${eul(itemName(item))} 받았다!`;
+        }
+        if (stage >= FINAL && !won) text = '토너먼트에서 탈락했다...';
+        setMatch(null);
+        if (stage < FINAL || !won) setResult({ won, text });
+      }
+      if (msg.t === 'vs-champion') {
+        setMatch(null);
+        setResult({ won: null, text: `챔피언 결정전 우승: ${msg.user as string}!`, champion: msg.user as string });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inbox]);
+
+  const feed = useMemo<Feed | null>(() => {
+    if (!match) return null;
+    return {
+      side: match.side,
+      controls: () => true,
+      team: match.mine,
+      foeTeam: match.theirs,
+      wild: false,
+      foeTrainer: { name: match.opponent, title: '라이벌', sprite: 'red' },
+      biome: 'temple',
+      subscribe: cb => vsSubscribeBattle(match.id, cb),
+      choose: (slot, action) => vsChoose(match.id, slot, action),
+    };
+  }, [match]);
+
+  if (feed && match) return <BattleView key={match.id} feed={feed} onEnd={() => undefined} />;
+  if (result) {
+    return (
+      <div className="box col" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
+        <h2>{stage >= FINAL ? '챔피언 결정전' : `스테이지 ${stage} 라이벌전`}</h2>
+        <p>{result.text}</p>
+        <button className="btn primary" onClick={() => onDone(result.won, result.champion)}>계속</button>
+      </div>
+    );
+  }
+  const players = Object.values(vs?.players ?? {});
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <h2>{stage >= FINAL ? '챔피언 결정전 대기 중' : `스테이지 ${stage} 라이벌전 대기 중`}</h2>
+      <p className="muted">모든 플레이어가 도착하면 상대가 정해져요. 배틀은 모두 완전히 회복된 상태로 시작해요.</p>
+      <div className="col" style={{ gap: 6 }}>
+        {players.map(p => (
+          <div key={p.user} className="row" style={{ fontSize: 13 }}>
+            <b style={{ width: 120 }}>{p.user}</b>
+            <span className="chip">{p.status === 'waiting' ? '도착' : p.status === 'out' ? '탈락' : p.status === 'battling' ? '배틀 중' : p.status === 'finished' ? '완료' : `스테이지 ${p.stage} · ${p.floor}층`}</span>
+            <div className="row" style={{ gap: 0 }}>{p.party.slice(0, 6).map((s, i) => <Sprite key={i} species={s} size={28} />)}</div>
+            <span className="muted" style={{ fontSize: 11 }}>{p.wins}승</span>
+          </div>
+        ))}
+      </div>
+      <span className="muted" style={{ fontSize: 11 }}>내 파티: {run.party.map(m => koSpecies(m.species)).join(', ')}</span>
+    </div>
+  );
+}

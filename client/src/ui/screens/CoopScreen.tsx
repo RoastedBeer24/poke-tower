@@ -1,0 +1,347 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMulti, getMulti } from '../multi/store';
+import { ownParty, ownBox, type CoopHost, type CoopIntent, type CoopState } from '../multi/coop';
+import type { Feed } from './BattleView';
+import { BattleView } from './BattleView';
+import type { FeedEvent, SideRequest } from '../../game/battle/controller';
+import type { Mon, Run } from '../../game/types';
+import type { GrowthEvent } from '../../game/mon';
+import { maxHp, isFainted } from '../../game/mon';
+import { getRoom } from '../../net/room';
+import { MapView, MapLegend } from './MapView';
+import { REGIONS } from '../../game/regions';
+import { BIOMES } from '../../game/biomes';
+import { NODE_LABEL } from '../../game/map';
+import { koSpecies } from '../../game/dex';
+import { itemName, itemDesc, shopPrice, sellPrice } from '../../game/items';
+import { eventDef } from '../../game/events';
+import { runEndRewards, registerDex } from '../../game/run';
+import { checkAchievements } from '../../game/meta';
+import { Sprite } from '../components/Sprite';
+import { HpBar, ItemIcon, Modal, won } from '../components/bits';
+import { PartyPanel } from '../components/Party';
+import { BagPanel } from '../components/Bag';
+import { GrowthQueue } from '../components/Growth';
+import { SettingsPanel } from './Settings';
+import { updateSlot } from '../save';
+import { go, toast } from '../store';
+import { sfx } from '../audio';
+
+let hostRef: CoopHost | null = null;
+export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
+
+export function CoopScreen() {
+  const st = useMulti(s => s.coop);
+  const room = getRoom();
+  const me = room?.me ?? '';
+  const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
+  const [growth, setGrowth] = useState<GrowthEvent[] | null>(null);
+  const [edit, setEdit] = useState<{ party: Mon[]; box: Mon[] } | null>(null);
+  const seenVersion = useRef(0);
+
+  // Wire growth prompts (host gets them locally, guest by message).
+  useEffect(() => {
+    if (hostRef) hostRef.onGrowth = evs => setGrowth(g => [...(g ?? []), ...evs]);
+    const off = room?.on(m => {
+      if (m.data.t === 'coop-growth') setGrowth(g => [...(g ?? []), ...(m.data.events as GrowthEvent[])]);
+    });
+    if (!hostRef) room?.send({ t: 'coop-hello' });
+    return () => {
+      off?.();
+    };
+  }, [room]);
+
+  // Record own Pokemon in the dex.
+  useEffect(() => {
+    if (!st || st.version === seenVersion.current) return;
+    seenVersion.current = st.version;
+    const mine = ownParty(st.run, me);
+    updateSlot(s => {
+      for (const m of mine) registerDex(s.meta, m.species, true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st?.version]);
+
+  if (!st || !room) return <div className="box"><p>방장의 게임 정보를 기다리는 중...</p><button className="btn" onClick={() => go('multi')}>대기실로</button></div>;
+
+  const send = (intent: CoopIntent) => {
+    sfx('select');
+    if (hostRef) hostRef.apply(me, intent);
+    else room.send({ t: 'coop-intent', intent });
+  };
+  const run = st.run;
+  const region = REGIONS[run.region];
+  const node = run.pos ? run.map.nodes[run.pos] : null;
+  const biome = node?.biome ?? 'plains';
+  const partner = st.players.find(p => p !== me) ?? '';
+
+  function openParty() {
+    setEdit({ party: structuredClone(ownParty(run, me)), box: structuredClone(ownBox(run, me)) });
+    setModal('party');
+  }
+  const virtualRun: Run | null = edit ? { ...run, party: edit.party, box: edit.box, bag: { ...run.bag } } : null;
+
+  let body: React.ReactNode = null;
+  const v = st.view;
+  if (growth?.length) {
+    const mons = hostRef ? hostRef.state.run.party : structuredClone(ownParty(run, me));
+    body = (
+      <GrowthQueue key={growth.length} events={growth} mons={mons} onDone={() => {
+        setGrowth(null);
+        if (hostRef) hostRef.publish();
+        else send({ k: 'set-own', party: mons.filter(m => m.owner === me), box: ownBox(run, me) });
+      }} />
+    );
+  } else if (v.k === 'map') {
+    const myVote = st.votes[me];
+    body = (
+      <div className="col">
+        <div className="spread">
+          <h2>스테이지 {run.stage} · 다음 길을 투표하세요</h2>
+          <MapLegend />
+        </div>
+        <div className="row" style={{ fontSize: 12 }}>
+          {st.players.map(p => <span key={p} className="chip">{p}: {st.votes[p] ? `${run.map.nodes[st.votes[p]].row + 1}층 ${NODE_LABEL[run.map.nodes[st.votes[p]].type]}` : '고르는 중'}</span>)}
+          {st.notice && <span className="chip" style={{ color: 'var(--gold)' }}>{st.notice}</span>}
+        </div>
+        <MapView run={run} onPick={id => send({ k: 'vote', node: id })} disabled={!!myVote} />
+      </div>
+    );
+  } else if (v.k === 'battle') {
+    body = <CoopBattle key={v.id} st={st} me={me} biome={biome} />;
+  } else if (v.k === 'rewards') {
+    const picked = st.picks[me] !== undefined;
+    body = (
+      <div className="box col" style={{ gap: 12 }}>
+        {v.money > 0 && <p>상금으로 {won(v.money)}을 받았다!</p>}
+        <h3>{picked ? `${partner}의 선택을 기다리는 중...` : '보상을 하나 고르세요 (각자 하나씩)'}</h3>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
+          {v.items.map(k => (
+            <button key={k} className={'card' + (st.picks[me] === k ? ' sel' : '')} disabled={picked} onClick={() => send({ k: 'pick', key: k })}>
+              <div className="row"><ItemIcon id={k} size={32} /><b style={{ fontSize: 13 }}>{itemName(k)}</b></div>
+              <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
+              {Object.entries(st.picks).filter(([, x]) => x === k).map(([p]) => <span key={p} className="chip">{p}</span>)}
+            </button>
+          ))}
+        </div>
+        {!picked && <button className="btn dark" onClick={() => send({ k: 'pick', key: null })}>{v.items.length ? '받지 않는다' : '계속'}</button>}
+      </div>
+    );
+  } else if (v.k === 'result') {
+    body = <div className="box col" style={{ gap: 12 }}><p>{v.text}</p>{st.notice && <p className="muted">{st.notice}</p>}<button className="btn primary" onClick={() => send({ k: 'continue' })}>계속</button></div>;
+  } else if (v.k === 'stageclear') {
+    body = (
+      <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, paddingBlock: 30 }}>
+        <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
+        <p>{v.name}을(를) 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
+        <button className="btn primary" onClick={() => send({ k: 'continue' })}>계속 오르기</button>
+      </div>
+    );
+  } else if (v.k === 'end') {
+    body = <CoopEnd st={st} />;
+  } else if (v.k === 'node') {
+    const c = v.content;
+    const readyRow = (
+      <div className="row">
+        <button className="btn dark" disabled={!!st.ready[me]} onClick={() => send({ k: 'ready' })}>{st.ready[me] ? `${partner} 기다리는 중...` : '떠난다'}</button>
+        {st.players.map(p => <span key={p} className="chip">{p} {st.ready[p] ? '준비 완료' : ''}</span>)}
+      </div>
+    );
+    if (c.type === 'center') {
+      body = (
+        <div className="box col" style={{ gap: 12 }}>
+          <h2>포켓몬센터</h2>
+          <p>포켓몬을 회복시켜 드릴게요. (파티 화면에서 기술을 떠올릴 수 있어요)</p>
+          <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); sfx('heal'); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
+          {readyRow}
+        </div>
+      );
+    } else if (c.type === 'shop') {
+      body = (
+        <div className="box col" style={{ gap: 10 }}>
+          <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>공동 자금 {won(run.money)}</span></div>
+          {c.stock.map(k => {
+            const price = shopPrice(k, run.options.ascension);
+            return (
+              <div key={k} className="row" style={{ flexWrap: 'nowrap' }}>
+                <ItemIcon id={k} />
+                <div className="col grow" style={{ gap: 0 }}><span style={{ fontSize: 13 }}>{itemName(k)}{run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span><span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span></div>
+                <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
+                <button className="btn small primary" disabled={run.money < price} onClick={() => send({ k: 'buy', key: k })}>사기</button>
+              </div>
+            );
+          })}
+          <details><summary style={{ cursor: 'pointer', fontSize: 13 }}>팔기</summary>
+            {Object.keys(run.bag).map(k => (
+              <div key={k} className="row" style={{ flexWrap: 'nowrap', marginTop: 4 }}>
+                <ItemIcon id={k} /><span className="grow" style={{ fontSize: 13 }}>{itemName(k)} ×{run.bag[k]}</span>
+                <span className="num" style={{ fontSize: 12 }}>{won(sellPrice(k))}</span>
+                <button className="btn small" onClick={() => send({ k: 'sell', key: k })}>팔기</button>
+              </div>
+            ))}
+          </details>
+          {readyRow}
+        </div>
+      );
+    } else if (c.type === 'trade') {
+      body = (
+        <div className="box col" style={{ gap: 12 }}>
+          <h2>미라클교환</h2>
+          <p>자기 포켓몬 한 마리를 보내면 무작위 포켓몬이 온다. (각자 한 번)</p>
+          {st.notice && <p className="muted">{st.notice}</p>}
+          {!st.ready[me] && (
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+              {ownParty(run, me).map(m => (
+                <button key={m.uid} className="card" onClick={() => send({ k: 'trade', mon: m.uid })}>
+                  <Sprite species={m.species} size={56} shiny={m.shiny} /><span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(m.species)} Lv.{m.level}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {readyRow}
+        </div>
+      );
+    } else if (c.type === 'event') {
+      const ev = eventDef(c.event);
+      body = <CoopEvent st={st} me={me} evId={c.event} send={send} title={ev.title} />;
+    }
+  }
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="topbar">
+        <span className="chip">협동 · {region.name}</span>
+        <span className="chip">스테이지 {run.stage}/10</span>
+        <span className="chip">{node ? `${node.row + 1}층` : '입구'} · {BIOMES[biome]?.name}</span>
+        <span className="chip">{won(run.money)}</span>
+        {!room.connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중</span>}
+        <div className="row grow" style={{ justifyContent: 'flex-end' }}>
+          {st.players.map(p => (
+            <div key={p} className="row" style={{ gap: 2 }}>
+              <span style={{ fontSize: 10 }} className="muted">{p}</span>
+              {ownParty(run, p).map(m => (
+                <div key={m.uid} style={{ width: 32 }}>
+                  <Sprite species={m.species} size={32} shiny={m.shiny} style={{ opacity: isFainted(m) ? 0.35 : 1 }} />
+                  <HpBar hp={m.hp} max={maxHp(m)} />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="row">
+          <button className="btn small" disabled={v.k === 'battle'} onClick={openParty}>내 포켓몬</button>
+          <button className="btn small" disabled={v.k === 'battle'} onClick={() => { openParty(); setModal('bag'); }}>가방</button>
+          <button className="btn small dark" onClick={() => setModal('settings')}>설정</button>
+        </div>
+      </div>
+      {body}
+      {modal === 'party' && virtualRun && (
+        <Modal title="내 포켓몬" onClose={() => { send({ k: 'set-own', party: edit!.party, box: edit!.box }); setModal(null); setEdit(null); }}>
+          <PartyPanel run={virtualRun} onChange={() => setEdit({ party: [...virtualRun.party], box: [...virtualRun.box] })} allowRelearn={v.k === 'node' && v.content.type === 'center'} />
+        </Modal>
+      )}
+      {modal === 'bag' && virtualRun && (
+        <Modal title="가방 (공용)" onClose={() => { setModal(null); setEdit(null); }}>
+          <BagPanel run={virtualRun} onChange={() => undefined} onGrowth={() => undefined} remote={(key, mon, extra) => send({ k: 'use', key, mon, extra })} />
+        </Modal>
+      )}
+      {modal === 'settings' && <Modal title="설정" onClose={() => setModal(null)}><SettingsPanel /></Modal>}
+    </div>
+  );
+}
+
+function CoopEvent({ st, me, evId, send, title }: { st: CoopState; me: string; evId: string; send: (i: CoopIntent) => void; title: string }) {
+  const ev = eventDef(evId);
+  const [pickFor, setPickFor] = useState<number | null>(null);
+  const voted = st.votes[me];
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <h2>{title}</h2>
+      <p>{ev.text(st.run)}</p>
+      <p className="muted" style={{ fontSize: 12 }}>둘 다 고르면 결정돼요. 서로 다르면 무작위로 정해져요.</p>
+      <div className="col" style={{ gap: 6 }}>
+        {ev.choices.map((c, i) => (
+          <button key={i} className={'btn' + (voted?.startsWith(i + ':') ? ' primary' : '')} disabled={!!voted || (c.enabled && !c.enabled(st.run))} onClick={() => (c.pickMon ? setPickFor(i) : send({ k: 'event', choice: i }))}>
+            {c.label} {Object.entries(st.votes).filter(([, x]) => x.startsWith(i + ':')).map(([p]) => `[${p}]`).join(' ')}
+          </button>
+        ))}
+      </div>
+      {pickFor !== null && !voted && (
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+          {ownParty(st.run, me).map(m => (
+            <button key={m.uid} className="card" onClick={() => send({ k: 'event', choice: pickFor, mon: m.uid })}>
+              <Sprite species={m.species} size={56} shiny={m.shiny} /><span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(m.species)} Lv.{m.level}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CoopBattle({ st, me, biome }: { st: CoopState; me: string; biome: string }) {
+  const v = st.view as Extract<CoopState['view'], { k: 'battle' }>;
+  const room = getRoom()!;
+  const feed = useMemo<Feed>(() => {
+    const team = st.run.party;
+    const enemy = v.battle.wild ? [v.battle.wild, ...(v.battle.wild2 ? [v.battle.wild2] : [])] : v.battle.trainer!.team;
+    let owners: Record<number, string> = {};
+    const partnerOut = () => !team.some(m => m.owner !== me && m.hp > 0);
+    const track = (evs: FeedEvent[]) => {
+      for (const e of evs) if (e.t === 'request' && e.req) owners = (e.req as SideRequest).owners ?? owners;
+    };
+    return {
+      side: 'p1',
+      controls: slot => owners[slot] === me,
+      team,
+      foeTeam: enemy,
+      wild: !!v.battle.wild,
+      foeTrainer: v.battle.trainer ? { name: v.battle.trainer.name, title: v.battle.trainer.title, sprite: v.battle.trainer.sprite } : undefined,
+      biome,
+      bag: st.run.bag,
+      canUse: m => m.owner === me || partnerOut(),
+      subscribe: cb => {
+        if (hostRef) return hostRef.subscribeBattle(evs => { track(evs); cb(evs); });
+        const off = room.on(m => {
+          if (m.data.t === 'battle-ev' && m.data.id === v.id) {
+            const evs = m.data.evs as FeedEvent[];
+            track(evs);
+            cb(evs);
+          }
+        });
+        room.send({ t: 'battle-ready', id: v.id });
+        return off;
+      },
+      choose: (slot, action) => {
+        if (hostRef) hostRef.battleChoose(me, slot, action);
+        else room.send({ t: 'battle-choose', slot, action });
+      },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.id]);
+  return <BattleView feed={feed} onEnd={() => undefined} />;
+}
+
+function CoopEnd({ st }: { st: CoopState }) {
+  const once = useRef(false);
+  const [bp, setBp] = useState(0);
+  useEffect(() => {
+    if (once.current) return;
+    once.current = true;
+    updateSlot(s => {
+      setBp(runEndRewards(st.run, s.meta));
+      checkAchievements(s.meta, st.run);
+    });
+  }, [st.run]);
+  const wonRun = st.run.status === 'won';
+  return (
+    <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 12 }}>
+      <h1>{wonRun ? '함께 탑을 정복했다!' : '등반 종료'}</h1>
+      <p>{wonRun ? '두 트레이너가 챔피언이 되었다!' : `스테이지 ${st.run.stage}에서 여정이 끝났다.`}</p>
+      {bp > 0 && <b>BP {bp} 획득!</b>}
+      <button className="btn primary" onClick={() => { toast('수고했어요!'); go('multi'); }}>대기실로</button>
+    </div>
+  );
+}
+
+export const coopVersion = () => getMulti().coop?.version ?? 0;

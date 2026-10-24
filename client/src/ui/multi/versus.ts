@@ -1,0 +1,229 @@
+// Versus mode: everyone climbs their own tower (same seed). After each stage boss the room host
+// pairs up the players for a rival battle; after the champion there is a tournament.
+import type { Mon } from '../../game/types';
+import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
+import { healMon } from '../../game/mon';
+import type { RoomClient } from '../../net/room';
+import { setMulti } from './store';
+import { Rng } from '../../game/rng';
+
+export interface VsPlayer {
+  user: string;
+  stage: number;
+  floor: number;
+  status: 'climbing' | 'waiting' | 'battling' | 'out' | 'finished';
+  waitingFor?: number; // stage whose rival battle they are waiting for (11 = final tournament)
+  team?: Mon[];
+  wins: number;
+  party: string[]; // species for display
+}
+
+export interface VsMatch {
+  id: string;
+  stage: number; // 11 = tournament
+  a: string;
+  b: string;
+  winner?: string;
+}
+
+export interface VersusState {
+  players: Record<string, VsPlayer>;
+  matches: VsMatch[];
+  byes: Record<number, string[]>;
+  bracket?: { round: number; alive: string[]; matchIds: string[]; byes: string[] };
+  champion?: string;
+  gimmicks: Record<'mega' | 'z' | 'dmax' | 'tera', boolean>;
+  version: number;
+}
+
+export const FINAL = 11;
+
+/** Runs on the room host only. */
+export class VersusHost {
+  state: VersusState;
+  room: RoomClient;
+  private ctls = new Map<string, BattleController>();
+  private local = new Map<string, (evs: FeedEvent[]) => void>();
+  private rng = new Rng();
+
+  constructor(room: RoomClient, users: string[], gimmicks: VersusState['gimmicks']) {
+    this.room = room;
+    this.state = { players: {}, matches: [], byes: {}, gimmicks, version: 0 };
+    for (const u of users) this.state.players[u] = { user: u, stage: 1, floor: 0, status: 'climbing', wins: 0, party: [] };
+    room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
+    this.publish();
+  }
+
+  publish() {
+    this.state.version++;
+    this.room.send({ t: 'vs-state', state: this.state });
+    setMulti({ versus: structuredClone(this.state) });
+  }
+
+  /** Messages from players (the host calls this for itself too). */
+  handle(from: string, d: Record<string, unknown> & { t: string }) {
+    const p = this.state.players[from];
+    if (!p) return;
+    switch (d.t) {
+      case 'vs-progress':
+        p.stage = d.stage as number;
+        p.floor = d.floor as number;
+        p.party = d.party as string[];
+        if (p.status === 'climbing') this.publish();
+        break;
+      case 'vs-ready': {
+        p.status = 'waiting';
+        p.waitingFor = d.stage as number;
+        p.team = d.team as Mon[];
+        this.tryPair();
+        this.publish();
+        break;
+      }
+      case 'vs-out':
+        p.status = 'out';
+        this.tryPair();
+        this.publish();
+        break;
+      case 'vs-choose': {
+        const ctl = this.ctls.get(d.id as string);
+        const match = this.state.matches.find(m => m.id === d.id);
+        if (!ctl || !match) return;
+        const side = match.a === from ? 'p1' : match.b === from ? 'p2' : null;
+        if (side) ctl.choose(side, d.slot as number, d.action as Action);
+        break;
+      }
+      case 'vs-hello':
+        this.publish();
+        break;
+    }
+  }
+
+  private tryPair() {
+    const active = Object.values(this.state.players).filter(p => p.status !== 'out' && p.status !== 'finished');
+    if (!active.length) return;
+    const stage = Math.min(...active.map(p => (p.status === 'waiting' ? p.waitingFor! : p.stage)));
+    if (!active.every(p => p.status === 'waiting' && p.waitingFor === stage)) return;
+    if (stage >= FINAL) {
+      this.startTournament();
+      return;
+    }
+    const users = this.rng.shuffle(active.map(p => p.user));
+    if (users.length % 2) {
+      const bye = users.pop()!;
+      (this.state.byes[stage] ??= []).push(bye);
+      this.release(bye, { t: 'vs-bye', stage });
+    }
+    for (let i = 0; i < users.length; i += 2) this.startMatch(stage, users[i], users[i + 1]);
+  }
+
+  private release(user: string, msg: Record<string, unknown> & { t: string }) {
+    const p = this.state.players[user];
+    p.status = msg.t === 'vs-champion' ? 'finished' : 'climbing';
+    p.waitingFor = undefined;
+    this.sendTo(user, msg);
+  }
+
+  private sendTo(user: string, msg: Record<string, unknown> & { t: string }) {
+    if (user === this.room.me) this.localMsg?.(msg);
+    else this.room.send(msg, user);
+  }
+  localMsg: ((m: Record<string, unknown> & { t: string }) => void) | null = null;
+
+  private startMatch(stage: number, a: string, b: string): string {
+    const id = Math.random().toString(36).slice(2, 10);
+    const match: VsMatch = { id, stage, a, b };
+    this.state.matches.push(match);
+    const heal = (t: Mon[]) => t.map(m => { const c = structuredClone(m); healMon(c); return c; });
+    const ta = heal(this.state.players[a].team ?? []);
+    const tb = heal(this.state.players[b].team ?? []);
+    this.state.players[a].status = 'battling';
+    this.state.players[b].status = 'battling';
+    const ctl = new BattleController({ p1: ta, p2: tb, kind: 'pvp', gimmicks: this.state.gimmicks, ai: {}, trainers: { p1: { name: a, title: '라이벌', sprite: 'red' }, p2: { name: b, title: '라이벌', sprite: 'red' } } });
+    this.ctls.set(id, ctl);
+    ctl.on((side, evs) => {
+      const user = side === 'p1' ? a : b;
+      if (user === this.room.me) {
+        const cb = this.local.get(id);
+        if (cb) cb(evs);
+        else (this.localBuf[id] ??= []).push(...evs);
+      }
+      else this.room.send({ t: 'vs-ev', id, evs }, user);
+      for (const e of evs) if (e.t === 'end' && side === 'p1') this.endMatch(match, e.outcome.winner === 'p1' ? a : e.outcome.winner === 'p2' ? b : null);
+    });
+    for (const [user, side, opp, mine, theirs] of [[a, 'p1', b, ta, tb], [b, 'p2', a, tb, ta]] as const) {
+      this.sendTo(user, { t: 'vs-match', id, stage, side, opponent: opp, mine, theirs });
+    }
+    this.publish();
+    // Give both screens a moment to subscribe.
+    setTimeout(() => ctl.start(), 1500);
+    return id;
+  }
+
+  /** The host's own battle screen subscribes here. */
+  private localBuf: Record<string, FeedEvent[]> = {};
+  subscribeLocal(id: string, cb: (evs: FeedEvent[]) => void) {
+    this.local.set(id, cb);
+    const buf = this.localBuf[id];
+    if (buf?.length) {
+      delete this.localBuf[id];
+      cb(buf);
+    }
+    return () => this.local.delete(id);
+  }
+  chooseLocal(id: string, slot: number, action: Action) {
+    this.handle(this.room.me, { t: 'vs-choose', id, slot, action });
+  }
+
+  private endMatch(match: VsMatch, winner: string | null) {
+    if (match.winner) return;
+    match.winner = winner ?? match.a;
+    this.ctls.delete(match.id);
+    const w = this.state.players[match.winner];
+    w.wins++;
+    const loser = match.winner === match.a ? match.b : match.a;
+    if (match.stage < FINAL) {
+      this.release(match.winner, { t: 'vs-result', id: match.id, stage: match.stage, won: true });
+      this.release(loser, { t: 'vs-result', id: match.id, stage: match.stage, won: false });
+    } else {
+      // Tournament: the loser is done; the winner waits for the next round.
+      this.state.players[loser].status = 'finished';
+      this.sendTo(loser, { t: 'vs-result', id: match.id, stage: FINAL, won: false });
+      this.sendTo(match.winner, { t: 'vs-result', id: match.id, stage: FINAL, won: true });
+      this.state.players[match.winner].status = 'waiting';
+      this.nextRound();
+    }
+    this.publish();
+  }
+
+  private startTournament() {
+    const alive = Object.values(this.state.players).filter(p => p.status === 'waiting').map(p => p.user);
+    this.state.bracket = { round: 1, alive: this.rng.shuffle(alive), matchIds: [], byes: [] };
+    this.runRound();
+  }
+  private runRound() {
+    const br = this.state.bracket!;
+    if (br.alive.length <= 1) {
+      const champ = br.alive[0];
+      this.state.champion = champ;
+      for (const p of Object.values(this.state.players)) {
+        if (p.user === champ) this.release(p.user, { t: 'vs-champion', user: champ });
+        else this.sendTo(p.user, { t: 'vs-champion', user: champ });
+      }
+      return;
+    }
+    const list = [...br.alive];
+    br.byes = list.length % 2 ? [list.pop()!] : [];
+    if (br.byes.length) (this.state.byes[FINAL + br.round] ??= []).push(br.byes[0]);
+    br.matchIds = [];
+    for (let i = 0; i < list.length; i += 2) br.matchIds.push(this.startMatch(FINAL, list[i], list[i + 1]));
+  }
+  private nextRound() {
+    const br = this.state.bracket;
+    if (!br) return;
+    const round = this.state.matches.filter(m => br.matchIds.includes(m.id));
+    if (round.some(m => !m.winner)) return;
+    br.alive = [...round.map(m => m.winner!), ...br.byes];
+    br.round++;
+    this.runRound();
+  }
+}

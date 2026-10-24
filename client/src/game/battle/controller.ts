@@ -27,6 +27,7 @@ export interface SideRequest {
     trapped?: boolean;
   }[];
   slots: number[]; // active slots that still need a choice
+  owners?: Record<number, string>; // co-op: which player controls each slot
   team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string }[];
 }
 

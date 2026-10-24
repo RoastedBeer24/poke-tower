@@ -58,6 +58,7 @@ export type BattleKind = 'wild' | 'trainer' | 'elite' | 'boss' | 'npc';
 export interface BattleContent {
   kind: BattleKind;
   wild?: Mon;
+  wild2?: Mon; // co-op double wild battles
   trainer?: TrainerData;
   queue?: TrainerData[]; // elite four: remaining opponents after this one
   doubles?: boolean;

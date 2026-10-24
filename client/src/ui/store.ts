@@ -3,7 +3,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'eggshop' | 'achievements' | 'settings' | 'multi';
+  | 'dex' | 'eggshop' | 'achievements' | 'settings' | 'multi' | 'coop';
 
 export interface Account {
   username: string;

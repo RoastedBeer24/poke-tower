@@ -13,6 +13,7 @@ import { RunScreen } from './ui/screens/RunScreen';
 import { End } from './ui/screens/End';
 import { Dex, EggShop, Achievements } from './ui/screens/MetaScreens';
 import { Multi } from './ui/screens/Multi';
+import { CoopScreen } from './ui/screens/CoopScreen';
 
 export default function App() {
   const screen = useApp(s => s.screen);
@@ -24,7 +25,7 @@ export default function App() {
     void restoreSession().then(ok => ok && go('slots'));
   }, []);
 
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'multi'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'multi', 'coop'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -43,6 +44,7 @@ export default function App() {
       {current === 'eggshop' && <EggShop />}
       {current === 'achievements' && <Achievements />}
       {current === 'multi' && <Multi />}
+      {current === 'coop' && <CoopScreen />}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
   );

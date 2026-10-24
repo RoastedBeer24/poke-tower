@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useApp, go } from '../store';
 import { updateSlot } from '../save';
 import { DEFAULT_OPTIONS, newRun } from '../../game/run';
-import type { RunOptions } from '../../game/types';
+import type { RunOptions, Mon } from '../../game/types';
 import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID } from '../../game/dex';
 import { starterCost, ascensionDef } from '../../game/meta';
 import { createMon } from '../../game/mon';
@@ -18,11 +18,28 @@ const GENS = [[1, 151], [152, 251], [252, 386], [387, 493], [494, 649], [650, 72
 const STARTER_LEVEL = 5;
 
 export function Starter() {
+  return (
+    <StarterPicker
+      options={pendingOptions}
+      onBack={() => go('setup')}
+      onPick={mon => {
+        const run = newRun(pendingOptions, mon);
+        updateSlot(slot => {
+          slot.run = run;
+          if (!slot.meta.seen.includes(mon.species)) slot.meta.seen.push(mon.species);
+        });
+        go('map');
+      }}
+    />
+  );
+}
+
+export function StarterPicker({ options, onPick, onBack }: { options: RunOptions; onPick: (m: Mon) => void; onBack: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
   const [gen, setGen] = useState(0);
   const [q, setQ] = useState('');
   const [pick, setPick] = useState<string | null>(null);
-  const maxCost = ascensionDef(pendingOptions.ascension).maxStarterCost;
+  const maxCost = ascensionDef(options.ascension).maxStarterCost;
   const list = useMemo(() => {
     const all = [...(meta?.starters ?? [])].sort((a, b) => species(a).num - species(b).num);
     return all.filter(id => {
@@ -35,7 +52,7 @@ export function Starter() {
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={() => go('setup')}>돌아가기</button></div>
+      <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={onBack}>돌아가기</button></div>
       <div className="row">
         <div className="tabs">
           <button className={'tab' + (gen === 0 ? ' on' : '')} onClick={() => setGen(0)}>전체</button>
@@ -57,12 +74,12 @@ export function Starter() {
           );
         })}
       </div>
-      {pick && <StarterDetail id={pick} eggUnlocked={meta.eggMoves.includes(pick)} onClose={() => setPick(null)} />}
+      {pick && <StarterDetail id={pick} eggUnlocked={meta.eggMoves.includes(pick)} onClose={() => setPick(null)} onPick={onPick} />}
     </div>
   );
 }
 
-function StarterDetail({ id, eggUnlocked, onClose }: { id: string; eggUnlocked: boolean; onClose: () => void }) {
+function StarterDetail({ id, eggUnlocked, onClose, onPick }: { id: string; eggUnlocked: boolean; onClose: () => void; onPick: (m: Mon) => void }) {
   const s = species(id);
   const abilities = Object.entries(s.abilities).filter(([k]) => k !== 'H').map(([, v]) => toID(v as string));
   const learnable = relearnable(id, STARTER_LEVEL);
@@ -77,13 +94,8 @@ function StarterDetail({ id, eggUnlocked, onClose }: { id: string; eggUnlocked: 
     const rng = new Rng();
     const mon = createMon(id, { level: STARTER_LEVEL, rng, moves, nature, ability });
     mon.teraType = tera;
-    const run = newRun(pendingOptions, mon);
-    updateSlot(slot => {
-      slot.run = run;
-      if (!slot.meta.seen.includes(id)) slot.meta.seen.push(id);
-    });
     sfx('confirm');
-    go('map');
+    onPick(mon);
   }
 
   return (

@@ -1,0 +1,379 @@
+// Co-op mode: the host runs the shared run and every battle; the guest sends intents.
+import type { Mon, Run, RunOptions } from '../../game/types';
+import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
+import { reachable } from '../../game/map';
+import { makeWild } from '../../game/trainers';
+import { shopPrice, sellPrice } from '../../game/items';
+import { eventDef } from '../../game/events';
+import { miracleTrade } from '../../game/run';
+import { useOn } from '../../game/bag';
+import { BattleController, type FeedEvent, type Action, type ControllerOutcome } from '../../game/battle/controller';
+import { isFainted, type GrowthEvent } from '../../game/mon';
+import { koSpecies } from '../../game/dex';
+import { eun, iga } from '../../game/battle/josa';
+import type { RoomClient } from '../../net/room';
+import { setMulti } from './store';
+
+export const COOP_PARTY_MAX = 6;
+export const COOP_BOX_MAX = 1;
+
+export type CoopView =
+  | { k: 'map' }
+  | { k: 'node'; content: NodeContent }
+  | { k: 'battle'; id: string; battle: BattleContent }
+  | { k: 'rewards'; items: string[]; money: number }
+  | { k: 'result'; text: string }
+  | { k: 'stageclear'; name: string }
+  | { k: 'end' };
+
+export interface CoopState {
+  run: Run;
+  players: string[]; // [host, guest]
+  view: CoopView;
+  votes: Record<string, string>;
+  ready: Record<string, boolean>;
+  picks: Record<string, string | null>;
+  notice: string;
+  version: number;
+}
+
+export type CoopIntent =
+  | { k: 'vote'; node: string }
+  | { k: 'event'; choice: number; mon?: string }
+  | { k: 'buy'; key: string }
+  | { k: 'sell'; key: string }
+  | { k: 'heal' }
+  | { k: 'trade'; mon: string }
+  | { k: 'ready' }
+  | { k: 'pick'; key: string | null }
+  | { k: 'continue' }
+  | { k: 'set-own'; party: Mon[]; box: Mon[] }
+  | { k: 'use'; key: string; mon: string; extra?: string };
+
+export const ownParty = (run: Run, me: string) => run.party.filter(m => m.owner === me);
+export const ownBox = (run: Run, me: string) => run.box.filter(m => m.owner === me);
+
+export class CoopHost {
+  state: CoopState;
+  room: RoomClient;
+  ctl: BattleController | null = null;
+  private battleSubs = new Set<(evs: FeedEvent[]) => void>();
+  private thrower: string | null = null;
+  onGrowth: ((events: GrowthEvent[]) => void) | null = null; // host's own growth prompts
+
+  constructor(room: RoomClient, players: string[], options: RunOptions, seed: number, starters: Record<string, Mon>) {
+    this.room = room;
+    const host = players[0];
+    const first = { ...starters[host], owner: host };
+    const run = newRun(options, first, 'coop', seed);
+    for (const p of players.slice(1)) run.party.push({ ...starters[p], owner: p });
+    run.bag.pokeball = 10;
+    this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
+    room.on(m => {
+      if (m.data.t === 'coop-intent') this.apply(m.from, m.data.intent as CoopIntent);
+      if (m.data.t === 'battle-choose') this.battleChoose(m.from, m.data.slot as number, m.data.action as Action);
+      if (m.data.t === 'coop-hello') this.publish();
+      if (m.data.t === 'battle-ready' && m.data.id === this.battleId) this.guestReady?.();
+    });
+    this.publish();
+  }
+
+  get host() {
+    return this.state.players[0];
+  }
+  get guest() {
+    return this.state.players[1];
+  }
+
+  publish() {
+    this.state.version++;
+    this.room.send({ t: 'coop-state', state: this.state });
+    setMulti({ coop: structuredClone(this.state) });
+  }
+
+  private both(flags: Record<string, unknown>) {
+    return this.state.players.every(p => flags[p] !== undefined && flags[p] !== false);
+  }
+
+  apply(from: string, it: CoopIntent) {
+    const st = this.state;
+    const run = st.run;
+    if (!st.players.includes(from) || run.status !== 'active') return;
+    switch (it.k) {
+      case 'vote': {
+        if (st.view.k !== 'map' || !reachable(run.map, run.pos).includes(it.node)) return;
+        st.votes[from] = it.node;
+        if (this.both(st.votes)) {
+          const choices = st.players.map(p => st.votes[p]);
+          const node = choices[0] === choices[1] ? choices[0] : withRng(run, rng => rng.pick(choices));
+          st.notice = choices[0] === choices[1] ? '' : '의견이 갈려 무작위로 정해졌다!';
+          st.votes = {};
+          this.enter(node);
+        }
+        break;
+      }
+      case 'event': {
+        if (st.view.k !== 'node' || st.view.content.type !== 'event') return;
+        st.votes[from] = `${it.choice}:${it.mon ?? ''}`;
+        if (this.both(st.votes)) {
+          const picks = st.players.map(p => st.votes[p]);
+          const chosen = picks[0] === picks[1] ? picks[0] : withRng(run, rng => rng.pick(picks));
+          st.votes = {};
+          const [c, monUid] = chosen.split(':');
+          const ev = eventDef(st.view.content.event);
+          const mon = run.party.find(m => m.uid === monUid);
+          const res = withRng(run, rng => ev.choices[+c].run(run, rng, mon));
+          if (res.gotMon) {
+            const owner = mon?.owner ?? withRng(run, rng => rng.pick(st.players));
+            this.place({ ...res.gotMon, owner });
+          }
+          if (res.growth?.length) this.sendGrowth(res.growth);
+          if (res.battle) {
+            this.startBattle(res.battle);
+            return;
+          }
+          st.view = { k: 'result', text: (picks[0] === picks[1] ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
+        }
+        break;
+      }
+      case 'buy': {
+        if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !st.view.content.stock.includes(it.key)) return;
+        const price = shopPrice(it.key, run.options.ascension);
+        if (run.money < price) return;
+        run.money -= price;
+        run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
+        break;
+      }
+      case 'sell': {
+        if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !run.bag[it.key]) return;
+        run.money += sellPrice(it.key);
+        run.bag[it.key]--;
+        if (!run.bag[it.key]) delete run.bag[it.key];
+        break;
+      }
+      case 'heal':
+        if (st.view.k === 'node' && st.view.content.type === 'center') healParty(run);
+        break;
+      case 'trade': {
+        if (st.view.k !== 'node' || st.view.content.type !== 'trade' || st.ready[from]) return;
+        const old = run.party.find(m => m.uid === it.mon && m.owner === from);
+        if (!old) return;
+        if (old.item) run.bag[old.item] = (run.bag[old.item] ?? 0) + 1;
+        const got = miracleTrade(run, it.mon);
+        if (got) {
+          got.owner = from;
+          st.notice = `${from}의 ${koSpecies(old.species)} → ${koSpecies(got.species)}`;
+        }
+        st.ready[from] = true;
+        if (this.both(st.ready)) this.finishNode();
+        break;
+      }
+      case 'ready':
+        st.ready[from] = true;
+        if (this.both(st.ready)) this.finishNode();
+        break;
+      case 'pick': {
+        if (st.view.k !== 'rewards' || st.picks[from] !== undefined) return;
+        st.picks[from] = it.key;
+        if (it.key && st.view.items.includes(it.key)) run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
+        if (this.both(st.picks)) this.afterRewards();
+        break;
+      }
+      case 'continue':
+        if (st.view.k === 'result') this.finishNode();
+        else if (st.view.k === 'stageclear') st.view = { k: 'map' };
+        break;
+      case 'set-own': {
+        // Replace the sender's Pokemon (party order, EVs, items, moves) without touching the partner's.
+        const others = run.party.filter(m => m.owner !== from);
+        run.party = [...others, ...it.party.slice(0, COOP_PARTY_MAX).map(m => ({ ...m, owner: from }))];
+        run.box = [...run.box.filter(m => m.owner !== from), ...it.box.slice(0, COOP_BOX_MAX).map(m => ({ ...m, owner: from }))];
+        break;
+      }
+      case 'use': {
+        const mon = run.party.find(m => m.uid === it.mon && m.owner === from);
+        if (!mon || !run.bag[it.key]) return;
+        const res = useOn(run, it.key, mon, it.extra);
+        st.notice = res.text;
+        if (res.growth?.length) this.sendGrowthTo(from, res.growth);
+        break;
+      }
+    }
+    this.publish();
+  }
+
+  private place(mon: Mon) {
+    const run = this.state.run;
+    const owner = mon.owner!;
+    if (ownParty(run, owner).length < COOP_PARTY_MAX) run.party.push(mon);
+    else if (ownBox(run, owner).length < COOP_BOX_MAX) run.box.push(mon);
+    else this.state.notice = `${eun(koSpecies(mon.species))} 자리가 없어 놓아주었다.`;
+  }
+
+  private enter(nodeId: string) {
+    const run = this.state.run;
+    const content = enterNode(run, nodeId);
+    this.state.ready = {};
+    this.state.votes = {};
+    if (content.type === 'battle') this.startBattle(content.battle);
+    else this.state.view = { k: 'node', content };
+  }
+
+  private finishNode() {
+    resolveNode(this.state.run);
+    this.state.ready = {};
+    this.state.votes = {};
+    this.state.view = { k: 'map' };
+  }
+
+  // ---------------- battles ----------------
+  /** Order the team so slot A holds the host's lead and slot B the guest's lead. */
+  private battleTeam(): Mon[] {
+    const run = this.state.run;
+    const leads = this.state.players.map(p => run.party.find(m => m.owner === p && !isFainted(m))).filter(Boolean) as Mon[];
+    return [...leads, ...run.party.filter(m => !leads.includes(m))];
+  }
+
+  private startBattle(battle: BattleContent) {
+    const run = this.state.run;
+    if (battle.kind === 'wild' && battle.wild && !battle.wild2) {
+      const node = run.map.nodes[run.pos!];
+      battle.wild2 = withRng(run, rng => makeWild(rng, node.biome, run.stage, node.row + 1, run.options, run.region));
+    }
+    const team = this.battleTeam();
+    run.party = team;
+    const enemy = battle.wild ? [battle.wild, ...(battle.wild2 ? [battle.wild2] : [])] : battle.trainer!.team;
+    this.ctl = new BattleController({
+      p1: run.party,
+      p2: enemy,
+      kind: battle.wild ? 'wild' : 'trainer',
+      doubles: true,
+      gimmicks: run.options.gimmicks,
+      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
+      ai: { p2: battle.trainer?.skill ?? 1 },
+      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
+    });
+    this.ctl.bag.p1 = run.bag;
+    const id = Math.random().toString(36).slice(2);
+    this.state.view = { k: 'battle', id, battle };
+    this.thrower = null;
+    const ctl = this.ctl;
+    ctl.on((side, evs) => {
+      if (side !== 'p1' || ctl !== this.ctl) return;
+      const out = evs.map(e => (e.t === 'request' && e.req ? { ...e, req: { ...e.req, owners: this.owners(e.req.slots) } } : e));
+      this.room.send({ t: 'battle-ev', id, evs: out });
+      this.battleSubs.forEach(s => s(out));
+      for (const e of out) if (e.t === 'end') this.endBattle(battle, e.outcome);
+    });
+    // Start once the guest's battle screen is listening (or after a timeout if they are away).
+    this.battleId = id;
+    let started = false;
+    const go = () => {
+      if (started || ctl !== this.ctl) return;
+      started = true;
+      ctl.start();
+    };
+    this.guestReady = go;
+    setTimeout(go, 4000);
+  }
+
+  /** Who picks for each active slot: the owner of the Pokemon in it, or the partner if the owner has nobody left. */
+  owners(slots: number[]): Record<number, string> {
+    const ctl = this.ctl!;
+    const side = ctl.s.side('p1');
+    const out: Record<number, string> = {};
+    const hasBench = (p: string) => side.pokemon.some(x => !x.fainted && !x.isActive && ctl.cfg.p1[ctl.s.monIndex(x)].owner === p);
+    const hasAny = (p: string) => side.pokemon.some(x => !x.fainted && ctl.cfg.p1[ctl.s.monIndex(x)].owner === p);
+    for (const slot of slots) {
+      const active = side.active[slot];
+      const owner = active ? ctl.cfg.p1[ctl.s.monIndex(active)]?.owner ?? this.host : this.state.players[slot] ?? this.host;
+      const partner = this.state.players.find(p => p !== owner) ?? owner;
+      const forced = !!(ctl.s.request('p1') as { forceSwitch?: boolean[] } | null)?.forceSwitch;
+      if (forced) out[slot] = hasBench(owner) ? owner : partner;
+      else out[slot] = hasAny(owner) || !hasAny(partner) ? owner : partner;
+    }
+    return out;
+  }
+
+  private battleId = '';
+  private guestReady: (() => void) | null = null;
+
+  subscribeBattle(cb: (evs: FeedEvent[]) => void) {
+    this.battleSubs.add(cb);
+    return () => this.battleSubs.delete(cb);
+  }
+
+  battleChoose(from: string, slot: number, action: Action) {
+    const ctl = this.ctl;
+    if (!ctl || ctl.done) return;
+    const req = ctl.requestFor('p1');
+    if (!req) return;
+    if (this.owners([slot])[slot] !== from) return;
+    if (action.kind === 'ball') this.thrower = from;
+    ctl.choose('p1', slot, action);
+  }
+
+  private endBattle(battle: BattleContent, o: ControllerOutcome) {
+    const run = this.state.run;
+    const enemy = battle.wild ? [battle.wild, ...(battle.wild2 ? [battle.wild2] : [])] : battle.trainer!.team;
+    const outcome = {
+      won: o.winner === 'p1' || !!o.caught,
+      fled: o.fled,
+      caught: o.caught ? enemy[o.caught.index] : undefined,
+      defeated: o.defeated.filter(d => d.side === 'p2').map(d => ({ species: enemy[d.index].species, level: enemy[d.index].level })),
+      participants: o.participants.filter(p => p.side === 'p1').map(p => run.party[p.index]?.uid).filter(Boolean),
+    };
+    this.ctl = null;
+    const res = afterBattle(run, battle, outcome);
+    if (outcome.caught) {
+      const owner = this.thrower ?? this.host;
+      this.place({ ...outcome.caught, owner });
+      this.state.notice = `${iga(owner)} ${koSpecies(outcome.caught.species)}을(를) 잡았다!`;
+    }
+    this.sendGrowth(res.growth);
+    if (res.gameOver) {
+      this.state.view = { k: 'end' };
+      this.publish();
+      return;
+    }
+    this.pendingBattle = battle;
+    this.pendingStageClear = res.stageClear || (battle.kind === 'boss' && outcome.won);
+    if (res.rewards.length || res.money) {
+      this.state.picks = {};
+      this.state.view = { k: 'rewards', items: res.rewards, money: res.money };
+    } else this.afterRewards();
+    this.publish();
+  }
+  private pendingBattle: BattleContent | null = null;
+  private pendingStageClear = false;
+
+  private afterRewards() {
+    const battle = this.pendingBattle;
+    this.state.picks = {};
+    if (battle?.queue?.length) {
+      this.startBattle({ ...battle, trainer: battle.queue[0], queue: battle.queue.slice(1) });
+      return;
+    }
+    if (this.pendingStageClear) {
+      const name = this.state.run.stage === 9 ? '사천왕' : battle?.trainer?.name ?? '';
+      resolveNode(this.state.run);
+      const more = nextStage(this.state.run);
+      this.state.view = more ? { k: 'stageclear', name } : { k: 'end' };
+      this.pendingStageClear = false;
+      return;
+    }
+    this.finishNode();
+  }
+
+  private sendGrowth(events: GrowthEvent[]) {
+    const run = this.state.run;
+    for (const p of this.state.players) {
+      const mine = events.filter(e => run.party.find(m => m.uid === e.mon)?.owner === p);
+      if (mine.length) this.sendGrowthTo(p, mine);
+    }
+  }
+  private sendGrowthTo(player: string, events: GrowthEvent[]) {
+    if (player === this.host) this.onGrowth?.(events);
+    else this.room.send({ t: 'coop-growth', events }, player);
+  }
+}

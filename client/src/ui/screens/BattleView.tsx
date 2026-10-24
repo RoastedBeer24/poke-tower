@@ -250,7 +250,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
 
   return (
     <div className="battle">
-      <div className="arena">
+      <div className={'arena' + (view.foe.length > 1 || view.me.length > 1 ? ' doubles' : '')}>
         <div className="sky" style={{ background: `linear-gradient(${bg.sky} 0%, ${bg.sky} 48%, ${bg.ground} 48%, ${bg.ground} 100%)` }} />
         <div className="pad foe" />
         <div className="pad me" />

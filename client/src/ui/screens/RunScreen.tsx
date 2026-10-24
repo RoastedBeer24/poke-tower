@@ -22,6 +22,9 @@ import { SettingsPanel } from './Settings';
 import { maxHp } from '../../game/mon';
 import { eul, eun, iga } from '../../game/battle/josa';
 import { sfx } from '../audio';
+import { Rival } from './Rival';
+import { vsSend, wireVersus } from '../multi/versusClient';
+import { FINAL } from '../multi/versus';
 
 type View =
   | { k: 'map' }
@@ -30,6 +33,7 @@ type View =
   | { k: 'after'; battle: BattleContent; res: AfterBattle; outcome: BattleOutcome; step: 'growth' | 'catch' | 'rewards' }
   | { k: 'growth'; events: GrowthEvent[]; then: View }
   | { k: 'stageclear'; name: string }
+  | { k: 'rival'; stage: number; name: string }
   | { k: 'eventResult'; result: EventResult };
 
 export function RunScreen() {
@@ -47,9 +51,16 @@ export function RunScreen() {
   const floor = run.pos ? run.map.nodes[run.pos].row + 1 : 0;
   const biome = run.pos ? run.map.nodes[run.pos].biome : 'plains';
 
+  const versus = run.mode === 'versus';
+  function report() {
+    if (!versus) return;
+    wireVersus();
+    vsSend({ t: 'vs-progress', stage: run!.stage, floor: run!.pos ? run!.map.nodes[run!.pos].row + 1 : 0, party: run!.party.map(m => m.species) });
+  }
   function pick(id: string) {
     const content = enterNode(run!, id);
     commit();
+    report();
     openContent(content, run!.map.nodes[id].type);
   }
   function openContent(content: NodeContent, nodeType: string) {
@@ -81,6 +92,7 @@ export function RunScreen() {
     }
     commit();
     if (res.gameOver) {
+      if (versus) vsSend({ t: 'vs-out' });
       updateSlot(s => { checkAchievements(s.meta, run); });
       go('end');
       return;
@@ -100,6 +112,20 @@ export function RunScreen() {
     }
     if (v.res.stageClear || (v.battle.kind === 'boss' && v.outcome.won)) {
       const name = v.battle.trainer?.name ?? '';
+      if (versus) {
+        resolveNode(run!);
+        commit();
+        setView({ k: 'rival', stage: run!.stage >= 10 ? FINAL : run!.stage, name: run!.stage === 9 ? '사천왕' : name });
+        return;
+      }
+      stageClear(name);
+      return;
+    }
+    finishNode();
+  }
+
+  function stageClear(name: string) {
+    {
       const stage = run!.stage;
       resolveNode(run!);
       const more = nextStage(run!);
@@ -113,9 +139,8 @@ export function RunScreen() {
         return;
       }
       setView({ k: 'stageclear', name: stage === 9 ? '사천왕' : name });
-      return;
+      report();
     }
-    finishNode();
   }
 
   const header = (
@@ -168,6 +193,9 @@ export function RunScreen() {
         <button className="btn primary" onClick={() => { sfx('confirm'); setView({ k: 'map' }); }}>계속 오르기</button>
       </div>
     );
+  } else if (view.k === 'rival') {
+    const rv = view;
+    body = <Rival run={run} stage={rv.stage} commit={commit} onDone={() => stageClear(rv.name)} />;
   } else if (view.k === 'node') {
     body = <NodeView content={view.content} run={run} commit={commit} onDone={finishNode} onBattle={b => { seeEnemies(b); setView({ k: 'battle', battle: b, nodeType: 'event' }); }} onGrowth={(events, then) => setView({ k: 'growth', events, then: then ?? view })} onResult={r => setView({ k: 'eventResult', result: r })} />;
   } else if (view.k === 'eventResult') {
