@@ -77,7 +77,7 @@ export class BattleSession {
       if (this.battle[sid].requestState === 'teampreview') {
         const order = this.battle[sid].pokemon.map((p, i) => [p, i] as const);
         order.sort((a, b) => Number(a[0].hp === 0) - Number(b[0].hp === 0));
-        this.battle.choose(sid, 'team ' + order.map(([, i]) => i + 1).join(''));
+        this.battle.choose(sid, 'team ' + order.map(([, i]) => i + 1).join(','));
       }
     }
   }

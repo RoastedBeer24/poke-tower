@@ -1,0 +1,387 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
+import type { SideId } from '../../game/battle/engine';
+import type { Mon } from '../../game/types';
+import { koSpecies, koMove, Dex, species, koType } from '../../game/dex';
+import { itemDef, itemName } from '../../game/items';
+import { BIOMES } from '../../game/biomes';
+import { eun } from '../../game/battle/josa';
+import { Sprite, TrainerSprite } from '../components/Sprite';
+import { HpBar, StatusTag, TypeBadge, ItemIcon } from '../components/bits';
+import { getState } from '../store';
+import { sfx, playCry } from '../audio';
+import '../battle.css';
+
+/** What a battle screen needs: one side's event stream and a way to send choices. */
+export interface Feed {
+  side: SideId;
+  controls: (slot: number) => boolean;
+  team: Mon[];
+  foeTeam: Mon[];
+  wild: boolean;
+  foeTrainer?: TrainerInfo;
+  biome: string;
+  bag?: Record<string, number>;
+  canUse?: (m: Mon) => boolean; // co-op: only your own Pokemon (unless your partner is out)
+  subscribe(cb: (evs: FeedEvent[]) => void): () => void;
+  start?(): void;
+  choose(slot: number, action: Action): void;
+}
+
+export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
+  const foe = side === 'p1' ? 'p2' : 'p1';
+  ctl.bag[side] = bag;
+  return {
+    side,
+    controls: () => true,
+    team: ctl.team(side),
+    foeTeam: ctl.team(foe),
+    wild: ctl.cfg.kind === 'wild',
+    foeTrainer: ctl.cfg.trainers?.[foe],
+    biome,
+    bag,
+    subscribe: cb => ctl.on((s, evs) => s === side && cb(evs)),
+    start: () => ctl.start(),
+    choose: (slot, action) => void ctl.choose(side, slot, action),
+  };
+}
+
+interface SlotView {
+  index: number;
+  species: string;
+  hp: number;
+  maxhp: number;
+  status: string | null;
+  fx: string;
+  dmax: boolean;
+  tera: string | null;
+}
+
+type Phase = 'idle' | 'command' | 'fight' | 'bag' | 'bagTarget' | 'party' | 'target' | 'end';
+const DELAY = { slow: 1500, normal: 950, fast: 480 };
+
+export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
+  const me = feed.side;
+  const foe = me === 'p1' ? 'p2' : 'p1';
+  const [view, setView] = useState<Record<'me' | 'foe', (SlotView | undefined)[]>>({ me: [], foe: [] });
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [req, setReq] = useState<SideRequest | null>(null);
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [gimmick, setGimmick] = useState<'mega' | 'zmove' | 'dynamax' | 'terastallize'>();
+  const [pendingItem, setPendingItem] = useState<string | null>(null);
+  const [pendingMove, setPendingMove] = useState<number | null>(null);
+  const [throwing, setThrowing] = useState(false);
+  const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [fainted, setFainted] = useState<Set<number>>(new Set());
+  const queue = useRef<FeedEvent[]>([]);
+  const running = useRef(false);
+  const skipRef = useRef<(() => void) | null>(null);
+  const settings = getState().settings;
+
+  const wait = (ms: number) =>
+    new Promise<void>(res => {
+      const t = setTimeout(done, ms);
+      function done() {
+        clearTimeout(t);
+        skipRef.current = null;
+        res();
+      }
+      skipRef.current = done;
+    });
+  const who = (side: string) => (side === me ? 'me' : 'foe');
+  const patch = (side: string, slot: number, p: Partial<SlotView>) =>
+    setView(v => {
+      const k = who(side);
+      const arr = [...v[k]];
+      arr[slot] = { ...(arr[slot] as SlotView), ...p };
+      return { ...v, [k]: arr };
+    });
+  const slotOfIndex = (side: string, index: number, v = view) => v[who(side)].findIndex(x => x?.index === index);
+
+  async function run() {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    const d = DELAY[settings.textSpeed];
+    const anim = settings.battleAnim ? 1 : 0.4;
+    while (queue.current.length) {
+      const ev = queue.current.shift()!;
+      switch (ev.t) {
+        case 'msg':
+          setMessage(ev.text);
+          await wait(d);
+          break;
+        case 'trainer':
+          setTrainerShown(ev.show);
+          break;
+        case 'switch': {
+          const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
+          patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null });
+          await wait(60);
+          patch(ev.side, ev.slot, { fx: '' });
+          playCry(ev.species);
+          await wait(250 * anim);
+          break;
+        }
+        case 'hp':
+          setView(v => {
+            const k = who(ev.side);
+            const cur = v[k][ev.slot];
+            if (!cur) return v;
+            if (ev.hp < cur.hp) sfx('hit');
+            const arr = [...v[k]];
+            arr[ev.slot] = { ...cur, hp: ev.hp, maxhp: ev.maxhp, fx: ev.hp < cur.hp ? 'hit' : '' };
+            return { ...v, [k]: arr };
+          });
+          await wait(500 * anim);
+          patch(ev.side, ev.slot, { fx: '' });
+          break;
+        case 'faint':
+          sfx('faint');
+          if (ev.side === foe) setFainted(f => new Set(f).add(ev.index));
+          patch(ev.side, ev.slot, { fx: 'faint', hp: 0 });
+          await wait(400 * anim);
+          break;
+        case 'move': {
+          const mv = Dex.moves.get(ev.move);
+          patch(ev.side, ev.slot, { fx: 'attack' });
+          if (settings.battleAnim && mv.category !== 'Status') setFlash(mv.type);
+          await wait(300 * anim);
+          setFlash(null);
+          patch(ev.side, ev.slot, { fx: '' });
+          break;
+        }
+        case 'status':
+          setView(v => {
+            const k = who(ev.side);
+            const i = slotOfIndex(ev.side, ev.index, v);
+            if (i < 0) return v;
+            const arr = [...v[k]];
+            arr[i] = { ...(arr[i] as SlotView), status: ev.status };
+            return { ...v, [k]: arr };
+          });
+          break;
+        case 'forme':
+          if (ev.species) patch(ev.side, ev.slot, { species: ev.species });
+          if (ev.dynamax !== undefined) patch(ev.side, ev.slot, { dmax: ev.dynamax });
+          if (ev.tera) patch(ev.side, ev.slot, { tera: ev.tera });
+          break;
+        case 'ball':
+          sfx('ball');
+          setThrowing(true);
+          patch(foe, 0, { fx: 'out' });
+          for (let k = 0; k <= ev.shakes; k++) await wait(600);
+          setThrowing(false);
+          if (ev.caught) sfx('catch');
+          else patch(foe, 0, { fx: '' });
+          break;
+        case 'request':
+          setReq(ev.req);
+          break;
+        case 'end':
+          setPhase('end');
+          await wait(300);
+          running.current = false;
+          onEnd(ev.outcome);
+          return;
+        case 'turn':
+        case 'boost':
+          break;
+      }
+    }
+    running.current = false;
+    setBusy(false);
+  }
+
+  useEffect(() => {
+    const unsub = feed.subscribe(evs => {
+      queue.current.push(...evs);
+      void run();
+    });
+    feed.start?.();
+    return () => {
+      unsub();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Which of my slots is waiting for a choice.
+  const slot = req?.slots.find(s => feed.controls(s));
+  const ready = !busy && req && slot !== undefined && phase !== 'end';
+  useEffect(() => {
+    if (!ready) return;
+    setGimmick(undefined);
+    setPhase(req!.forceSwitch ? 'party' : 'command');
+    const active = view.me[slot!];
+    setMessage(req!.forceSwitch ? '다음 포켓몬을 골라 주세요.' : `${eun(active ? name(active.index) : '')} 무엇을 할까?`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, req, slot]);
+
+  function name(i: number) {
+    const m = feed.team[i];
+    return m ? m.nickname ?? koSpecies(species(m.species).baseSpecies) : '';
+  }
+  function send(action: Action) {
+    sfx('select');
+    setPhase('idle');
+    setReq(null);
+    feed.choose(slot!, action);
+  }
+
+  const act = slot !== undefined ? req?.active?.[slot] : undefined;
+  const doubles = (req?.active?.length ?? 1) > 1 || view.foe.length > 1;
+  const foesAlive = view.foe.map((v, i) => [v, i] as const).filter(([v]) => v && v.hp > 0);
+  function pickMove(i: number) {
+    const id = act!.moves[i].id;
+    const target = Dex.moves.get(id).target;
+    if (doubles && foesAlive.length > 1 && ['normal', 'any', 'adjacentFoe'].includes(target)) {
+      setPendingMove(i);
+      setPhase('target');
+      return;
+    }
+    send({ kind: 'move', slot: i, gimmick, target: foesAlive[0] ? foesAlive[0][1] + 1 : 1 });
+  }
+
+  const bg = BIOMES[feed.biome] ?? BIOMES.plains;
+  const bagItems = Object.entries(feed.bag ?? {}).filter(([k, n]) => n > 0 && itemDef(k).battle && (feed.wild || itemDef(k).kind !== 'ball'));
+  const team = req?.team ?? feed.team.map((m, i) => ({ index: i, hp: m.hp, maxhp: m.hp, fainted: m.hp <= 0, active: false, status: m.status ?? '' }));
+
+  return (
+    <div className="battle">
+      <div className="arena">
+        <div className="sky" style={{ background: `linear-gradient(${bg.sky} 0%, ${bg.sky} 48%, ${bg.ground} 48%, ${bg.ground} 100%)` }} />
+        <div className="pad foe" />
+        <div className="pad me" />
+        {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={140} /></div>}
+        {view.foe.map((v, i) => v && (
+          <div key={'f' + i} className={`mon foe s${i} ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+            <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} size={200} />
+          </div>
+        ))}
+        {view.me.map((v, i) => v && (
+          <div key={'m' + i} className={`mon me s${i} ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+            <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} size={220} />
+          </div>
+        ))}
+        {throwing && <div className="pokeball-throw" />}
+        {flash && <div className={`flash on t-${flash}`} />}
+        {!feed.wild && (
+          <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
+        )}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
+      </div>
+
+      <div className="dock">
+        <div className="box msg" onClick={() => skipRef.current?.()} role="status" aria-live="polite">
+          {message}
+          {busy && <span className="more">▼</span>}
+        </div>
+        <div className="box">
+          {phase === 'command' && (
+            <div className="cmds">
+              <button className="btn primary" onClick={() => { sfx('select'); setPhase('fight'); }}>싸운다</button>
+              <button className="btn" onClick={() => { sfx('select'); setPhase('bag'); }}>가방</button>
+              <button className="btn" onClick={() => { sfx('select'); setPhase('party'); }}>포켓몬</button>
+              <button className="btn" disabled={!feed.wild} onClick={() => send({ kind: 'flee' })}>도망친다</button>
+            </div>
+          )}
+          {phase === 'fight' && act && (
+            <div className="col" style={{ gap: 6 }}>
+              <div className="cmds">
+                {act.moves.map((m, i) => {
+                  const zName = gimmick === 'zmove' ? act.canZMove?.[i]?.move : undefined;
+                  const maxName = gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i]?.move : undefined;
+                  const mv = Dex.moves.get(zName ?? maxName ?? m.id);
+                  const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
+                  return (
+                    <button key={m.id + i} className="btn movebtn" disabled={disabled} onClick={() => pickMove(i)}>
+                      <span>{koMove(mv.id)}</span>
+                      <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} /><span className="num">PP {m.pp}/{m.maxpp}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="gimmicks">
+                {act.canMegaEvo && <button className={'gimmick' + (gimmick === 'mega' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'mega' ? undefined : 'mega')}>메가진화</button>}
+                {act.canZMove && <button className={'gimmick' + (gimmick === 'zmove' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'zmove' ? undefined : 'zmove')}>Z기술</button>}
+                {act.canDynamax && <button className={'gimmick' + (gimmick === 'dynamax' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'dynamax' ? undefined : 'dynamax')}>다이맥스</button>}
+                {act.canTerastallize && <button className={'gimmick' + (gimmick === 'terastallize' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'terastallize' ? undefined : 'terastallize')}>테라스탈 ({koType(act.canTerastallize)})</button>}
+                <button className="btn small dark" onClick={() => setPhase('command')}>뒤로</button>
+              </div>
+            </div>
+          )}
+          {phase === 'target' && (
+            <div className="col" style={{ gap: 6 }}>
+              <span style={{ fontSize: 13 }}>누구에게 쓸까?</span>
+              {foesAlive.map(([v, i]) => (
+                <button key={i} className="btn small" onClick={() => send({ kind: 'move', slot: pendingMove!, gimmick, target: i + 1 })}>{koSpecies(v!.species)}</button>
+              ))}
+              <button className="btn small dark" onClick={() => setPhase('fight')}>뒤로</button>
+            </div>
+          )}
+          {phase === 'bag' && (
+            <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+              {bagItems.length === 0 && <p className="muted">쓸 수 있는 도구가 없어요.</p>}
+              {bagItems.map(([k, n]) => (
+                <button key={k} className="btn small" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }} onClick={() => {
+                  if (itemDef(k).kind === 'ball') send({ kind: 'ball', key: k, target: foesAlive[0]?.[1] !== undefined ? view.foe[foesAlive[0][1]]!.index : undefined });
+                  else { sfx('select'); setPendingItem(k); setPhase('bagTarget'); }
+                }}>
+                  <span className="row" style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span><span className="num">×{n}</span>
+                </button>
+              ))}
+              <button className="btn small dark" onClick={() => setPhase('command')}>뒤로</button>
+            </div>
+          )}
+          {(phase === 'party' || phase === 'bagTarget') && (
+            <div className="col" style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+              {team.map(t => {
+                const m = feed.team[t.index];
+                if (!m || (feed.canUse && !feed.canUse(m))) return null;
+                const def = pendingItem ? itemDef(pendingItem) : null;
+                let disabled: boolean;
+                if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted : t.fainted;
+                else disabled = t.fainted || t.active || (!req?.forceSwitch && !!act?.trapped);
+                return (
+                  <button key={m.uid} className="btn small" disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center' }} onClick={() => {
+                    if (phase === 'bagTarget') { const it = pendingItem!; setPendingItem(null); send({ kind: 'item', key: it, target: t.index }); }
+                    else send({ kind: 'switch', to: req!.team.findIndex(x => x.index === t.index) });
+                  }}>
+                    <Sprite species={m.species} size={32} shiny={m.shiny} />
+                    <span className="grow" style={{ textAlign: 'left' }}>{koSpecies(m.species)} Lv.{m.level}{t.active ? ' (전투 중)' : ''}</span>
+                    <StatusTag status={t.fainted ? 'fnt' : t.status || null} />
+                    <span className="num" style={{ fontSize: 11 }}>{t.hp}/{t.maxhp}</span>
+                  </button>
+                );
+              })}
+              {!req?.forceSwitch && <button className="btn small dark" onClick={() => { setPendingItem(null); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }}>뒤로</button>}
+            </div>
+          )}
+          {(phase === 'idle' || phase === 'end') && <p className="muted" style={{ fontSize: 12 }}>{phase === 'end' ? '배틀 종료' : busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InfoBox({ side, slot, v, mon, showNumbers }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean }) {
+  if (!mon) return null;
+  return (
+    <div className={`infobox ${side} s${slot}`}>
+      <div className="spread" style={{ flexWrap: 'nowrap' }}>
+        <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}</span>
+        <span className="lv">Lv.{mon.level}</span>
+      </div>
+      <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+        <span style={{ fontSize: 10, fontWeight: 700, color: '#d18c1d' }}>HP</span>
+        <div className="grow"><HpBar hp={v.hp} max={v.maxhp} /></div>
+        <StatusTag status={v.hp <= 0 ? 'fnt' : v.status} />
+      </div>
+      {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{Math.max(0, v.hp)}/{v.maxhp}</div>}
+      {v.tera && <div style={{ fontSize: 10 }}>테라스탈: {koType(v.tera)}</div>}
+    </div>
+  );
+}

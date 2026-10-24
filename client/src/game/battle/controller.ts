@@ -1,0 +1,332 @@
+import { BattleSession, type SlotChoice, type SideId } from './engine';
+import { chooseAI } from './ai';
+import { parseLog, type BEvent } from './text';
+import type { Mon, Gimmick } from '../types';
+import { Rng } from '../rng';
+import { koSpecies, species } from '../dex';
+import { itemDef, itemName } from '../items';
+import { eun, eul, iga, gwa } from './josa';
+
+/** Extra events for things that happen outside the simulator. */
+export type FeedEvent =
+  | BEvent
+  | { t: 'ball'; shakes: number; caught: boolean }
+  | { t: 'trainer'; side: SideId; show: boolean }
+  | { t: 'request'; req: SideRequest | null }
+  | { t: 'end'; outcome: ControllerOutcome };
+
+export interface SideRequest {
+  forceSwitch?: boolean[];
+  active?: {
+    moves: { id: string; pp: number; maxpp: number; disabled?: boolean; target?: string }[];
+    canMegaEvo?: boolean;
+    canZMove?: ({ move: string } | null)[];
+    canDynamax?: boolean;
+    maxMoves?: { maxMoves: { move: string }[] };
+    canTerastallize?: string;
+    trapped?: boolean;
+  }[];
+  slots: number[]; // active slots that still need a choice
+  team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string }[];
+}
+
+export type Action = SlotChoice | { kind: 'item'; key: string; target: number } | { kind: 'ball'; key: string; target?: number } | { kind: 'flee' };
+
+export interface TrainerInfo {
+  name: string;
+  title: string;
+  sprite: string;
+}
+
+export interface ControllerConfig {
+  p1: Mon[];
+  p2: Mon[];
+  kind: 'wild' | 'trainer' | 'pvp';
+  doubles?: boolean;
+  gimmicks: Record<Gimmick, boolean>;
+  enemyGimmicks?: boolean;
+  ai: { p1?: number; p2?: number }; // AI skill per side; absent = human
+  trainers?: { p1?: TrainerInfo; p2?: TrainerInfo }; // shown as the opponent of the other side
+  seed?: number;
+}
+
+export interface ControllerOutcome {
+  winner: SideId | null;
+  fled: boolean;
+  caught?: { index: number; side: SideId };
+  defeated: { side: SideId; index: number }[];
+  participants: { side: SideId; index: number }[];
+}
+
+type Listener = (side: SideId, ev: FeedEvent[]) => void;
+
+/** Runs one battle: the simulator, AI sides, items and balls, and produces per-side event feeds. */
+export class BattleController {
+  s: BattleSession;
+  cfg: ControllerConfig;
+  rng: Rng;
+  private listeners = new Set<Listener>();
+  private pending: Record<SideId, Map<number, Action>> = { p1: new Map(), p2: new Map() };
+  private participants = new Set<string>();
+  private caught?: { index: number; side: SideId };
+  private fled = false;
+  done = false;
+  outcome?: ControllerOutcome;
+  bag: Record<SideId, Record<string, number> | undefined> = { p1: undefined, p2: undefined };
+
+  constructor(cfg: ControllerConfig) {
+    this.cfg = cfg;
+    this.rng = new Rng(cfg.seed);
+    this.s = new BattleSession({
+      player: cfg.p1,
+      enemy: cfg.p2,
+      gimmicks: cfg.gimmicks,
+      enemyGimmicks: cfg.enemyGimmicks,
+      seed: this.rng.int(1, 2 ** 30),
+      kind: cfg.kind,
+      doubles: cfg.doubles,
+    });
+  }
+
+  on(l: Listener) {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+  private emit(side: SideId, ev: FeedEvent[]) {
+    for (const l of this.listeners) l(side, ev);
+  }
+  private emitBoth(fn: (side: SideId) => FeedEvent[]) {
+    for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, fn(side));
+  }
+
+  team(side: SideId) {
+    return side === 'p1' ? this.cfg.p1 : this.cfg.p2;
+  }
+  name(perspective: SideId, side: string, i: number) {
+    const m = this.team(side as SideId)[i];
+    if (!m) return '???';
+    const nm = m.nickname ?? koSpecies(species(m.species).baseSpecies);
+    if (side === perspective) return nm;
+    return (this.cfg.kind === 'wild' ? '야생 ' : '상대 ') + nm;
+  }
+
+  start() {
+    this.emitBoth(side => {
+      const evs: FeedEvent[] = [];
+      const foe = side === 'p1' ? 'p2' : 'p1';
+      const t = this.cfg.trainers?.[foe];
+      if (t) {
+        evs.push({ t: 'trainer', side: foe, show: true });
+        evs.push({ t: 'msg', text: `${t.title} ${iga(t.name)} 승부를 걸어왔다!` });
+      }
+      return evs;
+    });
+    this.flush();
+  }
+
+  /** Parse new simulator log lines, send them to each human side, then ask for the next choices. */
+  private flush(): null | void {
+    const lines = this.s.takeLog();
+    for (const l of lines) {
+      const m = /^\|(?:switch|drag)\|(p[12])[a-c]: m(\d+)/.exec(l);
+      if (m) this.participants.add(m[1] + ':' + m[2]);
+    }
+    this.emitBoth(side => {
+      const evs: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
+      const foe = side === 'p1' ? 'p2' : 'p1';
+      const t = this.cfg.trainers?.[foe];
+      // Rewrite the opponent's send-out message for trainers.
+      return evs.flatMap(ev => {
+        if (ev.t === 'switch' && ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
+        if (ev.t === 'switch' && ev.side === foe && this.cfg.kind === 'wild') return [ev, { t: 'msg', text: `앗! ${iga(this.name(side, foe, ev.index))} 나타났다!` } as FeedEvent];
+        if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
+        return [ev];
+      });
+    });
+    if (this.s.ended) return this.finish();
+    // AI sides choose immediately.
+    for (const side of ['p1', 'p2'] as const) {
+      const skill = this.cfg.ai[side];
+      if (skill && this.needs(side)) {
+        const before = this.s.battle.log.length;
+        this.s.submit(side, chooseAI(this.s, side, this.rng, skill));
+        if (this.s.ended || this.s.battle.log.length > before) return this.flush();
+      }
+    }
+    for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
+  }
+
+  needs(side: SideId) {
+    const r = this.s.request(side);
+    return !!r && !r.wait && !this.s.side(side).isChoiceDone();
+  }
+
+  requestFor(side: SideId): SideRequest | null {
+    if (this.done || !this.needs(side)) return null;
+    const r = this.s.request(side) as unknown as SideRequest;
+    const simSide = this.s.side(side);
+    const slots = (r.forceSwitch ? r.forceSwitch.map((f, i) => (f ? i : -1)) : (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i));
+    return {
+      forceSwitch: r.forceSwitch,
+      active: r.active,
+      slots,
+      team: simSide.pokemon.map(p => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string })),
+    };
+  }
+
+  /** A human chooses for one active slot. Resolves the turn once every slot on every side has chosen. */
+  choose(side: SideId, slot: number, action: Action): string | null {
+    if (this.done) return null;
+    if (action.kind === 'flee') {
+      if (this.cfg.kind !== 'wild') return '도망칠 수 없다!';
+      this.fled = true;
+      this.emitBoth(() => [{ t: 'msg', text: '무사히 도망쳤다!' }]);
+      return this.finish();
+    }
+    this.pending[side].set(slot, action);
+    const req = this.requestFor(side);
+    if (req && req.slots.length) {
+      this.emit(side, [{ t: 'request', req }]);
+      return null;
+    }
+    return this.commit(side);
+  }
+
+  private commit(side: SideId): string | null {
+    const acts = this.pending[side];
+    this.pending[side] = new Map();
+    const r = this.s.request(side) as unknown as SideRequest;
+    const count = r.forceSwitch ? r.forceSwitch.length : r.active?.length ?? 1;
+    const choices: SlotChoice[] = [];
+    const extra: FeedEvent[] = [];
+    for (let i = 0; i < count; i++) {
+      const a = acts.get(i);
+      if (!a) {
+        choices.push({ kind: 'pass' });
+        continue;
+      }
+      if (a.kind === 'item') {
+        extra.push(...this.applyItem(side, a.key, a.target));
+        choices.push({ kind: 'pass' });
+      } else if (a.kind === 'ball') {
+        const res = this.throwBall(side, a.key, a.target);
+        extra.push(...res.events);
+        if (res.caught) {
+          this.emit(side, extra);
+          return this.finish();
+        }
+        choices.push({ kind: 'pass' });
+      } else if (a.kind === 'flee') {
+        choices.push({ kind: 'pass' });
+      } else choices.push(a);
+    }
+    if (extra.length) this.emit(side, extra);
+    const before = this.s.battle.log.length;
+    const err = this.s.submit(side, choices);
+    if (err) {
+      this.emit(side, [{ t: 'msg', text: translateError(err) }, { t: 'request', req: this.requestFor(side) }]);
+      return err;
+    }
+    const resolved = this.s.battle.log.length > before || this.s.ended;
+    if (!resolved) {
+      // Waiting for the other human.
+      this.emit(side, [{ t: 'msg', text: '상대의 선택을 기다리는 중...' }]);
+      return null;
+    }
+    this.flush();
+    return null;
+  }
+
+  private useBag(side: SideId, key: string): boolean {
+    const bag = this.bag[side];
+    if (!bag) return true;
+    if (!bag[key]) return false;
+    bag[key]--;
+    if (bag[key] <= 0) delete bag[key];
+    return true;
+  }
+
+  private applyItem(side: SideId, key: string, target: number): FeedEvent[] {
+    const d = itemDef(key);
+    if (!this.useBag(side, key)) return [];
+    const nm = this.name(side, side, target);
+    const sp = this.s.side(side).pokemon.find(p => this.s.monIndex(p) === target);
+    const out: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 사용했다!` }];
+    if (d.kind === 'heal') {
+      this.s.heal(side, target, d.heal! >= 9999 ? 99999 : d.heal!);
+      if (d.cure) this.s.cureStatus(side, target);
+      out.push({ t: 'msg', text: `${nm}의 체력이 회복되었다!` });
+    } else if (d.kind === 'status') {
+      this.s.cureStatus(side, target);
+      out.push({ t: 'msg', text: `${nm}의 상태이상이 나았다!` });
+    } else if (d.kind === 'revive') {
+      this.s.revive(side, target, d.revive!);
+      out.push({ t: 'msg', text: `${eun(nm)} 기운을 되찾았다!` });
+    } else if (d.kind === 'pp') {
+      this.s.restorePP(side, target, d.pp!);
+      out.push({ t: 'msg', text: `${nm}의 PP가 회복되었다!` });
+    }
+    if (sp) {
+      const slot = this.s.side(side).active.indexOf(sp);
+      if (slot >= 0) out.push({ t: 'hp', side, slot, index: target, hp: sp.hp, maxhp: sp.maxhp }, { t: 'status', side, index: target, status: (sp.status as string) || null });
+    }
+    return out;
+  }
+
+  private throwBall(side: SideId, key: string, target?: number): { caught: boolean; events: FeedEvent[] } {
+    const d = itemDef(key);
+    if (this.cfg.kind !== 'wild') return { caught: false, events: [{ t: 'msg', text: '남의 포켓몬은 잡을 수 없어!' }] };
+    if (!this.useBag(side, key)) return { caught: false, events: [] };
+    const foe = side === 'p1' ? 'p2' : 'p1';
+    const actives = this.s.side(foe).active.filter(p => p && !p.fainted);
+    const tgt = actives.find(p => this.s.monIndex(p) === target) ?? actives[0];
+    if (!tgt) return { caught: false, events: [] };
+    const idx = this.s.monIndex(tgt);
+    const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball!);
+    const ok = this.rng.next() < chance;
+    const shakes = ok ? 3 : Math.min(2, Math.floor(this.rng.next() * 3 * Math.min(1, chance * 3)));
+    const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok }];
+    if (ok) {
+      this.caught = { index: idx, side: foe };
+      events.push({ t: 'msg', text: `신난다! ${eul(this.name(foe, foe, idx))} 잡았다!` });
+    } else events.push({ t: 'msg', text: ['앗! 볼에서 나와 버렸다!', '아쉽다! 조금만 더 하면 됐는데!', '아깝다! 거의 잡았는데!'][shakes] });
+    return { caught: ok, events };
+  }
+
+  private finish(): null {
+    if (this.done) return null;
+    this.done = true;
+    const winner = this.caught ? 'p1' : this.fled ? null : this.s.winner === 'tie' ? null : this.s.winner;
+    const defeated: ControllerOutcome['defeated'] = [];
+    for (const side of ['p1', 'p2'] as const) for (const p of this.s.side(side).pokemon) if (p.fainted) defeated.push({ side, index: this.s.monIndex(p) });
+    this.s.sync('p1', this.cfg.p1);
+    this.s.sync('p2', this.cfg.p2);
+    this.outcome = {
+      winner,
+      fled: this.fled,
+      caught: this.caught,
+      defeated,
+      participants: [...this.participants].map(k => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3) })),
+    };
+    this.emitBoth(side => {
+      const evs: FeedEvent[] = [];
+      const foe = side === 'p1' ? 'p2' : 'p1';
+      const t = this.cfg.trainers?.[foe];
+      if (!this.fled && !this.caught) {
+        if (winner === side && t) evs.push({ t: 'trainer', side: foe, show: true }, { t: 'msg', text: `${t.title} ${gwa(t.name)}의 승부에서 이겼다!` });
+        else if (winner === side && this.cfg.kind === 'pvp') evs.push({ t: 'msg', text: '승부에서 이겼다!' });
+        else if (winner !== side) evs.push({ t: 'msg', text: this.cfg.kind === 'pvp' ? '승부에서 졌다...' : '눈앞이 캄캄해졌다...' });
+      }
+      evs.push({ t: 'end', outcome: this.outcome! });
+      return evs;
+    });
+    return null;
+  }
+}
+
+export function translateError(err: string): string {
+  if (err.includes('trapped') || err.toLowerCase().includes("can't switch")) return '지금은 교체할 수 없어!';
+  if (err.includes('disabled')) return '그 기술은 지금 쓸 수 없어!';
+  if (err.includes('PP')) return 'PP가 부족해!';
+  return '그 행동은 지금 할 수 없어!';
+}

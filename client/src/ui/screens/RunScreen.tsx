@@ -11,7 +11,8 @@ import { eventDef, type EventResult } from '../../game/events';
 import { checkAchievements, TITLES } from '../../game/meta';
 import type { GrowthEvent } from '../../game/mon';
 import { MapView, MapLegend } from './MapView';
-import { Battle } from './Battle';
+import { BattleView, localFeed } from './BattleView';
+import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
 import { PartyPanel } from '../components/Party';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
@@ -153,7 +154,7 @@ export function RunScreen() {
       </div>
     );
   } else if (view.k === 'battle') {
-    body = <Battle key={view.battle.trainer?.name ?? view.battle.wild?.uid} run={run} content={view.battle} biome={biome} onEnd={o => onBattleEnd(view.battle, o)} />;
+    body = <SoloBattle key={(view.battle.trainer?.name ?? '') + (view.battle.wild?.uid ?? '') + run.stats.battles} run={run} battle={view.battle} biome={biome} onEnd={o => onBattleEnd(view.battle, o)} />;
   } else if (view.k === 'after') {
     body = <AfterView v={view} run={run} commit={commit} onNext={() => afterNext(view)} />;
   } else if (view.k === 'growth') {
@@ -189,6 +190,34 @@ export function RunScreen() {
       {modal === 'settings' && <Modal title="설정" onClose={() => setModal(null)}><SettingsPanel /></Modal>}
     </div>
   );
+}
+
+function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleContent; biome: string; onEnd: (o: BattleOutcome) => void }) {
+  const [feed] = useState(() => {
+    const enemy = battle.wild ? [battle.wild] : battle.trainer!.team;
+    const ctl = new BattleController({
+      p1: run.party,
+      p2: enemy,
+      kind: battle.wild ? 'wild' : 'trainer',
+      doubles: battle.doubles,
+      gimmicks: run.options.gimmicks,
+      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
+      ai: { p2: battle.trainer?.skill ?? 1 },
+      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
+    });
+    return localFeed(ctl, 'p1', biome, run.bag);
+  });
+  return <BattleView feed={feed} onEnd={o => onEnd(toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team))} />;
+}
+
+export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): BattleOutcome {
+  return {
+    won: o.winner === 'p1' || !!o.caught,
+    fled: o.fled,
+    caught: o.caught ? enemy[o.caught.index] : undefined,
+    defeated: o.defeated.filter(d => d.side === 'p2').map(d => ({ species: enemy[d.index].species, level: enemy[d.index].level })),
+    participants: o.participants.filter(p => p.side === 'p1').map(p => party[p.index]?.uid).filter(Boolean),
+  };
 }
 
 function initialView(run?: Run): View {
