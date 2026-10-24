@@ -220,7 +220,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         out.push({ t: 'boost', side: id.side, index: id.index, stat: parts[2], amount: cmd === '-boost' ? amt : -amt });
         const stat = STAT_KO[parts[2]] ?? parts[2];
         const deg = amt >= 3 ? '매우 크게 ' : amt === 2 ? '크게 ' : '';
-        if (amt === 0) msg(`${nm}의 ${stat}은(는) 더 이상 ${cmd === '-boost' ? '오르지' : '떨어지지'} 않는다!`);
+        if (amt === 0) msg(`${nm}의 ${eun(stat)} 더 이상 ${cmd === '-boost' ? '오르지' : '떨어지지'} 않는다!`);
         else msg(`${nm}의 ${iga(stat)} ${deg}${cmd === '-boost' ? '올라갔다' : '떨어졌다'}!`);
         break;
       }

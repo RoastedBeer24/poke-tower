@@ -12,6 +12,7 @@
   "dependencies": {
     "@pkmn/dex": "^0.10.11",
     "@pkmn/sim": "^0.10.11",
+    "galmuri": "^2.39.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

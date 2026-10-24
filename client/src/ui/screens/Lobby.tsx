@@ -1,0 +1,69 @@
+import { useApp, go, setState } from '../store';
+import { TrainerSprite, Sprite } from '../components/Sprite';
+import { TITLES } from '../../game/meta';
+import { updateSlot } from '../save';
+import { sfx } from '../audio';
+
+export function Lobby() {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  if (!slot) return null;
+  const run = slot.run?.status === 'active' ? slot.run : undefined;
+  const meta = slot.meta;
+
+  return (
+    <div className="col" style={{ gap: 14 }}>
+      <div className="topbar">
+        <TrainerSprite sprite={slot.character.avatar} size={56} />
+        <div className="col grow" style={{ gap: 0 }}>
+          <h2>{slot.character.name}</h2>
+          <span className="muted" style={{ fontSize: 12 }}>{meta.title ? `「${TITLES[meta.title]}」` : '칭호 없음'}</span>
+        </div>
+        <span className="chip">BP {meta.bp}</span>
+        <span className="chip">도감 {meta.caught.length}</span>
+        <span className="chip">정복 {meta.clears}</span>
+        <button className="btn small dark" onClick={() => { setState({ slot: null }); go('slots'); }}>기록 변경</button>
+      </div>
+
+      <div className="box col" style={{ gap: 12 }}>
+        <div className="spread">
+          <div className="col" style={{ gap: 2 }}>
+            <h2>기본 등반</h2>
+            <p className="muted">10스테이지, 200층의 탑을 혼자 오른다.</p>
+          </div>
+          {run && (
+            <div className="row">
+              {run.party.slice(0, 6).map(m => <Sprite key={m.uid} species={m.species} size={40} shiny={m.shiny} />)}
+            </div>
+          )}
+        </div>
+        <div className="row">
+          {run ? (
+            <>
+              <button className="btn primary" onClick={() => { sfx('confirm'); go('map'); }}>이어서 오르기 (스테이지 {run.stage})</button>
+              <button className="btn small dark" onClick={() => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); }}>이번 등반 포기</button>
+            </>
+          ) : (
+            <button className="btn primary" onClick={() => { sfx('confirm'); go('setup'); }}>등반 시작</button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+        <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
+        <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
+        <LobbyCard title="알기술 해금" desc="BP로 알기술을 영구 해금한다." onClick={() => go('eggshop')} />
+        <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />
+        <LobbyCard title="설정" desc="소리, 화면, 텍스트 속도" onClick={() => go('settings')} />
+      </div>
+    </div>
+  );
+}
+
+function LobbyCard({ title, desc, onClick }: { title: string; desc: string; onClick: () => void }) {
+  return (
+    <button className="card" onClick={() => { sfx('select'); onClick(); }} style={{ padding: 14 }}>
+      <h3>{title}</h3>
+      <span className="muted" style={{ fontSize: 12 }}>{desc}</span>
+    </button>
+  );
+}

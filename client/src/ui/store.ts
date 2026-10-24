@@ -1,0 +1,82 @@
+import { useSyncExternalStore } from 'react';
+import type { SaveSlot, Settings } from '../game/types';
+
+export type Screen =
+  | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
+  | 'dex' | 'eggshop' | 'achievements' | 'settings' | 'multi';
+
+export interface Account {
+  username: string;
+  offline: boolean;
+}
+
+export interface AppState {
+  screen: Screen;
+  account: Account | null;
+  slots: (SaveSlot | null)[];
+  slot: number | null; // active save slot index
+  settings: Settings;
+  toast: string | null;
+  modal: string | null; // 'party' | 'bag' | 'settings'
+}
+
+export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true };
+
+function loadSettings(): Settings {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem('pt:settings') ?? '{}') };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+let state: AppState = {
+  screen: 'title',
+  account: null,
+  slots: [null, null, null],
+  slot: null,
+  settings: loadSettings(),
+  toast: null,
+  modal: null,
+};
+const listeners = new Set<() => void>();
+
+export function getState() {
+  return state;
+}
+export function setState(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
+  const p = typeof patch === 'function' ? patch(state) : patch;
+  state = { ...state, ...p };
+  if (p.settings) {
+    try {
+      localStorage.setItem('pt:settings', JSON.stringify(state.settings));
+    } catch {
+      /* ignore */
+    }
+  }
+  listeners.forEach(l => l());
+}
+export function useApp<T>(sel: (s: AppState) => T): T {
+  return useSyncExternalStore(
+    cb => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => sel(state),
+  );
+}
+export const go = (screen: Screen) => setState({ screen, modal: null });
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+export function toast(msg: string) {
+  setState({ toast: msg });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => setState({ toast: null }), 2600);
+}
+
+/** The active slot. Mutations go through `updateSlot` so React re-renders and the save persists. */
+export function currentSlot(): SaveSlot {
+  const s = state.slot !== null ? state.slots[state.slot] : null;
+  if (!s) throw new Error('no active slot');
+  return s;
+}

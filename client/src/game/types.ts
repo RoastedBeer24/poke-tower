@@ -80,6 +80,7 @@ export interface Run {
   status: 'active' | 'won' | 'lost';
   stats: RunStats;
   pending?: PendingNode; // node entered but not resolved (resume after reload)
+  rewarded?: boolean; // meta rewards granted after the run ended
 }
 
 export interface PendingNode {

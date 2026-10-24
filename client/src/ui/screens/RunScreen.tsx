@@ -1,0 +1,438 @@
+import { useEffect, useRef, useState } from 'react';
+import { useApp, go, toast } from '../store';
+import { updateSlot } from '../save';
+import type { Mon, Run } from '../../game/types';
+import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, BOX_MAX, withRng } from '../../game/run';
+import { REGIONS } from '../../game/regions';
+import { BIOMES } from '../../game/biomes';
+import { koSpecies } from '../../game/dex';
+import { itemName, itemDesc, shopPrice, sellPrice, itemDef } from '../../game/items';
+import { eventDef, type EventResult } from '../../game/events';
+import { checkAchievements, TITLES } from '../../game/meta';
+import type { GrowthEvent } from '../../game/mon';
+import { MapView, MapLegend } from './MapView';
+import { Battle } from './Battle';
+import { PartyPanel } from '../components/Party';
+import { BagPanel } from '../components/Bag';
+import { GrowthQueue } from '../components/Growth';
+import { Sprite } from '../components/Sprite';
+import { Modal, ItemIcon, won, HpBar } from '../components/bits';
+import { SettingsPanel } from './Settings';
+import { maxHp } from '../../game/mon';
+import { eul, eun, iga } from '../../game/battle/josa';
+import { sfx } from '../audio';
+
+type View =
+  | { k: 'map' }
+  | { k: 'node'; content: NodeContent }
+  | { k: 'battle'; battle: BattleContent; nodeType: string }
+  | { k: 'after'; battle: BattleContent; res: AfterBattle; outcome: BattleOutcome; step: 'growth' | 'catch' | 'rewards' }
+  | { k: 'growth'; events: GrowthEvent[]; then: View }
+  | { k: 'stageclear'; name: string }
+  | { k: 'eventResult'; result: EventResult };
+
+export function RunScreen() {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const [view, setView] = useState<View>(() => initialView(slot?.run));
+  const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
+  const run = slot?.run;
+  if (!slot || !run) return null;
+  if (run.status !== 'active') {
+    setTimeout(() => go('end'), 0);
+    return null;
+  }
+  const commit = () => updateSlot(() => undefined);
+  const region = REGIONS[run.region];
+  const floor = run.pos ? run.map.nodes[run.pos].row + 1 : 0;
+  const biome = run.pos ? run.map.nodes[run.pos].biome : 'plains';
+
+  function pick(id: string) {
+    const content = enterNode(run!, id);
+    commit();
+    openContent(content, run!.map.nodes[id].type);
+  }
+  function openContent(content: NodeContent, nodeType: string) {
+    if (content.type === 'battle') {
+      seeEnemies(content.battle);
+      setView({ k: 'battle', battle: content.battle, nodeType });
+    } else setView({ k: 'node', content });
+  }
+  function seeEnemies(b: BattleContent) {
+    updateSlot(s => {
+      for (const m of b.wild ? [b.wild] : b.trainer!.team) registerDex(s.meta, m.species, false);
+    });
+  }
+  function finishNode() {
+    resolveNode(run!);
+    commit();
+    setView({ k: 'map' });
+  }
+
+  function onBattleEnd(battle: BattleContent, outcome: BattleOutcome) {
+    const res = afterBattle(run!, battle, outcome);
+    if (outcome.caught) {
+      updateSlot(s => {
+        const unlocked = registerDex(s.meta, outcome.caught!.species, true);
+        if (unlocked.length) toast(`${iga(koSpecies(unlocked[0]))} 스타팅으로 해금되었다!`);
+        const bp = claimDexRewards(s.meta);
+        if (bp) toast(`도감 달성 보상으로 BP ${bp}를 받았다!`);
+      });
+    }
+    commit();
+    if (res.gameOver) {
+      updateSlot(s => { checkAchievements(s.meta, run); });
+      go('end');
+      return;
+    }
+    setView({ k: 'after', battle, res, outcome, step: 'growth' });
+  }
+
+  function afterNext(v: Extract<View, { k: 'after' }>) {
+    if (v.step === 'growth') return setView({ ...v, step: v.outcome.caught ? 'catch' : 'rewards' });
+    if (v.step === 'catch') return setView({ ...v, step: 'rewards' });
+    // Done with rewards: next E4 member, stage clear, or back to map.
+    if (v.battle.queue?.length) {
+      const nextBattle = { ...v.battle, trainer: v.battle.queue[0], queue: v.battle.queue.slice(1) };
+      seeEnemies(nextBattle);
+      setView({ k: 'battle', battle: nextBattle, nodeType: 'boss' });
+      return;
+    }
+    if (v.res.stageClear || (v.battle.kind === 'boss' && v.outcome.won)) {
+      const name = v.battle.trainer?.name ?? '';
+      const stage = run!.stage;
+      resolveNode(run!);
+      const more = nextStage(run!);
+      updateSlot(s => {
+        s.meta.bestStage = Math.max(s.meta.bestStage, run!.stage);
+        const got = checkAchievements(s.meta, run);
+        if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
+      });
+      if (!more) {
+        go('end');
+        return;
+      }
+      setView({ k: 'stageclear', name: stage === 9 ? '사천왕' : name });
+      return;
+    }
+    finishNode();
+  }
+
+  const header = (
+    <div className="topbar">
+      <span className="chip">{region.name} 지방</span>
+      <span className="chip">스테이지 {run.stage}/10</span>
+      <span className="chip">{floor ? `${floor}층` : '입구'} · {BIOMES[biome]?.name}</span>
+      <span className="chip">{won(run.money)}</span>
+      <div className="row grow" style={{ justifyContent: 'flex-end' }}>
+        {run.party.map(m => (
+          <div key={m.uid} style={{ width: 40 }} title={`${koSpecies(m.species)} Lv.${m.level}`}>
+            <Sprite species={m.species} size={40} shiny={m.shiny} style={{ opacity: m.hp > 0 ? 1 : 0.35 }} />
+            <HpBar hp={m.hp} max={maxHp(m)} />
+          </div>
+        ))}
+      </div>
+      <div className="row">
+        <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('party')}>포켓몬</button>
+        <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('bag')}>가방</button>
+        <button className="btn small dark" onClick={() => setModal('settings')}>설정</button>
+        <button className="btn small dark" disabled={view.k === 'battle'} onClick={() => go('lobby')}>로비</button>
+      </div>
+    </div>
+  );
+
+  let body: React.ReactNode = null;
+  if (view.k === 'map') {
+    const bossName = run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
+    body = (
+      <div className="col">
+        <div className="spread">
+          <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
+          <MapLegend />
+        </div>
+        <MapView run={run} onPick={pick} />
+      </div>
+    );
+  } else if (view.k === 'battle') {
+    body = <Battle key={view.battle.trainer?.name ?? view.battle.wild?.uid} run={run} content={view.battle} biome={biome} onEnd={o => onBattleEnd(view.battle, o)} />;
+  } else if (view.k === 'after') {
+    body = <AfterView v={view} run={run} commit={commit} onNext={() => afterNext(view)} />;
+  } else if (view.k === 'growth') {
+    body = <GrowthQueue events={view.events} mons={[...run.party, ...run.box]} onDone={() => { commit(); setView(view.then); }} />;
+  } else if (view.k === 'stageclear') {
+    body = (
+      <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, paddingBlock: 30 }}>
+        <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
+        <p>{eul(view.name)} 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
+        <p className="muted">다음은 스테이지 {run.stage}.</p>
+        <button className="btn primary" onClick={() => { sfx('confirm'); setView({ k: 'map' }); }}>계속 오르기</button>
+      </div>
+    );
+  } else if (view.k === 'node') {
+    body = <NodeView content={view.content} run={run} commit={commit} onDone={finishNode} onBattle={b => { seeEnemies(b); setView({ k: 'battle', battle: b, nodeType: 'event' }); }} onGrowth={(events, then) => setView({ k: 'growth', events, then: then ?? view })} onResult={r => setView({ k: 'eventResult', result: r })} />;
+  } else if (view.k === 'eventResult') {
+    const growth = view.result.growth;
+    body = <EventResultView result={view.result} run={run} commit={commit} onDone={() => {
+      if (growth?.length) {
+        resolveNode(run);
+        commit();
+        setView({ k: 'growth', events: growth, then: { k: 'map' } });
+      } else finishNode();
+    }} />;
+  }
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      {header}
+      {body}
+      {modal === 'party' && <Modal title="포켓몬" onClose={() => setModal(null)}><PartyPanel run={run} onChange={commit} allowRelearn={view.k === 'node' && view.content.type === 'center'} /></Modal>}
+      {modal === 'bag' && <Modal title="가방" onClose={() => setModal(null)}><BagPanel run={run} onChange={commit} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
+      {modal === 'settings' && <Modal title="설정" onClose={() => setModal(null)}><SettingsPanel /></Modal>}
+    </div>
+  );
+}
+
+function initialView(run?: Run): View {
+  if (!run?.pending?.data) return { k: 'map' };
+  const content = run.pending.data as NodeContent;
+  if (content.type === 'battle') return { k: 'battle', battle: content.battle, nodeType: run.pending.kind };
+  return { k: 'node', content };
+}
+
+// ---------------- after battle ----------------
+function AfterView({ v, run, commit, onNext }: { v: Extract<View, { k: 'after' }>; run: Run; commit: () => void; onNext: () => void }) {
+  const skip = v.step === 'growth' && !v.res.growth.length;
+  useEffect(() => {
+    if (skip) onNext();
+  });
+  if (v.step === 'growth') {
+    if (skip) return null;
+    return <GrowthQueue events={v.res.growth} mons={run.party} onDone={() => { commit(); onNext(); }} />;
+  }
+  if (v.step === 'catch') return <CatchPlace mon={v.outcome.caught!} run={run} commit={commit} onDone={onNext} />;
+  return <Rewards items={v.res.rewards} money={v.res.money} run={run} commit={commit} onDone={onNext} />;
+}
+
+function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: () => void; onDone: () => void }) {
+  const [placed, setPlaced] = useState<string | null>(null);
+  const where = run.party.length < PARTY_MAX ? 'party' : run.box.length < BOX_MAX ? 'box' : 'full';
+  const done = useRef(false);
+  useEffect(() => {
+    if (where === 'full' || done.current) return;
+    done.current = true;
+    addCaught(run, mon);
+    commit();
+    setPlaced(where === 'party' ? `${eun(koSpecies(mon.species))} 파티에 들어왔다!` : `${eun(koSpecies(mon.species))} 박스로 보내졌다!`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (placed) {
+    return (
+      <div className="box col" style={{ gap: 10 }}>
+        <div className="row"><Sprite species={mon.species} size={80} shiny={mon.shiny} /><p>{placed}</p></div>
+        <button className="btn primary" onClick={onDone}>확인</button>
+      </div>
+    );
+  }
+  if (where !== 'full' || done.current) return null;
+  return (
+    <div className="box col" style={{ gap: 10 }}>
+      <div className="row"><Sprite species={mon.species} size={80} shiny={mon.shiny} /><p>파티와 박스가 가득 찼다. {koSpecies(mon.species)} Lv.{mon.level}을(를) 누구와 바꿀까?</p></div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+        {[...run.party.map((m, i) => ({ m, where: 'party' as const, i })), ...run.box.map((m, i) => ({ m, where: 'box' as const, i }))].map(({ m, where, i }) => (
+          <button key={m.uid} className="card" onClick={() => {
+            if (m.item) run.bag[m.item] = (run.bag[m.item] ?? 0) + 1;
+            if (where === 'party') run.party[i] = mon; else run.box[i] = mon;
+            commit();
+            setPlaced(`${eun(koSpecies(m.species))} 떠나고 ${iga(koSpecies(mon.species))} 동료가 되었다!`);
+          }}>
+            <Sprite species={m.species} size={56} shiny={m.shiny} />
+            <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(m.species)} Lv.{m.level}{where === 'box' ? ' (박스)' : ''}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn dark" onClick={() => setPlaced(`${eul(koSpecies(mon.species))} 놓아주었다.`)}>새 포켓몬을 놓아준다</button>
+    </div>
+  );
+}
+
+function Rewards({ items, money, run, commit, onDone }: { items: string[]; money: number; run: Run; commit: () => void; onDone: () => void }) {
+  const empty = !items.length && !money;
+  useEffect(() => {
+    if (empty) onDone();
+  });
+  if (empty) return null;
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      {money > 0 && <p>상금으로 {won(money)}을 받았다!</p>}
+      {items.length > 0 && (
+        <>
+          <h3>보상을 하나 고르세요</h3>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
+            {items.map(k => (
+              <button key={k} className="card" onClick={() => { run.bag[k] = (run.bag[k] ?? 0) + 1; commit(); sfx('confirm'); toast(`${eul(itemName(k))} 얻었다!`); onDone(); }}>
+                <div className="row"><ItemIcon id={k} size={32} /><b style={{ fontSize: 13 }}>{itemName(k)}</b></div>
+                <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <button className="btn dark" onClick={onDone}>{items.length ? '받지 않는다' : '계속'}</button>
+    </div>
+  );
+}
+
+// ---------------- non-battle nodes ----------------
+function NodeView({ content, run, commit, onDone, onBattle, onGrowth, onResult }: { content: NodeContent; run: Run; commit: () => void; onDone: () => void; onBattle: (b: BattleContent) => void; onGrowth: (g: GrowthEvent[], then?: View) => void; onResult: (r: EventResult) => void }) {
+  if (content.type === 'center') return <Center run={run} commit={commit} onDone={onDone} />;
+  if (content.type === 'shop') return <Shop stock={content.stock} run={run} commit={commit} onDone={onDone} />;
+  if (content.type === 'trade') return <Trade run={run} commit={commit} onDone={onDone} />;
+  if (content.type === 'event') return <EventView id={content.event} run={run} commit={commit} onBattle={onBattle} onResult={onResult} />;
+  void onGrowth;
+  return null;
+}
+
+function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone: () => void }) {
+  const [healed, setHealed] = useState(false);
+  const [party, setParty] = useState(false);
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <h2>포켓몬센터</h2>
+      <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
+      <div className="row">
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); sfx('heal'); setHealed(true); }}>회복한다</button>}
+        <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
+        <button className="btn dark" onClick={onDone}>떠난다</button>
+      </div>
+      {party && <PartyPanel run={run} onChange={commit} allowRelearn />}
+    </div>
+  );
+}
+
+function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commit: () => void; onDone: () => void }) {
+  const [tab, setTab] = useState<'buy' | 'sell'>('buy');
+  const [, force] = useState(0);
+  const refresh = () => { commit(); force(x => x + 1); };
+  const sellable = Object.keys(run.bag).filter(k => run.bag[k] > 0);
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>{won(run.money)}</span></div>
+      <div className="tabs">
+        <button className={'tab' + (tab === 'buy' ? ' on' : '')} onClick={() => setTab('buy')}>사기</button>
+        <button className={'tab' + (tab === 'sell' ? ' on' : '')} onClick={() => setTab('sell')}>팔기</button>
+      </div>
+      <div className="col" style={{ gap: 6 }}>
+        {(tab === 'buy' ? stock : sellable).map(k => {
+          const price = tab === 'buy' ? shopPrice(k, run.options.ascension) : sellPrice(k);
+          return (
+            <div key={k} className="row" style={{ flexWrap: 'nowrap' }}>
+              <ItemIcon id={k} />
+              <div className="col grow" style={{ gap: 0 }}>
+                <span style={{ fontSize: 13 }}>{itemName(k)}{tab === 'sell' ? ` ×${run.bag[k]}` : run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span>
+                <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
+              </div>
+              <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
+              {tab === 'buy' ? (
+                <button className="btn small primary" disabled={run.money < price} onClick={() => { run.money -= price; run.bag[k] = (run.bag[k] ?? 0) + 1; sfx('confirm'); refresh(); }}>사기</button>
+              ) : (
+                <button className="btn small" disabled={itemDef(k).kind === 'key'} onClick={() => { run.money += price; run.bag[k]--; if (!run.bag[k]) delete run.bag[k]; sfx('confirm'); refresh(); }}>팔기</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <button className="btn dark" onClick={onDone}>가게를 나간다</button>
+    </div>
+  );
+}
+
+function Trade({ run, commit, onDone }: { run: Run; commit: () => void; onDone: () => void }) {
+  const [got, setGot] = useState<{ from: Mon; to: Mon } | null>(null);
+  if (got) {
+    return (
+      <div className="box col" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
+        <h2>미라클교환 성립!</h2>
+        <div className="row" style={{ justifyContent: 'center', gap: 20 }}>
+          <Sprite species={got.from.species} size={96} shiny={got.from.shiny} />
+          <span style={{ fontSize: 24 }}>→</span>
+          <Sprite species={got.to.species} size={120} shiny={got.to.shiny} />
+        </div>
+        <p>{koSpecies(got.from.species)}을(를) 보내고 {iga(koSpecies(got.to.species))} 왔다! (Lv.{got.to.level}){got.to.shiny ? ' 색이 다르다!' : ''}</p>
+        <button className="btn primary" onClick={onDone}>확인</button>
+      </div>
+    );
+  }
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <h2>미라클교환</h2>
+      <p>포켓몬 한 마리를 보내면 어떤 포켓몬이 올지 모른다. 레벨은 그대로 유지된다.</p>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+        {run.party.map(m => (
+          <button key={m.uid} className="card" onClick={() => {
+            if (m.item) run.bag[m.item] = (run.bag[m.item] ?? 0) + 1;
+            const from = structuredClone(m);
+            const to = miracleTrade(run, m.uid)!;
+            updateSlot(s => { registerDex(s.meta, to.species, true); });
+            commit();
+            sfx('catch');
+            setGot({ from, to });
+          }}>
+            <Sprite species={m.species} size={56} shiny={m.shiny} />
+            <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(m.species)} Lv.{m.level}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn dark" onClick={onDone}>교환하지 않는다</button>
+    </div>
+  );
+}
+
+function EventView({ id, run, commit, onBattle, onResult }: { id: string; run: Run; commit: () => void; onBattle: (b: BattleContent) => void; onResult: (r: EventResult) => void }) {
+  const ev = eventDef(id);
+  const [pickFor, setPickFor] = useState<number | null>(null);
+  const choose = (i: number, mon?: Mon) => {
+    const res = withRng(run, rng => ev.choices[i].run(run, rng, mon));
+    commit();
+    sfx('confirm');
+    if (res.gotMon) updateSlot(s => { registerDex(s.meta, res.gotMon!.species, true); });
+    if (res.battle) {
+      // Replace the pending node content so a reload resumes this battle.
+      run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'battle', battle: res.battle } };
+      commit();
+      onBattle(res.battle);
+    } else onResult(res);
+  };
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <h2>{ev.title}</h2>
+      <p>{ev.text(run)}</p>
+      <div className="col" style={{ gap: 6 }}>
+        {ev.choices.map((c, i) => (
+          <button key={i} className="btn" disabled={c.enabled && !c.enabled(run)} onClick={() => (c.pickMon ? setPickFor(i) : choose(i))}>{c.label}</button>
+        ))}
+      </div>
+      {pickFor !== null && (
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+          {run.party.map(m => (
+            <button key={m.uid} className="card" onClick={() => choose(pickFor, m)}>
+              <Sprite species={m.species} size={56} shiny={m.shiny} />
+              <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(m.species)} Lv.{m.level}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EventResultView({ result, run, commit, onDone }: { result: EventResult; run: Run; commit: () => void; onDone: () => void }) {
+  const [placing, setPlacing] = useState(!!result.gotMon);
+  if (placing && result.gotMon) {
+    return <CatchPlace mon={result.gotMon} run={run} commit={commit} onDone={() => { setPlacing(false); onDone(); }} />;
+  }
+  return (
+    <div className="box col" style={{ gap: 12 }}>
+      <p>{result.text}</p>
+      <button className="btn primary" onClick={onDone}>계속</button>
+    </div>
+  );
+}

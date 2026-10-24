@@ -1,35 +1,49 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useEffect } from 'react';
+import { useApp, go } from './ui/store';
+import { restoreSession } from './ui/save';
+import { Title } from './ui/screens/Title';
+import { Auth } from './ui/screens/Auth';
+import { Slots } from './ui/screens/Slots';
+import { Create } from './ui/screens/Create';
+import { Lobby } from './ui/screens/Lobby';
+import { Settings } from './ui/screens/Settings';
+import { Setup } from './ui/screens/Setup';
+import { Starter } from './ui/screens/Starter';
+import { RunScreen } from './ui/screens/RunScreen';
+import { End } from './ui/screens/End';
+import { Dex, EggShop, Achievements } from './ui/screens/MetaScreens';
+import { Multi } from './ui/screens/Multi';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const screen = useApp(s => s.screen);
+  const scale = useApp(s => s.settings.scale);
+  const toastMsg = useApp(s => s.toast);
+  const needsSlot = useApp(s => s.slot === null || !s.slots[s.slot]);
+
+  useEffect(() => {
+    void restoreSession().then(ok => ok && go('slots'));
+  }, []);
+
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'multi'];
+  const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="app" style={{ ['--scale' as string]: scale }}>
+      {current === 'title' && <Title />}
+      {current === 'auth' && <Auth />}
+      {current === 'slots' && <Slots />}
+      {current === 'create' && <Create />}
+      {current === 'lobby' && <Lobby />}
+      {current === 'settings' && <Settings />}
+      {current === 'setup' && <Setup />}
+      {current === 'starter' && <Starter />}
+      {current === 'map' && <RunScreen />}
+      {current === 'end' && <End />}
+      {current === 'dex' && <Dex />}
+      {current === 'eggshop' && <EggShop />}
+      {current === 'achievements' && <Achievements />}
+      {current === 'multi' && <Multi />}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+    </div>
+  );
 }
-
-export default App
