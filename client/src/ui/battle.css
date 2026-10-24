@@ -40,7 +40,19 @@
 @keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-20deg); } 75% { transform: rotate(20deg); } }
 
 .dock { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
-@media (max-width: 720px) { .dock { grid-template-columns: minmax(0, 1fr); } .infobox { min-width: 150px; font-size: 11px; padding: 4px 8px; } }
+@media (max-width: 720px) {
+  .dock { grid-template-columns: minmax(0, 1fr); }
+  .arena { aspect-ratio: 1 / 1; max-height: 62vh; }
+  .infobox { min-width: 0; width: 52%; font-size: 11px; padding: 4px 8px; }
+  .infobox.foe { left: 2%; top: 3%; }
+  .infobox.me { right: 2%; bottom: 3%; }
+  .mon.foe { right: 2%; top: 16%; width: 44%; height: 34%; }
+  .mon.me { left: 0; bottom: 14%; width: 50%; height: 40%; }
+  .arena .pad.foe { right: 4%; top: 44%; width: 40%; }
+  .arena .pad.me { left: 0; bottom: 12%; width: 50%; }
+  .trainer-pic { right: 2%; top: 14%; height: 36%; }
+  .msg { min-height: 72px; font-size: 14px; }
+}
 .msg { min-height: 96px; font-size: 15px; line-height: 1.6; cursor: pointer; display: flex; flex-direction: column; justify-content: center; white-space: pre-wrap; }
 .msg .more { align-self: flex-end; font-size: 10px; animation: hit 1s steps(2) infinite; }
 .cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
