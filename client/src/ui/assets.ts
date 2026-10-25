@@ -39,6 +39,12 @@ export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean } =
 }
 export const monStatic = (id: string) => `${POKEAPI}/pokemon/${species(id).num}.png`;
 
+const EXTRA_ICONS: Record<string, string> = {
+  superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',
+  abilitycapsule: 'ability_capsule', expcandyxs: `${POKEAPI}/items/exp-candy-xs.png`, expcandys: `${POKEAPI}/items/exp-candy-s.png`, expcandym: `${POKEAPI}/items/exp-candy-m.png`, expcandyl: `${POKEAPI}/items/exp-candy-l.png`, expcandyxl: `${POKEAPI}/items/exp-candy-xl.png`, fullrestore: 'full_restore', fullheal: 'full_heal', maxether: 'max_ether', maxelixir: 'max_elixir',
+};
+const EXTRA_FALLBACK: Record<string, string> = Object.fromEntries(Object.keys(EXTRA_ICONS).map(k => [k, `${POKEAPI}/items/${EXTRA_ICONS[k].replace(/_/g, '-')}.png`]));
+
 export function itemSrcs(key: string): string[] {
   let id = key;
   if (key.startsWith('tm:')) {
@@ -46,12 +52,17 @@ export function itemSrcs(key: string): string[] {
     return [`${PR}/items/tm_${t}.png`];
   }
   id = toID(id);
+  // Items outside Showdown's item list (and Z-Crystals) need their file names spelled out.
+  const extra = EXTRA_ICONS[id];
+  if (extra) return extra.startsWith('http') ? [extra] : [`${PR}/items/${extra}.png`, ...(EXTRA_FALLBACK[id] ? [EXTRA_FALLBACK[id]] : [])];
   const mapped = A.items[id];
   const out: string[] = [];
   if (mapped?.startsWith('ball:')) out.push(`${PR}/pokeball/${mapped.slice(5)}.png`);
   else if (mapped && itemFiles.has(mapped)) out.push(`${PR}/items/${mapped}.png`);
   else if (itemFiles.has(id)) out.push(`${PR}/items/${id}.png`);
-  const name = Dex.items.get(id).name;
+  const it = Dex.items.get(id);
+  const name = it.name;
+  if (name && it.zMove) out.push(`${POKEAPI}/items/${name.toLowerCase().replace(/ /g, '-')}--held.png`);
   if (name) out.push(`${POKEAPI}/items/${name.toLowerCase().replace(/é/g, 'e').replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`);
   return out;
 }

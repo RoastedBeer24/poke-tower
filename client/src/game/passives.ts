@@ -3,7 +3,6 @@
 import data from '../data/gen/passives.json';
 import type { Meta, Mon } from './types';
 import { baseForm, species, toID } from './dex';
-import { starterCost } from './meta';
 
 const PASSIVES = data as Record<string, string>;
 
@@ -12,10 +11,22 @@ export function passiveOf(id: string): string | undefined {
   const s = species(id);
   return PASSIVES[s.id] ?? PASSIVES[toID(s.baseSpecies)] ?? PASSIVES[baseForm(id)];
 }
-/** BP to unlock, cheaper for expensive starters (PokeRogue's candy table ×2). */
+/**
+ * BP to unlock (fixed by rarity): 200 for restricted legendaries and Arceus; 100 for mythicals,
+ * sub-legendaries, Ultra Beasts, Paradox Pokemon, pseudo-legendary lines (600 total) and rare forms
+ * such as Bloodmoon Ursaluna; 50 for everything else.
+ */
 export function passivePrice(id: string): number {
-  const c = Math.max(1, Math.min(8, starterCost(baseForm(id))));
-  return [0, 80, 80, 70, 60, 50, 40, 30, 20][c];
+  const s = species(id);
+  const tags = (s.tags ?? []) as string[];
+  if (tags.includes('Restricted Legendary') || toID(s.baseSpecies) === 'arceus') return 200;
+  if (tags.some(t => ['Mythical', 'Sub-Legendary', 'Ultra Beast', 'Paradox'].includes(t))) return 100;
+  if (/bloodmoon/.test(s.id)) return 100;
+  // Pseudo-legendary: any final form of the line has exactly 600 base stats.
+  const line = [baseForm(id)];
+  for (let i = 0; i < line.length && i < 12; i++) for (const e of species(line[i]).evos ?? []) line.push(toID(e));
+  if (line.some(x => species(x).bst === 600 && !(species(x).evos ?? []).length)) return 100;
+  return 50;
 }
 export const passiveUnlocked = (meta: Meta | undefined, id: string) => !!meta?.passives?.includes(baseForm(id));
 export function unlockPassive(meta: Meta, id: string): boolean {

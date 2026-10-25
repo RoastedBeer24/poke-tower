@@ -30,6 +30,12 @@ function raidItems(boss: RaidBoss): string[] {
   if (boss.stars >= 5) out.push(rng.pick(MEGA_STONES));
   if (boss.stars >= 6) out.push(rng.pick(HELD));
   if (boss.stars >= 7) out.push(rng.pick(MEGA_STONES), rng.pick(HELD));
+  // Experience candies, the way to level up Pokemon in the external box besides BP Rare Candies.
+  const candies: Record<number, [string, number][]> = {
+    1: [['expcandyxs', 3], ['expcandys', 1]], 2: [['expcandys', 3]], 3: [['expcandym', 3]], 4: [['expcandym', 5], ['expcandyl', 1]],
+    5: [['expcandyl', 5]], 6: [['expcandyl', 5], ['expcandyxl', 2]], 7: [['expcandyxl', 5]],
+  };
+  for (const [k, n] of candies[boss.stars]) for (let i = 0; i < n; i++) out.push(k);
   return out;
 }
 

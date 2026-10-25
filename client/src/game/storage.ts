@@ -1,7 +1,7 @@
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
 import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES, evolutions } from './dex';
-import { healMon, maxPP, setLevel, evolve } from './mon';
+import { healMon, maxPP, setLevel, evolve, gainExp } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
 export const STORAGE_BASE = 2;
@@ -141,6 +141,26 @@ export function changeTera(meta: Meta, m: Mon, type: string) {
   meta.bp -= TERA_BP;
   m.teraType = type;
   return true;
+}
+
+// ---------------- experience candies (from Tera Raids) ----------------
+export const EXP_CANDIES: Record<string, { name: string; exp: number }> = {
+  expcandyxs: { name: '경험사탕XS', exp: 100 }, expcandys: { name: '경험사탕S', exp: 800 }, expcandym: { name: '경험사탕M', exp: 3000 },
+  expcandyl: { name: '경험사탕L', exp: 10000 }, expcandyxl: { name: '경험사탕XL', exp: 30000 },
+};
+/** Feed experience candies from the item bag to a stored Pokemon. Returns levels gained. */
+export function useExpCandy(meta: Meta, m: Mon, key: string, count = 1): number {
+  const bag = (meta.itemBag ??= {});
+  const c = EXP_CANDIES[key];
+  if (!c || m.level >= 100) return 0;
+  const n = Math.min(count, bag[key] ?? 0);
+  if (!n) return 0;
+  bag[key] -= n;
+  const before = m.level;
+  gainExp(m, c.exp * n);
+  healMon(m);
+  for (const id of levelMoves(m.species).filter(([lv]) => lv <= m.level).map(([, id]) => id)) if (!(m.learned ?? []).includes(id)) m.learned = [...(m.learned ?? []), id];
+  return m.level - before;
 }
 
 // ---------------- levels and evolution ----------------

@@ -35,20 +35,35 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   boss?: BossPreview; strokes?: MapStroke[]; onStrokes?: (s: MapStroke[]) => void;
 }) {
   const next = new Set(reachable(run.map, run.pos));
-  // Path preview: everything reachable from the node under the pointer.
+  // Path preview: every route from where you stand to the node under the pointer.
   const [hover, setHover] = useState<string | null>(null);
   const ahead = useMemo(() => {
     const out = new Set<string>();
     if (!hover) return out;
-    const stack = [hover];
+    const nodes = run.map.nodes;
+    // Nodes reachable from the current position (or any first-floor node before the climb starts).
+    const from = run.pos ? [run.pos] : Object.values(nodes).filter(n => n.row === 0).map(n => n.id);
+    const reach = new Set<string>();
+    const stack = [...from];
     while (stack.length) {
       const id = stack.pop()!;
+      if (reach.has(id)) continue;
+      reach.add(id);
+      stack.push(...nodes[id].next);
+    }
+    if (!reach.has(hover)) return out;
+    // Walk back from the target through parents that are reachable.
+    const parents: Record<string, string[]> = {};
+    for (const n of Object.values(nodes)) for (const t of n.next) (parents[t] ??= []).push(n.id);
+    const back = [hover];
+    while (back.length) {
+      const id = back.pop()!;
       if (out.has(id)) continue;
       out.add(id);
-      stack.push(...run.map.nodes[id].next);
+      for (const p of parents[id] ?? []) if (reach.has(p)) back.push(p);
     }
     return out;
-  }, [hover, run.map]);
+  }, [hover, run.map, run.pos]);
   const [showBoss, setShowBoss] = useState(false);
   const [pen, setPen] = useState<string | null>(null); // drawing colour, null = not drawing
   const scroller = useRef<HTMLDivElement>(null);

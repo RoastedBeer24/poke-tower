@@ -71,11 +71,13 @@ export function itemDef(key: string): ItemDef {
 }
 export function itemName(key: string): string {
   if (key.startsWith('tm:')) return `기술머신 (${koMove(key.slice(3))})`;
+  if (key.startsWith('expcandy')) return { expcandyxs: '경험사탕XS', expcandys: '경험사탕S', expcandym: '경험사탕M', expcandyl: '경험사탕L', expcandyxl: '경험사탕XL' }[key] ?? key;
   if (key === 'mint') return '민트 (성격 변경)';
   if (key === 'terashard') return '테라피스 (테라스탈 타입 변경)';
   return koItem(key);
 }
 export function itemDesc(key: string): string {
+  if (key.startsWith('expcandy')) return '외부 박스의 포켓몬에게 먹이면 경험치를 얻는다. (테라 레이드 보상)';
   const d = itemDef(key);
   switch (d.kind) {
     case 'ball': return d.ball! >= 255 ? '반드시 잡을 수 있는 볼.' : `포획률 ${d.ball}배.`;

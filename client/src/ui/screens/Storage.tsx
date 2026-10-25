@@ -9,7 +9,7 @@ import { calcStats, setEv, evTotal, MAX_EV_TOTAL } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
-  NATURE_BP, TERA_BP, CANDY_BP, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, STORAGE_MAX, type MoveSource,
+  NATURE_BP, TERA_BP, CANDY_BP, EXP_CANDIES, useExpCandy, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, STORAGE_MAX, type MoveSource,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon } from '../components/bits';
@@ -90,6 +90,16 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             <span>이상한사탕 (BP {CANDY_BP}/개)</span>
             {[1, 5, 10].map(n => <button key={n} className="btn small" disabled={mon.level >= 100 || meta.bp < CANDY_BP} onClick={() => act(m => buyCandies(m, find(m), n) > 0, '레벨이 올랐다!')}>×{n}</button>)}
           </div>
+          {Object.keys(EXP_CANDIES).some(k => (meta.itemBag?.[k] ?? 0) > 0) && (
+            <div className="row">
+              <span>경험사탕</span>
+              {Object.entries(EXP_CANDIES).filter(([k]) => (meta.itemBag?.[k] ?? 0) > 0).map(([k, c]) => (
+                <button key={k} className="btn small" disabled={mon.level >= 100} onClick={() => act(m => useExpCandy(m, find(m), k) >= 0, `${c.name}을(를) 먹였다!`)}>
+                  <ItemIcon id={k} size={16} /> {c.name} ×{meta.itemBag![k]}
+                </button>
+              ))}
+            </div>
+          )}
           {evolveOptions(mon).length > 0 && (
             <div className="row">
               {evolveOptions(mon).map(o => (
@@ -197,7 +207,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
 }
 
 function ItemEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta) => Mon }) {
-  const bag = Object.entries(meta.itemBag ?? {}).filter(([, n]) => n > 0);
+  const bag = Object.entries(meta.itemBag ?? {}).filter(([k, n]) => n > 0 && !EXP_CANDIES[k]);
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="row" style={{ fontSize: 13 }}>
