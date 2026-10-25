@@ -11,6 +11,8 @@ import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
 import { music } from '../audio';
+import { openFacility } from './Facility';
+import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 
 // Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite.
@@ -77,9 +79,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const reception = () => (run
       ? `${run.options.augments ? '증강 등반' : '등반'} 도전 중이시군요! 스테이지 ${run.stage}에서 이어서 오르시겠어요?`
       : '포켓몬 타워에 오신 것을 환영합니다!\n\n10스테이지, 200층의 탑입니다. 어떤 방식으로 도전하시겠어요?');
+    const fst = slot.facility;
+    const FNAME: Record<string, string> = { tower: '배틀타워', house: '배틀하우스', factory: '배틀팩토리', roulette: '배틀룰렛' };
+    const facText = (_n: string, intro: string) => (fst ? `${FNAME[fst.id]} ${fst.wins}연승 도전 중이시군요! 이어서 도전하시겠어요?` : intro);
+    const fac = (opts: [FacilityId, string][]): Talk['choices'] => (fst
+      ? [{ label: '이어서 도전', run: () => openFacility(fst.id) }]
+      : opts.map(([id, label]) => ({ label, run: () => openFacility(id) })));
     return {
       mauville: [
-        npc('guide', 13, -1, 'expert_m', '탑 안내원', '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n듣자 하니 언젠가 배틀팩토리나 배틀룰렛 같은 시설도 생긴다더군.', undefined, { face: 'down' }),
+        npc('guide', 13, -1, 'expert_m', '탑 안내원', '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '보라시티 게시판\n\n새로운 공지는 없다.' }) },
         npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
         npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
@@ -93,9 +101,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ],
       towerlobby: [
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb),
-        npc('desk2', 10, 5, 'teala', '접수원', reception, climb),
-        npc('desk3', 14, 5, 'teala', '접수원', '이쪽 창구는 배틀타워 준비 중입니다.\n\n가지고 계신 포켓몬으로 연승에 도전하는 시설이 될 예정이에요.'),
-        npc('desk4', 18, 5, 'teala', '접수원', '이쪽 창구는 배틀하우스 준비 중입니다.\n\n더블배틀과 멀티배틀로 연승에 도전할 수 있게 될 거예요.'),
+        npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']])),
+        npc('desk3', 14, 5, 'teala', '접수원', () => facText('배틀팩토리 · 배틀룰렛', '대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']])),
+        npc('desk4', 18, 5, 'teala', '접수원', '이쪽 창구는 하나의 난관과 포켓몬 월드 토너먼트를 준비 중입니다.\n\n조금만 기다려 주세요!'),
         npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),

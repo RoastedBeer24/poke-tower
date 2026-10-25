@@ -44,7 +44,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Copyrighted assets are fine (local, small-scale use) — prefer real game assets over drawing our own.
 - Never paste tokens or secrets in chat or commits.
 
-## Planned (not started): battle facilities
+## Battle facilities
+Code: `game/facility/` (`rules.ts` entry rules, `sets.ts` generated sets/teams, `facility.ts` state machine
+stored in `slot.facility`, `roulette.ts` ~50 roulette effects) and `ui/screens/Facility.tsx` + `Roulette.tsx`.
+Done: 배틀타워, 배틀하우스 (NPC partner only so far; partner AI via `ControllerConfig.allyAi`), 배틀팩토리, 배틀룰렛.
+Lobby desks: desk2 = Tower/House, desk3 = Factory/Roulette, desk4 = (planned) 하나의 난관 / 월드 토너먼트.
+Still to do: friend partner for House (co-op room), 하나의 난관, 월드 토너먼트, BP shop / symbols / records UI.
 Reached from the Battle Tower lobby desks. Common rules: level 50 or 100 (chosen on entry, auto-scaled);
 no restricted legendaries or mythicals; at most ONE of 600-BST line / sub-legendary / rare (same classes as
 passive pricing in `game/passives.ts`) per team; no duplicate species or items; win streaks, BP rewards,

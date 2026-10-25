@@ -1,0 +1,277 @@
+// Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
+import { useMemo, useRef, useState } from 'react';
+import { useApp, go, toast } from '../store';
+import { updateSlot } from '../save';
+import { sfx, music, battleTrack } from '../audio';
+import type { Mon } from '../../game/types';
+import { koSpecies, koItem, koMove } from '../../game/dex';
+import { Sprite, TrainerSprite } from '../components/Sprite';
+import { Modal } from '../components/bits';
+import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
+import { BattleView, localFeed } from './BattleView';
+import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, type FacilityId, type FacilityState } from '../../game/facility/facility';
+import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
+import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
+
+let entry: FacilityId = 'tower';
+/** Which facility the lobby desk opened. */
+export const openFacility = (id: FacilityId) => { entry = id; go('facility'); };
+
+export function FacilityScreen() {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  if (!slot) return null;
+  const st = slot.facility;
+  if (st && st.id !== entry) entry = st.id;
+  return st ? <Hub st={st} /> : <Entry id={entry} />;
+}
+
+function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
+  return (
+    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} onClick={onClick} style={{ alignItems: 'center', color: 'var(--ink)' }} disabled={!onClick}>
+      <Sprite species={m.species} size={56} shiny={m.shiny} />
+      <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
+      <span className="muted" style={{ fontSize: 10 }}>{m.item ? koItem(m.item) : '도구 없음'}{limited(m.species) ? ' · 제한' : ''}</span>
+      {note && <span style={{ fontSize: 10, color: 'var(--bad)' }}>{note}</span>}
+    </button>
+  );
+}
+
+function Entry({ id }: { id: FacilityId }) {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null))!;
+  const def = FACILITIES[id];
+  const [level, setLevel] = useState<FacilityLevel>(50);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [partner, setPartner] = useState(0);
+  const box = slot.meta.storage?.mons ?? [];
+  const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
+  const problem = def.rental ? null : teamProblem(team, def.size);
+  const rec = slot.meta.facilities?.[recordKey(id, level)];
+  const start = () => {
+    const s = startFacility(id, level, team, partner);
+    updateSlot(x => { x.facility = s; });
+    sfx('confirm');
+  };
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="spread"><h1>{def.name}</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <p className="muted">{def.desc}</p>
+      <div className="box col" style={{ gap: 10 }}>
+        <div className="row">
+          <span>레벨</span>
+          <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (level === l ? ' on' : '')} onClick={() => setLevel(l)}>Lv.{l}</button>)}</div>
+          <span className="muted" style={{ fontSize: 12 }}>최고 기록 {rec?.best ?? 0}연승{rec?.silver ? ' · 은 상징' : ''}{rec?.gold ? ' · 금 상징' : ''}</span>
+        </div>
+        <span className="muted" style={{ fontSize: 12 }}>초전설·환상은 참가할 수 없고, 600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요. 같은 포켓몬과 같은 도구는 겹칠 수 없어요. 레벨은 Lv.{level}으로 맞춰집니다.</span>
+        {!def.rental && (
+          <>
+            <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
+            {!box.length && <p>외부 박스에 포켓몬이 없어요. 등반이 끝난 뒤 포켓몬을 맡겨 주세요.</p>}
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+              {box.map(m => {
+                const on = picked.includes(m.uid);
+                const note = banned(m.species) ? '참가 불가' : undefined;
+                return <MonCard key={m.uid} m={m} on={on} off={!!note} note={note} onClick={note ? undefined : () => { sfx('select'); setPicked(on ? picked.filter(u => u !== m.uid) : picked.length < def.size ? [...picked, m.uid] : picked); }} />;
+              })}
+            </div>
+          </>
+        )}
+        {id === 'house' && (
+          <>
+            <h3>파트너</h3>
+            <div className="row">
+              {partnerChoices.map((p, i) => (
+                <button key={p.name} className={'card' + (partner === i ? ' sel' : '')} onClick={() => setPartner(i)} style={{ alignItems: 'center', width: 110 }}>
+                  <TrainerSprite sprite={p.sprite} size={56} />
+                  <span style={{ fontSize: 11 }}>{p.name}</span>
+                </button>
+              ))}
+            </div>
+            <span className="muted" style={{ fontSize: 11 }}>친구와 멀티로 도전하는 기능은 다음 업데이트에서 추가됩니다.</span>
+          </>
+        )}
+        {problem && picked.length > 0 && <p style={{ color: 'var(--bad)' }}>{problem}</p>}
+        <button className="btn primary" disabled={!!problem} onClick={start}>도전 시작</button>
+      </div>
+    </div>
+  );
+}
+
+function Hub({ st }: { st: FacilityState }) {
+  const def = FACILITIES[st.id];
+  const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.save ? 'battle' : 'hub');
+  const [bp, setBp] = useState(0);
+  const save = (fn: (s: FacilityState) => void) => updateSlot(x => { if (x.facility) fn(x.facility); });
+  const quit = (lost: boolean) => {
+    updateSlot(x => { if (x.facility) { loseFacility(x.facility, x.meta); x.facility = undefined; } });
+    if (!lost) toast('도전을 그만두었어요.');
+    go('lobby');
+  };
+
+  // Factory / roulette: choose rentals first.
+  if (st.rentalOffer) return <RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />;
+  if (st.swapOffer && view === 'hub') return <Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />;
+
+  if (view === 'battle') return <FacilityBattle st={st} onEnd={o => {
+    if (o.winner === 'p1') {
+      let got = 0;
+      updateSlot(x => { if (x.facility) { got = winBattle(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
+      setBp(got);
+      setView('won');
+    } else {
+      updateSlot(x => { if (x.facility) loseFacility(x.facility, x.meta); });
+      setView('lost');
+    }
+  }} />;
+  if (view === 'roulette') return <RouletteView st={st} onDone={walkover => {
+    if (!walkover) return setView('battle');
+    let got = 0;
+    updateSlot(x => { if (x.facility) { got = winBattle(x.facility, x.meta); rouletteAfterWin(x.facility, x.meta); } });
+    setBp(got);
+    setView('won');
+  }} />;
+  if (view === 'won') {
+    return (
+      <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
+        <h2>{st.wins}연승!</h2>
+        <p>BP {bp}을(를) 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
+        <button className="btn primary" onClick={() => setView('hub')}>계속</button>
+      </div>
+    );
+  }
+  if (view === 'lost') {
+    return (
+      <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
+        <h2>도전 종료</h2>
+        <p>{st.wins}연승으로 도전이 끝났다.</p>
+        <button className="btn primary" onClick={() => { updateSlot(x => { x.facility = undefined; }); go('lobby'); }}>로비로</button>
+      </div>
+    );
+  }
+  const op = st.opponent;
+  const boss = isBossBattle(def, st.wins);
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.wins}연승 중 · {setIndex(st.wins) + 1}번째 세트</span></div>
+      <div className="box col" style={{ gap: 8 }}>
+        <h3>다음 상대 ({st.wins + 1}번째)</h3>
+        <div className="row">
+          <TrainerSprite sprite={op.sprite} size={72} />
+          {op.sprite2 && <TrainerSprite sprite={op.sprite2} size={72} />}
+          <div className="col" style={{ gap: 2 }}>
+            <b style={{ color: boss ? 'var(--gold)' : undefined }}>{op.title} {op.name}</b>
+            {boss && <span style={{ fontSize: 12 }}>{op.intro}</span>}
+            {!boss && <span className="muted" style={{ fontSize: 12 }}>{op.team.length}마리를 데리고 있다.</span>}
+          </div>
+        </div>
+      </div>
+      <div className="box col" style={{ gap: 8 }}>
+        <h3>나의 포켓몬{st.partner ? ` · 파트너 ${st.partner.name}` : ''}</h3>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+          {st.team.map((m, i) => <MonCard key={m.uid + i} m={m} onClick={i > 0 ? () => save(s => { const t = s.team.splice(i, 1)[0]; s.team.unshift(t); }) : undefined} note={i === 0 ? '선두' : undefined} />)}
+          {st.partner?.team.map(m => <MonCard key={m.uid} m={m} note="파트너" />)}
+        </div>
+        <span className="muted" style={{ fontSize: 11 }}>포켓몬을 누르면 선두로 바꿔요.</span>
+      </div>
+      <div className="row">
+        <button className="btn primary" onClick={() => { sfx('confirm'); setView(st.id === 'roulette' ? 'roulette' : 'battle'); }}>{boss ? '보스에게 도전' : '도전'}</button>
+        <button className="btn" onClick={() => go('lobby')}>쉬기 (이어서 할 수 있어요)</button>
+        <button className="btn dark" onClick={() => { if (confirm('도전을 그만둘까요? 연승 기록이 여기서 끝나요.')) quit(false); }}>그만두기</button>
+      </div>
+    </div>
+  );
+}
+
+function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[]) => void }) {
+  const [sel, setSel] = useState<number[]>([]);
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <h1>{FACILITIES[st.id].name} · 대여 포켓몬</h1>
+      <p className="muted">6마리 중 3마리를 골라 주세요. 기술과 도구는 정해져 있어요.</p>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        {st.rentalOffer!.map((m, i) => (
+          <div key={m.uid} className="col" style={{ gap: 2 }}>
+            <MonCard m={m} on={sel.includes(i)} onClick={() => setSel(sel.includes(i) ? sel.filter(x => x !== i) : sel.length < 3 ? [...sel, i] : sel)} />
+            <MoveList m={m} />
+          </div>
+        ))}
+      </div>
+      <button className="btn primary" disabled={sel.length !== 3} onClick={() => onPick(sel)}>이 3마리로 시작</button>
+    </div>
+  );
+}
+
+function MoveList({ m }: { m: Mon }) {
+  return <span className="muted" style={{ fontSize: 10, textAlign: 'center' }}>{m.moves.map(x => koMove(x.id)).join(' · ')}</span>;
+}
+
+function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number, theirs: number) => void }) {
+  const [theirs, setTheirs] = useState<number | null>(null);
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <h1>포켓몬 교환</h1>
+      <p className="muted">방금 이긴 상대의 포켓몬 1마리와 교환할 수 있어요.</p>
+      <h3>상대의 포켓몬</h3>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+        {st.swapOffer!.map((m, i) => <MonCard key={m.uid} m={m} on={theirs === i} onClick={() => setTheirs(i)} />)}
+      </div>
+      {theirs !== null && (
+        <>
+          <h3>내보낼 포켓몬</h3>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+            {st.team.map((m, i) => <MonCard key={m.uid} m={m} onClick={() => { sfx('confirm'); onDone(i, theirs); }} />)}
+          </div>
+        </>
+      )}
+      <button className="btn dark" onClick={() => onDone(-1, 0)}>교환하지 않는다</button>
+    </div>
+  );
+}
+
+function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome) => void }) {
+  const done = useRef(false);
+  const feed = useMemo(() => {
+    const def = FACILITIES[st.id];
+    music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
+    // Multi battles: slot A is yours, slot B the partner's.
+    const mine = st.team.map(m => ({ ...m, owner: 'me' as string | undefined }));
+    const p1 = st.partner ? [mine[0], { ...st.partner.team[0], owner: 'npc' }, ...mine.slice(1), ...st.partner.team.slice(1).map(m => ({ ...m, owner: 'npc' }))] : mine;
+    const p2 = st.opponent.team.map(m => ({ ...m }));
+    const extra = st.id === 'roulette' ? rouletteBattle(st, p1, p2) : undefined;
+    const ctl = new BattleController({
+      p1,
+      p2,
+      kind: 'trainer',
+      doubles: def.doubles,
+      gimmicks: { mega: true, z: true, dmax: true, tera: true },
+      enemyGimmicks: true,
+      ai: { p2: st.opponent.skill },
+      aiStyle: { p2: st.opponent.style },
+      allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,
+      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite } },
+      resume: st.save,
+      ...extra,
+    });
+    ctl.on((side, evs) => {
+      if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
+      const snap: ControllerSave = ctl.snapshot();
+      updateSlot(x => { if (x.facility) x.facility.save = snap; });
+    });
+    const f = localFeed(ctl, 'p1', 'battle', undefined);
+    if (st.partner) {
+      // Your own Pokemon only, unless you have none left.
+      f.canUse = m => m.owner === 'me' || !p1.some(x => x.owner === 'me' && x.hp > 0);
+      f.controls = () => true;
+    }
+    return f;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o); }} />;
+}
+
+export function FacilityRecords() {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const rec = slot?.meta.facilities ?? {};
+  const keys = Object.keys(rec);
+  if (!keys.length) return null;
+  return <Modal title="배틀 시설 기록">{keys.map(k => <div key={k}>{k}: {rec[k].best}연승</div>)}</Modal>;
+}

@@ -1,0 +1,178 @@
+// Battle facilities: streak state, opponents per battle, bosses and rewards.
+import type { Mon, Meta } from '../types';
+import { Rng } from '../rng';
+import type { ControllerSave } from '../battle/controller';
+import { makeTeam, makeBossTeam } from './sets';
+import { atLevel, healAll, type FacilityLevel } from './rules';
+import type { AiStyle } from '../battle/ai';
+
+export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette';
+
+export interface FacilityDef {
+  id: FacilityId;
+  name: string;
+  desc: string;
+  size: number; // Pokemon you bring (house: yours, the partner brings the same number)
+  doubles: boolean;
+  rental: boolean;
+  bosses: number[]; // battle numbers where the Frontier Brain waits
+}
+export const FACILITIES: Record<FacilityId, FacilityDef> = {
+  tower: { id: 'tower', name: '배틀타워', desc: '가진 포켓몬 3마리로 싱글배틀 연승에 도전한다. 7연승마다 한 세트.', size: 3, doubles: false, rental: false, bosses: [21, 49] },
+  house: { id: 'house', name: '배틀하우스', desc: '가진 포켓몬 2마리와 파트너의 2마리로 멀티배틀 연승에 도전한다.', size: 2, doubles: true, rental: false, bosses: [21, 49] },
+  factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
+  roulette: { id: 'roulette', name: '배틀룰렛', desc: '대여 포켓몬 3마리로 싸운다. 전투마다 룰렛을 돌려 그 전투의 규칙이 정해진다.', size: 3, doubles: false, rental: true, bosses: [21, 49] },
+};
+
+export interface Opponent {
+  name: string;
+  title: string;
+  sprite: string;
+  sprite2?: string; // multi battles: the second trainer
+  team: Mon[];
+  boss?: boolean;
+  skill: number;
+  style?: AiStyle;
+  intro?: string;
+}
+export interface Partner { name: string; sprite: string; style: AiStyle; team: Mon[] }
+
+export interface FacilityState {
+  id: FacilityId;
+  level: FacilityLevel;
+  seed: number;
+  team: Mon[]; // battle copies (own Pokemon at the facility level, or rentals)
+  wins: number;
+  opponent: Opponent;
+  partner?: Partner; // battle house
+  rentalOffer?: Mon[]; // factory: the 6 to choose from at the start
+  swapOffer?: Mon[]; // factory: beaten team, after a win
+  roulette?: { board: string[]; result?: string; result2?: string }; // battle roulette
+  save?: ControllerSave; // battle in progress
+  startedAt: number;
+}
+
+export interface FacilityRecord { best: number; silver?: boolean; gold?: boolean; total?: number }
+export const recordKey = (id: FacilityId, level: FacilityLevel) => `${id}:${level}`;
+
+const CLASSES: [string, string][] = [
+  ['엘리트 트레이너', 'ace_trainer_m'], ['엘리트 트레이너', 'ace_trainer_f'], ['베테랑', 'veteran_m'], ['베테랑', 'veteran_f'], ['드래곤 조련사', 'dragon_tamer'],
+  ['사이킥', 'psychic_m'], ['사이킥', 'psychic_f'], ['격투가', 'black_belt_m'], ['포켓몬 레인저', 'ranger_m'], ['포켓몬 레인저', 'ranger_f'],
+  ['신사', 'rich_m'], ['마담', 'rich_f'], ['과학자', 'scientist_m'], ['등산가', 'hiker'], ['미니스커트', 'beauty'], ['오컬트 마니아', 'hex_maniac'],
+  ['포켓몬 브리더', 'breeder_m'], ['포켓몬 브리더', 'breeder_f'], ['파일럿', 'pilot'], ['도전자', 'striker'],
+];
+const NAMES = ['민준', '서연', '도현', '하은', '지호', '수빈', '태윤', '예린', '건우', '나연', '시우', '채원', '현준', '다인', '우진', '소율', '준서', '가은', '은호', '유나'];
+const STYLES: AiStyle[] = ['balanced', 'aggro', 'stall', 'setup'];
+
+/** Frontier Brains and the Battle Chatelaines. */
+interface Boss { name: string; title: string; sprite: string; silver: string[]; gold: string[]; intro: string }
+const TYCOON: Boss = { name: '팔머', title: '타워 타이쿤', sprite: 'veteran_m', silver: ['rhyperior', 'milotic', 'snorlax'], gold: ['dragonite', 'heatran', 'milotic'], intro: '여기까지 온 걸 보니 진짜 실력자로군! 전력으로 상대해 주지!' };
+const FACTORY_HEAD: Boss = { name: '다츠라', title: '팩토리 헤드', sprite: 'scientist_m', silver: [], gold: [], intro: '대여 포켓몬의 힘을 끌어내는 건 지식이야. 내 분석을 넘어 봐!' };
+const ARCADE_STAR: Boss = { name: '다리아', title: '룰렛 퀸', sprite: 'dancer', silver: ['ludicolo', 'togekiss', 'blaziken'], gold: ['dusknoir', 'togekiss', 'medicham'], intro: '운도 실력이야! 이번 룰렛은 내가 같이 돌릴게!' };
+export const CHATELAINES: Boss[] = [
+  { name: '에블린', title: '배틀샤틀레느', sprite: 'rich_f', silver: ['arcanine', 'chandelure'], gold: ['volcarona', 'heatran'], intro: '배틀하우스에 어서 오세요. 오늘은 제가 상대해 드리죠.' },
+  { name: '다나', title: '배틀샤틀레느', sprite: 'maid', silver: ['raichu', 'rotomwash'], gold: ['magnezone', 'jolteon'], intro: '에헤헤, 열심히 할게요! 잘 부탁드려요!' },
+  { name: '모르간', title: '배틀샤틀레느', sprite: 'beauty', silver: ['weavile', 'gardevoir'], gold: ['metagross', 'starmie'], intro: '…승부라면 빠지지 않아요.' },
+  { name: '니타', title: '배틀샤틀레느', sprite: 'beauty_2', silver: ['aegislash', 'dragonite'], gold: ['garchomp', 'hydreigon'], intro: '흥, 우리 자매를 이길 수 있을 것 같아?' },
+];
+const NPC_PARTNERS: { name: string; sprite: string; style: AiStyle }[] = [
+  { name: '엘리트 트레이너 민준', sprite: 'ace_trainer_m', style: 'balanced' },
+  { name: '엘리트 트레이너 서연', sprite: 'ace_trainer_f', style: 'aggro' },
+  { name: '베테랑 도현', sprite: 'veteran_m', style: 'setup' },
+  { name: '포켓몬 브리더 하은', sprite: 'breeder_f', style: 'stall' },
+];
+export const partnerChoices = NPC_PARTNERS;
+
+/** Set number (0-based) decides how strong opponents are. */
+export const setIndex = (wins: number) => Math.floor(wins / 7);
+export const tierFor = (wins: number) => Math.min(3, setIndex(wins));
+export const isBossBattle = (def: FacilityDef, wins: number) => def.bosses.includes(wins + 1);
+
+/** The trainer you meet in battle number wins + 1. */
+export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner'>): Opponent {
+  const def = FACILITIES[s.id];
+  const rng = new Rng(s.seed * 7919 + s.wins * 104729 + 17);
+  const gold = def.bosses[1] === s.wins + 1;
+  const size = def.doubles ? 4 : 3;
+  const skill = Math.min(4, 2 + Math.floor(setIndex(s.wins) / 2));
+  if (isBossBattle(def, s.wins)) {
+    if (s.id === 'house') {
+      // Two of the four sisters, side by side.
+      const [a, b] = rng.shuffle([...CHATELAINES]).slice(0, 2);
+      const team = makeBossTeam(rng, [...(gold ? a.gold : a.silver), ...(gold ? b.gold : b.silver)], s.level);
+      return { name: `${a.name} & ${b.name}`, title: a.title, sprite: a.sprite, team, boss: true, skill: gold ? 4 : 3, intro: `${a.intro}\n\n${b.name}: ${b.intro}` };
+    }
+    const boss = s.id === 'tower' ? TYCOON : s.id === 'factory' ? FACTORY_HEAD : ARCADE_STAR;
+    const team = s.id === 'factory' ? makeTeam(rng, size, 3, s.level) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
+    return { name: boss.name, title: boss.title, sprite: boss.sprite, team, boss: true, skill: gold ? 4 : 3, intro: boss.intro };
+  }
+  const [title, sprite] = rng.pick(CLASSES);
+  const avoid = [...s.team, ...(s.partner?.team ?? [])].map(m => m.species);
+  if (def.doubles) {
+    // Multi battles: two trainers working together.
+    const [t2, sp2] = rng.pick(CLASSES);
+    return { name: `${rng.pick(NAMES)} & ${rng.pick(NAMES)}`, title: `${title} & ${t2}`, sprite, team: makeTeam(rng, 4, tierFor(s.wins), s.level, avoid, true), skill, style: rng.pick(STYLES), intro: sp2 };
+  }
+  return { name: rng.pick(NAMES), title, sprite, team: makeTeam(rng, size, tierFor(s.wins), s.level, avoid), skill, style: rng.pick(STYLES) };
+}
+
+/** BP for a win: grows with the streak; Frontier Brains pay a big bonus. */
+export function winBp(def: FacilityDef, wins: number): number {
+  const base = 2 + Math.min(8, setIndex(wins - 1));
+  const boss = def.bosses.indexOf(wins);
+  return base + (boss === 0 ? 20 : boss === 1 ? 50 : 0);
+}
+
+export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30)): FacilityState {
+  const def = FACILITIES[id];
+  const rng = new Rng(seed);
+  const s: FacilityState = { id, level, seed, team: own.map(m => atLevel(m, level)), wins: 0, opponent: null as unknown as Opponent, startedAt: Date.now() };
+  if (def.rental) {
+    s.team = [];
+    s.rentalOffer = makeTeam(rng, 6, 0, level);
+  }
+  if (id === 'house') {
+    const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
+    s.partner = { ...p, team: makeTeam(rng, 2, 1, level, own.map(m => m.species), true) };
+  }
+  s.opponent = makeOpponent(s);
+  return s;
+}
+
+/** After a win: heal, count it, prepare the next opponent (and the factory swap offer). */
+export function winBattle(s: FacilityState, meta: Meta): number {
+  const def = FACILITIES[s.id];
+  s.wins++;
+  s.save = undefined;
+  const bp = winBp(def, s.wins);
+  meta.bp += bp;
+  const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
+  rec.best = Math.max(rec.best, s.wins);
+  rec.total = (rec.total ?? 0) + 1;
+  const bi = def.bosses.indexOf(s.wins);
+  if (bi === 0) rec.silver = true;
+  if (bi === 1) rec.gold = true;
+  if (s.id === 'factory') s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
+  healAll(s.team);
+  if (s.partner) healAll(s.partner.team);
+  // Factory: rentals get stronger with each set.
+  s.opponent = makeOpponent(s);
+  return bp;
+}
+
+/** Factory: swap one of your rentals for one from the team you just beat. */
+export function swapRental(s: FacilityState, mine: number, theirs: number) {
+  if (!s.swapOffer?.[theirs] || !s.team[mine]) return;
+  s.team[mine] = s.swapOffer[theirs];
+  s.swapOffer = undefined;
+}
+export function pickRentals(s: FacilityState, idx: number[]) {
+  if (!s.rentalOffer) return;
+  s.team = idx.map(i => s.rentalOffer![i]);
+  s.rentalOffer = undefined;
+}
+
+export function loseFacility(s: FacilityState, meta: Meta) {
+  const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
+  rec.best = Math.max(rec.best, s.wins);
+}

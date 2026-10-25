@@ -1,4 +1,4 @@
-import { BattleSession, type SlotChoice, type SideId } from './engine';
+import { BattleSession, type SlotChoice, type SideId, type BattleConfig } from './engine';
 import type { AugmentSides } from '../augments/battle';
 import { chooseAI, type AiStyle } from './ai';
 import { parseLog, type BEvent } from './text';
@@ -55,6 +55,9 @@ export interface ControllerConfig {
   augments?: AugmentSides;
   catchMult?: number; // p04: ball bonus multiplier
   resume?: ControllerSave; // continue a battle saved mid-way
+  /** Multi battles: an AI partner on the human side controls the Pokemon with this owner. */
+  allyAi?: { owner: string; skill: number; style?: AiStyle };
+  install?: BattleConfig['install'];
 }
 
 /** A battle in progress, saved at the start of a turn. */
@@ -112,6 +115,7 @@ export class BattleController {
       kind: cfg.kind,
       doubles: cfg.doubles,
       augments: cfg.augments,
+      install: cfg.install,
     }, save?.sim);
   }
 
@@ -215,7 +219,39 @@ export class BattleController {
         if (this.s.ended || this.s.battle.log.length > before) return this.flush();
       }
     }
+    if (this.cfg.allyAi && !this.cfg.ai.p1 && this.allyChoose()) return;
     for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
+  }
+
+  /** The AI partner picks for its own slots. Returns true when that finished the turn. */
+  private allyChoose(): boolean {
+    const ally = this.cfg.allyAi!;
+    const req = this.requestFor('p1');
+    if (!req?.slots.length) return false;
+    const side = this.s.side('p1');
+    const ownerAt = (i: number) => this.cfg.p1[i]?.owner;
+    const mine = req.slots.filter(slot => { const p = side.active[slot]; return p && ownerAt(this.s.monIndex(p)) === ally.owner; });
+    if (!mine.length) return false;
+    const bench = (who?: string) => side.pokemon.map((p, i) => ({ p, i })).filter(({ p }) => !p.fainted && !p.isActive && (!who || ownerAt(this.s.monIndex(p)) === who));
+    const taken = new Set<number>();
+    const full = req.forceSwitch ? [] : chooseAI(this.s, 'p1', this.rng, ally.skill, ally.style);
+    for (const slot of mine) {
+      let act: SlotChoice | undefined;
+      if (req.forceSwitch) {
+        const pick = [...bench(ally.owner), ...bench()].find(b => !taken.has(b.i));
+        if (pick) { taken.add(pick.i); act = { kind: 'switch', to: pick.i }; }
+        else act = { kind: 'pass' };
+      } else {
+        act = full[slot];
+        // Never send in the player's Pokemon.
+        if (act?.kind === 'switch' && ownerAt(this.s.monIndex(side.pokemon[act.to])) !== ally.owner) act = { kind: 'move', slot: 0, target: 1 };
+      }
+      this.pending.p1.set(slot, act ?? { kind: 'pass' });
+    }
+    const left = this.requestFor('p1');
+    if (left && left.slots.length) return false;
+    this.commit('p1');
+    return true;
   }
 
   needs(side: SideId) {

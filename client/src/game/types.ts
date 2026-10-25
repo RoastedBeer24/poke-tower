@@ -167,6 +167,7 @@ export interface Meta {
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'brendan' | 'may'; // lobby town character
+  facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
 }
@@ -176,6 +177,7 @@ export interface SaveSlot {
   character: Character;
   meta: Meta;
   run?: Run;
+  facility?: import('./facility/facility').FacilityState; // battle facility challenge in progress
   updatedAt: number;
 }
 

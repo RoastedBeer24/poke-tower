@@ -28,6 +28,8 @@ export interface BattleConfig {
   passives?: { p1?: (string | undefined)[]; p2?: (string | undefined)[] };
   /** Augment Climb: augment sets by side and team index. */
   augments?: AugmentSides;
+  /** Extra rules for this battle (e.g. Battle Roulette effects); also re-run after a resume. */
+  install?: (battle: Battle, monIndex: (p: SimPokemon) => number) => void;
 }
 
 export interface MoveChoice {
@@ -117,6 +119,7 @@ export class BattleSession {
       });
     }
     if (cfg.augments) installAugments(this.battle, cfg.augments, p => this.monIndex(p));
+    cfg.install?.(this.battle, p => this.monIndex(p));
   }
 
   /** Everything needed to rebuild this battle later (plain JSON). */

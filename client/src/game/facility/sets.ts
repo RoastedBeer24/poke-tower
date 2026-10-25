@@ -1,0 +1,89 @@
+// Competitive-ish sets for facility trainers and rental Pokemon: strong STAB attacks with type
+// coverage, a useful status move, fitting EVs, nature and item.
+import type { Mon } from '../types';
+import type { Rng } from '../rng';
+import { ALL_SPECIES, species, Dex, levelMoves, tmMoves, eggMoves, toID } from '../dex';
+import { createMon, zeroStats } from '../mon';
+import { banned, limited, type FacilityLevel } from './rules';
+
+const GOOD_STATUS = ['swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup', 'quiverdance', 'shellsmash', 'irondefense', 'recover', 'roost', 'slackoff',
+  'softboiled', 'moonlight', 'synthesis', 'willowisp', 'thunderwave', 'toxic', 'spore', 'sleeppowder', 'stealthrock', 'spikes', 'protect', 'substitute',
+  'taunt', 'leechseed', 'trickroom', 'tailwind', 'reflect', 'lightscreen', 'agility', 'coil', 'curse', 'fakeout'];
+const DOUBLES_STATUS = ['helpinghand', 'followme', 'ragepowder'];
+
+/** Fully evolved Pokemon a facility may use, grouped by strength (base stat total). */
+const POOL = ALL_SPECIES.filter(id => {
+  const s = species(id);
+  return !s.isNonstandard && !banned(id) && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard) && !/gmax|totem/.test(id) && !s.battleOnly;
+});
+export const TIERS: [number, number][] = [[380, 470], [450, 520], [490, 560], [520, 680]];
+export function poolFor(tier: number): string[] {
+  const [lo, hi] = TIERS[Math.min(tier, TIERS.length - 1)];
+  return POOL.filter(id => { const b = species(id).bst; return b >= lo && b <= hi; });
+}
+
+export function makeSet(rng: Rng, id: string, level: FacilityLevel, doubles = false): Mon {
+  const s = species(id);
+  const known = new Set([...levelMoves(id).map(([, m]) => m), ...tmMoves(id), ...eggMoves(id)]);
+  const phys = s.baseStats.atk >= s.baseStats.spa;
+  const attacks = [...known].map(m => Dex.moves.get(m)).filter(m => m.exists && !m.isNonstandard && m.category !== 'Status' && m.basePower >= 60 && !m.isZ && !m.isMax
+    && !m.flags.charge && !m.flags.recharge && !m.selfdestruct && m.id !== 'struggle')
+    .map(m => ({ m, sc: m.basePower * (s.types.includes(m.type) ? 1.5 : 1) * ((m.category === 'Physical') === phys ? 1.2 : 0.7) * (m.accuracy === true ? 1 : m.accuracy / 100) * (0.85 + rng.next() * 0.3) }))
+    .sort((a, b) => b.sc - a.sc);
+  const picked: string[] = [];
+  const types = new Set<string>();
+  for (const { m } of attacks) {
+    if (picked.length >= 3) break;
+    if (types.has(m.type) && attacks.length > 6) continue;
+    picked.push(m.id);
+    types.add(m.type);
+  }
+  const status = [...GOOD_STATUS, ...(doubles ? DOUBLES_STATUS : [])].filter(x => known.has(x));
+  if (status.length) picked.push(rng.pick(status));
+  for (const { m } of attacks) if (picked.length < 4 && !picked.includes(m.id)) picked.push(m.id);
+  const evs = zeroStats();
+  evs[phys ? 'atk' : 'spa'] = 252;
+  if (s.baseStats.spe >= 70) evs.spe = 252; else evs.hp = 252;
+  evs.hp += 4;
+  const nature = phys ? (evs.spe ? 'jolly' : 'adamant') : evs.spe ? 'timid' : 'modest';
+  const m = createMon(id, { level, rng, moves: picked.length ? picked : undefined, evs, nature });
+  return m;
+}
+
+const ITEMS_ATK = ['lifeorb', 'choiceband', 'choicescarf', 'expertbelt', 'focussash', 'leftovers', 'sitrusberry', 'lumberry', 'weaknesspolicy'];
+const ITEMS_SP = ['lifeorb', 'choicespecs', 'choicescarf', 'expertbelt', 'focussash', 'leftovers', 'sitrusberry', 'lumberry', 'assaultvest'];
+
+/** A team of distinct species and items, with at most one "limited" Pokemon. */
+export function makeTeam(rng: Rng, size: number, tier: number, level: FacilityLevel, avoid: string[] = [], doubles = false): Mon[] {
+  const pool = poolFor(tier);
+  const team: Mon[] = [];
+  const usedItems = new Set<string>();
+  const usedBase = new Set(avoid.map(a => species(a).baseSpecies));
+  let limitedUsed = false;
+  for (let tries = 0; team.length < size && tries < 200; tries++) {
+    const id = rng.pick(pool);
+    const base = species(id).baseSpecies;
+    if (usedBase.has(base) || (limited(id) && limitedUsed)) continue;
+    const m = makeSet(rng, id, level, doubles);
+    const phys = species(id).baseStats.atk >= species(id).baseStats.spa;
+    const item = rng.shuffle([...(phys ? ITEMS_ATK : ITEMS_SP)]).find(i => !usedItems.has(i));
+    if (item) { m.item = item; usedItems.add(item); }
+    usedBase.add(base);
+    if (limited(id)) limitedUsed = true;
+    team.push(m);
+  }
+  return team;
+}
+
+/** Signature teams for bosses: given species, competitive sets, distinct items. */
+export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon[] {
+  const usedItems = new Set<string>();
+  return ids.map(raw => {
+    const id = toID(raw);
+    const m = makeSet(rng, id, level);
+    const phys = species(id).baseStats.atk >= species(id).baseStats.spa;
+    const item = (phys ? ITEMS_ATK : ITEMS_SP).find(i => !usedItems.has(i));
+    if (item) { m.item = item; usedItems.add(item); }
+    return m;
+  });
+}

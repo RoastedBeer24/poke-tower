@@ -14,6 +14,7 @@ import { RunScreen } from './ui/screens/RunScreen';
 import { End } from './ui/screens/End';
 import { Dex, EggShop, Achievements, History, PassiveShop } from './ui/screens/MetaScreens';
 import { AugDex } from './ui/screens/AugDex';
+import { FacilityScreen } from './ui/screens/Facility';
 import { StorageScreen, BpShop } from './ui/screens/Storage';
 import { PvpScreen } from './ui/screens/Pvp';
 import { RaidScreen } from './ui/screens/Raid';
@@ -50,7 +51,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -77,6 +78,7 @@ export default function App() {
       {current === 'friends' && <FriendsScreen />}
       {current === 'passives' && <PassiveShop />}
       {current === 'augdex' && <AugDex />}
+      {current === 'facility' && <FacilityScreen />}
       {current === 'card' && <CardScreen />}
       {current === 'admin' && <AdminScreen />}
       {current === 'collection' && <CollectionScreen />}
