@@ -1,3 +1,4 @@
+import { eul } from './battle/josa';
 import { Dex, koItem, koItemDesc, koSpecies, koType, koMove, TYPES } from './dex';
 import type { RunOptions } from './types';
 import { ascensionDef } from './meta';
@@ -90,7 +91,7 @@ export function itemDesc(key: string): string {
     case 'tm': {
       const m = Dex.moves.get(key.slice(3));
       const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
-      return `포켓몬에게 ${koMove(m.id)}을(를) 가르친다. (${koType(m.type)} · ${cat}${m.basePower ? ` · 위력 ${m.basePower}` : ''}${m.accuracy === true ? '' : ` · 명중 ${m.accuracy}`})`;
+      return `포켓몬에게 ${eul(koMove(m.id))} 가르친다. (${koType(m.type)} · ${cat}${m.basePower ? ` · 위력 ${m.basePower}` : ''}${m.accuracy === true ? '' : ` · 명중 ${m.accuracy}`})`;
     }
     case 'mint': return '포켓몬의 성격을 원하는 것으로 바꾼다.';
     case 'tera': return '테라스탈 타입을 원하는 타입으로 바꾼다.';

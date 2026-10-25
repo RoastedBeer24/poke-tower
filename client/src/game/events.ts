@@ -4,7 +4,7 @@ import { rollRewards, TM_POOL, HELD, STONES, MEGA_STONES, Z_CRYSTALS, itemName }
 import { setLevel, healMon, maxHp, isFainted, createMon, type GrowthEvent } from './mon';
 import { makeTrainer, makeRegionNpc, wildLevel, rollWildSpecies, makeWild } from './trainers';
 import { koSpecies, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType } from './dex';
-import { eun, eul, iga } from './battle/josa';
+import { eul, eun, gwa, iga } from './battle/josa';
 import type { BattleContent } from './run';
 import { ascensionDef } from './meta';
 import { eventLuck } from './augments/run';
@@ -108,7 +108,7 @@ export const EVENTS: EventDef[] = [
         label: '열매를 딴다',
         run: (r, rng) => {
           const it = give(r, [rng.pick(['sitrusberry', 'lumberry']), 'potion']);
-          return { text: `${itemName(it[0])}와(과) 상처약을 얻었다!`, items: it };
+          return { text: `${gwa(itemName(it[0]))} 상처약을 얻었다!`, items: it };
         },
       },
       {
@@ -354,7 +354,7 @@ const REGIONAL: EventDef[] = [
           const m = createMon(speciesOfType(rng, 'Bug', lvl), { level: lvl, rng });
           const win = rng.chance(luck(r, 0.35));
           const it = win ? give(r, [rng.pick(['sunstone', 'shedshell', 'silverpowder']), 'rarecandy']) : [];
-          return { text: `${eul(koSpecies(m.species))} 잡았다!${win ? ` 1등이다! ${itemName(it[0])}와(과) 이상한사탕을 받았다!` : ' 아쉽게 입상은 못 했다.'}`, gotMon: m, items: it };
+          return { text: `${eul(koSpecies(m.species))} 잡았다!${win ? ` 1등이다! ${gwa(itemName(it[0]))} 이상한사탕을 받았다!` : ' 아쉽게 입상은 못 했다.'}`, gotMon: m, items: it };
         },
       },
       leave,
@@ -422,13 +422,13 @@ const REGIONAL: EventDef[] = [
         label: '조심조심 파낸다',
         run: (r, rng) => {
           const it = give(r, [rng.pick(STONES), ...(rng.chance(0.4) ? [rng.pick(STONES)] : [])]);
-          return { text: `${it.map(itemName).join(', ')}을(를) 파냈다!`, items: it };
+          return { text: `${eul(it.map(itemName).join(', '))} 파냈다!`, items: it };
         },
       },
       {
         label: '세게 내리친다 (벽이 무너질 수도 있다)',
         run: (r, rng) => {
-          if (rng.chance(luck(r, 0.5))) { const it = give(r, [rng.pick(HELD), rng.pick(STONES), 'rarecandy']); return { text: `대성공! ${it.map(itemName).join(', ')}을(를) 얻었다!`, items: it }; }
+          if (rng.chance(luck(r, 0.5))) { const it = give(r, [rng.pick(HELD), rng.pick(STONES), 'rarecandy']); return { text: `대성공! ${eul(it.map(itemName).join(', '))} 얻었다!`, items: it }; }
           for (const m of r.party) if (!isFainted(m)) m.hp = Math.max(1, m.hp - Math.ceil(maxHp(m) * 0.2));
           return { text: '벽이 무너졌다! 파티가 HP를 20% 잃었다.' };
         },
@@ -533,7 +533,7 @@ const REGIONAL: EventDef[] = [
       },
       {
         label: '콩을 수확한다',
-        run: (r, rng) => { const it = give(r, ['rarecandy', rng.pick(['sitrusberry', 'lumberry'])]); return { text: `${it.map(itemName).join(', ')}을(를) 얻었다!`, items: it }; },
+        run: (r, rng) => { const it = give(r, ['rarecandy', rng.pick(['sitrusberry', 'lumberry'])]); return { text: `${eul(it.map(itemName).join(', '))} 얻었다!`, items: it }; },
       },
     ],
   },
@@ -674,7 +674,7 @@ const STORY: EventDef[] = [
         run: (r, rng) => {
           if (rng.chance(1 - luck(r, 0.6))) return { text: '반짝이던 것은 그냥 돌멩이였다. 대신 더 깊은 곳으로 이어지는 길을 찾았다.', next: 'deepcave3' };
           const it = give(r, [rng.pick(STONES), rng.pick(HELD)]);
-          return { text: `${itemName(it[0])}와(과) ${eul(itemName(it[1]))} 주웠다! 더 깊은 곳으로 이어지는 길도 보인다.`, items: it, next: 'deepcave3' };
+          return { text: `${gwa(itemName(it[0]))} ${eul(itemName(it[1]))} 주웠다! 더 깊은 곳으로 이어지는 길도 보인다.`, items: it, next: 'deepcave3' };
         },
       },
       { label: '울음소리가 나는 오른쪽 길', run: (r, rng) => ({ text: '동굴의 주인이 잠에서 깨어났다!', battle: { kind: 'wild', wild: bigWild(r, rng, 4, 1 / 64) } }) },
@@ -788,7 +788,7 @@ const REGIONAL2: EventDef[] = [
         run: (r, rng) => {
           if (rng.chance(1 - luck(r, 0.55))) return { text: '"아쉽네요, 오답입니다!" 참가상으로 상처약을 받았다.', items: give(r, ['potion']) };
           const it = give(r, [rng.pick(HELD), 'ultraball']);
-          return { text: `"정답!" ${itemName(it[0])}와(과) 하이퍼볼을 받았다!`, items: it };
+          return { text: `"정답!" ${gwa(itemName(it[0]))} 하이퍼볼을 받았다!`, items: it };
         },
       },
       leave,
@@ -817,7 +817,7 @@ const REGIONAL2: EventDef[] = [
         run: (r, rng) => {
           if (rng.chance(luck(r, 0.5))) {
             const it = give(r, [rng.pick(HELD), 'revive']);
-            return { text: `먼지 쌓인 방에서 ${itemName(it[0])}와(과) 기력의조각을 찾았다.`, items: it };
+            return { text: `먼지 쌓인 방에서 ${gwa(itemName(it[0]))} 기력의조각을 찾았다.`, items: it };
           }
           const lv = wildLevel(r.stage, floorOf(r), 0) + 4;
           return { text: 'TV 속에서 무언가 튀어나왔다!', battle: { kind: 'wild', wild: createMon(r.stage >= 3 ? 'rotom' : speciesOfType(rng, 'Ghost', lv), { level: lv, rng }) } };
@@ -881,7 +881,7 @@ const REGIONAL2: EventDef[] = [
         label: '주변을 살핀다',
         run: (r, rng) => {
           const it = give(r, [rng.pick(['greatball', 'ultraball']), rng.pick(['superpotion', 'ether'])]);
-          return { text: `둥지 주변에서 ${itemName(it[0])}와(과) ${eul(itemName(it[1]))} 주웠다.`, items: it };
+          return { text: `둥지 주변에서 ${gwa(itemName(it[0]))} ${eul(itemName(it[1]))} 주웠다.`, items: it };
         },
       },
     ],

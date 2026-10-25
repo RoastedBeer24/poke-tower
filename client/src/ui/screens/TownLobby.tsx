@@ -1,3 +1,4 @@
+import { eul, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
 // (online play). Places that are features in themselves keep their person: the Battle Tower
 // reception starts a climb, the raid cave desk opens raids. Everyone else just talks.
@@ -98,7 +99,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('w7', 18, 3, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         npc('w8', 37, 8, 'old_man', '할아버지', tip(7), undefined, { face: 'left' }),
         // The raid boss of the moment wanders near the raid cave.
-        { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${koSpecies(raid.species)}이(가) 레이드 굴 쪽을 바라보고 있다...` }) },
+        { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${iga(koSpecies(raid.species))} 레이드 굴 쪽을 바라보고 있다...` }) },
       ],
       towerlobby: [
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
@@ -117,7 +118,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('c3', 2, 7, 'youngster', '반바지 꼬마', tip(11), undefined, { face: 'up' }),
       ],
       mart: [
-        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${meta.bp}을(를) 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
+        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${eul(String(meta.bp))} 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), undefined, { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
       ],

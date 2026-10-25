@@ -3,7 +3,7 @@
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
-import { iga, eun } from '../../game/battle/josa';
+import { eun, iga } from '../../game/battle/josa';
 import { getState } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import type { FollowerSprite } from '../follow';
@@ -242,7 +242,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const s = signAt(x, y);
       if (s) return { spot: s };
       const v = k === 1 ? [...state.others.values()].find(o => o.x === x && o.y === y) : undefined;
-      if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${v.visitor!.name}이(가) 손을 흔들고 있다!`, gfx: v.visitor!.look }) }, actor: v };
+      if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${iga(v.visitor!.name)} 손을 흔들고 있다!`, gfx: v.visitor!.look }) }, actor: v };
       if (k === 1 && map && map.walk[y]?.[x] === '1') break; // open floor: no reaching over it
     }
     return null;

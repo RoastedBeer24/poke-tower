@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { Kbd } from '../components/Kbd';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
@@ -354,7 +355,7 @@ export function PassiveShop() {
               <span style={{ fontSize: 12 }}>{koSpecies(id)}</span>
               <span className="tip-u" data-tip={abilityTip(ab)} style={{ fontSize: 12, color: 'var(--gold)' }}>{koAbility(ab)}</span>
               {owned ? <span style={{ fontSize: 12, color: 'var(--good)' }}>해금됨</span> : (
-                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${koAbility(ab)}을(를) 해금했다!`); }}>BP {price}</button>
+                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${eul(koAbility(ab))} 해금했다!`); }}>BP {price}</button>
               )}
             </div>
           );

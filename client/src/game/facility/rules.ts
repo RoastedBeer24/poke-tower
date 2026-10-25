@@ -1,3 +1,4 @@
+import { eun } from '../battle/josa';
 // Team rules shared by every battle facility.
 import type { Mon } from '../types';
 import { species, isLegendary, koSpecies } from '../dex';
@@ -19,7 +20,7 @@ export const limited = (id: string) => !banned(id) && passivePrice(id) >= 100;
 export function teamProblem(mons: Mon[], size: number): string | null {
   if (mons.length !== size) return `포켓몬을 ${size}마리 골라 주세요.`;
   const bad = mons.find(m => banned(m.species));
-  if (bad) return `${koSpecies(bad.species)}은(는) 이 시설에 데려갈 수 없어요 (초전설·환상).`;
+  if (bad) return `${eun(koSpecies(bad.species))} 이 시설에 데려갈 수 없어요 (초전설·환상).`;
   if (mons.filter(m => limited(m.species)).length > 1) return '600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요.';
   const base = mons.map(m => species(m.species).baseSpecies);
   if (new Set(base).size !== base.length) return '같은 포켓몬은 한 마리만 데려갈 수 있어요.';

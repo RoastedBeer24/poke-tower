@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMulti, getMulti } from '../multi/store';
 import { ownParty, ownBox, type CoopHost, type CoopIntent, type CoopState } from '../multi/coop';
@@ -173,7 +174,7 @@ export function CoopScreen() {
     body = (
       <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, paddingBlock: 30 }}>
         <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
-        <p>{v.name}을(를) 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
+        <p>{eul(String(v.name))} 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
         <p className="muted" style={{ fontSize: 12 }}>다음 스테이지 전에 순서, 박스, 지닌 도구, 기술을 정리할 수 있어요.</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={openParty}>다음 스테이지 준비 (파티 정리)</button>

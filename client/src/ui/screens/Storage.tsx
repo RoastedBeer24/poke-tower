@@ -1,3 +1,4 @@
+import { eul, ro } from '../../game/battle/josa';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
@@ -79,7 +80,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           </div>
         </div>
         <div className="row">
-          <button className="btn small dark" onClick={() => { if (confirm(`${koSpecies(mon.species)}을(를) 놓아줄까요? 지닌 도구는 가방으로 돌아가요.`)) { act(m => release(m, mon.uid)); onClose(); } }}>놓아주기</button>
+          <button className="btn small dark" onClick={() => { if (confirm(`${eul(koSpecies(mon.species))} 놓아줄까요? 지닌 도구는 가방으로 돌아가요.`)) { act(m => release(m, mon.uid)); onClose(); } }}>놓아주기</button>
           <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
       </div>
@@ -96,7 +97,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             <div className="row">
               <span>경험사탕</span>
               {Object.entries(EXP_CANDIES).filter(([k]) => (meta.itemBag?.[k] ?? 0) > 0).map(([k, c]) => (
-                <button key={k} className="btn small" disabled={mon.level >= 100} onClick={() => act(m => useExpCandy(m, find(m), k) >= 0, `${c.name}을(를) 먹였다!`)}>
+                <button key={k} className="btn small" disabled={mon.level >= 100} onClick={() => act(m => useExpCandy(m, find(m), k) >= 0, `${eul(c.name)} 먹였다!`)}>
                   <ItemIcon id={k} size={16} /> {c.name} ×{meta.itemBag![k]}
                 </button>
               ))}
@@ -105,8 +106,8 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           {evolveOptions(mon).length > 0 && (
             <div className="row">
               {evolveOptions(mon).map(o => (
-                <button key={o.to} className="btn small primary" disabled={meta.bp < o.price} onClick={() => act(m => evolveStored(m, find(m), o.to), `${koSpecies(o.to)}(으)로 진화했다!`)}>
-                  {koSpecies(o.to)}(으)로 진화 ({o.why}{o.price ? ` · BP ${o.price}` : ' · 무료'})
+                <button key={o.to} className="btn small primary" disabled={meta.bp < o.price} onClick={() => act(m => evolveStored(m, find(m), o.to), `${ro(koSpecies(o.to))} 진화했다!`)}>
+                  {ro(String(koSpecies(o.to)))} 진화 ({o.why}{o.price ? ` · BP ${o.price}` : ' · 무료'})
                 </button>
               ))}
             </div>
@@ -117,19 +118,19 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <label className="field">특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>
             <div className="row">
               {abilityOptions(mon).filter(a => a.id !== mon.ability).map(a => (
-                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.bp < a.price} onClick={() => act(m => changeAbility(m, find(m), a.id), `특성을 ${koAbility(a.id)}(으)로 바꿨다!`)}>
+                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.bp < a.price} onClick={() => act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`)}>
                   {koAbility(a.id)}{a.hidden ? ' (숨겨진)' : ''} · BP {a.price}
                 </button>
               ))}
             </div>
           </label>
           <label className="field">성격 (BP {NATURE_BP})
-            <select id="st-nature" value={mon.nature} disabled={meta.bp < NATURE_BP} onChange={e => act(m => changeNature(m, find(m), e.target.value), `성격을 ${koNature(e.target.value)}(으)로 바꿨다!`)}>
+            <select id="st-nature" value={mon.nature} disabled={meta.bp < NATURE_BP} onChange={e => act(m => changeNature(m, find(m), e.target.value), `성격을 ${ro(koNature(e.target.value))} 바꿨다!`)}>
               {NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}
             </select>
           </label>
           <label className="field">테라스탈 타입 (BP {TERA_BP})
-            <select id="st-tera" value={mon.teraType} disabled={meta.bp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${koType(e.target.value)}(으)로 바꿨다!`)}>
+            <select id="st-tera" value={mon.teraType} disabled={meta.bp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${ro(koType(e.target.value))} 바꿨다!`)}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
@@ -199,7 +200,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>
                 : owned ? <button className="btn small" style={{ width: 92 }} onClick={() => { updateSlot(s => setMove(find(s.meta), slot, id)); sfx('level'); }}>배우기</button>
-                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.bp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${koMove(id)}을(를) 배웠다!`)}>{price ? `BP ${price}` : '무료'}</button>}
+                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.bp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`)}>{price ? `BP ${price}` : '무료'}</button>}
             </div>
           );
         })}
@@ -270,7 +271,7 @@ export function BpShop() {
                 <span style={{ fontSize: 12 }}>{itemName(k)}</span>
                 <span className="muted" style={{ fontSize: 10 }}>보유 {meta.itemBag?.[k] ?? 0}</span>
               </div>
-              <button className="btn small primary" disabled={meta.bp < price} onClick={() => act(m => buyItem(m, k), `${itemName(k)}을(를) 샀다!`)}>BP {price}</button>
+              <button className="btn small primary" disabled={meta.bp < price} onClick={() => act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`)}>BP {price}</button>
             </div>
           );
         })}

@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { MonExtras } from './MonExtras';
 import { passiveOf, passiveUnlocked } from '../../game/passives';
 import { Synergy } from './Synergy';
@@ -163,7 +164,7 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, on
       )}
       {confirmRelease && (
         <div className="box col" style={{ gap: 8 }}>
-          <p>{mon.nickname ?? koSpecies(mon.species)}을(를) 놓아줄까요? 다시 돌아오지 않아요.</p>
+          <p>{eul(String(mon.nickname ?? koSpecies(mon.species)))} 놓아줄까요? 다시 돌아오지 않아요.</p>
           <div className="row">
             <button className="btn primary small" onClick={() => move(() => {
               if (mon.item) run.bag[mon.item] = (run.bag[mon.item] ?? 0) + 1;

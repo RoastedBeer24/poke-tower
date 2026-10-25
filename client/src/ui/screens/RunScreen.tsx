@@ -200,7 +200,7 @@ export function RunScreen() {
   const offers = view.k === 'map' && A.augMode(run) ? A.pendingPick(run, A.SOLO) : null;
   if (offers) {
     body = <AugPick offers={offers} canReroll={i => A.canReroll(run, A.SOLO, i)} extra={run.aug!.rerolls[A.SOLO] ?? 0} title={run.stage === 1 && !run.pos && !(run.aug!.owned[A.SOLO] ?? []).length ? '첫 증강 선택' : `스테이지 ${run.stage} 증강 선택`}
-      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); updateSlot(s => recordAugments(s.meta, [k], 'picked')); sfx('confirm'); toast(`증강 ${augment(k)!.name}을(를) 얻었다!`); }}
+      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); updateSlot(s => recordAugments(s.meta, [k], 'picked')); sfx('confirm'); toast(`증강 ${eul(augment(k)!.name)} 얻었다!`); }}
       onReroll={i => { withRng(run, rng => A.rerollSlot(rng, run, A.SOLO, i)); commit(); sfx('select'); }}
       onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
   } else if (view.k === 'map') {
@@ -361,7 +361,7 @@ function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: 
   if (where !== 'full' || done.current) return null;
   return (
     <div className="box col" style={{ gap: 10 }}>
-      <div className="row"><Sprite species={mon.species} size={80} shiny={mon.shiny} /><p>파티와 박스가 가득 찼다. {koSpecies(mon.species)} Lv.{mon.level}을(를) 누구와 바꿀까?</p></div>
+      <div className="row"><Sprite species={mon.species} size={80} shiny={mon.shiny} /><p>파티와 박스가 가득 찼다. {koSpecies(mon.species)} Lv.{eul(String(mon.level))} 누구와 바꿀까?</p></div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
         {[...run.party.map((m, i) => ({ m, where: 'party' as const, i })), ...run.box.map((m, i) => ({ m, where: 'box' as const, i }))].map(({ m, where, i }) => (
           <button key={m.uid} className="card" onClick={() => {
@@ -442,7 +442,7 @@ function Center({ content, run, commit, onDone, onGrowth }: { content: Extract<N
       <h2>포켓몬센터</h2>
       <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
       <div className="row">
-        {!healed && <button className="btn primary" onClick={() => { healParty(run); const g = A.centerGifts(run); commit(); jingle('bw/heal', true); setHealed(true); if (g.length) toast(`[증강: 센터 단골] ${g.map(itemName).join(', ')}을(를) 받았다!`); }}>회복한다</button>}
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); const g = A.centerGifts(run); commit(); jingle('bw/heal', true); setHealed(true); if (g.length) toast(`[증강: 센터 단골] ${eul(g.map(itemName).join(', '))} 받았다!`); }}>회복한다</button>}
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
@@ -507,7 +507,7 @@ function Trade({ run, commit, onDone }: { run: Run; commit: () => void; onDone: 
           <span style={{ fontSize: 24 }}>→</span>
           <Sprite species={got.to.species} size={120} shiny={got.to.shiny} />
         </div>
-        <p>{koSpecies(got.from.species)}을(를) 보내고 {iga(koSpecies(got.to.species))} 왔다! (Lv.{got.to.level}){got.to.shiny ? ' 색이 다르다!' : ''}</p>
+        <p>{eul(String(koSpecies(got.from.species)))} 보내고 {iga(koSpecies(got.to.species))} 왔다! (Lv.{got.to.level}){got.to.shiny ? ' 색이 다르다!' : ''}</p>
         <button className="btn primary" onClick={onDone}>확인</button>
       </div>
     );

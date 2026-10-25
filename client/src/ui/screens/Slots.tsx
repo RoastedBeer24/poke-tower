@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { useState } from 'react';
 import { useApp, go, setState, toast } from '../store';
 import { deleteSlot, exportSlot, importSlot, restoreBackup } from '../save';
@@ -65,7 +66,7 @@ export function Slots() {
       {confirm !== null && (
         <Modal title="기록 삭제" onClose={() => setConfirm(null)}>
           <div className="col">
-            <p>기록 {confirm + 1}을(를) 삭제할까요? 되돌릴 수 없어요.</p>
+            <p>기록 {eul(String(confirm + 1))} 삭제할까요? 되돌릴 수 없어요.</p>
             <div className="row">
               <button className="btn primary" onClick={async () => { await deleteSlot(confirm); setConfirm(null); toast('삭제했어요.'); }}>삭제</button>
               <button className="btn" onClick={() => setConfirm(null)}>취소</button>

@@ -1,5 +1,5 @@
 import { koMove, koAbility, koItem, koType, Dex } from '../dex';
-import { eun, iga, eul, ro } from './josa';
+import { eul, eun, iga, ro } from './josa';
 
 export type BEvent =
   | { t: 'msg'; text: string }
@@ -280,13 +280,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-sidestart': {
         const e = parts[2].replace('move: ', '');
         out.push({ t: 'env', side: parts[1].slice(0, 2), field: e, on: true });
-        msg(`${parts[1].startsWith(perspective) ? '우리 편' : '상대 편'}에 ${SIDE_KO[e] ?? effectName(parts[2])}의 효과가 생겼다!`);
+        msg(`${parts[1].startsWith(perspective) ? '자신의 진영' : '상대 진영'}에 ${SIDE_KO[e] ?? effectName(parts[2])}의 효과가 생겼다!`);
         break;
       }
       case '-sideend': {
         const e = parts[2].replace('move: ', '');
         out.push({ t: 'env', side: parts[1].slice(0, 2), field: e, on: false });
-        msg(`${parts[1].startsWith(perspective) ? '우리 편' : '상대 편'}의 ${SIDE_KO[e] ?? effectName(parts[2])} 효과가 사라졌다!`);
+        msg(`${parts[1].startsWith(perspective) ? '자신의 진영' : '상대 진영'}의 ${SIDE_KO[e] ?? effectName(parts[2])} 효과가 사라졌다!`);
         break;
       }
       case '-mega':
@@ -318,7 +318,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Taunt') msg(`${eun(nm)} 도발에 넘어갔다!`);
         else if (e === 'Encore') msg(`${eun(nm)} 앵콜을 받았다!`);
         else if (e === 'typechange') msg(`${eun(nm)} ${koType(parts[3])} 타입이 되었다!`);
-        else if (e.startsWith('perish')) msg(`${nm}의 멸망 카운트가 ${e.slice(6)}이(가) 되었다!`);
+        else if (e.startsWith('perish')) msg(`${nm}의 멸망 카운트가 ${iga(e.slice(6))} 되었다!`);
         else if (e === 'Yawn') msg(`${eun(nm)} 졸음이 오기 시작했다!`);
         break;
       }
@@ -366,7 +366,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       }
       case '-transform':
-        if (id) msg(`${eun(nm)} ${name(parseIdent(parts[2])?.side ?? '', parseIdent(parts[2])?.index ?? 0)}${'(으)로 변신했다!'}`);
+        if (id) msg(`${eun(nm)} ${ro(name(parseIdent(parts[2])?.side ?? '', parseIdent(parts[2])?.index ?? 0))} 변신했다!`);
         break;
       case '-prepare':
         if (id) msg(`${eun(nm)} 힘을 모으고 있다!`);

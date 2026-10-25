@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
 import { useMemo, useRef, useState } from 'react';
@@ -134,7 +135,7 @@ function Hub({ st }: { st: FacilityState }) {
     return (
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
-        <p>BP {bp}을(를) 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
+        <p>BP {eul(String(bp))} 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
     );

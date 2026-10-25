@@ -14,7 +14,7 @@ import { useOn, equip } from '../../game/bag';
 import { BattleController, type FeedEvent, type Action, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { isFainted, type GrowthEvent } from '../../game/mon';
 import { koSpecies } from '../../game/dex';
-import { eun, iga } from '../../game/battle/josa';
+import { eul, eun, iga } from '../../game/battle/josa';
 import type { RoomClient } from '../../net/room';
 import { setMulti } from './store';
 
@@ -451,7 +451,7 @@ export class CoopHost {
     if (outcome.caught) {
       const owner = this.thrower ?? this.host;
       this.place({ ...outcome.caught, owner });
-      this.state.notice = `${iga(owner)} ${koSpecies(outcome.caught.species)}을(를) 잡았다!`;
+      this.state.notice = `${iga(owner)} ${eul(koSpecies(outcome.caught.species))} 잡았다!`;
     }
     this.sendGrowth(res.growth);
     if (res.gameOver) {

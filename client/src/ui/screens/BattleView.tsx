@@ -145,14 +145,20 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     while (queue.current.length) {
       const ev = queue.current.shift()!;
       switch (ev.t) {
-        case 'msg':
-          if (ev.text === '효과가 굉장했다!') sfx('super');
-          else if (ev.text === '효과가 별로인 듯하다...') sfx('weak');
-          else if (ev.text === '무사히 도망쳤다!') sfx('flee');
-          log.current.push(ev.text);
-          setMessage(ev.text);
-          await wait(getState().settings.manualText ? 600_000 : d);
+        case 'msg': {
+          // Short follow-up lines ("급소에 맞았다!", "효과가 굉장했다!") share one page with the line before.
+          const lines = [ev.text];
+          while (lines.length < 2 && queue.current[0]?.t === 'msg' && lines.join('').length + (queue.current[0] as { text: string }).text.length <= 46) lines.push((queue.current.shift() as { text: string }).text);
+          for (const text of lines) {
+            if (text === '효과가 굉장했다!') sfx('super');
+            else if (text === '효과가 별로인 듯하다...') sfx('weak');
+            else if (text === '무사히 도망쳤다!') sfx('flee');
+            log.current.push(text);
+          }
+          setMessage(lines.join('\n'));
+          await wait(getState().settings.manualText ? 600_000 : d * (lines.length > 1 ? 1.3 : 1));
           break;
+        }
         case 'trainer':
           setTrainerShown(ev.show);
           break;
@@ -686,10 +692,10 @@ function useDrain(target: number, max: number): number {
   const [shown, setShown] = useState(target);
   const from = useRef(target);
   useEffect(() => {
-    const full = HP_MS[speed] / Math.max(1, battleSpeed());
+    const full = HP_MS[speed] / battleSpeed();
     const start = from.current;
     if (!full || start === target) { from.current = target; setShown(target); return; }
-    const dur = Math.max(150, (Math.abs(target - start) / Math.max(1, max)) * full);
+    const dur = Math.max(150 / battleSpeed(), (Math.abs(target - start) / Math.max(1, max)) * full);
     const t0 = performance.now();
     let raf = 0;
     const step = (now: number) => {

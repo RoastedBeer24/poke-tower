@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 import { useState } from 'react';
 import type { Mon } from '../../game/types';
 import { centerEggMoves, CENTER_LEVELS, type CenterBonus } from '../../game/center';
@@ -33,7 +34,7 @@ export function CenterBonusPanel({ mons, used, onLevel, onEgg }: { mons: Mon[]; 
         <>
           <div className="row">{centerEggMoves(m).map(id => <button key={id} className={'btn small' + (move === id ? ' primary' : '')} data-tip={moveTip(id)} onClick={() => setMove(id)}>{koMove(id)}</button>)}</div>
           {move && (m.moves.length < 4
-            ? <button className="btn primary small" onClick={() => onEgg(m.uid, move)}>{koMove(move)}을(를) 가르친다</button>
+            ? <button className="btn primary small" onClick={() => onEgg(m.uid, move)}>{eul(String(koMove(move)))} 가르친다</button>
             : <div className="row"><span style={{ fontSize: 12 }}>잊을 기술:</span>{m.moves.map((x, i) => <button key={x.id} className="btn small" onClick={() => onEgg(m.uid, move, i)}>{koMove(x.id)}</button>)}</div>)}
         </>
       )}

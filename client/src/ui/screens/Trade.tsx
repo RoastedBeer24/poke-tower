@@ -1,3 +1,4 @@
+import { iga } from '../../game/battle/josa';
 import { markOrigin } from '../../game/records';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useState } from 'react';
@@ -45,7 +46,7 @@ export function TradeScreen() {
       s.meta.trades = [d.id, ...(s.meta.trades ?? [])].slice(0, 50);
     });
     sfx('catch');
-    toast(`교환 완료! ${koSpecies(get.species)}이(가) 외부 박스에 왔다!`);
+    toast(`교환 완료! ${iga(koSpecies(get.species))} 외부 박스에 왔다!`);
   }, [st?.done?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
@@ -81,7 +82,7 @@ export function TradeScreen() {
           {st.confirmed[me] && <span style={{ color: 'var(--good)' }}>확정함</span>}
         </div>
         <div className="box col" style={{ alignItems: 'center', gap: 6 }}>
-          <b>{opp ? `${st.names[opp] ?? opp}이(가) 보낼 포켓몬` : '상대를 기다리는 중...'}</b>
+          <b>{opp ? `${iga(st.names[opp] ?? opp)} 보낼 포켓몬` : '상대를 기다리는 중...'}</b>
           {theirs ? <MonSummary m={theirs} /> : <span className="muted">아직 고르지 않았어요</span>}
           {opp && st.confirmed[opp] && <span style={{ color: 'var(--good)' }}>확정함</span>}
         </div>
