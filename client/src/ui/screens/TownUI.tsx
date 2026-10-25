@@ -110,7 +110,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
       <div className="town-talk-box" onClick={() => handler('A')}>
         {(talk.portrait || talk.gfx) && (
           <div className="town-portrait">
-            <div className="town-portrait-frame">{talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still /> : <GfxPortrait gfx={talk.gfx!} />}</div>
+            <div className="town-portrait-frame">{talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still bust /> : <GfxPortrait gfx={talk.gfx!} />}</div>
             <span>{talk.name}</span>
           </div>
         )}

@@ -216,7 +216,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-portrait { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
 .town-portrait-frame { width: 128px; height: 128px; border-radius: 8px; border: 3px solid #8a5a2b; background: linear-gradient(#f3e3b8, #d9b878); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; box-shadow: inset 0 0 0 2px #f8eccb; }
 .town-portrait span { font-size: 12px; font-weight: 700; color: #6b4320; background: #f3e3b8; border: 2px solid #8a5a2b; border-radius: 4px; padding: 0 8px; }
-@media (max-width: 600px) { .town-portrait-frame { width: 96px; height: 96px; } .town-portrait-frame > * { transform: scale(.78); transform-origin: bottom center; } }
+@media (max-width: 600px) { .town-portrait-frame { width: 96px; height: 96px; } .town-portrait-frame > * { transform: scale(.78); transform-origin: top left; } }
 
 /* Town controls: fixed joystick and Switch-style XYAB */
 .town-keys { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,14,26,.6); padding: 2px 8px; border-radius: 6px; pointer-events: none; }

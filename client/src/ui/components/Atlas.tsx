@@ -138,3 +138,40 @@ export function AtlasSprite({ urls, box, scale, still, fallback, className = '',
     />
   );
 }
+
+/** Head-and-shoulders crop of the first frame, found from the sprite's own pixels (dialogue portraits). */
+export function AtlasBust({ url, box }: { url: string; box: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let live = true;
+    load(url).then(a => {
+      const c = canvas.current;
+      if (!live || !c) return;
+      const f = a.frames[0];
+      const off = document.createElement('canvas');
+      off.width = f.frame.w; off.height = f.frame.h;
+      const og = off.getContext('2d')!;
+      og.drawImage(a.img, f.frame.x, f.frame.y, f.frame.w, f.frame.h, 0, 0, f.frame.w, f.frame.h);
+      const px = og.getImageData(0, 0, off.width, off.height).data;
+      const opaque = (x: number, y: number) => px[(y * off.width + x) * 4 + 3] > 40;
+      let top = 0;
+      outer: for (; top < off.height; top++) for (let x = 0; x < off.width; x++) if (opaque(x, top)) break outer;
+      let bottom = off.height - 1;
+      outer2: for (; bottom > top; bottom--) for (let x = 0; x < off.width; x++) if (opaque(x, bottom)) break outer2;
+      // The head: the upper part of the figure; centre on its columns.
+      const side = Math.max(16, Math.round((bottom - top) * 0.5));
+      let minX = off.width, maxX = 0;
+      for (let y = top; y < Math.min(off.height, top + Math.round(side * 0.45)); y++) for (let x = 0; x < off.width; x++) if (opaque(x, y)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+      const cx = (minX + maxX) / 2;
+      const sx = Math.round(cx - side / 2), sy = Math.max(0, top - Math.round(side * 0.06));
+      const dpr = window.devicePixelRatio || 1;
+      c.width = box * dpr; c.height = box * dpr;
+      const g = c.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, c.width, c.height);
+      g.drawImage(off, sx, sy, side, side, 0, 0, c.width, c.height);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [url, box]);
+  return <canvas ref={canvas} style={{ width: box, height: box, imageRendering: 'pixelated', display: 'block' }} />;
+}

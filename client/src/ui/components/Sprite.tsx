@@ -1,6 +1,6 @@
 import { koSpecies } from '../../game/dex';
 import { monAtlas, monStatic, trainerAtlas } from '../assets';
-import { AtlasSprite } from './Atlas';
+import { AtlasSprite, AtlasBust } from './Atlas';
 
 /** Animated 2D Pokemon sprite. `size` fits a square box; `scale` keeps native relative size (battles). */
 export function Sprite({ species, back, shiny, size = 96, scale, className = '', style }: { species: string; back?: boolean; shiny?: boolean; size?: number; scale?: number; className?: string; style?: React.CSSProperties }) {
@@ -17,6 +17,8 @@ export function Sprite({ species, back, shiny, size = 96, scale, className = '',
   );
 }
 
-export function TrainerSprite({ sprite, size = 96, still }: { sprite: string; size?: number; still?: boolean }) {
+export function TrainerSprite({ sprite, size = 96, still, bust }: { sprite: string; size?: number; still?: boolean; bust?: boolean }) {
+  // Bust: the head and shoulders of the full-body sprite, for dialogue portraits.
+  if (bust) return <AtlasBust url={trainerAtlas(sprite)} box={size} />;
   return <AtlasSprite urls={[trainerAtlas(sprite)]} box={size} still={still} className="sprite" style={{ margin: '0 auto' }} />;
 }
