@@ -121,3 +121,11 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
 export function fullHeal(run: Run) {
   for (const m of run.party) healMon(m);
 }
+
+/** Would using this item on this Pokemon do anything? (A dry run on copies, so nothing changes.) */
+export function wouldWork(run: Run, key: string, mon: Mon, extra?: string): boolean {
+  const r = structuredClone({ bag: run.bag, party: run.party, box: run.box, money: run.money }) as Run;
+  const m = [...r.party, ...r.box].find(x => x.uid === mon.uid);
+  if (!m) return false;
+  try { return useOn({ ...run, ...r } as Run, key, m, extra).ok; } catch { return false; }
+}

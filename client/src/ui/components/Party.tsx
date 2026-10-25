@@ -6,15 +6,17 @@ import { Hint } from './Hint';
 import { useState } from 'react';
 import type { Mon, Run, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { koSpecies, koMove, koAbility, koNature, koItem, species, Dex, expForLevel, relearnable, koType, moveTip, abilityTip, eggMoves, baseForm } from '../../game/dex';
-import { calcStats, maxHp, setEv, evTotal, MAX_EV_TOTAL, learnMove, maxPP, forget } from '../../game/mon';
+import { koSpecies, koMove, koAbility, koNature, koItem, species, Dex, expForLevel, relearnable, koType, abilityTip, eggMoves, baseForm } from '../../game/dex';
+import { calcStats, maxHp, setEv, evTotal, MAX_EV_TOTAL, learnMove, forget } from '../../game/mon';
 import { currentSlot } from '../store';
 import { boxMax } from '../../game/run';
 import { Sprite } from './Sprite';
+import { MoveInfo } from './MoveInfo';
+import { Kbd } from './Kbd';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
 import { sfx } from '../audio';
 import { itemName, itemDesc, itemDef } from '../../game/items';
-import { useOn as applyItem, equip, canEquip } from '../../game/bag';
+import { useOn as applyItem, equip, canEquip, wouldWork } from '../../game/bag';
 import { NATURES, TYPES as ALL_TYPES } from '../../game/dex';
 import type { GrowthEvent } from '../../game/mon';
 import { toast } from '../store';
@@ -74,6 +76,7 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, on
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'items'>('info');
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [relearn, setRelearn] = useState(false);
+  const [swap, setSwap] = useState<string | null>(null);
   const sp = species(mon.species);
   const stats = calcStats(mon);
   const nat = Dex.natures.get(mon.nature);
@@ -115,26 +118,35 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, on
         </div>
       )}
       {tab === 'moves' && (
-        <div className="col" style={{ gap: 4 }}>
-          {mon.moves.map((m, i) => {
-            const mv = Dex.moves.get(m.id);
-            return (
-              <div key={m.id} className="row" style={{ fontSize: 12, flexWrap: 'nowrap' }}>
-                <TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />
-                <span className="grow tip-u" data-tip={moveTip(m.id)}>{koMove(m.id)}</span>
-                <span className="muted num">{mv.category === 'Status' ? '변화' : `위력 ${mv.basePower || '-'}`} · 명중 {mv.accuracy === true ? '-' : mv.accuracy}</span>
-                <span className="num">PP {m.pp}/{maxPP(m.id)}</span>
-                {!readOnly && mon.moves.length > 1 && <button className="btn small dark" onClick={() => move(() => forget(mon, i))}>잊기</button>}
+        <div className="col" style={{ gap: 6 }}>
+          {mon.moves.map((m, i) => (
+            <div key={m.id} className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
+              <span className="grow" style={{ minWidth: 0 }}><MoveInfo id={m.id} pp={m.pp} /></span>
+              {!readOnly && i > 0 && <button className="btn small" aria-label="위로" title="위로 (전투에서 번호 순서)" onClick={() => move(() => { const t = mon.moves[i - 1]; mon.moves[i - 1] = mon.moves[i]; mon.moves[i] = t; })}>▲</button>}
+              {!readOnly && mon.moves.length > 1 && <button className="btn small dark" onClick={() => move(() => forget(mon, i))}>잊기</button>}
+            </div>
+          ))}
+          {allowRelearn && !readOnly && <button className="btn small" onClick={() => { setRelearn(!relearn); setSwap(null); }}>{relearn ? '떠올리기 닫기' : '기술 떠올리기'}</button>}
+          {relearn && !swap && (
+            <div className="col" style={{ gap: 4 }}>
+              <span className="muted" style={{ fontSize: 12 }}>떠올릴 기술을 고르세요.{mon.moves.length >= 4 ? ' 기술이 4개라 다음에 잊을 기술을 골라요.' : ''}</span>
+              <div className="move-pick" data-numkeys>
+                {rememberable(mon).filter(m => !mon.moves.some(x => x.id === m)).map(m => (
+                  <button key={m} className="btn small" onClick={() => (mon.moves.length >= 4 ? setSwap(m) : move(() => learnMove(mon, m)))}><MoveInfo id={m} /></button>
+                ))}
               </div>
-            );
-          })}
-          {allowRelearn && !readOnly && <button className="btn small" onClick={() => setRelearn(!relearn)}>기술 떠올리기</button>}
-          {relearn && (
-            <div className="row">
-              {rememberable(mon).filter(m => !mon.moves.some(x => x.id === m)).map(m => (
-                <button key={m} className="btn small" data-tip={moveTip(m)} disabled={mon.moves.length >= 4} onClick={() => move(() => learnMove(mon, m))}>{koMove(m)}</button>
-              ))}
-              {mon.moves.length >= 4 && <span className="muted" style={{ fontSize: 11 }}>먼저 기술을 하나 잊어야 해요.</span>}
+              {!rememberable(mon).some(m => !mon.moves.some(x => x.id === m)) && <span className="muted" style={{ fontSize: 12 }}>떠올릴 수 있는 기술이 없어요.</span>}
+            </div>
+          )}
+          {relearn && swap && (
+            <div className="col" style={{ gap: 4 }}>
+              <span style={{ fontSize: 12 }}><b>{koMove(swap)}</b> 대신 잊을 기술을 고르세요.</span>
+              <div className="move-pick" data-numkeys>
+                {mon.moves.map((m, i) => (
+                  <button key={m.id} className="btn small" onClick={() => { move(() => learnMove(mon, swap, i)); setSwap(null); }}><MoveInfo id={m.id} pp={m.pp} /></button>
+                ))}
+              </div>
+              <button className="btn small dark" data-esc onClick={() => setSwap(null)}><Kbd k="Esc" />다른 기술 고르기</button>
             </div>
           )}
         </div>
@@ -215,7 +227,11 @@ function MonItems({ mon, run, onChange, onGrowth, onUseItem }: { mon: Mon; run: 
             <span className="grow">{itemName(k)} ×{run.bag[k]}</span>
             {d.kind === 'mint' && <select id={`mint-${k}`} value={choice[k] ?? ''} onChange={e => setChoice({ ...choice, [k]: e.target.value })}><option value="">성격</option>{NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}</select>}
             {d.kind === 'tera' && <select id={`tera-${k}`} value={choice[k] ?? ''} onChange={e => setChoice({ ...choice, [k]: e.target.value })}><option value="">타입</option>{[...ALL_TYPES, 'Stellar'].map(t => <option key={t} value={t}>{koType(t)}</option>)}</select>}
-            {!held && <button className="btn small" disabled={(d.kind === 'mint' || d.kind === 'tera') && !choice[k]} onClick={() => apply(k, 'use')}>사용</button>}
+            {!held && (() => {
+              const needs = (d.kind === 'mint' || d.kind === 'tera') && !choice[k];
+              const works = needs || onUseItem ? true : wouldWork(run, k, mon, choice[k] || undefined);
+              return <button className="btn small" disabled={needs || !works} onClick={() => apply(k, 'use')}>{works ? '사용' : '효과 없음'}</button>;
+            })()}
             {canEquip(k) && <button className="btn small" onClick={() => apply(k, 'equip')}>지니게 하기</button>}
           </div>
         );

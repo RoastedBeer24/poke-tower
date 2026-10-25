@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
 import { evolve, learnMove, type GrowthEvent } from '../../game/mon';
-import { koSpecies, koMove, Dex, moveTip } from '../../game/dex';
+import { koSpecies, koMove } from '../../game/dex';
+import { MoveInfo } from './MoveInfo';
+import { Kbd } from './Kbd';
 import { eun, eul, ro } from '../../game/battle/josa';
 import { Sprite } from './Sprite';
-import { TypeBadge } from './bits';
 import { sfx, playCry, jingle } from '../audio';
 
 /** Resolves level-up / move / evolution events one at a time. */
@@ -53,19 +54,18 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
         </div>
       );
     }
-    const nmv = Dex.moves.get(ev.move);
     return (
       <div className="box col" style={{ gap: 10 }}>
-        <p>{eun(nm)} {eul(koMove(ev.move))} 배우고 싶어 한다. 기술을 하나 잊게 할까?</p>
-        <div className="row"><b>새 기술</b><TypeBadge type={nmv.category === 'Status' ? 'Status' : nmv.type} /><span className="tip-u" data-tip={moveTip(ev.move)}>{koMove(ev.move)} {nmv.basePower ? `위력 ${nmv.basePower}` : ''}</span></div>
-        <div className="cmds" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <p>{eun(nm)} {eul(koMove(ev.move))} 배우고 싶어 한다. 대신 잊을 기술을 고르세요.</p>
+        <div className="frame" style={{ padding: '6px 10px' }}><b style={{ fontSize: 12 }}>새 기술 </b><MoveInfo id={ev.move} highlight /></div>
+        <div className="move-pick" data-numkeys>
           {mon.moves.map((m, i) => (
-            <button key={m.id} className="btn small" data-tip={moveTip(m.id)} onClick={() => { learnMove(mon, ev.move, i); sfx('level'); next(); }}>
-              {koMove(m.id)} 잊기
+            <button key={m.id} className="btn small" onClick={() => { learnMove(mon, ev.move, i); sfx('level'); next(); }}>
+              <MoveInfo id={m.id} pp={m.pp} />
             </button>
           ))}
         </div>
-        <button className="btn small dark" onClick={() => next()}>배우지 않는다</button>
+        <button className="btn small dark" data-esc onClick={() => next()}><Kbd k="Esc" />배우지 않는다</button>
       </div>
     );
   }
