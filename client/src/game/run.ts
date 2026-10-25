@@ -73,7 +73,7 @@ export type NodeContent =
   | { type: 'battle'; battle: BattleContent }
   | { type: 'shop'; stock: string[]; sale?: string[]; rerolls?: number }
   | { type: 'center' }
-  | { type: 'event'; event: string }
+  | { type: 'event'; event: string; intro?: string } // intro: text of the previous story step
   | { type: 'trade' };
 
 export const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 : 0);

@@ -235,7 +235,7 @@ export function CoopScreen() {
       );
     } else if (c.type === 'event') {
       const ev = eventDef(c.event);
-      body = <CoopEvent st={st} me={me} evId={c.event} send={send} title={ev.title} />;
+      body = <CoopEvent key={c.event} st={st} me={me} evId={c.event} intro={c.intro} send={send} title={ev.title} />;
     }
   }
 
@@ -274,13 +274,14 @@ export function CoopScreen() {
   );
 }
 
-function CoopEvent({ st, me, evId, send, title }: { st: CoopState; me: string; evId: string; send: (i: CoopIntent) => void; title: string }) {
+function CoopEvent({ st, me, evId, intro, send, title }: { st: CoopState; me: string; evId: string; intro?: string; send: (i: CoopIntent) => void; title: string }) {
   const ev = eventDef(evId);
   const [pickFor, setPickFor] = useState<number | null>(null);
   const voted = st.votes[me];
   return (
     <div className="box col" style={{ gap: 12 }}>
       <h2>{title}</h2>
+      {intro && <p className="muted">{intro}</p>}
       <p>{ev.text(st.run)}</p>
       <p className="muted" style={{ fontSize: 12 }}>둘 다 고르면 결정돼요. 서로 다르면 무작위로 정해져요.</p>
       <div className="col" style={{ gap: 6 }}>
