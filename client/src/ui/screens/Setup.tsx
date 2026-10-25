@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { go } from '../store';
+import { go, useApp } from '../store';
 import { REGIONS, REGION_IDS } from '../../game/regions';
-import { ASCENSIONS } from '../../game/meta';
+import { ASCENSIONS, MAX_ASCENSION, ascensionBp, SHINY_AFTER_A20 } from '../../game/meta';
 import { DEFAULT_OPTIONS } from '../../game/run';
 import type { RunOptions, Gimmick } from '../../game/types';
 import { setPendingOptions } from './Starter';
@@ -11,15 +11,28 @@ const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술'
 export function Setup() {
   const [o, setO] = useState<RunOptions>(structuredClone(DEFAULT_OPTIONS));
   const set = (p: Partial<RunOptions>) => setO({ ...o, ...p });
+  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
+  // Clearing level n unlocks n + 1.
+  const unlocked = Math.min(MAX_ASCENSION, (meta?.ascensionCleared ?? -1) + 1);
+  const a20 = (meta?.ascensionCleared ?? -1) >= MAX_ASCENSION;
   return (
     <div className="col" style={{ gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center', paddingBlock: 12 }}>
       <div className="spread"><h1>시작 전 설정</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
       <div className="box col" style={{ gap: 14 }}>
         <label className="field">난이도 (승천)
           <select id="opt-asc" value={o.ascension} onChange={e => set({ ascension: +e.target.value })}>
-            {ASCENSIONS.map(a => <option key={a.level} value={a.level}>승천 {a.level} · {a.desc}</option>)}
+            {ASCENSIONS.filter(a => a.level <= unlocked).map(a => <option key={a.level} value={a.level}>{a.level ? `승천 ${a.level}` : '기본'} · {a.desc}</option>)}
           </select>
+          <span className="muted" style={{ fontSize: 11 }}>
+            {unlocked < MAX_ASCENSION ? `승천 ${unlocked}까지 열려 있어요. 가장 높은 단계를 정복하면 다음 단계가 열려요.` : '모든 승천 단계가 열려 있어요.'} BP ×{ascensionBp(o.ascension).toFixed(1)}
+          </span>
         </label>
+        {o.ascension > 0 && (
+          <div className="col" style={{ gap: 2, fontSize: 12 }}>
+            <b>적용되는 규칙</b>
+            {ASCENSIONS.slice(1, o.ascension + 1).map(a => <span key={a.level}>{a.level}. {a.desc}</span>)}
+          </div>
+        )}
         <label className="field">지방
           <select id="opt-region" value={o.region} onChange={e => set({ region: e.target.value as RunOptions['region'] })}>
             <option value="random">무작위</option>
@@ -49,7 +62,7 @@ export function Setup() {
             <option value="participants">전투에 참여한 포켓몬만</option>
           </select>
         </label>
-        <button className="btn primary" onClick={() => { setPendingOptions(o); go('starter'); }}>스타팅 포켓몬 고르기</button>
+        <button className="btn primary" onClick={() => { setPendingOptions({ ...o, shinyRate: a20 ? SHINY_AFTER_A20 : 0.01 }); go('starter'); }}>스타팅 포켓몬 고르기</button>
       </div>
     </div>
   );

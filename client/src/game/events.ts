@@ -6,6 +6,7 @@ import { makeTrainer, makeRegionNpc, wildLevel, rollWildSpecies, makeWild } from
 import { koSpecies, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType } from './dex';
 import { eun, eul, iga } from './battle/josa';
 import type { BattleContent } from './run';
+import { ascensionDef } from './meta';
 
 export interface EventResult {
   text: string;
@@ -36,6 +37,8 @@ const give = (run: Run, items: string[]) => {
   for (const k of items) run.bag[k] = (run.bag[k] ?? 0) + 1;
   return items;
 };
+/** Chance of a good outcome, lowered at high ascension. */
+const luck = (r: Run, p: number) => p * ascensionDef(r.options.ascension).badLuck;
 const leave: EventChoice = { label: '그냥 지나간다', run: () => ({ text: '아무 일도 일어나지 않았다.' }) };
 const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 : 1);
 const biomeOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].biome : 'plains');
@@ -151,7 +154,7 @@ export const EVENTS: EventDef[] = [
       {
         label: '안으로 들어간다',
         run: (r, rng) => {
-          if (rng.chance(0.55)) {
+          if (rng.chance(luck(r, 0.55))) {
             const it = give(r, rollRewards(rng, r.stage + 3, r.options, 1, true, r.party.map(m => m.species)));
             return { text: `동굴 깊은 곳에서 ${eul(itemName(it[0]))} 발견했다!`, items: it };
           }
@@ -202,7 +205,7 @@ export const EVENTS: EventDef[] = [
         label: '1,000원을 건다',
         enabled: r => r.money >= 1000,
         run: (r, rng) => {
-          if (rng.chance(0.5)) {
+          if (rng.chance(luck(r, 0.5))) {
             r.money += 1000;
             return { text: '앞면! 1,000원을 벌었다!' };
           }
@@ -305,7 +308,7 @@ const REGIONAL: EventDef[] = [
         label: '입장한다 (1,000원)', enabled: r => r.money >= 1000,
         run: (r, rng) => {
           r.money -= 1000;
-          if (rng.chance(0.25)) return { text: '사파리볼을 다 던졌지만 포켓몬은 도망쳐 버렸다...' };
+          if (rng.chance(1 - luck(r, 0.75))) return { text: '사파리볼을 다 던졌지만 포켓몬은 도망쳐 버렸다...' };
           const m = bigWild(r, rng, 3, 0.01);
           m.hp = maxHp(m);
           return { text: `사파리볼이 흔들리다 멈췄다! ${eul(koSpecies(m.species))} 잡았다!`, gotMon: m };
@@ -322,7 +325,7 @@ const REGIONAL: EventDef[] = [
         label: '슬롯을 돌린다 (1,000원, 40% 확률로 3,000원)', enabled: r => r.money >= 1000,
         run: (r, rng) => {
           r.money -= 1000;
-          if (rng.chance(0.4)) { r.money += 3000; return { text: '777! 대박이다! 3,000원을 받았다!' }; }
+          if (rng.chance(luck(r, 0.4))) { r.money += 3000; return { text: '777! 대박이다! 3,000원을 받았다!' }; }
           return { text: '꽝... 코인이 전부 사라졌다.' };
         },
       },
@@ -343,7 +346,7 @@ const REGIONAL: EventDef[] = [
         run: (r, rng) => {
           const lvl = wildLevel(r.stage, floorOf(r), r.options.ascension) + 2;
           const m = createMon(speciesOfType(rng, 'Bug', lvl), { level: lvl, rng });
-          const win = rng.chance(0.35);
+          const win = rng.chance(luck(r, 0.35));
           const it = win ? give(r, [rng.pick(['sunstone', 'shedshell', 'silverpowder']), 'rarecandy']) : [];
           return { text: `${eul(koSpecies(m.species))} 잡았다!${win ? ` 1등이다! ${itemName(it[0])}와(과) 이상한사탕을 받았다!` : ' 아쉽게 입상은 못 했다.'}`, gotMon: m, items: it };
         },
@@ -391,7 +394,7 @@ const REGIONAL: EventDef[] = [
         label: '포켓몬을 내보낸다 (레벨이 높을수록 유리)', pickMon: true,
         run: (r, rng, mon) => {
           const lvl = wildLevel(r.stage, floorOf(r), r.options.ascension);
-          const win = rng.chance(Math.min(0.85, 0.35 + (mon!.level - lvl) * 0.05));
+          const win = rng.chance(luck(r, Math.min(0.85, 0.35 + (mon!.level - lvl) * 0.05)));
           if (!win) {
             r.money += 500;
             return { text: `${eun(koSpecies(mon!.species))} 열심히 했지만 우승은 놓쳤다. 참가상으로 500원을 받았다.` };
@@ -419,7 +422,7 @@ const REGIONAL: EventDef[] = [
       {
         label: '세게 내리친다 (벽이 무너질 수도 있다)',
         run: (r, rng) => {
-          if (rng.chance(0.5)) { const it = give(r, [rng.pick(HELD), rng.pick(STONES), 'rarecandy']); return { text: `대성공! ${it.map(itemName).join(', ')}을(를) 얻었다!`, items: it }; }
+          if (rng.chance(luck(r, 0.5))) { const it = give(r, [rng.pick(HELD), rng.pick(STONES), 'rarecandy']); return { text: `대성공! ${it.map(itemName).join(', ')}을(를) 얻었다!`, items: it }; }
           for (const m of r.party) if (!isFainted(m)) m.hp = Math.max(1, m.hp - Math.ceil(maxHp(m) * 0.2));
           return { text: '벽이 무너졌다! 파티가 HP를 20% 잃었다.' };
         },
@@ -590,7 +593,7 @@ const REGIONAL: EventDef[] = [
       {
         label: '바구니를 살펴본다 (알이 있을지도)',
         run: (r, rng) => {
-          if (rng.chance(0.5)) return { text: '바구니는 비어 있었다.' };
+          if (rng.chance(1 - luck(r, 0.5))) return { text: '바구니는 비어 있었다.' };
           const lvl = Math.max(5, wildLevel(r.stage, floorOf(r), 0) - 5);
           const s = evolveForLevel(rollWildSpecies(rng, biomeOf(r), r.stage + 2, r.region), 1, a => a[0]);
           const mon = createMon(s, { level: lvl, rng, shinyChance: 1 / 64 });

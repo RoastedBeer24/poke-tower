@@ -10,16 +10,70 @@ export function starterCost(id: string): number {
 
 export const eggMovePrice = (id: string) => starterCost(id) * 20;
 
-/** Ascension levels. Only the baseline is defined for now; harder levels are set later. */
+/**
+ * Ascension: each level adds one rule on top of all lower levels (Slay the Spire style).
+ * `ascensionDef(n)` returns the combined effect of levels 0..n.
+ */
 export interface AscensionDef {
   level: number;
-  desc: string;
+  desc: string; // the rule this level adds
   maxStarterCost: number | null;
   budget: number; // total starter cost allowed (PokeRogue uses 10)
   healAfterBattle: number; // fraction of max HP restored to the party after each battle
+  eliteWeight: number; // map weight of elite nodes (base 10)
+  trainerLevel: number; // extra levels for ordinary trainers
+  gymLevel: number; // extra levels for gym leaders
+  fewerCenters: boolean; // mid-map Pokemon Centers halved (the one before the boss stays)
+  shopMult: number; // shop price multiplier
+  eliteAlwaysHeld: boolean; // elite trainers' Pokemon always hold items
+  topLevel: number; // extra levels for the Elite Four and champion
+  rewardChoices: number; // item choices after trainer battles
+  gymExtraMon: number; // extra Pokemon in gym leader teams
+  moneyMult: number; // prize money multiplier
+  npcLevel: number; // villain / rival NPCs: extra levels
+  npcExtraMon: number; // villain / rival NPCs: extra Pokemon
+  stageHeal: number; // fraction of HP restored between stages (1 = full)
+  bossMaxEvs: boolean; // bosses start with a full 510 EV spread
+  badLuck: number; // multiplier on the chance of good event outcomes
+  bossSkill: number; // boss AI skill (4 = switches and reads type matchups)
+  finalBoss: boolean; // an extra boss after the champion
 }
-export const ASCENSIONS: AscensionDef[] = [{ level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10, healAfterBattle: 0.1 }];
-export const ascensionDef = (lv: number) => ASCENSIONS.find(a => a.level === lv) ?? ASCENSIONS[0];
+
+const BASE: AscensionDef = {
+  level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10, healAfterBattle: 0.1, eliteWeight: 10, trainerLevel: 0, gymLevel: 0,
+  fewerCenters: false, shopMult: 1, eliteAlwaysHeld: false, topLevel: 0, rewardChoices: 3, gymExtraMon: 0, moneyMult: 1, npcLevel: 0,
+  npcExtraMon: 0, stageHeal: 1, bossMaxEvs: false, badLuck: 1, bossSkill: 0, finalBoss: false,
+};
+const STEPS: [string, Partial<AscensionDef>][] = [
+  ['엘리트 칸이 늘어난다', { eliteWeight: 16 }],
+  ['일반 트레이너 레벨 +1', { trainerLevel: 1 }],
+  ['전투 후 회복 10% → 5%', { healAfterBattle: 0.05 }],
+  ['관장 레벨 +2', { gymLevel: 2 }],
+  ['맵 중간의 포켓몬센터가 절반으로 (보스 직전 센터는 유지)', { fewerCenters: true }],
+  ['스타팅 코스트 10 → 9', { budget: 9 }],
+  ['상점 가격 +25%', { shopMult: 1.25 }],
+  ['엘리트 트레이너의 포켓몬이 반드시 도구를 지닌다', { eliteAlwaysHeld: true }],
+  ['사천왕·챔피언 레벨 +3', { topLevel: 3 }],
+  ['전투 후 회복 없음', { healAfterBattle: 0 }],
+  ['보상 선택지 3개 → 2개', { rewardChoices: 2 }],
+  ['관장 파티 +1마리', { gymExtraMon: 1 }],
+  ['트레이너 상금 −25%', { moneyMult: 0.75 }],
+  ['스타팅 코스트 9 → 8', { budget: 8 }],
+  ['악의 조직·라이벌 NPC 레벨 +2, 파티 +1마리', { npcLevel: 2, npcExtraMon: 1 }],
+  ['스테이지를 넘어갈 때 HP 50%만 회복', { stageHeal: 0.5 }],
+  ['관장·사천왕·챔피언의 노력치가 처음부터 510', { bossMaxEvs: true }],
+  ['이벤트에서 나쁜 결과가 나올 확률 증가', { badLuck: 0.75 }],
+  ['보스 AI 최고 단계 (교체, 상성 읽기)', { bossSkill: 4 }],
+  ['챔피언 뒤에 전설의 포켓몬을 거느린 최종 보스', { finalBoss: true }],
+];
+export const MAX_ASCENSION = STEPS.length;
+export const ASCENSIONS: AscensionDef[] = [BASE];
+for (let i = 0; i < STEPS.length; i++) ASCENSIONS.push({ ...ASCENSIONS[i], ...STEPS[i][1], level: i + 1, desc: STEPS[i][0] });
+export const ascensionDef = (lv: number) => ASCENSIONS[Math.max(0, Math.min(MAX_ASCENSION, lv | 0))];
+/** BP multiplier for a run at this ascension (+10% per level). */
+export const ascensionBp = (lv: number) => 1 + lv * 0.1;
+/** Shiny rate once ascension 20 has been cleared. */
+export const SHINY_AFTER_A20 = 0.02;
 
 export interface AchievementDef {
   id: string;
@@ -42,6 +96,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'nuzlocke', name: '단 한 번의 기회', desc: '영구 사망 규칙으로 5스테이지에 도달한다.', check: (_m, r) => !!r && r.options.faint === 'permadeath' && r.stage >= 5 },
   { id: 'solo', name: '단짝', desc: '파티 1마리로 3스테이지에 도달한다.', check: (_m, r) => !!r && r.party.length === 1 && r.stage >= 3 },
   { id: 'shiny', name: '반짝반짝', desc: '색이 다른 포켓몬을 동료로 만든다.', check: (_m, r) => !!r?.party.some(p => p.shiny) },
+  { id: 'asc-5', name: '도전자', desc: '승천 5를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 5 },
+  { id: 'asc-10', name: '등반가', desc: '승천 10을 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 10 },
+  { id: 'asc-15', name: '탑의 지배자', desc: '승천 15를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 15 },
+  { id: 'asc-20', name: '천상의 트레이너', desc: '승천 20을 정복한다. (이로치 확률 2%)', check: m => (m.ascensionCleared ?? -1) >= 20 },
   { id: 'egg-move', name: '유전의 힘', desc: '알기술을 처음으로 해금한다.', check: m => m.eggMoves.length >= 1 },
 ];
 

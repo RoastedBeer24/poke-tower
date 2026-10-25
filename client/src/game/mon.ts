@@ -5,7 +5,9 @@ import { Rng, uid } from './rng';
 
 export const MAX_EV_TOTAL = 510;
 export const MAX_EV_STAT = 252;
-export const SHINY_BASE = 0.01;
+let shinyBase = 0.01;
+/** The base shiny chance used by createMon (1%, or more after clearing ascension 20). */
+export const setShinyBase = (rate: number) => void (shinyBase = rate);
 export const zeroStats = (): Stats => ({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 });
 
 /** The automatic spread scaled down to a smaller total (trainers grow stronger by stage). */
@@ -69,7 +71,7 @@ export function createMon(speciesId: string, opts: CreateOpts): Mon {
     teraType: rng.chance(0.8) ? rng.pick(s.types) : rng.pick(['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy']),
     gender,
     // Base shiny rate is 1%; some events raise it.
-    shiny: rng.chance(Math.max(SHINY_BASE, opts.shinyChance ?? 0)),
+    shiny: rng.chance(Math.max(shinyBase, opts.shinyChance ?? 0)),
   };
   const forced = (s as unknown as { forceTeraType?: string }).forceTeraType;
   if (forced) mon.teraType = forced;

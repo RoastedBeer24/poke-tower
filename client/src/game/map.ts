@@ -1,6 +1,7 @@
 import type { MapNode, NodeType, StageMap } from './types';
 import { Rng } from './rng';
 import { biomeChoices } from './biomes';
+import { ascensionDef } from './meta';
 
 export const FLOORS = 20;
 export const COLS = 7;
@@ -17,7 +18,9 @@ const WEIGHTS: [NodeType, number][] = [
 ];
 
 /** Slay-the-Spire style map: several paths climbing a 7-wide grid, merging at the boss. */
-export function generateMap(rng: Rng, stage: number): StageMap {
+export function generateMap(rng: Rng, stage: number, ascension = 0): StageMap {
+  const asc = ascensionDef(ascension);
+  const weights = WEIGHTS.map(([t, w]): [NodeType, number] => [t, t === 'elite' ? asc.eliteWeight : t === 'center' && asc.fewerCenters ? w / 2 : w]);
   const grid: (MapNode | undefined)[][] = Array.from({ length: FLOORS }, () => Array(COLS).fill(undefined));
   const edges = new Set<string>();
   const node = (row: number, col: number) => {
@@ -61,18 +64,19 @@ export function generateMap(rng: Rng, stage: number): StageMap {
       if (!n) continue;
       n.biome = rng.weighted(biomes);
       if (n.type === 'boss') continue;
-      if (CENTER_ROWS.includes(row)) {
+      // The center before the boss always stays; the mid-map one loses half its nodes at higher ascension.
+      if (CENTER_ROWS.includes(row) && (row === BOSS_ROW - 1 || !asc.fewerCenters || rng.chance(0.5))) {
         n.type = 'center';
         continue;
       }
-      if (row < 3) {
+      if (row < 3 || CENTER_ROWS.includes(row)) {
         n.type = 'battle';
       } else {
         const banned = new Set<NodeType>();
         for (const p of parents[n.id] ?? []) if (['shop', 'center', 'elite', 'trade'].includes(p.type)) banned.add(p.type);
         if (row < 4) banned.add('elite');
         if (CENTER_ROWS.includes(row + 1) || row + 1 === BOSS_ROW - 1) banned.add('center');
-        const options = WEIGHTS.filter(([t]) => !banned.has(t));
+        const options = weights.filter(([t]) => !banned.has(t));
         n.type = rng.weighted(options);
       }
       if (n.type === 'battle') n.trainer = rng.chance(0.5);

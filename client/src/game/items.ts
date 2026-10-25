@@ -1,5 +1,6 @@
 import { Dex, koItem, koItemDesc, koSpecies, koType, koMove, TYPES } from './dex';
 import type { RunOptions } from './types';
+import { ascensionDef } from './meta';
 import type { Rng } from './rng';
 
 export type ItemKind = 'ball' | 'heal' | 'revive' | 'pp' | 'status' | 'level' | 'evo' | 'held' | 'mega' | 'z' | 'tm' | 'mint' | 'tera' | 'ability' | 'key';
@@ -163,7 +164,7 @@ export function shopStock(rng: Rng, stage: number, opts: RunOptions): string[] {
 }
 export function shopPrice(key: string, ascension: number): number {
   const p = itemDef(key).price || 3000;
-  return Math.round(p * (1 + ascension * 0.05));
+  return Math.round(p * ascensionDef(ascension).shopMult);
 }
 
 export { TYPES, MEGA_STONES, Z_CRYSTALS };

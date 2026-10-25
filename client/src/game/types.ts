@@ -34,6 +34,7 @@ export interface RunOptions {
   gimmicks: Record<Gimmick, boolean>;
   faint: 'revive' | 'permadeath';
   exp: 'all' | 'participants';
+  shinyRate?: number; // base shiny chance for this run (1%, 2% after clearing ascension 20)
 }
 
 export type RegionId = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'paldea';
@@ -137,6 +138,7 @@ export interface Meta {
   bestStage: number;
   dexRewards: number; // number of dex milestone rewards claimed
   history?: RunRecord[]; // newest first, capped
+  ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
 }
 
 export interface SaveSlot {

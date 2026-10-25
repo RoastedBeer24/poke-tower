@@ -5,12 +5,14 @@ import { REGION_DEX, evolveForLevel, species, defaultMoves, Dex, isLegendary, AL
 import { createMon, scaledEvs } from './mon';
 import { REGIONS, type BossDef } from './regions';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
+import { ascensionDef } from './meta';
 
 export const globalFloor = (stage: number, floor: number) => (stage - 1) * 20 + floor;
 
-export function wildLevel(stage: number, floor: number, ascension: number): number {
+// Ascension changes specific opponents (see meta.ts), not the whole level curve.
+export function wildLevel(stage: number, floor: number, _ascension = 0): number {
   const g = globalFloor(stage, floor);
-  return Math.min(100, Math.round(3 + g * 0.45 + ascension * 0.5));
+  return Math.min(100, Math.round(3 + g * 0.45));
 }
 /** Early bosses sit closer to the player's level; later ones pull ahead. */
 const BOSS_BONUS = [0, 2, 3, 4, 5, 5, 6, 6, 7, 7];
@@ -85,12 +87,14 @@ function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, held
 export function makeTrainer(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, elite: boolean): TrainerData {
   const [title, sprite] = rng.pick(CLASSES);
   const count = Math.min(6, Math.max(1, 1 + Math.floor(stage / 2) + rng.int(0, 1) + (elite ? 1 : 0)));
-  const lvl = wildLevel(stage, floor, opts.ascension) + (elite ? 2 : 0);
+  const asc = ascensionDef(opts.ascension);
+  const lvl = wildLevel(stage, floor) + (elite ? 2 : asc.trainerLevel);
   const team: Mon[] = [];
   for (let i = 0; i < count; i++) {
-    team.push(trainerMon(rng, rollWildSpecies(rng, biome, stage, region), lvl + rng.int(-2, 0), opts, elite ? 0.6 : 0.15 + stage * 0.03, trainerEvTotal(stage, elite)));
+    const held = elite ? (asc.eliteAlwaysHeld ? 1 : 0.6) : 0.15 + stage * 0.03;
+    team.push(trainerMon(rng, rollWildSpecies(rng, biome, stage, region), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
   }
-  return { name: rng.pick(GIVEN), title: elite ? title : title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1)), skill: elite ? 2 : stage >= 6 ? 2 : 1 };
+  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: elite ? 2 : stage >= 6 ? 2 : 1 };
 }
 
 /** Build a boss team from its roster: size and level scale with the slot the boss appears in. */
@@ -102,7 +106,7 @@ export function makeBossTeam(rng: Rng, def: BossDef, level: number, size: number
   picks.forEach((sp, i) => {
     const isAce = i === picks.length - 1 && ace;
     const lv = Math.min(100, level - (picks.length - 1 - i > 1 ? 2 : 0) + (isAce ? (stage <= 2 ? 1 : 2) : 0));
-    const m = trainerMon(rng, sp, lv, opts, 0.85, trainerEvTotal(stage, true));
+    const m = trainerMon(rng, sp, lv, opts, 0.85, ace && ascensionDef(opts.ascension).bossMaxEvs ? 510 : trainerEvTotal(stage, true));
     // Give the ace a gimmick item when allowed.
     if (isAce && opts.gimmicks.mega) {
       const stone = MEGA_STONES.find(st => Object.keys(Dex.items.get(st).megaStone ?? {}).includes(species(m.species).baseSpecies));
@@ -121,25 +125,43 @@ export function makeBossTeam(rng: Rng, def: BossDef, level: number, size: number
 
 export const GYM_SIZES = [2, 3, 3, 4, 4, 5, 5, 6];
 
+/** Prize money and AI for bosses, adjusted by ascension. */
+function bossExtras(opts: RunOptions, money: number, skill: number) {
+  const asc = ascensionDef(opts.ascension);
+  return { money: Math.round(money * asc.moneyMult), skill: Math.max(skill, asc.bossSkill) };
+}
+
 export function makeGymLeader(rng: Rng, region: RegionId, leaderIndex: number, stage: number, opts: RunOptions): TrainerData {
   const def = REGIONS[region].leaders[leaderIndex];
-  const level = bossLevel(stage, opts.ascension);
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, GYM_SIZES[stage - 1] ?? 6, opts, true, stage), boss: true, money: level * 200, skill: 2 + (stage >= 5 ? 1 : 0) };
+  const asc = ascensionDef(opts.ascension);
+  const level = bossLevel(stage, opts.ascension) + asc.gymLevel;
+  const size = Math.min(6, (GYM_SIZES[stage - 1] ?? 6) + asc.gymExtraMon);
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, true, stage), boss: true, ...bossExtras(opts, level * 200, 2 + (stage >= 5 ? 1 : 0)) };
 }
 export function makeEliteFour(rng: Rng, region: RegionId, i: number, opts: RunOptions): TrainerData {
   const def = REGIONS[region].elite4[i];
-  const level = bossLevel(9, opts.ascension) + i;
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, 5, opts), boss: true, money: level * 250, skill: 3 };
+  const level = bossLevel(9, opts.ascension) + i + ascensionDef(opts.ascension).topLevel;
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, 5, opts), boss: true, ...bossExtras(opts, level * 250, 3) };
 }
 export function makeChampion(rng: Rng, region: RegionId, opts: RunOptions): TrainerData {
   const def = REGIONS[region].champion;
-  const level = bossLevel(10, opts.ascension) + 2;
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, 6, opts), boss: true, money: level * 400, skill: 3 };
+  const level = bossLevel(10, opts.ascension) + 2 + ascensionDef(opts.ascension).topLevel;
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, 6, opts), boss: true, ...bossExtras(opts, level * 400, 3) };
+}
+/** Ascension 20: after the champion, a trainer with a team of legendary Pokemon. */
+export function makeFinalBoss(rng: Rng, region: RegionId, opts: RunOptions): TrainerData {
+  const level = Math.min(100, bossLevel(10, opts.ascension) + 5 + ascensionDef(opts.ascension).topLevel);
+  const legends = ALL_SPECIES.filter(id => isLegendary(id) && !species(id).forme && !species(id).isNonstandard);
+  const def: BossDef = { name: '???', title: '탑의 주인', sprite: 'red', type: 'Dragon', team: rng.shuffle([...legends]).slice(0, 6) };
+  const team = makeBossTeam(rng, def, level, 6, opts);
+  void region;
+  return { name: '???', title: '탑의 주인', sprite: 'red', team, boss: true, ...bossExtras(opts, level * 600, 4) };
 }
 export function makeRegionNpc(rng: Rng, region: RegionId, stage: number, floor: number, opts: RunOptions): TrainerData {
   const def = rng.pick(REGIONS[region].npcs);
+  const asc = ascensionDef(opts.ascension);
   // Villains are a step up from elite trainers, but not a wall in the first stages.
-  const level = wildLevel(stage, floor, opts.ascension) + (stage <= 2 ? 1 : 3);
-  const size = Math.min(def.team.length, Math.max(stage <= 1 ? 1 : 2, 1 + Math.floor(stage / 2)));
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: level * 120, skill: 2 };
+  const level = wildLevel(stage, floor) + (stage <= 2 ? 1 : 3) + asc.npcLevel;
+  const size = Math.min(def.team.length + asc.npcExtraMon, 6, Math.max(stage <= 1 ? 1 : 2, 1 + Math.floor(stage / 2)) + asc.npcExtraMon);
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 120 * asc.moneyMult), skill: 2 };
 }

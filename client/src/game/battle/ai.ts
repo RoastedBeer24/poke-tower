@@ -78,6 +78,24 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
         }
       });
     });
+    // Skill 4 (high ascension bosses): switch out of a bad matchup into a teammate that
+    // takes the foe's attacks better and still hits back.
+    if (skill >= 4 && s.active.length === 1 && foes[0] && bench.length && !(a as { trapped?: boolean }).trapped && rng.chance(0.75)) {
+      const foe = foes[0];
+      const threat = (p: typeof user) => Math.max(0, ...foe.moveSlots.map(m => scoreMove(session, foe, m.id, p)));
+      const offense = (p: typeof user) => Math.max(0, ...p.moveSlots.map(m => scoreMove(session, p, m.id, foe)));
+      const here = threat(user);
+      let pick = -1;
+      let pickThreat = Infinity;
+      for (const [p, i] of bench) {
+        const t = threat(p);
+        if (t < pickThreat && offense(p) >= bestScore * 0.8) {
+          pickThreat = t;
+          pick = i;
+        }
+      }
+      if (pick >= 0 && here > pickThreat * 1.8 && here > 0) return { kind: 'switch' as const, to: pick };
+    }
     let gimmick: 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined;
     // Trainers always use the gimmicks they have. Mega and Z right away; Tera and Dynamax
     // are saved for the ace (the last Pokemon left), like gym leaders in the games.

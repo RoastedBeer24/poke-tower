@@ -2,18 +2,19 @@ import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from '
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS } from './regions';
-import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, type TrainerData } from './trainers';
+import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
 import { specMeta, baseForm, ALL_SPECIES, koSpecies } from './dex';
-import { createMon } from './mon';
+import { createMon, setShinyBase } from './mon';
 import { pickEvent } from './events';
-import { ascensionDef } from './meta';
+import { ascensionDef, ascensionBp, MAX_ASCENSION } from './meta';
 
 export const PARTY_MAX = 6;
 export const BOX_MAX = 1;
 
 export function withRng<T>(run: Run, fn: (rng: Rng) => T): T {
+  setShinyBase(run.options.shinyRate ?? 0.01);
   const rng = new Rng(run.rng);
   const out = fn(rng);
   run.rng = rng.state;
@@ -40,7 +41,7 @@ export function newRun(options: RunOptions, starters: Mon | Mon[], mode: Run['mo
     region,
     leaderOrder,
     stage: 1,
-    map: generateMap(rng, 1),
+    map: generateMap(rng, 1, options.ascension),
     pos: null,
     visited: [],
     party: Array.isArray(starters) ? starters.slice(0, PARTY_MAX) : [starters],
@@ -94,7 +95,11 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
           const four = [0, 1, 2, 3].map(i => makeEliteFour(rng, run.region, i, run.options));
           return { type: 'battle', battle: { kind: 'boss', trainer: four[0], queue: four.slice(1) } };
         }
-        if (run.stage === 10) return { type: 'battle', battle: { kind: 'boss', trainer: makeChampion(rng, run.region, run.options) } };
+        if (run.stage === 10) {
+          const champ = makeChampion(rng, run.region, run.options);
+          const final = ascensionDef(run.options.ascension).finalBoss ? [makeFinalBoss(rng, run.region, run.options)] : [];
+          return { type: 'battle', battle: { kind: 'boss', trainer: champ, queue: final } };
+        }
         return { type: 'battle', battle: { kind: 'boss', trainer: makeGymLeader(rng, run.region, run.leaderOrder[run.stage - 1], run.stage, run.options) } };
       case 'shop':
         return { type: 'shop', stock: shopStock(rng, run.stage, run.options) };
@@ -156,7 +161,7 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     money = content.trainer.money;
     run.money += money;
     run.stats.trainers++;
-    rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, 3, content.kind !== 'trainer', run.party.map(m => m.species)));
+    rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, ascensionDef(run.options.ascension).rewardChoices, content.kind !== 'trainer', run.party.map(m => m.species)));
   } else if (outcome.won && !outcome.fled && !outcome.caught) {
     rewards = withRng(run, rng => (rng.chance(0.5) ? rollRewards(rng, run.stage, run.options, 2, false, run.party.map(m => m.species)) : []));
   }
@@ -189,12 +194,22 @@ export function nextStage(run: Run): boolean {
   }
   run.stage++;
   withRng(run, rng => {
-    run.map = generateMap(rng, run.stage);
+    run.map = generateMap(rng, run.stage, run.options.ascension);
   });
   run.pos = null;
   run.visited = [];
   run.pending = undefined;
-  for (const m of [...run.party, ...run.box]) if (run.options.faint === 'revive' || m.hp > 0) healMon(m);
+  const share = ascensionDef(run.options.ascension).stageHeal;
+  for (const m of [...run.party, ...run.box]) {
+    if (run.options.faint !== 'revive' && m.hp <= 0) continue;
+    if (share >= 1) healMon(m);
+    else {
+      // Higher ascension: status and PP recover, but HP only partly.
+      const hp = Math.max(m.hp, Math.ceil(maxHp(m) * share));
+      healMon(m);
+      m.hp = hp;
+    }
+  }
   return true;
 }
 
@@ -215,11 +230,14 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 /** Meta rewards when a run ends. */
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? 10 : run.stage - 1;
-  let bp = stagesCleared * 10 + (run.status === 'won' ? 50 : 0) + run.options.ascension * 5 * stagesCleared;
-  bp = Math.round(bp);
+  const bp = Math.round((stagesCleared * 10 + (run.status === 'won' ? 50 : 0)) * ascensionBp(run.options.ascension));
   meta.bp += bp;
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? 11 : run.stage);
-  if (run.status === 'won') meta.clears++;
+  if (run.status === 'won') {
+    meta.clears++;
+    // Clearing an ascension level unlocks the next one (only for solo runs at the highest unlocked level).
+    if (run.mode === 'solo') meta.ascensionCleared = Math.min(MAX_ASCENSION, Math.max(meta.ascensionCleared ?? -1, run.options.ascension));
+  }
   return bp;
 }
 
