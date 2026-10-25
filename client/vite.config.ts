@@ -58,19 +58,25 @@ export default defineConfig({
             {
               urlPattern: /\/town\/follow\//,
               handler: 'CacheFirst',
-              options: { cacheName: 'town-follow', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'town-follow', expiration: { maxEntries: 1500 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               // Pokemon / item sprites and cries
               urlPattern: /^https:\/\/raw\.githubusercontent\.com\/(PokeAPI\/sprites\/|pagefaultgames\/pokerogue-assets\/beta\/images\/)/,
               handler: 'CacheFirst',
-              options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 20000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               // Move animation data
               urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\/beta\/battle-anims\//,
               handler: 'CacheFirst',
-              options: { cacheName: 'battle-anims', expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'battle-anims', expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
+              // Music, cries and sound effects (range requests for <audio>); filled by "에셋 미리 받기" too
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\/beta\/audio\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'game-audio', rangeRequests: true, expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,

@@ -30,6 +30,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - PC app (`desktop/`, Electron): loads the live site (falls back to the bundled build offline), so web deploys
   reach it at once. Shell changes need a release: bump `desktop/package.json` version, then `gh workflow run
   desktop.yml` (tag pushes are blocked from Claude sessions); installed apps auto-update from GitHub Releases.
+- `client/e2e/smoke.cjs`: browser smoke test of the built game (`npx vite preview` then `node e2e/smoke.cjs
+  http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`.
+- Bundle: `tools/build-learnsets.mjs` makes `src/data/gen/learnsets.json`; unused @pkmn/sim data is stubbed in
+  `vite.config.ts` (`simStubs`). Re-run the script after updating @pkmn/sim.
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
 
 ## Rules and decisions

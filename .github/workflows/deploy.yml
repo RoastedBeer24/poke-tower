@@ -29,6 +29,21 @@ jobs:
           npx vitest run tests/battle.test.ts tests/controller.test.ts tests/data.test.ts tests/versus.test.ts
           npx tsc -p tsconfig.app.json --noEmit
           npx vite build
+      - name: Browser smoke test (blocks the deploy on failure)
+        working-directory: client
+        run: |
+          npm install -g playwright@1.49.1
+          npx -y playwright@1.49.1 install --with-deps chromium
+          (npx vite preview --port 4173 > preview.log 2>&1 &)
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:4173/ && break; sleep 1; done
+          NODE_PATH=$(npm root -g) node e2e/smoke.cjs http://localhost:4173
+      - name: Smoke test screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: client/e2e-failure.png
+          if-no-files-found: ignore
       - name: Install server tools
         working-directory: server
         run: npm ci

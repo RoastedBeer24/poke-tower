@@ -1,9 +1,10 @@
 import { Kbd } from '../components/Kbd';
 import { ReportButton } from '../components/Report';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { CATEGORIES, downloadAssets, type Category, type Progress } from '../bulkAssets';
 import { downloadOffline } from '../offline';
 import { resetHints } from '../components/Hint';
-import { useApp, setState, getState, go } from '../store';
+import { useApp, setState, getState, go, toast } from '../store';
 import type { Settings as S } from '../../game/types';
 import { sfx } from '../audio';
 import { touchPad, editPad } from './TownUI';
@@ -42,6 +43,7 @@ export function SettingsPanel() {
           <option value="instant">즉시</option>
         </select>
       </label>
+      <AssetDownload />
       <h3>로비 마을 조작</h3>
       <p className="muted" style={{ fontSize: 12 }}>PC 마을: WASD·방향키 이동 (짧게 누르면 제자리에서 방향 전환), U=A · I=B · O=X 메뉴 · P=Y 메뉴, Shift 달리기, 마우스로 눌러 이동.<br />PC 전투: 숫자 1~9로 버튼 선택, Space·Enter·U 진행, Esc·I 뒤로, G 기믹, L 로그, F 배속. 어디서든 Esc로 창 닫기.</p>
       <label className="field">화면 조이스틱 · XYAB (모바일)
@@ -130,6 +132,44 @@ function OfflinePanel() {
         {prog && <span className="num" style={{ fontSize: 12 }}>{prog[0]} / {prog[1]}</span>}
         {msg && <span style={{ fontSize: 12 }}>{msg}</span>}
       </div>
+    </>
+  );
+}
+
+/** "에셋 미리 받기": fetch sprites, animations, sounds and music into the cache ahead of time. */
+function AssetDownload() {
+  const [cats, setCats] = useState<Category[]>(['sprites', 'anims', 'cries', 'town']);
+  const [p, setP] = useState<Progress | null>(null);
+  const [job, setJob] = useState<{ stop: () => void } | null>(null);
+  const [usage, setUsage] = useState('');
+  const refreshUsage = () => void navigator.storage?.estimate?.().then(e => setUsage(`${Math.round((e.usage ?? 0) / 1048576)}MB 사용 중`), () => undefined);
+  useEffect(refreshUsage, []);
+  const start = () => {
+    const j = downloadAssets(cats, setP);
+    setJob(j);
+    void j.done.then(r => { setJob(null); refreshUsage(); toast(r.failed ? `받기 완료 (실패 ${r.failed}개는 다음에 다시 받아요)` : '에셋을 모두 받았어요!'); }, () => setJob(null));
+  };
+  const toggle = (c: Category) => setCats(cs => (cs.includes(c) ? cs.filter(x => x !== c) : [...cs, c]));
+  return (
+    <>
+      <h3>에셋 미리 받기</h3>
+      <p className="muted" style={{ fontSize: 12 }}>스프라이트, 기술 연출, 소리를 미리 받아 두면 로딩이 빨라지고 인터넷이 없어도 잘 보여요. 이미 받은 파일은 건너뛰어서, 중간에 멈춰도 이어서 받을 수 있어요. 와이파이에서 받는 걸 추천해요. {usage}</p>
+      <div className="col" style={{ gap: 4 }}>
+        {CATEGORIES.map(c => (
+          <label key={c.id} className="row" style={{ fontSize: 13 }}>
+            <input type="checkbox" disabled={!!job} checked={cats.includes(c.id)} onChange={() => toggle(c.id)} /> {c.label}{c.note && <span className="muted" style={{ fontSize: 11 }}> · {c.note}</span>}
+          </label>
+        ))}
+      </div>
+      {p && (
+        <div className="col" style={{ gap: 2 }}>
+          <div style={{ height: 8, borderRadius: 4, background: 'rgba(128,128,128,.25)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${p.total ? (p.done / p.total) * 100 : 0}%`, background: 'var(--gold, #e0b040)', transition: 'width .3s' }} />
+          </div>
+          <span className="muted" style={{ fontSize: 11 }}>{p.done.toLocaleString()} / {p.total.toLocaleString()} · 새로 받음 {Math.round(p.bytes / 1048576)}MB · 이미 있음 {p.skipped.toLocaleString()}{p.failed ? ` · 실패 ${p.failed}` : ''}</span>
+        </div>
+      )}
+      {job ? <button className="btn" onClick={() => job.stop()}>멈추기</button> : <button className="btn primary" disabled={!cats.length} onClick={start}>받기 시작</button>}
     </>
   );
 }

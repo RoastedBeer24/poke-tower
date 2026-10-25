@@ -3,7 +3,8 @@ import { monKey } from './assets';
 import { getState, subscribeSettings } from './store';
 
 // Music and sound effects stream from PokeRogue's public asset repository.
-const ASSETS = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/audio';
+export const AUDIO_BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/audio';
+const ASSETS = AUDIO_BASE;
 
 const vol = (kind: 'sfx' | 'bgm') => {
   const s = getState().settings;
