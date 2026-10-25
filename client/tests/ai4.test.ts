@@ -5,6 +5,42 @@ import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import { ALL_SPECIES } from '../src/game/dex';
 
+const NO_G = { mega: false, z: false, dmax: false, tera: false };
+const firstChoice = (s: BattleSession, skill: number) => chooseAI(s, 'p2', new Rng(1), skill)[0];
+
+it('status and field moves: used when useful, skipped when redundant', () => {
+  const rng = new Rng(3);
+  const foe = () => createMon('machamp', { level: 50, rng, moves: ['closecombat'] });
+  // Will-O-Wisp on a physical attacker beats a weak attack; not on a burned / Fire target.
+  const me = () => createMon('sableye', { level: 50, rng, moves: ['willowisp', 'scratch'] });
+  let s = new BattleSession({ player: [foe()], enemy: [me()], gimmicks: NO_G, seed: 1, kind: 'trainer' });
+  expect(firstChoice(s, 3)).toMatchObject({ kind: 'move', slot: 0 });
+  s.battle.p1.active[0].setStatus('brn');
+  expect(firstChoice(s, 3)).toMatchObject({ kind: 'move', slot: 1 });
+  s = new BattleSession({ player: [createMon('arcanine', { level: 50, rng, moves: ['bite'] })], enemy: [me()], gimmicks: NO_G, seed: 1, kind: 'trainer' });
+  expect(firstChoice(s, 3)).toMatchObject({ slot: 1 });
+  // Rain with a water team; not again while it rains.
+  const rain = () => { const m = createMon('pelipper', { level: 50, rng, moves: ['raindance', 'peck'] }); m.ability = 'keeneye'; return m; };
+  s = new BattleSession({ player: [createMon('snorlax', { level: 50, rng, moves: ['tackle'] })], enemy: [rain(), createMon('kingdra', { level: 50, rng })], gimmicks: NO_G, seed: 1, kind: 'trainer' });
+  expect(firstChoice(s, 3)).toMatchObject({ slot: 0 });
+  s.battle.field.setWeather('raindance', s.battle.p2.active[0]);
+  expect(firstChoice(s, 3)).toMatchObject({ slot: 1 });
+});
+
+it('tera to shed a weakness only when it matters (skill 3); the last Pokemon always uses it', () => {
+  const rng = new Rng(5);
+  // Garchomp facing a strong Ice attack: Tera Steel takes the hit.
+  const chomp = () => { const m = createMon('garchomp', { level: 50, rng, moves: ['earthquake'] }); m.teraType = 'Steel'; return m; };
+  const s = new BattleSession({ player: [createMon('glaceon', { level: 60, rng, moves: ['icebeam'] })], enemy: [chomp(), createMon('rattata', { level: 5, rng })], gimmicks: { ...NO_G, tera: true }, seed: 1, kind: 'trainer', enemyGimmicks: true });
+  expect(firstChoice(s, 3)).toMatchObject({ gimmick: 'terastallize' });
+  // No danger: keep it for later.
+  const calm = new BattleSession({ player: [createMon('magikarp', { level: 5, rng, moves: ['splash'] })], enemy: [chomp(), createMon('rattata', { level: 5, rng })], gimmicks: { ...NO_G, tera: true }, seed: 1, kind: 'trainer', enemyGimmicks: true });
+  expect(firstChoice(calm, 3)).not.toHaveProperty('gimmick', 'terastallize');
+  const ace = new BattleSession({ player: [createMon('magikarp', { level: 5, rng, moves: ['splash'] })], enemy: [chomp()], gimmicks: { ...NO_G, tera: true }, seed: 1, kind: 'trainer', enemyGimmicks: true });
+  expect(firstChoice(ace, 1)).toMatchObject({ gimmick: 'terastallize' });
+});
+
+
 it('the switching AI (skill 4) finishes battles and does switch', () => {
   const rng = new Rng(11);
   let switches = 0;

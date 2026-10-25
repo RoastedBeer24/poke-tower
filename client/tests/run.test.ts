@@ -50,7 +50,9 @@ describe('run simulation', () => {
             healParty(run);
             boost(Math.max(...(c.trainer?.team ?? [c.wild!]).map(x => x.level)) + 4);
             let out = fight(run.party, c, rng);
-            for (let retry = 0; retry < 20 && !out.won; retry++) {
+            // Bosses use their gimmicks and field moves well, and this party only has level-up
+            // moves from Lv.5, so give it plenty of tries.
+            for (let retry = 0; retry < 40 && !out.won; retry++) {
               healParty(run);
               boost(run.party[0].level + 5);
               out = fight(run.party, c, rng);
