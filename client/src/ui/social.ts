@@ -2,6 +2,22 @@ import { setServerRaids, type EventRaid } from '../game/raid';
 // Presence ping, friend invites and "which room am I in" for inviting friends.
 import { api, type Invite } from '../net/api';
 import { getState, setState } from './store';
+import type { RunRecord } from '../game/types';
+
+/** What friends see of your runs: the last 10 and the most recent clear. */
+export interface HistoryEntry { endedAt: number; mode: string; region: string; ascension: number; stage: number; floor: number; won: boolean; party: { species: string; level: number; shiny?: boolean }[] }
+export interface HistorySummary { recent: HistoryEntry[]; lastClear?: HistoryEntry }
+export function historySummary(history: RunRecord[] = []): HistorySummary {
+  const pick = (r: RunRecord): HistoryEntry => ({ endedAt: r.endedAt, mode: r.mode, region: r.region, ascension: r.ascension, stage: r.stage, floor: r.floor, won: r.won, party: r.party.map(p => ({ species: p.species, level: p.level, shiny: p.shiny })) });
+  const clear = history.find(r => r.won);
+  return { recent: history.slice(0, 10).map(pick), lastClear: clear ? pick(clear) : undefined };
+}
+/** Upload the summary for friends (logged-in players only; failures are ignored). */
+export function syncHistory(history?: RunRecord[]) {
+  const acc = getState().account;
+  if (!acc || acc.offline) return;
+  void api.putHistory(JSON.stringify(historySummary(history))).catch(() => undefined);
+}
 
 export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'raid';
 let current: { code: string; kind: RoomKind } | null = null;

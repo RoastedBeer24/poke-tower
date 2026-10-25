@@ -55,6 +55,8 @@ export const api = {
   },
   createRoom: (mode: 'coop' | 'versus') => call<{ room: string }>('POST', '/rooms', { mode }),
   putProfile: (data: string) => call<{ ok: true }>('PUT', '/profile', { data }),
+  putHistory: (history: string) => call<{ ok: true }>('PUT', '/profile/history', { history }),
+  friendProfile: (username: string) => call<{ card: string | null; history: string | null; updatedAt: number }>('GET', `/friend-profile/${encodeURIComponent(username)}`),
   profile: (username: string) => call<{ data: string; updatedAt: number }>('GET', `/profile/${encodeURIComponent(username)}`),
   report: (text: string, context: unknown) => call<{ ok: true }>('POST', '/reports', { text, context }),
   events: () => call<{ events: ServerEvent[] }>('GET', '/events'),

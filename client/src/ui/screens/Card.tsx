@@ -9,6 +9,9 @@ import { TITLES } from '../../game/meta';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { sfx } from '../audio';
+import { REGIONS } from '../../game/regions';
+import type { RegionId } from '../../game/types';
+import type { HistoryEntry, HistorySummary } from '../social';
 
 export interface CardData {
   name: string;
@@ -145,6 +148,50 @@ export function CollectionScreen() {
       )}
     </div>
   );
+}
+
+const MODE_KO: Record<string, string> = { solo: '혼자', coop: '협동', versus: '대전' };
+function RunLine({ r }: { r: HistoryEntry }) {
+  return (
+    <div className="col" style={{ gap: 2, padding: '6px 0', borderBottom: '1px solid #2b3550' }}>
+      <span style={{ fontSize: 12 }}>
+        <b style={{ color: r.won ? 'var(--gold)' : undefined }}>{r.won ? '정복' : `스테이지 ${r.stage} · ${r.floor}층`}</b>
+        {' · '}{REGIONS[r.region as RegionId]?.name ?? r.region} · {MODE_KO[r.mode] ?? r.mode}{r.ascension ? ` · 승천 ${r.ascension}` : ''}
+        <span className="muted"> · {new Date(r.endedAt).toLocaleDateString()}</span>
+      </span>
+      <div className="row" style={{ gap: 2 }}>
+        {r.party.map((p, i) => <span key={i} className="tip" data-tip={`${koSpecies(p.species)} Lv.${p.level}`}><Sprite species={p.species} size={36} shiny={p.shiny} /></span>)}
+      </div>
+    </div>
+  );
+}
+
+/** A friend's profile: trainer card, last clear party and recent runs (friends only). */
+export function FriendProfile({ username, onClose }: { username: string; onClose: () => void }) {
+  const [data, setData] = useState<{ card: CardData | null; history: HistorySummary | null } | 'err' | null>(null);
+  useEffect(() => {
+    api.friendProfile(username).then(
+      r => setData({ card: r.card ? (JSON.parse(r.card) as CardData) : null, history: r.history ? (JSON.parse(r.history) as HistorySummary) : null }),
+      () => setData('err'),
+    );
+  }, [username]);
+  let body: React.ReactNode;
+  if (data === null) body = <span className="muted">불러오는 중...</span>;
+  else if (data === 'err') body = <span className="muted">정보를 불러오지 못했어요. 서로 친구인지 확인해 주세요.</span>;
+  else body = (
+    <div className="col" style={{ gap: 12 }}>
+      {data.card ? <CardView card={data.card} /> : <span className="muted">아직 공개한 트레이너 카드가 없어요.</span>}
+      <div className="col" style={{ gap: 4 }}>
+        <b>최근 정복 파티</b>
+        {data.history?.lastClear ? <RunLine r={data.history.lastClear} /> : <span className="muted" style={{ fontSize: 12 }}>아직 정복 기록이 없어요.</span>}
+      </div>
+      <div className="col" style={{ gap: 0 }}>
+        <b>최근 등반 기록</b>
+        {data.history?.recent.length ? data.history.recent.map((r, i) => <RunLine key={i} r={r} />) : <span className="muted" style={{ fontSize: 12 }}>아직 기록이 없어요.</span>}
+      </div>
+    </div>
+  );
+  return <Modal title={`${username}의 프로필`} onClose={onClose}>{body}</Modal>;
 }
 
 /** A friend's card, fetched from the server. */

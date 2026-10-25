@@ -1,5 +1,6 @@
 import type { Meta, Run } from './types';
 import { STARTER_COSTS, bst, isLegendary } from './dex';
+import { REGION_IDS, REGIONS } from './regions';
 
 export function starterCost(id: string): number {
   if (STARTER_COSTS[id]) return STARTER_COSTS[id];
@@ -101,6 +102,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'asc-15', name: '탑의 지배자', desc: '승천 15를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 15 },
   { id: 'asc-20', name: '천상의 트레이너', desc: '승천 20을 정복한다. (이로치 확률 2%)', check: m => (m.ascensionCleared ?? -1) >= 20 },
   { id: 'egg-move', name: '유전의 힘', desc: '알기술을 처음으로 해금한다.', check: m => m.eggMoves.length >= 1 },
+  // Dex milestones (claimed on the dex screen).
+  ...REGION_IDS.map(r => ({ id: `dex-${r}`, name: `${REGIONS[r].name} 박사`, desc: `${REGIONS[r].name} 도감 완성 보상을 받는다.`, check: (m: Meta) => (m.dexClaims ?? []).includes(`${r}:100`) })),
+  { id: 'shiny-10', name: '빛의 수집가', desc: '이로치 도감 10종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:10') },
+  { id: 'shiny-100', name: '빛의 주인', desc: '이로치 도감 100종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:100') },
 ];
 
 /** Returns newly earned achievement ids (and records them). */

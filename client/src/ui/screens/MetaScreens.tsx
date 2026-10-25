@@ -13,6 +13,67 @@ import { BIOME_POOLS, BIOMES } from '../../game/biomes';
 import { REGION_DEX, evolutions, koAbility, abilityTip, prevoOf, koItem } from '../../game/dex';
 import type { Meta } from '../../game/types';
 import { sfx } from '../audio';
+import { dexRewards, claimDexReward, type DexReward } from '../../game/dexRewards';
+import { checkAchievements, TITLES } from '../../game/meta';
+
+function Bar({ have, total }: { have: number; total: number }) {
+  const pct = total ? Math.min(100, (have / total) * 100) : 0;
+  return (
+    <div style={{ height: 8, background: '#0d1220', borderRadius: 4, overflow: 'hidden', border: '1px solid #2b3550' }}>
+      <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? 'var(--gold)' : '#4fa3ff' }} />
+    </div>
+  );
+}
+
+/** Region completion and shiny dex rewards, claimed by hand. */
+function DexRewardsPanel({ meta }: { meta: Meta }) {
+  const [open, setOpen] = useState(false);
+  const all = dexRewards(meta);
+  const ready = [...all.regions.flatMap(r => r.steps), ...all.shiny.steps].filter(s => s.reached && !s.claimed).length;
+  const claim = (st: DexReward) => {
+    updateSlot(s => {
+      const bp = claimDexReward(s.meta, st.id);
+      if (!bp) return;
+      const got = checkAchievements(s.meta);
+      toast(`도감 보상으로 BP ${bp}를 받았다!` + (got.length ? ` 칭호 「${TITLES[got[0]]}」 획득!` : ''));
+    });
+    sfx('catch');
+  };
+  const steps = (list: DexReward[]) => (
+    <div className="row" style={{ gap: 4 }}>
+      {list.map(st => (
+        <button key={st.id} className={'btn small' + (st.reached && !st.claimed ? ' primary' : '')} disabled={!st.reached || st.claimed} onClick={() => claim(st)}>
+          {st.claimed ? '✓ ' : ''}{st.label} · BP {st.bp}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <div className="spread">
+        <b>도감 보상{ready ? ` · 받을 수 있는 보상 ${ready}개` : ''}</b>
+        <button className="btn small" onClick={() => setOpen(!open)}>{open ? '접기' : '펼치기'}</button>
+      </div>
+      {open && (
+        <>
+          <span className="muted" style={{ fontSize: 12 }}>지방 도감을 25/50/75/100% 채우면 BP를 받아요. 100%는 칭호도 함께 받아요. 이로치 도감은 1/10/30/100종마다 보상이 있어요.</span>
+          {all.regions.map(r => (
+            <div key={r.region} className="col" style={{ gap: 4 }}>
+              <div className="spread" style={{ fontSize: 13 }}><span>{REGIONS[r.region].name}</span><span className="num">{r.have} / {r.total}</span></div>
+              <Bar have={r.have} total={r.total} />
+              {steps(r.steps)}
+            </div>
+          ))}
+          <div className="col" style={{ gap: 4 }}>
+            <div className="spread" style={{ fontSize: 13 }}><span>이로치 도감</span><span className="num">{all.shiny.have} / 100</span></div>
+            <Bar have={all.shiny.have} total={100} />
+            {steps(all.shiny.steps)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 const PAGE = 120;
 
@@ -33,6 +94,7 @@ export function Dex() {
         <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 BP {DEX_REWARD_BP}를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
+      <DexRewardsPanel meta={meta} />
       <div className="tabs">
         {(['all', 'caught', 'seen'] as const).map(k => <button key={k} className={'tab' + (only === k ? ' on' : '')} onClick={() => { setOnly(k); setPage(0); }}>{{ all: '전체', caught: '잡음', seen: '발견' }[k]}</button>)}
       </div>

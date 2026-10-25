@@ -175,10 +175,26 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     await env.DB.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, b.data, now).run();
     return json({ ok: true });
   }
+  if (path === '/profile/history' && method === 'PUT') {
+    const b = await body<{ history?: string }>(req);
+    if (typeof b?.history !== 'string' || b.history.length > 40_000) return fail(400, '기록이 올바르지 않아요.');
+    // A player who never published a card still has a row ('null' card) so friends can see their runs.
+    await env.DB.prepare("INSERT INTO profiles (user_id, data, history, updated_at) VALUES (?, 'null', ?, ?) ON CONFLICT(user_id) DO UPDATE SET history = excluded.history").bind(user.id, b.history, now).run();
+    return json({ ok: true });
+  }
+  const fp = /^\/friend-profile\/(.+)$/.exec(path);
+  if (fp && method === 'GET') {
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(decodeURIComponent(fp[1])).first<{ id: number }>();
+    if (!other) return fail(404, '없는 아이디예요.');
+    const mutual = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(user.id, other.id, other.id, user.id).first<{ n: number }>();
+    if ((mutual?.n ?? 0) < 2) return fail(403, '서로 친구인 사람의 기록만 볼 수 있어요.');
+    const row = await env.DB.prepare('SELECT data, history, updated_at FROM profiles WHERE user_id = ?').bind(other.id).first<{ data: string; history: string | null; updated_at: number }>();
+    return json({ card: row && row.data !== 'null' ? row.data : null, history: row?.history ?? null, updatedAt: row?.updated_at ?? 0 });
+  }
   const prof = /^\/profile\/(.+)$/.exec(path);
   if (prof && method === 'GET') {
     const row = await env.DB.prepare('SELECT p.data, p.updated_at FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.username = ?').bind(decodeURIComponent(prof[1])).first<{ data: string; updated_at: number }>();
-    if (!row) return fail(404, '아직 트레이너 카드가 없어요.');
+    if (!row || row.data === 'null') return fail(404, '아직 트레이너 카드가 없어요.');
     return json({ data: row.data, updatedAt: row.updated_at });
   }
   return null;
