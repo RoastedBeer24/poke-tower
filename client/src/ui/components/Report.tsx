@@ -36,13 +36,18 @@ export function reportContext() {
   return ctx;
 }
 
-// Automatic report when something crashes during a battle (at most once every 10 minutes).
-let lastAuto = 0;
+// Automatic report for any crash (screen errors, uncaught errors, failed promises): each distinct
+// message once per session, at most 10 per session. Shows up on the admin page with [자동].
+const sent = new Set<string>();
 onCrash(msg => {
+  const key = msg.slice(0, 160);
+  if (sent.has(key) || sent.size >= 10) return;
+  // Noise from the browser itself, not the game.
+  if (/ResizeObserver loop|Script error\.?$|Failed to fetch|NetworkError|Load failed/.test(msg)) return;
+  sent.add(key);
   const ctl = (window as unknown as Live).__battle;
-  if (!ctl || ctl.done || Date.now() - lastAuto < 600_000) return;
-  lastAuto = Date.now();
-  void api.report(`[자동] 전투 중 오류: ${msg}`.slice(0, 500), reportContext()).catch(() => undefined);
+  const where = ctl && !ctl.done ? '전투 중' : getState().screen;
+  void api.report(`[자동] ${where} 오류: ${msg}`.slice(0, 500), reportContext()).catch(() => undefined);
 });
 
 /** "오류 신고": sends a description with the current save, settings and recent errors. */

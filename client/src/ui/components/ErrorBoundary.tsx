@@ -1,3 +1,4 @@
+import { crash } from '../errlog';
 import { Component, type ReactNode } from 'react';
 
 /** Catches render errors so one broken screen never blanks the whole game. */
@@ -8,6 +9,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset?: ()
   }
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     console.error(error, info.componentStack);
+    crash('render', Object.assign(error, { message: `${error.message} @ ${(error.stack ?? '').split('\n')[1]?.trim() ?? ''}` }));
     try {
       localStorage.setItem('pt:lastError', `${new Date().toISOString()}\n${error.stack ?? error.message}\n${info.componentStack ?? ''}`.slice(0, 4000));
     } catch {
