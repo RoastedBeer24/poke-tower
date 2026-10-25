@@ -4,6 +4,7 @@ import { updateSlot } from '../save';
 import { ALL_SPECIES, koSpecies, species, eggMoves, koMove } from '../../game/dex';
 import { starterCost, eggMovePrice, ACHIEVEMENTS } from '../../game/meta';
 import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
+import { passiveOf, passivePrice, passiveUnlocked, unlockPassive } from '../../game/passives';
 import { REGIONS } from '../../game/regions';
 import type { RunRecord } from '../../game/types';
 import { Sprite } from '../components/Sprite';
@@ -256,3 +257,46 @@ function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Met
   );
 }
 const baseOf = (id: string) => { let s = species(id); while (s.prevo) s = species(s.prevo); return s.id; };
+
+/** Unlock passive abilities (PokeRogue style) for unlocked starters' species lines. */
+export function PassiveShop() {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const [q, setQ] = useState('');
+  const [only, setOnly] = useState<'all' | 'locked' | 'owned'>('all');
+  if (!slot) return null;
+  const meta = slot.meta;
+  const list = [...meta.starters]
+    .filter(id => passiveOf(id) && (!q || koSpecies(id).includes(q)))
+    .filter(id => only === 'all' || (only === 'owned') === passiveUnlocked(meta, id))
+    .sort((a, b) => species(a).num - species(b).num);
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="spread">
+        <h1>패시브 해금</h1>
+        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      </div>
+      <p className="muted" style={{ fontSize: 12 }}>해금한 패시브는 그 진화 계열 포켓몬이 원래 특성과 함께 항상 가지고 있어요 (등반, 협동, PvP, 레이드 모두). 코스트가 높은 포켓몬일수록 싸요.</p>
+      <div className="row">
+        <div className="tabs">{(['all', 'locked', 'owned'] as const).map(k => <button key={k} className={'tab' + (only === k ? ' on' : '')} onClick={() => setOnly(k)}>{{ all: '전체', locked: '잠김', owned: '해금함' }[k]}</button>)}</div>
+        <input id="passive-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 200 }} />
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+        {list.map(id => {
+          const ab = passiveOf(id)!;
+          const owned = passiveUnlocked(meta, id);
+          const price = passivePrice(id);
+          return (
+            <div key={id} className="card" style={{ alignItems: 'center', cursor: 'default' }}>
+              <Sprite species={id} size={52} />
+              <span style={{ fontSize: 12 }}>{koSpecies(id)}</span>
+              <span className="tip-u" data-tip={abilityTip(ab)} style={{ fontSize: 12, color: 'var(--gold)' }}>{koAbility(ab)}</span>
+              {owned ? <span style={{ fontSize: 12, color: 'var(--good)' }}>해금됨</span> : (
+                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${koAbility(ab)}을(를) 해금했다!`); }}>BP {price}</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

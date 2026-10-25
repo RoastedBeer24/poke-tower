@@ -1,5 +1,5 @@
 import { BattleSession, type SlotChoice, type SideId } from './engine';
-import { chooseAI } from './ai';
+import { chooseAI, type AiStyle } from './ai';
 import { parseLog, type BEvent } from './text';
 import type { Mon, Gimmick } from '../types';
 import { Rng } from '../rng';
@@ -47,6 +47,7 @@ export interface ControllerConfig {
   gimmicks: Record<Gimmick, boolean>;
   enemyGimmicks?: boolean;
   ai: { p1?: number; p2?: number }; // AI skill per side; absent = human
+  aiStyle?: { p1?: AiStyle; p2?: AiStyle };
   trainers?: { p1?: TrainerInfo; p2?: TrainerInfo }; // shown as the opponent of the other side
   seed?: number;
 }
@@ -160,7 +161,7 @@ export class BattleController {
       const skill = this.cfg.ai[side];
       if (skill && this.needs(side)) {
         const before = this.s.battle.log.length;
-        this.s.submit(side, chooseAI(this.s, side, this.rng, skill));
+        this.s.submit(side, chooseAI(this.s, side, this.rng, skill, this.cfg.aiStyle?.[side]));
         if (this.s.ended || this.s.battle.log.length > before) return this.flush();
       }
     }

@@ -1,3 +1,4 @@
+import { passiveOf } from './passives';
 import type { Mon, RegionId, RunOptions } from './types';
 import { Rng } from './rng';
 import { BIOME_POOLS } from './biomes';
@@ -6,6 +7,7 @@ import { createMon, scaledEvs } from './mon';
 import { REGIONS, type BossDef } from './regions';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 import { ascensionDef } from './meta';
+import type { AiStyle } from './battle/ai';
 
 export const globalFloor = (stage: number, floor: number) => (stage - 1) * 20 + floor;
 
@@ -53,9 +55,10 @@ export function rollWildSpecies(rng: Rng, biome: string, stage: number, region: 
 
 export function makeWild(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId): Mon {
   const lvl = Math.max(2, wildLevel(stage, floor, opts.ascension) + rng.int(-2, 1));
-  // Legendary Pokemon only roam the upper half of the tower.
+  // No legendaries from the habitat tables; instead a sub-legendary shows up 1% of the time, anywhere.
   let base = rollWildSpecies(rng, biome, stage, region);
-  for (let i = 0; i < 8 && stage < 5 && rare(base); i++) base = rollWildSpecies(rng, biome, stage, region);
+  for (let i = 0; i < 8 && rare(base); i++) base = rollWildSpecies(rng, biome, stage, region);
+  if (rng.chance(SUB_LEGEND_CHANCE)) base = regionWeighted(rng, SUB_LEGENDS, region);
   const sp = isLegendary(base) ? base : evolveForLevel(base, lvl, a => rng.pick(a));
   const mon = createMon(sp, { level: lvl, rng, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } });
   return mon;
@@ -80,10 +83,10 @@ const CLASS_TYPES: Record<string, string[]> = {
  * A species for an ordinary trainer: never legendary or mythical, themed by the trainer class,
  * and only strong families once the tower is high enough.
  */
-export function trainerSpecies(rng: Rng, cls: string, biome: string, stage: number, region: RegionId): string {
-  const types = CLASS_TYPES[cls] ?? [];
+export function trainerSpecies(rng: Rng, cls: string, biome: string, stage: number, region: RegionId, typesOverride?: string[]): string {
+  const types = typesOverride ?? CLASS_TYPES[cls] ?? [];
   const maxBst = 330 + stage * 25; // base-form strength cap (evolution by level still applies)
-  if (types.length && rng.chance(0.75)) {
+  if (types.length && rng.chance(typesOverride ? 0.9 : 0.75)) {
     const pool = ALL_SPECIES.filter(id => {
       const sp = species(id);
       return !sp.prevo && !sp.forme && !rare(id) && !sp.isNonstandard && sp.types.some(t => types.includes(t)) && sp.bst <= maxBst;
@@ -97,6 +100,8 @@ export function trainerSpecies(rng: Rng, cls: string, biome: string, stage: numb
   return 'rattata';
 }
 
+export const SUB_LEGEND_CHANCE = 0.01;
+export const SUB_LEGENDS = ALL_SPECIES.filter(id => species(id).tags.includes('Sub-Legendary') && !species(id).forme);
 const rare = (id: string) => isLegendary(id) || species(id).tags.includes('Ultra Beast');
 
 const GIVEN = ['민수', '지훈', '서연', '하늘', '도윤', '수아', '현우', '지아', '태양', '유나', '준호', '보라', '건우', '나래', '시우', '다은', '우진', '세라', '한결', '예린'];
@@ -109,6 +114,8 @@ export interface TrainerData {
   boss?: boolean;
   money: number;
   skill: number; // AI skill 1-3
+  style?: AiStyle; // personality
+  trait?: EliteTrait; // elite theme
 }
 
 function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, heldChance: number, evTotal = 510): Mon {
@@ -118,18 +125,36 @@ function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, held
   return m;
 }
 
-export function makeTrainer(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, elite: boolean): TrainerData {
-  const [title, sprite] = rng.pick(CLASSES);
+/** Elite trainers fight with a theme. */
+export type EliteTrait = 'rain' | 'sun' | 'sand' | 'snow' | 'trickroom' | 'setup';
+export const TRAIT_KO: Record<EliteTrait, string> = { rain: '비 파티', sun: '쾌청 파티', sand: '모래바람 파티', snow: '설경 파티', trickroom: '트릭룸 파티', setup: '랭크업 파티' };
+const TRAIT_TYPES: Record<EliteTrait, string[] | undefined> = { rain: ['Water', 'Electric'], sun: ['Fire', 'Grass'], sand: ['Rock', 'Ground', 'Steel'], snow: ['Ice'], trickroom: ['Psychic', 'Steel', 'Ghost', 'Rock'], setup: undefined };
+const TRAIT_ABILITY: Partial<Record<EliteTrait, string>> = { rain: 'drizzle', sun: 'drought', sand: 'sandstream', snow: 'snowwarning' };
+
+/** Personality by trainer class (some variety within a class). */
+function styleFor(rng: Rng, cls: string): AiStyle {
+  const lean: Record<string, AiStyle> = { blackbelt: 'aggro', hiker: 'aggro', youngster: 'aggro', worker: 'aggro', hexmaniac: 'stall', psychic: 'stall', scientist: 'stall', aromalady: 'stall', acetrainer: 'setup', acetrainerf: 'setup', dragontamer: 'setup', veteran: 'setup' };
+  return rng.chance(0.7) && lean[cls] ? lean[cls] : rng.pick<AiStyle>(['balanced', 'aggro', 'stall', 'setup']);
+}
+
+export function makeTrainer(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, elite: boolean, doubles = false): TrainerData {
+  const [title0, sprite] = rng.pick(CLASSES);
   const cls = sprite;
-  const count = Math.min(6, Math.max(1, 1 + Math.floor(stage / 2) + rng.int(0, 1) + (elite ? 1 : 0)));
+  const trait: EliteTrait | undefined = elite ? rng.pick<EliteTrait>(['rain', 'sun', 'sand', 'snow', 'trickroom', 'setup']) : undefined;
+  const title = doubles ? `더블 ${title0}` : trait ? `${title0} · ${TRAIT_KO[trait]}` : title0;
+  const count = Math.min(6, Math.max(doubles ? 2 : 1, 1 + Math.floor(stage / 2) + rng.int(0, 1) + (elite ? 1 : 0)));
   const asc = ascensionDef(opts.ascension);
   const lvl = wildLevel(stage, floor) + (elite ? 2 : asc.trainerLevel);
   const team: Mon[] = [];
   for (let i = 0; i < count; i++) {
     const held = elite ? (asc.eliteAlwaysHeld ? 1 : 0.6) : 0.15 + stage * 0.03;
-    team.push(trainerMon(rng, trainerSpecies(rng, cls, biome, stage, region), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
+    team.push(trainerMon(rng, trainerSpecies(rng, cls, biome, stage, region, trait ? TRAIT_TYPES[trait] : undefined), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
   }
-  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill) };
+  // Theme: the lead sets the weather or Trick Room.
+  if (trait && TRAIT_ABILITY[trait]) team[0].ability = TRAIT_ABILITY[trait]!;
+  if (trait === 'trickroom') team[0].moves[0] = { id: 'trickroom', pp: 8 };
+  const style: AiStyle = trait === 'setup' ? 'setup' : styleFor(rng, cls);
+  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill), style, trait };
 }
 
 /** Build a boss team from its roster: size and level scale with the slot the boss appears in. */
@@ -152,6 +177,8 @@ export function makeBossTeam(rng: Rng, def: BossDef, level: number, size: number
       if (z && rng.chance(0.4)) m.item = z;
     }
     if (opts.gimmicks.tera && isAce) m.teraType = def.type;
+    // Like PokeRogue bosses: aces from stage 5 and every Elite Four / champion Pokemon have their passive.
+    if (ace && ((isAce && stage >= 5) || stage >= 9)) m.passive = passiveOf(m.species);
     m.moves = defaultMoves(m.species, m.level).map(id => ({ id, pp: Math.floor((Dex.moves.get(id).pp * 8) / 5) }));
     team.push(m);
   });
@@ -171,7 +198,7 @@ export function makeGymLeader(rng: Rng, region: RegionId, leaderIndex: number, s
   const asc = ascensionDef(opts.ascension);
   const level = bossLevel(stage, opts.ascension) + asc.gymLevel;
   const size = Math.min(6, (GYM_SIZES[stage - 1] ?? 6) + asc.gymExtraMon);
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, true, stage), boss: true, ...bossExtras(opts, level * 200, 2 + (stage >= 5 ? 1 : 0)) };
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, true, stage), boss: true, ...bossExtras(opts, level * 200, 2 + (stage >= 5 ? 1 : 0)), style: rng.pick<AiStyle>(['balanced', 'balanced', 'aggro', 'stall', 'setup']) };
 }
 export function makeEliteFour(rng: Rng, region: RegionId, i: number, opts: RunOptions): TrainerData {
   const def = REGIONS[region].elite4[i];

@@ -11,7 +11,7 @@ import { Setup } from './ui/screens/Setup';
 import { Starter } from './ui/screens/Starter';
 import { RunScreen } from './ui/screens/RunScreen';
 import { End } from './ui/screens/End';
-import { Dex, EggShop, Achievements, History } from './ui/screens/MetaScreens';
+import { Dex, EggShop, Achievements, History, PassiveShop } from './ui/screens/MetaScreens';
 import { StorageScreen, BpShop } from './ui/screens/Storage';
 import { PvpScreen } from './ui/screens/Pvp';
 import { RaidScreen } from './ui/screens/Raid';
@@ -43,7 +43,7 @@ export default function App() {
     startSocial();
   }, []);
 
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'multi', 'coop'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'multi', 'coop'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -68,6 +68,7 @@ export default function App() {
       {current === 'pvp' && <PvpScreen />}
       {current === 'raid' && <RaidScreen />}
       {current === 'friends' && <FriendsScreen />}
+      {current === 'passives' && <PassiveShop />}
       {current === 'trade' && <TradeScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}

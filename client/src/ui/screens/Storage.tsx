@@ -8,7 +8,7 @@ import { calcStats, setEv, evTotal, MAX_EV_TOTAL } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
-  NATURE_BP, TERA_BP, abilityOptions, changeNature, changeAbility, changeTera, STORAGE_MAX, type MoveSource,
+  NATURE_BP, TERA_BP, CANDY_BP, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, STORAGE_MAX, type MoveSource,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon } from '../components/bits';
@@ -85,6 +85,19 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       </div>
       {tab === 'info' && (
         <div className="col" style={{ gap: 8, fontSize: 13 }}>
+          <div className="row">
+            <span>이상한사탕 (BP {CANDY_BP}/개)</span>
+            {[1, 5, 10].map(n => <button key={n} className="btn small" disabled={mon.level >= 100 || meta.bp < CANDY_BP} onClick={() => act(m => buyCandies(m, find(m), n) > 0, '레벨이 올랐다!')}>×{n}</button>)}
+          </div>
+          {evolveOptions(mon).length > 0 && (
+            <div className="row">
+              {evolveOptions(mon).map(o => (
+                <button key={o.to} className="btn small primary" disabled={meta.bp < o.price} onClick={() => act(m => evolveStored(m, find(m), o.to), `${koSpecies(o.to)}(으)로 진화했다!`)}>
+                  {koSpecies(o.to)}(으)로 진화 ({o.why}{o.price ? ` · BP ${o.price}` : ' · 무료'})
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 4 }}>
             {STAT_IDS.map(st => <span key={st}>{STAT_KO[st]} <b className="num">{stats[st]}</b></span>)}
           </div>

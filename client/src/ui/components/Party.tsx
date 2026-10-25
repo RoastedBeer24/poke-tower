@@ -1,3 +1,4 @@
+import { passiveOf, passiveUnlocked } from '../../game/passives';
 import { Synergy } from './Synergy';
 import { Hint } from './Hint';
 import { useState } from 'react';
@@ -80,7 +81,7 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
           <span className="num" style={{ fontSize: 12 }}>Lv.{mon.level} · HP {mon.hp}/{maxHp(mon)} {mon.level < 100 ? `· 다음 레벨까지 ${nextExp - mon.exp}` : ''}</span>
           {mon.level < 100 && <div className="hp" style={{ height: 5 }}><i style={{ width: `${((mon.exp - curExp) / Math.max(1, nextExp - curExp)) * 100}%`, background: '#5aa9ff' }} /></div>}
           {!readOnly && <label className="row" style={{ fontSize: 12 }}><input id={`noevo-${mon.uid}`} type="checkbox" checked={!!mon.noEvolve} onChange={e => move(() => { mon.noEvolve = e.target.checked || undefined; })} /> 이번 등반에서 진화하지 않기</label>}
-          <span style={{ fontSize: 12 }}>특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span> · 성격 {koNature(mon.nature)} · 도구 {mon.item ? koItem(mon.item) : '없음'}</span>
+          <span style={{ fontSize: 12 }}>특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>{passiveFor(mon) && <> + 패시브 <span className="tip-u" data-tip={abilityTip(passiveFor(mon)!)} style={{ color: 'var(--gold)' }}>{koAbility(passiveFor(mon)!)}</span></>} · 성격 {koNature(mon.nature)} · 도구 {mon.item ? koItem(mon.item) : '없음'}</span>
         </div>
       </div>
       <div className="tabs">
@@ -172,4 +173,9 @@ function rememberable(mon: Mon): string[] {
   const meta = currentSlot()?.meta;
   const egg = meta?.eggMoves.includes(baseForm(mon.species)) ? eggMoves(mon.species) : [];
   return [...new Set([...relearnable(mon.species, mon.level), ...egg, ...(mon.learned ?? [])])];
+}
+
+/** The passive shown for a party member: the one it carries, or the unlocked one for its line. */
+function passiveFor(mon: Mon): string | undefined {
+  return mon.passive ?? (passiveUnlocked(currentSlot()?.meta, mon.species) ? passiveOf(mon.species) : undefined);
 }

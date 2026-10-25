@@ -1,7 +1,7 @@
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
-import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES } from './dex';
-import { healMon, maxPP } from './mon';
+import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES, evolutions } from './dex';
+import { healMon, maxPP, setLevel, evolve } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
 export const STORAGE_BASE = 2;
@@ -139,5 +139,35 @@ export function changeTera(meta: Meta, m: Mon, type: string) {
   if (meta.bp < TERA_BP || !TYPES.includes(type) || m.teraType === type) return false;
   meta.bp -= TERA_BP;
   m.teraType = type;
+  return true;
+}
+
+// ---------------- levels and evolution ----------------
+/** Rare Candy: one level per candy, bought with BP. */
+export const CANDY_BP = 10;
+export function buyCandies(meta: Meta, m: Mon, count: number): number {
+  const n = Math.max(0, Math.min(count, 100 - m.level, Math.floor(meta.bp / CANDY_BP)));
+  if (!n) return 0;
+  meta.bp -= n * CANDY_BP;
+  setLevel(m, m.level + n);
+  healMon(m);
+  for (const id of levelMoves(m.species).filter(([lv]) => lv <= m.level).map(([, id]) => id)) if (!(m.learned ?? []).includes(id)) m.learned = [...(m.learned ?? []), id];
+  return n;
+}
+/** Evolutions a stored Pokemon can take now; stone and trade evolutions cost an item's worth of BP. */
+export const EVOLVE_ITEM_BP = 50;
+export function evolveOptions(m: Mon): { to: string; price: number; why: string }[] {
+  return evolutions(m.species).flatMap(e => {
+    if (e.by === 'item' || e.by === 'trade') return [{ to: e.to, price: EVOLVE_ITEM_BP, why: e.by === 'trade' ? '통신교환' : '진화의 도구' }];
+    if (m.level >= (e.level ?? 999)) return [{ to: e.to, price: 0, why: `레벨 ${e.level}` }];
+    return [];
+  });
+}
+export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
+  const opt = evolveOptions(m).find(o => o.to === to);
+  if (!opt || meta.bp < opt.price) return false;
+  meta.bp -= opt.price;
+  evolve(m, to);
+  healMon(m);
   return true;
 }

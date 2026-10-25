@@ -2,7 +2,7 @@ import { Battle, Teams, Side } from '@pkmn/sim';
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { Gimmick, Mon } from '../types';
 import { maxHp } from '../mon';
-import { specMeta, Dex } from '../dex';
+import { specMeta, Dex, toID } from '../dex';
 
 // Allow dynamax outside gen 8 when the battle enables it.
 type GimmickSet = Record<Gimmick, boolean>;
@@ -23,6 +23,8 @@ export interface BattleConfig {
   enemyGimmicks?: boolean; // whether the AI may use gimmicks (bosses)
   seed: number;
   kind: 'wild' | 'trainer' | 'pvp';
+  /** PokeRogue-style passive abilities by team index, active alongside the normal ability. */
+  passives?: { p1?: (string | undefined)[]; p2?: (string | undefined)[] };
 }
 
 export interface MoveChoice {
@@ -70,6 +72,15 @@ export class BattleSession {
     this.applyState('p2', cfg.enemy);
     // Gen 9 sides start with dynamaxUsed = true.
     for (const sd of this.battle.sides) sd.dynamaxUsed = !cfg.gimmicks.dmax || (sd.id === 'p2' && !cfg.enemyGimmicks && cfg.kind !== 'pvp');
+    // Passives: give the Pokemon its second ability as a volatile each time it enters the field.
+    const passives = cfg.passives ?? { p1: cfg.player.map(m => m.passive), p2: cfg.enemy.map(m => m.passive) };
+    if ([...(passives.p1 ?? []), ...(passives.p2 ?? [])].some(Boolean)) {
+      const onEvent = (this.battle as unknown as { onEvent: (ev: string, target: unknown, ...rest: unknown[]) => void }).onEvent.bind(this.battle);
+      onEvent('SwitchIn', this.battle.format, -10, (p: SimPokemon) => {
+        const id = passives[p.side.id as 'p1' | 'p2']?.[this.monIndex(p)];
+        if (id && toID(id) !== toID(p.ability) && !p.volatiles['ability:' + id]) p.addVolatile(('ability:' + id) as never);
+      });
+    }
     battle.start = start;
     start.call(this.battle);
     // Custom game formats open with team preview; keep our own order (alive members first).

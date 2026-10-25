@@ -39,7 +39,30 @@ function damageShare(session: BattleSession, user: SimPokemon, moveId: string, t
 const best = (xs: number[]) => (xs.length ? Math.max(...xs) : 0);
 const speed = (p: SimPokemon) => p.getStat('spe', false, true);
 
-export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: number): SlotChoice[] {
+/** Trainer personalities: how much they like attacking, stalling or setting up. */
+export type AiStyle = 'balanced' | 'aggro' | 'stall' | 'setup';
+export const AI_STYLE_KO: Record<AiStyle, string> = { balanced: '균형형', aggro: '공격형', stall: '견제형', setup: '설치기형' };
+
+function styleBonus(session: BattleSession, user: SimPokemon, moveId: string, style: AiStyle, base: number): number {
+  if (style === 'balanced') return base;
+  const mv = session.battle.dex.moves.get(moveId);
+  const hp = user.hp / user.maxhp;
+  if (mv.category !== 'Status') return style === 'aggro' ? base * 1.15 : base;
+  if (style === 'aggro') return base * 0.3;
+  if (style === 'stall') {
+    if (mv.heal && hp < 0.7) return 90;
+    if (['protect', 'detect', 'kingsshield', 'spikyshield', 'banefulbunker'].includes(mv.id)) return 25;
+    if (mv.status || mv.volatileStatus || mv.sideCondition) return base * 2.5 + 20;
+    return base * 1.5;
+  }
+  // setup: boost while healthy and not boosted much yet
+  const boosted = Object.values(user.boosts).reduce((a, b) => a + Math.max(0, b), 0);
+  if (mv.boosts && mv.target === 'self' && hp > 0.6 && boosted < 2) return 160;
+  if (mv.sideCondition && ['stealthrock', 'spikes', 'toxicspikes', 'stickyweb'].includes(mv.id)) return 70;
+  return base;
+}
+
+export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: number, style: AiStyle = 'balanced'): SlotChoice[] {
   const s = session.side(side);
   const req = s.activeRequest as unknown as {
     forceSwitch?: boolean[];
@@ -81,7 +104,7 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
       if (m.disabled || m.pp <= 0) return;
       foes.forEach((foe) => {
         const noise = 1 + (rng.next() - 0.5) * (1.2 / skill);
-        const sc = scoreMove(session, user, m.id, foe) * noise;
+        const sc = styleBonus(session, user, m.id, style, scoreMove(session, user, m.id, foe)) * noise;
         if (sc > bestScore) {
           bestScore = sc;
           bestSlot = i;
@@ -111,7 +134,9 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
       }
 
       // Switching: every trainer leaves a hopeless matchup sometimes; better trainers do it more and earlier.
-      const sw = [null, { ratio: 3, chance: 0.35 }, { ratio: 2.2, chance: 0.55 }, { ratio: 1.8, chance: 0.75 }, { ratio: 1.6, chance: 0.85 }][Math.min(4, Math.max(1, skill))]!;
+      const base = [null, { ratio: 3, chance: 0.35 }, { ratio: 2.2, chance: 0.55 }, { ratio: 1.8, chance: 0.75 }, { ratio: 1.6, chance: 0.85 }][Math.min(4, Math.max(1, skill))]!;
+      // Aggressive trainers stay in; stall trainers pivot more.
+      const sw = style === 'aggro' ? { ratio: base.ratio * 1.5, chance: base.chance * 0.5 } : style === 'stall' ? { ratio: base.ratio * 0.8, chance: Math.min(0.95, base.chance * 1.2) } : base;
       if (!trapped && bench.length && !(iKo && fasterThanFoe) && threat > 0.5 && rng.chance(sw.chance)) {
         let pick = -1;
         let pickThreat = Infinity;

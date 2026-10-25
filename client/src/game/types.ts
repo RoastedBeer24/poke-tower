@@ -25,6 +25,7 @@ export interface Mon {
   shiny: boolean;
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with BP, free to swap in later
+  passive?: string; // unlocked passive ability (works alongside the normal one)
   noEvolve?: boolean; // this run: never offer level-up evolution (PokeRogue style)
 }
 
@@ -143,6 +144,7 @@ export interface Meta {
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
   pvp?: { wins: number; losses: number };
+  passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
   trades?: string[]; // completed trade ids (applied once)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given

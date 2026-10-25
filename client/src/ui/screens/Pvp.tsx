@@ -1,3 +1,4 @@
+import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -155,7 +156,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
         {locked ? (
           <div className="row"><span>팀 등록 완료! 상대를 기다리는 중...</span><button className="btn small dark" onClick={() => pvpSend({ t: 'pvp-unteam' })}>다시 고르기</button></div>
         ) : (
-          <button className="btn primary" disabled={!team.length} onClick={() => pvpSend({ t: 'pvp-team', team: stored.filter(m => team.includes(m.uid)) })}>이 팀으로 등록</button>
+          <button className="btn primary" disabled={!team.length} onClick={() => pvpSend({ t: 'pvp-team', team: withPassives(stored.filter(m => team.includes(m.uid))) })}>이 팀으로 등록</button>
         )}
       </div>
     </div>
@@ -239,4 +240,11 @@ function WatchBattle({ st }: { st: PvpState }) {
       <BattleView key={id} feed={feed} onEnd={() => undefined} />
     </div>
   );
+}
+
+/** Copies of stored Pokemon carrying this player's unlocked passives. */
+function withPassives(mons: Mon[]): Mon[] {
+  const out = mons.map(m => structuredClone(m));
+  applyPassives(currentSlot()?.meta, out);
+  return out;
 }

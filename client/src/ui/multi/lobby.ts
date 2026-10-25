@@ -1,3 +1,5 @@
+import { applyPassives } from '../../game/passives';
+import { currentSlot } from '../store';
 import { joinRoom, leaveRoom, getRoom } from '../../net/room';
 import { api } from '../../net/api';
 import { getMulti, setMulti, newRoomState, type Profile, type RoomState } from './store';
@@ -131,6 +133,7 @@ export function hostStart() {
 
 export function submitStarter(mons: Mon[]) {
   const room = getRoom()!;
+  applyPassives(currentSlot()?.meta, mons);
   if (room.isHost) {
     const st = getMulti().room!;
     st.starters[room.me] = mons;

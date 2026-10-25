@@ -1,3 +1,6 @@
+import { applyPassives } from '../../game/passives';
+import { currentSlot } from '../store';
+import { rerollShop, rerollPrice } from '../../game/run';
 import { Hint } from '../components/Hint';
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
@@ -240,6 +243,7 @@ export function RunScreen() {
 
 function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleContent; biome: string; onEnd: (o: BattleOutcome) => void }) {
   const [feed] = useState(() => {
+    applyPassives(currentSlot()?.meta, run.party);
     const enemy = battle.wild ? [battle.wild] : battle.trainer!.team;
     const ctl = new BattleController({
       p1: run.party,
@@ -249,6 +253,7 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       gimmicks: run.options.gimmicks,
       enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
       ai: { p2: battle.trainer?.skill ?? 1 },
+      aiStyle: { p2: battle.trainer?.style },
       trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
     });
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
@@ -371,7 +376,7 @@ function Rewards({ items, money, run, commit, onDone }: { items: string[]; money
 // ---------------- non-battle nodes ----------------
 function NodeView({ content, run, commit, onDone, onBattle, onGrowth, onResult }: { content: NodeContent; run: Run; commit: () => void; onDone: () => void; onBattle: (b: BattleContent) => void; onGrowth: (g: GrowthEvent[], then?: View) => void; onResult: (r: EventResult) => void }) {
   if (content.type === 'center') return <Center run={run} commit={commit} onDone={onDone} />;
-  if (content.type === 'shop') return <Shop stock={content.stock} run={run} commit={commit} onDone={onDone} />;
+  if (content.type === 'shop') return <Shop content={content} run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'trade') return <Trade run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'event') return <EventView id={content.event} run={run} commit={commit} onBattle={onBattle} onResult={onResult} />;
   void onGrowth;
@@ -395,7 +400,9 @@ function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone:
   );
 }
 
-function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commit: () => void; onDone: () => void }) {
+function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, { type: 'shop' }>; run: Run; commit: () => void; onDone: () => void }) {
+  const stock = content.stock;
+  const sale = new Set(content.sale ?? []);
   const [tab, setTab] = useState<'buy' | 'sell'>('buy');
   const [, force] = useState(0);
   const refresh = () => { commit(); force(x => x + 1); };
@@ -403,13 +410,15 @@ function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commi
   return (
     <div className="box col" style={{ gap: 12 }}>
       <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>{won(run.money)}</span></div>
+      {sale.size > 0 && <span className="chip" style={{ alignSelf: 'flex-start', color: '#ff7a6a' }}>오늘의 세일! 표시된 상품 반값</span>}
       <div className="tabs">
         <button className={'tab' + (tab === 'buy' ? ' on' : '')} onClick={() => setTab('buy')}>사기</button>
         <button className={'tab' + (tab === 'sell' ? ' on' : '')} onClick={() => setTab('sell')}>팔기</button>
       </div>
       <div className="col" style={{ gap: 6 }}>
         {(tab === 'buy' ? stock : sellable).map(k => {
-          const price = tab === 'buy' ? shopPrice(k, run.options.ascension) : sellPrice(k);
+          const onSale = tab === 'buy' && sale.has(k);
+          const price = tab === 'buy' ? Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1)) : sellPrice(k);
           return (
             <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
               <ItemIcon id={k} />
@@ -417,7 +426,7 @@ function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commi
                 <span style={{ fontSize: 13 }}>{itemName(k)}{tab === 'sell' ? ` ×${run.bag[k]}` : run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span>
                 <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
               </div>
-              <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
+              <span className="num" style={{ fontSize: 12, color: onSale ? '#ff7a6a' : undefined }}>{onSale ? '세일 ' : ''}{won(price)}</span>
               {tab === 'buy' ? (
                 <button className="btn small primary" disabled={run.money < price} onClick={() => { run.money -= price; run.bag[k] = (run.bag[k] ?? 0) + 1; sfx('buy'); refresh(); }}>사기</button>
               ) : (
@@ -427,7 +436,10 @@ function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commi
           );
         })}
       </div>
-      <button className="btn dark" onClick={onDone}>가게를 나간다</button>
+      <div className="row">
+        {tab === 'buy' && <button className="btn" disabled={run.money < rerollPrice(content.rerolls ?? 0)} onClick={() => { if (rerollShop(run, content)) { sfx('buy'); refresh(); } }}>진열 바꾸기 ({won(rerollPrice(content.rerolls ?? 0))})</button>}
+        <button className="btn dark" onClick={onDone}>가게를 나간다</button>
+      </div>
     </div>
   );
 }

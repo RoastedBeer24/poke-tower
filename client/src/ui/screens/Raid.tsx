@@ -1,3 +1,4 @@
+import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -151,7 +152,7 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
         {!stored.length && <p className="muted">외부 박스가 비어 있어요. 등반이 끝날 때 포켓몬을 맡겨 주세요.</p>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
           {stored.map(m => (
-            <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); const c = structuredClone(m); healMon(c); raidSend({ t: 'raid-mon', mon: c }); }}>
+            <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); const c = structuredClone(m); healMon(c); applyPassives(currentSlot()?.meta, [c]); raidSend({ t: 'raid-mon', mon: c }); }}>
               <Sprite species={m.species} size={52} shiny={m.shiny} />
               <span style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)} Lv.{m.level}</span>
               <span className="muted" style={{ fontSize: 10 }}>테라 {koType(m.teraType)}</span>

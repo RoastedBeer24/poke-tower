@@ -4,7 +4,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'settings' | 'multi' | 'coop';
+  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'passives' | 'settings' | 'multi' | 'coop';
 
 export interface Account {
   username: string;

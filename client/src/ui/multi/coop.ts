@@ -293,6 +293,7 @@ export class CoopHost {
       gimmicks: run.options.gimmicks,
       enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
       ai: { p2: battle.trainer?.skill ?? 1 },
+      aiStyle: { p2: battle.trainer?.style },
       trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
     });
     this.ctl.bag.p1 = run.bag;

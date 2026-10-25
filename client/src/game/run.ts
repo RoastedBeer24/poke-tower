@@ -68,7 +68,7 @@ export interface BattleContent {
 
 export type NodeContent =
   | { type: 'battle'; battle: BattleContent }
-  | { type: 'shop'; stock: string[] }
+  | { type: 'shop'; stock: string[]; sale?: string[]; rerolls?: number }
   | { type: 'center' }
   | { type: 'event'; event: string }
   | { type: 'trade' };
@@ -85,7 +85,11 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
   const content = withRng(run, (rng): NodeContent => {
     switch (node.type as NodeType) {
       case 'battle':
-        if (node.trainer) return { type: 'battle', battle: { kind: 'trainer', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, false) } };
+        if (node.trainer) {
+          // 10% of trainer battles are double battles (when two Pokemon can fight).
+          const dbl = run.mode === 'solo' && run.party.filter(m => !isFainted(m)).length >= 2 && rng.chance(0.1);
+          return { type: 'battle', battle: { kind: 'trainer', doubles: dbl || undefined, trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, false, dbl) } };
+        }
         return { type: 'battle', battle: { kind: 'wild', wild: makeWild(rng, node.biome, run.stage, floor, run.options, run.region) } };
       case 'elite':
         if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
@@ -102,7 +106,11 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
         }
         return { type: 'battle', battle: { kind: 'boss', trainer: makeGymLeader(rng, run.region, run.leaderOrder[run.stage - 1], run.stage, run.options) } };
       case 'shop':
-        return { type: 'shop', stock: shopStock(rng, run.stage, run.options) };
+      {
+        // Sometimes the shop runs a sale: two items at half price.
+        const stock = shopStock(rng, run.stage, run.options);
+        return { type: 'shop', stock, sale: rng.chance(0.25) ? rng.shuffle([...stock]).slice(0, 2) : undefined, rerolls: 0 };
+      }
       case 'center':
         return { type: 'center' };
       case 'trade':
@@ -294,4 +302,18 @@ export function recordRun(run: Run, meta: Meta, bp: number): RunRecord {
   };
   meta.history = [rec, ...(meta.history ?? []).filter(r => r.id !== rec.id)].slice(0, 50);
   return rec;
+}
+
+/** Shop reroll: new stock for an increasing price (500, 1000, 1500...). */
+export const rerollPrice = (n: number) => 500 * (n + 1);
+export function rerollShop(run: Run, content: Extract<NodeContent, { type: 'shop' }>): boolean {
+  const price = rerollPrice(content.rerolls ?? 0);
+  if (run.money < price) return false;
+  run.money -= price;
+  content.rerolls = (content.rerolls ?? 0) + 1;
+  withRng(run, rng => {
+    content.stock = shopStock(rng, run.stage, run.options);
+    content.sale = rng.chance(0.25) ? rng.shuffle([...content.stock]).slice(0, 2) : undefined;
+  });
+  return true;
 }

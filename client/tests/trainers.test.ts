@@ -10,7 +10,8 @@ it('ordinary trainers never use legendaries and early wilds are not legendary', 
   for (const region of REGION_IDS) for (let stage = 1; stage <= 8; stage++) for (let i = 0; i < 20; i++) {
     const t = makeTrainer(rng, 'plains', stage, 10, DEFAULT_OPTIONS, region, rng.chance(0.3));
     for (const m of t.team) expect(isLegendary(m.species) || species(m.species).tags.includes('Ultra Beast'), `${t.title} ${m.species}`).toBe(false);
-    if (stage < 5) expect(isLegendary(makeWild(rng, 'sea', stage, 5, DEFAULT_OPTIONS, region).species)).toBe(false);
+    const w = makeWild(rng, 'sea', stage, 5, DEFAULT_OPTIONS, region).species;
+    if (isLegendary(w)) expect(species(w).tags.includes('Sub-Legendary'), w).toBe(true);
   }
 });
 
@@ -23,4 +24,12 @@ it('trainer classes mostly use their own types', () => {
     for (const m of t.team) { total++; if (species(m.species).types.includes('Bug')) bug++; }
   }
   expect(bug / total).toBeGreaterThan(0.6);
+});
+
+it('sub-legendaries appear in the wild about 1% of the time, at any stage', () => {
+  const rng = new Rng(17);
+  let n = 0;
+  for (let i = 0; i < 6000; i++) if (species(makeWild(rng, 'plains', 1, 3, DEFAULT_OPTIONS, 'kanto').species).tags.includes('Sub-Legendary')) n++;
+  expect(n / 6000).toBeGreaterThan(0.005);
+  expect(n / 6000).toBeLessThan(0.02);
 });

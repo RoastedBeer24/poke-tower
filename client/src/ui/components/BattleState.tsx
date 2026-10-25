@@ -32,6 +32,7 @@ export function MonStatus({ mon, side, index, mine, field, tera, ability, onClos
           <Sprite species={mon.species} size={72} shiny={mon.shiny} />
           <div className="col" style={{ gap: 4 }}>
             <div className="row">{types.map(t => <TypeBadge key={t} type={t} />)}{tera && <span className="chip">테라스탈 {koType(tera)}</span>}</div>
+            {mon.passive && (mine || ability) && <span>패시브 <span className="tip-u" data-tip={abilityTip(mon.passive)}>{koAbility(mon.passive)}</span></span>}
             <span>Lv.{mon.level}{ability ? <> · 특성 <span className="tip-u" data-tip={abilityTip(ability)}>{koAbility(ability)}</span></> : ' · 특성 ???'}</span>
             {mine && <span className="muted">도구 {mon.item ? koItem(mon.item) : '없음'}</span>}
           </div>
