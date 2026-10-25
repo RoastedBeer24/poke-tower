@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { api, type Friend } from '../../net/api';
-import { currentRoom } from '../social';
+import { currentRoom, syncHistory } from '../social';
+import { currentSlot } from '../store';
 import { sfx } from '../audio';
-import { FriendCard } from './Card';
+import { FriendProfile } from './Card';
 
 const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '레이드' };
 const ago = (t: number) => {
@@ -21,7 +22,10 @@ export function FriendsScreen() {
   const room = currentRoom();
   const load = () => api.friends().then(r => setList(r.friends)).catch(() => setList([]));
   useEffect(() => {
-    if (account && !account.offline) void load();
+    if (account && !account.offline) {
+      void load();
+      syncHistory(currentSlot()?.meta.history);
+    }
     const t = setInterval(() => void load(), 30_000);
     return () => clearInterval(t);
   }, [account]);
@@ -55,7 +59,7 @@ export function FriendsScreen() {
         <span className="muted" style={{ fontSize: 12 }}>내 아이디: <b>{account.username}</b> · 서로 요청하면 친구가 돼요. 친구 목록은 계정에 저장돼서 어느 세이브에서든 같아요.</span>
         {room && <span style={{ fontSize: 12 }}>지금 {KIND_KO[room.kind]} 방({room.code})에 있어요. 친구에게 초대를 보낼 수 있어요.</span>}
       </div>
-      {view && <FriendCard username={view} onClose={() => setView(null)} />}
+      {view && <FriendProfile username={view} onClose={() => setView(null)} />}
       <div className="box col" style={{ gap: 6 }}>
         <b>목록</b>
         {list === null && <span className="muted">불러오는 중...</span>}
@@ -67,7 +71,7 @@ export function FriendsScreen() {
             <span className="muted" style={{ fontSize: 11 }}>{f.status === 'friend' ? (f.online ? '접속 중' : ago(f.lastSeen)) : f.status === 'sent' ? '요청 보냄' : '요청 받음'}</span>
             {f.status === 'received' && <button className="btn small primary" onClick={() => add(f.username)}>수락</button>}
             {f.status === 'friend' && room && <button className="btn small primary" onClick={() => api.invite(f.username, room.code, room.kind).then(() => toast(`${f.username}에게 초대를 보냈어요.`), e => toast((e as Error).message))}>초대</button>}
-            {f.status === 'friend' && <button className="btn small" onClick={() => setView(f.username)}>카드</button>}
+            {f.status === 'friend' && <button className="btn small" onClick={() => setView(f.username)}>프로필</button>}
             <button className="btn small dark" onClick={() => { if (confirm(`${f.username}을(를) 목록에서 지울까요?`)) void api.removeFriend(f.username).then(load); }}>삭제</button>
           </div>
         ))}
