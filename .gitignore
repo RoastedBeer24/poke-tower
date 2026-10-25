@@ -5,3 +5,4 @@ tools/.cache
 .dev.vars
 *.local
 aug-balance-*.json
+.claude/worktrees/
