@@ -1,4 +1,4 @@
-import { eul, iga } from '../../game/battle/josa';
+import { eul, eun, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
 // (online play). Places that are features in themselves keep their person: the Battle Tower
 // reception starts a climb, the raid cave desk opens raids. Everyone else just talks.
@@ -31,6 +31,14 @@ const PORTRAIT: Record<string, string> = {
   steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
 };
 const talk = (gfx: string | undefined, name: string, text: string, choices?: Talk['choices']): Talk => ({ name, text, choices, portrait: gfx ? PORTRAIT[gfx] : undefined, gfx: gfx && !PORTRAIT[gfx] ? gfx : undefined });
+
+/** Scott (Battle Frontier) sums up your facility records. */
+function facilityTalk(rec: Record<string, { best: number; gold?: boolean; silver?: boolean }> | undefined): string {
+  const names: Record<string, string> = { tower: '배틀타워', house: '배틀하우스', factory: '배틀팩토리', roulette: '배틀룰렛' };
+  const rows = Object.entries(rec ?? {}).filter(([, r]) => r.best > 0).sort((a, b) => b[1].best - a[1].best).slice(0, 3)
+    .map(([k, r]) => { const [id, lv] = k.split(':'); return `${names[id] ?? id} Lv.${lv}: ${r.best}연승${r.gold ? ' (금상징)' : r.silver ? ' (은상징)' : ''}`; });
+  return rows.length ? `오오, 자네의 기록을 보았네!\n\n${rows.join('\n')}\n\n프런티어 브레인들도 자네를 기다리고 있다네.` : '나는 스콧. 배틀 시설에 숨은 강자를 찾고 있다네.\n\n접수처에서 배틀타워나 배틀팩토리에 도전해 보게나!';
+}
 
 // Things the townspeople say.
 const TIPS = [
@@ -109,6 +117,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
+        npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
+        npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
+        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => ({ name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' }) },
         npc('t4', 11, 9, 'reporter_f', '리포터', () => `탑 정복자를 취재하고 있어요! 지금까지 ${meta.clears}번 정복하셨다고요?`, undefined, { face: 'up' }),
       ],
       center: [
@@ -116,15 +127,19 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('c1', 8, 6, 'woman_1', '아가씨', tip(3), undefined, { wander: 1 }),
         npc('c2', 11, 4, 'woman_5', '포켓몬 팬', tip(10)),
         npc('c3', 2, 7, 'youngster', '반바지 꼬마', tip(11), undefined, { face: 'up' }),
+        npc('c4', 12, 5, 'lass', '아가씨', () => (leadMon ? `${eun(petName)} ${eul(slot.character.name)} 정말 좋아하는 것 같아!\n\n함께 다니는 포켓몬은 파티의 첫 번째 포켓몬이야.` : '포켓몬과 함께 다니면 즐거울 텐데!'), undefined, { face: 'left' }),
+        { id: 'stairs', kind: 'sign', x: 1, y: 6, talk: () => ({ name: '2층 안내', text: '2층은 통신 클럽이다.\n\n친구, 대전, 교환은 Y 버튼 통신 메뉴에서 할 수 있다.' }) },
       ],
       mart: [
         npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${eul(String(meta.bp))} 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), undefined, { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
+        npc('m3', 9, 6, 'twin', '쌍둥이', '이상한사탕은 10BP래! 외부 박스 포켓몬 레벨을 올릴 때 좋대.', undefined, { face: 'left' }),
       ],
       gym: [
         npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 대전은 Y 버튼 통신 메뉴에서 할 수 있다네.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군!`),
         npc('g1', 7, 18, 'man_5', '가이드', '전기 바리케이드 너머는 아직 들어갈 수 없어.', undefined, { face: 'left' }),
+        npc('g2', 2, 15, 'girl_3', '대전 팬', () => `PvP 기록은 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패구나!\n\n싱글과 더블 모두 외부 박스의 포켓몬으로 싸워.`, undefined, { face: 'right' }),
       ],
       // The Game Corner is the raid cave: the desk opens raids.
       corner: [
@@ -132,8 +147,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
+        npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
-      house1: [npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`)],
+      house1: [
+        npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`),
+        npc('h1', 8, 3, 'little_girl', '여동생', () => `오빠, 언니! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
+      ],
       house2: [npc('lab', 4, 5, 'prof_birch', '오박사', () => `도감은 ${meta.caught.length}종 포획, ${meta.seen.length}종 발견이구나.\n\n도감은 X 메뉴에서 볼 수 있단다.`)],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
