@@ -4,13 +4,18 @@ import { eul, eun, iga } from '../../game/battle/josa';
 // reception starts a climb, the raid cave desk opens raids. Everyone else just talks.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
-import { go, useApp } from '../store';
+import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { setSetupAug } from './Setup';
-import { Town, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
+import { api } from '../../net/api';
+import { enterPvp } from '../multi/pvp';
+import { enterTrade } from '../multi/trade';
+import { FriendCard } from './Card';
+import { Modal } from '../components/bits';
 import { music } from '../audio';
 import { openFacility } from './Facility';
 import type { FacilityId } from '../../game/facility/facility';
@@ -30,6 +35,14 @@ const PORTRAIT: Record<string, string> = {
   man_2: 'clerk_m_2', man_5: 'black_belt_m', girl_3: 'school_kid_f', gentleman: 'rich_m', cook: 'baker', girl_2: 'preschooler_f', pokefan_m: 'pokefan_m',
   steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
 };
+const TRAVEL: [string, string, string][] = [
+  ['mauville', '보라시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴', '테라 레이드'],
+  ['center', '포켓몬센터', ''], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
+  ['house1', '집', ''], ['house2', '연구소', '도감'],
+];
+
+interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
+
 const talk = (gfx: string | undefined, name: string, text: string, choices?: Talk['choices']): Talk => ({ name, text, choices, portrait: gfx ? PORTRAIT[gfx] : undefined, gfx: gfx && !PORTRAIT[gfx] ? gfx : undefined });
 
 /** Scott (Battle Frontier) sums up your facility records. */
@@ -165,6 +178,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
       { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
+      { id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) },
       ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
       { id: 'dex', icon: '📕', label: '도감', note: `${meta.caught.length}종`, run: () => go('dex') },
       { id: 'mons', icon: '◓', label: '포켓몬', note: `외부 박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
@@ -190,8 +204,37 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, admin, invites]);
 
-  // Players in the same room show up in town.
+  // Players in the same room show up in town. Talking to one offers card / friend / battle / trade;
+  // battle and trade requests go through the shared room, so you don't need to be friends.
   const [visitors, setVisitors] = useState<Visitor[]>([]);
+  const [cardOf, setCardOf] = useState<string | null>(null);
+  const [travelOpen, setTravelOpen] = useState(false);
+  const [notice, setNotice] = useState<Talk | null>(null);
+  const account = useApp(s => s.account);
+  const myName = slot.character.name;
+  const ask = (v: Visitor, kind: Ask['kind']) => {
+    const r = getRoom();
+    if (!r || !account) return;
+    // Get a room code first and send the request over the town room, then move into the new room.
+    void api.createRoom('versus').then(({ room: code }) => {
+      r.send({ t: 'ask', to: v.id, kind, code, name: myName } satisfies Ask & { t: string; to: string });
+      if (kind === 'pvp') enterPvp(code, account.username, myName, 'singles'); else enterTrade(code, account.username, myName);
+      go(kind === 'pvp' ? 'pvp' : 'trade');
+    }, () => toast('방을 만들 수 없어요.'));
+  };
+  const visitorChoices = (v: Visitor): Talk['choices'] => [
+    { label: '트레이너 카드 보기', run: () => setCardOf(v.id) },
+    { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: !account || account.offline },
+    { label: '교환 신청', run: () => ask(v, 'trade'), disabled: !account || account.offline },
+    { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: !account || account.offline },
+  ];
+  const onAsk = (_from: string, a: Ask) => {
+    const what = a.kind === 'pvp' ? '대전' : '교환';
+    setNotice({ name: a.name, text: `${a.name}에게서 ${what} 신청이 왔다!\n\n받을까?`, choices: [
+      { label: '받는다', run: () => { if (!account) return; if (a.kind === 'pvp') enterPvp(a.code, account.username, myName); else enterTrade(a.code, account.username, myName); go(a.kind === 'pvp' ? 'pvp' : 'trade'); } },
+      { label: '거절한다', run: () => undefined },
+    ] });
+  };
   const me = useRef<TownPos | null>(null);
   const room = getRoom();
   useEffect(() => {
@@ -199,6 +242,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const seen = new Map<string, Visitor & { at: number }>();
     const off = room.on(m => {
       const d = m.data as { t?: string } & Partial<Visitor>;
+      if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.from, m.data as unknown as Ask); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
       seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, at: Date.now() });
@@ -227,7 +271,19 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} />
+      {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
+      {travelOpen && (
+        <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>
+          <div className="col" data-numkeys style={{ gap: 6 }}>
+            {TRAVEL.map(([map, label, note]) => (
+              <button key={map} className="btn" style={{ display: 'flex', justifyContent: 'space-between' }} onClick={() => { setTravelOpen(false); fastTravel(map); }}>
+                <span>{label}</span><span className="muted" style={{ fontSize: 12 }}>{note}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
       {room && <span className="muted" style={{ fontSize: 11 }}>방 {room.code}에 있는 사람들이 마을에 보여요.</span>}
     </div>
   );

@@ -51,7 +51,12 @@ export const MAP_KEY: Record<string, string> = {
   MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_HOUSE2: 'house2', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
+const MAP_VALUES = new Set(Object.values(MAP_KEY));
 export const OUTSIDE = 'mauville';
+
+// Fast travel (X menu): asks the mounted town to jump to a map.
+let travelTo: ((map: string) => void) | null = null;
+export const fastTravel = (map: string) => travelTo?.(map);
 
 const imgCache = new Map<string, HTMLImageElement>();
 function img(src: string): HTMLImageElement {
@@ -77,7 +82,7 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -85,11 +90,16 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   onMove?: (p: TownPos) => void;
   start?: TownPos;
   menus: { x: MenuItem[]; y: MenuItem[]; yBadge?: boolean };
+  /** What you can do with another player you talk to (card, battle, trade...). */
+  visitorChoices?: (v: Visitor) => Talk['choices'];
+  /** A message to pop up (e.g. someone asks you for a battle); shown once per new object. */
+  notice?: Talk | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
+  useEffect(() => { if (notice) setTalk(notice); }, [notice]);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
   const [padEdit, setPadEdit] = useEditPad();
   const [fade, setFade] = useState(false);
@@ -242,7 +252,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const s = signAt(x, y);
       if (s) return { spot: s };
       const v = k === 1 ? [...state.others.values()].find(o => o.x === x && o.y === y) : undefined;
-      if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${iga(v.visitor!.name)} 손을 흔들고 있다!`, gfx: v.visitor!.look }) }, actor: v };
+      if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${iga(v.visitor!.name)} 손을 흔들고 있다!\n\n무엇을 할까?`, gfx: v.visitor!.look, choices: visitorChoices?.(v.visitor!) }) }, actor: v };
       if (k === 1 && map && map.walk[y]?.[x] === '1') break; // open floor: no reaching over it
     }
     return null;
@@ -256,6 +266,27 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     else if (b === 'X') { sfx('select'); setMenu('x'); }
     else if (b === 'Y') { sfx('select'); setMenu('y'); }
   };
+
+  /** Fast travel: fade out and appear inside the building's entrance (or on the plaza). */
+  useEffect(() => {
+    travelTo = dest => {
+      if (state.busy || !MAP_VALUES.has(dest)) return;
+      state.busy = true;
+      state.path = [];
+      sfx('confirm');
+      setFade(true);
+      loadMap(dest).then(m => {
+        const door = m.warps.find(w => MAP_KEY[w.to] === OUTSIDE);
+        state.arrive = dest === OUTSIDE || !door ? null : { x: door.x, y: door.y - 1, dir: 'up' };
+        setTimeout(() => {
+          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); state.arrive = null; }
+          setMapKey(dest);
+          setTimeout(() => { setFade(false); state.busy = false; }, 160);
+        }, 260);
+      }, () => { setFade(false); state.busy = false; });
+    };
+    return () => { travelTo = null; };
+  });
 
   /** Doors: fade out, load the other map, come out at the matching warp. */
   const takeWarp = (w: MapData['warps'][number]) => {
@@ -283,6 +314,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
+      if (document.querySelector('.overlay')) return; // a window is open over the town
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'Shift') { state.runHeld = true; return; }
       const d = keys[k];

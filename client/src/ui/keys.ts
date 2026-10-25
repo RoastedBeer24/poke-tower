@@ -17,6 +17,18 @@ function closeTop(): boolean {
 
 export function installGlobalKeys() {
   window.addEventListener('keydown', e => {
+    if (/^[1-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
+      // Numbered lists ([data-numkeys]) outside battle: the topmost visible one.
+      setTimeout(() => {
+        if (e.defaultPrevented) return;
+        const lists = [...document.querySelectorAll<HTMLElement>('[data-numkeys]')].filter(visible);
+        const btn = lists[lists.length - 1]?.querySelectorAll<HTMLButtonElement>(':scope > button')[+e.key - 1];
+        if (btn && !btn.disabled) btn.click();
+      }, 0);
+      return;
+    }
     if (e.key !== 'Escape' || e.repeat) return;
     const t = e.target as HTMLElement;
     if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') { t.blur(); return; }
