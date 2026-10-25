@@ -20,7 +20,7 @@ export interface AppState {
   modal: string | null; // 'party' | 'bag' | 'settings'
 }
 
-export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true };
+export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true };
 
 function loadSettings(): Settings {
   try {

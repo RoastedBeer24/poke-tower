@@ -31,6 +31,9 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-anim" type="checkbox" checked={s.battleAnim} onChange={e => set({ battleAnim: e.target.checked })} /> 배틀 애니메이션
       </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-eff" type="checkbox" checked={s.showEffectiveness !== false} onChange={e => set({ showEffectiveness: e.target.checked })} /> 기술 상성 배율 표시 (×2, ×½ 등)
+      </label>
     </div>
   );
 }

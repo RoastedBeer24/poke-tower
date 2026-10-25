@@ -335,10 +335,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   const maxName = gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i]?.move : undefined;
                   const mv = Dex.moves.get(zName ?? maxName ?? m.id);
                   const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
+                  const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv.type, foesAlive.map(([v]) => v!)) : null;
                   return (
                     <button key={m.id + i} className="btn movebtn" disabled={disabled} onClick={() => pickMove(i)}>
                       <span>{koMove(mv.id)}</span>
-                      <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} /><span className="num">PP {m.pp}/{m.maxpp}</span></span>
+                      <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                     </button>
                   );
                 })}
@@ -420,6 +421,21 @@ function EndFallback({ onRetry, error }: { onRetry: () => void; error: boolean }
       {(late || error) && <button className="btn primary" onClick={onRetry}>계속</button>}
     </div>
   );
+}
+
+/** Damage multiplier of a move type against the foes on the field (tera type counts). */
+function effectiveness(type: string, foes: SlotView[]): { label: string; cls: string } | null {
+  if (!foes.length) return null;
+  const mults = foes.map(f => {
+    const types = f.tera ? [f.tera] : species(f.species).types;
+    if (!Dex.getImmunity(type, types)) return 0;
+    return Math.pow(2, Dex.getEffectiveness(type, types));
+  });
+  const fmt = (x: number) => (x === 0 ? '×0' : x === 0.25 ? '×¼' : x === 0.5 ? '×½' : `×${x}`);
+  const label = [...new Set(mults)].map(fmt).join('/');
+  const best = Math.max(...mults);
+  const cls = best === 0 ? 'none' : best >= 2 ? 'super' : best < 1 ? 'weak' : 'normal';
+  return { label, cls };
 }
 
 function InfoBox({ side, slot, v, mon, showNumbers }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean }) {

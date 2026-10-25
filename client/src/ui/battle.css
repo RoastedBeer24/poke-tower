@@ -77,3 +77,9 @@
   .info-strip.me .infobox { border-color: #2f6fb0; }
   .info-strip .infobox { position: static; width: auto; min-width: 0; max-width: none; }
 }
+
+.eff { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; }
+.eff.super { background: #2f9e4f; color: #fff; }
+.eff.weak { background: #b5852a; color: #fff; }
+.eff.none { background: #555; color: #fff; }
+.eff.normal { color: #6b6455; }

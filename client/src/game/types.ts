@@ -132,4 +132,5 @@ export interface Settings {
   scale: number;
   textSpeed: 'slow' | 'normal' | 'fast';
   battleAnim: boolean;
+  showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
 }
