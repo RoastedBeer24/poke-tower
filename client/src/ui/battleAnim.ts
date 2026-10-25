@@ -82,8 +82,9 @@ export function preloadMoveAnim(moveName: string) {
  * Play a move's animation. Resolves false when there is no animation for it
  * (the caller then falls back to a simple flash).
  */
-export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target: HTMLElement | null, moveName: string): Promise<boolean> {
-  const data = await timeout(loadAnim(animFile(moveName)), 1500, null);
+export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target: HTMLElement | null, moveName: string, fallback?: string): Promise<boolean> {
+  let data = await timeout(loadAnim(animFile(moveName)), 1500, null);
+  if (!data?.frames?.length && fallback) data = await timeout(loadAnim(fallback), 1500, null);
   if (!data?.frames?.length) return false;
   const sheet = data.graphic ? await timeout(loadImg(`${BASE}/images/battle_anims/${encodeURIComponent(data.graphic)}.png`), 1500, null) : null;
   const tgt = target && target !== user ? target : null;
@@ -226,4 +227,110 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
     c.remove();
     if (!caught) { target.style.transform = ''; target.style.filter = ''; target.style.opacity = ''; }
   }
+}
+
+// Moves without an animation of their own (Max / Z moves, newer moves) borrow a strong move of their type.
+const TYPE_ANIM: Record<string, [string, string]> = {
+  Normal: ['giga-impact', 'hyper-beam'], Fire: ['flare-blitz', 'fire-blast'], Water: ['waterfall', 'hydro-pump'],
+  Electric: ['wild-charge', 'thunder'], Grass: ['wood-hammer', 'solar-beam'], Ice: ['icicle-crash', 'blizzard'],
+  Fighting: ['close-combat', 'focus-blast'], Poison: ['gunk-shot', 'sludge-bomb'], Ground: ['earthquake', 'earth-power'],
+  Flying: ['brave-bird', 'hurricane'], Psychic: ['zen-headbutt', 'psychic'], Bug: ['megahorn', 'bug-buzz'],
+  Rock: ['stone-edge', 'power-gem'], Ghost: ['shadow-claw', 'shadow-ball'], Dragon: ['outrage', 'draco-meteor'],
+  Dark: ['crunch', 'dark-pulse'], Steel: ['iron-head', 'flash-cannon'], Fairy: ['play-rough', 'moonblast'],
+  Stellar: ['tera-starstorm', 'tera-starstorm'],
+};
+export function fallbackAnim(type: string, category: string): string | undefined {
+  if (category === 'Status') return 'protect';
+  const t = TYPE_ANIM[type];
+  return t ? t[category === 'Physical' ? 0 : 1] : undefined;
+}
+
+export const TYPE_COLOR: Record<string, string> = {
+  Normal: '#c8c8a8', Fire: '#ff7b4a', Water: '#5aa9ff', Electric: '#ffe14a', Grass: '#6fdc5a', Ice: '#9ff3ff', Fighting: '#e05a3a',
+  Poison: '#c063d6', Ground: '#e0c068', Flying: '#a890f0', Psychic: '#ff6fa8', Bug: '#b8d040', Rock: '#c8a848', Ghost: '#a07ad0',
+  Dragon: '#7d8bff', Dark: '#8a6a6a', Steel: '#c0c8e0', Fairy: '#ff9ff0', Stellar: '#ffffff',
+};
+
+/** A short-lived effect element over a Pokemon or the whole arena (CSS does the animating). */
+function layer(arena: HTMLElement, cls: string, at?: HTMLElement | null, color?: string) {
+  const d = document.createElement('div');
+  d.className = 'gx ' + cls;
+  if (color) d.style.setProperty('--c', color);
+  if (at) {
+    const a = arena.getBoundingClientRect(), r = at.getBoundingClientRect();
+    const size = Math.max(r.width, r.height) * 1.6;
+    Object.assign(d.style, { left: `${r.left - a.left + r.width / 2 - size / 2}px`, top: `${r.top - a.top + r.height / 2 - size / 2}px`, width: `${size}px`, height: `${size}px` });
+  }
+  arena.appendChild(d);
+  return d;
+}
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms / battleSpeed()));
+
+/**
+ * Battle gimmick effects. `swap` runs at the moment the Pokemon changes (new sprite / size),
+ * so the change happens inside the flash.
+ */
+export async function playGimmick(arena: HTMLElement, mon: HTMLElement, kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower', type?: string, swap?: () => void) {
+  const done: HTMLElement[] = [];
+  const add = (cls: string, at?: HTMLElement | null, color?: string) => { const d = layer(arena, cls, at, color); done.push(d); return d; };
+  try {
+    if (kind === 'mega' || kind === 'primal') {
+      // Keystone light streaks into the Pokemon, it turns white inside a rainbow sphere, then bursts out.
+      playSe('PRSFX- Mega Evolution1.wav');
+      add(kind === 'mega' ? 'mega-orb' : 'primal-orb', mon);
+      mon.dataset.gx = 'whiteout';
+      await sleep(1100);
+      swap?.();
+      add('burst', mon, kind === 'mega' ? '#ffffff' : '#ff5a3a');
+      add('screen-flash', null, '#ffffff');
+      await sleep(250);
+      delete mon.dataset.gx;
+      await sleep(450);
+    } else if (kind === 'tera') {
+      const c = TYPE_COLOR[type ?? ''] ?? '#9ff3ff';
+      add('tera-shell', mon, c);
+      const played = await playMoveAnim(arena, mon, null, 'common-terastallize').catch(() => false);
+      if (!played) await sleep(900);
+      swap?.();
+      add('shatter', mon, c);
+      add('screen-flash', null, c);
+      await sleep(500);
+    } else if (kind === 'dmax') {
+      // Red energy pulls the Pokemon back into the ball, it comes back out giant.
+      playSe('PRSFX- Charge.wav', 100, 70);
+      add('dmax-cloud', null);
+      add('dmax-beam', mon);
+      mon.dataset.gx = 'dmaxing';
+      arena.classList.add('shake');
+      await sleep(1000);
+      swap?.();
+      await sleep(300);
+      arena.classList.remove('shake');
+      delete mon.dataset.gx;
+      await sleep(200);
+    } else if (kind === 'dmaxEnd') {
+      add('burst', mon, '#ff3b5c');
+      mon.dataset.gx = 'dmax-end';
+      swap?.();
+      await sleep(700);
+      delete mon.dataset.gx;
+    } else if (kind === 'zpower') {
+      playSe('PRSFX- Charge.wav');
+      add('z-dim', null);
+      add('z-aura', mon);
+      await sleep(1100);
+    }
+  } finally {
+    for (const d of done) d.remove();
+    delete mon.dataset.gx;
+  }
+}
+
+/** Extra screen effect on top of a Max / Z move. */
+export async function playBigMove(arena: HTMLElement, kind: 'max' | 'z', type: string) {
+  const d = layer(arena, kind === 'max' ? 'max-move' : 'z-move', null, TYPE_COLOR[type] ?? '#fff');
+  arena.classList.add('shake');
+  await sleep(700);
+  arena.classList.remove('shake');
+  d.remove();
 }

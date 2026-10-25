@@ -13,6 +13,7 @@ export type BEvent =
   | { t: 'ability'; side: string; index: number; ability: string }
   | { t: 'env'; weather?: string | null; field?: string; side?: string; on?: boolean }
   | { t: 'vol'; side: string; index: number; name: string; on: boolean }
+  | { t: 'gimmick'; kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
   | { t: 'turn'; n: number };
 
 interface Ident {
@@ -126,8 +127,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case 'detailschange':
       case '-formechange': {
         if (!id) break;
-        const spec = Dex.species.get(parts[2].split(',')[0]).id;
-        out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: spec });
+        const sp = Dex.species.get(parts[2].split(',')[0]);
+        // Mega / Primal: the effect plays first, the new sprite appears inside it.
+        if (parts[0] === 'detailschange' && /^Mega/.test(sp.forme)) out.push({ t: 'gimmick', kind: 'mega', side: id.side, slot: id.slot, index: id.index, species: sp.id });
+        if (parts[0] === 'detailschange' && sp.forme === 'Primal') out.push({ t: 'gimmick', kind: 'primal', side: id.side, slot: id.slot, index: id.index, species: sp.id });
+        out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: sp.id });
         break;
       }
       case 'move': {
@@ -291,11 +295,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       case '-terastallize':
         if (!id) break;
+        out.push({ t: 'gimmick', kind: 'tera', side: id.side, slot: id.slot, index: id.index, type: parts[2] });
         out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', tera: parts[2] });
         msg(`${eun(nm)} ${koType(parts[2])} 타입으로 테라스탈했다!`);
         break;
       case '-zpower':
         if (!id) break;
+        out.push({ t: 'gimmick', kind: 'zpower', side: id.side, slot: id.slot, index: id.index });
         msg(`${eun(nm)} Z파워를 몸에 둘렀다!`);
         break;
       case '-start': {
@@ -303,6 +309,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         const e = parts[2].replace(/^(move|ability|item): /, '');
         if (e !== 'Dynamax') out.push({ t: 'vol', side: id.side, index: id.index, name: e, on: true });
         if (e === 'Dynamax') {
+          out.push({ t: 'gimmick', kind: 'dmax', side: id.side, slot: id.slot, index: id.index });
           out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: true });
           msg(`${eun(nm)} 다이맥스했다!`);
         } else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠졌다!`);
@@ -320,6 +327,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         const e = parts[2].replace(/^(move|ability|item): /, '');
         if (e !== 'Dynamax') out.push({ t: 'vol', side: id.side, index: id.index, name: e, on: false });
         if (e === 'Dynamax') {
+          out.push({ t: 'gimmick', kind: 'dmaxEnd', side: id.side, slot: id.slot, index: id.index });
           out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: false });
           msg(`${nm}의 다이맥스가 끝났다!`);
         } else if (e === 'confusion') msg(`${eun(nm)} 혼란이 풀렸다!`);

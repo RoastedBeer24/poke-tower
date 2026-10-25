@@ -10,7 +10,7 @@ import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
 import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
-import { playMoveAnim, playBallAnim, preloadMoveAnim } from '../battleAnim';
+import { playMoveAnim, playBallAnim, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
@@ -205,7 +205,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           let played = false;
           if (settings.battleAnim && !ev.still && arena && user) {
             const tg = ev.target ? el(ev.target.side, ev.target.slot) : el(ev.side === me ? foe : me, 0);
-            played = await playMoveAnim(arena, user, tg, mv.name).catch(() => false);
+            const big = mv.isMax ? 'max' : mv.isZ ? 'z' : null;
+            if (big) void playBigMove(arena, big, mv.type);
+            played = await playMoveAnim(arena, user, tg, mv.name, fallbackAnim(mv.type, mv.category)).catch(() => false);
           }
           if (!played) {
             patch(ev.side, ev.slot, { fx: 'attack' });
@@ -226,6 +228,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             return { ...v, [k]: arr };
           });
           break;
+        case 'gimmick': {
+          const arena = arenaRef.current;
+          const el = arena?.querySelector<HTMLElement>(`.mon.${who(ev.side)}.s${ev.slot}`);
+          if (ev.kind === 'mega' || ev.kind === 'dmax') { const sp = view[who(ev.side)][ev.slot]?.species; if (sp) playCry(sp); }
+          if (settings.battleAnim && arena && el) await playGimmick(arena, el, ev.kind, ev.type, () => {
+            if (ev.species) patch(ev.side, ev.slot, { species: ev.species });
+            if (ev.kind === 'tera') patch(ev.side, ev.slot, { tera: ev.type! });
+            if (ev.kind === 'dmax' || ev.kind === 'dmaxEnd') patch(ev.side, ev.slot, { dmax: ev.kind === 'dmax' });
+          }).catch(() => undefined);
+          break;
+        }
         case 'forme':
           if (ev.species) patch(ev.side, ev.slot, { species: ev.species });
           if (ev.dynamax !== undefined) patch(ev.side, ev.slot, { dmax: ev.dynamax });
@@ -440,14 +453,16 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
           <div key={'f' + i} className={`mon foe s${i}`}>
-            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
+              {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
             </div>
           </div>
         ))}
         {view.me.map((v, i) => v && (
           <div key={'m' + i} className={`mon me s${i}`}>
-            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
+              {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
             </div>
           </div>

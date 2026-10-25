@@ -22,8 +22,6 @@
 .fx.down::after { background-image: linear-gradient(to bottom, transparent, rgba(90,150,255,.75), transparent); animation-direction: reverse; }
 @keyframes statwave { from { background-position: 0 120%; } to { background-position: 0 -40%; } }
 .fx.out { opacity: 0; transform: scale(.4); }
-.fx.dmax { transform: scale(1.5); filter: drop-shadow(0 0 10px #ff3b5c); }
-.fx.tera { filter: drop-shadow(0 0 8px #9ff3ff) saturate(1.3); }
 .mon.me .fx.attack { animation: lunge-me .3s ease 1; }
 .mon.foe .fx.attack { animation: lunge-foe .3s ease 1; }
 @keyframes hit { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
@@ -141,3 +139,42 @@
 .boosts span { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 4px; color: #fff; }
 .boosts .up { background: #c0503a; }
 .boosts .down { background: #3a6fc0; }
+
+/* ---- Battle gimmicks ---- */
+.gx { position: absolute; pointer-events: none; z-index: 5; border-radius: 50%; }
+.arena.shake { animation: arena-shake .12s linear infinite; }
+@keyframes arena-shake { 25% { transform: translate(2px, -1px); } 50% { transform: translate(-2px, 1px); } 75% { transform: translate(1px, 2px); } }
+.gx.screen-flash { inset: 0; border-radius: 0; background: var(--c); animation: gx-fade .5s ease-out forwards; }
+@keyframes gx-fade { from { opacity: .85; } to { opacity: 0; } }
+.gx.burst { background: radial-gradient(circle, #fff 0 18%, var(--c) 30%, transparent 62%); animation: gx-burst .6s ease-out forwards; }
+@keyframes gx-burst { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+/* Mega: a rainbow sphere closes around the Pokemon. */
+.gx.mega-orb, .gx.primal-orb { background: conic-gradient(#ff5a5a, #ffd84a, #6fdc5a, #4ad8ff, #8a6bff, #ff5ad8, #ff5a5a); -webkit-mask: radial-gradient(circle, transparent 52%, #000 54% 60%, transparent 62%); mask: radial-gradient(circle, transparent 52%, #000 54% 60%, transparent 62%); animation: gx-orb 1.1s ease-in forwards, gx-spin 1.1s linear; filter: drop-shadow(0 0 8px #fff); }
+.gx.primal-orb { background: conic-gradient(#ff3a1a, #ffb24a, #3a7aff, #4ad8ff, #ff3a1a); }
+@keyframes gx-orb { from { transform: scale(2.4); opacity: 0; } 30% { opacity: 1; } to { transform: scale(.7); opacity: 1; } }
+@keyframes gx-spin { to { rotate: 360deg; } }
+.mon[data-gx=whiteout] .fx { filter: brightness(0) invert(1) drop-shadow(0 0 12px #fff) !important; transition: filter .4s; }
+/* Tera: crystal shell, then it shatters; afterwards a crystal sheen and a crown. */
+.gx.tera-shell { background: conic-gradient(from 30deg, transparent 0 10%, var(--c) 12%, transparent 16% 30%, #fff 33%, transparent 37% 55%, var(--c) 58%, transparent 63% 80%, #fff 83%, transparent 87%); -webkit-mask: radial-gradient(circle, #000 40%, transparent 66%); mask: radial-gradient(circle, #000 40%, transparent 66%); animation: gx-spin 1.4s linear infinite, gx-fadein .4s ease-out; opacity: .8; mix-blend-mode: screen; }
+@keyframes gx-fadein { from { opacity: 0; transform: scale(.5); } }
+.gx.shatter { background: repeating-conic-gradient(from 10deg, var(--c) 0 6deg, transparent 6deg 24deg); -webkit-mask: radial-gradient(circle, transparent 20%, #000 30% 50%, transparent 70%); mask: radial-gradient(circle, transparent 20%, #000 30% 50%, transparent 70%); animation: gx-burst .5s ease-out forwards; }
+.fx.tera { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px var(--c, #9ff3ff)) saturate(1.25) contrast(1.08); position: relative; }
+.fx.tera { animation: tera-glint 2.4s ease-in-out infinite; }
+@keyframes tera-glint { 0%, 70%, 100% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px var(--c, #9ff3ff)) saturate(1.25) contrast(1.08); } 80% { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 14px var(--c, #9ff3ff)) saturate(1.4) brightness(1.35); } }
+.tera-crown { position: absolute; left: 50%; top: -6%; width: 22px; height: 22px; transform: translateX(-50%) rotate(45deg); background: linear-gradient(135deg, #fff, var(--c, #9ff3ff) 45%, rgba(0,0,0,.25)); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 0 10px var(--c, #9ff3ff); z-index: 2; animation: crown-bob 1.6s ease-in-out infinite; }
+@keyframes crown-bob { 50% { translate: 0 -4px; } }
+/* Dynamax: red energy, the Pokemon swells; while giant a red aura and clouds. */
+.gx.dmax-cloud { inset: 0; border-radius: 0; background: radial-gradient(ellipse at 50% 0%, rgba(255,40,80,.55), transparent 60%), linear-gradient(rgba(120,0,30,.35), transparent 70%); animation: gx-fadein .4s ease-out; }
+.gx.dmax-beam { border-radius: 40%; background: radial-gradient(circle, rgba(255,255,255,.9), rgba(255,40,90,.8) 35%, transparent 65%); animation: gx-pulse .25s ease-in-out infinite alternate; }
+@keyframes gx-pulse { to { transform: scale(1.25); opacity: .6; } }
+.mon[data-gx=dmaxing] .fx { animation: dmax-grow 1.3s ease-in forwards; filter: drop-shadow(0 0 14px #ff2050) brightness(1.4); }
+@keyframes dmax-grow { 0% { transform: scale(1); } 30% { transform: scale(.6); filter: brightness(3) drop-shadow(0 0 16px #ff2050); } 100% { transform: scale(1.6); } }
+.fx.dmax { transform: scale(1.6); filter: drop-shadow(0 0 6px #ff2050) drop-shadow(0 0 16px rgba(255,30,80,.7)); animation: dmax-aura 1.2s ease-in-out infinite; }
+@keyframes dmax-aura { 50% { filter: drop-shadow(0 0 10px #ff2050) drop-shadow(0 0 26px rgba(255,60,120,.85)); } }
+.mon[data-gx=dmax-end] .fx { transition: transform .6s ease-out; }
+/* Z-Power: the screen darkens, a rainbow aura flares around the user. */
+.gx.z-dim { inset: 0; border-radius: 0; background: rgba(0,0,10,.55); animation: gx-fadein .3s ease-out; }
+.gx.z-aura { background: conic-gradient(#ffe14a, #ff8a3a, #ff5ad8, #4ad8ff, #ffe14a); -webkit-mask: radial-gradient(circle, transparent 30%, #000 40% 58%, transparent 66%); mask: radial-gradient(circle, transparent 30%, #000 40% 58%, transparent 66%); animation: gx-spin .8s linear infinite, gx-pulse .3s ease-in-out infinite alternate; filter: drop-shadow(0 0 12px #ffe14a); }
+/* Big moves: a coloured wash over the field. */
+.gx.max-move { inset: 0; border-radius: 0; background: radial-gradient(circle at 50% 60%, transparent 20%, var(--c) 75%), rgba(255,20,70,.25); mix-blend-mode: screen; animation: gx-fade .7s ease-out forwards; }
+.gx.z-move { inset: 0; border-radius: 0; background: radial-gradient(circle, #fff 0 5%, var(--c) 30%, rgba(0,0,0,.5) 80%); mix-blend-mode: screen; animation: gx-fade .7s ease-out forwards; }
