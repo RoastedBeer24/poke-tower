@@ -35,21 +35,22 @@ export function AugCard({ k, onClick, footer }: { k: string; onClick?: () => voi
   );
 }
 
-/** Choose one of the offered augments. */
-export function AugPick({ offers, rerolls, title, onPick, onReroll, onSkip }: { offers: string[]; rerolls: number; title?: string; onPick: (k: string) => void; onReroll?: () => void; onSkip?: () => void }) {
+/** Choose one of the offered augments. Each option has its own reroll button. */
+export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onSkip }: { offers: string[]; title?: string; canReroll: (slot: number) => boolean; extra: number; onPick: (k: string) => void; onReroll: (slot: number) => void; onSkip?: () => void }) {
   const tier = augment(offers[0] ?? '')?.tier;
   return (
     <div className="box col" style={{ gap: 12 }}>
       <h2>{title ?? '증강 선택'}{tier ? ` · ${TIER_KO[tier]}` : ''}</h2>
-      <p className="muted" style={{ fontSize: 12 }}>하나를 고르면 이번 등반이 끝날 때까지 유지됩니다. 적 트레이너도 같은 등급의 증강을 가지고 나와요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>하나를 고르면 이번 등반이 끝날 때까지 유지됩니다. 선택지마다 한 번씩 다시 뽑을 수 있어요{extra ? ` (추가 다시 뽑기 ${extra}회 남음)` : ''}. 적 트레이너도 같은 등급의 증강을 가지고 나와요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-        {offers.map(k => <AugCard key={k} k={k} onClick={() => onPick(k)} />)}
+        {offers.map((k, i) => (
+          <div key={i} className="col" style={{ gap: 4 }}>
+            <AugCard k={k} onClick={() => onPick(k)} />
+            <button className="btn small" disabled={!canReroll(i)} onClick={() => onReroll(i)}>다시 뽑기</button>
+          </div>
+        ))}
       </div>
-      {!offers.length && <p>고를 수 있는 증강이 없어요. 증강 도감에서 더 해금해 보세요.</p>}
-      <div className="row">
-        {onReroll && <button className="btn" disabled={rerolls <= 0} onClick={onReroll}>다시 뽑기 ({rerolls})</button>}
-        {onSkip && <button className="btn dark" onClick={onSkip}>{offers.length ? '고르지 않는다' : '계속'}</button>}
-      </div>
+      {onSkip && <div className="row"><button className="btn dark" onClick={onSkip}>{offers.length ? '고르지 않는다' : '계속'}</button></div>}
     </div>
   );
 }

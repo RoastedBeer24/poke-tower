@@ -4,8 +4,6 @@ import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, with
 import { reachable } from '../../game/map';
 import { shortcutTargets } from '../../game/augments/run';
 import * as A from '../../game/augments/run';
-import { unlockedAugments, augment } from '../../game/augments/defs';
-import { currentSlot } from '../store';
 import { makeWild } from '../../game/trainers';
 import { shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
@@ -39,7 +37,6 @@ export interface CoopState {
   picks: Record<string, string | null>;
   notice: string;
   version: number;
-  augUnlocks?: Record<string, string[]>; // Augment Climb: each player's unlocked augments
 }
 
 export type CoopIntent =
@@ -54,9 +51,8 @@ export type CoopIntent =
   | { k: 'continue' }
   | { k: 'set-own'; party: Mon[]; box: Mon[] }
   | { k: 'use'; key: string; mon: string; extra?: string }
-  | { k: 'aug-unlocks'; keys: string[] }
   | { k: 'aug-pick'; key: string | null }
-  | { k: 'aug-reroll' };
+  | { k: 'aug-reroll'; slot: number };
 
 export interface CoopSnapshot {
   state: CoopState;
@@ -104,7 +100,6 @@ export class CoopHost {
       run.bag.pokeball = 10;
       this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
       if (options.augments) {
-        this.state.augUnlocks = { [host]: [...unlockedAugments(currentSlot()?.meta)] };
         A.initAugments(run, players);
         this.startAugPicks();
       }
@@ -132,13 +127,9 @@ export class CoopHost {
     return { state: this.state, pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear };
   }
 
-  /** Unlocked augments per player (a guest that has not reported yet gets the base set). */
-  private unlocks(): Record<string, Set<string>> {
-    return Object.fromEntries(this.state.players.map(p => [p, this.state.augUnlocks?.[p] ? new Set(this.state.augUnlocks[p]) : unlockedAugments(undefined)]));
-  }
   private startAugPicks() {
     const run = this.state.run;
-    if (A.augMode(run)) withRng(run, rng => A.startPicks(rng, run, this.unlocks()));
+    if (A.augMode(run)) withRng(run, rng => A.startPicks(rng, run));
   }
   /** Someone still choosing an augment: the map waits. */
   augPending() {
@@ -169,15 +160,6 @@ export class CoopHost {
     const run = st.run;
     if (!st.players.includes(from) || run.status !== 'active') return;
     switch (it.k) {
-      case 'aug-unlocks': {
-        const had = !!st.augUnlocks?.[from];
-        st.augUnlocks = { ...st.augUnlocks, [from]: it.keys.filter(k => augment(k)) };
-        // The first offer was rolled before this player reported; reroll it from their own unlocks.
-        if (!had && A.augMode(run) && !(run.aug!.owned[from] ?? []).length && A.pendingPick(run, from)) {
-          run.aug!.offers[from] = withRng(run, rng => A.makeOffer(rng, run, from, this.unlocks()[from]));
-        }
-        break;
-      }
       case 'aug-pick': {
         if (!A.pendingPick(run, from)) return;
         if (it.key) withRng(run, rng => A.chooseAugment(rng, run, from, it.key!));
@@ -185,7 +167,7 @@ export class CoopHost {
         break;
       }
       case 'aug-reroll':
-        withRng(run, rng => A.rerollOffer(rng, run, from, this.unlocks()[from]));
+        withRng(run, rng => A.rerollSlot(rng, run, from, it.slot));
         break;
       case 'vote': {
         if (this.augPending()) return;

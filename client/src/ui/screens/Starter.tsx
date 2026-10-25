@@ -5,7 +5,6 @@ import { useApp, go } from '../store';
 import { updateSlot } from '../save';
 import { DEFAULT_OPTIONS, newRun, PARTY_MAX, withRng } from '../../game/run';
 import { initAugments, startPicks, SOLO } from '../../game/augments/run';
-import { unlockedAugments } from '../../game/augments/defs';
 import type { RunOptions, Mon, StarterPref, Stats, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
 import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID, moveTip, abilityTip } from '../../game/dex';
@@ -33,7 +32,7 @@ export function Starter() {
         updateSlot(slot => {
           if (run.options.augments) {
             initAugments(run, [SOLO]);
-            withRng(run, rng => startPicks(rng, run, { [SOLO]: unlockedAugments(slot.meta) }));
+            withRng(run, rng => startPicks(rng, run));
           }
           slot.run = run;
           for (const m of mons) if (!slot.meta.seen.includes(m.species)) slot.meta.seen.push(m.species);

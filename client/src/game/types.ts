@@ -155,7 +155,7 @@ export interface Meta {
   trades?: string[]; // completed trade ids (applied once)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
-  augments?: string[]; // augment keys unlocked in the augment dex
+  augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
 }
 
 export interface SaveSlot {

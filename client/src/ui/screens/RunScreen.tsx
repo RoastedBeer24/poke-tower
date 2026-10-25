@@ -33,7 +33,7 @@ import { Rival } from './Rival';
 import { vsSend, wireVersus } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
 import * as A from '../../game/augments/run';
-import { unlockedAugments, augment } from '../../game/augments/defs';
+import { augment, recordAugments } from '../../game/augments/defs';
 import { AugBar, AugPick } from '../components/Augments';
 import { boxMax } from '../../game/run';
 
@@ -154,7 +154,7 @@ export function RunScreen() {
       resolveNode(run!);
       const more = nextStage(run!);
       updateSlot(s => {
-        if (more && A.augMode(run)) withRng(run!, rng => A.startPicks(rng, run!, { [A.SOLO]: unlockedAugments(s.meta) }));
+        if (more && A.augMode(run)) withRng(run!, rng => A.startPicks(rng, run!));
         s.meta.bestStage = Math.max(s.meta.bestStage, run!.stage);
         const got = checkAchievements(s.meta, run);
         if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
@@ -190,9 +190,9 @@ export function RunScreen() {
   let body: React.ReactNode = null;
   const offers = view.k === 'map' && A.augMode(run) ? A.pendingPick(run, A.SOLO) : null;
   if (offers) {
-    body = <AugPick offers={offers} rerolls={run.aug!.rerolls[A.SOLO] ?? 0} title={run.stage === 1 && !run.pos && !(run.aug!.owned[A.SOLO] ?? []).length ? '첫 증강 선택' : `스테이지 ${run.stage} 증강 선택`}
-      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); commit(); sfx('confirm'); toast(`증강 ${augment(k)!.name}을(를) 얻었다!`); }}
-      onReroll={() => { const u = unlockedAugments(currentSlot()?.meta); withRng(run, rng => A.rerollOffer(rng, run, A.SOLO, u)); commit(); sfx('select'); }}
+    body = <AugPick offers={offers} canReroll={i => A.canReroll(run, A.SOLO, i)} extra={run.aug!.rerolls[A.SOLO] ?? 0} title={run.stage === 1 && !run.pos && !(run.aug!.owned[A.SOLO] ?? []).length ? '첫 증강 선택' : `스테이지 ${run.stage} 증강 선택`}
+      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); updateSlot(s => recordAugments(s.meta, [k], 'picked')); sfx('confirm'); toast(`증강 ${augment(k)!.name}을(를) 얻었다!`); }}
+      onReroll={i => { withRng(run, rng => A.rerollSlot(rng, run, A.SOLO, i)); commit(); sfx('select'); }}
       onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
   } else if (view.k === 'map') {
     const bossName = run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;

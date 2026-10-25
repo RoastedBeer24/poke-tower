@@ -14,7 +14,8 @@ export const ownerKey = (m?: { owner?: string }) => m?.owner ?? SOLO;
 export interface RunAugments {
   owned: Record<string, string[]>; // owner -> augment keys
   offers: Record<string, string[]>; // owner -> the 3 keys on offer right now
-  rerolls: Record<string, number>; // owner -> rerolls left
+  rerolled?: Record<string, boolean[]>; // owner -> free reroll used per option of the current offer
+  rerolls: Record<string, number>; // owner -> extra rerolls left (p20)
   tier: Tier; // tier of the latest pick; enemy trainers use the same tier
   shortcuts?: number; // p21 uses left this stage
 }
@@ -42,45 +43,49 @@ export function rollTier(rng: Rng, stage: number): Tier {
   return rng.weighted<Tier>([[1, Math.max(10, 100 - prism - gold)], [2, gold], [3, prism]]);
 }
 
-/** Augments a player may be offered: shared + player-only, unlocked, gimmick on, not owned yet. */
-export function offerPool(opts: RunOptions, tier: Tier, unlocked: Set<string>, owned: string[]): string[] {
+/** Augments a player may be offered: shared + player-only, gimmick on, not owned yet. Everything is unlocked. */
+export function offerPool(opts: RunOptions, tier: Tier, owned: string[]): string[] {
   const have = new Set(owned.map(k => k.split(':')[0]));
-  return CONCEPTS.filter(c => c.scope !== 'enemy' && !have.has(c.id) && (!c.needs || opts.gimmicks[c.needs]))
-    .map(c => `${c.id}:${tier}`)
-    .filter(k => unlocked.has(k));
+  return CONCEPTS.filter(c => c.scope !== 'enemy' && !have.has(c.id) && (!c.needs || opts.gimmicks[c.needs])).map(c => `${c.id}:${tier}`);
 }
 
-/** Roll a new offer of 3 for an owner (fewer if the pool is small). Falls back to Silver. */
-export function makeOffer(rng: Rng, run: Run, owner: string, unlocked: Set<string>, tier?: Tier): string[] {
-  const aug = run.aug!;
-  let t = tier ?? aug.tier;
-  let pool = offerPool(run.options, t, unlocked, aug.owned[owner] ?? []);
-  while (pool.length < 3 && t > 1) pool = offerPool(run.options, (t = (t - 1) as Tier), unlocked, aug.owned[owner] ?? []);
-  return rng.shuffle([...pool]).slice(0, 3);
+/** Roll a new offer of 3 for an owner. */
+export function makeOffer(rng: Rng, run: Run, owner: string): string[] {
+  return rng.shuffle(offerPool(run.options, run.aug!.tier, run.aug!.owned[owner] ?? [])).slice(0, 3);
 }
 
 export function initAugments(run: Run, owners: string[]) {
-  run.aug = { owned: Object.fromEntries(owners.map(o => [o, []])), offers: {}, rerolls: Object.fromEntries(owners.map(o => [o, 0])), tier: 1 };
+  run.aug = { owned: Object.fromEntries(owners.map(o => [o, []])), offers: {}, rerolled: {}, rerolls: Object.fromEntries(owners.map(o => [o, 0])), tier: 1 };
 }
 
 /** Start a pick for every owner (run start and every stage up). */
-export function startPicks(rng: Rng, run: Run, unlocked: Record<string, Set<string>>) {
+export function startPicks(rng: Rng, run: Run) {
   const aug = run.aug!;
   aug.tier = rollTier(rng, run.stage);
-  for (const o of Object.keys(aug.owned)) aug.offers[o] = makeOffer(rng, run, o, unlocked[o] ?? unlocked[SOLO] ?? new Set());
+  for (const o of Object.keys(aug.owned)) {
+    aug.offers[o] = makeOffer(rng, run, o);
+    (aug.rerolled ??= {})[o] = aug.offers[o].map(() => false);
+  }
 }
 
 export const pendingPick = (run: Run, owner: string) => (run.aug?.offers[owner]?.length ? run.aug.offers[owner] : null);
 
-export function rerollOffer(rng: Rng, run: Run, owner: string, unlocked: Set<string>): boolean {
+/** Can option `slot` be rerolled? Each option has one free reroll; p20 adds extra ones for the run. */
+export function canReroll(run: Run, owner: string, slot: number): boolean {
+  const aug = run.aug;
+  if (!aug?.offers[owner]?.[slot]) return false;
+  return !aug.rerolled?.[owner]?.[slot] || (aug.rerolls[owner] ?? 0) > 0;
+}
+export function rerollSlot(rng: Rng, run: Run, owner: string, slot: number): boolean {
   const aug = run.aug!;
-  if (!(aug.rerolls[owner] > 0) || !aug.offers[owner]?.length) return false;
-  aug.rerolls[owner]--;
-  const before = new Set(aug.offers[owner]);
-  const next = makeOffer(rng, run, owner, unlocked);
-  // Prefer options that were not just shown.
-  next.sort((a, b) => Number(before.has(a)) - Number(before.has(b)));
-  aug.offers[owner] = next;
+  if (!canReroll(run, owner, slot)) return false;
+  const shown = new Set(aug.offers[owner]);
+  const pool = offerPool(run.options, aug.tier, aug.owned[owner] ?? []).filter(k => !shown.has(k));
+  if (!pool.length) return false;
+  const used = (aug.rerolled ??= {})[owner] ??= aug.offers[owner].map(() => false);
+  if (used[slot]) aug.rerolls[owner]--;
+  else used[slot] = true;
+  aug.offers[owner] = aug.offers[owner].map((k, i) => (i === slot ? rng.pick(pool) : k));
   return true;
 }
 

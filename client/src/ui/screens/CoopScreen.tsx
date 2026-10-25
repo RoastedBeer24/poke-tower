@@ -28,9 +28,8 @@ import { updateSlot } from '../save';
 import { go, toast } from '../store';
 import { sfx, music, battleTrack, biomeTrack, jingle } from '../audio';
 import * as A from '../../game/augments/run';
-import { unlockedAugments } from '../../game/augments/defs';
 import { AugBar, AugPick } from '../components/Augments';
-import { currentSlot } from '../store';
+import { recordAugments } from '../../game/augments/defs';
 
 let hostRef: CoopHost | null = null;
 export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
@@ -85,13 +84,6 @@ export function CoopScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);
 
-  // Augment Climb: tell the host which augments this player has unlocked.
-  const needUnlocks = !!st?.run.aug && !st.augUnlocks?.[me];
-  useEffect(() => {
-    if (!needUnlocks || hostRef || !room) return;
-    room.send({ t: 'coop-intent', intent: { k: 'aug-unlocks', keys: [...unlockedAugments(currentSlot()?.meta)] } });
-  }, [needUnlocks, room, me]);
-
   const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage })
     : st.view.k === 'node' && (st.view.content.type === 'center' || st.view.content.type === 'shop') ? 'town'
     : biomeTrack(st.run.pos ? st.run.map.nodes[st.run.pos].biome : 'plains');
@@ -129,7 +121,7 @@ export function CoopScreen() {
       }} />
     );
   } else if (v.k === 'map' && A.augMode(run) && A.pendingPick(run, me)) {
-    body = <AugPick offers={A.pendingPick(run, me)!} rerolls={run.aug!.rerolls[me] ?? 0} onPick={k => send({ k: 'aug-pick', key: k })} onReroll={() => send({ k: 'aug-reroll' })} onSkip={() => send({ k: 'aug-pick', key: null })} />;
+    body = <AugPick offers={A.pendingPick(run, me)!} canReroll={i => A.canReroll(run, me, i)} extra={run.aug!.rerolls[me] ?? 0} onPick={k => { send({ k: 'aug-pick', key: k }); updateSlot(s => recordAugments(s.meta, [k], 'picked')); }} onReroll={i => send({ k: 'aug-reroll', slot: i })} onSkip={() => send({ k: 'aug-pick', key: null })} />;
   } else if (v.k === 'map' && A.augMode(run) && st.players.some(p => A.pendingPick(run, p))) {
     body = <div className="box"><p>{partner}님이 증강을 고르는 중이에요...</p></div>;
   } else if (v.k === 'map') {

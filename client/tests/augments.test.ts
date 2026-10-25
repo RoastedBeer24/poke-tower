@@ -64,15 +64,13 @@ describe('augments', () => {
 
 import { newRun, DEFAULT_OPTIONS, enterNode, withRng, nextStage, afterBattle } from '../src/game/run';
 import * as A from '../src/game/augments/run';
-import { unlockedAugments } from '../src/game/augments/defs';
 
 describe('augment climb run', () => {
   it('offers 3 unlocked augments of one tier, and enemy trainers get augments', () => {
     const rng = new Rng(9);
     const run = newRun({ ...DEFAULT_OPTIONS, augments: true }, [createMon('pikachu', { level: 5, rng })], 'solo', 4);
     A.initAugments(run, [A.SOLO]);
-    const all = new Set(ALL_AUGMENTS.map(a => a.key));
-    withRng(run, r => A.startPicks(r, run, { [A.SOLO]: all }));
+    withRng(run, r => A.startPicks(r, run));
     const offer = A.pendingPick(run, A.SOLO)!;
     expect(offer.length).toBe(3);
     expect(new Set(offer.map(k => k.split(':')[1])).size).toBe(1);
@@ -80,6 +78,18 @@ describe('augment climb run', () => {
     withRng(run, r => A.chooseAugment(r, run, A.SOLO, offer[0]));
     expect(run.aug!.owned[A.SOLO]).toEqual([offer[0]]);
     expect(A.pendingPick(run, A.SOLO)).toBeNull();
+    // Each option rerolls once; a second reroll of the same option needs p20.
+    withRng(run, r => A.startPicks(r, run));
+    const before = [...A.pendingPick(run, A.SOLO)!];
+    expect(withRng(run, r => A.rerollSlot(r, run, A.SOLO, 1))).toBe(true);
+    const after = A.pendingPick(run, A.SOLO)!;
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+    expect(A.canReroll(run, A.SOLO, 1)).toBe(false);
+    expect(A.canReroll(run, A.SOLO, 2)).toBe(true);
+    run.aug!.rerolls[A.SOLO] = 1;
+    expect(A.canReroll(run, A.SOLO, 1)).toBe(true);
+    A.skipPick(run, A.SOLO);
     // Gym leader: at least one augment of the current tier.
     run.aug!.tier = 2;
     const boss = Object.values(run.map.nodes).find(n => n.type === 'boss')!;
@@ -88,7 +98,6 @@ describe('augment climb run', () => {
     expect(c.type === 'battle' && c.battle.trainer!.augments!.every(k => k.endsWith(':2'))).toBe(true);
   });
   it('base unlocks exist and economy augments apply', () => {
-    expect(unlockedAugments(undefined).size).toBeGreaterThanOrEqual(12);
     const rng = new Rng(3);
     const run = newRun({ ...DEFAULT_OPTIONS, augments: true }, [createMon('pikachu', { level: 5, rng })], 'solo', 4);
     A.initAugments(run, [A.SOLO]);

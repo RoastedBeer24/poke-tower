@@ -28,6 +28,15 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     priority === undefined ? b.onEvent(ev, b.format, fn) : b.onEvent(ev, b.format, priority, fn);
   const rnd = () => b.random();
 
+  // e16: the turn the Pokemon came in (only the lead's first turn on Silver).
+  const surprise = (p: P) => !(p as unknown as { activeTurns: number }).activeTurns && (lv(p, 'e16') > 1 || (monIndex(p) === 0 && !p.m.augSurprised));
+  on('ModifyPriority', function (pri: number, src: P) {
+    if (!lv(src, 'e16') || !surprise(src)) return;
+    return pri + 1;
+  });
+  on('AfterMove', function (src: P) {
+    if (lv(src, 'e16')) src.m.augSurprised = true;
+  });
   const higher = (p: P) => ((p.storedStats as Record<string, number>).atk >= (p.storedStats as Record<string, number>).spa ? 'atk' : 'spa');
 
   // ---- power ----
@@ -70,6 +79,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     const gim = src.volatiles['dynamax'] || src.terastallized || src.species.isMega;
     if (s.s48 && gim) m *= 1 + val('s48', s.s48);
     if (s.e21 && src.terastallized) m *= 1 + val('e21', s.e21);
+    if (s.e16 === 3 && surprise(src)) m *= 1.2;
     if (m !== 1) return this.chainModify(m);
   });
 
@@ -101,13 +111,12 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (!s) return;
     let m = 1;
     if (s.s25 && s.s25 < 3) m *= 1 + val('s25', s.s25);
-    if (s.e16 && s.e16 < 3) m *= 1 + val('e16', s.e16);
     if (m !== 1) return this.chainModify(m);
   });
   on('ModifyMove', function (move: Move, src: P) {
     const s = setOf(src);
     if (!s) return;
-    if ((s.s25 === 3 || s.e16 === 3) && move.category !== 'Status') move.accuracy = true;
+    if (s.s25 === 3 && move.category !== 'Status') move.accuracy = true;
     if (s.s26 && move.secondaries) for (const sec of move.secondaries) if (sec.chance) sec.chance = Math.min(100, sec.chance * val('s26', s.s26));
   });
   on('ModifySTAB', function (stab: number, src: P) {
@@ -206,7 +215,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     for (const p of this.getAllActive()) {
       if (!p.hp || p.hp >= p.maxhp) continue;
       const s = setOf(p);
-      const d = Math.min(...['s40', 'e23'].filter(id => s?.[id]).map(id => val(id, s![id])));
+      const d = Math.min(...['s40', 'e23'].filter(id => s?.[id] && (id !== 'e23' || p.hp <= p.maxhp / 2)).map(id => val(id, s![id])));
       if (Number.isFinite(d)) this.heal(p.baseMaxhp / d, p, p);
     }
   });

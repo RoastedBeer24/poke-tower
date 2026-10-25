@@ -61,7 +61,7 @@ export function Lobby() {
         </div>
         <div className="row">
           <button className="btn primary" disabled={!!run} onClick={() => { sfx('confirm'); setSetupAug(true); go('setup'); }}>증강 등반 시작</button>
-          <button className="btn" onClick={() => go('augdex')}>증강 도감 ({(meta.augments?.length ?? 0)}개 해금)</button>
+          <button className="btn" onClick={() => go('augdex')}>증강 도감</button>
           {run && <span className="muted" style={{ fontSize: 12 }}>진행 중인 등반을 끝내야 시작할 수 있어요.</span>}
         </div>
       </div>

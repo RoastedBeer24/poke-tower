@@ -7,6 +7,8 @@ import { REGIONS } from '../../game/regions';
 import { Sprite } from '../components/Sprite';
 import { DepositPanel } from '../components/Deposit';
 import { koSpecies } from '../../game/dex';
+import { recordAugments } from '../../game/augments/defs';
+import { SOLO } from '../../game/augments/run';
 
 export function End() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
@@ -24,6 +26,7 @@ export function End() {
       setBp(got);
       recordRun(s.run, s.meta, got);
       setAch(checkAchievements(s.meta, s.run));
+      if (s.run.status === 'won' && s.run.aug) recordAugments(s.meta, s.run.aug.owned[SOLO] ?? [], 'cleared');
       s.run.rewarded = true;
     });
   }, [run]);
