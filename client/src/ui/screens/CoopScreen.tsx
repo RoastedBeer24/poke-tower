@@ -42,6 +42,7 @@ export function CoopScreen() {
   const [growth, setGrowth] = useState<GrowthEvent[] | null>(null);
   const [edit, setEdit] = useState<{ party: Mon[]; box: Mon[] } | null>(null);
   const seenVersion = useRef(0);
+  const resync = useRef<number | null>(null); // version at which the host has applied an item use
   const members = useMulti(s => s.members);
   const connected = useMulti(s => s.connected);
   // Bumped after a reconnect so the battle screen re-syncs from the host.
@@ -77,6 +78,12 @@ export function CoopScreen() {
   useEffect(() => {
     if (!st || st.version === seenVersion.current) return;
     seenVersion.current = st.version;
+    if (resync.current !== null && st.version >= resync.current) {
+      // An item used from the party screen: refresh the editable copy from the host's state.
+      resync.current = null;
+      setEdit(e => (e ? { party: structuredClone(ownParty(st.run, me)), box: structuredClone(ownBox(st.run, me)) } : e));
+      if (st.notice) toast(st.notice);
+    }
     const mine = ownParty(st.run, me);
     updateSlot(s => {
       for (const m of mine) registerDex(s.meta, m.species, true, m.shiny);
@@ -261,7 +268,13 @@ export function CoopScreen() {
       {body}
       {modal === 'party' && virtualRun && (
         <Modal title="내 포켓몬" onClose={() => { send({ k: 'set-own', party: edit!.party, box: edit!.box }); setModal(null); setEdit(null); }}>
-          <PartyPanel run={virtualRun} onChange={() => setEdit({ party: [...virtualRun.party], box: [...virtualRun.box] })} allowRelearn={v.k === 'node' && v.content.type === 'center'} />
+          <PartyPanel run={virtualRun} onChange={() => setEdit({ party: [...virtualRun.party], box: [...virtualRun.box] })} allowRelearn={v.k === 'node' && v.content.type === 'center'}
+            onUseItem={(key, mon, mode, extra) => {
+              // Save pending edits first, let the host apply the item, then reload our copy from the host.
+              send({ k: 'set-own', party: edit!.party, box: edit!.box });
+              send({ k: 'use', key, mon, extra, mode });
+              resync.current = (st?.version ?? 0) + 2;
+            }} />
         </Modal>
       )}
       {modal === 'bag' && virtualRun && (

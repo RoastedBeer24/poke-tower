@@ -27,9 +27,11 @@ interface Props {
   readOnly?: boolean;
   /** Solo runs: use and equip bag items from the Pokemon's own page. */
   onGrowth?: (g: GrowthEvent[]) => void;
+  /** Co-op: item use goes to the host instead of changing the run here. */
+  onUseItem?: (key: string, monUid: string, mode: 'use' | 'equip', extra?: string) => void;
 }
 
-export function PartyPanel({ run, onChange, allowRelearn, readOnly, onGrowth }: Props) {
+export function PartyPanel({ run, onChange, allowRelearn, readOnly, onGrowth, onUseItem }: Props) {
   const [sel, setSel] = useState<string | null>(run.party[0]?.uid ?? null);
   const all = [...run.party, ...run.box];
   const mon = all.find(m => m.uid === sel) ?? run.party[0];
@@ -50,7 +52,7 @@ export function PartyPanel({ run, onChange, allowRelearn, readOnly, onGrowth }: 
         {run.box.map(m => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label="박스" onClick={() => setSel(m.uid)} />)}
         {run.box.length < boxMax(run) && <div className="card off" style={{ alignItems: 'center', justifyContent: 'center', cursor: 'default' }}><span className="muted" style={{ fontSize: 12 }}>박스 빈칸</span></div>}
       </div>
-      {mon && <MonDetail key={mon.uid} mon={mon} run={run} inBox={inBox} readOnly={readOnly} allowRelearn={allowRelearn} onChange={onChange} move={move} onGrowth={onGrowth} />}
+      {mon && <MonDetail key={mon.uid} mon={mon} run={run} inBox={inBox} readOnly={readOnly} allowRelearn={allowRelearn} onChange={onChange} move={move} onGrowth={onGrowth} onUseItem={onUseItem} />}
     </div>
   );
 }
@@ -67,7 +69,7 @@ function MonCard({ m, sel, label, onClick }: { m: Mon; sel: boolean; label?: str
   );
 }
 
-function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, onGrowth }: { mon: Mon; run: Run; inBox: boolean; readOnly?: boolean; allowRelearn?: boolean; onChange: () => void; move: (fn: () => void) => void; onGrowth?: (g: GrowthEvent[]) => void }) {
+function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, onGrowth, onUseItem }: { mon: Mon; run: Run; inBox: boolean; readOnly?: boolean; allowRelearn?: boolean; onChange: () => void; move: (fn: () => void) => void; onGrowth?: (g: GrowthEvent[]) => void; onUseItem?: Props['onUseItem'] }) {
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'items'>('info');
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [relearn, setRelearn] = useState(false);
@@ -96,9 +98,9 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, on
         <button className={'tab' + (tab === 'info' ? ' on' : '')} onClick={() => setTab('info')}>능력치</button>
         <button className={'tab' + (tab === 'moves' ? ' on' : '')} onClick={() => setTab('moves')}>기술</button>
         <button className={'tab' + (tab === 'ev' ? ' on' : '')} onClick={() => setTab('ev')}>노력치</button>
-        {onGrowth && !readOnly && !inBox && <button className={'tab' + (tab === 'items' ? ' on' : '')} onClick={() => setTab('items')}>도구</button>}
+        {(onGrowth || onUseItem) && !readOnly && !inBox && <button className={'tab' + (tab === 'items' ? ' on' : '')} onClick={() => setTab('items')}>도구</button>}
       </div>
-      {tab === 'items' && onGrowth && <MonItems mon={mon} run={run} onChange={onChange} onGrowth={onGrowth} />}
+      {tab === 'items' && (onGrowth || onUseItem) && <MonItems mon={mon} run={run} onChange={onChange} onGrowth={onGrowth ?? (() => undefined)} onUseItem={onUseItem} />}
       {tab === 'info' && (
         <div className="col" style={{ gap: 4 }}>
           {STAT_IDS.map(st => (
@@ -181,11 +183,16 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, on
 /** What a Pokemon Center can remind a Pokemon of: level-up moves so far, unlocked egg moves, and anything it once knew. */
 const ITEM_ORDER = ['heal', 'status', 'revive', 'pp', 'level', 'evo', 'tm', 'mint', 'tera', 'ability', 'held', 'mega', 'z'];
 /** Every bag item that can be used on or given to this Pokemon, in one list. */
-function MonItems({ mon, run, onChange, onGrowth }: { mon: Mon; run: Run; onChange: () => void; onGrowth: (g: GrowthEvent[]) => void }) {
+function MonItems({ mon, run, onChange, onGrowth, onUseItem }: { mon: Mon; run: Run; onChange: () => void; onGrowth: (g: GrowthEvent[]) => void; onUseItem?: Props['onUseItem'] }) {
   const [choice, setChoice] = useState<Record<string, string>>({});
   const keys = Object.keys(run.bag).filter(k => run.bag[k] > 0 && itemDef(k).kind !== 'ball' && itemDef(k).kind !== 'key')
     .sort((a, b) => ITEM_ORDER.indexOf(itemDef(a).kind) - ITEM_ORDER.indexOf(itemDef(b).kind) || itemName(a).localeCompare(itemName(b)));
   const apply = (k: string, mode: 'use' | 'equip') => {
+    if (onUseItem) {
+      onUseItem(k, mon.uid, mode, choice[k] || undefined);
+      sfx('confirm');
+      return;
+    }
     const res = mode === 'equip' ? equip(run, k, mon) : applyItem(run, k, mon, choice[k] || undefined);
     if (res.text) toast(res.text);
     sfx(res.ok ? 'confirm' : 'error');

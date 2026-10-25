@@ -8,8 +8,8 @@ import { makeWild } from '../../game/trainers';
 import { shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
 import { miracleTrade } from '../../game/run';
-import { useOn } from '../../game/bag';
-import { BattleController, type FeedEvent, type Action, type ControllerOutcome } from '../../game/battle/controller';
+import { useOn, equip } from '../../game/bag';
+import { BattleController, type FeedEvent, type Action, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { isFainted, type GrowthEvent } from '../../game/mon';
 import { koSpecies } from '../../game/dex';
 import { eun, iga } from '../../game/battle/josa';
@@ -50,7 +50,7 @@ export type CoopIntent =
   | { k: 'pick'; key: string | null }
   | { k: 'continue' }
   | { k: 'set-own'; party: Mon[]; box: Mon[] }
-  | { k: 'use'; key: string; mon: string; extra?: string }
+  | { k: 'use'; key: string; mon: string; extra?: string; mode?: 'use' | 'equip' }
   | { k: 'aug-pick'; key: string | null }
   | { k: 'aug-reroll'; slot: number };
 
@@ -58,6 +58,7 @@ export interface CoopSnapshot {
   state: CoopState;
   pendingBattle: BattleContent | null;
   pendingStageClear: boolean;
+  battleSave?: ControllerSave | null; // the battle in progress, saved at the start of each turn
 }
 const saveKey = (code: string) => `pt:coop:${code}`;
 export function saveCoop(code: string, snap: CoopSnapshot | null) {
@@ -93,6 +94,7 @@ export class CoopHost {
       this.state = saved.state;
       this.pendingBattle = saved.pendingBattle;
       this.pendingStageClear = saved.pendingStageClear;
+      this.battleSave = saved.battleSave ?? null;
     } else {
       const host = players[0];
       const run = newRun(options, starters[host].map(m => ({ ...m, owner: host })), 'coop', seed);
@@ -116,15 +118,16 @@ export class CoopHost {
     });
     // A battle interrupted by the host reloading starts over from its beginning.
     if (saved && this.state.view.k === 'battle') {
-      this.state.notice = '연결이 끊겨 전투를 처음부터 다시 시작한다.';
-      this.startBattle(this.state.view.battle);
+      const resume = this.battleSave;
+      this.state.notice = resume ? '연결이 끊겨 중단된 턴부터 전투를 이어 간다.' : '연결이 끊겨 전투를 처음부터 다시 시작한다.';
+      this.startBattle(this.state.view.battle, resume ?? undefined);
     }
     this.publish();
   }
 
   /** Everything needed to resume this game after the host reloads. */
   snapshot(): CoopSnapshot {
-    return { state: this.state, pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear };
+    return { state: this.state, pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear, battleSave: this.battleSave };
   }
 
   private startAugPicks() {
@@ -275,7 +278,7 @@ export class CoopHost {
       case 'use': {
         const mon = run.party.find(m => m.uid === it.mon && m.owner === from);
         if (!mon || !run.bag[it.key]) return;
-        const res = useOn(run, it.key, mon, it.extra);
+        const res = it.mode === 'equip' ? equip(run, it.key, mon) : useOn(run, it.key, mon, it.extra);
         st.notice = res.text;
         if (res.growth?.length) this.sendGrowthTo(from, res.growth);
         break;
@@ -316,14 +319,17 @@ export class CoopHost {
     return [...leads, ...run.party.filter(m => !leads.includes(m))];
   }
 
-  private startBattle(battle: BattleContent) {
+  private battleSave: ControllerSave | null = null;
+
+  private startBattle(battle: BattleContent, resume?: ControllerSave) {
     const run = this.state.run;
+    this.battleSave = resume ?? null;
     if (battle.kind === 'wild' && battle.wild && !battle.wild2) {
       const node = run.map.nodes[run.pos!];
       battle.wild2 = withRng(run, rng => makeWild(rng, node.biome, run.stage, node.row + 1, run.options, run.region));
     }
-    const team = this.battleTeam();
-    run.party = team;
+    // A resumed battle keeps the saved team order (team indexes must match the saved battle).
+    if (!resume) run.party = this.battleTeam();
     const enemy = battle.wild ? [battle.wild, ...(battle.wild2 ? [battle.wild2] : [])] : battle.trainer!.team;
     this.ctl = new BattleController({
       p1: run.party,
@@ -337,6 +343,7 @@ export class CoopHost {
       trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
       augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
       catchMult: A.catchMult(run),
+      resume,
     });
     this.ctl.bag.p1 = run.bag;
     const id = Math.random().toString(36).slice(2);
@@ -351,6 +358,11 @@ export class CoopHost {
       this.room.send({ t: 'battle-ev', id, evs: out });
       this.battleSubs.forEach(s => s(out));
       for (const e of out) if (e.t === 'end') this.endBattle(battle, e.outcome);
+      // Save point at the start of every turn so a host reload continues from here.
+      if (ctl === this.ctl && !ctl.done && out.some(e => e.t === 'request' && e.req)) {
+        this.battleSave = ctl.snapshot();
+        saveCoop(this.room.code, this.snapshot());
+      }
     });
     // Start once the guest's battle screen is listening (or after a timeout if they are away).
     this.battleId = id;
@@ -413,6 +425,7 @@ export class CoopHost {
       kos: (o.kos ?? []).filter(k => k.side === 'p1').map(k => run.party[k.index]?.uid).filter(Boolean),
     };
     this.ctl = null;
+    this.battleSave = null;
     const res = afterBattle(run, battle, outcome);
     if (outcome.caught) {
       const owner = this.thrower ?? this.host;
