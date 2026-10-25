@@ -2,7 +2,7 @@ import { passiveOf } from './passives';
 import type { Mon, RegionId, RunOptions } from './types';
 import { Rng } from './rng';
 import { BIOME_POOLS } from './biomes';
-import { REGION_DEX, evolveForLevel, species, defaultMoves, Dex, isLegendary, ALL_SPECIES } from './dex';
+import { REGION_DEX, evolveForLevel, species, defaultMoves, Dex, isLegendary, ALL_SPECIES, levelMoves, tmMoves, eggMoves } from './dex';
 import { createMon, scaledEvs } from './mon';
 import { REGIONS, type BossDef } from './regions';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
@@ -127,10 +127,41 @@ function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, held
 }
 
 /** Elite trainers fight with a theme. */
-export type EliteTrait = 'rain' | 'sun' | 'sand' | 'snow' | 'trickroom' | 'setup';
-export const TRAIT_KO: Record<EliteTrait, string> = { rain: '비 파티', sun: '쾌청 파티', sand: '모래바람 파티', snow: '설경 파티', trickroom: '트릭룸 파티', setup: '랭크업 파티' };
-const TRAIT_TYPES: Record<EliteTrait, string[] | undefined> = { rain: ['Water', 'Electric'], sun: ['Fire', 'Grass'], sand: ['Rock', 'Ground', 'Steel'], snow: ['Ice'], trickroom: ['Psychic', 'Steel', 'Ghost', 'Rock'], setup: undefined };
-const TRAIT_ABILITY: Partial<Record<EliteTrait, string>> = { rain: 'drizzle', sun: 'drought', sand: 'sandstream', snow: 'snowwarning' };
+export type EliteTrait = 'rain' | 'sun' | 'sand' | 'snow' | 'trickroom' | 'setup' | 'eterrain' | 'pterrain' | 'gterrain' | 'mterrain'
+  | 'tailwind' | 'screens' | 'hazards' | 'status' | 'stall' | 'priority' | 'pivot' | 'balance';
+export const TRAIT_KO: Record<EliteTrait, string> = {
+  rain: '비 파티', sun: '쾌청 파티', sand: '모래바람 파티', snow: '설경 파티', trickroom: '트릭룸 파티', setup: '랭크업 파티',
+  eterrain: '일렉트릭필드 파티', pterrain: '사이코필드 파티', gterrain: '그래스필드 파티', mterrain: '미스트필드 파티',
+  tailwind: '순풍 파티', screens: '벽 파티', hazards: '설치기 파티', status: '상태이상 파티', stall: '내구 파티',
+  priority: '선제공격 파티', pivot: '교체 순환 파티', balance: '밸런스 파티',
+};
+// Types the theme leans on (about half the team); the rest of the team is coverage.
+const TRAIT_TYPES: Record<EliteTrait, string[] | undefined> = {
+  rain: ['Water', 'Electric'], sun: ['Fire', 'Grass'], sand: ['Rock', 'Ground', 'Steel'], snow: ['Ice'], trickroom: ['Psychic', 'Steel', 'Ghost', 'Rock'], setup: undefined,
+  eterrain: ['Electric'], pterrain: ['Psychic'], gterrain: ['Grass'], mterrain: ['Fairy'],
+  tailwind: ['Flying'], screens: ['Psychic', 'Fairy'], hazards: ['Rock', 'Ground', 'Bug'], status: ['Poison', 'Ghost', 'Grass'],
+  stall: ['Water', 'Steel', 'Fairy'], priority: ['Fighting', 'Normal', 'Dark'], pivot: ['Bug', 'Electric', 'Water'], balance: undefined,
+};
+const TRAIT_ABILITY: Partial<Record<EliteTrait, string>> = { rain: 'drizzle', sun: 'drought', sand: 'sandstream', snow: 'snowwarning', eterrain: 'electricsurge', pterrain: 'psychicsurge', gterrain: 'grassysurge', mterrain: 'mistysurge' };
+// Moves the theme teaches its Pokemon, when they can learn them (lead first).
+const TRAIT_MOVES: Partial<Record<EliteTrait, string[]>> = {
+  trickroom: ['trickroom'], tailwind: ['tailwind'], screens: ['reflect', 'lightscreen'], hazards: ['stealthrock', 'spikes', 'toxicspikes'],
+  status: ['toxic', 'willowisp', 'thunderwave', 'spore', 'sleeppowder', 'yawn'], stall: ['protect', 'recover', 'roost', 'slackoff', 'toxic', 'leechseed'],
+  priority: ['extremespeed', 'machpunch', 'suckerpunch', 'bulletpunch', 'aquajet', 'iceshard', 'quickattack'], pivot: ['uturn', 'voltswitch', 'flipturn', 'partingshot'],
+  setup: ['swordsdance', 'nastyplot', 'dragondance', 'calmmind', 'bulkup', 'quiverdance'],
+};
+const ALL_TRAITS = Object.keys(TRAIT_KO) as EliteTrait[];
+const ALL_TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
+
+/** The attacking type that hits the most of this team super-effectively, and how many. */
+export function worstWeakness(team: Mon[]): [string, number] {
+  let worst: [string, number] = ['', 0];
+  for (const t of ALL_TYPES) {
+    const n = team.filter(m => Dex.getEffectiveness(t, species(m.species).types) > 0 && !Dex.getImmunity(t, species(m.species).types)).length;
+    if (n > worst[1]) worst = [t, n];
+  }
+  return worst;
+}
 
 /** Personality by trainer class (some variety within a class). */
 function styleFor(rng: Rng, cls: string): AiStyle {
@@ -141,21 +172,51 @@ function styleFor(rng: Rng, cls: string): AiStyle {
 export function makeTrainer(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, elite: boolean, doubles = false): TrainerData {
   const [title0, sprite] = rng.pick(CLASSES);
   const cls = sprite;
-  const trait: EliteTrait | undefined = elite ? rng.pick<EliteTrait>(['rain', 'sun', 'sand', 'snow', 'trickroom', 'setup']) : undefined;
+  const trait: EliteTrait | undefined = elite ? rng.pick(ALL_TRAITS) : undefined;
   const title = doubles ? `더블 ${title0}` : trait ? `${title0} · ${TRAIT_KO[trait]}` : title0;
   const count = Math.min(6, Math.max(doubles ? 2 : 1, 1 + Math.floor(stage / 2) + rng.int(0, 1) + (elite ? 1 : 0)));
   const asc = ascensionDef(opts.ascension);
   const lvl = wildLevel(stage, floor) + (elite ? 2 : asc.trainerLevel);
-  const team: Mon[] = [];
-  for (let i = 0; i < count; i++) {
-    const held = elite ? (asc.eliteAlwaysHeld ? 1 : 0.6) : 0.15 + stage * 0.03;
-    team.push(trainerMon(rng, trainerSpecies(rng, cls, biome, stage, region, trait ? TRAIT_TYPES[trait] : undefined), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
+  const held = elite ? (asc.eliteAlwaysHeld ? 1 : 0.6) : 0.15 + stage * 0.03;
+  const themeTypes = trait ? TRAIT_TYPES[trait] : undefined;
+  const pick = (i: number) => {
+    // Elites: the theme fills about half the team (lead first), the rest is coverage from the class / area.
+    const onTheme = !elite || i === 0 || i % 2 === 0;
+    const sp = trainerSpecies(rng, cls, biome, stage, region, onTheme ? themeTypes : undefined);
+    return trainerMon(rng, sp, lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite));
+  };
+  let team: Mon[] = [];
+  for (let i = 0; i < count; i++) team.push(pick(i));
+  if (elite && count >= 3) {
+    // No single attacking type may hit more than half the team super-effectively, and no repeated species.
+    for (let tries = 0; tries < 12; tries++) {
+      const [t, n] = worstWeakness(team);
+      const dupe = team.findIndex((m, i) => team.findIndex(x => species(x.species).baseSpecies === species(m.species).baseSpecies) !== i);
+      if (n <= Math.ceil(count / 2) && dupe < 0) break;
+      const i = dupe >= 0 ? dupe : team.map((_, j) => j).filter(j => j > 0 && Dex.getEffectiveness(t, species(team[j].species).types) > 0).pop() ?? count - 1;
+      team[i] = pick(i % 2 === 0 ? 1 : i); // replace with a coverage pick
+    }
   }
-  // Theme: the lead sets the weather or Trick Room.
+  // Theme: the lead sets the weather / terrain; theme moves go to the Pokemon that can learn them.
   if (trait && TRAIT_ABILITY[trait]) team[0].ability = TRAIT_ABILITY[trait]!;
   if (trait === 'trickroom') team[0].moves[0] = { id: 'trickroom', pp: 8 };
+  else if (trait && TRAIT_MOVES[trait]) teachTheme(rng, team, TRAIT_MOVES[trait]!);
+  team = team.slice(0, count);
   const style: AiStyle = trait === 'setup' ? 'setup' : styleFor(rng, cls);
   return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill), style, trait };
+}
+
+/** Give up to one theme move to each Pokemon that can learn one (replacing its weakest move). */
+function teachTheme(rng: Rng, team: Mon[], moves: string[]) {
+  for (const m of team) {
+    const can = new Set([...levelMoves(m.species).map(([, id]) => id), ...tmMoves(m.species), ...eggMoves(m.species)]);
+    const options = moves.filter(id => can.has(id) && !m.moves.some(x => x.id === id));
+    if (!options.length || !m.moves.length) continue;
+    const id = rng.pick(options);
+    const weakest = m.moves.reduce((w, x, i) => (Dex.moves.get(x.id).basePower < Dex.moves.get(m.moves[w].id).basePower ? i : w), 0);
+    const slot = m.moves.length < 4 ? m.moves.length : weakest;
+    m.moves[slot] = { id, pp: Dex.moves.get(id).pp };
+  }
 }
 
 /** Build a boss team from its roster: size and level scale with the slot the boss appears in. */
