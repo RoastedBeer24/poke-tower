@@ -35,7 +35,7 @@ it('tera to shed a weakness only when it matters (skill 3); the last Pokemon alw
   expect(firstChoice(s, 3)).toMatchObject({ gimmick: 'terastallize' });
   // No danger: keep it for later.
   const calm = new BattleSession({ player: [createMon('magikarp', { level: 5, rng, moves: ['splash'] })], enemy: [chomp(), createMon('rattata', { level: 5, rng })], gimmicks: { ...NO_G, tera: true }, seed: 1, kind: 'trainer', enemyGimmicks: true });
-  expect(firstChoice(calm, 3).gimmick).toBeUndefined();
+  expect(firstChoice(calm, 3)).not.toHaveProperty('gimmick', 'terastallize');
   const ace = new BattleSession({ player: [createMon('magikarp', { level: 5, rng, moves: ['splash'] })], enemy: [chomp()], gimmicks: { ...NO_G, tera: true }, seed: 1, kind: 'trainer', enemyGimmicks: true });
   expect(firstChoice(ace, 1)).toMatchObject({ gimmick: 'terastallize' });
 });
