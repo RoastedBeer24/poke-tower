@@ -59,6 +59,13 @@ function Reports() {
               a.download = `report-${open.id}.json`;
               a.click();
             }}>파일로 받기</button>
+            {!!(open.context as { battle?: unknown })?.battle && <button className="btn small" onClick={() => {
+              const blob = new Blob([JSON.stringify((open.context as { battle: unknown }).battle, null, 2)], { type: 'application/json' });
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = `report-${open.id}-battle.json`;
+              a.click();
+            }}>전투 저장만 받기 (재현용)</button>}
             <pre style={{ maxHeight: '60vh', overflow: 'auto', fontSize: 10, whiteSpace: 'pre-wrap', wordBreak: 'break-all', userSelect: 'text' }}>{JSON.stringify(open.context, null, 2).slice(0, 60000)}</pre>
           </div>
         </Modal>
