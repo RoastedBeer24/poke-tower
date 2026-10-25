@@ -1,81 +1,100 @@
-"""Render a pokeemerald map into the lobby town assets.
+"""Render pokeemerald maps into the lobby town assets.
 
-Reads the decompiled map/tileset data (downloaded into tools/town/cache by fetch.sh) and writes
+For each map it downloads what it needs from pret/pokeemerald into tools/town/cache and writes
 client/public/town/:
-  <name>_below.png  tiles drawn under characters
-  <name>_above.png  tiles drawn over characters (roofs, tree tops)
-  <name>.json       size, walkable grid, warps (doors) and the original NPC spots
+  <key>_below.png  tiles drawn under characters
+  <key>_above.png  tiles drawn over characters (roofs, tree tops)
+  <key>.json       size, walkable grid, warps (doors), the original NPC spots and signs
 Run: python3 tools/town/render.py
 """
 import json
 import os
+import re
 import struct
+import urllib.request
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town')
-TREES = {'MauvilleCity': (0, 16)}  # top-left of a 2x2 tree pattern inside the map
-PAD = 6  # border blocks drawn around the map so the camera never shows black
+RAW = 'https://raw.githubusercontent.com/pret/pokeemerald/master/'
 
 NUM_PRIMARY_TILES = 512
 NUM_PRIMARY_METATILES = 512
 NUM_PRIMARY_PALS = 6
 
+# key -> (map folder, padding blocks, 2x2 block pattern used for the padding or None for black)
+MAPS = {
+    'mauville': ('MauvilleCity', 10, (0, 16)),
+    'center': ('MauvilleCity_PokemonCenter_1F', 0, None),
+    'mart': ('MauvilleCity_Mart', 0, None),
+    'gym': ('MauvilleCity_Gym', 0, None),
+    'corner': ('MauvilleCity_GameCorner', 0, None),
+    'house1': ('MauvilleCity_House1', 0, None),
+    'house2': ('MauvilleCity_House2', 0, None),
+    'bikeshop': ('MauvilleCity_BikeShop', 0, None),
+}
+
+
+def fetch(path):
+    local = os.path.join(CACHE, path)
+    if not os.path.exists(local):
+        os.makedirs(os.path.dirname(local), exist_ok=True)
+        urllib.request.urlretrieve(RAW + path, local)
+    return local
+
+
+def snake(name):
+    return re.sub(r'(?<!^)(?=[A-Z])', '_', name).lower()
+
 
 def read_pal(path):
     lines = open(path).read().split('\n')
-    n = int(lines[2])
-    return [tuple(int(x) for x in lines[3 + i].split()) for i in range(n)]
+    return [tuple(int(x) for x in lines[3 + i].split()) for i in range(int(lines[2]))]
 
 
-def load_tileset(kind, name):
-    base = os.path.join(CACHE, 'data', 'tilesets', kind, name)
-    tiles = Image.open(os.path.join(base, 'tiles.png'))
-    # 4bpp indexed: pixel values are palette indices 0..15.
+def load_tileset(kind, ts_name):
+    folder = f'data/tilesets/{kind}/{snake(ts_name.replace("gTileset_", ""))}'
+    tiles = Image.open(fetch(folder + '/tiles.png'))
     if tiles.mode != 'P':
         tiles = tiles.convert('P')
     w, h = tiles.size
     px = tiles.load()
-    tile_list = []
-    for ty in range(h // 8):
-        for tx in range(w // 8):
-            tile_list.append([[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)])
-    raw = open(os.path.join(base, 'metatiles.bin'), 'rb').read()
+    tile_list = [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)] for ty in range(h // 8) for tx in range(w // 8)]
+    raw = open(fetch(folder + '/metatiles.bin'), 'rb').read()
     metatiles = [struct.unpack_from('<8H', raw, i * 16) for i in range(len(raw) // 16)]
-    attr_raw = open(os.path.join(base, 'metatile_attributes.bin'), 'rb').read()
+    attr_raw = open(fetch(folder + '/metatile_attributes.bin'), 'rb').read()
     attrs = [struct.unpack_from('<H', attr_raw, i * 2)[0] for i in range(len(attr_raw) // 2)]
-    pals = [read_pal(os.path.join(base, 'palettes', f'{i:02d}.pal')) for i in range(16)]
+    pals = [read_pal(fetch(f'{folder}/palettes/{i:02d}.pal')) for i in range(16)]
     return tile_list, metatiles, attrs, pals
 
 
-def render(map_name, layout_name, primary, secondary, out_name):
-    p_tiles, p_meta, p_attr, p_pals = load_tileset('primary', primary)
-    s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', secondary)
+def render(key, map_name, pad, pattern):
+    meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
+    layouts = json.load(open(fetch('data/layouts/layouts.json')))['layouts']
+    lay = next(l for l in layouts if l['id'] == meta['layout'])
+    W, H = lay['width'], lay['height']
+    p_tiles, p_meta, p_attr, p_pals = load_tileset('primary', lay['primary_tileset'])
+    s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', lay['secondary_tileset'])
     tiles = p_tiles[:NUM_PRIMARY_TILES] + [None] * max(0, NUM_PRIMARY_TILES - len(p_tiles)) + s_tiles
     pals = p_pals[:NUM_PRIMARY_PALS] + s_pals[NUM_PRIMARY_PALS:]
 
     def metatile(i):
         if i < NUM_PRIMARY_METATILES:
-            return p_meta[i], p_attr[i]
-        return s_meta[i - NUM_PRIMARY_METATILES], s_attr[i - NUM_PRIMARY_METATILES]
+            return (p_meta[i], p_attr[i]) if i < len(p_meta) else ((0,) * 8, 0)
+        j = i - NUM_PRIMARY_METATILES
+        return (s_meta[j], s_attr[j]) if j < len(s_meta) else ((0,) * 8, 0)
 
-    meta = json.load(open(os.path.join(CACHE, 'data', 'maps', map_name, 'map.json')))
-    lay = os.path.join(CACHE, 'data', 'layouts', layout_name)
-    raw = open(os.path.join(lay, 'map.bin'), 'rb').read()
-    border = struct.unpack('<4H', open(os.path.join(lay, 'border.bin'), 'rb').read())
+    raw = open(fetch(lay['blockdata_filepath']), 'rb').read()
     cells = struct.unpack(f'<{len(raw) // 2}H', raw)
-    W = {'MauvilleCity': 40}.get(map_name) or int(len(cells) ** 0.5)
-    H = len(cells) // W
-    TW, TH = W + PAD * 2, H + PAD * 2
+    TW, TH = W + pad * 2, H + pad * 2
     below = Image.new('RGBA', (TW * 16, TH * 16), (0, 0, 0, 0))
     above = Image.new('RGBA', (TW * 16, TH * 16), (0, 0, 0, 0))
     bp, ap = below.load(), above.load()
 
     def draw_tile(img_px, entry, ox, oy):
         idx = entry & 0x3FF
-        hflip = (entry >> 10) & 1
-        vflip = (entry >> 11) & 1
+        hflip, vflip = (entry >> 10) & 1, (entry >> 11) & 1
         pal = pals[(entry >> 12) & 15]
         t = tiles[idx] if idx < len(tiles) else None
         if not t:
@@ -83,51 +102,51 @@ def render(map_name, layout_name, primary, secondary, out_name):
         for y in range(8):
             for x in range(8):
                 c = t[7 - y if vflip else y][7 - x if hflip else x]
-                if c == 0:
-                    continue
-                r, g, b = pal[c]
-                img_px[ox + x, oy + y] = (r, g, b, 255)
+                if c:
+                    r, g, b = pal[c]
+                    img_px[ox + x, oy + y] = (r, g, b, 255)
 
     walk = []
     for ty in range(TH):
         row = []
         for tx in range(TW):
-            mx, my = tx - PAD, ty - PAD
+            mx, my = tx - pad, ty - pad
             if 0 <= mx < W and 0 <= my < H:
                 v = cells[my * W + mx]
                 mid, coll = v & 0x3FF, (v >> 10) & 3
-            else:
+            elif pattern:
                 # Outside the map: a dense forest copied from the map's own tree blocks.
-                tx0, ty0 = TREES.get(map_name, (0, 0))
-                mid, coll = cells[(ty0 + my % 2) * W + tx0 + mx % 2] & 0x3FF, 1
+                mid, coll = cells[(pattern[1] + my % 2) * W + pattern[0] + mx % 2] & 0x3FF, 1
+            else:
+                row.append(0)
+                continue
             row.append(1 if coll == 0 else 0)
             m, attr = metatile(mid)
             layer = (attr >> 12) & 0xF  # 0 normal, 1 covered, 2 split
             ox, oy = tx * 16, ty * 16
-            # The ground: always the bottom half of the metatile; "covered" also puts the top half underneath.
-            fill = Image.new('RGBA', (1, 1))
             for k in range(4):
                 draw_tile(bp, m[k], ox + (k % 2) * 8, oy + (k // 2) * 8)
             for k in range(4):
                 draw_tile(bp if layer == 1 else ap, m[4 + k], ox + (k % 2) * 8, oy + (k // 2) * 8)
-            del fill
         walk.append(row)
-    # Base colour behind transparent ground pixels (palette 0 colour 0 of the primary set).
-    bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
-    bg.alpha_composite(below)
+    if pattern:
+        bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
+        bg.alpha_composite(below)
+        below = bg
     os.makedirs(OUT, exist_ok=True)
-    bg.save(os.path.join(OUT, f'{out_name}_below.png'), optimize=True)
-    above.save(os.path.join(OUT, f'{out_name}_above.png'), optimize=True)
+    below.save(os.path.join(OUT, f'{key}_below.png'), optimize=True)
+    above.save(os.path.join(OUT, f'{key}_above.png'), optimize=True)
     data = {
-        'w': TW, 'h': TH, 'pad': PAD,
+        'w': TW, 'h': TH, 'pad': pad,
         'walk': [''.join(str(c) for c in r) for r in walk],
-        'warps': [{'x': w_['x'] + PAD, 'y': w_['y'] + PAD, 'to': w_['dest_map']} for w_ in meta['warp_events']],
-        'npcs': [{'x': o['x'] + PAD, 'y': o['y'] + PAD, 'gfx': o['graphics_id']} for o in meta['object_events']],
-        'signs': [{'x': b['x'] + PAD, 'y': b['y'] + PAD} for b in meta.get('bg_events', [])],
+        'warps': [{'x': w_['x'] + pad, 'y': w_['y'] + pad, 'to': w_['dest_map'], 'id': int(w_['dest_warp_id'])} for w_ in meta['warp_events']],
+        'npcs': [{'x': o['x'] + pad, 'y': o['y'] + pad, 'gfx': o['graphics_id']} for o in meta['object_events']],
+        'signs': [{'x': b['x'] + pad, 'y': b['y'] + pad} for b in meta.get('bg_events', [])],
     }
-    json.dump(data, open(os.path.join(OUT, f'{out_name}.json'), 'w'))
-    print(out_name, TW, TH)
+    json.dump(data, open(os.path.join(OUT, f'{key}.json'), 'w'))
+    print(key, TW, TH)
 
 
 if __name__ == '__main__':
-    render('MauvilleCity', 'MauvilleCity', 'general', 'mauville', 'mauville')
+    for k, (m, p, pat) in MAPS.items():
+        render(k, m, p, pat)
