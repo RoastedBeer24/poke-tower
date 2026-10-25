@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 const desktop = process.env.BUILD_TARGET === 'desktop';
 
 export default defineConfig({
+  // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
+  esbuild: { keepNames: true },
   base: desktop ? './' : '/',
   plugins: [
     react(),

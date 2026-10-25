@@ -52,16 +52,24 @@ export class BattleSession {
   battle: Battle;
   cfg: BattleConfig;
   private logIndex = 0;
+  /** False when a save was given but couldn't be read (the battle started over). */
+  resumed = false;
 
   constructor(cfg: BattleConfig, saved?: object) {
     this.cfg = cfg;
     if (saved) {
       // Resume a battle saved mid-way: the simulator state comes back as it was; our hooks are added again.
-      this.battle = Battle.fromJSON(saved as never);
-      this.installGimmicks();
-      this.installHooks();
-      this.logIndex = this.battle.log.length;
-      return;
+      // A save that can't be read (e.g. made by an older build) starts the battle over instead.
+      try {
+        this.battle = Battle.fromJSON(saved as never);
+        this.installGimmicks();
+        this.installHooks();
+        this.logIndex = this.battle.log.length;
+        this.resumed = true;
+        return;
+      } catch (e) {
+        console.warn('battle save unreadable, starting over', e);
+      }
     }
     const seedParts = [cfg.seed & 0xffff, (cfg.seed >>> 16) & 0xffff, 0x1234, 0x5678] as [number, number, number, number];
     this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts as never });
