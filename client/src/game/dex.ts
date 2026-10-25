@@ -1,6 +1,7 @@
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
+import learnData from '../data/gen/learnsets.json';
 import type { Species } from '@pkmn/sim';
 
 export { Dex };
@@ -83,33 +84,24 @@ export const itemIconUrl = (id: string) => {
 export const cryUrl = (id: string) => `https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${species(id).num}.ogg`;
 
 // ---------- learnsets ----------
-type Learnset = Record<string, string[]>;
-function learnsetOf(id: string): Learnset {
+// Compact table built by tools/build-learnsets.mjs (the simulator's full learnsets are left out of the build).
+type Compact = { L: [number, string][]; E: string[]; M: string[] };
+const LEARN = learnData as unknown as Record<string, Compact>;
+function learnsetOf(id: string): Compact | undefined {
   let s = species(id);
-  const data = Dex.data.Learnsets as Record<string, { learnset?: Learnset }>;
   for (let i = 0; i < 4; i++) {
-    const ls = data[s.id]?.learnset;
+    const ls = LEARN[s.id];
     if (ls) return ls;
     const next = s.changesFrom || s.baseSpecies;
     if (!next || toID(next) === s.id) break;
     s = species(next);
   }
-  return {};
+  return undefined;
 }
-function latestGen(ls: Learnset, kind: string): number {
-  let g = 0;
-  for (const src of Object.values(ls)) for (const x of src) if (x[1] === kind) g = Math.max(g, +x[0]);
-  return g;
-}
+const usable = (m: string) => Dex.moves.get(m).exists && !Dex.moves.get(m).isNonstandard;
 /** [level, moveId] pairs from the latest generation the species appeared in. */
 export function levelMoves(id: string): [number, string][] {
-  const ls = learnsetOf(id);
-  const g = String(latestGen(ls, 'L'));
-  const out: [number, string][] = [];
-  for (const [move, src] of Object.entries(ls)) {
-    for (const x of src) if (x.startsWith(g + 'L')) out.push([+x.slice(2), move]);
-  }
-  return out.filter(([, m]) => Dex.moves.get(m).exists && !Dex.moves.get(m).isNonstandard).sort((a, b) => a[0] - b[0]);
+  return (learnsetOf(id)?.L ?? []).filter(([, m]) => usable(m)).map(([l, m]) => [l, m] as [number, string]).sort((a, b) => a[0] - b[0]);
 }
 export function movesAtLevel(id: string, level: number): string[] {
   return levelMoves(id).filter(([l]) => l === level).map(([, m]) => m);
@@ -132,17 +124,14 @@ export function defaultMoves(id: string, level: number): string[] {
 export function relearnable(id: string, level: number): string[] {
   return [...new Set(levelMoves(id).filter(([l]) => l <= level).map(([, m]) => m))];
 }
-function sourceMoves(id: string, kind: 'E' | 'M' | 'T'): string[] {
+function sourceMoves(id: string, kind: 'E' | 'M'): string[] {
   // Walk back to the base form for egg moves.
   let s = species(id);
   if (kind === 'E') while (s.prevo) s = species(s.prevo);
-  const ls = learnsetOf(s.id);
-  return Object.entries(ls)
-    .filter(([m, src]) => src.some(x => x[1] === kind) && Dex.moves.get(m).exists && !Dex.moves.get(m).isNonstandard)
-    .map(([m]) => m);
+  return (learnsetOf(s.id)?.[kind] ?? []).filter(usable);
 }
 export const eggMoves = (id: string) => sourceMoves(id, 'E');
-export const tmMoves = (id: string) => [...new Set([...sourceMoves(id, 'M'), ...sourceMoves(id, 'T')])];
+export const tmMoves = (id: string) => sourceMoves(id, 'M');
 
 // ---------- evolution ----------
 export const prevoOf = (id: string): string | undefined => { const p = species(id).prevo; return p ? species(p).id : undefined; };

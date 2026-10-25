@@ -1,5 +1,5 @@
 import { watchConnection } from './ui/offline';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { installGlobalKeys } from './ui/keys';
 import { useApp, go } from './ui/store';
 import { restoreSession } from './ui/save';
@@ -9,28 +9,37 @@ import { Slots } from './ui/screens/Slots';
 import { Create } from './ui/screens/Create';
 import { Lobby } from './ui/screens/Lobby';
 import { Settings } from './ui/screens/Settings';
-import { Setup } from './ui/screens/Setup';
-import { Starter } from './ui/screens/Starter';
-import { RunScreen } from './ui/screens/RunScreen';
-import { End } from './ui/screens/End';
-import { Dex, EggShop, Achievements, History, PassiveShop } from './ui/screens/MetaScreens';
-import { AugDex } from './ui/screens/AugDex';
-import { FacilityScreen } from './ui/screens/Facility';
-import { StorageScreen, BpShop } from './ui/screens/Storage';
-import { PvpScreen } from './ui/screens/Pvp';
-import { RaidScreen } from './ui/screens/Raid';
-import { FriendsScreen } from './ui/screens/Friends';
-import { CardScreen, CollectionScreen } from './ui/screens/Card';
-import { AdminScreen } from './ui/screens/Admin';
-import { TradeScreen } from './ui/screens/Trade';
 import { InviteBar } from './ui/components/InviteBar';
 import { startSocial } from './ui/social';
-import { Multi } from './ui/screens/Multi';
-import { CoopScreen } from './ui/screens/CoopScreen';
 import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { setState } from './ui/store';
+
+// Screens past the lobby load when first opened, so the first visit downloads less.
+const lazyOf = <M, K extends keyof M>(load: () => Promise<M>, key: K) => lazy(() => load().then(m => ({ default: m[key] as unknown as React.ComponentType })));
+const Setup = lazyOf(() => import('./ui/screens/Setup'), 'Setup');
+const Starter = lazyOf(() => import('./ui/screens/Starter'), 'Starter');
+const RunScreen = lazyOf(() => import('./ui/screens/RunScreen'), 'RunScreen');
+const End = lazyOf(() => import('./ui/screens/End'), 'End');
+const AugDex = lazyOf(() => import('./ui/screens/AugDex'), 'AugDex');
+const FacilityScreen = lazyOf(() => import('./ui/screens/Facility'), 'FacilityScreen');
+const PvpScreen = lazyOf(() => import('./ui/screens/Pvp'), 'PvpScreen');
+const RaidScreen = lazyOf(() => import('./ui/screens/Raid'), 'RaidScreen');
+const FriendsScreen = lazyOf(() => import('./ui/screens/Friends'), 'FriendsScreen');
+const AdminScreen = lazyOf(() => import('./ui/screens/Admin'), 'AdminScreen');
+const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
+const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
+const CoopScreen = lazyOf(() => import('./ui/screens/CoopScreen'), 'CoopScreen');
+const Dex = lazyOf(() => import('./ui/screens/MetaScreens'), 'Dex');
+const EggShop = lazyOf(() => import('./ui/screens/MetaScreens'), 'EggShop');
+const Achievements = lazyOf(() => import('./ui/screens/MetaScreens'), 'Achievements');
+const History = lazyOf(() => import('./ui/screens/MetaScreens'), 'History');
+const PassiveShop = lazyOf(() => import('./ui/screens/MetaScreens'), 'PassiveShop');
+const StorageScreen = lazyOf(() => import('./ui/screens/Storage'), 'StorageScreen');
+const BpShop = lazyOf(() => import('./ui/screens/Storage'), 'BpShop');
+const CardScreen = lazyOf(() => import('./ui/screens/Card'), 'CardScreen');
+const CollectionScreen = lazyOf(() => import('./ui/screens/Card'), 'CollectionScreen');
 
 installGlobalKeys();
 
@@ -60,6 +69,7 @@ export default function App() {
   return (
     <div className={'app' + (settings.colorblind ? ' cb' : '') + (settings.highContrast ? ' hc' : '') + (settings.reduceMotion ? ' rm' : '') + (settings.leftHanded ? ' lh' : '')} style={{ ['--scale' as string]: scale, ['--font-scale' as string]: settings.fontScale ?? 1 }}>
       <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}>
+      <Suspense fallback={<div className="box" style={{ alignSelf: 'center' }}>불러오는 중...</div>}>
       {current === 'title' && <Title />}
       {current === 'auth' && <Auth />}
       {current === 'slots' && <Slots />}
@@ -88,6 +98,7 @@ export default function App() {
       {current === 'trade' && <TradeScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
+      </Suspense>
       </ErrorBoundary>
       <InviteBar />
       {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}

@@ -6,11 +6,27 @@ import { fileURLToPath } from 'node:url';
 // The desktop app loads the build from disk, so it skips the service worker.
 const desktop = process.env.BUILD_TARGET === 'desktop';
 
+// @pkmn/sim data the game never uses (learnsets of every generation, legality, gens 1-8): replaced
+// with empty stubs so the download is several MB smaller. See src/stubs and tools/build-learnsets.mjs.
+const stub = (f: string) => fileURLToPath(new URL(`./src/stubs/${f}`, import.meta.url));
+const simStubs = {
+  name: 'sim-stubs',
+  enforce: 'pre' as const,
+  resolveId(source: string, importer?: string) {
+    if (!importer || !/@pkmn[\\/]sim[\\/]/.test(importer)) return null;
+    if (/(^|\/)learnsets\.mjs$/.test(source)) return stub('sim-learnsets.mjs');
+    if (/(^|\/)legality\.mjs$/.test(source)) return stub('sim-legality.mjs');
+    if (/mods\/gen[1-8][a-z]*\/index\.mjs$/.test(source)) return stub('sim-oldgen.mjs');
+    return null;
+  },
+};
+
 export default defineConfig({
   // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
   esbuild: { keepNames: true },
   base: desktop ? './' : '/',
   plugins: [
+    simStubs,
     react(),
     !desktop &&
       VitePWA({
