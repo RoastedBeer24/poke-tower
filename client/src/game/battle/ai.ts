@@ -15,7 +15,8 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
     if (move.heal && user.hp / user.maxhp < 0.45) s = 60;
     if (move.heal && user.hp / user.maxhp > 0.8) s = 0;
     if (move.id === 'protect' || move.id === 'detect') s = 5;
-    return s;
+    const smart = fieldMoveScore(session, user, moveId, target);
+    return smart ?? s;
   }
   if (!dex.getImmunity(move.type, target.getTypes())) return 0;
   let bp = move.basePower || 60;
@@ -26,6 +27,89 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   const def = move.category === 'Physical' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
   return bp * eff * stab * (atk / Math.max(1, def)) * acc;
+}
+
+const WEATHER_TYPES: Record<string, string[]> = { sunnyday: ['Fire'], raindance: ['Water'], sandstorm: ['Rock', 'Ground', 'Steel'], snowscape: ['Ice'], hail: ['Ice'], chillyreception: ['Ice'] };
+const WEATHER_ID: Record<string, string> = { sunnyday: 'sunnyday', raindance: 'raindance', sandstorm: 'sandstorm', snowscape: 'snow', hail: 'hail', chillyreception: 'snow' };
+const TERRAIN_TYPES: Record<string, string> = { electricterrain: 'Electric', grassyterrain: 'Grass', psychicterrain: 'Psychic', mistyterrain: 'Fairy' };
+const HAZARD_LAYERS: Record<string, number> = { stealthrock: 1, spikes: 3, toxicspikes: 2, stickyweb: 1 };
+const STATUS_BLOCKERS = ['comatose', 'purifyingsalt', 'goodasgold', 'magicbounce', 'shieldsdown'];
+
+/**
+ * Status, weather, terrain, screens, hazards and Trick Room: a value when the move does something
+ * useful right now, 0 when it is redundant or blocked, undefined to keep the generic guess.
+ */
+function fieldMoveScore(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon): number | undefined {
+  const dex = session.battle.dex;
+  const move = dex.moves.get(moveId);
+  const field = session.battle.field;
+  const mine = user.side;
+  const theirs = target.side;
+  const acc = move.accuracy === true ? 1 : move.accuracy / 100;
+  const team = mine.pokemon.filter(p => !p.fainted);
+  const teamHas = (types: string[]) => team.filter(p => p.getTypes().some(t => types.includes(t))).length;
+  const stat = (p: SimPokemon, st: 'atk' | 'def' | 'spa' | 'spd' | 'spe') => p.getStat(st, false, true);
+  const physical = (p: SimPokemon) => stat(p, 'atk') > stat(p, 'spa') * 1.1;
+  const special = (p: SimPokemon) => stat(p, 'spa') > stat(p, 'atk') * 1.1;
+  // It just failed (blocked by an ability, Safeguard...): do not repeat it forever.
+  const last = user as unknown as { lastMove?: { id: string } | null; moveLastTurnResult?: unknown };
+  const failed = last.lastMove?.id === move.id && last.moveLastTurnResult === false;
+
+  // Major status on the target.
+  if (move.status && move.target !== 'self') {
+    const types = target.getTypes();
+    if (failed || target.status || target.volatiles['substitute'] || STATUS_BLOCKERS.some(ab => target.hasAbility(ab))) return 0;
+    if ((move.status === 'slp' && target.hasAbility(['insomnia', 'vitalspirit', 'sweetveil'])) || (move.status === 'par' && target.hasAbility('limber')) || (move.status === 'brn' && target.hasAbility(['waterveil', 'waterbubble', 'thermalexchange'])) || ((move.status === 'psn' || move.status === 'tox') && target.hasAbility(['immunity', 'pastelveil']))) return 0;
+    if (!dex.getImmunity(move.type, types)) return 0; // e.g. Thunder Wave on Ground
+    if (move.flags.powder && (types.includes('Grass') || target.hasAbility('overcoat'))) return 0;
+    const st = move.status;
+    if ((st === 'par' && types.includes('Electric')) || (st === 'brn' && types.includes('Fire')) || ((st === 'psn' || st === 'tox') && (types.includes('Poison') || types.includes('Steel')))) return 0;
+    if (target.side.sideConditions['safeguard']) return 0;
+    const grounded = target.isGrounded();
+    if (grounded && (field.isTerrain('mistyterrain') || (st === 'slp' && field.isTerrain('electricterrain')))) return 0;
+    if (st === 'slp' && target.side.pokemon.some(p => p.status === 'slp' && p !== target)) return 0; // sleep clause
+    const healthy = target.hp / target.maxhp;
+    let v = { slp: 70, par: speed(target) > speed(user) ? 55 : 35, brn: physical(target) ? 60 : 15, tox: 30 + 30 * healthy, psn: 20 }[st as 'slp'] ?? 15;
+    v *= 0.5 + 0.5 * healthy;
+    return v * acc;
+  }
+  if (failed && move.category === 'Status' && (WEATHER_TYPES[move.id] || TERRAIN_TYPES[move.id] || HAZARD_LAYERS[move.id] !== undefined || ['trickroom', 'tailwind', 'reflect', 'lightscreen', 'auroraveil'].includes(move.id))) return 0;
+  // Weather.
+  if (WEATHER_TYPES[move.id]) {
+    if (field.effectiveWeather() === WEATHER_ID[move.id] || field.weather === WEATHER_ID[move.id]) return 0;
+    const n = teamHas(WEATHER_TYPES[move.id]);
+    return n >= 2 || (n && user.getTypes().some(t => WEATHER_TYPES[move.id].includes(t))) ? 30 + 8 * n : 4;
+  }
+  // Terrain.
+  if (TERRAIN_TYPES[move.id]) {
+    if (field.terrain === move.id) return 0;
+    const n = teamHas([TERRAIN_TYPES[move.id]]);
+    return n ? 25 + 8 * n : 4;
+  }
+  if (move.id === 'trickroom') {
+    if (field.pseudoWeather['trickroom']) return 0; // would end it
+    const slower = team.filter(p => speed(p) < speed(target)).length;
+    return slower * 2 >= team.length ? 30 + 8 * slower : 0;
+  }
+  if (move.id === 'tailwind') {
+    if (mine.sideConditions['tailwind']) return 0;
+    return speed(user) < speed(target) || team.length >= 3 ? 40 : 15;
+  }
+  if (move.id === 'reflect' || move.id === 'lightscreen' || move.id === 'auroraveil') {
+    if (mine.sideConditions[move.id] || (move.id !== 'auroraveil' && mine.sideConditions['auroraveil'])) return 0;
+    if (move.id === 'auroraveil') return ['snow', 'hail'].includes(field.effectiveWeather()) ? 55 : 0;
+    const fits = move.id === 'reflect' ? physical(target) : special(target);
+    return fits ? 40 : 10;
+  }
+  if (HAZARD_LAYERS[move.id] !== undefined) {
+    const cur = theirs.sideConditions[move.id] as { layers?: number } | undefined;
+    if (cur && (cur.layers ?? 1) >= HAZARD_LAYERS[move.id]) return 0;
+    const left = theirs.pokemon.filter(p => !p.fainted && !p.isActive).length;
+    if (!left) return 0;
+    if (move.id === 'toxicspikes' && theirs.pokemon.every(p => p.fainted || p.getTypes().some(t => t === 'Poison' || t === 'Steel'))) return 0;
+    return (cur ? 18 : 28) + 9 * left;
+  }
+  return undefined;
 }
 
 /** Expected share of the target's current HP a move takes (rough damage formula, 0..many). */
@@ -100,11 +184,20 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
     let bestSlot = 0;
     let bestScore = -1;
     let bestTarget = 1;
+    // Danger right now: the strongest hit any foe has on this Pokemon (share of its HP).
+    const danger = best(foes.map(f => best(f.moveSlots.map(m => damageShare(session, f, m.id, user)))));
     a.moves.forEach((m, i) => {
       if (m.disabled || m.pp <= 0) return;
+      const mv = session.battle.dex.moves.get(m.id);
       foes.forEach((foe) => {
         const noise = 1 + (rng.next() - 0.5) * (1.2 / skill);
-        const sc = styleBonus(session, user, m.id, style, scoreMove(session, user, m.id, foe)) * noise;
+        let base = scoreMove(session, user, m.id, foe);
+        if (mv.category === 'Status' && !mv.heal && mv.id !== 'protect' && mv.id !== 'detect') {
+          // Weak trainers do not plan; better ones skip setup and status when about to be knocked out.
+          if (skill <= 1) base = Math.min(base, 15);
+          else if (danger >= 1) base *= 0.25;
+        }
+        const sc = styleBonus(session, user, m.id, style, base) * noise;
         if (sc > bestScore) {
           bestScore = sc;
           bestSlot = i;
@@ -172,15 +265,64 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
         if (protect && lastMove !== protect[0].id && threat >= 0.8 && rng.chance(0.3)) return { kind: 'move' as const, slot: protect[1] };
       }
     }
-    let gimmick: 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined;
-    // Trainers always use the gimmicks they have. Mega and Z right away; Tera and Dynamax
-    // are saved for the ace (the last Pokemon left), like gym leaders in the games.
-    const lastOne = bench.length === 0;
-    if (a.canMegaEvo) gimmick = 'mega';
-    else if (a.canZMove && (a.canZMove as unknown[])[bestSlot]) gimmick = 'zmove';
-    else if (a.canTerastallize && lastOne) gimmick = 'terastallize';
-    else if (a.canDynamax && lastOne) gimmick = 'dynamax';
+    const gimmick = chooseGimmick(session, user, a, bestSlot, foes[0], bench.length === 0, skill, rng);
     const doubles = s.active.length > 1;
     return { kind: 'move' as const, slot: bestSlot, target: doubles ? bestTarget : undefined, gimmick };
   });
+}
+
+type GimmickReq = { moves: { id: string }[]; canMegaEvo?: boolean; canTerastallize?: string; canDynamax?: boolean; canZMove?: unknown[] };
+
+/** Damage share `foe` would deal to `user` if `user` had these defensive types. */
+function threatAs(session: BattleSession, foe: SimPokemon, user: SimPokemon, types: string[]): number {
+  const dex = session.battle.dex;
+  const now = user.getTypes();
+  return best(foe.moveSlots.map(m => {
+    const mv = dex.moves.get(m.id);
+    if (mv.category === 'Status' || !dex.getImmunity(mv.type, types)) return 0;
+    // damageShare already includes the current typing; swap its effectiveness for the new one.
+    const share = scoreMove(session, foe, m.id, user) ? damageShare(session, foe, m.id, user) : 0;
+    const before = dex.getImmunity(mv.type, now) ? Math.pow(2, dex.getEffectiveness(mv.type, now)) : 0;
+    const after = Math.pow(2, dex.getEffectiveness(mv.type, types));
+    return before ? (share * after) / before : 0;
+  }));
+}
+
+/**
+ * When to use a gimmick. Mega right away. Z-move, Tera and Dynamax for the ace (last Pokemon), or,
+ * for good trainers, when it changes the exchange: a KO it secures, or a weakness Tera removes.
+ */
+function chooseGimmick(session: BattleSession, user: SimPokemon, a: GimmickReq, slot: number, foe: SimPokemon | undefined, lastOne: boolean, skill: number, rng: Rng): 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined {
+  if (a.canMegaEvo) return 'mega';
+  const moveId = a.moves[slot]?.id;
+  const share = foe && moveId ? damageShare(session, user, moveId, foe) : 0;
+  const myBest = foe ? best(user.moveSlots.map(m => damageShare(session, user, m.id, foe))) : 0;
+  const threat = foe ? best(foe.moveSlots.map(m => damageShare(session, foe, m.id, user))) : 0;
+  const smart = skill >= 2;
+  // A Z-move hits about 1.6x as hard as the move it is based on.
+  if (a.canZMove && a.canZMove[slot] && (lastOne || !smart || (share < 1 && share * 1.6 >= 1))) return 'zmove';
+  if (a.canTerastallize) {
+    if (lastOne) return 'terastallize';
+    if (smart && foe) {
+      const tera = a.canTerastallize;
+      const mv = moveId ? session.battle.dex.moves.get(moveId) : null;
+      // Offence: Tera adds STAB to the chosen move and turns it into a KO.
+      const offence = !!mv && mv.type === tera && !user.hasType(tera) && share < 1 && share * 1.5 >= 1;
+      // Defence: the foe's best hit stops being a KO, or gets much weaker.
+      const after = threatAs(session, foe, user, [tera]);
+      const defence = threat >= 0.6 && after < threat * 0.5 && (threat < 1 || after < 1);
+      if ((offence || defence) && (skill >= 3 || rng.chance(0.5))) return 'terastallize';
+    }
+  }
+  if (a.canDynamax) {
+    if (lastOne) return 'dynamax';
+    if (smart && foe) {
+      const hp = user.hp / user.maxhp;
+      // Ahead (healthy, out of KO range) or a Max Move (~1.3x) that secures the KO.
+      const ahead = hp > 0.7 && threat < 0.6 && myBest >= 0.4;
+      const secure = myBest < 1 && myBest * 1.3 >= 1 && threat < 1;
+      if ((ahead || secure) && (skill >= 3 || rng.chance(0.4))) return 'dynamax';
+    }
+  }
+  return undefined;
 }
