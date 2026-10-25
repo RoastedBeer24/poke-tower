@@ -49,6 +49,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
   Portraits are temporary (trainer sprites); real portraits later.
 - Copyrighted assets are fine (local, small-scale use) — prefer real game assets over drawing our own.
+- PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.
+  Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
+  Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
+  `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.
 - Never paste tokens or secrets in chat or commits.
 
 ## Battle facilities

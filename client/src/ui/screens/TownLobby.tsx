@@ -60,12 +60,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { music('town'); }, []);
 
   // Follower: a walking overworld sprite when we have one, otherwise the party icon.
-  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead) } : undefined);
+  const petName = leadMon ? leadMon.nickname ?? koSpecies(leadMon.species) : '';
+  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName } : undefined);
   useEffect(() => {
     let live = true;
     if (!lead) { setFollower(undefined); return; }
-    setFollower({ icon: ICON(lead) });
-    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny }); }, () => undefined);
+    setFollower({ icon: ICON(lead), species: lead, name: petName });
+    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny, species: lead, name: petName }); }, () => undefined);
     return () => { live = false; };
   }, [lead]);
 

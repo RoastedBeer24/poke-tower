@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useEffect, useState } from 'react';
 import { go, toast, useApp } from '../store';
 import { api, type ServerEvent } from '../../net/api';
@@ -13,10 +14,10 @@ const toLocalInput = (t: number) => new Date(t - new Date().getTimezoneOffset() 
 export function AdminScreen() {
   const admin = useApp(s => !!s.account?.admin);
   const [tab, setTab] = useState<'reports' | 'raids' | 'notices'>('reports');
-  if (!admin) return <div className="box"><p>관리자만 볼 수 있어요.</p><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>;
+  if (!admin) return <div className="box"><p>관리자만 볼 수 있어요.</p><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>;
   return (
     <div className="col" style={{ gap: 12, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>관리자</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>관리자</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="tabs">
         {([['reports', '오류 신고'], ['raids', '이벤트 레이드'], ['notices', '공지']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>

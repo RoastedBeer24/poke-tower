@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useEffect, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -84,7 +85,7 @@ export function CardScreen() {
         <h1>트레이너 카드</h1>
         <div className="row">
           {account && !account.offline && <button className="btn primary" onClick={() => api.putProfile(JSON.stringify(card)).then(() => toast('카드를 공개했어요. 친구가 볼 수 있어요.'), () => toast('올리지 못했어요.'))}>카드 공개하기</button>}
-          <button className="btn" onClick={() => go('lobby')}>돌아가기</button>
+          <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
       <div className="box"><CardView card={card} /></div>
@@ -120,7 +121,7 @@ export function CollectionScreen() {
   for (const x of storageOf(m).mons) for (const r of x.ribbons ?? []) ribbons.set(r, (ribbons.get(r) ?? 0) + 1);
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>컬렉션</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>컬렉션</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="tabs">
         <button className={'tab' + (tab === 'shiny' ? ' on' : '')} onClick={() => setTab('shiny')}>이로치 도감 {shiny.size}/{all.length}</button>
         <button className={'tab' + (tab === 'marks' ? ' on' : '')} onClick={() => setTab('marks')}>증표 · 리본</button>

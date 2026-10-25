@@ -182,6 +182,7 @@ export interface SaveSlot {
   updatedAt: number;
 }
 
+export type BattleSpeed = 1 | 1.25 | 1.5 | 2 | 4;
 export interface Settings {
   master: number;
   bgm: number;
@@ -191,7 +192,7 @@ export interface Settings {
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
-  battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
+  battleSpeed?: BattleSpeed; // multiplies every battle delay and animation
   hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain
   townPad?: 'auto' | 'on' | 'off'; // on-screen joystick and XYAB (touch screens only; 'on' = 'auto')
   townStickAt?: { x: number; y: number }; // joystick centre, as a fraction of the viewport (dragged)

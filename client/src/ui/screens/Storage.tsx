@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
 import { useMemo, useState } from 'react';
@@ -43,7 +44,7 @@ export function StorageScreen() {
           <span className="chip">BP {meta.bp}</span>
           <span className="chip">{st.mons.length} / {st.capacity}</span>
           <button className="btn" onClick={() => go('bpshop')}>BP 상점</button>
-          <button className="btn" onClick={() => go('lobby')}>돌아가기</button>
+          <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>등반이 끝날 때 육성한 포켓몬을 맡길 수 있어요. 맡긴 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 무료로 다시 분배할 수 있어요.</p>
@@ -79,7 +80,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
         </div>
         <div className="row">
           <button className="btn small dark" onClick={() => { if (confirm(`${koSpecies(mon.species)}을(를) 놓아줄까요? 지닌 도구는 가방으로 돌아가요.`)) { act(m => release(m, mon.uid)); onClose(); } }}>놓아주기</button>
-          <button className="btn small" onClick={onClose}>닫기</button>
+          <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
       </div>
       <div className="tabs">
@@ -243,7 +244,7 @@ export function BpShop() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>BP 상점</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('storage')}>외부 박스</button><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('storage')}>외부 박스</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>

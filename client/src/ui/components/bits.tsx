@@ -1,3 +1,4 @@
+import { Kbd } from './Kbd';
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
 import { useState } from 'react';
@@ -41,7 +42,7 @@ export function Modal({ children, onClose, title }: { children: React.ReactNode;
         {(title || onClose) && (
           <div className="spread" style={{ marginBottom: 10 }}>
             <h2>{title}</h2>
-            {onClose && <button className="btn small" onClick={onClose}>닫기</button>}
+            {onClose && <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>}
           </div>
         )}
         {children}

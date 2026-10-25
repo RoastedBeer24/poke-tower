@@ -2,7 +2,8 @@
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { sfx } from '../audio';
+import { sfx, playCry } from '../audio';
+import { iga, eun } from '../../game/battle/josa';
 import { getState } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import type { FollowerSprite } from '../follow';
@@ -25,7 +26,7 @@ export interface Spot {
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
-export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite }
+export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string }
 
 interface MapData { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
@@ -33,6 +34,13 @@ interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: 
 const TILE = 16;
 const WALK_MS = 200;
 const RUN_MS = 110;
+const TURN_MS = 110; // a tap shorter than this only turns the player
+
+/** What the follower says when you turn around and talk to it. */
+function petLine(name: string, n: number): string {
+  const lines = [`${iga(name)} 기분 좋은 듯 몸을 흔들고 있다!`, `${iga(name)} 이쪽을 빤히 바라보고 있다.`, `${iga(name)} 신이 나서 폴짝 뛰었다!`, `${eun(name)} 탑을 올려다보며 의욕이 넘친다!`, `${iga(name)} 기쁜 듯이 다가왔다.`];
+  return lines[n % lines.length];
+}
 const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
@@ -108,6 +116,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     arrive: start ? { x: start.x, y: start.y, dir: start.dir } : null as null | { x: number; y: number; dir: Dir },
     busy: false,
     lastStickDir: null as Dir | null,
+    inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
+    inputSince: 0,
+    turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
     pad: { buttons: [] as boolean[], dir: null as Dir | null },
   }), [start]);
 
@@ -219,6 +230,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const ahead = (): { spot: Spot; actor?: Actor } | null => {
     const me = state.me!;
     const [dx, dy] = DIRS[me.dir];
+    const pet = state.pet;
+    if (pet && follower && pet.x === me.x + dx && pet.y === me.y + dy && !pet.moving) {
+      const nm = follower.name ?? '';
+      return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => { if (follower.species) playCry(follower.species); return { name: nm, text: petLine(nm, pet.step) }; } }, actor: pet };
+    }
     for (const k of [1, 2]) {
       const x = me.x + dx * k, y = me.y + dy * k;
       const a = state.npcs.find(n => n.x === x && n.y === y);
@@ -386,7 +402,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (!me.moving && !busyRef.current && !state.busy) {
         const dir = state.keyDir ?? sd.dir ?? state.pad.dir;
         const run = state.runHeld || state.padRun || sd.run;
-        if (dir) { state.path = []; tryStep(me, dir, run); }
+        if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
+        // Like the games: a tap in a new direction turns on the spot; holding it walks.
+        if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
+        else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStep(me, dir, run); }
         else if (state.path.length) {
           const nxt = state.path[0];
           const d: Dir = nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up';

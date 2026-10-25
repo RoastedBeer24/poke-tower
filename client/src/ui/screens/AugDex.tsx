@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { useApp, go } from '../store';
 import { ALL_AUGMENTS, TIER_KO, CATEGORY_KO, categoryOf, type Tier, type Scope, type Category } from '../../game/augments/defs';
@@ -18,7 +19,7 @@ export function AugDex() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>증강 도감</h1>
-        <button className="btn" onClick={() => go('lobby')}>돌아가기</button>
+        <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>모든 증강은 처음부터 증강 등반의 선택지로 나와요. 적 전용 증강은 적 트레이너만 가지고 나옵니다.</p>
       <div className="row">

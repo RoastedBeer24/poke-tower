@@ -10,6 +10,8 @@ import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
 import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
+import { Kbd } from '../components/Kbd';
+import { eul } from '../../game/battle/josa';
 import { playMoveAnim, playBallAnim, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
@@ -405,29 +407,36 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     send({ kind: 'move', slot: i, gimmick, target: opts[0]?.target ?? (foesAlive[0] ? foesAlive[0][1] + 1 : 1) });
   }
 
-  // Keyboard: 1-4 pick commands / moves, Space or Enter advances text, Esc goes back.
+  // Keyboard (PC): number keys press the numbered buttons on screen (commands, moves, targets, party, bag),
+  // Space / Enter / U advance text, Esc / I / Backspace go back, G toggles the gimmick, L log, F speed.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t?.tagName === 'INPUT' || t?.tagName === 'SELECT' || t?.tagName === 'TEXTAREA' || e.repeat) return;
-      if (e.key === ' ' || e.key === 'Enter') {
+      if (t?.tagName === 'INPUT' || t?.tagName === 'SELECT' || t?.tagName === 'TEXTAREA' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (showLog || inspect) return; // the open window handles Esc itself
+      if (k === ' ' || k === 'Enter' || k === 'u') {
         if (skipRef.current) { e.preventDefault(); skipRef.current(); }
         return;
       }
-      if (e.key === 'Escape') { if (phase !== 'command' && phase !== 'idle' && phase !== 'end') setPhase('command'); return; }
-      const n = Number(e.key);
-      if (!(n >= 1 && n <= 4)) return;
-      if (phase === 'command') {
-        const order = ['fight', 'bag', 'party'] as const;
-        if (n <= 3) { sfx('select'); setPhase(order[n - 1]); }
-        else if (feed.wild) send({ kind: 'flee' });
-      } else if (phase === 'fight' && act) {
-        const m = act.moves[n - 1];
-        if (m && !m.disabled && m.pp > 0) pickMove(n - 1);
-      } else if (phase === 'target') {
-        const f = foesAlive[n - 1];
-        if (f) send({ kind: 'move', slot: pendingMove!, gimmick, target: f[1] + 1 });
+      if (k === 'Escape' || k === 'i' || k === 'Backspace') {
+        if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }
+        return;
       }
+      if (k === 'l') { setShowLog(true); return; }
+      if (k === 'f') { arenaRef.current?.closest('.battle')?.querySelector<HTMLButtonElement>('.speed-btn:not(.log-btn)')?.click(); return; }
+      if (k === 'g' && phase === 'fight') {
+        // G cycles through the gimmicks on offer, then back to none.
+        const gs = [...(arenaRef.current?.closest('.battle')?.querySelectorAll<HTMLButtonElement>('.gimmicks .gimmick') ?? [])];
+        const on = gs.findIndex(b => b.classList.contains('on'));
+        (on >= 0 ? gs[on + 1] ?? gs[on] : gs[0])?.click();
+        return;
+      }
+      const n = Number(k);
+      if (!(n >= 1 && n <= 9)) return;
+      const list = arenaRef.current?.closest('.battle')?.querySelector('[data-numkeys]');
+      const btn = list?.querySelectorAll<HTMLButtonElement>(':scope > button')[n - 1];
+      if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -469,8 +478,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         ))}
         {throwing && <div className="pokeball-throw" />}
         {flash && <div className={`flash on t-${flash}`} />}
-        <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}>로그</button>
-        <button className="speed-btn" aria-label="전투 배속" onClick={() => { const n = ({ 1: 2, 2: 4, 4: 1 } as const)[battleSpeed()]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}>▶×{speedLabel}</button>
+        <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}><Kbd k="L" />로그</button>
+        <button className="speed-btn" aria-label="전투 배속" onClick={() => { const steps = [1, 1.25, 1.5, 2, 4] as const; const n = steps[(steps.indexOf(battleSpeed() as typeof steps[number]) + 1) % steps.length]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}><Kbd k="F" />▶×{speedLabel}</button>
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
@@ -502,7 +511,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         </div>
         <div className="box">
           {phase === 'command' && (
-            <div className="cmds">
+            <div className="cmds" data-numkeys>
               <button className="btn primary" onClick={() => { sfx('select'); setPhase('fight'); }}>싸운다</button>
               <button className="btn" onClick={() => { sfx('select'); setPhase('bag'); }}>가방</button>
               <button className="btn" onClick={() => { sfx('select'); setPhase('party'); }}>포켓몬</button>
@@ -511,7 +520,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           )}
           {phase === 'fight' && act && (
             <div className="col" style={{ gap: 6 }}>
-              <div className="cmds">
+              <div className="cmds" data-numkeys>
                 {act.moves.map((m, i) => {
                   const zName = gimmick === 'zmove' ? act.canZMove?.[i]?.move : undefined;
                   const maxName = gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i]?.move : undefined;
@@ -536,18 +545,18 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                 })}
               </div>
               <div className="gimmicks">
-                {act.canMegaEvo && <button className={'gimmick' + (gimmick === 'mega' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'mega' ? undefined : 'mega')}>메가진화</button>}
-                {act.canZMove && <button className={'gimmick' + (gimmick === 'zmove' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'zmove' ? undefined : 'zmove')}>Z기술</button>}
-                {act.canDynamax && <button className={'gimmick' + (gimmick === 'dynamax' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'dynamax' ? undefined : 'dynamax')}>다이맥스</button>}
-                {act.canTerastallize && <button className={'gimmick' + (gimmick === 'terastallize' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'terastallize' ? undefined : 'terastallize')}>테라스탈 ({koType(act.canTerastallize)})</button>}
-                <button className="btn small dark" onClick={() => setPhase('command')}>뒤로</button>
+                {act.canMegaEvo && <button className={'gimmick' + (gimmick === 'mega' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'mega' ? undefined : 'mega')}><Kbd k="G" />메가진화</button>}
+                {act.canZMove && <button className={'gimmick' + (gimmick === 'zmove' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'zmove' ? undefined : 'zmove')}><Kbd k="G" />Z기술</button>}
+                {act.canDynamax && <button className={'gimmick' + (gimmick === 'dynamax' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'dynamax' ? undefined : 'dynamax')}><Kbd k="G" />다이맥스</button>}
+                {act.canTerastallize && <button className={'gimmick' + (gimmick === 'terastallize' ? ' on' : '')} onClick={() => setGimmick(gimmick === 'terastallize' ? undefined : 'terastallize')}><Kbd k="G" />테라스탈 ({koType(act.canTerastallize)})</button>}
+                <button className="btn small dark" onClick={() => setPhase('command')}><Kbd k="I" />뒤로</button>
               </div>
             </div>
           )}
           {phase === 'target' && (
             <div className="col" style={{ gap: 6 }}>
-              <span style={{ fontSize: 13 }}>{koMove(act?.moves[pendingMove ?? 0]?.id ?? '')}을(를) 누구에게 쓸까?</span>
-              <div className="targets">
+              <span style={{ fontSize: 13 }}>{eul(koMove(act?.moves[pendingMove ?? 0]?.id ?? ''))} 누구에게 쓸까?</span>
+              <div className="targets" data-numkeys>
                 {pendingMove !== null && act && targetsFor(pendingMove).map(o => {
                   const mon = (o.who === 'foe' ? feed.foeTeam : feed.team)[o.v.index];
                   const mv = Dex.moves.get(act.moves[pendingMove].id);
@@ -568,7 +577,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             </div>
           )}
           {phase === 'bag' && (
-            <div className="col" style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+            <div className="col" data-numkeys style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
               {bagItems.length === 0 && <p className="muted">쓸 수 있는 도구가 없어요.</p>}
               {bagItems.map(([k, n]) => (
                 <button key={k} className="btn small" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }} onClick={() => {
@@ -578,11 +587,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   <span className="row tip" data-tip={itemDesc(k)} style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span><span className="num">×{n}</span>
                 </button>
               ))}
-              <button className="btn small dark" onClick={() => setPhase('command')}>뒤로</button>
+              <button className="btn small dark" onClick={() => setPhase('command')}><Kbd k="I" />뒤로</button>
             </div>
           )}
           {(phase === 'party' || phase === 'bagTarget') && (
-            <div className="col" style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+            <div className="col" data-numkeys style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
               {team.map(t => {
                 const m = feed.team[t.index];
                 if (!m || (feed.canUse && !feed.canUse(m))) return null;

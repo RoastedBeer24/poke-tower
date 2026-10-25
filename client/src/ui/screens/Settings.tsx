@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { ReportButton } from '../components/Report';
 import { useState } from 'react';
 import { downloadOffline } from '../offline';
@@ -42,7 +43,7 @@ export function SettingsPanel() {
         </select>
       </label>
       <h3>로비 마을 조작</h3>
-      <p className="muted" style={{ fontSize: 12 }}>PC: WASD 또는 방향키로 이동, U=A · I=B · O=X · P=Y, Shift 달리기, 마우스로 눌러 이동.</p>
+      <p className="muted" style={{ fontSize: 12 }}>PC 마을: WASD·방향키 이동 (짧게 누르면 제자리에서 방향 전환), U=A · I=B · O=X 메뉴 · P=Y 메뉴, Shift 달리기, 마우스로 눌러 이동.<br />PC 전투: 숫자 1~9로 버튼 선택, Space·Enter·U 진행, Esc·I 뒤로, G 기믹, L 로그, F 배속. 어디서든 Esc로 창 닫기.</p>
       <label className="field">화면 조이스틱 · XYAB (모바일)
         <select id="set-pad" value={s.townPad === 'off' ? 'off' : 'auto'} onChange={e => set({ townPad: e.target.value as S['townPad'] })}>
           <option value="auto">표시</option>
@@ -59,8 +60,10 @@ export function SettingsPanel() {
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
       <label className="field">전투 배속
-        <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as 1 | 2 | 4 })}>
+        <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as S['battleSpeed'] })}>
           <option value={1}>1배</option>
+          <option value={1.25}>1.25배</option>
+          <option value={1.5}>1.5배</option>
           <option value={2}>2배</option>
           <option value={4}>4배</option>
         </select>
@@ -101,7 +104,7 @@ export function Settings() {
   const back = useApp(s => (s.slot !== null && s.slots[s.slot] ? 'lobby' : 'title'));
   return (
     <div className="col" style={{ gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center', paddingBlock: 20 }}>
-      <div className="spread"><h1>설정</h1><button className="btn" onClick={() => go(back)}>돌아가기</button></div>
+      <div className="spread"><h1>설정</h1><button className="btn" onClick={() => go(back)}><Kbd k="Esc" />돌아가기</button></div>
       <div className="box"><SettingsPanel /></div>
     </div>
   );

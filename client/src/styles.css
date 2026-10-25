@@ -261,3 +261,12 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .rdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 @media (max-width: 600px) { .roulette { grid-template-columns: repeat(2, 1fr); } }
 .town.with-pad { height: max(300px, min(64vh, calc(100dvh - 380px))); }
+
+/* PC shortcut hints: key-caps before labels; numbered lists get them from a counter. Hidden on touch screens. */
+.kbd { display: inline-block; min-width: 1.5em; margin-right: 6px; padding: 0 4px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; font: 700 10px/1.45 monospace; text-align: center; opacity: .7; vertical-align: middle; flex: none; }
+[data-numkeys] { counter-reset: numkey; }
+[data-numkeys] > button { counter-increment: numkey; }
+[data-numkeys] > button::before { content: counter(numkey); display: inline-block; min-width: 1.5em; margin-right: 6px; padding: 0 4px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 4px; font: 700 10px/1.45 monospace; text-align: center; opacity: .7; flex: none; align-self: center; }
+@media (hover: none), (pointer: coarse) { .kbd, [data-numkeys] > button::before { display: none !important; } }
+.movebtn { position: relative; }
+[data-numkeys] > .movebtn::before { position: absolute; top: 6px; right: 8px; margin: 0; }

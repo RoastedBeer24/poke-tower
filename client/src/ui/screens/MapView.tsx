@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Run, NodeType, MapStroke } from '../../game/types';
 import { reachable, COLS, FLOORS, NODE_LABEL } from '../../game/map';
@@ -98,7 +99,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
     )}
     {showBoss && boss && (
       <div className="box col" style={{ gap: 6 }}>
-        <div className="spread"><b>보스: {boss.name}</b><button className="btn small" onClick={() => setShowBoss(false)}>닫기</button></div>
+        <div className="spread"><b>보스: {boss.name}</b><button className="btn small" onClick={() => setShowBoss(false)}><Kbd k="Esc" />닫기</button></div>
         <div className="row"><span style={{ fontSize: 12 }}>주력 타입</span><TypeBadge type={boss.type} /></div>
         <div className="row">{boss.team.map((sp, i) => <span key={i} className="silhouette" data-tip="???"><Sprite species={sp} size={48} /></span>)}</div>
         <span className="muted" style={{ fontSize: 11 }}>{boss.team.length}마리를 데리고 나와요. 실루엣은 데리고 나올 포켓몬이에요.</span>

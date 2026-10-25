@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -91,7 +92,7 @@ export function Dex() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>도감</h1>
-        <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 BP {DEX_REWARD_BP}를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
       <DexRewardsPanel meta={meta} />
@@ -132,7 +133,7 @@ export function EggShop() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>알기술 해금</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>포켓몬을 골라 BP를 쓰면 그 포켓몬의 알기술이 모두 영구 해금돼요. 해금한 알기술은 스타팅을 고를 때 가르칠 수 있어요. BP는 등반한 스테이지 수와 도감 보상으로 얻어요.</p>
       <input id="egg-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 220 }} />
@@ -170,7 +171,7 @@ export function Achievements() {
   if (!meta) return null;
   return (
     <div className="col" style={{ gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>업적 · 칭호</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>업적 · 칭호</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <p className="muted" style={{ fontSize: 12 }}>달성한 업적은 칭호로 달 수 있어요.</p>
       <div className="col" style={{ gap: 6 }}>
         {ACHIEVEMENTS.map(a => {
@@ -208,7 +209,7 @@ export function History() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>등반 기록</h1>
-        <button className="btn" onClick={() => go('lobby')}>돌아가기</button>
+        <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         <Stat label="등반 횟수" value={`${list.length}회`} />
@@ -335,7 +336,7 @@ export function PassiveShop() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>패시브 해금</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>해금한 패시브는 그 진화 계열 포켓몬이 원래 특성과 함께 항상 가지고 있어요 (등반, 협동, PvP, 레이드 모두). 코스트가 높은 포켓몬일수록 싸요.</p>
       <div className="row">

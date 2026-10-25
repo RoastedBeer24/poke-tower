@@ -1,5 +1,6 @@
 import { watchConnection } from './ui/offline';
 import { useEffect, useState } from 'react';
+import { installGlobalKeys } from './ui/keys';
 import { useApp, go } from './ui/store';
 import { restoreSession } from './ui/save';
 import { Title } from './ui/screens/Title';
@@ -30,6 +31,8 @@ import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { setState } from './ui/store';
+
+installGlobalKeys();
 
 export default function App() {
   const screen = useApp(s => s.screen);

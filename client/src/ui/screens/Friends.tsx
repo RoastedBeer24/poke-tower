@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useEffect, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { api, type Friend } from '../../net/api';
@@ -31,7 +32,7 @@ export function FriendsScreen() {
   }, [account]);
   const frame = (body: React.ReactNode) => (
     <div className="col" style={{ gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>친구</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>친구</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       {body}
     </div>
   );

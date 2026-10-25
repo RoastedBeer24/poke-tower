@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { getState, go, setState } from '../store';
 import { emptyMeta, persistSlot } from '../save';
@@ -38,7 +39,7 @@ export function Create() {
         </div>
         <div className="row">
           <button className="btn primary" disabled={!valid} onClick={create}>모험 시작</button>
-          <button className="btn" onClick={() => go('slots')}>돌아가기</button>
+          <button className="btn" onClick={() => go('slots')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
     </div>

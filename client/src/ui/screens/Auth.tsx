@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { api, setToken, ApiError } from '../../net/api';
 import { go, setState } from '../store';
@@ -60,7 +61,7 @@ export function Auth() {
         {error && <p style={{ color: 'var(--bad)', fontSize: 13 }}>{error}</p>}
         <button className="btn primary block" disabled={busy}>{busy ? '잠시만요…' : mode === 'login' ? '로그인' : '가입하고 시작'}</button>
         <button type="button" className="btn small" onClick={offline}>오프라인으로 플레이 (이 기기에만 저장)</button>
-        <button type="button" className="btn small dark" onClick={() => go('title')}>돌아가기</button>
+        <button type="button" className="btn small dark" onClick={() => go('title')}><Kbd k="Esc" />돌아가기</button>
       </form>
     </div>
   );

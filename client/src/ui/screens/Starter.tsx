@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { Synergy } from '../components/Synergy';
 import { Hint } from '../components/Hint';
 import { useMemo, useState } from 'react';
@@ -90,7 +91,7 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={onBack}>돌아가기</button></div>
+      <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={onBack}><Kbd k="Esc" />돌아가기</button></div>
       <Hint id="starter" />
       <div className="box col" style={{ gap: 8 }}>
         <div className="spread">
@@ -235,7 +236,7 @@ function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave,
           ) : (
             <button className="btn primary" disabled={!p.moves.length || !canAdd} onClick={() => onSave(p)}>{canAdd ? '파티에 넣기' : '코스트가 부족해요'}</button>
           )}
-          <button className="btn" onClick={onClose}>닫기</button>
+          <button className="btn" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { InviteFriends } from '../components/InviteFriends';
 import { useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -24,7 +25,7 @@ export function Multi() {
   if (account?.offline) {
     return (
       <div className="col" style={{ gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-        <div className="spread"><h1>멀티플레이</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="spread"><h1>멀티플레이</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
         <div className="box"><p>멀티플레이는 로그인해야 이용할 수 있어요. 타이틀에서 회원가입하거나 로그인하세요.</p></div>
       </div>
     );
@@ -49,7 +50,7 @@ export function Multi() {
   if (!m.code) {
     return (
       <div className="col" style={{ gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-        <div className="spread"><h1>멀티플레이</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+        <div className="spread"><h1>멀티플레이</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
         <div className="box col" style={{ gap: 10 }}>
           <h2>방 만들기</h2>
           <div className="row">

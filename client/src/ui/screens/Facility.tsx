@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
 import { useMemo, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
@@ -53,7 +54,7 @@ function Entry({ id }: { id: FacilityId }) {
   };
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name}</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>{def.name}</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <p className="muted">{def.desc}</p>
       <div className="box col" style={{ gap: 10 }}>
         <div className="row">

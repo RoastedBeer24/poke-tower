@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { go, useApp } from '../store';
 import { REGIONS, REGION_IDS } from '../../game/regions';
@@ -20,7 +21,7 @@ export function Setup() {
   const a20 = (meta?.ascensionCleared ?? -1) >= MAX_ASCENSION;
   return (
     <div className="col" style={{ gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center', paddingBlock: 12 }}>
-      <div className="spread"><h1>{setupAug ? '증강 등반 설정' : '시작 전 설정'}</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>{setupAug ? '증강 등반 설정' : '시작 전 설정'}</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="box col" style={{ gap: 14 }}>
         <label className="field">난이도 (승천)
           <select id="opt-asc" value={o.ascension} onChange={e => set({ ascension: +e.target.value })}>
