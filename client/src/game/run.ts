@@ -74,7 +74,7 @@ export interface BattleContent {
 export type NodeContent =
   | { type: 'battle'; battle: BattleContent }
   | { type: 'shop'; stock: string[]; sale?: string[]; rerolls?: number }
-  | { type: 'center' }
+  | { type: 'center'; bonus?: Record<string, import('./center').CenterBonus> } // visit bonus taken, per player
   | { type: 'event'; event: string; intro?: string } // intro: text of the previous story step
   | { type: 'trade' };
 

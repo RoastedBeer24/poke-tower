@@ -33,6 +33,9 @@ import { isLegendary } from '../../game/dex';
 import { Rival } from './Rival';
 import { vsSend, wireVersus } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
+import { CenterBonusPanel } from '../components/CenterBonus';
+import { PrepScreen } from '../components/Prep';
+import { centerLevelUp, centerTeachEgg, type CenterBonus } from '../../game/center';
 import * as A from '../../game/augments/run';
 import { augment, recordAugments } from '../../game/augments/defs';
 import { AugBar, AugPick } from '../components/Augments';
@@ -45,6 +48,7 @@ type View =
   | { k: 'after'; battle: BattleContent; res: AfterBattle; outcome: BattleOutcome; step: 'growth' | 'catch' | 'rewards' }
   | { k: 'growth'; events: GrowthEvent[]; then: View }
   | { k: 'stageclear'; name: string }
+  | { k: 'prep' }
   | { k: 'rival'; stage: number; name: string }
   | { k: 'eventResult'; result: EventResult };
 
@@ -225,9 +229,14 @@ export function RunScreen() {
         <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
         <p>{eul(view.name)} 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
         <p className="muted">다음은 스테이지 {run.stage}.</p>
-        <button className="btn primary" onClick={() => { sfx('confirm'); setView({ k: 'map' }); }}>계속 오르기</button>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn primary" onClick={() => { sfx('confirm'); setView({ k: 'prep' }); }}>다음 스테이지 준비</button>
+          <button className="btn" onClick={() => { sfx('confirm'); setView({ k: 'map' }); }}>바로 오르기</button>
+        </div>
       </div>
     );
+  } else if (view.k === 'prep') {
+    body = <PrepScreen run={run} commit={commit} onGrowth={g => setView({ k: 'growth', events: g, then: { k: 'prep' } })} onDone={() => { sfx('confirm'); setView({ k: 'map' }); }} />;
   } else if (view.k === 'rival') {
     const rv = view;
     body = <Rival run={run} stage={rv.stage} commit={commit} onDone={() => stageClear(rv.name)} />;
@@ -405,17 +414,29 @@ function Rewards({ items, money, bonus, run, commit, onDone }: { items: string[]
 
 // ---------------- non-battle nodes ----------------
 function NodeView({ content, run, commit, onDone, onBattle, onGrowth, onResult }: { content: NodeContent; run: Run; commit: () => void; onDone: () => void; onBattle: (b: BattleContent) => void; onGrowth: (g: GrowthEvent[], then?: View) => void; onResult: (r: EventResult) => void }) {
-  if (content.type === 'center') return <Center run={run} commit={commit} onDone={onDone} />;
+  if (content.type === 'center') return <Center content={content} run={run} commit={commit} onDone={onDone} onGrowth={g => onGrowth(g)} />;
   if (content.type === 'shop') return <Shop content={content} run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'trade') return <Trade run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'event') return <EventView id={content.event} intro={content.intro} run={run} commit={commit} onBattle={onBattle} onResult={onResult} />;
-  void onGrowth;
   return null;
 }
 
-function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone: () => void }) {
+function Center({ content, run, commit, onDone, onGrowth }: { content: Extract<NodeContent, { type: 'center' }>; run: Run; commit: () => void; onDone: () => void; onGrowth: (g: GrowthEvent[]) => void }) {
   const [healed, setHealed] = useState(false);
   const [party, setParty] = useState(false);
+  const [, force] = useState(0);
+  // One bonus per visit, saved on the node so a reload cannot take it twice.
+  const take = (kind: CenterBonus, uid: string, fn: (m: Mon) => GrowthEvent[] | boolean) => {
+    const m = run.party.find(x => x.uid === uid);
+    if (!m || content.bonus?.[A.SOLO]) return;
+    const res = fn(m);
+    if (res === false) return;
+    content.bonus = { ...content.bonus, [A.SOLO]: kind };
+    commit();
+    sfx('confirm');
+    force(x => x + 1);
+    if (Array.isArray(res) && res.length) onGrowth(res);
+  };
   return (
     <div className="box col" style={{ gap: 12 }}>
       <h2>포켓몬센터</h2>
@@ -425,6 +446,7 @@ function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone:
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
+      <CenterBonusPanel mons={run.party} used={content.bonus?.[A.SOLO]} onLevel={uid => take('level', uid, centerLevelUp)} onEgg={(uid, mv, rep) => take('egg', uid, m => centerTeachEgg(m, mv, rep))} />
       {party && <PartyPanel run={run} onChange={commit} allowRelearn />}
     </div>
   );

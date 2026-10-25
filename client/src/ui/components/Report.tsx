@@ -1,8 +1,49 @@
 import { useState } from 'react';
 import { api } from '../../net/api';
 import { getState, toast } from '../store';
-import { recentErrors } from '../errlog';
+import { recentErrors, onCrash } from '../errlog';
+import type { BattleController } from '../../game/battle/controller';
 import { Modal } from './bits';
+
+type Live = { __battle?: BattleController };
+/** The battle on screen, if any: a save point to rebuild it plus the last log lines. */
+function battleContext() {
+  const ctl = (window as unknown as Live).__battle;
+  if (!ctl || ctl.done) return null;
+  try {
+    return { snapshot: ctl.snapshot(), cfg: { kind: ctl.cfg.kind, doubles: ctl.cfg.doubles, gimmicks: ctl.cfg.gimmicks, ai: ctl.cfg.ai, augments: ctl.cfg.augments, p1: ctl.cfg.p1, p2: ctl.cfg.p2 }, log: ctl.s.battle.log.slice(-80) };
+  } catch (e) {
+    return { error: String(e) };
+  }
+}
+
+/** Everything attached to a report: save, settings, recent errors and the live battle. */
+export function reportContext() {
+  const st = getState();
+  const ctx = {
+    version: import.meta.env.VITE_VERSION ?? 'web',
+    when: new Date().toISOString(),
+    screen: st.screen,
+    userAgent: navigator.userAgent,
+    viewport: `${window.innerWidth}x${window.innerHeight}`,
+    settings: st.settings,
+    errors: recentErrors(),
+    battle: battleContext(),
+    slot: st.slot !== null ? st.slots[st.slot] : null as unknown,
+  };
+  // The server keeps about 1.2 MB per report; past that, keep only the run from the save.
+  if (JSON.stringify(ctx).length > 1_100_000) ctx.slot = { run: st.slot !== null ? st.slots[st.slot]?.run : null, trimmed: true };
+  return ctx;
+}
+
+// Automatic report when something crashes during a battle (at most once every 10 minutes).
+let lastAuto = 0;
+onCrash(msg => {
+  const ctl = (window as unknown as Live).__battle;
+  if (!ctl || ctl.done || Date.now() - lastAuto < 600_000) return;
+  lastAuto = Date.now();
+  void api.report(`[자동] 전투 중 오류: ${msg}`.slice(0, 500), reportContext()).catch(() => undefined);
+});
 
 /** "오류 신고": sends a description with the current save, settings and recent errors. */
 export function ReportButton() {
@@ -11,17 +52,7 @@ export function ReportButton() {
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
-    const st = getState();
-    const context = {
-      version: import.meta.env.VITE_VERSION ?? 'web',
-      when: new Date().toISOString(),
-      screen: st.screen,
-      userAgent: navigator.userAgent,
-      viewport: `${window.innerWidth}x${window.innerHeight}`,
-      settings: st.settings,
-      errors: recentErrors(),
-      slot: st.slot !== null ? st.slots[st.slot] : null,
-    };
+    const context = reportContext();
     try {
       await api.report(text, context);
       toast('신고해 주셔서 고마워요!');

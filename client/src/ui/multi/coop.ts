@@ -5,6 +5,7 @@ import { reachable } from '../../game/map';
 import { shortcutTargets } from '../../game/augments/run';
 import * as A from '../../game/augments/run';
 import { markOrigin, runPlace } from '../../game/records';
+import { centerLevelUp, centerTeachEgg, type CenterBonus } from '../../game/center';
 import { makeWild } from '../../game/trainers';
 import { shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
@@ -46,6 +47,7 @@ export type CoopIntent =
   | { k: 'buy'; key: string }
   | { k: 'sell'; key: string }
   | { k: 'heal' }
+  | { k: 'center-bonus'; kind: CenterBonus; mon: string; move?: string; replace?: number }
   | { k: 'trade'; mon: string }
   | { k: 'ready' }
   | { k: 'pick'; key: string | null }
@@ -241,6 +243,21 @@ export class CoopHost {
           st.ready.healed = true;
         }
         break;
+      case 'center-bonus': {
+        // Each player takes one visit bonus for one of their own Pokemon.
+        if (st.view.k !== 'node' || st.view.content.type !== 'center') return;
+        const c = st.view.content;
+        const mon = run.party.find(m => m.uid === it.mon && m.owner === from);
+        if (!mon || c.bonus?.[from]) return;
+        if (it.kind === 'level') {
+          const g = centerLevelUp(mon);
+          c.bonus = { ...c.bonus, [from]: 'level' };
+          if (g.length) this.sendGrowthTo(from, g);
+        } else if (it.move && centerTeachEgg(mon, it.move, it.replace)) {
+          c.bonus = { ...c.bonus, [from]: 'egg' };
+        } else return;
+        break;
+      }
       case 'trade': {
         if (st.view.k !== 'node' || st.view.content.type !== 'trade' || st.ready[from]) return;
         const old = run.party.find(m => m.uid === it.mon && m.owner === from);
@@ -349,6 +366,7 @@ export class CoopHost {
       resume,
     });
     this.ctl.bag.p1 = run.bag;
+    (globalThis as unknown as { __battle?: BattleController }).__battle = this.ctl; // for error reports
     const id = Math.random().toString(36).slice(2);
     this.battleLog = [];
     this.state.view = { k: 'battle', id, battle };

@@ -29,6 +29,7 @@ import { go, toast } from '../store';
 import { sfx, music, battleTrack, biomeTrack, jingle } from '../audio';
 import * as A from '../../game/augments/run';
 import { AugBar, AugPick } from '../components/Augments';
+import { CenterBonusPanel } from '../components/CenterBonus';
 import { recordAugments } from '../../game/augments/defs';
 
 let hostRef: CoopHost | null = null;
@@ -173,7 +174,11 @@ export function CoopScreen() {
       <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, paddingBlock: 30 }}>
         <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
         <p>{v.name}을(를) 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
-        <button className="btn primary" onClick={() => send({ k: 'continue' })}>계속 오르기</button>
+        <p className="muted" style={{ fontSize: 12 }}>다음 스테이지 전에 순서, 박스, 지닌 도구, 기술을 정리할 수 있어요.</p>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn" onClick={openParty}>다음 스테이지 준비 (파티 정리)</button>
+          <button className="btn primary" onClick={() => send({ k: 'continue' })}>계속 오르기</button>
+        </div>
       </div>
     );
   } else if (v.k === 'end') {
@@ -192,6 +197,7 @@ export function CoopScreen() {
           <h2>포켓몬센터</h2>
           <p>포켓몬을 회복시켜 드릴게요. (파티 화면에서 기술을 떠올릴 수 있어요)</p>
           <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); jingle('bw/heal', true); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
+          <CenterBonusPanel mons={ownParty(run, me)} used={c.bonus?.[me]} onLevel={uid => send({ k: 'center-bonus', kind: 'level', mon: uid })} onEgg={(uid, mv, rep) => send({ k: 'center-bonus', kind: 'egg', mon: uid, move: mv, replace: rep })} />
           {readyRow}
         </div>
       );

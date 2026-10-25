@@ -10,6 +10,14 @@ const origError = console.error.bind(console);
 const origWarn = console.warn.bind(console);
 console.error = (...a: unknown[]) => { push('error', a); origError(...a); };
 console.warn = (...a: unknown[]) => { push('warn', a); origWarn(...a); };
-window.addEventListener('error', e => push('uncaught', [e.error ?? e.message]));
-window.addEventListener('unhandledrejection', e => push('promise', [e.reason]));
+const crashSubs = new Set<(msg: string) => void>();
+/** Called for uncaught errors (used to send an automatic report from battles). */
+export const onCrash = (cb: (msg: string) => void) => void crashSubs.add(cb);
+const crash = (kind: string, err: unknown) => {
+  push(kind, [err]);
+  const msg = err instanceof Error ? err.message : String(err);
+  crashSubs.forEach(cb => { try { cb(msg); } catch { /* never throw from the error handler */ } });
+};
+window.addEventListener('error', e => crash('uncaught', e.error ?? e.message));
+window.addEventListener('unhandledrejection', e => crash('promise', e.reason));
 export const recentErrors = () => [...lines];
