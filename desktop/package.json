@@ -1,7 +1,7 @@
 {
   "name": "poke-tower-desktop",
   "productName": "포켓몬 타워",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "포켓몬 타워 PC 앱",
   "main": "main.cjs",
   "private": true,

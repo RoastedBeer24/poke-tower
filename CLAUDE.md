@@ -27,6 +27,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - `cd server && npm run typecheck`.
 - Push to `main` deploys (GitHub Actions → Cloudflare; D1 migrations are applied by the workflow).
   Check with `gh run list -L1` / `gh run watch`.
+- PC app (`desktop/`, Electron): loads the live site (falls back to the bundled build offline), so web deploys
+  reach it at once. Shell changes need a release: bump `desktop/package.json` version, then `gh workflow run
+  desktop.yml` (tag pushes are blocked from Claude sessions); installed apps auto-update from GitHub Releases.
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
 
 ## Rules and decisions

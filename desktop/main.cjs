@@ -1,5 +1,6 @@
-// Desktop shell: serves the built game from disk over a private app:// scheme
-// and updates itself from GitHub Releases.
+// Desktop shell: loads the live game site, so every web deploy reaches the app right away.
+// Without a connection (and nothing cached by the site's service worker) it falls back to the copy
+// built into the app, served over a private app:// scheme. The shell itself updates from GitHub Releases.
 const { app, BrowserWindow, protocol, net, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -10,6 +11,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const ROOT = path.join(__dirname, 'app');
+const GAME_URL = process.env.POKE_TOWER_URL || 'https://poke-tower.rp-chat.workers.dev/';
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -28,7 +30,14 @@ function createWindow() {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.loadURL('app://game/index.html');
+  let offline = false;
+  win.webContents.on('did-fail-load', (_e, code, _desc, url, isMainFrame) => {
+    // Only fall back when the game page itself can't load (no network), not for a missing image.
+    if (!isMainFrame || offline || !url.startsWith(GAME_URL) || code === -3) return;
+    offline = true;
+    win.loadURL('app://game/index.html');
+  });
+  win.loadURL(GAME_URL);
 }
 
 app.whenReady().then(() => {
