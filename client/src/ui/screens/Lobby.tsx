@@ -6,8 +6,12 @@ import { sfx } from '../audio';
 import { setSetupAug } from './Setup';
 import { AugBar } from '../components/Augments';
 import { SOLO } from '../../game/augments/run';
+import { useState } from 'react';
+import { Modal } from '../components/bits';
+import { AvatarPicker } from '../components/AvatarPicker';
 
 export function Lobby() {
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const notices = useApp(s => s.notices);
   const admin = useApp(s => !!s.account?.admin);
@@ -26,6 +30,7 @@ export function Lobby() {
         <span className="chip">BP {meta.bp}</span>
         <span className="chip">도감 {meta.caught.length}</span>
         <span className="chip">정복 {meta.clears}</span>
+        <button className="btn small" onClick={() => setAvatarOpen(true)}>아바타 변경</button>
         <button className="btn small dark" onClick={() => { setState({ slot: null }); go('slots'); }}>기록 변경</button>
       </div>
 
@@ -66,6 +71,11 @@ export function Lobby() {
         </div>
       </div>
 
+      {avatarOpen && (
+        <Modal title="아바타 변경" onClose={() => setAvatarOpen(false)}>
+          <AvatarPicker meta={meta} current={slot.character.avatar} onPick={a => { updateSlot(s => { s.character.avatar = a; }); setAvatarOpen(false); }} />
+        </Modal>
+      )}
       {notices?.map(n => (
         <div key={n.id} className="box col notice" style={{ gap: 2 }}>
           <b>📢 {n.title}</b>

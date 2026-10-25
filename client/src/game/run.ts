@@ -10,6 +10,7 @@ import { createMon, setShinyBase, addRibbon } from './mon';
 import { pickEvent } from './events';
 import { ascensionDef, ascensionBp, MAX_ASCENSION } from './meta';
 import * as A from './augments/run';
+import { markOrigin, runPlace, addKo, addClear } from './records';
 import { applyTeamAugments } from './augments/team';
 
 export const PARTY_MAX = 6;
@@ -55,6 +56,7 @@ export function newRun(options: RunOptions, starters: Mon | Mon[], mode: Run['mo
     stats: { battles: 0, caught: 0, trainers: 0, startedAt: Date.now() },
   };
   run.rng = rng.state;
+  for (const m of run.party) markOrigin(m, '스타팅');
   return run;
 }
 
@@ -168,7 +170,11 @@ export interface AfterBattle {
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
 export function afterBattle(run: Run, content: BattleContent, outcome: BattleOutcome, partyMons: Mon[] = run.party): AfterBattle {
   run.stats.battles++;
-  for (const uid of outcome.kos ?? []) (run.stats.kos ??= {})[uid] = (run.stats.kos[uid] ?? 0) + 1;
+  for (const uid of outcome.kos ?? []) {
+    (run.stats.kos ??= {})[uid] = (run.stats.kos[uid] ?? 0) + 1;
+    const m = partyMons.find(x => x.uid === uid);
+    if (m) addKo(m);
+  }
   // Friendship: fighting together builds it, fainting hurts it a little.
   for (const m of partyMons) {
     if (outcome.participants.includes(m.uid)) m.friendship = Math.min(255, (m.friendship ?? 70) + (content.kind === 'boss' ? 5 : 2));
@@ -218,6 +224,7 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
 
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
   run.stats.caught++;
+  markOrigin(mon, runPlace(run));
   if (run.party.length < PARTY_MAX) {
     run.party.push(mon);
     return 'party';
@@ -236,6 +243,7 @@ export function nextStage(run: Run): boolean {
   for (const m of [...run.party, ...run.box]) addRibbon(m, memento);
   if (run.stage >= 10) {
     run.status = 'won';
+    for (const m of [...run.party, ...run.box]) addClear(m);
     return false;
   }
   run.stage++;
@@ -271,6 +279,7 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
   const old = run.party[idx];
   const bonus = A.tradeBonus(run);
   const got = withRng(run, rng => createMon(rng.pick(ALL_SPECIES), { level: Math.min(100, old.level + bonus), rng, shinyChance: bonus ? 1 / 32 : 1 / 64 }));
+  markOrigin(got, `미라클교환 (${runPlace(run)})`);
   run.party[idx] = got;
   return got;
 }

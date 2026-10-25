@@ -4,6 +4,7 @@ import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, with
 import { reachable } from '../../game/map';
 import { shortcutTargets } from '../../game/augments/run';
 import * as A from '../../game/augments/run';
+import { markOrigin, runPlace } from '../../game/records';
 import { makeWild } from '../../game/trainers';
 import { shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
@@ -99,6 +100,7 @@ export class CoopHost {
       const host = players[0];
       const run = newRun(options, starters[host].map(m => ({ ...m, owner: host })), 'coop', seed);
       for (const p of players.slice(1)) run.party.push(...starters[p].map(m => ({ ...m, owner: p })));
+      for (const m of run.party) markOrigin(m, '스타팅');
       run.bag.pokeball = 10;
       this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
       if (options.augments) {
@@ -290,6 +292,7 @@ export class CoopHost {
   private place(mon: Mon) {
     const run = this.state.run;
     const owner = mon.owner!;
+    markOrigin(mon, `협동 · ${runPlace(run)}`);
     if (ownParty(run, owner).length < COOP_PARTY_MAX) run.party.push(mon);
     else if (ownBox(run, owner).length < COOP_BOX_MAX) run.box.push(mon);
     else this.state.notice = `${eun(koSpecies(mon.species))} 자리가 없어 놓아주었다.`;
