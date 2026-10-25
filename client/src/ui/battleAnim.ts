@@ -1,7 +1,7 @@
 // Plays PokeRogue's move animations (converted from the original RPG Maker / Showdown anims)
 // on a canvas laid over the arena. Coordinates in the data put the user at (0,0) and the
 // target at (128,-64) on PokeRogue's 320x180 screen; we map that line onto the real sprites.
-import { getState } from './store';
+import { getState, battleSpeed } from './store';
 
 const BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta';
 const FRAME_MS = 50; // 3 game frames at 60 fps, like PokeRogue
@@ -73,6 +73,11 @@ function overlay(arena: HTMLElement) {
   return { c, g };
 }
 
+/** Fetch a move's animation data and graphic so the first use plays without a pause. */
+export function preloadMoveAnim(moveName: string) {
+  void loadAnim(animFile(moveName)).then(d => { if (d?.graphic) void loadImg(`${BASE}/images/battle_anims/${encodeURIComponent(d.graphic)}.png`); });
+}
+
 /**
  * Play a move's animation. Resolves false when there is no animation for it
  * (the caller then falls back to a simple flash).
@@ -121,7 +126,7 @@ export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target
         g.drawImage(sheet, (n % cols) * CELL, Math.floor(n / cols) * CELL, CELL, CELL, -w / 2, -h / 2, w, h);
         g.restore();
       }
-      await new Promise(r => setTimeout(r, FRAME_MS));
+      await new Promise(r => setTimeout(r, FRAME_MS / battleSpeed()));
     }
   } finally {
     c.remove();
@@ -175,7 +180,7 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
     new Promise<void>(res => {
       const t0 = performance.now();
       const tick = (now: number) => {
-        const k = Math.min(1, (now - t0) / ms);
+        const k = Math.min(1, ((now - t0) * battleSpeed()) / ms);
         step(k);
         if (k < 1) requestAnimationFrame(tick);
         else res();
@@ -197,17 +202,17 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
     await tween(400, k => draw(closed, t.x, t.y + (groundY - t.y) * Math.min(1, k * 1.2) - Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k) * 18 * px));
     se('pb_bounce_1');
     for (let s = 0; s < shakes; s++) {
-      await new Promise(r => setTimeout(r, 350));
+      await new Promise(r => setTimeout(r, 350 / battleSpeed()));
       se('pb_move');
       await tween(400, k => draw(closed, t.x, groundY, Math.sin(k * Math.PI * 2) * 0.45));
     }
-    await new Promise(r => setTimeout(r, 400));
+    await new Promise(r => setTimeout(r, 400 / battleSpeed()));
     if (caught) {
       se('pb_lock');
       draw(closed, t.x, groundY);
       g.fillStyle = 'rgba(255,255,255,.9)';
       for (const [ox, oy] of [[-8, -8], [8, -10], [0, -14]]) g.fillRect(t.x + ox * px, groundY + oy * px, 2 * px, 2 * px);
-      await new Promise(r => setTimeout(r, 500));
+      await new Promise(r => setTimeout(r, 500 / battleSpeed()));
     } else {
       se('pb_rel');
       target.style.opacity = '';

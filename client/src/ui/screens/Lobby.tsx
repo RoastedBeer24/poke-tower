@@ -52,6 +52,7 @@ export function Lobby() {
         <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="알기술 해금" desc="BP로 알기술을 영구 해금한다." onClick={() => go('eggshop')} />
+        <LobbyCard title="등반 기록" desc={`${meta.history?.length ?? 0}회 기록 · 최고 스테이지 ${meta.bestStage}`} onClick={() => go('history')} />
         <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />
         <LobbyCard title="설정" desc="소리, 화면, 텍스트 속도" onClick={() => go('settings')} />
       </div>

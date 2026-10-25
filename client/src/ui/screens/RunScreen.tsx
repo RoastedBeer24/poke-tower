@@ -1,3 +1,4 @@
+import { Hint } from '../components/Hint';
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -220,6 +221,10 @@ export function RunScreen() {
   return (
     <div className="col" style={{ gap: 10 }}>
       {header}
+      {view.k === 'map' && <Hint id="map" />}
+      {view.k === 'map' && run.stats.battles > 0 && <Hint id="heal" />}
+      {view.k === 'battle' && <Hint id="battle" />}
+      {view.k === 'node' && view.content.type === 'event' && <Hint id="event" />}
       {body}
       {modal === 'party' && <Modal title="포켓몬" onClose={() => setModal(null)}><PartyPanel run={run} onChange={commit} allowRelearn={view.k === 'node' && view.content.type === 'center'} /></Modal>}
       {modal === 'bag' && <Modal title="가방" onClose={() => setModal(null)}><BagPanel run={run} onChange={commit} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
@@ -254,6 +259,7 @@ export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): Bat
     caught: o.caught ? enemy[o.caught.index] : undefined,
     defeated: o.defeated.filter(d => d.side === 'p2').map(d => ({ species: enemy[d.index].species, level: enemy[d.index].level })),
     participants: o.participants.filter(p => p.side === 'p1').map(p => party[p.index]?.uid).filter(Boolean),
+    kos: (o.kos ?? []).filter(k => k.side === 'p1').map(k => party[k.index]?.uid).filter(Boolean),
   };
 }
 
@@ -340,6 +346,7 @@ function Rewards({ items, money, run, commit, onDone }: { items: string[]; money
       {money > 0 && <p>상금으로 {won(money)}을 받았다!</p>}
       {items.length > 0 && (
         <>
+          <Hint id="rewards" />
           <h3>보상을 하나 고르세요</h3>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
             {items.map(k => (

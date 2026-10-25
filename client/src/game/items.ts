@@ -40,7 +40,7 @@ const BASE: ItemDef[] = [
   I('abilitypatch', 'ability', 0),
 ];
 
-const STONES = ['firestone', 'waterstone', 'thunderstone', 'leafstone', 'moonstone', 'sunstone', 'shinystone', 'duskstone', 'dawnstone', 'icestone', 'ovalstone'];
+export const STONES = ['firestone', 'waterstone', 'thunderstone', 'leafstone', 'moonstone', 'sunstone', 'shinystone', 'duskstone', 'dawnstone', 'icestone', 'ovalstone'];
 const TRADE_ITEMS = ['metalcoat', 'kingsrock', 'dragonscale', 'upgrade', 'dubiousdisc', 'protector', 'electirizer', 'magmarizer', 'reapercloth', 'prismscale', 'whippeddream', 'sachet', 'deepseatooth', 'deepseascale', 'razorclaw', 'razorfang', 'galaricacuff', 'galaricawreath', 'auspiciousarmor', 'maliciousarmor', 'sweetapple', 'tartapple', 'syrupyapple', 'crackedpot', 'chippedpot', 'metalalloy'];
 export const HELD = [
   'leftovers', 'lifeorb', 'choiceband', 'choicespecs', 'choicescarf', 'focussash', 'assaultvest', 'rockyhelmet', 'expertbelt',

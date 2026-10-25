@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
 import { evolve, learnMove, type GrowthEvent } from '../../game/mon';
-import { koSpecies, koMove, Dex } from '../../game/dex';
+import { koSpecies, koMove, Dex, moveTip } from '../../game/dex';
 import { eun, eul, ro } from '../../game/battle/josa';
 import { Sprite } from './Sprite';
 import { TypeBadge } from './bits';
@@ -57,10 +57,10 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
     return (
       <div className="box col" style={{ gap: 10 }}>
         <p>{eun(nm)} {eul(koMove(ev.move))} 배우고 싶어 한다. 기술을 하나 잊게 할까?</p>
-        <div className="row"><b>새 기술</b><TypeBadge type={nmv.category === 'Status' ? 'Status' : nmv.type} /><span>{koMove(ev.move)} {nmv.basePower ? `위력 ${nmv.basePower}` : ''}</span></div>
+        <div className="row"><b>새 기술</b><TypeBadge type={nmv.category === 'Status' ? 'Status' : nmv.type} /><span className="tip-u" data-tip={moveTip(ev.move)}>{koMove(ev.move)} {nmv.basePower ? `위력 ${nmv.basePower}` : ''}</span></div>
         <div className="cmds" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
           {mon.moves.map((m, i) => (
-            <button key={m.id} className="btn small" onClick={() => { learnMove(mon, ev.move, i); sfx('level'); next(); }}>
+            <button key={m.id} className="btn small" data-tip={moveTip(m.id)} onClick={() => { learnMove(mon, ev.move, i); sfx('level'); next(); }}>
               {koMove(m.id)} 잊기
             </button>
           ))}

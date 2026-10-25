@@ -38,6 +38,24 @@ export function CoopScreen() {
   const [growth, setGrowth] = useState<GrowthEvent[] | null>(null);
   const [edit, setEdit] = useState<{ party: Mon[]; box: Mon[] } | null>(null);
   const seenVersion = useRef(0);
+  const members = useMulti(s => s.members);
+  const connected = useMulti(s => s.connected);
+  // Bumped after a reconnect so the battle screen re-syncs from the host.
+  const [epoch, setEpoch] = useState(0);
+  useEffect(() => {
+    let wasDown = false;
+    const off = room?.onStatus(c => {
+      if (!c) wasDown = true;
+      else if (wasDown) {
+        wasDown = false;
+        if (!hostRef) room.send({ t: 'coop-hello' });
+        setEpoch(e => e + 1);
+      }
+    });
+    return () => {
+      off?.();
+    };
+  }, [room]);
 
   // Wire growth prompts (host gets them locally, guest by message).
   useEffect(() => {
@@ -114,7 +132,7 @@ export function CoopScreen() {
       </div>
     );
   } else if (v.k === 'battle') {
-    body = <CoopBattle key={v.id} st={st} me={me} biome={biome} />;
+    body = <CoopBattle key={v.id + ':' + epoch} st={st} me={me} biome={biome} />;
   } else if (v.k === 'rewards') {
     const picked = st.picks[me] !== undefined;
     body = (
@@ -221,7 +239,8 @@ export function CoopScreen() {
           <span className="chip">스테이지 {run.stage}/10</span>
           <span className="chip">{node ? `${node.row + 1}층` : '입구'} · {BIOMES[biome]?.name}</span>
           <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
-          {!room.connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중</span>}
+          {!connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중...</span>}
+          {connected && partner && !members.includes(partner) && <span className="chip" style={{ color: 'var(--bad)' }}>{partner} 연결 끊김, 돌아오기를 기다리는 중</span>}
         </div>
         {st.players.map(p => <PartyStrip key={p} mons={ownParty(run, p)} label={p} />)}
         <div className="actions">
@@ -298,8 +317,18 @@ function CoopBattle({ st, me, biome }: { st: CoopState; me: string; biome: strin
       canUse: m => m.owner === me || partnerOut(),
       subscribe: cb => {
         if (hostRef) return hostRef.subscribeBattle(evs => { track(evs); cb(evs); });
+        let got = false;
         const off = room.on(m => {
-          if (m.data.t === 'battle-ev' && m.data.id === v.id) {
+          // Catch up on a battle that started (or went on) while we were away.
+          if (m.data.t === 'battle-replay' && m.data.id === v.id && !got) {
+            got = true;
+            const evs = m.data.evs as FeedEvent[];
+            track(evs);
+            cb(evs);
+            return;
+          }
+          // Live events before the replay are already part of it.
+          if (m.data.t === 'battle-ev' && m.data.id === v.id && got) {
             const evs = m.data.evs as FeedEvent[];
             track(evs);
             cb(evs);

@@ -2,7 +2,7 @@ import { joinRoom, leaveRoom, getRoom } from '../../net/room';
 import { api } from '../../net/api';
 import { getMulti, setMulti, newRoomState, type Profile, type RoomState } from './store';
 import type { Mon } from '../../game/types';
-import { CoopHost } from './coop';
+import { CoopHost, loadCoop, saveCoop } from './coop';
 import { VersusHost } from './versus';
 import { setCoopHost } from '../screens/CoopScreen';
 import { setVersusHost, wireVersus, unwireVersus } from './versusClient';
@@ -23,10 +23,20 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
     setMulti({ connected: c });
     if (c) room.send({ t: 'hello', profile });
   });
+  rememberRoom(room.code, mode);
   room.onMembers((members, host) => {
     setMulti({ members, host });
     if (host === me && !getMulti().room) {
-      const st = newRoomState(mode ?? 'coop');
+      // Coming back to a room we host (page reload): pick the saved game back up.
+      const saved = loadRoom(room.code);
+      const coop = saved?.phase === 'playing' && saved.mode === 'coop' ? loadCoop(room.code) : null;
+      if (saved && coop) {
+        setCoopHost(new CoopHost(room, coop.state.players, saved.options, saved.seed, {}, coop));
+        publishRoom(saved);
+        go('coop');
+        return;
+      }
+      const st = newRoomState(mode ?? saved?.mode ?? 'coop');
       st.roster[me] = profile;
       publishRoom(st);
     } else if (host === me) publishRoom(getMulti().room!);
@@ -59,8 +69,37 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
   });
 }
 
+const roomKey = (code: string) => `pt:room:${code}`;
+function loadRoom(code: string): RoomState | null {
+  try {
+    return JSON.parse(localStorage.getItem(roomKey(code)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+/** The last room joined, so the multiplayer screen can offer to rejoin it. */
+export function lastRoom(): { code: string; mode?: 'coop' | 'versus' } | null {
+  try {
+    return JSON.parse(localStorage.getItem('pt:lastRoom') ?? 'null');
+  } catch {
+    return null;
+  }
+}
+function rememberRoom(code: string, mode?: 'coop' | 'versus') {
+  try {
+    localStorage.setItem('pt:lastRoom', JSON.stringify({ code, mode: mode ?? lastRoom()?.mode }));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function publishRoom(st: RoomState) {
   setMulti({ room: { ...st } });
+  try {
+    localStorage.setItem(roomKey(getRoom()!.code), JSON.stringify(st));
+  } catch {
+    /* ignore */
+  }
   getRoom()?.send({ t: 'room', state: st });
 }
 
@@ -112,6 +151,16 @@ function maybeStartCoop() {
 }
 
 export function leave() {
+  const code = getRoom()?.code;
+  if (code) {
+    saveCoop(code, null);
+    try {
+      localStorage.removeItem(roomKey(code));
+      localStorage.removeItem('pt:lastRoom');
+    } catch {
+      /* ignore */
+    }
+  }
   setCoopHost(null);
   setVersusHost(null);
   unwireVersus();

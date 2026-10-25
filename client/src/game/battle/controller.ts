@@ -57,6 +57,7 @@ export interface ControllerOutcome {
   caught?: { index: number; side: SideId };
   defeated: { side: SideId; index: number }[];
   participants: { side: SideId; index: number }[];
+  kos?: { side: SideId; index: number }[]; // who landed each knockout (last mover on the other side)
 }
 
 type Listener = (side: SideId, ev: FeedEvent[]) => void;
@@ -69,6 +70,8 @@ export class BattleController {
   private listeners = new Set<Listener>();
   private pending: Record<SideId, Map<number, Action>> = { p1: new Map(), p2: new Map() };
   private participants = new Set<string>();
+  private lastMover: Partial<Record<SideId, number>> = {};
+  private kos: { side: SideId; index: number }[] = [];
   private caught?: { index: number; side: SideId };
   private fled = false;
   done = false;
@@ -131,6 +134,13 @@ export class BattleController {
     for (const l of lines) {
       const m = /^\|(?:switch|drag)\|(p[12])[a-c]: m(\d+)/.exec(l);
       if (m) this.participants.add(m[1] + ':' + m[2]);
+      const mv = /^\|move\|(p[12])[a-c]: m(\d+)/.exec(l);
+      if (mv) this.lastMover[mv[1] as SideId] = +mv[2];
+      const f = /^\|faint\|(p[12])/.exec(l);
+      if (f) {
+        const by = f[1] === 'p1' ? 'p2' : 'p1';
+        if (this.lastMover[by] !== undefined) this.kos.push({ side: by, index: this.lastMover[by]! });
+      }
     }
     this.emitBoth(side => {
       const evs: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
@@ -308,6 +318,7 @@ export class BattleController {
       caught: this.caught,
       defeated,
       participants: [...this.participants].map(k => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3) })),
+      kos: this.kos,
     };
     this.emitBoth(side => {
       const evs: FeedEvent[] = [];

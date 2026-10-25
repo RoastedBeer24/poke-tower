@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go } from '../store';
 import { updateSlot } from '../save';
-import { runEndRewards } from '../../game/run';
+import { runEndRewards, recordRun } from '../../game/run';
 import { checkAchievements, TITLES } from '../../game/meta';
 import { REGIONS } from '../../game/regions';
 import { Sprite } from '../components/Sprite';
@@ -19,13 +19,16 @@ export function End() {
     updateSlot(s => {
       if (!s.run || s.run.rewarded) return;
       if (s.run.status === 'active') s.run.status = 'lost';
-      setBp(runEndRewards(s.run, s.meta));
+      const got = runEndRewards(s.run, s.meta);
+      setBp(got);
+      recordRun(s.run, s.meta, got);
       setAch(checkAchievements(s.meta, s.run));
       s.run.rewarded = true;
     });
   }, [run]);
   if (!slot || !run) return null;
   const wonRun = run.status === 'won';
+  const mvp = Object.entries(run.stats.kos ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   const minutes = Math.round((Date.now() - run.stats.startedAt) / 60000);
   return (
     <div className="col" style={{ alignItems: 'center', paddingBlock: 30, gap: 16 }}>
@@ -36,10 +39,12 @@ export function End() {
           {run.party.map(m => (
             <div key={m.uid} className="col" style={{ alignItems: 'center', gap: 0 }}>
               <Sprite species={m.species} size={64} shiny={m.shiny} />
-              <span style={{ fontSize: 11 }}>{koSpecies(m.species)} Lv.{m.level}</span>
+              <span style={{ fontSize: 11 }}>{m.uid === mvp ? '👑 ' : ''}{koSpecies(m.species)} Lv.{m.level}</span>
+              <span className="muted" style={{ fontSize: 10 }}>쓰러뜨림 {run.stats.kos?.[m.uid] ?? 0}</span>
             </div>
           ))}
         </div>
+        {!wonRun && run.stats.lostTo && <p className="muted" style={{ fontSize: 12 }}>패배: {run.stats.lostTo}</p>}
         <div className="col" style={{ gap: 2, fontSize: 13 }}>
           <span>배틀 {run.stats.battles}회 · 트레이너 {run.stats.trainers}명 · 포획 {run.stats.caught}마리 · 약 {minutes}분</span>
           {bp > 0 && <b>BP {bp} 획득!</b>}

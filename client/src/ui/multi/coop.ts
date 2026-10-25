@@ -50,6 +50,28 @@ export type CoopIntent =
   | { k: 'set-own'; party: Mon[]; box: Mon[] }
   | { k: 'use'; key: string; mon: string; extra?: string };
 
+export interface CoopSnapshot {
+  state: CoopState;
+  pendingBattle: BattleContent | null;
+  pendingStageClear: boolean;
+}
+const saveKey = (code: string) => `pt:coop:${code}`;
+export function saveCoop(code: string, snap: CoopSnapshot | null) {
+  try {
+    if (snap && snap.state.view.k !== 'end') localStorage.setItem(saveKey(code), JSON.stringify(snap));
+    else localStorage.removeItem(saveKey(code));
+  } catch {
+    /* storage full or unavailable */
+  }
+}
+export function loadCoop(code: string): CoopSnapshot | null {
+  try {
+    return JSON.parse(localStorage.getItem(saveKey(code)) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 export const ownParty = (run: Run, me: string) => run.party.filter(m => m.owner === me);
 export const ownBox = (run: Run, me: string) => run.box.filter(m => m.owner === me);
 
@@ -61,20 +83,40 @@ export class CoopHost {
   private thrower: string | null = null;
   onGrowth: ((events: GrowthEvent[]) => void) | null = null; // host's own growth prompts
 
-  constructor(room: RoomClient, players: string[], options: RunOptions, seed: number, starters: Record<string, Mon[]>) {
+  constructor(room: RoomClient, players: string[], options: RunOptions, seed: number, starters: Record<string, Mon[]>, saved?: CoopSnapshot) {
     this.room = room;
-    const host = players[0];
-    const run = newRun(options, starters[host].map(m => ({ ...m, owner: host })), 'coop', seed);
-    for (const p of players.slice(1)) run.party.push(...starters[p].map(m => ({ ...m, owner: p })));
-    run.bag.pokeball = 10;
-    this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
+    if (saved) {
+      this.state = saved.state;
+      this.pendingBattle = saved.pendingBattle;
+      this.pendingStageClear = saved.pendingStageClear;
+    } else {
+      const host = players[0];
+      const run = newRun(options, starters[host].map(m => ({ ...m, owner: host })), 'coop', seed);
+      for (const p of players.slice(1)) run.party.push(...starters[p].map(m => ({ ...m, owner: p })));
+      run.bag.pokeball = 10;
+      this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
+    }
     room.on(m => {
       if (m.data.t === 'coop-intent') this.apply(m.from, m.data.intent as CoopIntent);
       if (m.data.t === 'battle-choose') this.battleChoose(m.from, m.data.slot as number, m.data.action as Action);
       if (m.data.t === 'coop-hello') this.publish();
-      if (m.data.t === 'battle-ready' && m.data.id === this.battleId) this.guestReady?.();
+      if (m.data.t === 'battle-ready' && m.data.id === this.battleId) {
+        // A guest that (re)joins mid-battle gets everything that happened so far.
+        this.room.send({ t: 'battle-replay', id: this.battleId, evs: this.battleLog }, m.from);
+        this.guestReady?.();
+      }
     });
+    // A battle interrupted by the host reloading starts over from its beginning.
+    if (saved && this.state.view.k === 'battle') {
+      this.state.notice = '연결이 끊겨 전투를 처음부터 다시 시작한다.';
+      this.startBattle(this.state.view.battle);
+    }
     this.publish();
+  }
+
+  /** Everything needed to resume this game after the host reloads. */
+  snapshot(): CoopSnapshot {
+    return { state: this.state, pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear };
   }
 
   get host() {
@@ -88,6 +130,7 @@ export class CoopHost {
     this.state.version++;
     this.room.send({ t: 'coop-state', state: this.state });
     setMulti({ coop: structuredClone(this.state) });
+    saveCoop(this.room.code, this.snapshot());
   }
 
   private both(flags: Record<string, unknown>) {
@@ -254,12 +297,14 @@ export class CoopHost {
     });
     this.ctl.bag.p1 = run.bag;
     const id = Math.random().toString(36).slice(2);
+    this.battleLog = [];
     this.state.view = { k: 'battle', id, battle };
     this.thrower = null;
     const ctl = this.ctl;
     ctl.on((side, evs) => {
       if (side !== 'p1' || ctl !== this.ctl) return;
       const out = evs.map(e => (e.t === 'request' && e.req ? { ...e, req: { ...e.req, owners: this.owners(e.req.slots) } } : e));
+      this.battleLog.push(...out);
       this.room.send({ t: 'battle-ev', id, evs: out });
       this.battleSubs.forEach(s => s(out));
       for (const e of out) if (e.t === 'end') this.endBattle(battle, e.outcome);
@@ -295,6 +340,7 @@ export class CoopHost {
   }
 
   private battleId = '';
+  private battleLog: FeedEvent[] = [];
   private guestReady: (() => void) | null = null;
 
   subscribeBattle(cb: (evs: FeedEvent[]) => void) {
@@ -321,6 +367,7 @@ export class CoopHost {
       caught: o.caught ? enemy[o.caught.index] : undefined,
       defeated: o.defeated.filter(d => d.side === 'p2').map(d => ({ species: enemy[d.index].species, level: enemy[d.index].level })),
       participants: o.participants.filter(p => p.side === 'p1').map(p => run.party[p.index]?.uid).filter(Boolean),
+      kos: (o.kos ?? []).filter(k => k.side === 'p1').map(k => run.party[k.index]?.uid).filter(Boolean),
     };
     this.ctl = null;
     const res = afterBattle(run, battle, outcome);

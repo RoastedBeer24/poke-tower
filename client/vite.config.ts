@@ -42,6 +42,12 @@ export default defineConfig({
               options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
+              // Move animation data
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\/beta\/battle-anims\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'battle-anims', expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
               urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,
               handler: 'CacheFirst',
               options: { cacheName: 'trainer-sprites', expiration: { maxEntries: 500, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },

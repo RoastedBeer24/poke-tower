@@ -102,16 +102,22 @@ for (const [b, tiers] of Object.entries(pr.biomes)) {
 if (misses.size) console.warn('unmapped:', [...misses].join(' '));
 
 fs.mkdirSync(OUT, { recursive: true });
-{
-  const ids = Object.fromEntries((await csv('items')).map(r => [r.id, sid(r.identifier)]));
+async function flavor(table, ftable, idKey, out) {
+  const ids = Object.fromEntries((await csv(table)).map(r => [r.id, sid(r.identifier)]));
   const best = {};
-  for (const r of await csv('item_flavor_text')) {
-    const k = ids[r.item_id];
-    if (+r.language_id !== KO || !k || +r.version_group_id < (best[k] ?? 0)) continue;
+  for (const r of await csv(ftable)) {
+    const k = ids[r[idKey]];
+    const lang = +(r.language_id ?? r.local_language_id);
+    if (lang !== KO || !k || +r.version_group_id < (best[k] ?? 0)) continue;
     best[k] = +r.version_group_id;
-    ko.itemDesc[k] = r.flavor_text.replace(/\s*\n\s*/g, ' ').trim();
+    out[k] = r.flavor_text.replace(/\s*\n\s*/g, ' ').trim();
   }
 }
+ko.moveDesc = {};
+ko.abilityDesc = {};
+await flavor('items', 'item_flavor_text', 'item_id', ko.itemDesc);
+await flavor('moves', 'move_flavor_text', 'move_id', ko.moveDesc);
+await flavor('abilities', 'ability_flavor_text', 'ability_id', ko.abilityDesc);
 fs.writeFileSync(path.join(OUT, 'ko.json'), JSON.stringify(ko));
 fs.writeFileSync(path.join(OUT, 'species.json'), JSON.stringify({ species, exp, regionDex, costs, sprites }));
 fs.writeFileSync(path.join(OUT, 'biomes.json'), JSON.stringify(biomes));

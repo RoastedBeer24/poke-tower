@@ -15,6 +15,8 @@ interface Atlas {
 }
 
 const cache = new Map<string, Promise<Atlas>>();
+/** Start downloading an atlas ahead of time (e.g. the Pokemon in the next battle). */
+export const preloadAtlas = (base: string) => void load(base).catch(() => undefined);
 function load(base: string): Promise<Atlas> {
   let p = cache.get(base);
   if (!p) {

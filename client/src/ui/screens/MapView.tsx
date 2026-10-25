@@ -62,8 +62,8 @@ export function MapView({ run, onPick, disabled, bossSprite }: { run: Run; onPic
           return (
             <button
               key={n.id}
-              title={`${n.row + 1}층 · ${NODE_LABEL[n.type]} · ${BIOMES[n.biome]?.name ?? ''}`}
               aria-label={`${n.row + 1}층 ${NODE_LABEL[n.type]}`}
+              data-tip={`${n.row + 1}층 · ${NODE_LABEL[n.type]} · ${BIOMES[n.biome]?.name ?? ''}`}
               disabled={!can}
               onClick={() => { sfx('confirm'); onPick(n.id); }}
               className={can ? 'map-node can' : 'map-node'}

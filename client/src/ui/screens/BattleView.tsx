@@ -2,15 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
-import { koSpecies, koMove, Dex, species, koType } from '../../game/dex';
+import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip } from '../../game/dex';
 import { itemDef, itemName, itemDesc } from '../../game/items';
-import { arena } from '../assets';
+import { arena, monAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar } from '../components/bits';
-import { getState } from '../store';
-import { playMoveAnim, playBallAnim } from '../battleAnim';
-import { sfx, playCry } from '../audio';
+import { getState, setState, battleSpeed } from '../store';
+import { playMoveAnim, playBallAnim, preloadMoveAnim } from '../battleAnim';
+import { preloadAtlas } from '../components/Atlas';
+import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
@@ -76,6 +77,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
   const [flash, setFlash] = useState<string | null>(null);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
+  // Foe abilities the player has seen (revealed in the log, or the species only has one).
+  const [speedLabel, setSpeedLabel] = useState(battleSpeed());
+  const [known, setKnown] = useState<Record<number, string>>({});
   const queue = useRef<FeedEvent[]>([]);
   const running = useRef(false);
   const skipRef = useRef<(() => void) | null>(null);
@@ -91,9 +95,21 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     return () => ro.disconnect();
   }, []);
 
+  // Download everything this battle can show before it is needed.
+  useEffect(() => {
+    for (const [team, back] of [[feed.team, true], [feed.foeTeam, false]] as const) {
+      for (const m of team) {
+        preloadAtlas(monAtlas(m.species, { back, shiny: m.shiny })[0]);
+        preloadCry(m.species);
+        for (const mv of m.moves) preloadMoveAnim(Dex.moves.get(mv.id).name);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const wait = (ms: number) =>
     new Promise<void>(res => {
-      const t = setTimeout(done, ms);
+      const t = setTimeout(done, ms / battleSpeed());
       function done() {
         clearTimeout(t);
         skipRef.current = null;
@@ -223,6 +239,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         case 'boost':
           sfx(ev.amount > 0 ? 'statup' : 'statdown');
           break;
+        case 'ability':
+          if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
+          break;
         case 'turn':
           break;
       }
@@ -281,6 +300,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
 
   const act = slot !== undefined ? req?.active?.[slot] : undefined;
   const doubles = (req?.active?.length ?? 1) > 1 || view.foe.length > 1;
+  const myActive = slot !== undefined && view.me[slot] ? feed.team[view.me[slot]!.index] : undefined;
   const foesAlive = view.foe.map((v, i) => [v, i] as const).filter(([v]) => v && v.hp > 0);
   function pickMove(i: number) {
     const id = act!.moves[i].id;
@@ -301,7 +321,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} />)}
       </div>
       <div ref={arenaRef} className={'arena' + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
@@ -323,10 +343,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         ))}
         {throwing && <div className="pokeball-throw" />}
         {flash && <div className={`flash on t-${flash}`} />}
+        <button className="speed-btn" aria-label="전투 배속" onClick={() => { const n = ({ 1: 2, 2: 4, 4: 1 } as const)[battleSpeed()]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}>▶×{speedLabel}</button>
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} />)}
         {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
       </div>
       <div className="info-strip me">
@@ -355,9 +376,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   const maxName = gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i]?.move : undefined;
                   const mv = Dex.moves.get(zName ?? maxName ?? m.id);
                   const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
-                  const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv.type, foesAlive.map(([v]) => v!)) : null;
+                  const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '') : null;
                   return (
-                    <button key={m.id + i} className="btn movebtn" disabled={disabled} onClick={() => pickMove(i)}>
+                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id)} disabled={disabled} onClick={() => pickMove(i)}>
                       <span>{koMove(mv.id)}</span>
                       <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                     </button>
@@ -443,25 +464,51 @@ function EndFallback({ onRetry, error }: { onRetry: () => void; error: boolean }
   );
 }
 
-/** Damage multiplier of a move type against the foes on the field (tera type counts). */
-function effectiveness(type: string, foes: SlotView[]): { label: string; cls: string } | null {
+// Abilities that change how a type lands (the ones that matter for choosing a move).
+const ABILITY_MULT: Record<string, Record<string, number>> = {
+  levitate: { Ground: 0 }, eartheater: { Ground: 0 }, flashfire: { Fire: 0 }, wellbakedbody: { Fire: 0 },
+  waterabsorb: { Water: 0 }, stormdrain: { Water: 0 }, dryskin: { Water: 0, Fire: 1.25 }, voltabsorb: { Electric: 0 },
+  lightningrod: { Electric: 0 }, motordrive: { Electric: 0 }, sapsipper: { Grass: 0 }, thickfat: { Fire: 0.5, Ice: 0.5 },
+  heatproof: { Fire: 0.5 }, waterbubble: { Fire: 0.5 }, purifyingsalt: { Ghost: 0.5 }, fluffy: { Fire: 2 },
+};
+
+/** The ability a foe is known to have: revealed in battle, or the only one its species can have. */
+function knownAbility(f: SlotView, known: Record<number, string>): string | undefined {
+  if (known[f.index]) return known[f.index];
+  const abs = [...new Set(Object.values(species(f.species).abilities))];
+  return abs.length === 1 ? Dex.abilities.get(abs[0]).id : undefined;
+}
+
+/** Damage multiplier of a move against the foes on the field (tera type and known abilities count). */
+function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known: Record<number, string>, myAbility: string): { label: string; cls: string } | null {
   if (!foes.length) return null;
+  const type = mv.id === 'flyingpress' ? 'Fighting' : mv.type;
+  const breaker = ['moldbreaker', 'teravolt', 'turboblaze', 'myceliummight'].includes(myAbility);
+  const scrappy = ['scrappy', 'mindseye'].includes(myAbility) && (type === 'Normal' || type === 'Fighting');
   const mults = foes.map(f => {
     const types = f.tera ? [f.tera] : species(f.species).types;
-    if (!Dex.getImmunity(type, types)) return 0;
-    return Math.pow(2, Dex.getEffectiveness(type, types));
+    const ghostless = scrappy ? types.filter(t => t !== 'Ghost') : types;
+    if (!Dex.getImmunity(type, ghostless) && !(mv.id === 'thousandarrows' && type === 'Ground')) return 0;
+    let x = Math.pow(2, Dex.getEffectiveness(type, types) + (mv.id === 'flyingpress' ? Dex.getEffectiveness('Flying', types) : 0));
+    if (mv.id === 'freezedry' && types.includes('Water')) x *= 4;
+    const ab = breaker ? undefined : knownAbility(f, known);
+    if (ab === 'wonderguard' && x <= 1) return 0;
+    const m = ab ? ABILITY_MULT[ab]?.[type] : undefined;
+    if (m !== undefined) x *= m;
+    return x;
   });
-  const fmt = (x: number) => (x === 0 ? '×0' : x === 0.25 ? '×¼' : x === 0.5 ? '×½' : `×${x}`);
+  const fmt = (x: number) => (x === 0 ? '×0' : x === 0.25 ? '×¼' : x === 0.5 ? '×½' : x === 0.125 ? '×⅛' : `×${+x.toFixed(2)}`);
   const label = [...new Set(mults)].map(fmt).join('/');
   const best = Math.max(...mults);
   const cls = best === 0 ? 'none' : best >= 2 ? 'super' : best < 1 ? 'weak' : 'normal';
   return { label, cls };
 }
 
-function InfoBox({ side, slot, v, mon, showNumbers }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean }) {
+function InfoBox({ side, slot, v, mon, showNumbers, ability }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string }) {
   if (!mon) return null;
+  const ab = side === 'me' ? mon.ability : ability;
   return (
-    <div className={`infobox ${side} s${slot}`}>
+    <div className={`infobox ${side} s${slot}`} data-tip={ab ? `특성 ${abilityTip(ab)}` : undefined}>
       <div className="spread" style={{ flexWrap: 'nowrap' }}>
         <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}</span>
         <span className="lv">Lv.{mon.level}</span>

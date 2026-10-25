@@ -1,5 +1,5 @@
 // One floating tooltip for every element with a data-tip attribute.
-// Shows on mouse hover, and on touch when the element is tapped or held; it is never clipped by panels.
+// Shows on mouse hover, or on touch after a long press; it is never clipped by panels.
 let box: HTMLDivElement | null = null;
 let owner: Element | null = null;
 
@@ -25,16 +25,30 @@ function hide() {
   if (box) box.style.display = 'none';
 }
 
+// Mouse: show on hover. Touch: hold for 0.4s to show; the tap that ends a hold does not click.
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+let swallowClick = false;
 document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
   if (el && el !== owner) show(el);
   else if (!el) hide();
 });
 document.addEventListener('pointerdown', e => {
+  clearTimeout(holdTimer);
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
-  if (el) show(el);
-  else hide();
+  if (e.pointerType === 'mouse') return void (el ? show(el) : hide());
+  hide();
+  if (el) holdTimer = setTimeout(() => { show(el); swallowClick = true; navigator.vibrate?.(15); }, 400);
 }, true);
+const cancelHold = () => clearTimeout(holdTimer);
+document.addEventListener('pointerup', cancelHold, true);
+document.addEventListener('pointercancel', cancelHold, true);
+document.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) cancelHold(); }, true);
+document.addEventListener('click', e => {
+  if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); }
+}, true);
+document.addEventListener('contextmenu', e => { if ((e.target as Element | null)?.closest?.('[data-tip]')) e.preventDefault(); });
 document.addEventListener('scroll', hide, true);
 // Hide when the element under the tooltip goes away (screen changes).
 setInterval(() => { if (owner && !owner.isConnected) hide(); }, 500);

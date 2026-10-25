@@ -1,3 +1,4 @@
+import { resetHints } from '../components/Hint';
 import { useApp, setState, getState, go } from '../store';
 import type { Settings as S } from '../../game/types';
 import { sfx } from '../audio';
@@ -28,8 +29,19 @@ export function SettingsPanel() {
           <option value="fast">빠름</option>
         </select>
       </label>
+      <label className="field">전투 배속
+        <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as 1 | 2 | 4 })}>
+          <option value={1}>1배</option>
+          <option value={2}>2배</option>
+          <option value={4}>4배</option>
+        </select>
+      </label>
       <label className="row" style={{ fontSize: 13 }}>
-        <input id="set-anim" type="checkbox" checked={s.battleAnim} onChange={e => set({ battleAnim: e.target.checked })} /> 배틀 애니메이션
+        <input id="set-anim" type="checkbox" checked={s.battleAnim} onChange={e => set({ battleAnim: e.target.checked })} /> 배틀 애니메이션 (끄면 기술·볼 연출 생략)
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-tut" type="checkbox" checked={s.tutorial !== false} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트
+        <button className="btn small" onClick={() => { resetHints(); set({ tutorial: true }); }}>처음부터 다시 보기</button>
       </label>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-eff" type="checkbox" checked={s.showEffectiveness !== false} onChange={e => set({ showEffectiveness: e.target.checked })} /> 기술 상성 배율 표시 (×2, ×½ 등)

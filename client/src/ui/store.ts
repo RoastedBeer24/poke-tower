@@ -3,7 +3,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'eggshop' | 'achievements' | 'settings' | 'multi' | 'coop';
+  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'settings' | 'multi' | 'coop';
 
 export interface Account {
   username: string;
@@ -20,7 +20,7 @@ export interface AppState {
   modal: string | null; // 'party' | 'bag' | 'settings'
 }
 
-export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true };
+export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, battleSpeed: 1 };
 
 function loadSettings(): Settings {
   try {
@@ -40,6 +40,8 @@ let state: AppState = {
   modal: null,
 };
 const listeners = new Set<() => void>();
+
+export const battleSpeed = () => state.settings.battleSpeed ?? 1;
 
 export function getState() {
   return state;

@@ -122,4 +122,8 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, select, pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* Floating tooltip for [data-tip] elements (see ui/tooltip.ts) */
-.float-tip { position: fixed; z-index: 1000; max-width: min(280px, 86vw); padding: 7px 10px; border-radius: 6px; background: #10141f; color: #f3f5fa; border: 1px solid #3a4560; font-size: 12px; line-height: 1.5; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.float-tip { white-space: pre-line; position: fixed; z-index: 1000; max-width: min(280px, 86vw); padding: 7px 10px; border-radius: 6px; background: #10141f; color: #f3f5fa; border: 1px solid #3a4560; font-size: 12px; line-height: 1.5; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.tip-u { text-decoration: underline dotted rgba(255,255,255,.45); text-underline-offset: 3px; cursor: help; }
+.hint { border-color: #e2b13c !important; background: #fff8e2 !important; color: #2a2210 !important; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.55; }
+.hint p { margin: 0; }
+.hint b { color: #8a5a00; }

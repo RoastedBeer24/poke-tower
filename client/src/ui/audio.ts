@@ -156,6 +156,21 @@ export function sfx(kind: Sfx) {
   }
 }
 
+const cryPre = new Set<string>();
+/** Warm the browser cache with a cry so it plays on time. */
+export function preloadCry(id: string) {
+  const src = `${ASSETS}/cry/${monKey(id)}.m4a`;
+  if (cryPre.has(src)) return;
+  cryPre.add(src);
+  try {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.src = src;
+  } catch {
+    /* audio unavailable */
+  }
+}
+
 /** PokeRogue's m4a cries play everywhere (iOS Safari cannot play the PokeAPI ogg files). */
 export function playCry(id: string) {
   const v = vol('sfx');

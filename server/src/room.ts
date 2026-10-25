@@ -18,9 +18,20 @@ export class Room extends DurableObject {
       .sort((x, y) => x.a.joinedAt - y.a.joinedAt);
   }
 
-  private broadcastMembers() {
+  // The first player ever to join stays host, even while briefly disconnected, so a dropped
+  // connection never hands the game to someone else.
+  private async hostName(): Promise<string | null> {
+    return (await this.ctx.storage.get<string>('host')) ?? null;
+  }
+
+  private async broadcastMembers() {
     const list = this.members();
-    const msg = JSON.stringify({ sys: 'members', members: list.map(m => m.a.user), host: list[0]?.a.user ?? null });
+    let host = await this.hostName();
+    if (!host && list[0]) {
+      host = list[0].a.user;
+      await this.ctx.storage.put('host', host);
+    }
+    const msg = JSON.stringify({ sys: 'members', members: list.map(m => m.a.user), host });
     for (const m of list) this.safeSend(m.ws, msg);
   }
 
@@ -38,9 +49,11 @@ export class Room extends DurableObject {
     const existing = this.members();
     const same = existing.find(m => m.a.user === user);
     if (!same && existing.length >= MAX_MEMBERS) return new Response('room full', { status: 409 });
+    const joined = (await this.ctx.storage.get<Record<string, number>>('joined')) ?? {};
     const pair = new WebSocketPair();
     // Reconnecting keeps the original join time (and so host status).
-    const joinedAt = same?.a.joinedAt ?? Date.now();
+    const joinedAt = same?.a.joinedAt ?? joined[user] ?? Date.now();
+    if (!joined[user]) await this.ctx.storage.put('joined', { ...joined, [user]: joinedAt });
     if (same) {
       same.ws.serializeAttachment(null);
       try {
@@ -51,7 +64,7 @@ export class Room extends DurableObject {
     }
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment({ user, joinedAt } satisfies Attachment);
-    this.broadcastMembers();
+    await this.broadcastMembers();
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -75,11 +88,11 @@ export class Room extends DurableObject {
 
   async webSocketClose(ws: WebSocket) {
     ws.serializeAttachment(null);
-    this.broadcastMembers();
+    await this.broadcastMembers();
   }
 
   async webSocketError(ws: WebSocket) {
     ws.serializeAttachment(null);
-    this.broadcastMembers();
+    await this.broadcastMembers();
   }
 }

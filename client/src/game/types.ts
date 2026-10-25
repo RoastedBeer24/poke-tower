@@ -60,6 +60,27 @@ export interface RunStats {
   caught: number;
   trainers: number;
   startedAt: number;
+  kos?: Record<string, number>; // knockouts per mon uid
+  lostTo?: string; // who ended the run
+}
+
+/** A finished run, kept in the history screen. */
+export interface RunRecord {
+  id: string;
+  endedAt: number;
+  mode: Run['mode'];
+  region: RegionId;
+  ascension: number;
+  stage: number;
+  floor: number;
+  won: boolean;
+  minutes: number;
+  battles: number;
+  trainers: number;
+  caught: number;
+  bp: number;
+  lostTo?: string;
+  party: { species: string; level: number; shiny?: boolean; kos: number; nickname?: string }[];
 }
 
 export interface Run {
@@ -115,6 +136,7 @@ export interface Meta {
   clears: number;
   bestStage: number;
   dexRewards: number; // number of dex milestone rewards claimed
+  history?: RunRecord[]; // newest first, capped
 }
 
 export interface SaveSlot {
@@ -133,4 +155,6 @@ export interface Settings {
   textSpeed: 'slow' | 'normal' | 'fast';
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
+  battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
+  tutorial?: boolean; // first-time tips
 }

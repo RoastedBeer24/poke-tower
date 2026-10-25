@@ -1,10 +1,11 @@
+import { Hint } from '../components/Hint';
 import { useMemo, useState } from 'react';
 import { useApp, go } from '../store';
 import { updateSlot } from '../save';
 import { DEFAULT_OPTIONS, newRun, PARTY_MAX } from '../../game/run';
 import type { RunOptions, Mon, StarterPref, Stats, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID } from '../../game/dex';
+import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID, moveTip, abilityTip } from '../../game/dex';
 import { starterCost, ascensionDef } from '../../game/meta';
 import { createMon, autoEvs, MAX_EV_TOTAL, MAX_EV_STAT } from '../../game/mon';
 import { Sprite } from '../components/Sprite';
@@ -84,6 +85,7 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={onBack}>돌아가기</button></div>
+      <Hint id="starter" />
       <div className="box col" style={{ gap: 8 }}>
         <div className="spread">
           <b>파티 ({team.length}/{PARTY_MAX})</b>
@@ -184,6 +186,7 @@ function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave,
             <select id="st-ability" value={p.ability} onChange={e => setP({ ...p, ability: e.target.value })}>
               {abilities.map(a => <option key={a} value={a}>{koAbility(a)}</option>)}
             </select>
+            <span className="muted" style={{ fontSize: 11 }}>{abilityTip(p.ability)}</span>
           </label>
           <label className="field grow">테라스탈 타입
             <select id="st-tera" value={p.tera} onChange={e => setP({ ...p, tera: e.target.value })}>
@@ -198,7 +201,7 @@ function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave,
               const mv = Dex.moves.get(m);
               const on = p.moves.includes(m);
               return (
-                <button key={m} className={'btn small' + (on ? ' primary' : '')} onClick={() => toggle(m)} aria-pressed={on}>
+                <button key={m} className={'btn small' + (on ? ' primary' : '')} data-tip={moveTip(m)} onClick={() => toggle(m)} aria-pressed={on}>
                   {koMove(m)} <TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />
                   {eggs.includes(m) && !learnable.includes(m) ? ' (알)' : ''}
                 </button>

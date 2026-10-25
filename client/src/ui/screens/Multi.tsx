@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { useMulti } from '../multi/store';
-import { createRoom, enterRoom, hostUpdate, hostStart, submitStarter, leave } from '../multi/lobby';
+import { createRoom, enterRoom, hostUpdate, hostStart, submitStarter, leave, lastRoom } from '../multi/lobby';
 import { getRoom } from '../../net/room';
 import { REGIONS, REGION_IDS } from '../../game/regions';
 import type { Gimmick, RunOptions, Mon } from '../../game/types';
@@ -63,6 +63,12 @@ export function Multi() {
             <input id="room-code" type="text" maxLength={5} placeholder="방 코드 5자리" value={code} onChange={e => setCode(e.target.value.toUpperCase())} style={{ maxWidth: 180, letterSpacing: 4 }} />
             <button className="btn primary" disabled={code.length !== 5} onClick={() => enterRoom(code, me, profile)}>참가</button>
           </div>
+          {lastRoom() && (
+            <div className="row">
+              <span className="muted" style={{ fontSize: 12 }}>이전에 있던 방: {lastRoom()!.code}</span>
+              <button className="btn small" onClick={() => enterRoom(lastRoom()!.code, me, profile, lastRoom()!.mode)}>다시 들어가기</button>
+            </div>
+          )}
         </div>
       </div>
     );

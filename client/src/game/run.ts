@@ -1,11 +1,11 @@
-import type { Mon, NodeType, RegionId, Run, RunOptions, Meta } from './types';
+import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from './types';
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS } from './regions';
 import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
-import { specMeta, baseForm, ALL_SPECIES } from './dex';
+import { specMeta, baseForm, ALL_SPECIES, koSpecies } from './dex';
 import { createMon } from './mon';
 import { pickEvent } from './events';
 import { ascensionDef } from './meta';
@@ -120,6 +120,7 @@ export interface BattleOutcome {
   fled?: boolean;
   defeated: { species: string; level: number }[]; // enemies knocked out
   participants: string[]; // mon uids that battled
+  kos?: string[]; // mon uid credited for each knockout
 }
 
 export interface AfterBattle {
@@ -133,6 +134,7 @@ export interface AfterBattle {
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
 export function afterBattle(run: Run, content: BattleContent, outcome: BattleOutcome, partyMons: Mon[] = run.party): AfterBattle {
   run.stats.battles++;
+  for (const uid of outcome.kos ?? []) (run.stats.kos ??= {})[uid] = (run.stats.kos[uid] ?? 0) + 1;
   const growth: GrowthEvent[] = [];
   const trainer = content.kind !== 'wild';
   for (const d of outcome.defeated) {
@@ -160,7 +162,10 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   }
   if (outcome.won && content.kind === 'boss' && !content.queue?.length) stageClear = true;
   const gameOver = !alive || (!outcome.won && !outcome.fled);
-  if (gameOver) run.status = 'lost';
+  if (gameOver) {
+    run.status = 'lost';
+    run.stats.lostTo = content.trainer ? `${content.trainer.title} ${content.trainer.name}` : content.wild ? `야생 ${koSpecies(content.wild.species)}` : undefined;
+  }
   return { growth, money, rewards, gameOver, stageClear };
 }
 
@@ -247,3 +252,28 @@ export function claimDexRewards(meta: Meta): number {
 
 export const partyAlive = (run: Run) => run.party.filter(m => !isFainted(m));
 export { maxHp };
+
+/** Summarise a finished run for the history screen and keep the newest 50. */
+export function recordRun(run: Run, meta: Meta, bp: number): RunRecord {
+  const node = run.pos ? run.map.nodes[run.pos] : undefined;
+  const mons = [...run.party, ...run.box];
+  const rec: RunRecord = {
+    id: run.id,
+    endedAt: Date.now(),
+    mode: run.mode,
+    region: run.region,
+    ascension: run.options.ascension,
+    stage: run.stage,
+    floor: run.status === 'won' ? 20 : node ? node.row + 1 : 0,
+    won: run.status === 'won',
+    minutes: Math.max(1, Math.round((Date.now() - run.stats.startedAt) / 60000)),
+    battles: run.stats.battles,
+    trainers: run.stats.trainers,
+    caught: run.stats.caught,
+    bp,
+    lostTo: run.status === 'won' ? undefined : run.stats.lostTo,
+    party: mons.map(m => ({ species: m.species, level: m.level, shiny: m.shiny, nickname: m.nickname, kos: run.stats.kos?.[m.uid] ?? 0 })),
+  };
+  meta.history = [rec, ...(meta.history ?? []).filter(r => r.id !== rec.id)].slice(0, 50);
+  return rec;
+}

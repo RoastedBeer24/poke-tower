@@ -11,7 +11,7 @@ import { Setup } from './ui/screens/Setup';
 import { Starter } from './ui/screens/Starter';
 import { RunScreen } from './ui/screens/RunScreen';
 import { End } from './ui/screens/End';
-import { Dex, EggShop, Achievements } from './ui/screens/MetaScreens';
+import { Dex, EggShop, Achievements, History } from './ui/screens/MetaScreens';
 import { Multi } from './ui/screens/Multi';
 import { CoopScreen } from './ui/screens/CoopScreen';
 import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
@@ -35,7 +35,7 @@ export default function App() {
     void restoreSession().then(ok => ok && go('slots'));
   }, []);
 
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'multi', 'coop'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'multi', 'coop'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -54,6 +54,7 @@ export default function App() {
       {current === 'dex' && <Dex />}
       {current === 'eggshop' && <EggShop />}
       {current === 'achievements' && <Achievements />}
+      {current === 'history' && <History />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       </ErrorBoundary>

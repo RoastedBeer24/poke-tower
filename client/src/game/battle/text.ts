@@ -10,6 +10,7 @@ export type BEvent =
   | { t: 'status'; side: string; index: number; status: string | null }
   | { t: 'forme'; side: string; slot: number; index: number; species: string; dynamax?: boolean; tera?: string }
   | { t: 'boost'; side: string; index: number; stat: string; amount: number; clear?: boolean }
+  | { t: 'ability'; side: string; index: number; ability: string }
   | { t: 'turn'; n: number };
 
 interface Ident {
@@ -89,6 +90,9 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
     const nm = id ? name(id.side, id.index) : '';
     const fromName = effectName(kw.from);
     const of = parseIdent(kw.of);
+    // Any ability that shows up in the log is now known to both players.
+    if (kw.from?.startsWith('ability: ') && (of ?? id)) out.push({ t: 'ability', side: (of ?? id)!.side, index: (of ?? id)!.index, ability: Dex.abilities.get(kw.from.slice(9)).id });
+    if (cmd === '-ability' && id) out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(parts[2]).id });
     switch (cmd) {
       case 'turn':
         out.push({ t: 'turn', n: +parts[1] });

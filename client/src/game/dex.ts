@@ -37,6 +37,21 @@ export const koMove = (id: string) => KO.moves[toID(id)] ?? Dex.moves.get(id).na
 export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
 export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
+const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
+export const koMoveDesc = (id: string) => KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
+export const koAbilityDesc = (id: string) => KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+/** One-line move summary + description for tooltips. */
+export function moveTip(id: string): string {
+  const m = Dex.moves.get(id);
+  const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
+  const bits = [`${koType(m.type)} · ${cat}`];
+  if (m.basePower) bits.push(`위력 ${m.basePower}`);
+  bits.push(`명중 ${m.accuracy === true ? '—' : m.accuracy}`);
+  if (m.priority) bits.push(`우선도 ${m.priority > 0 ? '+' : ''}${m.priority}`);
+  if (m.flags.contact) bits.push('접촉');
+  return `${koMove(m.id)} (${bits.join(' · ')})\n${koMoveDesc(m.id)}`;
+}
+export const abilityTip = (id: string) => `${koAbility(id)}: ${koAbilityDesc(id)}`;
 export const koType = (t: string) => KO.types[toID(t)] ?? t;
 export const koNature = (n: string) => KO.natures[toID(n)] ?? n;
 const ITEM_KO_EXTRA: Record<string, string> = { linkingcord: '연결의끈', abilitycapsule: '특성캡슐' };

@@ -4,6 +4,8 @@ import { updateSlot } from '../save';
 import { ALL_SPECIES, koSpecies, species, eggMoves, koMove } from '../../game/dex';
 import { starterCost, eggMovePrice, ACHIEVEMENTS } from '../../game/meta';
 import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
+import { REGIONS } from '../../game/regions';
+import type { RunRecord } from '../../game/types';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge } from '../components/bits';
 import { sfx } from '../audio';
@@ -115,6 +117,82 @@ export function Achievements() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+const MODE_KO = { solo: '혼자', coop: '협동', versus: '대전' } as const;
+
+export function History() {
+  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
+  const [open, setOpen] = useState<string | null>(null);
+  if (!meta) return null;
+  const list = meta.history ?? [];
+  const totalMin = list.reduce((a, r) => a + r.minutes, 0);
+  // Species with the most knockouts across all recorded runs.
+  const kos = new Map<string, number>();
+  for (const r of list) for (const p of r.party) kos.set(p.species, (kos.get(p.species) ?? 0) + p.kos);
+  const ace = [...kos].sort((a, b) => b[1] - a[1])[0];
+  const losses = new Map<string, number>();
+  for (const r of list) if (r.lostTo) losses.set(r.lostTo, (losses.get(r.lostTo) ?? 0) + 1);
+  const nemesis = [...losses].sort((a, b) => b[1] - a[1])[0];
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="spread">
+        <h1>등반 기록</h1>
+        <button className="btn" onClick={() => go('lobby')}>돌아가기</button>
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        <Stat label="등반 횟수" value={`${list.length}회`} />
+        <Stat label="정복" value={`${meta.clears}회`} />
+        <Stat label="최고 기록" value={`스테이지 ${meta.bestStage}`} />
+        <Stat label="총 플레이" value={totalMin >= 60 ? `${Math.floor(totalMin / 60)}시간 ${totalMin % 60}분` : `${totalMin}분`} />
+        {ace && ace[1] > 0 && <Stat label="에이스" value={`${koSpecies(ace[0])} (${ace[1]}KO)`} />}
+        {nemesis && <Stat label="천적" value={`${nemesis[0]} (${nemesis[1]}회)`} />}
+      </div>
+      {!list.length && <p className="muted">아직 끝난 등반이 없어요.</p>}
+      <div className="col" style={{ gap: 8 }}>
+        {list.map(r => <RecordRow key={r.id} r={r} open={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} />)}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="card" style={{ cursor: 'default' }}>
+      <span className="muted" style={{ fontSize: 11 }}>{label}</span>
+      <b style={{ fontSize: 15 }}>{value}</b>
+    </div>
+  );
+}
+
+function RecordRow({ r, open, toggle }: { r: RunRecord; open: boolean; toggle: () => void }) {
+  const mvp = r.party.reduce<RunRecord['party'][number] | null>((a, p) => (p.kos > (a?.kos ?? 0) ? p : a), null);
+  const d = new Date(r.endedAt);
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <button className="spread" onClick={toggle} style={{ background: 'none', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', padding: 0, textAlign: 'left' }} aria-expanded={open}>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="chip" style={{ background: r.won ? '#3a7d44' : '#7d3a3a', color: '#fff' }}>{r.won ? '정복' : '실패'}</span>
+          <b>{REGIONS[r.region]?.name} · 스테이지 {r.stage} {r.floor ? `${r.floor}층` : ''}</b>
+          <span className="muted" style={{ fontSize: 12 }}>{MODE_KO[r.mode]} · {r.ascension ? `승천 ${r.ascension}` : '기본'}</span>
+        </div>
+        <span className="muted" style={{ fontSize: 12 }}>{d.getMonth() + 1}/{d.getDate()} {open ? '▲' : '▼'}</span>
+      </button>
+      <div className="row" style={{ gap: 2 }}>
+        {r.party.slice(0, 7).map((p, i) => <Sprite key={i} species={p.species} size={40} shiny={p.shiny} />)}
+      </div>
+      {open && (
+        <div className="col" style={{ gap: 4, fontSize: 13 }}>
+          <span>약 {r.minutes}분 · 배틀 {r.battles}회 · 트레이너 {r.trainers}명 · 포획 {r.caught}마리 · BP {r.bp}</span>
+          {r.lostTo && <span>패배: {r.lostTo}</span>}
+          {mvp && <span>MVP: {mvp.nickname ?? koSpecies(mvp.species)} ({mvp.kos}마리 쓰러뜨림)</span>}
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 4 }}>
+            {r.party.map((p, i) => <span key={i} style={{ fontSize: 12 }}>{p.nickname ?? koSpecies(p.species)} Lv.{p.level} · {p.kos}KO</span>)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
