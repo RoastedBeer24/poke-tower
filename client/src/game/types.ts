@@ -28,7 +28,16 @@ export interface Mon {
   passive?: string; // unlocked passive ability (works alongside the normal one)
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
+  rec?: MonRecord; // lifetime record (kept in the external box)
   ribbons?: string[]; // keepsakes: badges won together, champion, raid... // this run: never offer level-up evolution (PokeRogue style)
+}
+
+/** Lifetime record of one Pokemon. */
+export interface MonRecord {
+  from?: string; // where it joined: "관동 스테이지 2 · 5층", "스타팅", "테라 레이드", "교환"...
+  at?: number; // when it joined (ms)
+  kos?: number; // Pokemon knocked out, all runs
+  clears?: number; // tower clears together
 }
 
 export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';

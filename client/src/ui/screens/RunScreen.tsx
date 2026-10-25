@@ -1,3 +1,4 @@
+import { markOrigin, runPlace } from '../../game/records';
 import { applyPassives } from '../../game/passives';
 import { currentSlot } from '../store';
 import { rerollShop, rerollPrice } from '../../game/run';
@@ -331,6 +332,7 @@ function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: 
   const [placed, setPlaced] = useState<string | null>(null);
   const where = run.party.length < PARTY_MAX ? 'party' : run.box.length < boxMax(run) ? 'box' : 'full';
   const done = useRef(false);
+  markOrigin(mon, runPlace(run));
   useEffect(() => {
     if (where === 'full' || done.current) return;
     done.current = true;

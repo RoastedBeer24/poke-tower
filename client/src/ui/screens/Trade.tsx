@@ -1,3 +1,4 @@
+import { markOrigin } from '../../game/records';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -38,7 +39,9 @@ export function TradeScreen() {
     updateSlot(s => {
       const box = storageOf(s.meta);
       box.mons = box.mons.filter(m => m.uid !== give.uid);
-      box.mons.push({ ...structuredClone(get), uid: `${get.uid}:t${d.id}` });
+      const got: Mon = { ...structuredClone(get), uid: `${get.uid}:t${d.id}` };
+      markOrigin(got, '교환');
+      box.mons.push(got);
       s.meta.trades = [d.id, ...(s.meta.trades ?? [])].slice(0, 50);
     });
     sfx('catch');

@@ -1,3 +1,4 @@
+import { markOrigin } from '../../game/records';
 import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useRef, useState } from 'react';
@@ -275,6 +276,7 @@ function RaidResult({ st, me }: { st: RaidRoomState; me: string }) {
       for (const k of items) { const bag = (s.meta.itemBag ??= {}); bag[k] = (bag[k] ?? 0) + 1; }
       const caught = { ...raidMon(boss), uid: `${boss.id}:${Date.now()}` } as Mon;
       healMon(caught);
+      markOrigin(caught, `테라 레이드 ★${boss.stars}`);
       if (boss.stars === 7) addRibbon(caught, '최강의 증표');
       const kept = deposit(s.meta, [caught]);
       // The Pokemon that fought gets a raid ribbon in the external box.
