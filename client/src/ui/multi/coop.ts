@@ -202,6 +202,13 @@ export class CoopHost {
             this.startBattle(res.battle);
             return;
           }
+          if (res.next) {
+            // The story goes on: the next step is another vote.
+            const content: NodeContent = { type: 'event', event: res.next, intro: (picks[0] === picks[1] ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
+            run.pending = { nodeId: run.pos!, kind: 'event', data: content };
+            st.view = { k: 'node', content };
+            break;
+          }
           st.view = { k: 'result', text: (picks[0] === picks[1] ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
         }
         break;

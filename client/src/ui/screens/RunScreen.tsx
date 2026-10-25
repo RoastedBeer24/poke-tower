@@ -393,7 +393,7 @@ function NodeView({ content, run, commit, onDone, onBattle, onGrowth, onResult }
   if (content.type === 'center') return <Center run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'shop') return <Shop content={content} run={run} commit={commit} onDone={onDone} />;
   if (content.type === 'trade') return <Trade run={run} commit={commit} onDone={onDone} />;
-  if (content.type === 'event') return <EventView id={content.event} run={run} commit={commit} onBattle={onBattle} onResult={onResult} />;
+  if (content.type === 'event') return <EventView id={content.event} intro={content.intro} run={run} commit={commit} onBattle={onBattle} onResult={onResult} />;
   void onGrowth;
   return null;
 }
@@ -500,15 +500,22 @@ function Trade({ run, commit, onDone }: { run: Run; commit: () => void; onDone: 
   );
 }
 
-function EventView({ id, run, commit, onBattle, onResult }: { id: string; run: Run; commit: () => void; onBattle: (b: BattleContent) => void; onResult: (r: EventResult) => void }) {
-  const ev = eventDef(id);
+function EventView({ id: firstId, intro: firstIntro, run, commit, onBattle, onResult }: { id: string; intro?: string; run: Run; commit: () => void; onBattle: (b: BattleContent) => void; onResult: (r: EventResult) => void }) {
+  // Story events continue with a follow-up event (`next`); the step's text is shown above it.
+  const [step, setStep] = useState({ id: firstId, intro: firstIntro });
+  const ev = eventDef(step.id);
   const [pickFor, setPickFor] = useState<number | null>(null);
   const choose = (i: number, mon?: Mon) => {
     const res = withRng(run, rng => ev.choices[i].run(run, rng, mon));
     commit();
     sfx('confirm');
     if (res.gotMon) updateSlot(s => { registerDex(s.meta, res.gotMon!.species, true, res.gotMon!.shiny); });
-    if (res.battle) {
+    if (res.next && !res.battle && !res.gotMon) {
+      run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'event', event: res.next, intro: res.text } };
+      commit();
+      setPickFor(null);
+      setStep({ id: res.next, intro: res.text });
+    } else if (res.battle) {
       // Replace the pending node content so a reload resumes this battle.
       run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'battle', battle: res.battle } };
       commit();
@@ -518,6 +525,7 @@ function EventView({ id, run, commit, onBattle, onResult }: { id: string; run: R
   return (
     <div className="box col" style={{ gap: 12 }}>
       <h2>{ev.title}</h2>
+      {step.intro && <p className="muted">{step.intro}</p>}
       <p>{ev.text(run)}</p>
       <div className="col" style={{ gap: 6 }}>
         {ev.choices.map((c, i) => (

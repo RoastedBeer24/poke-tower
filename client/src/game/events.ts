@@ -15,6 +15,7 @@ export interface EventResult {
   growth?: GrowthEvent[];
   items?: string[]; // bag items gained (already added)
   gotMon?: Mon; // a Pokemon to add (UI handles party/box)
+  next?: string; // follow-up event id: the story goes on with another choice (this text is shown above it)
 }
 
 export interface EventChoice {
@@ -31,6 +32,7 @@ export interface EventDef {
   minStage?: number;
   weight?: number;
   regions?: RegionId[]; // only appears in these regions
+  followUp?: boolean; // only reached through another event's `next`
   choices: EventChoice[];
 }
 
@@ -609,8 +611,301 @@ const REGIONAL: EventDef[] = [
 ];
 EVENTS.push(...REGIONAL);
 
+// ---------------- story and companion events ----------------
+/** Average level of the living party (for companions that keep up). */
+const partyLevel = (r: Run) => {
+  const alive = r.party.filter(m => !isFainted(m));
+  return Math.max(5, Math.round(alive.reduce((a, m) => a + m.level, 0) / Math.max(1, alive.length)));
+};
+const healAll = (r: Run, part: number) => {
+  for (const m of r.party) if (!isFainted(m)) m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * part));
+};
+
+const STORY: EventDef[] = [
+  // Two steps: a lost Pokemon
+  {
+    id: 'lostmon', title: '길 잃은 포켓몬',
+    text: () => '작은 포켓몬 한 마리가 울먹이며 자신의 파티 주위를 맴돈다. 무언가를 찾고 있는 것 같다.',
+    choices: [
+      { label: '따라가 본다', run: () => ({ text: '포켓몬은 기뻐하며 숲 안쪽으로 앞장섰다.', next: 'lostmon2' }) },
+      leave,
+    ],
+  },
+  {
+    id: 'lostmon2', title: '길 잃은 포켓몬', followUp: true,
+    text: () => '숲 끝에서 트레이너가 애타게 이름을 부르고 있었다. 포켓몬은 잠시 머뭇거리더니 자신의 파티 쪽을 돌아본다.',
+    choices: [
+      {
+        label: '주인에게 돌려보낸다',
+        run: (r, rng) => {
+          const money = 800 + r.stage * 300;
+          r.money += money;
+          const it = give(r, [rng.pick(HELD)]);
+          return { text: `"정말 고마워요!" 사례로 ${money.toLocaleString()}원과 ${eul(itemName(it[0]))} 받았다.`, items: it };
+        },
+      },
+      {
+        label: '주인의 허락을 받고 데려간다',
+        run: (r, rng) => {
+          const lvl = Math.max(5, partyLevel(r) - 2);
+          const sp = evolveForLevel(rollWildSpecies(rng, biomeOf(r), r.stage + 1, r.region), lvl, a => rng.pick(a));
+          const mon = createMon(sp, { level: lvl, rng });
+          mon.friendship = 200;
+          return { text: `"이 아이가 그렇게 원한다면..." ${iga(koSpecies(sp))} 동료가 되었다!`, gotMon: mon };
+        },
+      },
+    ],
+  },
+  // Three steps: a strange cave
+  {
+    id: 'deepcave', title: '수상한 동굴',
+    text: () => '절벽 아래 처음 보는 동굴 입구가 있다. 안쪽에서 차가운 바람이 불어온다.',
+    choices: [
+      { label: '들어가 본다', run: () => ({ text: '어둠 속을 조심조심 걸어 들어갔다. 길이 둘로 갈라진다.', next: 'deepcave2' }) },
+      leave,
+    ],
+  },
+  {
+    id: 'deepcave2', title: '수상한 동굴 · 갈림길', followUp: true,
+    text: () => '왼쪽 길에서는 무언가 반짝이고, 오른쪽 길에서는 낮은 울음소리가 들린다.',
+    choices: [
+      {
+        label: '반짝이는 왼쪽 길',
+        run: (r, rng) => {
+          if (rng.chance(1 - luck(r, 0.6))) return { text: '반짝이던 것은 그냥 돌멩이였다. 대신 더 깊은 곳으로 이어지는 길을 찾았다.', next: 'deepcave3' };
+          const it = give(r, [rng.pick(STONES), rng.pick(HELD)]);
+          return { text: `${itemName(it[0])}와(과) ${eul(itemName(it[1]))} 주웠다! 더 깊은 곳으로 이어지는 길도 보인다.`, items: it, next: 'deepcave3' };
+        },
+      },
+      { label: '울음소리가 나는 오른쪽 길', run: (r, rng) => ({ text: '동굴의 주인이 잠에서 깨어났다!', battle: { kind: 'wild', wild: bigWild(r, rng, 4, 1 / 64) } }) },
+      { label: '돌아 나간다', run: () => ({ text: '무리하지 않기로 했다.' }) },
+    ],
+  },
+  {
+    id: 'deepcave3', title: '수상한 동굴 · 깊은 곳', followUp: true,
+    text: () => '동굴 가장 깊은 곳에 오래된 제단이 있다. 제단 위에서 무언가 희미하게 빛난다.',
+    choices: [
+      {
+        label: '제단에 손을 뻗는다',
+        run: (r, rng) => {
+          if (rng.chance(luck(r, 0.5))) {
+            const it = give(r, ['rarecandy', 'rarecandy', rng.pick(HELD)]);
+            return { text: `이상한사탕 2개와 ${eul(itemName(it[2]))} 손에 넣었다!`, items: it };
+          }
+          return { text: '제단을 지키던 포켓몬이 나타났다!', battle: { kind: 'wild', wild: bigWild(r, rng, 8, 1 / 32) } };
+        },
+      },
+      { label: '그대로 둔다', run: () => ({ text: '왠지 손대면 안 될 것 같았다. 조용히 동굴을 빠져나왔다.' }) },
+    ],
+  },
+  // Two steps: an old man's request
+  {
+    id: 'oldman', title: '노인의 부탁',
+    text: () => '"젊은이, 미안하지만 부탁 하나만 들어주겠나? 산 위 오두막에 두고 온 지팡이를 찾아 줬으면 하네."',
+    choices: [
+      { label: '부탁을 들어준다', run: () => ({ text: '산길을 올라 오두막에 도착했다. 그런데 문 앞을 사나운 포켓몬이 지키고 있다.', next: 'oldman2' }) },
+      { label: '바쁘다며 거절한다', run: () => ({ text: '"그렇구먼..." 노인은 쓸쓸히 돌아섰다.' }) },
+    ],
+  },
+  {
+    id: 'oldman2', title: '노인의 부탁 · 오두막', followUp: true,
+    text: () => '사나운 포켓몬이 이를 드러내고 있다. 먹을 것을 주면 비켜 줄지도 모른다.',
+    choices: [
+      {
+        label: '상처약을 내밀어 달래 본다 (상처약 1개)', enabled: r => (r.bag.potion ?? 0) > 0,
+        run: (r, rng) => {
+          r.bag.potion--;
+          if (!r.bag.potion) delete r.bag.potion;
+          const it = give(r, [rng.pick(HELD)]);
+          return { text: `포켓몬은 얌전해졌다. 지팡이를 돌려받은 노인이 고맙다며 ${eul(itemName(it[0]))} 주었다.`, items: it };
+        },
+      },
+      { label: '실력으로 비키게 한다', run: (r, rng) => ({ text: '사나운 포켓몬이 덤벼들었다!', battle: { kind: 'wild', wild: bigWild(r, rng, 3) } }) },
+    ],
+  },
+  // Companions
+  {
+    id: 'follower', title: '따라오는 포켓몬',
+    text: () => '아까부터 포켓몬 한 마리가 일정한 거리를 두고 자신의 파티를 따라오고 있다.',
+    choices: [
+      {
+        label: '나무열매를 내밀어 본다',
+        run: (r, rng) => {
+          if (rng.chance(1 - luck(r, 0.7))) return { text: '포켓몬은 열매만 받아먹고 수풀 속으로 사라졌다.' };
+          const lvl = Math.max(5, partyLevel(r) - 3);
+          const sp = evolveForLevel(rollWildSpecies(rng, biomeOf(r), r.stage + 2, r.region), lvl, a => rng.pick(a));
+          const mon = createMon(sp, { level: lvl, rng, shinyChance: 1 / 128 });
+          mon.friendship = 180;
+          return { text: `${eun(koSpecies(sp))} 열매를 맛있게 먹더니 자신의 파티에 합류했다!`, gotMon: mon };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'retired', title: '은퇴한 트레이너', minStage: 3,
+    text: () => '"나는 이제 은퇴하려 하네. 이 녀석은 아직 싸우고 싶어 하는데... 자네가 데려가 주겠나?"',
+    choices: [
+      {
+        label: '데려간다',
+        run: (r, rng) => {
+          const lvl = partyLevel(r);
+          const pool = ALL_SPECIES.filter(id => { const sp = species(id); return !sp.prevo && !sp.forme && !isLegendary(id) && !sp.isNonstandard; });
+          const sp = evolveForLevel(rng.pick(pool), lvl, a => rng.pick(a));
+          const mon = createMon(sp, { level: lvl, rng });
+          mon.friendship = 220;
+          return { text: `노련한 ${iga(koSpecies(sp))} 동료가 되었다! (Lv.${lvl})`, gotMon: mon };
+        },
+      },
+      { label: '"이 아이는 할아버지 곁에 있어야 해요"', run: r => { r.money += 500; return { text: '노인은 눈시울을 붉히며 여비로 500원을 쥐여 주었다.' }; } },
+    ],
+  },
+];
+EVENTS.push(...STORY);
+
+// ---------------- more regional events (one per region) ----------------
+const REGIONAL2: EventDef[] = [
+  {
+    id: 'pokemontower', title: '포켓몬 타워', regions: ['kanto'],
+    text: () => '라벤더타운의 포켓몬 타워. 위층에서 서늘한 기운이 내려온다.',
+    choices: [
+      { label: '꼭대기에서 기도한다 (파티 HP 25% 회복)', run: r => { healAll(r, 0.25); return { text: '마음이 차분해졌다. 파티가 기운을 조금 되찾았다.' }; } },
+      {
+        label: '기운의 정체를 확인한다',
+        run: (r, rng) => {
+          const lv = wildLevel(r.stage, floorOf(r), 0) + 3;
+          return { text: '고스트 포켓몬이 모습을 드러냈다!', battle: { kind: 'wild', wild: createMon(speciesOfType(rng, 'Ghost', lv), { level: lv, rng }) } };
+        },
+      },
+    ],
+  },
+  {
+    id: 'radioquiz', title: '라디오탑 퀴즈', regions: ['johto'],
+    text: () => '"금빛시티 라디오 퀴즈! 정답을 맞히면 상품을 드려요!"',
+    choices: [
+      {
+        label: '퀴즈에 도전한다',
+        run: (r, rng) => {
+          if (rng.chance(1 - luck(r, 0.55))) return { text: '"아쉽네요, 오답입니다!" 참가상으로 상처약을 받았다.', items: give(r, ['potion']) };
+          const it = give(r, [rng.pick(HELD), 'ultraball']);
+          return { text: `"정답!" ${itemName(it[0])}와(과) 하이퍼볼을 받았다!`, items: it };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'weatherlab', title: '날씨 연구소', regions: ['hoenn'],
+    text: () => '날씨 연구소 연구원이 손을 흔든다. "날씨 실험을 도와주면 연구 장비를 나눠 줄게요!"',
+    choices: [
+      {
+        label: '실험을 돕는다',
+        run: (r, rng) => {
+          const it = give(r, [rng.pick(['damprock', 'heatrock', 'smoothrock', 'icyrock'])]);
+          return { text: `실험은 성공적이었다! 연구원이 ${eul(itemName(it[0]))} 주었다.`, items: it };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'oldchateau', title: '숲의 양옥', regions: ['sinnoh'],
+    text: () => '영원의 숲 깊은 곳, 아무도 살지 않는 낡은 양옥이 서 있다. 창문 너머로 TV 불빛이 깜빡인다.',
+    choices: [
+      {
+        label: '안으로 들어간다',
+        run: (r, rng) => {
+          if (rng.chance(luck(r, 0.5))) {
+            const it = give(r, [rng.pick(HELD), 'revive']);
+            return { text: `먼지 쌓인 방에서 ${itemName(it[0])}와(과) 기력의조각을 찾았다.`, items: it };
+          }
+          const lv = wildLevel(r.stage, floorOf(r), 0) + 4;
+          return { text: 'TV 속에서 무언가 튀어나왔다!', battle: { kind: 'wild', wild: createMon(r.stage >= 3 ? 'rotom' : speciesOfType(rng, 'Ghost', lv), { level: lv, rng }) } };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'dreamyard', title: '꿈의 잔해', regions: ['unova'],
+    text: () => '무너진 연구소 터에 분홍빛 연기가 피어오른다. 꿈을 먹는 포켓몬이 근처에 있는 것 같다.',
+    choices: [
+      {
+        label: '연기를 따라간다',
+        run: (r, rng) => {
+          const lv = wildLevel(r.stage, floorOf(r), 0) + 2;
+          return { text: '꿈속 같은 빛 속에서 포켓몬이 나타났다!', battle: { kind: 'wild', wild: createMon(evolveForLevel('munna', lv, a => rng.pick(a)), { level: lv, rng, shinyChance: 1 / 64 }) } };
+        },
+      },
+      { label: '파티를 쉬게 한다 (상태이상 회복)', run: r => { for (const m of r.party) if (!isFainted(m)) m.status = undefined; return { text: '달콤한 꿈을 꾸고 나니 파티의 상태이상이 모두 나았다.' }; } },
+    ],
+  },
+  {
+    id: 'battlechateau', title: '배틀샤토', regions: ['kalos'],
+    text: () => '"배틀샤토에 어서 오세요. 기사 작위를 건 우아한 승부를 즐기시겠어요?"',
+    choices: [
+      {
+        label: '작위를 걸고 싸운다 (상금이 많다)',
+        run: (r, rng) => {
+          const t = makeTrainer(rng, biomeOf(r), r.stage, floorOf(r) + 4, r.options, r.region, true);
+          t.title = `배틀샤토 ${t.title.split(' · ')[0]}`;
+          t.money = Math.round(t.money * 1.5);
+          return { text: '"정정당당하게, 시작하죠."', battle: { kind: 'elite', trainer: t } };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'malasada', title: '말라사다 가게', regions: ['alola'],
+    text: () => '갓 튀긴 말라사다 냄새가 솔솔 풍긴다. "하나에 600원!"',
+    choices: [
+      {
+        label: '파티 모두에게 사 준다 (600원, HP 50% 회복)', enabled: r => r.money >= 600,
+        run: r => {
+          r.money -= 600;
+          healAll(r, 0.5);
+          for (const m of r.party) m.friendship = Math.min(255, (m.friendship ?? 70) + 5);
+          return { text: '맛있는 말라사다였다! 파티가 기운을 되찾고 더 친해졌다.' };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'wildnest', title: '와일드에리어 둥지', regions: ['galar'],
+    text: () => '와일드에리어의 둥지 하나에서 붉은 빛이 새어 나온다. 강한 포켓몬이 둥지를 틀고 있다.',
+    choices: [
+      { label: '둥지에 다가간다', run: (r, rng) => ({ text: '둥지의 주인이 튀어나왔다!', battle: { kind: 'wild', wild: bigWild(r, rng, 5, 1 / 64) } }) },
+      {
+        label: '주변을 살핀다',
+        run: (r, rng) => {
+          const it = give(r, [rng.pick(['greatball', 'ultraball']), rng.pick(['superpotion', 'ether'])]);
+          return { text: `둥지 주변에서 ${itemName(it[0])}와(과) ${eul(itemName(it[1]))} 주웠다.`, items: it };
+        },
+      },
+    ],
+  },
+  {
+    id: 'academy', title: '아카데미 특별 수업', regions: ['paldea'],
+    text: () => '"오늘은 특별 수업이 있어요! 포켓몬 한 마리를 데려와 함께 공부해요."',
+    choices: [
+      {
+        label: '포켓몬과 수업을 듣는다 (레벨 +2)', pickMon: true,
+        run: (_r, _rng, mon) => {
+          if (!mon || isFainted(mon)) return { text: '기절한 포켓몬은 수업을 들을 수 없었다.' };
+          const growth = setLevel(mon, Math.min(100, mon.level + 2));
+          return { text: `${eun(koSpecies(mon.species))} 열심히 공부했다!`, growth };
+        },
+      },
+      leave,
+    ],
+  },
+];
+EVENTS.push(...REGIONAL2);
+
 export function pickEvent(rng: Rng, run: Run): string {
-  const pool = EVENTS.filter(e => (e.minStage ?? 1) <= run.stage && (!e.regions || e.regions.includes(run.region)));
+  const pool = EVENTS.filter(e => !e.followUp && (e.minStage ?? 1) <= run.stage && (!e.regions || e.regions.includes(run.region)));
   // Regional events are a little more likely so each region feels different.
   return rng.weighted(pool.map(e => [e.id, (e.weight ?? 1) * (e.regions ? 1.5 : 1)] as [string, number]));
 }
