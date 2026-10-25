@@ -44,7 +44,17 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Copyrighted assets are fine (local, small-scale use) — prefer real game assets over drawing our own.
 - Never paste tokens or secrets in chat or commits.
 
-## Planned (not started)
-Battle facilities, reached from the Battle Tower lobby desks:
-배틀타워 (own Pokémon), 배틀팩토리 (rentals), 배틀룰렛 (rentals), 하나의 난관 (own),
-포켓몬 월드 토너먼트 (own), 배틀하우스 (own, doubles/multi, Battle Tower style).
+## Planned (not started): battle facilities
+Reached from the Battle Tower lobby desks. Common rules: level 50 or 100 (chosen on entry, auto-scaled);
+no restricted legendaries or mythicals; at most ONE of 600-BST line / sub-legendary / rare (same classes as
+passive pricing in `game/passives.ts`) per team; no duplicate species or items; win streaks, BP rewards,
+resume mid-streak; multi battles may use a friend or an NPC partner.
+- 배틀타워: own Pokémon, singles, 3 mons, 7-win sets, boss = Tower Tycoon.
+- 배틀하우스: own Pokémon, MULTI (doubles) only; boss = 2 random of the 4 Battle Chatelaine sisters.
+- 배틀팩토리: rentals, pick 3 of 6, swap one with the beaten team after each win.
+- 배틀룰렛 (Gen 4 Pt/HGSS Battle Arcade, but with rentals): a roulette before each battle picks a rule/effect;
+  effects should be varied and inventive (see the proposal in the conversation / later doc).
+- 하나의 난관 (Gen 5 Black City / White Forest style): roguelike, no time limit, same difficulty in both.
+  Black mode: all battle gimmicks allowed. White mode: no gimmicks and no passives.
+- 포켓몬 월드 토너먼트: 8-person brackets of strong trainers from the whole series picked at random;
+  players in the same room can enter together (player vs player = live PvP), NPCs fill the rest.
