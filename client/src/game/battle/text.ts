@@ -6,7 +6,7 @@ export type BEvent =
   | { t: 'switch'; side: string; slot: number; index: number; species: string; hp: number; maxhp: number }
   | { t: 'hp'; side: string; slot: number; index: number; hp: number; maxhp: number }
   | { t: 'faint'; side: string; slot: number; index: number }
-  | { t: 'move'; side: string; slot: number; index: number; move: string }
+  | { t: 'move'; side: string; slot: number; index: number; move: string; target?: { side: string; slot: number }; still?: boolean }
   | { t: 'status'; side: string; index: number; status: string | null }
   | { t: 'forme'; side: string; slot: number; index: number; species: string; dynamax?: boolean; tera?: string }
   | { t: 'boost'; side: string; index: number; stat: string; amount: number; clear?: boolean }
@@ -114,7 +114,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case 'move': {
         if (!id) break;
         const mv = Dex.moves.get(parts[2]);
-        out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: mv.id });
+        const tg = parseIdent(parts[3]);
+        out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: mv.id, target: tg ? { side: tg.side, slot: tg.slot } : undefined, still: parts.includes('[still]') });
         if (kw.from && !kw.from.startsWith('lockedmove')) msg(`${nm}의 ${koMove(mv.id)}!`);
         else msg(`${nm}의 ${koMove(mv.id)}!`);
         if (parts.includes('[miss]')) msg(`하지만 맞지 않았다!`);

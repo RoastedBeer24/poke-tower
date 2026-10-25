@@ -19,16 +19,17 @@ async function csv(name) {
     const res = await fetch(CSV_URL + name + '.csv');
     fs.writeFileSync(file, await res.text());
   }
-  const [head, ...rows] = fs.readFileSync(file, 'utf8').trim().split('\n');
-  const keys = head.split(',');
-  return rows.map(r => {
-    const cells = []; let cur = '', q = false;
-    for (const ch of r) {
-      if (ch === '"') q = !q; else if (ch === ',' && !q) { cells.push(cur); cur = ''; } else cur += ch;
-    }
-    cells.push(cur);
-    return Object.fromEntries(keys.map((k, i) => [k, cells[i]]));
-  });
+  // Quoted cells may contain commas and newlines (flavor text).
+  const rows = [[]]; let cur = '', q = false;
+  for (const ch of fs.readFileSync(file, 'utf8').trim()) {
+    if (ch === '"') q = !q;
+    else if (ch === ',' && !q) { rows.at(-1).push(cur); cur = ''; }
+    else if (ch === '\n' && !q) { rows.at(-1).push(cur.replace(/\r$/, '')); cur = ''; rows.push([]); }
+    else cur += ch;
+  }
+  rows.at(-1).push(cur);
+  const [keys, ...body] = rows;
+  return body.map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i]])));
 }
 const sid = s => s.replace(/[^a-z0-9]/g, '');
 
@@ -46,6 +47,7 @@ const ko = {
   items: await names('items', 'item_names', 'item_id'),
   natures: await names('natures', 'nature_names', 'nature_id'),
   types: await names('types', 'type_names', 'type_id'),
+  itemDesc: {},
 };
 for (const r of await csv('pokemon_species_names')) if (+r.local_language_id === KO) ko.species[r.pokemon_species_id] = r.name;
 
@@ -100,6 +102,16 @@ for (const [b, tiers] of Object.entries(pr.biomes)) {
 if (misses.size) console.warn('unmapped:', [...misses].join(' '));
 
 fs.mkdirSync(OUT, { recursive: true });
+{
+  const ids = Object.fromEntries((await csv('items')).map(r => [r.id, sid(r.identifier)]));
+  const best = {};
+  for (const r of await csv('item_flavor_text')) {
+    const k = ids[r.item_id];
+    if (+r.language_id !== KO || !k || +r.version_group_id < (best[k] ?? 0)) continue;
+    best[k] = +r.version_group_id;
+    ko.itemDesc[k] = r.flavor_text.replace(/\s*\n\s*/g, ' ').trim();
+  }
+}
 fs.writeFileSync(path.join(OUT, 'ko.json'), JSON.stringify(ko));
 fs.writeFileSync(path.join(OUT, 'species.json'), JSON.stringify({ species, exp, regionDex, costs, sprites }));
 fs.writeFileSync(path.join(OUT, 'biomes.json'), JSON.stringify(biomes));

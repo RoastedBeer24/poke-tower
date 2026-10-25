@@ -121,3 +121,5 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 /* Game UI: no accidental text selection / copy menus (inputs stay selectable) */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 input, textarea, select, pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+/* Floating tooltip for [data-tip] elements (see ui/tooltip.ts) */
+.float-tip { position: fixed; z-index: 1000; max-width: min(280px, 86vw); padding: 7px 10px; border-radius: 6px; background: #10141f; color: #f3f5fa; border: 1px solid #3a4560; font-size: 12px; line-height: 1.5; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.45); }

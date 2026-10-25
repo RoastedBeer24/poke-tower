@@ -1,4 +1,5 @@
-import { cryUrl } from '../game/dex';
+import { cryUrl, species } from '../game/dex';
+import { monKey } from './assets';
 import { getState, subscribeSettings } from './store';
 
 // Music and sound effects stream from PokeRogue's public asset repository.
@@ -155,16 +156,26 @@ export function sfx(kind: Sfx) {
   }
 }
 
-export function playCry(species: string) {
+/** PokeRogue's m4a cries play everywhere (iOS Safari cannot play the PokeAPI ogg files). */
+export function playCry(id: string) {
   const v = vol('sfx');
   if (v <= 0) return;
-  try {
-    const el = new Audio(cryUrl(species));
-    el.volume = v * 0.45;
-    void el.play().catch(() => undefined);
-  } catch {
-    /* audio unavailable */
-  }
+  const num = String(species(id).num);
+  const srcs = [...new Set([monKey(id), num])].map(k => `${ASSETS}/cry/${k}.m4a`).concat(cryUrl(id));
+  const next = (i: number) => {
+    if (i >= srcs.length) return;
+    try {
+      const el = new Audio(srcs[i]);
+      el.volume = v * 0.45;
+      let failed = false;
+      const fail = () => { if (!failed) { failed = true; next(i + 1); } };
+      el.onerror = fail;
+      void el.play().catch(e => (e as Error)?.name === 'NotAllowedError' ? undefined : fail());
+    } catch {
+      /* audio unavailable */
+    }
+  };
+  next(0);
 }
 
 // ---------------- track choice ----------------

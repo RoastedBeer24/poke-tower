@@ -343,7 +343,7 @@ function Rewards({ items, money, run, commit, onDone }: { items: string[]; money
           <h3>보상을 하나 고르세요</h3>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
             {items.map(k => (
-              <button key={k} className="card" onClick={() => { run.bag[k] = (run.bag[k] ?? 0) + 1; commit(); sfx('confirm'); toast(`${eul(itemName(k))} 얻었다!`); onDone(); }}>
+              <button key={k} className="card tip" data-tip={itemDesc(k)} onClick={() => { run.bag[k] = (run.bag[k] ?? 0) + 1; commit(); sfx('confirm'); toast(`${eul(itemName(k))} 얻었다!`); onDone(); }}>
                 <div className="row"><ItemIcon id={k} size={32} /><b style={{ fontSize: 13 }}>{itemName(k)}</b></div>
                 <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
               </button>
@@ -399,7 +399,7 @@ function Shop({ stock, run, commit, onDone }: { stock: string[]; run: Run; commi
         {(tab === 'buy' ? stock : sellable).map(k => {
           const price = tab === 'buy' ? shopPrice(k, run.options.ascension) : sellPrice(k);
           return (
-            <div key={k} className="row" style={{ flexWrap: 'nowrap' }}>
+            <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
               <ItemIcon id={k} />
               <div className="col grow" style={{ gap: 0 }}>
                 <span style={{ fontSize: 13 }}>{itemName(k)}{tab === 'sell' ? ` ×${run.bag[k]}` : run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span>

@@ -7,6 +7,7 @@ import { BOX_MAX } from '../../game/run';
 import { Sprite } from './Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
 import { sfx } from '../audio';
+import { itemName, itemDesc } from '../../game/items';
 
 const STAT_KO: Record<StatId, string> = { hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' };
 
@@ -48,7 +49,7 @@ function MonCard({ m, sel, label, onClick }: { m: Mon; sel: boolean; label?: str
       <Sprite species={m.species} size={64} shiny={m.shiny} />
       <span style={{ fontSize: 12, textAlign: 'center' }}>{m.nickname ?? koSpecies(m.species)}</span>
       <HpBar hp={m.hp} max={maxHp(m)} />
-      <div className="row" style={{ justifyContent: 'center', gap: 4 }}>{m.hp <= 0 ? <StatusTag status="fnt" /> : <StatusTag status={m.status} />}{m.item && <ItemIcon id={m.item} size={18} />}</div>
+      <div className="row" style={{ justifyContent: 'center', gap: 4 }}>{m.hp <= 0 ? <StatusTag status="fnt" /> : <StatusTag status={m.status} />}{m.item && <span className="tip" data-tip={`${itemName(m.item)}: ${itemDesc(m.item)}`}><ItemIcon id={m.item} size={18} /></span>}</div>
     </button>
   );
 }

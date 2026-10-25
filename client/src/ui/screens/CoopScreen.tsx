@@ -123,7 +123,7 @@ export function CoopScreen() {
         <h3>{picked ? `${partner}의 선택을 기다리는 중...` : '보상을 하나 고르세요 (각자 하나씩)'}</h3>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
           {v.items.map(k => (
-            <button key={k} className={'card' + (st.picks[me] === k ? ' sel' : '')} disabled={picked} onClick={() => send({ k: 'pick', key: k })}>
+            <button key={k} data-tip={itemDesc(k)} className={'card tip' + (st.picks[me] === k ? ' sel' : '')} disabled={picked} onClick={() => send({ k: 'pick', key: k })}>
               <div className="row"><ItemIcon id={k} size={32} /><b style={{ fontSize: 13 }}>{itemName(k)}</b></div>
               <span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span>
               {Object.entries(st.picks).filter(([, x]) => x === k).map(([p]) => <span key={p} className="chip">{p}</span>)}
@@ -169,7 +169,7 @@ export function CoopScreen() {
           {c.stock.map(k => {
             const price = shopPrice(k, run.options.ascension);
             return (
-              <div key={k} className="row" style={{ flexWrap: 'nowrap' }}>
+              <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
                 <ItemIcon id={k} />
                 <div className="col grow" style={{ gap: 0 }}><span style={{ fontSize: 13 }}>{itemName(k)}{run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span><span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span></div>
                 <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
@@ -179,7 +179,7 @@ export function CoopScreen() {
           })}
           <details><summary style={{ cursor: 'pointer', fontSize: 13 }}>팔기</summary>
             {Object.keys(run.bag).map(k => (
-              <div key={k} className="row" style={{ flexWrap: 'nowrap', marginTop: 4 }}>
+              <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap', marginTop: 4 }}>
                 <ItemIcon id={k} /><span className="grow" style={{ fontSize: 13 }}>{itemName(k)} ×{run.bag[k]}</span>
                 <span className="num" style={{ fontSize: 12 }}>{won(sellPrice(k))}</span>
                 <button className="btn small" onClick={() => send({ k: 'sell', key: k })}>팔기</button>

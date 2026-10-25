@@ -3,12 +3,13 @@ import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, Ba
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
 import { koSpecies, koMove, Dex, species, koType } from '../../game/dex';
-import { itemDef, itemName } from '../../game/items';
+import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar } from '../components/bits';
 import { getState } from '../store';
+import { playMoveAnim, playBallAnim } from '../battleAnim';
 import { sfx, playCry } from '../audio';
 import '../battle.css';
 
@@ -152,19 +153,33 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           await wait(500 * anim);
           patch(ev.side, ev.slot, { fx: '' });
           break;
-        case 'faint':
+        case 'faint': {
+          const sp = view[who(ev.side)][ev.slot]?.species ?? (ev.side === me ? feed.team : feed.foeTeam)[ev.index]?.species;
+          if (sp) playCry(sp);
+          await wait(350 * anim);
           sfx('faint');
           if (ev.side === foe) setFainted(f => new Set(f).add(ev.index));
           patch(ev.side, ev.slot, { fx: 'faint', hp: 0 });
           await wait(400 * anim);
           break;
+        }
         case 'move': {
           const mv = Dex.moves.get(ev.move);
-          patch(ev.side, ev.slot, { fx: 'attack' });
-          if (settings.battleAnim && mv.category !== 'Status') setFlash(mv.type);
-          await wait(300 * anim);
-          setFlash(null);
-          patch(ev.side, ev.slot, { fx: '' });
+          const arena = arenaRef.current;
+          const el = (side: string, slot: number) => arena?.querySelector<HTMLElement>(`.mon.${who(side)}.s${slot}`) ?? null;
+          const user = el(ev.side, ev.slot);
+          let played = false;
+          if (settings.battleAnim && !ev.still && arena && user) {
+            const tg = ev.target ? el(ev.target.side, ev.target.slot) : el(ev.side === me ? foe : me, 0);
+            played = await playMoveAnim(arena, user, tg, mv.name).catch(() => false);
+          }
+          if (!played) {
+            patch(ev.side, ev.slot, { fx: 'attack' });
+            if (settings.battleAnim && mv.category !== 'Status') setFlash(mv.type);
+            await wait(300 * anim);
+            setFlash(null);
+            patch(ev.side, ev.slot, { fx: '' });
+          }
           break;
         }
         case 'status':
@@ -182,15 +197,20 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           if (ev.dynamax !== undefined) patch(ev.side, ev.slot, { dmax: ev.dynamax });
           if (ev.tera) patch(ev.side, ev.slot, { tera: ev.tera });
           break;
-        case 'ball':
-          sfx('ball');
-          setThrowing(true);
-          patch(foe, 0, { fx: 'out' });
-          for (let k = 0; k <= ev.shakes; k++) await wait(600);
-          setThrowing(false);
+        case 'ball': {
+          const arena = arenaRef.current;
+          const tg = arena?.querySelector<HTMLElement>(`.mon.foe.s${ev.slot ?? 0} .fx`);
+          if (arena && tg) {
+            await playBallAnim(arena, tg, ev.key ?? 'pokeball', ev.shakes, ev.caught).catch(() => undefined);
+          } else {
+            sfx('ball');
+            setThrowing(true);
+            for (let k = 0; k <= ev.shakes; k++) await wait(600);
+            setThrowing(false);
+          }
           if (ev.caught) sfx('catch');
-          else patch(foe, 0, { fx: '' });
           break;
+        }
         case 'request':
           setReq(ev.req);
           break;
@@ -370,7 +390,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   if (itemDef(k).kind === 'ball') send({ kind: 'ball', key: k, target: foesAlive[0]?.[1] !== undefined ? view.foe[foesAlive[0][1]]!.index : undefined });
                   else { sfx('select'); setPendingItem(k); setPhase('bagTarget'); }
                 }}>
-                  <span className="row" style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span><span className="num">×{n}</span>
+                  <span className="row tip" data-tip={itemDesc(k)} style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span><span className="num">×{n}</span>
                 </button>
               ))}
               <button className="btn small dark" onClick={() => setPhase('command')}>뒤로</button>

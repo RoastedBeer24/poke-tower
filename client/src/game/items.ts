@@ -1,4 +1,4 @@
-import { Dex, koItem, koType, koMove, TYPES } from './dex';
+import { Dex, koItem, koItemDesc, koSpecies, koType, koMove, TYPES } from './dex';
 import type { RunOptions } from './types';
 import type { Rng } from './rng';
 
@@ -83,16 +83,19 @@ export function itemDesc(key: string): string {
     case 'revive': return d.revive! >= 1 ? '기절한 포켓몬을 HP 전부로 되살린다.' : '기절한 포켓몬을 HP 절반으로 되살린다.';
     case 'pp': return d.all ? '모든 기술의 PP를 10 회복한다.' : 'PP를 10 회복한다.';
     case 'level': return '레벨을 1 올린다.';
-    case 'evo': return key === 'linkingcord' ? '통신교환으로 진화하는 포켓몬을 진화시킨다.' : '특정 포켓몬을 진화시킨다.';
-    case 'tm': return `포켓몬에게 ${koMove(key.slice(3))}을(를) 가르친다.`;
+    case 'evo': return key === 'linkingcord' ? '통신교환으로 진화하는 포켓몬을 진화시킨다.' : koItemDesc(key) ?? '특정 포켓몬을 진화시킨다.';
+    case 'tm': {
+      const m = Dex.moves.get(key.slice(3));
+      const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
+      return `포켓몬에게 ${koMove(m.id)}을(를) 가르친다. (${koType(m.type)} · ${cat}${m.basePower ? ` · 위력 ${m.basePower}` : ''}${m.accuracy === true ? '' : ` · 명중 ${m.accuracy}`})`;
+    }
     case 'mint': return '포켓몬의 성격을 원하는 것으로 바꾼다.';
     case 'tera': return '테라스탈 타입을 원하는 타입으로 바꾼다.';
     case 'ability': return key === 'abilitypatch' ? '숨겨진 특성으로 바꾼다.' : '일반 특성 두 가지를 서로 바꾼다.';
-    case 'mega': return '지니게 하면 메가진화할 수 있다.';
-    case 'z': return '지니게 하면 Z기술을 쓸 수 있다.';
+    case 'mega': return `${Dex.items.get(key).megaStone ? koSpecies(Object.keys(Dex.items.get(key).megaStone!)[0]) + '에게 ' : ''}지니게 하면 메가진화할 수 있다.`;
+    case 'z': return koItemDesc(key) ?? '지니게 하면 Z기술을 쓸 수 있다.';
     default: {
-      const desc = Dex.items.get(key).shortDesc;
-      return desc ? '지니게 하는 도구. ' : '지니게 하는 도구.';
+      return koItemDesc(key) ?? '지니게 하는 도구.';
     }
   }
 }

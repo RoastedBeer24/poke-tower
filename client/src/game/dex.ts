@@ -36,6 +36,7 @@ export function koSpecies(id: string): string {
 export const koMove = (id: string) => KO.moves[toID(id)] ?? Dex.moves.get(id).name;
 export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
+export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 export const koType = (t: string) => KO.types[toID(t)] ?? t;
 export const koNature = (n: string) => KO.natures[toID(n)] ?? n;
 const ITEM_KO_EXTRA: Record<string, string> = { linkingcord: '연결의끈', abilitycapsule: '특성캡슐' };

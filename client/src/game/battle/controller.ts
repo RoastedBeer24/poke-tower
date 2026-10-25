@@ -10,7 +10,7 @@ import { eun, eul, iga, gwa } from './josa';
 /** Extra events for things that happen outside the simulator. */
 export type FeedEvent =
   | BEvent
-  | { t: 'ball'; shakes: number; caught: boolean }
+  | { t: 'ball'; shakes: number; caught: boolean; key?: string; slot?: number }
   | { t: 'trainer'; side: SideId; show: boolean }
   | { t: 'request'; req: SideRequest | null }
   | { t: 'end'; outcome: ControllerOutcome };
@@ -286,7 +286,7 @@ export class BattleController {
     const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball!);
     const ok = this.rng.next() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(this.rng.next() * 3 * Math.min(1, chance * 3)));
-    const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok }];
+    const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok, key, slot: Math.max(0, this.s.side(foe).active.indexOf(tgt)) }];
     if (ok) {
       this.caught = { index: idx, side: foe };
       events.push({ t: 'msg', text: `신난다! ${eul(this.name(foe, foe, idx))} 잡았다!` });

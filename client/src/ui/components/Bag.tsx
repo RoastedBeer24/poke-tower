@@ -41,7 +41,7 @@ export function BagPanel({ run, onChange, onGrowth, remote }: { run: Run; onChan
       {keys.length === 0 && <p className="muted">가방이 비어 있어요.</p>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
         {keys.map(k => (
-          <button key={k} className={'card' + (sel === k ? ' sel' : '')} onClick={() => { sfx('select'); setSel(k); setChoice(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <button key={k} data-tip={itemDesc(k)} className={'card tip' + (sel === k ? ' sel' : '')} onClick={() => { sfx('select'); setSel(k); setChoice(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <ItemIcon id={k} />
             <span className="grow" style={{ fontSize: 12 }}>{itemName(k)}</span>
             <span className="num" style={{ fontSize: 12 }}>×{run.bag[k]}</span>
