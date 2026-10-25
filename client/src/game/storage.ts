@@ -36,6 +36,7 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     delete c.noEvolve;
     healMon(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
+    if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);
     n++;
   }

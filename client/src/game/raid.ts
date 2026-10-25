@@ -39,6 +39,9 @@ export interface EventRaid {
   title: string;
 }
 export const FIXED_EVENTS: EventRaid[] = [];
+/** Event raids registered on the admin page (loaded from the server at start-up). */
+let serverEvents: EventRaid[] = [];
+export const setServerRaids = (list: EventRaid[]) => void (serverEvents = list);
 
 // Levels as in Scarlet/Violet.
 export const STAR_LEVEL: Record<Stars, number> = { 1: 12, 2: 20, 3: 35, 4: 45, 5: 75, 6: 90, 7: 100 };
@@ -87,7 +90,7 @@ export function eventRaids(now = Date.now()): RaidBoss[] {
       startsAt: window * EVENT_PERIOD, endsAt: (window + 1) * EVENT_PERIOD, source: 'event', title: stars === 7 ? EVENT_TITLES[2] : EVENT_TITLES[i % 2],
     });
   }
-  for (const e of FIXED_EVENTS) {
+  for (const e of [...FIXED_EVENTS, ...serverEvents]) {
     if (Date.parse(e.from) <= now && now < Date.parse(e.to)) {
       out.push({ id: `fixed:${e.species}:${e.from}`, species: e.species, level: STAR_LEVEL[e.stars], stars: e.stars, teraType: e.teraType, startsAt: Date.parse(e.from), endsAt: Date.parse(e.to), source: 'event', title: e.title });
     }

@@ -1,3 +1,4 @@
+import { getState } from './store';
 // One floating tooltip for every element with a data-tip attribute.
 // Shows on mouse hover, or on touch after a long press; it is never clipped by panels.
 let box: HTMLDivElement | null = null;
@@ -39,7 +40,7 @@ document.addEventListener('pointerdown', e => {
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
   if (e.pointerType === 'mouse') return void (el ? show(el) : hide());
   hide();
-  if (el) holdTimer = setTimeout(() => { show(el); swallowClick = true; navigator.vibrate?.(15); }, 400);
+  if (el) holdTimer = setTimeout(() => { show(el); swallowClick = true; if (getState().settings.vibration !== false) navigator.vibrate?.(15); }, 400);
 }, true);
 const cancelHold = () => clearTimeout(holdTimer);
 document.addEventListener('pointerup', cancelHold, true);

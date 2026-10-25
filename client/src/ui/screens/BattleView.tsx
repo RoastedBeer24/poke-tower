@@ -147,7 +147,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           else if (ev.text === '무사히 도망쳤다!') sfx('flee');
           log.current.push(ev.text);
           setMessage(ev.text);
-          await wait(d);
+          await wait(getState().settings.manualText ? 600_000 : d);
           break;
         case 'trainer':
           setTrainerShown(ev.show);

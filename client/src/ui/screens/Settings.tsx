@@ -1,3 +1,6 @@
+import { ReportButton } from '../components/Report';
+import { useState } from 'react';
+import { downloadOffline } from '../offline';
 import { resetHints } from '../components/Hint';
 import { useApp, setState, getState, go } from '../store';
 import type { Settings as S } from '../../game/types';
@@ -43,6 +46,18 @@ export function SettingsPanel() {
         <input id="set-tut" type="checkbox" checked={s.tutorial === true} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트
         <button className="btn small" onClick={() => { resetHints(); set({ tutorial: true }); }}>처음부터 다시 보기</button>
       </label>
+      <OfflinePanel />
+      <h3>문제가 있나요?</h3>
+      <div className="row"><ReportButton /></div>
+      <h3>접근성</h3>
+      <label className="field">글자 크기 {Math.round((s.fontScale ?? 1) * 100)}%<input id="set-font" type="range" min={0.85} max={1.4} step={0.05} value={s.fontScale ?? 1} onChange={e => set({ fontScale: +e.target.value })} /></label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-cb" type="checkbox" checked={!!s.colorblind} onChange={e => set({ colorblind: e.target.checked })} /> 색약 모드 (HP·상성 표시를 색이 아닌 모양으로도 구분)</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-hc" type="checkbox" checked={!!s.highContrast} onChange={e => set({ highContrast: e.target.checked })} /> 고대비 모드</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-rm" type="checkbox" checked={!!s.reduceMotion} onChange={e => set({ reduceMotion: e.target.checked })} /> 움직임 줄이기 (깜빡임, 날씨 효과, 흔들림 끄기)</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-vib" type="checkbox" checked={s.vibration !== false} onChange={e => set({ vibration: e.target.checked })} /> 진동</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-manual" type="checkbox" checked={!!s.manualText} onChange={e => set({ manualText: e.target.checked })} /> 전투 메시지를 눌러서 넘기기 (자동으로 넘어가지 않음)</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-lh" type="checkbox" checked={!!s.leftHanded} onChange={e => set({ leftHanded: e.target.checked })} /> 왼손 모드 (전투 명령 버튼을 왼쪽에)</label>
+      <h3>표시</h3>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-syn" type="checkbox" checked={s.showSynergy !== false} onChange={e => set({ showSynergy: e.target.checked })} /> 파티 상성 요약 표시
       </label>
@@ -60,5 +75,29 @@ export function Settings() {
       <div className="spread"><h1>설정</h1><button className="btn" onClick={() => go(back)}>돌아가기</button></div>
       <div className="box"><SettingsPanel /></div>
     </div>
+  );
+}
+
+function OfflinePanel() {
+  const slot = useApp(st => (st.slot !== null ? st.slots[st.slot] : null));
+  const [prog, setProg] = useState<[number, number] | null>(null);
+  const [msg, setMsg] = useState('');
+  if (!slot) return null;
+  return (
+    <>
+      <h3>오프라인 플레이</h3>
+      <span className="muted" style={{ fontSize: 12 }}>해금한 스타팅·외부 박스 포켓몬, 도구, 배경, 보스 그림을 기기에 받아 두면 인터넷 없이도 등반할 수 있어요. 기록은 기기에 먼저 저장되고, 다시 연결되면 서버로 올라가요.</span>
+      <div className="row">
+        <button className="btn small" disabled={!!prog && prog[0] < prog[1]} onClick={async () => {
+          setMsg('');
+          try {
+            const n = await downloadOffline(slot.meta, (d, t) => setProg([d, t]));
+            setMsg(`완료! 새로 받은 파일 ${n}개`);
+          } catch (e) { setMsg((e as Error).message); }
+        }}>오프라인 데이터 받기</button>
+        {prog && <span className="num" style={{ fontSize: 12 }}>{prog[0]} / {prog[1]}</span>}
+        {msg && <span style={{ fontSize: 12 }}>{msg}</span>}
+      </div>
+    </>
   );
 }

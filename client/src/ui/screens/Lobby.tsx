@@ -6,6 +6,8 @@ import { sfx } from '../audio';
 
 export function Lobby() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const notices = useApp(s => s.notices);
+  const admin = useApp(s => !!s.account?.admin);
   if (!slot) return null;
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
@@ -48,7 +50,14 @@ export function Lobby() {
         </div>
       </div>
 
+      {notices?.map(n => (
+        <div key={n.id} className="box col notice" style={{ gap: 2 }}>
+          <b>📢 {n.title}</b>
+          <span style={{ fontSize: 13, whiteSpace: 'pre-line' }}>{n.body}</span>
+        </div>
+      ))}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+        {admin && <LobbyCard title="관리자" desc="오류 신고, 이벤트 레이드, 공지 관리" onClick={() => go('admin')} />}
         <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="패시브 해금" desc={`${meta.passives?.length ?? 0}종 해금 · 원래 특성과 함께 발동`} onClick={() => go('passives')} />
@@ -59,6 +68,8 @@ export function Lobby() {
         <LobbyCard title="포켓몬 교환" desc="외부 박스의 포켓몬을 1:1로 교환한다." onClick={() => go('trade')} />
         <LobbyCard title="친구" desc="친구 추가, 접속 확인, 방 초대" onClick={() => go('friends')} />
         <LobbyCard title="BP 상점" desc={`BP ${meta.bp} · 도구 구매, 박스 확장`} onClick={() => go('bpshop')} />
+        <LobbyCard title="트레이너 카드" desc="대표 포켓몬 6마리와 기록을 친구에게 보여 준다." onClick={() => go('card')} />
+        <LobbyCard title="컬렉션" desc={`이로치 ${meta.shinyDex?.length ?? 0}종 · 증표와 리본`} onClick={() => go('collection')} />
         <LobbyCard title="등반 기록" desc={`${meta.history?.length ?? 0}회 기록 · 최고 스테이지 ${meta.bestStage}`} onClick={() => go('history')} />
         <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />
         <LobbyCard title="설정" desc="소리, 화면, 텍스트 속도" onClick={() => go('settings')} />

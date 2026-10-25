@@ -5,6 +5,13 @@ export interface Env {
   DB: D1Database;
   ROOMS: DurableObjectNamespace;
   ASSETS: Fetcher;
+  ADMINS?: string;
+}
+
+/** Admins come from the ADMINS variable; without one, the very first account is the admin. */
+function isAdmin(env: Env, user: { id: number; username: string }): boolean {
+  const list = (env.ADMINS ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  return list.length ? list.includes(user.username.toLowerCase()) : user.id === 1;
 }
 
 const SESSION_DAYS = 60;
@@ -162,7 +169,53 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     await env.DB.prepare('INSERT INTO slots (user_id, slot, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, slot, row.data, now).run();
     return json({ data: row.data, updatedAt: now });
   }
+  if (path === '/profile' && method === 'PUT') {
+    const b = await body<{ data?: string }>(req);
+    if (!b?.data || b.data.length > 40_000) return fail(400, '카드 정보가 올바르지 않아요.');
+    await env.DB.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, b.data, now).run();
+    return json({ ok: true });
+  }
+  const prof = /^\/profile\/(.+)$/.exec(path);
+  if (prof && method === 'GET') {
+    const row = await env.DB.prepare('SELECT p.data, p.updated_at FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.username = ?').bind(decodeURIComponent(prof[1])).first<{ data: string; updated_at: number }>();
+    if (!row) return fail(404, '아직 트레이너 카드가 없어요.');
+    return json({ data: row.data, updatedAt: row.updated_at });
+  }
   return null;
+}
+
+/** Admin: bug reports, event raids and notices. */
+async function handleAdmin(req: Request, env: Env, path: string, method: string): Promise<Response> {
+  if (path === '/reports' && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT r.id, u.username, r.text, r.status, r.created_at, LENGTH(r.context) AS size FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 200').all();
+    return json({ reports: rows.results });
+  }
+  const one = /^\/reports\/(\d+)$/.exec(path);
+  if (one && method === 'GET') {
+    const row = await env.DB.prepare('SELECT context FROM reports WHERE id = ?').bind(+one[1]).first<{ context: string }>();
+    return row ? json({ context: JSON.parse(row.context) }) : fail(404, '없어요.');
+  }
+  if (one && method === 'POST') {
+    const b = await body<{ status?: string }>(req);
+    await env.DB.prepare('UPDATE reports SET status = ? WHERE id = ?').bind(b?.status === 'done' ? 'done' : 'open', +one[1]).run();
+    return json({ ok: true });
+  }
+  if (path === '/events' && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT id, kind, data, starts_at, ends_at FROM events ORDER BY starts_at DESC LIMIT 200').all<{ id: number; kind: string; data: string; starts_at: number; ends_at: number }>();
+    return json({ events: rows.results.map(r => ({ ...r, data: JSON.parse(r.data) })) });
+  }
+  if (path === '/events' && method === 'POST') {
+    const b = await body<{ kind?: string; data?: unknown; startsAt?: number; endsAt?: number }>(req);
+    if (!b || !['raid', 'notice'].includes(b.kind ?? '') || !b.startsAt || !b.endsAt || b.endsAt <= b.startsAt) return fail(400, '이벤트 정보가 올바르지 않아요.');
+    await env.DB.prepare('INSERT INTO events (kind, data, starts_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?)').bind(b.kind, JSON.stringify(b.data ?? {}), b.startsAt, b.endsAt, Date.now()).run();
+    return json({ ok: true });
+  }
+  const ev = /^\/events\/(\d+)$/.exec(path);
+  if (ev && method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM events WHERE id = ?').bind(+ev[1]).run();
+    return json({ ok: true });
+  }
+  return fail(404, '알 수 없는 요청이에요.');
 }
 
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
@@ -171,6 +224,20 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/signup' && method === 'POST') return signup(req, env);
   if (path === '/login' && method === 'POST') return login(req, env);
   if (path === '/health') return json({ ok: true });
+  if (path === '/events' && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT id, kind, data, starts_at, ends_at FROM events WHERE ends_at > ? ORDER BY starts_at').bind(Date.now()).all<{ id: number; kind: string; data: string; starts_at: number; ends_at: number }>();
+    return json({ events: rows.results.map(r => ({ ...r, data: JSON.parse(r.data) })) });
+  }
+  if (path === '/reports' && method === 'POST') {
+    // Bug reports work logged in or not.
+    const b = await body<{ text?: string; context?: unknown }>(req);
+    const text = String(b?.text ?? '').slice(0, 4000);
+    const context = JSON.stringify(b?.context ?? {}).slice(0, 1_200_000);
+    if (!text.trim()) return fail(400, '내용을 적어 주세요.');
+    const who = await userFromToken(env, bearer(req));
+    await env.DB.prepare('INSERT INTO reports (user_id, text, context, created_at) VALUES (?, ?, ?, ?)').bind(who?.id ?? null, text, context, Date.now()).run();
+    return json({ ok: true });
+  }
 
   const roomWs = /^\/rooms\/([A-Z0-9]{5})\/ws$/.exec(path);
   if (roomWs) {
@@ -185,7 +252,11 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const user = await userFromToken(env, bearer(req));
   if (!user) return fail(401, '로그인이 필요해요.');
 
-  if (path === '/me' && method === 'GET') return json({ username: user.username });
+  if (path === '/me' && method === 'GET') return json({ username: user.username, admin: isAdmin(env, user) });
+  if (path.startsWith('/admin/')) {
+    if (!isAdmin(env, user)) return fail(403, '관리자만 쓸 수 있어요.');
+    return handleAdmin(req, env, path.slice(6), method);
+  }
   if (path === '/ping' && method === 'POST') {
     await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), user.id).run();
     return json({ ok: true });

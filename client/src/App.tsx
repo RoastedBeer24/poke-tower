@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { watchConnection } from './ui/offline';
+import { useEffect, useState } from 'react';
 import { useApp, go } from './ui/store';
 import { restoreSession } from './ui/save';
 import { Title } from './ui/screens/Title';
@@ -16,6 +17,8 @@ import { StorageScreen, BpShop } from './ui/screens/Storage';
 import { PvpScreen } from './ui/screens/Pvp';
 import { RaidScreen } from './ui/screens/Raid';
 import { FriendsScreen } from './ui/screens/Friends';
+import { CardScreen, CollectionScreen } from './ui/screens/Card';
+import { AdminScreen } from './ui/screens/Admin';
 import { TradeScreen } from './ui/screens/Trade';
 import { InviteBar } from './ui/components/InviteBar';
 import { startSocial } from './ui/social';
@@ -41,13 +44,16 @@ export default function App() {
   useEffect(() => {
     void restoreSession().then(ok => ok && go('slots'));
     startSocial();
+    return watchConnection(setOnline);
   }, []);
+  const [online, setOnline] = useState(() => navigator.onLine);
 
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'multi', 'coop'];
+  const settings = useApp(s => s.settings);
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
-    <div className="app" style={{ ['--scale' as string]: scale }}>
+    <div className={'app' + (settings.colorblind ? ' cb' : '') + (settings.highContrast ? ' hc' : '') + (settings.reduceMotion ? ' rm' : '') + (settings.leftHanded ? ' lh' : '')} style={{ ['--scale' as string]: scale, ['--font-scale' as string]: settings.fontScale ?? 1 }}>
       <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}>
       {current === 'title' && <Title />}
       {current === 'auth' && <Auth />}
@@ -69,11 +75,15 @@ export default function App() {
       {current === 'raid' && <RaidScreen />}
       {current === 'friends' && <FriendsScreen />}
       {current === 'passives' && <PassiveShop />}
+      {current === 'card' && <CardScreen />}
+      {current === 'admin' && <AdminScreen />}
+      {current === 'collection' && <CollectionScreen />}
       {current === 'trade' && <TradeScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       </ErrorBoundary>
       <InviteBar />
+      {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {hasUpdate() && screen !== 'map' && screen !== 'coop' && (
         <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>

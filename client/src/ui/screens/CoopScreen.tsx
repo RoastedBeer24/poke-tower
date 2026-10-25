@@ -76,7 +76,7 @@ export function CoopScreen() {
     seenVersion.current = st.version;
     const mine = ownParty(st.run, me);
     updateSlot(s => {
-      for (const m of mine) registerDex(s.meta, m.species, true);
+      for (const m of mine) registerDex(s.meta, m.species, true, m.shiny);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);

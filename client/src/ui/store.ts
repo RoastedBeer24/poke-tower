@@ -4,11 +4,12 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'passives' | 'settings' | 'multi' | 'coop';
+  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'coop';
 
 export interface Account {
   username: string;
   offline: boolean;
+  admin?: boolean;
 }
 
 export interface AppState {
@@ -20,6 +21,7 @@ export interface AppState {
   toast: string | null;
   modal: string | null; // 'party' | 'bag' | 'settings'
   invites?: Invite[]; // room invites from friends
+  notices?: { id: number; title: string; body: string }[]; // announcements from the admin page
 }
 
 export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, battleSpeed: 1 };

@@ -26,7 +26,9 @@ export interface Mon {
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with BP, free to swap in later
   passive?: string; // unlocked passive ability (works alongside the normal one)
-  noEvolve?: boolean; // this run: never offer level-up evolution (PokeRogue style)
+  noEvolve?: boolean;
+  friendship?: number; // 0-255, starts at 70
+  ribbons?: string[]; // keepsakes: badges won together, champion, raid... // this run: never offer level-up evolution (PokeRogue style)
 }
 
 export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';
@@ -144,6 +146,8 @@ export interface Meta {
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
   pvp?: { wins: number; losses: number };
+  shinyDex?: string[]; // species caught shiny
+  card?: { showcase: string[]; comment?: string }; // trainer card: up to 6 stored Pokemon uids
   passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
   trades?: string[]; // completed trade ids (applied once)
@@ -170,6 +174,13 @@ export interface Settings {
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel
+  colorblind?: boolean; // colour-safe HP bars and badges with symbols
+  highContrast?: boolean;
+  reduceMotion?: boolean; // no pulsing, weather or shake animations
+  fontScale?: number; // 0.85 - 1.4
+  vibration?: boolean; // haptic feedback on phones (default on)
+  manualText?: boolean; // battle text waits for a tap
+  leftHanded?: boolean; // battle command panel on the left
 }
 
 /** External box: Pokemon kept between runs. */

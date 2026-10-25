@@ -1,3 +1,4 @@
+import { MonExtras } from './MonExtras';
 import { passiveOf, passiveUnlocked } from '../../game/passives';
 import { Synergy } from './Synergy';
 import { Hint } from './Hint';
@@ -80,6 +81,7 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
           <div className="row">{sp.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted" style={{ fontSize: 12 }}>테라스탈 {koType(mon.teraType)}</span></div>
           <span className="num" style={{ fontSize: 12 }}>Lv.{mon.level} · HP {mon.hp}/{maxHp(mon)} {mon.level < 100 ? `· 다음 레벨까지 ${nextExp - mon.exp}` : ''}</span>
           {mon.level < 100 && <div className="hp" style={{ height: 5 }}><i style={{ width: `${((mon.exp - curExp) / Math.max(1, nextExp - curExp)) * 100}%`, background: '#5aa9ff' }} /></div>}
+          <MonExtras mon={mon} onRename={readOnly ? undefined : name => move(() => { mon.nickname = name; })} />
           {!readOnly && <label className="row" style={{ fontSize: 12 }}><input id={`noevo-${mon.uid}`} type="checkbox" checked={!!mon.noEvolve} onChange={e => move(() => { mon.noEvolve = e.target.checked || undefined; })} /> 이번 등반에서 진화하지 않기</label>}
           <span style={{ fontSize: 12 }}>특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>{passiveFor(mon) && <> + 패시브 <span className="tip-u" data-tip={abilityTip(passiveFor(mon)!)} style={{ color: 'var(--gold)' }}>{koAbility(passiveFor(mon)!)}</span></>} · 성격 {koNature(mon.nature)} · 도구 {mon.item ? koItem(mon.item) : '없음'}</span>
         </div>

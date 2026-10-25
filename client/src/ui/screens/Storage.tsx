@@ -1,3 +1,4 @@
+import { MonExtras } from '../components/MonExtras';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -120,9 +121,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
-          <label className="field">별명
-            <input id="st-nick" type="text" maxLength={12} defaultValue={mon.nickname ?? ''} placeholder={koSpecies(mon.species)} onBlur={e => updateSlot(s => { const v = e.target.value.trim(); find(s.meta).nickname = v || undefined; })} />
-          </label>
+<MonExtras mon={mon} onRename={name => updateSlot(s => { find(s.meta).nickname = name; })} />
         </div>
       )}
       {tab === 'ev' && (

@@ -93,7 +93,7 @@ export async function restoreSession(): Promise<boolean> {
   if (!getToken()) return false;
   try {
     const me = await api.me();
-    setState({ account: { username: me.username, offline: false } });
+    setState({ account: { username: me.username, offline: false, admin: me.admin } });
     await loadSlots();
     return true;
   } catch {

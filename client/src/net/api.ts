@@ -41,7 +41,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   signup: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/signup', { username, password }),
   login: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/login', { username, password }),
-  me: () => call<{ username: string }>('GET', '/me'),
+  me: () => call<{ username: string; admin?: boolean }>('GET', '/me'),
   logout: () => call<{ ok: true }>('POST', '/logout'),
   slots: () => call<{ slots: (string | null)[] }>('GET', '/slots'),
   putSlot: (slot: number, data: string, updatedAt: number) => call<{ ok: true }>('PUT', `/slots/${slot}`, { data, updatedAt }),
@@ -54,6 +54,18 @@ export const api = {
     return u.toString();
   },
   createRoom: (mode: 'coop' | 'versus') => call<{ room: string }>('POST', '/rooms', { mode }),
+  putProfile: (data: string) => call<{ ok: true }>('PUT', '/profile', { data }),
+  profile: (username: string) => call<{ data: string; updatedAt: number }>('GET', `/profile/${encodeURIComponent(username)}`),
+  report: (text: string, context: unknown) => call<{ ok: true }>('POST', '/reports', { text, context }),
+  events: () => call<{ events: ServerEvent[] }>('GET', '/events'),
+  admin: {
+    reports: () => call<{ reports: { id: number; username: string | null; text: string; status: string; created_at: number; size: number }[] }>('GET', '/admin/reports'),
+    report: (id: number) => call<{ context: unknown }>('GET', `/admin/reports/${id}`),
+    setReport: (id: number, status: 'open' | 'done') => call<{ ok: true }>('POST', `/admin/reports/${id}`, { status }),
+    events: () => call<{ events: ServerEvent[] }>('GET', '/admin/events'),
+    addEvent: (kind: 'raid' | 'notice', data: unknown, startsAt: number, endsAt: number) => call<{ ok: true }>('POST', '/admin/events', { kind, data, startsAt, endsAt }),
+    deleteEvent: (id: number) => call<{ ok: true }>('DELETE', `/admin/events/${id}`),
+  },
   ping: () => call<{ ok: true }>('POST', '/ping'),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
   addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),
@@ -77,4 +89,12 @@ export interface Invite {
   room: string;
   mode: string;
   created_at: number;
+}
+
+export interface ServerEvent {
+  id: number;
+  kind: 'raid' | 'notice';
+  data: Record<string, unknown>;
+  starts_at: number;
+  ends_at: number;
 }

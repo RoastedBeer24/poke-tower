@@ -1,3 +1,4 @@
+import { setServerRaids, type EventRaid } from '../game/raid';
 // Presence ping, friend invites and "which room am I in" for inviting friends.
 import { api, type Invite } from '../net/api';
 import { getState, setState } from './store';
@@ -7,6 +8,21 @@ let current: { code: string; kind: RoomKind } | null = null;
 /** Rooms call this when joined / left so the friends screen can invite into them. */
 export const setCurrentRoom = (r: { code: string; kind: RoomKind } | null) => void (current = r);
 export const currentRoom = () => current;
+
+/** Notices and admin event raids. */
+async function loadEvents() {
+  try {
+    const { events } = await api.events();
+    setServerRaids(events.filter(e => e.kind === 'raid').map(e => ({
+      species: String(e.data.species), teraType: String(e.data.teraType), stars: Number(e.data.stars) as EventRaid['stars'],
+      title: String(e.data.title ?? '이벤트 테라 레이드'), from: new Date(e.starts_at).toISOString(), to: new Date(e.ends_at).toISOString(),
+    })));
+    const now = Date.now();
+    setState({ notices: events.filter(e => e.kind === 'notice' && e.starts_at <= now).map(e => ({ id: e.id, title: String(e.data.title ?? '공지'), body: String(e.data.body ?? '') })) });
+  } catch {
+    /* offline */
+  }
+}
 
 let started = false;
 /** Ping presence every minute and look for invites every 20 seconds while logged in. */
@@ -26,6 +42,8 @@ export function startSocial() {
   };
   ping();
   void poll();
+  void loadEvents();
+  setInterval(() => void loadEvents(), 10 * 60_000);
   setInterval(ping, 60_000);
   setInterval(poll, 20_000);
 }

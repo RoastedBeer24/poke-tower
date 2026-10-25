@@ -1,4 +1,4 @@
-import { Dex, species, defaultMoves, expForLevel, movesAtLevel, levelEvos, toID } from './dex';
+import { Dex, species, defaultMoves, expForLevel, movesAtLevel, levelEvos, toID, evolutions } from './dex';
 import type { Mon, Stats, StatId } from './types';
 import { STAT_IDS } from './types';
 import { Rng, uid } from './rng';
@@ -124,6 +124,13 @@ export type GrowthEvent =
   | { kind: 'learn'; mon: string; move: string }
   | { kind: 'evolve'; mon: string; options: string[] };
 
+export const FRIEND_EVOLVE = 160;
+const friendshipEvo = (from: string, to: string) => evolutions(from).some(e => e.to === to && e.by === 'friendship');
+/** Give a ribbon once. */
+export function addRibbon(m: Mon, r: string) {
+  if (!(m.ribbons ?? []).includes(r)) m.ribbons = [...(m.ribbons ?? []), r];
+}
+
 export function gainExp(m: Mon, amount: number): GrowthEvent[] {
   const events: GrowthEvent[] = [];
   if (m.level >= 100 || m.hp <= 0) return events;
@@ -137,8 +144,10 @@ export function gainExp(m: Mon, amount: number): GrowthEvent[] {
       if (!m.moves.some(x => x.id === mv)) events.push({ kind: 'learn', mon: m.uid, move: mv });
     }
   }
+  if (events.length) m.friendship = Math.min(255, (m.friendship ?? 70) + 2 * events.filter(e => e.kind === 'level').length);
   if (events.length && !m.noEvolve) {
-    const evos = levelEvos(m.species, m.level);
+    // Friendship evolutions need a close bond (160+), like the games.
+    const evos = levelEvos(m.species, m.level).filter(to => !friendshipEvo(m.species, to) || (m.friendship ?? 70) >= FRIEND_EVOLVE);
     if (evos.length) events.push({ kind: 'evolve', mon: m.uid, options: evos });
   }
   return events;

@@ -23,6 +23,7 @@ export function Auth() {
       const res = mode === 'login' ? await api.login(username, password) : await api.signup(username, password);
       setToken(res.token);
       setState({ account: { username: res.username, offline: false } });
+      void api.me().then(me => setState({ account: { username: res.username, offline: false, admin: me.admin } }), () => undefined);
       await loadSlots();
       sfx('confirm');
       go('slots');

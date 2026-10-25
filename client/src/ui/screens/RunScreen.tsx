@@ -102,7 +102,7 @@ export function RunScreen() {
     const res = afterBattle(run!, battle, outcome);
     if (outcome.caught) {
       updateSlot(s => {
-        const unlocked = registerDex(s.meta, outcome.caught!.species, true);
+        const unlocked = registerDex(s.meta, outcome.caught!.species, true, outcome.caught!.shiny);
         if (unlocked.length) toast(`${iga(koSpecies(unlocked[0]))} 스타팅으로 해금되었다!`);
         const bp = claimDexRewards(s.meta);
         if (bp) toast(`도감 달성 보상으로 BP ${bp}를 받았다!`);
@@ -470,7 +470,7 @@ function Trade({ run, commit, onDone }: { run: Run; commit: () => void; onDone: 
             if (m.item) run.bag[m.item] = (run.bag[m.item] ?? 0) + 1;
             const from = structuredClone(m);
             const to = miracleTrade(run, m.uid)!;
-            updateSlot(s => { registerDex(s.meta, to.species, true); });
+            updateSlot(s => { registerDex(s.meta, to.species, true, to.shiny); });
             commit();
             sfx('catch');
             setGot({ from, to });
@@ -492,7 +492,7 @@ function EventView({ id, run, commit, onBattle, onResult }: { id: string; run: R
     const res = withRng(run, rng => ev.choices[i].run(run, rng, mon));
     commit();
     sfx('confirm');
-    if (res.gotMon) updateSlot(s => { registerDex(s.meta, res.gotMon!.species, true); });
+    if (res.gotMon) updateSlot(s => { registerDex(s.meta, res.gotMon!.species, true, res.gotMon!.shiny); });
     if (res.battle) {
       // Replace the pending node content so a reload resumes this battle.
       run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'battle', battle: res.battle } };

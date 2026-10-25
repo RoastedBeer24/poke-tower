@@ -6,7 +6,7 @@ import { updateSlot } from '../save';
 import { storageOf, deposit } from '../../game/storage';
 import { activeRaids, raidById, raidMon, raidCleared, clearRaid, STAR_BP, RAID_HOURS, EVENT_HOURS, type RaidBoss } from '../../game/raid';
 import { koSpecies, koType, koMove, species, Dex, moveTip } from '../../game/dex';
-import { healMon } from '../../game/mon';
+import { healMon, addRibbon } from '../../game/mon';
 import { HELD, MEGA_STONES, itemName } from '../../game/items';
 import { Rng } from '../../game/rng';
 import type { Mon } from '../../game/types';
@@ -119,7 +119,7 @@ export function RaidScreen() {
   const roomBoss = raidById(st.bossId, now) ?? raids[0];
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} boss={roomBoss} now={now} stored={storageOf(slot.meta).mons} raids={raids} />);
   if (st.phase === 'battle' && st.view) return frame(<RaidBattle v={st.view} me={me} deadline={st.deadline} />);
-  return frame(<RaidResult st={st} />);
+  return frame(<RaidResult st={st} me={me} />);
 }
 
 function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: string; boss: RaidBoss; now: number; stored: Mon[]; raids: RaidBoss[] }) {
@@ -241,7 +241,7 @@ function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: n
   );
 }
 
-function RaidResult({ st }: { st: RaidRoomState }) {
+function RaidResult({ st, me }: { st: RaidRoomState; me: string }) {
   const v = st.view!;
   const won = v.phase === 'won';
   const [text, setText] = useState('');
@@ -260,7 +260,12 @@ function RaidResult({ st }: { st: RaidRoomState }) {
       for (const k of items) { const bag = (s.meta.itemBag ??= {}); bag[k] = (bag[k] ?? 0) + 1; }
       const caught = { ...raidMon(boss), uid: `${boss.id}:${Date.now()}` } as Mon;
       healMon(caught);
+      if (boss.stars === 7) addRibbon(caught, '최강의 증표');
       const kept = deposit(s.meta, [caught]);
+      // The Pokemon that fought gets a raid ribbon in the external box.
+      const mine = st.mons[me];
+      const stored = mine ? storageOf(s.meta).mons.find(m => m.uid === mine.uid) : undefined;
+      if (stored) addRibbon(stored, `테라 레이드 ★${boss.stars} 승리`);
       msg = `레이드 성공! BP ${bp}${items.length ? `, ${items.map(itemName).join(', ')}` : ''}을(를) 받았다. ${kept ? `${koSpecies(boss.species)}을(를) 잡아 외부 박스에 보냈다!` : '외부 박스가 가득 차서 포켓몬은 데려가지 못했다.'}`;
     });
     sfx('catch');

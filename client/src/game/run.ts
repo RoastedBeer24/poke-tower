@@ -1,12 +1,12 @@
 import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from './types';
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
-import { REGION_IDS } from './regions';
+import { REGION_IDS, REGIONS } from './regions';
 import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
 import { specMeta, baseForm, ALL_SPECIES, koSpecies } from './dex';
-import { createMon, setShinyBase } from './mon';
+import { createMon, setShinyBase, addRibbon } from './mon';
 import { pickEvent } from './events';
 import { ascensionDef, ascensionBp, MAX_ASCENSION } from './meta';
 
@@ -148,6 +148,11 @@ export interface AfterBattle {
 export function afterBattle(run: Run, content: BattleContent, outcome: BattleOutcome, partyMons: Mon[] = run.party): AfterBattle {
   run.stats.battles++;
   for (const uid of outcome.kos ?? []) (run.stats.kos ??= {})[uid] = (run.stats.kos[uid] ?? 0) + 1;
+  // Friendship: fighting together builds it, fainting hurts it a little.
+  for (const m of partyMons) {
+    if (outcome.participants.includes(m.uid)) m.friendship = Math.min(255, (m.friendship ?? 70) + (content.kind === 'boss' ? 5 : 2));
+    if (isFainted(m)) m.friendship = Math.max(0, (m.friendship ?? 70) - 3);
+  }
   const growth: GrowthEvent[] = [];
   const trainer = content.kind !== 'wild';
   for (const d of outcome.defeated) {
@@ -196,6 +201,10 @@ export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
 }
 
 export function nextStage(run: Run): boolean {
+  // Everyone in the party keeps a memento of the boss they beat together.
+  const region = REGIONS[run.region];
+  const memento = run.stage <= 8 ? `${region.leaders[run.leaderOrder[run.stage - 1]].name}의 배지` : run.stage === 9 ? `${region.name} 사천왕 돌파` : `${region.name} 챔피언 리본`;
+  for (const m of [...run.party, ...run.box]) addRibbon(m, memento);
   if (run.stage >= 10) {
     run.status = 'won';
     return false;
@@ -250,9 +259,10 @@ export function runEndRewards(run: Run, meta: Meta): number {
 }
 
 /** Record species as seen / caught; caught base forms become starters. Returns newly unlocked starters. */
-export function registerDex(meta: Meta, speciesId: string, caught: boolean): string[] {
+export function registerDex(meta: Meta, speciesId: string, caught: boolean, shiny = false): string[] {
   const base = baseForm(speciesId);
   const id = speciesId;
+  if (caught && shiny && !(meta.shinyDex ?? []).includes(id)) meta.shinyDex = [...(meta.shinyDex ?? []), id];
   if (!meta.seen.includes(id)) meta.seen.push(id);
   const unlocked: string[] = [];
   if (caught) {
