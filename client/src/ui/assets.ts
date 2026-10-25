@@ -1,0 +1,81 @@
+import assets from '../data/gen/assets.json';
+import { species, toID, Dex } from '../game/dex';
+
+// 2D sprites, item icons, trainers and battle arenas come from PokeRogue's public asset repository.
+export const PR = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/images';
+const POKEAPI = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
+const A = assets as {
+  pokemon: Record<string, string>;
+  noBack: string[];
+  noShiny: string[];
+  female: string[];
+  items: Record<string, string>;
+  itemFiles: string[];
+  trainers: string[];
+  arenas: string[];
+};
+const noBack = new Set(A.noBack);
+const noShiny = new Set(A.noShiny);
+const itemFiles = new Set(A.itemFiles);
+const trainerSet = new Set(A.trainers);
+const arenaSet = new Set(A.arenas);
+
+export function monKey(id: string): string {
+  const s = species(id);
+  return A.pokemon[s.id] ?? String(s.num);
+}
+
+/** Atlas base URLs (without extension) to try in order. */
+export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean } = {}): string[] {
+  const key = monKey(id);
+  const base = String(species(id).num);
+  const out: string[] = [];
+  const dir = (back: boolean, shiny: boolean) => `${PR}/pokemon/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}`;
+  const back = !!opts.back && !noBack.has(key);
+  if (opts.shiny && !noShiny.has(key)) out.push(dir(back, true) + key);
+  out.push(dir(back, false) + key);
+  if (key !== base) out.push(dir(back, false) + base);
+  return out;
+}
+export const monStatic = (id: string) => `${POKEAPI}/pokemon/${species(id).num}.png`;
+
+export function itemSrcs(key: string): string[] {
+  let id = key;
+  if (key.startsWith('tm:')) {
+    const t = Dex.moves.get(key.slice(3)).type.toLowerCase();
+    return [`${PR}/items/tm_${t}.png`];
+  }
+  id = toID(id);
+  const mapped = A.items[id];
+  const out: string[] = [];
+  if (mapped?.startsWith('ball:')) out.push(`${PR}/pokeball/${mapped.slice(5)}.png`);
+  else if (mapped && itemFiles.has(mapped)) out.push(`${PR}/items/${mapped}.png`);
+  else if (itemFiles.has(id)) out.push(`${PR}/items/${id}.png`);
+  const name = Dex.items.get(id).name;
+  if (name) out.push(`${POKEAPI}/items/${name.toLowerCase().replace(/é/g, 'e').replace(/[^a-z0-9 -]/g, '').replace(/ /g, '-')}.png`);
+  return out;
+}
+
+const TRAINER_ALIAS: Record<string, string> = {
+  ltsurge: 'lt_surge', crasherwake: 'crasher_wake', tateandliza: 'tate', teamrocket: 'rocket_grunt_m', teamflare: 'flare_grunt_m',
+  silver: 'rival_m', youngster: 'youngster_m', lass: 'school_kid_f', bugcatcher: 'bug_catcher', acetrainer: 'ace_trainer_m',
+  acetrainerf: 'ace_trainer_f', scientist: 'scientist_m', psychic: 'psychic_m', blackbelt: 'black_belt_m', aromalady: 'aroma_lady',
+  pokemonranger: 'ranger_m', swimmer: 'swimmer_m', hexmaniac: 'hex_maniac', veteran: 'veteran_m', worker: 'worker_m', dragontamer: 'dragon_tamer',
+  picnicker: 'camper_f', ilima: 'youngster_m', lana: 'swimmer_f', kiawe: 'firebreather', mallow: 'school_kid_f', sophocles: 'scientist_m',
+  mina: 'artist', nanu: 'officer', hapu: 'hiker', hop: 'rival_m', rose: 'rose', n: 'unknown_m', ghetsis: 'ghetsis', lysandre: 'lysandre',
+  rika: 'rika', hassel: 'hassel', larry: 'larry', poppy: 'poppy', geeta: 'geeta', blue: 'blue', red: 'red', leon: 'leon',
+};
+export function trainerKey(sprite: string): string {
+  const k = TRAINER_ALIAS[sprite] ?? sprite.replace(/-/g, '_');
+  return trainerSet.has(k) ? k : 'unknown_m';
+}
+export const trainerAtlas = (sprite: string) => `${PR}/trainer/${trainerKey(sprite)}`;
+
+export function arena(biome: string) {
+  const k = biome.replace(/-/g, '_');
+  const key = arenaSet.has(k) ? k : 'plains';
+  return { bg: `${PR}/arenas/${key}_bg.png`, player: `${PR}/arenas/${key}_a.png`, enemy: `${PR}/arenas/${key}_b.png` };
+}
+
+/** Player character choices (PokeRogue trainer art) until custom art is provided. */
+export const AVATARS = ['player_m', 'player_f', 'player_m_2', 'player_f_2', 'rival_m', 'rival_f', 'red', 'blue', 'nate', 'rosa', 'hugh', 'hau', 'nemona', 'kieran'].filter(a => trainerSet.has(a));

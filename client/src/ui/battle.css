@@ -1,22 +1,25 @@
 .battle { display: flex; flex-direction: column; gap: 10px; }
-.arena { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 56vh; min-height: 230px; border-radius: 12px; overflow: hidden; border: 3px solid #0b0f18; }
-.arena .sky { position: absolute; inset: 0; }
-.arena .pad { position: absolute; border-radius: 50%; background: rgba(0,0,0,.18); box-shadow: inset 0 -6px 0 rgba(0,0,0,.12); }
-.arena .pad.foe { right: 8%; top: 44%; width: 32%; height: 12%; }
-.arena .pad.me { left: 4%; bottom: 4%; width: 40%; height: 14%; }
-.mon { position: absolute; display: flex; align-items: flex-end; justify-content: center; transition: transform .35s ease, opacity .35s ease, filter .3s; }
-.mon.foe { right: 10%; top: 8%; width: 28%; height: 44%; }
-.mon.me { left: 7%; bottom: 8%; width: 34%; height: 52%; }
-.mon.foe.s1 { right: 30%; top: 12%; }
-.mon.me.s1 { left: 28%; bottom: 6%; }
-.mon img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; image-rendering: pixelated; }
-.mon.hit { animation: hit .4s steps(2) 1; }
-.mon.faint { transform: translateY(40%); opacity: 0; }
-.mon.out { opacity: 0; transform: scale(.4); }
-.mon.dmax { transform: scale(1.45); transform-origin: bottom center; filter: drop-shadow(0 0 10px #ff3b5c); }
-.mon.tera { filter: drop-shadow(0 0 8px #9ff3ff) saturate(1.3); }
-.mon.attack.me { animation: lunge-me .3s ease 1; }
-.mon.attack.foe { animation: lunge-foe .3s ease 1; }
+.arena { position: relative; width: min(100%, calc(60vh * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 3px solid #0b0f18; }
+.arena { background-size: cover; background-position: center bottom; image-rendering: pixelated; background-color: #6aa0c8; }
+.plat { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.plat { left: 0; width: 100%; height: auto; }
+.plat.foe { top: 15%; }
+.plat.me { bottom: 0; }
+.mon { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: flex-end; justify-content: center; }
+.mon.foe { left: 67%; top: 57%; }
+.mon.me { left: 32%; top: 99%; }
+.arena.doubles .mon.foe.s0 { left: 58%; top: 56%; }
+.arena.doubles .mon.foe.s1 { left: 77%; top: 54%; }
+.arena.doubles .mon.me.s0 { left: 22%; top: 99%; }
+.arena.doubles .mon.me.s1 { left: 42%; top: 100%; }
+.fx { transition: transform .35s ease, opacity .35s ease, filter .3s; transform-origin: bottom center; }
+.fx.hit { animation: hit .4s steps(2) 1; }
+.fx.faint { transform: translateY(40%); opacity: 0; }
+.fx.out { opacity: 0; transform: scale(.4); }
+.fx.dmax { transform: scale(1.5); filter: drop-shadow(0 0 10px #ff3b5c); }
+.fx.tera { filter: drop-shadow(0 0 8px #9ff3ff) saturate(1.3); }
+.mon.me .fx.attack { animation: lunge-me .3s ease 1; }
+.mon.foe .fx.attack { animation: lunge-foe .3s ease 1; }
 @keyframes hit { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 @keyframes lunge-me { 50% { transform: translate(8%, -6%); } }
 @keyframes lunge-foe { 50% { transform: translate(-8%, 6%); } }
@@ -30,8 +33,8 @@
 .infobox.me.s1 { bottom: 34%; }
 .infobox .nm { font-weight: 700; font-size: 13px; }
 .infobox .lv { font-size: 11px; }
-.trainer-pic { position: absolute; right: 6%; top: 6%; height: 50%; transition: transform .5s, opacity .5s; }
-.trainer-pic.gone { transform: translateX(120%); opacity: 0; }
+.trainer-pic { position: absolute; left: 67%; top: 57%; transform: translate(-50%, -100%); transition: transform .5s, opacity .5s; }
+.trainer-pic.gone { transform: translate(60%, -100%); opacity: 0; }
 .balls { position: absolute; display: flex; gap: 3px; }
 .balls.foe { left: 4%; top: 1.5%; }
 .balls i { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #fff 0 25%, #222 26% 35%, transparent 36%), linear-gradient(#e2483d 50%, #eee 50%); border: 1px solid #222; }
@@ -42,15 +45,9 @@
 .dock { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
 @media (max-width: 720px) {
   .dock { grid-template-columns: minmax(0, 1fr); }
-  .arena { aspect-ratio: 1 / 1; max-height: 62vh; }
   .infobox { min-width: 0; width: 52%; font-size: 11px; padding: 4px 8px; }
   .infobox.foe { left: 2%; top: 3%; }
   .infobox.me { right: 2%; bottom: 3%; }
-  .mon.foe { right: 2%; top: 16%; width: 44%; height: 34%; }
-  .mon.me { left: 0; bottom: 14%; width: 50%; height: 40%; }
-  .arena .pad.foe { right: 4%; top: 44%; width: 40%; }
-  .arena .pad.me { left: 0; bottom: 12%; width: 50%; }
-  .trainer-pic { right: 2%; top: 14%; height: 36%; }
   .msg { min-height: 72px; font-size: 14px; }
 }
 .msg { min-height: 96px; font-size: 15px; line-height: 1.6; cursor: pointer; display: flex; flex-direction: column; justify-content: center; white-space: pre-wrap; }
@@ -62,20 +59,19 @@
 .gimmick { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 2px solid #0b0f18; background: #2c3650; color: #fff; cursor: pointer; }
 .gimmick.on { background: linear-gradient(90deg, #f7c548, #f15c50); color: #111; }
 
-/* Doubles: smaller sprites side by side */
-.arena.doubles .mon.foe { width: 22%; height: 36%; top: 14%; right: 6%; }
-.arena.doubles .mon.foe.s1 { right: 28%; top: 10%; }
-.arena.doubles .mon.me { width: 26%; height: 44%; left: 2%; bottom: 6%; }
-.arena.doubles .mon.me.s1 { left: 26%; bottom: 4%; }
+/* Doubles: info boxes stack */
 .arena.doubles .infobox { width: 30%; min-width: 150px; padding: 3px 8px; }
-.arena.doubles .infobox.foe.s1 { top: 26%; }
+.arena.doubles .infobox.foe.s1 { top: 24%; }
 .arena.doubles .infobox.me.s1 { bottom: 30%; }
 @media (max-width: 720px) {
   .arena.doubles .infobox { width: 46%; min-width: 0; }
-  .arena.doubles .mon.foe { width: 30%; height: 28%; top: 30%; right: 2%; }
-  .arena.doubles .mon.foe.s1 { right: 34%; top: 26%; }
-  .arena.doubles .mon.me { width: 36%; height: 32%; left: 0; bottom: 16%; }
-  .arena.doubles .mon.me.s1 { left: 30%; bottom: 14%; }
-  .arena.doubles .infobox.foe.s1 { top: 14%; }
-  .arena.doubles .infobox.me.s1 { bottom: 14%; right: auto; left: 2%; }
+  .arena.doubles .infobox.foe.s1 { top: 18%; }
+  .arena.doubles .infobox.me.s1 { bottom: 20%; right: 2%; }
+}
+
+.info-strip { display: none; }
+@media (max-width: 720px) {
+  .arena .infobox { display: none; }
+  .info-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .info-strip .infobox { position: static; width: auto; min-width: 0; max-width: none; }
 }

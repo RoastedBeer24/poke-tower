@@ -110,7 +110,7 @@ export function CoopScreen() {
           {st.players.map(p => <span key={p} className="chip">{p}: {st.votes[p] ? `${run.map.nodes[st.votes[p]].row + 1}층 ${NODE_LABEL[run.map.nodes[st.votes[p]].type]}` : '고르는 중'}</span>)}
           {st.notice && <span className="chip" style={{ color: 'var(--gold)' }}>{st.notice}</span>}
         </div>
-        <MapView run={run} onPick={id => send({ k: 'vote', node: id })} disabled={!!myVote} />
+        <MapView run={run} onPick={id => send({ k: 'vote', node: id })} disabled={!!myVote} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite} />
       </div>
     );
   } else if (v.k === 'battle') {
@@ -158,7 +158,7 @@ export function CoopScreen() {
         <div className="box col" style={{ gap: 12 }}>
           <h2>포켓몬센터</h2>
           <p>포켓몬을 회복시켜 드릴게요. (파티 화면에서 기술을 떠올릴 수 있어요)</p>
-          <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); jingle('bw/heal'); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
+          <div className="row"><button className="btn primary" onClick={() => { send({ k: 'heal' }); jingle('bw/heal', true); }}>모두 회복한다</button><button className="btn" onClick={openParty}>파티 정리</button></div>
           {readyRow}
         </div>
       );

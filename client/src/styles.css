@@ -97,3 +97,8 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 
 .scroll-x { overflow-x: auto; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.item-blank { display: inline-block; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #f0c04c 0 30%, #b07a2a 31% 45%, transparent 46%); }
+.map-node { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; cursor: default; overflow: hidden; }
+.map-node.can { cursor: pointer; box-shadow: 0 0 0 4px rgba(255, 255, 255, .2); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .08); } }

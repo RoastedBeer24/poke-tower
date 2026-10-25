@@ -4,7 +4,7 @@ import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
 import { koSpecies, koMove, Dex, species, koType } from '../../game/dex';
 import { itemDef, itemName } from '../../game/items';
-import { BIOMES } from '../../game/biomes';
+import { arena } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from '../components/bits';
@@ -79,6 +79,16 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const running = useRef(false);
   const skipRef = useRef<(() => void) | null>(null);
   const settings = getState().settings;
+  // Sprites are drawn at native pixel size scaled to the arena (PokeRogue's 180px-tall screen).
+  const arenaRef = useRef<HTMLDivElement>(null);
+  const [px, setPx] = useState(2);
+  useEffect(() => {
+    const el = arenaRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setPx(Math.max(1, el.clientHeight / 180)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const wait = (ms: number) =>
     new Promise<void>(res => {
@@ -250,25 +260,29 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     send({ kind: 'move', slot: i, gimmick, target: foesAlive[0] ? foesAlive[0][1] + 1 : 1 });
   }
 
-  const bg = BIOMES[feed.biome] ?? BIOMES.plains;
+  const ar = arena(feed.biome);
+  const doublesView = view.foe.length > 1 || view.me.length > 1;
   const bagItems = Object.entries(feed.bag ?? {}).filter(([k, n]) => n > 0 && itemDef(k).battle && (feed.wild || itemDef(k).kind !== 'ball'));
   const team = req?.team ?? feed.team.map((m, i) => ({ index: i, hp: m.hp, maxhp: m.hp, fainted: m.hp <= 0, active: false, status: m.status ?? '' }));
 
   return (
     <div className="battle">
-      <div className={'arena' + (view.foe.length > 1 || view.me.length > 1 ? ' doubles' : '')}>
-        <div className="sky" style={{ background: `linear-gradient(${bg.sky} 0%, ${bg.sky} 48%, ${bg.ground} 48%, ${bg.ground} 100%)` }} />
-        <div className="pad foe" />
-        <div className="pad me" />
-        {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={140} /></div>}
+      <div ref={arenaRef} className={'arena' + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
+        <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
+        <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
+        {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
-          <div key={'f' + i} className={`mon foe s${i} ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
-            <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} size={200} />
+          <div key={'f' + i} className={`mon foe s${i}`}>
+            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+              <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
+            </div>
           </div>
         ))}
         {view.me.map((v, i) => v && (
-          <div key={'m' + i} className={`mon me s${i} ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
-            <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} size={220} />
+          <div key={'m' + i} className={`mon me s${i}`}>
+            <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`}>
+              <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
+            </div>
           </div>
         ))}
         {throwing && <div className="pokeball-throw" />}
@@ -278,6 +292,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         )}
         {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
         {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
+      </div>
+      <div className="info-strip">
+        <div className="col" style={{ gap: 4 }}>{view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}</div>
+        <div className="col" style={{ gap: 4 }}>{view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}</div>
       </div>
 
       <div className="dock">

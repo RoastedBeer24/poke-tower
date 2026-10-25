@@ -32,9 +32,20 @@ function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void) {
 }
 
 /** Switch the looping background track (no-op if it is already playing). */
+let jingleEl: HTMLAudioElement | null = null;
+function stopJingle() {
+  if (jingleEl) {
+    jingleEl.onended = null;
+    const el = jingleEl;
+    fade(el, 0, 300, () => el.pause());
+    jingleEl = null;
+  }
+}
+
 export function music(track: string) {
   wanted = track;
-  if (!unlocked || track === currentTrack) return;
+  if (!unlocked || (track === currentTrack && !jingleEl)) return;
+  stopJingle();
   currentTrack = track;
   const old = current;
   if (old) fade(old, 0, 400, () => old.pause());
@@ -55,16 +66,32 @@ export function music(track: string) {
   );
 }
 
-/** Play a short jingle once (victory, heal, evolution), then return to the previous track. */
-export function jingle(track: string) {
+/**
+ * Play a jingle once. With `resume` the previous track comes back afterwards (heal, evolution);
+ * without it the jingle plays until the next screen picks its own music (victory).
+ */
+export function jingle(track: string, resume = false) {
   if (!unlocked || vol('bgm') <= 0) return;
   const back = currentTrack;
-  if (current) current.pause();
+  stopJingle();
+  if (current) {
+    const old = current;
+    fade(old, 0, 200, () => old.pause());
+    current = null;
+  }
   currentTrack = '';
   const el = new Audio(`${ASSETS}/bgm/${track}.mp3`);
   el.volume = vol('bgm');
-  el.onended = () => music(wanted || back);
-  void el.play().catch(() => music(back));
+  el.loop = false;
+  jingleEl = el;
+  el.onended = () => {
+    jingleEl = null;
+    if (resume) music(back || wanted);
+  };
+  void el.play().catch(() => {
+    jingleEl = null;
+    if (resume) music(back);
+  });
 }
 
 // Browsers only allow audio after the first tap / key press.
@@ -78,6 +105,7 @@ window.addEventListener('keydown', unlock, { once: false, capture: true });
 
 subscribeSettings(() => {
   if (current) current.volume = vol('bgm');
+  if (jingleEl) jingleEl.volume = vol('bgm');
 });
 
 // ---------------- sound effects ----------------

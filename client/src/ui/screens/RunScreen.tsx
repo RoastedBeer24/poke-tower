@@ -184,7 +184,7 @@ export function RunScreen() {
           <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
           <MapLegend />
         </div>
-        <MapView run={run} onPick={pick} />
+        <MapView run={run} onPick={pick} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite} />
       </div>
     );
   } else if (view.k === 'battle') {
@@ -365,7 +365,7 @@ function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone:
       <h2>포켓몬센터</h2>
       <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
       <div className="row">
-        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); jingle('bw/heal'); setHealed(true); }}>회복한다</button>}
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); jingle('bw/heal', true); setHealed(true); }}>회복한다</button>}
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>

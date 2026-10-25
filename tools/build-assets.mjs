@@ -1,0 +1,68 @@
+// Maps game ids to PokeRogue asset file names (sprites, items, trainers, arenas).
+// Input: tools/.cache/pr-assets.txt = `git ls-tree -r --name-only HEAD` of pokerogue-assets filtered to images/.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path.join(root, '../client/package.json'));
+const { Dex } = require('@pkmn/sim');
+const files = fs.readFileSync(path.join(root, '.cache/pr-assets.txt'), 'utf8').trim().split('\n');
+const set = dir => new Set(files.filter(f => f.startsWith(dir)).map(f => f.slice(dir.length)).filter(f => !f.includes('/')).map(f => f.replace(/\.(png|json)$/, '')));
+
+const mons = set('images/pokemon/');
+const back = set('images/pokemon/back/');
+const shiny = set('images/pokemon/shiny/');
+const female = set('images/pokemon/female/');
+const REGION = { Alola: 2000, Galar: 4000, Hisui: 6000, Paldea: 8000 };
+const FORM = { Gmax: 'gigantamax', 'Mega-X': 'mega-x', 'Mega-Y': 'mega-y', 'Mega-Z': 'mega-z' };
+
+const pokemon = {};
+const misses = [];
+for (const s of Dex.species.all()) {
+  if (s.num <= 0 || s.num > 1025) continue;
+  let id = s.num;
+  let forme = s.forme || '';
+  for (const [r, off] of Object.entries(REGION)) {
+    if (forme.startsWith(r)) {
+      id = off + s.num;
+      forme = forme.slice(r.length).replace(/^-/, '');
+    }
+  }
+  const suffix = FORM[forme] ?? forme.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const cands = [suffix ? `${id}-${suffix}` : `${id}`, `${id}`, `${s.num}`];
+  // Species whose default form has its own suffix in PokeRogue (e.g. 412-plant).
+  const firstForm = [...mons].filter(k => k.startsWith(`${s.num}-`)).sort()[0];
+  const key = cands.find(k => mons.has(k)) ?? firstForm;
+  if (key) {
+    if (key !== String(s.num)) pokemon[s.id] = key;
+  } else misses.push(s.id);
+
+}
+
+const atlas = JSON.parse(fs.readFileSync(path.join(root, '.cache/items-atlas.json'), 'utf8')).textures[0].frames.map(f => f.filename);
+const itemFiles = new Set([...set('images/items/'), ...atlas]);
+const snake = n => n.toLowerCase().replace(/é/g, 'e').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const items = {};
+const itemMiss = [];
+for (const it of Dex.items.all()) {
+  const f = snake(it.name);
+  if (itemFiles.has(f)) {
+    if (f !== it.id) items[it.id] = f;
+  } else itemMiss.push(it.id);
+}
+Object.assign(items, {
+  pokeball: 'ball:pb', greatball: 'ball:gb', ultraball: 'ball:ub', masterball: 'ball:mb',
+  mint: 'mint_neutral', terashard: 'stellar_tera_shard', linkingcord: 'linking_cord', abilitypatch: itemFiles.has('ability_patch') ? 'ability_patch' : 'ability_capsule',
+  fullheal: 'full_heal', fullrestore: 'full_restore',
+});
+for (const f of itemFiles) if (/^[a-z0-9]+$/.test(f) && !items[f]) items[f] = f;
+
+const trainers = [...set('images/trainer/')].filter(t => files.includes(`images/trainer/${t}.json`));
+const arenas = [...set('images/arenas/')].filter(a => a.endsWith('_bg')).map(a => a.slice(0, -3));
+
+const out = { pokemon, noBack: [...mons].filter(k => !back.has(k)), noShiny: [...mons].filter(k => !shiny.has(k)), female: [...female], items, itemFiles: [...itemFiles], trainers, arenas };
+fs.writeFileSync(path.join(root, '../client/src/data/gen/assets.json'), JSON.stringify(out));
+console.log('form keys', Object.keys(pokemon).length, 'species misses', misses.length, misses.slice(0, 40).join(' '));
+console.log('item misses (sample)', itemMiss.length, itemMiss.filter(i => !Dex.items.get(i).isNonstandard).slice(0, 40).join(' '));

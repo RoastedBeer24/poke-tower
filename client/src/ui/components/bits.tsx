@@ -1,7 +1,7 @@
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
-import { itemIconUrl } from '../../game/dex';
 import { useState } from 'react';
+import { itemSrcs } from '../assets';
 
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`type t-${type}`}>{koType(type)}</span>;
@@ -23,11 +23,13 @@ export function StatusTag({ status }: { status?: string | null }) {
 }
 
 export function ItemIcon({ id, size = 24 }: { id: string; size?: number }) {
-  const [bad, setBad] = useState(false);
-  const key = id.startsWith('tm:') ? 'tm-normal' : id === 'mint' ? 'adamant-mint' : id === 'terashard' ? 'normal-tera-shard' : null;
-  const src = key ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${key}.png` : itemIconUrl(id);
-  if (bad) return <span style={{ width: size, height: size, display: 'inline-block' }} />;
-  return <img src={src} alt="" width={size} height={size} className="px" onError={() => setBad(true)} />;
+  const srcs = itemSrcs(id);
+  const [i, setI] = useState(0);
+  if (i >= srcs.length) {
+    // Generic bag icon when no sprite exists.
+    return <span className="item-blank" style={{ width: size, height: size }} aria-hidden="true" />;
+  }
+  return <img key={srcs[i]} src={srcs[i]} alt="" width={size} height={size} className="px" style={{ objectFit: 'contain' }} onError={() => setI(i + 1)} />;
 }
 
 export function Modal({ children, onClose, title }: { children: React.ReactNode; onClose?: () => void; title?: string }) {

@@ -86,7 +86,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
             {ev.options.map(o => (
               <button key={o} className="btn primary" onClick={() => {
                 const learned = evolve(mon, o);
-                jingle('bw/evolution_fanfare');
+                jingle('bw/evolution_fanfare', true);
                 playCry(o);
                 setEvolving(o);
                 setQueue(q => [q[0], ...learned, ...q.slice(1)]);
