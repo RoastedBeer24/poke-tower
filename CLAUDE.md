@@ -1,0 +1,50 @@
+# 포켓몬 타워 — notes for Claude Code
+
+Korean Pokémon fan game: a roguelike tower climb (10 stages × 20 floors) with a lobby town,
+co-op/versus, PvP, Tera raids and an Augment Climb mode. Played locally / small scale.
+The owner plans and reviews; Claude implements, tests, commits, pushes and checks the deploy.
+
+## Layout
+- `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.
+  - `src/game/` rules with no UI: `run.ts` (a climb), `trainers.ts`, `map.ts`, `events.ts`, `items.ts`,
+    `mon.ts`, `raid*.ts`, `storage.ts` (external box), `augments/` (300 augments: `defs.ts` data,
+    `battle.ts` sim hooks, `run.ts` run effects, `team.ts` enemy team effects), `battle/`
+    (`engine.ts` BattleSession wrapping the sim, `controller.ts` turn flow + AI sides, `ai.ts`,
+    `calc.ts` damage preview, `text.ts` log → Korean messages).
+  - `src/ui/screens/` screens. `Town.tsx` (canvas engine) + `TownUI.tsx` (joystick/XYAB, dialogue,
+    menus) + `TownLobby.tsx` (who stands where, X/Y menus) = the lobby town.
+  - `src/ui/multi/` co-op (host-authoritative `coop.ts`), versus, raid rooms.
+  - `public/town/` generated town assets (maps, characters, follower sprites).
+  - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
+- `server/` Cloudflare Worker + D1 (`migrations/`) + Durable Object rooms (`room.ts`).
+- `tools/town/` Python scripts that render pokeemerald maps/sprites into `client/public/town`
+  (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
+  `followers.py` follower Pokémon from pokeemerald-expansion). Downloads go to `tools/town/cache`.
+- `docs/` balance reports.
+
+## Commands
+- `cd client && npm run dev` (dev server), `npm run build` (tsc + vite; must pass), `npx vitest run`.
+- `cd server && npm run typecheck`.
+- Push to `main` deploys (GitHub Actions → Cloudflare; D1 migrations are applied by the workflow).
+  Check with `gh run list -L1` / `gh run watch`.
+- Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
+
+## Rules and decisions
+- All player-facing text is natural Korean with correct josa (`game/battle/josa.ts`).
+  Augment text says "자신의 포켓몬 / 자신의 파티", never "우리 편" (confusing in co-op).
+- Augments: all unlocked; picks show 3 of one tier, each option rerollable once; no option may be a
+  strict upgrade of another (remake it instead). Balance targets per tier (win-rate delta):
+  Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
+- Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
+- Rare Candy costs 10 BP; experience candies come from raids.
+- Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk.
+  Exceptions: Battle Tower lobby desks (start a climb), raid cave desk. Controls: fixed joystick
+  (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
+  Portraits are temporary (trainer sprites); real portraits later.
+- Copyrighted assets are fine (local, small-scale use) — prefer real game assets over drawing our own.
+- Never paste tokens or secrets in chat or commits.
+
+## Planned (not started)
+Battle facilities, reached from the Battle Tower lobby desks:
+배틀타워 (own Pokémon), 배틀팩토리 (rentals), 배틀룰렛 (rentals), 하나의 난관 (own),
+포켓몬 월드 토너먼트 (own), 배틀하우스 (own, doubles/multi, Battle Tower style).
