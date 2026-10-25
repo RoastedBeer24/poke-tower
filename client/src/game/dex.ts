@@ -106,6 +106,11 @@ export function defaultMoves(id: string, level: number): string[] {
   const status = uniq.filter(m => Dex.moves.get(m).category === 'Status');
   const pick = [...attacking.slice(0, 3), ...status.slice(0, 1)];
   for (const m of uniq) if (pick.length < 4 && !pick.includes(m)) pick.push(m);
+  // A few species have no level-up learnset in the data; fall back to what they can learn otherwise.
+  if (!pick.length) {
+    const other = tmMoves(id).filter(m => Dex.moves.get(m).category !== 'Status').slice(0, 4);
+    return other.length ? other : ['tackle'];
+  }
   return pick.slice(0, 4);
 }
 export function relearnable(id: string, level: number): string[] {

@@ -43,7 +43,8 @@ export function createMon(speciesId: string, opts: CreateOpts): Mon {
   const hidden = s.abilities.H ? toID(s.abilities.H) : undefined;
   const ability = opts.ability ?? (hidden && rng.chance(0.08) ? hidden : rng.pick(abilities.length ? abilities : [toID(s.abilities[0])]));
   const gender: Mon['gender'] = s.gender ? (s.gender as 'M' | 'F' | 'N') : rng.chance(s.genderRatio.M) ? 'M' : 'F';
-  const moves = (opts.moves ?? defaultMoves(s.id, opts.level)).map(id => ({ id, pp: maxPP(id) }));
+  const moveIds = opts.moves?.length ? opts.moves : defaultMoves(s.id, opts.level);
+  const moves = moveIds.map(id => ({ id, pp: maxPP(id) }));
   const mon: Mon = {
     uid: uid(),
     species: s.id,

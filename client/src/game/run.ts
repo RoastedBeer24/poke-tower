@@ -8,6 +8,7 @@ import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from '
 import { specMeta, baseForm, ALL_SPECIES } from './dex';
 import { createMon } from './mon';
 import { pickEvent } from './events';
+import { ascensionDef } from './meta';
 
 export const PARTY_MAX = 6;
 export const BOX_MAX = 1;
@@ -140,6 +141,11 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     for (const m of recipients) growth.push(...gainExp(m, run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount));
   }
   if (run.options.faint === 'permadeath') run.party = run.party.filter(m => !isFainted(m));
+  // Patch the party up a little after every battle (difficulty-dependent).
+  const heal = ascensionDef(run.options.ascension).healAfterBattle;
+  if (heal > 0 && (outcome.won || outcome.fled)) {
+    for (const m of partyMons) if (!isFainted(m)) m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal));
+  }
   const alive = run.party.some(m => !isFainted(m));
   let money = 0;
   let rewards: string[] = [];
@@ -183,7 +189,7 @@ export function nextStage(run: Run): boolean {
   run.pos = null;
   run.visited = [];
   run.pending = undefined;
-  for (const m of run.party) if (run.options.faint === 'revive' || m.hp > 0) healMon(m);
+  for (const m of [...run.party, ...run.box]) if (run.options.faint === 'revive' || m.hp > 0) healMon(m);
   return true;
 }
 

@@ -108,3 +108,16 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .frame .muted, .card .muted { color: var(--muted); }
 .box .frame h3, .box .card h3, .box .frame b, .box .card b { color: var(--ink); }
 .box .card.off { background: #2a3146; }
+
+/* Run header */
+.topbar.run { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.topbar.run .chips, .topbar.run .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.party-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+.party-mini { width: 46px; display: flex; flex-direction: column; gap: 2px; position: relative; }
+.party-mini .lv { position: absolute; top: 0; right: 0; font-size: 9px; color: var(--muted); }
+.party-mini .hp { height: 5px; border-width: 1px; }
+.exp { height: 4px; border-radius: 3px; background: #23293a; overflow: hidden; }
+.exp > i { display: block; height: 100%; background: #4aa3ff; transition: width .45s ease-out; }
+/* Game UI: no accidental text selection / copy menus (inputs stay selectable) */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input, textarea, select, pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }

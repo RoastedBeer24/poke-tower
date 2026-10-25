@@ -11,15 +11,15 @@ import { eventDef, type EventResult } from '../../game/events';
 import { checkAchievements, TITLES } from '../../game/meta';
 import type { GrowthEvent } from '../../game/mon';
 import { MapView, MapLegend } from './MapView';
+import { PartyStrip } from '../components/PartyStrip';
 import { BattleView, localFeed } from './BattleView';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
 import { PartyPanel } from '../components/Party';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
 import { Sprite } from '../components/Sprite';
-import { Modal, ItemIcon, won, HpBar } from '../components/bits';
+import { Modal, ItemIcon, won } from '../components/bits';
 import { SettingsPanel } from './Settings';
-import { maxHp } from '../../game/mon';
 import { eul, eun, iga } from '../../game/battle/josa';
 import { sfx, music, jingle, battleTrack, biomeTrack } from '../audio';
 import { isLegendary } from '../../game/dex';
@@ -84,9 +84,9 @@ export function RunScreen() {
     });
   }
   function finishNode() {
+    setView({ k: 'map' });
     resolveNode(run!);
     commit();
-    setView({ k: 'map' });
   }
 
   function onBattleEnd(battle: BattleContent, outcome: BattleOutcome) {
@@ -157,20 +157,15 @@ export function RunScreen() {
   }
 
   const header = (
-    <div className="topbar">
-      <span className="chip">{region.name} 지방</span>
-      <span className="chip">스테이지 {run.stage}/10</span>
-      <span className="chip">{floor ? `${floor}층` : '입구'} · {BIOMES[biome]?.name}</span>
-      <span className="chip">{won(run.money)}</span>
-      <div className="row grow" style={{ justifyContent: 'flex-end' }}>
-        {run.party.map(m => (
-          <div key={m.uid} style={{ width: 40 }} title={`${koSpecies(m.species)} Lv.${m.level}`}>
-            <Sprite species={m.species} size={40} shiny={m.shiny} style={{ opacity: m.hp > 0 ? 1 : 0.35 }} />
-            <HpBar hp={m.hp} max={maxHp(m)} />
-          </div>
-        ))}
+    <div className="topbar run">
+      <div className="chips">
+        <span className="chip">{region.name} 지방</span>
+        <span className="chip">스테이지 {run.stage}/10</span>
+        <span className="chip">{floor ? `${floor}층` : '입구'} · {BIOMES[biome]?.name}</span>
+        <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
       </div>
-      <div className="row">
+      <PartyStrip mons={run.party} />
+      <div className="actions">
         <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('party')}>포켓몬</button>
         <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('bag')}>가방</button>
         <button className="btn small dark" onClick={() => setModal('settings')}>설정</button>
@@ -246,6 +241,7 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       ai: { p2: battle.trainer?.skill ?? 1 },
       trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
     });
+    (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
     return localFeed(ctl, 'p1', biome, run.bag);
   });
   return <BattleView feed={feed} onEnd={o => onEnd(toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team))} />;
@@ -271,9 +267,14 @@ function initialView(run?: Run): View {
 // ---------------- after battle ----------------
 function AfterView({ v, run, commit, onNext }: { v: Extract<View, { k: 'after' }>; run: Run; commit: () => void; onNext: () => void }) {
   const skip = v.step === 'growth' && !v.res.growth.length;
+  // Auto-advance once. (Saving re-renders synchronously, so an effect without a guard would loop.)
+  const advanced = useRef('');
   useEffect(() => {
-    if (skip) onNext();
-  });
+    if (skip && advanced.current !== v.step) {
+      advanced.current = v.step;
+      onNext();
+    }
+  }, [skip, v.step, onNext]);
   if (v.step === 'growth') {
     if (skip) return null;
     return <GrowthQueue events={v.res.growth} mons={run.party} onDone={() => { commit(); onNext(); }} />;
@@ -326,9 +327,13 @@ function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: 
 
 function Rewards({ items, money, run, commit, onDone }: { items: string[]; money: number; run: Run; commit: () => void; onDone: () => void }) {
   const empty = !items.length && !money;
+  const done = useRef(false);
   useEffect(() => {
-    if (empty) onDone();
-  });
+    if (empty && !done.current) {
+      done.current = true;
+      onDone();
+    }
+  }, [empty, onDone]);
   if (empty) return null;
   return (
     <div className="box col" style={{ gap: 12 }}>

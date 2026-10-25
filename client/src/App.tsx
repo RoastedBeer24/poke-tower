@@ -16,6 +16,8 @@ import { Multi } from './ui/screens/Multi';
 import { CoopScreen } from './ui/screens/CoopScreen';
 import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
 import { music } from './ui/audio';
+import { ErrorBoundary } from './ui/components/ErrorBoundary';
+import { setState } from './ui/store';
 
 export default function App() {
   const screen = useApp(s => s.screen);
@@ -38,6 +40,7 @@ export default function App() {
 
   return (
     <div className="app" style={{ ['--scale' as string]: scale }}>
+      <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}>
       {current === 'title' && <Title />}
       {current === 'auth' && <Auth />}
       {current === 'slots' && <Slots />}
@@ -53,6 +56,7 @@ export default function App() {
       {current === 'achievements' && <Achievements />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
+      </ErrorBoundary>
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {hasUpdate() && screen !== 'map' && screen !== 'coop' && (
         <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>

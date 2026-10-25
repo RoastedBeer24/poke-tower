@@ -7,7 +7,7 @@ import { itemDef, itemName } from '../../game/items';
 import { arena } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
-import { HpBar, StatusTag, TypeBadge, ItemIcon } from '../components/bits';
+import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar } from '../components/bits';
 import { getState } from '../store';
 import { sfx, playCry } from '../audio';
 import '../battle.css';
@@ -436,6 +436,7 @@ function InfoBox({ side, slot, v, mon, showNumbers }: { side: 'foe' | 'me'; slot
         <StatusTag status={v.hp <= 0 ? 'fnt' : v.status} />
       </div>
       {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{Math.max(0, v.hp)}/{v.maxhp}</div>}
+      {showNumbers && <ExpBar mon={mon} />}
       {v.tera && <div style={{ fontSize: 10 }}>테라스탈: {koType(v.tera)}</div>}
     </div>
   );

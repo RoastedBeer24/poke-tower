@@ -32,7 +32,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
         onDone();
       }
     }
-  });
+  }, [skip, queue]);
   if (skip || !ev || !mon) return null;
   const nm = mon.nickname ?? koSpecies(mon.species);
 

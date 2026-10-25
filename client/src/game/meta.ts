@@ -16,8 +16,9 @@ export interface AscensionDef {
   desc: string;
   maxStarterCost: number | null;
   budget: number; // total starter cost allowed (PokeRogue uses 10)
+  healAfterBattle: number; // fraction of max HP restored to the party after each battle
 }
-export const ASCENSIONS: AscensionDef[] = [{ level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10 }];
+export const ASCENSIONS: AscensionDef[] = [{ level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10, healAfterBattle: 0.1 }];
 export const ascensionDef = (lv: number) => ASCENSIONS.find(a => a.level === lv) ?? ASCENSIONS[0];
 
 export interface AchievementDef {

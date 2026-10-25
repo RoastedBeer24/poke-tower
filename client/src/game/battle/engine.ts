@@ -80,6 +80,8 @@ export class BattleSession {
         this.battle.choose(sid, 'team ' + order.map(([, i]) => i + 1).join(','));
       }
     }
+    // Team preview resets the count of usable Pokemon; recount so Pokemon that start fainted do not count.
+    for (const sd of this.battle.sides) sd.pokemonLeft = sd.pokemon.filter(p => !p.fainted && p.hp > 0).length;
   }
 
   private allowed(p: SimPokemon, g: Gimmick): boolean {

@@ -1,6 +1,8 @@
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
 import { useState } from 'react';
+import type { Mon } from '../../game/types';
+import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
 
 export function TypeBadge({ type }: { type: string }) {
@@ -49,3 +51,14 @@ export function Modal({ children, onClose, title }: { children: React.ReactNode;
 }
 
 export const won = (n: number) => n.toLocaleString('ko-KR') + '원';
+
+export function ExpBar({ mon, width }: { mon: Mon; width?: number | string }) {
+  const cur = expForLevel(mon.species, mon.level);
+  const next = expForLevel(mon.species, mon.level + 1);
+  const pct = mon.level >= 100 ? 100 : Math.max(0, Math.min(100, ((mon.exp - cur) / Math.max(1, next - cur)) * 100));
+  return (
+    <div className="exp" style={{ width }} role="meter" aria-label="경험치" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+      <i style={{ width: pct + '%' }} />
+    </div>
+  );
+}

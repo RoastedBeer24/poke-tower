@@ -6,9 +6,9 @@ import { BattleView } from './BattleView';
 import type { FeedEvent, SideRequest } from '../../game/battle/controller';
 import type { Mon, Run } from '../../game/types';
 import type { GrowthEvent } from '../../game/mon';
-import { maxHp, isFainted } from '../../game/mon';
 import { getRoom } from '../../net/room';
 import { MapView, MapLegend } from './MapView';
+import { PartyStrip } from '../components/PartyStrip';
 import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { NODE_LABEL } from '../../game/map';
@@ -18,7 +18,7 @@ import { eventDef } from '../../game/events';
 import { runEndRewards, registerDex } from '../../game/run';
 import { checkAchievements } from '../../game/meta';
 import { Sprite } from '../components/Sprite';
-import { HpBar, ItemIcon, Modal, won } from '../components/bits';
+import { ItemIcon, Modal, won } from '../components/bits';
 import { PartyPanel } from '../components/Party';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
@@ -215,26 +215,16 @@ export function CoopScreen() {
 
   return (
     <div className="col" style={{ gap: 10 }}>
-      <div className="topbar">
-        <span className="chip">협동 · {region.name}</span>
-        <span className="chip">스테이지 {run.stage}/10</span>
-        <span className="chip">{node ? `${node.row + 1}층` : '입구'} · {BIOMES[biome]?.name}</span>
-        <span className="chip">{won(run.money)}</span>
-        {!room.connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중</span>}
-        <div className="row grow" style={{ justifyContent: 'flex-end' }}>
-          {st.players.map(p => (
-            <div key={p} className="row" style={{ gap: 2 }}>
-              <span style={{ fontSize: 10 }} className="muted">{p}</span>
-              {ownParty(run, p).map(m => (
-                <div key={m.uid} style={{ width: 32 }}>
-                  <Sprite species={m.species} size={32} shiny={m.shiny} style={{ opacity: isFainted(m) ? 0.35 : 1 }} />
-                  <HpBar hp={m.hp} max={maxHp(m)} />
-                </div>
-              ))}
-            </div>
-          ))}
+      <div className="topbar run">
+        <div className="chips">
+          <span className="chip">협동 · {region.name}</span>
+          <span className="chip">스테이지 {run.stage}/10</span>
+          <span className="chip">{node ? `${node.row + 1}층` : '입구'} · {BIOMES[biome]?.name}</span>
+          <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
+          {!room.connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중</span>}
         </div>
-        <div className="row">
+        {st.players.map(p => <PartyStrip key={p} mons={ownParty(run, p)} label={p} />)}
+        <div className="actions">
           <button className="btn small" disabled={v.k === 'battle'} onClick={openParty}>내 포켓몬</button>
           <button className="btn small" disabled={v.k === 'battle'} onClick={() => { openParty(); setModal('bag'); }}>가방</button>
           <button className="btn small dark" onClick={() => setModal('settings')}>설정</button>
