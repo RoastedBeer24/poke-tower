@@ -60,7 +60,7 @@ function pickStarters(rng: Rng): Mon[] {
   return out;
 }
 
-interface Result { region: string; stage: number; floor: number; won: boolean; killer: string; battles: number; avgLevel: number; enemyLevel: number; partySize: number }
+interface Result { region: string; stage: number; floor: number; won: boolean; killer: string; battles: number; avgLevel: number; maxLevel: number; enemyLevel: number; partySize: number }
 
 it.skipIf(!process.env.BALANCE)('balance simulation', () => {
   const results: Result[] = [];
@@ -105,7 +105,7 @@ it.skipIf(!process.env.BALANCE)('balance simulation', () => {
         }
         resolveNode(run);
       }
-      const r: Result = { region, stage: run.stage, floor: floorOf(run), won: run.status === 'won', killer, battles, avgLevel: Math.round(run.party.reduce((a, m) => a + m.level, 0) / Math.max(1, run.party.length)), enemyLevel, partySize: run.party.length };
+      const r: Result = { region, stage: run.stage, floor: floorOf(run), won: run.status === 'won', killer, battles, avgLevel: Math.round(run.party.reduce((a, m) => a + m.level, 0) / Math.max(1, run.party.length)), maxLevel: Math.max(0, ...run.party.map(m => m.level)), enemyLevel, partySize: run.party.length };
       results.push(r);
       console.log(JSON.stringify(r));
     }

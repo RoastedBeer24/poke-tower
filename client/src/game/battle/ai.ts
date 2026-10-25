@@ -79,10 +79,13 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
       });
     });
     let gimmick: 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined;
+    // Trainers always use the gimmicks they have. Mega and Z right away; Tera and Dynamax
+    // are saved for the ace (the last Pokemon left), like gym leaders in the games.
+    const lastOne = bench.length === 0;
     if (a.canMegaEvo) gimmick = 'mega';
-    else if (a.canTerastallize && skill >= 2 && rng.chance(0.5)) gimmick = 'terastallize';
-    else if (a.canDynamax && skill >= 2 && rng.chance(0.4)) gimmick = 'dynamax';
-    else if (a.canZMove && (a.canZMove as unknown[])[bestSlot] && skill >= 2 && rng.chance(0.5)) gimmick = 'zmove';
+    else if (a.canZMove && (a.canZMove as unknown[])[bestSlot]) gimmick = 'zmove';
+    else if (a.canTerastallize && lastOne) gimmick = 'terastallize';
+    else if (a.canDynamax && lastOne) gimmick = 'dynamax';
     const doubles = s.active.length > 1;
     return { kind: 'move' as const, slot: bestSlot, target: doubles ? bestTarget : undefined, gimmick };
   });

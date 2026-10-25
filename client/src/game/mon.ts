@@ -7,6 +7,15 @@ export const MAX_EV_TOTAL = 510;
 export const MAX_EV_STAT = 252;
 export const zeroStats = (): Stats => ({ hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 });
 
+/** The automatic spread scaled down to a smaller total (trainers grow stronger by stage). */
+export function scaledEvs(speciesId: string, total: number): Stats {
+  const full = autoEvs(speciesId);
+  const k = Math.max(0, Math.min(510, total)) / 510;
+  const out = zeroStats();
+  for (const st of Object.keys(full) as (keyof Stats)[]) out[st] = Math.floor((full[st] * k) / 4) * 4;
+  return out;
+}
+
 /** Spread 510 EVs automatically toward the species' strongest stats. */
 export function autoEvs(speciesId: string): Stats {
   const b = species(speciesId).baseStats;
