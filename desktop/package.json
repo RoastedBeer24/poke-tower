@@ -5,6 +5,7 @@
   "description": "포켓몬 타워 PC 앱",
   "main": "main.cjs",
   "private": true,
+  "repository": "github:RoastedBeer24/poke-tower",
   "scripts": {
     "build:web": "cd ../client && cross-env BUILD_TARGET=desktop npx vite build --outDir ../desktop/app --emptyOutDir",
     "start": "npm run build:web && electron .",
@@ -20,7 +21,7 @@
     "nsis": { "oneClick": true, "perMachine": false },
     "mac": { "target": "dmg", "icon": "../client/public/icon-512.png", "category": "public.app-category.games" },
     "linux": { "target": "AppImage", "icon": "../client/public/icon-512.png", "category": "Game" },
-    "publish": [{ "provider": "github" }]
+    "publish": [{ "provider": "github", "owner": "RoastedBeer24", "repo": "poke-tower", "releaseType": "release" }]
   },
   "dependencies": {
     "electron-updater": "6.3.9"
