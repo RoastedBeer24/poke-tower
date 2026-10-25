@@ -19,7 +19,7 @@ export interface Talk {
 export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean }
 
 const BASE = import.meta.env.BASE_URL + 'town/';
-const CHAR_MS = { slow: 45, normal: 24, fast: 10 } as const;
+const CHAR_MS = { slow: 45, normal: 24, fast: 10, instant: 0 } as const;
 
 /** Splits text into pages: blank lines, then about three lines' worth of characters. */
 function pages(text: string): string[] {
@@ -66,6 +66,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
   useEffect(() => {
     setShown(0);
     const ms = CHAR_MS[getState().settings.textSpeed] ?? 24;
+    if (!ms) { setShown(full.length); return; }
     const t = setInterval(() => setShown(n => { if (n >= full.length) { clearInterval(t); return n; } return n + 1; }), ms);
     return () => clearInterval(t);
   }, [page, full]);

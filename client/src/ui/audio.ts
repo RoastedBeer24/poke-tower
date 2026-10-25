@@ -44,6 +44,14 @@ function stopJingle() {
   }
 }
 
+/** An <audio> fetched with CORS, so the service worker can cache it properly. */
+function corsAudio(src: string) {
+  const el = new Audio();
+  el.crossOrigin = 'anonymous';
+  el.src = src;
+  return el;
+}
+
 export function music(track: string) {
   wanted = track;
   if (!unlocked || (track === currentTrack && !jingleEl)) return;
@@ -55,16 +63,21 @@ export function music(track: string) {
     current = null;
     return;
   }
-  const el = new Audio(`${ASSETS}/bgm/${track}.mp3`);
+  const el = new Audio();
+  el.crossOrigin = 'anonymous'; // a CORS response, so the service worker can cache it and serve ranges
+  el.src = `${ASSETS}/bgm/${track}.mp3`;
   el.loop = true;
   el.volume = 0;
   current = el;
+  // If this track fails (network, autoplay block), forget it so the next call or tap tries again.
+  const failed = () => { if (current === el) { current = null; currentTrack = ''; } };
+  el.onerror = failed;
   void el.play().then(
     () => {
       clearInterval(fadeTimer);
       fadeTimer = fade(el, vol('bgm'), 600);
     },
-    () => undefined,
+    failed,
   );
 }
 
@@ -82,7 +95,7 @@ export function jingle(track: string, resume = false) {
     current = null;
   }
   currentTrack = '';
-  const el = new Audio(`${ASSETS}/bgm/${track}.mp3`);
+  const el = corsAudio(`${ASSETS}/bgm/${track}.mp3`);
   el.volume = vol('bgm');
   el.loop = false;
   jingleEl = el;
@@ -98,9 +111,9 @@ export function jingle(track: string, resume = false) {
 
 // Browsers only allow audio after the first tap / key press.
 function unlock() {
-  if (unlocked) return;
   unlocked = true;
-  if (wanted) music(wanted);
+  // Also retries the music after a failed start (every tap or key until it plays).
+  if (wanted && !current) music(wanted);
 }
 window.addEventListener('pointerdown', unlock, { once: false, capture: true });
 window.addEventListener('keydown', unlock, { once: false, capture: true });
@@ -148,7 +161,7 @@ export function sfx(kind: Sfx) {
   const file = FILES[kind];
   if (!file) return synth(kind as 'select' | 'confirm' | 'error', v);
   try {
-    const base = (cache[file] ??= new Audio(`${ASSETS}/se/${file}.wav`));
+    const base = (cache[file] ??= corsAudio(`${ASSETS}/se/${file}.wav`));
     const el = base.cloneNode() as HTMLAudioElement;
     el.volume = v * 0.6;
     void el.play().catch(() => undefined);
@@ -165,6 +178,7 @@ export function preloadCry(id: string) {
   cryPre.add(src);
   try {
     const el = new Audio();
+    el.crossOrigin = 'anonymous';
     el.preload = 'auto';
     el.src = src;
   } catch {
@@ -181,7 +195,7 @@ export function playCry(id: string) {
   const next = (i: number) => {
     if (i >= srcs.length) return;
     try {
-      const el = new Audio(srcs[i]);
+      const el = corsAudio(srcs[i]);
       el.volume = v * 0.45;
       let failed = false;
       const fail = () => { if (!failed) { failed = true; next(i + 1); } };

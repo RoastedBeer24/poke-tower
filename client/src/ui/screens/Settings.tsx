@@ -33,7 +33,8 @@ export function SettingsPanel() {
           <option value="slow">느림</option>
           <option value="normal">보통</option>
           <option value="fast">빠름</option>
-        </select>
+          <option value="instant">즉시</option>
+          </select>
       </label>
       <label className="field">HP 바 속도
         <select id="set-hp" value={s.hpSpeed ?? 'normal'} onChange={e => set({ hpSpeed: e.target.value as S['hpSpeed'] })}>

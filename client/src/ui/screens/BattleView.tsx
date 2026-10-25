@@ -68,7 +68,7 @@ interface SlotView {
 }
 
 type Phase = 'idle' | 'command' | 'fight' | 'bag' | 'bagTarget' | 'party' | 'target' | 'end';
-const DELAY = { slow: 1500, normal: 950, fast: 480 };
+const DELAY = { slow: 1500, normal: 950, fast: 480, instant: 180 };
 
 export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
   const me = feed.side;
@@ -424,6 +424,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     const maxName = gimmick === 'dynamax' || meV?.dmax ? act?.maxMoves?.maxMoves[i]?.move : undefined;
     return { mv: Dex.moves.get(zName ?? maxName ?? base), base, zName, maxName };
   };
+  /** Real base power of a Z-Move / Max Move (the data only has a placeholder). */
+  const shownPower = (i: number) => {
+    const { base, zName, maxName } = shownMove(i);
+    return zName ? gimmickPower(base, 'zmove') : maxName ? gimmickPower(base, 'dynamax') : undefined;
+  };
   /** Damage estimate of move slot i against a foe on the field, including the chosen gimmick and the weather. */
   const preview = (i: number, target: SlotView) => {
     const meV = slot !== undefined ? view.me[slot] : undefined;
@@ -560,7 +565,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                     return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
                   }).filter(Boolean).join(' · ') : '';
                   return (
-                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id)} disabled={disabled} onClick={() => pickMove(i)}>
+                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i))} disabled={disabled} onClick={() => pickMove(i)}>
                       <span>{koMove(mv.id)}</span>
                       <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                       {dmg && <span className="dmg">{dmg}</span>}

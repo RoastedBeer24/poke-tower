@@ -191,7 +191,7 @@ export interface Settings {
   bgm: number;
   sfx: number;
   scale: number;
-  textSpeed: 'slow' | 'normal' | 'fast';
+  textSpeed: 'slow' | 'normal' | 'fast' | 'instant';
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons

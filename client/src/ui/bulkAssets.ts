@@ -24,7 +24,7 @@ export const CATEGORIES: { id: Category; label: string; note: string }[] = [
 export function cacheFor(url: string): string {
   if (url.includes('/town/follow/')) return 'town-follow';
   if (url.includes('/battle-anims/')) return 'battle-anims';
-  if (url.startsWith(AUDIO_BASE)) return 'game-audio';
+  if (url.startsWith(AUDIO_BASE)) return 'game-audio-v2';
   return 'pokeapi-assets';
 }
 

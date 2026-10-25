@@ -42,11 +42,11 @@ const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: R
 export const koMoveDesc = (id: string) => KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
 export const koAbilityDesc = (id: string) => KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
 /** One-line move summary + description for tooltips. */
-export function moveTip(id: string): string {
+export function moveTip(id: string, power?: number): string {
   const m = Dex.moves.get(id);
   const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
   const bits = [`${koType(m.type)} · ${cat}`];
-  if (m.basePower) bits.push(`위력 ${m.basePower}`);
+  if (power ?? m.basePower) bits.push(`위력 ${power ?? m.basePower}`);
   bits.push(`명중 ${m.accuracy === true ? '—' : m.accuracy}`);
   if (m.priority) bits.push(`우선도 ${m.priority > 0 ? '+' : ''}${m.priority}`);
   if (m.flags.contact) bits.push('접촉');

@@ -76,7 +76,7 @@ export default defineConfig({
               // Music, cries and sound effects (range requests for <audio>); filled by "에셋 미리 받기" too
               urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\/beta\/audio\//,
               handler: 'CacheFirst',
-              options: { cacheName: 'game-audio', rangeRequests: true, expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'game-audio-v2', rangeRequests: true, expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [200] } },
             },
             {
               urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,
