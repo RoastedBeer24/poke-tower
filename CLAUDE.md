@@ -37,6 +37,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - Rare Candy costs 10 BP; experience candies come from raids.
+- Raid board (`game/raid.ts`) is always 10 normal (★1-5, new board every 2h; a beaten one is replaced by a
+  random normal raid within a minute) + 3 hard (★6-7) + 1 event (admin event if running), new every 12h; a beaten
+  hard/event raid respawns 10 minutes later until the board resets. Respawns are per player (`meta.raidGen`);
+  raid ids `kind:window:slot:gen` rebuild the boss on any client. ★7 species are caught only once.
 - Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk.
   Exceptions: Battle Tower lobby desks (start a climb), raid cave desk. Controls: fixed joystick
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.

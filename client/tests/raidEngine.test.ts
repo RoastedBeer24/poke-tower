@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { RaidEngine, botMon, BOT_NAMES } from '../src/game/raidEngine';
-import { regularRaid, eventRaids } from '../src/game/raid';
+import { regularRaid, activeRaids } from '../src/game/raid';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 
@@ -36,7 +36,7 @@ it('real-time raids end by victory or the clock, and bots win most easy raids', 
 
 it('a human acts on their own clock and fainting costs time', () => {
   const t0 = Date.UTC(2026, 0, 2);
-  const boss = eventRaids(t0)[0];
+  const boss = activeRaids(t0).find(r => r.source === 'hard')!;
   const rng = new Rng(4);
   const weak = createMon('magikarp', { level: 5, rng, moves: ['splash'] });
   const eng = new RaidEngine(boss, [{ id: 'me', name: 'me', bot: false, mon: weak }, ...[1, 2, 3].map(k => ({ id: 'b' + k, name: BOT_NAMES[k], bot: true, mon: botMon(boss, rng) }))], t0, 3);

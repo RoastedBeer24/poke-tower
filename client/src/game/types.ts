@@ -162,6 +162,7 @@ export interface Meta {
   card?: { showcase: string[]; comment?: string }; // trainer card: up to 6 stored Pokemon uids
   passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
+  raidGen?: Record<string, { gen: number; at: number }>; // raid board slot -> next generation and when it appears
   trades?: string[]; // completed trade ids (applied once)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
