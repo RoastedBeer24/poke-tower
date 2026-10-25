@@ -1067,7 +1067,7 @@ const RISKY: EventDef[] = [
     ],
   },
   {
-    id: 'tutor', title: '떠돌이 기술 강사', minStage: 2,
+    id: 'wandertutor', title: '떠돌이 기술 강사', minStage: 2,
     text: () => '"특별한 기술을 알려 주지. 단, 원래 알던 기술 하나는 잊어야 해. 1,500원이다."',
     choices: [
       {

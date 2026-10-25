@@ -70,7 +70,9 @@ describe('run simulation', () => {
           }
         } else if (content.type === 'event') {
           const ev = eventDef(content.event);
-          const ch = ev.choices.find(x => !x.pickMon && (!x.enabled || x.enabled(run)));
+          // Like a player: any choice that is available (some events trade HP, money or items for rewards).
+          const ok = ev.choices.filter(x => !x.pickMon && (!x.enabled || x.enabled(run)));
+          const ch = ok.length ? rng.pick(ok) : undefined;
           ch?.run(run, rng);
         }
         resolveNode(run);

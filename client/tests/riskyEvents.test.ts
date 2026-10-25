@@ -6,7 +6,7 @@ import { createMon } from '../src/game/mon';
 
 // Every choice of the new risk/reward events runs without throwing and says something.
 it('risk events run', () => {
-  const ids = ['bloodaltar', 'coinflip', 'trialcave', 'heavychest', 'oddspring', 'mysteryegg', 'storm', 'luckycat', 'tutor', 'gauntlet'];
+  const ids = ['bloodaltar', 'coinflip', 'trialcave', 'heavychest', 'oddspring', 'mysteryegg', 'storm', 'luckycat', 'wandertutor', 'gauntlet'];
   for (const id of ids) {
     const ev = EVENTS.find(e => e.id === id)!;
     expect(ev, id).toBeTruthy();
