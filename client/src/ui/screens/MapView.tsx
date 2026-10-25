@@ -70,7 +70,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   const [showBoss, setShowBoss] = useState(false);
   // Tap a node once to see what is there, tap again (or the button) to go.
   const [sel, setSel] = useState<string | null>(null);
-  const info = sel ?? hover;
+  const info = sel;
   const [pen, setPen] = useState<string | null>(null); // drawing colour, null = not drawing
   const scroller = useRef<HTMLDivElement>(null);
   const curRow = run.pos ? run.map.nodes[run.pos].row : -1;

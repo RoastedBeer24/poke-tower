@@ -187,3 +187,16 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .aug-c2 { border-color: #c8901c; }
 .aug-c3 { border-color: #d07ad0; }
 .foe-augs { position: absolute; top: 4px; left: 4px; z-index: 5; display: flex; gap: 6px; padding: 4px 6px; background: rgba(10,14,26,.7); border-radius: 6px; }
+.map-preview { border-width: 3px; }
+/* Phones: compact run header so the map / battle gets the screen. */
+@media (max-width: 600px) {
+  body { font-size: 14px; }
+  .topbar { padding: 6px 8px; gap: 6px; }
+  .topbar.run { gap: 5px; }
+  .topbar.run .chip { font-size: 11px; padding: 1px 7px; }
+  .topbar.run .actions .btn.small { padding: 4px 9px; font-size: 12px; }
+  .box { padding: 10px; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 17px; }
+  .grid { gap: 6px; }
+}

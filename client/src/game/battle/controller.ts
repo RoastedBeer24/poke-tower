@@ -54,6 +54,16 @@ export interface ControllerConfig {
   seed?: number;
   augments?: AugmentSides;
   catchMult?: number; // p04: ball bonus multiplier
+  resume?: ControllerSave; // continue a battle saved mid-way
+}
+
+/** A battle in progress, saved at the start of a turn. */
+export interface ControllerSave {
+  sim: object;
+  rng: number;
+  participants: string[];
+  kos: { side: SideId; index: number }[];
+  lastMover: Partial<Record<SideId, number>>;
 }
 
 export interface ControllerOutcome {
@@ -86,6 +96,13 @@ export class BattleController {
   constructor(cfg: ControllerConfig) {
     this.cfg = cfg;
     this.rng = new Rng(cfg.seed);
+    const save = cfg.resume;
+    if (save) {
+      this.rng.state = save.rng;
+      for (const p of save.participants) this.participants.add(p);
+      this.kos = [...save.kos];
+      this.lastMover = { ...save.lastMover };
+    }
     this.s = new BattleSession({
       player: cfg.p1,
       enemy: cfg.p2,
@@ -95,7 +112,30 @@ export class BattleController {
       kind: cfg.kind,
       doubles: cfg.doubles,
       augments: cfg.augments,
-    });
+    }, save?.sim);
+  }
+
+  /** Save point for a reload: call when a side is asked for its next choice. */
+  snapshot(): ControllerSave {
+    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover } };
+  }
+
+  /** After a resume, show the field as it is now (who is out, their HP, status, boosts, weather). */
+  private resumeLines(): string[] {
+    const b = this.s.battle;
+    const lines: string[] = [];
+    for (const sd of b.sides) {
+      sd.active.forEach((p, i) => {
+        if (!p || p.fainted) return;
+        const id = `${sd.id}${'abc'[i]}: ${p.name}`;
+        lines.push(`|switch|${id}|${p.species.name}, L${p.level}|${p.hp}/${p.maxhp}${p.status ? ' ' + p.status : ''}`);
+        for (const [st, n] of Object.entries(p.boosts)) if (n) lines.push(`|${n > 0 ? '-boost' : '-unboost'}|${id}|${st}|${Math.abs(n)}`);
+        if (p.terastallized) lines.push(`|-terastallize|${id}|${p.terastallized}`);
+      });
+    }
+    const w = b.field.weather;
+    if (w) lines.push(`|-weather|${b.dex.conditions.get(w).name}`);
+    return lines;
   }
 
   on(l: Listener) {
@@ -125,6 +165,11 @@ export class BattleController {
       const evs: FeedEvent[] = [];
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
+      if (this.cfg.resume) {
+        evs.push(...parseLog(this.resumeLines(), (sd, i) => this.name(side, sd, i), side));
+        evs.push({ t: 'msg', text: '중단된 곳부터 전투를 이어 간다!' });
+        return evs;
+      }
       if (t) {
         evs.push({ t: 'trainer', side: foe, show: true });
         evs.push({ t: 'msg', text: `${t.title} ${iga(t.name)} 승부를 걸어왔다!` });

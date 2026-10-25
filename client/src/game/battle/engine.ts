@@ -51,21 +51,21 @@ export class BattleSession {
   cfg: BattleConfig;
   private logIndex = 0;
 
-  constructor(cfg: BattleConfig) {
+  constructor(cfg: BattleConfig, saved?: object) {
     this.cfg = cfg;
+    if (saved) {
+      // Resume a battle saved mid-way: the simulator state comes back as it was; our hooks are added again.
+      this.battle = Battle.fromJSON(saved as never);
+      this.installGimmicks();
+      this.installHooks();
+      this.logIndex = this.battle.log.length;
+      return;
+    }
     const seedParts = [cfg.seed & 0xffff, (cfg.seed >>> 16) & 0xffff, 0x1234, 0x5678] as [number, number, number, number];
     this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts as never });
-    const b = this.battle as unknown as { gimmicks: GimmickSet };
-    b.gimmicks = cfg.gimmicks;
-    const actions = this.battle.actions;
-    const origMega = actions.canMegaEvo.bind(actions);
-    const origZ = actions.canZMove.bind(actions);
-    const origTera = actions.canTerastallize.bind(actions);
-    actions.canMegaEvo = (p: SimPokemon) => (this.allowed(p, 'mega') ? origMega(p) : null);
-    actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? origZ(p) : undefined);
-    actions.canTerastallize = (p: SimPokemon) => (this.allowed(p, 'tera') ? origTera(p) : null);
 
     // Delay start() so stored HP/status apply before the leads switch in.
+    this.installGimmicks();
     const battle = this.battle as unknown as { start: () => void };
     const start = battle.start;
     battle.start = () => {};
@@ -75,16 +75,7 @@ export class BattleSession {
     this.applyState('p2', cfg.enemy);
     // Gen 9 sides start with dynamaxUsed = true.
     for (const sd of this.battle.sides) sd.dynamaxUsed = !cfg.gimmicks.dmax || (sd.id === 'p2' && !cfg.enemyGimmicks && cfg.kind !== 'pvp');
-    // Passives: give the Pokemon its second ability as a volatile each time it enters the field.
-    const passives = cfg.passives ?? { p1: cfg.player.map(m => m.passive), p2: cfg.enemy.map(m => m.passive) };
-    if ([...(passives.p1 ?? []), ...(passives.p2 ?? [])].some(Boolean)) {
-      const onEvent = (this.battle as unknown as { onEvent: (ev: string, target: unknown, ...rest: unknown[]) => void }).onEvent.bind(this.battle);
-      onEvent('SwitchIn', this.battle.format, -10, (p: SimPokemon) => {
-        const id = passives[p.side.id as 'p1' | 'p2']?.[this.monIndex(p)];
-        if (id && toID(id) !== toID(p.ability) && !p.volatiles['ability:' + id]) p.addVolatile(('ability:' + id) as never);
-      });
-    }
-    if (cfg.augments) installAugments(this.battle, cfg.augments, p => this.monIndex(p));
+    this.installHooks();
     battle.start = start;
     start.call(this.battle);
     // Custom game formats open with team preview; keep our own order (alive members first).
@@ -97,6 +88,52 @@ export class BattleSession {
     }
     // Team preview resets the count of usable Pokemon; recount so Pokemon that start fainted do not count.
     for (const sd of this.battle.sides) sd.pokemonLeft = sd.pokemon.filter(p => !p.fainted && p.hp > 0).length;
+  }
+
+  /** Gimmick rules. Must run before the teams are added: Pokemon read them when they are created. */
+  private installGimmicks() {
+    const cfg = this.cfg;
+    const b = this.battle as unknown as { gimmicks: GimmickSet };
+    b.gimmicks = cfg.gimmicks;
+    const actions = this.battle.actions;
+    const origMega = actions.canMegaEvo.bind(actions);
+    const origZ = actions.canZMove.bind(actions);
+    const origTera = actions.canTerastallize.bind(actions);
+    actions.canMegaEvo = (p: SimPokemon) => (this.allowed(p, 'mega') ? origMega(p) : null);
+    actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? origZ(p) : undefined);
+    actions.canTerastallize = (p: SimPokemon) => (this.allowed(p, 'tera') ? origTera(p) : null);
+  }
+
+  /** Passives and augments (added again after a resume). */
+  private installHooks() {
+    const cfg = this.cfg;
+    // Passives: give the Pokemon its second ability as a volatile each time it enters the field.
+    const passives = cfg.passives ?? { p1: cfg.player.map(m => m.passive), p2: cfg.enemy.map(m => m.passive) };
+    if ([...(passives.p1 ?? []), ...(passives.p2 ?? [])].some(Boolean)) {
+      const onEvent = (this.battle as unknown as { onEvent: (ev: string, target: unknown, ...rest: unknown[]) => void }).onEvent.bind(this.battle);
+      onEvent('SwitchIn', this.battle.format, -10, (p: SimPokemon) => {
+        const id = passives[p.side.id as 'p1' | 'p2']?.[this.monIndex(p)];
+        if (id && toID(id) !== toID(p.ability) && !p.volatiles['ability:' + id]) p.addVolatile(('ability:' + id) as never);
+      });
+    }
+    if (cfg.augments) installAugments(this.battle, cfg.augments, p => this.monIndex(p));
+  }
+
+  /** Everything needed to rebuild this battle later (plain JSON). */
+  snapshot(): object {
+    // Our onEvent hooks live in battle.events; they are added again on resume, so leave them out.
+    const b = this.battle as unknown as { events: unknown };
+    const events = b.events;
+    b.events = null;
+    try {
+      const json = JSON.parse(JSON.stringify(this.battle.toJSON()));
+      // The text log is only for display and grows every turn; a resumed battle starts a fresh one.
+      json.log = [];
+      json.inputLog = [];
+      return json;
+    } finally {
+      b.events = events;
+    }
   }
 
   private allowed(p: SimPokemon, g: Gimmick): boolean {

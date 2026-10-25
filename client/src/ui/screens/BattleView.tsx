@@ -360,15 +360,27 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const doubles = (req?.active?.length ?? 1) > 1 || view.foe.length > 1;
   const myActive = slot !== undefined && view.me[slot] ? feed.team[view.me[slot]!.index] : undefined;
   const foesAlive = view.foe.map((v, i) => [v, i] as const).filter(([v]) => v && v.hp > 0);
+  // Doubles targets: foes are 1/2, the partner is -(its slot + 1), yourself is -(your slot + 1).
+  const allySlot = slot === 0 ? 1 : 0;
+  const allyAlive = doubles && !!view.me[allySlot] && view.me[allySlot]!.hp > 0;
+  function targetsFor(moveIdx: number): { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] {
+    const t = Dex.moves.get(act!.moves[moveIdx].id).target;
+    const out: { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] = [];
+    if (['normal', 'any', 'adjacentFoe'].includes(t)) for (const [v, i] of foesAlive) out.push({ target: i + 1, who: 'foe', v: v! });
+    if ((['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(t)) && allyAlive) out.push({ target: -(allySlot + 1), who: 'ally', v: view.me[allySlot]! });
+    if (t === 'adjacentAllyOrSelf' && slot !== undefined && view.me[slot]) out.push({ target: -(slot + 1), who: 'self', v: view.me[slot]! });
+    return out;
+  }
   function pickMove(i: number) {
-    const id = act!.moves[i].id;
-    const target = Dex.moves.get(id).target;
-    if (doubles && foesAlive.length > 1 && ['normal', 'any', 'adjacentFoe'].includes(target)) {
+    const t = Dex.moves.get(act!.moves[i].id).target;
+    const opts = doubles ? targetsFor(i) : [];
+    // Ask only when there is a real choice; a move that only targets the partner goes straight to it.
+    if (opts.length > 1 && t !== 'adjacentAlly') {
       setPendingMove(i);
       setPhase('target');
       return;
     }
-    send({ kind: 'move', slot: i, gimmick, target: foesAlive[0] ? foesAlive[0][1] + 1 : 1 });
+    send({ kind: 'move', slot: i, gimmick, target: opts[0]?.target ?? (foesAlive[0] ? foesAlive[0][1] + 1 : 1) });
   }
 
   // Keyboard: 1-4 pick commands / moves, Space or Enter advances text, Esc goes back.
@@ -509,10 +521,24 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           )}
           {phase === 'target' && (
             <div className="col" style={{ gap: 6 }}>
-              <span style={{ fontSize: 13 }}>누구에게 쓸까?</span>
-              {foesAlive.map(([v, i]) => (
-                <button key={i} className="btn small" onClick={() => send({ kind: 'move', slot: pendingMove!, gimmick, target: i + 1 })}>{koSpecies(v!.species)}</button>
-              ))}
+              <span style={{ fontSize: 13 }}>{koMove(act?.moves[pendingMove ?? 0]?.id ?? '')}을(를) 누구에게 쓸까?</span>
+              <div className="targets">
+                {pendingMove !== null && act && targetsFor(pendingMove).map(o => {
+                  const mon = (o.who === 'foe' ? feed.foeTeam : feed.team)[o.v.index];
+                  const mv = Dex.moves.get(act.moves[pendingMove].id);
+                  const e = o.who === 'foe' && myActive && slot !== undefined && view.me[slot] && mon ? estimateDamage(mv.id, { mon: myActive, tera: view.me[slot]!.tera, boosts: field.boosts[`${me}:${view.me[slot]!.index}`], status: view.me[slot]!.status, hpPct: view.me[slot]!.hp / view.me[slot]!.maxhp }, { mon, tera: o.v.tera, boosts: field.boosts[`${foe}:${o.v.index}`], status: o.v.status, hpPct: o.v.hp / o.v.maxhp }) : null;
+                  return (
+                    <button key={o.target} className={'target-card ' + o.who} onClick={() => send({ kind: 'move', slot: pendingMove, gimmick, target: o.target })}>
+                      <Sprite species={o.v.species} size={48} shiny={mon?.shiny} />
+                      <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}>
+                        <b style={{ fontSize: 13 }}>{koSpecies(o.v.species)}</b>
+                        <span style={{ fontSize: 11 }}>{o.who === 'foe' ? '상대' : o.who === 'ally' ? '같은 편' : '자신'} · HP {Math.round((o.v.hp / o.v.maxhp) * 100)}%</span>
+                        {e && <span className="dmg" style={{ fontSize: 11, color: '#ffe08a' }}>{Math.round(e.min * 100)}~{Math.round(e.max * 100)}% {koLabel(e)}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
               <button className="btn small dark" onClick={() => setPhase('fight')}>뒤로</button>
             </div>
           )}

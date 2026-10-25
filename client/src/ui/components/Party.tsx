@@ -12,7 +12,11 @@ import { boxMax } from '../../game/run';
 import { Sprite } from './Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
 import { sfx } from '../audio';
-import { itemName, itemDesc } from '../../game/items';
+import { itemName, itemDesc, itemDef } from '../../game/items';
+import { useOn as applyItem, equip, canEquip } from '../../game/bag';
+import { NATURES, TYPES as ALL_TYPES } from '../../game/dex';
+import type { GrowthEvent } from '../../game/mon';
+import { toast } from '../store';
 
 const STAT_KO: Record<StatId, string> = { hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' };
 
@@ -21,9 +25,11 @@ interface Props {
   onChange: () => void;
   allowRelearn?: boolean;
   readOnly?: boolean;
+  /** Solo runs: use and equip bag items from the Pokemon's own page. */
+  onGrowth?: (g: GrowthEvent[]) => void;
 }
 
-export function PartyPanel({ run, onChange, allowRelearn, readOnly }: Props) {
+export function PartyPanel({ run, onChange, allowRelearn, readOnly, onGrowth }: Props) {
   const [sel, setSel] = useState<string | null>(run.party[0]?.uid ?? null);
   const all = [...run.party, ...run.box];
   const mon = all.find(m => m.uid === sel) ?? run.party[0];
@@ -44,7 +50,7 @@ export function PartyPanel({ run, onChange, allowRelearn, readOnly }: Props) {
         {run.box.map(m => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label="박스" onClick={() => setSel(m.uid)} />)}
         {run.box.length < boxMax(run) && <div className="card off" style={{ alignItems: 'center', justifyContent: 'center', cursor: 'default' }}><span className="muted" style={{ fontSize: 12 }}>박스 빈칸</span></div>}
       </div>
-      {mon && <MonDetail key={mon.uid} mon={mon} run={run} inBox={inBox} readOnly={readOnly} allowRelearn={allowRelearn} onChange={onChange} move={move} />}
+      {mon && <MonDetail key={mon.uid} mon={mon} run={run} inBox={inBox} readOnly={readOnly} allowRelearn={allowRelearn} onChange={onChange} move={move} onGrowth={onGrowth} />}
     </div>
   );
 }
@@ -61,8 +67,8 @@ function MonCard({ m, sel, label, onClick }: { m: Mon; sel: boolean; label?: str
   );
 }
 
-function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: { mon: Mon; run: Run; inBox: boolean; readOnly?: boolean; allowRelearn?: boolean; onChange: () => void; move: (fn: () => void) => void }) {
-  const [tab, setTab] = useState<'info' | 'ev' | 'moves'>('info');
+function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move, onGrowth }: { mon: Mon; run: Run; inBox: boolean; readOnly?: boolean; allowRelearn?: boolean; onChange: () => void; move: (fn: () => void) => void; onGrowth?: (g: GrowthEvent[]) => void }) {
+  const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'items'>('info');
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [relearn, setRelearn] = useState(false);
   const sp = species(mon.species);
@@ -90,7 +96,9 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
         <button className={'tab' + (tab === 'info' ? ' on' : '')} onClick={() => setTab('info')}>능력치</button>
         <button className={'tab' + (tab === 'moves' ? ' on' : '')} onClick={() => setTab('moves')}>기술</button>
         <button className={'tab' + (tab === 'ev' ? ' on' : '')} onClick={() => setTab('ev')}>노력치</button>
+        {onGrowth && !readOnly && !inBox && <button className={'tab' + (tab === 'items' ? ' on' : '')} onClick={() => setTab('items')}>도구</button>}
       </div>
+      {tab === 'items' && onGrowth && <MonItems mon={mon} run={run} onChange={onChange} onGrowth={onGrowth} />}
       {tab === 'info' && (
         <div className="col" style={{ gap: 4 }}>
           {STAT_IDS.map(st => (
@@ -171,6 +179,43 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
 }
 
 /** What a Pokemon Center can remind a Pokemon of: level-up moves so far, unlocked egg moves, and anything it once knew. */
+const ITEM_ORDER = ['heal', 'status', 'revive', 'pp', 'level', 'evo', 'tm', 'mint', 'tera', 'ability', 'held', 'mega', 'z'];
+/** Every bag item that can be used on or given to this Pokemon, in one list. */
+function MonItems({ mon, run, onChange, onGrowth }: { mon: Mon; run: Run; onChange: () => void; onGrowth: (g: GrowthEvent[]) => void }) {
+  const [choice, setChoice] = useState<Record<string, string>>({});
+  const keys = Object.keys(run.bag).filter(k => run.bag[k] > 0 && itemDef(k).kind !== 'ball' && itemDef(k).kind !== 'key')
+    .sort((a, b) => ITEM_ORDER.indexOf(itemDef(a).kind) - ITEM_ORDER.indexOf(itemDef(b).kind) || itemName(a).localeCompare(itemName(b)));
+  const apply = (k: string, mode: 'use' | 'equip') => {
+    const res = mode === 'equip' ? equip(run, k, mon) : applyItem(run, k, mon, choice[k] || undefined);
+    if (res.text) toast(res.text);
+    sfx(res.ok ? 'confirm' : 'error');
+    if (res.ok) {
+      onChange();
+      if (res.growth?.length) onGrowth(res.growth);
+    }
+  };
+  if (!keys.length) return <p className="muted" style={{ fontSize: 12 }}>쓸 수 있는 도구가 없어요.</p>;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      {mon.item && <div className="row" style={{ fontSize: 12 }}>지닌 도구: <ItemIcon id={mon.item} size={20} />{itemName(mon.item)}<button className="btn small" onClick={() => { run.bag[mon.item!] = (run.bag[mon.item!] ?? 0) + 1; mon.item = undefined; sfx('select'); onChange(); }}>도구 빼기</button></div>}
+      {keys.map(k => {
+        const d = itemDef(k);
+        const held = d.kind === 'held' || d.kind === 'mega' || d.kind === 'z';
+        return (
+          <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap', fontSize: 12 }}>
+            <ItemIcon id={k} size={24} />
+            <span className="grow">{itemName(k)} ×{run.bag[k]}</span>
+            {d.kind === 'mint' && <select id={`mint-${k}`} value={choice[k] ?? ''} onChange={e => setChoice({ ...choice, [k]: e.target.value })}><option value="">성격</option>{NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}</select>}
+            {d.kind === 'tera' && <select id={`tera-${k}`} value={choice[k] ?? ''} onChange={e => setChoice({ ...choice, [k]: e.target.value })}><option value="">타입</option>{[...ALL_TYPES, 'Stellar'].map(t => <option key={t} value={t}>{koType(t)}</option>)}</select>}
+            {!held && <button className="btn small" disabled={(d.kind === 'mint' || d.kind === 'tera') && !choice[k]} onClick={() => apply(k, 'use')}>사용</button>}
+            {canEquip(k) && <button className="btn small" onClick={() => apply(k, 'equip')}>지니게 하기</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function rememberable(mon: Mon): string[] {
   const meta = currentSlot()?.meta;
   const egg = meta?.eggMoves.includes(baseForm(mon.species)) ? eggMoves(mon.species) : [];

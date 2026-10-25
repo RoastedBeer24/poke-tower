@@ -19,7 +19,7 @@ import { GYM_SIZES } from '../../game/trainers';
 import { ascensionDef } from '../../game/meta';
 import { PartyStrip } from '../components/PartyStrip';
 import { BattleView, localFeed } from './BattleView';
-import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
+import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { PartyPanel } from '../components/Party';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
@@ -103,6 +103,7 @@ export function RunScreen() {
     // Ignore a second report of the same battle (e.g. the manual "continue" button).
     if (handledBattle.current === battle) return;
     handledBattle.current = battle;
+    if (run!.pending?.data) delete (run!.pending.data as { save?: ControllerSave }).save;
     const res = afterBattle(run!, battle, outcome);
     if (outcome.caught) {
       updateSlot(s => {
@@ -130,6 +131,9 @@ export function RunScreen() {
     // Done with rewards: next E4 member, stage clear, or back to map.
     if (v.battle.queue?.length) {
       const nextBattle = { ...v.battle, trainer: v.battle.queue[0], queue: v.battle.queue.slice(1) };
+      // A reload now resumes at this opponent, not the first one.
+      if (run!.pending) run!.pending = { ...run!.pending, data: { type: 'battle', battle: nextBattle } };
+      commit();
       seeEnemies(nextBattle);
       setView({ k: 'battle', battle: nextBattle, nodeType: 'boss' });
       return;
@@ -247,7 +251,7 @@ export function RunScreen() {
       {view.k === 'battle' && <Hint id="battle" />}
       {view.k === 'node' && view.content.type === 'event' && <Hint id="event" />}
       {body}
-      {modal === 'party' && <Modal title="포켓몬" onClose={() => setModal(null)}><PartyPanel run={run} onChange={commit} allowRelearn={view.k === 'node' && view.content.type === 'center'} /></Modal>}
+      {modal === 'party' && <Modal title="포켓몬" onClose={() => setModal(null)}><PartyPanel run={run} onChange={commit} allowRelearn={view.k === 'node' && view.content.type === 'center'} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
       {modal === 'bag' && <Modal title="가방" onClose={() => setModal(null)}><BagPanel run={run} onChange={commit} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
       {modal === 'settings' && <Modal title="설정" onClose={() => setModal(null)}><SettingsPanel /></Modal>}
     </div>
@@ -270,6 +274,15 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
       augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
       catchMult: A.catchMult(run),
+      resume: (run.pending?.data as { save?: ControllerSave } | undefined)?.save,
+    });
+    // Save the battle at the start of every turn so closing the app resumes from there.
+    ctl.on((side, evs) => {
+      if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
+      if (run.pending?.data && (run.pending.data as NodeContent).type === 'battle') {
+        (run.pending.data as { save?: ControllerSave }).save = ctl.snapshot();
+        updateSlot(() => undefined);
+      }
     });
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
     return localFeed(ctl, 'p1', biome, run.bag);

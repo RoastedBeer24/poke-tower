@@ -27,6 +27,8 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   const on = (ev: string, fn: (this: B, ...a: never[]) => unknown, priority?: number) =>
     priority === undefined ? b.onEvent(ev, b.format, fn) : b.onEvent(ev, b.format, priority, fn);
   const rnd = () => b.random();
+  // Resumed battle: the openers already happened.
+  if (b.turn > 0) for (const sd of b.sides) (sd as unknown as { augStarted?: boolean }).augStarted = true;
 
   // e16: the turn the Pokemon came in (only the lead's first turn on Silver).
   const surprise = (p: P) => !(p as unknown as { activeTurns: number }).activeTurns && (lv(p, 'e16') > 1 || (monIndex(p) === 0 && !p.m.augSurprised));
@@ -197,7 +199,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   });
 
   // ---- healing / status ----
-  on('SetStatus', function (_st: unknown, tgt: P, src: P) {
+  on('SetStatus', function (...[, tgt, src]: [unknown, P, P]) {
     const t = lv(tgt, 's41');
     if (t && src && src.side !== tgt.side && (t >= 2 || rnd() < val('s41', t))) {
       note(tgt, 's41');
