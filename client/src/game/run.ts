@@ -155,6 +155,8 @@ export interface BattleOutcome {
   defeated: { species: string; level: number }[]; // enemies knocked out
   participants: string[]; // mon uids that battled
   kos?: string[]; // mon uid credited for each knockout
+  dmg?: { uid: string; pct: number }[];
+  bigHit?: { uid: string; species: string; move: string; pct: number; foe: string };
 }
 
 export interface AfterBattle {
@@ -170,6 +172,8 @@ export interface AfterBattle {
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
 export function afterBattle(run: Run, content: BattleContent, outcome: BattleOutcome, partyMons: Mon[] = run.party): AfterBattle {
   run.stats.battles++;
+  for (const d of outcome.dmg ?? []) (run.stats.dmg ??= {})[d.uid] = (run.stats.dmg[d.uid] ?? 0) + d.pct;
+  if (outcome.bigHit && outcome.bigHit.pct > (run.stats.bigHit?.pct ?? 0)) run.stats.bigHit = { ...outcome.bigHit, stage: run.stage };
   for (const uid of outcome.kos ?? []) {
     (run.stats.kos ??= {})[uid] = (run.stats.kos[uid] ?? 0) + 1;
     const m = partyMons.find(x => x.uid === uid);

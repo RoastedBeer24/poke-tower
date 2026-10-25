@@ -67,6 +67,8 @@ export interface ControllerSave {
   participants: string[];
   kos: { side: SideId; index: number }[];
   lastMover: Partial<Record<SideId, number>>;
+  dmg?: Record<string, number>;
+  bigHit?: BigHit | null;
 }
 
 export interface ControllerOutcome {
@@ -76,7 +78,10 @@ export interface ControllerOutcome {
   defeated: { side: SideId; index: number }[];
   participants: { side: SideId; index: number }[];
   kos?: { side: SideId; index: number }[]; // who landed each knockout (last mover on the other side)
+  dmg?: { side: SideId; index: number; pct: number }[]; // direct damage dealt, in % of the targets' max HP
+  bigHit?: BigHit; // the hardest single hit of the battle
 }
+export interface BigHit { side: SideId; index: number; move: string; pct: number; target: { side: SideId; index: number } }
 
 type Listener = (side: SideId, ev: FeedEvent[]) => void;
 
@@ -90,6 +95,10 @@ export class BattleController {
   private participants = new Set<string>();
   private lastMover: Partial<Record<SideId, number>> = {};
   private kos: { side: SideId; index: number }[] = [];
+  private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
+  private bigHit: BigHit | null = null;
+  private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
+  private lastMove: Partial<Record<SideId, string>> = {};
   private caught?: { index: number; side: SideId };
   private fled = false;
   done = false;
@@ -104,6 +113,8 @@ export class BattleController {
       this.rng.state = save.rng;
       for (const p of save.participants) this.participants.add(p);
       this.kos = [...save.kos];
+      this.dmg = { ...(save.dmg ?? {}) };
+      this.bigHit = save.bigHit ?? null;
       this.lastMover = { ...save.lastMover };
     }
     this.s = new BattleSession({
@@ -121,7 +132,7 @@ export class BattleController {
 
   /** Save point for a reload: call when a side is asked for its next choice. */
   snapshot(): ControllerSave {
-    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover } };
+    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, bigHit: this.bigHit };
   }
 
   /** After a resume, show the field as it is now (who is out, their HP, status, boosts, weather). */
@@ -189,8 +200,23 @@ export class BattleController {
     for (const l of lines) {
       const m = /^\|(?:switch|drag)\|(p[12])[a-c]: m(\d+)/.exec(l);
       if (m) this.participants.add(m[1] + ':' + m[2]);
-      const mv = /^\|move\|(p[12])[a-c]: m(\d+)/.exec(l);
-      if (mv) this.lastMover[mv[1] as SideId] = +mv[2];
+      const mv = /^\|move\|(p[12])[a-c]: m(\d+)\|([^|]+)/.exec(l);
+      if (mv) { this.lastMover[mv[1] as SideId] = +mv[2]; this.lastMove[mv[1] as SideId] = mv[3]; }
+      // HP tracking for the damage tally: switch-ins set the baseline, direct damage is credited to the last mover.
+      const hp = /^\|(switch|drag|-damage|-heal|-sethp)\|(p[12])[a-c]: m(\d+)\|(?:[^|]*\|)?(\d+)\/(\d+)/.exec(l) ?? /^\|(-damage|-heal)\|(p[12])[a-c]: m(\d+)\|(0) fnt/.exec(l);
+      if (hp) {
+        const key = hp[2] + ':' + hp[3];
+        const frac = hp[5] ? +hp[4] / +hp[5] : 0;
+        const prev = this.hpFrac[key] ?? 1;
+        this.hpFrac[key] = frac;
+        const by = (hp[2] === 'p1' ? 'p2' : 'p1') as SideId;
+        if (hp[1] === '-damage' && !l.includes('[from]') && frac < prev && this.lastMover[by] !== undefined) {
+          const pct = Math.round((prev - frac) * 100);
+          const k = by + ':' + this.lastMover[by];
+          this.dmg[k] = (this.dmg[k] ?? 0) + pct;
+          if (!this.bigHit || pct > this.bigHit.pct) this.bigHit = { side: by, index: this.lastMover[by]!, move: this.lastMove[by] ?? '', pct, target: { side: hp[2] as SideId, index: +hp[3] } };
+        }
+      }
       const f = /^\|faint\|(p[12])/.exec(l);
       if (f) {
         const by = f[1] === 'p1' ? 'p2' : 'p1';
@@ -406,6 +432,8 @@ export class BattleController {
       defeated,
       participants: [...this.participants].map(k => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3) })),
       kos: this.kos,
+      dmg: Object.entries(this.dmg).map(([k, pct]) => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3), pct })),
+      bigHit: this.bigHit ?? undefined,
     };
     this.emitBoth(side => {
       const evs: FeedEvent[] = [];

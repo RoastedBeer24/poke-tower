@@ -3,8 +3,8 @@ import type { Rng } from './rng';
 import { rollRewards, TM_POOL, HELD, STONES, MEGA_STONES, Z_CRYSTALS, itemName } from './items';
 import { setLevel, healMon, maxHp, isFainted, createMon, type GrowthEvent } from './mon';
 import { makeTrainer, makeRegionNpc, wildLevel, rollWildSpecies, makeWild } from './trainers';
-import { koSpecies, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType } from './dex';
-import { eul, eun, gwa, iga } from './battle/josa';
+import { koSpecies, koMove as koMoveName, koNature, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType } from './dex';
+import { eul, eun, gwa, iga, ro } from './battle/josa';
 import type { BattleContent } from './run';
 import { ascensionDef } from './meta';
 import { eventLuck } from './augments/run';
@@ -903,6 +903,204 @@ const REGIONAL2: EventDef[] = [
   },
 ];
 EVENTS.push(...REGIONAL2);
+// Risk and reward: every choice costs something.
+const RISKY: EventDef[] = [
+  {
+    id: 'bloodaltar', title: '붉은 제단', minStage: 2,
+    text: () => '이끼 낀 제단에 붉은 문양이 빛나고 있다. "힘을 원한다면 대가를 치러라."',
+    choices: [
+      {
+        label: '파티 전체의 체력을 바친다 (HP -40%, 모두 레벨 +2)',
+        run: r => {
+          const growth: GrowthEvent[] = [];
+          for (const m of r.party) if (!isFainted(m)) { m.hp = Math.max(1, Math.floor(m.hp - maxHp(m) * 0.4)); growth.push(...setLevel(m, Math.min(100, m.level + 2))); }
+          return { text: '몸이 무거워졌지만, 파티 전체에 힘이 넘친다!', growth };
+        },
+      },
+      {
+        label: '포켓몬 한 마리를 바친다 (그 포켓몬 HP 1, 지닌 도구 하나 받기)', pickMon: true,
+        run: (r, rng, mon) => {
+          if (!mon || isFainted(mon)) return { text: '제단은 아무 반응도 없었다.' };
+          mon.hp = 1;
+          const it = give(r, [rng.pick(HELD)]);
+          return { text: `${eun(koSpecies(mon.species))} 쓰러질 듯 지쳤다... 제단에서 ${iga(itemName(it[0]))} 떨어졌다!`, items: it };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'coinflip', title: '도박사의 동전',
+    text: r => `"앞면이면 두 배, 뒷면이면 몽땅 내 거야." 도박사가 동전을 튕긴다. (가진 돈 ${r.money.toLocaleString()}원)`,
+    choices: [
+      {
+        label: '가진 돈의 절반을 건다', enabled: r => r.money >= 200,
+        run: (r, rng) => {
+          const bet = Math.floor(r.money / 2);
+          if (rng.chance(luck(r, 0.5))) { r.money += bet; return { text: `앞면! ${bet.toLocaleString()}원을 땄다!` }; }
+          r.money -= bet;
+          return { text: `뒷면... ${bet.toLocaleString()}원을 잃었다.` };
+        },
+      },
+      {
+        label: '전부 건다', enabled: r => r.money >= 200,
+        run: (r, rng) => {
+          const bet = r.money;
+          if (rng.chance(luck(r, 0.45))) { r.money += bet; return { text: `앞면! 돈이 두 배가 되었다! (${r.money.toLocaleString()}원)` }; }
+          r.money = 0;
+          return { text: '뒷면... 빈털터리가 되었다.' };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'trialcave', title: '수련의 동굴', minStage: 2,
+    text: () => '험한 동굴 입구에 "들어간 자는 강해지지만, 무사히 나오지는 못한다"라고 적혀 있다.',
+    choices: [
+      {
+        label: '포켓몬 한 마리를 들여보낸다 (레벨 +4, HP 1)', pickMon: true,
+        run: (_r, _rng, mon) => {
+          if (!mon || isFainted(mon)) return { text: '기절한 포켓몬은 들어갈 수 없었다.' };
+          const growth = setLevel(mon, Math.min(100, mon.level + 4));
+          mon.hp = 1;
+          return { text: `${eun(koSpecies(mon.species))} 너덜너덜해져 돌아왔지만, 확실히 강해졌다!`, growth };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'heavychest', title: '지키는 자가 있는 상자', minStage: 3,
+    text: () => '반짝이는 상자 앞을 엘리트 트레이너가 막아섰다. "이걸 원하면 나를 이겨 봐!"',
+    choices: [
+      {
+        label: '도전한다 (강한 엘리트, 이기면 보상)',
+        run: (r, rng) => ({ text: '"좋아, 덤벼!"', battle: { kind: 'elite', trainer: makeTrainer(rng, biomeOf(r), r.stage, floorOf(r) + 6, r.options, r.region, true) } }),
+      },
+      {
+        label: '몰래 상자를 연다 (반반 확률)',
+        run: (r, rng) => {
+          if (rng.chance(luck(r, 0.5))) { const it = give(r, [rng.pick(HELD), 'rarecandy']); return { text: `들키지 않았다! ${eul(it.map(itemName).join(', '))} 챙겼다.`, items: it }; }
+          const lost = Math.min(r.money, 1500);
+          r.money -= lost;
+          return { text: `들켰다! 벌금으로 ${lost.toLocaleString()}원을 냈다.` };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'oddspring', title: '이상한 샘',
+    text: () => '무지갯빛 물이 솟는 샘이다. 마시면 성격이 바뀐다는 소문이 있다.',
+    choices: [
+      {
+        label: '포켓몬에게 마시게 한다 (완전 회복, 성격이 무작위로 바뀜)', pickMon: true,
+        run: (_r, rng, mon) => {
+          if (!mon) return { text: '아무 일도 없었다.' };
+          healMon(mon);
+          const natures = Dex.natures.all().map(n => n.id);
+          mon.nature = rng.pick(natures);
+          return { text: `${eun(koSpecies(mon.species))} 완전히 회복되었다. 성격이 ${ro(koNature(mon.nature))} 바뀐 것 같다...` };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'mysteryegg', title: '수상한 알 장수', minStage: 2,
+    text: () => '"무엇이 태어날지는 나도 몰라. 2,500원에 어때?"',
+    choices: [
+      {
+        label: '2,500원에 알을 산다', enabled: r => r.money >= 2500,
+        run: (r, rng) => {
+          r.money -= 2500;
+          const lvl = Math.max(5, wildLevel(r.stage, floorOf(r), r.options.ascension) - 3);
+          const pool = ALL_SPECIES.filter(id => !species(id).prevo && !species(id).forme && !species(id).isNonstandard && !isLegendary(id));
+          const m = createMon(evolveForLevel(rng.pick(pool), lvl, a => rng.pick(a)), { level: lvl, rng });
+          if (rng.chance(0.08)) m.shiny = true;
+          return { text: `알이 부화했다! ${iga(koSpecies(m.species))} 태어났다!${m.shiny ? ' 색이 다르다!' : ''}`, gotMon: m };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'storm', title: '갑작스러운 폭풍',
+    text: () => '하늘이 어두워지더니 폭풍이 몰아친다!',
+    choices: [
+      {
+        label: '동굴에 숨는다 (가방의 도구 하나를 잃음)',
+        run: (r, rng) => {
+          const keys = Object.keys(r.bag).filter(k => (r.bag[k] ?? 0) > 0);
+          if (!keys.length) return { text: '무사히 폭풍을 피했다.' };
+          const k = rng.pick(keys);
+          r.bag[k]! -= 1;
+          return { text: `폭풍을 피하는 사이 ${eul(itemName(k))} 잃어버렸다...` };
+        },
+      },
+      {
+        label: '폭풍을 뚫고 간다 (파티 HP -25%, 이상한사탕)',
+        run: r => {
+          for (const m of r.party) if (!isFainted(m)) m.hp = Math.max(1, Math.floor(m.hp - maxHp(m) * 0.25));
+          const it = give(r, ['rarecandy']);
+          return { text: `흠뻑 젖었지만, 길가에서 ${eul(itemName(it[0]))} 주웠다!`, items: it };
+        },
+      },
+    ],
+  },
+  {
+    id: 'luckycat', title: '행운의 나옹',
+    text: () => '금화를 든 나옹이 다가와 가방을 기웃거린다.',
+    choices: [
+      {
+        label: '도구 하나를 준다 (돈 3,000원)', enabled: r => Object.values(r.bag).some(n => (n ?? 0) > 0),
+        run: (r, rng) => {
+          const keys = Object.keys(r.bag).filter(k => (r.bag[k] ?? 0) > 0);
+          const k = rng.pick(keys);
+          r.bag[k]! -= 1;
+          r.money += 3000;
+          return { text: `나옹은 ${eul(itemName(k))} 물고 가더니 금화를 잔뜩 떨어뜨렸다! (+3,000원)` };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'tutor', title: '떠돌이 기술 강사', minStage: 2,
+    text: () => '"특별한 기술을 알려 주지. 단, 원래 알던 기술 하나는 잊어야 해. 1,500원이다."',
+    choices: [
+      {
+        label: '1,500원을 내고 배운다 (무작위 알기술)', pickMon: true, enabled: r => r.money >= 1500,
+        run: (r, rng, mon) => {
+          if (!mon) return { text: '아무 일도 없었다.' };
+          const egg = eggMoves(mon.species).filter(id => !mon.moves.some(m => m.id === id));
+          if (!egg.length) return { text: `"${eun(koSpecies(mon.species))} 가르칠 게 없구먼." 돈은 받지 않았다.` };
+          r.money -= 1500;
+          const id = rng.pick(egg);
+          const slot = mon.moves.length < 4 ? mon.moves.length : rng.int(0, mon.moves.length - 1);
+          const old = mon.moves[slot]?.id;
+          mon.moves[slot] = { id, pp: Dex.moves.get(id).pp };
+          return { text: `${eun(koSpecies(mon.species))} ${old ? `${eul(koMoveName(old))} 잊고 ` : ''}${eul(koMoveName(id))} 배웠다!` };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'gauntlet', title: '연속 대결', minStage: 4,
+    text: () => '"쉬지 않고 우리 둘을 연달아 이길 수 있겠어?" 엘리트 트레이너 둘이 기다리고 있다. 이기면 두 사람 몫의 상금과 보상을 받는다.',
+    choices: [
+      {
+        label: '도전한다 (엘리트와 연속 대결)',
+        run: (r, rng) => ({ text: '"먼저 나부터다!"', battle: { kind: 'elite', trainer: makeTrainer(rng, biomeOf(r), r.stage, floorOf(r) + 4, r.options, r.region, true), queue: [makeTrainer(rng, biomeOf(r), r.stage, floorOf(r) + 5, r.options, r.region, true)] } }),
+      },
+      leave,
+    ],
+  },
+];
+EVENTS.push(...RISKY);
+
 
 export function pickEvent(rng: Rng, run: Run): string {
   const pool = EVENTS.filter(e => !e.followUp && (e.minStage ?? 1) <= run.stage && (!e.regions || e.regions.includes(run.region)));

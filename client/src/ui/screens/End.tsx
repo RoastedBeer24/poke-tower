@@ -10,6 +10,7 @@ import { koSpecies } from '../../game/dex';
 import { recordAugments } from '../../game/augments/defs';
 import { SOLO } from '../../game/augments/run';
 import { syncHistory } from '../social';
+import { runSummary, saveSummaryImage } from '../runSummary';
 
 export function End() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
@@ -34,22 +35,38 @@ export function End() {
   }, [run]);
   if (!slot || !run) return null;
   const wonRun = run.status === 'won';
-  const mvp = Object.entries(run.stats.kos ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
   const minutes = Math.round((Date.now() - run.stats.startedAt) / 60000);
+  const sum = runSummary(run);
+  const mvp = sum.mvp?.uid;
   return (
     <div className="col" style={{ alignItems: 'center', paddingBlock: 30, gap: 16 }}>
       <div className="box col" style={{ maxWidth: 560, width: '100%', gap: 12, textAlign: 'center', alignItems: 'center' }}>
         <h1 style={{ color: wonRun ? '#b0501c' : '#555' }}>{wonRun ? '탑 정복!' : '등반 종료'}</h1>
         <p>{wonRun ? `${REGIONS[run.region].name} 지방의 챔피언을 쓰러뜨렸다! 새로운 챔피언의 탄생이다!` : `스테이지 ${run.stage}에서 여정이 끝났다.`}</p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          {run.party.map(m => (
-            <div key={m.uid} className="col" style={{ alignItems: 'center', gap: 0 }}>
-              <Sprite species={m.species} size={64} shiny={m.shiny} />
-              <span style={{ fontSize: 11 }}>{m.uid === mvp ? '👑 ' : ''}{koSpecies(m.species)} Lv.{m.level}</span>
-              <span className="muted" style={{ fontSize: 10 }}>쓰러뜨림 {run.stats.kos?.[m.uid] ?? 0}</span>
+        {sum.mvp && (
+          <div className="box row" style={{ gap: 12, alignItems: 'center', background: 'var(--panel-2, rgba(255,215,120,.15))' }}>
+            <Sprite species={sum.mvp.mon.species} size={80} shiny={sum.mvp.mon.shiny} />
+            <div className="col" style={{ gap: 2, textAlign: 'left' }}>
+              <b>👑 MVP {sum.mvp.mon.nickname ?? koSpecies(sum.mvp.mon.species)}</b>
+              <span style={{ fontSize: 12 }}>쓰러뜨림 {sum.mvp.kos} · 준 피해 {sum.mvp.dmg}%</span>
             </div>
-          ))}
-        </div>
+          </div>
+        )}
+        <table className="run-table">
+          <thead><tr><th /><th>포켓몬</th><th>쓰러뜨림</th><th>준 피해</th></tr></thead>
+          <tbody>
+            {sum.rows.map(r => (
+              <tr key={r.mon.uid}>
+                <td><Sprite species={r.mon.species} size={36} shiny={r.mon.shiny} /></td>
+                <td>{r.mon.uid === mvp ? '👑 ' : ''}{r.mon.nickname ?? koSpecies(r.mon.species)} Lv.{r.mon.level}</td>
+                <td>{r.kos}</td>
+                <td>{r.dmg}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {sum.bigHit && <p style={{ fontSize: 13 }}>💥 최고의 한 방: {sum.bigHit}</p>}
+        {sum.augments.length > 0 && <p className="muted" style={{ fontSize: 12 }}>증강: {sum.augments.join(', ')}</p>}
         {!wonRun && run.stats.lostTo && <p className="muted" style={{ fontSize: 12 }}>패배: {run.stats.lostTo}</p>}
         <div className="col" style={{ gap: 2, fontSize: 13 }}>
           <span>배틀 {run.stats.battles}회 · 트레이너 {run.stats.trainers}명 · 포획 {run.stats.caught}마리 · 약 {minutes}분</span>
@@ -57,7 +74,10 @@ export function End() {
           {ach.map(a => <span key={a}>업적 달성: {TITLES[a]}</span>)}
         </div>
         <DepositPanel mons={[...run.party, ...run.box]} />
-        <button className="btn" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn" onClick={() => void saveSummaryImage(run, sum, slot.character.name, wonRun, minutes)}>요약 이미지 저장</button>
+          <button className="btn" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>
+        </div>
       </div>
     </div>
   );
