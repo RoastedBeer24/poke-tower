@@ -15,7 +15,7 @@ export interface RoomState {
   roster: Record<string, Profile>;
   phase: 'lobby' | 'starter' | 'playing';
   seed: number;
-  starters: Record<string, Mon | null>;
+  starters: Record<string, Mon[] | null>;
 }
 
 export interface MultiState {

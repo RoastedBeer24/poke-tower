@@ -27,7 +27,7 @@ export const DEFAULT_OPTIONS: RunOptions = {
   exp: 'all',
 };
 
-export function newRun(options: RunOptions, starter: Mon, mode: Run['mode'] = 'solo', seed?: number): Run {
+export function newRun(options: RunOptions, starters: Mon | Mon[], mode: Run['mode'] = 'solo', seed?: number): Run {
   const rng = new Rng(seed);
   const region: RegionId = options.region === 'random' ? rng.pick(REGION_IDS) : options.region;
   const leaderOrder = rng.shuffle([0, 1, 2, 3, 4, 5, 6, 7]);
@@ -42,7 +42,7 @@ export function newRun(options: RunOptions, starter: Mon, mode: Run['mode'] = 's
     map: generateMap(rng, 1),
     pos: null,
     visited: [],
-    party: [starter],
+    party: Array.isArray(starters) ? starters.slice(0, PARTY_MAX) : [starters],
     box: [],
     bag: { pokeball: 5, potion: 3 },
     money: 1000,

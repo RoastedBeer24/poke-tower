@@ -61,12 +61,11 @@ export class CoopHost {
   private thrower: string | null = null;
   onGrowth: ((events: GrowthEvent[]) => void) | null = null; // host's own growth prompts
 
-  constructor(room: RoomClient, players: string[], options: RunOptions, seed: number, starters: Record<string, Mon>) {
+  constructor(room: RoomClient, players: string[], options: RunOptions, seed: number, starters: Record<string, Mon[]>) {
     this.room = room;
     const host = players[0];
-    const first = { ...starters[host], owner: host };
-    const run = newRun(options, first, 'coop', seed);
-    for (const p of players.slice(1)) run.party.push({ ...starters[p], owner: p });
+    const run = newRun(options, starters[host].map(m => ({ ...m, owner: host })), 'coop', seed);
+    for (const p of players.slice(1)) run.party.push(...starters[p].map(m => ({ ...m, owner: p })));
     run.bag.pokeball = 10;
     this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
     room.on(m => {

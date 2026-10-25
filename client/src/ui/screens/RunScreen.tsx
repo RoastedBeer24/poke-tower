@@ -41,6 +41,7 @@ export function RunScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const [view, setView] = useState<View>(() => initialView(slot?.run));
   const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
+  const handledBattle = useRef<BattleContent | null>(null);
   const run = slot?.run;
   const trackKey = !run ? '' : view.k === 'battle' ? battleTrack({ kind: view.battle.kind, region: run.region, stage: run.stage, legendary: !!view.battle.wild && isLegendary(view.battle.wild.species) })
     : view.k === 'rival' ? battleTrack({ kind: 'pvp', region: run.region, stage: view.stage, pvp: true })
@@ -89,6 +90,9 @@ export function RunScreen() {
   }
 
   function onBattleEnd(battle: BattleContent, outcome: BattleOutcome) {
+    // Ignore a second report of the same battle (e.g. the manual "continue" button).
+    if (handledBattle.current === battle) return;
+    handledBattle.current = battle;
     const res = afterBattle(run!, battle, outcome);
     if (outcome.caught) {
       updateSlot(s => {

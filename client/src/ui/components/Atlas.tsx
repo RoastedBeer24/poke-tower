@@ -30,7 +30,8 @@ function load(base: string): Promise<Atlas> {
       img.src = base + '.png';
       await img.decode();
       const w = Math.max(...frames.map(f => f.sourceSize.w));
-      const h = Math.max(...frames.map(f => f.sourceSize.h));
+      // Height ends at the lowest visible pixel so feet touch the ground (atlases pad the bottom).
+      const h = Math.max(...frames.map(f => f.spriteSourceSize.y + f.spriteSourceSize.h));
       return { img, frames, w, h };
     })();
     p.catch(() => cache.delete(base));
@@ -107,9 +108,8 @@ export function AtlasSprite({ urls, box, scale, still, fallback, className = '',
     const draw = (t: number) => {
       const f = atlas.frames[still ? 0 : t % atlas.frames.length];
       ctx.clearRect(0, 0, atlas.w, atlas.h);
-      // Anchor to the bottom centre so frames of different sizes line up.
       const ox = Math.floor((atlas.w - f.sourceSize.w) / 2) + f.spriteSourceSize.x;
-      const oy = atlas.h - f.sourceSize.h + f.spriteSourceSize.y;
+      const oy = f.spriteSourceSize.y;
       ctx.drawImage(atlas.img, f.frame.x, f.frame.y, f.frame.w, f.frame.h, ox, oy, f.frame.w, f.frame.h);
     };
     draw(0);

@@ -73,11 +73,11 @@ export function Multi() {
       <StarterPicker
         options={room.options}
         onBack={() => undefined}
-        onPick={(mon: Mon) => {
+        onPick={(mons: Mon[]) => {
           setPicked(true);
-          if (room.mode === 'coop') submitStarter(mon);
+          if (room.mode === 'coop') submitStarter(mons);
           else {
-            const run = newRun(room.options, mon, 'versus', room.seed);
+            const run = newRun(room.options, mons, 'versus', room.seed);
             updateSlot(s => { s.run = run; });
             wireVersus();
             go('map');

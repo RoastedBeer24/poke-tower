@@ -52,7 +52,7 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
       publishRoom(st);
     }
     if (d.t === 'room-starter') {
-      st.starters[m.from] = d.mon as Mon;
+      st.starters[m.from] = d.mons as Mon[];
       publishRoom(st);
       maybeStartCoop();
     }
@@ -88,14 +88,14 @@ export function hostStart() {
   publishRoom(st);
 }
 
-export function submitStarter(mon: Mon) {
+export function submitStarter(mons: Mon[]) {
   const room = getRoom()!;
   if (room.isHost) {
     const st = getMulti().room!;
-    st.starters[room.me] = mon;
+    st.starters[room.me] = mons;
     publishRoom(st);
     maybeStartCoop();
-  } else room.send({ t: 'room-starter', mon }, room.host ?? undefined);
+  } else room.send({ t: 'room-starter', mons }, room.host ?? undefined);
 }
 
 function maybeStartCoop() {
@@ -104,7 +104,7 @@ function maybeStartCoop() {
   if (st.mode !== 'coop' || st.phase !== 'starter') return;
   const players = getMulti().members.filter(u => st.roster[u]).slice(0, 2);
   if (players.length < 2 || !players.every(p => st.starters[p])) return;
-  const host = new CoopHost(room, players, st.options, st.seed, st.starters as Record<string, Mon>);
+  const host = new CoopHost(room, players, st.options, st.seed, st.starters as Record<string, Mon[]>);
   setCoopHost(host);
   st.phase = 'playing';
   publishRoom(st);

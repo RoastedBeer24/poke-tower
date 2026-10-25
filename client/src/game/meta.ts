@@ -15,8 +15,9 @@ export interface AscensionDef {
   level: number;
   desc: string;
   maxStarterCost: number | null;
+  budget: number; // total starter cost allowed (PokeRogue uses 10)
 }
-export const ASCENSIONS: AscensionDef[] = [{ level: 0, desc: '기본 난이도', maxStarterCost: null }];
+export const ASCENSIONS: AscensionDef[] = [{ level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10 }];
 export const ascensionDef = (lv: number) => ASCENSIONS.find(a => a.level === lv) ?? ASCENSIONS[0];
 
 export interface AchievementDef {

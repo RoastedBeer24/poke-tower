@@ -94,10 +94,20 @@ export interface Character {
   avatar: string;
 }
 
+/** Last settings used for a starter; restored the next time it is picked. */
+export interface StarterPref {
+  nature: string;
+  ability: string;
+  moves: string[];
+  tera: string;
+  evs: Stats;
+}
+
 export interface Meta {
   seen: string[]; // base species ids
   caught: string[];
   starters: string[]; // unlocked starter species ids (base forms)
+  starterPrefs?: Record<string, StarterPref>;
   eggMoves: string[]; // species ids with all egg moves unlocked
   bp: number; // meta currency
   achievements: string[];

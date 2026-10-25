@@ -198,7 +198,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           setPhase('end');
           await wait(300);
           running.current = false;
-          onEnd(ev.outcome);
+          finish(ev.outcome);
           return;
         case 'boost':
           sfx(ev.amount > 0 ? 'statup' : 'statdown');
@@ -209,6 +209,19 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     }
     running.current = false;
     setBusy(false);
+  }
+
+  // Hand the result to the run screen once; if that fails, keep a button so the game never stalls.
+  const ended = useRef<ControllerOutcome | null>(null);
+  const [endError, setEndError] = useState(false);
+  function finish(o: ControllerOutcome) {
+    ended.current = o;
+    try {
+      onEnd(o);
+    } catch (e) {
+      console.error(e);
+      setEndError(true);
+    }
   }
 
   useEffect(() => {
@@ -384,9 +397,25 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               {!req?.forceSwitch && <button className="btn small dark" onClick={() => { setPendingItem(null); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }}>뒤로</button>}
             </div>
           )}
-          {(phase === 'idle' || phase === 'end') && <p className="muted" style={{ fontSize: 12 }}>{phase === 'end' ? '배틀 종료' : busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}
+          {phase === 'end' && <EndFallback onRetry={() => ended.current && finish(ended.current)} error={endError} />}
+          {phase === 'idle' && <p className="muted" style={{ fontSize: 12 }}>{busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Shown after the battle ends; offers a manual "continue" if the next screen did not open. */
+function EndFallback({ onRetry, error }: { onRetry: () => void; error: boolean }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 2500);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <p className="muted" style={{ fontSize: 12 }}>배틀 종료</p>
+      {(late || error) && <button className="btn primary" onClick={onRetry}>계속</button>}
     </div>
   );
 }

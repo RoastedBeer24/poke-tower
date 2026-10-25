@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useApp, go } from '../store';
 import { updateSlot } from '../save';
-import { DEFAULT_OPTIONS, newRun } from '../../game/run';
-import type { RunOptions, Mon } from '../../game/types';
+import { DEFAULT_OPTIONS, newRun, PARTY_MAX } from '../../game/run';
+import type { RunOptions, Mon, StarterPref, Stats, StatId } from '../../game/types';
+import { STAT_IDS } from '../../game/types';
 import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID } from '../../game/dex';
 import { starterCost, ascensionDef } from '../../game/meta';
-import { createMon } from '../../game/mon';
+import { createMon, autoEvs, MAX_EV_TOTAL, MAX_EV_STAT } from '../../game/mon';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge } from '../components/bits';
 import { sfx, playCry } from '../audio';
@@ -16,17 +17,18 @@ export const setPendingOptions = (o: RunOptions) => (pendingOptions = o);
 
 const GENS = [[1, 151], [152, 251], [252, 386], [387, 493], [494, 649], [650, 721], [722, 809], [810, 905], [906, 1025]];
 const STARTER_LEVEL = 5;
+const STAT_KO: Record<StatId, string> = { hp: 'HP', atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드' };
 
 export function Starter() {
   return (
     <StarterPicker
       options={pendingOptions}
       onBack={() => go('setup')}
-      onPick={mon => {
-        const run = newRun(pendingOptions, mon);
+      onPick={mons => {
+        const run = newRun(pendingOptions, mons);
         updateSlot(slot => {
           slot.run = run;
-          if (!slot.meta.seen.includes(mon.species)) slot.meta.seen.push(mon.species);
+          for (const m of mons) if (!slot.meta.seen.includes(m.species)) slot.meta.seen.push(m.species);
         });
         go('map');
       }}
@@ -34,12 +36,26 @@ export function Starter() {
   );
 }
 
-export function StarterPicker({ options, onPick, onBack }: { options: RunOptions; onPick: (m: Mon) => void; onBack: () => void }) {
+/** Default settings for a starter: the last ones used, or sensible ones. */
+function prefFor(id: string, prefs: Record<string, StarterPref> | undefined): StarterPref {
+  const saved = prefs?.[id];
+  const s = species(id);
+  const abilities = Object.entries(s.abilities).filter(([k]) => k !== 'H').map(([, v]) => toID(v as string));
+  const learnable = relearnable(id, STARTER_LEVEL);
+  if (saved) return { ...saved, evs: { ...saved.evs } };
+  return { nature: 'hardy', ability: abilities[0], moves: learnable.slice(-4), tera: s.types[0], evs: autoEvs(id) };
+}
+
+/** PokeRogue-style picker: choose several starters whose costs fit the budget. */
+export function StarterPicker({ options, onPick, onBack }: { options: RunOptions; onPick: (m: Mon[]) => void; onBack: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
   const [gen, setGen] = useState(0);
   const [q, setQ] = useState('');
-  const [pick, setPick] = useState<string | null>(null);
-  const maxCost = ascensionDef(options.ascension).maxStarterCost;
+  const [open, setOpen] = useState<string | null>(null);
+  const [team, setTeam] = useState<{ id: string; pref: StarterPref }[]>([]);
+  const asc = ascensionDef(options.ascension);
+  const budget = asc.budget;
+  const used = team.reduce((s, t) => s + starterCost(t.id), 0);
   const list = useMemo(() => {
     const all = [...(meta?.starters ?? [])].sort((a, b) => species(a).num - species(b).num);
     return all.filter(id => {
@@ -50,61 +66,105 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
   }, [meta, gen, q]);
   if (!meta) return null;
 
+  function start() {
+    const rng = new Rng();
+    const mons = team.map(({ id, pref }) => {
+      const m = createMon(id, { level: STARTER_LEVEL, rng, moves: pref.moves, nature: pref.nature, ability: pref.ability, evs: { ...pref.evs } });
+      m.teraType = pref.tera;
+      return m;
+    });
+    updateSlot(s => {
+      s.meta.starterPrefs = { ...(s.meta.starterPrefs ?? {}) };
+      for (const t of team) s.meta.starterPrefs[t.id] = t.pref;
+    });
+    sfx('confirm');
+    onPick(mons);
+  }
+
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread"><h1>스타팅 포켓몬</h1><button className="btn" onClick={onBack}>돌아가기</button></div>
+      <div className="box col" style={{ gap: 8 }}>
+        <div className="spread">
+          <b>파티 ({team.length}/{PARTY_MAX})</b>
+          <span className="num" style={{ color: used > budget ? 'var(--bad)' : undefined }}>코스트 {used} / {budget}</span>
+        </div>
+        <div className="row" style={{ minHeight: 64 }}>
+          {team.length === 0 && <span className="muted" style={{ fontSize: 12 }}>아래에서 포켓몬을 눌러 파티에 넣으세요. 코스트 합이 {budget} 이하면 여러 마리를 데려갈 수 있어요.</span>}
+          {team.map(t => (
+            <button key={t.id} className="card" style={{ width: 84, alignItems: 'center' }} onClick={() => setOpen(t.id)}>
+              <Sprite species={t.id} size={48} />
+              <span style={{ fontSize: 11 }}>{koSpecies(t.id)}</span>
+            </button>
+          ))}
+        </div>
+        <button className="btn primary" disabled={!team.length || used > budget} onClick={start}>이 파티로 시작</button>
+      </div>
       <div className="row">
         <div className="tabs">
           <button className={'tab' + (gen === 0 ? ' on' : '')} onClick={() => setGen(0)}>전체</button>
           {GENS.map((_, i) => <button key={i} className={'tab' + (gen === i + 1 ? ' on' : '')} onClick={() => setGen(i + 1)}>{i + 1}세대</button>)}
         </div>
         <input id="starter-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 180 }} />
-        {maxCost !== null && <span className="chip">코스트 {maxCost} 이하</span>}
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
         {list.map(id => {
           const cost = starterCost(id);
-          const off = maxCost !== null && cost > maxCost;
+          const inTeam = team.some(t => t.id === id);
+          const off = !inTeam && (used + cost > budget || team.length >= PARTY_MAX || (asc.maxStarterCost !== null && cost > asc.maxStarterCost));
           return (
-            <button key={id} className={'card' + (pick === id ? ' sel' : '') + (off ? ' off' : '')} disabled={off} onClick={() => { sfx('select'); playCry(id); setPick(id); }}>
+            <button key={id} className={'card' + (inTeam ? ' sel' : '') + (off ? ' off' : '')} onClick={() => { sfx('select'); playCry(id); setOpen(id); }}>
               <Sprite species={id} size={72} />
               <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(id)}</span>
-              <span className="muted num" style={{ fontSize: 11, textAlign: 'center' }}>코스트 {cost}{meta.eggMoves.includes(id) ? ' · 알기술' : ''}</span>
+              <span className="muted num" style={{ fontSize: 11, textAlign: 'center' }}>코스트 {cost}{meta.eggMoves.includes(id) ? ' · 알기술' : ''}{meta.starterPrefs?.[id] ? ' · 기록' : ''}</span>
             </button>
           );
         })}
       </div>
-      {pick && <StarterDetail id={pick} eggUnlocked={meta.eggMoves.includes(pick)} onClose={() => setPick(null)} onPick={onPick} />}
+      {open && (
+        <StarterDetail
+          key={open}
+          id={open}
+          pref={team.find(t => t.id === open)?.pref ?? prefFor(open, meta.starterPrefs)}
+          eggUnlocked={meta.eggMoves.includes(open)}
+          inTeam={team.some(t => t.id === open)}
+          canAdd={used + starterCost(open) <= budget && team.length < PARTY_MAX}
+          onClose={() => setOpen(null)}
+          onSave={pref => {
+            setTeam(t => (t.some(x => x.id === open) ? t.map(x => (x.id === open ? { id: open, pref } : x)) : [...t, { id: open, pref }]));
+            setOpen(null);
+          }}
+          onRemove={() => {
+            setTeam(t => t.filter(x => x.id !== open));
+            setOpen(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function StarterDetail({ id, eggUnlocked, onClose, onPick }: { id: string; eggUnlocked: boolean; onClose: () => void; onPick: (m: Mon) => void }) {
+function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave, onRemove }: { id: string; pref: StarterPref; eggUnlocked: boolean; inTeam: boolean; canAdd: boolean; onClose: () => void; onSave: (p: StarterPref) => void; onRemove: () => void }) {
   const s = species(id);
   const abilities = Object.entries(s.abilities).filter(([k]) => k !== 'H').map(([, v]) => toID(v as string));
   const learnable = relearnable(id, STARTER_LEVEL);
   const eggs = eggUnlocked ? eggMoves(id) : [];
-  const [nature, setNature] = useState('hardy');
-  const [ability, setAbility] = useState(abilities[0]);
-  const [moves, setMoves] = useState<string[]>(learnable.slice(-4));
-  const [tera, setTera] = useState(s.types[0]);
-  const toggle = (m: string) => setMoves(ms => (ms.includes(m) ? ms.filter(x => x !== m) : ms.length < 4 ? [...ms, m] : ms));
-
-  function start() {
-    const rng = new Rng();
-    const mon = createMon(id, { level: STARTER_LEVEL, rng, moves, nature, ability });
-    mon.teraType = tera;
-    sfx('confirm');
-    onPick(mon);
-  }
+  const [p, setP] = useState<StarterPref>(pref);
+  const toggle = (m: string) => setP(x => ({ ...x, moves: x.moves.includes(m) ? x.moves.filter(y => y !== m) : x.moves.length < 4 ? [...x.moves, m] : x.moves }));
+  const evTotal = STAT_IDS.reduce((a, k) => a + p.evs[k], 0);
+  const setEv = (st: StatId, v: number) => setP(x => {
+    const others = STAT_IDS.reduce((a, k) => a + (k === st ? 0 : x.evs[k]), 0);
+    const evs: Stats = { ...x.evs, [st]: Math.max(0, Math.min(MAX_EV_STAT, v, MAX_EV_TOTAL - others)) };
+    return { ...x, evs };
+  });
 
   return (
     <div className="overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="modal box col" style={{ gap: 12 }}>
         <div className="row" style={{ gap: 16 }}>
-          <Sprite species={id} size={120} />
+          <Sprite species={id} size={112} />
           <div className="col" style={{ gap: 4 }}>
-            <h2>{koSpecies(id)}</h2>
+            <h2>{koSpecies(id)} <span className="muted" style={{ fontSize: 13 }}>코스트 {starterCost(id)}</span></h2>
             <div className="row">{s.types.map(t => <TypeBadge key={t} type={t} />)}</div>
             <span className="muted num" style={{ fontSize: 12 }}>
               HP {s.baseStats.hp} · 공 {s.baseStats.atk} · 방 {s.baseStats.def} · 특공 {s.baseStats.spa} · 특방 {s.baseStats.spd} · 스피드 {s.baseStats.spe}
@@ -113,45 +173,61 @@ function StarterDetail({ id, eggUnlocked, onClose, onPick }: { id: string; eggUn
         </div>
         <div className="row" style={{ alignItems: 'flex-start' }}>
           <label className="field grow">성격
-            <select id="st-nature" value={nature} onChange={e => setNature(e.target.value)}>
+            <select id="st-nature" value={p.nature} onChange={e => setP({ ...p, nature: e.target.value })}>
               {NATURES.map(n => {
                 const d = Dex.natures.get(n);
-                return <option key={n} value={n}>{koNature(n)}{d.plus ? ` (+${STAT[d.plus]} −${STAT[d.minus!]})` : ''}</option>;
+                return <option key={n} value={n}>{koNature(n)}{d.plus ? ` (+${STAT_KO[d.plus]} −${STAT_KO[d.minus!]})` : ''}</option>;
               })}
             </select>
           </label>
           <label className="field grow">특성
-            <select id="st-ability" value={ability} onChange={e => setAbility(e.target.value)}>
+            <select id="st-ability" value={p.ability} onChange={e => setP({ ...p, ability: e.target.value })}>
               {abilities.map(a => <option key={a} value={a}>{koAbility(a)}</option>)}
             </select>
           </label>
           <label className="field grow">테라스탈 타입
-            <select id="st-tera" value={tera} onChange={e => setTera(e.target.value)}>
+            <select id="st-tera" value={p.tera} onChange={e => setP({ ...p, tera: e.target.value })}>
               {s.types.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
         </div>
         <div className="col" style={{ gap: 6 }}>
-          <span style={{ fontSize: 13 }}>기술 ({moves.length}/4)</span>
+          <span style={{ fontSize: 13 }}>기술 ({p.moves.length}/4)</span>
           <div className="row">
-            {[...learnable, ...eggs].map(m => {
+            {[...new Set([...learnable, ...eggs])].map(m => {
               const mv = Dex.moves.get(m);
-              const on = moves.includes(m);
+              const on = p.moves.includes(m);
               return (
                 <button key={m} className={'btn small' + (on ? ' primary' : '')} onClick={() => toggle(m)} aria-pressed={on}>
-                  {koMove(m)} <span className={`type t-${mv.category === 'Status' ? 'Status' : mv.type}`} style={{ minWidth: 0 }}>{mv.category === 'Status' ? '변화' : mv.basePower}</span>
+                  {koMove(m)} <TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />
                   {eggs.includes(m) && !learnable.includes(m) ? ' (알)' : ''}
                 </button>
               );
             })}
           </div>
         </div>
+        <div className="col" style={{ gap: 4 }}>
+          <span className="num" style={{ fontSize: 13 }}>노력치 (남은 {MAX_EV_TOTAL - evTotal})</span>
+          {STAT_IDS.map(st => (
+            <label key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
+              <span style={{ width: 52 }}>{STAT_KO[st]}</span>
+              <input id={`st-ev-${st}`} type="range" min={0} max={252} step={4} value={p.evs[st]} onChange={e => setEv(st, +e.target.value)} />
+              <span className="num" style={{ width: 30, textAlign: 'right' }}>{p.evs[st]}</span>
+            </label>
+          ))}
+        </div>
         <div className="row">
-          <button className="btn primary" disabled={!moves.length} onClick={start}>이 포켓몬으로 시작</button>
-          <button className="btn" onClick={onClose}>다시 고르기</button>
+          {inTeam ? (
+            <>
+              <button className="btn primary" disabled={!p.moves.length} onClick={() => onSave(p)}>저장</button>
+              <button className="btn dark" onClick={onRemove}>파티에서 빼기</button>
+            </>
+          ) : (
+            <button className="btn primary" disabled={!p.moves.length || !canAdd} onClick={() => onSave(p)}>{canAdd ? '파티에 넣기' : '코스트가 부족해요'}</button>
+          )}
+          <button className="btn" onClick={onClose}>닫기</button>
         </div>
       </div>
     </div>
   );
 }
-const STAT: Record<string, string> = { atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드' };

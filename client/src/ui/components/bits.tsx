@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { itemSrcs } from '../assets';
 
 export function TypeBadge({ type }: { type: string }) {
-  return <span className={`type t-${type}`}>{koType(type)}</span>;
+  return <span className={`type t-${type}`}>{type === 'Status' ? '변화' : koType(type)}</span>;
 }
 
 export function HpBar({ hp, max, width }: { hp: number; max: number; width?: number | string }) {

@@ -37,15 +37,9 @@ export default defineConfig({
           runtimeCaching: [
             {
               // Pokemon / item sprites and cries
-              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\//,
+              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/(PokeAPI\/sprites\/|pagefaultgames\/pokerogue-assets\/beta\/images\/)/,
               handler: 'CacheFirst',
               options: { cacheName: 'pokeapi-assets', expiration: { maxEntries: 4000, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] } },
-            },
-            {
-              // Music and sound effects
-              urlPattern: /^https:\/\/raw\.githubusercontent\.com\/pagefaultgames\/pokerogue-assets\//,
-              handler: 'CacheFirst',
-              options: { cacheName: 'game-audio', expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 90 }, cacheableResponse: { statuses: [0, 200] }, rangeRequests: true },
             },
             {
               urlPattern: /^https:\/\/play\.pokemonshowdown\.com\/sprites\//,
