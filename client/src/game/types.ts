@@ -166,6 +166,7 @@ export interface Meta {
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
+  townLook?: 'brendan' | 'may'; // lobby town character
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
 }
 

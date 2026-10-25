@@ -6,12 +6,15 @@ import { sfx } from '../audio';
 import { setSetupAug } from './Setup';
 import { AugBar } from '../components/Augments';
 import { SOLO } from '../../game/augments/run';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { TownLobby } from './TownLobby';
 import { Modal } from '../components/bits';
 import { AvatarPicker } from '../components/AvatarPicker';
 
 export function Lobby() {
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const [mode, setMode] = useState<'town' | 'menu'>(() => { try { return localStorage.getItem('pt:lobby') === 'menu' ? 'menu' : 'town'; } catch { return 'town'; } });
+  useEffect(() => { try { localStorage.setItem('pt:lobby', mode); } catch { /* storage off */ } }, [mode]);
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const notices = useApp(s => s.notices);
   const admin = useApp(s => !!s.account?.admin);
@@ -33,6 +36,12 @@ export function Lobby() {
         <button className="btn small" onClick={() => setAvatarOpen(true)}>아바타 변경</button>
         <button className="btn small dark" onClick={() => { setState({ slot: null }); go('slots'); }}>기록 변경</button>
       </div>
+      <div className="tabs">
+        <button className={'tab' + (mode === 'town' ? ' on' : '')} onClick={() => setMode('town')}>마을</button>
+        <button className={'tab' + (mode === 'menu' ? ' on' : '')} onClick={() => setMode('menu')}>전체 메뉴</button>
+        {run && <button className="btn small primary" style={{ marginLeft: 'auto' }} onClick={() => { sfx('confirm'); go('map'); }}>이어서 오르기 (스테이지 {run.stage})</button>}
+      </div>
+      {mode === 'town' ? <TownLobby slot={slot} admin={admin} notices={notices ?? []} onAvatar={() => setAvatarOpen(true)} /> : (<>
 
       <div className="box col" style={{ gap: 12 }}>
         <div className="spread">
@@ -71,11 +80,6 @@ export function Lobby() {
         </div>
       </div>
 
-      {avatarOpen && (
-        <Modal title="아바타 변경" onClose={() => setAvatarOpen(false)}>
-          <AvatarPicker meta={meta} current={slot.character.avatar} onPick={a => { updateSlot(s => { s.character.avatar = a; }); setAvatarOpen(false); }} />
-        </Modal>
-      )}
       {notices?.map(n => (
         <div key={n.id} className="box col notice" style={{ gap: 2 }}>
           <b>📢 {n.title}</b>
@@ -100,6 +104,12 @@ export function Lobby() {
         <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />
         <LobbyCard title="설정" desc="소리, 화면, 텍스트 속도" onClick={() => go('settings')} />
       </div>
+      </>)}
+      {avatarOpen && (
+        <Modal title="아바타 변경" onClose={() => setAvatarOpen(false)}>
+          <AvatarPicker meta={meta} current={slot.character.avatar} onPick={a => { updateSlot(s => { s.character.avatar = a; }); setAvatarOpen(false); }} />
+        </Modal>
+      )}
     </div>
   );
 }

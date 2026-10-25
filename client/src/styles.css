@@ -200,3 +200,18 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
   h2 { font-size: 17px; }
   .grid { gap: 6px; }
 }
+/* Town lobby */
+.town { position: relative; width: 100%; height: min(72vh, 640px); border-radius: 10px; overflow: hidden; border: 3px solid #0b0f18; background: #4a8a3a; touch-action: none; }
+.town-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.town-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
+.town-pad { position: absolute; left: 10px; bottom: 10px; width: 132px; height: 132px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); opacity: .8; }
+.town-pad button { border-radius: 8px; border: 2px solid #0b0f18; background: rgba(240,240,240,.85); font-size: 14px; padding: 0; touch-action: none; }
+.town-pad .pad-up { grid-area: 1 / 2; } .town-pad .pad-left { grid-area: 2 / 1; } .town-pad .pad-right { grid-area: 2 / 3; } .town-pad .pad-down { grid-area: 3 / 2; }
+.town-a { position: absolute; right: 16px; bottom: 34px; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #0b0f18; background: #e2483d; color: #fff; font-weight: 700; font-size: 18px; opacity: .85; }
+@media (pointer: fine) { .town-pad, .town-a { display: none; } }
+.town-talk { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; }
+.town-talk-box { background: #f8f8f0; color: #282828; border: 4px solid #4a5c88; border-radius: 10px; box-shadow: 0 0 0 3px #f8f8f0, 0 6px 18px rgba(0,0,0,.5); padding: 10px 14px; }
+.town-talk-name { color: #2f6fb0; font-size: 13px; }
+.town-talk-box p { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.town-talk-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 600px) { .topbar h2 { white-space: nowrap; font-size: 16px; } .town { height: min(64vh, 560px); } }
