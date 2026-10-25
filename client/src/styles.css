@@ -251,3 +251,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-menu .ico { width: 24px; text-align: center; }
 .town-menu .lab { display: flex; flex-direction: column; }
 .town-portrait { order: 2; }
+/* Keep dialogue and menus above the on-screen controls so A/B stay pressable. */
+.town.has-pad .town-talk { padding-bottom: calc(166px + var(--pad-lift, 0px)); }
+.town.has-pad .town-menu { max-height: calc(100% - 190px - var(--pad-lift, 0px)); }
+.stick, .xyab { z-index: 10; }

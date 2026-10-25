@@ -481,12 +481,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       g.imageSmoothingEnabled = false;
       const mw = map.w * TILE, mh = map.h * TILE;
       let z = Math.max(2, Math.min(4, Math.floor(cw / (TILE * 14)) || 2));
-      // Rooms: zoom so the room fills the screen in at least one direction.
-      if (mapKey !== OUTSIDE) z = Math.max(z, Math.min(6, Math.min(cw / mw, ch / mh)));
+      // Rooms: zoom in a little so small rooms fill more of the screen.
+      if (mapKey !== OUTSIDE) z = Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
-      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
+      // With on-screen controls, keep the player a bit above the middle so the buttons don't cover them.
+      const lift = c.parentElement?.classList.contains('has-pad') ? 70 / z : 0;
+      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2 + lift));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       if (below.complete) g.drawImage(below, 0, 0);
       type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string };
@@ -533,7 +535,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = settings.townPad === 'on' || (settings.townPad !== 'off' && touch);
   return (
-    <div className="town">
+    <div className={'town' + (showPad ? ' has-pad' : '')} style={{ ['--pad-lift' as string]: `${settings.townStickLift ?? 0}px` }}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
