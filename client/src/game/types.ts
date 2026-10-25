@@ -144,6 +144,7 @@ export interface Meta {
   storage?: Storage; // external box
   pvp?: { wins: number; losses: number };
   raids?: string[]; // raid boss ids already beaten (newest first)
+  trades?: string[]; // completed trade ids (applied once)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
 }

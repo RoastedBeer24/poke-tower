@@ -15,6 +15,10 @@ import { Dex, EggShop, Achievements, History } from './ui/screens/MetaScreens';
 import { StorageScreen, BpShop } from './ui/screens/Storage';
 import { PvpScreen } from './ui/screens/Pvp';
 import { RaidScreen } from './ui/screens/Raid';
+import { FriendsScreen } from './ui/screens/Friends';
+import { TradeScreen } from './ui/screens/Trade';
+import { InviteBar } from './ui/components/InviteBar';
+import { startSocial } from './ui/social';
 import { Multi } from './ui/screens/Multi';
 import { CoopScreen } from './ui/screens/CoopScreen';
 import { usePwa, hasUpdate, applyUpdate } from './ui/pwa';
@@ -36,9 +40,10 @@ export default function App() {
 
   useEffect(() => {
     void restoreSession().then(ok => ok && go('slots'));
+    startSocial();
   }, []);
 
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'multi', 'coop'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'multi', 'coop'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -62,9 +67,12 @@ export default function App() {
       {current === 'bpshop' && <BpShop />}
       {current === 'pvp' && <PvpScreen />}
       {current === 'raid' && <RaidScreen />}
+      {current === 'friends' && <FriendsScreen />}
+      {current === 'trade' && <TradeScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       </ErrorBoundary>
+      <InviteBar />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {hasUpdate() && screen !== 'map' && screen !== 'coop' && (
         <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>

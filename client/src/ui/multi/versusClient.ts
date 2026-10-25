@@ -62,3 +62,21 @@ export function vsChoose(id: string, slot: number, action: Action) {
   if (host) host.chooseLocal(id, slot, action);
   else vsSend({ t: 'vs-choose', id, slot, action });
 }
+
+/** Watch a match you are not in (player 1's side). */
+export function vsWatch(id: string, cb: (evs: FeedEvent[]) => void): () => void {
+  if (host) return host.watchLocal(id, cb);
+  const room = getRoom()!;
+  let got = false;
+  const off = room.on(m => {
+    if (m.data.id !== id) return;
+    if (m.data.t === 'vs-spec-replay' && !got) {
+      got = true;
+      cb(m.data.evs as FeedEvent[]);
+    } else if (m.data.t === 'vs-spec' && got) cb(m.data.evs as FeedEvent[]);
+  });
+  vsSend({ t: 'vs-watch', id });
+  return () => {
+    off();
+  };
+}

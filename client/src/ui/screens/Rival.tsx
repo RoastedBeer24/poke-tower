@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Run, Mon } from '../../game/types';
 import { useMulti } from '../multi/store';
-import { vsSend, vsSubscribeBattle, vsChoose, wireVersus } from '../multi/versusClient';
+import { vsSend, vsSubscribeBattle, vsChoose, wireVersus, vsWatch } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
 import { BattleView, type Feed } from './BattleView';
 import { rollRewards } from '../../game/items';
@@ -18,6 +18,7 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
   const inbox = useMulti(s => s.vsInbox);
   const vs = useMulti(s => s.versus);
   const [match, setMatch] = useState<MatchMsg | null>(null);
+  const [watching, setWatching] = useState<string | null>(null);
   const [result, setResult] = useState<{ won: boolean | null; text: string; champion?: string } | null>(null);
   const handled = useRef(new Set<number>());
   const started = useRef(inbox.length ? inbox[inbox.length - 1].seq : 0);
@@ -71,6 +72,8 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
   }, [match]);
 
   if (feed && match) return <BattleView key={match.id} feed={feed} onEnd={() => undefined} />;
+  const watchMatch = watching ? vs?.matches.find(m => m.id === watching && !m.winner) : null;
+  if (watchMatch && !result) return <WatchMatch key={watchMatch.id} id={watchMatch.id} a={watchMatch.a} b={watchMatch.b} onClose={() => setWatching(null)} />;
   if (result) {
     return (
       <div className="box col" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
@@ -95,7 +98,47 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
           </div>
         ))}
       </div>
+      {(vs?.matches ?? []).filter(m => !m.winner).length > 0 && (
+        <div className="col" style={{ gap: 4 }}>
+          <b>진행 중인 배틀</b>
+          {vs!.matches.filter(m => !m.winner).map(m => (
+            <div key={m.id} className="row" style={{ fontSize: 13 }}><span className="grow">{m.a} vs {m.b}</span><button className="btn small" onClick={() => setWatching(m.id)}>관전</button></div>
+          ))}
+        </div>
+      )}
       <span className="muted" style={{ fontSize: 11 }}>내 파티: {run.party.map(m => koSpecies(m.species)).join(', ')}</span>
+    </div>
+  );
+}
+
+/** Spectate another pair's rival battle. Teams appear as they are sent out. */
+function WatchMatch({ id, a, b, onClose }: { id: string; a: string; b: string; onClose: () => void }) {
+  const feed = useMemo<Feed>(() => {
+    const mine: Mon[] = [];
+    const theirs: Mon[] = [];
+    return {
+      side: 'p1',
+      controls: () => false,
+      team: mine,
+      foeTeam: theirs,
+      wild: false,
+      foeTrainer: { name: b, title: '라이벌', sprite: 'red' },
+      biome: 'temple',
+      subscribe: cb => vsWatch(id, evs => {
+        // Fill in display Pokemon from switch events so the info boxes have something to show.
+        for (const e of evs) if (e.t === 'switch') {
+          const arr = e.side === 'p1' ? mine : theirs;
+          if (!arr[e.index]) arr[e.index] = { uid: `${e.side}${e.index}`, species: e.species, level: 50, exp: 0, nature: 'hardy', ability: '', moves: [], evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, hp: e.hp, teraType: 'Normal', gender: 'N', shiny: false } as Mon;
+        }
+        cb(evs);
+      }),
+      choose: () => undefined,
+    };
+  }, [id, b]);
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="box spread"><b>관전 중: {a} vs {b}</b><button className="btn small" onClick={onClose}>그만 보기</button></div>
+      <BattleView feed={feed} onEnd={() => onClose()} />
     </div>
   );
 }

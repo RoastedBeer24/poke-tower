@@ -1,9 +1,10 @@
+import type { Invite } from '../net/api';
 import { useSyncExternalStore } from 'react';
 import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'settings' | 'multi' | 'coop';
+  | 'dex' | 'eggshop' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'settings' | 'multi' | 'coop';
 
 export interface Account {
   username: string;
@@ -18,6 +19,7 @@ export interface AppState {
   settings: Settings;
   toast: string | null;
   modal: string | null; // 'party' | 'bag' | 'settings'
+  invites?: Invite[]; // room invites from friends
 }
 
 export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, battleSpeed: 1 };

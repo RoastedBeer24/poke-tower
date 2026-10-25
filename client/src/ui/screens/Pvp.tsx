@@ -1,3 +1,4 @@
+import { InviteFriends } from '../components/InviteFriends';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
@@ -9,7 +10,7 @@ import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon } from '../components/bits';
 import { BattleView, type Feed } from './BattleView';
 import { sfx } from '../audio';
-import { usePvp, createPvp, enterPvp, leavePvp, pvpSend, pvpSubscribe, pvpChoose, PICKS, TEAM_MAX, type PvpFormat, type PvpState } from '../multi/pvp';
+import { usePvp, createPvp, enterPvp, leavePvp, pvpSend, pvpSubscribe, pvpChoose, pvpWatch, PICKS, TEAM_MAX, type PvpFormat, type PvpState } from '../multi/pvp';
 
 const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
 const FORMAT_KO: Record<PvpFormat, string> = { singles: '싱글배틀 (6마리 중 3마리)', doubles: '더블배틀 (6마리 중 4마리)' };
@@ -30,6 +31,7 @@ export function PvpScreen() {
         <h1>PvP 배틀</h1>
         <div className="row">
           {code && <span className="chip">방 코드 {code}</span>}
+          {code && <InviteFriends code={code} kind="pvp" />}
           {code && !connected && <span className="chip" style={{ color: 'var(--bad)' }}>재접속 중...</span>}
           <button className="btn" onClick={() => { if (code) leavePvp(); go('lobby'); }}>{code ? '나가기' : '돌아가기'}</button>
         </div>
@@ -80,10 +82,16 @@ export function PvpScreen() {
       <div className="row" style={{ fontSize: 13 }}>
         <span>{st.names[me] ?? me} <b className="num">{st.score[me] ?? 0}</b></span> : <span><b className="num">{opp ? st.score[opp] ?? 0 : 0}</b> {oppName ?? '상대를 기다리는 중'}</span>
         {opp && !members.includes(opp) && <span className="chip" style={{ color: 'var(--bad)' }}>상대 연결 끊김</span>}
+        {st.spectators.length > 0 && <span className="chip">관전 {st.spectators.length}명</span>}
       </div>
     </div>
   );
 
+  const spectating = !st.players.includes(me);
+  if (spectating) {
+    if (st.phase === 'battle') return <WatchBattle st={st} />;
+    return frame(<>{header}<div className="box"><p>관전 중이에요. {st.phase === 'result' ? (st.winner ? `${st.names[st.winner] ?? st.winner} 승리!` : '무승부') : '배틀이 시작되면 자동으로 보여 드려요.'}</p></div></>);
+  }
   if (st.phase === 'team') return frame(<>{header}<TeamSelect st={st} me={me} isHost={isHost} /></>);
   if (st.phase === 'preview') return frame(<>{header}<Preview st={st} me={me} /></>);
   if (st.phase === 'battle') return <PvpBattle st={st} me={me} />;
@@ -208,4 +216,27 @@ function PvpBattle({ st, me }: { st: PvpState; me: string }) {
     choose: (slot, action) => pvpChoose(id, slot, action),
   }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); if ((o.winner === side)) r.wins++; else r.losses++; }); }} />;
+}
+
+/** Spectator view of the current PvP battle (player 1's side). */
+function WatchBattle({ st }: { st: PvpState }) {
+  const [a, b] = st.players;
+  const id = st.battleId!;
+  const feed = useMemo<Feed>(() => ({
+    side: 'p1',
+    controls: () => false,
+    team: st.picks[a]!.map(i => st.teams[a]![i]),
+    foeTeam: st.picks[b]!.map(i => st.teams[b]![i]),
+    wild: false,
+    foeTrainer: { name: st.names[b] ?? b, title: '트레이너', sprite: 'red' },
+    biome: 'temple',
+    subscribe: cb => pvpWatch(id, cb),
+    choose: () => undefined,
+  }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="box spread"><b>관전 중: {st.names[a] ?? a} vs {st.names[b] ?? b}</b><button className="btn small" onClick={() => { leavePvp(); go('lobby'); }}>나가기</button></div>
+      <BattleView key={id} feed={feed} onEnd={() => undefined} />
+    </div>
+  );
 }

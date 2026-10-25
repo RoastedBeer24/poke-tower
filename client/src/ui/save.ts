@@ -120,3 +120,17 @@ export function importSlot(index: number, code: string): boolean {
     return false;
   }
 }
+
+/** Replace a slot with one of the server's backups. */
+export async function restoreBackup(index: number, savedAt: number) {
+  const acc = getState().account;
+  if (!acc || acc.offline) return false;
+  const { data, updatedAt } = await api.restore(index, savedAt);
+  const slot = JSON.parse(data) as SaveSlot;
+  slot.updatedAt = updatedAt;
+  const slots = [...getState().slots];
+  slots[index] = slot;
+  writeLocal(acc.username, slots);
+  setState({ slots });
+  return true;
+}

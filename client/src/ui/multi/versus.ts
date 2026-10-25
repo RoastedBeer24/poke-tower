@@ -63,6 +63,15 @@ export class VersusHost {
   }
 
   /** Messages from players (the host calls this for itself too). */
+  /** Player 1's view of each match, so anyone not playing can watch. */
+  private specLogs: Record<string, FeedEvent[]> = {};
+  private specLocal = new Map<string, (evs: FeedEvent[]) => void>();
+  watchLocal(id: string, cb: (evs: FeedEvent[]) => void) {
+    cb(this.specLogs[id] ?? []);
+    this.specLocal.set(id, cb);
+    return () => this.specLocal.delete(id);
+  }
+
   handle(from: string, d: Record<string, unknown> & { t: string }) {
     const p = this.state.players[from];
     if (!p) return;
@@ -97,6 +106,11 @@ export class VersusHost {
       case 'vs-hello':
         this.publish();
         break;
+      case 'vs-watch': {
+        const log = this.specLogs[d.id as string];
+        if (log) this.room.send({ t: 'vs-spec-replay', id: d.id, evs: log }, from);
+        break;
+      }
     }
   }
 
@@ -143,7 +157,14 @@ export class VersusHost {
     this.state.players[b].status = 'battling';
     const ctl = new BattleController({ p1: ta, p2: tb, kind: 'pvp', gimmicks: this.state.gimmicks, ai: {}, trainers: { p1: { name: a, title: '라이벌', sprite: 'red' }, p2: { name: b, title: '라이벌', sprite: 'red' } } });
     this.ctls.set(id, ctl);
+    this.specLogs[id] = [];
     ctl.on((side, evs) => {
+      if (side === 'p1') {
+        const pub = evs.filter(e => e.t !== 'request');
+        this.specLogs[id].push(...pub);
+        this.room.send({ t: 'vs-spec', id, evs: pub });
+        this.specLocal.get(id)?.(pub);
+      }
       const user = side === 'p1' ? a : b;
       if (user === this.room.me) {
         const cb = this.local.get(id);

@@ -1,100 +1,255 @@
-import { useEffect, useState } from 'react';
-import { useApp, go } from '../store';
+import { InviteFriends } from '../components/InviteFriends';
+import { useEffect, useRef, useState } from 'react';
+import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { storageOf, deposit } from '../../game/storage';
 import { currentRaid, raidMon, raidCleared, clearRaid, STAR_BP, RAID_HOURS, type RaidBoss } from '../../game/raid';
-import { koSpecies, koType, species } from '../../game/dex';
+import { koSpecies, koType, koMove, species, Dex, moveTip } from '../../game/dex';
 import { healMon } from '../../game/mon';
-import { BattleController } from '../../game/battle/controller';
-import { BattleView, localFeed, type Feed } from './BattleView';
-import { Sprite } from '../components/Sprite';
-import { TypeBadge } from '../components/bits';
-import { sfx, music } from '../audio';
+import { HELD, MEGA_STONES, itemName } from '../../game/items';
+import { Rng } from '../../game/rng';
 import type { Mon } from '../../game/types';
+import type { Cheer, RaidView } from '../../game/raidEngine';
+import { Sprite } from '../components/Sprite';
+import { TypeBadge, HpBar } from '../components/bits';
+import { sfx, music } from '../audio';
+import { useRaidRoom, type RaidRoomState, startSoloRaid, createRaidRoom, enterRaidRoom, leaveRaid, raidSend, isRaidHost, ROUND_SECONDS } from '../multi/raidRoom';
 
 const left = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60000));
   return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
 };
+const CHEER_KO: Record<Cheer, string> = { atk: '공격 응원', def: '방어 응원', heal: '회복 응원' };
 
-/** Tera Raid (groundwork): one boss per time window, fought with a Pokemon from the external box. */
-export function RaidScreen() {
-  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
-  const [now, setNow] = useState(Date.now());
-  const [boss, setBoss] = useState<RaidBoss>(() => currentRaid());
-  const [pick, setPick] = useState<string | null>(null);
-  const [feed, setFeed] = useState<Feed | null>(null);
-  const [result, setResult] = useState<string | null>(null);
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-      if (Date.now() >= boss.endsAt) setBoss(currentRaid());
-    }, 30_000);
-    return () => clearInterval(t);
-  }, [boss]);
-  useEffect(() => music(feed ? 'battle_legendary_kanto' : 'menu'), [feed]);
-  if (!slot) return null;
-  const meta = slot.meta;
-  const stored = storageOf(meta).mons;
-  const done = raidCleared(meta, boss);
+/** Item rewards by star rating (go to the external item bag). */
+function raidItems(boss: RaidBoss): string[] {
+  const rng = new Rng(boss.startsAt % 99991);
+  const n = boss.stars >= 4 ? 2 : boss.stars === 3 ? 1 : 0;
+  const out = Array.from({ length: n }, () => rng.pick(HELD));
+  if (boss.stars >= 5) out.push(rng.pick(MEGA_STONES));
+  return out;
+}
 
-  if (feed) {
-    return <BattleView feed={feed} onEnd={o => {
-      setFeed(null);
-      if (o.winner !== 'p1') { setResult('레이드에 실패했다... 시간 안에 다시 도전할 수 있어요.'); return; }
-      let text = '';
-      updateSlot(s => {
-        const bp = clearRaid(s.meta, boss);
-        const caught = { ...raidMon(boss), uid: `${boss.id}:${Date.now()}` } as Mon;
-        healMon(caught);
-        const kept = deposit(s.meta, [caught]);
-        text = `레이드 성공! BP ${bp}를 받았다. ${kept ? `${koSpecies(boss.species)}을(를) 잡아 외부 박스에 보냈다!` : '외부 박스가 가득 차서 포켓몬은 데려가지 못했다.'}`;
-      });
-      sfx('catch');
-      setResult(text);
-    }} />;
-  }
-
-  const start = () => {
-    const mine = stored.find(m => m.uid === pick);
-    if (!mine) return;
-    const copy = structuredClone(mine);
-    healMon(copy);
-    const ctl = new BattleController({ p1: [copy], p2: [raidMon(boss)], kind: 'wild', gimmicks: { mega: true, z: true, dmax: false, tera: true }, enemyGimmicks: true, ai: { p2: 3 } });
-    setResult(null);
-    setFeed(localFeed(ctl, 'p1', 'cave'));
-  };
-
+function BossCard({ boss, now }: { boss: RaidBoss; now: number }) {
   return (
-    <div className="col" style={{ gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>테라 레이드</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
-      <div className="box col" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
-        {boss.title && <span className="chip">{boss.title}</span>}
-        <span style={{ color: 'var(--gold)', fontSize: 18 }}>{'★'.repeat(boss.stars)}</span>
-        <Sprite species={boss.species} size={120} />
-        <b>{koSpecies(boss.species)} Lv.{boss.level}</b>
-        <div className="row" style={{ justifyContent: 'center' }}>{species(boss.species).types.map(t => <TypeBadge key={t} type={t} />)}<span className="chip">테라스탈 {koType(boss.teraType)}</span></div>
-        <span className="muted" style={{ fontSize: 12 }}>남은 시간 {left(boss.endsAt - now)} · 보스는 {RAID_HOURS}시간마다 바뀌어요 · 보상 BP {STAR_BP[boss.stars]} + 포획</span>
-        {done && <span style={{ color: 'var(--good)' }}>이번 레이드는 이미 클리어했어요. 다음 보스를 기다려 주세요.</span>}
+    <div className="box col raid-boss" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
+      {boss.title && <span className="chip">{boss.title}</span>}
+      <span style={{ color: 'var(--gold)', fontSize: 18 }}>{'★'.repeat(boss.stars)}</span>
+      <div className={`tera-glow t-${boss.teraType}`}><Sprite species={boss.species} size={120} /></div>
+      <b>{koSpecies(boss.species)} Lv.{boss.level}</b>
+      <div className="row" style={{ justifyContent: 'center' }}>{species(boss.species).types.map(t => <TypeBadge key={t} type={t} />)}<span className="chip">테라스탈 {koType(boss.teraType)}</span></div>
+      <span className="muted" style={{ fontSize: 12 }}>남은 시간 {left(boss.endsAt - now)} · {RAID_HOURS}시간마다 새 보스 · 보상 BP {STAR_BP[boss.stars]}{raidItems(boss).length ? ` + 도구 ${raidItems(boss).length}개` : ''} + 포획</span>
+    </div>
+  );
+}
+
+/** Tera Raid: up to four trainers (empty seats are bots), shared boss HP, shields, cheers and the Tera Orb. */
+export function RaidScreen() {
+  const account = useApp(s => s.account);
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const code = useRaidRoom(s => s.code);
+  const solo = useRaidRoom(s => s.solo);
+  const st = useRaidRoom(s => s.state);
+  const [now, setNow] = useState(Date.now());
+  const [join, setJoin] = useState('');
+  const boss = currentRaid(now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => music(st?.phase === 'battle' ? 'battle_legendary_kanto' : 'menu'), [st?.phase]);
+  if (!slot) return null;
+  const me = account?.username ?? 'me';
+  const name = currentSlot().character.name;
+  const inRoom = solo || !!code;
+  const online = !!account && !account.offline;
+
+  const frame = (body: React.ReactNode) => (
+    <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+      <div className="spread">
+        <h1>테라 레이드</h1>
+        <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="raid" />}<button className="btn" onClick={() => { if (inRoom) leaveRaid(); go('lobby'); }}>{inRoom ? '나가기' : '돌아가기'}</button></div>
       </div>
-      {result && <div className="box"><p>{result}</p></div>}
-      {!done && (
-        <div className="box col" style={{ gap: 8 }}>
-          <b>도전할 포켓몬 (외부 박스, 지금 레벨 그대로)</b>
-          {!stored.length && <p className="muted">외부 박스가 비어 있어요.</p>}
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))' }}>
-            {stored.map(m => (
-              <button key={m.uid} className={'card' + (pick === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); setPick(m.uid); }}>
-                <Sprite species={m.species} size={52} shiny={m.shiny} />
-                <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
-                <span className="num" style={{ fontSize: 10 }}>Lv.{m.level}</span>
-              </button>
-            ))}
+      {body}
+    </div>
+  );
+
+  if (!inRoom) {
+    return frame(
+      <>
+        <BossCard boss={boss} now={now} />
+        {raidCleared(slot.meta, boss) && <div className="box"><span style={{ color: 'var(--good)' }}>이번 보스는 이미 클리어했어요. 다시 도전할 수는 있지만 보상은 한 번만 받아요.</span></div>}
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+          <div className="box col" style={{ gap: 8 }}>
+            <h2>혼자 도전</h2>
+            <span className="muted" style={{ fontSize: 12 }}>빈자리 3개는 봇이 채워요.</span>
+            <button className="btn primary" onClick={() => startSoloRaid(me, name)}>도전 준비</button>
           </div>
-          <button className="btn primary" disabled={!pick} onClick={start}>도전</button>
-          <span className="muted" style={{ fontSize: 11 }}>지금은 혼자 도전하는 기본 형태예요. 여럿이 함께하는 레이드, 실드, 이벤트 보스는 이 틀 위에 추가될 예정이에요.</span>
+          <div className="box col" style={{ gap: 8 }}>
+            <h2>함께 도전</h2>
+            {online ? (
+              <>
+                <button className="btn primary" onClick={() => createRaidRoom(me, name).catch(() => toast('방을 만들 수 없어요.'))}>방 만들기</button>
+                <div className="row"><input id="raid-code" type="text" maxLength={5} placeholder="방 코드" value={join} onChange={e => setJoin(e.target.value.toUpperCase())} style={{ maxWidth: 120 }} /><button className="btn" disabled={join.length !== 5} onClick={() => enterRaidRoom(join, me, name)}>참가</button></div>
+                <span className="muted" style={{ fontSize: 12 }}>친구 화면에서 초대할 수도 있어요. 남는 자리는 봇이 채워요.</span>
+              </>
+            ) : <span className="muted">로그인하면 친구와 함께할 수 있어요.</span>}
+          </div>
+        </div>
+      </>,
+    );
+  }
+  if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
+  if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} boss={boss} now={now} stored={storageOf(slot.meta).mons} />);
+  if (st.phase === 'battle' && st.view) return frame(<RaidBattle v={st.view} me={me} deadline={st.deadline} />);
+  return frame(<RaidResult st={st} />);
+}
+
+function Lobby({ st, me, boss, now, stored }: { st: RaidRoomState; me: string; boss: RaidBoss; now: number; stored: Mon[] }) {
+  const mine = st.mons[me];
+  const host = isRaidHost();
+  return (
+    <>
+      <BossCard boss={boss} now={now} />
+      <div className="box col" style={{ gap: 6 }}>
+        <b>참가자</b>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          {[0, 1, 2, 3].map(i => {
+            const p = st.players[i];
+            const m = p ? st.mons[p] : null;
+            return (
+              <div key={i} className="card" style={{ alignItems: 'center', cursor: 'default', minHeight: 110 }}>
+                {p ? <>{m ? <Sprite species={m.species} size={52} shiny={m.shiny} /> : <span className="muted" style={{ fontSize: 11 }}>고르는 중</span>}<span style={{ fontSize: 11 }}>{st.names[p] ?? p}</span></> : <span className="muted" style={{ fontSize: 11 }}>봇이 참가</span>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="box col" style={{ gap: 6 }}>
+        <b>데려갈 포켓몬 (외부 박스, 지금 레벨 그대로)</b>
+        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 등반이 끝날 때 포켓몬을 맡겨 주세요.</p>}
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
+          {stored.map(m => (
+            <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); const c = structuredClone(m); healMon(c); raidSend({ t: 'raid-mon', mon: c }); }}>
+              <Sprite species={m.species} size={52} shiny={m.shiny} />
+              <span style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)} Lv.{m.level}</span>
+              <span className="muted" style={{ fontSize: 10 }}>테라 {koType(m.teraType)}</span>
+            </button>
+          ))}
+        </div>
+        {host ? (
+          <button className="btn primary" disabled={!st.players.every(p => st.mons[p])} onClick={() => raidSend({ t: 'raid-start' })}>레이드 시작 ({st.players.length}명 + 봇 {4 - st.players.length})</button>
+        ) : <span className="muted">방장이 시작하기를 기다리는 중...</span>}
+      </div>
+    </>
+  );
+}
+
+function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: number }) {
+  const mine = v.members.find(m => m.id === me);
+  const [tera, setTera] = useState(false);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick(x => x + 1), 500);
+    return () => clearInterval(t);
+  }, []);
+  const lastRound = useRef(v.round);
+  useEffect(() => {
+    if (v.round !== lastRound.current) { lastRound.current = v.round; setTera(false); sfx('hit'); }
+  }, [v.round]);
+  const secs = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : ROUND_SECONDS;
+  const act = (a: Record<string, unknown>) => { sfx('confirm'); raidSend({ t: 'raid-act', action: a }); };
+  const eff = (moveId: string) => {
+    const mv = Dex.moves.get(moveId);
+    if (mv.category === 'Status') return '';
+    if (!Dex.getImmunity(mv.type, [v.boss.teraType])) return '×0';
+    const e = Dex.getEffectiveness(mv.type, [v.boss.teraType]);
+    return e > 0 ? '×2' : e < 0 ? '×½' : '';
+  };
+  return (
+    <>
+      <div className="box col raid-arena" style={{ gap: 6 }}>
+        <div className="spread">
+          <span className="chip">라운드 {v.round} / {v.maxRounds}</span>
+          <span className="chip" style={{ color: secs <= 10 ? 'var(--bad)' : undefined }}>{secs}초</span>
+        </div>
+        <div className="col" style={{ alignItems: 'center', gap: 4 }}>
+          <div className={`tera-glow t-${v.boss.teraType}`}><Sprite species={v.boss.species} size={140} /></div>
+          <b>{koSpecies(v.boss.species)} Lv.{v.boss.level} <span style={{ color: 'var(--gold)' }}>{'★'.repeat(v.boss.stars)}</span></b>
+          <div style={{ width: '100%', maxWidth: 420 }}><HpBar hp={v.boss.hp} max={v.boss.maxhp} /></div>
+          {v.boss.shield > 0 && <div className="shield-bar" aria-label="실드"><i style={{ width: `${(v.boss.shield / v.boss.shieldMax) * 100}%` }} /><span>실드 {v.boss.shield}</span></div>}
+        </div>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+          {v.members.map(m => (
+            <div key={m.id} className={'card raid-mem' + (m.id === me ? ' sel' : '')} style={{ alignItems: 'center', cursor: 'default', opacity: m.down ? 0.45 : 1 }}>
+              <Sprite species={m.species} size={44} shiny={m.shiny} back />
+              <span style={{ fontSize: 10 }}>{m.name}{m.chosen ? ' ✓' : ''}</span>
+              <div style={{ width: '100%' }}><HpBar hp={m.hp} max={m.maxhp} /></div>
+              <span className="orb" aria-label={`테라 오브 ${m.orb}/3`}>{m.tera ? '✦ 테라' : '◆'.repeat(m.orb) + '◇'.repeat(3 - m.orb)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="box col" style={{ gap: 4, fontSize: 13 }}>
+        {v.log.map((l, i) => <span key={i}>{l}</span>)}
+      </div>
+      {mine && !mine.down && (
+        <div className="box col" style={{ gap: 8 }}>
+          {mine.chosen ? <span>선택 완료! 다른 트레이너를 기다리는 중...</span> : (
+            <>
+              <div className="cmds">
+                {mine.moves.map((m, i) => (
+                  <button key={m.id + i} className="btn movebtn" data-tip={moveTip(m.id)} disabled={m.disabled || m.pp <= 0} onClick={() => act({ kind: 'move', slot: i, tera })}>
+                    <span>{koMove(m.id)}</span>
+                    <span className="meta"><TypeBadge type={Dex.moves.get(m.id).category === 'Status' ? 'Status' : Dex.moves.get(m.id).type} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
+                  </button>
+                ))}
+              </div>
+              <div className="row">
+                {mine.orb >= 3 && !mine.tera && <button className={'gimmick' + (tera ? ' on' : '')} onClick={() => setTera(!tera)}>테라스탈 ({koType(mine.teraType)})</button>}
+                {(['atk', 'def', 'heal'] as Cheer[]).map(c => <button key={c} className="btn small" disabled={mine.cheers <= 0} onClick={() => act({ kind: 'cheer', cheer: c })}>{CHEER_KO[c]}</button>)}
+                <span className="muted" style={{ fontSize: 11 }}>응원 {mine.cheers}회 남음</span>
+              </div>
+            </>
+          )}
         </div>
       )}
+      {mine?.down && <div className="box"><span>쓰러졌다... 다음 라운드에 다시 나서요.</span></div>}
+    </>
+  );
+}
+
+function RaidResult({ st }: { st: RaidRoomState }) {
+  const v = st.view!;
+  const won = v.phase === 'won';
+  const [text, setText] = useState('');
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    if (!won) { setText('시간 안에 쓰러뜨리지 못했다...'); return; }
+    const boss = currentRaid();
+    if (boss.id !== st.bossId) { setText('레이드 성공! (보스가 바뀌어 보상은 받을 수 없어요)'); return; }
+    let msg = '';
+    updateSlot(s => {
+      if (raidCleared(s.meta, boss)) { msg = '레이드 성공! 이 보스의 보상은 이미 받았어요.'; return; }
+      const bp = clearRaid(s.meta, boss);
+      const items = raidItems(boss);
+      for (const k of items) { const bag = (s.meta.itemBag ??= {}); bag[k] = (bag[k] ?? 0) + 1; }
+      const caught = { ...raidMon(boss), uid: `${boss.id}:${Date.now()}` } as Mon;
+      healMon(caught);
+      const kept = deposit(s.meta, [caught]);
+      msg = `레이드 성공! BP ${bp}${items.length ? `, ${items.map(itemName).join(', ')}` : ''}을(를) 받았다. ${kept ? `${koSpecies(boss.species)}을(를) 잡아 외부 박스에 보냈다!` : '외부 박스가 가득 차서 포켓몬은 데려가지 못했다.'}`;
+    });
+    sfx('catch');
+    setText(msg);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 10 }}>
+      <h2>{won ? '레이드 성공!' : '레이드 실패'}</h2>
+      <Sprite species={v.boss.species} size={110} />
+      <p>{text}</p>
+      {isRaidHost() ? <button className="btn primary" onClick={() => raidSend({ t: 'raid-again' })}>다시 준비하기</button> : <span className="muted">방장이 다시 준비하기를 누르면 이어서 할 수 있어요.</span>}
     </div>
   );
 }

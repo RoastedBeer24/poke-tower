@@ -77,6 +77,94 @@ async function login(req: Request, env: Env) {
   return json({ token, username: user!.username });
 }
 
+const BACKUP_EVERY = 10 * 60_000; // keep at most one backup per 10 minutes of play
+const BACKUPS_KEPT = 12;
+const ONLINE_MS = 2 * 60_000;
+const INVITE_MS = 10 * 60_000;
+
+/** Before overwriting a slot, keep the current version as a backup (throttled, pruned). */
+async function backupSlot(env: Env, userId: number, slot: number) {
+  const now = Date.now();
+  const last = await env.DB.prepare('SELECT MAX(saved_at) AS t FROM slot_backups WHERE user_id = ? AND slot = ?').bind(userId, slot).first<{ t: number | null }>();
+  if (last?.t && now - last.t < BACKUP_EVERY) return;
+  const cur = await env.DB.prepare('SELECT data, updated_at FROM slots WHERE user_id = ? AND slot = ?').bind(userId, slot).first<{ data: string; updated_at: number }>();
+  if (!cur) return;
+  await env.DB.prepare('INSERT OR REPLACE INTO slot_backups (user_id, slot, data, updated_at, saved_at) VALUES (?, ?, ?, ?, ?)').bind(userId, slot, cur.data, cur.updated_at, now).run();
+  await env.DB.prepare(
+    'DELETE FROM slot_backups WHERE user_id = ? AND slot = ? AND saved_at NOT IN (SELECT saved_at FROM slot_backups WHERE user_id = ? AND slot = ? ORDER BY saved_at DESC LIMIT ?)',
+  ).bind(userId, slot, userId, slot, BACKUPS_KEPT).run();
+}
+
+/** Friends, invites and save backups. Returns null when the path is not one of these. */
+async function handleSocial(req: Request, env: Env, user: { id: number; username: string }, path: string, method: string): Promise<Response | null> {
+  const now = Date.now();
+  if (path === '/friends' && method === 'GET') {
+    const rows = await env.DB.prepare(
+      `SELECT u.username, u.last_seen,
+        EXISTS(SELECT 1 FROM friends WHERE user_id = ? AND friend_id = u.id) AS sent,
+        EXISTS(SELECT 1 FROM friends WHERE user_id = u.id AND friend_id = ?) AS received
+       FROM users u WHERE u.id IN (SELECT friend_id FROM friends WHERE user_id = ? UNION SELECT user_id FROM friends WHERE friend_id = ?)`,
+    ).bind(user.id, user.id, user.id, user.id).all<{ username: string; last_seen: number; sent: number; received: number }>();
+    return json({
+      friends: rows.results.map(r => ({
+        username: r.username,
+        status: r.sent && r.received ? 'friend' : r.sent ? 'sent' : 'received',
+        online: now - r.last_seen < ONLINE_MS,
+        lastSeen: r.last_seen,
+      })),
+    });
+  }
+  if (path === '/friends' && method === 'POST') {
+    const b = await body<{ username?: string }>(req);
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(b?.username?.trim() ?? '').first<{ id: number }>();
+    if (!other) return fail(404, '그런 아이디는 없어요.');
+    if (other.id === user.id) return fail(400, '자기 자신은 추가할 수 없어요.');
+    await env.DB.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, created_at) VALUES (?, ?, ?)').bind(user.id, other.id, now).run();
+    return json({ ok: true });
+  }
+  const del = /^\/friends\/(.+)$/.exec(path);
+  if (del && method === 'DELETE') {
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(decodeURIComponent(del[1])).first<{ id: number }>();
+    if (other) await env.DB.prepare('DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(user.id, other.id, other.id, user.id).run();
+    return json({ ok: true });
+  }
+  if (path === '/invites' && method === 'POST') {
+    const b = await body<{ to?: string; room?: string; mode?: string }>(req);
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(b?.to ?? '').first<{ id: number }>();
+    if (!other || !/^[A-Z0-9]{5}$/.test(b?.room ?? '')) return fail(400, '초대할 수 없어요.');
+    const mutual = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(user.id, other.id, other.id, user.id).first<{ n: number }>();
+    if ((mutual?.n ?? 0) < 2) return fail(403, '서로 친구인 사람만 초대할 수 있어요.');
+    await env.DB.prepare('INSERT INTO invites (from_id, to_id, room, mode, created_at) VALUES (?, ?, ?, ?, ?)').bind(user.id, other.id, b!.room, String(b!.mode ?? 'coop').slice(0, 12), now).run();
+    return json({ ok: true });
+  }
+  if (path === '/invites' && method === 'GET') {
+    await env.DB.prepare('DELETE FROM invites WHERE created_at < ?').bind(now - INVITE_MS).run();
+    const rows = await env.DB.prepare('SELECT i.id, u.username AS "from", i.room, i.mode, i.created_at FROM invites i JOIN users u ON u.id = i.from_id WHERE i.to_id = ? ORDER BY i.created_at DESC LIMIT 10').bind(user.id).all();
+    return json({ invites: rows.results });
+  }
+  const inv = /^\/invites\/(\d+)$/.exec(path);
+  if (inv && method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM invites WHERE id = ? AND to_id = ?').bind(+inv[1], user.id).run();
+    return json({ ok: true });
+  }
+  const bk = /^\/slots\/([0-2])\/backups$/.exec(path);
+  if (bk && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT saved_at, updated_at, LENGTH(data) AS size FROM slot_backups WHERE user_id = ? AND slot = ? ORDER BY saved_at DESC').bind(user.id, +bk[1]).all();
+    return json({ backups: rows.results });
+  }
+  const rs = /^\/slots\/([0-2])\/restore$/.exec(path);
+  if (rs && method === 'POST') {
+    const b = await body<{ savedAt?: number }>(req);
+    const slot = +rs[1];
+    const row = await env.DB.prepare('SELECT data FROM slot_backups WHERE user_id = ? AND slot = ? AND saved_at = ?').bind(user.id, slot, Number(b?.savedAt)).first<{ data: string }>();
+    if (!row) return fail(404, '백업을 찾을 수 없어요.');
+    await backupSlot(env, user.id, slot);
+    await env.DB.prepare('INSERT INTO slots (user_id, slot, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, slot, row.data, now).run();
+    return json({ data: row.data, updatedAt: now });
+  }
+  return null;
+}
+
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const method = req.method;
@@ -98,6 +186,12 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (!user) return fail(401, '로그인이 필요해요.');
 
   if (path === '/me' && method === 'GET') return json({ username: user.username });
+  if (path === '/ping' && method === 'POST') {
+    await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), user.id).run();
+    return json({ ok: true });
+  }
+  const social = await handleSocial(req, env, user, path, method);
+  if (social) return social;
   if (path === '/logout' && method === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(bearer(req)).run();
     return json({ ok: true });
@@ -116,6 +210,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       if (!b?.data || typeof b.data !== 'string') return fail(400, '저장할 데이터가 없어요.');
       if (b.data.length > MAX_SLOT_BYTES) return fail(413, '세이브 데이터가 너무 커요.');
       const updatedAt = Number(b.updatedAt) || Date.now();
+      await backupSlot(env, user.id, slot);
       // Ignore stale writes from another device.
       await env.DB.prepare(
         'INSERT INTO slots (user_id, slot, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at WHERE excluded.updated_at >= slots.updated_at',

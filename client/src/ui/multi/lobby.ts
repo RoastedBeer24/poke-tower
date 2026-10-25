@@ -7,6 +7,7 @@ import { VersusHost } from './versus';
 import { setCoopHost } from '../screens/CoopScreen';
 import { setVersusHost, wireVersus, unwireVersus } from './versusClient';
 import { go } from '../store';
+import { setCurrentRoom } from '../social';
 
 let profile: Profile = { name: '', avatar: 'red' };
 
@@ -24,6 +25,7 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
     if (c) room.send({ t: 'hello', profile });
   });
   rememberRoom(room.code, mode);
+  setCurrentRoom({ code: room.code, kind: mode ?? 'coop' });
   room.onMembers((members, host) => {
     setMulti({ members, host });
     if (host === me && !getMulti().room) {
@@ -161,6 +163,7 @@ export function leave() {
       /* ignore */
     }
   }
+  setCurrentRoom(null);
   setCoopHost(null);
   setVersusHost(null);
   unwireVersus();

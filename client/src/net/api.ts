@@ -54,4 +54,27 @@ export const api = {
     return u.toString();
   },
   createRoom: (mode: 'coop' | 'versus') => call<{ room: string }>('POST', '/rooms', { mode }),
+  ping: () => call<{ ok: true }>('POST', '/ping'),
+  friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
+  addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),
+  removeFriend: (username: string) => call<{ ok: true }>('DELETE', `/friends/${encodeURIComponent(username)}`),
+  invite: (to: string, room: string, mode: string) => call<{ ok: true }>('POST', '/invites', { to, room, mode }),
+  invites: () => call<{ invites: Invite[] }>('GET', '/invites'),
+  dismissInvite: (id: number) => call<{ ok: true }>('DELETE', `/invites/${id}`),
+  backups: (slot: number) => call<{ backups: { saved_at: number; updated_at: number; size: number }[] }>('GET', `/slots/${slot}/backups`),
+  restore: (slot: number, savedAt: number) => call<{ data: string; updatedAt: number }>('POST', `/slots/${slot}/restore`, { savedAt }),
 };
+
+export interface Friend {
+  username: string;
+  status: 'friend' | 'sent' | 'received';
+  online: boolean;
+  lastSeen: number;
+}
+export interface Invite {
+  id: number;
+  from: string;
+  room: string;
+  mode: string;
+  created_at: number;
+}

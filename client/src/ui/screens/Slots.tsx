@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp, go, setState, toast } from '../store';
-import { deleteSlot, exportSlot, importSlot } from '../save';
+import { deleteSlot, exportSlot, importSlot, restoreBackup } from '../save';
 import { setToken, api } from '../../net/api';
 import { TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
@@ -11,6 +11,11 @@ export function Slots() {
   const [confirm, setConfirm] = useState<number | null>(null);
   const [io, setIo] = useState<{ slot: number; mode: 'export' | 'import' } | null>(null);
   const [code, setCode] = useState('');
+  const [backups, setBackups] = useState<{ slot: number; list: { saved_at: number; updated_at: number; size: number }[] | null } | null>(null);
+  const openBackups = (i: number) => {
+    setBackups({ slot: i, list: null });
+    api.backups(i).then(r => setBackups({ slot: i, list: r.backups }), () => { toast('백업을 불러올 수 없어요.'); setBackups(null); });
+  };
 
   const open = (i: number) => {
     setState({ slot: i });
@@ -52,6 +57,7 @@ export function Slots() {
             <button className="btn primary" onClick={() => open(i)}>{s ? '이어하기' : '새로 시작'}</button>
             {s && <button className="btn small" onClick={() => { setIo({ slot: i, mode: 'export' }); setCode(exportSlot(i)); }}>내보내기</button>}
             <button className="btn small" onClick={() => { setIo({ slot: i, mode: 'import' }); setCode(''); }}>가져오기</button>
+            {!account?.offline && <button className="btn small" onClick={() => openBackups(i)}>백업</button>}
             {s && <button className="btn small dark" onClick={() => setConfirm(i)}>삭제</button>}
           </div>
         </div>
@@ -64,6 +70,25 @@ export function Slots() {
               <button className="btn primary" onClick={async () => { await deleteSlot(confirm); setConfirm(null); toast('삭제했어요.'); }}>삭제</button>
               <button className="btn" onClick={() => setConfirm(null)}>취소</button>
             </div>
+          </div>
+        </Modal>
+      )}
+      {backups && (
+        <Modal title={`기록 ${backups.slot + 1} 백업`} onClose={() => setBackups(null)}>
+          <div className="col" style={{ gap: 6 }}>
+            <p className="muted" style={{ fontSize: 12 }}>서버가 플레이 중 10분마다 이전 기록을 보관해요 (최근 12개). 되돌리면 지금 기록도 백업으로 남아요.</p>
+            {backups.list === null && <span className="muted">불러오는 중...</span>}
+            {backups.list?.length === 0 && <span className="muted">아직 백업이 없어요.</span>}
+            {backups.list?.map(b => (
+              <div key={b.saved_at} className="row" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
+                <span className="grow">{new Date(b.updated_at).toLocaleString('ko-KR')}</span>
+                <span className="muted" style={{ fontSize: 11 }}>{Math.ceil(b.size / 1024)}KB</span>
+                <button className="btn small primary" onClick={async () => {
+                  if (!window.confirm('이 시점으로 되돌릴까요?')) return;
+                  try { await restoreBackup(backups.slot, b.saved_at); toast('되돌렸어요.'); setBackups(null); } catch { toast('되돌리지 못했어요.'); }
+                }}>되돌리기</button>
+              </div>
+            ))}
           </div>
         </Modal>
       )}

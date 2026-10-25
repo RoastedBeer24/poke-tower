@@ -8,6 +8,7 @@ import { healMon } from '../../game/mon';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { PVP_LEVEL } from './versus';
+import { setCurrentRoom } from '../social';
 
 export type PvpFormat = 'singles' | 'doubles';
 export const PICKS: Record<PvpFormat, number> = { singles: 3, doubles: 4 };
@@ -24,6 +25,7 @@ export interface PvpState {
   battleId?: string;
   winner?: string | null;
   score: Record<string, number>;
+  spectators: string[];
   version: number;
 }
 
@@ -64,11 +66,12 @@ class PvpHost {
   state: PvpState;
   private ctl: BattleController | null = null;
   private log: FeedEvent[] = [];
+  private specLog: FeedEvent[] = []; // p1's view, for spectators
   private localSub: ((evs: FeedEvent[]) => void) | null = null;
   private localBuf: FeedEvent[] = [];
 
   constructor(private room: RoomClient, format: PvpFormat, name: string) {
-    this.state = { format, gimmicks: { mega: true, z: true, dmax: true, tera: true }, players: [room.me], names: { [room.me]: name }, teams: {}, picks: {}, phase: 'team', score: { [room.me]: 0 }, version: 0 };
+    this.state = { format, gimmicks: { mega: true, z: true, dmax: true, tera: true }, players: [room.me], names: { [room.me]: name }, teams: {}, picks: {}, phase: 'team', score: { [room.me]: 0 }, spectators: [], version: 0 };
     room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
@@ -81,11 +84,15 @@ class PvpHost {
 
   handle(from: string, d: Record<string, unknown> & { t: string }) {
     const st = this.state;
+    if (d.t === 'pvp-watch') {
+      if (d.id === st.battleId) this.room.send({ t: 'pvp-spec-replay', id: st.battleId, evs: this.specLog }, from);
+      return;
+    }
     if (d.t === 'pvp-hello') {
       if (!st.players.includes(from) && st.players.length < 2) {
         st.players.push(from);
         st.score[from] ??= 0;
-      }
+      } else if (!st.players.includes(from) && !st.spectators.includes(from)) st.spectators.push(from);
       if (typeof d.name === 'string') st.names[from] = d.name;
       this.publish();
       return;
@@ -150,6 +157,7 @@ class PvpHost {
     st.phase = 'battle';
     st.winner = undefined;
     this.log = [];
+    this.specLog = [];
     this.localBuf = [];
     const ctl = new BattleController({
       p1: side(a), p2: side(b), kind: 'pvp', doubles: st.format === 'doubles', gimmicks: st.gimmicks, ai: {},
@@ -161,6 +169,10 @@ class PvpHost {
       if (s === 'p1') {
         if (this.localSub) this.localSub(evs);
         else this.localBuf.push(...evs);
+        // Spectators watch from player 1's side (no choices, no hidden info beyond that side).
+        const pub = evs.filter(e => e.t !== 'request');
+        this.specLog.push(...pub);
+        if (st.spectators.length) this.room.send({ t: 'pvp-spec', id, evs: pub });
       } else {
         this.log.push(...evs);
         this.room.send({ t: 'pvp-ev', id, evs }, b);
@@ -205,6 +217,7 @@ export function enterPvp(code: string, me: string, name: string, format: PvpForm
   myName = name;
   host = null;
   const room = joinRoom(code, me);
+  setCurrentRoom({ code: room.code, kind: 'pvp' });
   setLocal({ code: room.code, state: null, members: [] });
   room.onStatus(c => {
     setLocal({ connected: c });
@@ -222,6 +235,7 @@ export function enterPvp(code: string, me: string, name: string, format: PvpForm
 
 export function leavePvp() {
   host = null;
+  setCurrentRoom(null);
   leaveRoom();
   setLocal({ code: null, state: null, members: [], connected: false });
 }
@@ -256,3 +270,20 @@ export function pvpChoose(id: string, slot: number, action: Action) {
   else pvpSend({ t: 'pvp-choose', id, slot, action });
 }
 export const isPvpHost = () => !!host;
+
+/** Spectator feed: watch a battle from player 1's side. */
+export function pvpWatch(id: string, cb: (evs: FeedEvent[]) => void): () => void {
+  const room = getRoom()!;
+  let got = false;
+  const off = room.on(m => {
+    if (m.data.id !== id) return;
+    if (m.data.t === 'pvp-spec-replay' && !got) {
+      got = true;
+      cb(m.data.evs as FeedEvent[]);
+    } else if (m.data.t === 'pvp-spec' && got) cb(m.data.evs as FeedEvent[]);
+  });
+  room.send({ t: 'pvp-watch', id }, room.host ?? undefined);
+  return () => {
+    off();
+  };
+}

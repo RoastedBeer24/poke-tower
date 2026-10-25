@@ -1,3 +1,4 @@
+import { InviteFriends } from '../components/InviteFriends';
 import { useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { useMulti } from '../multi/store';
@@ -106,6 +107,7 @@ export function Multi() {
         <div className="row">
           <span className="chip" style={{ fontSize: 16, letterSpacing: 4 }}>{m.code}</span>
           <button className="btn small" onClick={() => navigator.clipboard?.writeText(m.code!).then(() => toast('방 코드를 복사했어요.'), () => undefined)}>복사</button>
+          {room?.phase === 'lobby' && <InviteFriends code={m.code} kind={room.mode} />}
           <button className="btn small dark" onClick={() => { leave(); setPicked(false); }}>나가기</button>
         </div>
       </div>
