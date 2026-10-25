@@ -26,7 +26,7 @@ export function dexRewards(meta: Meta): { regions: { region: RegionId; have: num
     const { have, total } = regionProgress(meta, region);
     const steps = REGION_STEPS.map(p => {
       const id = `${region}:${p}`;
-      return { id, label: p === 100 ? `${REGIONS[region].name} 도감 완성` : `${p}%`, bp: REGION_BP[p], reached: total > 0 && have >= Math.ceil((total * p) / 100), claimed: claimed.has(id) };
+      return { id, label: p === 100 ? `${REGIONS[region].name} 도감 완성 · 패시브 -25%` : p === 50 ? '50% · 패시브 -10%' : `${p}%`, bp: REGION_BP[p], reached: total > 0 && have >= Math.ceil((total * p) / 100), claimed: claimed.has(id) };
     });
     return { region, have, total, steps };
   });

@@ -182,6 +182,7 @@ export interface SaveSlot {
   run?: Run;
   facility?: import('./facility/facility').FacilityState; // battle facility challenge in progress
   updatedAt: number;
+  version?: number; // save format version (see SAVE_VERSION in ui/save.ts)
 }
 
 export type BattleSpeed = 1 | 1.25 | 1.5 | 2 | 4;

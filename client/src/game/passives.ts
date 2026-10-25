@@ -2,7 +2,9 @@
 // An unlocked passive works together with the Pokemon's normal ability.
 import data from '../data/gen/passives.json';
 import type { Meta, Mon } from './types';
-import { baseForm, species, toID } from './dex';
+import { baseForm, species, toID, REGION_DEX } from './dex';
+import { regionProgress } from './dexRewards';
+import { REGION_IDS } from './regions';
 
 const PASSIVES = data as Record<string, string>;
 
@@ -28,10 +30,25 @@ export function passivePrice(id: string): number {
   if (line.some(x => species(x).bst === 600 && !(species(x).evos ?? []).length)) return 100;
   return 50;
 }
+/** Dex reward: a region's dex at 50% takes 10% off its Pokemon's passives, at 100% 25% (best region counts). */
+export function passiveDiscount(meta: Meta | undefined, id: string): number {
+  if (!meta) return 0;
+  const num = species(id).num;
+  let best = 0;
+  for (const region of REGION_IDS) {
+    if (!(REGION_DEX[region] ?? []).includes(num)) continue;
+    const { have, total } = regionProgress(meta, region);
+    const pct = total ? have / total : 0;
+    best = Math.max(best, pct >= 1 ? 0.25 : pct >= 0.5 ? 0.1 : 0);
+  }
+  return best;
+}
+/** What unlocking costs this player, after the dex discount. */
+export const passiveCost = (meta: Meta | undefined, id: string) => Math.round(passivePrice(id) * (1 - passiveDiscount(meta, baseForm(id))));
 export const passiveUnlocked = (meta: Meta | undefined, id: string) => !!meta?.passives?.includes(baseForm(id));
 export function unlockPassive(meta: Meta, id: string): boolean {
   const base = baseForm(id);
-  const price = passivePrice(base);
+  const price = passiveCost(meta, base);
   if (!passiveOf(base) || meta.bp < price || meta.passives?.includes(base)) return false;
   meta.bp -= price;
   meta.passives = [...(meta.passives ?? []), base];

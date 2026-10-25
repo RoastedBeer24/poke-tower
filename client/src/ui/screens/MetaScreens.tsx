@@ -6,7 +6,8 @@ import { updateSlot } from '../save';
 import { ALL_SPECIES, koSpecies, species, eggMoves, koMove } from '../../game/dex';
 import { starterCost, eggMovePrice, ACHIEVEMENTS } from '../../game/meta';
 import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
-import { passiveOf, passivePrice, passiveUnlocked, unlockPassive } from '../../game/passives';
+import { passiveOf, passiveCost, passiveDiscount, passiveUnlocked, unlockPassive } from '../../game/passives';
+import { baseForm } from '../../game/dex';
 import { REGIONS } from '../../game/regions';
 import type { RunRecord } from '../../game/types';
 import { Sprite } from '../components/Sprite';
@@ -348,14 +349,15 @@ export function PassiveShop() {
         {list.map(id => {
           const ab = passiveOf(id)!;
           const owned = passiveUnlocked(meta, id);
-          const price = passivePrice(id);
+          const price = passiveCost(meta, id);
+          const off = passiveDiscount(meta, baseForm(id));
           return (
             <div key={id} className="card" style={{ alignItems: 'center', cursor: 'default' }}>
               <Sprite species={id} size={52} />
               <span style={{ fontSize: 12 }}>{koSpecies(id)}</span>
               <span className="tip-u" data-tip={abilityTip(ab)} style={{ fontSize: 12, color: 'var(--gold)' }}>{koAbility(ab)}</span>
               {owned ? <span style={{ fontSize: 12, color: 'var(--good)' }}>해금됨</span> : (
-                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${eul(koAbility(ab))} 해금했다!`); }}>BP {price}</button>
+                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${eul(koAbility(ab))} 해금했다!`); }}>BP {price}{off ? ` (도감 -${Math.round(off * 100)}%)` : ''}</button>
               )}
             </div>
           );
