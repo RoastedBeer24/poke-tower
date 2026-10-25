@@ -17,7 +17,7 @@ import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
 import { AugBar } from '../components/Augments';
-import { estimateDamage, koLabel } from '../../game/battle/calc';
+import { estimateDamage, gimmickPower, koLabel } from '../../game/battle/calc';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
 export interface Feed {
@@ -33,6 +33,8 @@ export interface Feed {
   subscribe(cb: (evs: FeedEvent[]) => void): () => void;
   start?(): void;
   choose(slot: number, action: Action): void;
+  /** Local battles: the weather straight from the simulator (also right after resuming a saved battle). */
+  weatherNow?: () => string;
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -50,6 +52,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     subscribe: cb => ctl.on((s, evs) => s === side && cb(evs)),
     start: () => ctl.start(),
     choose: (slot, action) => void ctl.choose(side, slot, action),
+    weatherNow: () => String(ctl.s.battle.field.weather ?? ''),
   };
 }
 
@@ -413,6 +416,27 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     send({ kind: 'move', slot: i, gimmick, target: opts[0]?.target ?? (foesAlive[0] ? foesAlive[0][1] + 1 : 1) });
   }
 
+  // The move as it will be used (Z-Move / Max Move when that gimmick is chosen or the Pokemon is Dynamaxed).
+  const shownMove = (i: number) => {
+    const meV = slot !== undefined ? view.me[slot] : undefined;
+    const base = act?.moves[i]?.id ?? '';
+    const zName = gimmick === 'zmove' ? act?.canZMove?.[i]?.move : undefined;
+    const maxName = gimmick === 'dynamax' || meV?.dmax ? act?.maxMoves?.maxMoves[i]?.move : undefined;
+    return { mv: Dex.moves.get(zName ?? maxName ?? base), base, zName, maxName };
+  };
+  /** Damage estimate of move slot i against a foe on the field, including the chosen gimmick and the weather. */
+  const preview = (i: number, target: SlotView) => {
+    const meV = slot !== undefined ? view.me[slot] : undefined;
+    const fm = feed.foeTeam[target.index];
+    if (!myActive || !meV || !fm) return null;
+    const { mv, base, zName, maxName } = shownMove(i);
+    const bp = zName ? gimmickPower(base, 'zmove') ?? undefined : maxName ? gimmickPower(base, 'dynamax') : undefined;
+    const tera = gimmick === 'terastallize' && act?.canTerastallize ? act.canTerastallize : meV.tera;
+    return estimateDamage(mv.id, { mon: myActive, tera, boosts: field.boosts[`${me}:${meV.index}`], status: meV.status, hpPct: meV.hp / meV.maxhp },
+      { mon: fm, tera: target.tera, boosts: field.boosts[`${foe}:${target.index}`], status: target.status, hpPct: target.hp / target.maxhp },
+      { weather: (feed.weatherNow?.() || field.weather || '').toLowerCase().replace(/[^a-z]/g, '') || undefined, bp });
+  };
+
   // Keyboard (PC): number keys press the numbered buttons on screen (commands, moves, targets, party, bag),
   // Space / Enter / U advance text, Esc / I / Backspace go back, G toggles the gimmick, L log, F speed.
   useEffect(() => {
@@ -528,17 +552,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <div className="col" style={{ gap: 6 }}>
               <div className="cmds" data-numkeys>
                 {act.moves.map((m, i) => {
-                  const zName = gimmick === 'zmove' ? act.canZMove?.[i]?.move : undefined;
-                  const maxName = gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i]?.move : undefined;
-                  const mv = Dex.moves.get(zName ?? maxName ?? m.id);
+                  const { mv, zName } = shownMove(i);
                   const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
                   const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '') : null;
-                  const meV = slot !== undefined ? view.me[slot] : undefined;
-                  const dmg = settings.showDamage !== false && myActive && meV && mv.category !== 'Status' ? foesAlive.map(([v]) => {
-                    const fm = feed.foeTeam[v!.index];
-                    if (!fm) return null;
-                    const e = estimateDamage(mv.id, { mon: myActive, tera: meV.tera, boosts: field.boosts[`${me}:${meV.index}`], status: meV.status, hpPct: meV.hp / meV.maxhp },
-                      { mon: fm, tera: v!.tera, boosts: field.boosts[`${foe}:${v!.index}`], status: v!.status, hpPct: v!.hp / v!.maxhp }, { weather: field.weather ? field.weather.toLowerCase().replace(/[^a-z]/g, '') : undefined });
+                  const dmg = settings.showDamage !== false && mv.category !== 'Status' ? foesAlive.map(([v]) => {
+                    const e = preview(i, v!);
                     return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
                   }).filter(Boolean).join(' · ') : '';
                   return (
@@ -565,8 +583,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               <div className="targets" data-numkeys>
                 {pendingMove !== null && act && targetsFor(pendingMove).map(o => {
                   const mon = (o.who === 'foe' ? feed.foeTeam : feed.team)[o.v.index];
-                  const mv = Dex.moves.get(act.moves[pendingMove].id);
-                  const e = o.who === 'foe' && myActive && slot !== undefined && view.me[slot] && mon ? estimateDamage(mv.id, { mon: myActive, tera: view.me[slot]!.tera, boosts: field.boosts[`${me}:${view.me[slot]!.index}`], status: view.me[slot]!.status, hpPct: view.me[slot]!.hp / view.me[slot]!.maxhp }, { mon, tera: o.v.tera, boosts: field.boosts[`${foe}:${o.v.index}`], status: o.v.status, hpPct: o.v.hp / o.v.maxhp }) : null;
+                  const e = o.who === 'foe' ? preview(pendingMove, o.v) : null;
                   return (
                     <button key={o.target} className={'target-card ' + o.who} onClick={() => send({ kind: 'move', slot: pendingMove, gimmick, target: o.target })}>
                       <Sprite species={o.v.species} size={48} shiny={mon?.shiny} />

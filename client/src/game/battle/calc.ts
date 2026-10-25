@@ -22,7 +22,14 @@ export interface Estimate {
 
 const stage = (n = 0) => (n >= 0 ? (2 + n) / 2 : 2 / (2 - n));
 
-export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { weather?: string; mult?: number } = {}): Estimate | null {
+/** Base power of a move used as a Z-Move or Max Move (from the move it is built on). */
+export function gimmickPower(baseMoveId: string, kind: 'zmove' | 'dynamax'): number | undefined {
+  const b = Dex.moves.get(baseMoveId);
+  if (!b.exists || b.category === 'Status') return undefined;
+  return kind === 'zmove' ? b.zMove?.basePower : b.maxMove?.basePower;
+}
+
+export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { weather?: string; mult?: number; bp?: number } = {}): Estimate | null {
   const mv = Dex.moves.get(moveId);
   if (!mv.exists || mv.category === 'Status') return null;
   const a = calcStats(atk.mon);
@@ -32,7 +39,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { wea
   if (mv.damage === 'level') return finish(atk.mon.level / defHp, atk.mon.level / defHp, def.hpPct);
   if (typeof mv.damage === 'number') return finish(mv.damage / defHp, mv.damage / defHp, def.hpPct);
   if (mv.id === 'superfang' || mv.id === 'naturesmadness' || mv.id === 'ruination') return finish(def.hpPct / 2, def.hpPct / 2, def.hpPct);
-  let bp = mv.basePower;
+  let bp = opts.bp ?? mv.basePower;
   if (!bp) return null;
   const physical = mv.category === 'Physical';
   const atkStat = (physical ? a.atk : a.spa) * stage(atk.boosts?.[physical ? 'atk' : 'spa']);
@@ -49,6 +56,8 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { wea
   // STAB (Tera keeps the original types' STAB).
   const types = species(atk.mon.species).types;
   if (types.includes(mv.type) || atk.tera === mv.type) m *= types.includes(mv.type) && atk.tera === mv.type ? 2 : 1.5;
+  // Tera: a move of the Tera type hits at least 60 base power (the Tera STAB rule).
+  if (atk.tera === mv.type && bp < 60 && !mv.multihit && mv.priority <= 0) bp = 60;
   // Type effectiveness.
   const dTypes = def.tera ? [def.tera] : species(def.mon.species).types;
   if (!Dex.getImmunity(mv.type, dTypes)) return { min: 0, max: 0, hits: [0, 0], koChance: 0 };
