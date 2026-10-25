@@ -40,6 +40,24 @@ export function SettingsPanel() {
           <option value="instant">즉시</option>
         </select>
       </label>
+      <h3>로비 마을 조작</h3>
+      <label className="field">화면 조이스틱 · XYAB
+        <select id="set-pad" value={s.townPad ?? 'auto'} onChange={e => set({ townPad: e.target.value as S['townPad'] })}>
+          <option value="auto">자동 (터치 화면에서만)</option>
+          <option value="on">항상 표시</option>
+          <option value="off">숨기기</option>
+        </select>
+      </label>
+      <label className="field">조이스틱 위치
+        <select id="set-stick" value={s.townStickSide ?? 'left'} onChange={e => set({ townStickSide: e.target.value as 'left' | 'right' })}>
+          <option value="left">왼쪽 (버튼은 오른쪽)</option>
+          <option value="right">오른쪽 (버튼은 왼쪽)</option>
+        </select>
+      </label>
+      <label className="field">조작 버튼 높이 {s.townStickLift ?? 0}px<input id="set-lift" type="range" min={0} max={160} step={10} value={s.townStickLift ?? 0} onChange={e => set({ townStickLift: +e.target.value })} /></label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
+      </label>
       <label className="field">전투 배속
         <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as 1 | 2 | 4 })}>
           <option value={1}>1배</option>

@@ -204,12 +204,6 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town { position: relative; width: 100%; height: min(72vh, 640px); border-radius: 10px; overflow: hidden; border: 3px solid #0b0f18; background: #4a8a3a; touch-action: none; }
 .town-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .town-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
-.town-pad { position: absolute; left: 10px; bottom: 10px; width: 132px; height: 132px; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); opacity: .8; }
-.town-pad button { border-radius: 8px; border: 2px solid #0b0f18; background: rgba(240,240,240,.85); font-size: 14px; padding: 0; touch-action: none; }
-.town-pad .pad-up { grid-area: 1 / 2; } .town-pad .pad-left { grid-area: 2 / 1; } .town-pad .pad-right { grid-area: 2 / 3; } .town-pad .pad-down { grid-area: 3 / 2; }
-.town-a { position: absolute; right: 16px; bottom: 34px; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #0b0f18; background: #e2483d; color: #fff; font-weight: 700; font-size: 18px; opacity: .85; }
-@media (pointer: fine) { .town-pad, .town-a { display: none; } }
-.town-talk { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px; }
 .town-talk-box { background: #f8f8f0; color: #282828; border: 4px solid #4a5c88; border-radius: 10px; box-shadow: 0 0 0 3px #f8f8f0, 0 6px 18px rgba(0,0,0,.5); padding: 10px 14px; }
 .town-talk-name { color: #2f6fb0; font-size: 13px; }
 .town-talk-box p { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; white-space: pre-line; }
@@ -223,3 +217,37 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-portrait-frame { width: 128px; height: 128px; border-radius: 8px; border: 3px solid #8a5a2b; background: linear-gradient(#f3e3b8, #d9b878); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; box-shadow: inset 0 0 0 2px #f8eccb; }
 .town-portrait span { font-size: 12px; font-weight: 700; color: #6b4320; background: #f3e3b8; border: 2px solid #8a5a2b; border-radius: 4px; padding: 0 8px; }
 @media (max-width: 600px) { .town-portrait-frame { width: 96px; height: 96px; } .town-portrait-frame > * { transform: scale(.78); transform-origin: bottom center; } }
+
+/* Town controls: fixed joystick and Switch-style XYAB */
+.town-keys { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,14,26,.6); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
+.stick { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: rgba(20,24,40,.35); border: 3px solid rgba(255,255,255,.55); touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 6; }
+.stick.left { left: 16px; } .stick.right { right: 16px; }
+.stick .knob { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fafafa, #b9c0cf); border: 2px solid #0b0f18; box-shadow: 0 3px 6px rgba(0,0,0,.4); pointer-events: none; transition: transform .04s; }
+.xyab { position: absolute; width: 148px; height: 148px; z-index: 6; }
+.xyab.right { right: 12px; } .xyab.left { left: 12px; }
+.xyab button { position: absolute; width: 50px; height: 50px; border-radius: 50%; border: 2px solid #0b0f18; color: #fff; font-weight: 700; font-size: 17px; touch-action: none; box-shadow: 0 3px 0 rgba(0,0,0,.35); opacity: .9; padding: 0; }
+.xyab button:active { transform: translateY(2px); box-shadow: none; }
+.xyab .b-x { left: 49px; top: 0; background: #3b78d8; }
+.xyab .b-y { left: 0; top: 49px; background: #2f9e57; }
+.xyab .b-a { right: 0; top: 49px; background: #d8453b; }
+.xyab .b-b { left: 49px; bottom: 0; background: #d6a51e; }
+.xyab .dot, .town-menu .dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff3b5c; border: 2px solid #fff; }
+/* Dialogue */
+.town-talk { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px; z-index: 8; }
+.town-talk-box { position: relative; min-height: 120px; cursor: pointer; }
+.town-talk-body p { min-height: 3em; }
+.town-more { position: absolute; right: 16px; bottom: 10px; color: #d8453b; animation: blink 0.8s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.town-choices { align-self: flex-end; display: flex; flex-direction: column; background: #f8f8f0; border: 4px solid #4a5c88; border-radius: 10px; box-shadow: 0 0 0 3px #f8f8f0; padding: 6px 4px; margin-bottom: 8px; min-width: 180px; }
+.town-choices button, .town-menu button { display: flex; align-items: center; gap: 4px; background: none; border: none; color: #282828; text-align: left; font-size: 15px; padding: 6px 10px; cursor: pointer; border-radius: 6px; position: relative; }
+.town-choices button.on, .town-menu button.on { background: #e8eef9; }
+.town-choices button:disabled { color: #aaa; }
+.town-choices .cur, .town-menu .cur { width: 14px; color: #d8453b; font-size: 12px; }
+.town-choices small, .town-menu small { display: block; font-size: 11px; color: #777; }
+/* X / Y menus */
+.town-menu-wrap { position: absolute; inset: 0; z-index: 9; display: flex; justify-content: flex-end; align-items: flex-start; padding: 10px; background: rgba(0,0,0,.15); }
+.town-menu { display: flex; flex-direction: column; background: #f8f8f0; border: 4px solid #4a5c88; border-radius: 10px; box-shadow: 0 0 0 3px #f8f8f0, 0 8px 22px rgba(0,0,0,.5); padding: 6px 4px; min-width: 210px; max-height: calc(100% - 20px); overflow-y: auto; }
+.town-menu-title { color: #2f6fb0; padding: 2px 12px 6px; font-size: 13px; }
+.town-menu .ico { width: 24px; text-align: center; }
+.town-menu .lab { display: flex; flex-direction: column; }
+.town-portrait { order: 2; }

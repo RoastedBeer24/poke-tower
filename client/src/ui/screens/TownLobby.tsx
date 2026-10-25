@@ -1,14 +1,17 @@
-// Who stands where in the lobby town and its buildings, what they say, and which lobby screen
-// they open. Coordinates are map tiles as in the original maps (Town adds the padding).
+// The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
+// (online play). Places that are features in themselves keep their person: the Battle Tower
+// reception starts a climb, the raid cave desk opens raids. Everyone else just talks.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
-import { go } from '../store';
+import { go, useApp } from '../store';
 import { updateSlot } from '../save';
 import { setSetupAug } from './Setup';
-import { Town, type Spot, type Talk, type Visitor, type TownPos } from './Town';
+import { Town, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
+import { music } from '../audio';
+import { followerSprite } from '../follow';
 
 // Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite.
 const ICON = (sp: string) => {
@@ -22,13 +25,13 @@ const PORTRAIT: Record<string, string> = {
   twin: 'twins', woman_4: 'pokefan_f', boy_3: 'youngster_m', maniac: 'ruin_maniac', school_kid_m: 'school_kid_m', hiker: 'hiker', lass: 'youngster_f',
   old_man: 'veteran_m', beauty: 'beauty', woman_2: 'rich_f', woman_1: 'aroma_lady', woman_5: 'pokefan_f', youngster: 'youngster_m', man_3: 'worker_m',
   man_2: 'clerk_m_2', man_5: 'black_belt_m', girl_3: 'school_kid_f', gentleman: 'rich_m', cook: 'baker', girl_2: 'preschooler_f', pokefan_m: 'pokefan_m',
-  steven: 'steven', woman_3: 'scientist_f',
+  steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
 };
-const talk = (gfx: string | undefined, name: string, text: string, choices: Talk['choices'] = []): Talk => ({ name, text, choices, portrait: gfx ? PORTRAIT[gfx] : undefined, gfx: gfx && !PORTRAIT[gfx] ? gfx : undefined });
+const talk = (gfx: string | undefined, name: string, text: string, choices?: Talk['choices']): Talk => ({ name, text, choices, portrait: gfx ? PORTRAIT[gfx] : undefined, gfx: gfx && !PORTRAIT[gfx] ? gfx : undefined });
 
-// Little things the townspeople say.
+// Things the townspeople say.
 const TIPS = [
-  '지도의 칸을 한 번 누르면 무엇이 있는지 미리 볼 수 있어. 한 번 더 누르면 이동하고.',
+  '지도의 칸을 한 번 누르면 무엇이 있는지 미리 볼 수 있어.\n한 번 더 누르면 이동하고.',
   '엘리트 트레이너를 이기면 상금을 더 많이 주고, 지닐 수 있는 도구를 잘 줘.',
   '11층에는 어느 길로 가도 악의 조직 간부가 기다리고 있대.',
   '포켓몬센터에서는 회복 말고도 레벨을 올려 주거나 알기술을 가르쳐 준다더라.',
@@ -40,6 +43,8 @@ const TIPS = [
   '전투 중에 앱을 꺼도 그 턴부터 다시 이어진대.',
   '도감을 지방별로 채우면 BP와 칭호를 받을 수 있어.',
   '포켓몬마다 쓰러뜨린 수와 함께 정복한 기록이 남는다더라.',
+  'X 버튼을 누르면 메뉴, Y 버튼을 누르면 통신 메뉴가 열려.',
+  'B 버튼을 누르고 있으면 달릴 수 있어. 조이스틱을 끝까지 밀어도 되고!',
 ];
 
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
@@ -48,89 +53,111 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const lead = run?.party[0]?.species ?? meta.storage?.mons[0]?.species;
   const raid = regularRaid();
   const look = meta.townLook === 'may' ? 'may_normal' : 'brendan_normal';
+  const invites = useApp(s => s.invites?.length ?? 0);
+  useEffect(() => { music('town'); }, []);
+
+  // Follower: a walking overworld sprite when we have one, otherwise the party icon.
+  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead) } : undefined);
+  useEffect(() => {
+    let live = true;
+    if (!lead) { setFollower(undefined); return; }
+    setFollower({ icon: ICON(lead) });
+    followerSprite(lead).then(s => { if (live && s) setFollower({ sheet: s, icon: ICON(lead) }); }, () => undefined);
+    return () => { live = false; };
+  }, [lead]);
 
   const world = useMemo((): Record<string, Spot[]> => {
-    const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices: () => Talk['choices'] = () => [], extra: Partial<Spot> = {}): Spot =>
-      ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices()), ...extra });
+    const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
+      ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
     const tip = (i: number) => TIPS[i % TIPS.length];
     const climb = (): Talk['choices'] => (run
       ? [{ label: '이어서 오르기', run: () => go('map') }, { label: '이번 등반 포기', run: () => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); } }]
-      : [{ label: '기본 등반', run: () => { setSetupAug(false); go('setup'); } }, { label: '증강 등반', run: () => { setSetupAug(true); go('setup'); } }, { label: '증강 도감', run: () => go('augdex') }]);
-    const outside: Spot[] = [
-      npc('tower', 16, 1, 'expert_m', '탑 안내원', () => (run ? `${run.options.augments ? '증강 등반' : '등반'} 중이구나. 스테이지 ${run.stage}에서 기다리고 있을게.` : '이 길 끝이 포켓몬 타워야. 10스테이지, 200층! 어떻게 오를래?'), climb, { label: '탑 안내원' }),
-      { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '새로운 공지는 없다.', choices: [
-        { label: `등반 기록 (${meta.history?.length ?? 0})`, run: () => go('history') },
-        { label: `업적 · 칭호 (${meta.achievements.length})`, run: () => go('achievements') },
-      ] }) },
-      npc('friends', 27, 7, 'twin', '통신 친구', '친구랑 같이 하면 더 재밌어! 친구 목록 볼래? 같은 방에 있는 친구는 마을에서도 보여.', () => [{ label: '친구', run: () => go('friends') }, { label: '협동 · 대전 방', run: () => go('multi') }], { face: 'left', label: '친구', wander: 1 }),
-      npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
-      npc('w2', 30, 16, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
-      npc('w3', 14, 10, 'maniac', '마니아', tip(2), undefined, { wander: 2 }),
-      npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
-      npc('w7', 18, 3, 'lass', '짧은치마', tip(6), undefined, { wander: 1 }),
-      npc('w8', 37, 8, 'old_man', '할아버지', tip(7), undefined, { face: 'left' }),
-      // The raid boss of the moment wanders near the raid cave.
-      { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${koSpecies(raid.species)}이(가) 레이드 굴 쪽을 바라보고 있다...`, choices: [{ label: '테라 레이드', run: () => go('raid') }] }) },
-    ];
-    if (admin) outside.push(npc('admin', 38, 10, 'scientist_1', '관리자', '오류 신고, 이벤트 레이드, 공지를 관리합니다.', () => [{ label: '관리자 페이지', run: () => go('admin') }], { face: 'left', label: '관리자' }));
+      : [{ label: '기본 등반', run: () => { setSetupAug(false); go('setup'); } }, { label: '증강 등반', run: () => { setSetupAug(true); go('setup'); } }]);
+    const reception = () => (run
+      ? `${run.options.augments ? '증강 등반' : '등반'} 도전 중이시군요! 스테이지 ${run.stage}에서 이어서 오르시겠어요?`
+      : '포켓몬 타워에 오신 것을 환영합니다!\n\n10스테이지, 200층의 탑입니다. 어떤 방식으로 도전하시겠어요?');
     return {
-      mauville: outside,
-      // Pokemon Center: the nurse looks after the external box, passives and egg moves.
+      mauville: [
+        npc('guide', 13, -1, 'expert_m', '탑 안내원', '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n듣자 하니 언젠가 배틀팩토리나 배틀룰렛 같은 시설도 생긴다더군.', undefined, { face: 'down' }),
+        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '보라시티 게시판\n\n새로운 공지는 없다.' }) },
+        npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
+        npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
+        npc('w2', 30, 16, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
+        npc('w3', 14, 10, 'maniac', '마니아', tip(2), undefined, { wander: 2 }),
+        npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
+        npc('w7', 18, 3, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
+        npc('w8', 37, 8, 'old_man', '할아버지', tip(7), undefined, { face: 'left' }),
+        // The raid boss of the moment wanders near the raid cave.
+        { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${koSpecies(raid.species)}이(가) 레이드 굴 쪽을 바라보고 있다...` }) },
+      ],
+      towerlobby: [
+        npc('desk1', 6, 5, 'teala', '접수원', reception, climb),
+        npc('desk2', 10, 5, 'teala', '접수원', reception, climb),
+        npc('desk3', 14, 5, 'teala', '접수원', '이쪽 창구는 배틀타워 준비 중입니다.\n\n가지고 계신 포켓몬으로 연승에 도전하는 시설이 될 예정이에요.'),
+        npc('desk4', 18, 5, 'teala', '접수원', '이쪽 창구는 배틀하우스 준비 중입니다.\n\n더블배틀과 멀티배틀로 연승에 도전할 수 있게 될 거예요.'),
+        npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
+        npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
+        npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
+        npc('t4', 11, 9, 'reporter_f', '리포터', () => `탑 정복자를 취재하고 있어요! 지금까지 ${meta.clears}번 정복하셨다고요?`, undefined, { face: 'up' }),
+      ],
       center: [
-        npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터에 어서 오세요! 맡겨 둔 포켓몬을 돌봐 드릴게요.', () => [
-          { label: `외부 박스 (${meta.storage?.mons.length ?? 0}마리)`, run: () => go('storage') },
-          { label: '패시브 해금', run: () => go('passives') },
-          { label: '알기술 해금', run: () => go('eggshop') },
-        ]),
+        npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터에 어서 오세요!\n\n맡겨 둔 포켓몬은 X 메뉴의 "포켓몬"에서 언제든지 볼 수 있어요.'),
         npc('c1', 8, 6, 'woman_1', '아가씨', tip(3), undefined, { wander: 1 }),
         npc('c2', 11, 4, 'woman_5', '포켓몬 팬', tip(10)),
         npc('c3', 2, 7, 'youngster', '반바지 꼬마', tip(11), undefined, { face: 'up' }),
       ],
       mart: [
-        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${meta.bp}을(를) 가지고 계시네요.`, () => [{ label: '물건 보기', run: () => go('bpshop') }], { face: 'right' }),
+        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${meta.bp}을(를) 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), undefined, { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
       ],
-      // The gym is the Battle Tower: Wattson takes PvP and room battles.
       gym: [
-        npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 배틀 타워에 잘 왔네! 외부 박스 포켓몬으로 붙어 보겠나? 지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군.`, () => [
-          { label: 'PvP 배틀', run: () => go('pvp') },
-          { label: '협동 · 대전 방', run: () => go('multi') },
-        ], { label: '관장 테츠' }),
-        npc('g1', 7, 18, 'man_5', '가이드', '안쪽의 테츠 관장에게 말을 걸면 대전을 할 수 있어. 전기 바리케이드는 신경 쓰지 마!', undefined, { face: 'left' }),
+        npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 대전은 Y 버튼 통신 메뉴에서 할 수 있다네.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군!`),
+        npc('g1', 7, 18, 'man_5', '가이드', '전기 바리케이드 너머는 아직 들어갈 수 없어.', undefined, { face: 'left' }),
       ],
-      // The Game Corner is the raid cave.
+      // The Game Corner is the raid cave: the desk opens raids.
       corner: [
-        npc('raid', 11, 2, 'beauty', '레이드 안내원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }], { label: '레이드' }),
+        npc('raid', 11, 2, 'beauty', '레이드 접수원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }], { label: '레이드' }),
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
       ],
-      // House 1 is your home.
-      house1: [
-        npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와! 오늘은 뭘 할 거니?`, () => [
-          { label: '트레이너 카드', run: () => go('card') },
-          { label: '아바타 변경', run: onAvatar },
-          { label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'} → ${meta.townLook === 'may' ? '한솔' : '봄이'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
-          { label: '설정', run: () => go('settings') },
-        ]),
-      ],
-      // House 2 is the lab.
-      house2: [
-        npc('lab', 4, 5, 'prof_birch', '오박사', () => `도감은 ${meta.caught.length}종 포획, ${meta.seen.length}종 발견이구나. 무엇을 볼래?`, () => [
-          { label: '도감 · 도감 보상', run: () => go('dex') },
-          { label: '증강 도감', run: () => go('augdex') },
-          { label: '컬렉션', run: () => go('collection') },
-        ]),
-      ],
-      // The bike shop is the trade office.
+      house1: [npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`)],
+      house2: [npc('lab', 4, 5, 'prof_birch', '오박사', () => `도감은 ${meta.caught.length}종 포획, ${meta.seen.length}종 발견이구나.\n\n도감은 X 메뉴에서 볼 수 있단다.`)],
       bikeshop: [
-        npc('trade', 2, 5, 'man_2', '교환소 직원', '외부 박스의 포켓몬을 친구와 1:1로 바꿀 수 있어요.', () => [{ label: '포켓몬 교환', run: () => go('trade') }], { face: 'right' }),
+        npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
         npc('b1', 7, 6, 'man_5', '손님', '교환으로 받은 포켓몬도 기록에 어디서 왔는지 남는대.', undefined, { wander: 1 }),
       ],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, admin, notices]);
+  }, [slot, notices]);
+
+  const menus = useMemo(() => {
+    const x: MenuItem[] = [
+      { id: 'dex', icon: '📕', label: '도감', note: `${meta.caught.length}종`, run: () => go('dex') },
+      { id: 'mons', icon: '◓', label: '포켓몬', note: `외부 박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
+      { id: 'bag', icon: '🎒', label: '가방 · BP 상점', note: `BP ${meta.bp}`, run: () => go('bpshop') },
+      { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
+      { id: 'egg', icon: '🥚', label: '알기술 해금', run: () => go('eggshop') },
+      { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
+      { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
+      { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
+      { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
+      { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
+      { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
+      { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
+      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
+    ];
+    const y: MenuItem[] = [
+      { id: 'friends', icon: '👥', label: '친구', note: invites ? `초대 ${invites}개` : undefined, badge: invites > 0, run: () => go('friends') },
+      { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
+      { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
+      { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
+      { id: 'raid', icon: '★', label: '테라 레이드', note: `★${raid.stars} ${koSpecies(raid.species)}`, run: () => go('raid') },
+    ];
+    return { x, y, yBadge: invites > 0 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slot, admin, invites]);
 
   // Players in the same room show up in town.
   const [visitors, setVisitors] = useState<Visitor[]>([]);
@@ -145,7 +172,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       const fresh = !seen.has(m.from);
       seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, at: Date.now() });
       setVisitors([...seen.values()]);
-      // Tell a newcomer where we are.
       if (fresh && me.current) room.send({ t: 'town', ...me.current, look, name: slot.character.name });
     });
     const sweep = setInterval(() => {
@@ -155,18 +181,23 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }, 8000);
     return () => { off(); clearInterval(sweep); };
   }, [room, look, slot.character.name]);
+
+  // Remember where we were (saved now and then, and when leaving the town).
+  const saveAt = useRef(0);
+  const savePos = () => { const p = me.current; if (p) updateSlot(s => { s.meta.townPos = p; }); };
+  useEffect(() => () => savePos(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = (p: TownPos) => {
+    const mapChanged = me.current?.map !== p.map;
     me.current = p;
     room?.send({ t: 'town', ...p, look, name: slot.character.name });
+    if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
   };
+  const [start] = useState(() => meta.townPos);
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={lead ? ICON(lead) : undefined} visitors={visitors} onMove={onMove} />
-      <span className="muted" style={{ fontSize: 11 }}>
-        {matchMedia('(pointer: fine)').matches ? '방향키(WASD)로 걷고 스페이스로 말을 걸어요. 클릭으로도 이동할 수 있어요. 건물 문으로 들어가 보세요.' : '화면을 누르면 그곳으로 걸어가요. 사람을 누르면 말을 걸고, 문으로 걸어가면 건물에 들어가요.'}
-        {room ? ` · 방 ${room.code}에 있는 친구가 마을에 보여요.` : ''}
-      </span>
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} />
+      {room && <span className="muted" style={{ fontSize: 11 }}>방 {room.code}에 있는 사람들이 마을에 보여요.</span>}
     </div>
   );
 }

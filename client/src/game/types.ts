@@ -167,6 +167,7 @@ export interface Meta {
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'brendan' | 'may'; // lobby town character
+  townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
 }
 
@@ -189,6 +190,10 @@ export interface Settings {
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain
+  townPad?: 'auto' | 'on' | 'off'; // on-screen joystick and XYAB in the lobby town
+  townStickSide?: 'left' | 'right'; // joystick side (buttons go on the other side)
+  townStickLift?: number; // px the controls sit above the bottom edge
+  townTap?: boolean; // tap the map to walk there
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel
   colorblind?: boolean; // colour-safe HP bars and badges with symbols
