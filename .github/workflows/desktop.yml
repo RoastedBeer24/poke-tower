@@ -1,6 +1,6 @@
 # Builds the PC app for Windows, macOS and Linux and publishes it as a GitHub Release.
 # Run it by pushing a tag like v0.1.0 (the version in desktop/package.json must match).
-# Needs the repository variable GAME_URL = the deployed game address (e.g. https://poke-tower.<name>.workers.dev).
+# Game address: repository variable GAME_URL, else https://poke-tower.rp-chat.workers.dev.
 name: Desktop app
 
 on:
@@ -30,5 +30,5 @@ jobs:
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VITE_API_URL: ${{ vars.GAME_URL }}
+          VITE_API_URL: ${{ vars.GAME_URL || 'https://poke-tower.rp-chat.workers.dev' }}
         run: npm run release
