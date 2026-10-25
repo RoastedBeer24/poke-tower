@@ -53,7 +53,9 @@ export function rollWildSpecies(rng: Rng, biome: string, stage: number, region: 
 
 export function makeWild(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId): Mon {
   const lvl = Math.max(2, wildLevel(stage, floor, opts.ascension) + rng.int(-2, 1));
-  const base = rollWildSpecies(rng, biome, stage, region);
+  // Legendary Pokemon only roam the upper half of the tower.
+  let base = rollWildSpecies(rng, biome, stage, region);
+  for (let i = 0; i < 8 && stage < 5 && rare(base); i++) base = rollWildSpecies(rng, biome, stage, region);
   const sp = isLegendary(base) ? base : evolveForLevel(base, lvl, a => rng.pick(a));
   const mon = createMon(sp, { level: lvl, rng, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } });
   return mon;
@@ -65,6 +67,38 @@ const CLASSES: [string, string][] = [
   ['격투가', 'blackbelt'], ['신사', 'gentleman'], ['아로마 아가씨', 'aromalady'], ['포켓몬 레인저', 'pokemonranger'], ['수영 선수', 'swimmer'],
   ['오컬트 마니아', 'hexmaniac'], ['베테랑', 'veteran'], ['작업원', 'worker'], ['드래곤 조련사', 'dragontamer'], ['미니스커트', 'picnicker'],
 ];
+// Types each trainer class favours (empty = anything, like Ace Trainers and Veterans).
+const CLASS_TYPES: Record<string, string[]> = {
+  youngster: ['Normal', 'Bug', 'Flying'], lass: ['Normal', 'Fairy', 'Grass'], bugcatcher: ['Bug'], hiker: ['Rock', 'Ground'],
+  fisherman: ['Water'], beauty: ['Fairy', 'Normal', 'Water'], acetrainer: [], acetrainerf: [], scientist: ['Electric', 'Poison', 'Steel'],
+  psychic: ['Psychic'], blackbelt: ['Fighting'], gentleman: ['Normal', 'Fire', 'Steel'], aromalady: ['Grass'], pokemonranger: ['Grass', 'Bug', 'Normal', 'Flying'],
+  swimmer: ['Water'], hexmaniac: ['Ghost', 'Psychic', 'Dark'], veteran: [], worker: ['Steel', 'Rock', 'Fighting'], dragontamer: ['Dragon'],
+  picnicker: ['Normal', 'Grass', 'Bug', 'Ground'],
+};
+
+/**
+ * A species for an ordinary trainer: never legendary or mythical, themed by the trainer class,
+ * and only strong families once the tower is high enough.
+ */
+export function trainerSpecies(rng: Rng, cls: string, biome: string, stage: number, region: RegionId): string {
+  const types = CLASS_TYPES[cls] ?? [];
+  const maxBst = 330 + stage * 25; // base-form strength cap (evolution by level still applies)
+  if (types.length && rng.chance(0.75)) {
+    const pool = ALL_SPECIES.filter(id => {
+      const sp = species(id);
+      return !sp.prevo && !sp.forme && !rare(id) && !sp.isNonstandard && sp.types.some(t => types.includes(t)) && sp.bst <= maxBst;
+    });
+    if (pool.length) return regionWeighted(rng, pool, region);
+  }
+  for (let i = 0; i < 8; i++) {
+    const id = rollWildSpecies(rng, biome, stage, region);
+    if (!rare(id)) return id;
+  }
+  return 'rattata';
+}
+
+const rare = (id: string) => isLegendary(id) || species(id).tags.includes('Ultra Beast');
+
 const GIVEN = ['민수', '지훈', '서연', '하늘', '도윤', '수아', '현우', '지아', '태양', '유나', '준호', '보라', '건우', '나래', '시우', '다은', '우진', '세라', '한결', '예린'];
 
 export interface TrainerData {
@@ -86,15 +120,16 @@ function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, held
 
 export function makeTrainer(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, elite: boolean): TrainerData {
   const [title, sprite] = rng.pick(CLASSES);
+  const cls = sprite;
   const count = Math.min(6, Math.max(1, 1 + Math.floor(stage / 2) + rng.int(0, 1) + (elite ? 1 : 0)));
   const asc = ascensionDef(opts.ascension);
   const lvl = wildLevel(stage, floor) + (elite ? 2 : asc.trainerLevel);
   const team: Mon[] = [];
   for (let i = 0; i < count; i++) {
     const held = elite ? (asc.eliteAlwaysHeld ? 1 : 0.6) : 0.15 + stage * 0.03;
-    team.push(trainerMon(rng, rollWildSpecies(rng, biome, stage, region), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
+    team.push(trainerMon(rng, trainerSpecies(rng, cls, biome, stage, region), lvl + rng.int(-2, 0), opts, held, trainerEvTotal(stage, elite)));
   }
-  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: elite ? 2 : stage >= 6 ? 2 : 1 };
+  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill) };
 }
 
 /** Build a boss team from its roster: size and level scale with the slot the boss appears in. */
@@ -128,7 +163,7 @@ export const GYM_SIZES = [2, 3, 3, 4, 4, 5, 5, 6];
 /** Prize money and AI for bosses, adjusted by ascension. */
 function bossExtras(opts: RunOptions, money: number, skill: number) {
   const asc = ascensionDef(opts.ascension);
-  return { money: Math.round(money * asc.moneyMult), skill: Math.max(skill, asc.bossSkill) };
+  return { money: Math.round(money * asc.moneyMult), skill: Math.max(skill, asc.trainerSkill) };
 }
 
 export function makeGymLeader(rng: Rng, region: RegionId, leaderIndex: number, stage: number, opts: RunOptions): TrainerData {
@@ -163,5 +198,5 @@ export function makeRegionNpc(rng: Rng, region: RegionId, stage: number, floor: 
   // Villains are a step up from elite trainers, but not a wall in the first stages.
   const level = wildLevel(stage, floor) + (stage <= 2 ? 1 : 3) + asc.npcLevel;
   const size = Math.min(def.team.length + asc.npcExtraMon, 6, Math.max(stage <= 1 ? 1 : 2, 1 + Math.floor(stage / 2)) + asc.npcExtraMon);
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 120 * asc.moneyMult), skill: 2 };
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 120 * asc.moneyMult), skill: Math.max(2, asc.trainerSkill) };
 }

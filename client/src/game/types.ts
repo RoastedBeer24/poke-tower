@@ -140,6 +140,8 @@ export interface Meta {
   dexRewards: number; // number of dex milestone rewards claimed
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
+  pvp?: { wins: number; losses: number };
+  raids?: string[]; // raid boss ids already beaten (newest first)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
 }

@@ -28,6 +28,17 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   return bp * eff * stab * (atk / Math.max(1, def)) * acc;
 }
 
+/** Expected share of the target's current HP a move takes (rough damage formula, 0..many). */
+function damageShare(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon): number {
+  const move = session.battle.dex.moves.get(moveId);
+  if (move.category === 'Status' || !target.hp) return 0;
+  const raw = scoreMove(session, user, moveId, target); // bp * mods * atk/def * acc
+  const dmg = (((2 * user.level) / 5 + 2) * raw) / 50 + 2;
+  return (dmg * 0.925) / target.hp;
+}
+const best = (xs: number[]) => (xs.length ? Math.max(...xs) : 0);
+const speed = (p: SimPokemon) => p.getStat('spe', false, true);
+
 export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: number): SlotChoice[] {
   const s = session.side(side);
   const req = s.activeRequest as unknown as {
@@ -78,23 +89,63 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
         }
       });
     });
-    // Skill 4 (high ascension bosses): switch out of a bad matchup into a teammate that
-    // takes the foe's attacks better and still hits back.
-    if (skill >= 4 && s.active.length === 1 && foes[0] && bench.length && !(a as { trapped?: boolean }).trapped && rng.chance(0.75)) {
-      const foe = foes[0];
-      const threat = (p: typeof user) => Math.max(0, ...foe.moveSlots.map(m => scoreMove(session, foe, m.id, p)));
-      const offense = (p: typeof user) => Math.max(0, ...p.moveSlots.map(m => scoreMove(session, p, m.id, foe)));
-      const here = threat(user);
-      let pick = -1;
-      let pickThreat = Infinity;
-      for (const [p, i] of bench) {
-        const t = threat(p);
-        if (t < pickThreat && offense(p) >= bestScore * 0.8) {
-          pickThreat = t;
-          pick = i;
-        }
+    const foe = foes[0];
+    const singles = s.active.length === 1;
+    const ra = a as { trapped?: boolean; maybeTrapped?: boolean };
+    const trapped = !!(ra.trapped || ra.maybeTrapped || user.trapped || user.volatiles['partiallytrapped'] || user.volatiles['trapped']);
+    const usable = a.moves.map((m, i) => [m, i] as const).filter(([m]) => !m.disabled && m.pp > 0);
+    if (singles && foe) {
+      const myHits = (p: SimPokemon) => best(p.moveSlots.map(m => damageShare(session, p, m.id, foe)));
+      const theirHits = (p: SimPokemon) => best(foe.moveSlots.map(m => damageShare(session, foe, m.id, p)));
+      const iKo = myHits(user) >= 1;
+      const fasterThanFoe = speed(user) > speed(foe);
+      const threat = theirHits(user);
+
+      // Finish: a move that knocks out first wins over everything; priority if we are slower and in danger.
+      if (iKo && (fasterThanFoe || threat < 1)) {
+        const ko = usable.filter(([m]) => damageShare(session, user, m.id, foe) >= 1).sort((x, y) => scoreMove(session, user, y[0].id, foe) - scoreMove(session, user, x[0].id, foe))[0];
+        if (ko) { bestSlot = ko[1]; bestScore = Math.max(bestScore, 1); }
+      } else if (skill >= 3 && !fasterThanFoe && threat >= 1) {
+        const prio = usable.find(([m]) => { const mv = session.battle.dex.moves.get(m.id); return mv.priority > 0 && mv.category !== 'Status' && damageShare(session, user, m.id, foe) >= 1; });
+        if (prio) return { kind: 'move' as const, slot: prio[1] };
       }
-      if (pick >= 0 && here > pickThreat * 1.8 && here > 0) return { kind: 'switch' as const, to: pick };
+
+      // Switching: every trainer leaves a hopeless matchup sometimes; better trainers do it more and earlier.
+      const sw = [null, { ratio: 3, chance: 0.35 }, { ratio: 2.2, chance: 0.55 }, { ratio: 1.8, chance: 0.75 }, { ratio: 1.6, chance: 0.85 }][Math.min(4, Math.max(1, skill))]!;
+      if (!trapped && bench.length && !(iKo && fasterThanFoe) && threat > 0.5 && rng.chance(sw.chance)) {
+        let pick = -1;
+        let pickThreat = Infinity;
+        for (const [p, i] of bench) {
+          const t = theirHits(p);
+          if (t < pickThreat && myHits(p) >= myHits(user) * 0.6) {
+            pickThreat = t;
+            pick = i;
+          }
+        }
+        if (pick >= 0 && threat > pickThreat * sw.ratio) return { kind: 'switch' as const, to: pick };
+      }
+
+      // Skill 4 reads the opponent: when they are in a losing matchup they will probably switch,
+      // so sometimes aim at the Pokemon most likely to come in instead of the one on the field.
+      if (skill >= 4 && !iKo && myHits(user) > theirHits(user) && rng.chance(0.45)) {
+        const theirBench = s.foe.pokemon.filter(p => !p.fainted && !p.isActive);
+        const switchIn = theirBench
+          .map(p => ({ p, takes: best(user.moveSlots.map(m => damageShare(session, user, m.id, p))) }))
+          .sort((x, y) => x.takes - y.takes)[0]?.p;
+        if (switchIn) {
+          let pick = bestSlot;
+          let pickScore = -1;
+          for (const [m, i] of usable) {
+            const sc = Math.min(scoreMove(session, user, m.id, foe), scoreMove(session, user, m.id, switchIn) * 1.2);
+            if (sc > pickScore) { pickScore = sc; pick = i; }
+          }
+          bestSlot = pick;
+        }
+        // Protect to scout a likely gimmick or a slower hard hitter.
+        const protect = usable.find(([m]) => ['protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'silktrap', 'burningbulwark'].includes(m.id));
+        const lastMove = (user as unknown as { lastMove?: { id: string } }).lastMove?.id;
+        if (protect && lastMove !== protect[0].id && threat >= 0.8 && rng.chance(0.3)) return { kind: 'move' as const, slot: protect[1] };
+      }
     }
     let gimmick: 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined;
     // Trainers always use the gimmicks they have. Mega and Z right away; Tera and Dynamax

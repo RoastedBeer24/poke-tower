@@ -1,0 +1,211 @@
+import { useMemo, useState } from 'react';
+import { useApp, go, toast, currentSlot } from '../store';
+import { updateSlot } from '../save';
+import type { Gimmick, Mon } from '../../game/types';
+import { storageOf } from '../../game/storage';
+import { koSpecies, species, moveTip, abilityTip, koAbility, koMove } from '../../game/dex';
+import { itemName } from '../../game/items';
+import { Sprite } from '../components/Sprite';
+import { TypeBadge, ItemIcon } from '../components/bits';
+import { BattleView, type Feed } from './BattleView';
+import { sfx } from '../audio';
+import { usePvp, createPvp, enterPvp, leavePvp, pvpSend, pvpSubscribe, pvpChoose, PICKS, TEAM_MAX, type PvpFormat, type PvpState } from '../multi/pvp';
+
+const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
+const FORMAT_KO: Record<PvpFormat, string> = { singles: '싱글배틀 (6마리 중 3마리)', doubles: '더블배틀 (6마리 중 4마리)' };
+
+export function PvpScreen() {
+  const account = useApp(s => s.account);
+  const code = usePvp(s => s.code);
+  const st = usePvp(s => s.state);
+  const members = usePvp(s => s.members);
+  const connected = usePvp(s => s.connected);
+  const [join, setJoin] = useState('');
+  const [format, setFormat] = useState<PvpFormat>('singles');
+  const [busy, setBusy] = useState(false);
+
+  const frame = (body: React.ReactNode) => (
+    <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
+      <div className="spread">
+        <h1>PvP 배틀</h1>
+        <div className="row">
+          {code && <span className="chip">방 코드 {code}</span>}
+          {code && !connected && <span className="chip" style={{ color: 'var(--bad)' }}>재접속 중...</span>}
+          <button className="btn" onClick={() => { if (code) leavePvp(); go('lobby'); }}>{code ? '나가기' : '돌아가기'}</button>
+        </div>
+      </div>
+      {body}
+    </div>
+  );
+
+  if (account?.offline) return frame(<div className="box"><p>PvP는 로그인해야 이용할 수 있어요.</p></div>);
+  const me = account!.username;
+  const name = currentSlot().character.name;
+
+  if (!code) {
+    return frame(
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
+        <div className="box col" style={{ gap: 10 }}>
+          <h2>방 만들기</h2>
+          <label className="field">규칙
+            <select id="pvp-format" value={format} onChange={e => setFormat(e.target.value as PvpFormat)}>
+              <option value="singles">{FORMAT_KO.singles}</option>
+              <option value="doubles">{FORMAT_KO.doubles}</option>
+            </select>
+          </label>
+          <button className="btn primary" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try { await createPvp(me, name, format); } catch { toast('방을 만들 수 없어요.'); } finally { setBusy(false); }
+          }}>방 만들기</button>
+          <p className="muted" style={{ fontSize: 12 }}>외부 박스의 포켓몬으로 싸워요. 모든 포켓몬은 레벨 50으로 맞춰지고 완전히 회복된 상태로 시작해요.</p>
+        </div>
+        <div className="box col" style={{ gap: 10 }}>
+          <h2>방 참가</h2>
+          <input id="pvp-code" type="text" maxLength={5} placeholder="방 코드 5자리" value={join} onChange={e => setJoin(e.target.value.toUpperCase())} style={{ letterSpacing: 4 }} />
+          <button className="btn primary" disabled={join.length !== 5} onClick={() => enterPvp(join, me, name)}>참가</button>
+        </div>
+      </div>,
+    );
+  }
+  if (!st) return frame(<div className="box"><p>방장의 정보를 기다리는 중...</p></div>);
+  const opp = st.players.find(p => p !== me);
+  const oppName = opp ? st.names[opp] ?? opp : null;
+  const isHost = st.players[0] === me;
+  const header = (
+    <div className="box spread">
+      <div className="row">
+        <b>{FORMAT_KO[st.format]}</b>
+        {Object.entries(st.gimmicks).filter(([, on]) => on).map(([g]) => <span key={g} className="chip">{GIMMICK_KO[g as Gimmick]}</span>)}
+      </div>
+      <div className="row" style={{ fontSize: 13 }}>
+        <span>{st.names[me] ?? me} <b className="num">{st.score[me] ?? 0}</b></span> : <span><b className="num">{opp ? st.score[opp] ?? 0 : 0}</b> {oppName ?? '상대를 기다리는 중'}</span>
+        {opp && !members.includes(opp) && <span className="chip" style={{ color: 'var(--bad)' }}>상대 연결 끊김</span>}
+      </div>
+    </div>
+  );
+
+  if (st.phase === 'team') return frame(<>{header}<TeamSelect st={st} me={me} isHost={isHost} /></>);
+  if (st.phase === 'preview') return frame(<>{header}<Preview st={st} me={me} /></>);
+  if (st.phase === 'battle') return <PvpBattle st={st} me={me} />;
+  // result
+  const won = st.winner === me;
+  return frame(
+    <>
+      {header}
+      <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 12 }}>
+        <h2>{st.winner == null ? '무승부' : won ? '승리!' : '패배...'}</h2>
+        <div className="row">
+          <button className="btn primary" onClick={() => pvpSend({ t: 'pvp-again', newTeam: false })}>같은 팀으로 다시</button>
+          <button className="btn" onClick={() => pvpSend({ t: 'pvp-again', newTeam: true })}>팀 바꾸기</button>
+        </div>
+        <span className="muted" style={{ fontSize: 12 }}>한 명이 누르면 둘 다 다음 단계로 넘어가요.</span>
+      </div>
+    </>,
+  );
+}
+
+function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: boolean }) {
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
+  const stored = slot ? storageOf(slot.meta).mons : [];
+  const [team, setTeam] = useState<string[]>([]);
+  const locked = !!st.teams[me];
+  const need = PICKS[st.format];
+  const toggle = (uid: string) => setTeam(t => (t.includes(uid) ? t.filter(x => x !== uid) : t.length < TEAM_MAX ? [...t, uid] : t));
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      {isHost && (
+        <div className="box col" style={{ gap: 8 }}>
+          <b>방 설정 (방장)</b>
+          <div className="row">
+            {(['singles', 'doubles'] as const).map(f => <button key={f} className={'btn small' + (st.format === f ? ' primary' : '')} onClick={() => pvpSend({ t: 'pvp-settings', format: f })}>{FORMAT_KO[f]}</button>)}
+          </div>
+          <div className="row">
+            {(Object.keys(GIMMICK_KO) as Gimmick[]).map(g => (
+              <label key={g} className="chip" style={{ cursor: 'pointer' }}>
+                <input id={`pvp-g-${g}`} type="checkbox" checked={st.gimmicks[g]} onChange={e => pvpSend({ t: 'pvp-settings', gimmicks: { ...st.gimmicks, [g]: e.target.checked } })} /> {GIMMICK_KO[g]}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="box col" style={{ gap: 8 }}>
+        <div className="spread">
+          <b>데려갈 포켓몬 ({team.length}/{TEAM_MAX})</b>
+          <span className="muted" style={{ fontSize: 12 }}>{need}마리 이상 고르면 좋아요. 순서는 상관없어요.</span>
+        </div>
+        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 등반이 끝날 때 포켓몬을 맡겨 주세요.</p>}
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+          {stored.map(m => (
+            <button key={m.uid} disabled={locked} className={'card' + (team.includes(m.uid) ? ' sel' : '')} aria-pressed={team.includes(m.uid)} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); toggle(m.uid); }}>
+              <Sprite species={m.species} size={56} shiny={m.shiny} />
+              <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
+              <span className="muted" style={{ fontSize: 10 }}>Lv.{m.level} → 50</span>
+              {m.item && <ItemIcon id={m.item} size={16} />}
+            </button>
+          ))}
+        </div>
+        {locked ? (
+          <div className="row"><span>팀 등록 완료! 상대를 기다리는 중...</span><button className="btn small dark" onClick={() => pvpSend({ t: 'pvp-unteam' })}>다시 고르기</button></div>
+        ) : (
+          <button className="btn primary" disabled={!team.length} onClick={() => pvpSend({ t: 'pvp-team', team: stored.filter(m => team.includes(m.uid)) })}>이 팀으로 등록</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Team preview: see both teams, pick who battles (first pick leads). */
+function Preview({ st, me }: { st: PvpState; me: string }) {
+  const mine = st.teams[me] ?? [];
+  const opp = st.players.find(p => p !== me)!;
+  const theirs = st.teams[opp] ?? [];
+  const need = Math.min(PICKS[st.format], mine.length);
+  const [pick, setPick] = useState<number[]>([]);
+  const locked = !!st.picks[me];
+  const toggle = (i: number) => setPick(p => (p.includes(i) ? p.filter(x => x !== i) : p.length < need ? [...p, i] : p));
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="box col" style={{ gap: 6 }}>
+        <b>상대 팀 ({st.names[opp] ?? opp})</b>
+        <div className="row">{theirs.map((m, i) => <div key={i} className="col" style={{ alignItems: 'center', gap: 0 }}><Sprite species={m.species} size={56} shiny={m.shiny} /><span style={{ fontSize: 11 }}>{koSpecies(m.species)}</span><div className="row" style={{ gap: 2 }}>{species(m.species).types.map(t => <TypeBadge key={t} type={t} />)}</div></div>)}</div>
+      </div>
+      <div className="box col" style={{ gap: 6 }}>
+        <div className="spread"><b>내보낼 포켓몬 ({pick.length}/{need})</b><span className="muted" style={{ fontSize: 12 }}>먼저 고른 포켓몬이 선두{st.format === 'doubles' ? ' (첫 두 마리)' : ''}로 나가요.</span></div>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {mine.map((m, i) => <PreviewCard key={m.uid} m={m} order={pick.indexOf(i)} disabled={locked} onClick={() => { sfx('select'); toggle(i); }} />)}
+        </div>
+        {locked ? <span>선택 완료! 상대를 기다리는 중...</span> : <button className="btn primary" disabled={pick.length !== need} onClick={() => pvpSend({ t: 'pvp-pick', pick })}>결정</button>}
+      </div>
+    </div>
+  );
+}
+
+function PreviewCard({ m, order, disabled, onClick }: { m: Mon; order: number; disabled: boolean; onClick: () => void }) {
+  return (
+    <button className={'card' + (order >= 0 ? ' sel' : '')} disabled={disabled} onClick={onClick} style={{ color: 'var(--ink)', gap: 2 }}>
+      <div className="spread"><b style={{ fontSize: 12 }}>{order >= 0 ? `${order + 1}번` : ''}</b><span className="num" style={{ fontSize: 11 }}>Lv.50</span></div>
+      <Sprite species={m.species} size={56} shiny={m.shiny} />
+      <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
+      <span className="muted tip-u" style={{ fontSize: 10 }} data-tip={abilityTip(m.ability)}>{koAbility(m.ability)}{m.item ? ` · ${itemName(m.item)}` : ''}</span>
+      <span className="muted" style={{ fontSize: 10 }}>{m.moves.map(x => <span key={x.id} className="tip-u" data-tip={moveTip(x.id)}>{koMove(x.id)} </span>)}</span>
+    </button>
+  );
+}
+
+function PvpBattle({ st, me }: { st: PvpState; me: string }) {
+  const side = st.players[0] === me ? 'p1' : 'p2';
+  const opp = st.players.find(p => p !== me)!;
+  const id = st.battleId!;
+  const feed = useMemo<Feed>(() => ({
+    side,
+    controls: () => true,
+    team: st.picks[me]!.map(i => st.teams[me]![i]),
+    foeTeam: st.picks[opp]!.map(i => st.teams[opp]![i]),
+    wild: false,
+    foeTrainer: { name: st.names[opp] ?? opp, title: '트레이너', sprite: 'red' },
+    biome: 'temple',
+    subscribe: cb => pvpSubscribe(id, cb),
+    choose: (slot, action) => pvpChoose(id, slot, action),
+  }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); if ((o.winner === side)) r.wins++; else r.losses++; }); }} />;
+}

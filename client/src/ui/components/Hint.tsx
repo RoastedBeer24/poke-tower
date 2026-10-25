@@ -36,10 +36,27 @@ export const HINTS: Record<string, { title: string; body: string[] }> = {
 };
 
 /** Shows the tip once for a new player. */
+const setTutorial = (on: boolean) => setState({ settings: { ...getState().settings, tutorial: on } });
+
 export function Hint({ id }: { id: keyof typeof HINTS }) {
-  const enabled = useApp(s => s.settings.tutorial !== false);
+  const choice = useApp(s => s.settings.tutorial);
   const [hidden, setHidden] = useState(() => seen().includes(id));
-  if (!enabled || hidden) return null;
+  // First time: ask once whether to show the tutorial at all.
+  if (choice === undefined) {
+    // Only the first screens of a run ask, so the question never shows twice at once.
+    if (id !== 'starter' && id !== 'map') return null;
+    return (
+      <div className="hint box" role="note">
+        <b>💡 튜토리얼</b>
+        <p>처음 해 보는 화면마다 짧은 설명을 띄워 드릴까요? 설정에서 언제든 다시 켜고 끌 수 있어요.</p>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn small dark" onClick={() => setTutorial(false)}>전부 건너뛰기</button>
+          <button className="btn small primary" onClick={() => setTutorial(true)}>설명 보기</button>
+        </div>
+      </div>
+    );
+  }
+  if (!choice || hidden) return null;
   const h = HINTS[id];
   const close = () => {
     markSeen(id);
@@ -50,7 +67,7 @@ export function Hint({ id }: { id: keyof typeof HINTS }) {
       <b>💡 {h.title}</b>
       {h.body.map((t, i) => <p key={i}>{t}</p>)}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn small dark" onClick={() => { setState({ settings: { ...getState().settings, tutorial: false } }); close(); }}>튜토리얼 건너뛰기</button>
+        <button className="btn small dark" onClick={() => { setTutorial(false); close(); }}>튜토리얼 전부 끄기</button>
         <button className="btn small primary" onClick={close}>알겠어요</button>
       </div>
     </div>

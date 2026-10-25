@@ -175,7 +175,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>
                 : owned ? <button className="btn small" style={{ width: 92 }} onClick={() => { updateSlot(s => setMove(find(s.meta), slot, id)); sfx('level'); }}>배우기</button>
-                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.bp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${koMove(id)}을(를) 배웠다!`)}>BP {price}</button>}
+                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.bp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${koMove(id)}을(를) 배웠다!`)}>{price ? `BP ${price}` : '무료'}</button>}
             </div>
           );
         })}
@@ -224,7 +224,7 @@ export function BpShop() {
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>
-          <b>외부 박스 확장 (+4칸)</b>
+          <b>외부 박스 확장 (+1칸)</b>
           <span className="muted" style={{ fontSize: 12 }}>지금 {st.capacity}칸 · 최대 {STORAGE_MAX}칸</span>
         </div>
         <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.bp < ePrice} onClick={() => act(m => expand(m), '외부 박스가 넓어졌다!')}>BP {ePrice}</button>

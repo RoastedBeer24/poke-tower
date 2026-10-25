@@ -9,15 +9,17 @@ const newMeta = () => ({ bp: 1000, itemBag: {} } as unknown as Meta);
 it('stores up to capacity, expands with BP, keeps items when released', () => {
   const meta = newMeta();
   const rng = new Rng(1);
-  const mons = Array.from({ length: 20 }, () => createMon('pikachu', { level: 30, rng }));
+  const mons = Array.from({ length: 6 }, () => createMon('pikachu', { level: 30, rng }));
   mons[0].hp = 0;
   expect(deposit(meta, mons)).toBe(STORAGE_BASE);
   expect(storageOf(meta).mons[0].hp).toBeGreaterThan(0);
   expect(deposit(meta, mons)).toBe(0);
   const p = expandPrice(storageOf(meta));
+  expect(p).toBe(50);
   expect(expand(meta)).toBe(true);
   expect(meta.bp).toBe(1000 - p);
-  expect(deposit(meta, mons.slice(16))).toBe(4);
+  expect(storageOf(meta).capacity).toBe(STORAGE_BASE + 1);
+  expect(deposit(meta, mons.slice(2))).toBe(1);
 
   const m = storageOf(meta).mons[0];
   expect(buyItem(meta, 'leftovers')).toBe(true);
@@ -35,11 +37,16 @@ it('buys a learnable move once, then swaps it for free', () => {
   const tm = learnableMoves(m).find(x => x.source === 'tm' && !knows(m, x.id))!;
   const bp = meta.bp;
   expect(buyMove(meta, m, tm.id, tm.source)).toBe(true);
-  expect(meta.bp).toBeLessThan(bp);
+  expect(meta.bp).toBe(bp - 20);
+  const lv = learnableMoves(m).find(x => x.source === 'level' && !knows(m, x.id));
+  if (lv) { expect(buyMove(meta, m, lv.id, 'level')).toBe(true); expect(meta.bp).toBe(bp - 20); }
+  expect(buyMove(meta, m, 'spore', 'egg')).toBe(false);
   setMove(m, 0, tm.id);
   expect(m.moves[0].id).toBe(tm.id);
   expect(buyMove(meta, m, tm.id, tm.source)).toBe(false);
   const other = abilityOptions(m).find(a => a.id !== m.ability)!;
+  const before = meta.bp;
   expect(changeAbility(meta, m, other.id)).toBe(true);
+  expect(before - meta.bp).toBe(other.hidden ? 100 : 50);
   expect(m.ability).toBe(other.id);
 });

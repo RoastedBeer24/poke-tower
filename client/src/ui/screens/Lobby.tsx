@@ -52,7 +52,9 @@ export function Lobby() {
         <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="알기술 해금" desc="BP로 알기술을 영구 해금한다." onClick={() => go('eggshop')} />
-        <LobbyCard title="외부 박스" desc={`${meta.storage?.mons.length ?? 0} / ${meta.storage?.capacity ?? 16}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
+        <LobbyCard title="외부 박스" desc={`${meta.storage?.mons.length ?? 0} / ${meta.storage?.capacity ?? 2}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
+        <LobbyCard title="PvP 배틀" desc={`외부 박스 포켓몬으로 싱글·더블 · ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`} onClick={() => go('pvp')} />
+        <LobbyCard title="테라 레이드" desc="몇 시간마다 바뀌는 강한 포켓몬에 도전하고 잡는다." onClick={() => go('raid')} />
         <LobbyCard title="BP 상점" desc={`BP ${meta.bp} · 도구 구매, 박스 확장`} onClick={() => go('bpshop')} />
         <LobbyCard title="등반 기록" desc={`${meta.history?.length ?? 0}회 기록 · 최고 스테이지 ${meta.bestStage}`} onClick={() => go('history')} />
         <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />

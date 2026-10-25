@@ -40,7 +40,7 @@ export function SettingsPanel() {
         <input id="set-anim" type="checkbox" checked={s.battleAnim} onChange={e => set({ battleAnim: e.target.checked })} /> 배틀 애니메이션 (끄면 기술·볼 연출 생략)
       </label>
       <label className="row" style={{ fontSize: 13 }}>
-        <input id="set-tut" type="checkbox" checked={s.tutorial !== false} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트
+        <input id="set-tut" type="checkbox" checked={s.tutorial === true} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트
         <button className="btn small" onClick={() => { resetHints(); set({ tutorial: true }); }}>처음부터 다시 보기</button>
       </label>
       <label className="row" style={{ fontSize: 13 }}>

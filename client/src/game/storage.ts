@@ -4,15 +4,18 @@ import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES } from './d
 import { healMon, maxPP } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
-export const STORAGE_BASE = 16;
-export const STORAGE_STEP = 4; // slots added per expansion
-export const STORAGE_MAX = 64;
+export const STORAGE_BASE = 2;
+export const STORAGE_STEP = 1; // slots added per expansion
+export const STORAGE_MAX = 30;
+export const EXPAND_BP = 50;
 
 export function storageOf(meta: Meta): Storage {
-  return (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
+  const st = (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
+  st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, st.mons.length));
+  return st;
 }
-/** BP for the next expansion: 50, 100, 150, ... */
-export const expandPrice = (st: Storage) => 50 * ((st.capacity - STORAGE_BASE) / STORAGE_STEP + 1);
+/** Every expansion costs the same. */
+export const expandPrice = (_st?: Storage) => EXPAND_BP;
 export function expand(meta: Meta): boolean {
   const st = storageOf(meta);
   const price = expandPrice(st);
@@ -56,17 +59,14 @@ export function learnableMoves(m: Mon): { id: string; source: MoveSource }[] {
     .filter(([id]) => Dex.moves.get(id).exists && !Dex.moves.get(id).isNonstandard && !Dex.moves.get(id).isZ && !Dex.moves.get(id).isMax)
     .map(([id, source]) => ({ id, source }));
 }
-/** BP to unlock a move for one Pokemon. Level-up moves are cheap, egg moves cost more. */
-export function moveBpPrice(id: string, source: MoveSource): number {
-  const mv = Dex.moves.get(id);
-  const power = mv.category === 'Status' ? 60 : Math.max(40, mv.basePower);
-  const base = Math.round(power / 10) * 2; // 8..30
-  return source === 'level' ? Math.max(5, Math.round(base / 2)) : source === 'egg' ? base + 15 : base;
+/** BP to unlock a move: level-up moves are free, TM moves 20, egg moves 40. */
+export function moveBpPrice(_id: string, source: MoveSource): number {
+  return source === 'level' ? 0 : source === 'tm' ? 20 : 40;
 }
 export const knows = (m: Mon, id: string) => (m.learned ?? []).includes(id) || m.moves.some(x => x.id === id);
 export function buyMove(meta: Meta, m: Mon, id: string, source: MoveSource): boolean {
   const price = moveBpPrice(id, source);
-  if (knows(m, id) || meta.bp < price) return false;
+  if (knows(m, id) || meta.bp < price || !learnableMoves(m).some(x => x.id === id)) return false;
   meta.bp -= price;
   m.learned = [...(m.learned ?? []), id];
   return true;
@@ -83,10 +83,9 @@ export function forgetMove(m: Mon, slot: number) {
 }
 
 // ---------------- items ----------------
+/** Held items cost 50 BP; gimmick items (Mega Stones, Z-Crystals) 100. */
 export function itemBpPrice(key: string): number {
-  if ((MEGA_STONES as string[]).includes(key) || (Z_CRYSTALS as string[]).includes(key)) return 60;
-  if (['choiceband', 'choicespecs', 'choicescarf', 'lifeorb', 'leftovers', 'assaultvest', 'focussash', 'weaknesspolicy', 'boosterenergy', 'heavydutyboots'].includes(key)) return 50;
-  return 25;
+  return (MEGA_STONES as string[]).includes(key) || (Z_CRYSTALS as string[]).includes(key) ? 100 : 50;
 }
 export const BP_ITEMS: string[] = [...HELD, ...MEGA_STONES, ...Z_CRYSTALS.filter(z => Dex.items.get(z).zMoveType)];
 export function buyItem(meta: Meta, key: string): boolean {
@@ -110,10 +109,10 @@ export function equip(meta: Meta, m: Mon, key: string | null) {
 }
 
 // ---------------- other changes ----------------
-export const NATURE_BP = 20;
-export const ABILITY_BP = 30;
-export const HIDDEN_ABILITY_BP = 60;
-export const TERA_BP = 20;
+export const NATURE_BP = 10;
+export const ABILITY_BP = 50;
+export const HIDDEN_ABILITY_BP = 100;
+export const TERA_BP = 30;
 export function changeNature(meta: Meta, m: Mon, nature: string) {
   if (meta.bp < NATURE_BP || !(NATURES as string[]).includes(nature) || m.nature === nature) return false;
   meta.bp -= NATURE_BP;

@@ -35,14 +35,14 @@ export interface AscensionDef {
   stageHeal: number; // fraction of HP restored between stages (1 = full)
   bossMaxEvs: boolean; // bosses start with a full 510 EV spread
   badLuck: number; // multiplier on the chance of good event outcomes
-  bossSkill: number; // boss AI skill (4 = switches and reads type matchups)
+  trainerSkill: number; // minimum AI skill for every trainer (4 = predicts switches, scouts with Protect)
   finalBoss: boolean; // an extra boss after the champion
 }
 
 const BASE: AscensionDef = {
   level: 0, desc: '기본 난이도', maxStarterCost: null, budget: 10, healAfterBattle: 0.1, eliteWeight: 10, trainerLevel: 0, gymLevel: 0,
   fewerCenters: false, shopMult: 1, eliteAlwaysHeld: false, topLevel: 0, rewardChoices: 3, gymExtraMon: 0, moneyMult: 1, npcLevel: 0,
-  npcExtraMon: 0, stageHeal: 1, bossMaxEvs: false, badLuck: 1, bossSkill: 0, finalBoss: false,
+  npcExtraMon: 0, stageHeal: 1, bossMaxEvs: false, badLuck: 1, trainerSkill: 0, finalBoss: false,
 };
 const STEPS: [string, Partial<AscensionDef>][] = [
   ['엘리트 칸이 늘어난다', { eliteWeight: 16 }],
@@ -63,7 +63,7 @@ const STEPS: [string, Partial<AscensionDef>][] = [
   ['스테이지를 넘어갈 때 HP 50%만 회복', { stageHeal: 0.5 }],
   ['관장·사천왕·챔피언의 노력치가 처음부터 510', { bossMaxEvs: true }],
   ['이벤트에서 나쁜 결과가 나올 확률 증가', { badLuck: 0.75 }],
-  ['보스 AI 최고 단계 (교체, 상성 읽기)', { bossSkill: 4 }],
+  ['모든 트레이너가 수를 읽는다 (교체 예측, 방어로 간보기, 마무리)', { trainerSkill: 4 }],
   ['챔피언 뒤에 전설의 포켓몬을 거느린 최종 보스', { finalBoss: true }],
 ];
 export const MAX_ASCENSION = STEPS.length;
