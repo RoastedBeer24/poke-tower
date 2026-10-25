@@ -15,7 +15,7 @@ it('human side always gets a request until the battle ends', () => {
     let req: SideRequest | null = null;
     let ended = false;
     const log: string[] = [];
-    ctl.on((side, evs: FeedEvent[]) => {
+    ctl.on((_side, evs: FeedEvent[]) => {
       for (const e of evs) {
         if (e.t === 'request') req = e.req;
         if (e.t === 'end') ended = true;
