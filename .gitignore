@@ -6,6 +6,10 @@ tools/.cache
 *.local
 aug-balance-*.json
 .claude/worktrees/
+<<<<<<< HEAD
 tools/town/preview/
 tools/town/cache
 tools/town/__pycache__/
+=======
+tools/town/cache/
+>>>>>>> worktree-agent-a4d4291560d792ca8

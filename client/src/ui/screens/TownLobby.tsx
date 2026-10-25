@@ -11,7 +11,7 @@ import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
 import { music } from '../audio';
-import { followerSprite } from '../follow';
+import { followerSprite, loadFollowers } from '../follow';
 
 // Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite.
 const ICON = (sp: string) => {
@@ -50,7 +50,8 @@ const TIPS = [
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
-  const lead = run?.party[0]?.species ?? meta.storage?.mons[0]?.species;
+  const leadMon = run?.party[0] ?? meta.storage?.mons[0];
+  const lead = leadMon?.species;
   const raid = regularRaid();
   const look = meta.townLook === 'may' ? 'may_normal' : 'brendan_normal';
   const invites = useApp(s => s.invites?.length ?? 0);
@@ -62,7 +63,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     let live = true;
     if (!lead) { setFollower(undefined); return; }
     setFollower({ icon: ICON(lead) });
-    followerSprite(lead).then(s => { if (live && s) setFollower({ sheet: s, icon: ICON(lead) }); }, () => undefined);
+    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny }); }, () => undefined);
     return () => { live = false; };
   }, [lead]);
 

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../audio';
 import { getState } from '../store';
 import { Dialogue, TownMenu, Controls, type Btn, type Talk, type MenuItem } from './TownUI';
+import type { FollowerSprite } from '../follow';
 
 export type { Talk, MenuItem } from './TownUI';
 export type Dir = 'down' | 'up' | 'left' | 'right';
@@ -23,7 +24,7 @@ export interface Spot {
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
-export interface Follower { icon?: string; sheet?: { url: string; w: number; h: number; frames: Record<Dir, number[]>; flipRight?: boolean } }
+export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite }
 
 interface MapData { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
@@ -444,12 +445,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (sh) {
         const im = img(sh.url);
         if (im.complete && im.naturalWidth) {
-          const seq = sh.frames[a.dir];
-          const anim = a.moving ? a.step : Math.floor(performance.now() / 260);
-          const f = seq[anim % seq.length];
+          // Standing still it keeps stepping in place, like followers in the games.
+          const anim = a.moving ? a.step : Math.floor(performance.now() / 300);
+          const { sx, sy, flip } = sh.frame(a.dir, anim, follower?.shiny);
           g.save();
-          if (a.dir === 'right' && sh.flipRight) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
-          g.drawImage(im, f * sh.w, 0, sh.w, sh.h, x + 8 - sh.w / 2, y + 16 - sh.h, sh.w, sh.h);
+          if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
+          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - sh.w / 2, y + 16 - sh.h + (sh.h > 32 ? 4 : 0), sh.w, sh.h);
           g.restore();
           return;
         }

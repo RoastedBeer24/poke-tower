@@ -33,8 +33,15 @@ export default defineConfig({
         workbox: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
+          // ~1250 follower sprites: fetched when needed, not installed up front.
+          globIgnores: ['**/town/follow/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/town\/follow\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'town-follow', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [0, 200] } },
+            },
             {
               // Pokemon / item sprites and cries
               urlPattern: /^https:\/\/raw\.githubusercontent\.com\/(PokeAPI\/sprites\/|pagefaultgames\/pokerogue-assets\/beta\/images\/)/,
