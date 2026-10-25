@@ -11,6 +11,8 @@ export type BEvent =
   | { t: 'forme'; side: string; slot: number; index: number; species: string; dynamax?: boolean; tera?: string }
   | { t: 'boost'; side: string; index: number; stat: string; amount: number; clear?: boolean }
   | { t: 'ability'; side: string; index: number; ability: string }
+  | { t: 'env'; weather?: string | null; field?: string; side?: string; on?: boolean }
+  | { t: 'vol'; side: string; index: number; name: string; on: boolean }
   | { t: 'turn'; n: number };
 
 interface Ident {
@@ -51,6 +53,19 @@ const FIELD_KO: Record<string, string> = {
 const SIDE_KO: Record<string, string> = {
   Reflect: '리플렉터', 'Light Screen': '빛의장막', 'Aurora Veil': '오로라베일', Tailwind: '순풍', 'Stealth Rock': '스텔스록',
   Spikes: '압정뿌리기', 'Toxic Spikes': '독압정', 'Sticky Web': '끈적끈적네트', Safeguard: '신비의부적', Mist: '흰안개',
+};
+
+/** Korean name for a weather / field / side condition / volatile key from the log. */
+export function envName(key: string): string {
+  if (WEATHER_KO[key]) return { SunnyDay: '쾌청', DesolateLand: '아주 강한 햇살', RainDance: '비', PrimordialSea: '강한 비', Sandstorm: '모래바람', Snowscape: '설경', Snow: '설경', Hail: '싸라기눈', DeltaStream: '난기류' }[key] ?? key;
+  return FIELD_KO[key] ?? SIDE_KO[key] ?? VOL_KO[key] ?? effectName(key);
+}
+const VOL_KO: Record<string, string> = {
+  confusion: '혼란', Substitute: '대타', 'Leech Seed': '씨뿌리기', Taunt: '도발', Encore: '앵콜', Yawn: '하품', 'Focus Energy': '기충전',
+  Torment: '트집', Disable: '사슬묶기', Attract: '헤롱헤롱', Curse: '저주', Nightmare: '악몽', Ingrain: '뿌리박기', 'Aqua Ring': '아쿠아링',
+  'Magnet Rise': '전자부유', Embargo: '금제', 'Heal Block': '회복봉인', Charge: '충전', Stockpile: '비축', typechange: '타입 변화',
+  perish3: '멸망 3', perish2: '멸망 2', perish1: '멸망 1', 'Salt Cure': '소금절이', 'Throat Chop': '지옥찌르기', flashfire: '타오르는불꽃',
+  slowstart: '슬로스타트', protosynthesis: '고대활성', quarkdrive: '쿼크차지',
 };
 
 function effectName(s: string | undefined): string {
@@ -230,15 +245,18 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       }
       case '-clearallboost':
+        out.push({ t: 'boost', side: '*', index: -1, stat: '', amount: 0, clear: true });
         msg('모든 능력 변화가 원래대로 돌아왔다!');
         break;
       case '-clearboost':
       case '-clearnegativeboost':
+        if (id) out.push({ t: 'boost', side: id.side, index: id.index, stat: cmd === '-clearnegativeboost' ? 'negative' : '', amount: 0, clear: true });
         if (id) msg(`${nm}의 능력 변화가 원래대로 돌아왔다!`);
         break;
       case '-weather': {
         const w = parts[1];
         if (parts.includes('[upkeep]')) break;
+        out.push({ t: 'env', weather: w === 'none' ? null : w });
         if (w === 'none') {
           msg('날씨가 원래대로 돌아왔다.');
           break;
@@ -248,18 +266,22 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       }
       case '-fieldstart':
+        out.push({ t: 'env', field: parts[1].replace('move: ', ''), on: true });
         msg(`${FIELD_KO[parts[1].replace('move: ', '')] ?? effectName(parts[1])}${'의 효과가 시작되었다!'}`);
         break;
       case '-fieldend':
+        out.push({ t: 'env', field: parts[1].replace('move: ', ''), on: false });
         msg(`${FIELD_KO[parts[1].replace('move: ', '')] ?? effectName(parts[1])}${'의 효과가 끝났다!'}`);
         break;
       case '-sidestart': {
         const e = parts[2].replace('move: ', '');
+        out.push({ t: 'env', side: parts[1].slice(0, 2), field: e, on: true });
         msg(`${parts[1].startsWith(perspective) ? '우리 편' : '상대 편'}에 ${SIDE_KO[e] ?? effectName(parts[2])}의 효과가 생겼다!`);
         break;
       }
       case '-sideend': {
         const e = parts[2].replace('move: ', '');
+        out.push({ t: 'env', side: parts[1].slice(0, 2), field: e, on: false });
         msg(`${parts[1].startsWith(perspective) ? '우리 편' : '상대 편'}의 ${SIDE_KO[e] ?? effectName(parts[2])} 효과가 사라졌다!`);
         break;
       }
@@ -279,6 +301,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-start': {
         if (!id) break;
         const e = parts[2].replace(/^(move|ability|item): /, '');
+        if (e !== 'Dynamax') out.push({ t: 'vol', side: id.side, index: id.index, name: e, on: true });
         if (e === 'Dynamax') {
           out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: true });
           msg(`${eun(nm)} 다이맥스했다!`);
@@ -295,6 +318,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-end': {
         if (!id) break;
         const e = parts[2].replace(/^(move|ability|item): /, '');
+        if (e !== 'Dynamax') out.push({ t: 'vol', side: id.side, index: id.index, name: e, on: false });
         if (e === 'Dynamax') {
           out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: false });
           msg(`${nm}의 다이맥스가 끝났다!`);

@@ -7,7 +7,8 @@ import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena, monAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
-import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar } from '../components/bits';
+import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
+import { MonStatus, emptyField, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
 import { playMoveAnim, playBallAnim, preloadMoveAnim } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
@@ -79,6 +80,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [fainted, setFainted] = useState<Set<number>>(new Set());
   // Foe abilities the player has seen (revealed in the log, or the species only has one).
   const [speedLabel, setSpeedLabel] = useState(battleSpeed());
+  const [field, setField] = useState<FieldState>(emptyField);
+  const [inspect, setInspect] = useState<{ side: string; index: number } | null>(null);
+  const [showLog, setShowLog] = useState(false);
+  const log = useRef<string[]>([]);
   const [known, setKnown] = useState<Record<number, string>>({});
   const queue = useRef<FeedEvent[]>([]);
   const running = useRef(false);
@@ -140,6 +145,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           if (ev.text === '효과가 굉장했다!') sfx('super');
           else if (ev.text === '효과가 별로인 듯하다...') sfx('weak');
           else if (ev.text === '무사히 도망쳤다!') sfx('flee');
+          log.current.push(ev.text);
           setMessage(ev.text);
           await wait(d);
           break;
@@ -148,6 +154,16 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           break;
         case 'switch': {
           const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
+          // Stat stages and volatile effects leave with the Pokemon that switched out.
+          setView(v => {
+            const old = v[who(ev.side)][ev.slot]?.index;
+            setField(f => {
+              const b = { ...f.boosts }, vo = { ...f.vols };
+              for (const i of [old, ev.index]) if (i !== undefined) { delete b[`${ev.side}:${i}`]; delete vo[`${ev.side}:${i}`]; }
+              return { ...f, boosts: b, vols: vo };
+            });
+            return v;
+          });
           patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null });
           await wait(60);
           patch(ev.side, ev.slot, { fx: '' });
@@ -236,8 +252,48 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           running.current = false;
           finish(ev.outcome);
           return;
-        case 'boost':
+        case 'boost': {
+          setField(f => {
+            const b = { ...f.boosts };
+            if (ev.clear) {
+              for (const k of Object.keys(b)) {
+                if (ev.side !== '*' && k !== `${ev.side}:${ev.index}`) continue;
+                b[k] = ev.stat === 'negative' ? Object.fromEntries(Object.entries(b[k]).filter(([, x]) => x > 0)) : {};
+              }
+            } else {
+              const k = `${ev.side}:${ev.index}`;
+              const cur = { ...(b[k] ?? {}) };
+              cur[ev.stat] = Math.max(-6, Math.min(6, (cur[ev.stat] ?? 0) + ev.amount));
+              b[k] = cur;
+            }
+            return { ...f, boosts: b };
+          });
+          if (ev.clear || !ev.amount) break;
           sfx(ev.amount > 0 ? 'statup' : 'statdown');
+          const bslot = slotOfIndex(ev.side, ev.index);
+          if (bslot >= 0 && settings.battleAnim) {
+            patch(ev.side, bslot, { fx: ev.amount > 0 ? 'up' : 'down' });
+            await wait(450 * anim);
+            patch(ev.side, bslot, { fx: '' });
+          }
+          break;
+        }
+        case 'env':
+          setField(f => {
+            if (ev.weather !== undefined) return { ...f, weather: ev.weather };
+            if (ev.side) {
+              const cur = f.sides[ev.side] ?? [];
+              return { ...f, sides: { ...f.sides, [ev.side]: ev.on ? [...new Set([...cur, ev.field!])] : cur.filter(x => x !== ev.field) } };
+            }
+            return { ...f, fields: ev.on ? [...new Set([...f.fields, ev.field!])] : f.fields.filter(x => x !== ev.field) };
+          });
+          break;
+        case 'vol':
+          setField(f => {
+            const k = `${ev.side}:${ev.index}`;
+            const cur = f.vols[k] ?? [];
+            return { ...f, vols: { ...f.vols, [k]: ev.on ? [...new Set([...cur, ev.name])] : cur.filter(x => x !== ev.name) } };
+          });
           break;
         case 'ability':
           if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
@@ -313,7 +369,36 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     send({ kind: 'move', slot: i, gimmick, target: foesAlive[0] ? foesAlive[0][1] + 1 : 1 });
   }
 
+  // Keyboard: 1-4 pick commands / moves, Space or Enter advances text, Esc goes back.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'SELECT' || t?.tagName === 'TEXTAREA' || e.repeat) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (skipRef.current) { e.preventDefault(); skipRef.current(); }
+        return;
+      }
+      if (e.key === 'Escape') { if (phase !== 'command' && phase !== 'idle' && phase !== 'end') setPhase('command'); return; }
+      const n = Number(e.key);
+      if (!(n >= 1 && n <= 4)) return;
+      if (phase === 'command') {
+        const order = ['fight', 'bag', 'party'] as const;
+        if (n <= 3) { sfx('select'); setPhase(order[n - 1]); }
+        else if (feed.wild) send({ kind: 'flee' });
+      } else if (phase === 'fight' && act) {
+        const m = act.moves[n - 1];
+        if (m && !m.disabled && m.pp > 0) pickMove(n - 1);
+      } else if (phase === 'target') {
+        const f = foesAlive[n - 1];
+        if (f) send({ kind: 'move', slot: pendingMove!, gimmick, target: f[1] + 1 });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const ar = arena(feed.biome);
+  const envClass = [field.weather ? `w-${field.weather}` : '', ...field.fields.map(f => `f-${f.replace(/\s+/g, '')}`)].join(' ');
   const doublesView = view.foe.length > 1 || view.me.length > 1;
   const bagItems = Object.entries(feed.bag ?? {}).filter(([k, n]) => n > 0 && itemDef(k).battle && (feed.wild || itemDef(k).kind !== 'ball'));
   const team = req?.team ?? feed.team.map((m, i) => ({ index: i, hp: m.hp, maxhp: m.hp, fainted: m.hp <= 0, active: false, status: m.status ?? '' }));
@@ -321,9 +406,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
-      <div ref={arenaRef} className={'arena' + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
+      <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
+        {field.weather && <div className="weather-layer" aria-hidden="true" />}
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
@@ -343,17 +429,32 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         ))}
         {throwing && <div className="pokeball-throw" />}
         {flash && <div className={`flash on t-${flash}`} />}
+        <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}>로그</button>
         <button className="speed-btn" aria-label="전투 배속" onClick={() => { const n = ({ 1: 2, 2: 4, 4: 1 } as const)[battleSpeed()]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}>▶×{speedLabel}</button>
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} />)}
-        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
       <div className="info-strip me">
-        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
+        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
 
+      {showLog && (
+        <Modal title="배틀 로그" onClose={() => setShowLog(false)}>
+          <div className="col battle-log" style={{ gap: 2, maxHeight: '60vh', overflowY: 'auto', fontSize: 13 }}>
+            {log.current.length ? log.current.map((t, i) => <span key={i}>{t}</span>) : <span className="muted">아직 기록이 없어요.</span>}
+          </div>
+        </Modal>
+      )}
+      {inspect && (() => {
+        const mine = inspect.side === me;
+        const mon = (mine ? feed.team : feed.foeTeam)[inspect.index];
+        const v = view[mine ? 'me' : 'foe'].find(x => x?.index === inspect.index);
+        if (!mon || !v) return null;
+        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} ability={mine ? mon.ability : knownAbility(v, known)} onClose={() => setInspect(null)} />;
+      })()}
       <div className="dock">
         <div className="box msg" onClick={() => skipRef.current?.()} role="status" aria-live="polite">
           {message}
@@ -504,11 +605,11 @@ function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known
   return { label, cls };
 }
 
-function InfoBox({ side, slot, v, mon, showNumbers, ability }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string }) {
+function InfoBox({ side, slot, v, mon, showNumbers, ability, onInspect }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string; onInspect?: (index: number) => void }) {
   if (!mon) return null;
   const ab = side === 'me' ? mon.ability : ability;
   return (
-    <div className={`infobox ${side} s${slot}`} data-tip={ab ? `특성 ${abilityTip(ab)}` : undefined}>
+    <div className={`infobox ${side} s${slot}`} data-tip={ab ? `특성 ${abilityTip(ab)}` : undefined} role="button" tabIndex={0} onClick={() => onInspect?.(v.index)}>
       <div className="spread" style={{ flexWrap: 'nowrap' }}>
         <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}</span>
         <span className="lv">Lv.{mon.level}</span>
