@@ -70,7 +70,7 @@ export const EVENTS: EventDef[] = [
           const lvl = Math.max(5, wildLevel(r.stage, floorOf(r), 0) - 5);
           const s = evolveForLevel(sp, 1, a => a[0]);
           const egg = eggMoves(s);
-          const mon = createMon(s, { level: lvl, rng, shinyChance: 1 / 128 });
+          const mon = createMon(s, { level: lvl, rng });
           if (egg.length) mon.moves[mon.moves.length < 4 ? mon.moves.length : 3] = { id: rng.pick(egg), pp: 15 };
           return { text: `알에서 ${iga(koSpecies(s))} 태어났다!`, gotMon: mon };
         },
@@ -278,7 +278,7 @@ export const EVENTS: EventDef[] = [
 
 // ---------------- regional events ----------------
 /** A strong wild Pokemon from the current biome (raids, totems, safari). */
-function bigWild(r: Run, rng: Rng, plus: number, shiny = 1 / 512): Mon {
+function bigWild(r: Run, rng: Rng, plus: number, shiny = 0): Mon {
   const m = makeWild(rng, biomeOf(r), r.stage, floorOf(r), r.options, r.region);
   setLevel(m, Math.min(100, m.level + plus));
   m.hp = maxHp(m);
@@ -306,7 +306,7 @@ const REGIONAL: EventDef[] = [
         run: (r, rng) => {
           r.money -= 1000;
           if (rng.chance(0.25)) return { text: '사파리볼을 다 던졌지만 포켓몬은 도망쳐 버렸다...' };
-          const m = bigWild(r, rng, 3, 1 / 128);
+          const m = bigWild(r, rng, 3, 0.01);
           m.hp = maxHp(m);
           return { text: `사파리볼이 흔들리다 멈췄다! ${eul(koSpecies(m.species))} 잡았다!`, gotMon: m };
         },
@@ -342,7 +342,7 @@ const REGIONAL: EventDef[] = [
         label: '참가한다',
         run: (r, rng) => {
           const lvl = wildLevel(r.stage, floorOf(r), r.options.ascension) + 2;
-          const m = createMon(speciesOfType(rng, 'Bug', lvl), { level: lvl, rng, shinyChance: 1 / 256 });
+          const m = createMon(speciesOfType(rng, 'Bug', lvl), { level: lvl, rng });
           const win = rng.chance(0.35);
           const it = win ? give(r, [rng.pick(['sunstone', 'shedshell', 'silverpowder']), 'rarecandy']) : [];
           return { text: `${eul(koSpecies(m.species))} 잡았다!${win ? ` 1등이다! ${itemName(it[0])}와(과) 이상한사탕을 받았다!` : ' 아쉽게 입상은 못 했다.'}`, gotMon: m, items: it };
@@ -536,7 +536,7 @@ const REGIONAL: EventDef[] = [
       {
         label: '레이드에 도전한다 (이기면 잡을 기회)',
         run: (r, rng) => {
-          const boss = bigWild(r, rng, 7, 1 / 128);
+          const boss = bigWild(r, rng, 7, 0.01);
           const it = give(r, [rng.pick(['rarecandy', 'maxrevive'])]);
           return { text: `다이맥스한 ${iga(koSpecies(boss.species))} 나타났다! (참가 보상: ${itemName(it[0])})`, battle: { kind: 'wild', wild: boss }, items: it };
         },
@@ -567,7 +567,7 @@ const REGIONAL: EventDef[] = [
       {
         label: '결정에 손을 댄다',
         run: (r, rng) => {
-          const boss = bigWild(r, rng, 6, 1 / 128);
+          const boss = bigWild(r, rng, 6, 0.01);
           boss.teraType = rng.pick(['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy']);
           const it = gimmickOn(r, 'tera') ? give(r, ['terashard']) : [];
           return { text: `테라스탈 타입이 ${koType(boss.teraType)}인 ${iga(koSpecies(boss.species))} 나타났다!${it.length ? ' (테라피스를 받았다)' : ''}`, battle: { kind: 'wild', wild: boss }, items: it };

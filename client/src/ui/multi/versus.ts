@@ -39,6 +39,8 @@ export interface VersusState {
 export const FINAL = 11;
 
 /** Runs on the room host only. */
+export const PVP_LEVEL = 50;
+
 export class VersusHost {
   state: VersusState;
   room: RoomClient;
@@ -133,7 +135,8 @@ export class VersusHost {
     const id = Math.random().toString(36).slice(2, 10);
     const match: VsMatch = { id, stage, a, b };
     this.state.matches.push(match);
-    const heal = (t: Mon[]) => t.map(m => { const c = structuredClone(m); healMon(c); return c; });
+    // PvP battles are fought at a flat level 50 with everyone fully healed (the real team is untouched).
+    const heal = (t: Mon[]) => t.map(m => { const c = structuredClone(m); c.level = PVP_LEVEL; healMon(c); return c; });
     const ta = heal(this.state.players[a].team ?? []);
     const tb = heal(this.state.players[b].team ?? []);
     this.state.players[a].status = 'battling';
