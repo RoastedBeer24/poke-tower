@@ -14,6 +14,7 @@ import { playMoveAnim, playBallAnim, preloadMoveAnim } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
+import { AugBar } from '../components/Augments';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
 export interface Feed {
@@ -412,6 +413,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
+        {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
         {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
           <div key={'f' + i} className={`mon foe s${i}`}>

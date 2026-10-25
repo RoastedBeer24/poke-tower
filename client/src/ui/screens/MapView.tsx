@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Run, NodeType, MapStroke } from '../../game/types';
 import { reachable, COLS, FLOORS, NODE_LABEL } from '../../game/map';
+import { shortcutTargets } from '../../game/augments/run';
 import { BIOMES } from '../../game/biomes';
 import { PR } from '../assets';
 import { TrainerSprite, Sprite } from '../components/Sprite';
@@ -34,7 +35,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   run: Run; onPick: (id: string) => void; disabled?: boolean; bossSprite?: string;
   boss?: BossPreview; strokes?: MapStroke[]; onStrokes?: (s: MapStroke[]) => void;
 }) {
-  const next = new Set(reachable(run.map, run.pos));
+  const next = new Set([...reachable(run.map, run.pos), ...shortcutTargets(run)]);
   // Path preview: every route from where you stand to the node under the pointer.
   const [hover, setHover] = useState<string | null>(null);
   const ahead = useMemo(() => {

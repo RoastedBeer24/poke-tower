@@ -139,6 +139,7 @@ export function Multi() {
               <label key={g} className="chip"><input id={`mp-g-${g}`} type="checkbox" disabled={!isHost} checked={o.gimmicks[g]} onChange={e => set({ gimmicks: { ...o.gimmicks, [g]: e.target.checked } })} />{GIMMICK_KO[g]}</label>
             ))}
           </div>
+          {room.mode === 'coop' && <label className="chip" style={{ alignSelf: 'flex-start' }}><input id="mp-aug" type="checkbox" disabled={!isHost} checked={!!o.augments} onChange={e => set({ augments: e.target.checked || undefined })} />증강 등반 (각자 개인 증강을 고른다)</label>}
           <label className="field">기절 규칙
             <select id="mp-faint" disabled={!isHost} value={o.faint} onChange={e => set({ faint: e.target.value as RunOptions['faint'] })}>
               <option value="revive">회복 가능</option>

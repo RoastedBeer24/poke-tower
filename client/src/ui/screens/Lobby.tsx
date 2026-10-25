@@ -3,6 +3,9 @@ import { TrainerSprite, Sprite } from '../components/Sprite';
 import { TITLES } from '../../game/meta';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
+import { setSetupAug } from './Setup';
+import { AugBar } from '../components/Augments';
+import { SOLO } from '../../game/augments/run';
 
 export function Lobby() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
@@ -29,8 +32,9 @@ export function Lobby() {
       <div className="box col" style={{ gap: 12 }}>
         <div className="spread">
           <div className="col" style={{ gap: 2 }}>
-            <h2>기본 등반</h2>
+            <h2>{run?.options.augments ? '증강 등반 (진행 중)' : '기본 등반'}</h2>
             <p className="muted">10스테이지, 200층의 탑을 혼자 오른다.</p>
+            {run?.aug && <AugBar keys={run.aug.owned[SOLO] ?? []} />}
           </div>
           {run && (
             <div className="row">
@@ -45,8 +49,20 @@ export function Lobby() {
               <button className="btn small dark" onClick={() => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); }}>이번 등반 포기</button>
             </>
           ) : (
-            <button className="btn primary" onClick={() => { sfx('confirm'); go('setup'); }}>등반 시작</button>
+            <button className="btn primary" onClick={() => { sfx('confirm'); setSetupAug(false); go('setup'); }}>등반 시작</button>
           )}
+        </div>
+      </div>
+
+      <div className="box col" style={{ gap: 8 }}>
+        <div className="col" style={{ gap: 2 }}>
+          <h2>증강 등반</h2>
+          <p className="muted">시작할 때와 스테이지를 오를 때마다 실버·골드·프리즘 증강을 하나씩 고른다. 적 트레이너도 증강을 가지고 나온다. 끝나면 포켓몬은 외부 박스에 맡길 수 있지만 증강은 사라진다.</p>
+        </div>
+        <div className="row">
+          <button className="btn primary" disabled={!!run} onClick={() => { sfx('confirm'); setSetupAug(true); go('setup'); }}>증강 등반 시작</button>
+          <button className="btn" onClick={() => go('augdex')}>증강 도감 ({(meta.augments?.length ?? 0)}개 해금)</button>
+          {run && <span className="muted" style={{ fontSize: 12 }}>진행 중인 등반을 끝내야 시작할 수 있어요.</span>}
         </div>
       </div>
 

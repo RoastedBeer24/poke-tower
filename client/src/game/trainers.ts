@@ -43,21 +43,21 @@ function regionWeighted(rng: Rng, list: string[], region: RegionId): string {
   return rng.weighted(list.map(id => [id, dex.has(species(id).num) ? 2.5 : 1] as [string, number]));
 }
 
-export function rollWildSpecies(rng: Rng, biome: string, stage: number, region: RegionId): string {
+export function rollWildSpecies(rng: Rng, biome: string, stage: number, region: RegionId, rareMult = 1): string {
   const pools = BIOME_POOLS[biome] ?? BIOME_POOLS.plains;
   for (let i = 0; i < 6; i++) {
-    const tier = rng.weighted(TIER_WEIGHTS(stage));
+    const tier = rng.weighted(TIER_WEIGHTS(stage).map(([t, w]): [string, number] => [t, t === 'COMMON' || t === 'UNCOMMON' ? w : w * rareMult]));
     const list = (pools[tier] ?? []).filter(id => species(id).exists && !species(id).isNonstandard);
     if (list.length) return regionWeighted(rng, list, region);
   }
   return rng.pick(ALL_SPECIES);
 }
 
-export function makeWild(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId): Mon {
+export function makeWild(rng: Rng, biome: string, stage: number, floor: number, opts: RunOptions, region: RegionId, rareMult = 1): Mon {
   const lvl = Math.max(2, wildLevel(stage, floor, opts.ascension) + rng.int(-2, 1));
   // No legendaries from the habitat tables; instead a sub-legendary shows up 1% of the time, anywhere.
-  let base = rollWildSpecies(rng, biome, stage, region);
-  for (let i = 0; i < 8 && rare(base); i++) base = rollWildSpecies(rng, biome, stage, region);
+  let base = rollWildSpecies(rng, biome, stage, region, rareMult);
+  for (let i = 0; i < 8 && rare(base); i++) base = rollWildSpecies(rng, biome, stage, region, rareMult);
   if (rng.chance(SUB_LEGEND_CHANCE)) base = regionWeighted(rng, SUB_LEGENDS, region);
   const sp = isLegendary(base) ? base : evolveForLevel(base, lvl, a => rng.pick(a));
   const mon = createMon(sp, { level: lvl, rng, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } });
@@ -116,6 +116,7 @@ export interface TrainerData {
   skill: number; // AI skill 1-3
   style?: AiStyle; // personality
   trait?: EliteTrait; // elite theme
+  augments?: string[]; // Augment Climb: this trainer's augments
 }
 
 function trainerMon(rng: Rng, sp: string, level: number, _opts: RunOptions, heldChance: number, evTotal = 510): Mon {

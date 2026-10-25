@@ -3,6 +3,7 @@ import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { Gimmick, Mon } from '../types';
 import { maxHp } from '../mon';
 import { specMeta, Dex, toID } from '../dex';
+import { installAugments, type AugmentSides } from '../augments/battle';
 
 // Allow dynamax outside gen 8 when the battle enables it.
 type GimmickSet = Record<Gimmick, boolean>;
@@ -25,6 +26,8 @@ export interface BattleConfig {
   kind: 'wild' | 'trainer' | 'pvp';
   /** PokeRogue-style passive abilities by team index, active alongside the normal ability. */
   passives?: { p1?: (string | undefined)[]; p2?: (string | undefined)[] };
+  /** Augment Climb: augment sets by side and team index. */
+  augments?: AugmentSides;
 }
 
 export interface MoveChoice {
@@ -81,6 +84,7 @@ export class BattleSession {
         if (id && toID(id) !== toID(p.ability) && !p.volatiles['ability:' + id]) p.addVolatile(('ability:' + id) as never);
       });
     }
+    if (cfg.augments) installAugments(this.battle, cfg.augments, p => this.monIndex(p));
     battle.start = start;
     start.call(this.battle);
     // Custom game formats open with team preview; keep our own order (alive members first).

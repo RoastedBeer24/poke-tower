@@ -175,3 +175,15 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .raid-timer { position: relative; height: 16px; border-radius: 8px; background: #23304a; overflow: hidden; }
 .raid-timer i { position: absolute; inset: 0 auto 0 0; transition: width .25s linear; }
 .raid-timer span { position: relative; display: block; text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 0 #000; }
+/* Augments */
+.aug-ico { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 5px; transform: rotate(45deg); font-size: 11px; font-weight: bold; color: #1a1a1a; flex: none; border: 1px solid rgba(0,0,0,.4); }
+.aug-ico > span { transform: rotate(-45deg); }
+.aug-t1 { background: linear-gradient(135deg, #f4f6f8, #9aa3ad); }
+.aug-t2 { background: linear-gradient(135deg, #ffe58a, #c8901c); }
+.aug-t3 { background: linear-gradient(135deg, #ff9ad5, #9ad7ff 50%, #b8ff9a); }
+.aug-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.aug-card { border-width: 2px; background: #1b2236 !important; color: #f2f4f8; }
+.aug-c1 { border-color: #9aa3ad; }
+.aug-c2 { border-color: #c8901c; }
+.aug-c3 { border-color: #d07ad0; }
+.foe-augs { position: absolute; top: 4px; left: 4px; z-index: 5; display: flex; gap: 6px; padding: 4px 6px; background: rgba(10,14,26,.7); border-radius: 6px; }

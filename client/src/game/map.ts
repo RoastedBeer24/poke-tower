@@ -18,9 +18,9 @@ const WEIGHTS: [NodeType, number][] = [
 ];
 
 /** Slay-the-Spire style map: several paths climbing a 7-wide grid, merging at the boss. */
-export function generateMap(rng: Rng, stage: number, ascension = 0): StageMap {
+export function generateMap(rng: Rng, stage: number, ascension = 0, mult?: Partial<Record<NodeType, number>>): StageMap {
   const asc = ascensionDef(ascension);
-  const weights = WEIGHTS.map(([t, w]): [NodeType, number] => [t, t === 'elite' ? asc.eliteWeight : t === 'center' && asc.fewerCenters ? w / 2 : w]);
+  const weights = WEIGHTS.map(([t, w]): [NodeType, number] => [t, (t === 'elite' ? asc.eliteWeight : t === 'center' && asc.fewerCenters ? w / 2 : w) * (mult?.[t] ?? 1)]);
   const grid: (MapNode | undefined)[][] = Array.from({ length: FLOORS }, () => Array(COLS).fill(undefined));
   const edges = new Set<string>();
   const node = (row: number, col: number) => {

@@ -27,6 +27,10 @@ import { SettingsPanel } from './Settings';
 import { updateSlot } from '../save';
 import { go, toast } from '../store';
 import { sfx, music, battleTrack, biomeTrack, jingle } from '../audio';
+import * as A from '../../game/augments/run';
+import { unlockedAugments } from '../../game/augments/defs';
+import { AugBar, AugPick } from '../components/Augments';
+import { currentSlot } from '../store';
 
 let hostRef: CoopHost | null = null;
 export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
@@ -81,6 +85,13 @@ export function CoopScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);
 
+  // Augment Climb: tell the host which augments this player has unlocked.
+  const needUnlocks = !!st?.run.aug && !st.augUnlocks?.[me];
+  useEffect(() => {
+    if (!needUnlocks || hostRef || !room) return;
+    room.send({ t: 'coop-intent', intent: { k: 'aug-unlocks', keys: [...unlockedAugments(currentSlot()?.meta)] } });
+  }, [needUnlocks, room, me]);
+
   const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage })
     : st.view.k === 'node' && (st.view.content.type === 'center' || st.view.content.type === 'shop') ? 'town'
     : biomeTrack(st.run.pos ? st.run.map.nodes[st.run.pos].biome : 'plains');
@@ -117,6 +128,10 @@ export function CoopScreen() {
         else send({ k: 'set-own', party: mons.filter(m => m.owner === me), box: ownBox(run, me) });
       }} />
     );
+  } else if (v.k === 'map' && A.augMode(run) && A.pendingPick(run, me)) {
+    body = <AugPick offers={A.pendingPick(run, me)!} rerolls={run.aug!.rerolls[me] ?? 0} onPick={k => send({ k: 'aug-pick', key: k })} onReroll={() => send({ k: 'aug-reroll' })} onSkip={() => send({ k: 'aug-pick', key: null })} />;
+  } else if (v.k === 'map' && A.augMode(run) && st.players.some(p => A.pendingPick(run, p))) {
+    body = <div className="box"><p>{partner}님이 증강을 고르는 중이에요...</p></div>;
   } else if (v.k === 'map') {
     const myVote = st.votes[me];
     body = (
@@ -186,7 +201,7 @@ export function CoopScreen() {
         <div className="box col" style={{ gap: 10 }}>
           <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>공동 자금 {won(run.money)}</span></div>
           {c.stock.map(k => {
-            const price = shopPrice(k, run.options.ascension);
+            const price = Math.round(shopPrice(k, run.options.ascension) * A.shopMult(run));
             return (
               <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
                 <ItemIcon id={k} />
@@ -244,6 +259,7 @@ export function CoopScreen() {
           {connected && partner && !members.includes(partner) && <span className="chip" style={{ color: 'var(--bad)' }}>{partner} 연결 끊김, 돌아오기를 기다리는 중</span>}
         </div>
         {st.players.map(p => <PartyStrip key={p} mons={ownParty(run, p)} label={p} />)}
+        {run.aug && st.players.map(p => <AugBar key={'a' + p} keys={run.aug!.owned[p] ?? []} label={`${p} 증강`} />)}
         <div className="actions">
           <button className="btn small" disabled={v.k === 'battle'} onClick={openParty}>내 포켓몬</button>
           <button className="btn small" disabled={v.k === 'battle'} onClick={() => { openParty(); setModal('bag'); }}>가방</button>

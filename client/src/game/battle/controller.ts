@@ -1,4 +1,5 @@
 import { BattleSession, type SlotChoice, type SideId } from './engine';
+import type { AugmentSides } from '../augments/battle';
 import { chooseAI, type AiStyle } from './ai';
 import { parseLog, type BEvent } from './text';
 import type { Mon, Gimmick } from '../types';
@@ -37,6 +38,7 @@ export interface TrainerInfo {
   name: string;
   title: string;
   sprite: string;
+  augments?: string[]; // Augment Climb: shown as icons in battle
 }
 
 export interface ControllerConfig {
@@ -50,6 +52,8 @@ export interface ControllerConfig {
   aiStyle?: { p1?: AiStyle; p2?: AiStyle };
   trainers?: { p1?: TrainerInfo; p2?: TrainerInfo }; // shown as the opponent of the other side
   seed?: number;
+  augments?: AugmentSides;
+  catchMult?: number; // p04: ball bonus multiplier
 }
 
 export interface ControllerOutcome {
@@ -90,6 +94,7 @@ export class BattleController {
       seed: this.rng.int(1, 2 ** 30),
       kind: cfg.kind,
       doubles: cfg.doubles,
+      augments: cfg.augments,
     });
   }
 
@@ -294,7 +299,7 @@ export class BattleController {
     const tgt = actives.find(p => this.s.monIndex(p) === target) ?? actives[0];
     if (!tgt) return { caught: false, events: [] };
     const idx = this.s.monIndex(tgt);
-    const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball!);
+    const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball! * (this.cfg.catchMult ?? 1));
     const ok = this.rng.next() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(this.rng.next() * 3 * Math.min(1, chance * 3)));
     const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok, key, slot: Math.max(0, this.s.side(foe).active.indexOf(tgt)) }];

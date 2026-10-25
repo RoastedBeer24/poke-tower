@@ -131,7 +131,7 @@ export function addRibbon(m: Mon, r: string) {
   if (!(m.ribbons ?? []).includes(r)) m.ribbons = [...(m.ribbons ?? []), r];
 }
 
-export function gainExp(m: Mon, amount: number): GrowthEvent[] {
+export function gainExp(m: Mon, amount: number, evoBonus = 0): GrowthEvent[] {
   const events: GrowthEvent[] = [];
   if (m.level >= 100 || m.hp <= 0) return events;
   m.exp += amount;
@@ -147,7 +147,7 @@ export function gainExp(m: Mon, amount: number): GrowthEvent[] {
   if (events.length) m.friendship = Math.min(255, (m.friendship ?? 70) + 2 * events.filter(e => e.kind === 'level').length);
   if (events.length && !m.noEvolve) {
     // Friendship evolutions need a close bond (160+), like the games.
-    const evos = levelEvos(m.species, m.level).filter(to => !friendshipEvo(m.species, to) || (m.friendship ?? 70) >= FRIEND_EVOLVE);
+    const evos = levelEvos(m.species, m.level + evoBonus).filter(to => !friendshipEvo(m.species, to) || (m.friendship ?? 70) >= FRIEND_EVOLVE);
     if (evos.length) events.push({ kind: 'evolve', mon: m.uid, options: evos });
   }
   return events;

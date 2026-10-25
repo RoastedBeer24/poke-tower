@@ -9,12 +9,15 @@ import { specMeta, baseForm, ALL_SPECIES, koSpecies } from './dex';
 import { createMon, setShinyBase, addRibbon } from './mon';
 import { pickEvent } from './events';
 import { ascensionDef, ascensionBp, MAX_ASCENSION } from './meta';
+import * as A from './augments/run';
+import { applyTeamAugments } from './augments/team';
 
 export const PARTY_MAX = 6;
 export const BOX_MAX = 1;
+export const boxMax = (run: Run) => BOX_MAX + A.boxBonus(run);
 
 export function withRng<T>(run: Run, fn: (rng: Rng) => T): T {
-  setShinyBase(run.options.shinyRate ?? 0.01);
+  setShinyBase((run.options.shinyRate ?? 0.01) * A.shinyMult(run));
   const rng = new Rng(run.rng);
   const out = fn(rng);
   run.rng = rng.state;
@@ -79,6 +82,7 @@ export const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 :
 export function enterNode(run: Run, nodeId: string): NodeContent {
   if (run.pending?.nodeId === nodeId && run.pending.data) return run.pending.data as NodeContent;
   const node = run.map.nodes[nodeId];
+  if (A.shortcutTargets(run).includes(nodeId)) run.aug!.shortcuts!--;
   run.pos = nodeId;
   run.visited.push(nodeId);
   const floor = node.row + 1;
@@ -90,7 +94,7 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
           const dbl = run.mode === 'solo' && run.party.filter(m => !isFainted(m)).length >= 2 && rng.chance(0.1);
           return { type: 'battle', battle: { kind: 'trainer', doubles: dbl || undefined, trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, false, dbl) } };
         }
-        return { type: 'battle', battle: { kind: 'wild', wild: makeWild(rng, node.biome, run.stage, floor, run.options, run.region) } };
+        return { type: 'battle', battle: { kind: 'wild', wild: makeWild(rng, node.biome, run.stage, floor, run.options, run.region, A.rareMult(run)) } };
       case 'elite':
         if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
         return { type: 'battle', battle: { kind: 'elite', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, true) } };
@@ -119,8 +123,22 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
         return { type: 'event', event: pickEvent(rng, run) };
     }
   });
+  if (content.type === 'battle') withRng(run, rng => augmentBattle(run, rng, content.battle));
   run.pending = { nodeId, kind: node.type, data: content };
   return content;
+}
+
+/** Augment Climb: give enemy trainers augments of the current tier, and apply p23 to bosses. */
+export function augmentBattle(run: Run, rng: Rng, b: BattleContent) {
+  if (!A.augMode(run)) return;
+  const list = [b.trainer, ...(b.queue ?? [])].filter(Boolean) as TrainerData[];
+  list.forEach((t, i) => {
+    if (t.augments) return;
+    const kind: A.EnemyKind = b.kind === 'boss' ? (run.stage === 9 ? 'e4' : run.stage === 10 ? (i === 0 ? 'champion' : 'final') : 'gym') : b.kind === 'elite' ? 'elite' : b.kind === 'npc' ? 'npc' : 'trainer';
+    t.augments = A.rollEnemyAugments(rng, run.options, run.aug!.tier, A.enemyAugCount(rng, kind, run.stage));
+    if (b.kind === 'boss') for (const m of t.team) A.lowerLevel(m, A.bossLevelCut(run));
+    applyTeamAugments(rng, t, run.options);
+  });
 }
 
 export function resolveNode(run: Run) {
@@ -142,6 +160,7 @@ export interface AfterBattle {
   rewards: string[];
   gameOver: boolean;
   stageClear: boolean;
+  bonus?: string; // p19 extra held item (already in the bag)
 }
 
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
@@ -158,11 +177,11 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   for (const d of outcome.defeated) {
     const amount = expYield(specMeta(d.species).baseExp, d.level, trainer);
     const recipients = partyMons.filter(m => !isFainted(m) && (run.options.exp === 'all' || outcome.participants.includes(m.uid)));
-    for (const m of recipients) growth.push(...gainExp(m, run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount));
+    for (const m of recipients) growth.push(...gainExp(m, Math.floor((run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount) * A.expMult(run, m, partyMons)), A.evoBonus(run, m)));
   }
   if (run.options.faint === 'permadeath') run.party = run.party.filter(m => !isFainted(m));
   // Patch the party up a little after every battle (difficulty-dependent).
-  const heal = ascensionDef(run.options.ascension).healAfterBattle;
+  const heal = ascensionDef(run.options.ascension).healAfterBattle + A.healBonus(run);
   if (heal > 0 && (outcome.won || outcome.fled)) {
     for (const m of partyMons) if (!isFainted(m)) m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal));
   }
@@ -170,11 +189,13 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   let money = 0;
   let rewards: string[] = [];
   let stageClear = false;
+  let bonus: string | undefined;
   if (outcome.won && trainer && content.trainer) {
-    money = content.trainer.money;
+    money = Math.round(content.trainer.money * A.moneyMult(run, content.kind !== 'trainer'));
     run.money += money;
     run.stats.trainers++;
-    rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, ascensionDef(run.options.ascension).rewardChoices, content.kind !== 'trainer', run.party.map(m => m.species)));
+    rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, ascensionDef(run.options.ascension).rewardChoices + A.rewardBonus(run, rng, content.kind !== 'trainer'), content.kind !== 'trainer', run.party.map(m => m.species)));
+    bonus = withRng(run, rng => A.bonusItem(run, rng)) ?? undefined;
   } else if (outcome.won && !outcome.fled && !outcome.caught) {
     rewards = withRng(run, rng => (rng.chance(0.5) ? rollRewards(rng, run.stage, run.options, 2, false, run.party.map(m => m.species)) : []));
   }
@@ -184,7 +205,7 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     run.status = 'lost';
     run.stats.lostTo = content.trainer ? `${content.trainer.title} ${content.trainer.name}` : content.wild ? `야생 ${koSpecies(content.wild.species)}` : undefined;
   }
-  return { growth, money, rewards, gameOver, stageClear };
+  return { growth, money, rewards, gameOver, stageClear, bonus };
 }
 
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
@@ -193,7 +214,7 @@ export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
     run.party.push(mon);
     return 'party';
   }
-  if (run.box.length < BOX_MAX) {
+  if (run.box.length < boxMax(run)) {
     run.box.push(mon);
     return 'box';
   }
@@ -211,7 +232,8 @@ export function nextStage(run: Run): boolean {
   }
   run.stage++;
   withRng(run, rng => {
-    run.map = generateMap(rng, run.stage, run.options.ascension);
+    run.map = generateMap(rng, run.stage, run.options.ascension, A.mapWeights(run));
+    A.onStageUp(rng, run);
   });
   run.pos = null;
   run.visited = [];
@@ -239,7 +261,8 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
   const idx = run.party.findIndex(m => m.uid === monUid);
   if (idx < 0) return null;
   const old = run.party[idx];
-  const got = withRng(run, rng => createMon(rng.pick(ALL_SPECIES), { level: old.level, rng, shinyChance: 1 / 64 }));
+  const bonus = A.tradeBonus(run);
+  const got = withRng(run, rng => createMon(rng.pick(ALL_SPECIES), { level: Math.min(100, old.level + bonus), rng, shinyChance: bonus ? 1 / 32 : 1 / 64 }));
   run.party[idx] = got;
   return got;
 }
@@ -317,7 +340,7 @@ export function recordRun(run: Run, meta: Meta, bp: number): RunRecord {
 /** Shop reroll: new stock for an increasing price (500, 1000, 1500...). */
 export const rerollPrice = (n: number) => 500 * (n + 1);
 export function rerollShop(run: Run, content: Extract<NodeContent, { type: 'shop' }>): boolean {
-  const price = rerollPrice(content.rerolls ?? 0);
+  const price = A.shopRerollPrice(run, content.rerolls ?? 0, rerollPrice);
   if (run.money < price) return false;
   run.money -= price;
   content.rerolls = (content.rerolls ?? 0) + 1;

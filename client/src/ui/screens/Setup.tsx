@@ -6,6 +6,9 @@ import { DEFAULT_OPTIONS } from '../../game/run';
 import type { RunOptions, Gimmick } from '../../game/types';
 import { setPendingOptions } from './Starter';
 
+let setupAug = false;
+export const setSetupAug = (on: boolean) => void (setupAug = on);
+
 const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
 
 export function Setup() {
@@ -17,7 +20,7 @@ export function Setup() {
   const a20 = (meta?.ascensionCleared ?? -1) >= MAX_ASCENSION;
   return (
     <div className="col" style={{ gap: 14, maxWidth: 640, width: '100%', alignSelf: 'center', paddingBlock: 12 }}>
-      <div className="spread"><h1>시작 전 설정</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
+      <div className="spread"><h1>{setupAug ? '증강 등반 설정' : '시작 전 설정'}</h1><button className="btn" onClick={() => go('lobby')}>돌아가기</button></div>
       <div className="box col" style={{ gap: 14 }}>
         <label className="field">난이도 (승천)
           <select id="opt-asc" value={o.ascension} onChange={e => set({ ascension: +e.target.value })}>
@@ -62,7 +65,7 @@ export function Setup() {
             <option value="participants">전투에 참여한 포켓몬만</option>
           </select>
         </label>
-        <button className="btn primary" onClick={() => { setPendingOptions({ ...o, shinyRate: a20 ? SHINY_AFTER_A20 : 0.01 }); go('starter'); }}>스타팅 포켓몬 고르기</button>
+        <button className="btn primary" onClick={() => { setPendingOptions({ ...o, shinyRate: a20 ? SHINY_AFTER_A20 : 0.01, augments: setupAug || undefined }); go('starter'); }}>스타팅 포켓몬 고르기</button>
       </div>
     </div>
   );

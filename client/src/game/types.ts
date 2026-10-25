@@ -40,6 +40,7 @@ export interface RunOptions {
   faint: 'revive' | 'permadeath';
   exp: 'all' | 'participants';
   shinyRate?: number; // base shiny chance for this run (1%, 2% after clearing ascension 20)
+  augments?: boolean; // Augment Climb mode
 }
 
 export type RegionId = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'paldea';
@@ -109,6 +110,7 @@ export interface Run {
   pending?: PendingNode; // node entered but not resolved (resume after reload)
   rewarded?: boolean; // meta rewards granted after the run ended
   drawing?: { stage: number; strokes: MapStroke[] }; // player's notes on the current map
+  aug?: import('./augments/run').RunAugments; // Augment Climb state
 }
 
 export interface PendingNode {
@@ -153,6 +155,7 @@ export interface Meta {
   trades?: string[]; // completed trade ids (applied once)
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
+  augments?: string[]; // augment keys unlocked in the augment dex
 }
 
 export interface SaveSlot {

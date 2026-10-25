@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import type { Mon, Run } from '../../game/types';
-import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, BOX_MAX, withRng } from '../../game/run';
+import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, withRng } from '../../game/run';
 import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { koSpecies } from '../../game/dex';
@@ -32,6 +32,10 @@ import { isLegendary } from '../../game/dex';
 import { Rival } from './Rival';
 import { vsSend, wireVersus } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
+import * as A from '../../game/augments/run';
+import { unlockedAugments, augment } from '../../game/augments/defs';
+import { AugBar, AugPick } from '../components/Augments';
+import { boxMax } from '../../game/run';
 
 type View =
   | { k: 'map' }
@@ -109,6 +113,7 @@ export function RunScreen() {
       });
     }
     commit();
+    if (res.bonus) toast(`[증강: 도구 수집가] ${eul(itemName(res.bonus))} 하나 더 얻었다!`);
     if (!res.gameOver && outcome.won && !outcome.caught && battle.kind !== 'wild') jingle(battle.kind === 'boss' ? (run!.stage >= 10 ? 'bw/victory_champion' : 'bw/victory_gym') : 'bw/victory_trainer');
     if (res.gameOver) {
       if (versus) vsSend({ t: 'vs-out' });
@@ -149,6 +154,7 @@ export function RunScreen() {
       resolveNode(run!);
       const more = nextStage(run!);
       updateSlot(s => {
+        if (more && A.augMode(run)) withRng(run!, rng => A.startPicks(rng, run!, { [A.SOLO]: unlockedAugments(s.meta) }));
         s.meta.bestStage = Math.max(s.meta.bestStage, run!.stage);
         const got = checkAchievements(s.meta, run);
         if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
@@ -171,6 +177,7 @@ export function RunScreen() {
         <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
       </div>
       <PartyStrip mons={run.party} />
+      {run.aug && <AugBar keys={run.aug.owned[A.SOLO] ?? []} label="증강" />}
       <div className="actions">
         <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('party')}>포켓몬</button>
         <button className="btn small" disabled={view.k === 'battle'} onClick={() => setModal('bag')}>가방</button>
@@ -181,7 +188,13 @@ export function RunScreen() {
   );
 
   let body: React.ReactNode = null;
-  if (view.k === 'map') {
+  const offers = view.k === 'map' && A.augMode(run) ? A.pendingPick(run, A.SOLO) : null;
+  if (offers) {
+    body = <AugPick offers={offers} rerolls={run.aug!.rerolls[A.SOLO] ?? 0} title={run.stage === 1 && !run.pos && !(run.aug!.owned[A.SOLO] ?? []).length ? '첫 증강 선택' : `스테이지 ${run.stage} 증강 선택`}
+      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); commit(); sfx('confirm'); toast(`증강 ${augment(k)!.name}을(를) 얻었다!`); }}
+      onReroll={() => { const u = unlockedAugments(currentSlot()?.meta); withRng(run, rng => A.rerollOffer(rng, run, A.SOLO, u)); commit(); sfx('select'); }}
+      onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
+  } else if (view.k === 'map') {
     const bossName = run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
     body = (
       <div className="col">
@@ -251,10 +264,12 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       kind: battle.wild ? 'wild' : 'trainer',
       doubles: battle.doubles,
       gimmicks: run.options.gimmicks,
-      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
+      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!battle.trainer?.augments?.some(k => k.startsWith('e21')),
       ai: { p2: battle.trainer?.skill ?? 1 },
       aiStyle: { p2: battle.trainer?.style },
-      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
+      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
+      augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
+      catchMult: A.catchMult(run),
     });
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
     return localFeed(ctl, 'p1', biome, run.bag);
@@ -301,7 +316,7 @@ function AfterView({ v, run, commit, onNext }: { v: Extract<View, { k: 'after' }
 
 function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: () => void; onDone: () => void }) {
   const [placed, setPlaced] = useState<string | null>(null);
-  const where = run.party.length < PARTY_MAX ? 'party' : run.box.length < BOX_MAX ? 'box' : 'full';
+  const where = run.party.length < PARTY_MAX ? 'party' : run.box.length < boxMax(run) ? 'box' : 'full';
   const done = useRef(false);
   useEffect(() => {
     if (where === 'full' || done.current) return;
@@ -391,7 +406,7 @@ function Center({ run, commit, onDone }: { run: Run; commit: () => void; onDone:
       <h2>포켓몬센터</h2>
       <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
       <div className="row">
-        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); jingle('bw/heal', true); setHealed(true); }}>회복한다</button>}
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); const g = A.centerGifts(run); commit(); jingle('bw/heal', true); setHealed(true); if (g.length) toast(`[증강: 센터 단골] ${g.map(itemName).join(', ')}을(를) 받았다!`); }}>회복한다</button>}
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
@@ -418,7 +433,7 @@ function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, 
       <div className="col" style={{ gap: 6 }}>
         {(tab === 'buy' ? stock : sellable).map(k => {
           const onSale = tab === 'buy' && sale.has(k);
-          const price = tab === 'buy' ? Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1)) : sellPrice(k);
+          const price = tab === 'buy' ? Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1) * A.shopMult(run)) : sellPrice(k);
           return (
             <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
               <ItemIcon id={k} />
@@ -437,7 +452,7 @@ function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, 
         })}
       </div>
       <div className="row">
-        {tab === 'buy' && <button className="btn" disabled={run.money < rerollPrice(content.rerolls ?? 0)} onClick={() => { if (rerollShop(run, content)) { sfx('buy'); refresh(); } }}>진열 바꾸기 ({won(rerollPrice(content.rerolls ?? 0))})</button>}
+        {tab === 'buy' && <button className="btn" disabled={run.money < A.shopRerollPrice(run, content.rerolls ?? 0, rerollPrice)} onClick={() => { if (rerollShop(run, content)) { sfx('buy'); refresh(); } }}>진열 바꾸기 ({won(A.shopRerollPrice(run, content.rerolls ?? 0, rerollPrice))})</button>}
         <button className="btn dark" onClick={onDone}>가게를 나간다</button>
       </div>
     </div>

@@ -343,6 +343,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       case '-activate': {
         if (!id) break;
+        if ((parts[2] ?? '').startsWith('augment: ')) { msg(`[${nm}의 증강: ${parts[2].slice(9)}]`); break; }
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
         if (e === 'Protect' || e === 'Detect') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);

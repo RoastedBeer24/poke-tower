@@ -2,6 +2,10 @@
 import type { Mon, Run, RunOptions } from '../../game/types';
 import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
 import { reachable } from '../../game/map';
+import { shortcutTargets } from '../../game/augments/run';
+import * as A from '../../game/augments/run';
+import { unlockedAugments, augment } from '../../game/augments/defs';
+import { currentSlot } from '../store';
 import { makeWild } from '../../game/trainers';
 import { shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
@@ -35,6 +39,7 @@ export interface CoopState {
   picks: Record<string, string | null>;
   notice: string;
   version: number;
+  augUnlocks?: Record<string, string[]>; // Augment Climb: each player's unlocked augments
 }
 
 export type CoopIntent =
@@ -48,7 +53,10 @@ export type CoopIntent =
   | { k: 'pick'; key: string | null }
   | { k: 'continue' }
   | { k: 'set-own'; party: Mon[]; box: Mon[] }
-  | { k: 'use'; key: string; mon: string; extra?: string };
+  | { k: 'use'; key: string; mon: string; extra?: string }
+  | { k: 'aug-unlocks'; keys: string[] }
+  | { k: 'aug-pick'; key: string | null }
+  | { k: 'aug-reroll' };
 
 export interface CoopSnapshot {
   state: CoopState;
@@ -95,6 +103,11 @@ export class CoopHost {
       for (const p of players.slice(1)) run.party.push(...starters[p].map(m => ({ ...m, owner: p })));
       run.bag.pokeball = 10;
       this.state = { run, players, view: { k: 'map' }, votes: {}, ready: {}, picks: {}, notice: '', version: 0 };
+      if (options.augments) {
+        this.state.augUnlocks = { [host]: [...unlockedAugments(currentSlot()?.meta)] };
+        A.initAugments(run, players);
+        this.startAugPicks();
+      }
     }
     room.on(m => {
       if (m.data.t === 'coop-intent') this.apply(m.from, m.data.intent as CoopIntent);
@@ -117,6 +130,20 @@ export class CoopHost {
   /** Everything needed to resume this game after the host reloads. */
   snapshot(): CoopSnapshot {
     return { state: this.state, pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear };
+  }
+
+  /** Unlocked augments per player (a guest that has not reported yet gets the base set). */
+  private unlocks(): Record<string, Set<string>> {
+    return Object.fromEntries(this.state.players.map(p => [p, this.state.augUnlocks?.[p] ? new Set(this.state.augUnlocks[p]) : unlockedAugments(undefined)]));
+  }
+  private startAugPicks() {
+    const run = this.state.run;
+    if (A.augMode(run)) withRng(run, rng => A.startPicks(rng, run, this.unlocks()));
+  }
+  /** Someone still choosing an augment: the map waits. */
+  augPending() {
+    const run = this.state.run;
+    return A.augMode(run) && this.state.players.some(p => A.pendingPick(run, p));
   }
 
   get host() {
@@ -142,8 +169,27 @@ export class CoopHost {
     const run = st.run;
     if (!st.players.includes(from) || run.status !== 'active') return;
     switch (it.k) {
+      case 'aug-unlocks': {
+        const had = !!st.augUnlocks?.[from];
+        st.augUnlocks = { ...st.augUnlocks, [from]: it.keys.filter(k => augment(k)) };
+        // The first offer was rolled before this player reported; reroll it from their own unlocks.
+        if (!had && A.augMode(run) && !(run.aug!.owned[from] ?? []).length && A.pendingPick(run, from)) {
+          run.aug!.offers[from] = withRng(run, rng => A.makeOffer(rng, run, from, this.unlocks()[from]));
+        }
+        break;
+      }
+      case 'aug-pick': {
+        if (!A.pendingPick(run, from)) return;
+        if (it.key) withRng(run, rng => A.chooseAugment(rng, run, from, it.key!));
+        else A.skipPick(run, from);
+        break;
+      }
+      case 'aug-reroll':
+        withRng(run, rng => A.rerollOffer(rng, run, from, this.unlocks()[from]));
+        break;
       case 'vote': {
-        if (st.view.k !== 'map' || !reachable(run.map, run.pos).includes(it.node)) return;
+        if (this.augPending()) return;
+        if (st.view.k !== 'map' || ![...reachable(run.map, run.pos), ...shortcutTargets(run)].includes(it.node)) return;
         st.votes[from] = it.node;
         if (this.both(st.votes)) {
           const choices = st.players.map(p => st.votes[p]);
@@ -180,7 +226,7 @@ export class CoopHost {
       }
       case 'buy': {
         if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !st.view.content.stock.includes(it.key)) return;
-        const price = shopPrice(it.key, run.options.ascension);
+        const price = Math.round(shopPrice(it.key, run.options.ascension) * A.shopMult(run));
         if (run.money < price) return;
         run.money -= price;
         run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
@@ -194,7 +240,12 @@ export class CoopHost {
         break;
       }
       case 'heal':
-        if (st.view.k === 'node' && st.view.content.type === 'center') healParty(run);
+        if (st.view.k === 'node' && st.view.content.type === 'center' && !st.ready.healed) {
+          healParty(run);
+          const g = A.centerGifts(run);
+          if (g.length) st.notice = `[증강: 센터 단골] ${g.length}개의 도구를 받았다!`;
+          st.ready.healed = true;
+        }
         break;
       case 'trade': {
         if (st.view.k !== 'node' || st.view.content.type !== 'trade' || st.ready[from]) return;
@@ -291,10 +342,12 @@ export class CoopHost {
       kind: battle.wild ? 'wild' : 'trainer',
       doubles: true,
       gimmicks: run.options.gimmicks,
-      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
+      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!battle.trainer?.augments?.some(k => k.startsWith('e21')),
       ai: { p2: battle.trainer?.skill ?? 1 },
       aiStyle: { p2: battle.trainer?.style },
-      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite } } : undefined,
+      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
+      augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
+      catchMult: A.catchMult(run),
     });
     this.ctl.bag.p1 = run.bag;
     const id = Math.random().toString(36).slice(2);
@@ -405,6 +458,7 @@ export class CoopHost {
       const name = this.state.run.stage === 9 ? '사천왕' : battle?.trainer?.name ?? '';
       resolveNode(this.state.run);
       const more = nextStage(this.state.run);
+      if (more) this.startAugPicks();
       this.state.view = more ? { k: 'stageclear', name } : { k: 'end' };
       this.pendingStageClear = false;
       return;

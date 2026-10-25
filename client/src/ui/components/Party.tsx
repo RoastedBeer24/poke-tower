@@ -8,7 +8,7 @@ import { STAT_IDS } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koItem, species, Dex, expForLevel, relearnable, koType, moveTip, abilityTip, eggMoves, baseForm } from '../../game/dex';
 import { calcStats, maxHp, setEv, evTotal, MAX_EV_TOTAL, learnMove, maxPP, forget } from '../../game/mon';
 import { currentSlot } from '../store';
-import { BOX_MAX } from '../../game/run';
+import { boxMax } from '../../game/run';
 import { Sprite } from './Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
 import { sfx } from '../audio';
@@ -42,7 +42,7 @@ export function PartyPanel({ run, onChange, allowRelearn, readOnly }: Props) {
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))' }}>
         {run.party.map((m, i) => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label={i === 0 ? '선두' : undefined} onClick={() => setSel(m.uid)} />)}
         {run.box.map(m => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label="박스" onClick={() => setSel(m.uid)} />)}
-        {run.box.length < BOX_MAX && <div className="card off" style={{ alignItems: 'center', justifyContent: 'center', cursor: 'default' }}><span className="muted" style={{ fontSize: 12 }}>박스 빈칸</span></div>}
+        {run.box.length < boxMax(run) && <div className="card off" style={{ alignItems: 'center', justifyContent: 'center', cursor: 'default' }}><span className="muted" style={{ fontSize: 12 }}>박스 빈칸</span></div>}
       </div>
       {mon && <MonDetail key={mon.uid} mon={mon} run={run} inBox={inBox} readOnly={readOnly} allowRelearn={allowRelearn} onChange={onChange} move={move} />}
     </div>
@@ -144,8 +144,8 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
       {!readOnly && (
         <div className="row">
           {!inBox && idx > 0 && <button className="btn small" onClick={() => move(() => { run.party.splice(idx, 1); run.party.unshift(mon); })}>선두로</button>}
-          {!inBox && run.party.length > 1 && run.box.length < BOX_MAX && <button className="btn small" onClick={() => move(() => { run.party.splice(idx, 1); run.box.push(mon); })}>박스에 맡기기</button>}
-          {!inBox && run.box.length >= BOX_MAX && <button className="btn small" onClick={() => move(() => { const b = run.box[0]; run.box[0] = mon; run.party[idx] = b; })}>박스와 교체</button>}
+          {!inBox && run.party.length > 1 && run.box.length < boxMax(run) && <button className="btn small" onClick={() => move(() => { run.party.splice(idx, 1); run.box.push(mon); })}>박스에 맡기기</button>}
+          {!inBox && run.box.length >= boxMax(run) && <button className="btn small" onClick={() => move(() => { const b = run.box[0]; run.box[0] = mon; run.party[idx] = b; })}>박스와 교체</button>}
           {inBox && run.party.length < 6 && <button className="btn small" onClick={() => move(() => { run.box = run.box.filter(m => m.uid !== mon.uid); run.party.push(mon); })}>파티로</button>}
           {mon.item && <button className="btn small" onClick={() => move(() => { run.bag[mon.item!] = (run.bag[mon.item!] ?? 0) + 1; mon.item = undefined; })}>도구 빼기</button>}
           {(run.party.length + run.box.length > 1) && <button className="btn small dark" onClick={() => setConfirmRelease(true)}>놓아주기</button>}
