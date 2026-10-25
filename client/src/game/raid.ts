@@ -6,7 +6,7 @@ import { Rng } from './rng';
 import { ALL_SPECIES, species, isLegendary, evolveForLevel, TYPES } from './dex';
 import { createMon } from './mon';
 
-export const RAID_HOURS = 4;
+export const RAID_HOURS = 2;
 const PERIOD = RAID_HOURS * 3600_000;
 
 export interface RaidBoss {
