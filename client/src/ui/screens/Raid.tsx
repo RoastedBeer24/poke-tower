@@ -14,7 +14,7 @@ import type { Cheer, RaidView } from '../../game/raidEngine';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, HpBar } from '../components/bits';
 import { sfx, music } from '../audio';
-import { useRaidRoom, type RaidRoomState, startSoloRaid, createRaidRoom, enterRaidRoom, leaveRaid, raidSend, isRaidHost, ROUND_SECONDS } from '../multi/raidRoom';
+import { useRaidRoom, type RaidRoomState, startSoloRaid, createRaidRoom, enterRaidRoom, leaveRaid, raidSend, isRaidHost } from '../multi/raidRoom';
 
 const left = (ms: number) => {
   const m = Math.max(0, Math.floor(ms / 60000));
@@ -118,7 +118,7 @@ export function RaidScreen() {
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
   const roomBoss = raidById(st.bossId, now) ?? raids[0];
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} boss={roomBoss} now={now} stored={storageOf(slot.meta).mons} raids={raids} />);
-  if (st.phase === 'battle' && st.view) return frame(<RaidBattle v={st.view} me={me} deadline={st.deadline} />);
+  if (st.phase === 'battle' && st.view) return frame(<RaidBattle v={st.view} me={me} />);
   return frame(<RaidResult st={st} me={me} />);
 }
 
@@ -167,20 +167,24 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
   );
 }
 
-function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: number }) {
+function RaidBattle({ v, me }: { v: RaidView; me: string }) {
   const mine = v.members.find(m => m.id === me);
   const [tera, setTera] = useState(false);
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => tick(x => x + 1), 500);
+    const t = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(t);
   }, []);
-  const lastRound = useRef(v.round);
+  // Sound when the boss gets hit.
+  const lastHp = useRef(v.boss.hp);
   useEffect(() => {
-    if (v.round !== lastRound.current) { lastRound.current = v.round; setTera(false); sfx('hit'); }
-  }, [v.round]);
-  const secs = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : ROUND_SECONDS;
-  const act = (a: Record<string, unknown>) => { sfx('confirm'); raidSend({ t: 'raid-act', action: a }); };
+    if (v.boss.hp < lastHp.current) sfx('hit');
+    lastHp.current = v.boss.hp;
+  }, [v.boss.hp]);
+  const total = v.endsAt - v.startedAt;
+  const left = Math.max(0, v.endsAt - now);
+  const ready = !!mine && !mine.down && now >= mine.busyUntil;
+  const act = (a: Record<string, unknown>) => { sfx('confirm'); setTera(false); raidSend({ t: 'raid-act', action: a }); };
   const eff = (moveId: string) => {
     const mv = Dex.moves.get(moveId);
     if (mv.category === 'Status') return '';
@@ -188,16 +192,17 @@ function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: n
     const e = Dex.getEffectiveness(mv.type, [v.boss.teraType]);
     return e > 0 ? '×2' : e < 0 ? '×½' : '';
   };
+  const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
   return (
     <>
       <div className="box col raid-arena" style={{ gap: 6 }}>
-        <div className="spread">
-          <span className="chip">라운드 {v.round} / {v.maxRounds}</span>
-          <span className="chip" style={{ color: secs <= 10 ? 'var(--bad)' : undefined }}>{secs}초</span>
+        <div className="raid-timer" aria-label={`남은 시간 ${mm}분 ${ss}초`}>
+          <i style={{ width: `${(left / total) * 100}%`, background: left < total * 0.2 ? '#e05050' : left < total * 0.5 ? '#e0b43c' : '#4ac9ff' }} />
+          <span className="num">{mm}:{String(ss).padStart(2, '0')}</span>
         </div>
         <div className="col" style={{ alignItems: 'center', gap: 4 }}>
           <div className={`tera-glow t-${v.boss.teraType}`}><Sprite species={v.boss.species} size={140} /></div>
-          <b>{koSpecies(v.boss.species)} Lv.{v.boss.level} <span style={{ color: 'var(--gold)' }}>{'★'.repeat(v.boss.stars)}</span></b>
+          <b>{koSpecies(v.boss.species)} Lv.{v.boss.level} <span style={{ color: v.boss.stars >= 7 ? '#ff6a5a' : v.boss.stars >= 6 ? '#c58bff' : 'var(--gold)' }}>{'★'.repeat(v.boss.stars)}</span></b>
           <div style={{ width: '100%', maxWidth: 420 }}><HpBar hp={v.boss.hp} max={v.boss.maxhp} /></div>
           {v.boss.shield > 0 && <div className="shield-bar" aria-label="실드"><i style={{ width: `${(v.boss.shield / v.boss.shieldMax) * 100}%` }} /><span>실드 {v.boss.shield}</span></div>}
         </div>
@@ -205,23 +210,28 @@ function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: n
           {v.members.map(m => (
             <div key={m.id} className={'card raid-mem' + (m.id === me ? ' sel' : '')} style={{ alignItems: 'center', cursor: 'default', opacity: m.down ? 0.45 : 1 }}>
               <Sprite species={m.species} size={44} shiny={m.shiny} back />
-              <span style={{ fontSize: 10 }}>{m.name}{m.chosen ? ' ✓' : ''}</span>
+              <span style={{ fontSize: 10 }}>{m.name}</span>
               <div style={{ width: '100%' }}><HpBar hp={m.hp} max={m.maxhp} /></div>
               <span className="orb" aria-label={`테라 오브 ${m.orb}/3`}>{m.tera ? '✦ 테라' : '◆'.repeat(m.orb) + '◇'.repeat(3 - m.orb)}</span>
+              {m.down ? <span style={{ fontSize: 9, color: 'var(--bad)' }}>기절</span> : now < m.busyUntil ? <span style={{ fontSize: 9 }} className="muted">행동 중</span> : null}
             </div>
           ))}
         </div>
       </div>
-      <div className="box col" style={{ gap: 4, fontSize: 13 }}>
-        {v.log.map((l, i) => <span key={i}>{l}</span>)}
+      <div className="box col raid-log" style={{ gap: 2, fontSize: 13, maxHeight: 160, overflowY: 'auto' }}>
+        {[...v.log].reverse().slice(0, 12).map(l => {
+          // Lines from another trainer's battle say whose they are.
+          const who = l.seat && l.seat !== me ? v.members.find(m => m.id === l.seat)?.name : undefined;
+          return <span key={l.id} style={{ fontWeight: l.seat === me ? 700 : 400, opacity: who ? 0.75 : 1 }}>{who && !l.text.includes(who) ? `〔${who}〕 ` : ''}{l.text}</span>;
+        })}
       </div>
-      {mine && !mine.down && (
+      {mine && (
         <div className="box col" style={{ gap: 8 }}>
-          {mine.chosen ? <span>선택 완료! 다른 트레이너를 기다리는 중...</span> : (
+          {mine.down ? <span>쓰러졌다... 곧 다시 싸움에 나서요.</span> : (
             <>
               <div className="cmds">
                 {mine.moves.map((m, i) => (
-                  <button key={m.id + i} className="btn movebtn" data-tip={moveTip(m.id)} disabled={m.disabled || m.pp <= 0} onClick={() => act({ kind: 'move', slot: i, tera })}>
+                  <button key={m.id + i} className="btn movebtn" data-tip={moveTip(m.id)} disabled={!ready || m.disabled || m.pp <= 0} onClick={() => act({ kind: 'move', slot: i, tera })}>
                     <span>{koMove(m.id)}</span>
                     <span className="meta"><TypeBadge type={Dex.moves.get(m.id).category === 'Status' ? 'Status' : Dex.moves.get(m.id).type} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
                   </button>
@@ -229,14 +239,13 @@ function RaidBattle({ v, me, deadline }: { v: RaidView; me: string; deadline?: n
               </div>
               <div className="row">
                 {mine.orb >= 3 && !mine.tera && <button className={'gimmick' + (tera ? ' on' : '')} onClick={() => setTera(!tera)}>테라스탈 ({koType(mine.teraType)})</button>}
-                {(['atk', 'def', 'heal'] as Cheer[]).map(c => <button key={c} className="btn small" disabled={mine.cheers <= 0} onClick={() => act({ kind: 'cheer', cheer: c })}>{CHEER_KO[c]}</button>)}
-                <span className="muted" style={{ fontSize: 11 }}>응원 {mine.cheers}회 남음</span>
+                {(['atk', 'def', 'heal'] as Cheer[]).map(c => <button key={c} className="btn small" disabled={!ready || mine.cheers <= 0} onClick={() => act({ kind: 'cheer', cheer: c })}>{CHEER_KO[c]}</button>)}
+                <span className="muted" style={{ fontSize: 11 }}>응원 {mine.cheers}회 남음{!ready ? ' · 행동하는 중...' : ''}</span>
               </div>
             </>
           )}
         </div>
       )}
-      {mine?.down && <div className="box"><span>쓰러졌다... 다음 라운드에 다시 나서요.</span></div>}
     </>
   );
 }

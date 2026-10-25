@@ -1,7 +1,7 @@
-// Tera Raid battle, Scarlet/Violet style: four trainers (empty seats filled by bots) each fight the
-// same boss at once. Every participant has their own 1-vs-1 simulator battle against a copy of the
-// boss; the boss's HP is one shared pool that all four simulations draw from. On top of that come
-// the raid rules: time limit, shields, cheers, the Tera Orb and coming back after fainting.
+// Tera Raid battle, Scarlet/Violet style and in real time: four trainers (empty seats filled by bots)
+// fight the same boss at once, each on their own clock. Every action is an instant 1-vs-1 turn
+// against a copy of the boss (which answers that trainer); the boss's HP is one shared pool.
+// On top of that: 10-minute limit, faint penalties, shields, cheers, the Tera Orb and boss actions.
 import type { Mon } from './types';
 import { BattleSession, type SlotChoice } from './battle/engine';
 import { chooseAI } from './battle/ai';
@@ -16,10 +16,16 @@ import { ALL_SPECIES, isLegendary, evolveForLevel } from './dex';
 
 export const RAID_SIZE = 4;
 /** Boss HP compared to a normal Pokemon of its level (four attackers). */
-const HP_MULT: Record<RaidBoss['stars'], number> = { 1: 3, 2: 4, 3: 6, 4: 8, 5: 12, 6: 22, 7: 26 };
-const ROUNDS: Record<RaidBoss['stars'], number> = { 1: 10, 2: 10, 3: 11, 4: 12, 5: 13, 6: 13, 7: 15 };
+const HP_MULT: Record<RaidBoss['stars'], number> = { 1: 3, 2: 4, 3: 6, 4: 8, 5: 14, 6: 32, 7: 48 };
+/** Time limit like the games (10 minutes), shorter for easy raids so they stay snappy. */
+export const RAID_MS: Record<RaidBoss['stars'], number> = { 1: 300_000, 2: 360_000, 3: 480_000, 4: 600_000, 5: 600_000, 6: 600_000, 7: 600_000 };
 const CHEERS = 3;
-const ORB = 3; // attacks needed to charge the Tera Orb
+const ORB = 3; // actions needed to charge the Tera Orb
+const FAINT_PENALTY = 0.08; // share of the whole time limit lost when a Pokemon faints
+const REVIVE_MS = 5000;
+const BOSS_ACTION_MS = 45_000;
+/** How long a trainer is busy after acting (their turn plays out). */
+const actionMs = (lines: number) => Math.min(6000, 1400 + lines * 650);
 
 export type Cheer = 'atk' | 'def' | 'heal';
 export type RaidAction = { kind: 'move'; slot: number; tera?: boolean } | { kind: 'cheer'; cheer: Cheer };
@@ -39,33 +45,40 @@ export interface MemberView {
   level: number;
   hp: number;
   maxhp: number;
-  down: boolean; // fainted, back next round
+  down: boolean; // fainted, coming back shortly
+  busyUntil: number; // their turn is still playing out
   cheers: number;
   orb: number; // 0..ORB
   tera: boolean;
   teraType: string;
   moves: { id: string; pp: number; maxpp: number; disabled: boolean }[];
-  chosen: boolean;
+}
+export interface LogLine {
+  id: number;
+  seat: string | null; // null = boss / everyone
+  text: string;
 }
 export interface RaidView {
   boss: { species: string; level: number; teraType: string; stars: RaidBoss['stars']; hp: number; maxhp: number; shield: number; shieldMax: number };
   members: MemberView[];
-  round: number;
-  maxRounds: number;
-  phase: 'choose' | 'won' | 'lost';
-  log: string[];
+  startedAt: number;
+  endsAt: number;
+  phase: 'fight' | 'won' | 'lost';
+  log: LogLine[];
   version: number;
 }
 
 interface Seat extends RaidMember {
   sim: BattleSession;
-  down: boolean;
+  downUntil: number; // 0 = up
+  busyUntil: number;
+  nextBotAt: number;
   cheers: number;
   orb: number;
   tera: boolean;
-  action?: RaidAction;
 }
 
+/** Real-time raid: every trainer acts on their own clock; each action is an instant 1-vs-1 turn. */
 export class RaidEngine {
   boss: RaidBoss;
   private seats: Seat[] = [];
@@ -75,25 +88,33 @@ export class RaidEngine {
   private shield = 0;
   private shieldMax = 0;
   private shieldsRaised = 0;
-  private round = 1;
-  private maxRounds: number;
   private rng: Rng;
-  private atkCheer = 0; // rounds left
-  private defCheer = 0;
-  private faintDebt = 0;
-  log: string[] = [];
-  phase: RaidView['phase'] = 'choose';
+  private lastBossAction: number;
+  private logId = 0;
+  startedAt: number;
+  endsAt: number;
+  log: LogLine[] = [];
+  phase: RaidView['phase'] = 'fight';
   version = 0;
 
-  constructor(boss: RaidBoss, members: RaidMember[], seed = Date.now()) {
+  constructor(boss: RaidBoss, members: RaidMember[], now = Date.now(), seed = now) {
     this.boss = boss;
     this.rng = new Rng(seed);
     const base = maxHp(raidMon(boss));
     this.baseHp = base;
     this.poolMax = this.pool = base * HP_MULT[boss.stars];
-    this.maxRounds = ROUNDS[boss.stars];
-    for (const m of members.slice(0, RAID_SIZE)) this.seats.push({ ...m, sim: this.newSim(m.mon), down: false, cheers: CHEERS, orb: 0, tera: false });
-    this.log = [`테라 레이드 배틀 시작! ${iga(koSpecies(boss.species))} 테라스탈 오라를 두르고 있다!`];
+    this.startedAt = now;
+    this.endsAt = now + RAID_MS[boss.stars];
+    this.lastBossAction = now;
+    for (const m of members.slice(0, RAID_SIZE)) {
+      this.seats.push({ ...m, sim: this.newSim(m.mon), downUntil: 0, busyUntil: now + 1500, nextBotAt: now + 2000 + this.rng.int(0, 2500), cheers: CHEERS, orb: 0, tera: false });
+    }
+    this.say(null, `테라 레이드 배틀 시작! ${iga(koSpecies(boss.species))} 테라스탈 오라를 두르고 있다!`);
+  }
+
+  private say(seat: string | null, text: string) {
+    this.log.push({ id: ++this.logId, seat, text });
+    if (this.log.length > 40) this.log.shift();
   }
 
   /** A fresh 1-vs-1 battle: this member's Pokemon against the (already terastallized) boss sharing the pool. */
@@ -109,201 +130,192 @@ export class RaidEngine {
     sim.takeLog();
     return sim;
   }
-
   private bossOf(s: Seat) {
     return s.sim.side('p2').active[0]!;
   }
   private monOf(s: Seat) {
     return s.sim.side('p1').active[0];
   }
-
-  choose(id: string, action: RaidAction) {
-    const s = this.seats.find(x => x.id === id);
-    if (!s || this.phase !== 'choose' || s.down) return false;
-    if (action.kind === 'cheer' && s.cheers <= 0) return false;
-    s.action = action;
-    return true;
-  }
-  /** Seats that still need to pick this round (humans only; bots pick automatically). */
-  waiting(): string[] {
-    return this.seats.filter(s => !s.bot && !s.down && !s.action).map(s => s.id);
-  }
-
-  /** Bots (and humans who ran out of time) pick an action. */
-  autoChoose(onlyBots = true) {
-    for (const s of this.seats) {
-      if (s.action || s.down || (onlyBots && !s.bot)) continue;
-      const hurt = this.seats.filter(x => !x.down && this.hpFrac(x) < 0.4).length;
-      if (s.cheers > 0 && hurt >= 2 && this.rng.chance(0.5)) s.action = { kind: 'cheer', cheer: 'heal' };
-      else if (s.cheers > 0 && this.round === 1 && this.rng.chance(0.3)) s.action = { kind: 'cheer', cheer: this.rng.chance(0.6) ? 'atk' : 'def' };
-      else {
-        const c = chooseAI(s.sim, 'p1', this.rng, 3)[0];
-        s.action = { kind: 'move', slot: c && c.kind === 'move' ? c.slot : 0, tera: s.orb >= ORB && !s.tera };
-      }
-    }
-  }
-
   private hpFrac(s: Seat) {
     const p = this.monOf(s);
     return p && !p.fainted ? p.hp / p.maxhp : 0;
   }
 
-  /** Resolve one round once everyone has chosen. */
-  resolve() {
-    if (this.phase !== 'choose') return;
-    this.autoChoose(false);
-    const msgs: string[] = [];
-    // Cheers first, like in the games.
-    for (const s of this.seats) {
-      if (s.action?.kind !== 'cheer') continue;
-      s.cheers--;
-      const who = s.name;
-      if (s.action.cheer === 'atk') {
-        this.atkCheer = 2;
-        msgs.push(`${who}: "다 같이 공격하자!" 모두의 공격과 특수공격이 올라갔다!`);
-        for (const t of this.seats) if (!t.down) this.monOf(t)?.boostBy({ atk: 1, spa: 1 });
-      } else if (s.action.cheer === 'def') {
-        this.defCheer = 2;
-        msgs.push(`${who}: "다 같이 버티자!" 모두의 방어와 특수방어가 올라갔다!`);
-        for (const t of this.seats) if (!t.down) this.monOf(t)?.boostBy({ def: 1, spd: 1 });
-      } else {
-        msgs.push(`${who}: "다 같이 회복하자!" 모두의 체력이 회복되었다!`);
-        for (const t of this.seats) {
-          const p = this.monOf(t);
-          if (p && !p.fainted) {
-            p.sethp(Math.min(p.maxhp, p.hp + Math.ceil(p.maxhp / 2)));
-            p.cureStatus(true);
-          }
+  /** Can this trainer act right now? */
+  ready(id: string, now = Date.now()) {
+    const s = this.seats.find(x => x.id === id);
+    return !!s && this.phase === 'fight' && !s.downUntil && now >= s.busyUntil;
+  }
+
+  /** A trainer acts: resolves immediately. */
+  act(id: string, action: RaidAction, now = Date.now()): boolean {
+    const s = this.seats.find(x => x.id === id);
+    if (!s || !this.ready(id, now)) return false;
+    if (action.kind === 'cheer') {
+      if (s.cheers <= 0) return false;
+      this.cheer(s, action.cheer);
+      s.orb = Math.min(ORB, s.orb + 1);
+      s.busyUntil = now + actionMs(1);
+    } else {
+      const lines = this.attack(s, action, now);
+      s.busyUntil = now + actionMs(lines);
+    }
+    this.afterAction(now);
+    this.version++;
+    return true;
+  }
+
+  private cheer(s: Seat, c: Cheer) {
+    s.cheers--;
+    if (c === 'atk') {
+      this.say(s.id, `${s.name}: "다 같이 공격하자!" 모두의 공격과 특수공격이 올라갔다!`);
+      for (const t of this.seats) if (!t.downUntil) this.monOf(t)?.boostBy({ atk: 1, spa: 1 });
+    } else if (c === 'def') {
+      this.say(s.id, `${s.name}: "다 같이 버티자!" 모두의 방어와 특수방어가 올라갔다!`);
+      for (const t of this.seats) if (!t.downUntil) this.monOf(t)?.boostBy({ def: 1, spd: 1 });
+    } else {
+      this.say(s.id, `${s.name}: "다 같이 회복하자!" 모두의 체력이 회복되었다!`);
+      for (const t of this.seats) {
+        const p = this.monOf(t);
+        if (p && !p.fainted) {
+          p.sethp(Math.min(p.maxhp, p.hp + Math.ceil(p.maxhp / 2)));
+          p.cureStatus(true);
         }
       }
     }
-    // Then every attacker's own battle advances one turn against the shared boss.
-    for (const s of this.seats) {
-      if (s.down || s.action?.kind !== 'move' || this.pool <= 0) continue;
-      const boss = this.bossOf(s);
-      boss.hp = this.pool;
-      const before = this.pool;
-      const req = s.sim.request('p1') as { active?: { moves: { disabled?: boolean; pp: number }[]; canTerastallize?: string }[] } | null;
-      const act = req?.active?.[0];
-      let slot = s.action.slot;
-      if (!act?.moves[slot] || act.moves[slot].disabled || act.moves[slot].pp <= 0) slot = Math.max(0, act?.moves.findIndex(m => !m.disabled && m.pp > 0) ?? 0);
-      const tera = !!s.action.tera && s.orb >= ORB && !s.tera && !!act?.canTerastallize;
-      const mine: SlotChoice = { kind: 'move', slot, gimmick: tera ? 'terastallize' : undefined };
-      if (s.sim.submit('p1', [mine])) s.sim.submit('p1', [{ kind: 'move', slot: 0 }]);
-      // In the games the boss acts about as often as each single trainer, not against all four every
-      // turn, so each trainer is only targeted half the time: otherwise its hit on them is undone.
-      const targeted = this.rng.chance(0.5);
-      const meP = this.monOf(s)!;
-      const keep = { hp: meP.hp, status: meP.status };
-      // The boss is already terastallized, so drop any gimmick the AI asks for.
-      const bc = chooseAI(s.sim, 'p2', this.rng, 3).map(c => (c.kind === 'move' ? { ...c, gimmick: undefined } : c));
-      if (s.sim.submit('p2', bc)) s.sim.submit('p2', [{ kind: 'move', slot: 0 }]);
-      if (tera) {
-        s.tera = true;
-        s.orb = 0;
-      }
-      let untargetedKo = false;
-      if (!targeted && meP.hp < keep.hp) {
-        if (meP.fainted || s.sim.ended) untargetedKo = true;
-        else {
-          meP.hp = keep.hp;
-          if (!keep.status) meP.cureStatus(true);
+  }
+
+  /** One full turn of this trainer's own battle against the boss. Returns how many lines were shown. */
+  private attack(s: Seat, action: Extract<RaidAction, { kind: 'move' }>, now: number): number {
+    const boss = this.bossOf(s);
+    boss.hp = this.pool;
+    const before = this.pool;
+    const req = s.sim.request('p1') as { active?: { moves: { disabled?: boolean; pp: number }[]; canTerastallize?: string }[] } | null;
+    const act = req?.active?.[0];
+    let slot = action.slot;
+    if (!act?.moves[slot] || act.moves[slot].disabled || act.moves[slot].pp <= 0) slot = Math.max(0, act?.moves.findIndex(m => !m.disabled && m.pp > 0) ?? 0);
+    const tera = !!action.tera && s.orb >= ORB && !s.tera && !!act?.canTerastallize;
+    const mine: SlotChoice = { kind: 'move', slot, gimmick: tera ? 'terastallize' : undefined };
+    if (s.sim.submit('p1', [mine])) s.sim.submit('p1', [{ kind: 'move', slot: 0 }]);
+    // The boss answers this trainer's move (it is already terastallized, so no gimmicks).
+    const bc = chooseAI(s.sim, 'p2', this.rng, 3).map(c => (c.kind === 'move' ? { ...c, gimmick: undefined } : c));
+    if (s.sim.submit('p2', bc)) s.sim.submit('p2', [{ kind: 'move', slot: 0 }]);
+    if (tera) {
+      s.tera = true;
+      s.orb = 0;
+    }
+    let shown = 0;
+    const name = (sd: string) => (sd === 'p1' ? `${s.name}의 ${koSpecies(s.mon.species)}` : koSpecies(this.boss.species));
+    for (const ev of parseLog(s.sim.takeLog(), sd => name(sd), 'p1')) {
+      if (ev.t !== 'msg' || ev.text.startsWith('상대') || ev.text.endsWith('쓰러졌다!')) continue;
+      this.say(s.id, ev.text.replace(/^야생 /, ''));
+      shown++;
+    }
+    // Damage goes to the shared pool; one hit takes at most a normal Pokemon's worth (no Super Fang tricks),
+    // and only a fifth while a shield is up.
+    let dealt = Math.min(this.baseHp, before - Math.max(0, boss.fainted ? 0 : boss.hp));
+    if (dealt > 0) {
+      s.orb = Math.min(ORB, s.orb + 1);
+      if (this.shield > 0) {
+        dealt = Math.round(dealt * 0.2);
+        this.shield = Math.max(0, this.shield - (s.tera ? 3 : 1));
+        if (this.shield === 0) {
+          dealt += Math.round(this.poolMax * 0.08);
+          this.say(null, '보스의 실드가 깨졌다! 큰 피해를 입었다!');
         }
-      }
-      const lines = s.sim.takeLog();
-      const name = (sd: string) => (sd === 'p1' ? `${s.name}의 ${koSpecies(s.mon.species)}` : koSpecies(this.boss.species));
-      for (const ev of parseLog(lines, sd => name(sd), 'p1')) {
-        if (ev.t !== 'msg' || ev.text.startsWith('상대') || ev.text.endsWith('쓰러졌다!')) continue;
-        // When the boss was not aiming at this trainer, only show what the trainer did.
-        if (!targeted && !ev.text.includes(s.name)) continue;
-        msgs.push(ev.text.replace(/^야생 /, ''));
-      }
-      // Damage this battle did to the boss goes to the shared pool (reduced while a shield is up).
-      // One hit can take at most a normal Pokemon's worth of HP (stops Super Fang-style moves from
-      // deleting half of the raid boss).
-      let dealt = Math.min(this.baseHp, before - Math.max(0, boss.fainted ? 0 : boss.hp));
-      if (dealt > 0) {
-        s.orb = Math.min(ORB, s.orb + 1);
-        if (this.shield > 0) {
-          dealt = Math.round(dealt * 0.2);
-          this.shield = Math.max(0, this.shield - (s.tera ? 3 : 1));
-          if (this.shield === 0) {
-            const burst = Math.round(this.poolMax * 0.08);
-            dealt += burst;
-            msgs.push('보스의 실드가 깨졌다! 큰 피해를 입었다!');
-          }
-        }
-      }
-      this.pool = Math.max(0, Math.min(this.poolMax, before - dealt));
-      if (untargetedKo && !boss.fainted) {
-        // The boss's hit did not count for this trainer: carry on with the HP they had.
-        s.sim = this.newSim(s.mon);
-        const p = this.monOf(s);
-        if (p) p.hp = Math.min(p.maxhp, keep.hp);
-      } else if (boss.fainted && this.pool > 0) {
-        // This member's battle ended on a (capped) knockout: start it again, keeping their HP.
-        const hp = this.monOf(s)?.hp ?? 0;
-        s.sim = this.newSim(s.mon);
-        const p = this.monOf(s);
-        if (p && hp > 0) p.hp = Math.min(p.maxhp, hp);
-      } else if (this.monOf(s)?.fainted || s.sim.ended) {
-        s.down = true;
-        // Every faint costs half a round of the time limit.
-        this.faintDebt += 0.5;
-        if (this.faintDebt >= 1) {
-          this.faintDebt -= 1;
-          this.maxRounds = Math.max(this.round, this.maxRounds - 1);
-        }
-        msgs.push(`${s.name}의 ${eun(koSpecies(s.mon.species))} 쓰러졌다! 남은 시간이 줄어든다...`);
       }
     }
-    for (const s of this.seats) s.action = undefined;
-    // Shields: at half HP on ★3+, and again at a quarter on ★6-7. Raising one wipes everyone's boosts.
+    this.pool = Math.max(0, Math.min(this.poolMax, before - dealt));
+    if (boss.fainted && this.pool > 0) {
+      // This member's battle ended on a capped knockout: keep going with their HP.
+      const hp = this.monOf(s)?.hp ?? 0;
+      s.sim = this.newSim(s.mon);
+      const p = this.monOf(s);
+      if (p && hp > 0) p.hp = Math.min(p.maxhp, hp);
+    } else if (this.monOf(s)?.fainted || s.sim.ended) {
+      s.downUntil = now + REVIVE_MS;
+      const lost = Math.round((this.endsAt - this.startedAt) * FAINT_PENALTY);
+      this.endsAt -= lost;
+      this.say(s.id, `${s.name}의 ${eun(koSpecies(s.mon.species))} 쓰러졌다! 남은 시간이 ${Math.round(lost / 1000)}초 줄었다...`);
+    }
+    return shown;
+  }
+
+  /** Shields, win check. */
+  private afterAction(now: number) {
     const thresholds = this.boss.stars >= 6 ? [0.5, 0.25] : this.boss.stars >= 3 ? [0.5] : [];
     const next = thresholds[this.shieldsRaised];
-    if (next !== undefined && this.shield === 0 && this.pool > 0 && this.pool < this.poolMax * next) {
+    // Like the games, a shield also comes up once enough time has passed even if HP is still high.
+    const timeShield = this.boss.stars >= 5 && this.shieldsRaised === 0 && now - this.startedAt > (this.endsAt - this.startedAt) * 0.45;
+    if (next !== undefined && this.shield === 0 && this.pool > 0 && (this.pool < this.poolMax * next || timeShield)) {
       this.shieldsRaised++;
       this.shield = this.shieldMax = this.boss.stars * 2;
       for (const s of this.seats) this.monOf(s)?.clearBoosts();
-      msgs.push(`${iga(koSpecies(this.boss.species))} 실드를 펼쳤다! 모두의 능력 변화가 원래대로 돌아왔다!`);
+      this.say(null, `${iga(koSpecies(this.boss.species))} 실드를 펼쳤다! 모두의 능력 변화가 원래대로 돌아왔다!`);
     }
-    // Boss actions between turns (as in the games): shake off its stat drops, and on ★5+ drain Tera Orbs.
-    if (this.pool > 0 && this.round % 3 === 0) {
-      const any = this.seats.some(s => Object.values(this.bossOf(s).boosts).some(v => v < 0));
-      for (const s of this.seats) {
-        const b = this.bossOf(s);
-        for (const k of Object.keys(b.boosts) as (keyof typeof b.boosts)[]) if (b.boosts[k] < 0) b.boosts[k] = 0;
-      }
-      if (any) msgs.push(`${eun(koSpecies(this.boss.species))} 자신의 능력 저하를 원래대로 되돌렸다!`);
-      if (this.boss.stars >= 5) {
-        for (const s of this.seats) if (!s.tera) s.orb = Math.max(0, s.orb - 1);
-        msgs.push(`${iga(koSpecies(this.boss.species))} 모두의 테라스탈 오브 에너지를 빼앗았다!`);
-      }
-      if (this.boss.stars >= 6) {
-        for (const s of this.seats) this.monOf(s)?.clearBoosts();
-        msgs.push(`${iga(koSpecies(this.boss.species))} 모두의 능력 변화를 없애 버렸다!`);
-      }
-    }
-    if (this.atkCheer) this.atkCheer--;
-    if (this.defCheer) this.defCheer--;
-    if (this.pool <= 0) {
+    if (this.pool <= 0 && this.phase === 'fight') {
       this.phase = 'won';
-      msgs.push(`${iga(koSpecies(this.boss.species))} 쓰러졌다! 레이드 성공!`);
-    } else if (this.round >= this.maxRounds) {
+      this.say(null, `${iga(koSpecies(this.boss.species))} 쓰러졌다! 레이드 성공!`);
+    }
+  }
+
+  /** Clock: bots act, fainted Pokemon return, boss actions, time limit. Call a few times per second. */
+  tick(now = Date.now()) {
+    if (this.phase !== 'fight') return;
+    let changed = false;
+    if (now >= this.endsAt) {
       this.phase = 'lost';
-      msgs.push('시간이 다 되었다... 레이드에 실패했다.');
-    } else {
-      this.round++;
-      // Fainted members come back with full HP for the next round.
-      for (const s of this.seats) {
-        if (!s.down) continue;
-        s.down = false;
+      this.say(null, '시간이 다 되었다... 레이드에 실패했다.');
+      this.version++;
+      return;
+    }
+    for (const s of this.seats) {
+      if (s.downUntil && now >= s.downUntil) {
+        s.downUntil = 0;
         s.sim = this.newSim(s.mon);
-        msgs.push(`${s.name}의 ${iga(koSpecies(s.mon.species))} 다시 싸움에 나섰다!`);
+        s.busyUntil = now + 800;
+        this.say(s.id, `${s.name}의 ${iga(koSpecies(s.mon.species))} 다시 싸움에 나섰다!`);
+        changed = true;
       }
     }
-    this.log = msgs;
-    this.version++;
+    if (now - this.lastBossAction >= BOSS_ACTION_MS) {
+      this.lastBossAction = now;
+      this.bossAction();
+      changed = true;
+    }
+    for (const s of this.seats) {
+      if (!s.bot || now < s.nextBotAt || !this.ready(s.id, now)) continue;
+      s.nextBotAt = now + 2500 + this.rng.int(0, 3500);
+      this.act(s.id, this.botChoice(s), now);
+      if (this.phase !== 'fight') return;
+    }
+    if (changed) this.version++;
+  }
+
+  /** Between-turn boss actions as in the games. */
+  private bossAction() {
+    const any = this.seats.some(s => Object.values(this.bossOf(s).boosts).some(v => v < 0));
+    for (const s of this.seats) {
+      const b = this.bossOf(s);
+      for (const k of Object.keys(b.boosts) as (keyof typeof b.boosts)[]) if (b.boosts[k] < 0) b.boosts[k] = 0;
+    }
+    if (any) this.say(null, `${eun(koSpecies(this.boss.species))} 자신의 능력 저하를 원래대로 되돌렸다!`);
+    if (this.boss.stars >= 5) {
+      for (const s of this.seats) if (!s.tera) s.orb = Math.max(0, s.orb - 1);
+      this.say(null, `${iga(koSpecies(this.boss.species))} 모두의 테라스탈 오브 에너지를 빼앗았다!`);
+    }
+    if (this.boss.stars >= 6) {
+      for (const s of this.seats) this.monOf(s)?.clearBoosts();
+      this.say(null, `${iga(koSpecies(this.boss.species))} 모두의 능력 변화를 없애 버렸다!`);
+    }
+  }
+
+  private botChoice(s: Seat): RaidAction {
+    const hurt = this.seats.filter(x => !x.downUntil && this.hpFrac(x) < 0.4).length;
+    if (s.cheers > 0 && hurt >= 2 && this.rng.chance(0.5)) return { kind: 'cheer', cheer: 'heal' };
+    if (s.cheers > 0 && Date.now() - this.startedAt < 15_000 && this.rng.chance(0.25)) return { kind: 'cheer', cheer: this.rng.chance(0.6) ? 'atk' : 'def' };
+    const c = chooseAI(s.sim, 'p1', this.rng, 3)[0];
+    return { kind: 'move', slot: c && c.kind === 'move' ? c.slot : 0, tera: s.orb >= ORB && !s.tera };
   }
 
   view(): RaidView {
@@ -314,13 +326,12 @@ export class RaidEngine {
         const req = s.sim.request('p1') as { active?: { moves: { id: string; pp: number; maxpp: number; disabled?: boolean }[] }[] } | null;
         return {
           id: s.id, name: s.name, bot: s.bot, species: s.mon.species, shiny: s.mon.shiny, level: s.mon.level,
-          hp: p && !p.fainted ? p.hp : 0, maxhp: p?.maxhp ?? 1, down: s.down, cheers: s.cheers, orb: s.orb, tera: s.tera, teraType: s.mon.teraType,
+          hp: p && !p.fainted ? p.hp : 0, maxhp: p?.maxhp ?? 1, down: !!s.downUntil, busyUntil: s.busyUntil, cheers: s.cheers, orb: s.orb, tera: s.tera, teraType: s.mon.teraType,
           moves: (req?.active?.[0]?.moves ?? s.mon.moves.map(m => ({ id: m.id, pp: m.pp, maxpp: m.pp }))).map(m => ({ id: Dex.moves.get(m.id).id, pp: m.pp, maxpp: m.maxpp, disabled: !!(m as { disabled?: boolean }).disabled })),
-          chosen: !!s.action,
         };
       }),
-      round: this.round,
-      maxRounds: this.maxRounds,
+      startedAt: this.startedAt,
+      endsAt: this.endsAt,
       phase: this.phase,
       log: this.log,
       version: this.version,

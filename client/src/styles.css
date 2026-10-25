@@ -172,3 +172,6 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .lh .dock > * { direction: ltr; }
 .offline-chip { position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 800; background: #3a2a12; color: #ffd27a; font-size: 11px; padding: 4px 8px; border-radius: 6px; }
 .notice { border-color: #e2b13c !important; }
+.raid-timer { position: relative; height: 16px; border-radius: 8px; background: #23304a; overflow: hidden; }
+.raid-timer i { position: absolute; inset: 0 auto 0 0; transition: width .25s linear; }
+.raid-timer span { position: relative; display: block; text-align: center; font-size: 11px; color: #fff; text-shadow: 0 1px 0 #000; }

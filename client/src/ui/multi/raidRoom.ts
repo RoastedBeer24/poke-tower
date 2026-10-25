@@ -8,7 +8,6 @@ import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom } from '../social';
 
-export const ROUND_SECONDS = 40;
 
 export interface RaidRoomState {
   phase: 'lobby' | 'battle' | 'result';
@@ -17,7 +16,6 @@ export interface RaidRoomState {
   names: Record<string, string>;
   mons: Record<string, Mon | null>;
   view?: RaidView;
-  deadline?: number;
   version: number;
 }
 
@@ -32,7 +30,8 @@ export function useRaidRoom<T>(sel: (s: Local) => T): T {
 class RaidHost {
   state: RaidRoomState;
   private engine: RaidEngine | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private seen = -1;
 
   constructor(private room: RoomClient | null, private me: string, name: string, bossId: string) {
     this.state = { phase: 'lobby', bossId, players: [me], names: { [me]: name }, mons: {}, version: 0 };
@@ -41,7 +40,10 @@ class RaidHost {
   }
   publish() {
     this.state.version++;
-    if (this.engine) this.state.view = this.engine.view();
+    if (this.engine) {
+      this.state.view = this.engine.view();
+      this.seen = this.engine.version;
+    }
     this.room?.send({ t: 'raid-state', state: this.state });
     set({ state: structuredClone(this.state) });
   }
@@ -66,13 +68,11 @@ class RaidHost {
       const members = st.players.map(p => ({ id: p, name: st.names[p] ?? p, bot: false, mon: st.mons[p]! }));
       for (let i = members.length; i < RAID_SIZE; i++) members.push({ id: `bot${i}`, name: BOT_NAMES[i], bot: true, mon: botMon(boss, rng) });
       this.engine = new RaidEngine(boss, members);
-      this.engine.autoChoose();
       st.phase = 'battle';
-      this.armTimer();
+      this.startClock();
     } else if (d.t === 'raid-act' && this.engine && st.phase === 'battle') {
-      if (!this.engine.choose(from, d.action as RaidAction)) return;
-      this.engine.autoChoose();
-      if (!this.engine.waiting().length) this.next();
+      if (!this.engine.act(from, d.action as RaidAction)) return;
+      this.checkEnd();
     } else if (d.t === 'raid-again' && from === this.me && st.phase === 'result') {
       this.engine = null;
       st.phase = 'lobby';
@@ -81,30 +81,25 @@ class RaidHost {
     } else return;
     this.publish();
   }
-  /** Resolve the round and get the next one ready. */
-  private next() {
-    const eng = this.engine!;
-    eng.resolve();
-    if (eng.phase !== 'choose') {
+  /** Real time: tick the raid a few times a second and send the state whenever it changed. */
+  private startClock() {
+    clearInterval(this.timer);
+    this.timer = setInterval(() => {
+      const eng = this.engine;
+      if (!eng || this.state.phase !== 'battle') return;
+      eng.tick();
+      this.checkEnd();
+      if (eng.version !== this.seen) this.publish();
+    }, 250);
+  }
+  private checkEnd() {
+    if (this.engine && this.engine.phase !== 'fight') {
       this.state.phase = 'result';
-      clearTimeout(this.timer);
-      this.state.deadline = undefined;
-    } else {
-      eng.autoChoose();
-      this.armTimer();
+      clearInterval(this.timer);
     }
   }
-  private armTimer() {
-    clearTimeout(this.timer);
-    this.state.deadline = Date.now() + ROUND_SECONDS * 1000;
-    this.timer = setTimeout(() => {
-      if (!this.engine || this.state.phase !== 'battle') return;
-      this.next();
-      this.publish();
-    }, ROUND_SECONDS * 1000);
-  }
   stop() {
-    clearTimeout(this.timer);
+    clearInterval(this.timer);
   }
 }
 
