@@ -18,3 +18,19 @@ it('damage preview counts weather, Tera, Z-Moves and Max Moves', () => {
   expect(estimateDamage('infernooverdrive', at, df, { bp: zBp })!.max).toBeGreaterThan(plain * 1.6);
   expect(gimmickPower('growl', 'dynamax')).toBeUndefined();
 });
+
+it('damage preview counts the attacker\'s own ability and passive', () => {
+  const r = new Rng(2);
+  const a = createMon('charmeleon', { level: 30, rng: r }), d = createMon('krokorok', { level: 30, rng: r });
+  a.ability = 'blaze';
+  const full = estimateDamage('ember', { mon: a, hpPct: 1 }, { mon: d, hpPct: 1 })!.max;
+  const low = estimateDamage('ember', { mon: a, hpPct: 0.3 }, { mon: d, hpPct: 1 })!.max;
+  expect(low / full).toBeCloseTo(1.5, 1);
+  a.ability = 'solarpower'; a.passive = 'technician'; // ember has 40 power -> 1.5x
+  expect(estimateDamage('ember', { mon: a, hpPct: 1 }, { mon: d, hpPct: 1 })!.max / full).toBeCloseTo(1.5, 1);
+  const m = createMon('azumarill', { level: 30, rng: r });
+  m.ability = 'thickfat';
+  const plain = estimateDamage('aquatail', { mon: m, hpPct: 1 }, { mon: d, hpPct: 1 })!.max;
+  m.ability = 'hugepower';
+  expect(estimateDamage('aquatail', { mon: m, hpPct: 1 }, { mon: d, hpPct: 1 })!.max / plain).toBeGreaterThan(1.8);
+});
