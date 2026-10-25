@@ -15,6 +15,7 @@ import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
 import { AugBar } from '../components/Augments';
+import { estimateDamage, koLabel } from '../../game/battle/calc';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
 export interface Feed {
@@ -480,10 +481,19 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   const mv = Dex.moves.get(zName ?? maxName ?? m.id);
                   const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
                   const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '') : null;
+                  const meV = slot !== undefined ? view.me[slot] : undefined;
+                  const dmg = settings.showDamage !== false && myActive && meV && mv.category !== 'Status' ? foesAlive.map(([v]) => {
+                    const fm = feed.foeTeam[v!.index];
+                    if (!fm) return null;
+                    const e = estimateDamage(mv.id, { mon: myActive, tera: meV.tera, boosts: field.boosts[`${me}:${meV.index}`], status: meV.status, hpPct: meV.hp / meV.maxhp },
+                      { mon: fm, tera: v!.tera, boosts: field.boosts[`${foe}:${v!.index}`], status: v!.status, hpPct: v!.hp / v!.maxhp }, { weather: field.weather ? field.weather.toLowerCase().replace(/[^a-z]/g, '') : undefined });
+                    return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
+                  }).filter(Boolean).join(' · ') : '';
                   return (
                     <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id)} disabled={disabled} onClick={() => pickMove(i)}>
                       <span>{koMove(mv.id)}</span>
                       <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
+                      {dmg && <span className="dmg">{dmg}</span>}
                     </button>
                   );
                 })}

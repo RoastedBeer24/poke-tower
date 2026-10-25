@@ -1,0 +1,85 @@
+// Damage preview for the move buttons: a standard damage formula on what the player can see
+// (both Pokemon's stats, types, Tera, weather, burn, boosts, held item). Not exact: abilities and
+// most special cases are left out, so it is shown as an estimate.
+import type { Mon } from '../types';
+import { calcStats } from '../mon';
+import { Dex, species } from '../dex';
+
+export interface Side {
+  mon: Mon;
+  tera?: string | null;
+  boosts?: Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>>;
+  status?: string | null;
+  hpPct: number; // current HP as a share of max (0..1)
+}
+export interface Estimate {
+  min: number; // share of the target's max HP
+  max: number;
+  /** Hits to KO from the target's current HP: [sure hits, possible hits]. */
+  hits: [number, number];
+  koChance: number; // chance the best case number of hits is enough (0..1), for the "난수" label
+}
+
+const stage = (n = 0) => (n >= 0 ? (2 + n) / 2 : 2 / (2 - n));
+
+export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { weather?: string; mult?: number } = {}): Estimate | null {
+  const mv = Dex.moves.get(moveId);
+  if (!mv.exists || mv.category === 'Status') return null;
+  const a = calcStats(atk.mon);
+  const d = calcStats(def.mon);
+  const defHp = d.hp;
+  // Fixed damage moves.
+  if (mv.damage === 'level') return finish(atk.mon.level / defHp, atk.mon.level / defHp, def.hpPct);
+  if (typeof mv.damage === 'number') return finish(mv.damage / defHp, mv.damage / defHp, def.hpPct);
+  if (mv.id === 'superfang' || mv.id === 'naturesmadness' || mv.id === 'ruination') return finish(def.hpPct / 2, def.hpPct / 2, def.hpPct);
+  let bp = mv.basePower;
+  if (!bp) return null;
+  const physical = mv.category === 'Physical';
+  const atkStat = (physical ? a.atk : a.spa) * stage(atk.boosts?.[physical ? 'atk' : 'spa']);
+  const defStat = (physical || mv.overrideDefensiveStat === 'def' ? d.def : d.spd) * stage(def.boosts?.[physical ? 'def' : 'spd']);
+  const dTypes0 = def.tera ? [def.tera] : species(def.mon.species).types;
+  let defStat2 = defStat;
+  if (opts.weather === 'sandstorm' && !physical && dTypes0.includes('Rock')) defStat2 *= 1.5;
+  if (opts.weather === 'snow' && physical && dTypes0.includes('Ice')) defStat2 *= 1.5;
+  const item = atk.mon.item;
+  if (item === 'choiceband' && physical) bp *= 1.5;
+  if (item === 'choicespecs' && !physical) bp *= 1.5;
+  const base = Math.floor(Math.floor((Math.floor((2 * atk.mon.level) / 5 + 2) * bp * atkStat) / defStat2) / 50) + 2;
+  let m = 1;
+  // STAB (Tera keeps the original types' STAB).
+  const types = species(atk.mon.species).types;
+  if (types.includes(mv.type) || atk.tera === mv.type) m *= types.includes(mv.type) && atk.tera === mv.type ? 2 : 1.5;
+  // Type effectiveness.
+  const dTypes = def.tera ? [def.tera] : species(def.mon.species).types;
+  if (!Dex.getImmunity(mv.type, dTypes)) return { min: 0, max: 0, hits: [0, 0], koChance: 0 };
+  m *= Math.pow(2, Dex.getEffectiveness(mv.type, dTypes));
+  // Weather.
+  if (opts.weather === 'sunnyday' || opts.weather === 'desolateland') m *= mv.type === 'Fire' ? 1.5 : mv.type === 'Water' ? 0.5 : 1;
+  if (opts.weather === 'raindance' || opts.weather === 'primordialsea') m *= mv.type === 'Water' ? 1.5 : mv.type === 'Fire' ? 0.5 : 1;
+  if (physical && atk.status === 'brn') m *= 0.5;
+  if (item === 'lifeorb') m *= 1.3;
+  if (item === 'expertbelt' && Dex.getEffectiveness(mv.type, dTypes) > 0) m *= 1.2;
+  m *= opts.mult ?? 1;
+  // Multi-hit moves: count the usual number of hits.
+  const hitsPerUse = Array.isArray(mv.multihit) ? (mv.multihit[0] + mv.multihit[1]) / 2 : mv.multihit ?? 1;
+  const max = (base * m * hitsPerUse) / defHp;
+  return finish(max * 0.85, max, def.hpPct);
+}
+
+function finish(min: number, max: number, hpPct: number): Estimate {
+  if (max <= 0) return { min: 0, max: 0, hits: [0, 0], koChance: 0 };
+  const sure = Math.ceil(hpPct / Math.max(min, 1e-6));
+  const best = Math.ceil(hpPct / max);
+  // Chance the low roll still lands the KO in `best` hits (rolls are spread evenly between min and max).
+  const need = hpPct / best;
+  const koChance = sure === best ? 1 : Math.max(0, Math.min(1, (max - need) / Math.max(max - min, 1e-6)));
+  return { min, max, hits: [Math.min(sure, 99), Math.min(best, 99)], koChance };
+}
+
+/** "확정 1타", "난수 2타 (약 40%)", ... */
+export function koLabel(e: Estimate): string {
+  if (e.max <= 0) return '효과 없음';
+  const [sure, best] = e.hits;
+  if (sure === best) return `확정 ${sure}타`;
+  return `난수 ${best}타 (약 ${Math.round(e.koChance * 100)}%)`;
+}

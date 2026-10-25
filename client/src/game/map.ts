@@ -7,6 +7,8 @@ export const FLOORS = 20;
 export const COLS = 7;
 const CENTER_ROWS = [9, 18]; // floor 10 and floor 19
 const BOSS_ROW = 19;
+/** Floor 11, right after the mid-map Pokemon Center: a fixed mid-stage boss on every path. */
+export const MID_ROW = 10;
 
 const WEIGHTS: [NodeType, number][] = [
   ['battle', 45],
@@ -64,6 +66,11 @@ export function generateMap(rng: Rng, stage: number, ascension = 0, mult?: Parti
       if (!n) continue;
       n.biome = rng.weighted(biomes);
       if (n.type === 'boss') continue;
+      if (row === MID_ROW) {
+        n.type = 'elite';
+        n.mid = true;
+        continue;
+      }
       // The center before the boss always stays; the mid-map one loses half its nodes at higher ascension.
       if (CENTER_ROWS.includes(row) && (row === BOSS_ROW - 1 || !asc.fewerCenters || rng.chance(0.5))) {
         n.type = 'center';

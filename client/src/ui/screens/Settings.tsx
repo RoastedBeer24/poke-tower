@@ -64,6 +64,9 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-eff" type="checkbox" checked={s.showEffectiveness !== false} onChange={e => set({ showEffectiveness: e.target.checked })} /> 기술 상성 배율 표시 (×2, ×½ 등)
       </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-dmg" type="checkbox" checked={s.showDamage !== false} onChange={e => set({ showDamage: e.target.checked })} /> 예상 피해와 확정 몇 타 표시 (추정치)
+      </label>
     </div>
   );
 }

@@ -228,3 +228,17 @@ export function makeRegionNpc(rng: Rng, region: RegionId, stage: number, floor: 
   const size = Math.min(def.team.length + asc.npcExtraMon, 6, Math.max(stage <= 1 ? 1 : 2, 1 + Math.floor(stage / 2)) + asc.npcExtraMon);
   return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 120 * asc.moneyMult), skill: Math.max(2, asc.trainerSkill) };
 }
+
+/** Mid-stage boss on floor 11: a villain admin with one more Pokemon (from stage 3), held items, and a better purse. */
+export function makeMidBoss(rng: Rng, region: RegionId, stage: number, floor: number, opts: RunOptions): TrainerData {
+  const t = makeRegionNpc(rng, region, stage, floor, opts);
+  const def = REGIONS[region].npcs.find(n => n.name === t.name)!;
+  const level = Math.max(...t.team.map(m => m.level));
+  const size = Math.min(6, t.team.length + (stage >= 3 ? 1 : 0));
+  t.team = makeBossTeam(rng, { ...def, team: def.team }, level, size, opts, stage >= 3, stage);
+  t.title = `중간 보스 · ${t.title}`;
+  t.money = Math.round(t.money * 1.5);
+  t.skill = Math.max(t.skill, stage >= 4 ? 3 : 2);
+  t.boss = true;
+  return t;
+}

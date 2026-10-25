@@ -55,6 +55,7 @@ export interface MapNode {
   biome: string;
   next: string[];
   trainer?: boolean; // battle nodes: trainer (true) or wild (false)
+  mid?: boolean; // mid-stage boss (an elite node on floor 11)
 }
 
 export interface StageMap {
@@ -174,6 +175,7 @@ export interface Settings {
   textSpeed: 'slow' | 'normal' | 'fast';
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
+  showDamage?: boolean; // show estimated damage and hits to KO on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel

@@ -311,7 +311,7 @@ function AfterView({ v, run, commit, onNext }: { v: Extract<View, { k: 'after' }
     return <GrowthQueue events={v.res.growth} mons={run.party} onDone={() => { commit(); onNext(); }} />;
   }
   if (v.step === 'catch') return <CatchPlace mon={v.outcome.caught!} run={run} commit={commit} onDone={onNext} />;
-  return <Rewards items={v.res.rewards} money={v.res.money} run={run} commit={commit} onDone={onNext} />;
+  return <Rewards items={v.res.rewards} money={v.res.money} bonus={v.res.eliteBonus} run={run} commit={commit} onDone={onNext} />;
 }
 
 function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: () => void; onDone: () => void }) {
@@ -356,7 +356,7 @@ function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: 
   );
 }
 
-function Rewards({ items, money, run, commit, onDone }: { items: string[]; money: number; run: Run; commit: () => void; onDone: () => void }) {
+function Rewards({ items, money, bonus, run, commit, onDone }: { items: string[]; money: number; bonus?: number; run: Run; commit: () => void; onDone: () => void }) {
   const empty = !items.length && !money;
   const done = useRef(false);
   useEffect(() => {
@@ -368,7 +368,7 @@ function Rewards({ items, money, run, commit, onDone }: { items: string[]; money
   if (empty) return null;
   return (
     <div className="box col" style={{ gap: 12 }}>
-      {money > 0 && <p>상금으로 {won(money)}을 받았다!</p>}
+      {money > 0 && <p>상금으로 {won(money)}을 받았다!{bonus ? ` (엘리트 보너스 ${won(bonus)} 포함)` : ''}</p>}
       {items.length > 0 && (
         <>
           <Hint id="rewards" />

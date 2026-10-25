@@ -2,7 +2,7 @@ import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from '
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS, REGIONS } from './regions';
-import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, type TrainerData } from './trainers';
+import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, makeMidBoss, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
 import { specMeta, baseForm, ALL_SPECIES, koSpecies } from './dex';
@@ -96,6 +96,7 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
         }
         return { type: 'battle', battle: { kind: 'wild', wild: makeWild(rng, node.biome, run.stage, floor, run.options, run.region, A.rareMult(run)) } };
       case 'elite':
+        if (node.mid) return { type: 'battle', battle: { kind: 'npc', trainer: makeMidBoss(rng, run.region, run.stage, floor, run.options) } };
         if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
         return { type: 'battle', battle: { kind: 'elite', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, true) } };
       case 'boss':
@@ -161,6 +162,7 @@ export interface AfterBattle {
   gameOver: boolean;
   stageClear: boolean;
   bonus?: string; // p19 extra held item (already in the bag)
+  eliteBonus?: number; // part of `money` paid as the elite bonus
 }
 
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
@@ -190,8 +192,14 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   let rewards: string[] = [];
   let stageClear = false;
   let bonus: string | undefined;
+  let eliteBonus = 0;
   if (outcome.won && trainer && content.trainer) {
     money = Math.round(content.trainer.money * A.moneyMult(run, content.kind !== 'trainer'));
+    // Elite trainers and villains: a 50% prize bonus on top.
+    if (content.kind === 'elite' || content.kind === 'npc') {
+      eliteBonus = Math.round(money * 0.5);
+      money += eliteBonus;
+    }
     run.money += money;
     run.stats.trainers++;
     rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, ascensionDef(run.options.ascension).rewardChoices + A.rewardBonus(run, rng, content.kind !== 'trainer'), content.kind !== 'trainer', run.party.map(m => m.species)));
@@ -205,7 +213,7 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     run.status = 'lost';
     run.stats.lostTo = content.trainer ? `${content.trainer.title} ${content.trainer.name}` : content.wild ? `야생 ${koSpecies(content.wild.species)}` : undefined;
   }
-  return { growth, money, rewards, gameOver, stageClear, bonus };
+  return { growth, money, rewards, gameOver, stageClear, bonus, eliteBonus };
 }
 
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {

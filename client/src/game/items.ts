@@ -119,10 +119,11 @@ export function rollRewards(rng: Rng, stage: number, opts: RunOptions, count = 3
   const pools: [string[], number][] = [
     [['pokeball', 'greatball', 'potion', 'superpotion', 'fullheal', 'ether'], [8, 4, 2, 1][tier]],
     [['greatball', 'ultraball', 'hyperpotion', 'revive', 'elixir', 'rarecandy'], [3, 6, 5, 4][tier]],
-    [['ultraball', 'maxpotion', 'fullrestore', 'maxrevive', 'rarecandy', 'linkingcord', 'mint', 'abilitycapsule'], [0, 2, 4, 5][tier]],
+    [['ultraball', 'maxpotion', 'fullrestore', 'maxrevive', 'rarecandy', 'linkingcord', ...(elite ? [] : ['mint']), 'abilitycapsule'], [0, 2, 4, 5][tier]],
     [STONES, 2],
-    [HELD, [1, 2, 3, 4][tier]],
-    [['tm'], [1, 2, 2, 2][tier]],
+    // Elite trainers pay out in held items instead of mints and TMs.
+    [HELD, [1, 2, 3, 4][tier] + (elite ? 3 : 0)],
+    [['tm'], elite ? 0 : [1, 2, 2, 2][tier]],
   ];
   if (opts.gimmicks.mega) {
     // Prefer stones that someone in the party can use.
