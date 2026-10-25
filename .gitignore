@@ -6,3 +6,6 @@ tools/.cache
 *.local
 aug-balance-*.json
 .claude/worktrees/
+tools/town/preview/
+tools/town/cache
+tools/town/__pycache__/

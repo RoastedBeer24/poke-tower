@@ -25,7 +25,7 @@ NUM_PRIMARY_PALS = 6
 
 # key -> (map folder, padding blocks, 2x2 block pattern used for the padding or None for black)
 MAPS = {
-    'mauville': ('MauvilleCity', 10, (0, 16)),
+    'mauville': ('MauvilleCity', 18, (0, 16)),  # 18: room above the north road for the Battle Tower
     'center': ('MauvilleCity_PokemonCenter_1F', 0, None),
     'mart': ('MauvilleCity_Mart', 0, None),
     'gym': ('MauvilleCity_Gym', 0, None),
@@ -33,7 +33,17 @@ MAPS = {
     'house1': ('MauvilleCity_House1', 0, None),
     'house2': ('MauvilleCity_House2', 0, None),
     'bikeshop': ('MauvilleCity_BikeShop', 0, None),
+    'towerlobby': ('BattleFrontier_BattleTowerLobby', 0, None),
 }
+
+# The Battle Tower from Battle Frontier (east side), baked in at the end of Mauville's north road.
+# Crop in source map blocks: x0, y0, width, height. The door is at (16, 14) in the source map.
+TOWER_SRC = ('BattleFrontier_OutsideEast', 8, 0, 17, 17)
+TOWER_DOOR = (16, 14)
+# Where the crop's top-left block goes in Mauville map coordinates (without padding): the plaza's
+# last row sits right above the road (road top is y 0), the door lines up with the road's middle (x 16).
+TOWER_AT = (8, -17)
+TOWER_LOBBY = 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY'
 
 
 def fetch(path):
@@ -69,7 +79,8 @@ def load_tileset(kind, ts_name):
     return tile_list, metatiles, attrs, pals
 
 
-def render(key, map_name, pad, pattern):
+def build(map_name, pad, pattern):
+    """Draw one map: (below, above, data) with walk grid, warps, npcs and signs (padded coordinates)."""
     meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
     layouts = json.load(open(fetch('data/layouts/layouts.json')))['layouts']
     lay = next(l for l in layouts if l['id'] == meta['layout'])
@@ -133,9 +144,6 @@ def render(key, map_name, pad, pattern):
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
         below = bg
-    os.makedirs(OUT, exist_ok=True)
-    below.save(os.path.join(OUT, f'{key}_below.png'), optimize=True)
-    above.save(os.path.join(OUT, f'{key}_above.png'), optimize=True)
     data = {
         'w': TW, 'h': TH, 'pad': pad,
         'walk': [''.join(str(c) for c in r) for r in walk],
@@ -143,10 +151,71 @@ def render(key, map_name, pad, pattern):
         'npcs': [{'x': o['x'] + pad, 'y': o['y'] + pad, 'gfx': o['graphics_id']} for o in meta['object_events']],
         'signs': [{'x': b['x'] + pad, 'y': b['y'] + pad} for b in meta.get('bg_events', [])],
     }
+    return below, above, data
+
+
+def save(key, below, above, data):
+    os.makedirs(OUT, exist_ok=True)
+    below.save(os.path.join(OUT, f'{key}_below.png'), optimize=True)
+    above.save(os.path.join(OUT, f'{key}_above.png'), optimize=True)
     json.dump(data, open(os.path.join(OUT, f'{key}.json'), 'w'))
-    print(key, TW, TH)
+    print(key, data['w'], data['h'])
+
+
+def render(key, map_name, pad, pattern):
+    save(key, *build(map_name, pad, pattern))
+
+
+def tower_piece():
+    """Cut the Battle Tower out of Battle Frontier and save it on its own (towerext.*)."""
+    name, cx, cy, cw, ch = TOWER_SRC
+    below, above, data = build(name, 0, None)
+    box = (cx * 16, cy * 16, (cx + cw) * 16, (cy + ch) * 16)
+    piece = {
+        'w': cw, 'h': ch, 'src': name, 'src_x': cx, 'src_y': cy,
+        'door': {'x': TOWER_DOOR[0] - cx, 'y': TOWER_DOOR[1] - cy},
+        'walk': [r[cx:cx + cw] for r in data['walk'][cy:cy + ch]],
+        'at': {'x': TOWER_AT[0], 'y': TOWER_AT[1]},
+    }
+    save('towerext', below.crop(box), above.crop(box), piece)
+    return below.crop(box), above.crop(box), piece
+
+
+def bake_tower(town, piece_imgs):
+    """Paste the tower into the town images and grid, and add its door as warp to the lobby."""
+    below, above, data = town
+    pb, pa, piece = piece_imgs
+    pad = data['pad']
+    ox, oy = (TOWER_AT[0] + pad) * 16, (TOWER_AT[1] + pad) * 16
+    clear = Image.new('RGBA', pb.size, (0, 0, 0, 0))
+    below.paste(pb, (ox, oy))
+    above.paste(clear, (ox, oy))
+    above.alpha_composite(pa, (ox, oy))
+    walk = [list(r) for r in data['walk']]
+    for y, row in enumerate(piece['walk']):
+        for x, c in enumerate(row):
+            walk[TOWER_AT[1] + pad + y][TOWER_AT[0] + pad + x] = c
+    data['walk'] = [''.join(r) for r in walk]
+    dx, dy = TOWER_AT[0] + piece['door']['x'] + pad, TOWER_AT[1] + piece['door']['y'] + pad
+    data['warps'].append({'x': dx, 'y': dy, 'to': TOWER_LOBBY, 'id': 0})
+    return len(data['warps']) - 1
 
 
 if __name__ == '__main__':
+    town = None
     for k, (m, p, pat) in MAPS.items():
+        if k == 'mauville':
+            town = build(m, p, pat)
+            continue
+        if k == 'towerlobby':
+            continue
         render(k, m, p, pat)
+    door_warp = bake_tower(town, tower_piece())
+    save('mauville', *town)
+    # The lobby's exit mats lead back to the tower door in Mauville.
+    lb, la, ld = build(*MAPS['towerlobby'][0:1], 0, None)
+    for w in ld['warps']:
+        if w['to'] == 'MAP_BATTLE_FRONTIER_OUTSIDE_EAST':
+            w['to'], w['id'] = 'MAP_MAUVILLE_CITY', door_warp
+    save('towerlobby', lb, la, ld)
+    print('tower door warp', door_warp)
