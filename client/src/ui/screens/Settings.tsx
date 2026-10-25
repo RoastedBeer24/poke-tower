@@ -5,6 +5,7 @@ import { resetHints } from '../components/Hint';
 import { useApp, setState, getState, go } from '../store';
 import type { Settings as S } from '../../game/types';
 import { sfx } from '../audio';
+import { touchPad, editPad } from './TownUI';
 
 export function SettingsPanel() {
   const s = useApp(st => st.settings);
@@ -41,20 +42,19 @@ export function SettingsPanel() {
         </select>
       </label>
       <h3>로비 마을 조작</h3>
-      <label className="field">화면 조이스틱 · XYAB
-        <select id="set-pad" value={s.townPad ?? 'auto'} onChange={e => set({ townPad: e.target.value as S['townPad'] })}>
-          <option value="auto">자동 (터치 화면에서만)</option>
-          <option value="on">항상 표시</option>
+      <p className="muted" style={{ fontSize: 12 }}>PC: WASD 또는 방향키로 이동, U=A · I=B · O=X · P=Y, Shift 달리기, 마우스로 눌러 이동.</p>
+      <label className="field">화면 조이스틱 · XYAB (모바일)
+        <select id="set-pad" value={s.townPad === 'off' ? 'off' : 'auto'} onChange={e => set({ townPad: e.target.value as S['townPad'] })}>
+          <option value="auto">표시</option>
           <option value="off">숨기기</option>
         </select>
       </label>
-      <label className="field">조이스틱 위치
-        <select id="set-stick" value={s.townStickSide ?? 'left'} onChange={e => set({ townStickSide: e.target.value as 'left' | 'right' })}>
-          <option value="left">왼쪽 (버튼은 오른쪽)</option>
-          <option value="right">오른쪽 (버튼은 왼쪽)</option>
-        </select>
-      </label>
-      <label className="field">조작 버튼 높이 {s.townStickLift ?? 0}px<input id="set-lift" type="range" min={0} max={160} step={10} value={s.townStickLift ?? 0} onChange={e => set({ townStickLift: +e.target.value })} /></label>
+      {touchPad() && (
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn small" onClick={() => { editPad(true); go('lobby'); }}>조작 버튼 위치 조정</button>
+          <button className="btn small" onClick={() => set({ townStickAt: undefined, townBtnAt: undefined })}>기본 위치로</button>
+        </div>
+      )}
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>

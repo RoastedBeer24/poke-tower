@@ -1,3 +1,4 @@
+import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
@@ -273,6 +274,8 @@ export function BpShop() {
           );
         })}
       </div>
+      <PadNav onBack={() => go('lobby')} />
+      {touchPad() && <div style={{ height: 190 }} />}
     </div>
   );
 }

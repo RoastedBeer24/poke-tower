@@ -1,9 +1,10 @@
-// On-screen controls (fixed joystick + Switch-style XYAB), the dialogue box and the X / Y menus
+// On-screen controls (draggable joystick + Switch-style XYAB, touch screens only), the dialogue box and the X / Y menus
 // for the lobby town. Every input source (touch, keyboard, gamepad) ends up as the same
 // "buttons": up/down/left/right for menus, A, B, X, Y.
 import { useEffect, useRef, useState } from 'react';
 import { TrainerSprite } from '../components/Sprite';
-import { getState } from '../store';
+import { createPortal } from 'react-dom';
+import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
 
 export type Btn = 'A' | 'B' | 'X' | 'Y' | 'up' | 'down' | 'left' | 'right';
@@ -151,10 +152,69 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
   );
 }
 
-/** Fixed joystick + XYAB. `stick` gets a vector in -1..1 (or null when released). */
-export function Controls({ onStick, onButton, side, lift, badgeY }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; side: 'left' | 'right'; lift: number; badgeY?: boolean }) {
+/** On-screen controls are for touch screens only (PC uses WASD + UIOP and the mouse). */
+export const touchPad = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && getState().settings.townPad !== 'off';
+
+// "Move the controls" mode. Town listens; a request made while the town isn't mounted waits for it.
+let editListener: ((on: boolean) => void) | null = null;
+let editPending = false;
+export const editPad = (on: boolean) => { if (editListener) editListener(on); else editPending = on; };
+export function useEditPad(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => { const p = editPending; editPending = false; return p; });
+  useEffect(() => { editListener = setOn; return () => { if (editListener === setOn) editListener = null; }; }, []);
+  return [on, setOn];
+}
+
+const STICK = 120, PAD = 148;
+type At = { x: number; y: number };
+/** Default spots: the bottom corners of the screen, under the map. */
+const defaultAt = (which: 'stick' | 'btn'): At => {
+  const w = window.innerWidth, h = window.innerHeight;
+  return which === 'stick' ? { x: (16 + STICK / 2) / w, y: (h - 28 - STICK / 2) / h } : { x: (w - 12 - PAD / 2) / w, y: (h - 20 - PAD / 2) / h };
+};
+const toPx = (at: At, size: number) => {
+  const w = window.innerWidth, h = window.innerHeight;
+  const cx = Math.max(size / 2, Math.min(w - size / 2, at.x * w)), cy = Math.max(size / 2, Math.min(h - size / 2, at.y * h));
+  return { left: cx - size / 2, top: cy - size / 2 };
+};
+
+/** Drag handle used in edit mode: moves the element and saves where it was dropped. */
+function useDrag(which: 'stick' | 'btn', size: number, editing: boolean) {
+  const settings = useApp(s => s.settings);
+  const saved = which === 'stick' ? settings.townStickAt : settings.townBtnAt;
+  const [, redraw] = useState(0);
+  useEffect(() => { const r = () => redraw(n => n + 1); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
+  const [live, setLive] = useState<At | null>(null);
+  const at = live ?? saved ?? defaultAt(which);
+  const grab = useRef<{ dx: number; dy: number } | null>(null);
+  const handlers = editing ? {
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      const w = window.innerWidth, h = window.innerHeight;
+      grab.current = { dx: e.clientX - at.x * w, dy: e.clientY - at.y * h };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!grab.current) return;
+      setLive({ x: (e.clientX - grab.current.dx) / window.innerWidth, y: (e.clientY - grab.current.dy) / window.innerHeight });
+    },
+    onPointerUp: () => {
+      if (!grab.current) return;
+      grab.current = null;
+      if (live) setState({ settings: { ...getState().settings, [which === 'stick' ? 'townStickAt' : 'townBtnAt']: live } });
+      setLive(null);
+    },
+  } : {};
+  return { style: { position: 'fixed' as const, ...toPx(at, size) }, handlers };
+}
+
+/** Joystick + XYAB, fixed to the screen (by default in the empty space under the map).
+ *  `editing` turns them into drag handles. */
+export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEditing }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; badgeY?: boolean; editing?: boolean; onDoneEditing?: () => void }) {
   const base = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
+  const stick = useDrag('stick', STICK, editing);
+  const pad = useDrag('btn', PAD, editing);
   const R = 46;
   const move = (e: React.PointerEvent) => {
     const r = base.current!.getBoundingClientRect();
@@ -165,24 +225,98 @@ export function Controls({ onStick, onButton, side, lift, badgeY }: { onStick: (
     onStick({ x: x / R, y: y / R });
   };
   const end = () => { setKnob(null); onStick(null); };
-  const btn = (b: Btn) => ({
+  const btn = (b: Btn) => (editing ? {} : {
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); onButton(b, true); },
     onPointerUp: () => onButton(b, false),
     onPointerCancel: () => onButton(b, false),
   });
-  return (
+  return createPortal(
     <>
-      <div className={'stick ' + side} style={{ bottom: 18 + lift }} ref={base}
-        onPointerDown={e => { (e.target as Element).setPointerCapture(e.pointerId); move(e); }}
-        onPointerMove={e => { if (knob) move(e); }} onPointerUp={end} onPointerCancel={end}>
+      <div className={'stick' + (editing ? ' editing' : '')} style={stick.style} ref={base}
+        {...(editing ? stick.handlers : {
+          onPointerDown: (e: React.PointerEvent) => { (e.target as Element).setPointerCapture(e.pointerId); move(e); },
+          onPointerMove: (e: React.PointerEvent) => { if (knob) move(e); },
+          onPointerUp: end, onPointerCancel: end,
+        })}>
         <div className="knob" style={{ transform: `translate(${knob?.x ?? 0}px, ${knob?.y ?? 0}px)` }} />
       </div>
-      <div className={'xyab ' + (side === 'left' ? 'right' : 'left')} style={{ bottom: 14 + lift }}>
+      <div className={'xyab' + (editing ? ' editing' : '')} style={pad.style} {...pad.handlers}>
         <button className="b-x" {...btn('X')}>X</button>
         <button className="b-y" {...btn('Y')}>Y{badgeY && <i className="dot" />}</button>
         <button className="b-a" {...btn('A')}>A</button>
         <button className="b-b" {...btn('B')}>B</button>
       </div>
-    </>
+      {editing && (
+        <div className="pad-edit-bar">
+          <span>조이스틱과 버튼을 끌어서 옮기세요</span>
+          <button className="btn small" onClick={() => setState({ settings: { ...getState().settings, townStickAt: undefined, townBtnAt: undefined } })}>기본 위치</button>
+          <button className="btn small primary" onClick={onDoneEditing}>완료</button>
+        </div>
+      )}
+    </>,
+    document.body,
   );
+}
+
+const PC_KEYS: Record<string, Btn> = {
+  w: 'up', a: 'left', s: 'down', d: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  u: 'A', i: 'B', o: 'X', p: 'Y', Enter: 'A', Escape: 'B',
+};
+
+/** Pad + keys for ordinary screens (e.g. the BP shop): the stick / WASD moves focus between buttons,
+ *  A (U) presses the focused one, B (I) goes back. */
+export function PadNav({ onBack }: { onBack: () => void }) {
+  const [editing, setEditing] = useEditPad();
+  const held = useRef<{ x: number; y: number } | null>(null);
+  const press = (b: Btn) => {
+    if (b === 'B') { sfx('select'); onBack(); return; }
+    if (b === 'A') { const el = document.activeElement as HTMLElement | null; if (el && el !== document.body) { el.click(); } else focusMove('down'); return; }
+    if (b === 'up' || b === 'down' || b === 'left' || b === 'right') focusMove(b);
+  };
+  const pressRef = useRef(press);
+  pressRef.current = press;
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
+      const b = PC_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!b) return;
+      e.preventDefault();
+      pressRef.current(b);
+    };
+    window.addEventListener('keydown', down);
+    // Holding the stick repeats the focus move.
+    const t = setInterval(() => {
+      const v = held.current;
+      if (!v || Math.hypot(v.x, v.y) < 0.5) return;
+      pressRef.current(Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up');
+    }, 180);
+    return () => { window.removeEventListener('keydown', down); clearInterval(t); };
+  }, []);
+  if (!touchPad()) return null;
+  return <Controls editing={editing} onDoneEditing={() => setEditing(false)} onStick={v => { held.current = v; }} onButton={(b, down) => { if (down) press(b); }} />;
+}
+
+/** Moves focus to the nearest enabled button / input in a direction (simple spatial navigation). */
+function focusMove(dir: 'up' | 'down' | 'left' | 'right') {
+  const els = [...document.querySelectorAll<HTMLElement>('button:not([disabled]), [role=button], a[href]')]
+    .filter(el => el.offsetParent !== null && !el.closest('.xyab, .stick, .pad-edit-bar'));
+  if (!els.length) return;
+  const cur = document.activeElement as HTMLElement | null;
+  if (!cur || !els.includes(cur)) { els[0].focus(); els[0].scrollIntoView({ block: 'nearest' }); return; }
+  const a = cur.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best: HTMLElement | null = null, bestScore = Infinity;
+  for (const el of els) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const dx = x - ax, dy = y - ay;
+    const along = dir === 'down' ? dy : dir === 'up' ? -dy : dir === 'right' ? dx : -dx;
+    const across = dir === 'up' || dir === 'down' ? Math.abs(dx) : Math.abs(dy);
+    if (along <= 4) continue;
+    const score = along + across * 2;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) { sfx('select'); best.focus(); best.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }

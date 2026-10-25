@@ -4,10 +4,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../audio';
 import { getState } from '../store';
-import { Dialogue, TownMenu, Controls, type Btn, type Talk, type MenuItem } from './TownUI';
+import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import type { FollowerSprite } from '../follow';
 
 export type { Talk, MenuItem } from './TownUI';
+export { touchPad, editPad } from './TownUI';
 export type Dir = 'down' | 'up' | 'left' | 'right';
 /** Something you can talk to, in map coordinates (without the map's padding). */
 export interface Spot {
@@ -82,6 +83,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
+  const [padEdit, setPadEdit] = useEditPad();
   const [fade, setFade] = useState(false);
   const ui = useRef<((b: Btn) => void) | null>(null);
   const busyUi = !!talk || !!menu;
@@ -257,11 +259,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     }, () => { setFade(false); state.busy = false; });
   };
 
-  // Keyboard: arrows / WASD walk (or move the cursor in menus), Z/Space/Enter = A, X/Esc = B,
-  // C = X menu, V = Y menu, Shift = run.
+  // Keyboard: WASD / arrows walk (or move the cursor in menus), U = A, I = B, O = X menu, P = Y menu
+  // (Space/Enter = A, Esc = B too), Shift = run. The mouse can click to walk / talk.
   useEffect(() => {
     const keys: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
-    const btnKeys: Record<string, Btn> = { z: 'A', ' ': 'A', Enter: 'A', x: 'B', Escape: 'B', Backspace: 'B', c: 'X', v: 'Y' };
+    const btnKeys: Record<string, Btn> = { u: 'A', i: 'B', o: 'X', p: 'Y', ' ': 'A', Enter: 'A', Escape: 'B', Backspace: 'B' };
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
@@ -486,9 +488,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
-      // With on-screen controls, keep the player a bit above the middle so the buttons don't cover them.
-      const lift = c.parentElement?.classList.contains('has-pad') ? 70 / z : 0;
-      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2 + lift));
+      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       if (below.complete) g.drawImage(below, 0, 0);
       type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string };
@@ -533,15 +533,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   });
 
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  const showPad = settings.townPad === 'on' || (settings.townPad !== 'off' && touch);
+  const showPad = touchPad();
   return (
-    <div className={'town' + (showPad ? ' has-pad' : '')} style={{ ['--pad-lift' as string]: `${settings.townStickLift ?? 0}px` }}>
+    <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
-      {!touch && !busyUi && <div className="town-keys">이동 방향키 · A=Z · B=X · 달리기 Shift · 메뉴 C · 통신 V</div>}
+      {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}
       {showPad && (
-        <Controls side={settings.townStickSide ?? 'left'} lift={settings.townStickLift ?? 0} badgeY={menus.yBadge}
+        <Controls badgeY={menus.yBadge} editing={padEdit} onDoneEditing={() => setPadEdit(false)}
           onStick={v => { state.stick = v; }}
           onButton={(b, down) => { if (b === 'B') state.runHeld = down; if (down) press(b); }} />
       )}

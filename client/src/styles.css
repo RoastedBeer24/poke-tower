@@ -220,11 +220,9 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 
 /* Town controls: fixed joystick and Switch-style XYAB */
 .town-keys { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,14,26,.6); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
-.stick { position: absolute; width: 120px; height: 120px; border-radius: 50%; background: rgba(20,24,40,.35); border: 3px solid rgba(255,255,255,.55); touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 6; }
-.stick.left { left: 16px; } .stick.right { right: 16px; }
+.stick { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: rgba(20,24,40,.35); border: 3px solid rgba(255,255,255,.55); touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 20; }
 .stick .knob { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fafafa, #b9c0cf); border: 2px solid #0b0f18; box-shadow: 0 3px 6px rgba(0,0,0,.4); pointer-events: none; transition: transform .04s; }
-.xyab { position: absolute; width: 148px; height: 148px; z-index: 6; }
-.xyab.right { right: 12px; } .xyab.left { left: 12px; }
+.xyab { position: fixed; width: 148px; height: 148px; z-index: 20; }
 .xyab button { position: absolute; width: 50px; height: 50px; border-radius: 50%; border: 2px solid #0b0f18; color: #fff; font-weight: 700; font-size: 17px; touch-action: none; box-shadow: 0 3px 0 rgba(0,0,0,.35); opacity: .9; padding: 0; }
 .xyab button:active { transform: translateY(2px); box-shadow: none; }
 .xyab .b-x { left: 49px; top: 0; background: #3b78d8; }
@@ -251,9 +249,10 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-menu .ico { width: 24px; text-align: center; }
 .town-menu .lab { display: flex; flex-direction: column; }
 .town-portrait { order: 2; }
-/* Keep dialogue and menus above the on-screen controls so A/B stay pressable. */
-.town.has-pad .town-talk { padding-bottom: calc(166px + var(--pad-lift, 0px)); }
-.town.has-pad .town-menu { max-height: calc(100% - 190px - var(--pad-lift, 0px)); }
+/* Moving the on-screen controls: dashed outlines, and a bar with 기본 위치 / 완료. */
+.stick.editing, .xyab.editing { outline: 3px dashed #ffe08a; outline-offset: 4px; border-radius: 50%; cursor: grab; z-index: 30; }
+.xyab.editing button { pointer-events: none; }
+.pad-edit-bar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 31; display: flex; gap: 8px; align-items: center; background: rgba(10,14,26,.92); color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; max-width: calc(100vw - 24px); }
 .stick, .xyab { z-index: 10; }
 /* Battle Roulette board */
 .roulette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -261,3 +260,4 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .rcell.on { background: #fff6c8; color: #282828; transform: scale(1.05); box-shadow: 0 0 0 3px #ffd84a; }
 .rdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 @media (max-width: 600px) { .roulette { grid-template-columns: repeat(2, 1fr); } }
+.town.with-pad { height: max(300px, min(64vh, calc(100dvh - 380px))); }

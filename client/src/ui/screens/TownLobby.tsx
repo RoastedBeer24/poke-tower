@@ -6,7 +6,7 @@ import type { SaveSlot } from '../../game/types';
 import { go, useApp } from '../store';
 import { updateSlot } from '../save';
 import { setSetupAug } from './Setup';
-import { Town, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
@@ -100,10 +100,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${koSpecies(raid.species)}이(가) 레이드 굴 쪽을 바라보고 있다...` }) },
       ],
       towerlobby: [
-        npc('desk1', 6, 5, 'teala', '접수원', reception, climb),
-        npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']])),
-        npc('desk3', 14, 5, 'teala', '접수원', () => facText('배틀팩토리 · 배틀룰렛', '대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']])),
-        npc('desk4', 18, 5, 'teala', '접수원', '이쪽 창구는 하나의 난관과 포켓몬 월드 토너먼트를 준비 중입니다.\n\n조금만 기다려 주세요!'),
+        npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
+        npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
+        npc('desk3', 14, 5, 'teala', '접수원', () => facText('배틀팩토리 · 배틀룰렛', '대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
+        npc('desk4', 18, 5, 'teala', '접수원', '이쪽 창구는 하나의 난관과 포켓몬 월드 토너먼트를 준비 중입니다.\n\n조금만 기다려 주세요!', undefined, { label: '준비 중' }),
         npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
@@ -143,6 +143,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
+      { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
+      ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
       { id: 'dex', icon: '📕', label: '도감', note: `${meta.caught.length}종`, run: () => go('dex') },
       { id: 'mons', icon: '◓', label: '포켓몬', note: `외부 박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', icon: '🎒', label: '가방 · BP 상점', note: `BP ${meta.bp}`, run: () => go('bpshop') },
@@ -154,7 +156,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
-      { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
       ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [

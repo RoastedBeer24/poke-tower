@@ -192,9 +192,9 @@ export interface Settings {
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain
-  townPad?: 'auto' | 'on' | 'off'; // on-screen joystick and XYAB in the lobby town
-  townStickSide?: 'left' | 'right'; // joystick side (buttons go on the other side)
-  townStickLift?: number; // px the controls sit above the bottom edge
+  townPad?: 'auto' | 'on' | 'off'; // on-screen joystick and XYAB (touch screens only; 'on' = 'auto')
+  townStickAt?: { x: number; y: number }; // joystick centre, as a fraction of the viewport (dragged)
+  townBtnAt?: { x: number; y: number }; // XYAB centre, same
   townTap?: boolean; // tap the map to walk there
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel
