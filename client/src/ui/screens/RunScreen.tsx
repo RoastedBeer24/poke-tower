@@ -11,7 +11,9 @@ import { itemName, itemDesc, shopPrice, sellPrice, itemDef } from '../../game/it
 import { eventDef, type EventResult } from '../../game/events';
 import { checkAchievements, TITLES } from '../../game/meta';
 import type { GrowthEvent } from '../../game/mon';
-import { MapView, MapLegend } from './MapView';
+import { MapView, MapLegend, type BossPreview } from './MapView';
+import { GYM_SIZES } from '../../game/trainers';
+import { ascensionDef } from '../../game/meta';
 import { PartyStrip } from '../components/PartyStrip';
 import { BattleView, localFeed } from './BattleView';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
@@ -184,7 +186,10 @@ export function RunScreen() {
           <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
           <MapLegend />
         </div>
-        <MapView run={run} onPick={pick} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite} />
+        <MapView run={run} onPick={pick} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
+          boss={bossPreview(run)}
+          strokes={run.drawing?.stage === run.stage ? run.drawing.strokes : []}
+          onStrokes={st => { run.drawing = { stage: run.stage, strokes: st }; commit(); }} />
       </div>
     );
   } else if (view.k === 'battle') {
@@ -517,4 +522,15 @@ function EventResultView({ result, run, commit, onDone }: { result: EventResult;
       <button className="btn primary" onClick={onDone}>계속</button>
     </div>
   );
+}
+
+/** What the map shows about this stage's boss: name, signature type and silhouettes of the team. */
+function bossPreview(run: Run): BossPreview {
+  const region = REGIONS[run.region];
+  const asc = ascensionDef(run.options.ascension);
+  if (run.stage === 9) return { name: '사천왕', type: region.elite4[0].type, team: region.elite4.map(e => e.team[e.team.length - 1]) };
+  const def = run.stage === 10 ? region.champion : region.leaders[run.leaderOrder[run.stage - 1]];
+  const size = run.stage === 10 ? 6 : Math.min(6, (GYM_SIZES[run.stage - 1] ?? 6) + asc.gymExtraMon);
+  const team = def.team.slice(0, size);
+  return { name: `${def.title} ${def.name}`, type: def.type, team };
 }

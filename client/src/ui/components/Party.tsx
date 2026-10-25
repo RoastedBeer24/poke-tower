@@ -1,9 +1,11 @@
+import { Synergy } from './Synergy';
 import { Hint } from './Hint';
 import { useState } from 'react';
 import type { Mon, Run, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { koSpecies, koMove, koAbility, koNature, koItem, species, Dex, expForLevel, relearnable, koType, moveTip, abilityTip } from '../../game/dex';
-import { calcStats, maxHp, setEv, evTotal, MAX_EV_TOTAL, learnMove, maxPP } from '../../game/mon';
+import { koSpecies, koMove, koAbility, koNature, koItem, species, Dex, expForLevel, relearnable, koType, moveTip, abilityTip, eggMoves, baseForm } from '../../game/dex';
+import { calcStats, maxHp, setEv, evTotal, MAX_EV_TOTAL, learnMove, maxPP, forget } from '../../game/mon';
+import { currentSlot } from '../store';
 import { BOX_MAX } from '../../game/run';
 import { Sprite } from './Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
@@ -34,6 +36,7 @@ export function PartyPanel({ run, onChange, allowRelearn, readOnly }: Props) {
   return (
     <div className="col" style={{ gap: 10 }}>
       <Hint id="party" />
+      <Synergy mons={run.party} />
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))' }}>
         {run.party.map((m, i) => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label={i === 0 ? '선두' : undefined} onClick={() => setSel(m.uid)} />)}
         {run.box.map(m => <MonCard key={m.uid} m={m} sel={m.uid === mon?.uid} label="박스" onClick={() => setSel(m.uid)} />)}
@@ -76,6 +79,7 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
           <div className="row">{sp.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted" style={{ fontSize: 12 }}>테라스탈 {koType(mon.teraType)}</span></div>
           <span className="num" style={{ fontSize: 12 }}>Lv.{mon.level} · HP {mon.hp}/{maxHp(mon)} {mon.level < 100 ? `· 다음 레벨까지 ${nextExp - mon.exp}` : ''}</span>
           {mon.level < 100 && <div className="hp" style={{ height: 5 }}><i style={{ width: `${((mon.exp - curExp) / Math.max(1, nextExp - curExp)) * 100}%`, background: '#5aa9ff' }} /></div>}
+          {!readOnly && <label className="row" style={{ fontSize: 12 }}><input id={`noevo-${mon.uid}`} type="checkbox" checked={!!mon.noEvolve} onChange={e => move(() => { mon.noEvolve = e.target.checked || undefined; })} /> 이번 등반에서 진화하지 않기</label>}
           <span style={{ fontSize: 12 }}>특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span> · 성격 {koNature(mon.nature)} · 도구 {mon.item ? koItem(mon.item) : '없음'}</span>
         </div>
       </div>
@@ -106,14 +110,14 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
                 <span className="grow tip-u" data-tip={moveTip(m.id)}>{koMove(m.id)}</span>
                 <span className="muted num">{mv.category === 'Status' ? '변화' : `위력 ${mv.basePower || '-'}`} · 명중 {mv.accuracy === true ? '-' : mv.accuracy}</span>
                 <span className="num">PP {m.pp}/{maxPP(m.id)}</span>
-                {!readOnly && mon.moves.length > 1 && <button className="btn small dark" onClick={() => move(() => mon.moves.splice(i, 1))}>잊기</button>}
+                {!readOnly && mon.moves.length > 1 && <button className="btn small dark" onClick={() => move(() => forget(mon, i))}>잊기</button>}
               </div>
             );
           })}
           {allowRelearn && !readOnly && <button className="btn small" onClick={() => setRelearn(!relearn)}>기술 떠올리기</button>}
           {relearn && (
             <div className="row">
-              {relearnable(mon.species, mon.level).filter(m => !mon.moves.some(x => x.id === m)).map(m => (
+              {rememberable(mon).filter(m => !mon.moves.some(x => x.id === m)).map(m => (
                 <button key={m} className="btn small" data-tip={moveTip(m)} disabled={mon.moves.length >= 4} onClick={() => move(() => learnMove(mon, m))}>{koMove(m)}</button>
               ))}
               {mon.moves.length >= 4 && <span className="muted" style={{ fontSize: 11 }}>먼저 기술을 하나 잊어야 해요.</span>}
@@ -161,4 +165,11 @@ function MonDetail({ mon, run, inBox, readOnly, allowRelearn, onChange, move }: 
       )}
     </div>
   );
+}
+
+/** What a Pokemon Center can remind a Pokemon of: level-up moves so far, unlocked egg moves, and anything it once knew. */
+function rememberable(mon: Mon): string[] {
+  const meta = currentSlot()?.meta;
+  const egg = meta?.eggMoves.includes(baseForm(mon.species)) ? eggMoves(mon.species) : [];
+  return [...new Set([...relearnable(mon.species, mon.level), ...egg, ...(mon.learned ?? [])])];
 }

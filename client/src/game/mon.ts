@@ -137,7 +137,7 @@ export function gainExp(m: Mon, amount: number): GrowthEvent[] {
       if (!m.moves.some(x => x.id === mv)) events.push({ kind: 'learn', mon: m.uid, move: mv });
     }
   }
-  if (events.length) {
+  if (events.length && !m.noEvolve) {
     const evos = levelEvos(m.species, m.level);
     if (evos.length) events.push({ kind: 'evolve', mon: m.uid, options: evos });
   }
@@ -167,7 +167,20 @@ export function learnMove(m: Mon, move: string, replace?: number) {
   if (m.moves.some(x => x.id === move)) return;
   const slot = { id: move, pp: maxPP(move) };
   if (m.moves.length < 4) m.moves.push(slot);
-  else if (replace !== undefined) m.moves[replace] = slot;
+  else if (replace !== undefined) {
+    remember(m, m.moves[replace].id);
+    m.moves[replace] = slot;
+  }
+  remember(m, move);
+}
+/** Moves a Pokemon has known can be remembered later at a Pokemon Center. */
+export function remember(m: Mon, move: string) {
+  if (!(m.learned ?? []).includes(move)) m.learned = [...(m.learned ?? []), move];
+}
+export function forget(m: Mon, slot: number) {
+  if (m.moves.length <= 1) return;
+  remember(m, m.moves[slot].id);
+  m.moves.splice(slot, 1);
 }
 
 /** Exp yield for defeating `target` (gen 5+ style, no level scaling). */

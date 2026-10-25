@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
-import type { Run, NodeType } from '../../game/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Run, NodeType, MapStroke } from '../../game/types';
 import { reachable, COLS, FLOORS, NODE_LABEL } from '../../game/map';
 import { BIOMES } from '../../game/biomes';
 import { PR } from '../assets';
-import { TrainerSprite } from '../components/Sprite';
+import { TrainerSprite, Sprite } from '../components/Sprite';
+import { TypeBadge } from '../components/bits';
 import { sfx } from '../audio';
 
 const ICON: Record<NodeType, { img: string; bg: string }> = {
@@ -22,8 +23,34 @@ function NodeIcon({ type, size }: { type: NodeType; size: number }) {
   return <img src={ICON[type].img} alt="" className="px" style={{ width: size, height: size, objectFit: 'contain', pointerEvents: 'none' }} />;
 }
 
-export function MapView({ run, onPick, disabled, bossSprite }: { run: Run; onPick: (id: string) => void; disabled?: boolean; bossSprite?: string }) {
+export interface BossPreview {
+  name: string;
+  type: string;
+  team: string[]; // species shown as silhouettes
+}
+const PEN = ['#f0c04c', '#ff5d5d', '#5ab0ff', '#7be07b', '#ffffff'];
+
+export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onStrokes }: {
+  run: Run; onPick: (id: string) => void; disabled?: boolean; bossSprite?: string;
+  boss?: BossPreview; strokes?: MapStroke[]; onStrokes?: (s: MapStroke[]) => void;
+}) {
   const next = new Set(reachable(run.map, run.pos));
+  // Path preview: everything reachable from the node under the pointer.
+  const [hover, setHover] = useState<string | null>(null);
+  const ahead = useMemo(() => {
+    const out = new Set<string>();
+    if (!hover) return out;
+    const stack = [hover];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (out.has(id)) continue;
+      out.add(id);
+      stack.push(...run.map.nodes[id].next);
+    }
+    return out;
+  }, [hover, run.map]);
+  const [showBoss, setShowBoss] = useState(false);
+  const [pen, setPen] = useState<string | null>(null); // drawing colour, null = not drawing
   const scroller = useRef<HTMLDivElement>(null);
   const curRow = run.pos ? run.map.nodes[run.pos].row : -1;
   useEffect(() => {
@@ -39,6 +66,23 @@ export function MapView({ run, onPick, disabled, bossSprite }: { run: Run; onPic
   const visited = new Set(run.visited);
 
   return (
+    <div className="col" style={{ gap: 6 }}>
+    {onStrokes && (
+      <div className="row map-tools" role="toolbar" aria-label="지도 그리기">
+        <button className={'btn small' + (pen ? ' primary' : '')} onClick={() => setPen(p => (p ? null : PEN[0]))}>{pen ? '그리기 끝' : '✏️ 지도에 그리기'}</button>
+        {pen && PEN.map(c => <button key={c} className="pen" aria-label="펜 색" style={{ background: c, outline: pen === c ? '2px solid #fff' : 'none' }} onClick={() => setPen(c)} />)}
+        {pen && <button className="btn small" disabled={!strokes?.length} onClick={() => onStrokes((strokes ?? []).slice(0, -1))}>되돌리기</button>}
+        {pen && <button className="btn small dark" disabled={!strokes?.length} onClick={() => onStrokes([])}>모두 지우기</button>}
+      </div>
+    )}
+    {showBoss && boss && (
+      <div className="box col" style={{ gap: 6 }}>
+        <div className="spread"><b>보스: {boss.name}</b><button className="btn small" onClick={() => setShowBoss(false)}>닫기</button></div>
+        <div className="row"><span style={{ fontSize: 12 }}>주력 타입</span><TypeBadge type={boss.type} /></div>
+        <div className="row">{boss.team.map((sp, i) => <span key={i} className="silhouette" data-tip="???"><Sprite species={sp} size={48} /></span>)}</div>
+        <span className="muted" style={{ fontSize: 11 }}>{boss.team.length}마리를 데리고 나와요. 실루엣은 데리고 나올 포켓몬이에요.</span>
+      </div>
+    )}
     <div ref={scroller} className="frame" style={{ height: 'min(68vh, 760px)', overflowY: 'auto', position: 'relative', padding: 0 }}>
       <div style={{ position: 'relative', height: FLOORS * ROW_H, minWidth: 300 }}>
         {Array.from({ length: FLOORS }, (_, r) => (
@@ -50,7 +94,8 @@ export function MapView({ run, onPick, disabled, bossSprite }: { run: Run; onPic
               n.next.map(t => {
                 const m = run.map.nodes[t];
                 const walked = visited.has(n.id) && visited.has(t);
-                return <line key={n.id + t} x1={xPct(n.col) * 100 + '%'} y1={y(n.row)} x2={xPct(m.col) * 100 + '%'} y2={y(m.row)} stroke={walked ? '#f0c04c' : '#3c4868'} strokeWidth={walked ? 4 : 2} strokeDasharray={walked ? '' : '4 5'} />;
+                const lit = ahead.has(n.id) && ahead.has(t);
+                return <line key={n.id + t} x1={xPct(n.col) * 100 + '%'} y1={y(n.row)} x2={xPct(m.col) * 100 + '%'} y2={y(m.row)} stroke={walked ? '#f0c04c' : lit ? '#9fd4ff' : '#3c4868'} strokeWidth={walked || lit ? 4 : 2} strokeDasharray={walked || lit ? '' : '4 5'} opacity={hover && !lit && !walked ? 0.4 : 1} />;
               }),
             )}
           </svg>
@@ -64,22 +109,69 @@ export function MapView({ run, onPick, disabled, bossSprite }: { run: Run; onPic
               key={n.id}
               aria-label={`${n.row + 1}층 ${NODE_LABEL[n.type]}`}
               data-tip={`${n.row + 1}층 · ${NODE_LABEL[n.type]} · ${BIOMES[n.biome]?.name ?? ''}`}
-              disabled={!can}
-              onClick={() => { sfx('confirm'); onPick(n.id); }}
+              disabled={!can && n.type !== 'boss'}
+              onPointerEnter={() => setHover(n.id)}
+              onPointerLeave={() => setHover(h => (h === n.id ? null : h))}
+              onPointerDown={() => setHover(n.id)}
+              onClick={() => {
+                if (!can) { if (n.type === 'boss' && boss) { sfx('select'); setShowBoss(v => !v); } return; }
+                sfx('confirm');
+                onPick(n.id);
+              }}
               className={can ? 'map-node can' : 'map-node'}
               style={{
                 left: `calc(${x(n.col)} - ${size / 2}px)`, top: y(n.row) - size / 2, width: size, height: size,
                 background: ICON[n.type].bg,
                 border: here ? '3px solid #f0c04c' : can ? '3px solid #fff' : '2px solid #0b0f18',
-                opacity: can || here || visited.has(n.id) ? 1 : 0.6,
+                opacity: can || here || visited.has(n.id) || ahead.has(n.id) || n.type === 'boss' ? 1 : 0.6,
+                cursor: can || (n.type === 'boss' && boss) ? 'pointer' : 'default',
               }}
             >
               {n.type === 'boss' && bossSprite ? <TrainerSprite sprite={bossSprite} size={50} still /> : <NodeIcon type={n.type} size={n.type === 'boss' ? 36 : 26} />}
             </button>
           );
         })}
+        {onStrokes && <DrawLayer strokes={strokes ?? []} pen={pen} onStrokes={onStrokes} />}
       </div>
     </div>
+    </div>
+  );
+}
+
+/** Free drawing over the map (Slay the Spire 2 style); points are stored as fractions of the map size. */
+function DrawLayer({ strokes, pen, onStrokes }: { strokes: MapStroke[]; pen: string | null; onStrokes: (s: MapStroke[]) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const live = useRef<MapStroke | null>(null);
+  const draw = () => {
+    const c = ref.current;
+    if (!c) return;
+    c.width = c.clientWidth;
+    c.height = c.clientHeight;
+    const g = c.getContext('2d')!;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const s of [...strokes, ...(live.current ? [live.current] : [])]) {
+      g.strokeStyle = s.c;
+      g.lineWidth = 4;
+      g.beginPath();
+      s.p.forEach(([x, y], i) => (i ? g.lineTo(x * c.width, y * c.height) : g.moveTo(x * c.width, y * c.height)));
+      g.stroke();
+    }
+  };
+  useEffect(draw);
+  const point = (e: React.PointerEvent): [number, number] => {
+    const r = ref.current!.getBoundingClientRect();
+    return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.height).toFixed(4)];
+  };
+  return (
+    <canvas
+      ref={ref}
+      className="map-draw"
+      style={{ pointerEvents: pen ? 'auto' : 'none', touchAction: pen ? 'none' : 'auto' }}
+      onPointerDown={e => { if (!pen) return; (e.target as Element).setPointerCapture(e.pointerId); live.current = { c: pen, p: [point(e)] }; draw(); }}
+      onPointerMove={e => { if (!live.current) return; live.current.p.push(point(e)); draw(); }}
+      onPointerUp={() => { if (live.current && live.current.p.length > 1) onStrokes([...strokes, live.current]); live.current = null; draw(); }}
+    />
   );
 }
 

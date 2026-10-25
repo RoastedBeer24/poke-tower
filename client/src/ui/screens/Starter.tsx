@@ -1,3 +1,4 @@
+import { Synergy } from '../components/Synergy';
 import { Hint } from '../components/Hint';
 import { useMemo, useState } from 'react';
 import { useApp, go } from '../store';
@@ -100,6 +101,7 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
             </button>
           ))}
         </div>
+        <Synergy mons={team.map(({ id, pref }) => ({ species: id, ability: pref.ability, moves: pref.moves.map(m => ({ id: m, pp: 1 })) }) as unknown as Mon)} />
         <button className="btn primary" disabled={!team.length || used > budget} onClick={start}>이 파티로 시작</button>
       </div>
       <div className="row">

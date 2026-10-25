@@ -7,7 +7,10 @@ import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
 import { REGIONS } from '../../game/regions';
 import type { RunRecord } from '../../game/types';
 import { Sprite } from '../components/Sprite';
-import { TypeBadge } from '../components/bits';
+import { TypeBadge, Modal } from '../components/bits';
+import { BIOME_POOLS, BIOMES } from '../../game/biomes';
+import { REGION_DEX, evolutions, koAbility, abilityTip, prevoOf, koItem } from '../../game/dex';
+import type { Meta } from '../../game/types';
 import { sfx } from '../audio';
 
 const PAGE = 120;
@@ -16,6 +19,7 @@ export function Dex() {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
   const [page, setPage] = useState(0);
   const [only, setOnly] = useState<'all' | 'caught' | 'seen'>('all');
+  const [open, setOpen] = useState<string | null>(null);
   const caughtBase = useMemo(() => new Set((meta?.caught ?? []).map(id => species(id).num)), [meta]);
   const seenBase = useMemo(() => new Set((meta?.seen ?? []).map(id => species(id).num)), [meta]);
   if (!meta) return null;
@@ -37,14 +41,15 @@ export function Dex() {
           const c = caughtBase.has(n);
           const s = seenBase.has(n);
           return (
-            <div key={id} className="card" style={{ cursor: 'default', alignItems: 'center' }}>
+            <button key={id} className="card" style={{ alignItems: 'center', color: 'var(--ink)' }} disabled={!s} onClick={() => setOpen(id)}>
               <span className="muted num" style={{ fontSize: 10, alignSelf: 'flex-start' }}>No.{String(n).padStart(4, '0')}</span>
               {s ? <Sprite species={id} size={56} style={{ filter: c ? undefined : 'brightness(0.4)' }} /> : <div style={{ width: 56, height: 56, borderRadius: 8, background: '#0d1220' }} />}
               <span style={{ fontSize: 11 }}>{s ? koSpecies(id) : '???'}</span>
-            </div>
+            </button>
           );
         })}
       </div>
+      {open && <Modal title={`No.${String(species(open).num).padStart(4, '0')} ${koSpecies(open)}`} onClose={() => setOpen(null)}><DexEntry id={open} caught={caughtBase.has(species(open).num)} meta={meta} /></Modal>}
       <div className="row" style={{ justifyContent: 'center' }}>
         <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}>이전</button>
         <span className="num">{page + 1} / {Math.max(1, pages)}</span>
@@ -196,3 +201,58 @@ function RecordRow({ r, open, toggle }: { r: RunRecord; open: boolean; toggle: (
     </div>
   );
 }
+
+const STAT_KO = { hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' } as const;
+const TIER_KO: Record<string, string> = { COMMON: '흔함', UNCOMMON: '조금 드묾', RARE: '드묾', SUPER_RARE: '매우 드묾', ULTRA_RARE: '극히 드묾', BOSS: '보스' };
+
+/** Pokedex detail: base stats, abilities, evolutions, where it appears, and your records. */
+function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Meta }) {
+  const sp = species(id);
+  const base = baseOf(id);
+  const where = Object.entries(BIOME_POOLS).flatMap(([b, tiers]) => Object.entries(tiers).filter(([, ids]) => ids.includes(base) || ids.includes(id)).map(([t]) => `${BIOMES[b]?.name ?? b} (${TIER_KO[t] ?? t})`));
+  const regions = Object.entries(REGION_DEX).filter(([, nums]) => nums.includes(sp.num)).map(([r]) => REGIONS[r as keyof typeof REGIONS]?.name).filter(Boolean);
+  const evos = evolutions(id);
+  const pre = prevoOf(id);
+  const abil = [...new Set(Object.values(sp.abilities as unknown as Record<string, string>))];
+  const stored = (meta.storage?.mons ?? []).filter(m => species(m.species).num === sp.num);
+  return (
+    <div className="col" style={{ gap: 10, fontSize: 13 }}>
+      <div className="row">
+        <Sprite species={id} size={96} />
+        <div className="col" style={{ gap: 4 }}>
+          <div className="row">{sp.types.map(t => <TypeBadge key={t} type={t} />)}</div>
+          <span>{caught ? '잡음' : '발견만 함'} · 스타팅 코스트 {starterCost(id)}{meta.starters.includes(base) ? ' (해금됨)' : ''}</span>
+          <span className="muted">키 {sp.heightm}m · 몸무게 {sp.weightkg}kg</span>
+        </div>
+      </div>
+      <div className="col" style={{ gap: 3 }}>
+        <b>종족값 (합계 {sp.bst})</b>
+        {(Object.keys(STAT_KO) as (keyof typeof STAT_KO)[]).map(k => (
+          <div key={k} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
+            <span style={{ width: 64 }}>{STAT_KO[k]}</span>
+            <span className="num" style={{ width: 30, textAlign: 'right' }}>{sp.baseStats[k]}</span>
+            <div className="grow hp" style={{ height: 6 }}><i style={{ width: `${Math.min(100, sp.baseStats[k] / 2)}%`, background: sp.baseStats[k] >= 100 ? '#3fbf6a' : sp.baseStats[k] >= 70 ? '#e0b43c' : '#e0663c' }} /></div>
+          </div>
+        ))}
+      </div>
+      <div className="col" style={{ gap: 3 }}>
+        <b>특성</b>
+        {abil.map(a => <span key={a} className="tip-u" data-tip={abilityTip(a)} style={{ fontSize: 12 }}>{koAbility(a)}{(sp.abilities as unknown as Record<string, string>).H === a ? ' (숨겨진 특성)' : ''}</span>)}
+      </div>
+      {(pre || evos.length > 0) && (
+        <div className="col" style={{ gap: 3 }}>
+          <b>진화</b>
+          {pre && <span style={{ fontSize: 12 }}>← {koSpecies(pre)}에서 진화</span>}
+          {evos.map(e => <span key={e.to} style={{ fontSize: 12 }}>→ {koSpecies(e.to)} ({e.by === 'level' ? `레벨 ${e.level}` : e.by === 'item' ? koItem(e.item!) : e.by === 'trade' ? `통신교환${e.item ? ` (${koItem(e.item)})` : ''}` : e.by === 'friendship' ? '친밀도' : '특수 조건'})</span>)}
+        </div>
+      )}
+      <div className="col" style={{ gap: 3 }}>
+        <b>출현 장소</b>
+        <span style={{ fontSize: 12 }}>{where.length ? where.join(', ') : '야생에서는 나오지 않음 (이벤트, 미라클교환, 레이드 등)'}</span>
+        {regions.length > 0 && <span className="muted" style={{ fontSize: 12 }}>지방 도감: {regions.join(', ')} (해당 지방에서 더 자주 나와요)</span>}
+      </div>
+      {stored.length > 0 && <span style={{ fontSize: 12 }}>외부 박스에 {stored.length}마리 있음 (최고 Lv.{Math.max(...stored.map(m => m.level))})</span>}
+    </div>
+  );
+}
+const baseOf = (id: string) => { let s = species(id); while (s.prevo) s = species(s.prevo); return s.id; };

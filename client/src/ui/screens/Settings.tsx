@@ -44,6 +44,9 @@ export function SettingsPanel() {
         <button className="btn small" onClick={() => { resetHints(); set({ tutorial: true }); }}>처음부터 다시 보기</button>
       </label>
       <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-syn" type="checkbox" checked={s.showSynergy !== false} onChange={e => set({ showSynergy: e.target.checked })} /> 파티 상성 요약 표시
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
         <input id="set-eff" type="checkbox" checked={s.showEffectiveness !== false} onChange={e => set({ showEffectiveness: e.target.checked })} /> 기술 상성 배율 표시 (×2, ×½ 등)
       </label>
     </div>

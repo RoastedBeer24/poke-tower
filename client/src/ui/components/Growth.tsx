@@ -95,6 +95,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
               </button>
             ))}
             <button className="btn" onClick={() => next()}>진화를 멈춘다</button>
+            <button className="btn dark" onClick={() => { mon.noEvolve = true; next(); }}>이번 등반에서 진화하지 않기</button>
           </div>
         </>
       )}

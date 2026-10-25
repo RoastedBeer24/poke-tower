@@ -33,6 +33,7 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     if (st.mons.length >= st.capacity || st.mons.some(x => x.uid === m.uid)) continue;
     const c = structuredClone(m);
     delete c.owner;
+    delete c.noEvolve;
     healMon(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
     st.mons.push(c);

@@ -25,6 +25,7 @@ export interface Mon {
   shiny: boolean;
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with BP, free to swap in later
+  noEvolve?: boolean; // this run: never offer level-up evolution (PokeRogue style)
 }
 
 export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';
@@ -104,6 +105,7 @@ export interface Run {
   stats: RunStats;
   pending?: PendingNode; // node entered but not resolved (resume after reload)
   rewarded?: boolean; // meta rewards granted after the run ended
+  drawing?: { stage: number; strokes: MapStroke[] }; // player's notes on the current map
 }
 
 export interface PendingNode {
@@ -164,10 +166,17 @@ export interface Settings {
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   tutorial?: boolean; // first-time tips
+  showSynergy?: boolean; // party weakness / coverage panel
 }
 
 /** External box: Pokemon kept between runs. */
 export interface Storage {
   capacity: number;
   mons: Mon[];
+}
+
+/** A pen stroke drawn on the map; points are fractions of the map's width / height. */
+export interface MapStroke {
+  c: string;
+  p: [number, number][];
 }

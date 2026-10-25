@@ -145,6 +145,7 @@ export const eggMoves = (id: string) => sourceMoves(id, 'E');
 export const tmMoves = (id: string) => [...new Set([...sourceMoves(id, 'M'), ...sourceMoves(id, 'T')])];
 
 // ---------- evolution ----------
+export const prevoOf = (id: string): string | undefined => { const p = species(id).prevo; return p ? species(p).id : undefined; };
 export function baseForm(id: string): string {
   let s = species(id);
   if (s.battleOnly) s = species(Array.isArray(s.battleOnly) ? s.battleOnly[0] : s.battleOnly);
