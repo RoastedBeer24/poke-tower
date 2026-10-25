@@ -32,7 +32,7 @@ export function passivePrice(id: string): number {
 }
 /** Dex reward: a region's dex at 50% takes 10% off its Pokemon's passives, at 100% 25% (best region counts). */
 export function passiveDiscount(meta: Meta | undefined, id: string): number {
-  if (!meta) return 0;
+  if (!meta?.caught) return 0;
   const num = species(id).num;
   let best = 0;
   for (const region of REGION_IDS) {
