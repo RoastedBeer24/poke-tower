@@ -16,8 +16,8 @@ import { ALL_SPECIES, isLegendary, evolveForLevel } from './dex';
 
 export const RAID_SIZE = 4;
 /** Boss HP compared to a normal Pokemon of its level (four attackers). */
-const HP_MULT: Record<RaidBoss['stars'], number> = { 1: 3, 2: 4, 3: 6, 4: 8, 5: 12, 6: 16 };
-const ROUNDS: Record<RaidBoss['stars'], number> = { 1: 10, 2: 10, 3: 11, 4: 12, 5: 13, 6: 14 };
+const HP_MULT: Record<RaidBoss['stars'], number> = { 1: 3, 2: 4, 3: 6, 4: 8, 5: 12, 6: 22, 7: 26 };
+const ROUNDS: Record<RaidBoss['stars'], number> = { 1: 10, 2: 10, 3: 11, 4: 12, 5: 13, 6: 13, 7: 15 };
 const CHEERS = 3;
 const ORB = 3; // attacks needed to charge the Tera Orb
 
@@ -74,7 +74,7 @@ export class RaidEngine {
   private pool: number;
   private shield = 0;
   private shieldMax = 0;
-  private shieldDone = false;
+  private shieldsRaised = 0;
   private round = 1;
   private maxRounds: number;
   private rng: Rng;
@@ -258,12 +258,31 @@ export class RaidEngine {
       }
     }
     for (const s of this.seats) s.action = undefined;
-    // Shield goes up at half HP on 3 stars and above, wiping everyone's stat boosts.
-    if (!this.shieldDone && this.boss.stars >= 3 && this.pool > 0 && this.pool < this.poolMax / 2) {
-      this.shieldDone = true;
+    // Shields: at half HP on ★3+, and again at a quarter on ★6-7. Raising one wipes everyone's boosts.
+    const thresholds = this.boss.stars >= 6 ? [0.5, 0.25] : this.boss.stars >= 3 ? [0.5] : [];
+    const next = thresholds[this.shieldsRaised];
+    if (next !== undefined && this.shield === 0 && this.pool > 0 && this.pool < this.poolMax * next) {
+      this.shieldsRaised++;
       this.shield = this.shieldMax = this.boss.stars * 2;
       for (const s of this.seats) this.monOf(s)?.clearBoosts();
       msgs.push(`${iga(koSpecies(this.boss.species))} 실드를 펼쳤다! 모두의 능력 변화가 원래대로 돌아왔다!`);
+    }
+    // Boss actions between turns (as in the games): shake off its stat drops, and on ★5+ drain Tera Orbs.
+    if (this.pool > 0 && this.round % 3 === 0) {
+      const any = this.seats.some(s => Object.values(this.bossOf(s).boosts).some(v => v < 0));
+      for (const s of this.seats) {
+        const b = this.bossOf(s);
+        for (const k of Object.keys(b.boosts) as (keyof typeof b.boosts)[]) if (b.boosts[k] < 0) b.boosts[k] = 0;
+      }
+      if (any) msgs.push(`${eun(koSpecies(this.boss.species))} 자신의 능력 저하를 원래대로 되돌렸다!`);
+      if (this.boss.stars >= 5) {
+        for (const s of this.seats) if (!s.tera) s.orb = Math.max(0, s.orb - 1);
+        msgs.push(`${iga(koSpecies(this.boss.species))} 모두의 테라스탈 오브 에너지를 빼앗았다!`);
+      }
+      if (this.boss.stars >= 6) {
+        for (const s of this.seats) this.monOf(s)?.clearBoosts();
+        msgs.push(`${iga(koSpecies(this.boss.species))} 모두의 능력 변화를 없애 버렸다!`);
+      }
     }
     if (this.atkCheer) this.atkCheer--;
     if (this.defCheer) this.defCheer--;

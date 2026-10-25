@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { storageOf, deposit } from '../../game/storage';
-import { currentRaid, raidMon, raidCleared, clearRaid, STAR_BP, RAID_HOURS, type RaidBoss } from '../../game/raid';
+import { activeRaids, raidById, raidMon, raidCleared, clearRaid, STAR_BP, RAID_HOURS, EVENT_HOURS, type RaidBoss } from '../../game/raid';
 import { koSpecies, koType, koMove, species, Dex, moveTip } from '../../game/dex';
 import { healMon } from '../../game/mon';
 import { HELD, MEGA_STONES, itemName } from '../../game/items';
@@ -27,6 +27,8 @@ function raidItems(boss: RaidBoss): string[] {
   const n = boss.stars >= 4 ? 2 : boss.stars === 3 ? 1 : 0;
   const out = Array.from({ length: n }, () => rng.pick(HELD));
   if (boss.stars >= 5) out.push(rng.pick(MEGA_STONES));
+  if (boss.stars >= 6) out.push(rng.pick(HELD));
+  if (boss.stars >= 7) out.push(rng.pick(MEGA_STONES), rng.pick(HELD));
   return out;
 }
 
@@ -34,11 +36,11 @@ function BossCard({ boss, now }: { boss: RaidBoss; now: number }) {
   return (
     <div className="box col raid-boss" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
       {boss.title && <span className="chip">{boss.title}</span>}
-      <span style={{ color: 'var(--gold)', fontSize: 18 }}>{'★'.repeat(boss.stars)}</span>
+      <span style={{ color: boss.stars >= 7 ? '#ff6a5a' : boss.stars >= 6 ? '#c58bff' : 'var(--gold)', fontSize: 18 }}>{'★'.repeat(boss.stars)}</span>
       <div className={`tera-glow t-${boss.teraType}`}><Sprite species={boss.species} size={120} /></div>
       <b>{koSpecies(boss.species)} Lv.{boss.level}</b>
       <div className="row" style={{ justifyContent: 'center' }}>{species(boss.species).types.map(t => <TypeBadge key={t} type={t} />)}<span className="chip">테라스탈 {koType(boss.teraType)}</span></div>
-      <span className="muted" style={{ fontSize: 12 }}>남은 시간 {left(boss.endsAt - now)} · {RAID_HOURS}시간마다 새 보스 · 보상 BP {STAR_BP[boss.stars]}{raidItems(boss).length ? ` + 도구 ${raidItems(boss).length}개` : ''} + 포획</span>
+      <span className="muted" style={{ fontSize: 12 }}>남은 시간 {left(boss.endsAt - now)} · {boss.source === 'event' ? `이벤트는 ${EVENT_HOURS}시간마다` : `${RAID_HOURS}시간마다`} 새 보스{boss.stars === 7 ? ' · 종마다 한 번만 잡을 수 있어요' : ''} · 보상 BP {STAR_BP[boss.stars]}{raidItems(boss).length ? ` + 도구 ${raidItems(boss).length}개` : ''} + 포획</span>
     </div>
   );
 }
@@ -52,7 +54,9 @@ export function RaidScreen() {
   const st = useRaidRoom(s => s.state);
   const [now, setNow] = useState(Date.now());
   const [join, setJoin] = useState('');
-  const boss = currentRaid(now);
+  const raids = activeRaids(now);
+  const [pickId, setPickId] = useState<string>(raids[0].id);
+  const boss = raids.find(r => r.id === pickId) ?? raids[0];
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -77,19 +81,30 @@ export function RaidScreen() {
   if (!inRoom) {
     return frame(
       <>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {raids.map(r => (
+            <button key={r.id} className={'card' + (r.id === boss.id ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); setPickId(r.id); }}>
+              <span style={{ fontSize: 11 }} className="muted">{r.source === 'event' ? r.title : '일반 레이드'}</span>
+              <span style={{ color: r.stars >= 7 ? '#ff6a5a' : r.stars >= 6 ? '#c58bff' : 'var(--gold)' }}>{'★'.repeat(r.stars)}</span>
+              <Sprite species={r.species} size={56} style={raidCleared(slot.meta, r) ? { opacity: 0.4 } : undefined} />
+              <span style={{ fontSize: 12 }}>{koSpecies(r.species)}</span>
+              {raidCleared(slot.meta, r) && <span style={{ fontSize: 10, color: 'var(--good)' }}>클리어</span>}
+            </button>
+          ))}
+        </div>
         <BossCard boss={boss} now={now} />
         {raidCleared(slot.meta, boss) && <div className="box"><span style={{ color: 'var(--good)' }}>이번 보스는 이미 클리어했어요. 다시 도전할 수는 있지만 보상은 한 번만 받아요.</span></div>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
           <div className="box col" style={{ gap: 8 }}>
             <h2>혼자 도전</h2>
             <span className="muted" style={{ fontSize: 12 }}>빈자리 3개는 봇이 채워요.</span>
-            <button className="btn primary" onClick={() => startSoloRaid(me, name)}>도전 준비</button>
+            <button className="btn primary" onClick={() => startSoloRaid(me, name, boss.id)}>도전 준비</button>
           </div>
           <div className="box col" style={{ gap: 8 }}>
             <h2>함께 도전</h2>
             {online ? (
               <>
-                <button className="btn primary" onClick={() => createRaidRoom(me, name).catch(() => toast('방을 만들 수 없어요.'))}>방 만들기</button>
+                <button className="btn primary" onClick={() => createRaidRoom(me, name, boss.id).catch(() => toast('방을 만들 수 없어요.'))}>방 만들기</button>
                 <div className="row"><input id="raid-code" type="text" maxLength={5} placeholder="방 코드" value={join} onChange={e => setJoin(e.target.value.toUpperCase())} style={{ maxWidth: 120 }} /><button className="btn" disabled={join.length !== 5} onClick={() => enterRaidRoom(join, me, name)}>참가</button></div>
                 <span className="muted" style={{ fontSize: 12 }}>친구 화면에서 초대할 수도 있어요. 남는 자리는 봇이 채워요.</span>
               </>
@@ -100,16 +115,22 @@ export function RaidScreen() {
     );
   }
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
-  if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} boss={boss} now={now} stored={storageOf(slot.meta).mons} />);
+  const roomBoss = raidById(st.bossId, now) ?? raids[0];
+  if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} boss={roomBoss} now={now} stored={storageOf(slot.meta).mons} raids={raids} />);
   if (st.phase === 'battle' && st.view) return frame(<RaidBattle v={st.view} me={me} deadline={st.deadline} />);
   return frame(<RaidResult st={st} />);
 }
 
-function Lobby({ st, me, boss, now, stored }: { st: RaidRoomState; me: string; boss: RaidBoss; now: number; stored: Mon[] }) {
+function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: string; boss: RaidBoss; now: number; stored: Mon[]; raids: RaidBoss[] }) {
   const mine = st.mons[me];
   const host = isRaidHost();
   return (
     <>
+      {host && (
+        <div className="row">
+          {raids.map(r => <button key={r.id} className={'btn small' + (r.id === boss.id ? ' primary' : '')} onClick={() => raidSend({ t: 'raid-select', id: r.id })}>{'★'.repeat(r.stars)} {koSpecies(r.species)}</button>)}
+        </div>
+      )}
       <BossCard boss={boss} now={now} />
       <div className="box col" style={{ gap: 6 }}>
         <b>참가자</b>
@@ -228,8 +249,8 @@ function RaidResult({ st }: { st: RaidRoomState }) {
     if (done.current) return;
     done.current = true;
     if (!won) { setText('시간 안에 쓰러뜨리지 못했다...'); return; }
-    const boss = currentRaid();
-    if (boss.id !== st.bossId) { setText('레이드 성공! (보스가 바뀌어 보상은 받을 수 없어요)'); return; }
+    const boss = raidById(st.bossId);
+    if (!boss) { setText('레이드 성공! (레이드 시간이 끝나 보상은 받을 수 없어요)'); return; }
     let msg = '';
     updateSlot(s => {
       if (raidCleared(s.meta, boss)) { msg = '레이드 성공! 이 보스의 보상은 이미 받았어요.'; return; }

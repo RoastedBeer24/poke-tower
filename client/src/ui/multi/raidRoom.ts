@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { RaidEngine, botMon, BOT_NAMES, RAID_SIZE, type RaidAction, type RaidView } from '../../game/raidEngine';
-import { currentRaid } from '../../game/raid';
+import { regularRaid, raidById } from '../../game/raid';
 import { Rng } from '../../game/rng';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
@@ -34,8 +34,8 @@ class RaidHost {
   private engine: RaidEngine | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private room: RoomClient | null, private me: string, name: string) {
-    this.state = { phase: 'lobby', bossId: currentRaid().id, players: [me], names: { [me]: name }, mons: {}, version: 0 };
+  constructor(private room: RoomClient | null, private me: string, name: string, bossId: string) {
+    this.state = { phase: 'lobby', bossId, players: [me], names: { [me]: name }, mons: {}, version: 0 };
     room?.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
@@ -54,12 +54,14 @@ class RaidHost {
       return;
     }
     if (!st.players.includes(from)) return;
-    if (d.t === 'raid-mon' && st.phase === 'lobby') {
+    if (d.t === 'raid-select' && from === this.me && st.phase === 'lobby' && raidById(d.id as string)) {
+      st.bossId = d.id as string;
+    } else if (d.t === 'raid-mon' && st.phase === 'lobby') {
       st.mons[from] = (d.mon as Mon | null) ?? null;
     } else if (d.t === 'raid-start' && from === this.me && st.phase === 'lobby') {
       if (!st.players.every(p => st.mons[p])) return;
-      const boss = currentRaid();
-      st.bossId = boss.id;
+      const boss = raidById(st.bossId);
+      if (!boss) { st.bossId = regularRaid().id; return this.publish(); }
       const rng = new Rng();
       const members = st.players.map(p => ({ id: p, name: st.names[p] ?? p, bot: false, mon: st.mons[p]! }));
       for (let i = members.length; i < RAID_SIZE; i++) members.push({ id: `bot${i}`, name: BOT_NAMES[i], bot: true, mon: botMon(boss, rng) });
@@ -75,7 +77,7 @@ class RaidHost {
       this.engine = null;
       st.phase = 'lobby';
       st.view = undefined;
-      st.bossId = currentRaid().id;
+      if (!raidById(st.bossId)) st.bossId = regularRaid().id;
     } else return;
     this.publish();
   }
@@ -109,17 +111,17 @@ class RaidHost {
 let host: RaidHost | null = null;
 
 /** Solo raid: the three other seats are bots, no network needed. */
-export function startSoloRaid(me: string, name: string) {
+export function startSoloRaid(me: string, name: string, bossId: string) {
   host?.stop();
   leaveRoom();
-  host = new RaidHost(null, me, name);
+  host = new RaidHost(null, me, name, bossId);
   set({ code: null, solo: true, connected: true, members: [me] });
 }
-export async function createRaidRoom(me: string, name: string) {
+export async function createRaidRoom(me: string, name: string, bossId: string) {
   const { room } = await api.createRoom('versus');
-  enterRaidRoom(room, me, name);
+  enterRaidRoom(room, me, name, bossId);
 }
-export function enterRaidRoom(code: string, me: string, name: string) {
+export function enterRaidRoom(code: string, me: string, name: string, bossId = regularRaid().id) {
   host?.stop();
   host = null;
   const room = joinRoom(code, me);
@@ -131,7 +133,7 @@ export function enterRaidRoom(code: string, me: string, name: string) {
   });
   room.onMembers((members, h) => {
     set({ members });
-    if (h === me && !host) host = new RaidHost(room, me, name);
+    if (h === me && !host) host = new RaidHost(room, me, name, bossId);
     else host?.publish();
   });
   room.on(m => {
