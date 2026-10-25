@@ -280,6 +280,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
 
   return (
     <div className="battle">
+      <div className="info-strip foe">
+        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
+      </div>
       <div ref={arenaRef} className={'arena' + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
@@ -306,9 +309,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}
         {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
       </div>
-      <div className="info-strip">
-        <div className="col" style={{ gap: 4 }}>{view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} />)}</div>
-        <div className="col" style={{ gap: 4 }}>{view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}</div>
+      <div className="info-strip me">
+        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers />)}
       </div>
 
       <div className="dock">
