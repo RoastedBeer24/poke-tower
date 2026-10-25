@@ -5,6 +5,7 @@ import { runEndRewards, recordRun } from '../../game/run';
 import { checkAchievements, TITLES } from '../../game/meta';
 import { REGIONS } from '../../game/regions';
 import { Sprite } from '../components/Sprite';
+import { DepositPanel } from '../components/Deposit';
 import { koSpecies } from '../../game/dex';
 
 export function End() {
@@ -50,7 +51,8 @@ export function End() {
           {bp > 0 && <b>BP {bp} 획득!</b>}
           {ach.map(a => <span key={a}>업적 달성: {TITLES[a]}</span>)}
         </div>
-        <button className="btn primary" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>
+        <DepositPanel mons={[...run.party, ...run.box]} />
+        <button className="btn" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>
       </div>
     </div>
   );

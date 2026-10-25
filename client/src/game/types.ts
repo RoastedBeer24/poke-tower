@@ -24,6 +24,7 @@ export interface Mon {
   gender: 'M' | 'F' | 'N';
   shiny: boolean;
   owner?: string; // co-op: which player owns it
+  learned?: string[]; // external box: moves bought with BP, free to swap in later
 }
 
 export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';
@@ -138,6 +139,8 @@ export interface Meta {
   bestStage: number;
   dexRewards: number; // number of dex milestone rewards claimed
   history?: RunRecord[]; // newest first, capped
+  storage?: Storage; // external box
+  itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
 }
 
@@ -159,4 +162,10 @@ export interface Settings {
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
   tutorial?: boolean; // first-time tips
+}
+
+/** External box: Pokemon kept between runs. */
+export interface Storage {
+  capacity: number;
+  mons: Mon[];
 }
