@@ -2,6 +2,7 @@
 
 Each output strip has 9 frames in this order:
   face down, face up, face left, walk down x2, walk up x2, walk left x2   (right = left mirrored)
+Player sprites get 9 more frames in the same order for running.
 Writes client/public/town/chars/<id>.png and chars.json (frame size per sprite).
 Run: python3 tools/town/sprites.py  (fetches the PNGs it needs into tools/town/cache)
 """
@@ -66,8 +67,10 @@ def main():
         pal_path = re.search(r'%s\[\] = INC\w+\("([^"]+)"' % pal_var, gfx).group(1)
         pal = read_pal(fetch(pal_path))
         sheets = {}
-        strip = Image.new('RGBA', (w * 9, h), (0, 0, 0, 0))
-        order = list(range(9)) if len(frames) >= 9 else [0, 1, 2, 0, 0, 1, 1, 2, 2]
+        # Player sprites also have 9 running frames after the walking ones.
+        n = 18 if len(frames) >= 18 else 9
+        strip = Image.new('RGBA', (w * n, h), (0, 0, 0, 0))
+        order = list(range(n)) if len(frames) >= 9 else [0, 1, 2, 0, 0, 1, 1, 2, 2]
         for slot, k in enumerate(order):
             if k >= len(frames):
                 k = 0
@@ -92,7 +95,7 @@ def main():
                         out[slot * w + x, y] = (r, g, b, 255)
         key = name.lower()
         strip.save(os.path.join(OUT, key + '.png'), optimize=True)
-        meta[key] = {'w': w, 'h': h}
+        meta[key] = {'w': w, 'h': h, 'frames': n}
         print(key, w, h, len(frames))
     json.dump(meta, open(os.path.join(OUT, 'chars.json'), 'w'))
 

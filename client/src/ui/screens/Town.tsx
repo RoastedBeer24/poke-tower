@@ -1,23 +1,12 @@
-// The lobby as a small town (Mauville City from Emerald) with its buildings: walk around, go
-// through doors and talk to people to reach every lobby feature. One canvas draws the ground,
-// the characters (sorted by depth), then roofs and tree tops.
+// The lobby as a small town (Mauville City from Emerald) with its buildings. One canvas draws the
+// ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
+// Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../audio';
-import { TrainerSprite } from '../components/Sprite';
+import { getState } from '../store';
+import { Dialogue, TownMenu, Controls, type Btn, type Talk, type MenuItem } from './TownUI';
 
-export interface TalkChoice {
-  label: string;
-  run: () => void;
-  disabled?: boolean;
-}
-export interface Talk {
-  name: string;
-  text: string;
-  choices: TalkChoice[];
-  portrait?: string; // trainer sprite shown next to the text box
-  gfx?: string; // overworld sprite, used as the portrait when there is no trainer sprite
-}
-
+export type { Talk, MenuItem } from './TownUI';
 export type Dir = 'down' | 'up' | 'left' | 'right';
 /** Something you can talk to, in map coordinates (without the map's padding). */
 export interface Spot {
@@ -27,37 +16,32 @@ export interface Spot {
   y: number;
   gfx?: string; // overworld sprite id (npc) or icon url (mon)
   face?: Dir;
-  wander?: number; // steps away from home it may wander
-  label?: string; // name tag over the head
+  wander?: number;
+  label?: string;
   talk: () => Talk;
 }
-/** Another player in the same room, seen walking around. */
-export interface Visitor {
-  id: string;
-  name: string;
-  map: string;
-  x: number;
-  y: number;
-  dir: Dir;
-  look: string;
-}
+export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
+/** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
+export interface Follower { icon?: string; sheet?: { url: string; w: number; h: number; frames: Record<Dir, number[]>; flipRight?: boolean } }
 
 interface MapData { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; moving: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
-const STEP_MS = 190;
+const WALK_MS = 200;
+const RUN_MS = 110;
 const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
 const WALK: Record<Dir, [number, number]> = { down: [3, 4], up: [5, 6], left: [7, 8], right: [7, 8] };
-/** pokeemerald map ids -> our map keys. */
-const MAP_KEY: Record<string, string> = {
+/** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
+export const MAP_KEY: Record<string, string> = {
   MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
   MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_HOUSE2: 'house2', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
+  MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
-const OUTSIDE = 'mauville';
+export const OUTSIDE = 'mauville';
 
 const imgCache = new Map<string, HTMLImageElement>();
 function img(src: string): HTMLImageElement {
@@ -74,7 +58,8 @@ const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
   if (!p) {
-    p = fetch(BASE + key + '.json').then(r => r.json());
+    p = fetch(BASE + key + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
+    p.catch(() => mapCache.delete(key));
     mapCache.set(key, p);
     img(BASE + key + '_below.png');
     img(BASE + key + '_above.png');
@@ -82,41 +67,27 @@ const loadMap = (key: string) => {
   return p;
 };
 
-/** Overworld sprite, enlarged, for people without a trainer portrait. */
-function GfxPortrait({ gfx }: { gfx: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const im = img(BASE + 'chars/' + gfx + '.png');
-    const draw = () => {
-      const c = ref.current;
-      if (!c || !im.naturalWidth) return;
-      const g = c.getContext('2d')!;
-      g.imageSmoothingEnabled = false;
-      g.clearRect(0, 0, c.width, c.height);
-      g.drawImage(im, 0, 0, 16, im.naturalHeight, 8, 0, 80, im.naturalHeight * 5);
-    };
-    if (im.complete) draw();
-    else im.onload = draw;
-  }, [gfx]);
-  return <canvas ref={ref} width={96} height={160} style={{ width: 72, height: 120, imageRendering: 'pixelated' }} />;
-}
-
-export function Town({ world, player, follower, visitors = [], onMove, start }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus }: {
   world: Record<string, Spot[]>;
   player: string;
-  follower?: string;
+  follower?: Follower;
   visitors?: Visitor[];
   onMove?: (p: TownPos) => void;
   start?: TownPos;
+  menus: { x: MenuItem[]; y: MenuItem[]; yBadge?: boolean };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
+  const [menu, setMenu] = useState<'x' | 'y' | null>(null);
   const [fade, setFade] = useState(false);
-  const talkRef = useRef<Talk | null>(null);
-  talkRef.current = talk;
+  const ui = useRef<((b: Btn) => void) | null>(null);
+  const busyUi = !!talk || !!menu;
+  const busyRef = useRef(false);
+  busyRef.current = busyUi;
   const spots = world[mapKey] ?? [];
+  const settings = getState().settings;
 
   const state = useMemo(() => ({
     me: null as Actor | null,
@@ -125,27 +96,36 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
     others: new Map<string, Actor>(),
     path: [] as { x: number; y: number }[],
     afterPath: null as null | (() => void),
-    held: null as Dir | null,
+    keyDir: null as Dir | null,
+    stick: null as { x: number; y: number } | null,
+    runHeld: false,
+    padRun: false,
     cam: { x: 0, y: 0 },
     zoom: 3,
     arrive: start ? { x: start.x, y: start.y, dir: start.dir } : null as null | { x: number; y: number; dir: Dir },
     busy: false,
+    lastStickDir: null as Dir | null,
+    pad: { buttons: [] as boolean[], dir: null as Dir | null },
   }), [start]);
 
   useEffect(() => {
     let live = true;
     setMap(null);
-    loadMap(mapKey).then(m => { if (live) setMap(m); }, () => undefined);
+    loadMap(mapKey).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
     return () => { live = false; };
   }, [mapKey]);
 
-  const mk = (x: number, y: number, dir: Dir = 'down', spot?: Spot): Actor => ({ x, y, fx: x, fy: y, dir, step: 0, t: 0, moving: false, home: { x, y }, spot, nextWander: performance.now() + 1500 + Math.random() * 3000 });
+  const mk = (x: number, y: number, dir: Dir = 'down', spot?: Spot): Actor => ({ x, y, fx: x, fy: y, dir, step: 0, t: 0, dur: WALK_MS, moving: false, home: { x, y }, spot, nextWander: performance.now() + 1500 + Math.random() * 3000 });
 
   const signAt = (x: number, y: number) => (map ? spots.find(s => s.kind === 'sign' && s.x + map.pad === x && s.y + map.pad === y) : undefined);
+  const warpAt = (x: number, y: number) => map?.warps.find(w => w.x === x && w.y === y);
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
-    if (map.walk[y][x] !== '1' && !map.warps.some(w => w.x === x && w.y === y)) return true;
+    const w = warpAt(x, y);
+    // Doors we know lead somewhere; any other warp (escalators, stairs to unbuilt floors) is solid.
+    if (w) { if (!MAP_KEY[w.to] || self !== state.me) return true; }
+    else if (map.walk[y][x] !== '1') return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
     if (state.npcs.some(a => a !== self && a.x === x && a.y === y)) return true;
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
@@ -156,24 +136,23 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
   useEffect(() => {
     if (!map) return;
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
-    const a = state.arrive ?? { x: 16 + map.pad, y: 3 + map.pad, dir: 'down' as Dir };
+    let a = state.arrive ?? { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
+    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' };
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
     const back = DIRS[a.dir];
     state.pet = follower ? mk(a.x - back[0], a.y - back[1]) : null;
-    if (state.pet && blocked(state.pet.x, state.pet.y, state.pet)) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
+    if (state.pet && (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y))) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
     state.path = [];
     state.others.clear();
     onMove?.({ map: mapKey, x: a.x, y: a.y, dir: a.dir });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
-  // The spot list can change (new BP, run started...) without moving anyone.
   useEffect(() => {
     if (!map) return;
     for (const a of state.npcs) a.spot = spots.find(s => s.id === a.spot?.id) ?? a.spot;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
-  // Other players glide toward their last reported tile.
   useEffect(() => {
     const seen = new Set<string>();
     for (const v of visitors) {
@@ -212,7 +191,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
       for (const [dx, dy] of Object.values(DIRS)) {
         const nx = x + dx, ny = y + dy;
         const key = `${nx},${ny}`;
-        if (prev.has(key) || blocked(nx, ny, me)) continue;
+        // Doors only as the destination, never walked through on the way.
+        if (prev.has(key) || blocked(nx, ny, me) || (warpAt(nx, ny) && !(nx === tx && ny === ty && !adjacent))) continue;
         prev.set(key, `${x},${y}`);
         q.push([nx, ny]);
       }
@@ -242,54 +222,73 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
       if (a?.spot) return { spot: a.spot, actor: a };
       const s = signAt(x, y);
       if (s) return { spot: s };
+      const v = k === 1 ? [...state.others.values()].find(o => o.x === x && o.y === y) : undefined;
+      if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${v.visitor!.name}이(가) 손을 흔들고 있다!`, gfx: v.visitor!.look }) }, actor: v };
       if (k === 1 && map && map.walk[y]?.[x] === '1') break; // open floor: no reaching over it
     }
     return null;
   };
-  const interact = () => {
-    if (!state.me || state.me.moving || talkRef.current || state.busy) return;
-    const a = ahead();
-    if (a) open(a.spot, a.actor);
+
+  /** Every button press, from any input, lands here. */
+  const press = (b: Btn) => {
+    if (ui.current) return ui.current(b);
+    if (state.busy || !state.me) return;
+    if (b === 'A') { if (!state.me.moving) { const a = ahead(); if (a) open(a.spot, a.actor); } }
+    else if (b === 'X') { sfx('select'); setMenu('x'); }
+    else if (b === 'Y') { sfx('select'); setMenu('y'); }
   };
 
   /** Doors: fade out, load the other map, come out at the matching warp. */
   const takeWarp = (w: MapData['warps'][number]) => {
     const dest = MAP_KEY[w.to];
-    if (!dest) { setTalk({ name: '', text: '위층은 아직 공사 중이다.', choices: [] }); return; }
+    if (!dest) return;
     state.busy = true;
     state.path = [];
-    state.held = null;
     sfx('confirm');
     setFade(true);
     loadMap(dest).then(m => {
       const t = m.warps[w.id] ?? m.warps[0];
-      // Outside: step out below the door. Inside: one step in from the mat.
       state.arrive = dest === OUTSIDE ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);
       }, 260);
-    });
+    }, () => { setFade(false); state.busy = false; });
   };
 
+  // Keyboard: arrows / WASD walk (or move the cursor in menus), Z/Space/Enter = A, X/Esc = B,
+  // C = X menu, V = Y menu, Shift = run.
   useEffect(() => {
     const keys: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
+    const btnKeys: Record<string, Btn> = { z: 'A', ' ': 'A', Enter: 'A', x: 'B', Escape: 'B', Backspace: 'B', c: 'X', v: 'Y' };
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
-      if (talkRef.current) { if (e.key === 'Escape') setTalk(null); return; }
-      const d = keys[e.key];
-      if (d) { e.preventDefault(); state.held = d; state.path = []; }
-      if (e.key === ' ' || e.key === 'Enter' || e.key === 'z') { e.preventDefault(); interact(); }
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === 'Shift') { state.runHeld = true; return; }
+      const d = keys[k];
+      if (d) {
+        e.preventDefault();
+        if (busyRef.current) { press(d); return; }
+        state.keyDir = d;
+        state.path = [];
+        return;
+      }
+      const b = btnKeys[k];
+      if (b && !e.repeat) { e.preventDefault(); press(b); }
     };
-    const up = (e: KeyboardEvent) => { if (keys[e.key] === state.held) state.held = null; };
+    const up = (e: KeyboardEvent) => {
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === 'Shift') state.runHeld = false;
+      if (keys[k] === state.keyDir) state.keyDir = null;
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
   });
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!map || !state.me || talk || state.busy) return;
+    if (!map || !state.me || busyRef.current || state.busy || settings.townTap === false) return;
     const r = e.currentTarget.getBoundingClientRect();
     const z = state.zoom;
     const tx = Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE);
@@ -301,7 +300,6 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
     if (spot) {
       const tgt = npc ?? { x: tx, y: ty };
       if (Math.abs(me.x - tgt.x) + Math.abs(me.y - tgt.y) === 1) return open(spot, npc);
-      // Across a counter: stand two tiles below in a straight line.
       const path = route(tgt.x, tgt.y, true) ?? route(tgt.x, tgt.y + 2, false);
       if (path) {
         state.path = path;
@@ -317,43 +315,75 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
     if (path) { state.path = path; state.afterPath = null; }
   };
 
+  const stickDir = (): { dir: Dir | null; run: boolean } => {
+    const v = state.stick;
+    if (!v) return { dir: null, run: false };
+    const m = Math.hypot(v.x, v.y);
+    if (m < 0.3) return { dir: null, run: false };
+    const dir: Dir = Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
+    return { dir, run: m > 0.9 };
+  };
+
   useEffect(() => {
     if (!map) return;
     const below = img(BASE + mapKey + '_below.png');
     const above = img(BASE + mapKey + '_above.png');
-    const tower = img(BASE + 'tower.png');
     let raf = 0;
     let last = performance.now();
-    const tryStep = (a: Actor, d: Dir) => {
+    const tryStep = (a: Actor, d: Dir, run = false) => {
       a.dir = d;
       const [dx, dy] = DIRS[d];
       if (blocked(a.x + dx, a.y + dy, a)) return false;
+      const dur = run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) {
         const pet = state.pet;
         pet.dir = pet.x < a.x ? 'right' : pet.x > a.x ? 'left' : pet.y < a.y ? 'down' : 'up';
-        pet.x = a.x; pet.y = a.y; pet.moving = true; pet.t = 0; pet.step++;
+        pet.x = a.x; pet.y = a.y; pet.moving = true; pet.t = 0; pet.dur = dur; pet.step++;
       }
-      a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.step++;
+      a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run; a.step++;
       if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
       return true;
     };
-    // Glide from wherever the actor is drawn now toward its tile (works for followers and remote players).
     const advance = (a: Actor, dt: number) => {
       if (!a.moving) return;
-      const left = Math.max(1, STEP_MS - a.t);
+      const left = Math.max(1, a.dur - a.t);
       a.t += dt;
       const k = Math.min(1, dt / left);
       a.fx += (a.x - a.fx) * k;
       a.fy += (a.y - a.fy) * k;
-      if (a.t >= STEP_MS) { a.moving = false; a.fx = a.x; a.fy = a.y; }
+      if (a.t >= a.dur) { a.moving = false; a.fx = a.x; a.fy = a.y; }
+    };
+    // Gamepad (standard mapping, Switch layout: A right, B bottom, X top, Y left).
+    const pollPad = () => {
+      const gp = navigator.getGamepads?.().find(Boolean);
+      if (!gp) return;
+      const btns: [number, Btn][] = [[1, 'A'], [0, 'B'], [3, 'X'], [2, 'Y'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+      for (const [i, b] of btns) {
+        const on = !!gp.buttons[i]?.pressed;
+        if (on && !state.pad.buttons[i] && (b.length === 1 || busyRef.current)) press(b);
+        state.pad.buttons[i] = on;
+      }
+      const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
+      const dpad: Dir | null = gp.buttons[12]?.pressed ? 'up' : gp.buttons[13]?.pressed ? 'down' : gp.buttons[14]?.pressed ? 'left' : gp.buttons[15]?.pressed ? 'right' : null;
+      state.pad.dir = dpad ?? (Math.hypot(ax, ay) > 0.4 ? (Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up') : null);
+      state.padRun = !!gp.buttons[0]?.pressed;
     };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
+      pollPad();
       const me = state.me;
       if (!me) { raf = requestAnimationFrame(frame); return; }
-      if (!me.moving && !talkRef.current && !state.busy) {
-        if (state.held) tryStep(me, state.held);
+      const sd = stickDir();
+      // In menus the stick moves the cursor, once per push.
+      if (busyRef.current) {
+        if (sd.dir && sd.dir !== state.lastStickDir) press(sd.dir);
+        state.lastStickDir = sd.dir;
+      } else state.lastStickDir = null;
+      if (!me.moving && !busyRef.current && !state.busy) {
+        const dir = state.keyDir ?? sd.dir ?? state.pad.dir;
+        const run = state.runHeld || state.padRun || sd.run;
+        if (dir) { state.path = []; tryStep(me, dir, run); }
         else if (state.path.length) {
           const nxt = state.path[0];
           const d: Dir = nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up';
@@ -362,32 +392,32 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
           if (!state.path.length && state.afterPath) {
             const f = state.afterPath;
             state.afterPath = null;
-            setTimeout(f, STEP_MS);
+            setTimeout(f, WALK_MS);
           }
         }
       }
       const wasMoving = me.moving;
       advance(me, dt);
       if (wasMoving && !me.moving && !state.busy) {
-        const w = map.warps.find(x => x.x === me.x && x.y === me.y);
+        const w = warpAt(me.x, me.y);
         if (w) takeWarp(w);
       }
       if (state.pet) advance(state.pet, dt);
       for (const o of state.others.values()) advance(o, dt);
       for (const n of state.npcs) {
         advance(n, dt);
-        if (n.spot?.wander && !n.moving && now > n.nextWander && !talkRef.current) {
+        if (n.spot?.wander && !n.moving && now > n.nextWander && !busyRef.current) {
           n.nextWander = now + 1800 + Math.random() * 3500;
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
-            return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander!;
+            return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           const d = ds[Math.floor(Math.random() * ds.length)];
           if (d && Math.random() < 0.7) tryStep(n, d);
           else if (d) n.dir = d;
         }
       }
-      draw(below, above, tower);
+      draw(below, above);
       raf = requestAnimationFrame(frame);
     };
     const tag = (g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) => {
@@ -397,7 +427,46 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
       g.fillStyle = color;
       g.fillText(text, x, y + 1);
     };
-    const draw = (below: HTMLImageElement, above: HTMLImageElement, tower: HTMLImageElement) => {
+    const drawPerson = (g: CanvasRenderingContext2D, a: Actor, sprite: string, x: number, y: number) => {
+      const im = img(BASE + 'chars/' + sprite + '.png');
+      if (!im.complete || !im.naturalWidth) return;
+      const fh = im.naturalHeight;
+      const hasRun = im.naturalWidth >= 16 * 18;
+      let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
+      if (a.moving && a.running && hasRun) f += 9;
+      g.save();
+      if (a.dir === 'right') { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
+      else g.drawImage(im, f * 16, 0, 16, fh, x, y + 16 - fh, 16, fh);
+      g.restore();
+    };
+    const drawFollower = (g: CanvasRenderingContext2D, a: Actor, x: number, y: number) => {
+      const sh = follower?.sheet;
+      if (sh) {
+        const im = img(sh.url);
+        if (im.complete && im.naturalWidth) {
+          const seq = sh.frames[a.dir];
+          const anim = a.moving ? a.step : Math.floor(performance.now() / 260);
+          const f = seq[anim % seq.length];
+          g.save();
+          if (a.dir === 'right' && sh.flipRight) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
+          g.drawImage(im, f * sh.w, 0, sh.w, sh.h, x + 8 - sh.w / 2, y + 16 - sh.h, sh.w, sh.h);
+          g.restore();
+          return;
+        }
+      }
+      if (follower?.icon) {
+        const im = img(follower.icon);
+        if (!im.complete || !im.naturalWidth) return;
+        const bob = a.moving ? a.step % 2 : Math.floor(performance.now() / 400) % 2;
+        const k = im.naturalWidth > 80 ? 0.36 : 0.5;
+        const w = im.naturalWidth * k, h = im.naturalHeight * k;
+        g.save();
+        if (a.dir === 'right') { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
+        g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
+        g.restore();
+      }
+    };
+    const draw = (below: HTMLImageElement, above: HTMLImageElement) => {
       const c = canvas.current;
       const me = state.me;
       if (!c || !me) return;
@@ -409,57 +478,42 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
       g.fillStyle = '#000';
       g.fillRect(0, 0, c.width, c.height);
       g.imageSmoothingEnabled = false;
-      const z = Math.max(2, Math.min(4, Math.floor(cw / (TILE * 14)) || 2));
+      const mw = map.w * TILE, mh = map.h * TILE;
+      let z = Math.max(2, Math.min(4, Math.floor(cw / (TILE * 14)) || 2));
+      // Rooms: zoom so the room fills the screen in at least one direction.
+      if (mapKey !== OUTSIDE) z = Math.max(z, Math.min(6, Math.min(cw / mw, ch / mh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
-      const mw = map.w * TILE, mh = map.h * TILE;
-      // Small rooms sit in the middle of the screen; big maps follow the player.
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
       state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       if (below.complete) g.drawImage(below, 0, 0);
-      type D = { a: Actor; sprite?: string; icon?: string };
+      type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string };
       const all: D[] = [
-        ...state.npcs.map(a => (a.spot!.kind === 'mon' ? { a, icon: a.spot!.gfx } : { a, sprite: a.spot!.gfx })),
-        ...[...state.others.values()].map(a => ({ a, sprite: a.visitor!.look })),
-        { a: me, sprite: player },
-        ...(state.pet && follower ? [{ a: state.pet, icon: follower }] : []),
+        ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx })),
+        ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
+        { a: me, kind: 'person' as const, sprite: player },
+        ...(state.pet && follower ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
-      for (const { a, sprite, icon } of all) {
-        const x = Math.round(a.fx * TILE), y = Math.round(a.fy * TILE);
+      for (const d of all) {
+        const x = Math.round(d.a.fx * TILE), y = Math.round(d.a.fy * TILE);
         g.fillStyle = 'rgba(0,0,0,.25)';
         g.beginPath();
         g.ellipse(x + 8, y + 14, 6, 2.5, 0, 0, Math.PI * 2);
         g.fill();
-        if (sprite) {
-          const im = img(BASE + 'chars/' + sprite + '.png');
+        if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
+        else if (d.kind === 'pet') drawFollower(g, d.a, x, y);
+        else {
+          const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) continue;
-          const fh = im.naturalHeight;
-          const f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
-          g.save();
-          if (a.dir === 'right') { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
-          else g.drawImage(im, f * 16, 0, 16, fh, x, y + 16 - fh, 16, fh);
-          g.restore();
-        } else if (icon) {
-          const im = img(icon);
-          if (!im.complete || !im.naturalWidth) continue;
-          const bob = a.moving ? a.step % 2 : Math.floor(performance.now() / 400) % 2;
+          const bob = d.a.moving ? d.a.step % 2 : Math.floor(performance.now() / 400) % 2;
           const k = im.naturalWidth > 80 ? 0.36 : 0.5;
           const w = im.naturalWidth * k, h = im.naturalHeight * k;
-          g.save();
-          if (a.dir === 'right') { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
           g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
-          g.restore();
         }
       }
       if (above.complete) g.drawImage(above, 0, 0);
-      // Over the tree tops: nobody walks up there.
-      if (mapKey === OUTSIDE && tower.complete && tower.naturalWidth) {
-        // The tower stands where the north road ends.
-        const h = map.pad * TILE, w = tower.naturalWidth * (h / tower.naturalHeight);
-        g.drawImage(tower, (16 + map.pad) * TILE + 8 - w / 2, 0, w, h);
-      }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';
       for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#ffe08a');
@@ -475,38 +529,22 @@ export function Town({ world, player, follower, visitors = [], onMove, start }: 
     return () => cancelAnimationFrame(raf);
   });
 
-  const press = (d: Dir | null) => () => { state.held = d; if (d) state.path = []; };
+  const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const showPad = settings.townPad === 'on' || (settings.townPad !== 'off' && touch);
   return (
     <div className="town">
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
-      <div className="town-pad" aria-label="이동">
-        {(['up', 'left', 'right', 'down'] as Dir[]).map(d => (
-          <button key={d} className={'pad-' + d} onPointerDown={press(d)} onPointerUp={press(null)} onPointerLeave={press(null)} aria-label={d}>{{ up: '▲', down: '▼', left: '◀', right: '▶' }[d]}</button>
-        ))}
-      </div>
-      <button className="town-a" onClick={interact} aria-label="말 걸기">A</button>
-      {talk && (
-        <div className="town-talk" role="dialog">
-          <div className="town-talk-box">
-            <div className="town-talk-body">
-              <b className="town-talk-name">{talk.name}</b>
-              <p>{talk.text}</p>
-              <div className="town-talk-choices">
-                {talk.choices.map(c => <button key={c.label} className="btn small" disabled={c.disabled} onClick={() => { setTalk(null); c.run(); }}>{c.label}</button>)}
-                <button className="btn small dark" onClick={() => setTalk(null)}>닫기</button>
-              </div>
-            </div>
-            {(talk.portrait || talk.gfx) && (
-              <div className="town-portrait">
-                <div className="town-portrait-frame">{talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still /> : <GfxPortrait gfx={talk.gfx!} />}</div>
-                <span>{talk.name}</span>
-              </div>
-            )}
-          </div>
-        </div>
+      {!touch && !busyUi && <div className="town-keys">이동 방향키 · A=Z · B=X · 달리기 Shift · 메뉴 C · 통신 V</div>}
+      {showPad && (
+        <Controls side={settings.townStickSide ?? 'left'} lift={settings.townStickLift ?? 0} badgeY={menus.yBadge}
+          onStick={v => { state.stick = v; }}
+          onButton={(b, down) => { if (b === 'B') state.runHeld = down; if (down) press(b); }} />
       )}
+      {menu === 'x' && <TownMenu title="메뉴" items={menus.x} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
+      {menu === 'y' && <TownMenu title="통신" items={menus.y} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
+      {talk && <Dialogue key={talk.name + talk.text} talk={talk} onClose={() => setTalk(null)} bind={h => (ui.current = h)} />}
     </div>
   );
 }
