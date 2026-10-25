@@ -178,6 +178,7 @@ export interface Settings {
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
   battleSpeed?: 1 | 2 | 4; // multiplies every battle delay and animation
+  hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel
   colorblind?: boolean; // colour-safe HP bars and badges with symbols

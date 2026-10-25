@@ -4,6 +4,7 @@ import { getState } from './store';
 let box: HTMLDivElement | null = null;
 let owner: Element | null = null;
 
+let touchTip = false; // shown by a long press: keep it at the top of the screen, clear of the finger and the buttons
 function show(el: Element) {
   const text = el.getAttribute('data-tip');
   if (!text) return hide();
@@ -16,7 +17,7 @@ function show(el: Element) {
   const r = el.getBoundingClientRect();
   const b = box.getBoundingClientRect();
   const x = Math.max(8, Math.min(window.innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2));
-  const y = r.top - b.height - 8 >= 8 ? r.top - b.height - 8 : r.bottom + 8;
+  const y = touchTip ? 8 : r.top - b.height - 8 >= 8 ? r.top - b.height - 8 : r.bottom + 8;
   box.style.left = `${x}px`;
   box.style.top = `${y}px`;
   box.style.visibility = 'visible';
@@ -31,6 +32,7 @@ let holdTimer: ReturnType<typeof setTimeout> | undefined;
 let swallowClick = false;
 document.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
+  touchTip = false;
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
   if (el && el !== owner) show(el);
   else if (!el) hide();
@@ -38,6 +40,7 @@ document.addEventListener('pointerover', e => {
 document.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer);
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
+  touchTip = e.pointerType !== 'mouse';
   if (e.pointerType === 'mouse') return void (el ? show(el) : hide());
   hide();
   if (el) holdTimer = setTimeout(() => { show(el); swallowClick = true; if (getState().settings.vibration !== false) navigator.vibrate?.(15); }, 400);

@@ -32,6 +32,14 @@ export function SettingsPanel() {
           <option value="fast">빠름</option>
         </select>
       </label>
+      <label className="field">HP 바 속도
+        <select id="set-hp" value={s.hpSpeed ?? 'normal'} onChange={e => set({ hpSpeed: e.target.value as S['hpSpeed'] })}>
+          <option value="slow">느림</option>
+          <option value="normal">보통</option>
+          <option value="fast">빠름</option>
+          <option value="instant">즉시</option>
+        </select>
+      </label>
       <label className="field">전투 배속
         <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as 1 | 2 | 4 })}>
           <option value={1}>1배</option>

@@ -8,7 +8,7 @@ import { arena, monAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
-import { MonStatus, emptyField, type FieldState } from '../components/BattleState';
+import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
 import { playMoveAnim, playBallAnim, preloadMoveAnim } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
@@ -282,12 +282,20 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         }
         case 'env':
           setField(f => {
-            if (ev.weather !== undefined) return { ...f, weather: ev.weather };
+            // Remember when timed effects started so the chips can count down.
+            const since = { ...f.since };
+            const mark = (key: string, on: boolean, was: boolean) => { if (on && !was) since[key] = f.turn; if (!on) delete since[key]; };
+            if (ev.weather !== undefined) {
+              mark('weather', !!ev.weather, f.weather === ev.weather);
+              return { ...f, weather: ev.weather, since };
+            }
             if (ev.side) {
               const cur = f.sides[ev.side] ?? [];
-              return { ...f, sides: { ...f.sides, [ev.side]: ev.on ? [...new Set([...cur, ev.field!])] : cur.filter(x => x !== ev.field) } };
+              mark(`${ev.side}:${ev.field}`, !!ev.on, cur.includes(ev.field!));
+              return { ...f, since, sides: { ...f.sides, [ev.side]: ev.on ? [...new Set([...cur, ev.field!])] : cur.filter(x => x !== ev.field) } };
             }
-            return { ...f, fields: ev.on ? [...new Set([...f.fields, ev.field!])] : f.fields.filter(x => x !== ev.field) };
+            mark(ev.field!, !!ev.on, f.fields.includes(ev.field!));
+            return { ...f, since, fields: ev.on ? [...new Set([...f.fields, ev.field!])] : f.fields.filter(x => x !== ev.field) };
           });
           break;
         case 'vol':
@@ -301,6 +309,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
           break;
         case 'turn':
+          setField(f => ({ ...f, turn: ev.n }));
           break;
       }
     }
@@ -420,10 +429,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
+        <FieldChips field={field} me={me} />
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
@@ -449,11 +459,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
-        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
       <div className="info-strip me">
-        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
 
       {showLog && (
@@ -643,7 +653,36 @@ function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known
   return { label, cls };
 }
 
-function InfoBox({ side, slot, v, mon, showNumbers, ability, onInspect }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string; onInspect?: (index: number) => void }) {
+/** HP speed: how long a full bar takes to drain (ms), from the setting. */
+const HP_MS = { slow: 2400, normal: 1200, fast: 500, instant: 0 } as const;
+
+/** Count a number toward its target over time, like the HP bar in the games. */
+function useDrain(target: number, max: number): number {
+  const speed = getState().settings.hpSpeed ?? 'normal';
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const full = HP_MS[speed] / Math.max(1, battleSpeed());
+    const start = from.current;
+    if (!full || start === target) { from.current = target; setShown(target); return; }
+    const dur = Math.max(150, (Math.abs(target - start) / Math.max(1, max)) * full);
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const val = Math.round(start + (target - start) * k);
+      from.current = val;
+      setShown(val);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, max, speed]);
+  return shown;
+}
+
+function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string; boosts?: Record<string, number>; onInspect?: (index: number) => void }) {
+  const hp = useDrain(Math.max(0, v.hp), v.maxhp);
   if (!mon) return null;
   const ab = side === 'me' ? mon.ability : ability;
   return (
@@ -654,10 +693,11 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, onInspect }: { side
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
         <span style={{ fontSize: 10, fontWeight: 700, color: '#d18c1d' }}>HP</span>
-        <div className="grow"><HpBar hp={v.hp} max={v.maxhp} /></div>
+        <div className="grow hp-wrap"><HpBar hp={hp} max={v.maxhp} /></div>
         <StatusTag status={v.hp <= 0 ? 'fnt' : v.status} />
       </div>
-      {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{Math.max(0, v.hp)}/{v.maxhp}</div>}
+      {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{hp}/{v.maxhp}</div>}
+      <BoostBadges boosts={boosts} />
       {showNumbers && <ExpBar mon={mon} />}
       {v.tera && <div style={{ fontSize: 10 }}>테라스탈: {koType(v.tera)}</div>}
     </div>

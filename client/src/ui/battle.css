@@ -7,11 +7,11 @@
 .plat.me { bottom: 0; }
 .mon { position: absolute; transform: translate(-50%, -100%); display: flex; align-items: flex-end; justify-content: center; }
 .mon.foe { left: 67%; top: 57%; }
-.mon.me { left: 32%; top: 93%; }
+.mon.me { left: 32.5%; top: 99%; } /* the player base is cut by the bottom edge; feet stand on its visible half */
 .arena.doubles .mon.foe.s0 { left: 58%; top: 56%; }
 .arena.doubles .mon.foe.s1 { left: 77%; top: 54%; }
-.arena.doubles .mon.me.s0 { left: 22%; top: 93%; }
-.arena.doubles .mon.me.s1 { left: 42%; top: 94%; }
+.arena.doubles .mon.me.s0 { left: 22%; top: 98.5%; }
+.arena.doubles .mon.me.s1 { left: 43%; top: 99.5%; }
 .fx { transition: transform .35s ease, opacity .35s ease, filter .3s; transform-origin: bottom center; }
 .fx.hit { animation: hit .4s steps(2) 1; }
 .fx.faint { animation: sink .55s ease-in forwards; }
@@ -131,3 +131,13 @@
   .info-strip .infobox { padding: 4px 8px; }
   .target-card { padding: 4px 6px; }
 }
+/* Inside battle the bar is driven frame by frame (useDrain), so no CSS easing. */
+.battle .hp-wrap .hp > i { transition: background-color .3s; }
+.field-chips { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; justify-content: center; display: flex; flex-wrap: wrap; gap: 4px; max-width: 52%; z-index: 4; }
+.fchip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(10,14,26,.78); color: #f2f4f8; border: 1px solid #5a6a90; }
+.fchip.mine { border-color: #4f9a5c; }
+.fchip.theirs { border-color: #c0504d; }
+.boosts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.boosts span { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 4px; color: #fff; }
+.boosts .up { background: #c0503a; }
+.boosts .down { background: #3a6fc0; }
