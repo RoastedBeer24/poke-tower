@@ -107,7 +107,7 @@ function Entry({ id }: { id: FacilityId }) {
                 </button>
               ))}
             </div>
-            <span className="muted" style={{ fontSize: 11 }}>친구와 멀티로 도전하는 기능은 다음 업데이트에서 추가됩니다.</span>
+            <div className="row"><button className="btn" onClick={() => go('houseroom')}>친구와 함께 도전 (방 만들기·참가)</button><span className="muted" style={{ fontSize: 11 }}>NPC 대신 친구가 파트너가 돼요.</span></div>
           </>
         )}
         {problem && picked.length > 0 && <p style={{ color: 'var(--bad)' }}>{problem}</p>}
