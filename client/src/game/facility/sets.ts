@@ -92,7 +92,7 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
 let LUCK_CACHE: { mons: string[]; moves: string[]; abilities: string[]; items: string[] } | null = null;
 function luckPools() {
   if (LUCK_CACHE) return LUCK_CACHE;
-  const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length; });
+  const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); });
   const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove).map(m => m.id);
   const abilities = Dex.abilities.all().filter(a => !a.isNonstandard && a.id !== 'noability' && a.num > 0 && !a.flags?.cantsuppress).map(a => a.id);
   const items = Dex.items.all().filter(i => !i.isNonstandard && !i.megaStone && !i.zMove && !i.isPokeball && !i.isGem && !i.forcedForme).map(i => i.id)
@@ -103,7 +103,7 @@ export function luckSet(rng: Rng, level: FacilityLevel): Mon {
   const p = luckPools();
   const id = rng.pick(p.mons);
   const moves = rng.shuffle([...p.moves]).slice(0, 4);
-  const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items) });
+  const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items), evs: randomEvs(rng) });
   m.passive = undefined;
   return m;
 }
@@ -117,4 +117,18 @@ export function luckTeam(rng: Rng, size: number, level: FacilityLevel): Mon[] {
     out.push(m);
   }
   return out;
+}
+
+/** All 508 usable effort values (127 x 4) spread at random, at most 252 per stat. */
+export function randomEvs(rng: Rng): Mon['evs'] {
+  const evs = zeroStats();
+  const keys = Object.keys(evs) as (keyof Mon['evs'])[];
+  // Uneven weights per stat, so spreads range from balanced to lopsided.
+  const w = Object.fromEntries(keys.map(k => [k, rng.next() ** 2 + 0.02])) as Record<string, number>;
+  for (let left = 127; left > 0;) {
+    const k = rng.weighted(keys.filter(x => evs[x] < 252).map(x => [x, w[x]] as [keyof Mon['evs'], number]));
+    evs[k] += 4;
+    left--;
+  }
+  return evs;
 }

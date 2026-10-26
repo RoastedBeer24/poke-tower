@@ -15,7 +15,7 @@ import { getState, setState, battleSpeed } from '../store';
 import { Kbd } from '../components/Kbd';
 import { TypeIcon } from '../components/TypeIcon';
 import { eul } from '../../game/battle/josa';
-import { playMoveAnim, playBallAnim, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
+import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
@@ -80,6 +80,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const me = feed.side;
   const foe = me === 'p1' ? 'p2' : 'p1';
   const [view, setView] = useState<Record<'me' | 'foe', (SlotView | undefined)[]>>({ me: [], foe: [] });
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(true);
   const [req, setReq] = useState<SideRequest | null>(null);
@@ -185,9 +187,31 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             });
             return v;
           });
-          patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null });
-          await wait(60);
-          patch(ev.side, ev.slot, { fx: '' });
+          // Balls like the games: the one going back is recalled with a red beam, the new one is sent out
+          // in a burst of its ball's sparks (wild Pokemon just appear).
+          const arena = arenaRef.current;
+          const foeSide = ev.side !== me;
+          const balls = !(foeSide && feed.wild) && settings.battleAnim && !!arena;
+          const sel = `.mon.${foeSide ? 'foe' : 'me'}.s${ev.slot} .fx`;
+          const ballOf = (i: number) => (foeSide ? feed.foeTeam : feed.team)[i]?.ball ?? 'pokeball';
+          const prev = viewRef.current[who(ev.side)][ev.slot];
+          if (balls && prev && prev.hp > 0 && prev.index !== ev.index) {
+            const el = arena!.querySelector<HTMLElement>(sel);
+            if (el) await playRecall(arena!, el, ballOf(prev.index), foeSide).catch(() => undefined);
+          }
+          if (balls) {
+            const el = arena!.querySelector<HTMLElement>(sel);
+            if (el) el.style.opacity = '0';
+            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: '', dmax: false, tera: null });
+            await wait(40);
+            const el2 = arena!.querySelector<HTMLElement>(sel);
+            if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide).catch(() => undefined);
+            else if (el) el.style.opacity = '';
+          } else {
+            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null });
+            await wait(60);
+            patch(ev.side, ev.slot, { fx: '' });
+          }
           playCry(ev.species);
           if (mon?.shiny) {
             sfx('shiny');

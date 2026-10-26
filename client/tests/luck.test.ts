@@ -1,3 +1,4 @@
+import { species } from '../src/game/dex';
 import { describe, it, expect } from 'vitest';
 import { BattleController, type FeedEvent } from '../src/game/battle/controller';
 import { Rng } from '../src/game/rng';
@@ -19,6 +20,15 @@ function fight(p1: Mon[], p2: Mon[], doubles = false, install?: (b: Battle) => v
 }
 
 describe('완전 운빨 대전', () => {
+  it('sets: fully evolved, all 508 EVs in steps of 4, at most 252 each', () => {
+    const rng = new Rng(21);
+    for (const m of luckTeam(rng, 30, 50)) {
+      const ev = Object.values(m.evs);
+      expect(ev.reduce((a, b) => a + b, 0)).toBe(508);
+      expect(ev.every(v => v % 4 === 0 && v <= 252)).toBe(true);
+      expect(species(m.species).evos?.filter(e => species(e).exists && !species(e).isNonstandard) ?? []).toEqual([]);
+    }
+  });
   it('random sets battle to the end (singles and multi)', () => {
     const rng = new Rng(11);
     for (let i = 0; i < 60; i++) {

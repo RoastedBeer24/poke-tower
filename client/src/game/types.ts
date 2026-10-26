@@ -23,6 +23,7 @@ export interface Mon {
   teraType: string;
   gender: 'M' | 'F' | 'N';
   shiny: boolean;
+  ball?: string; // the ball it was caught in (send-out effects); Poke Ball if unset
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with BP, free to swap in later
   passive?: string; // unlocked passive ability (works alongside the normal one)

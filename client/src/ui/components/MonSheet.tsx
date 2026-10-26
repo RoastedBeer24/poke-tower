@@ -33,7 +33,8 @@ export function MonSheet({ mon, hp, onClose, noPassive }: { mon: Mon; hp?: [numb
               <span style={{ width: 64, color: nat.plus === st ? '#ff8a7a' : nat.minus === st ? '#7ab8ff' : undefined }}>{STAT_KO[st]}</span>
               <span className="num" style={{ width: 34, textAlign: 'right' }}>{stats[st]}</span>
               <div className="grow hp" style={{ height: 6 }}><i style={{ width: `${Math.min(100, (stats[st] / 400) * 100)}%`, background: '#5aa9ff' }} /></div>
-              <span className="muted num" style={{ width: 60, fontSize: 11 }}>종족 {sp.baseStats[st]}</span>
+              <span className="muted num" style={{ width: 52, fontSize: 11 }}>종족 {sp.baseStats[st]}</span>
+              <span className="num" style={{ width: 52, fontSize: 11, color: mon.evs[st] ? 'var(--gold)' : 'var(--muted)' }}>노력 {mon.evs[st]}</span>
             </div>
           ))}
         </div>

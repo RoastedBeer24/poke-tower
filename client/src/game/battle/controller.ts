@@ -104,6 +104,7 @@ export class BattleController {
   private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
   private lastMove: Partial<Record<SideId, string>> = {};
   private caught?: { index: number; side: SideId };
+  private caughtBall?: string;
   private fled = false;
   done = false;
   outcome?: ControllerOutcome;
@@ -428,6 +429,7 @@ export class BattleController {
     const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok, key, slot: Math.max(0, this.s.side(foe).active.indexOf(tgt)) }];
     if (ok) {
       this.caught = { index: idx, side: foe };
+      this.caughtBall = key;
       events.push({ t: 'msg', text: `신난다! ${eul(this.name(foe, foe, idx))} 잡았다!` });
     } else events.push({ t: 'msg', text: ['앗! 볼에서 나와 버렸다!', '아쉽다! 조금만 더 하면 됐는데!', '아깝다! 거의 잡았는데!'][shakes] });
     return { caught: ok, events };
@@ -441,6 +443,7 @@ export class BattleController {
     for (const side of ['p1', 'p2'] as const) for (const p of this.s.side(side).pokemon) if (p.fainted) defeated.push({ side, index: this.s.monIndex(p) });
     this.s.sync('p1', this.cfg.p1);
     this.s.sync('p2', this.cfg.p2);
+    if (this.caught && this.caughtBall) { const m = this.cfg[this.caught.side][this.caught.index]; if (m) m.ball = this.caughtBall; }
     this.outcome = {
       winner,
       fled: this.fled,

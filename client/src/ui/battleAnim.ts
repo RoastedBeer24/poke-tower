@@ -229,6 +229,106 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
   }
 }
 
+/** Release colours per ball, like the particles of the games. */
+const BALL_FX: Record<string, string[]> = {
+  pokeball: ['#ff5a5a', '#ffffff'], greatball: ['#4aa8ff', '#bfe3ff'], ultraball: ['#ffd84a', '#ffffff'], masterball: ['#c060ff', '#ff8ad8'],
+  luxuryball: ['#ffb43a', '#fff0a0'], rogueball: ['#5affc8', '#ffffff'], premierball: ['#ff4040', '#ffffff'],
+};
+const ballFx = (key: string) => BALL_FX[key] ?? BALL_FX.pokeball;
+
+/** Sparks out of an opening ball. */
+function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, cols: string[]) {
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + k * 0.6;
+    const r = (6 + 30 * k) * px;
+    g.globalAlpha = Math.max(0, 1 - k);
+    g.fillStyle = cols[i % cols.length];
+    const sz = (i % 2 ? 2 : 3) * px;
+    g.fillRect(x + Math.cos(a) * r - sz / 2, y + Math.sin(a) * r * 0.7 - sz / 2, sz, sz);
+  }
+  g.globalAlpha = 1;
+}
+
+/** Send out: the ball flies in from the trainer's side, opens with its sparks and the Pokemon appears in a flash. */
+export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean) {
+  const base = ballSprite(key);
+  const [closed, open] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
+  const px = arena.clientHeight / 180;
+  const { c, g } = overlay(arena);
+  const t = centre(arena, target);
+  const start = foe ? { x: arena.clientWidth * 1.05, y: arena.clientHeight * 0.05 } : { x: -arena.clientWidth * 0.05, y: arena.clientHeight * 0.75 };
+  const cols = ballFx(key);
+  const img = (im: HTMLImageElement | null, x: number, y: number, rot = 0) => {
+    if (!im) return;
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.drawImage(im, (-im.width / 2) * px, (-im.height / 2) * px, im.width * px, im.height * px);
+    g.restore();
+  };
+  const tween = (ms: number, step: (k: number) => void) => new Promise<void>(res => {
+    const t0 = performance.now();
+    const tick = (now: number) => { const k = Math.min(1, ((now - t0) * battleSpeed()) / ms); step(k); if (k < 1) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+  target.style.opacity = '0';
+  try {
+    se('pb_throw');
+    await tween(380, k => { g.clearRect(0, 0, c.width, c.height); img(closed, start.x + (t.x - start.x) * k, start.y + (t.y - start.y) * k - Math.sin(k * Math.PI) * 30 * px, k * 10); });
+    se('pb_rel');
+    target.style.opacity = '';
+    target.style.transformOrigin = '50% 85%';
+    await tween(420, k => {
+      g.clearRect(0, 0, c.width, c.height);
+      const gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, 34 * px * (0.4 + k));
+      gr.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+      burst(g, t.x, t.y, k, px, cols);
+      if (k < 0.5) img(open, t.x, t.y);
+      target.style.transform = `scale(${0.15 + 0.85 * Math.min(1, k * 1.4)})`;
+      target.style.filter = `brightness(${1 + 3 * (1 - k)})`;
+    });
+  } finally {
+    c.remove();
+    target.style.transform = ''; target.style.filter = ''; target.style.opacity = ''; target.style.transformOrigin = '';
+  }
+}
+
+/** Recall: a red beam pulls the Pokemon into its ball, which goes back to the trainer. */
+export async function playRecall(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean) {
+  const base = ballSprite(key);
+  const [closed, open] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
+  const px = arena.clientHeight / 180;
+  const { c, g } = overlay(arena);
+  const t = centre(arena, target);
+  const bx = t.x + (foe ? 26 : -26) * px, by = t.y - 30 * px;
+  const end = foe ? { x: arena.clientWidth * 1.05, y: arena.clientHeight * 0.05 } : { x: -arena.clientWidth * 0.05, y: arena.clientHeight * 0.75 };
+  const img = (im: HTMLImageElement | null, x: number, y: number) => { if (im) g.drawImage(im, x - (im.width / 2) * px, y - (im.height / 2) * px, im.width * px, im.height * px); };
+  const tween = (ms: number, step: (k: number) => void) => new Promise<void>(res => {
+    const t0 = performance.now();
+    const tick = (now: number) => { const k = Math.min(1, ((now - t0) * battleSpeed()) / ms); step(k); if (k < 1) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+  try {
+    se('pb_rel');
+    target.style.transformOrigin = '50% 60%';
+    await tween(420, k => {
+      g.clearRect(0, 0, c.width, c.height);
+      g.strokeStyle = `rgba(255,70,70,${0.8 * (1 - k * 0.5)})`;
+      g.lineWidth = 4 * px;
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(t.x, t.y); g.stroke();
+      img(open, bx, by);
+      target.style.filter = `brightness(${1 + k}) sepia(1) hue-rotate(-50deg) saturate(${1 + k * 5})`;
+      target.style.transform = `scale(${1 - k}) translate(${(bx - t.x) * k / px / 2}px, ${(by - t.y) * k / px / 2}px)`;
+    });
+    target.style.opacity = '0';
+    await tween(300, k => { g.clearRect(0, 0, c.width, c.height); img(closed, bx + (end.x - bx) * k, by + (end.y - by) * k); });
+  } finally {
+    c.remove();
+    target.style.transform = ''; target.style.filter = ''; target.style.transformOrigin = '';
+  }
+}
+
 // Moves without an animation of their own (Max / Z moves, newer moves) borrow a strong move of their type.
 const TYPE_ANIM: Record<string, [string, string]> = {
   Normal: ['giga-impact', 'hyper-beam'], Fire: ['flare-blitz', 'fire-blast'], Water: ['waterfall', 'hydro-pump'],
