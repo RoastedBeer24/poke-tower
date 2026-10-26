@@ -375,6 +375,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         case 'ability':
           if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
           break;
+        case 'shake': {
+          // The arena jolts on a critical or super-effective hit.
+          const arena = arenaRef.current;
+          if (arena && settings.battleAnim) {
+            arena.classList.remove('shake', 'shake-strong');
+            void arena.offsetWidth;
+            arena.classList.add(ev.strong ? 'shake-strong' : 'shake');
+            setTimeout(() => arena.classList.remove('shake', 'shake-strong'), 450);
+          }
+          break;
+        }
         case 'turn':
           setField(f => ({ ...f, turn: ev.n }));
           break;

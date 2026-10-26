@@ -21,6 +21,7 @@ import { MoveInfo } from '../components/MoveInfo';
 import { maxPP } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { AdversityHub } from './Adversity';
+import { celebrateShiny } from '../shinyFx';
 import { PWT_ROUNDS } from '../../game/facility/pwt';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
@@ -139,6 +140,12 @@ function Hub({ st }: { st: FacilityState }) {
   const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.save ? 'battle' : 'hub');
   const [bp, setBp] = useState(0);
   const save = (fn: (s: FacilityState) => void) => updateSlot(x => { if (x.facility) fn(x.facility); });
+  // A tournament won or a symbol earned: sparkles and a banner.
+  useEffect(() => {
+    if (view !== 'won') return;
+    if (TOUR && st.wins % TOUR.length === 0) celebrateShiny('🏆 토너먼트 우승!');
+    else if (def.bosses.includes(st.wins)) celebrateShiny(def.bosses.indexOf(st.wins) ? '◆ 금 상징 획득!' : '◇ 은 상징 획득!');
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Outside battles the facility plays the lobby music (the battle starts its own track).
   useEffect(() => { if (view !== 'battle') music(view === 'won' || view === 'lost' ? '' : 'town'); }, [view]);
   const quit = (lost: boolean) => {

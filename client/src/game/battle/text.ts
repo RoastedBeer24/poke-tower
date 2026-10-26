@@ -14,7 +14,8 @@ export type BEvent =
   | { t: 'env'; weather?: string | null; field?: string; side?: string; on?: boolean }
   | { t: 'vol'; side: string; index: number; name: string; on: boolean }
   | { t: 'gimmick'; kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
-  | { t: 'turn'; n: number };
+  | { t: 'turn'; n: number }
+  | { t: 'shake'; strong: boolean }; // a critical or super-effective hit
 
 interface Ident {
   side: string;
@@ -202,6 +203,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         msg(`${eun(nm)} 쓰러졌다!`);
         break;
       case '-supereffective':
+        out.push({ t: 'shake', strong: false });
         msg('효과가 굉장했다!');
         break;
       case '-resisted':
@@ -211,6 +213,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         msg(`${nm}에게는 효과가 없는 것 같다...`);
         break;
       case '-crit':
+        out.push({ t: 'shake', strong: true });
         msg('급소에 맞았다!');
         break;
       case '-miss': {

@@ -19,6 +19,7 @@ import { roundTier, augOffer, augReroll, augSides, npcOpponent, type LuckReward 
 import type { FacilityState } from '../../game/facility/facility';
 import { tourRounds, type TourKind } from '../multi/luck';
 import { pwtOpponent } from '../../game/facility/pwt';
+import { celebrateShiny } from '../shinyFx';
 import { teamProblem, banned, atLevel } from '../../game/facility/rules';
 import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
 
@@ -149,7 +150,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   }, [st.version]); // eslint-disable-line react-hooks/exhaustive-deps
   // Champion bonus, once.
   useEffect(() => {
-    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); }
+    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bracket = <Bracket st={st} me={myIdx} />;
