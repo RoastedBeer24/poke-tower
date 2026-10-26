@@ -45,8 +45,14 @@ describe('완전 운빨 대전', () => {
     pickRentals(st, [0, 1, 2]);
     expect(st.opponent.title).toMatch(/^32강/);
     expect(st.opponent.augs!.length).toBe(1);
+    // You and the NPC get augments of the same tier each round.
+    expect(st.opponent.augs![0].split(':')[1]).toBe(st.augOffer![0].split(':')[1]);
     const meta = { bp: 0 } as Meta;
-    for (let i = 0; i < 4; i++) { st.augs!.push(st.augOffer![0]); winBattle(st, meta); }
+    for (let i = 0; i < 4; i++) {
+      st.augs!.push(st.augOffer![0]);
+      winBattle(st, meta);
+      expect(st.opponent.augs!.map(k => k.split(':')[1]).sort()).toEqual([...st.augs!, st.augOffer![0]].map(k => k.split(':')[1]).sort());
+    }
     expect(st.opponent.title).toMatch(/^결승/);
     expect(st.opponent.augs!.length).toBe(5);
     winBattle(st, meta);
@@ -66,7 +72,7 @@ describe('완전 운빨 대전', () => {
     expect(r.mons!.length).toBe(3);
     let n: typeof r | null = r;
     let steps = 0;
-    while (n) { n = nextReward(n, team, 7, 50); steps++; }
+    while (n) { n = nextReward(n, team); steps++; }
     expect(steps).toBe(3);
     const st = startFacility('luck', 50, [], 0, 3);
     pickRentals(st, [0, 1, 2]);

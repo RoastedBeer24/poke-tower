@@ -268,7 +268,7 @@ function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px:
 }
 
 /** Send out: the ball flies in from the trainer's side, opens with its sparks and the Pokemon appears in a flash. */
-export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean) {
+export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean, onOpen?: () => void) {
   const [closed, open] = await ballImgs(key);
   const px = arena.clientHeight / 180;
   const { c, g } = overlay(arena);
@@ -289,11 +289,14 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
   target.style.opacity = '0';
   try {
     se('pb_throw');
-    await tween(380, k => { g.clearRect(0, 0, c.width, c.height); img(closed, start.x + (t.x - start.x) * k, start.y + (t.y - start.y) * k - Math.sin(k * Math.PI) * 30 * px, k * 10); });
+    // Slower than move animations so the throw reads at 1x: arc in, a short bounce, then open.
+    await tween(650, k => { g.clearRect(0, 0, c.width, c.height); img(closed, start.x + (t.x - start.x) * k, start.y + (t.y - start.y) * k - Math.sin(k * Math.PI) * 40 * px, k * 12); });
+    await tween(220, k => { g.clearRect(0, 0, c.width, c.height); img(closed, t.x, t.y - Math.sin(k * Math.PI) * 6 * px, Math.sin(k * Math.PI * 2) * 0.3); });
     se('pb_rel');
+    onOpen?.();
     target.style.opacity = '';
     target.style.transformOrigin = '50% 85%';
-    await tween(420, k => {
+    await tween(700, k => {
       g.clearRect(0, 0, c.width, c.height);
       const gr = g.createRadialGradient(t.x, t.y, 0, t.x, t.y, 34 * px * (0.4 + k));
       gr.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`);
@@ -327,7 +330,7 @@ export async function playRecall(arena: HTMLElement, target: HTMLElement, key: s
   try {
     se('pb_rel');
     target.style.transformOrigin = '50% 60%';
-    await tween(420, k => {
+    await tween(600, k => {
       g.clearRect(0, 0, c.width, c.height);
       g.strokeStyle = `rgba(255,70,70,${0.8 * (1 - k * 0.5)})`;
       g.lineWidth = 4 * px;
@@ -337,7 +340,7 @@ export async function playRecall(arena: HTMLElement, target: HTMLElement, key: s
       target.style.transform = `scale(${1 - k}) translate(${(bx - t.x) * k / px / 2}px, ${(by - t.y) * k / px / 2}px)`;
     });
     target.style.opacity = '0';
-    await tween(300, k => { g.clearRect(0, 0, c.width, c.height); img(closed, bx + (end.x - bx) * k, by + (end.y - by) * k); });
+    await tween(450, k => { g.clearRect(0, 0, c.width, c.height); img(closed, bx + (end.x - bx) * k, by + (end.y - by) * k); });
   } finally {
     c.remove();
     target.style.transform = ''; target.style.filter = ''; target.style.transformOrigin = '';

@@ -15,7 +15,7 @@ import { BattleView, localFeed, type Feed } from './BattleView';
 import { RentalPick, Swap, MonCard, LuckRewardView } from './Facility';
 import { luckTeam } from '../../game/facility/sets';
 import { healAll } from '../../game/facility/rules';
-import { LUCK_ROUNDS, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
+import { LUCK_ROUNDS, roundTier, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
 import type { FacilityState } from '../../game/facility/facility';
 import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
 
@@ -175,7 +175,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   if (!match || match.winner !== undefined) return <div className="col" style={{ gap: 10 }}><div className="box"><b>{LUCK_ROUNDS[st.round]}</b> 다른 경기가 끝나기를 기다리는 중...{!match && ' (부전승)'}</div>{bracket}</div>;
   // 4) augment for this round
   if (m.augs.length < st.round + 1) {
-    m.offer ??= augOffer(new Rng(st.seed + myIdx * 7 + st.round * 131), m.augs);
+    m.offer ??= augOffer(new Rng(st.seed + myIdx * 7 + st.round * 131), m.augs, roundTier(st.seed, st.round));
     return <AugPick offers={m.offer} title={`${LUCK_ROUNDS[st.round]} 증강 선택`} extra={0} canReroll={i => !m.rerolled.includes(i)}
       onReroll={i => { m.offer = augReroll(new Rng(), m.offer!, i, m.augs); m.rerolled.push(i); refresh(); }}
       onPick={k => { m.augs.push(k); m.offer = undefined; m.rerolled = []; refresh(); }} />;

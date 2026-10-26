@@ -3,7 +3,7 @@ import type { Mon, Meta } from '../types';
 import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
-import { LUCK_ROUNDS, npcOpponent, npcEntrant, augOffer } from './luck';
+import { LUCK_ROUNDS, npcOpponent, npcEntrant, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
@@ -149,7 +149,7 @@ export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], 
     s.team = [];
     s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level) : makeTeam(rng, 6, 0, level);
   }
-  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, []); }
+  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], roundTier(seed, 0)); }
   if (id === 'house') {
     const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
     s.partner = { ...p, team: makeTeam(rng, 2, 1, level, own.map(m => m.species), true) };
@@ -176,7 +176,9 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   if (s.partner) healAll(s.partner.team);
   if (s.id === 'luck') {
     if (s.wins % LUCK_ROUNDS.length === 0) s.augs = [];
-    s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? []);
+    // Same tier as the NPCs of this round (npcOpponent uses seed + tournament * 7).
+    const t = Math.floor(s.wins / LUCK_ROUNDS.length);
+    s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? [], roundTier(s.seed + t * 7, s.wins % LUCK_ROUNDS.length));
     s.luckReward = { i: 0 };
     s.augRerolled = [];
   }

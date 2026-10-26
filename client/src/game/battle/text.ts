@@ -138,9 +138,9 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (!id) break;
         const mv = Dex.moves.get(parts[2]);
         const tg = parseIdent(parts[3]);
+        // The message first, then the animation (like the games).
+        msg(`${nm}의 ${koMove(mv.id)}!`);
         out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: mv.id, target: tg ? { side: tg.side, slot: tg.slot } : undefined, still: parts.includes('[still]') });
-        if (kw.from && !kw.from.startsWith('lockedmove')) msg(`${nm}의 ${koMove(mv.id)}!`);
-        else msg(`${nm}의 ${koMove(mv.id)}!`);
         if (parts.includes('[miss]')) msg(`하지만 맞지 않았다!`);
         break;
       }

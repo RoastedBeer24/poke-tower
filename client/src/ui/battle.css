@@ -178,3 +178,4 @@
 /* Big moves: a coloured wash over the field. */
 .gx.max-move { inset: 0; border-radius: 0; background: radial-gradient(circle at 50% 60%, transparent 20%, var(--c) 75%), rgba(255,20,70,.25); mix-blend-mode: screen; animation: gx-fade .7s ease-out forwards; }
 .gx.z-move { inset: 0; border-radius: 0; background: radial-gradient(circle, #fff 0 5%, var(--c) 30%, rgba(0,0,0,.5) 80%); mix-blend-mode: screen; animation: gx-fade .7s ease-out forwards; }
+.fx.hidden { opacity: 0; }

@@ -3,6 +3,7 @@
 // rooms with friends use the same pieces (ui/multi/luck.ts).
 import type { Mon } from '../types';
 import { Rng } from '../rng';
+import { maxPP } from '../mon';
 import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
 import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer } from './sets';
@@ -15,9 +16,11 @@ export const LUCK_SIZE = 32;
 /** Every augment that does something in a battle (economy / map ones are left out). */
 const POOL = CONCEPTS.filter(c => c.scope !== 'player').map(c => c.id);
 
-/** Three augments of one random tier, none already held. */
-export function augOffer(rng: Rng, owned: string[]): string[] {
-  const tier = rng.pick([1, 2, 3] as Tier[]);
+/** The augment tier of a round: random, but the same for everyone in that tournament round. */
+export const roundTier = (seed: number, round: number): Tier => new Rng(seed * 31 + round * 977 + 5).pick([1, 2, 3] as Tier[]);
+
+/** Three augments of the round's tier, none already held. */
+export function augOffer(rng: Rng, owned: string[], tier: Tier = rng.pick([1, 2, 3] as Tier[])): string[] {
   const have = new Set(owned.map(k => k.split(':')[0]));
   return rng.shuffle(POOL.filter(id => !have.has(id))).slice(0, 3).map(id => `${id}:${tier}`);
 }
@@ -30,9 +33,9 @@ export function augReroll(rng: Rng, offer: string[], slot: number, owned: string
   if (id) out[slot] = `${id}:${tier}`;
   return out;
 }
-/** An NPC's augments for a round: one per round so far, each of a random tier. */
-export function npcAugs(rng: Rng, n: number): string[] {
-  return rng.shuffle([...POOL]).slice(0, n).map(id => `${id}:${rng.pick([1, 2, 3])}`);
+/** An NPC's augments: one per round so far, each of that round's tier (random tiers without a seed). */
+export function npcAugs(rng: Rng, n: number, seed?: number): string[] {
+  return rng.shuffle([...POOL]).slice(0, n).map((id, r) => `${id}:${seed === undefined ? rng.pick([1, 2, 3]) : roundTier(seed, r)}`);
 }
 export function augSides(p1: Mon[], a1: string[], p2: Mon[], a2: string[]): AugmentSides {
   const s1 = toSet(a1), s2 = toSet(a2);
@@ -48,7 +51,9 @@ export function npcEntrant(rng: Rng): LuckNpc {
 /** The NPC's team and augments when you meet it in `round` (same on every client). */
 export function npcOpponent(seed: number, round: number, who: LuckNpc, level: FacilityLevel, key = 0): Opponent & { augs: string[] } {
   const rng = new Rng(seed * 7919 + round * 104729 + key * 31 + 17);
-  return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team: luckTeam(rng, 3, level), skill: round >= 3 ? 3 : 2, style: rng.pick(STYLES), augs: npcAugs(rng, round + 1) };
+  const team = luckTeam(rng, 3, level);
+  npcRewards(rng, team, round, level);
+  return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team, skill: round >= 3 ? 3 : 2, style: rng.pick(STYLES), augs: npcAugs(rng, round + 1, seed) };
 }
 
 /** After each won round: once per Pokemon, a new move, a new ability OR a new Pokemon (one of three each). */
@@ -65,7 +70,19 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
   return { ...r, mons, moves: undefined };
 }
 /** Move on to the next Pokemon; null when everyone had their turn. */
-export function nextReward(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel): LuckReward | null {
-  const n = { kind: r.kind, i: r.i + 1 };
-  return n.i >= team.length ? null : rewardOffer(n, team, seed, level);
+export function nextReward(r: LuckReward, team: Mon[]): LuckReward | null {
+  // Each Pokemon picks its own kind of reward.
+  return r.i + 1 >= team.length ? null : { i: r.i + 1 };
+}
+/** NPCs get the same upgrades: one random reward per Pokemon for every round already played. */
+export function npcRewards(rng: Rng, team: Mon[], rounds: number, level: FacilityLevel) {
+  for (let r = 0; r < rounds; r++) {
+    team.forEach((m, i) => {
+      const kind = rng.pick(['move', 'ability', 'mon'] as const);
+      if (kind === 'mon') { team[i] = luckSet(rng, level); return; }
+      if (kind === 'ability') { m.ability = rng.pick(luckAbilityOffer(rng, m)) ?? m.ability; return; }
+      const id = rng.pick(luckMoveOffer(rng, m));
+      if (id) m.moves[rng.int(0, m.moves.length - 1)] = { id, pp: maxPP(id) };
+    });
+  }
 }

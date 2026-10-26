@@ -6,7 +6,7 @@ import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koItem, koMove, koAbility, koAbilityDesc } from '../../game/dex';
+import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { createPortal } from 'react-dom';
@@ -44,6 +44,7 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
       {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} onClose={() => setSheet(false)} /></div>, document.body)}
       <Sprite species={m.species} size={56} shiny={m.shiny} />
       <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
+      <span className="tip-u" style={{ fontSize: 10 }} data-tip={abilityTip(m.ability)}>특성 {koAbility(m.ability)}</span>
       <span className="muted" style={{ fontSize: 10 }}>{m.item ? koItem(m.item) : '도구 없음'}{limited(m.species) ? ' · 제한' : ''}</span>
       {note && <span style={{ fontSize: 10, color: 'var(--bad)' }}>{note}</span>}
     </button>
@@ -322,28 +323,32 @@ export function FacilityRecords() {
 /** 완전 운빨 대전: after a won round, once per Pokemon a new move or a new Pokemon (one of three each). */
 export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
   const [learn, setLearn] = useState<string | null>(null);
-  const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t, seed, level), t); };
+  const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
+  const cur = team[reward.i];
+  if (!cur) return null;
   if (!reward.kind) {
+    const pick = (kind: 'move' | 'ability' | 'mon') => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
+    const opt = (kind: 'move' | 'ability' | 'mon', title: string, desc: string) => (
+      <button className="card" style={{ color: 'var(--ink)', padding: 14 }} onClick={() => pick(kind)}><b style={{ fontSize: 17 }}>{title}</b><span className="muted" style={{ fontSize: 12 }}>{desc}</span></button>
+    );
     return (
       <div className="col" style={{ gap: 12 }}>
-        <h1>라운드 보상</h1>
-        <p className="muted">셋 중 하나를 고르세요. 고른 쪽을 포켓몬마다 한 번씩 받아요 (건너뛸 수도 있어요).</p>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'move', i: 0 }, team, seed, level), team); }}>
-            <b style={{ fontSize: 18 }}>📖 기술 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 기술 3개 중 하나를 배운다.</span>
-          </button>
-          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'ability', i: 0 }, team, seed, level), team); }}>
-            <b style={{ fontSize: 18 }}>✨ 특성 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 특성 3개 중 하나로 바꿀 수 있다.</span>
-          </button>
-          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'mon', i: 0 }, team, seed, level), team); }}>
-            <b style={{ fontSize: 18 }}>🎲 포켓몬 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 포켓몬 3마리 중 하나로 바꿀 수 있다.</span>
-          </button>
+        <h1>라운드 보상 · {reward.i + 1}/{team.length}</h1>
+        <p className="muted">이 포켓몬이 받을 보상을 고르세요. 고른 뒤 후보 3개 중 하나를 고르거나 건너뛸 수 있어요.</p>
+        <div className="row" style={{ alignItems: 'flex-start' }}>
+          <div style={{ width: 130 }}><MonCard m={cur} /></div>
+          <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
         </div>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+          {opt('move', '📖 기술 뽑기', '무작위 기술 3개 중 하나를 배운다.')}
+          {opt('ability', '✨ 특성 뽑기', '무작위 특성 3개 중 하나로 바꾼다.')}
+          {opt('mon', '🎲 포켓몬 뽑기', '무작위 포켓몬 3마리 중 하나로 바꾼다.')}
+        </div>
+        <button className="btn dark" onClick={() => next(team)}>이 포켓몬은 건너뛴다</button>
       </div>
     );
   }
-  const cur = team[reward.i];
-  if (!cur) return null;
+
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>

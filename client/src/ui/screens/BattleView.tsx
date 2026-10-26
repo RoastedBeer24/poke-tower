@@ -200,13 +200,12 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             if (el) await playRecall(arena!, el, ballOf(prev.index), foeSide).catch(() => undefined);
           }
           if (balls) {
-            const el = arena!.querySelector<HTMLElement>(sel);
-            if (el) el.style.opacity = '0';
-            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: '', dmax: false, tera: null });
+            // Hidden (class, so a re-rendered sprite stays hidden too) until the ball opens.
+            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'hidden', dmax: false, tera: null });
             await wait(40);
             const el2 = arena!.querySelector<HTMLElement>(sel);
-            if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide).catch(() => undefined);
-            else if (el) el.style.opacity = '';
+            if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide, () => patch(ev.side, ev.slot, { fx: '' })).catch(() => undefined);
+            patch(ev.side, ev.slot, { fx: '' });
           } else {
             patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null });
             await wait(60);
@@ -221,7 +220,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           } else await wait(250 * anim);
           break;
         }
-        case 'hp':
+        case 'hp': {
+          // Let the bar finish draining before the next message (a KO bar must be empty before "기절").
+          const before = viewRef.current[who(ev.side)][ev.slot];
+          const drain = before && before.maxhp ? (Math.abs(before.hp - ev.hp) / before.maxhp) * HP_MS[getState().settings.hpSpeed ?? 'normal'] / battleSpeed() : 0;
           setView(v => {
             const k = who(ev.side);
             const cur = v[k][ev.slot];
@@ -231,9 +233,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             arr[ev.slot] = { ...cur, hp: ev.hp, maxhp: ev.maxhp, fx: ev.hp < cur.hp ? 'hit' : '' };
             return { ...v, [k]: arr };
           });
-          await wait(500 * anim);
+          await Promise.all([wait(500 * anim), new Promise(r => setTimeout(r, drain + 60))]);
           patch(ev.side, ev.slot, { fx: '' });
           break;
+        }
         case 'faint': {
           const sp = view[who(ev.side)][ev.slot]?.species ?? (ev.side === me ? feed.team : feed.foeTeam)[ev.index]?.species;
           if (sp) playCry(sp);
@@ -819,7 +822,7 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }
       <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
         <span style={{ fontSize: 10, fontWeight: 700, color: '#d18c1d' }}>HP</span>
         <div className="grow hp-wrap"><HpBar hp={hp} max={v.maxhp} /></div>
-        <StatusTag status={v.hp <= 0 ? 'fnt' : v.status} />
+        <StatusTag status={hp <= 0 ? 'fnt' : v.status} />
       </div>
       {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{hp}/{v.maxhp}</div>}
       <BoostBadges boosts={boosts} />
