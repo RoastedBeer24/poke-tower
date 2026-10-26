@@ -132,3 +132,9 @@ export function randomEvs(rng: Rng): Mon['evs'] {
   }
   return evs;
 }
+
+/** 완전 운빨 대전 round reward: three random moves the Pokemon does not know yet. */
+export function luckMoveOffer(rng: Rng, m: Mon): string[] {
+  const known = new Set(m.moves.map(x => x.id));
+  return rng.shuffle(luckPools().moves.filter(id => !known.has(id))).slice(0, 3);
+}

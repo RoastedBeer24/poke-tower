@@ -21,7 +21,7 @@ export const BALLS: BallDef[] = [
   B('nestball', '네스트볼', 150, ['#8ad05a', '#f0e070']),
   B('netball', '넷트볼', 150, ['#40c8d0', '#ffffff']),
   B('diveball', '다이브볼', 150, ['#40a0ff', '#a0e0ff']),
-  B('luxuryball', '럭셔리볼', 50, ['#ffb43a', '#fff0a0']),
+  B('luxuryball', '럭셔리볼', 150, ['#ffb43a', '#fff0a0']),
   B('healball', '힐볼', 150, ['#ff9ad0', '#ffffff']),
   B('quickball', '퀵볼', 150, ['#40a0ff', '#ffe05a']),
   B('duskball', '다크볼', 150, ['#40e070', '#305030']),

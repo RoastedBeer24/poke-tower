@@ -54,6 +54,7 @@ export interface FacilityState {
   augs?: string[]; // 완전 운빨 대전: augments held this tournament
   augOffer?: string[]; // ...and the pick waiting before the next round
   augRerolled?: number[];
+  luckReward?: import('./luck').LuckReward; // new move / new Pokemon after a won round
   save?: ControllerSave; // battle in progress
   startedAt: number;
 }
@@ -176,6 +177,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   if (s.id === 'luck') {
     if (s.wins % LUCK_ROUNDS.length === 0) s.augs = [];
     s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? []);
+    s.luckReward = { i: 0 };
     s.augRerolled = [];
   }
   // Factory: rentals get stronger with each set.

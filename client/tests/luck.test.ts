@@ -5,7 +5,7 @@ import { Rng } from '../src/game/rng';
 import { luckTeam } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
-import { augSides, npcAugs } from '../src/game/facility/luck';
+import { augSides, npcAugs, rewardOffer, nextReward } from '../src/game/facility/luck';
 import { LuckHost } from '../src/ui/multi/luck';
 import type { Battle } from '@pkmn/sim';
 import type { Meta, Mon } from '../src/game/types';
@@ -53,6 +53,22 @@ describe('완전 운빨 대전', () => {
     expect(st.augs!.length).toBe(0); // a new tournament
     expect(meta.bp).toBeGreaterThanOrEqual(30);
     expect(st.swapOffer!.length).toBe(3);
+  });
+  it('round reward: a move or a Pokemon, once per Pokemon', () => {
+    const team = luckTeam(new Rng(4), 3, 50);
+    let r = rewardOffer({ kind: 'move', i: 0 }, team, 7, 50);
+    expect(r.moves!.length).toBe(3);
+    expect(r.moves!.some(id => team[0].moves.some(x => x.id === id))).toBe(false);
+    r = rewardOffer({ kind: 'mon', i: 0 }, team, 7, 50);
+    expect(r.mons!.length).toBe(3);
+    let n: typeof r | null = r;
+    let steps = 0;
+    while (n) { n = nextReward(n, team, 7, 50); steps++; }
+    expect(steps).toBe(3);
+    const st = startFacility('luck', 50, [], 0, 3);
+    pickRentals(st, [0, 1, 2]);
+    winBattle(st, { bp: 0 } as Meta);
+    expect(st.luckReward).toEqual({ i: 0 });
   });
   it('room host: players and NPCs, results, forfeits, a champion', () => {
     const sent: unknown[] = [];

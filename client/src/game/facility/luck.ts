@@ -5,7 +5,7 @@ import type { Mon } from '../types';
 import { Rng } from '../rng';
 import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
-import { luckTeam } from './sets';
+import { luckTeam, luckSet, luckMoveOffer } from './sets';
 import type { FacilityLevel } from './rules';
 import { CLASSES, NAMES, STYLES, type Opponent } from './facility';
 
@@ -49,4 +49,22 @@ export function npcEntrant(rng: Rng): LuckNpc {
 export function npcOpponent(seed: number, round: number, who: LuckNpc, level: FacilityLevel, key = 0): Opponent & { augs: string[] } {
   const rng = new Rng(seed * 7919 + round * 104729 + key * 31 + 17);
   return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team: luckTeam(rng, 3, level), skill: round >= 3 ? 3 : 2, style: rng.pick(STYLES), augs: npcAugs(rng, round + 1) };
+}
+
+/** After each won round: once per Pokemon, a new move (one of three) OR a new Pokemon (one of three). */
+export interface LuckReward { kind?: 'move' | 'mon'; i: number; moves?: string[]; mons?: Mon[] }
+export const newReward = (): LuckReward => ({ i: 0 });
+/** Fill the offer for the Pokemon at reward.i. */
+export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel): LuckReward {
+  const rng = new Rng(seed + r.i * 7717);
+  if (r.kind === 'move') return { ...r, moves: luckMoveOffer(rng, team[r.i]), mons: undefined };
+  const have = new Set(team.map(m => m.species));
+  const mons: Mon[] = [];
+  while (mons.length < 3) { const m = luckSet(rng, level); if (!have.has(m.species)) { have.add(m.species); mons.push(m); } }
+  return { ...r, mons, moves: undefined };
+}
+/** Move on to the next Pokemon; null when everyone had their turn. */
+export function nextReward(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel): LuckReward | null {
+  const n = { kind: r.kind, i: r.i + 1 };
+  return n.i >= team.length ? null : rewardOffer(n, team, seed, level);
 }

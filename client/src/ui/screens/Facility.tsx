@@ -17,7 +17,9 @@ import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar } from '../components/Augments';
-import { augReroll, augSides } from '../../game/facility/luck';
+import { augReroll, augSides, rewardOffer, nextReward, type LuckReward } from '../../game/facility/luck';
+import { MoveInfo } from '../components/MoveInfo';
+import { maxPP } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
@@ -129,6 +131,9 @@ function Hub({ st }: { st: FacilityState }) {
 
   // Factory / roulette: choose rentals first.
   if (st.rentalOffer) return <RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />;
+  if (st.luckReward && !st.swapOffer && view === 'hub') {
+    return <LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />;
+  }
   if (st.augOffer && !st.swapOffer && view === 'hub') {
     const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
     return <AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
@@ -312,4 +317,77 @@ export function FacilityRecords() {
   const keys = Object.keys(rec);
   if (!keys.length) return null;
   return <Modal title="배틀 시설 기록">{keys.map(k => <div key={k}>{k}: {rec[k].best}연승</div>)}</Modal>;
+}
+
+/** 완전 운빨 대전: after a won round, once per Pokemon a new move or a new Pokemon (one of three each). */
+export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
+  const [learn, setLearn] = useState<string | null>(null);
+  const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t, seed, level), t); };
+  if (!reward.kind) {
+    return (
+      <div className="col" style={{ gap: 12 }}>
+        <h1>라운드 보상</h1>
+        <p className="muted">둘 중 하나를 고르세요. 고른 쪽을 포켓몬마다 한 번씩 받아요 (건너뛸 수도 있어요).</p>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'move', i: 0 }, team, seed, level), team); }}>
+            <b style={{ fontSize: 18 }}>📖 기술 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 기술 3개 중 하나를 배운다.</span>
+          </button>
+          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'mon', i: 0 }, team, seed, level), team); }}>
+            <b style={{ fontSize: 18 }}>🎲 포켓몬 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 포켓몬 3마리 중 하나로 바꿀 수 있다.</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const cur = team[reward.i];
+  if (!cur) return null;
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <h1>{reward.kind === 'move' ? '기술 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div style={{ width: 130 }}><MonCard m={cur} /></div>
+        <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
+      </div>
+      {reward.kind === 'move' && !learn && (
+        <div className="col" style={{ gap: 6 }} data-numkeys>
+          {reward.moves!.map(id => (
+            <button key={id} className="btn" style={{ textAlign: 'left' }} onClick={() => {
+              sfx('select');
+              if (cur.moves.length < 4) { const t = [...team]; t[reward.i] = { ...cur, moves: [...cur.moves, { id, pp: maxPP(id) }] }; next(t); }
+              else setLearn(id);
+            }}><MoveInfo id={id} /></button>
+          ))}
+        </div>
+      )}
+      {reward.kind === 'move' && learn && (
+        <div className="col" style={{ gap: 6 }}>
+          <span><b>{koMove(learn)}</b> 대신 잊을 기술을 고르세요.</span>
+          <div className="col" style={{ gap: 6 }} data-numkeys>
+            {cur.moves.map((x, j) => (
+              <button key={x.id} className="btn" style={{ textAlign: 'left' }} onClick={() => {
+                sfx('confirm');
+                const t = [...team];
+                const moves = [...cur.moves];
+                moves[j] = { id: learn, pp: maxPP(learn) };
+                t[reward.i] = { ...cur, moves };
+                next(t);
+              }}><MoveInfo id={x.id} pp={x.pp} /></button>
+            ))}
+          </div>
+          <button className="btn small dark" data-esc onClick={() => setLearn(null)}><Kbd k="Esc" />다른 기술 고르기</button>
+        </div>
+      )}
+      {reward.kind === 'mon' && (
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {reward.mons!.map(m => (
+            <div key={m.uid} className="col" style={{ gap: 2 }}>
+              <MonCard m={m} onClick={() => { sfx('confirm'); const t = [...team]; t[reward.i] = m; next(t); }} note="눌러서 바꾸기" />
+              <MoveList m={m} />
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="btn dark" onClick={() => next(team)}>{reward.kind === 'move' ? '배우지 않는다' : '바꾸지 않는다'}</button>
+    </div>
+  );
 }

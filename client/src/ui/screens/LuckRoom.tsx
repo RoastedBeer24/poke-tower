@@ -12,10 +12,10 @@ import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
 import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
-import { RentalPick, Swap, MonCard } from './Facility';
+import { RentalPick, Swap, MonCard, LuckRewardView } from './Facility';
 import { luckTeam } from '../../game/facility/sets';
 import { healAll } from '../../game/facility/rules';
-import { LUCK_ROUNDS, augOffer, augReroll, augSides, npcOpponent } from '../../game/facility/luck';
+import { LUCK_ROUNDS, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
 import type { FacilityState } from '../../game/facility/facility';
 import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
 
@@ -32,6 +32,7 @@ interface Mine {
   done: Record<string, boolean>; // match ids already settled here
   wins: number;
   champPaid?: boolean;
+  reward?: LuckReward; // new move / new Pokemon after a won round
   live?: LuckNotice; // the PvP match in progress (teams), for reopening it
   npcSave?: { id: string; save: ControllerSave }; // NPC battle in progress
 }
@@ -127,6 +128,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       m.done[n.id] = true;
       if (m.live?.id === n.id) m.live = undefined;
       if (n.won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (n.theirs?.length) m.swap = n.theirs.map(x => ({ ...x })); }
+      if (n.won) m.reward = { i: 0 };
       healAll(m.team);
       refresh();
     }
@@ -135,7 +137,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   useEffect(() => {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
-    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (m.live?.theirs?.length) m.swap = m.live.theirs.map(x => ({ ...x })); }
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (m.live?.theirs?.length) m.swap = m.live.theirs.map(x => ({ ...x })); m.reward = { i: 0 }; }
     m.live = undefined;
     healAll(m.team);
     refresh();
@@ -167,6 +169,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   }
   // 2) swap after a win
   if (m.swap) return <Swap st={{ id: 'luck', swapOffer: m.swap, team: m.team } as FacilityState} onDone={(a, b) => { if (a >= 0) m.team[a] = m.swap![b]; m.swap = undefined; refresh(); }} />;
+  // 2b) new move or new Pokemon (not after the final)
+  if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }} />;
   // 3) waiting for the round to end
   if (!match || match.winner !== undefined) return <div className="col" style={{ gap: 10 }}><div className="box"><b>{LUCK_ROUNDS[st.round]}</b> 다른 경기가 끝나기를 기다리는 중...{!match && ' (부전승)'}</div>{bracket}</div>;
   // 4) augment for this round
@@ -186,7 +190,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(won, foe) => {
     m.done[match.id] = true;
     m.npcSave = undefined;
-    if (won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); m.swap = foe.map(x => ({ ...x })); }
+    if (won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.reward = { i: 0 }; }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won });
     refresh();
