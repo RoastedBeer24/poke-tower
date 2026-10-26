@@ -1,5 +1,6 @@
 import { eul, ro } from '../../game/battle/josa';
 import { BALLS, ballDef, ballIcon, type BallDef } from '../../game/balls';
+import { CARD_THEMES } from '../../game/cardThemes';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
@@ -260,6 +261,7 @@ export function BpShop() {
         <span className="grow">BP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
         <button className="btn small" onClick={() => go('records')}>🏅 시설 기록</button>
       </div>
+      <CardThemes meta={meta} />
       <p className="muted" style={{ fontSize: 12 }}>산 도구는 가방에 들어가고, 외부 박스에서 포켓몬에게 줄 수 있어요. 기술은 외부 박스의 기술 탭에서 바로 살 수 있어요.</p>
       <div className="row">
         <div className="tabs">
@@ -301,6 +303,32 @@ function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: B
             <img src={ballIcon(b.id)} alt={b.ko} width={24} height={24} style={{ imageRendering: 'pixelated' }} /><span style={{ fontSize: 10 }}>{b.price}</span>
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Trainer card backgrounds: buy with BP, then use one (friends see it on your card). */
+function CardThemes({ meta }: { meta: Meta }) {
+  const owned = new Set(['default', ...(meta.cardThemes ?? [])]);
+  const cur = meta.card?.theme ?? 'default';
+  return (
+    <div className="box col" style={{ gap: 6 }}>
+      <b>트레이너 카드 배경</b>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
+        {CARD_THEMES.map(t => {
+          const locked = t.ok && !t.ok(meta);
+          const have = owned.has(t.id);
+          return (
+            <div key={t.id} className="card" style={{ cursor: 'default', gap: 4, opacity: locked ? 0.55 : 1 }}>
+              <div style={{ height: 36, borderRadius: 6, background: t.bg, outline: cur === t.id ? '2px solid var(--gold)' : undefined }} />
+              <span style={{ fontSize: 12 }}>{t.name}</span>
+              {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
+              {have ? <button className="btn small" disabled={cur === t.id} onClick={() => updateSlot(s => { s.meta.card = { showcase: s.meta.card?.showcase ?? [], ...s.meta.card, theme: t.id }; })}>{cur === t.id ? '사용 중' : '사용'}</button>
+                : <button className="btn small primary" disabled={!!locked || meta.bp < t.price} onClick={() => act(m => { if (m.bp < t.price) return false; m.bp -= t.price; (m.cardThemes ??= []).push(t.id); }, `${t.name} 배경을 샀다!`)}>BP {t.price}</button>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

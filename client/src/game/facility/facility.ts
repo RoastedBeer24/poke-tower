@@ -5,6 +5,7 @@ import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { PWT_ROUNDS, pwtOpponent } from './pwt';
+import { checkAchievements } from '../meta';
 import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
@@ -186,6 +187,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const rounds = s.id === 'luck' ? LUCK_ROUNDS.length : s.id === 'pwt' ? PWT_ROUNDS.length : 0;
   if (rounds && s.wins % rounds === 0) rec.titles = (rec.titles ?? 0) + 1;
   if (s.adv) rec.floor = Math.max(rec.floor ?? 0, s.adv.floor + 1);
+  checkAchievements(meta);
   if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
   if (s.adv) {
     // HP carries over; the next floor's doors, and a reward after a strong trainer.

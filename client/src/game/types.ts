@@ -163,7 +163,8 @@ export interface Meta {
   storage?: Storage; // external box
   pvp?: { wins: number; losses: number };
   shinyDex?: string[]; // species caught shiny
-  card?: { showcase: string[]; comment?: string }; // trainer card: up to 6 stored Pokemon uids
+  card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
+  cardThemes?: string[]; // backgrounds bought in the BP shop
   passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
   raidGen?: Record<string, { gen: number; at: number }>; // raid board slot -> next generation and when it appears

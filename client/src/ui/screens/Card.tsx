@@ -7,6 +7,7 @@ import type { Meta, SaveSlot } from '../../game/types';
 import { storageOf } from '../../game/storage';
 import { koSpecies, ALL_SPECIES, species } from '../../game/dex';
 import { TITLES } from '../../game/meta';
+import { cardTheme, symbolCount } from '../../game/cardThemes';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { sfx } from '../audio';
@@ -19,6 +20,8 @@ export interface CardData {
   avatar: string;
   title?: string;
   comment?: string;
+  theme?: string;
+  facility?: { symbols: number; tower: number; pwt: number; floor: number; luck: number };
   showcase: { species: string; level: number; shiny: boolean; nickname?: string; ribbons: number }[];
   stats: { clears: number; bestStage: number; ascension: number; caught: number; shiny: number; pvpW: number; pvpL: number; raids: number; marks: number };
 }
@@ -33,6 +36,14 @@ export function buildCard(slot: SaveSlot): CardData {
     avatar: slot.character.avatar,
     title: m.title ? TITLES[m.title] : undefined,
     comment: m.card?.comment,
+    theme: m.card?.theme,
+    facility: {
+      symbols: symbolCount(m),
+      tower: Math.max(0, ...[50, 100].map(l => m.facilities?.[`tower:${l}`]?.best ?? 0)),
+      pwt: [50, 100].reduce((n, l) => n + (m.facilities?.[`pwt:${l}`]?.titles ?? 0), 0),
+      luck: [50, 100].reduce((n, l) => n + (m.facilities?.[`luck:${l}`]?.titles ?? 0), 0),
+      floor: Math.max(0, ...[50, 100].map(l => m.facilities?.[`adversity:${l}`]?.floor ?? 0)),
+    },
     showcase: show.map(x => ({ species: x!.species, level: x!.level, shiny: x!.shiny, nickname: x!.nickname, ribbons: x!.ribbons?.length ?? 0 })),
     stats: {
       clears: m.clears, bestStage: m.bestStage, ascension: (m.ascensionCleared ?? -1) + 1, caught: m.caught.length, shiny: m.shinyDex?.length ?? 0,
@@ -43,7 +54,7 @@ export function buildCard(slot: SaveSlot): CardData {
 export function CardView({ card }: { card: CardData }) {
   const s = card.stats;
   return (
-    <div className="trainer-card col" style={{ gap: 10 }}>
+    <div className="trainer-card col" style={{ gap: 10, background: cardTheme(card.theme).bg, borderRadius: 12, padding: 12 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <TrainerSprite sprite={card.avatar} size={72} still />
         <div className="col" style={{ gap: 2 }}>
@@ -63,6 +74,10 @@ export function CardView({ card }: { card: CardData }) {
         <span>탑 정복 <b>{s.clears}</b></span><span>최고 스테이지 <b>{s.bestStage}</b></span><span>승천 <b>{s.ascension}</b></span>
         <span>도감 <b>{s.caught}</b></span><span>이로치 <b>{s.shiny}</b></span><span>PvP <b>{s.pvpW}승 {s.pvpL}패</b></span>
         <span>레이드 <b>{s.raids}</b></span><span>최강의 증표 <b>{s.marks}</b></span>
+        {card.facility && <>
+          <span>상징 <b>{card.facility.symbols}/16</b></span><span>타워 최고 <b>{card.facility.tower}연승</b></span><span>난관 <b>{card.facility.floor}층</b></span>
+          <span>월드 토너먼트 우승 <b>{card.facility.pwt}</b></span><span>운빨 대전 우승 <b>{card.facility.luck}</b></span>
+        </>}
       </div>
     </div>
   );

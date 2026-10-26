@@ -105,12 +105,24 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // Dex milestones (claimed on the dex screen).
   ...REGION_IDS.map(r => ({ id: `dex-${r}`, name: `${REGIONS[r].name} 박사`, desc: `${REGIONS[r].name} 도감 완성 보상을 받는다.`, check: (m: Meta) => (m.dexClaims ?? []).includes(`${r}:100`) })),
   { id: 'shiny-10', name: '빛의 수집가', desc: '이로치 도감 10종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:10') },
+  // Battle facilities.
+  ...([['tower', '배틀타워', '타워'], ['house', '배틀하우스', '하우스'], ['factory', '배틀팩토리', '팩토리'], ['roulette', '배틀룰렛', '룰렛']] as const).flatMap(([id, ko, short]) => [
+    { id: `sym-${id}-s`, name: `${short}의 도전자`, desc: `${ko}에서 은 상징을 받는다.`, check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.silver) },
+    { id: `sym-${id}-g`, name: `${short}의 정점`, desc: `${ko}에서 금 상징을 받는다.`, check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.gold) },
+  ]),
+  { id: 'adv-30', name: '난관 돌파자', desc: '하나의 난관에서 30층에 도달한다.', check: m => [50, 100].some(l => (m.facilities?.[`adversity:${l}`]?.floor ?? 0) >= 30) },
+  { id: 'pwt-1', name: '월드 챔피언', desc: '포켓몬 월드 토너먼트에서 우승한다.', check: m => [50, 100].some(l => (m.facilities?.[`pwt:${l}`]?.titles ?? 0) >= 1) },
+  { id: 'pwt-10', name: '전설의 챔피언', desc: '포켓몬 월드 토너먼트에서 10번 우승한다.', check: m => [50, 100].reduce((n, l) => n + (m.facilities?.[`pwt:${l}`]?.titles ?? 0), 0) >= 10 },
+  { id: 'luck-1', name: '행운의 주인공', desc: '완전 운빨 대전에서 우승한다.', check: m => [50, 100].some(l => (m.facilities?.[`luck:${l}`]?.titles ?? 0) >= 1) },
   { id: 'shiny-100', name: '빛의 주인', desc: '이로치 도감 100종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:100') },
 ];
 
 /** Returns newly earned achievement ids (and records them). */
 export function checkAchievements(meta: Meta, run?: Run): string[] {
   const got: string[] = [];
+  meta.achievements ??= [];
+  meta.caught ??= [];
+  meta.eggMoves ??= [];
   for (const a of ACHIEVEMENTS) {
     if (!meta.achievements.includes(a.id) && a.check(meta, run)) {
       meta.achievements.push(a.id);
