@@ -282,7 +282,7 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!battle.trainer?.augments?.some(k => k.startsWith('e21')),
       ai: { p2: battle.trainer?.skill ?? 1 },
       aiStyle: { p2: battle.trainer?.style },
-      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
+      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments, boss: battle.kind === 'boss' } } : undefined,
       augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
       catchMult: A.catchMult(run),
       resume: (run.pending?.data as { save?: ControllerSave } | undefined)?.save,

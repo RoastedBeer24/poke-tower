@@ -1,3 +1,4 @@
+import { trainerLines } from './lines';
 import { BattleSession, type SlotChoice, type SideId, type BattleConfig } from './engine';
 import type { AugmentSides } from '../augments/battle';
 import { chooseAI, type AiStyle } from './ai';
@@ -39,6 +40,9 @@ export interface TrainerInfo {
   title: string;
   sprite: string;
   augments?: string[]; // Augment Climb: shown as icons in battle
+  boss?: boolean; // a VS splash before the battle
+  intro?: string; // said when the battle starts / when they lose (else from game/battle/lines.ts)
+  lose?: string;
 }
 
 export interface ControllerConfig {
@@ -194,6 +198,8 @@ export class BattleController {
       if (t) {
         evs.push({ t: 'trainer', side: foe, show: true });
         evs.push({ t: 'msg', text: `${t.title} ${iga(t.name)} 승부를 걸어왔다!` });
+        const said = t.intro ?? trainerLines(t.name, t.title)?.intro;
+        if (said && this.cfg.kind !== 'pvp') evs.push({ t: 'msg', text: `${t.name}: 「${said}」` });
       }
       return evs;
     });
@@ -459,7 +465,11 @@ export class BattleController {
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
       if (!this.fled && !this.caught) {
-        if (winner === side && t) evs.push({ t: 'trainer', side: foe, show: true }, { t: 'msg', text: `${t.title} ${gwa(t.name)}의 승부에서 이겼다!` });
+        if (winner === side && t) {
+          evs.push({ t: 'trainer', side: foe, show: true }, { t: 'msg', text: `${t.title} ${gwa(t.name)}의 승부에서 이겼다!` });
+          const said = t.lose ?? trainerLines(t.name, t.title)?.lose;
+          if (said && this.cfg.kind !== 'pvp') evs.push({ t: 'msg', text: `${t.name}: 「${said}」` });
+        }
         else if (winner === side && this.cfg.kind === 'pvp') evs.push({ t: 'msg', text: '승부에서 이겼다!' });
         else if (winner !== side) evs.push({ t: 'msg', text: this.cfg.kind === 'pvp' ? '승부에서 졌다...' : '눈앞이 캄캄해졌다...' });
       }

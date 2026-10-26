@@ -98,11 +98,15 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [throwing, setThrowing] = useState(false);
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
   const [flash, setFlash] = useState<string | null>(null);
+  const [vs, setVs] = useState(false);
+  const vsShown = useRef(false);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
   // Foe abilities the player has seen (revealed in the log, or the species only has one).
   const [speedLabel, setSpeedLabel] = useState(battleSpeed());
   const [field, setField] = useState<FieldState>(emptyField);
   const [inspect, setInspect] = useState<{ side: string; index: number } | null>(null);
+  // What the player has seen of each foe this battle: moves used and its held item.
+  const [memo, setMemo] = useState<Record<number, { moves: string[]; item?: string; gone?: boolean }>>({});
   const [showLog, setShowLog] = useState(false);
   const log = useRef<string[]>([]);
   const [known, setKnown] = useState<Record<number, string>>({});
@@ -177,6 +181,14 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           break;
         }
         case 'trainer':
+          // Bosses: a VS splash the first time they appear.
+          if (ev.show && !vsShown.current && feed.foeTrainer?.boss && settings.battleAnim) {
+            vsShown.current = true;
+            setVs(true);
+            sfx('confirm');
+            await wait(1700);
+            setVs(false);
+          }
           setTrainerShown(ev.show);
           break;
         case 'switch': {
@@ -253,6 +265,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         }
         case 'move': {
           const mv = Dex.moves.get(ev.move);
+          if (ev.side === foe) setMemo(m => { const cur = m[ev.index] ?? { moves: [] }; return cur.moves.includes(mv.id) ? m : { ...m, [ev.index]: { ...cur, moves: [...cur.moves, mv.id] } }; });
           const arena = arenaRef.current;
           const el = (side: string, slot: number) => arena?.querySelector<HTMLElement>(`.mon.${who(side)}.s${slot}`) ?? null;
           const user = el(ev.side, ev.slot);
@@ -383,6 +396,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           break;
         case 'ability':
           if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
+          break;
+        case 'item':
+          if (ev.side === foe) setMemo(m => ({ ...m, [ev.index]: { moves: m[ev.index]?.moves ?? [], item: ev.item, gone: ev.gone } }));
           break;
         case 'shake': {
           // The arena jolts on a critical or super-effective hit.
@@ -586,6 +602,14 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         ))}
         {throwing && <div className="pokeball-throw" />}
+        {vs && feed.foeTrainer && (
+          <div className="vs-splash">
+            <div className="vs-band" />
+            <div className="vs-trainer"><TrainerSprite sprite={feed.foeTrainer.sprite} size={150} still /></div>
+            <div className="vs-text"><span className="vs-title">{feed.foeTrainer.title}</span><b>{feed.foeTrainer.name}</b></div>
+            <div className="vs-mark">VS</div>
+          </div>
+        )}
         {flash && <div className={`flash on t-${flash}`} />}
         <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}><Kbd k="L" />로그</button>
         <button className="speed-btn" aria-label="전투 배속" onClick={() => { const steps = [1, 1.25, 1.5, 2, 4] as const; const n = steps[(steps.indexOf(battleSpeed() as typeof steps[number]) + 1) % steps.length]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}><Kbd k="F" />▶×{speedLabel}</button>
@@ -611,7 +635,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         const mon = (mine ? feed.team : feed.foeTeam)[inspect.index];
         const v = view[mine ? 'me' : 'foe'].find(x => x?.index === inspect.index);
         if (!mon || !v) return null;
-        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} ability={mine ? mon.ability : knownAbility(v, known)} onClose={() => setInspect(null)} />;
+        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} ability={mine ? mon.ability : knownAbility(v, known)} seen={mine ? undefined : memo[inspect.index]} onClose={() => setInspect(null)} />;
       })()}
       <div className="dock">
         <div className="box msg" onClick={() => skipRef.current?.()} role="status" aria-live="polite">

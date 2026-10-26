@@ -15,7 +15,8 @@ export type BEvent =
   | { t: 'vol'; side: string; index: number; name: string; on: boolean }
   | { t: 'gimmick'; kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
   | { t: 'turn'; n: number }
-  | { t: 'shake'; strong: boolean }; // a critical or super-effective hit
+  | { t: 'shake'; strong: boolean } // a critical or super-effective hit
+  | { t: 'item'; side: string; index: number; item: string; gone?: boolean }; // a held item seen in battle
 
 interface Ident {
   side: string;
@@ -118,6 +119,9 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
     // Any ability that shows up in the log is now known to both players.
     if (kw.from?.startsWith('ability: ') && (of ?? id)) out.push({ t: 'ability', side: (of ?? id)!.side, index: (of ?? id)!.index, ability: Dex.abilities.get(kw.from.slice(9)).id });
     if (cmd === '-ability' && id) out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(parts[2]).id });
+    // Held items show up the same way (Leftovers healing, Life Orb recoil, a berry eaten...).
+    if (kw.from?.startsWith('item: ') && (of ?? id)) out.push({ t: 'item', side: (of ?? id)!.side, index: (of ?? id)!.index, item: Dex.items.get(kw.from.slice(6)).id });
+    if ((cmd === '-item' || cmd === '-enditem') && id) out.push({ t: 'item', side: id.side, index: id.index, item: Dex.items.get(parts[2]).id, gone: cmd === '-enditem' });
     switch (cmd) {
       case 'turn':
         out.push({ t: 'turn', n: +parts[1] });

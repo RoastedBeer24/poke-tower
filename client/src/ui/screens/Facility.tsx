@@ -326,7 +326,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       ai: { p2: st.opponent.skill },
       aiStyle: { p2: st.opponent.style },
       allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,
-      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite, augments: st.opponent.augs } },
+      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite, augments: st.opponent.augs, boss: st.opponent.boss } },
       augments: st.id === 'luck' ? augSides(p1, st.augs ?? [], p2, st.opponent.augs ?? []) : undefined,
       resume: st.save,
       ...extra,
