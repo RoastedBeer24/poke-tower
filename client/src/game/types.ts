@@ -79,6 +79,7 @@ export interface RunStats {
   startedAt: number;
   kos?: Record<string, number>; // knockouts per mon uid
   dmg?: Record<string, number>; // damage dealt per mon uid, in % of the targets' max HP
+  dmgHp?: Record<string, number>; // damage dealt per mon uid, in HP
   bigHit?: { uid: string; species: string; move: string; pct: number; foe: string; stage: number }; // hardest hit of the run
   lostTo?: string; // who ended the run
 }

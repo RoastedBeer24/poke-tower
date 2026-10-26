@@ -69,6 +69,7 @@ export interface ControllerSave {
   kos: { side: SideId; index: number }[];
   lastMover: Partial<Record<SideId, number>>;
   dmg?: Record<string, number>;
+  dmgHp?: Record<string, number>;
   bigHit?: BigHit | null;
 }
 
@@ -79,7 +80,7 @@ export interface ControllerOutcome {
   defeated: { side: SideId; index: number }[];
   participants: { side: SideId; index: number }[];
   kos?: { side: SideId; index: number }[]; // who landed each knockout (last mover on the other side)
-  dmg?: { side: SideId; index: number; pct: number }[]; // direct damage dealt, in % of the targets' max HP
+  dmg?: { side: SideId; index: number; pct: number; hp: number }[]; // direct damage dealt: % of the targets' max HP, and HP
   bigHit?: BigHit; // the hardest single hit of the battle
 }
 export interface BigHit { side: SideId; index: number; move: string; pct: number; target: { side: SideId; index: number } }
@@ -98,6 +99,7 @@ export class BattleController {
   private kos: { side: SideId; index: number }[] = [];
   private forfeit: SideId | null = null;
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
+  private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
   private bigHit: BigHit | null = null;
   private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
   private lastMove: Partial<Record<SideId, string>> = {};
@@ -116,6 +118,7 @@ export class BattleController {
       for (const p of save.participants) this.participants.add(p);
       this.kos = [...save.kos];
       this.dmg = { ...(save.dmg ?? {}) };
+      this.dmgHp = { ...(save.dmgHp ?? {}) };
       this.bigHit = save.bigHit ?? null;
       this.lastMover = { ...save.lastMover };
     }
@@ -134,7 +137,7 @@ export class BattleController {
 
   /** Save point for a reload: call when a side is asked for its next choice. */
   snapshot(): ControllerSave {
-    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, bigHit: this.bigHit };
+    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, dmgHp: { ...this.dmgHp }, bigHit: this.bigHit };
   }
 
   /** After a resume, show the field as it is now (who is out, their HP, status, boosts, weather). */
@@ -216,6 +219,8 @@ export class BattleController {
           const pct = Math.round((prev - frac) * 100);
           const k = by + ':' + this.lastMover[by];
           this.dmg[k] = (this.dmg[k] ?? 0) + pct;
+          const target = this.s.side(hp[2] as SideId).pokemon.find(p => this.s.monIndex(p) === +hp[3]);
+          if (target) this.dmgHp[k] = (this.dmgHp[k] ?? 0) + Math.round((prev - frac) * target.maxhp);
           if (!this.bigHit || pct > this.bigHit.pct) this.bigHit = { side: by, index: this.lastMover[by]!, move: this.lastMove[by] ?? '', pct, target: { side: hp[2] as SideId, index: +hp[3] } };
         }
       }
@@ -443,7 +448,7 @@ export class BattleController {
       defeated,
       participants: [...this.participants].map(k => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3) })),
       kos: this.kos,
-      dmg: Object.entries(this.dmg).map(([k, pct]) => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3), pct })),
+      dmg: Object.entries(this.dmg).map(([k, pct]) => ({ side: k.slice(0, 2) as SideId, index: +k.slice(3), pct, hp: this.dmgHp[k] ?? 0 })),
       bigHit: this.bigHit ?? undefined,
     };
     this.emitBoth(side => {

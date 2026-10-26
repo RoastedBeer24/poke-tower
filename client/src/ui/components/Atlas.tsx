@@ -158,12 +158,15 @@ export function AtlasBust({ url, box }: { url: string; box: number }) {
       outer: for (; top < off.height; top++) for (let x = 0; x < off.width; x++) if (opaque(x, top)) break outer;
       let bottom = off.height - 1;
       outer2: for (; bottom > top; bottom--) for (let x = 0; x < off.width; x++) if (opaque(x, bottom)) break outer2;
-      // The head: the upper part of the figure; centre on its columns.
-      const side = Math.max(16, Math.round((bottom - top) * 0.5));
-      let minX = off.width, maxX = 0;
-      for (let y = top; y < Math.min(off.height, top + Math.round(side * 0.45)); y++) for (let x = 0; x < off.width; x++) if (opaque(x, y)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
-      const cx = (minX + maxX) / 2;
-      const sx = Math.round(cx - side / 2), sy = Math.max(0, top - Math.round(side * 0.06));
+      // The head: centre on the top of the figure (the first rows are the hair / hat, not held items),
+      // then frame head and shoulders.
+      const height = bottom - top;
+      let sumX = 0, n = 0, minX = off.width, maxX = 0;
+      for (let y = top; y < Math.min(off.height, top + Math.max(4, Math.round(height * 0.12))); y++) for (let x = 0; x < off.width; x++) if (opaque(x, y)) { sumX += x; n++; minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+      const cx = n ? sumX / n : off.width / 2;
+      // Wide heads (two people, big hats) get a wider frame.
+      const side = Math.max(16, Math.round(Math.min(height * 0.55, Math.max(height * 0.42, (maxX - minX) * 1.2))));
+      const sx = Math.round(cx - side / 2), sy = Math.max(0, top - Math.round(side * 0.08));
       const dpr = window.devicePixelRatio || 1;
       c.width = box * dpr; c.height = box * dpr;
       const g = c.getContext('2d')!;

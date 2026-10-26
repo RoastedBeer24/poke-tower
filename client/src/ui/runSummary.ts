@@ -11,9 +11,9 @@ export interface RunSummary { rows: SummaryRow[]; mvp?: SummaryRow & { uid: stri
 export function runSummary(run: Run): RunSummary {
   const mons = [...run.party, ...run.box];
   const rows = mons
-    .map(mon => ({ mon, kos: run.stats.kos?.[mon.uid] ?? 0, dmg: Math.round(run.stats.dmg?.[mon.uid] ?? 0) }))
+    .map(mon => ({ mon, kos: run.stats.kos?.[mon.uid] ?? 0, dmg: Math.round(run.stats.dmgHp?.[mon.uid] ?? 0) }))
     .filter(r => run.party.includes(r.mon) || r.kos || r.dmg)
-    .sort((a, b) => b.kos * 100 + b.dmg - (a.kos * 100 + a.dmg));
+    .sort((a, b) => b.kos * 1000 + b.dmg - (a.kos * 1000 + a.dmg));
   const top = rows[0] && (rows[0].kos || rows[0].dmg) ? { ...rows[0], uid: rows[0].mon.uid } : undefined;
   const h = run.stats.bigHit;
   const bigHit = h ? `${koSpecies(h.species)}의 ${koMove(Dex.moves.get(h.move).id)} → ${koSpecies(h.foe)} ${h.pct}% (스테이지 ${h.stage})` : undefined;
@@ -48,7 +48,7 @@ export async function saveSummaryImage(run: Run, sum: RunSummary, trainer: strin
     g.font = 'bold 18px Galmuri11, sans-serif';
     g.fillText(`${r === sum.rows[0] && sum.mvp ? '👑 ' : ''}${r.mon.nickname ?? koSpecies(r.mon.species)} Lv.${r.mon.level}`, 100, y + 22);
     g.font = '16px Galmuri11, sans-serif'; g.fillStyle = '#b8c2d8';
-    g.fillText(`쓰러뜨림 ${r.kos} · 준 피해 ${r.dmg}%`, 100, y + 46);
+    g.fillText(`쓰러뜨림 ${r.kos} · 준 피해 ${r.dmg.toLocaleString()}`, 100, y + 46);
     y += rowH;
   }
   if (sum.augments.length) { g.fillStyle = '#b8c2d8'; g.font = '14px Galmuri11, sans-serif'; g.fillText(`증강: ${sum.augments.join(', ')}`.slice(0, 90), 28, y + 24); }

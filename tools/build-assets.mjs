@@ -19,6 +19,10 @@ const REGION = { Alola: 2000, Galar: 4000, Hisui: 6000, Paldea: 8000 };
 const FORM = { Gmax: 'gigantamax', 'Mega-X': 'mega-x', 'Mega-Y': 'mega-y', 'Mega-Z': 'mega-z' };
 
 const pokemon = {};
+// Default forms PokeRogue files under a suffix, and form names that differ from Showdown's.
+const DEFAULT_FORM = { arceus: '493-normal', deerling: '585-spring', sawsbuck: '586-spring', flabebe: '669-red', floette: '670-red', florges: '671-red',
+  vivillon: '666-meadow', xerneas: '716-neutral', mimikyu: '778-disguised', mimikyutotem: '778-disguised', palafin: '964-zero', ogerpon: '1017-teal-mask',
+  basculin: '550-red-striped', shellos: '422-west', gastrodon: '423-west', squawkabilly: '931-green-plumage', eiscuenoice: '875-no-ice', minior: '774-red-meteor' };
 const misses = [];
 for (const s of Dex.species.all()) {
   if (s.num <= 0 || s.num > 1025) continue;
@@ -34,7 +38,7 @@ for (const s of Dex.species.all()) {
   const cands = [suffix ? `${id}-${suffix}` : `${id}`, `${id}`, `${s.num}`];
   // Species whose default form has its own suffix in PokeRogue (e.g. 412-plant).
   const firstForm = [...mons].filter(k => k.startsWith(`${s.num}-`)).sort()[0];
-  const key = cands.find(k => mons.has(k)) ?? firstForm;
+  const key = DEFAULT_FORM[s.id] ?? cands.find(k => mons.has(k)) ?? firstForm;
   if (key) {
     if (key !== String(s.num)) pokemon[s.id] = key;
   } else misses.push(s.id);

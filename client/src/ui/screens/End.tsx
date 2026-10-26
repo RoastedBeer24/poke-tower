@@ -48,7 +48,7 @@ export function End() {
             <Sprite species={sum.mvp.mon.species} size={80} shiny={sum.mvp.mon.shiny} />
             <div className="col" style={{ gap: 2, textAlign: 'left' }}>
               <b>👑 MVP {sum.mvp.mon.nickname ?? koSpecies(sum.mvp.mon.species)}</b>
-              <span style={{ fontSize: 12 }}>쓰러뜨림 {sum.mvp.kos} · 준 피해 {sum.mvp.dmg}%</span>
+              <span style={{ fontSize: 12 }}>쓰러뜨림 {sum.mvp.kos} · 준 피해 {sum.mvp.dmg.toLocaleString()}</span>
             </div>
           </div>
         )}
@@ -60,7 +60,7 @@ export function End() {
                 <td><Sprite species={r.mon.species} size={36} shiny={r.mon.shiny} /></td>
                 <td>{r.mon.uid === mvp ? '👑 ' : ''}{r.mon.nickname ?? koSpecies(r.mon.species)} Lv.{r.mon.level}</td>
                 <td>{r.kos}</td>
-                <td>{r.dmg}%</td>
+                <td>{r.dmg.toLocaleString()}</td>
               </tr>
             ))}
           </tbody>

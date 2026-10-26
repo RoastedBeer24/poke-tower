@@ -308,7 +308,7 @@ export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): Bat
     defeated: o.defeated.filter(d => d.side === 'p2').map(d => ({ species: enemy[d.index].species, level: enemy[d.index].level })),
     participants: o.participants.filter(p => p.side === 'p1').map(p => party[p.index]?.uid).filter(Boolean),
     kos: (o.kos ?? []).filter(k => k.side === 'p1').map(k => party[k.index]?.uid).filter(Boolean),
-    dmg: (o.dmg ?? []).filter(d => d.side === 'p1' && party[d.index]).map(d => ({ uid: party[d.index].uid, pct: d.pct })),
+    dmg: (o.dmg ?? []).filter(d => d.side === 'p1' && party[d.index]).map(d => ({ uid: party[d.index].uid, pct: d.pct, hp: d.hp })),
     bigHit: o.bigHit?.side === 'p1' && party[o.bigHit.index] && enemy[o.bigHit.target.index]
       ? { uid: party[o.bigHit.index].uid, species: party[o.bigHit.index].species, move: o.bigHit.move, pct: o.bigHit.pct, foe: enemy[o.bigHit.target.index].species }
       : undefined,
