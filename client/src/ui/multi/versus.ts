@@ -48,13 +48,23 @@ export class VersusHost {
   private local = new Map<string, (evs: FeedEvent[]) => void>();
   private rng = new Rng();
 
-  constructor(room: RoomClient, users: string[], gimmicks: VersusState['gimmicks']) {
+  private off: () => void;
+  constructor(room: RoomClient, users: string[], gimmicks: VersusState['gimmicks'], init?: VersusState) {
     this.room = room;
     this.state = { players: {}, matches: [], byes: {}, gimmicks, version: 0 };
     for (const u of users) this.state.players[u] = { user: u, stage: 1, floor: 0, status: 'climbing', wins: 0, party: [] };
-    room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
+    if (init) {
+      // Taking over from a host who left: unfinished rival battles are fought again.
+      this.state = structuredClone(init);
+      this.state.matches = this.state.matches.filter(m => m.winner);
+      for (const p of Object.values(this.state.players)) if (p.status === 'battling') p.status = 'waiting';
+    }
+    this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
+    if (init) setTimeout(() => { this.tryPairPublic(); }, 500);
   }
+  stop() { this.off(); this.ctls.clear(); }
+  tryPairPublic() { this.tryPair(); this.publish(); }
 
   publish() {
     this.state.version++;

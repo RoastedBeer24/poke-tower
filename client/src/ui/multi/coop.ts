@@ -87,6 +87,8 @@ export class CoopHost {
   state: CoopState;
   room: RoomClient;
   ctl: BattleController | null = null;
+  private off: () => void = () => undefined;
+  stop() { this.off(); this.ctl = null; }
   private battleSubs = new Set<(evs: FeedEvent[]) => void>();
   private thrower: string | null = null;
   onGrowth: ((events: GrowthEvent[]) => void) | null = null; // host's own growth prompts
@@ -110,7 +112,7 @@ export class CoopHost {
         this.startAugPicks();
       }
     }
-    room.on(m => {
+    this.off = room.on(m => {
       if (m.data.t === 'coop-intent') this.apply(m.from, m.data.intent as CoopIntent);
       if (m.data.t === 'battle-choose') this.battleChoose(m.from, m.data.slot as number, m.data.action as Action);
       if (m.data.t === 'coop-hello') this.publish();
@@ -153,7 +155,8 @@ export class CoopHost {
 
   publish() {
     this.state.version++;
-    this.room.send({ t: 'coop-state', state: this.state });
+    // Guests keep what a new host would need to carry on (the rest of the snapshot rides along).
+    this.room.send({ t: 'coop-state', state: this.state, snap: { pendingBattle: this.pendingBattle, pendingStageClear: this.pendingStageClear, battleSave: this.battleSave } });
     setMulti({ coop: structuredClone(this.state) });
     saveCoop(this.room.code, this.snapshot());
   }
@@ -383,6 +386,7 @@ export class CoopHost {
       if (ctl === this.ctl && !ctl.done && out.some(e => e.t === 'request' && e.req)) {
         this.battleSave = ctl.snapshot();
         saveCoop(this.room.code, this.snapshot());
+        this.room.send({ t: 'coop-save', battleSave: this.battleSave });
       }
     });
     // Start once the guest's battle screen is listening (or after a timeout if they are away).

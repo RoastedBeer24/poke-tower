@@ -35,6 +35,7 @@ import { recordAugments } from '../../game/augments/defs';
 
 let hostRef: CoopHost | null = null;
 export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
+export const getCoopHost = () => hostRef;
 
 export function CoopScreen() {
   const st = useMulti(s => s.coop);

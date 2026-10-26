@@ -6,12 +6,15 @@ import { getMulti, setMulti, newRoomState, type Profile, type RoomState } from '
 import type { Mon } from '../../game/types';
 import { CoopHost, loadCoop, saveCoop } from './coop';
 import { VersusHost } from './versus';
-import { setCoopHost } from '../screens/CoopScreen';
-import { setVersusHost, wireVersus, unwireVersus } from './versusClient';
+import { setCoopHost, getCoopHost } from '../screens/CoopScreen';
+import type { CoopSnapshot } from './coop';
+import { setVersusHost, versusHost, wireVersus, unwireVersus } from './versusClient';
 import { go } from '../store';
 import { setCurrentRoom } from '../social';
 
 let profile: Profile = { name: '', avatar: 'red' };
+/** The latest co-op snapshot a guest has seen (to take over if the host leaves). */
+let lastCoop: CoopSnapshot | null = null;
 
 export async function createRoom(mode: 'coop' | 'versus', me: string, p: Profile) {
   const { room } = await api.createRoom(mode);
@@ -30,6 +33,7 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
   setCurrentRoom({ code: room.code, kind: mode ?? 'coop' });
   room.onMembers((members, host) => {
     setMulti({ members, host });
+    if (host === me) room.sendSys('handover'); // this room can pass the host on (guests keep the game state)
     if (host === me && !getMulti().room) {
       // Coming back to a room we host (page reload): pick the saved game back up.
       const saved = loadRoom(room.code);
@@ -43,12 +47,27 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
       const st = newRoomState(mode ?? saved?.mode ?? 'coop');
       st.roster[me] = profile;
       publishRoom(st);
-    } else if (host === me) publishRoom(getMulti().room!);
+    } else if (host === me) {
+      // The host left and the room passed to us: carry on from what we last saw.
+      const st = getMulti().room!;
+      if (st.phase === 'playing' && st.mode === 'coop' && !getCoopHost() && lastCoop) setCoopHost(new CoopHost(room, lastCoop.state.players, st.options, st.seed, {}, lastCoop));
+      if (st.mode === 'versus' && st.phase !== 'lobby' && !versusHost() && getMulti().versus) { setVersusHost(new VersusHost(room, [], st.options.gimmicks, getMulti().versus!)); wireVersus(); }
+      publishRoom(st);
+    } else {
+      // Someone else hosts now (we came back after a handover): stop running the game here.
+      const ch = getCoopHost();
+      if (ch) { ch.stop(); setCoopHost(null); }
+      const vh = versusHost();
+      if (vh) { vh.stop(); setVersusHost(null); }
+    }
   });
   room.on(m => {
     const d = m.data;
     const st = getMulti().room;
+    if (d.t === 'coop-save' && lastCoop) lastCoop.battleSave = d.battleSave as never;
     if (d.t === 'coop-state' && !getRoom()?.isHost) {
+      const snap = d.snap as Omit<CoopSnapshot, 'state'> | undefined;
+      lastCoop = { state: structuredClone(d.state) as never, pendingBattle: snap?.pendingBattle ?? null, pendingStageClear: !!snap?.pendingStageClear, battleSave: snap?.battleSave ?? null };
       setMulti({ coop: d.state as never });
       return;
     }
