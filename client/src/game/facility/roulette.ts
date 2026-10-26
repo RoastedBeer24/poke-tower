@@ -57,6 +57,23 @@ const status = (who: 'self' | 'foe', st: string, ko: string): RouletteEffect => 
   teams: (mine, foe) => each(side(who, mine, foe), m => { m.status = st; }),
 });
 
+
+/** A side condition (hazard, screen, wind) put on one side when the first Pokemon comes in. */
+function sideCond(who: 'p1' | 'p2' | 'both', ids: string[], turns?: number): RouletteEffect['battle'] {
+  return b => {
+    let done = false;
+    b.onEvent('SwitchIn', b.format, -21, function (this: Battle) {
+      if (done) return;
+      done = true;
+      for (const sd of this.sides) {
+        if (who !== 'both' && sd.id !== who) continue;
+        for (const id of ids) { sd.addSideCondition(id); const st = sd.sideConditions[id] as { duration?: number } | undefined; if (st && turns) st.duration = turns; }
+      }
+    });
+  };
+}
+const RANDOM_ABILITIES = ['hugepower', 'speedboost', 'intimidate', 'levitate', 'sturdy', 'magicguard', 'regenerator', 'technician', 'adaptability', 'moxie', 'multiscale', 'protean', 'sheerforce', 'contrary', 'simple', 'truant', 'slowstart', 'klutz', 'defeatist', 'stall', 'wonderguard', 'shadowtag', 'drought', 'drizzle', 'prankster', 'unaware', 'tintedlens', 'serenegrace', 'noguard', 'pixilate'];
+
 export const EFFECTS: RouletteEffect[] = [
   // ---- field (both sides) ----
   { id: 'sun', name: '쾌청 고정', desc: '전투 내내 햇살이 강하다.', who: 'both', good: 0, battle: field('weather', 'sunnyday') },
@@ -130,6 +147,40 @@ export const EFFECTS: RouletteEffect[] = [
   { id: 'gold:tera', name: '테라스탈 해금', desc: '이번 전투에서 양쪽 모두 테라스탈만 쓸 수 있다.', who: 'gold', good: 0, gimmick: 'tera' },
   { id: 'gold:dmax', name: '다이맥스 해금', desc: '이번 전투에서 양쪽 모두 다이맥스만 쓸 수 있다.', who: 'gold', good: 0, gimmick: 'dmax' },
   { id: 'gold:z', name: 'Z기술 해금', desc: '이번 전투에서 양쪽 모두 Z기술만 쓸 수 있다.', who: 'gold', good: 0, gimmick: 'z' },
+  // ---- more ----
+  { id: 'self:screens', name: '빛의장막+리플렉터', desc: '자신의 진영에 리플렉터와 빛의장막이 8턴 동안 펼쳐진다.', who: 'self', good: 2, battle: sideCond('p1', ['reflect', 'lightscreen'], 8) },
+  { id: 'foe:screens', name: '상대 벽', desc: '상대 진영에 리플렉터와 빛의장막이 8턴 동안 펼쳐진다.', who: 'foe', good: -2, battle: sideCond('p2', ['reflect', 'lightscreen'], 8) },
+  { id: 'self:tailwind', name: '순풍', desc: '자신의 진영에 순풍이 6턴 동안 분다.', who: 'self', good: 1, battle: sideCond('p1', ['tailwind'], 6) },
+  { id: 'foe:tailwind', name: '상대 순풍', desc: '상대 진영에 순풍이 6턴 동안 분다.', who: 'foe', good: -1, battle: sideCond('p2', ['tailwind'], 6) },
+  { id: 'foe:rocks', name: '상대 스텔스록', desc: '상대 진영에 스텔스록과 독압정이 깔린 채 시작한다.', who: 'foe', good: 1, battle: sideCond('p2', ['stealthrock', 'toxicspikes']) },
+  { id: 'self:rocks', name: '자신 스텔스록', desc: '자신의 진영에 스텔스록과 독압정이 깔린 채 시작한다.', who: 'self', good: -1, battle: sideCond('p1', ['stealthrock', 'toxicspikes']) },
+  { id: 'both:spikes', name: '압정 지옥', desc: '양쪽 진영에 압정이 3겹 깔린 채 시작한다.', who: 'both', good: 0, battle: sideCond('both', ['spikes', 'spikes', 'spikes']) },
+  {
+    id: 'self:crit', name: '급소 집중', desc: '자신의 포켓몬의 기술이 급소에 맞기 쉬워진다 (급소 랭크 +2).', who: 'self', good: 2,
+    battle: b => b.onEvent('ModifyCritRatio', b.format, (r: number, src: P) => (src?.side?.id === 'p1' ? r + 2 : r)),
+  },
+  {
+    id: 'foe:crit', name: '상대 급소 집중', desc: '상대 포켓몬의 기술이 급소에 맞기 쉬워진다 (급소 랭크 +2).', who: 'foe', good: -2,
+    battle: b => b.onEvent('ModifyCritRatio', b.format, (r: number, src: P) => (src?.side?.id === 'p2' ? r + 2 : r)),
+  },
+  {
+    id: 'both:sure', name: '필중 전장', desc: '모든 기술이 반드시 명중한다.', who: 'both', good: 0,
+    battle: b => b.onEvent('Accuracy', b.format, -100, () => true),
+  },
+  {
+    id: 'both:drain', name: '흡혈 전장', desc: '모든 포켓몬이 준 피해의 1/4만큼 HP를 회복한다.', who: 'both', good: 0,
+    battle: b => b.onEvent('AfterMoveSecondarySelf', b.format, function (this: Battle, src: P, _t: P, move: { totalDamage?: number }) { if (move?.totalDamage && src.hp) this.heal(Math.ceil(move.totalDamage / 4), src, src); }),
+  },
+  { id: 'both:metronome', name: '손가락 흔들기 대회', desc: '양쪽 포켓몬의 기술이 모두 손가락흔들기 하나가 된다.', who: 'both', good: 0, teams: (mine, foe) => each([...mine, ...foe], m => { m.moves = [{ id: 'metronome', pp: 16, maxpp: 16 } as Mon['moves'][number]]; }) },
+  { id: 'both:randability', name: '특성 셔플', desc: '양쪽 포켓몬의 특성이 무작위로 바뀐다. 무엇이 나올지는 아무도 모른다.', who: 'both', good: 0, teams: (mine, foe, rng) => each([...mine, ...foe], m => { m.ability = rng.pick(RANDOM_ABILITIES); }) },
+  { id: 'self:randability', name: '특성 뽑기', desc: '자신의 포켓몬의 특성이 무작위로 바뀐다.', who: 'self', good: 0, teams: (mine, _f, rng) => each(mine, m => { m.ability = rng.pick(RANDOM_ABILITIES); }) },
+  { id: 'both:itemswap', name: '도구 맞교환', desc: '같은 순번끼리 자신과 상대 포켓몬의 도구가 서로 바뀐다.', who: 'both', good: 0, teams: (mine, foe) => mine.forEach((m, i) => { if (foe[i]) [m.item, foe[i].item] = [foe[i].item, m.item]; }) },
+  { id: 'self:scarf', name: '전원 구애스카프', desc: '자신의 포켓몬이 모두 구애스카프를 지닌다.', who: 'self', good: 1, teams: mine => each(mine, m => { m.item = 'choicescarf'; }) },
+  { id: 'foe:ironball', name: '상대 검은철구', desc: '상대 포켓몬이 모두 검은철구를 지닌다.', who: 'foe', good: 2, teams: (_m, foe) => each(foe, m => { m.item = 'ironball'; }) },
+  { id: 'both:quarter', name: '벼랑 끝 승부', desc: '모든 포켓몬이 체력 1/4로 시작한다.', who: 'both', good: 0, teams: (mine, foe) => each([...mine, ...foe], m => { m.hp = Math.ceil(calcStats(m).hp / 4); }) },
+  { id: 'both:lv-', name: '꼬마 대결', desc: '이번 전투만 양쪽 포켓몬 레벨이 절반이 된다.', who: 'both', good: 0, teams: (mine, foe) => each([...mine, ...foe], m => { m.level = Math.max(5, Math.floor(m.level / 2)); fullHp(m); }) },
+  { id: 'foe:onemon', name: '상대 1마리', desc: '상대는 선두 포켓몬 1마리로만 싸운다. 대신 레벨이 10 오른다.', who: 'foe', good: 1, teams: (_m, foe) => { foe.splice(1); each(foe, m => { m.level = Math.min(100, m.level + 10); fullHp(m); }); } },
+  { id: 'self:shiny', name: '반짝반짝', desc: '자신의 포켓몬이 모두 색이 다른 모습이 된다. 이기면 BP 1.5배.', who: 'self', good: 1, bpMult: 1.5, teams: mine => each(mine, m => { m.shiny = true; }) },
   // ---- rewards ----
   { id: 'gold:bp2', name: 'BP 2배', desc: '이번 전투에서 이기면 BP를 2배로 받는다.', who: 'gold', good: 1, bpMult: 2 },
   { id: 'gold:gamble', name: '도박', desc: '이번 전투에서 이기면 BP를 3배로 받는다. 대신 상대의 레벨이 3 오른다.', who: 'gold', good: 0, bpMult: 3, teams: (_m, foe) => each(foe, m => { m.level = Math.min(100, m.level + 3); fullHp(m); }) },
@@ -138,12 +189,12 @@ export const EFFECTS: RouletteEffect[] = [
 ];
 export const effect = (id: string) => EFFECTS.find(e => e.id === id);
 
-/** A board of 16 cells. Longer streaks put more bad cells on the board, and walkovers get rare. */
+/** A wheel of 12 cells. Longer streaks put more bad cells on the board, and walkovers get rare. */
 export function makeBoard(rng: Rng, wins: number): string[] {
   const harsh = Math.min(1, wins / 42);
   const weight = (e: RouletteEffect) => (e.walkover ? 0.4 * (1 - harsh) + 0.05 : 1) * (e.good < 0 ? 1 + harsh * 1.5 : e.good > 0 ? 1.4 - harsh : 1);
   const out: string[] = [];
-  while (out.length < 16) {
+  while (out.length < 12) {
     const e = rng.weighted(EFFECTS.filter(x => !out.includes(x.id)).map(x => [x, weight(x)] as [RouletteEffect, number]));
     out.push(e.id);
   }

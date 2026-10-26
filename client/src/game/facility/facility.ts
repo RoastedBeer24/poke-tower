@@ -2,11 +2,11 @@
 import type { Mon, Meta } from '../types';
 import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
-import { makeTeam, makeBossTeam } from './sets';
+import { makeTeam, makeBossTeam, luckTeam } from './sets';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
-export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette';
+export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette' | 'luck';
 
 export interface FacilityDef {
   id: FacilityId;
@@ -21,6 +21,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
   tower: { id: 'tower', name: '배틀타워', desc: '가진 포켓몬 3마리로 싱글배틀 연승에 도전한다. 7연승마다 한 세트.', size: 3, doubles: false, rental: false, bosses: [21, 49] },
   house: { id: 'house', name: '배틀하우스', desc: '가진 포켓몬 2마리와 파트너의 2마리로 멀티배틀 연승에 도전한다.', size: 2, doubles: true, rental: false, bosses: [21, 49] },
   factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
+  luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 8명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [] },
   roulette: { id: 'roulette', name: '배틀룰렛', desc: '대여 포켓몬 3마리로 싸운다. 전투마다 룰렛을 돌려 그 전투의 규칙이 정해진다.', size: 3, doubles: false, rental: true, bosses: [21, 49] },
 };
 
@@ -48,6 +49,7 @@ export interface FacilityState {
   rentalOffer?: Mon[]; // factory: the 6 to choose from at the start
   swapOffer?: Mon[]; // factory: beaten team, after a win
   roulette?: { board: string[]; result?: string; result2?: string }; // battle roulette
+  multi?: boolean; // 완전 운빨 대전: multi battle with an NPC partner
   save?: ControllerSave; // battle in progress
   startedAt: number;
 }
@@ -89,9 +91,24 @@ export const tierFor = (wins: number) => Math.min(3, setIndex(wins));
 export const isBossBattle = (def: FacilityDef, wins: number) => def.bosses.includes(wins + 1);
 
 /** The trainer you meet in battle number wins + 1. */
-export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner'>): Opponent {
+/** 완전 운빨 대전: three rounds make a tournament. */
+export const LUCK_ROUNDS = ['8강', '4강', '결승'];
+export const isDoubles = (s: Pick<FacilityState, 'id' | 'multi'>) => FACILITIES[s.id].doubles || !!s.multi;
+export const teamSize = (s: Pick<FacilityState, 'id' | 'multi'>) => (s.multi ? 2 : FACILITIES[s.id].size);
+
+export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner' | 'multi'>): Opponent {
   const def = FACILITIES[s.id];
   const rng = new Rng(s.seed * 7919 + s.wins * 104729 + 17);
+  if (s.id === 'luck') {
+    const [title, sprite] = rng.pick(CLASSES);
+    const round = LUCK_ROUNDS[s.wins % 3];
+    const final = s.wins % 3 === 2;
+    if (s.multi) {
+      const [t2, sp2] = rng.pick(CLASSES);
+      return { name: `${rng.pick(NAMES)} & ${rng.pick(NAMES)}`, title: `${round} · ${title} & ${t2}`, sprite, sprite2: sp2, team: luckTeam(rng, 4, s.level), skill: final ? 3 : 2, style: rng.pick(STYLES) };
+    }
+    return { name: rng.pick(NAMES), title: `${round} · ${title}`, sprite, team: luckTeam(rng, 3, s.level), skill: final ? 3 : 2, style: rng.pick(STYLES) };
+  }
   const gold = def.bosses[1] === s.wins + 1;
   const size = def.doubles ? 4 : 3;
   const skill = Math.min(4, 2 + Math.floor(setIndex(s.wins) / 2));
@@ -118,18 +135,24 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
 
 /** BP for a win: grows with the streak; Frontier Brains pay a big bonus. */
 export function winBp(def: FacilityDef, wins: number): number {
+  if (def.id === 'luck') return 3 + (wins % 3 === 0 ? 10 + Math.min(10, wins / 3) : 0);
   const base = 2 + Math.min(8, setIndex(wins - 1));
   const boss = def.bosses.indexOf(wins);
   return base + (boss === 0 ? 20 : boss === 1 ? 50 : 0);
 }
 
-export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30)): FacilityState {
+export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), multi = false): FacilityState {
   const def = FACILITIES[id];
   const rng = new Rng(seed);
   const s: FacilityState = { id, level, seed, team: own.map(m => atLevel(m, level)), wins: 0, opponent: null as unknown as Opponent, startedAt: Date.now() };
   if (def.rental) {
     s.team = [];
-    s.rentalOffer = makeTeam(rng, 6, 0, level);
+    s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level) : makeTeam(rng, 6, 0, level);
+  }
+  if (id === 'luck' && multi) {
+    s.multi = true;
+    const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
+    s.partner = { ...p, team: luckTeam(rng, 2, level) };
   }
   if (id === 'house') {
     const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
@@ -152,7 +175,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const bi = def.bosses.indexOf(s.wins);
   if (bi === 0) rec.silver = true;
   if (bi === 1) rec.gold = true;
-  if (s.id === 'factory') s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
+  if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
   healAll(s.team);
   if (s.partner) healAll(s.partner.team);
   // Factory: rentals get stronger with each set.

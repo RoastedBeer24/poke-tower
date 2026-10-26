@@ -9,9 +9,11 @@ import type { Mon } from '../../game/types';
 import { koSpecies, koItem, koMove } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
+import { createPortal } from 'react-dom';
+import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
-import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, type FacilityId, type FacilityState } from '../../game/facility/facility';
+import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
@@ -28,8 +30,11 @@ export function FacilityScreen() {
 }
 
 function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
+  const [sheet, setSheet] = useState(false);
   return (
-    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} onClick={onClick} style={{ alignItems: 'center', color: 'var(--ink)' }} disabled={!onClick}>
+    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} onClick={onClick} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default' }}>
+      <span role="button" className="chip" title="자세히" style={{ position: 'absolute', top: 4, right: 4, fontSize: 10, padding: '1px 6px', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); sfx('select'); setSheet(true); }}>정보</span>
+      {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} onClose={() => setSheet(false)} /></div>, document.body)}
       <Sprite species={m.species} size={56} shiny={m.shiny} />
       <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
       <span className="muted" style={{ fontSize: 10 }}>{m.item ? koItem(m.item) : '도구 없음'}{limited(m.species) ? ' · 제한' : ''}</span>
@@ -44,12 +49,13 @@ function Entry({ id }: { id: FacilityId }) {
   const [level, setLevel] = useState<FacilityLevel>(50);
   const [picked, setPicked] = useState<string[]>([]);
   const [partner, setPartner] = useState(0);
+  const [multi, setMulti] = useState(false);
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
   const problem = def.rental ? null : teamProblem(team, def.size);
   const rec = slot.meta.facilities?.[recordKey(id, level)];
   const start = () => {
-    const s = startFacility(id, level, team, partner);
+    const s = startFacility(id, level, team, partner, undefined, multi);
     updateSlot(x => { x.facility = s; });
     sfx('confirm');
   };
@@ -77,7 +83,16 @@ function Entry({ id }: { id: FacilityId }) {
             </div>
           </>
         )}
-        {id === 'house' && (
+        {id === 'luck' && (
+          <div className="row">
+            <span>방식</span>
+            <div className="tabs">
+              <button className={'tab' + (!multi ? ' on' : '')} onClick={() => setMulti(false)}>싱글 (3마리)</button>
+              <button className={'tab' + (multi ? ' on' : '')} onClick={() => setMulti(true)}>멀티 (파트너와 2마리씩)</button>
+            </div>
+          </div>
+        )}
+        {(id === 'house' || (id === 'luck' && multi)) && (
           <>
             <h3>파트너</h3>
             <div className="row">
@@ -137,6 +152,7 @@ function Hub({ st }: { st: FacilityState }) {
     return (
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
+        {st.id === 'luck' && st.wins % 3 === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / 3}번째)</p>}
         <p>BP {eul(String(bp))} 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
@@ -155,9 +171,15 @@ function Hub({ st }: { st: FacilityState }) {
   const boss = isBossBattle(def, st.wins);
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.wins}연승 중 · {setIndex(st.wins) + 1}번째 세트</span></div>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.id === 'luck' ? `${Math.floor(st.wins / 3) + 1}번째 토너먼트 · ${LUCK_ROUNDS[st.wins % 3]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
+        {st.id === 'luck' && (
+          <div className="row" style={{ gap: 4 }}>
+            {LUCK_ROUNDS.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.wins % 3 ? 0.5 : 1, outline: i === st.wins % 3 ? '2px solid var(--gold)' : undefined }}>{i < st.wins % 3 ? '✓ ' : ''}{r}</span>)}
+            <span>→ 🏆</span>
+          </div>
+        )}
         <div className="row">
           <TrainerSprite sprite={op.sprite} size={72} />
           {op.sprite2 && <TrainerSprite sprite={op.sprite2} size={72} />}
@@ -187,19 +209,20 @@ function Hub({ st }: { st: FacilityState }) {
 
 function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[]) => void }) {
   const [sel, setSel] = useState<number[]>([]);
+  const n = teamSize(st);
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>{FACILITIES[st.id].name} · 대여 포켓몬</h1>
-      <p className="muted">6마리 중 3마리를 골라 주세요. 기술과 도구는 정해져 있어요.</p>
+      <p className="muted">6마리 중 {n}마리를 골라 주세요. 기술과 도구는 정해져 있어요. '정보'를 누르면 특성과 능력치를 볼 수 있어요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         {st.rentalOffer!.map((m, i) => (
           <div key={m.uid} className="col" style={{ gap: 2 }}>
-            <MonCard m={m} on={sel.includes(i)} onClick={() => setSel(sel.includes(i) ? sel.filter(x => x !== i) : sel.length < 3 ? [...sel, i] : sel)} />
+            <MonCard m={m} on={sel.includes(i)} onClick={() => setSel(sel.includes(i) ? sel.filter(x => x !== i) : sel.length < n ? [...sel, i] : sel)} />
             <MoveList m={m} />
           </div>
         ))}
       </div>
-      <button className="btn primary" disabled={sel.length !== 3} onClick={() => onPick(sel)}>이 3마리로 시작</button>
+      <button className="btn primary" disabled={sel.length !== n} onClick={() => onPick(sel)}>이 {n}마리로 시작</button>
     </div>
   );
 }
@@ -234,7 +257,6 @@ function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number, theirs
 function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome) => void }) {
   const done = useRef(false);
   const feed = useMemo(() => {
-    const def = FACILITIES[st.id];
     music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
     // Multi battles: slot A is yours, slot B the partner's.
     const mine = st.team.map(m => ({ ...m, owner: 'me' as string | undefined }));
@@ -246,7 +268,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       p1,
       p2,
       kind: 'trainer',
-      doubles: def.doubles,
+      doubles: isDoubles(st),
       gimmicks: { mega: true, z: true, dmax: true, tera: true },
       enemyGimmicks: true,
       ai: { p2: st.opponent.skill },

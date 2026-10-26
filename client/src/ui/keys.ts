@@ -27,7 +27,7 @@ export function installGlobalKeys() {
         if (e.defaultPrevented) return;
         const lists = [...document.querySelectorAll<HTMLElement>('[data-numkeys]')].filter(visible);
         const btn = lists[lists.length - 1]?.querySelectorAll<HTMLButtonElement>(':scope > button')[+e.key - 1];
-        if (btn && !btn.disabled) btn.click();
+        if (btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') btn.click();
       }, 0);
       return;
     }

@@ -241,10 +241,20 @@ export class BattleSession {
         const tgt = offered?.target ?? (offered ? this.battle.dex.moves.get(offered.id).target : 'self');
         const needsTarget = side.active.length > 1 && ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(tgt);
         ok = !!side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0, (g ?? '') as never);
-        if (!ok && needsTarget && /target/i.test(side.choice.error ?? '')) {
-          // Last resort: let the simulator pick the target rather than get stuck.
+        if (!ok && /target/i.test(side.choice.error ?? '')) {
+          // Max and Z moves of spread moves (Explosion, Earthquake...) hit one target, and the other way
+          // round: try the other targeting before giving up, then the move without its gimmick.
           side.choice.error = '';
-          ok = !!side.chooseMove(c.slot + 1, 0, (g ?? '') as never);
+          ok = !!side.chooseMove(c.slot + 1, needsTarget ? 0 : c.target ?? 1, (g ?? '') as never);
+        }
+        // A gimmick that cannot be used (already used this battle, the partner took it): plain move instead.
+        if (!ok && g) { side.choice.error = ''; ok = !!side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0); }
+        if (!ok && g && /target/i.test(side.choice.error ?? '')) { side.choice.error = ''; ok = !!side.chooseMove(c.slot + 1, needsTarget ? 0 : c.target ?? 1); }
+        // Still stuck (an ally-only move with no ally left): any target that works, then any other move.
+        for (const t of [-1, -2, 1, 2, 0]) { if (ok || !/target/i.test(side.choice.error ?? '')) break; side.choice.error = ''; ok = !!side.chooseMove(c.slot + 1, t); }
+        for (let j = 1; !ok && j <= 4 && /target/i.test(side.choice.error ?? ''); j++) {
+          if (j === c.slot + 1) continue;
+          for (const t of [1, 2, 0, -1]) { side.choice.error = ''; ok = !!side.chooseMove(j, t); if (ok || !/target/i.test(side.choice.error ?? '')) break; }
         }
       } else if (c.kind === 'switch') {
         ok = !!side.chooseSwitch(String(c.to + 1));

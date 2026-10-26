@@ -87,3 +87,34 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
     return m;
   });
 }
+
+/** 완전 운빨 대전: everything random — any Pokemon (not banned), any 4 moves, any ability, any held item. */
+let LUCK_CACHE: { mons: string[]; moves: string[]; abilities: string[]; items: string[] } | null = null;
+function luckPools() {
+  if (LUCK_CACHE) return LUCK_CACHE;
+  const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length; });
+  const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove).map(m => m.id);
+  const abilities = Dex.abilities.all().filter(a => !a.isNonstandard && a.id !== 'noability' && a.num > 0 && !a.flags?.cantsuppress).map(a => a.id);
+  const items = Dex.items.all().filter(i => !i.isNonstandard && !i.megaStone && !i.zMove && !i.isPokeball && !i.isGem && !i.forcedForme).map(i => i.id)
+    .filter(id => !/fossil|mail|tr\d|^tm|ball$|^tera|plate$|memory$|drive$|mask$|orb$/.test(id) || ['lifeorb', 'flameorb', 'toxicorb'].includes(id));
+  return (LUCK_CACHE = { mons, moves, abilities, items });
+}
+export function luckSet(rng: Rng, level: FacilityLevel): Mon {
+  const p = luckPools();
+  const id = rng.pick(p.mons);
+  const moves = rng.shuffle([...p.moves]).slice(0, 4);
+  const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items) });
+  m.passive = undefined;
+  return m;
+}
+export function luckTeam(rng: Rng, size: number, level: FacilityLevel): Mon[] {
+  const out: Mon[] = [];
+  const used = new Set<string>();
+  while (out.length < size) {
+    const m = luckSet(rng, level);
+    if (used.has(species(m.species).baseSpecies)) continue;
+    used.add(species(m.species).baseSpecies);
+    out.push(m);
+  }
+  return out;
+}

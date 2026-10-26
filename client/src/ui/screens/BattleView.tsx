@@ -1,3 +1,4 @@
+import { MonSheet } from '../components/MonSheet';
 import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
@@ -85,6 +86,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [allyWarn, setAllyWarn] = useState<{ i: number; target: number; spread: boolean } | null>(null);
   const [gimmick, setGimmick] = useState<'mega' | 'zmove' | 'dynamax' | 'terastallize'>();
   const [pendingItem, setPendingItem] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ m: Mon; hp: [number, number] } | null>(null);
   const [pendingMove, setPendingMove] = useState<number | null>(null);
   const [throwing, setThrowing] = useState(false);
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
@@ -669,7 +671,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                 if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted : t.fainted;
                 else disabled = t.fainted || t.active || (!req?.forceSwitch && !!act?.trapped);
                 return (
-                  <button key={m.uid} className="btn small" disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center' }} onClick={() => {
+                  <button key={m.uid} className={'btn small' + (disabled ? ' off' : '')} aria-disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: disabled ? 0.55 : undefined }} onClick={() => {
+                    if (disabled) return;
                     if (phase === 'bagTarget') { const it = pendingItem!; setPendingItem(null); send({ kind: 'item', key: it, target: t.index }); }
                     else send({ kind: 'switch', to: req!.team.findIndex(x => x.index === t.index) });
                   }}>
@@ -677,12 +680,14 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                     <span className="grow" style={{ textAlign: 'left' }}>{koSpecies(m.species)} Lv.{m.level}{t.active ? ' (전투 중)' : ''}</span>
                     <StatusTag status={t.fainted ? 'fnt' : t.status || null} />
                     <span className="num" style={{ fontSize: 11 }}>{t.hp}/{t.maxhp}</span>
+                    <span role="button" className="chip" title="자세히" style={{ cursor: 'pointer', padding: '2px 8px' }} onClick={e => { e.stopPropagation(); setSheet({ m, hp: [t.hp, t.maxhp] }); }}>정보</span>
                   </button>
                 );
               })}
               {!req?.forceSwitch && <button className="btn small dark" onClick={() => { setPendingItem(null); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }}>뒤로</button>}
             </div>
           )}
+          {sheet && <MonSheet mon={sheet.m} hp={sheet.hp} onClose={() => setSheet(null)} />}
           {phase === 'end' && <EndFallback onRetry={() => ended.current && finish(ended.current)} error={endError} />}
           {phase === 'idle' && <p className="muted" style={{ fontSize: 12 }}>{busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}
         </div>
