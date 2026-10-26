@@ -1,7 +1,9 @@
 import type { Mon, Run } from './types';
 import { itemDef, itemName } from './items';
 import { maxHp, maxPP, setLevel, healMon, isFainted, type GrowthEvent } from './mon';
-import { evolutions, tmMoves, levelMoves, species, toID, koSpecies, koMove } from './dex';
+import { evolutions, tmMoves, levelMoves, species, toID, koSpecies, koMove, bst, baseForm } from './dex';
+import { starterCost } from './meta';
+import { passivePrice } from './passives';
 import { eun, eul } from './battle/josa';
 
 export interface UseResult {
@@ -13,6 +15,30 @@ export interface UseResult {
 function consume(run: Run, key: string) {
   run.bag[key]--;
   if (run.bag[key] <= 0) delete run.bag[key];
+}
+
+/** Base stat total of the strongest final evolution this Pokemon can still reach (itself if fully evolved). */
+function finalBst(id: string): number {
+  let best = 0;
+  const walk = (sp: string, depth: number) => {
+    const evos = (species(sp).evos ?? []).map(toID).filter(e => species(e).exists && !species(e).isNonstandard);
+    if (!evos.length || depth > 4) { best = Math.max(best, bst(sp)); return; }
+    for (const e of evos) walk(e, depth + 1);
+  };
+  walk(species(id).id, 0);
+  return best;
+}
+/**
+ * Money a TM costs to use on this Pokemon: 0 if it can learn the move normally; for a move outside
+ * its learnset, the final evolution's base stat total x5 + the line's starter cost x400 (rounded to 100).
+ * null if it never can: restricted / mythical / sub-legendary / rare and 600-BST lines (the same
+ * classes as passive pricing, passivePrice >= 100).
+ */
+export function tmCost(mon: Mon, move: string): number | null {
+  const learnable = new Set([...tmMoves(mon.species), ...levelMoves(mon.species).map(([, m]) => m)]);
+  if (learnable.has(move)) return 0;
+  if (passivePrice(mon.species) >= 100) return null;
+  return Math.round((finalBst(mon.species) * 5 + starterCost(baseForm(mon.species)) * 400) / 100) * 100;
 }
 
 export function canEquip(key: string) {
@@ -79,9 +105,11 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
     }
     case 'tm': {
       const move = key.slice(3);
-      const learnable = new Set([...tmMoves(mon.species), ...levelMoves(mon.species).map(([, m]) => m)]);
-      if (!learnable.has(move)) return { ok: false, text: `${eun(nm)} ${eul(koMove(move))} 배울 수 없어요.` };
       if (mon.moves.some(m => m.id === move)) return { ok: false, text: '이미 알고 있는 기술이에요.' };
+      const cost = tmCost(mon, move);
+      if (cost === null) return { ok: false, text: `${eun(nm)} ${eul(koMove(move))} 배울 수 없어요. (초전설·환상·준전설·희귀 포켓몬과 600족은 원래 배울 수 없는 기술을 배울 수 없어요)` };
+      if (run.money < cost) return { ok: false, text: `원래 배울 수 없는 기술이라 ${cost.toLocaleString()}원이 필요해요.` };
+      run.money -= cost;
       consume(run, key);
       return { ok: true, text: '', growth: [{ kind: 'learn', mon: mon.uid, move }] };
     }

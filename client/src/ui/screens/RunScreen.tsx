@@ -21,7 +21,6 @@ import { ascensionDef } from '../../game/meta';
 import { PartyStrip } from '../components/PartyStrip';
 import { BattleView, localFeed } from './BattleView';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
-import { TutorPanel } from '../components/Tutor';
 import { PartyPanel } from '../components/Party';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
@@ -429,7 +428,6 @@ function NodeView({ content, run, commit, onDone, onBattle, onGrowth, onResult }
 function Center({ content, run, commit, onDone, onGrowth }: { content: Extract<NodeContent, { type: 'center' }>; run: Run; commit: () => void; onDone: () => void; onGrowth: (g: GrowthEvent[]) => void }) {
   const [healed, setHealed] = useState(false);
   const [party, setParty] = useState(false);
-  const [tutor, setTutor] = useState(false);
   const [, force] = useState(0);
   // One bonus per visit, saved on the node so a reload cannot take it twice.
   const take = (kind: CenterBonus, uid: string, fn: (m: Mon) => GrowthEvent[] | boolean) => {
@@ -453,8 +451,6 @@ function Center({ content, run, commit, onDone, onGrowth }: { content: Extract<N
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
       <CenterBonusPanel mons={run.party} used={content.bonus?.[A.SOLO]} onLevel={uid => take('level', uid, centerLevelUp)} onEgg={(uid, mv, rep) => take('egg', uid, m => centerTeachEgg(m, mv, rep))} />
-      <button className="btn" onClick={() => setTutor(!tutor)}>{tutor ? '기술 가르치기 닫기' : '기술 가르치기 (돈)'}</button>
-      {tutor && <TutorPanel run={run} commit={() => { commit(); force(x => x + 1); }} />}
       {party && <PartyPanel run={run} onChange={commit} allowRelearn />}
     </div>
   );

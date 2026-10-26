@@ -16,7 +16,7 @@ import { Kbd } from './Kbd';
 import { HpBar, StatusTag, TypeBadge, ItemIcon } from './bits';
 import { sfx } from '../audio';
 import { itemName, itemDesc, itemDef } from '../../game/items';
-import { useOn as applyItem, equip, canEquip, wouldWork } from '../../game/bag';
+import { useOn as applyItem, equip, canEquip, wouldWork, tmCost } from '../../game/bag';
 import { NATURES, TYPES as ALL_TYPES } from '../../game/dex';
 import type { GrowthEvent } from '../../game/mon';
 import { toast } from '../store';
@@ -230,7 +230,9 @@ function MonItems({ mon, run, onChange, onGrowth, onUseItem }: { mon: Mon; run: 
             {!held && (() => {
               const needs = (d.kind === 'mint' || d.kind === 'tera') && !choice[k];
               const works = needs || onUseItem ? true : wouldWork(run, k, mon, choice[k] || undefined);
-              return <button className="btn small" disabled={needs || !works} onClick={() => apply(k, 'use')}>{works ? '사용' : '효과 없음'}</button>;
+              const cost = d.kind === 'tm' ? tmCost(mon, k.slice(3)) : 0;
+              const label = d.kind === 'tm' ? (cost === null ? '배울 수 없음' : cost ? `배우기 (${cost.toLocaleString()}원)` : '배우기') : works ? '사용' : '효과 없음';
+              return <button className="btn small" disabled={needs || !works} onClick={() => apply(k, 'use')}>{label}</button>;
             })()}
             {canEquip(k) && <button className="btn small" onClick={() => apply(k, 'equip')}>지니게 하기</button>}
           </div>

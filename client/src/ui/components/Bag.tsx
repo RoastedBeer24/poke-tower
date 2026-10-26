@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Run } from '../../game/types';
+import type { Mon, Run } from '../../game/types';
 import { itemDef, itemName, itemDesc } from '../../game/items';
-import { useOn, equip, canEquip, wouldWork } from '../../game/bag';
+import { useOn, equip, canEquip, wouldWork, tmCost } from '../../game/bag';
 import { maxHp } from '../../game/mon';
 import { Kbd } from './Kbd';
 import { koSpecies, koNature, NATURES, TYPES, koType } from '../../game/dex';
@@ -12,6 +12,15 @@ import { toast } from '../store';
 import { sfx } from '../audio';
 
 const ORDER = ['ball', 'heal', 'status', 'revive', 'pp', 'level', 'evo', 'tm', 'mint', 'tera', 'ability', 'held', 'mega', 'z'];
+
+/** TMs: "배우기", "배우기 (3,200원)" for a move outside the learnset, or "배울 수 없음". */
+function tmLabel(key: string, m: Mon): string | null {
+  if (!key.startsWith('tm:')) return null;
+  const move = key.slice(3);
+  if (m.moves.some(x => x.id === move)) return '이미 앎';
+  const cost = tmCost(m, move);
+  return cost === null ? '배울 수 없음' : cost ? `배우기 (${cost.toLocaleString()}원)` : '배우기';
+}
 
 const TABS: { id: string; label: string; kinds: string[] }[] = [
   { id: 'all', label: '전체', kinds: [] },
@@ -93,7 +102,7 @@ export function BagPanel({ run, onChange, onGrowth, remote }: { run: Run; onChan
                         <HpBar hp={m.hp} max={maxHp(m)} />
                       </span>
                       <span className="row" style={{ gap: 2, fontSize: 11 }}>{m.item ? <><ItemIcon id={m.item} size={18} />{itemName(m.item)}</> : <span className="muted">도구 없음</span>}</span>
-                      <b style={{ fontSize: 12, minWidth: 52, textAlign: 'right', color: ok ? 'var(--good, #2f9e57)' : 'inherit' }}>{act === 'equip' ? '지니기' : ok ? '사용' : '효과 없음'}</b>
+                      <b style={{ fontSize: 12, minWidth: 52, textAlign: 'right', color: ok ? 'var(--good, #2f9e57)' : 'inherit' }}>{act === 'equip' ? '지니기' : tmLabel(sel, m) ?? (ok ? '사용' : '효과 없음')}</b>
                     </button>
                   );
                 })}
