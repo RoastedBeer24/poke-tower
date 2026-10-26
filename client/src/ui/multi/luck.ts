@@ -1,0 +1,322 @@
+// 완전 운빨 대전 with friends: everyone in the room enters the same 32-entrant bracket, NPCs fill
+// the rest. The room host keeps the bracket and runs player-vs-player battles; battles against
+// NPCs run on each player's own device and only the result is reported.
+import { useSyncExternalStore } from 'react';
+import type { Mon } from '../../game/types';
+import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
+import { Rng } from '../../game/rng';
+import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
+import { api } from '../../net/api';
+import { setCurrentRoom } from '../social';
+import { LUCK_ROUNDS, LUCK_SIZE, npcEntrant, augSides } from '../../game/facility/luck';
+import { healAll, type FacilityLevel } from '../../game/facility/rules';
+
+export interface LuckEntrant { user?: string; name: string; title: string; sprite: string }
+export interface LuckMatch { id: string; a: number; b: number; winner?: number; pvp?: boolean; started?: boolean }
+export interface LuckRoomState {
+  players: string[];
+  names: Record<string, string>;
+  phase: 'lobby' | 'play' | 'done';
+  level: FacilityLevel;
+  seed: number;
+  bracket: LuckEntrant[];
+  round: number;
+  alive: number[]; // entrant indices still in, in bracket order
+  history: number[][]; // alive list at the start of each round
+  matches: LuckMatch[]; // this round
+  champion?: number;
+  version: number;
+}
+const MAX_PLAYERS = 8;
+
+// ---------------- local store ----------------
+interface Local { code: string | null; connected: boolean; members: string[]; state: LuckRoomState | null }
+let local: Local = { code: null, connected: false, members: [], state: null };
+const subs = new Set<() => void>();
+const set = (p: Partial<Local>) => { local = { ...local, ...p }; subs.forEach(s => s()); };
+export function useLuck<T>(sel: (s: Local) => T): T {
+  return useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => sel(local));
+}
+
+/** Messages addressed to this player (match start / results), kept until the screen reads them. */
+export interface LuckNotice { t: 'lk-match' | 'lk-end'; id: string; side?: 'p1' | 'p2'; mine?: Mon[]; theirs?: Mon[]; augs?: string[]; foeAugs?: string[]; opp?: number; won?: boolean }
+let inbox: LuckNotice[] = [];
+const inboxSubs = new Set<() => void>();
+function deliver(n: LuckNotice) { inbox = [...inbox, n]; inboxSubs.forEach(s => s()); }
+export function useLuckInbox(): LuckNotice[] {
+  return useSyncExternalStore(cb => { inboxSubs.add(cb); return () => inboxSubs.delete(cb); }, () => inbox);
+}
+export function takeNotice(id: string, t: LuckNotice['t']) { inbox = inbox.filter(n => !(n.id === id && n.t === t)); inboxSubs.forEach(s => s()); }
+
+// ---------------- host ----------------
+type Ready = { team: Mon[]; augs: string[] };
+export class LuckHost {
+  state: LuckRoomState;
+  private ready = new Map<string, Ready>(); // this round's PvP teams
+  private ctls = new Map<string, BattleController>();
+  private logs: Record<string, Record<'p1' | 'p2', FeedEvent[]>> = {};
+  private localSub = new Map<string, (evs: FeedEvent[]) => void>();
+  private missing: Record<string, number> = {};
+  private timer: ReturnType<typeof setInterval>;
+
+  constructor(private room: RoomClient, name: string) {
+    this.state = { players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
+    room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
+    // Players who stay disconnected for a minute during the tournament lose their match.
+    this.timer = setInterval(() => this.checkMissing(), 10_000);
+    this.publish();
+  }
+  stop() { clearInterval(this.timer); }
+
+  publish() {
+    this.state.version++;
+    this.room.send({ t: 'lk-state', state: this.state });
+    set({ state: structuredClone(this.state) });
+  }
+  private sendTo(user: string, msg: Record<string, unknown> & { t: string }) {
+    if (user === this.room.me) deliver(msg as unknown as LuckNotice);
+    else this.room.send(msg, user);
+  }
+  members(list: string[]) {
+    const now = Date.now();
+    for (const p of this.state.players) {
+      if (list.includes(p)) delete this.missing[p];
+      else this.missing[p] ??= now;
+    }
+    if (this.state.phase === 'lobby') {
+      const before = this.state.players.length;
+      this.state.players = this.state.players.filter(p => p === this.room.me || list.includes(p));
+      if (before !== this.state.players.length) this.publish();
+    }
+  }
+  private checkMissing() {
+    if (this.state.phase !== 'play') return;
+    for (const [user, since] of Object.entries(this.missing)) if (Date.now() - since > 60_000) this.forfeit(user);
+  }
+
+  private entrantOf(user: string) { return this.state.bracket.findIndex(e => e.user === user); }
+
+  handle(from: string, d: Record<string, unknown> & { t: string }) {
+    const st = this.state;
+    switch (d.t) {
+      case 'lk-hello':
+        if (!st.players.includes(from) && st.phase === 'lobby' && st.players.length < MAX_PLAYERS) st.players.push(from);
+        if (typeof d.name === 'string') st.names[from] = d.name;
+        this.publish();
+        return;
+      case 'lk-level':
+        if (from === this.room.me && st.phase === 'lobby' && (d.level === 50 || d.level === 100)) { st.level = d.level; this.publish(); }
+        return;
+      case 'lk-start':
+        if (from === this.room.me && st.phase === 'lobby') this.start();
+        return;
+      case 'lk-ready': {
+        // A player's team and augments for this round's PvP match.
+        if (st.phase !== 'play') return;
+        this.ready.set(from, { team: d.team as Mon[], augs: (d.augs as string[]) ?? [] });
+        this.tryStartPvp();
+        return;
+      }
+      case 'lk-result': {
+        // Player vs NPC, fought on the player's device.
+        const me = this.entrantOf(from);
+        const m = st.matches.find(x => x.id === d.id && !x.pvp && (x.a === me || x.b === me));
+        if (!m || m.winner !== undefined) return;
+        m.winner = d.won ? me : m.a === me ? m.b : m.a;
+        this.afterMatch();
+        return;
+      }
+      case 'lk-forfeit':
+        this.forfeit(from);
+        return;
+      case 'lk-choose': {
+        const ctl = this.ctls.get(d.id as string);
+        const m = st.matches.find(x => x.id === d.id);
+        if (!ctl || !m) return;
+        const me = this.entrantOf(from);
+        const side = m.a === me ? 'p1' : m.b === me ? 'p2' : null;
+        if (side) ctl.choose(side, d.slot as number, d.action as Action);
+        return;
+      }
+      case 'lk-replay': {
+        const m = st.matches.find(x => x.id === d.id);
+        const log = this.logs[d.id as string];
+        const side = m && m.a === this.entrantOf(from) ? 'p1' : 'p2';
+        this.room.send({ t: 'lk-ev', id: d.id, evs: log?.[side] ?? [], replay: true }, from);
+        return;
+      }
+    }
+  }
+
+  private start() {
+    const st = this.state;
+    const rng = new Rng(st.seed);
+    const entrants: LuckEntrant[] = st.players.map(u => ({ user: u, name: st.names[u] ?? u, title: '플레이어', sprite: 'red' }));
+    while (entrants.length < LUCK_SIZE) entrants.push(npcEntrant(rng));
+    st.bracket = rng.shuffle(entrants);
+    st.alive = st.bracket.map((_, i) => i);
+    st.round = 0;
+    st.phase = 'play';
+    this.newRound();
+  }
+
+  private newRound() {
+    const st = this.state;
+    st.history.push([...st.alive]);
+    st.matches = [];
+    this.ready.clear();
+    const rng = new Rng(st.seed + st.round * 991);
+    for (let i = 0; i + 1 < st.alive.length; i += 2) {
+      const a = st.alive[i], b = st.alive[i + 1];
+      const ua = st.bracket[a].user, ub = st.bracket[b].user;
+      const m: LuckMatch = { id: `${st.round}-${i / 2}-${rng.int(0, 1e6)}`, a, b, pvp: !!(ua && ub) };
+      // NPC against NPC: settled by the luck of the draw.
+      if (!ua && !ub) m.winner = rng.chance(0.5) ? a : b;
+      st.matches.push(m);
+    }
+    this.publish();
+    this.afterMatch();
+  }
+
+  private tryStartPvp() {
+    const st = this.state;
+    for (const m of st.matches) {
+      if (!m.pvp || m.started || m.winner !== undefined) continue;
+      const ua = st.bracket[m.a].user!, ub = st.bracket[m.b].user!;
+      const ra = this.ready.get(ua), rb = this.ready.get(ub);
+      if (!ra || !rb) continue;
+      m.started = true;
+      const ta = structuredClone(ra.team), tb = structuredClone(rb.team);
+      healAll(ta); healAll(tb);
+      const ctl = new BattleController({
+        p1: ta, p2: tb, kind: 'pvp', gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
+        augments: augSides(ta, ra.augs, tb, rb.augs),
+        trainers: { p1: { name: st.names[ua] ?? ua, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: ra.augs }, p2: { name: st.names[ub] ?? ub, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: rb.augs } },
+      });
+      this.ctls.set(m.id, ctl);
+      this.logs[m.id] = { p1: [], p2: [] };
+      ctl.on((side, evs) => {
+        this.logs[m.id][side].push(...evs);
+        const user = side === 'p1' ? ua : ub;
+        if (user === this.room.me) this.localSub.get(m.id)?.(evs);
+        else this.room.send({ t: 'lk-ev', id: m.id, evs }, user);
+        for (const e of evs) {
+          if (e.t !== 'end' || side !== 'p1' || m.winner !== undefined) continue;
+          m.winner = e.outcome.winner === 'p2' ? m.b : m.a;
+          this.ctls.delete(m.id);
+          this.sendTo(ua, { t: 'lk-end', id: m.id, won: m.winner === m.a, theirs: tb });
+          this.sendTo(ub, { t: 'lk-end', id: m.id, won: m.winner === m.b, theirs: ta });
+          this.afterMatch();
+        }
+      });
+      this.sendTo(ua, { t: 'lk-match', id: m.id, side: 'p1', mine: ta, theirs: tb, augs: ra.augs, foeAugs: rb.augs, opp: m.b });
+      this.sendTo(ub, { t: 'lk-match', id: m.id, side: 'p2', mine: tb, theirs: ta, augs: rb.augs, foeAugs: ra.augs, opp: m.a });
+      this.publish();
+      setTimeout(() => ctl.start(), 1500);
+    }
+  }
+
+  /** A player leaves (or stays disconnected): they lose their current match. */
+  private forfeit(user: string) {
+    const st = this.state;
+    delete this.missing[user];
+    const me = this.entrantOf(user);
+    if (st.phase !== 'play' || me < 0 || !st.alive.includes(me)) return;
+    const m = st.matches.find(x => (x.a === me || x.b === me) && x.winner === undefined);
+    if (m) {
+      m.winner = m.a === me ? m.b : m.a;
+      const other = st.bracket[m.winner].user;
+      if (m.pvp && other) { this.ctls.delete(m.id); this.sendTo(other, { t: 'lk-end', id: m.id, won: true, theirs: [] }); }
+    } else st.alive = st.alive.filter(x => x !== me);
+    this.afterMatch();
+  }
+
+  private afterMatch() {
+    const st = this.state;
+    if (st.matches.some(m => m.winner === undefined)) { this.publish(); return; }
+    const bye = st.alive.length % 2 ? [st.alive[st.alive.length - 1]] : [];
+    st.alive = [...st.matches.map(m => m.winner!), ...bye].filter(x => x !== undefined);
+    // Keep bracket order.
+    st.alive.sort((x, y) => st.history[st.history.length - 1].indexOf(x) - st.history[st.history.length - 1].indexOf(y));
+    if (st.alive.length <= 1 || st.round >= LUCK_ROUNDS.length - 1) {
+      st.champion = st.alive[0];
+      st.phase = 'done';
+      st.history.push([...st.alive]);
+      this.publish();
+      return;
+    }
+    st.round++;
+    this.newRound();
+  }
+
+  subscribeLocal(id: string, cb: (evs: FeedEvent[]) => void) {
+    this.localSub.set(id, cb);
+    const m = this.state.matches.find(x => x.id === id);
+    const log = this.logs[id];
+    if (m && log) cb(log[m.a === this.entrantOf(this.room.me) ? 'p1' : 'p2']);
+    return () => this.localSub.delete(id);
+  }
+}
+
+let host: LuckHost | null = null;
+
+// ---------------- client API ----------------
+export async function createLuckRoom(me: string, name: string) {
+  const { room } = await api.createRoom('versus');
+  enterLuckRoom(room, me, name);
+}
+export function enterLuckRoom(code: string, me: string, name: string) {
+  host?.stop();
+  host = null;
+  inbox = [];
+  const room = joinRoom(code, me);
+  setCurrentRoom({ code: room.code, kind: 'luck' });
+  set({ code: room.code, state: null, members: [] });
+  room.onStatus(c => {
+    set({ connected: c });
+    if (c && !host) room.send({ t: 'lk-hello', name });
+  });
+  room.onMembers((members, h) => {
+    set({ members });
+    if (h === me && !host) host = new LuckHost(room, name);
+    host?.members(members);
+    host?.publish();
+  });
+  room.on(m => {
+    const d = m.data;
+    if (d.t === 'lk-state' && !host) set({ state: d.state as LuckRoomState });
+    if (d.t === 'lk-match' || d.t === 'lk-end') deliver(d as unknown as LuckNotice);
+  });
+}
+export function leaveLuckRoom() {
+  luckSend({ t: 'lk-forfeit' });
+  host?.stop();
+  host = null;
+  inbox = [];
+  setCurrentRoom(null);
+  leaveRoom();
+  set({ code: null, state: null, members: [], connected: false });
+}
+export function luckSend(d: Record<string, unknown> & { t: string }) {
+  const room = getRoom();
+  if (!room) return;
+  if (host) host.handle(room.me, d);
+  else room.send(d, room.host ?? undefined);
+}
+export const isLuckHost = () => !!host;
+
+/** This player's events for a PvP match (with catch-up after reopening the screen). */
+export function luckSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () => void {
+  if (host) return host.subscribeLocal(id, cb);
+  const room = getRoom()!;
+  let got = false;
+  // Events streamed before the replay are part of it (one socket keeps the order).
+  const off = room.on(m => {
+    if (m.data.id !== id || m.data.t !== 'lk-ev') return;
+    if (m.data.replay) { if (!got) { got = true; cb(m.data.evs as FeedEvent[]); } return; }
+    if (got) cb(m.data.evs as FeedEvent[]);
+  });
+  room.send({ t: 'lk-replay', id }, room.host ?? undefined);
+  return off;
+}
+export const luckChoose = (id: string, slot: number, action: Action) => luckSend({ t: 'lk-choose', id, slot, action });

@@ -1,0 +1,247 @@
+// 완전 운빨 대전 with friends: room lobby, then each player's own path through the shared bracket
+// (rentals, an augment each round, battles, swaps) and the bracket itself.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp, go, toast, currentSlot } from '../store';
+import { updateSlot } from '../save';
+import { sfx, music, battleTrack } from '../audio';
+import type { Mon } from '../../game/types';
+import { Rng } from '../../game/rng';
+import { TrainerSprite } from '../components/Sprite';
+import { InviteFriends } from '../components/InviteFriends';
+import { AugPick, AugBar } from '../components/Augments';
+import { Kbd } from '../components/Kbd';
+import { BattleController } from '../../game/battle/controller';
+import { BattleView, localFeed, type Feed } from './BattleView';
+import { RentalPick, Swap, MonCard } from './Facility';
+import { luckTeam } from '../../game/facility/sets';
+import { healAll } from '../../game/facility/rules';
+import { LUCK_ROUNDS, augOffer, augReroll, augSides, npcOpponent } from '../../game/facility/luck';
+import type { FacilityState } from '../../game/facility/facility';
+import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
+
+/** This player's own side of the tournament (kept while the room is open). */
+interface Mine {
+  code: string;
+  rentals?: Mon[];
+  team: Mon[];
+  augs: string[];
+  offer?: string[];
+  rerolled: number[];
+  swap?: Mon[];
+  readyFor?: string; // match id we sent our team for
+  done: Record<string, boolean>; // match ids already settled here
+  wins: number;
+}
+let mine: Mine | null = null;
+const WIN_BP = 3;
+const CHAMP_BP = 40;
+
+export function LuckRoomScreen() {
+  const account = useApp(s => s.account);
+  const code = useLuck(s => s.code);
+  const st = useLuck(s => s.state);
+  const [join, setJoin] = useState('');
+  const me = account?.username ?? '';
+  const frame = (body: React.ReactNode, wide = false) => (
+    <div className="col" style={{ gap: 12, maxWidth: wide ? 900 : 760, width: '100%', alignSelf: 'center' }}>
+      <div className="spread">
+        <h1>완전 운빨 대전 · 함께</h1>
+        <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="luck" />}
+          <button className="btn" onClick={() => { if (code) { if (st?.phase === 'play' && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
+        </div>
+      </div>
+      {body}
+    </div>
+  );
+  useEffect(() => { music('town'); }, []);
+  if (!account || account.offline) return frame(<div className="box"><p>함께 하는 토너먼트는 로그인해야 이용할 수 있어요.</p></div>);
+  const name = currentSlot().character.name;
+  if (!code) {
+    return frame(
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <div className="box col" style={{ gap: 8 }}><h2>방 만들기</h2><button className="btn primary" onClick={() => createLuckRoom(me, name).catch(() => toast('방을 만들 수 없어요.'))}>토너먼트 방 만들기</button><span className="muted" style={{ fontSize: 12 }}>최대 8명이 같은 32강 토너먼트에 참가해요. 남는 자리는 NPC가 채워요.</span></div>
+        <div className="box col" style={{ gap: 8 }}><h2>방 참가</h2><input id="luck-code" type="text" maxLength={5} placeholder="방 코드" value={join} onChange={e => setJoin(e.target.value.toUpperCase())} /><button className="btn primary" disabled={join.length !== 5} onClick={() => enterLuckRoom(join, me, name)}>참가</button></div>
+      </div>,
+    );
+  }
+  if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
+  if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} />);
+  if (!mine || mine.code !== code) mine = { code, team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+  return frame(<Play st={st} me={me} />, true);
+}
+
+function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
+  const host = isLuckHost();
+  return (
+    <div className="box col" style={{ gap: 10 }}>
+      <p className="muted" style={{ fontSize: 13 }}>포켓몬·기술·특성·도구가 전부 무작위인 대여 포켓몬으로 32강 토너먼트를 오른다. 라운드마다 증강을 하나 고르고(세 개 모두 같은 등급), 이기면 상대 포켓몬과 1마리 교환할 수 있다. 같은 방 플레이어끼리 만나면 실시간 대전!</p>
+      <h3>참가자 {st.players.length}/8</h3>
+      <div className="row">{st.players.map(p => <span key={p} className="chip">{st.names[p] ?? p}{p === st.players[0] ? ' (방장)' : ''}{p === me ? ' · 나' : ''}</span>)}</div>
+      <div className="row">
+        <span>레벨</span>
+        <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (st.level === l ? ' on' : '')} disabled={!host} onClick={() => luckSend({ t: 'lk-level', level: l })}>Lv.{l}</button>)}</div>
+      </div>
+      {host ? <button className="btn primary" onClick={() => { sfx('confirm'); luckSend({ t: 'lk-start' }); }}>토너먼트 시작 ({st.players.length}명 + NPC {32 - st.players.length}명)</button>
+        : <p className="muted">방장이 시작하기를 기다리는 중...</p>}
+    </div>
+  );
+}
+
+function Play({ st, me }: { st: LuckRoomState; me: string }) {
+  const [, force] = useState(0);
+  const refresh = () => force(x => x + 1);
+  const inbox = useLuckInbox();
+  const m = mine!;
+  const myIdx = st.bracket.findIndex(e => e.user === me);
+  const match = st.matches.find(x => x.a === myIdx || x.b === myIdx);
+  const alive = st.phase === 'play' ? st.alive.includes(myIdx) : st.champion === myIdx;
+  const oppIdx = match ? (match.a === myIdx ? match.b : match.a) : -1;
+  const notice = inbox.find(n => n.t === 'lk-match' && n.id === match?.id);
+
+  // Settle finished PvP matches (BP, swap offer).
+  useEffect(() => {
+    for (const n of inbox.filter(x => x.t === 'lk-end')) {
+      takeNotice(n.id, 'lk-end');
+      takeNotice(n.id, 'lk-match');
+      if (m.done[n.id]) continue;
+      m.done[n.id] = true;
+      if (n.won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (n.theirs?.length) m.swap = n.theirs.map(x => ({ ...x })); }
+      healAll(m.team);
+      refresh();
+    }
+  }, [inbox]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Champion bonus, once.
+  const paid = useRef(false);
+  useEffect(() => {
+    if (st.phase === 'done' && st.champion === myIdx && !paid.current) { paid.current = true; updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); }
+  }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const bracket = <Bracket st={st} me={myIdx} />;
+  if (st.phase === 'done') {
+    const champ = st.bracket[st.champion ?? 0];
+    return (
+      <div className="col" style={{ gap: 10 }}>
+        <div className="box col" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
+          <h2>🏆 우승: {champ?.name}</h2>
+          {st.champion === myIdx ? <p style={{ color: 'var(--gold)' }}>축하합니다! BP {CHAMP_BP}를 추가로 받았다!</p> : <p>{m.wins}승으로 토너먼트를 마쳤다.</p>}
+        </div>
+        {bracket}
+      </div>
+    );
+  }
+  if (!alive) return <div className="col" style={{ gap: 10 }}><div className="box"><b>탈락했다...</b> <span className="muted">{m.wins}승. 토너먼트가 끝날 때까지 대진표를 볼 수 있어요.</span></div>{bracket}</div>;
+
+  // 1) rentals
+  if (!m.team.length) {
+    m.rentals ??= luckTeam(new Rng(st.seed + myIdx * 101), 6, st.level);
+    return <RentalPick st={{ id: 'luck', rentalOffer: m.rentals } as FacilityState} onPick={idx => { m.team = idx.map(i => m.rentals![i]); m.rentals = undefined; refresh(); }} />;
+  }
+  // 2) swap after a win
+  if (m.swap) return <Swap st={{ id: 'luck', swapOffer: m.swap, team: m.team } as FacilityState} onDone={(a, b) => { if (a >= 0) m.team[a] = m.swap![b]; m.swap = undefined; refresh(); }} />;
+  // 3) waiting for the round to end
+  if (!match || match.winner !== undefined) return <div className="col" style={{ gap: 10 }}><div className="box"><b>{LUCK_ROUNDS[st.round]}</b> 다른 경기가 끝나기를 기다리는 중...{!match && ' (부전승)'}</div>{bracket}</div>;
+  // 4) augment for this round
+  if (m.augs.length < st.round + 1) {
+    m.offer ??= augOffer(new Rng(st.seed + myIdx * 7 + st.round * 131), m.augs);
+    return <AugPick offers={m.offer} title={`${LUCK_ROUNDS[st.round]} 증강 선택`} extra={0} canReroll={i => !m.rerolled.includes(i)}
+      onReroll={i => { m.offer = augReroll(new Rng(), m.offer!, i, m.augs); m.rerolled.push(i); refresh(); }}
+      onPick={k => { m.augs.push(k); m.offer = undefined; m.rerolled = []; refresh(); }} />;
+  }
+  const opp = st.bracket[oppIdx];
+  // 5a) against another player: send the team, then the host starts the battle.
+  if (match.pvp) {
+    if (notice) return <PvpBattle n={notice} st={st} oppName={opp.name} />;
+    return <ReadyWait matchId={match.id} oppName={opp.name} bracket={bracket} />;
+  }
+  // 5b) against an NPC: fought here.
+  return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(won, foe) => {
+    m.done[match.id] = true;
+    if (won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); m.swap = foe.map(x => ({ ...x })); }
+    healAll(m.team);
+    luckSend({ t: 'lk-result', id: match.id, won });
+    refresh();
+  }} />;
+}
+
+function ReadyWait({ matchId, oppName, bracket }: { matchId: string; oppName: string; bracket: React.ReactNode }) {
+  const m = mine!;
+  useEffect(() => {
+    if (m.readyFor === matchId) return;
+    m.readyFor = matchId;
+    luckSend({ t: 'lk-ready', team: m.team, augs: m.augs });
+  }, [matchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="col" style={{ gap: 10 }}><div className="box"><b>vs {oppName}</b> — 상대가 준비하기를 기다리는 중... (실시간 대전)</div>{bracket}</div>;
+}
+
+function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState; matchId: string; oppIdx: number; bracket: React.ReactNode; onDone: (won: boolean, foe: Mon[]) => void }) {
+  const m = mine!;
+  const op = useMemo(() => npcOpponent(st.seed, st.round, st.bracket[oppIdx], st.level, oppIdx), [matchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [fight, setFight] = useState(false);
+  const done = useRef(false);
+  const feed = useMemo(() => {
+    if (!fight) return null;
+    music(battleTrack({ kind: st.round >= 3 ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
+    const p1 = m.team.map(x => ({ ...x })), p2 = op.team.map(x => ({ ...x }));
+    const ctl = new BattleController({
+      p1, p2, kind: 'trainer', canForfeit: true, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
+      ai: { p2: op.skill }, aiStyle: { p2: op.style }, augments: augSides(p1, m.augs, p2, op.augs),
+      trainers: { p2: { name: op.name, title: op.title, sprite: op.sprite, augments: op.augs } },
+    });
+    return localFeed(ctl, 'p1', 'battle', undefined);
+  }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); onDone(o.winner === 'p1', op.team); }} />;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="box col" style={{ gap: 8 }}>
+        <h3>{LUCK_ROUNDS[st.round]} 상대</h3>
+        <div className="row"><TrainerSprite sprite={op.sprite} size={64} /><b>{op.title} {op.name}</b></div>
+        <AugBar keys={op.augs} label="상대 증강" />
+        <AugBar keys={m.augs} label="나의 증강" />
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>{m.team.map(x => <MonCard key={x.uid} m={x} />)}</div>
+        <button className="btn primary" onClick={() => { sfx('confirm'); setFight(true); }}>도전</button>
+      </div>
+      {bracket}
+    </div>
+  );
+}
+
+function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppName: string }) {
+  const feed = useMemo<Feed>(() => {
+    music(battleTrack({ kind: 'trainer', region: 'hoenn', stage: 9, pvp: true }));
+    return {
+      side: n.side!,
+      controls: () => true,
+      team: n.mine!,
+      foeTeam: n.theirs!,
+      wild: false,
+      foeTrainer: { name: oppName, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: n.foeAugs },
+      biome: 'temple',
+      canForfeit: true,
+      subscribe: cb => luckSubscribe(n.id, cb),
+      choose: (slot, action) => luckChoose(n.id, slot, action),
+    };
+  }, [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <BattleView key={n.id} feed={feed} onEnd={() => music('town')} />;
+}
+
+/** The current round's pairings, with players highlighted. */
+function Bracket({ st, me }: { st: LuckRoomState; me: number }) {
+  const name = (i: number) => st.bracket[i]?.name ?? '?';
+  const who = (i: number) => (st.bracket[i]?.user ? (i === me ? 'var(--gold)' : '#5ad7ff') : undefined);
+  return (
+    <div className="box col" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 4 }}>{LUCK_ROUNDS.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.round ? 0.5 : 1, outline: i === st.round && st.phase === 'play' ? '2px solid var(--gold)' : undefined }}>{r}</span>)}<span>→ 🏆</span></div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 4 }}>
+        {st.matches.map(x => (
+          <div key={x.id} className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px' }}>
+            <span style={{ color: who(x.a), fontWeight: x.winner === x.a ? 700 : undefined, opacity: x.winner === x.b ? 0.45 : 1 }}>{name(x.a)}</span>
+            <span className="muted">{x.pvp ? '⚔' : 'vs'}</span>
+            <span style={{ color: who(x.b), fontWeight: x.winner === x.b ? 700 : undefined, opacity: x.winner === x.a ? 0.45 : 1 }}>{name(x.b)}</span>
+          </div>
+        ))}
+      </div>
+      <span className="muted" style={{ fontSize: 11 }}>파란 이름은 플레이어, 금색은 나. ⚔는 플레이어끼리의 실시간 대전.{st.phase === 'done' ? '' : ` 남은 참가자 ${st.alive.length}명`}</span>
+      {st.phase === 'done' && <span>우승 포켓몬 트레이너: <b>{name(st.champion ?? 0)}</b></span>}
+    </div>
+  );
+}

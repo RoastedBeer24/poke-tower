@@ -4,12 +4,14 @@ import { Rng } from '../src/game/rng';
 import { luckTeam } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
+import { augSides, npcAugs } from '../src/game/facility/luck';
+import { LuckHost } from '../src/ui/multi/luck';
 import type { Battle } from '@pkmn/sim';
 import type { Meta, Mon } from '../src/game/types';
 
 const G = { mega: true, z: true, dmax: true, tera: true };
-function fight(p1: Mon[], p2: Mon[], doubles = false, install?: (b: Battle) => void) {
-  const ctl = new BattleController({ p1, p2, kind: 'trainer', doubles, gimmicks: G, enemyGimmicks: true, ai: { p1: 2, p2: 2 }, install } as never);
+function fight(p1: Mon[], p2: Mon[], doubles = false, install?: (b: Battle) => void, augs?: [string[], string[]]) {
+  const ctl = new BattleController({ p1, p2, kind: 'trainer', doubles, gimmicks: G, enemyGimmicks: true, ai: { p1: 2, p2: 2 }, install, augments: augs ? augSides(p1, augs[0], p2, augs[1]) : undefined } as never);
   let ended = false;
   ctl.on((_s, evs: FeedEvent[]) => { if (evs.some(e => e.t === 'end')) ended = true; });
   ctl.start();
@@ -19,23 +21,56 @@ function fight(p1: Mon[], p2: Mon[], doubles = false, install?: (b: Battle) => v
 describe('완전 운빨 대전', () => {
   it('random sets battle to the end (singles and multi)', () => {
     const rng = new Rng(11);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 60; i++) {
       const d = i % 3 === 0;
-      expect(fight(luckTeam(rng, d ? 4 : 3, 50), luckTeam(rng, d ? 4 : 3, 50), d)).toBe(true);
+      const a = luckTeam(rng, d ? 4 : 3, 50), b = luckTeam(rng, d ? 4 : 3, 50);
+      expect(fight(a, b, d, undefined, [npcAugs(rng, 1 + (i % 5)), npcAugs(rng, 1 + (i % 5))])).toBe(true);
     }
   });
-  it('tournament: rounds, swap offer, BP', () => {
-    const st = startFacility('luck', 50, [], 0, 3, true);
+  it('solo tournament: 5 rounds from 32, an augment pick each round, swap offer, BP', () => {
+    const st = startFacility('luck', 50, [], 0, 3);
     expect(st.rentalOffer!.length).toBe(6);
-    expect(st.partner!.team.length).toBe(2);
-    pickRentals(st, [0, 1]);
-    expect(st.opponent.title).toMatch(/^8강/);
+    expect(st.augOffer!.length).toBe(3);
+    expect(new Set(st.augOffer!.map(k => k.split(':')[1])).size).toBe(1);
+    pickRentals(st, [0, 1, 2]);
+    expect(st.opponent.title).toMatch(/^32강/);
+    expect(st.opponent.augs!.length).toBe(1);
     const meta = { bp: 0 } as Meta;
-    winBattle(st, meta); winBattle(st, meta);
+    for (let i = 0; i < 4; i++) { st.augs!.push(st.augOffer![0]); winBattle(st, meta); }
     expect(st.opponent.title).toMatch(/^결승/);
+    expect(st.opponent.augs!.length).toBe(5);
     winBattle(st, meta);
-    expect(meta.bp).toBeGreaterThanOrEqual(19);
-    expect(st.swapOffer!.length).toBe(4);
+    expect(st.augs!.length).toBe(0); // a new tournament
+    expect(meta.bp).toBeGreaterThanOrEqual(30);
+    expect(st.swapOffer!.length).toBe(3);
+  });
+  it('room host: players and NPCs, results, forfeits, a champion', () => {
+    const sent: unknown[] = [];
+    const room = { me: 'a', on: () => () => undefined, send: (d: unknown) => sent.push(d) } as never;
+    const h = new LuckHost(room, 'A');
+    h.handle('b', { t: 'lk-hello', name: 'B' });
+    h.handle('a', { t: 'lk-start' });
+    h.stop();
+    expect(h.state.bracket.length).toBe(32);
+    expect(h.state.matches.length).toBe(16);
+    // Two players meeting: both send their teams, the host starts a live battle.
+    const pm = h.state.matches.find(x => x.pvp);
+    if (pm) {
+      const rng = new Rng(9);
+      h.handle('a', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s01:1'] });
+      h.handle('b', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s02:3'] });
+      expect(pm.started).toBe(true);
+      expect(sent.some(d => (d as { t: string }).t === 'lk-match')).toBe(true);
+    }
+    for (let guard = 0; guard < 20 && h.state.phase === 'play'; guard++) {
+      for (const m of h.state.matches.filter(x => x.winner === undefined)) {
+        const ua = h.state.bracket[m.a].user, ub = h.state.bracket[m.b].user;
+        if (m.pvp) h.handle('b', { t: 'lk-forfeit' });
+        else h.handle((ua ?? ub)!, { t: 'lk-result', id: m.id, won: true });
+      }
+    }
+    expect(h.state.phase).toBe('done');
+    expect(h.state.history.length).toBeGreaterThanOrEqual(5);
   });
 });
 

@@ -8,7 +8,7 @@ import { currentSlot } from '../store';
 import { sfx } from '../audio';
 import { FriendProfile } from './Card';
 
-const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '레이드' };
+const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '레이드', luck: '운빨 대전' };
 const ago = (t: number) => {
   if (!t) return '접속 기록 없음';
   const m = Math.floor((Date.now() - t) / 60000);

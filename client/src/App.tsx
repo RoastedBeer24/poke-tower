@@ -29,6 +29,7 @@ const RaidScreen = lazyOf(() => import('./ui/screens/Raid'), 'RaidScreen');
 const FriendsScreen = lazyOf(() => import('./ui/screens/Friends'), 'FriendsScreen');
 const AdminScreen = lazyOf(() => import('./ui/screens/Admin'), 'AdminScreen');
 const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
+const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomScreen');
 const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
 const CoopScreen = lazyOf(() => import('./ui/screens/CoopScreen'), 'CoopScreen');
 const Dex = lazyOf(() => import('./ui/screens/MetaScreens'), 'Dex');
@@ -63,7 +64,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility', 'luckroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -96,6 +97,7 @@ export default function App() {
       {current === 'admin' && <AdminScreen />}
       {current === 'collection' && <CollectionScreen />}
       {current === 'trade' && <TradeScreen />}
+      {current === 'luckroom' && <LuckRoomScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       </Suspense>

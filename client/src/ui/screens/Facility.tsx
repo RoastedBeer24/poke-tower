@@ -15,6 +15,9 @@ import { BattleController, type ControllerOutcome, type ControllerSave } from '.
 import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
+import { AugPick, AugBar } from '../components/Augments';
+import { augReroll, augSides } from '../../game/facility/luck';
+import { Rng } from '../../game/rng';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
 let entry: FacilityId = 'tower';
@@ -29,7 +32,7 @@ export function FacilityScreen() {
   return st ? <Hub st={st} /> : <Entry id={entry} />;
 }
 
-function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
+export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
   const [sheet, setSheet] = useState(false);
   return (
     <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} onClick={onClick} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default' }}>
@@ -49,13 +52,12 @@ function Entry({ id }: { id: FacilityId }) {
   const [level, setLevel] = useState<FacilityLevel>(50);
   const [picked, setPicked] = useState<string[]>([]);
   const [partner, setPartner] = useState(0);
-  const [multi, setMulti] = useState(false);
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
   const problem = def.rental ? null : teamProblem(team, def.size);
   const rec = slot.meta.facilities?.[recordKey(id, level)];
   const start = () => {
-    const s = startFacility(id, level, team, partner, undefined, multi);
+    const s = startFacility(id, level, team, partner);
     updateSlot(x => { x.facility = s; });
     sfx('confirm');
   };
@@ -85,14 +87,11 @@ function Entry({ id }: { id: FacilityId }) {
         )}
         {id === 'luck' && (
           <div className="row">
-            <span>방식</span>
-            <div className="tabs">
-              <button className={'tab' + (!multi ? ' on' : '')} onClick={() => setMulti(false)}>싱글 (3마리)</button>
-              <button className={'tab' + (multi ? ' on' : '')} onClick={() => setMulti(true)}>멀티 (파트너와 2마리씩)</button>
-            </div>
+            <button className="btn" onClick={() => go('luckroom')}>친구와 함께 토너먼트 (방 만들기·참가)</button>
+            <span className="muted" style={{ fontSize: 11 }}>같은 방의 플레이어가 한 토너먼트에 함께 참가해요. 서로 만나면 실시간 대전이에요.</span>
           </div>
         )}
-        {(id === 'house' || (id === 'luck' && multi)) && (
+        {id === 'house' && (
           <>
             <h3>파트너</h3>
             <div className="row">
@@ -107,7 +106,7 @@ function Entry({ id }: { id: FacilityId }) {
           </>
         )}
         {problem && picked.length > 0 && <p style={{ color: 'var(--bad)' }}>{problem}</p>}
-        <button className="btn primary" disabled={!!problem} onClick={start}>도전 시작</button>
+        <button className="btn primary" disabled={!!problem} onClick={start}>{id === 'luck' ? '혼자 도전 (32강부터)' : '도전 시작'}</button>
       </div>
     </div>
   );
@@ -128,6 +127,13 @@ function Hub({ st }: { st: FacilityState }) {
 
   // Factory / roulette: choose rentals first.
   if (st.rentalOffer) return <RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />;
+  if (st.augOffer && !st.swapOffer && view === 'hub') {
+    const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
+    return <AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
+      canReroll={i => !(st.augRerolled ?? []).includes(i)}
+      onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
+      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })} />;
+  }
   if (st.swapOffer && view === 'hub') return <Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />;
 
   if (view === 'battle') return <FacilityBattle st={st} onEnd={o => {
@@ -152,7 +158,7 @@ function Hub({ st }: { st: FacilityState }) {
     return (
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
-        {st.id === 'luck' && st.wins % 3 === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / 3}번째)</p>}
+        {st.id === 'luck' && st.wins % LUCK_ROUNDS.length === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / LUCK_ROUNDS.length}번째)</p>}
         <p>BP {eul(String(bp))} 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
@@ -171,12 +177,12 @@ function Hub({ st }: { st: FacilityState }) {
   const boss = isBossBattle(def, st.wins);
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.id === 'luck' ? `${Math.floor(st.wins / 3) + 1}번째 토너먼트 · ${LUCK_ROUNDS[st.wins % 3]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.id === 'luck' ? `${Math.floor(st.wins / LUCK_ROUNDS.length) + 1}번째 토너먼트 · ${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
         {st.id === 'luck' && (
           <div className="row" style={{ gap: 4 }}>
-            {LUCK_ROUNDS.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.wins % 3 ? 0.5 : 1, outline: i === st.wins % 3 ? '2px solid var(--gold)' : undefined }}>{i < st.wins % 3 ? '✓ ' : ''}{r}</span>)}
+            {LUCK_ROUNDS.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.wins % LUCK_ROUNDS.length ? 0.5 : 1, outline: i === st.wins % LUCK_ROUNDS.length ? '2px solid var(--gold)' : undefined }}>{i < st.wins % LUCK_ROUNDS.length ? '✓ ' : ''}{r}</span>)}
             <span>→ 🏆</span>
           </div>
         )}
@@ -191,6 +197,8 @@ function Hub({ st }: { st: FacilityState }) {
         </div>
       </div>
       <div className="box col" style={{ gap: 8 }}>
+        {!!st.augs?.length && <AugBar keys={st.augs} label="나의 증강" />}
+        {!!op.augs?.length && <AugBar keys={op.augs} label="상대 증강" />}
         <h3>나의 포켓몬{st.partner ? ` · 파트너 ${st.partner.name}` : ''}</h3>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {st.team.map((m, i) => <MonCard key={m.uid + i} m={m} onClick={i > 0 ? () => save(s => { const t = s.team.splice(i, 1)[0]; s.team.unshift(t); }) : undefined} note={i === 0 ? '선두' : undefined} />)}
@@ -207,7 +215,7 @@ function Hub({ st }: { st: FacilityState }) {
   );
 }
 
-function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[]) => void }) {
+export function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[]) => void }) {
   const [sel, setSel] = useState<number[]>([]);
   const n = teamSize(st);
   return (
@@ -227,11 +235,11 @@ function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[])
   );
 }
 
-function MoveList({ m }: { m: Mon }) {
+export function MoveList({ m }: { m: Mon }) {
   return <span className="muted" style={{ fontSize: 10, textAlign: 'center' }}>{m.moves.map(x => koMove(x.id)).join(' · ')}</span>;
 }
 
-function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number, theirs: number) => void }) {
+export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number, theirs: number) => void }) {
   const [theirs, setTheirs] = useState<number | null>(null);
   return (
     <div className="col" style={{ gap: 12 }}>
@@ -274,7 +282,8 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       ai: { p2: st.opponent.skill },
       aiStyle: { p2: st.opponent.style },
       allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,
-      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite } },
+      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite, augments: st.opponent.augs } },
+      augments: st.id === 'luck' ? augSides(p1, st.augs ?? [], p2, st.opponent.augs ?? []) : undefined,
       resume: st.save,
       ...extra,
     });
