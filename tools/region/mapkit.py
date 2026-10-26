@@ -1,0 +1,185 @@
+"""Asdal map kit: build new maps out of pokeemerald metatiles.
+
+A map is written in Python (see maps/*.py): fill a base tile, paint tiles, and drop "stamps" - rectangles
+of metatiles cut from real pokeemerald maps that share the map's tileset pair (houses, trees, grass...).
+Collision comes with the copied cells. `save()` writes client/public/region/<key>.json + _below/_above.png
+in the format the town engine already walks on, plus a Tiled .tmj next to the source for viewing.
+"""
+import json
+import os
+import struct
+import sys
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'town'))
+from render import fetch, load_tileset, NUM_PRIMARY_TILES, NUM_PRIMARY_PALS, NUM_PRIMARY_METATILES  # noqa: E402
+
+OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
+MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
+_layouts = None
+
+
+def source(map_name):
+    """(width, height, cells, (primary, secondary)) of a pokeemerald map."""
+    global _layouts
+    _layouts = _layouts or json.load(open(fetch('data/layouts/layouts.json')))['layouts']
+    meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
+    lay = next(l for l in _layouts if l['id'] == meta['layout'])
+    raw = open(fetch(lay['blockdata_filepath']), 'rb').read()
+    return lay['width'], lay['height'], list(struct.unpack(f'<{len(raw) // 2}H', raw)), (lay['primary_tileset'], lay['secondary_tileset'])
+
+
+class Map:
+    def __init__(self, key, w, h, tileset_from, base, outdoor=True, name=''):
+        """tileset_from: a pokeemerald map whose tileset pair we use; base: (src_x, src_y) of the fill cell."""
+        self.key, self.w, self.h, self.outdoor, self.name = key, w, h, outdoor, name
+        sw, sh, scells, self.tilesets = source(tileset_from)
+        self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
+        self.warps, self.signs, self.npcs, self.marks = [], [], [], []
+
+    @classmethod
+    def copy(cls, key, src_map, name=''):
+        """A whole pokeemerald map (rooms), with its warps' positions listed in .src_warps."""
+        m = cls.__new__(cls)
+        m.key, m.outdoor, m.name = key, False, name
+        m.w, m.h, cells, m.tilesets = source(src_map)
+        m.cells = list(cells)
+        m.warps, m.signs, m.npcs, m.marks = [], [], [], []
+        meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
+        m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
+        return m
+
+    # --- painting ---
+    def stamp(self, src_map, sx, sy, sw, sh, x, y):
+        """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
+        w, h, cells, ts = source(src_map)
+        assert ts == self.tilesets, f'{src_map} uses {ts}, map uses {self.tilesets}'
+        for dy in range(sh):
+            for dx in range(sw):
+                if 0 <= x + dx < self.w and 0 <= y + dy < self.h:
+                    self.cells[(y + dy) * self.w + x + dx] = cells[(sy + dy) * w + sx + dx]
+
+    def put(self, stamp, x, y):
+        self.stamp(*STAMPS[stamp], x, y)
+
+    def fill(self, stamp, x, y, w, h):
+        """Tile a 1x1 / 2x2 stamp over a rectangle."""
+        sm, sx, sy, sw, sh = STAMPS[stamp]
+        for yy in range(y, y + h, sh):
+            for xx in range(x, x + w, sw):
+                self.stamp(sm, sx, sy, min(sw, x + w - xx), min(sh, y + h - yy), xx, yy)
+
+    # --- events ---
+    def warp(self, x, y, to, to_warp=0):
+        self.warps.append({'x': x, 'y': y, 'to': to, 'id': to_warp})
+        return len(self.warps) - 1
+
+    def sign(self, x, y, text):
+        self.signs.append({'x': x, 'y': y, 'text': text})
+
+    def npc(self, id, x, y, gfx, name, text, **extra):
+        self.npcs.append({'id': id, 'x': x, 'y': y, 'gfx': gfx, 'name': name, 'text': text, **extra})
+
+    # --- output ---
+    def save(self):
+        p_tiles, p_meta, p_attr, p_pals = load_tileset('primary', self.tilesets[0])
+        s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', self.tilesets[1])
+        tiles = p_tiles[:NUM_PRIMARY_TILES] + [None] * max(0, NUM_PRIMARY_TILES - len(p_tiles)) + s_tiles
+        pals = p_pals[:NUM_PRIMARY_PALS] + s_pals[NUM_PRIMARY_PALS:]
+
+        def metatile(i):
+            if i < NUM_PRIMARY_METATILES:
+                return (p_meta[i], p_attr[i]) if i < len(p_meta) else ((0,) * 8, 0)
+            j = i - NUM_PRIMARY_METATILES
+            return (s_meta[j], s_attr[j]) if j < len(s_meta) else ((0,) * 8, 0)
+
+        W, H = self.w, self.h
+        below = Image.new('RGBA', (W * 16, H * 16), (0, 0, 0, 0))
+        above = Image.new('RGBA', (W * 16, H * 16), (0, 0, 0, 0))
+        bp, ap = below.load(), above.load()
+
+        def draw(px, entry, ox, oy):
+            idx = entry & 0x3FF
+            hf, vf = (entry >> 10) & 1, (entry >> 11) & 1
+            pal = pals[(entry >> 12) & 15]
+            t = tiles[idx] if idx < len(tiles) else None
+            if not t:
+                return
+            for yy in range(8):
+                for xx in range(8):
+                    c = t[7 - yy if vf else yy][7 - xx if hf else xx]
+                    if c:
+                        r, g, b = pal[c]
+                        px[ox + xx, oy + yy] = (r, g, b, 255)
+
+        walk, grass = [], []
+        for y in range(H):
+            wr, gr = '', ''
+            for x in range(W):
+                v = self.cells[y * W + x]
+                mid, coll = v & 0x3FF, (v >> 10) & 3
+                m, attr = metatile(mid)
+                wr += '1' if coll == 0 else '0'
+                gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
+                layer = (attr >> 12) & 0xF
+                for k in range(4):
+                    draw(bp, m[k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
+                for k in range(4):
+                    draw(bp if layer == 1 else ap, m[4 + k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
+            walk.append(wr)
+            grass.append(gr)
+        bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
+        bg.alpha_composite(below)
+        os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
+        base = os.path.join(OUT, self.key)
+        bg.save(base + '_below.png', optimize=True)
+        above.save(base + '_above.png', optimize=True)
+        data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
+                'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs}
+        for n in self.npcs:
+            if walk[n['y']][n['x']] != '1':
+                print(f'  ! {self.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
+        json.dump(data, open(base + '.json', 'w'), ensure_ascii=False)
+        # The region index: every map's name, people and signs (the game builds its talk spots from it).
+        region = self.key.split('/')[0]
+        ip = os.path.join(OUT, region, 'index.json')
+        index = json.load(open(ip)) if os.path.exists(ip) else {}
+        index[self.key] = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
+        json.dump(dict(sorted(index.items())), open(ip, 'w'), ensure_ascii=False, indent=1)
+
+        print(self.key, W, H, 'grass cells', sum(r.count('1') for r in grass))
+        _built.append(self)
+
+
+_built = []
+
+
+def check():
+    """After building: every warp must lead to a built map and an existing warp there."""
+    keys = {m.key: m for m in _built}
+    bad = 0
+    for m in _built:
+        for w in m.warps:
+            t = keys.get(w['to'])
+            if not t or w['id'] >= len(t.warps):
+                print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]} goes nowhere')
+                bad += 1
+    print('warps ok' if not bad else f'{bad} broken warps')
+
+
+# Stamps: (source map, x, y, w, h). All from maps on the General + Petalburg tileset pair.
+STAMPS = {
+    'grass': ('LittlerootTown', 9, 3, 1, 1),
+    'path': ('OldaleTown', 9, 1, 1, 1),
+    'tallgrass': ('Route101', 2, 3, 1, 1),
+    'tree': ('LittlerootTown', 0, 0, 2, 2),
+    'flowers': ('LittlerootTown', 0, 8, 1, 1),
+    'sign': ('LittlerootTown', 7, 8, 1, 1),
+    'house': ('LittlerootTown', 2, 4, 5, 5),      # door at (3, 4) inside the stamp
+    'lab': ('LittlerootTown', 3, 12, 7, 6),        # door at (4, 5)
+    'house_small': ('OldaleTown', 4, 4, 4, 4),    # door at (1, 3)
+    'center': ('OldaleTown', 5, 13, 4, 4),        # door at (1, 3)
+    'mart': ('OldaleTown', 13, 3, 4, 4),          # door at (1, 3)
+    'ledge': ('Route101', 3, 7, 3, 1),
+}

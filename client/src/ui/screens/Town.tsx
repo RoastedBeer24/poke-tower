@@ -28,7 +28,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
-interface MapData { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
+interface MapData { w: number; h: number; pad: number; outdoor?: boolean; name?: string; grass?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
@@ -72,6 +72,11 @@ export const MAP_KEY: Record<string, string> = {
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
+/** Region maps (아스달) have keys like "asdal/solmoe" and live in public/region; their warps name the key itself. */
+const isRegionKey = (k: string) => k.includes('/');
+const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' : BASE) + key;
+const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) ? to : undefined);
+const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
 export const OUTSIDE = 'mauville';
 
 /** Time of day from the real clock: the plaza is tinted for dawn, evening and night. */
@@ -118,11 +123,11 @@ const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
   if (!p) {
-    p = fetch(BASE + key + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
+    p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
     p.catch(() => mapCache.delete(key));
     mapCache.set(key, p);
-    img(BASE + key + '_below.png');
-    img(BASE + key + '_above.png');
+    img(mapUrl(key) + '_below.png');
+    img(mapUrl(key) + '_above.png');
   }
   return p;
 };
@@ -194,7 +199,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
     const w = warpAt(x, y);
     // Doors we know lead somewhere; any other warp (escalators, stairs to unbuilt floors) is solid.
-    if (w) { if (!MAP_KEY[w.to] || self !== state.me) return true; }
+    if (w) { if (!destOf(w.to) || self !== state.me) return true; }
     else if (map.walk[y][x] !== '1') return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
     if (state.npcs.some(a => a !== self && a.x === x && a.y === y)) return true;
@@ -316,15 +321,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   /** Fast travel: fade out and appear inside the building's entrance (or on the plaza). */
   useEffect(() => {
     travelTo = dest => {
-      if (state.busy || !MAP_VALUES.has(dest)) return;
+      if (state.busy || !(MAP_VALUES.has(dest) || isRegionKey(dest))) return;
       state.busy = true;
       state.path = [];
       sfx('confirm');
       setFade(true);
       loadMap(dest).then(m => {
-        const door = m.warps.find(w => MAP_KEY[w.to] === OUTSIDE);
-        const stairs = m.warps.find(w => MAP_KEY[w.to]); // upstairs rooms: arrive beside the stairs
-        state.arrive = dest === OUTSIDE ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null;
+        const door = m.warps.find(w => { const d = destOf(w.to); return !!d && (d === OUTSIDE || isRegionKey(d)); });
+        const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
+        state.arrive = isOutdoor(dest, m) ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null;
         setTimeout(() => {
           if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); state.arrive = null; }
           setMapKey(dest);
@@ -337,7 +342,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   /** Doors: fade out, load the other map, come out at the matching warp. */
   const takeWarp = (w: MapData['warps'][number]) => {
-    const dest = MAP_KEY[w.to];
+    const dest = destOf(w.to);
     if (!dest) return;
     state.busy = true;
     state.path = [];
@@ -345,7 +350,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     setFade(true);
     loadMap(dest).then(m => {
       const t = m.warps[w.id] ?? m.warps[0];
-      state.arrive = dest === OUTSIDE ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
+      state.arrive = isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);
@@ -429,8 +434,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   useEffect(() => {
     if (!map) return;
-    const below = img(BASE + mapKey + '_below.png');
-    const above = img(BASE + mapKey + '_above.png');
+    const below = img(mapUrl(mapKey) + '_below.png');
+    const above = img(mapUrl(mapKey) + '_above.png');
     let raf = 0;
     let last = performance.now();
     const tryStep = (a: Actor, d: Dir, run = false) => {
@@ -616,7 +621,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const mw = map.w * TILE, mh = map.h * TILE;
       let z = Math.max(2, Math.min(4, Math.floor(cw / (TILE * 14)) || 2));
       // Rooms: zoom in a little so small rooms fill more of the screen.
-      if (mapKey !== OUTSIDE) z = Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
+      if (!isOutdoor(mapKey, map)) z = Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
@@ -654,7 +659,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#ffe08a');
       for (const a of state.others.values()) tag(g, a.visitor!.name, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#9fffb0');
       for (const s of spots) if (s.kind === 'sign' && s.label) tag(g, s.label, (s.x + map.pad) * TILE + 8, (s.y + map.pad) * TILE - 2, '#9fd4ff');
-      if (mapKey === OUTSIDE) {
+      if (isOutdoor(mapKey, map)) {
         const h = new Date().getHours();
         const tint = h >= 20 || h < 5 ? 'rgba(20,30,90,.32)' : h >= 18 ? 'rgba(255,120,40,.12)' : h < 7 ? 'rgba(120,120,200,.15)' : '';
         if (tint) { g.fillStyle = tint; g.fillRect(state.cam.x, state.cam.y, viewW, viewH); }
@@ -670,8 +675,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
-      {mapKey === OUTSIDE && <div className={'town-tint ' + dayPhase} />}
-      {mapKey === OUTSIDE && <SeasonFx phase={dayPhase} />}
+      {isOutdoor(mapKey, map) && <div className={'town-tint ' + dayPhase} />}
+      {isOutdoor(mapKey, map) && <SeasonFx phase={dayPhase} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}

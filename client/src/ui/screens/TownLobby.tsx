@@ -297,7 +297,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '배틀 시설 기록', note: '상징 · 연승', run: () => go('records') },
-      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
+      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }, { id: 'region', icon: '⛵', label: '아스달 (개발 중)', note: '관리자만', run: () => go('region') }] : []),
     ];
     const y: MenuItem[] = [
       { id: 'friends', icon: '👥', label: '친구', note: invites ? `초대 ${invites}개` : undefined, badge: invites > 0, run: () => go('friends') },

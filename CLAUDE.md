@@ -20,6 +20,11 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - `tools/town/` Python scripts that render pokeemerald maps/sprites into `client/public/town`
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
   `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls`. Downloads go to `tools/town/cache`.
+- `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
+  (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
+  (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all
+  and checks warps / NPC tiles. The game walks them with the town engine (`Town.tsx`, keys like `asdal/solmoe`) in
+  `ui/screens/Region.tsx` (admin-only X-menu entry for now). Plan: the 아스달 plan artifact (story A, chapter 1).
 - `docs/` balance reports.
 
 ## Commands
