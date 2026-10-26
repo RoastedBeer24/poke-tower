@@ -64,7 +64,7 @@ export interface FacilityState {
   startedAt: number;
 }
 
-export interface FacilityRecord { best: number; silver?: boolean; gold?: boolean; total?: number }
+export interface FacilityRecord { best: number; silver?: boolean; gold?: boolean; total?: number; titles?: number; floor?: number }
 export const recordKey = (id: FacilityId, level: FacilityLevel) => `${id}:${level}`;
 
 export const CLASSES: [string, string][] = [
@@ -182,6 +182,10 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const bi = def.bosses.indexOf(s.wins);
   if (bi === 0) rec.silver = true;
   if (bi === 1) rec.gold = true;
+  // Tournaments: a title for each one won.
+  const rounds = s.id === 'luck' ? LUCK_ROUNDS.length : s.id === 'pwt' ? PWT_ROUNDS.length : 0;
+  if (rounds && s.wins % rounds === 0) rec.titles = (rec.titles ?? 0) + 1;
+  if (s.adv) rec.floor = Math.max(rec.floor ?? 0, s.adv.floor + 1);
   if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
   if (s.adv) {
     // HP carries over; the next floor's doors, and a reward after a strong trainer.

@@ -256,6 +256,10 @@ export function BpShop() {
         </div>
         <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.bp < ePrice} onClick={() => act(m => expand(m), '외부 박스가 넓어졌다!')}>BP {ePrice}</button>
       </div>
+      <div className="box row" style={{ gap: 8, fontSize: 12 }}>
+        <span className="grow">BP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
+        <button className="btn small" onClick={() => go('records')}>🏅 시설 기록</button>
+      </div>
       <p className="muted" style={{ fontSize: 12 }}>산 도구는 가방에 들어가고, 외부 박스에서 포켓몬에게 줄 수 있어요. 기술은 외부 박스의 기술 탭에서 바로 살 수 있어요.</p>
       <div className="row">
         <div className="tabs">

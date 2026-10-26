@@ -197,6 +197,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
+      { id: 'records', icon: '🏅', label: '배틀 시설 기록', note: '상징 · 연승', run: () => go('records') },
       ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [

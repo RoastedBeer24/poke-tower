@@ -8,7 +8,6 @@ import { sfx, music, battleTrack } from '../audio';
 import type { Mon } from '../../game/types';
 import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
-import { Modal } from '../components/bits';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
 import { MonSheet } from '../components/MonSheet';
@@ -342,13 +341,6 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
   return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current); }} />;
 }
 
-export function FacilityRecords() {
-  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
-  const rec = slot?.meta.facilities ?? {};
-  const keys = Object.keys(rec);
-  if (!keys.length) return null;
-  return <Modal title="배틀 시설 기록">{keys.map(k => <div key={k}>{k}: {rec[k].best}연승</div>)}</Modal>;
-}
 
 /** 완전 운빨 대전: after a won round, once per Pokemon a new move or a new Pokemon (one of three each). */
 export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
