@@ -53,7 +53,10 @@ function corsAudio(src: string) {
   return el;
 }
 
+let battleNo = 0;
 export function music(track: string) {
+  // Leaving a battle (any non-battle track): the next battle draws a new random favourite.
+  if (track !== wanted && !/^battle|^encounter/.test(track) && ![...favPick.values()].includes(track)) battleNo++;
   wanted = track;
   // No music (result screens): stop the track but let a victory jingle finish.
   if (!track) {
@@ -236,7 +239,23 @@ const VILLAIN: Record<string, string> = {
 
 export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
 
-export function battleTrack(opts: { kind: string; region: string; stage: number; legendary?: boolean; pvp?: boolean; sprite?: string; species?: string }): string {
+/** The player's own battle music (Settings), or null for the automatic choice. A random favourite stays put per battle. */
+const favPick = new Map<string, string>();
+export function chosenBattleTrack(key: string): string | null {
+  const st = getState().settings;
+  if (!st.battleBgm) return null;
+  if (st.battleBgm !== '*fav') return st.battleBgm;
+  const favs = st.bgmFavs ?? [];
+  if (!favs.length) return null;
+  if (!favPick.has(key)) { if (favPick.size > 20) favPick.clear(); favPick.set(key, favs[Math.floor(Math.random() * favs.length)]); }
+  return favPick.get(key)!;
+}
+/** What is playing now (to come back to after a preview). */
+export const nowPlaying = () => wanted;
+
+export function battleTrack(opts: { kind: string; region: string; stage: number; legendary?: boolean; pvp?: boolean; sprite?: string; species?: string; key?: string }): string {
+  const mine = chosenBattleTrack(opts.key ?? `${opts.kind}:${opts.stage}:${opts.sprite ?? ''}:${opts.species ?? ''}:${battleNo}`);
+  if (mine) return mine;
   // A trainer with a theme of their own always gets it.
   const own = opts.kind !== 'wild' && opts.sprite ? trainerTrack(opts.sprite) : null;
   if (own) return own;

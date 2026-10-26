@@ -254,18 +254,72 @@ async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImag
   return [frame(0), frame(2) ?? frame(1)];
 }
 
+/** How each ball's sparks look: hearts from a Love Ball, stars from luxury balls, bubbles, leaves, smoke... */
+type Shape = 'square' | 'heart' | 'star' | 'bubble' | 'leaf' | 'smoke' | 'bolt' | 'ring';
+const SHAPE: Record<string, Shape> = {
+  loveball: 'heart', friendball: 'leaf', healball: 'heart', cherishball: 'star', premierball: 'star', masterball: 'star', luxuryball: 'star', moonball: 'star', dreamball: 'star',
+  diveball: 'bubble', netball: 'bubble', lureball: 'bubble', duskball: 'smoke', beastball: 'ring', quickball: 'bolt', fastball: 'bolt', levelball: 'ring', timerball: 'ring', repeatball: 'ring',
+  safariball: 'leaf', sportball: 'leaf', parkball: 'leaf', nestball: 'leaf', heavyball: 'smoke',
+};
+function shape(g: CanvasRenderingContext2D, kind: Shape, x: number, y: number, sz: number) {
+  g.beginPath();
+  if (kind === 'heart') {
+    g.moveTo(x, y + sz * 0.9);
+    g.bezierCurveTo(x - sz * 1.4, y - sz * 0.2, x - sz * 0.4, y - sz * 1.2, x, y - sz * 0.3);
+    g.bezierCurveTo(x + sz * 0.4, y - sz * 1.2, x + sz * 1.4, y - sz * 0.2, x, y + sz * 0.9);
+    g.fill();
+  } else if (kind === 'star') {
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? sz * 0.45 : sz * 1.1, a = (i / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    g.closePath(); g.fill();
+  } else if (kind === 'bubble' || kind === 'ring') {
+    g.lineWidth = Math.max(1, sz * 0.35); g.strokeStyle = g.fillStyle as string;
+    g.arc(x, y, sz * (kind === 'ring' ? 1.2 : 0.9), 0, Math.PI * 2); g.stroke();
+  } else if (kind === 'leaf') {
+    g.ellipse(x, y, sz * 1.1, sz * 0.5, (x + y) % 3, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'smoke') {
+    g.globalAlpha *= 0.6; g.arc(x, y, sz * 1.6, 0, Math.PI * 2); g.fill();
+  } else if (kind === 'bolt') {
+    g.moveTo(x - sz * 0.3, y - sz); g.lineTo(x + sz * 0.5, y - sz * 0.1); g.lineTo(x, y); g.lineTo(x + sz * 0.3, y + sz); g.lineTo(x - sz * 0.5, y + sz * 0.1); g.lineTo(x, y); g.closePath(); g.fill();
+  } else g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+}
+
 /** Sparks out of an opening ball. */
-function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, cols: string[]) {
+function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, cols: string[], kind: Shape = 'square') {
   const n = 14;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + k * 0.6;
     const r = (6 + 30 * k) * px;
     g.globalAlpha = Math.max(0, 1 - k);
     g.fillStyle = cols[i % cols.length];
-    const sz = (i % 2 ? 2 : 3) * px;
-    g.fillRect(x + Math.cos(a) * r - sz / 2, y + Math.sin(a) * r * 0.7 - sz / 2, sz, sz);
+    const sz = (kind === 'square' ? (i % 2 ? 2 : 3) : (i % 2 ? 2.5 : 3.5)) * px;
+    shape(g, kind, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7 - (kind === 'bubble' || kind === 'smoke' ? k * 12 * px : 0), sz);
   }
   g.globalAlpha = 1;
+}
+
+/** Shiny Pokemon: stars burst out around it and twinkle, like the games. */
+export async function playShiny(arena: HTMLElement, target: HTMLElement) {
+  const px = arena.clientHeight / 180;
+  const { c, g } = overlay(arena);
+  const t = centre(arena, target);
+  const t0 = performance.now(), ms = 1000;
+  await new Promise<void>(res => {
+    const tick = (now: number) => {
+      const k = Math.min(1, ((now - t0) * battleSpeed()) / ms);
+      g.clearRect(0, 0, c.width, c.height);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + k * 1.2;
+        const r = (10 + 28 * Math.min(1, k * 1.6)) * px;
+        g.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 1.6)) * (0.6 + 0.4 * Math.sin(k * 20 + i));
+        g.fillStyle = i % 2 ? '#fff6a0' : '#ffffff';
+        shape(g, 'star', t.x + Math.cos(a) * r, t.y + Math.sin(a) * r * 0.8, (i % 2 ? 3 : 4.5) * px);
+      }
+      g.globalAlpha = 1;
+      if (k < 1) requestAnimationFrame(tick); else res();
+    };
+    requestAnimationFrame(tick);
+  });
+  c.remove();
 }
 
 /** Send out: the ball flies in from the trainer's side, opens with its sparks and the Pokemon appears in a flash. */
@@ -303,7 +357,7 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
       gr.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`);
       gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
-      burst(g, t.x, t.y, k, px, cols);
+      burst(g, t.x, t.y, k, px, cols, SHAPE[key]);
       if (k < 0.5) img(open, t.x, t.y);
       target.style.transform = `scale(${0.15 + 0.85 * Math.min(1, k * 1.4)})`;
       target.style.filter = `brightness(${1 + 3 * (1 - k)})`;

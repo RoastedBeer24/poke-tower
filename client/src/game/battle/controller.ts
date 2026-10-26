@@ -43,6 +43,7 @@ export interface TrainerInfo {
   boss?: boolean; // a VS splash before the battle
   intro?: string; // said when the battle starts / when they lose (else from game/battle/lines.ts)
   lose?: string;
+  last?: string; // said once when they send out their last Pokemon (the final boss)
 }
 
 export interface ControllerConfig {
@@ -101,6 +102,7 @@ export class BattleController {
   private participants = new Set<string>();
   private lastMover: Partial<Record<SideId, number>> = {};
   private kos: { side: SideId; index: number }[] = [];
+  private lastSaid = new Set<SideId>();
   private forfeit: SideId | null = null;
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
   private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
@@ -237,8 +239,16 @@ export class BattleController {
         if (this.lastMover[by] !== undefined) this.kos.push({ side: by, index: this.lastMover[by]! });
       }
     }
+    // A trainer with a last-Pokemon line says it once, as their last one comes out.
+    const lastNow = (['p1', 'p2'] as const).find(sd => {
+      const t = this.cfg.trainers?.[sd];
+      if (!t?.last || this.lastSaid.has(sd) || !lines.some(l => l.startsWith(`|switch|${sd}`))) return false;
+      return this.s.side(sd).pokemon.filter(p => !p.fainted).length === 1;
+    });
+    if (lastNow) this.lastSaid.add(lastNow);
     this.emitBoth(side => {
       const evs: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
+      if (lastNow && lastNow !== side) { const t = this.cfg.trainers![lastNow]!; evs.push({ t: 'trainer', side: lastNow, show: true }, { t: 'msg', text: `${t.name}: 「${t.last}」` }, { t: 'trainer', side: lastNow, show: false }); }
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
       // Rewrite the opponent's send-out message for trainers.

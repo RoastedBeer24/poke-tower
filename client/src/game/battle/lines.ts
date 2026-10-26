@@ -84,3 +84,12 @@ export function trainerLines(name: string, title: string): Lines | null {
   for (const [re, intro, lose] of CLASS) if (re.test(title)) return { intro: pick(intro, name), lose: pick(lose, name) };
   return null;
 }
+
+/** The final boss, sending out their last Pokemon. */
+const LAST = [
+  '아직 끝나지 않았어! 마지막 한 마리, 나와 가장 오래 함께한 파트너다!',
+  '여기까지 몰아붙이다니… 좋아, 내 모든 것을 이 한 마리에 걸겠어!',
+  '챔피언의 자리는 쉽게 내주지 않아. 마지막까지 전력이다!',
+  '이 녀석이 쓰러지지 않는 한, 승부는 아직이야!',
+];
+export const lastLine = (name: string) => pick(LAST, name);

@@ -36,7 +36,8 @@ const act = (fn: (meta: Meta) => boolean | void, ok?: string) => {
 export function StorageScreen() {
   const meta = useMeta();
   const [sel, setSel] = useState<string | null>(null);
-  const [sort, setSort] = useState<'new' | 'old' | 'level' | 'bst' | 'dex'>('new');
+  const [sort, setSortRaw] = useState<'new' | 'old' | 'level' | 'bst' | 'dex'>(() => { try { const v = localStorage.getItem('pt-box-sort'); return v === 'old' || v === 'level' || v === 'bst' || v === 'dex' ? v : 'new'; } catch { return 'new'; } });
+  const setSort = (v: typeof sort) => { setSortRaw(v); try { localStorage.setItem('pt-box-sort', v); } catch { /* private mode */ } };
   const [q, setQ] = useState('');
   const [bulk, setBulk] = useState<string[] | null>(null); // release mode: picked uids
   if (!meta) return null;

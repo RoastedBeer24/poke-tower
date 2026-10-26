@@ -6,7 +6,7 @@ import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack, encounterTrack } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip } from '../../game/dex';
+import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip, species, koType } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
@@ -30,6 +30,16 @@ import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 let entry: FacilityId = 'tower';
 /** Which facility the lobby desk opened. */
 export const openFacility = (id: FacilityId) => { entry = id; go('facility'); };
+
+/** 배틀팩토리: like the games, a hint about the next trainer's most common type and how they fight. */
+const STYLE_HINT: Record<string, string> = { balanced: '균형 잡힌 싸움', aggro: '힘으로 밀어붙이는 싸움', stall: '버티면서 상대를 지치게 하는 싸움', setup: '능력을 올리고 몰아치는 싸움' };
+function factoryHint(op: FacilityState['opponent']): string {
+  const n: Record<string, number> = {};
+  for (const m of op.team) for (const t of species(m.species).types) n[t] = (n[t] ?? 0) + 1;
+  const [top, cnt] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const type = cnt >= 2 ? `${koType(top)} 타입 포켓몬을 여럿 데리고 있는 것 같아요.` : '타입이 제각각인 팀이에요.';
+  return `다음 상대는 ${type} ${STYLE_HINT[op.style ?? 'balanced'] ?? '균형 잡힌 싸움'}을 좋아한대요.`;
+}
 
 export function FacilityScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
@@ -284,6 +294,7 @@ function Hub({ st }: { st: FacilityState }) {
             {!boss && <span className="muted" style={{ fontSize: 12 }}>{op.team.length}마리를 데리고 있다.</span>}
           </div>
         </div>
+        {st.id === 'factory' && <p className="muted" style={{ fontSize: 12, margin: 0 }}>🗒 접수원: {factoryHint(op)}</p>}
       </div>
       <div className="box col" style={{ gap: 8 }}>
         {!!st.augs?.length && <AugBar keys={st.augs} label="나의 증강" />}

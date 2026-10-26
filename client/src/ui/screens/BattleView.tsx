@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
-import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility } from '../../game/dex';
+import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility, koItem } from '../../game/dex';
 import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena, monAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
@@ -16,7 +16,7 @@ import { getState, setState, battleSpeed } from '../store';
 import { Kbd } from '../components/Kbd';
 import { TypeIcon } from '../components/TypeIcon';
 import { eul } from '../../game/battle/josa';
-import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
+import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, playGimmick, playBigMove, playShiny, fallbackAnim, TYPE_COLOR } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
@@ -80,6 +80,9 @@ interface SlotView {
 type Phase = 'idle' | 'command' | 'fight' | 'bag' | 'bagTarget' | 'party' | 'target' | 'allyWarn' | 'forfeit' | 'end';
 const DELAY = { slow: 1500, normal: 950, fast: 480, instant: 180 };
 
+/** Items that work every turn: no banner each time. */
+const QUIET_ITEMS = new Set(['leftovers', 'blacksludge', 'lifeorb', 'shellbell', 'rockyhelmet', 'choiceband', 'choicespecs', 'choicescarf']);
+
 export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
   const me = feed.side;
   const foe = me === 'p1' ? 'p2' : 'p1';
@@ -101,7 +104,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
   const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; item: string; kind: string; key: number } | null>(null);
-  const [banner, setBanner] = useState<{ side: 'me' | 'foe'; name: string; ability: string; key: number } | null>(null);
+  const [banner, setBanner] = useState<{ side: 'me' | 'foe'; name: string; ability: string; item?: string; key: number } | null>(null);
   const vsShown = useRef(false);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
   // Foe abilities the player has seen (revealed in the log, or the species only has one).
@@ -234,7 +237,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           if (mon?.shiny) {
             sfx('shiny');
             patch(ev.side, ev.slot, { fx: 'shiny-in' });
-            await wait(900 * anim);
+            const el3 = settings.battleAnim ? arenaRef.current?.querySelector<HTMLElement>(`.mon.${ev.side === me ? 'me' : 'foe'}.s${ev.slot} .fx`) : null;
+            if (el3) await playShiny(arenaRef.current!, el3).catch(() => undefined);
+            else await wait(900 * anim);
             patch(ev.side, ev.slot, { fx: '' });
           } else await wait(250 * anim);
           break;
@@ -452,6 +457,13 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         }
         case 'item':
           if (ev.side === foe) setMemo(m => ({ ...m, [ev.index]: { moves: m[ev.index]?.moves ?? [], item: ev.item, gone: ev.gone } }));
+          // Like the ability strip, with the item's icon; items that work every turn stay quiet.
+          if (ev.use && settings.battleAnim && !QUIET_ITEMS.has(ev.item)) {
+            const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
+            setBanner({ side: ev.side === me ? 'me' : 'foe', name: mon?.nickname ?? koSpecies(mon?.species ?? ''), ability: koItem(ev.item), item: ev.item, key: Date.now() });
+            await wait(900 * anim);
+            setBanner(null);
+          }
           break;
         case 'shake': {
           // The arena jolts on a critical or super-effective hit.
@@ -668,7 +680,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         )}
         {outcomeTag && <div key={outcomeTag.key} className="outcome-tag">{outcomeTag.text}</div>}
-        {banner && <div key={banner.key} className={'ab-banner ' + banner.side}><span>{banner.name}의</span><b>{banner.ability}</b></div>}
+        {banner && <div key={banner.key} className={'ab-banner ' + banner.side + (banner.item ? ' item' : '')}>{banner.item && <ItemIcon id={banner.item} size={28} />}<div><span>{banner.name}의</span><b>{banner.ability}</b></div></div>}
         {vs && feed.foeTrainer && (
           <div className="vs-splash">
             <div className="vs-band" />

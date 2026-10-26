@@ -82,6 +82,36 @@ function fame(meta: import('../../game/types').Meta, who: 'gentleman' | 'fan' | 
   return lines.length ? lines[Math.floor(Date.now() / 60000) % lines.length] : null;
 }
 
+/** The reporter interviews you about your best records. */
+function interview(meta: import('../../game/types').Meta, me: string): string {
+  const rec = meta.facilities ?? {};
+  const best = (id: string) => Math.max(0, ...[50, 100].map(l => rec[`${id}:${l}`]?.best ?? 0));
+  const qa: string[] = [];
+  if (meta.clears) qa.push(`Q. 탑을 ${meta.clears}번이나 정복하셨는데, 비결이 뭔가요?\nA. (포켓몬들을 믿었을 뿐이라고 답했다.)`);
+  else if (meta.bestStage) qa.push(`Q. 최고 ${meta.bestStage}스테이지까지 오르셨죠. 정상이 보이나요?\nA. (다음엔 꼭 정복하겠다고 답했다.)`);
+  if (best('tower') >= 7) qa.push(`Q. 배틀타워 ${best('tower')}연승! 그 순간 기분은요?\nA. (손이 떨렸다고 답했다.)`);
+  if (best('factory') >= 7) qa.push(`Q. 대여 포켓몬으로 ${best('factory')}연승이라니, 어떻게 가능했죠?\nA. (상대 팀에서 좋은 포켓몬을 골랐다고 답했다.)`);
+  if (meta.pvp?.wins) qa.push(`Q. 대전 전적이 ${meta.pvp.wins}승 ${meta.pvp.losses}패네요. 라이벌이 있나요?\nA. (전부 라이벌이라고 답했다.)`);
+  if ((meta.raids ?? []).length) qa.push(`Q. 테라 레이드를 ${(meta.raids ?? []).length}번 이기셨어요. 가장 힘들었던 보스는요?\nA. (테라스탈한 보스는 다 힘들었다고 답했다.)`);
+  if (meta.caught.length >= 50) qa.push(`Q. 도감에 ${meta.caught.length}종이나! 가장 아끼는 포켓몬은요?\nA. (고를 수 없다고 답했다.)`);
+  if (!qa.length) return `탑 정복자를 취재하고 있어요! ${me} 씨는 아직 이야깃거리가… 아니, 앞으로가 기대되는 신인이네요!\n\n기록을 세우면 꼭 인터뷰하러 올게요!`;
+  const pick = qa.slice(0, 3);
+  return `${me} 씨, 인터뷰 괜찮으신가요? 감사합니다!\n\n${pick.join('\n\n')}\n\n오늘 인터뷰는 다음 호 「주간 포켓몬 타워」에 실려요!`;
+}
+
+/** 오박사's verdict on the Pokedex, like the games' professors. */
+function dexVerdict(caught: number, seen: number): string {
+  const head = `도감은 ${caught}종 포획, ${seen}종 발견이구나.\n\n`;
+  const v = caught >= 1000 ? '이, 이건…! 도감 완성이 눈앞이로구나! 자네는 나의 연구를 완성시켜 줄 트레이너야. 정말 고맙네!'
+    : caught >= 600 ? '대단하구나! 이 정도면 어느 박사에게 보여 줘도 부끄럽지 않은 도감이야.'
+    : caught >= 300 ? '훌륭해! 각 지방의 포켓몬을 골고루 만나고 있구나. 이 조사를 계속 부탁하네.'
+    : caught >= 150 ? '오오, 꽤 모였군! 관동 도감 하나쯤은 거뜬히 채울 수 있는 수야.'
+    : caught >= 50 ? '좋아, 순조롭구나! 탑을 오르며 만나는 포켓몬을 놓치지 말게.'
+    : caught >= 10 ? '이제 막 시작이로구나. 여러 포켓몬을 만나다 보면 도감은 금방 채워질 걸세.'
+    : '아직 도감이 거의 비어 있구나! 탑에서 포켓몬을 잡아 보게나.';
+  return head + v + '\n\n도감은 X 메뉴에서 볼 수 있단다.';
+}
+
 // Things the townspeople say.
 const TIPS = [
   '지도의 칸을 한 번 누르면 무엇이 있는지 미리 볼 수 있어.\n한 번 더 누르면 이동하고.',
@@ -108,7 +138,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const raid = regularRaid();
   const look = meta.townLook === 'may' ? 'may_normal' : 'brendan_normal';
   const invites = useApp(s => s.invites?.length ?? 0);
-  useEffect(() => { music('town'); }, []);
 
   // Follower: a walking overworld sprite when we have one, otherwise the party icon.
   const petName = leadMon ? leadMon.nickname ?? koSpecies(leadMon.species) : '';
@@ -130,6 +159,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
+  // A quieter tune for the town at night.
+  useEffect(() => { music(night ? 'lake' : 'town'); }, [night]);
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
       ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
@@ -182,7 +213,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
         { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => ({ name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' }) },
-        npc('t4', 11, 9, 'reporter_f', '리포터', () => `탑 정복자를 취재하고 있어요! 지금까지 ${meta.clears}번 정복하셨다고요?`, undefined, { face: 'up' }),
+        npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, slot.character.name), undefined, { face: 'up' }),
       ],
       center: [
         npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터에 어서 오세요!\n\n포켓몬을 쉬게 해 드릴까요?', () => [{ label: '맡긴다', run: () => setHealing(true) }, { label: '괜찮아요', run: () => undefined }]),
@@ -215,7 +246,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`),
         npc('h1', 8, 3, 'little_girl', '여동생', () => `오빠, 언니! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
       ],
-      house2: [npc('lab', 4, 5, 'prof_birch', '오박사', () => `도감은 ${meta.caught.length}종 포획, ${meta.seen.length}종 발견이구나.\n\n도감은 X 메뉴에서 볼 수 있단다.`)],
+      house2: [npc('lab', 4, 5, 'prof_birch', '오박사', () => dexVerdict(meta.caught.length, meta.seen.length))],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
         npc('b1', 7, 6, 'man_5', '손님', '교환으로 받은 포켓몬도 기록에 어디서 왔는지 남는대.', undefined, { wander: 1 }),
