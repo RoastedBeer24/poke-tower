@@ -115,7 +115,7 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
       case 'shop':
       {
         // Sometimes the shop runs a sale: two items at half price.
-        const stock = shopStock(rng, run.stage, run.options);
+        const stock = shopStock(rng, run.stage, run.options, run.party.map(m => m.species));
         return { type: 'shop', stock, sale: rng.chance(0.25) ? rng.shuffle([...stock]).slice(0, 2) : undefined, rerolls: 0 };
       }
       case 'center':
@@ -366,7 +366,7 @@ export function rerollShop(run: Run, content: Extract<NodeContent, { type: 'shop
   run.money -= price;
   content.rerolls = (content.rerolls ?? 0) + 1;
   withRng(run, rng => {
-    content.stock = shopStock(rng, run.stage, run.options);
+    content.stock = shopStock(rng, run.stage, run.options, run.party.map(m => m.species));
     content.sale = rng.chance(0.25) ? rng.shuffle([...content.stock]).slice(0, 2) : undefined;
   });
   return true;

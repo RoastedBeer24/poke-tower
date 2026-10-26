@@ -54,6 +54,14 @@ function corsAudio(src: string) {
 
 export function music(track: string) {
   wanted = track;
+  // No music (result screens): stop the track but let a victory jingle finish.
+  if (!track) {
+    const old = current;
+    if (old) fade(old, 0, 400, () => old.pause());
+    current = null;
+    currentTrack = '';
+    return;
+  }
   if (!unlocked || (track === currentTrack && !jingleEl)) return;
   stopJingle();
   currentTrack = track;
@@ -95,6 +103,7 @@ export function jingle(track: string, resume = false) {
     current = null;
   }
   currentTrack = '';
+  if (!resume) wanted = ''; // a victory jingle ends the battle music; the next screen picks its own
   const el = corsAudio(`${ASSETS}/bgm/${track}.mp3`);
   el.volume = vol('bgm');
   el.loop = false;
@@ -113,7 +122,7 @@ export function jingle(track: string, resume = false) {
 function unlock() {
   unlocked = true;
   // Also retries the music after a failed start (every tap or key until it plays).
-  if (wanted && !current) music(wanted);
+  if (wanted && !current && !jingleEl) music(wanted);
 }
 window.addEventListener('pointerdown', unlock, { once: false, capture: true });
 window.addEventListener('keydown', unlock, { once: false, capture: true });

@@ -1,7 +1,7 @@
 import { eul } from '../../game/battle/josa';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack } from '../audio';
@@ -103,6 +103,8 @@ function Hub({ st }: { st: FacilityState }) {
   const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.save ? 'battle' : 'hub');
   const [bp, setBp] = useState(0);
   const save = (fn: (s: FacilityState) => void) => updateSlot(x => { if (x.facility) fn(x.facility); });
+  // Outside battles the facility plays the lobby music (the battle starts its own track).
+  useEffect(() => { if (view !== 'battle') music(view === 'won' || view === 'lost' ? '' : 'town'); }, [view]);
   const quit = (lost: boolean) => {
     updateSlot(x => { if (x.facility) { loseFacility(x.facility, x.meta); x.facility = undefined; } });
     if (!lost) toast('도전을 그만두었어요.');

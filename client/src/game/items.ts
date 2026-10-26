@@ -1,5 +1,5 @@
 import { eul } from './battle/josa';
-import { Dex, koItem, koItemDesc, koSpecies, koType, koMove, TYPES } from './dex';
+import { Dex, koItem, koItemDesc, koSpecies, koType, koMove, TYPES, tmMoves, levelMoves } from './dex';
 import type { RunOptions } from './types';
 import { ascensionDef } from './meta';
 import type { Rng } from './rng';
@@ -124,7 +124,7 @@ export function rollRewards(rng: Rng, stage: number, opts: RunOptions, count = 3
     [STONES, 2],
     // Elite trainers pay out in held items instead of mints and TMs.
     [HELD, [1, 2, 3, 4][tier] + (elite ? 3 : 0)],
-    [['tm'], elite ? 0 : [1, 2, 2, 2][tier]],
+    [['tm'], elite ? 0 : [0.5, 1, 1, 1][tier]],
   ];
   if (opts.gimmicks.mega) {
     // Prefer stones that someone in the party can use.
@@ -137,10 +137,18 @@ export function rollRewards(rng: Rng, stage: number, opts: RunOptions, count = 3
   for (let i = 0; i < count * 6 && out.length < count; i++) {
     const pool = rng.weighted(pools.filter(([, w]) => w > 0));
     let key = rng.pick(pool);
-    if (key === 'tm') key = 'tm:' + rng.pick(TM_POOL);
+    if (key === 'tm') key = 'tm:' + rng.pick(usefulTMs(party));
     if (!out.includes(key)) out.push(key);
   }
   return out;
+}
+
+/** TMs worth offering: moves someone in the party can learn (falls back to the whole pool). */
+export function usefulTMs(party: string[]): string[] {
+  if (!party.length) return TM_POOL;
+  const can = new Set(party.flatMap(sp => [...tmMoves(sp), ...levelMoves(sp).map(([, m]) => m)]));
+  const ok = TM_POOL.filter(m => can.has(m));
+  return ok.length ? ok : TM_POOL;
 }
 
 /** Moves offered as TMs: damaging moves and common utility, excluding signature / nonstandard ones. */
@@ -149,7 +157,7 @@ export const TM_POOL = Dex.moves
   .filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && (m.basePower >= 60 || ['swordsdance', 'nastyplot', 'calmmind', 'bulkup', 'dragondance', 'protect', 'substitute', 'willowisp', 'thunderwave', 'toxic', 'recover', 'roost', 'stealthrock', 'uturn', 'voltswitch', 'trickroom', 'taunt', 'agility', 'reflect', 'lightscreen', 'leechseed', 'spikes', 'rest', 'sleeptalk', 'irondefense', 'quiverdance', 'shellsmash'].includes(m.id)) && !m.flags.nosleeptalk && m.basePower < 200)
   .map(m => m.id);
 
-export function shopStock(rng: Rng, stage: number, opts: RunOptions): string[] {
+export function shopStock(rng: Rng, stage: number, opts: RunOptions, party: string[] = []): string[] {
   const base = ['pokeball', 'greatball', 'potion', 'superpotion', 'fullheal', 'revive', 'ether'];
   if (stage >= 3) base.push('ultraball', 'hyperpotion', 'elixir');
   if (stage >= 6) base.push('maxpotion', 'fullrestore', 'maxrevive');
@@ -158,8 +166,7 @@ export function shopStock(rng: Rng, stage: number, opts: RunOptions): string[] {
   extras.add(rng.pick(STONES));
   extras.add(rng.pick(HELD));
   extras.add(rng.pick(HELD));
-  extras.add('tm:' + rng.pick(TM_POOL));
-  extras.add('tm:' + rng.pick(TM_POOL));
+  extras.add('tm:' + rng.pick(usefulTMs(party)));
   if (rng.chance(0.4)) extras.add('linkingcord');
   if (rng.chance(0.3)) extras.add('mint');
   if (rng.chance(0.2)) extras.add('abilitycapsule');

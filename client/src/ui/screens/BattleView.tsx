@@ -11,6 +11,7 @@ import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../compone
 import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
 import { Kbd } from '../components/Kbd';
+import { TypeIcon } from '../components/TypeIcon';
 import { eul } from '../../game/battle/josa';
 import { playMoveAnim, playBallAnim, preloadMoveAnim, playGimmick, playBigMove, fallbackAnim, TYPE_COLOR } from '../battleAnim';
 import { preloadAtlas } from '../components/Atlas';
@@ -740,7 +741,9 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }
   return (
     <div className={`infobox ${side} s${slot}`} data-tip={ab ? `특성 ${abilityTip(ab)}` : undefined} role="button" tabIndex={0} onClick={() => onInspect?.(v.index)}>
       <div className="spread" style={{ flexWrap: 'nowrap' }}>
-        <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}</span>
+        <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}
+          <span className="types">{(v.tera ? [v.tera] : species(v.species).types).map(t => <TypeIcon key={t} type={t} scale={1.25} />)}</span>
+        </span>
         <span className="lv">Lv.{mon.level}</span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
@@ -751,7 +754,7 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }
       {showNumbers && <div className="num" style={{ textAlign: 'right', fontSize: 11 }}>{hp}/{v.maxhp}</div>}
       <BoostBadges boosts={boosts} />
       {showNumbers && <ExpBar mon={mon} />}
-      {v.tera && <div style={{ fontSize: 10 }}>테라스탈: {koType(v.tera)}</div>}
+      {v.tera && <div style={{ fontSize: 10 }}>테라스탈 · 원래 타입 {species(v.species).types.map(koType).join('/')}</div>}
     </div>
   );
 }

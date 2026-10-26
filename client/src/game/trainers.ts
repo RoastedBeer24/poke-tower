@@ -203,7 +203,7 @@ export function makeTrainer(rng: Rng, biome: string, stage: number, floor: numbe
   else if (trait && TRAIT_MOVES[trait]) teachTheme(rng, team, TRAIT_MOVES[trait]!);
   team = team.slice(0, count);
   const style: AiStyle = trait === 'setup' ? 'setup' : styleFor(rng, cls);
-  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 60 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill), style, trait };
+  return { name: rng.pick(GIVEN), title, sprite, team, money: Math.round(lvl * 28 * count * (elite ? 1.8 : 1) * asc.moneyMult), skill: Math.max(elite ? 2 : stage >= 6 ? 2 : 1, asc.trainerSkill), style, trait };
 }
 
 /** Give up to one theme move to each Pokemon that can learn one (replacing its weakest move). */
@@ -287,7 +287,7 @@ export function makeRegionNpc(rng: Rng, region: RegionId, stage: number, floor: 
   // Villains are a step up from elite trainers, but not a wall in the first stages.
   const level = wildLevel(stage, floor) + (stage <= 2 ? 1 : 3) + asc.npcLevel;
   const size = Math.min(def.team.length + asc.npcExtraMon, 6, Math.max(stage <= 1 ? 1 : 2, 1 + Math.floor(stage / 2)) + asc.npcExtraMon);
-  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 120 * asc.moneyMult), skill: Math.max(2, asc.trainerSkill) };
+  return { name: def.name, title: def.title, sprite: def.sprite, team: makeBossTeam(rng, def, level, size, opts, false, stage), money: Math.round(level * 60 * asc.moneyMult), skill: Math.max(2, asc.trainerSkill) };
 }
 
 /** Mid-stage boss on floor 11: a villain admin with one more Pokemon (from stage 3), held items, and a better purse. */
