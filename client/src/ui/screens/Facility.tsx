@@ -10,6 +10,7 @@ import { koSpecies, koItem, koMove } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { createPortal } from 'react-dom';
+import { useLongPress } from '../components/longPress';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
@@ -34,8 +35,9 @@ export function FacilityScreen() {
 
 export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
   const [sheet, setSheet] = useState(false);
+  const { swallow, ...hold } = useLongPress(() => setSheet(true));
   return (
-    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} onClick={onClick} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default' }}>
+    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} {...hold} onClick={() => { if (!swallow()) onClick?.(); }} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default', WebkitTouchCallout: 'none', userSelect: 'none' }}>
       <span role="button" className="chip" title="자세히" style={{ position: 'absolute', top: 4, right: 4, fontSize: 10, padding: '1px 6px', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); sfx('select'); setSheet(true); }}>정보</span>
       {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} onClose={() => setSheet(false)} /></div>, document.body)}
       <Sprite species={m.species} size={56} shiny={m.shiny} />
@@ -221,7 +223,7 @@ export function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: nu
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>{FACILITIES[st.id].name} · 대여 포켓몬</h1>
-      <p className="muted">6마리 중 {n}마리를 골라 주세요. 기술과 도구는 정해져 있어요. '정보'를 누르면 특성과 능력치를 볼 수 있어요.</p>
+      <p className="muted">6마리 중 {n}마리를 골라 주세요. 기술과 도구는 정해져 있어요. '정보'를 누르거나 포켓몬을 꾹 누르면 특성과 능력치를 볼 수 있어요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         {st.rentalOffer!.map((m, i) => (
           <div key={m.uid} className="col" style={{ gap: 2 }}>

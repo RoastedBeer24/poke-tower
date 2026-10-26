@@ -81,6 +81,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     if (b === 'A') {
       if (!done) return setShown(full.length);
       if (!last) { sfx('select'); return setPage(p => p + 1); }
+      if (choices.length && cursor === choices.length) { sfx('select'); return onClose(); }
       if (choices.length) return choose(cursor);
       return onClose();
     }
@@ -92,7 +93,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     }
     if (done && last && choices.length && (b === 'up' || b === 'down')) {
       sfx('select');
-      setCursor(c => (c + (b === 'up' ? -1 : 1) + choices.length) % choices.length);
+      setCursor(c => (c + (b === 'up' ? -1 : 1) + choices.length + 1) % (choices.length + 1)); // the last row is 그만두기
     }
   };
   useEffect(() => { bind(handler); return () => bind(null); });
@@ -105,7 +106,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
               <span className="cur">{i === cursor ? '▶' : ''}</span>{c.label}{c.note && <small>{c.note}</small>}
             </button>
           ))}
-          <button className={cursor === -1 ? 'on' : ''} onClick={onClose}><span className="cur" />그만두기</button>
+          <button className={cursor === choices.length ? 'on' : ''} onClick={onClose} onPointerEnter={() => setCursor(choices.length)}><span className="cur">{cursor === choices.length ? '▶' : ''}</span>그만두기</button>
         </div>
       )}
       <div className="town-talk-box" onClick={() => handler('A')}>

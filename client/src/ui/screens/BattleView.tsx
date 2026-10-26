@@ -1,3 +1,4 @@
+import { holdHandlers, heldClick } from '../components/longPress';
 import { MonSheet } from '../components/MonSheet';
 import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
@@ -671,8 +672,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                 if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted : t.fainted;
                 else disabled = t.fainted || t.active || (!req?.forceSwitch && !!act?.trapped);
                 return (
-                  <button key={m.uid} className={'btn small' + (disabled ? ' off' : '')} aria-disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: disabled ? 0.55 : undefined }} onClick={() => {
-                    if (disabled) return;
+                  <button key={m.uid} className={'btn small' + (disabled ? ' off' : '')} aria-disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: disabled ? 0.55 : undefined, WebkitTouchCallout: 'none', userSelect: 'none' }} {...holdHandlers(() => setSheet({ m, hp: [t.hp, t.maxhp] }))} onClick={() => {
+                    if (heldClick() || disabled) return;
                     if (phase === 'bagTarget') { const it = pendingItem!; setPendingItem(null); send({ kind: 'item', key: it, target: t.index }); }
                     else send({ kind: 'switch', to: req!.team.findIndex(x => x.index === t.index) });
                   }}>
