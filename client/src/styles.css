@@ -346,3 +346,15 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .streak-banner { text-align: center; font-weight: 700; padding: 6px; border-radius: 8px; background: linear-gradient(90deg, transparent, rgba(255,200,80,.25), transparent); animation: banner-pulse 1.6s ease-in-out infinite; }
 .streak.blaze .streak-banner { color: #ffb070; }
 @keyframes banner-pulse { 50% { filter: brightness(1.4); } }
+/* Town seasons */
+.town-season { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.town-season i { position: absolute; top: -5%; display: block; animation: fall linear infinite; }
+.town-season.petal i { width: 8px; height: 6px; border-radius: 60% 0; background: #ffc4d8; }
+.town-season.leaf i { width: 9px; height: 7px; border-radius: 0 70%; background: #e07a2c; }
+.town-season.leaf i:nth-child(3n) { background: #c9452a; }
+.town-season.leaf i:nth-child(3n+1) { background: #e8b23a; }
+.town-season.snow i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .85; }
+.town-season.firefly i { top: auto; bottom: 10%; width: 5px; height: 5px; border-radius: 50%; background: #ffef8a; box-shadow: 0 0 8px 3px rgba(255,240,120,.6); animation-name: firefly; }
+@keyframes fall { 0% { translate: 0 0; rotate: 0deg; } 50% { translate: 30px 55vh; } 100% { translate: -10px 110vh; rotate: 540deg; } }
+@keyframes firefly { 0%, 100% { translate: 0 0; opacity: .2; } 50% { translate: 20px -40vh; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .town-season { display: none; } }

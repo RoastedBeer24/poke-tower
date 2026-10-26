@@ -14,7 +14,8 @@ interface AnimData { graphic: string; frames: AnimFrame[][]; frameTimedEvents?: 
 const jsonCache = new Map<string, Promise<AnimData | null>>();
 const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
 
-export const animFile = (move: string) => move.toLowerCase().replace(/['.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const ALIAS: Record<string, string> = { snowscape: 'hail', 'tera-blast': 'hyper-beam' };
+export const animFile = (move: string) => { const f = move.toLowerCase().replace(/['.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return ALIAS[f] ?? f; };
 
 function loadAnim(name: string): Promise<AnimData | null> {
   let p = jsonCache.get(name);

@@ -26,7 +26,7 @@ export interface Spot {
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
-export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string }
+export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
 interface MapData { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
@@ -36,10 +36,30 @@ const WALK_MS = 200;
 const RUN_MS = 110;
 const TURN_MS = 110; // a tap shorter than this only turns the player
 
-/** What the follower says when you turn around and talk to it. */
-function petLine(name: string, n: number): string {
-  const lines = [`${iga(name)} 기분 좋은 듯 몸을 흔들고 있다!`, `${iga(name)} 이쪽을 빤히 바라보고 있다.`, `${iga(name)} 신이 나서 폴짝 뛰었다!`, `${eun(name)} 탑을 올려다보며 의욕이 넘친다!`, `${iga(name)} 기쁜 듯이 다가왔다.`];
-  return lines[n % lines.length];
+/** What the follower says when you talk to it: HGSS-style, from how it is doing, how close you are, the hour and season. */
+function petLine(f: Follower, n: number): string {
+  const nm = f.name ?? '';
+  const pick = (l: string[]) => l[n % l.length];
+  if (f.status === 'slp') return `${iga(nm)} 꾸벅꾸벅 졸고 있다…`;
+  if (f.status === 'brn') return `${iga(nm)} 화상 때문에 괴로워 보인다…`;
+  if (f.status === 'par') return `${iga(nm)} 몸이 저려서 떨고 있다.`;
+  if (f.status === 'psn' || f.status === 'tox') return `${iga(nm)} 독 때문에 몸을 떨고 있다…`;
+  if (f.status === 'frz') return `${iga(nm)} 얼어붙어서 덜덜 떨고 있다.`;
+  if (f.hp !== undefined && f.hp < 0.3) return `${iga(nm)} 많이 지쳐 보인다… 쉬게 해 주자.`;
+  const ph = phaseNow(), se = seasonNow();
+  if (n % 4 === 3) {
+    if (ph === 'night') return pick([`${iga(nm)} 하품을 했다. 졸린 모양이다.`, `${iga(nm)} 밤하늘의 별을 올려다보고 있다.`]);
+    if (ph === 'dawn') return `${iga(nm)} 아침 공기를 마시며 기지개를 켰다!`;
+    if (se === 'spring') return `${iga(nm)} 흩날리는 꽃잎을 쫓아다니고 있다!`;
+    if (se === 'autumn') return `${iga(nm)} 낙엽을 밟으며 즐거워하고 있다.`;
+    if (se === 'winter') return `${iga(nm)} 내리는 눈을 신기한 듯 바라보고 있다!`;
+    if (se === 'summer') return `${iga(nm)} 더운지 그늘을 찾고 있다.`;
+  }
+  const fr = f.friendship ?? 70;
+  if (fr >= 220) return pick([`${iga(nm)} 너에게 몸을 꼭 붙이며 행복해하고 있다!`, `${iga(nm)} 너를 정말 좋아하는 것 같다! 하트가 보이는 듯하다.`, `${eun(nm)} 언제까지나 함께하고 싶다는 눈빛이다.`]);
+  if (fr >= 150) return pick([`${iga(nm)} 기분 좋은 듯 몸을 흔들고 있다!`, `${iga(nm)} 신이 나서 폴짝 뛰었다!`, `${eun(nm)} 탑을 올려다보며 의욕이 넘친다!`]);
+  if (fr >= 70) return pick([`${iga(nm)} 이쪽을 빤히 바라보고 있다.`, `${iga(nm)} 기쁜 듯이 다가왔다.`, `${iga(nm)} 주위를 두리번거리고 있다.`]);
+  return pick([`${iga(nm)} 아직 조금 낯을 가리는 것 같다.`, `${iga(nm)} 슬쩍 시선을 피했다.`]);
 }
 const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
@@ -55,14 +75,28 @@ const MAP_VALUES = new Set(Object.values(MAP_KEY));
 export const OUTSIDE = 'mauville';
 
 /** Time of day from the real clock: the plaza is tinted for dawn, evening and night. */
-function phaseNow(): 'dawn' | 'day' | 'evening' | 'night' {
+export function phaseNow(): 'dawn' | 'day' | 'evening' | 'night' {
   const h = new Date().getHours();
   return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
 }
-function useDayPhase() {
+export function useDayPhase() {
   const [p, setP] = useState(phaseNow);
   useEffect(() => { const t = setInterval(() => setP(phaseNow()), 60_000); return () => clearInterval(t); }, []);
   return p;
+}
+
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export function seasonNow(): Season {
+  const m = new Date().getMonth() + 1;
+  return m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+}
+/** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
+function SeasonFx({ phase }: { phase: string }) {
+  const se = seasonNow();
+  const kind = se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
+  const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ l: (i * 37 + 11) % 100, d: 6 + (i * 13) % 7, delay: -((i * 29) % 11), s: 0.6 + ((i * 7) % 5) / 6 })), []);
+  if (!kind) return null;
+  return <div className={'town-season ' + kind}>{bits.map((b, i) => <i key={i} style={{ left: b.l + '%', animationDuration: b.d + 's', animationDelay: b.delay + 's', transform: `scale(${b.s})` }} />)}</div>;
 }
 
 // Fast travel (X menu): asks the mounted town to jump to a map.
@@ -255,7 +289,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const pet = state.pet;
     if (pet && follower && pet.x === me.x + dx && pet.y === me.y + dy && !pet.moving) {
       const nm = follower.name ?? '';
-      return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => { if (follower.species) playCry(follower.species); return { name: nm, text: petLine(nm, pet.step) }; } }, actor: pet };
+      return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => { if (follower.species) playCry(follower.species); follower.onTalk?.(); return { name: nm, text: petLine(follower, pet.step) }; } }, actor: pet };
     }
     for (const k of [1, 2]) {
       const x = me.x + dx * k, y = me.y + dy * k;
@@ -636,6 +670,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       {mapKey === OUTSIDE && <div className={'town-tint ' + dayPhase} />}
+      {mapKey === OUTSIDE && <SeasonFx phase={dayPhase} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}

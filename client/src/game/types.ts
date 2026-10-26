@@ -176,6 +176,7 @@ export interface Meta {
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'brendan' | 'may'; // lobby town character
+  petDay?: string; // last day the follower was talked to (friendship +2 once a day)
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town

@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
+import { calcStats } from '../../game/mon';
 import { setSetupAug } from './Setup';
-import { Town, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom } from '../../net/room';
@@ -110,15 +111,23 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // Follower: a walking overworld sprite when we have one, otherwise the party icon.
   const petName = leadMon ? leadMon.nickname ?? koSpecies(leadMon.species) : '';
-  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName } : undefined);
+  // Talking to it once a day makes it a little fonder of you (HGSS walks).
+  const mood = leadMon ? { friendship: leadMon.friendship ?? 70, hp: leadMon.hp / Math.max(1, calcStats(leadMon).hp), status: leadMon.status, onTalk: () => {
+    const day = new Date().toDateString();
+    if (meta.petDay === day) return;
+    updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
+  } } : {};
+  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
     if (!lead) { setFollower(undefined); return; }
-    setFollower({ icon: ICON(lead), species: lead, name: petName });
-    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny, species: lead, name: petName }); }, () => undefined);
+    setFollower({ icon: ICON(lead), species: lead, name: petName, ...mood });
+    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny, species: lead, name: petName, ...mood }); }, () => undefined);
     return () => { live = false; };
-  }, [lead]);
+  }, [lead, leadMon?.friendship, leadMon?.hp, leadMon?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const dayPhase = useDayPhase();
+  const night = dayPhase === 'night';
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
       ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
@@ -136,19 +145,24 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ? [{ label: '이어서 도전', run: () => openFacility(fst.id) }]
       : opts.map(([id, label]) => ({ label, run: () => openFacility(id) })));
     return {
-      mauville: [
+      mauville: ([
         npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '보라시티 게시판\n\n새로운 공지는 없다.' }) },
-        npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
-        npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
-        npc('w2', 30, 16, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
-        npc('w3', 14, 10, 'maniac', '마니아', tip(2), undefined, { wander: 2 }),
-        npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
-        npc('w7', 18, 3, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
-        npc('w8', 37, 8, 'old_man', '할아버지', tip(7), undefined, { face: 'left' }),
+        // Who is out depends on the hour: kids go home at night, night owls come out.
+        ...(night ? [] : [
+          npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
+          npc('w2', 30, 16, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
+          npc('w7', 18, 3, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
+        ]),
+        dayPhase === 'evening' ? npc('w1', 26, 6, 'woman_4', '아주머니', '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
+          : night ? null : npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
+        npc('w3', 14, 10, 'maniac', '마니아', night ? '밤에만 나타나는 포켓몬이 있다는 소문, 들어 봤어? 그래서 이 시간에 나와 있지. 후후후…' : tip(2), undefined, { wander: night ? 1 : 2 }),
+        night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
+        npc('w8', 37, 8, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
+        ...(night ? [npc('n1', 20, 12, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
         // The raid boss of the moment wanders near the raid cave.
         { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${iga(koSpecies(raid.species))} 레이드 굴 쪽을 바라보고 있다...` }) },
-      ],
+      ] as (Spot | null)[]).filter((x): x is Spot => !!x),
       towerlobby: [
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
         npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
@@ -206,7 +220,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices]);
+  }, [slot, notices, dayPhase]);
 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
