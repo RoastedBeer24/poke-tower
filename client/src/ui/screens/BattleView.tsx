@@ -1,4 +1,5 @@
 import { holdHandlers, heldClick } from '../components/longPress';
+import type { AugSet } from '../../game/augments/defs';
 import { MonSheet } from '../components/MonSheet';
 import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
@@ -40,6 +41,8 @@ export interface Feed {
   weatherNow?: () => string;
   /** Battle facilities: "항복" instead of "도망친다" in trainer battles. */
   canForfeit?: boolean;
+  /** Augments per team index, mine and the foe's (they are public), for the damage preview. */
+  augs?: { me?: (AugSet | undefined)[]; foe?: (AugSet | undefined)[] };
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -47,6 +50,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
   ctl.bag[side] = bag;
   return {
     side,
+    augs: { me: ctl.cfg.augments?.[side], foe: ctl.cfg.augments?.[foe] },
     controls: () => true,
     team: ctl.team(side),
     foeTeam: ctl.team(foe),
@@ -487,9 +491,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     const { mv, base, zName, maxName } = shownMove(i);
     const bp = zName ? gimmickPower(base, 'zmove') ?? undefined : maxName ? gimmickPower(base, 'dynamax') : undefined;
     const tera = gimmick === 'terastallize' && act?.canTerastallize ? act.canTerastallize : meV.tera;
-    return estimateDamage(mv.id, { mon: myActive, tera, boosts: field.boosts[`${me}:${meV.index}`], status: meV.status, hpPct: meV.hp / meV.maxhp },
-      { mon: fm, tera: target.tera, boosts: field.boosts[`${foe}:${target.index}`], status: target.status, hpPct: target.hp / target.maxhp },
-      { weather: (feed.weatherNow?.() || field.weather || '').toLowerCase().replace(/[^a-z]/g, '') || undefined, bp });
+    return estimateDamage(mv.id, { mon: myActive, tera, boosts: field.boosts[`${me}:${meV.index}`], status: meV.status, hpPct: meV.hp / meV.maxhp, augs: feed.augs?.me?.[meV.index] },
+      { mon: fm, tera: target.tera, boosts: field.boosts[`${foe}:${target.index}`], status: target.status, hpPct: target.hp / target.maxhp, augs: feed.augs?.foe?.[target.index] },
+      { weather: (feed.weatherNow?.() || field.weather || '').toLowerCase().replace(/[^a-z]/g, '') || undefined, terrain: field.fields.some(f => /Terrain/.test(f)), gimmick: !!gimmick || !!meV.dmax, bp });
   };
 
   // Keyboard (PC): number keys press the numbered buttons on screen (commands, moves, targets, party, bag),

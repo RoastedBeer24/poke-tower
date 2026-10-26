@@ -8,7 +8,7 @@ import { Rng } from '../../game/rng';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom } from '../social';
-import { LUCK_ROUNDS, LUCK_SIZE, npcEntrant, augSides } from '../../game/facility/luck';
+import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides } from '../../game/facility/luck';
 import { healAll, type FacilityLevel } from '../../game/facility/rules';
 
 export interface LuckEntrant { user?: string; name: string; title: string; sprite: string }
@@ -162,7 +162,7 @@ export class LuckHost {
     const st = this.state;
     const rng = new Rng(st.seed);
     const entrants: LuckEntrant[] = st.players.map(u => ({ user: u, name: st.names[u] ?? u, title: '플레이어', sprite: 'red' }));
-    while (entrants.length < LUCK_SIZE) entrants.push(npcEntrant(rng));
+    for (let i = 0; entrants.length < LUCK_SIZE; i++) entrants.push(namedTrainer(st.seed, i));
     st.bracket = rng.shuffle(entrants);
     st.alive = st.bracket.map((_, i) => i);
     st.round = 0;

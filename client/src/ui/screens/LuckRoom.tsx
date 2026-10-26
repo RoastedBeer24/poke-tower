@@ -260,6 +260,7 @@ function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppNa
       foeTrainer: { name: oppName, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: n.foeAugs },
       biome: 'temple',
       canForfeit: true,
+      augs: (() => { const a = augSides(n.mine!, n.augs ?? [], n.theirs!, n.foeAugs ?? []); return { me: a.p1, foe: a.p2 }; })(),
       subscribe: cb => luckSubscribe(n.id, cb),
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };

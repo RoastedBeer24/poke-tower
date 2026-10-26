@@ -3,7 +3,7 @@ import type { Mon, Meta } from '../types';
 import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
-import { LUCK_ROUNDS, npcOpponent, npcEntrant, augOffer, roundTier } from './luck';
+import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
@@ -107,7 +107,7 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
     // A fresh 32-entrant bracket each tournament; you meet one NPC per round.
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
     const round = s.wins % LUCK_ROUNDS.length;
-    return npcOpponent(s.seed + t * 7, round, npcEntrant(new Rng(s.seed * 13 + s.wins)), s.level);
+    return npcOpponent(s.seed + t * 7, round, namedTrainer(s.seed + t * 7, round), s.level);
   }
   const gold = def.bosses[1] === s.wins + 1;
   const size = def.doubles ? 4 : 3;

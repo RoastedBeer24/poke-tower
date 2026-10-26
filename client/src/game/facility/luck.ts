@@ -8,7 +8,8 @@ import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
 import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer } from './sets';
 import type { FacilityLevel } from './rules';
-import { CLASSES, NAMES, STYLES, type Opponent } from './facility';
+import { STYLES, type Opponent } from './facility';
+import { REGIONS } from '../regions';
 
 export const LUCK_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
 export const LUCK_SIZE = 32;
@@ -44,9 +45,15 @@ export function augSides(p1: Mon[], a1: string[], p2: Mon[], a2: string[]): Augm
 
 /** An NPC entrant of the bracket. */
 export interface LuckNpc { name: string; title: string; sprite: string }
+/** Every named trainer of the series (gym leaders, Elite Four, champions, rivals...). */
+const NAMED: LuckNpc[] = Object.values(REGIONS).flatMap(r => [...r.leaders, ...r.elite4, r.champion, ...r.npcs].map(b => ({ name: b.name, title: `${r.name} ${b.title}`, sprite: b.sprite })));
+/** A named trainer; within one bracket (same seed) the first ${NAMED.length} picks never repeat. */
+export function namedTrainer(seed: number, i: number): LuckNpc {
+  const order = new Rng(seed * 17 + 3).shuffle([...NAMED]);
+  return order[i % order.length];
+}
 export function npcEntrant(rng: Rng): LuckNpc {
-  const [title, sprite] = rng.pick(CLASSES);
-  return { name: rng.pick(NAMES), title, sprite };
+  return rng.pick(NAMED);
 }
 /** The NPC's team and augments when you meet it in `round` (same on every client). */
 export function npcOpponent(seed: number, round: number, who: LuckNpc, level: FacilityLevel, key = 0): Opponent & { augs: string[] } {

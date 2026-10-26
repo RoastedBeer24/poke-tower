@@ -353,3 +353,50 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
 const TYPE_BY_ID: Record<string, string> = Object.fromEntries(
   ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'].map((t, i) => ['s' + String(i + 1).padStart(2, '0'), t]),
 );
+
+/** For the damage preview: the augment multipliers the battle hooks above would apply to one hit
+ * (augments are public, so both sides count). Turn-dependent ones (chains, first move, speed) are left out. */
+export function augDamageMult(o: {
+  atk?: AugSet; def?: AugSet; moveType: string; physical: boolean; secondaries: boolean; stab: boolean; eff: number;
+  atkHpPct: number; defHpPct: number; weather: boolean; terrain: boolean; gimmick: boolean; tera: boolean;
+}): number {
+  let m = 1;
+  const s = o.atk, d = o.def;
+  if (s) {
+    let matched = false, prismOther = false;
+    for (let i = 1; i <= 18; i++) {
+      const id = 's' + String(i).padStart(2, '0');
+      const t = s[id];
+      if (!t) continue;
+      if (TYPE_BY_ID[id] === o.moveType) { m *= 1 + val(id, t); matched = true; } else if (t === 3) prismOther = true;
+    }
+    if (!matched && prismOther) m *= 0.9;
+    if (s.s25) m *= [1, 1.05, 1.1, 1.2][s.s25];
+    if (s.s26) m *= o.secondaries ? [1, 1.1, 1.2, 1.3][s.s26] : s.s26 === 3 ? 0.95 : 1;
+    if (s.s27 === 3 && !o.stab) m *= 0.9;
+    if (s.s27 && o.stab) m *= (1.5 + val('s27', s.s27)) / 1.5;
+    if (s.s43 && o.weather) m *= 1 + val('s43', s.s43);
+    if (s.s44 && o.terrain) m *= 1 + val('s44', s.s44);
+    if (s.e01 && o.weather) m *= 1.1;
+    if (s.e02 && o.terrain) m *= 1.1;
+    if (s.s48 && o.gimmick) m *= 1 + val('s48', s.s48);
+    if (s.e21 && o.tera) m *= 1 + val('e21', s.e21);
+    // attacking stat
+    if (o.physical) m *= (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? 0.9 : 1);
+    else m *= (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? 0.9 : 1);
+    if (s.s36 && o.atkHpPct <= 1 / 3) m *= 1 + val('s36', s.s36);
+    if (s.s28 && o.eff > 0) m *= 1 + val('s28', s.s28);
+    if (s.s24 === 3) m *= 0.95;
+    if (s.s29 && o.eff < 0) m *= 1 + val('s29', s.s29);
+    if (s.s42 && o.defHpPct <= 0.5) m *= 1 + val('s42', s.s42);
+  }
+  if (d) {
+    const guard = (d.s23 === 3 ? 0.93 : 1) * (d.s33 === 3 ? 0.95 : 1);
+    const defMod = o.physical ? (d.s21 ? 1 + val('s21', d.s21) : 1) * (d.s22 === 3 ? 0.92 : 1) : (d.s22 ? 1 + val('s22', d.s22) : 1) * (d.s21 === 3 ? 0.92 : 1);
+    m /= defMod * guard;
+    if (d.s37 && o.defHpPct >= 1) m *= 1 - val('s37', d.s37);
+    if (d.e22) m *= 1 - val('e22', d.e22);
+    if (d.e25 === 3) m *= 0.95;
+  }
+  return m;
+}

@@ -4,6 +4,8 @@
 import type { Mon } from '../types';
 import { calcStats } from '../mon';
 import { Dex, species, toID } from '../dex';
+import { augDamageMult } from '../augments/battle';
+import type { AugSet } from '../augments/defs';
 
 export interface Side {
   mon: Mon;
@@ -11,6 +13,7 @@ export interface Side {
   boosts?: Partial<Record<'atk' | 'def' | 'spa' | 'spd', number>>;
   status?: string | null;
   hpPct: number; // current HP as a share of max (0..1)
+  augs?: AugSet; // augments held (public, so both sides count)
 }
 export interface Estimate {
   min: number; // share of the target's max HP
@@ -29,7 +32,7 @@ export function gimmickPower(baseMoveId: string, kind: 'zmove' | 'dynamax'): num
   return kind === 'zmove' ? b.zMove?.basePower : b.maxMove?.basePower;
 }
 
-export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { weather?: string; mult?: number; bp?: number } = {}): Estimate | null {
+export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { weather?: string; terrain?: boolean; gimmick?: boolean; mult?: number; bp?: number } = {}): Estimate | null {
   const mv = Dex.moves.get(moveId);
   if (!mv.exists || mv.category === 'Status') return null;
   const a = calcStats(atk.mon);
@@ -103,6 +106,12 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: { wea
   if (item === 'lifeorb') m *= 1.3;
   if (item === 'expertbelt' && Dex.getEffectiveness(moveType, dTypes) > 0) m *= 1.2;
   m *= opts.mult ?? 1;
+  if (atk.augs || def.augs) {
+    m *= augDamageMult({
+      atk: atk.augs, def: def.augs, moveType, physical, secondaries: !!(mv.secondary || mv.secondaries?.length), stab: types.includes(moveType) || atk.tera === moveType,
+      eff: Dex.getEffectiveness(moveType, dTypes), atkHpPct: atk.hpPct, defHpPct: def.hpPct, weather: !!opts.weather, terrain: !!opts.terrain, gimmick: !!opts.gimmick || !!atk.tera, tera: !!atk.tera,
+    });
+  }
   // Multi-hit moves: count the usual number of hits.
   const hitsPerUse = Array.isArray(mv.multihit) ? (mv.multihit[0] + mv.multihit[1]) / 2 : mv.multihit ?? 1;
   const max = (base * m * hitsPerUse) / defHp;

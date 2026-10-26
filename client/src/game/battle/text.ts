@@ -75,8 +75,16 @@ function effectName(s: string | undefined): string {
   if (s.startsWith('ability: ')) return koAbility(raw);
   if (s.startsWith('item: ')) return koItem(raw);
   if (Dex.moves.get(raw).exists) return koMove(raw);
+  if (EFFECT_KO[raw]) return EFFECT_KO[raw];
+  if (Dex.abilities.get(raw).exists) return koAbility(raw);
+  if (Dex.items.get(raw).exists) return koItem(raw);
   return raw;
 }
+/** Effects that are neither moves, abilities nor items. */
+const EFFECT_KO: Record<string, string> = {
+  Sandstorm: '모래바람', Hail: '싸라기눈', Snow: '설경', confusion: '혼란', Recoil: '반동', recoil: '반동', brn: '화상', psn: '독', tox: '맹독',
+  par: '마비', slp: '잠듦', frz: '얼음', 'Salt Cure': '소금절이', saltcure: '소금절이', partiallytrapped: '조이기', mustrecharge: '반동', Struggle: '발버둥',
+};
 
 export interface Namer {
   (side: string, index: number): string;
@@ -170,8 +178,14 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f === 'confusion') msg(`영문도 모른 채 자신을 공격했다!`);
           else if (f.includes('Leech Seed')) msg(`씨뿌리기가 ${nm}의 체력을 빼앗는다!`);
           else if (f.includes('Stealth Rock')) msg(`뾰족한 바위가 ${nm}에게 박혔다!`);
+          else if (f.includes('Toxic Spikes')) msg(`${eun(nm)} 독압정의 데미지를 입었다!`);
           else if (f.includes('Spikes')) msg(`${eun(nm)} 압정뿌리기의 데미지를 입었다!`);
-          else if (f.startsWith('item: ')) msg(`${eun(nm)} ${fromName}${'로'} 체력이 깎였다!`);
+          else if (f.includes('Salt Cure')) msg(`${eun(nm)} 소금절이의 데미지를 입었다!`);
+          else if (f === 'partiallytrapped' || f.includes('Bind') || f.includes('Wrap')) msg(`${eun(nm)} 조여서 데미지를 입었다!`);
+          else if (f.includes('Curse')) msg(`${eun(nm)} 저주의 데미지를 입었다!`);
+          else if (f.includes('Nightmare')) msg(`${eun(nm)} 악몽에 시달리고 있다!`);
+          else if (f === 'Hail' || f === 'Snow') msg(`싸라기눈이 ${nm}에게 쏟아졌다!`);
+          else if (f.startsWith('item: ')) msg(`${eun(nm)} ${ro(fromName)} 체력이 깎였다!`);
           else if (f.startsWith('ability: ')) msg(`[${of ? name(of.side, of.index) : nm}의 ${fromName}]`);
           else msg(`${eun(nm)} ${fromName}의 데미지를 입었다!`);
         }
@@ -199,9 +213,12 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-crit':
         msg('급소에 맞았다!');
         break;
-      case '-miss':
-        msg(`${nm}에게는 맞지 않았다!`);
+      case '-miss': {
+        // |-miss|USER|TARGET: name the one that dodged, like the games.
+        const tg = parseIdent(parts[2]);
+        msg(tg ? `${name(tg.side, tg.index)}에게는 맞지 않았다!` : `${nm}의 공격은 빗나갔다!`);
         break;
+      }
       case '-fail':
         msg('하지만 실패했다!');
         break;
@@ -320,6 +337,23 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'typechange') msg(`${eun(nm)} ${koType(parts[3])} 타입이 되었다!`);
         else if (e.startsWith('perish')) msg(`${nm}의 멸망 카운트가 ${iga(e.slice(6))} 되었다!`);
         else if (e === 'Yawn') msg(`${eun(nm)} 졸음이 오기 시작했다!`);
+        else if (e === 'Disable') msg(`${nm}의 ${eul(koMove(parts[3] ?? ''))} 쓸 수 없게 되었다!`);
+        else if (e === 'Attract') msg(`${eun(nm)} 헤롱헤롱해졌다!`);
+        else if (e === 'Focus Energy') msg(`${eun(nm)} 의욕이 넘치고 있다!`);
+        else if (e === 'Torment') msg(`${eun(nm)} 트집을 잡혔다!`);
+        else if (e === 'Heal Block') msg(`${eun(nm)} 회복할 수 없게 되었다!`);
+        else if (e === 'Charge') msg(`${eun(nm)} 충전했다!`);
+        else if (e === 'Magnet Rise') msg(`${eun(nm)} 전자력으로 떠올랐다!`);
+        else if (e === 'Ingrain') msg(`${eun(nm)} 뿌리를 내렸다!`);
+        else if (e === 'Aqua Ring') msg(`${eun(nm)} 물의 베일을 둘렀다!`);
+        else if (e === 'Curse') msg(`${nm}에게 저주가 걸렸다!`);
+        else if (e === 'Embargo') msg(`${eun(nm)} 도구를 쓸 수 없게 되었다!`);
+        else if (e === 'Salt Cure') msg(`${eun(nm)} 소금절이 상태가 되었다!`);
+        else if (e === 'Syrup Bomb') msg(`${eun(nm)} 끈적끈적한 물엿을 뒤집어썼다!`);
+        else if (e === 'Stockpile') msg(`${eun(nm)} ${parts[3] ?? ''}개 비축했다!`);
+        else if (e === 'Flash Fire') msg(`${nm}의 불꽃의 위력이 올라갔다!`);
+        else if (e === 'Slow Start') msg(`${eun(nm)} 힘을 제대로 낼 수 없다!`);
+        else if (/^(protosynthesis|quarkdrive)/i.test(e.replace(/\s/g, ''))) msg(`[${nm}의 ${koAbility(e.replace(/(atk|def|spa|spd|spe)$/i, ''))}] 능력이 올랐다!`);
         break;
       }
       case '-end': {
@@ -357,6 +391,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);
         else if (e === 'Focus Sash' || e === 'Sturdy') msg(`${eun(nm)} 공격을 버텼다!`);
         else if (e === 'Substitute') msg(`대타가 ${nm} 대신 공격을 받았다!`);
+        else if (e === 'Disguise') msg(`탈이 대타가 되었다!`);
+        else if (e === 'Ice Face') msg(`${nm}의 얼음 머리가 대신 맞았다!`);
+        else if (e === 'Endure') msg(`${eun(nm)} 공격을 버텼다!`);
+        else if ((parts[2] ?? '').startsWith('ability: ')) msg(`[${nm}의 ${koAbility(e)}]`);
+        else if ((parts[2] ?? '').startsWith('item: ')) msg(`${nm}의 ${eun(koItem(e))} 효과를 발휘했다!`);
         break;
       }
       case '-singleturn':
