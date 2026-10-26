@@ -316,3 +316,25 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .wheel-pin { position: absolute; top: -10px; left: 50%; margin-left: -14px; width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 28px solid #ffe14a; z-index: 2; filter: drop-shadow(0 2px 2px #000a); }
 .wheel-hub { position: absolute; left: 50%; top: 50%; width: 16%; height: 16%; margin: -8% 0 0 -8%; border-radius: 50%; background: radial-gradient(#fff6c8, #c8901c); border: 3px solid #3a2a08; }
 .trainer-card { text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+/* Evolution cut-scene */
+.evo-scene { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 12px; border-radius: 12px; background: radial-gradient(circle, #1c2a5a, #060914 75%); color: #fff; min-height: 300px; justify-content: center; }
+.evo-rays { position: absolute; inset: -50%; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.12) 0 8deg, transparent 8deg 20deg); animation: evo-spin 6s linear infinite, evo-brighten 4.2s ease-in both; }
+@keyframes evo-spin { to { transform: rotate(360deg); } }
+@keyframes evo-brighten { 0% { opacity: .2; } 90% { opacity: .9; } 100% { opacity: 1; filter: brightness(2); } }
+.evo-pair { position: relative; width: 140px; height: 140px; }
+.evo-pair > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; filter: brightness(0) invert(1) drop-shadow(0 0 10px #9fd4ff); }
+/* The two silhouettes swap faster and faster. */
+.evo-from { animation: evo-a 4.2s steps(1) both; }
+.evo-to { animation: evo-b 4.2s steps(1) both; }
+@keyframes evo-a { 0%, 20%, 34%, 46%, 55%, 62%, 67%, 71%, 75%, 78%, 81%, 84%, 86%, 88%, 90% { opacity: 1; } 15%, 28%, 40%, 51%, 59%, 65%, 69%, 73%, 77%, 80%, 82.5%, 85%, 87%, 89%, 91%, 100% { opacity: 0; } }
+@keyframes evo-b { 0%, 20%, 34%, 46%, 55%, 62%, 67%, 71%, 75%, 78%, 81%, 84%, 86%, 88%, 90% { opacity: 0; } 15%, 28%, 40%, 51%, 59%, 65%, 69%, 73%, 77%, 80%, 82.5%, 85%, 87%, 89%, 91%, 100% { opacity: 1; } }
+.evo-msg { position: relative; font-size: 16px; font-weight: 700; text-shadow: 0 1px 3px #000; }
+.evo-scene .btn { position: relative; }
+.evo-done { animation: evo-reveal 1s ease-out both; }
+@keyframes evo-reveal { 0% { filter: brightness(0) invert(1) drop-shadow(0 0 16px #fff); transform: scale(1.15); } 100% { filter: none; transform: scale(1); } }
+/* Town time of day (outdoors) */
+.town-tint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; transition: background 2s; z-index: 1; }
+.town-tint.day { background: transparent; }
+.town-tint.dawn { background: rgba(255, 200, 220, .35); }
+.town-tint.evening { background: linear-gradient(rgba(255, 140, 70, .5), rgba(200, 110, 150, .45)); }
+.town-tint.night { background: rgba(40, 60, 140, .62); }

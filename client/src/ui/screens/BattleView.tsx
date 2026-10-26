@@ -386,6 +386,20 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             mark(ev.field!, !!ev.on, f.fields.includes(ev.field!));
             return { ...f, since, fields: ev.on ? [...new Set([...f.fields, ev.field!])] : f.fields.filter(x => x !== ev.field) };
           });
+          // Weather and fields starting: a full-arena burst in their colours.
+          if (settings.battleAnim && (ev.weather || (ev.field && ev.on && !ev.side))) {
+            const key = (ev.weather ?? ev.field ?? '').toLowerCase().replace(/[^a-z]/g, '');
+            const kind = /rain|primordial/.test(key) ? 'rain' : /sun|desolate/.test(key) ? 'sun' : /sand/.test(key) ? 'sand' : /snow|hail/.test(key) ? 'snow'
+              : /electric/.test(key) ? 'electric' : /grassy/.test(key) ? 'grassy' : /misty/.test(key) ? 'misty' : /psychic/.test(key) ? 'psychic' : /trickroom/.test(key) ? 'trick' : /gravity/.test(key) ? 'gravity' : null;
+            const arena = arenaRef.current;
+            if (kind && arena) {
+              const d = document.createElement('div');
+              d.className = 'env-burst env-' + kind;
+              arena.appendChild(d);
+              setTimeout(() => d.remove(), 1300);
+              await wait(700 * anim);
+            }
+          }
           break;
         case 'vol':
           setField(f => {

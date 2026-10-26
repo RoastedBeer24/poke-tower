@@ -54,6 +54,17 @@ export const MAP_KEY: Record<string, string> = {
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
 export const OUTSIDE = 'mauville';
 
+/** Time of day from the real clock: the plaza is tinted for dawn, evening and night. */
+function phaseNow(): 'dawn' | 'day' | 'evening' | 'night' {
+  const h = new Date().getHours();
+  return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
+}
+function useDayPhase() {
+  const [p, setP] = useState(phaseNow);
+  useEffect(() => { const t = setInterval(() => setP(phaseNow()), 60_000); return () => clearInterval(t); }, []);
+  return p;
+}
+
 // Fast travel (X menu): asks the mounted town to jump to a map.
 let travelTo: ((map: string) => void) | null = null;
 export const fastTravel = (map: string) => travelTo?.(map);
@@ -620,9 +631,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = touchPad();
+  const dayPhase = useDayPhase();
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
+      {mapKey === OUTSIDE && <div className={'town-tint ' + dayPhase} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}

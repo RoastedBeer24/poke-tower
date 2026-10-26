@@ -12,6 +12,9 @@ import { sfx, playCry, jingle } from '../audio';
 export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; mons: Mon[]; onDone: () => void }) {
   const [queue, setQueue] = useState(() => compact(events));
   const [evolving, setEvolving] = useState<string | null>(null);
+  const [anim, setAnim] = useState<string | null>(null); // the evolution cut-scene is playing
+  const animTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (animTimer.current) clearTimeout(animTimer.current); }, []);
   const finished = useRef(false);
   const ev = queue[0];
   const mon = ev ? mons.find(m => m.uid === ev.mon) : undefined;
@@ -19,6 +22,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
     const rest = [...extra, ...queue.slice(1)];
     setQueue(rest);
     setEvolving(null);
+    setAnim(null);
     if (!rest.length && !finished.current) {
       finished.current = true;
       onDone();
@@ -69,12 +73,47 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
       </div>
     );
   }
-  // evolve
+  // evolve: like the games, the silhouettes of the old and new forms swap faster and faster in a glow,
+  // and B (or the button) stops it.
+  const finish = (o: string) => {
+    const learned = evolve(mon, o);
+    jingle('bw/evolution_fanfare', true);
+    playCry(o);
+    setAnim(null);
+    setEvolving(o);
+    setQueue(q => [q[0], ...learned, ...q.slice(1)]);
+  };
+  const start = (o: string) => {
+    sfx('confirm');
+    playCry(mon.species);
+    setAnim(o);
+    animTimer.current = setTimeout(() => finish(o), 4200);
+  };
+  const stop = () => {
+    if (animTimer.current) clearTimeout(animTimer.current);
+    animTimer.current = null;
+    setAnim(null);
+    sfx('select');
+    next();
+  };
+  if (anim) {
+    return (
+      <div className="evo-scene" data-esc>
+        <div className="evo-rays" />
+        <div className="evo-pair">
+          <span className="evo-from"><Sprite species={mon.species} size={140} shiny={mon.shiny} /></span>
+          <span className="evo-to"><Sprite species={anim} size={140} shiny={mon.shiny} /></span>
+        </div>
+        <p className="evo-msg">{nm}의 모습이...!</p>
+        <button className="btn dark" data-esc onClick={stop}><Kbd k="Esc" />진화를 멈춘다 (B)</button>
+      </div>
+    );
+  }
   return (
     <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
       {evolving ? (
         <>
-          <Sprite species={evolving} size={128} shiny={mon.shiny} />
+          <span className="evo-done"><Sprite species={evolving} size={128} shiny={mon.shiny} /></span>
           <p>축하합니다! {eun(nm)} {ro(koSpecies(evolving))} 진화했다!</p>
           <button className="btn primary" autoFocus onClick={() => next()}>확인</button>
         </>
@@ -84,13 +123,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
           <p>어라...? {nm}의 모습이...!</p>
           <div className="row" style={{ justifyContent: 'center' }}>
             {ev.options.map(o => (
-              <button key={o} className="btn primary" onClick={() => {
-                const learned = evolve(mon, o);
-                jingle('bw/evolution_fanfare', true);
-                playCry(o);
-                setEvolving(o);
-                setQueue(q => [q[0], ...learned, ...q.slice(1)]);
-              }}>
+              <button key={o} className="btn primary" onClick={() => start(o)}>
                 {ro(koSpecies(o))} 진화
               </button>
             ))}
