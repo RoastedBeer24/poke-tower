@@ -7,6 +7,7 @@ import { updateSlot } from '../save';
 import { storageOf, deposit } from '../../game/storage';
 import { activeRaids, raidById, raidMon, raidCleared, sevenStarCaught, clearRaid, STAR_BP, RAID_HOURS, EVENT_HOURS, type RaidBoss } from '../../game/raid';
 import { eul } from '../../game/battle/josa';
+import { celebrateShiny } from '../shinyFx';
 import { koSpecies, koType, koMove, species, Dex, moveTip } from '../../game/dex';
 import { healMon, addRibbon } from '../../game/mon';
 import { HELD, MEGA_STONES, itemName } from '../../game/items';
@@ -294,6 +295,7 @@ function RaidResult({ st, me }: { st: RaidRoomState; me: string }) {
       markOrigin(caught, `테라 레이드 ★${boss.stars}`);
       if (boss.stars === 7) addRibbon(caught, '최강의 증표');
       const kept = already7 ? false : deposit(s.meta, [caught]);
+      if (kept && caught.shiny) setTimeout(() => celebrateShiny(), 300);
       // The Pokemon that fought gets a raid ribbon in the external box.
       const mine = st.mons[me];
       const stored = mine ? storageOf(s.meta).mons.find(m => m.uid === mine.uid) : undefined;

@@ -186,8 +186,12 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           await wait(60);
           patch(ev.side, ev.slot, { fx: '' });
           playCry(ev.species);
-          if (mon?.shiny) sfx('shiny');
-          await wait(250 * anim);
+          if (mon?.shiny) {
+            sfx('shiny');
+            patch(ev.side, ev.slot, { fx: 'shiny-in' });
+            await wait(900 * anim);
+            patch(ev.side, ev.slot, { fx: '' });
+          } else await wait(250 * anim);
           break;
         }
         case 'hp':

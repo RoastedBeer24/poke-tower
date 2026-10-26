@@ -22,6 +22,7 @@ import { PartyStrip } from '../components/PartyStrip';
 import { BattleView, localFeed } from './BattleView';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { PartyPanel } from '../components/Party';
+import { celebrateShiny } from '../shinyFx';
 import { BagPanel } from '../components/Bag';
 import { GrowthQueue } from '../components/Growth';
 import { Sprite } from '../components/Sprite';
@@ -351,6 +352,7 @@ function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: 
     done.current = true;
     addCaught(run, mon);
     commit();
+    if (mon.shiny) celebrateShiny();
     setPlaced(where === 'party' ? `${eun(koSpecies(mon.species))} 파티에 들어왔다!` : `${eun(koSpecies(mon.species))} 박스로 보내졌다!`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

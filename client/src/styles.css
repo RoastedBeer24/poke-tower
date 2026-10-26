@@ -285,3 +285,28 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .type-icon { display: inline-block; image-rendering: pixelated; flex: none; vertical-align: middle; }
 .type-icon-text { font-size: 9px; padding: 0 3px; border-radius: 3px; background: rgba(0,0,0,.15); }
 .infobox .types { display: inline-flex; gap: 2px; margin-left: 4px; vertical-align: middle; }
+/* Shiny: a prism frame on cards holding a shiny sprite, a sparkle next to the sprite, and the obtain burst. */
+.shiny-wrap { position: relative; display: inline-flex; justify-content: center; }
+.shiny-wrap::after { content: '✦'; position: absolute; top: 0; right: -2px; font-size: 14px; color: #fff6b0; text-shadow: 0 0 4px #ff6ad5, 0 0 8px #5ad7ff; animation: shiny-twinkle 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes shiny-twinkle { 50% { transform: scale(1.4) rotate(20deg); opacity: .6; } }
+.card:has(.shiny-wrap) { border-color: transparent !important; background: linear-gradient(var(--card-bg, #1b2233), var(--card-bg, #1b2233)) padding-box, conic-gradient(from var(--prism, 0deg), #ff6a6a, #ffd86a, #7aff8a, #6ad7ff, #a07aff, #ff6ad5, #ff6a6a) border-box; border-width: 3px; border-style: solid; animation: prism-spin 3s linear infinite; }
+@property --prism { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes prism-spin { to { --prism: 360deg; } }
+.shiny-burst { position: fixed; inset: 0; z-index: 100; pointer-events: none; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(255,255,255,.25), transparent 60%); animation: gx-fade 2.6s ease-out forwards; }
+.shiny-burst i { position: absolute; font-style: normal; color: #fff6b0; text-shadow: 0 0 6px #ff6ad5, 0 0 12px #5ad7ff; animation: shiny-pop 1.2s ease-out both; }
+@keyframes shiny-pop { 0% { transform: scale(0) rotate(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.4) rotate(90deg); opacity: 0; } }
+.shiny-burst b { font-size: 22px; color: #fff; text-shadow: 0 0 8px #ff6ad5, 0 0 16px #5ad7ff, 0 2px 0 #000; animation: shiny-pop 2.4s ease-out both; }
+.mon .fx.shiny-in::after { content: '✦ ✧ ✦'; position: absolute; left: 50%; top: 20%; transform: translateX(-50%); color: #fff6b0; font-size: 22px; text-shadow: 0 0 6px #ff6ad5, 0 0 12px #5ad7ff; animation: shiny-pop 1s ease-out both; white-space: nowrap; }
+.trade-anim { position: fixed; inset: 0; z-index: 200; background: radial-gradient(circle at 50% 45%, #1d3b6e, #050a18 75%); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.trade-stars { position: absolute; inset: -50%; background-image: radial-gradient(2px 2px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 60%, #bde, transparent), radial-gradient(2px 2px at 40% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 15%, #fff, transparent); background-size: 220px 220px; animation: trade-stars 4s linear infinite; }
+@keyframes trade-stars { to { transform: translateY(220px); } }
+.trade-mon { position: relative; filter: drop-shadow(0 0 16px #7cf); }
+.trade-mon.out { animation: trade-out 1.4s ease-in both; }
+.trade-mon.in { animation: trade-in .7s ease-out both; }
+@keyframes trade-out { 0%,55% { transform: scale(1); filter: brightness(1); } 100% { transform: scale(.1); filter: brightness(4); opacity: 0; } }
+@keyframes trade-in { 0% { transform: scale(.1); filter: brightness(4); opacity: 0; } 100% { transform: scale(1); filter: brightness(1); } }
+.trade-ball { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(#e33 0 46%, #222 46% 54%, #fff 54%); box-shadow: 0 0 18px #fff8; }
+.trade-ball.up { animation: trade-up 1.2s ease-in both; }
+.trade-ball.down { animation: trade-up 1.2s ease-out reverse both; }
+@keyframes trade-up { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(-70vh) rotate(720deg) scale(.4); opacity: .3; } }
+.trade-msg { position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%); background: #0009; color: #fff; padding: 10px 18px; border-radius: 10px; text-align: center; font-weight: 700; }

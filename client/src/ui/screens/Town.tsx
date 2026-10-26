@@ -129,7 +129,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
     inputSince: 0,
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
-    pad: { buttons: [] as boolean[], dir: null as Dir | null },
+    pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[] },
+    held: [] as Dir[],
   }), [start]);
 
   useEffect(() => {
@@ -321,7 +322,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (d) {
         e.preventDefault();
         if (busyRef.current) { press(d); return; }
-        state.keyDir = d;
+        state.held = [...state.held.filter(x => x !== d), d];
         state.path = [];
         return;
       }
@@ -331,11 +332,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const up = (e: KeyboardEvent) => {
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'Shift') state.runHeld = false;
-      if (keys[k] === state.keyDir) state.keyDir = null;
+      if (keys[k]) state.held = state.held.filter(x => x !== keys[k]);
     };
+    const blur = () => { state.held = []; state.runHeld = false; };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+    window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
   });
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -366,13 +369,16 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     if (path) { state.path = path; state.afterPath = null; }
   };
 
-  const stickDir = (): { dir: Dir | null; run: boolean } => {
+  const stickDir = (): { dir: Dir | null; run: boolean; vx?: number; vy?: number } => {
     const v = state.stick;
     if (!v) return { dir: null, run: false };
     const m = Math.hypot(v.x, v.y);
     if (m < 0.3) return { dir: null, run: false };
     const dir: Dir = Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
-    return { dir, run: m > 0.9 };
+    // 8 sectors: a push within ~22° of a diagonal walks diagonally.
+    const ang = Math.atan2(v.y, v.x), oct = Math.round(ang / (Math.PI / 4));
+    const vx = Math.round(Math.cos(oct * Math.PI / 4)), vy = Math.round(Math.sin(oct * Math.PI / 4));
+    return { dir, run: m > 0.9, vx, vy };
   };
 
   useEffect(() => {
@@ -395,6 +401,25 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
       return true;
     };
+    // Diagonal step: only when the target and both side tiles are free (no corner cutting);
+    // otherwise slide along whichever axis is open. Faces `face`.
+    const tryStepV = (a: Actor, vx: number, vy: number, face: Dir, run = false) => {
+      if (!vx || !vy) return tryStep(a, face, run);
+      const hx: Dir = vx > 0 ? 'right' : 'left', hy: Dir = vy > 0 ? 'down' : 'up';
+      if (!blocked(a.x + vx, a.y + vy, a) && !blocked(a.x + vx, a.y, a) && !blocked(a.x, a.y + vy, a)) {
+        const ok = tryStep(a, hx, run);
+        if (!ok) return false;
+        a.y += vy; a.dur = Math.round(a.dur * 1.41); a.dir = face;
+        if (state.pet) state.pet.dur = a.dur;
+        if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: face });
+        return true;
+      }
+      const other = face === hx ? hy : hx;
+      if (tryStep(a, face, run)) return true;
+      if (tryStep(a, other, run)) return true;
+      a.dir = face;
+      return false;
+    };
     const advance = (a: Actor, dt: number) => {
       if (!a.moving) return;
       const left = Math.max(1, a.dur - a.t);
@@ -416,6 +441,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       }
       const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
       const dpad: Dir | null = gp.buttons[12]?.pressed ? 'up' : gp.buttons[13]?.pressed ? 'down' : gp.buttons[14]?.pressed ? 'left' : gp.buttons[15]?.pressed ? 'right' : null;
+      const pvx = (gp.buttons[15]?.pressed ? 1 : 0) - (gp.buttons[14]?.pressed ? 1 : 0) || (Math.abs(ax) > 0.4 ? Math.sign(ax) : 0);
+      const pvy = (gp.buttons[13]?.pressed ? 1 : 0) - (gp.buttons[12]?.pressed ? 1 : 0) || (Math.abs(ay) > 0.4 ? Math.sign(ay) : 0);
+      state.pad.v = [pvx, pvy];
       state.pad.dir = dpad ?? (Math.hypot(ax, ay) > 0.4 ? (Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up') : null);
       state.padRun = !!gp.buttons[0]?.pressed;
     };
@@ -432,12 +460,19 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         state.lastStickDir = sd.dir;
       } else state.lastStickDir = null;
       if (!me.moving && !busyRef.current && !state.busy) {
-        const dir = state.keyDir ?? sd.dir ?? state.pad.dir;
+        // Movement vector: held keys (latest key decides facing), else stick, else gamepad.
+        let vx = 0, vy = 0, dir: Dir | null = null;
+        if (state.held.length) {
+          for (const h of state.held) { const [hx, hy] = DIRS[h]; if (hx) vx = hx; if (hy) vy = hy; }
+          dir = state.held[state.held.length - 1];
+        } else if (sd.dir) { vx = sd.vx ?? 0; vy = sd.vy ?? 0; dir = sd.dir; }
+        else if (state.pad.dir) { [vx, vy] = state.pad.v; dir = state.pad.dir; }
+        if (dir && !vx && !vy) [vx, vy] = DIRS[dir];
         const run = state.runHeld || state.padRun || sd.run;
         if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
         // Like the games: a tap in a new direction turns on the spot; holding it walks.
         if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
-        else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStep(me, dir, run); }
+        else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStepV(me, vx, vy, dir, run); }
         else if (state.path.length) {
           const nxt = state.path[0];
           const d: Dir = nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up';

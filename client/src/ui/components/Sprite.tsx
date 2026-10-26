@@ -4,7 +4,7 @@ import { AtlasSprite, AtlasBust } from './Atlas';
 
 /** Animated 2D Pokemon sprite. `size` fits a square box; `scale` keeps native relative size (battles). */
 export function Sprite({ species, back, shiny, size = 96, scale, className = '', style }: { species: string; back?: boolean; shiny?: boolean; size?: number; scale?: number; className?: string; style?: React.CSSProperties }) {
-  return (
+  const img = (
     <AtlasSprite
       urls={monAtlas(species, { back, shiny })}
       box={scale ? undefined : size}
@@ -15,6 +15,8 @@ export function Sprite({ species, back, shiny, size = 96, scale, className = '',
       style={{ margin: '0 auto', ...style }}
     />
   );
+  // Shiny outside battle: a sparkle mark, and cards around it get a prism frame (CSS :has).
+  return shiny && !scale ? <span className="shiny-wrap">{img}</span> : img;
 }
 
 export function TrainerSprite({ sprite, size = 96, still, bust }: { sprite: string; size?: number; still?: boolean; bust?: boolean }) {

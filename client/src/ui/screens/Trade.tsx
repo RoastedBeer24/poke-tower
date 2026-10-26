@@ -1,4 +1,4 @@
-import { iga } from '../../game/battle/josa';
+import { iga, eul } from '../../game/battle/josa';
 import { markOrigin } from '../../game/records';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { koSpecies, koAbility, koNature, koMove } from '../../game/dex';
 import type { Mon } from '../../game/types';
 import { Sprite } from '../components/Sprite';
 import { sfx } from '../audio';
+import { celebrateShiny } from '../shinyFx';
 import { useTrade, createTrade, enterTrade, leaveTrade, tradeSend } from '../multi/trade';
 
 function MonSummary({ m }: { m: Mon }) {
@@ -22,6 +23,29 @@ function MonSummary({ m }: { m: Mon }) {
   );
 }
 
+/** Trade cut-scene: the sent Pokemon goes into its ball and flies off, the received one flies in and comes out. */
+function TradeAnim({ give, get, onDone }: { give: Mon; get: Mon; onDone: () => void }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const t = [
+      setTimeout(() => setStep(1), 1400),
+      setTimeout(() => { setStep(2); sfx('select'); }, 2600),
+      setTimeout(() => { setStep(3); sfx('catch'); if (get.shiny) celebrateShiny(); }, 3800),
+    ];
+    return () => t.forEach(clearTimeout);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const msg = [`${koSpecies(give.species)}, 잘 지내!`, `${eul(koSpecies(give.species))} 보냈다...`, '무언가 날아온다!', `${iga(get.nickname ?? koSpecies(get.species))} 왔다!`][step];
+  return (
+    <div className="trade-anim" data-esc onClick={() => step >= 3 && onDone()}>
+      <div className="trade-stars" />
+      {step === 0 && <div className="trade-mon out"><Sprite species={give.species} size={140} shiny={give.shiny} /></div>}
+      {(step === 1 || step === 2) && <div className={'trade-ball ' + (step === 1 ? 'up' : 'down')} />}
+      {step === 3 && <div className="trade-mon in"><Sprite species={get.species} size={140} shiny={get.shiny} /></div>}
+      <div className="trade-msg">{msg}{step >= 3 && <div className="muted" style={{ fontSize: 12 }}>눌러서 닫기</div>}</div>
+    </div>
+  );
+}
+
 /** 1:1 trade of external box Pokemon with another player. */
 export function TradeScreen() {
   const account = useApp(s => s.account);
@@ -29,6 +53,7 @@ export function TradeScreen() {
   const code = useTrade(s => s.code);
   const st = useTrade(s => s.state);
   const [join, setJoin] = useState('');
+  const [anim, setAnim] = useState<{ give: Mon; get: Mon } | null>(null);
   const me = account?.username ?? '';
   // Apply a finished trade once to this save.
   useEffect(() => {
@@ -45,12 +70,13 @@ export function TradeScreen() {
       box.mons.push(got);
       s.meta.trades = [d.id, ...(s.meta.trades ?? [])].slice(0, 50);
     });
-    sfx('catch');
+    setAnim({ give, get });
     toast(`교환 완료! ${iga(koSpecies(get.species))} 외부 박스에 왔다!`);
   }, [st?.done?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
     <div className="col" style={{ gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+      {anim && <TradeAnim give={anim.give} get={anim.get} onDone={() => setAnim(null)} />}
       <div className="spread">
         <h1>포켓몬 교환</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && <InviteFriends code={code} kind="trade" />}<button className="btn" onClick={() => { if (code) leaveTrade(); go('lobby'); }}>{code ? '나가기' : '돌아가기'}</button></div>
