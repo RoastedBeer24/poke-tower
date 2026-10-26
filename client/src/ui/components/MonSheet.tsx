@@ -15,7 +15,7 @@ const STAT_HELP: Record<StatId, string> = {
 };
 
 /** How much each attacking type hurts this Pokemon (types only; abilities aside). */
-function matchups(types: string[]) {
+export function matchups(types: string[]) {
   const out: Record<string, string[]> = { '4': [], '2': [], '0.5': [], '0.25': [], '0': [] };
   for (const atk of TYPES) {
     let m = 1;

@@ -87,6 +87,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const viewRef = useRef(view);
   viewRef.current = view;
   const [message, setMessage] = useState('');
+  const [outcomeTag, setOutcomeTag] = useState<{ text: string; key: number } | null>(null);
   const [busy, setBusy] = useState(true);
   const [req, setReq] = useState<SideRequest | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -348,12 +349,31 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         case 'request':
           setReq(ev.req);
           break;
-        case 'end':
+        case 'end': {
+          // Last moment: the winners' Pokemon still standing strike a pose; both sides down at once (or a tie) gets its own line.
+          const o = ev.outcome;
+          if (!o.fled && !o.caught) {
+            const alive = (w: 'me' | 'foe') => viewRef.current[w].map((v, i) => (v && v.hp > 0 ? i : -1)).filter(i => i >= 0);
+            const ws = o.winner === me ? 'me' : o.winner ? 'foe' : null;
+            if (!ws || !alive(ws).length) {
+              setMessage(o.winner ? '양쪽 포켓몬이 동시에 쓰러졌다!\n아슬아슬하게 승부가 났다!' : '양쪽 모두 쓰러져 무승부가 되었다!');
+              setOutcomeTag({ text: o.winner ? (o.winner === me ? '아슬아슬한 승리' : '아슬아슬한 패배') : '무승부', key: Date.now() });
+              await wait(1300 * anim);
+            } else if (settings.battleAnim) {
+              const sideId = ws === 'me' ? me : foe;
+              const first = viewRef.current[ws][alive(ws)[0]];
+              if (first) playCry(first.species);
+              for (const i of alive(ws)) patch(sideId, i, { fx: 'victory' });
+              await wait(1100 * anim);
+              for (const i of alive(ws)) patch(sideId, i, { fx: '' });
+            }
+          }
           setPhase('end');
           await wait(300);
           running.current = false;
           finish(ev.outcome);
           return;
+        }
         case 'boost': {
           setField(f => {
             const b = { ...f.boosts };
@@ -614,12 +634,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
         <FieldChips field={field} me={me} />
+        {[me, foe].map(sd => (field.sides[sd] ?? []).length > 0 && (
+          <div key={'sfx' + sd} className={'side-fx ' + (sd === me ? 'me' : 'foe') + (doublesView ? ' doubles' : '')} aria-hidden="true">
+            {(field.sides[sd] ?? []).map(c => <i key={c} className={'sc-' + c.replace(/[^A-Za-z]/g, '')} />)}
+          </div>
+        ))}
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
         {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
-          <div key={'f' + i} className={`mon foe s${i}`}>
+          <div key={'f' + i} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
@@ -627,7 +652,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         ))}
         {view.me.map((v, i) => v && (
-          <div key={'m' + i} className={`mon me s${i}`}>
+          <div key={'m' + i} className={`mon me s${i}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
@@ -642,6 +667,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <div className="cutin-item">✦ {cutin.item}</div>
           </div>
         )}
+        {outcomeTag && <div key={outcomeTag.key} className="outcome-tag">{outcomeTag.text}</div>}
         {banner && <div key={banner.key} className={'ab-banner ' + banner.side}><span>{banner.name}의</span><b>{banner.ability}</b></div>}
         {vs && feed.foeTrainer && (
           <div className="vs-splash">

@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
-import { calcStats } from '../../game/mon';
+import { calcStats, healMon } from '../../game/mon';
+import { CenterHeal } from '../components/CenterHeal';
 import { setSetupAug } from './Setup';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
@@ -117,6 +118,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (meta.petDay === day) return;
     updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
   } } : {};
+  const [healing, setHealing] = useState(false);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -183,7 +185,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t4', 11, 9, 'reporter_f', '리포터', () => `탑 정복자를 취재하고 있어요! 지금까지 ${meta.clears}번 정복하셨다고요?`, undefined, { face: 'up' }),
       ],
       center: [
-        npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터에 어서 오세요!\n\n맡겨 둔 포켓몬은 X 메뉴의 "포켓몬"에서 언제든지 볼 수 있어요.'),
+        npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터에 어서 오세요!\n\n포켓몬을 쉬게 해 드릴까요?', () => [{ label: '맡긴다', run: () => setHealing(true) }, { label: '괜찮아요', run: () => undefined }]),
         npc('c1', 8, 6, 'woman_1', '아가씨', tip(3), undefined, { wander: 1 }),
         npc('c2', 11, 4, 'woman_5', '포켓몬 팬', tip(10)),
         npc('c3', 2, 7, 'youngster', '반바지 꼬마', tip(11), undefined, { face: 'up' }),
@@ -320,6 +322,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   return (
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} />
+      {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
+        setHealing(false);
+        // The external box rests here; a climb's party only heals inside the tower.
+        updateSlot(s => { for (const m of s.meta.storage?.mons ?? []) healMon(m); });
+        toast('기다리셨습니다! 맡기신 포켓몬은 모두 건강해졌어요. 또 오세요!');
+      }} />}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>

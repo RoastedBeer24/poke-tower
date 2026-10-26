@@ -45,7 +45,10 @@ export function StorageScreen() {
   // Sorting and searching only change what is shown; the box keeps its order.
   const order = st.mons.map((m, i) => ({ m, i }));
   const key = ({ m, i }: { m: Mon; i: number }) => sort === 'new' ? -i : sort === 'old' ? i : sort === 'level' ? -m.level : sort === 'bst' ? -species(m.species).bst : species(m.species).num;
-  const shown = order.filter(({ m }) => !q || (m.nickname ?? koSpecies(m.species)).includes(q) || koSpecies(m.species).includes(q))
+  // Space-separated words must all match: name, type, ability, move, item, nature, or 이로치 / 즐겨찾기.
+  const words = q.trim().split(/\s+/).filter(Boolean);
+  const hay = (m: Mon) => [m.nickname ?? '', koSpecies(m.species), ...species(m.species).types.map(koType), koAbility(m.ability), ...m.moves.map(x => koMove(x.id)), m.item ? itemName(m.item) : '', koNature(m.nature), m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : ''].join('|');
+  const shown = order.filter(({ m }) => { if (!words.length) return true; const h = hay(m); return words.every(w => h.includes(w)); })
     .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || key(a) - key(b)).map(x => x.m);
   const releaseMany = () => {
     if (!bulk?.length || !confirm(`${bulk.length}마리를 놓아줄까요? 지닌 도구는 가방으로 돌아가요. 되돌릴 수 없어요.`)) return;
@@ -69,7 +72,7 @@ export function StorageScreen() {
         <div className="tabs">
           {([['new', '최근'], ['old', '오래된'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}
         </div>
-        <input id="box-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 140 }} />
+        <input id="box-search" type="text" placeholder="이름·타입·특성·기술·도구" title="띄어쓰기로 여러 조건 (예: 불꽃 화염방사)" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 200 }} />
         {bulk ? <>
           <button className="btn small dark" disabled={!bulk.length} onClick={releaseMany}>{bulk.length}마리 놓아주기</button>
           <button className="btn small" onClick={() => setBulk(null)}>취소</button>

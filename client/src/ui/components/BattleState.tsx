@@ -5,6 +5,7 @@ import { calcStats } from '../../game/mon';
 import { TypeBadge, Modal } from './bits';
 import { Sprite } from './Sprite';
 import { MoveInfo } from './MoveInfo';
+import { matchups } from './MonSheet';
 
 /** What the battle screen remembers about the field (built from log events). */
 export interface FieldState {
@@ -65,12 +66,17 @@ export function MonStatus({ mon, side, index, mine, field, tera, ability, seen, 
           <div className="col" style={{ gap: 4 }}>
             <div className="row">{types.map(t => <TypeBadge key={t} type={t} />)}{tera && <span className="chip">테라스탈 {koType(tera)}</span>}</div>
             {mon.passive && (mine || ability) && <span>패시브 <span className="tip-u" data-tip={abilityTip(mon.passive)}>{koAbility(mon.passive)}</span></span>}
-            <span>Lv.{mon.level}{ability ? <> · 특성 <span className="tip-u" data-tip={abilityTip(ability)}>{koAbility(ability)}</span></> : ' · 특성 ???'}</span>
+            <span>Lv.{mon.level}{ability ? <> · 특성 <span className="tip-u" data-tip={abilityTip(ability)}>{koAbility(ability)}</span></> : <> · 특성 후보 {[...new Set(Object.values(species(mon.species).abilities ?? {}) as string[])].map((a, i) => <span key={a}>{i ? ' / ' : ''}<span className="tip-u" data-tip={abilityTip(a)}>{koAbility(a)}</span></span>)}</>}</span>
             {mine ? <span className="muted">도구 {mon.item ? koItem(mon.item) : '없음'}</span>
               : <span className="muted">도구 {seen?.item ? `${koItem(seen.item)}${seen.gone ? ' (사라짐)' : ''}` : '???'}</span>}
           </div>
         </div>
         {mine && <span className="num" style={{ fontSize: 12 }}>공격 {stats.atk} · 방어 {stats.def} · 특공 {stats.spa} · 특방 {stats.spd} · 스피드 {stats.spe}</span>}
+        {!mine && (() => {
+          const mu = matchups(types);
+          const row = (label: string, ts: string[]) => !!ts.length && <div className="row" style={{ gap: 4, justifyContent: 'flex-start' }}><span className="muted" style={{ minWidth: 40 }}>{label}</span>{ts.map(t => <TypeBadge key={t} type={t} />)}</div>;
+          return <div className="col" style={{ gap: 3 }}><b>타입 상성 (받는 피해)</b>{row('×4', mu['4'])}{row('×2', mu['2'])}{row('×½', [...mu['0.5'], ...mu['0.25']])}{row('×0', mu['0'])}</div>;
+        })()}
         {!mine && (
           <div className="col" style={{ gap: 3 }}>
             <b>확인된 기술 {seen?.moves.length ?? 0}/4</b>

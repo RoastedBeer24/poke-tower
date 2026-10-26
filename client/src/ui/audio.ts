@@ -94,6 +94,9 @@ export function music(track: string) {
  * Play a jingle once. With `resume` the previous track comes back afterwards (heal, evolution);
  * without it the jingle plays until the next screen picks its own music (victory).
  */
+let skipJingle = () => {};
+/** Cut a playing jingle short (a skipped cut-scene); a resuming jingle brings its track back. */
+export const endJingle = () => skipJingle();
 export function jingle(track: string, resume = false) {
   if (!unlocked || vol('bgm') <= 0) return;
   const back = currentTrack;
@@ -113,6 +116,7 @@ export function jingle(track: string, resume = false) {
     jingleEl = null;
     if (resume) music(back || wanted);
   };
+  skipJingle = () => { if (jingleEl !== el) return; stopJingle(); if (resume) music(back || wanted); };
   void el.play().catch(() => {
     jingleEl = null;
     if (resume) music(back);

@@ -235,3 +235,31 @@
 .cutin-item { position: absolute; top: 46%; font-weight: 900; font-size: clamp(16px, 4.5vw, 26px); color: #fff; text-shadow: 0 0 8px var(--cut), 2px 2px 0 #000; animation: vs-pop .4s .15s cubic-bezier(.2,1.6,.4,1) both; }
 .cutin.me .cutin-item { right: 10%; }
 .cutin.foe .cutin-item { left: 10%; }
+/* Side conditions shown on each side of the field */
+.side-fx { position: absolute; pointer-events: none; z-index: 2; width: 34%; height: 40%; }
+.side-fx.foe { left: 50%; top: 18%; }
+.side-fx.me { left: 12%; top: 58%; width: 42%; height: 46%; }
+.side-fx i { position: absolute; inset: 0; display: block; }
+.side-fx .sc-Reflect { border-radius: 8px; background: linear-gradient(115deg, transparent 30%, rgba(255,170,120,.28) 45%, transparent 60%); border: 2px solid rgba(255,170,120,.45); animation: wall 3s ease-in-out infinite; }
+.side-fx .sc-LightScreen { border-radius: 8px; background: linear-gradient(115deg, transparent 30%, rgba(255,240,140,.28) 45%, transparent 60%); border: 2px solid rgba(255,240,140,.5); animation: wall 3s ease-in-out infinite .6s; inset: 4px; }
+.side-fx .sc-AuroraVeil { border-radius: 10px; background: linear-gradient(115deg, rgba(140,255,220,.15), rgba(160,180,255,.25), rgba(255,170,240,.15)); border: 2px solid rgba(180,240,255,.5); animation: wall 2.4s ease-in-out infinite; }
+.side-fx .sc-Safeguard, .side-fx .sc-Mist { border-radius: 50%; background: radial-gradient(rgba(200,230,255,.3), transparent 70%); animation: sun 2s ease-in-out infinite alternate; }
+.side-fx .sc-Tailwind { background-image: repeating-linear-gradient(170deg, transparent 0 18px, rgba(220,255,255,.45) 18px 20px, transparent 20px 40px); background-size: 200px 80px; animation: tail .5s linear infinite; opacity: .8; }
+.side-fx .sc-StealthRock { inset: auto 10% 6% 10%; height: 18%; background: radial-gradient(circle at 15% 50%, #8a7a62 0 6px, transparent 7px), radial-gradient(circle at 45% 30%, #a08d70 0 5px, transparent 6px), radial-gradient(circle at 75% 60%, #7a6a52 0 7px, transparent 8px); animation: float 2s ease-in-out infinite alternate; }
+.side-fx .sc-Spikes, .side-fx .sc-ToxicSpikes { inset: auto 15% 2% 15%; height: 10%; background: repeating-linear-gradient(90deg, transparent 0 10px, #777 10px 12px, transparent 12px 22px); clip-path: polygon(0 100%, 5% 0, 10% 100%, 15% 0, 20% 100%, 25% 0, 30% 100%, 35% 0, 40% 100%, 45% 0, 50% 100%, 55% 0, 60% 100%, 65% 0, 70% 100%, 75% 0, 80% 100%, 85% 0, 90% 100%, 95% 0, 100% 100%); background: #8a8a8a; }
+.side-fx .sc-ToxicSpikes { background: #a05cc8; inset: auto 25% 0 25%; }
+.side-fx .sc-StickyWeb { background: repeating-radial-gradient(circle at 50% 100%, transparent 0 12px, rgba(255,255,255,.4) 12px 13px), repeating-conic-gradient(from 0deg at 50% 100%, transparent 0 14deg, rgba(255,255,255,.35) 14deg 15deg); inset: auto 0 0 0; height: 45%; }
+@keyframes wall { 0%, 100% { opacity: .55; background-position: 0 0; } 50% { opacity: 1; } }
+@keyframes tail { to { background-position: -200px 40px; } }
+@keyframes float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+.arena.f-ElectricTerrain::after, .arena.f-GrassyTerrain::after, .arena.f-MistyTerrain::after, .arena.f-PsychicTerrain::after { animation: terrain 2.2s ease-in-out infinite alternate; }
+@keyframes terrain { from { opacity: .6; } to { opacity: 1; } }
+.arena.f-Gravity::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(180deg, rgba(120,90,200,.12) 0 2px, transparent 2px 16px); animation: rain 1.4s linear infinite; }
+.arena.f-WonderRoom, .arena.f-MagicRoom { box-shadow: inset 0 0 0 4px rgba(120,200,255,.45); }
+.arena.f-MagicRoom { box-shadow: inset 0 0 0 4px rgba(255,200,90,.5); }
+.rm .side-fx i { animation: none; }
+/* Victory pose and close finishes */
+.fx.victory { animation: victory 1s ease-in-out 1; }
+@keyframes victory { 0% { transform: none; } 15% { transform: translateY(-14%) scale(1.04); } 30% { transform: none; } 45% { transform: translateY(-10%) rotate(-4deg); } 60% { transform: none; } 75% { transform: translateY(-6%) rotate(4deg); } 100% { transform: none; } }
+.outcome-tag { position: absolute; left: 50%; top: 38%; z-index: 15; transform: translate(-50%, -50%); padding: 6px 22px; font-size: 22px; font-weight: 800; color: #fff; letter-spacing: 2px; background: linear-gradient(90deg, transparent, rgba(20,20,40,.85), transparent); text-shadow: 0 2px 4px #000; pointer-events: none; animation: outcome 1.4s ease both; white-space: nowrap; }
+@keyframes outcome { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } 20%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; } }

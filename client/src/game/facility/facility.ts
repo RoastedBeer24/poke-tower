@@ -81,15 +81,15 @@ export const NAMES = ['민준', '서연', '도현', '하은', '지호', '수빈'
 export const STYLES: AiStyle[] = ['balanced', 'aggro', 'stall', 'setup'];
 
 /** Frontier Brains and the Battle Chatelaines. */
-interface Boss { name: string; title: string; sprite: string; silver: string[]; gold: string[]; intro: string }
-const TYCOON: Boss = { name: '팔머', title: '타워 타이쿤', sprite: 'veteran_m', silver: ['rhyperior', 'milotic', 'snorlax'], gold: ['dragonite', 'heatran', 'milotic'], intro: '여기까지 온 걸 보니 진짜 실력자로군! 전력으로 상대해 주지!' };
-const FACTORY_HEAD: Boss = { name: '다츠라', title: '팩토리 헤드', sprite: 'scientist_m', silver: [], gold: [], intro: '대여 포켓몬의 힘을 끌어내는 건 지식이야. 내 분석을 넘어 봐!' };
-const ARCADE_STAR: Boss = { name: '다리아', title: '룰렛 퀸', sprite: 'dancer', silver: ['ludicolo', 'togekiss', 'blaziken'], gold: ['dusknoir', 'togekiss', 'medicham'], intro: '운도 실력이야! 이번 룰렛은 내가 같이 돌릴게!' };
+interface Boss { name: string; title: string; sprite: string; silver: string[]; gold: string[]; intro: string; rematch?: string[]; again?: string }
+const TYCOON: Boss = { name: '팔머', title: '타워 타이쿤', sprite: 'veteran_m', silver: ['rhyperior', 'milotic', 'snorlax'], gold: ['dragonite', 'heatran', 'milotic'], intro: '여기까지 온 걸 보니 진짜 실력자로군! 전력으로 상대해 주지!', rematch: ['metagross', 'garchomp', 'tyranitar'], again: '또 왔군! 지난번엔 졌지만, 이번엔 내 최강의 팀이다. 각오해라!' };
+const FACTORY_HEAD: Boss = { name: '다츠라', title: '팩토리 헤드', sprite: 'scientist_m', silver: [], gold: [], intro: '대여 포켓몬의 힘을 끌어내는 건 지식이야. 내 분석을 넘어 봐!', again: '네 전투 데이터는 전부 분석했다. 이번엔 계산 착오 없이 간다.' };
+const ARCADE_STAR: Boss = { name: '다리아', title: '룰렛 퀸', sprite: 'dancer', silver: ['ludicolo', 'togekiss', 'blaziken'], gold: ['dusknoir', 'togekiss', 'medicham'], intro: '운도 실력이야! 이번 룰렛은 내가 같이 돌릴게!', rematch: ['gengar', 'togekiss', 'lucario'], again: '또 만났네! 오늘은 행운의 여신을 꼭 붙잡아 왔어!' };
 export const CHATELAINES: Boss[] = [
-  { name: '에블린', title: '배틀샤틀레느', sprite: 'rich_f', silver: ['arcanine', 'chandelure'], gold: ['volcarona', 'heatran'], intro: '배틀하우스에 어서 오세요. 오늘은 제가 상대해 드리죠.' },
-  { name: '다나', title: '배틀샤틀레느', sprite: 'maid', silver: ['raichu', 'rotomwash'], gold: ['magnezone', 'jolteon'], intro: '에헤헤, 열심히 할게요! 잘 부탁드려요!' },
-  { name: '모르간', title: '배틀샤틀레느', sprite: 'beauty', silver: ['weavile', 'gardevoir'], gold: ['metagross', 'starmie'], intro: '…승부라면 빠지지 않아요.' },
-  { name: '니타', title: '배틀샤틀레느', sprite: 'beauty_2', silver: ['aegislash', 'dragonite'], gold: ['garchomp', 'hydreigon'], intro: '흥, 우리 자매를 이길 수 있을 것 같아?' },
+  { name: '에블린', title: '배틀샤틀레느', sprite: 'rich_f', silver: ['arcanine', 'chandelure'], gold: ['volcarona', 'heatran'], intro: '배틀하우스에 어서 오세요. 오늘은 제가 상대해 드리죠.', rematch: ['volcarona', 'chandelure'], again: '다시 뵙네요. 이번에는 진심으로 상대해 드리죠.' },
+  { name: '다나', title: '배틀샤틀레느', sprite: 'maid', silver: ['raichu', 'rotomwash'], gold: ['magnezone', 'jolteon'], intro: '에헤헤, 열심히 할게요! 잘 부탁드려요!', rematch: ['rotomwash', 'magnezone'], again: '또 오셨네요! 이번엔 저도 지지 않을 거예요!' },
+  { name: '모르간', title: '배틀샤틀레느', sprite: 'beauty', silver: ['weavile', 'gardevoir'], gold: ['metagross', 'starmie'], intro: '…승부라면 빠지지 않아요.', rematch: ['gardevoir', 'metagross'], again: '…이번엔 안 져요.' },
+  { name: '니타', title: '배틀샤틀레느', sprite: 'beauty_2', silver: ['aegislash', 'dragonite'], gold: ['garchomp', 'hydreigon'], intro: '흥, 우리 자매를 이길 수 있을 것 같아?', rematch: ['garchomp', 'hydreigon'], again: '흥, 또 왔어? 이번엔 진짜 실력을 보여 주지!' },
 ];
 const NPC_PARTNERS: { name: string; sprite: string; style: AiStyle }[] = [
   { name: '엘리트 트레이너 민준', sprite: 'ace_trainer_m', style: 'balanced' },
@@ -102,7 +102,9 @@ export const partnerChoices = NPC_PARTNERS;
 /** Set number (0-based) decides how strong opponents are. */
 export const setIndex = (wins: number) => Math.floor(wins / 7);
 export const tierFor = (wins: number) => Math.min(3, setIndex(wins));
-export const isBossBattle = (def: FacilityDef, wins: number) => def.bosses.includes(wins + 1);
+/** Battle number of a Frontier Brain rematch: every 28 battles after the gold one. */
+export const isRematch = (def: FacilityDef, wins: number) => { const g = def.bosses[1], n = wins + 1; return !!g && n > g && (n - g) % 28 === 0; };
+export const isBossBattle = (def: FacilityDef, wins: number) => def.bosses.includes(wins + 1) || isRematch(def, wins);
 
 export { LUCK_ROUNDS };
 export const isDoubles = (s: Pick<FacilityState, 'id'>) => FACILITIES[s.id].doubles;
@@ -129,10 +131,18 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
     if (s.id === 'house') {
       // Two of the four sisters, side by side.
       const [a, b] = rng.shuffle([...CHATELAINES]).slice(0, 2);
+      if (isRematch(def, s.wins)) {
+        const team = makeBossTeam(rng, [...a.rematch!, ...b.rematch!], s.level);
+        return { name: `${a.name} & ${b.name}`, title: `${a.title} (재대결)`, sprite: a.sprite, team, boss: true, skill: 5, intro: `${a.again}\n\n${b.name}: ${b.again}` };
+      }
       const team = makeBossTeam(rng, [...(gold ? a.gold : a.silver), ...(gold ? b.gold : b.silver)], s.level);
       return { name: `${a.name} & ${b.name}`, title: a.title, sprite: a.sprite, team, boss: true, skill: gold ? 4 : 3, intro: `${a.intro}\n\n${b.name}: ${b.intro}` };
     }
     const boss = s.id === 'tower' ? TYCOON : s.id === 'factory' ? FACTORY_HEAD : ARCADE_STAR;
+    if (isRematch(def, s.wins)) {
+      const team = s.id === 'factory' ? makeTeam(rng, size, 3, s.level) : makeBossTeam(rng, boss.rematch!, s.level);
+      return { name: boss.name, title: `${boss.title} (재대결)`, sprite: boss.sprite, team, boss: true, skill: 5, intro: boss.again! };
+    }
     const team = s.id === 'factory' ? makeTeam(rng, size, 3, s.level) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
     return { name: boss.name, title: boss.title, sprite: boss.sprite, team, boss: true, skill: gold ? 4 : 3, intro: boss.intro };
   }
@@ -152,7 +162,7 @@ export function winBp(def: FacilityDef, wins: number): number {
   if (def.id === 'luck') return 3 + (wins % LUCK_ROUNDS.length === 0 ? 15 + Math.min(15, (wins / LUCK_ROUNDS.length) * 3) : 0);
   const base = 2 + Math.min(8, setIndex(wins - 1));
   const boss = def.bosses.indexOf(wins);
-  return base + (boss === 0 ? 20 : boss === 1 ? 50 : 0);
+  return base + (boss === 0 ? 20 : boss === 1 || isRematch(def, wins - 1) ? 50 : 0);
 }
 
 export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), mode: AdvMode = 'black'): FacilityState {

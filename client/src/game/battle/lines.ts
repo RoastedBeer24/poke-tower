@@ -55,12 +55,22 @@ const SPECIAL: Record<string, Lines> = {
   '니타': { intro: '흥, 우리 자매를 이길 수 있을 것 같아?', lose: '흥! 이번 한 번만이야!' },
 };
 
+const REMATCH: Record<string, Lines> = {
+  '팔머': { intro: '또 왔군! 지난번엔 졌지만, 이번엔 내 최강의 팀이다. 각오해라!', lose: '하하하! 몇 번을 싸워도 즐겁구나! 또 오너라!' },
+  '다츠라': { intro: '네 전투 데이터는 전부 분석했다. 이번엔 계산 착오 없이 간다.', lose: '…또 데이터를 다시 짜야겠군. 너는 늘 예상 밖이야.' },
+  '다리아': { intro: '또 만났네! 오늘은 행운의 여신을 꼭 붙잡아 왔어!', lose: '으앙~ 행운의 여신은 역시 네 편인가 봐!' },
+  '에블린': { intro: '다시 뵙네요. 이번에는 진심으로 상대해 드리죠.', lose: '진심을 다해도 닿지 않네요. 훌륭해요.' },
+  '다나': { intro: '또 오셨네요! 이번엔 저도 지지 않을 거예요!', lose: '에헤헤… 또 졌네요. 그래도 즐거웠어요!' },
+  '모르간': { intro: '…이번엔 안 져요.', lose: '…다음엔, 꼭.' },
+  '니타': { intro: '흥, 또 왔어? 이번엔 진짜 실력을 보여 주지!', lose: '말도 안 돼! …다음엔 두고 봐!' },
+};
 const NAMED = new Map(Object.values(REGIONS).flatMap(r => [...r.leaders, ...r.elite4, r.champion, ...r.npcs].map(b => [b.name, b] as const)));
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const pick = (list: string[], key: string) => list[hash(key) % list.length];
 
 /** Lines for a trainer, from their name and title (titles may carry a round, e.g. "8강 · 관동 체육관 관장"). */
 export function trainerLines(name: string, title: string): Lines | null {
+  if (/재대결/.test(title)) for (const n of name.split(' & ')) if (REMATCH[n]) return REMATCH[n];
   if (SPECIAL[name]) return SPECIAL[name];
   const b = NAMED.get(name);
   if (b) {
