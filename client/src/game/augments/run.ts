@@ -46,7 +46,7 @@ export function rollTier(rng: Rng, stage: number): Tier {
 /** Augments a player may be offered: shared + player-only, gimmick on, not owned yet. Everything is unlocked. */
 export function offerPool(opts: RunOptions, tier: Tier, owned: string[]): string[] {
   const have = new Set(owned.map(k => k.split(':')[0]));
-  return CONCEPTS.filter(c => c.scope !== 'enemy' && !have.has(c.id) && (!c.needs || opts.gimmicks[c.needs])).map(c => `${c.id}:${tier}`);
+  return CONCEPTS.filter(c => (c.scope === 'shared' || c.scope === 'player') && !have.has(c.id) && (!c.needs || opts.gimmicks[c.needs])).map(c => `${c.id}:${tier}`);
 }
 
 /** Roll a new offer of 3 for an owner. */

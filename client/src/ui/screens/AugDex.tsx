@@ -23,7 +23,7 @@ export function AugDex() {
       </div>
       <p className="muted" style={{ fontSize: 12 }}>모든 증강은 처음부터 증강 등반의 선택지로 나와요. 적 전용 증강은 적 트레이너만 가지고 나옵니다.</p>
       <div className="row">
-        <div className="tabs">{(['shared', 'player', 'enemy'] as const).map(k => <button key={k} className={'tab' + (scope === k ? ' on' : '')} onClick={() => { setScope(k); setCat(''); }}>{{ shared: '공용 50', player: '플레이어 전용 25', enemy: '적 전용 25' }[k]}</button>)}</div>
+        <div className="tabs">{(['shared', 'player', 'enemy', 'luck'] as const).map(k => <button key={k} className={'tab' + (scope === k ? ' on' : '')} onClick={() => { setScope(k); setCat(''); }}>{{ shared: '공용 50', player: '플레이어 전용 25', enemy: '트레이너 전용 25', luck: '운빨 대전 전용 6' }[k]}</button>)}</div>
         <div className="tabs">{([0, 1, 2, 3] as const).map(t => <button key={t} className={'tab' + (tier === t ? ' on' : '')} onClick={() => setTier(t)}>{t ? TIER_KO[t] : '전체 등급'}</button>)}</div>
         <input id="aug-search" type="text" placeholder="이름·효과 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 200 }} />
       </div>
@@ -33,7 +33,7 @@ export function AugDex() {
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
         {list.map(a => (
-          <AugCard key={a.key} k={a.key} footer={scope === 'enemy' ? null : <span className="muted" style={{ fontSize: 11 }}>획득 {stats[a.key]?.picked ?? 0}회 · 이 증강으로 정복 {stats[a.key]?.cleared ?? 0}회</span>} />
+          <AugCard key={a.key} k={a.key} footer={scope === 'enemy' || scope === 'luck' ? null : <span className="muted" style={{ fontSize: 11 }}>획득 {stats[a.key]?.picked ?? 0}회 · 이 증강으로 정복 {stats[a.key]?.cleared ?? 0}회</span>} />
         ))}
       </div>
       {!list.length && <p className="muted">조건에 맞는 증강이 없어요.</p>}

@@ -82,7 +82,19 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (s.s48 && gim) m *= 1 + val('s48', s.s48);
     if (s.e21 && src.terastallized) m *= 1 + val('e21', s.e21);
     if (s.e16 === 3 && surprise(src)) m *= 1.2;
+    if (s.l01) {
+      if (rnd() < val('l01', s.l01)) { m *= 2; note(src, 'l01'); } else if (s.l01 === 3 && rnd() < 0.1) m *= 0.5;
+    }
     if (m !== 1) return this.chainModify(m);
+  });
+
+  // ---- 완전 운빨 대전 (the rest is folded into the shared handlers: extra handlers on one event would
+  // change how the simulator breaks ties, and so every random roll) ----
+  on('Accuracy', function (acc: number | true, tgt: P, src: P, move: Move) {
+    const t = lv(tgt, 'l06');
+    if (!t || !src || src.side === tgt.side || move.category === 'Status') return;
+    if (rnd() < val('l06', t)) { note(tgt, 'l06'); return false; }
+    return acc;
   });
 
   // ---- stats ----
@@ -104,8 +116,8 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
 
   // ---- crit / accuracy / move shape ----
   on('ModifyCritRatio', function (crit: number, src: P) {
-    const t = lv(src, 's24');
-    if (t) return crit + val('s24', t);
+    const t = lv(src, 's24'), l = lv(src, 'l03');
+    if (t || l) return crit + (t ? val('s24', t) : 0) + (l ? val('l03', l) : 0);
   });
   on('ModifyAccuracy', function (acc: number | true, _tgt: P, src: P) {
     if (typeof acc !== 'number') return;
@@ -140,12 +152,15 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         else if (src.speed < tgt.speed && s.s30 === 3) m *= 0.95;
       }
       if (s.s42 && tgt.hp <= tgt.maxhp / 2) m *= 1 + val('s42', s.s42);
+      if (s.l03 === 2 && hit.crit) m *= 1.2;
+      if (s.l03 === 3 && !hit.crit) m *= 0.9;
     }
     const d = setOf(tgt);
     if (d) {
       if (d.s37 && tgt.hp >= tgt.maxhp) m *= 1 - val('s37', d.s37);
       if (d.e22) m *= 1 - val('e22', d.e22);
       if (d.e25 === 3) m *= 0.95;
+      if (d.l02 === 3) m *= 1.05;
     }
     if (m !== 1) return this.chainModify(m);
   });
@@ -158,6 +173,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
       const out = Math.floor(dmg * (1 - val('s32', s.s32)));
       return out > 0 ? out : false;
     }
+    if (s.l02 && eff?.effectType === 'Move' && dmg >= tgt.hp && tgt.hp > 1 && rnd() < val('l02', s.l02)) { note(tgt, 'l02'); return tgt.hp - 1; }
     if (s.s38 && eff?.effectType === 'Move' && dmg >= tgt.hp && !tgt.m.augEndured) {
       const t = s.s38;
       const ok = t === 3 ? tgt.hp >= tgt.maxhp / 4 : tgt.hp === tgt.maxhp && (t === 2 || rnd() < val('s38', t));
@@ -195,6 +211,11 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (s && src && src.side !== tgt.side) {
       if (s.s33 && src.hp && dmg > 0) this.heal(Math.max(1, Math.floor(dmg * val('s33', s.s33))), src, src);
       if (s.e18 && tgt.hp && !tgt.status && rnd() < val('e18', s.e18)) tgt.trySetStatus(['brn', 'par', 'psn'][Math.floor(rnd() * 3)] as never, src);
+      if (s.l05) {
+        const st = () => ['brn', 'par', 'psn', 'slp'][Math.floor(rnd() * 4)];
+        if (tgt.hp && !tgt.status && rnd() < val('l05', s.l05)) tgt.trySetStatus(st() as never, src);
+        if (s.l05 === 3 && src.hp && !src.status && rnd() < 0.05) src.trySetStatus(st() as never, src);
+      }
     }
   });
 
@@ -219,6 +240,8 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
       const s = setOf(p);
       const d = Math.min(...['s40', 'e23'].filter(id => s?.[id] && (id !== 'e23' || p.hp <= p.maxhp / 2)).map(id => val(id, s![id])));
       if (Number.isFinite(d)) this.heal(p.baseMaxhp / d, p, p);
+      const l4 = s?.l04;
+      if (l4 && p.hp < p.maxhp && rnd() < val('l04', l4)) { note(p, 'l04'); this.heal(p.baseMaxhp / 8, p, p); }
     }
   });
   on('SwitchOut', function (p: P) {

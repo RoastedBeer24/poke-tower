@@ -8,7 +8,7 @@
 import { TYPES, koType } from '../dex';
 
 export type Tier = 1 | 2 | 3;
-export type Scope = 'shared' | 'player' | 'enemy';
+export type Scope = 'shared' | 'player' | 'enemy' | 'luck';
 export const TIER_KO: Record<Tier, string> = { 1: '실버', 2: '골드', 3: '프리즘' };
 
 export interface AugmentConcept {
@@ -131,7 +131,17 @@ const enemy: AugmentConcept[] = [
   { id: 'e25', scope: 'enemy', name: '중압감', v: [1, 2, 3], desc: (_v, t) => `${['', '자신의 에이스가', '자신의 포켓몬 전원이', '자신의 포켓몬 전원이'][t]} 프레셔를 가진다 (상대 기술의 PP가 더 줄어든다).` + (t === 3 ? ' 받는 피해도 −5%.' : '') },
 ];
 
-export const CONCEPTS: AugmentConcept[] = [...typeConcepts, ...sharedRest, ...player, ...enemy];
+/** Only in 완전 운빨 대전: luck-flavoured battle effects. */
+const luck: AugmentConcept[] = [
+  { id: 'l01', scope: 'luck', name: '행운의 일격', v: [0.1, 0.15, 0.25], desc: (v, t) => `자신의 포켓몬의 기술이 ${pct(v)} 확률로 위력 2배가 된다.` + (t === 3 ? ' 대신 10% 확률로 위력이 절반이 된다.' : '') },
+  { id: 'l02', scope: 'luck', name: '기적의 버팀', v: [0.15, 0.25, 0.4], desc: (v, t) => `자신의 포켓몬이 쓰러질 공격을 받아도 ${pct(v)} 확률로 HP 1로 버틴다.` + (t === 3 ? ' 대신 받는 피해 +5%.' : '') },
+  { id: 'l03', scope: 'luck', name: '운수 대통', v: [1, 1, 2], desc: (v, t) => `자신의 포켓몬의 급소율 +${v}랭크.` + (t === 2 ? ' 급소 피해 +20%.' : t === 3 ? ' 대신 급소가 아닌 공격의 위력 −10%.' : '') },
+  { id: 'l04', scope: 'luck', name: '행운의 샘', v: [0.25, 0.35, 0.5], desc: v => `턴이 끝날 때 자신의 포켓몬이 ${pct(v)} 확률로 최대 HP의 1/8을 회복한다.` },
+  { id: 'l05', scope: 'luck', name: '혼돈의 손길', v: [0.06, 0.1, 0.15], desc: (v, t) => `자신의 포켓몬의 공격이 맞으면 ${pct(v)} 확률로 상대가 화상·마비·독·잠듦 중 하나에 걸린다.` + (t === 3 ? ' 대신 자신도 5% 확률로 걸린다.' : '') },
+  { id: 'l06', scope: 'luck', name: '주사위 회피', v: [0.05, 0.08, 0.12], desc: v => `상대의 기술이 ${pct(v)} 확률로 자신의 포켓몬에게 빗나간다.` },
+];
+
+export const CONCEPTS: AugmentConcept[] = [...typeConcepts, ...sharedRest, ...player, ...enemy, ...luck];
 export const CONCEPT = Object.fromEntries(CONCEPTS.map(c => [c.id, c])) as Record<string, AugmentConcept>;
 
 /** A concrete augment: concept + tier, written "s05:2". */

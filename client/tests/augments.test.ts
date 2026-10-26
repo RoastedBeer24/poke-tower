@@ -20,9 +20,10 @@ function duel(aug: AugmentSides | undefined, seed = 5) {
 }
 
 describe('augments', () => {
-  it('has 300 augments with unique keys and Korean text', () => {
-    expect(CONCEPTS.length).toBe(100);
-    expect(ALL_AUGMENTS.length).toBe(300);
+  it('has 300 augments (+ 완전 운빨 대전 only) with unique keys and Korean text', () => {
+    expect(CONCEPTS.length).toBe(106);
+    expect(ALL_AUGMENTS.length).toBe(318);
+    expect(CONCEPTS.filter(c => c.scope === 'luck').length).toBe(6);
     expect(CONCEPTS.filter(c => c.scope === 'shared').length).toBe(50);
     expect(CONCEPTS.filter(c => c.scope === 'player').length).toBe(25);
     expect(CONCEPTS.filter(c => c.scope === 'enemy').length).toBe(25);
@@ -44,6 +45,22 @@ describe('augments', () => {
     const { s } = duel({ p2: [toSet(['e10:3', 'e11:2', 'e12:1'])] });
     expect(Object.keys(s.battle.p1.sideConditions)).toEqual(expect.arrayContaining(['stealthrock', 'spikes']));
     expect(Object.keys(s.battle.p2.sideConditions)).toEqual(expect.arrayContaining(['reflect', 'lightscreen', 'tailwind']));
+  });
+  it('luck: 기적의 버팀 can keep a Pokemon at 1 HP', () => {
+    let saved = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const rng = new Rng(2);
+      const s = new BattleSession({
+        player: [createMon('mewtwo', { level: 100, rng, moves: ['psystrike'] })],
+        enemy: [createMon('caterpie', { level: 5, rng, moves: ['tackle'] }), createMon('caterpie', { level: 5, rng, moves: ['tackle'] })],
+        gimmicks: G, seed, kind: 'trainer', augments: { p2: [toSet(['l02:3']), toSet([])] },
+      });
+      s.submit('p1', [{ kind: 'move', slot: 0 }]);
+      s.submit('p2', [{ kind: 'move', slot: 0 }]);
+      if (s.battle.p2.pokemon[0].hp === 1) saved++;
+    }
+    expect(saved).toBeGreaterThan(3);
+    expect(saved).toBeLessThan(25);
   });
   it('prism endure keeps a Pokemon at 1 HP once', () => {
     const rng = new Rng(2);

@@ -1,6 +1,6 @@
 import { augment, TIER_KO, type Augment } from '../../game/augments/defs';
 
-const SCOPE_KO = { shared: '공용', player: '플레이어 전용', enemy: '적 전용' } as const;
+const SCOPE_KO = { shared: '공용', player: '플레이어 전용', enemy: '트레이너 전용', luck: '운빨 대전 전용' } as const;
 export const augTip = (a: Augment) => `[${TIER_KO[a.tier]}] ${a.name} (${SCOPE_KO[a.concept.scope]})\n${a.desc}`;
 
 /** Small diamond icon; hover / tap shows the effect. */
