@@ -218,3 +218,20 @@
 .env-psychic { background: radial-gradient(ellipse at 50% 80%, rgba(200,90,255,.85), transparent 65%); }
 .env-trick { background: repeating-linear-gradient(45deg, rgba(220,80,255,.35) 0 10px, transparent 10px 20px), repeating-linear-gradient(-45deg, rgba(220,80,255,.35) 0 10px, transparent 10px 20px); }
 .env-gravity { background: linear-gradient(rgba(60,30,100,.1), rgba(60,30,100,.7)); }
+/* Ability banner */
+.ab-banner { position: absolute; z-index: 14; display: flex; flex-direction: column; padding: 4px 18px 4px 10px; color: #fff; background: linear-gradient(90deg, #2a3a6a, #4a6ab8); border: 2px solid #f8f8f0; box-shadow: 0 3px 8px rgba(0,0,0,.5); font-size: 11px; line-height: 1.25; pointer-events: none; }
+.ab-banner b { font-size: 15px; }
+.ab-banner.foe { right: 0; top: 30%; border-radius: 8px 0 0 8px; border-right: none; animation: ab-in-r 1s ease both; background: linear-gradient(270deg, #6a2a3a, #b84a6a); }
+.ab-banner.me { left: 0; bottom: 30%; border-radius: 0 8px 8px 0; border-left: none; animation: ab-in-l 1s ease both; }
+@keyframes ab-in-l { 0% { transform: translateX(-110%); } 15%, 85% { transform: translateX(0); } 100% { transform: translateX(-110%); } }
+@keyframes ab-in-r { 0% { transform: translateX(110%); } 15%, 85% { transform: translateX(0); } 100% { transform: translateX(110%); } }
+/* Gimmick cut-in: the trainer raises their device */
+.cutin { position: absolute; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; animation: vs-fade .9s ease both; }
+.cutin-band { position: absolute; left: -10%; right: -10%; top: 32%; height: 36%; transform: skewY(-5deg); background: linear-gradient(90deg, rgba(20,20,40,.85), var(--cut, #c060ff) 50%, rgba(20,20,40,.85)); box-shadow: 0 0 24px var(--cut, #c060ff); animation: vs-band .3s ease-out both; }
+.cutin-mega { --cut: #ff7ad8; } .cutin-dmax { --cut: #ff3b5c; } .cutin-tera { --cut: #5ad7ff; } .cutin-zpower { --cut: #ffd84a; }
+.cutin-trainer { position: absolute; top: 16%; filter: drop-shadow(0 0 8px var(--cut, #fff)); }
+.cutin.me .cutin-trainer { left: 8%; animation: vs-slide-l .35s ease-out both; }
+.cutin.foe .cutin-trainer { right: 8%; animation: vs-slide .35s ease-out both; }
+.cutin-item { position: absolute; top: 46%; font-weight: 900; font-size: clamp(16px, 4.5vw, 26px); color: #fff; text-shadow: 0 0 8px var(--cut), 2px 2px 0 #000; animation: vs-pop .4s .15s cubic-bezier(.2,1.6,.4,1) both; }
+.cutin.me .cutin-item { right: 10%; }
+.cutin.foe .cutin-item { left: 10%; }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
-import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip } from '../../game/dex';
+import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility } from '../../game/dex';
 import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena, monAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
@@ -99,6 +99,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
+  const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; item: string; kind: string; key: number } | null>(null);
+  const [banner, setBanner] = useState<{ side: 'me' | 'foe'; name: string; ability: string; key: number } | null>(null);
   const vsShown = useRef(false);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
   // Foe abilities the player has seen (revealed in the log, or the species only has one).
@@ -307,6 +309,15 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         case 'gimmick': {
           const arena = arenaRef.current;
           const el = arena?.querySelector<HTMLElement>(`.mon.${who(ev.side)}.s${ev.slot}`);
+          // The trainer raises their Key Stone / Dynamax Band / Tera Orb / Z-Ring first.
+          const ITEM: Record<string, string> = { mega: '키스톤', primal: '', dmax: '다이맥스밴드', tera: '테라스탈오브', zpower: 'Z링' };
+          const sprite = ev.side === me ? getState().slots[getState().slot ?? 0]?.character.avatar : feed.foeTrainer?.sprite;
+          if (settings.battleAnim && ITEM[ev.kind] && sprite && !(ev.side !== me && feed.wild)) {
+            setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
+            sfx('confirm');
+            await wait(900);
+            setCutin(null);
+          }
           if (ev.kind === 'mega' || ev.kind === 'dmax') { const sp = view[who(ev.side)][ev.slot]?.species; if (sp) playCry(sp); }
           if (settings.battleAnim && arena && el) await playGimmick(arena, el, ev.kind, ev.type, () => {
             if (ev.species) patch(ev.side, ev.slot, { species: ev.species });
@@ -408,9 +419,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             return { ...f, vols: { ...f.vols, [k]: ev.on ? [...new Set([...cur, ev.name])] : cur.filter(x => x !== ev.name) } };
           });
           break;
-        case 'ability':
+        case 'ability': {
           if (ev.side === foe) setKnown(k => ({ ...k, [ev.index]: ev.ability }));
+          // Like the games: a strip with the ability's name slides out beside the Pokemon.
+          if (settings.battleAnim) {
+            const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
+            setBanner({ side: ev.side === me ? 'me' : 'foe', name: mon?.nickname ?? koSpecies(mon?.species ?? ''), ability: koAbility(ev.ability), key: Date.now() });
+            await wait(1000 * anim);
+            setBanner(null);
+          }
           break;
+        }
         case 'item':
           if (ev.side === foe) setMemo(m => ({ ...m, [ev.index]: { moves: m[ev.index]?.moves ?? [], item: ev.item, gone: ev.gone } }));
           break;
@@ -616,6 +635,14 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         ))}
         {throwing && <div className="pokeball-throw" />}
+        {cutin && (
+          <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
+            <div className="cutin-band" />
+            <div className="cutin-trainer"><TrainerSprite sprite={cutin.sprite} size={120} still /></div>
+            <div className="cutin-item">✦ {cutin.item}</div>
+          </div>
+        )}
+        {banner && <div key={banner.key} className={'ab-banner ' + banner.side}><span>{banner.name}의</span><b>{banner.ability}</b></div>}
         {vs && feed.foeTrainer && (
           <div className="vs-splash">
             <div className="vs-band" />
