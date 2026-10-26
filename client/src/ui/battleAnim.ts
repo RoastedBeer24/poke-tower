@@ -1,7 +1,7 @@
 // Plays PokeRogue's move animations (converted from the original RPG Maker / Showdown anims)
 // on a canvas laid over the arena. Coordinates in the data put the user at (0,0) and the
 // target at (128,-64) on PokeRogue's 320x180 screen; we map that line onto the real sprites.
-import { ballDef, ballIcon } from '../game/balls';
+import { ballDef, ballSheet } from '../game/balls';
 import { getState, battleSpeed } from './store';
 
 const BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta';
@@ -238,16 +238,16 @@ async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImag
     const [a, b] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
     return [a, b];
   }
-  // Item icons are drawn at twice the size of the battle ball sprites: halve them.
-  const icon = await timeout(loadImg(ballIcon(key)), 800, null);
-  if (!icon) return [null, null];
-  const c = document.createElement('canvas');
-  c.width = Math.ceil(icon.width / 2); c.height = Math.ceil(icon.height / 2);
-  const g = c.getContext('2d')!;
-  g.imageSmoothingEnabled = false;
-  g.drawImage(icon, 0, 0, c.width, c.height);
-  const small = c as unknown as HTMLImageElement;
-  return [small, small];
+  // The games' battle sprites: one 16x16 frame each for closed / opening / open.
+  const sheet = await timeout(loadImg(ballSheet(key)), 800, null);
+  if (!sheet) return [null, null];
+  const frame = (n: number) => {
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 16;
+    c.getContext('2d')!.drawImage(sheet, 0, n * 16, 16, 16, 0, 0, 16, 16);
+    return c as unknown as HTMLImageElement;
+  };
+  return [frame(0), frame(2)];
 }
 
 /** Sparks out of an opening ball. */

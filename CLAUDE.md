@@ -19,7 +19,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - `server/` Cloudflare Worker + D1 (`migrations/`) + Durable Object rooms (`room.ts`).
 - `tools/town/` Python scripts that render pokeemerald maps/sprites into `client/public/town`
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
-  `followers.py` follower Pokémon from pokeemerald-expansion). Downloads go to `tools/town/cache`.
+  `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls`. Downloads go to `tools/town/cache`.
 - `docs/` balance reports.
 
 ## Commands
