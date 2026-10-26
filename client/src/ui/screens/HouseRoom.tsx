@@ -156,7 +156,7 @@ function HouseBattle({ st, me }: { st: HouseState; me: string }) {
   const id = st.battleId!;
   const done = useRef(false);
   const feed = useMemo<Feed>(() => {
-    music(battleTrack({ kind: st.opponent?.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
+    music(battleTrack({ kind: st.opponent?.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9, sprite: st.opponent?.sprite }));
     const [a, b] = st.players;
     const ta = (st.teams[a] ?? []).map(m => ({ ...m, owner: a })), tb = (st.teams[b] ?? []).map(m => ({ ...m, owner: b }));
     const team: Mon[] = [ta[0], tb[0], ta[1], tb[1]].filter(Boolean);

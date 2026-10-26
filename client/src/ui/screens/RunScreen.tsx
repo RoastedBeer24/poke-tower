@@ -59,7 +59,7 @@ export function RunScreen() {
   const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
   const handledBattle = useRef<BattleContent | null>(null);
   const run = slot?.run;
-  const trackKey = !run ? '' : view.k === 'battle' ? battleTrack({ kind: view.battle.kind, region: run.region, stage: run.stage, legendary: !!view.battle.wild && isLegendary(view.battle.wild.species) })
+  const trackKey = !run ? '' : view.k === 'battle' ? battleTrack({ kind: view.battle.kind, region: run.region, stage: run.stage, sprite: view.battle.trainer?.sprite, legendary: !!view.battle.wild && isLegendary(view.battle.wild.species), species: view.battle.wild?.species })
     : view.k === 'rival' ? battleTrack({ kind: 'pvp', region: run.region, stage: view.stage, pvp: true })
     : view.k === 'node' ? (view.content.type === 'center' || view.content.type === 'shop' ? 'town' : view.content.type === 'trade' ? 'mystery_encounter_gen_6_gts' : biomeTrack(run.pos ? run.map.nodes[run.pos].biome : 'plains'))
     : view.k === 'after' || view.k === 'growth' || view.k === 'stageclear' ? '' : biomeTrack(run.pos ? run.map.nodes[run.pos].biome : run.map.nodes[run.map.rows[0][0]].biome);

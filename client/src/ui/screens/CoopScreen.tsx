@@ -94,7 +94,7 @@ export function CoopScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);
 
-  const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage })
+  const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage, sprite: st.view.battle.trainer?.sprite })
     : st.view.k === 'node' && (st.view.content.type === 'center' || st.view.content.type === 'shop') ? 'town'
     : biomeTrack(st.run.pos ? st.run.map.nodes[st.run.pos].biome : 'plains');
   useEffect(() => {

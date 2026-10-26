@@ -338,3 +338,11 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-tint.dawn { background: rgba(255, 200, 220, .35); }
 .town-tint.evening { background: linear-gradient(rgba(255, 140, 70, .5), rgba(200, 110, 150, .45)); }
 .town-tint.night { background: rgba(40, 60, 140, .62); }
+/* Facility streak heat */
+.streak { position: relative; }
+.streak.hot::before, .streak.blaze::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: conic-gradient(from 200deg at 15% -10%, transparent 0 20deg, rgba(255,230,140,.12) 20deg 35deg, transparent 35deg), conic-gradient(from 130deg at 85% -10%, transparent 0 20deg, rgba(255,230,140,.12) 20deg 35deg, transparent 35deg); animation: spot 4s ease-in-out infinite alternate; }
+.streak.blaze::before { background: conic-gradient(from 200deg at 15% -10%, transparent 0 18deg, rgba(255,120,60,.2) 18deg 38deg, transparent 38deg), conic-gradient(from 130deg at 85% -10%, transparent 0 18deg, rgba(255,120,60,.2) 18deg 38deg, transparent 38deg); animation-duration: 2s; }
+@keyframes spot { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.streak-banner { text-align: center; font-weight: 700; padding: 6px; border-radius: 8px; background: linear-gradient(90deg, transparent, rgba(255,200,80,.25), transparent); animation: banner-pulse 1.6s ease-in-out infinite; }
+.streak.blaze .streak-banner { color: #ffb070; }
+@keyframes banner-pulse { 50% { filter: brightness(1.4); } }

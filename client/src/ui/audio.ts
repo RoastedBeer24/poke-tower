@@ -3,6 +3,7 @@ import { monKey } from './assets';
 import { getState, subscribeSettings } from './store';
 
 // Music and sound effects stream from PokeRogue's public asset repository.
+import { REGIONS } from '../game/regions';
 export const AUDIO_BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/audio';
 const ASSETS = AUDIO_BASE;
 
@@ -231,9 +232,12 @@ const VILLAIN: Record<string, string> = {
 
 export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
 
-export function battleTrack(opts: { kind: string; region: string; stage: number; legendary?: boolean; pvp?: boolean }): string {
+export function battleTrack(opts: { kind: string; region: string; stage: number; legendary?: boolean; pvp?: boolean; sprite?: string; species?: string }): string {
+  // A trainer with a theme of their own always gets it.
+  const own = opts.kind !== 'wild' && opts.sprite ? trainerTrack(opts.sprite) : null;
+  if (own) return own;
   if (opts.pvp) return opts.stage >= 11 ? 'battle_final' : 'battle_rival_3';
-  if (opts.kind === 'wild') return opts.legendary ? 'battle_legendary_kanto' : opts.stage >= 6 ? 'battle_wild_strong' : 'battle_wild';
+  if (opts.kind === 'wild') return opts.legendary ? (opts.species && legendaryTrack(opts.species)) || 'battle_legendary_kanto' : opts.stage >= 6 ? 'battle_wild_strong' : 'battle_wild';
   if (opts.kind === 'npc') return VILLAIN[opts.region] ?? 'battle_trainer';
   if (opts.kind === 'boss') {
     if (opts.stage >= 10) return CHAMPION[opts.region] ?? 'battle_final';
@@ -241,4 +245,60 @@ export function battleTrack(opts: { kind: string; region: string; stage: number;
     return GYM.has(opts.region) ? `battle_${opts.region}_gym` : 'battle_hoenn_gym';
   }
   return opts.kind === 'elite' ? 'battle_rival' : 'battle_trainer';
+}
+
+/** Trainers with a theme of their own (PokeRogue's tracks), by sprite. */
+const OWN: Record<string, string> = {
+  alder: 'battle_champion_alder', iris: 'battle_champion_iris', geeta: 'battle_champion_geeta', kieran: 'battle_champion_kieran', kukui: 'battle_champion_kukui',
+  nemona: 'battle_champion_nemona', colress: 'battle_colress', mustard: 'battle_mustard', oleana: 'battle_oleana', jacinthe: 'battle_jacinthe',
+  giovanni: 'battle_rocket_boss', teamrocket: 'battle_rocket_grunt', teammagma: 'battle_aqua_magma_grunt', teamaqua: 'battle_aqua_magma_grunt', teamgalactic: 'battle_galactic_grunt', teamplasma: 'battle_plasma_grunt', teamskull: 'battle_skull_grunt', teamstar: 'battle_star_grunt', macro: 'battle_macro_grunt', aether: 'battle_aether_grunt', maxie: 'battle_aqua_magma_boss', archie: 'battle_aqua_magma_boss',
+  cyrus: 'battle_galactic_boss', mars: 'battle_galactic_admin', jupiter: 'battle_galactic_admin', saturn: 'battle_galactic_admin',
+  ghetsis: 'battle_plasma_boss', n: 'battle_plasma_boss', lysandre: 'battle_flare_boss', teamflare: 'battle_flare_grunt',
+  lusamine: 'battle_aether_boss', guzma: 'battle_skull_boss', plumeria: 'battle_skull_admin', rose: 'battle_macro_boss',
+  penny: 'battle_star_boss', giacomo: 'battle_star_admin', ortega: 'battle_star_admin', mela: 'battle_star_admin', atticus: 'battle_star_admin', eri: 'battle_star_admin',
+  blue: 'battle_rival', silver: 'battle_rival', bede: 'battle_rival_2', hop: 'battle_rival_2', red: 'battle_final',
+};
+/** The battle theme of a trainer: their own theme, else their region's gym / Elite Four / champion / villain theme. */
+export function trainerTrack(sprite: string): string | null {
+  if (OWN[sprite]) return OWN[sprite];
+  for (const [id, r] of Object.entries(REGIONS)) {
+    if (r.champion.sprite === sprite) return CHAMPION[id] ?? 'battle_final';
+    if (r.elite4.some(b => b.sprite === sprite)) return ELITE.has(id) ? `battle_${id}_elite` : 'battle_hoenn_elite';
+    if (r.leaders.some(b => b.sprite === sprite)) return GYM.has(id) ? `battle_${id}_gym` : 'battle_hoenn_gym';
+    if (r.npcs.some(b => b.sprite === sprite)) return VILLAIN[id] ?? 'battle_rival';
+  }
+  return null;
+}
+/** The "a trainer spotted you" theme for a trainer class (facility lobbies play it before the battle). */
+export function encounterTrack(sprite: string): string {
+  const k = sprite.replace(/_\d+$/, '');
+  const pairs: [RegExp, string][] = [[/ace_trainer|veteran|dragon_tamer|striker/, 'encounter_ace_trainer'], [/rich|gentleman|madame|lady/, 'encounter_rich'],
+    [/psychic|hex_maniac/, 'encounter_psychic'], [/scientist/, 'encounter_scientist'], [/youngster|school_kid|preschooler/, 'encounter_youngster'],
+    [/lass|beauty|aroma|parasol/, 'encounter_lass'], [/hiker|black_belt|worker|roughneck/, 'encounter_roughneck'], [/breeder|pokefan/, 'encounter_pokefan'],
+    [/twins/, 'encounter_twins'], [/cyclist|ranger|pilot/, 'encounter_cyclist'], [/clerk/, 'encounter_clerk'], [/backpacker/, 'encounter_backpacker']];
+  for (const [re, t] of pairs) if (re.test(k)) return t;
+  return trainerTrack(sprite) ? 'encounter_final' : 'encounter_ace_trainer';
+}
+
+/** Legendary and mythical Pokemon with a battle theme of their own. */
+const LEGEND: [RegExp, string][] = [
+  [/^(articuno|zapdos|moltres)galar$/, 'battle_legendary_birds_galar'], [/^(articuno|zapdos|moltres|mewtwo)/, 'battle_legendary_kanto'], [/^mew$/, 'battle_legendary_mew'],
+  [/^raikou/, 'battle_legendary_raikou'], [/^entei/, 'battle_legendary_entei'], [/^suicune/, 'battle_legendary_suicune'], [/^lugia/, 'battle_legendary_lugia'], [/^hooh/, 'battle_legendary_ho_oh'],
+  [/^(regirock|regice|registeel)$/, 'battle_legendary_regis_g5'], [/^(regieleki|regidrago|regigigas)/, 'battle_legendary_regis_g6'], [/^(kyogre|groudon)/, 'battle_legendary_gro_kyo'],
+  [/^rayquaza/, 'battle_legendary_rayquaza'], [/^deoxys/, 'battle_legendary_deoxys'], [/^(uxie|mesprit|azelf)/, 'battle_legendary_lake_trio'],
+  [/^(dialga|palkia)origin/, 'battle_legendary_origin_forme'], [/^(dialga|palkia)/, 'battle_legendary_dia_pal'], [/^giratina/, 'battle_legendary_giratina'],
+  [/^(heatran|cresselia|darkrai|shaymin|manaphy|phione)/, 'battle_legendary_sinnoh'], [/^arceus/, 'battle_legendary_arceus'],
+  [/^(cobalion|terrakion|virizion|keldeo|tornadus|thundurus|landorus|meloetta|genesect|victini)/, 'battle_legendary_unova'],
+  [/^(reshiram|zekrom)/, 'battle_legendary_res_zek'], [/^kyurem/, 'battle_legendary_kyurem'], [/^(xerneas|yveltal|zygarde)/, 'battle_legendary_xern_yvel'],
+  [/^tapu/, 'battle_legendary_tapu'], [/^(solgaleo|lunala|cosmog|cosmoem)/, 'battle_legendary_sol_lun'], [/^necrozmaultra/, 'battle_legendary_ultra_nec'],
+  [/^necrozma(duskmane|dawnwings)/, 'battle_legendary_dusk_dawn'], [/^necrozma/, 'battle_legendary_sol_lun'],
+  [/^(nihilego|buzzwole|pheromosa|xurkitree|celesteela|kartana|guzzlord|poipole|naganadel|stakataka|blacephalon)/, 'battle_legendary_ub'],
+  [/^(zacian|zamazenta)/, 'battle_legendary_zac_zam'], [/^eternatus/, 'battle_legendary_eternatus_p1'], [/^calyrex/, 'battle_legendary_calyrex'],
+  [/^(glastrier|spectrier)/, 'battle_legendary_glas_spec'], [/^(wochien|chienpao|tinglu|chiyu)/, 'battle_legendary_ruinous'],
+  [/^(okidogi|munkidori|fezandipiti)/, 'battle_legendary_loyal_three'], [/^ogerpon/, 'battle_legendary_ogerpon'], [/^terapagos/, 'battle_legendary_terapagos'],
+  [/^pecharunt/, 'battle_legendary_pecharunt'], [/^(koraidon|miraidon)/, 'battle_legendary_kor_mir'],
+];
+export function legendaryTrack(species: string): string | null {
+  for (const [re, t] of LEGEND) if (re.test(species)) return t;
+  return null;
 }

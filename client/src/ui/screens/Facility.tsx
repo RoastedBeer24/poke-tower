@@ -4,7 +4,7 @@ import { Kbd } from '../components/Kbd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
-import { sfx, music, battleTrack } from '../audio';
+import { sfx, music, battleTrack, encounterTrack } from '../audio';
 import type { Mon } from '../../game/types';
 import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
@@ -173,7 +173,12 @@ function Hub({ st }: { st: FacilityState }) {
     else if (def.bosses.includes(st.wins)) celebrateShiny(def.bosses.indexOf(st.wins) ? '◆ 금 상징 획득!' : '◇ 은 상징 획득!');
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   // Outside battles the facility plays the lobby music (the battle starts its own track).
-  useEffect(() => { if (view !== 'battle') music(view === 'won' || view === 'lost' ? '' : 'town'); }, [view]);
+  // Outside battles: the next trainer's encounter theme in the hub (a long streak gets the big one).
+  useEffect(() => {
+    if (view === 'battle') return;
+    if (view === 'won' || view === 'lost') return music('');
+    music(st.wins >= 50 ? 'encounter_final' : st.opponent ? encounterTrack(st.opponent.sprite) : 'town');
+  }, [view, st.wins]); // eslint-disable-line react-hooks/exhaustive-deps
   const quit = (lost: boolean) => {
     updateSlot(x => { if (x.facility) { loseFacility(x.facility, x.meta); x.facility = undefined; } });
     if (!lost) toast('도전을 그만두었어요.');
@@ -256,8 +261,11 @@ function Hub({ st }: { st: FacilityState }) {
   }
   const op = st.opponent;
   const boss = isBossBattle(def, st.wins);
+  // Long streaks: the hall gets louder and brighter.
+  const heat = st.wins >= 50 ? 'blaze' : st.wins >= 20 ? 'hot' : '';
   return (
-    <div className="col" style={{ gap: 12 }}>
+    <div className={'col streak ' + heat} style={{ gap: 12 }}>
+      {heat && <div className="streak-banner">{heat === 'blaze' ? `🔥 ${st.wins}연승! 관중석이 들끓고 있다!` : `✨ ${st.wins}연승! 관중이 술렁이기 시작했다…`}</div>}
       <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
@@ -347,7 +355,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
   const done = useRef(false);
   const side = useRef<Mon[]>([]);
   const feed = useMemo(() => {
-    music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
+    music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: st.opponent.boss && st.opponent.skill >= 4 ? 10 : 9, sprite: st.opponent.sprite }));
     // Multi battles: slot A is yours, slot B the partner's.
     const mine = st.team.map(m => ({ ...m, owner: 'me' as string | undefined }));
     // 하나의 난관: fainted Pokemon stay fainted; the first one still standing leads.

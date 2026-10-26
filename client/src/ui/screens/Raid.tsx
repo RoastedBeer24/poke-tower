@@ -16,7 +16,7 @@ import type { Mon } from '../../game/types';
 import type { Cheer, RaidView } from '../../game/raidEngine';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, HpBar } from '../components/bits';
-import { sfx, music } from '../audio';
+import { sfx, music, legendaryTrack } from '../audio';
 import { useRaidRoom, type RaidRoomState, startSoloRaid, createRaidRoom, enterRaidRoom, leaveRaid, raidSend, isRaidHost } from '../multi/raidRoom';
 
 const left = (ms: number) => {
@@ -75,7 +75,9 @@ export function RaidScreen() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => music(st?.phase === 'battle' ? 'battle_legendary_kanto' : 'menu'), [st?.phase]);
+  // The raid boss's own legendary theme when it has one.
+  const raidSpecies = (st?.bossId && raidById(st.bossId)?.species) || boss?.species || '';
+  useEffect(() => music(st?.phase === 'battle' ? legendaryTrack(raidSpecies) ?? 'battle_legendary_kanto' : 'menu'), [st?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!slot) return null;
   const me = account?.username ?? 'me';
   const name = currentSlot().character.name;

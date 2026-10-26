@@ -233,7 +233,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
   const done = useRef(false);
   const feed = useMemo(() => {
     if (!fight) return null;
-    music(battleTrack({ kind: st.round >= 3 ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
+    music(battleTrack({ kind: st.round >= 3 ? 'boss' : 'trainer', region: 'hoenn', stage: 9, sprite: op.sprite }));
     const p1 = m.team.map(x => ({ ...x })), p2 = op.team.map(x => ({ ...x }));
     const ctl = new BattleController({
       p1, p2, kind: 'trainer', canForfeit: true, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
