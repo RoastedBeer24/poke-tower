@@ -10,6 +10,7 @@ import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip } from 
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
+import { Modal } from '../components/bits';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
@@ -53,12 +54,33 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
   );
 }
 
+/** First visit: the core of each facility in a few lines (skippable, reopened with the ? button). */
+const HELP: Record<FacilityId, string[]> = {
+  tower: ['외부 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 BP를 받고, 보스를 이기면 상징을 받아요.'],
+  house: ['내 포켓몬 2마리와 파트너 2마리로 멀티배틀(2:2)을 해요.', 'NPC 파트너 또는 친구와 함께 할 수 있어요.', '21·49번째에 샤틀레느 자매 두 명이 나와요.'],
+  factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.', '세트가 지날수록 대여 포켓몬도 상대도 강해져요.'],
+  roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
+  adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
+  pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 교환, 그리고 포켓몬마다 기술·특성·포켓몬 중 하나를 새로 뽑아요.'],
+};
+function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
+  return (
+    <Modal title={`${FACILITIES[id].name} 안내`} onClose={onClose}>
+      <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>{HELP[id].map(t => <li key={t}>{t}</li>)}</ul>
+      <button className="btn primary" style={{ marginTop: 12, width: '100%' }} onClick={onClose}>알겠어요</button>
+    </Modal>
+  );
+}
+
 function Entry({ id }: { id: FacilityId }) {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null))!;
   const def = FACILITIES[id];
   const [level, setLevel] = useState<FacilityLevel>(50);
   const [picked, setPicked] = useState<string[]>([]);
   const [partner, setPartner] = useState(0);
+  const [help, setHelp] = useState(!(slot.meta.seenHelp ?? []).includes(id));
+  const closeHelp = () => { setHelp(false); updateSlot(x => { if (!(x.meta.seenHelp ??= []).includes(id)) x.meta.seenHelp.push(id); }); };
   const [mode, setMode] = useState<'black' | 'white'>('black');
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
@@ -66,12 +88,14 @@ function Entry({ id }: { id: FacilityId }) {
   const rec = slot.meta.facilities?.[recordKey(id, level)];
   const start = () => {
     const s = startFacility(id, level, team, partner, undefined, mode);
+    s.entry = { uids: picked, partner };
     updateSlot(x => { x.facility = s; });
     sfx('confirm');
   };
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name}</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+      <div className="spread"><h1>{def.name}</h1><div className="row"><button className="btn small" onClick={() => setHelp(true)} aria-label="안내">?</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div></div>
+      {help && <FacilityHelp id={id} onClose={closeHelp} />}
       <p className="muted">{def.desc}</p>
       <div className="box col" style={{ gap: 10 }}>
         <div className="row">
@@ -201,12 +225,30 @@ function Hub({ st }: { st: FacilityState }) {
       </div>
     );
   }
+  /** Quick retry: the same team from the external box (own Pokemon) or fresh rentals; same level, mode and partner. */
+  const retry = () => {
+    let ok = true;
+    updateSlot(x => {
+      const box = x.meta.storage?.mons ?? [];
+      const team = def.rental ? [] : (st.entry?.uids ?? []).map(u => box.find(m => m.uid === u)).filter(Boolean) as Mon[];
+      if (!def.rental && team.length !== def.size) { ok = false; return; }
+      const n = startFacility(st.id, st.level, team, st.entry?.partner ?? 0, undefined, st.adv?.mode);
+      n.entry = st.entry;
+      x.facility = n;
+    });
+    if (!ok) { toast('맡겨 둔 포켓몬이 바뀌어서 다시 골라야 해요.'); updateSlot(x => { x.facility = undefined; }); return; }
+    sfx('confirm');
+    setView('hub');
+  };
   if (view === 'lost') {
     return (
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>도전 종료</h2>
         <p>{st.wins}연승으로 도전이 끝났다.</p>
-        <button className="btn primary" onClick={() => { updateSlot(x => { x.facility = undefined; }); go('lobby'); }}>로비로</button>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn primary" onClick={() => retry()}>{def.rental ? '다시 도전 (새 대여 포켓몬)' : '같은 팀으로 다시 도전'}</button>
+          <button className="btn" onClick={() => { updateSlot(x => { x.facility = undefined; }); go('lobby'); }}>로비로</button>
+        </div>
       </div>
     );
   }

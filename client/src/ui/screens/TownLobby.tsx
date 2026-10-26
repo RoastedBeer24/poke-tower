@@ -18,6 +18,7 @@ import { FriendCard } from './Card';
 import { Modal } from '../components/bits';
 import { music } from '../audio';
 import { openFacility } from './Facility';
+import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 
@@ -51,6 +52,32 @@ function facilityTalk(rec: Record<string, { best: number; gold?: boolean; silver
   const rows = Object.entries(rec ?? {}).filter(([, r]) => r.best > 0).sort((a, b) => b[1].best - a[1].best).slice(0, 3)
     .map(([k, r]) => { const [id, lv] = k.split(':'); return `${names[id] ?? id} Lv.${lv}: ${r.best}연승${r.gold ? ' (금상징)' : r.silver ? ' (은상징)' : ''}`; });
   return rows.length ? `오오, 자네의 기록을 보았네!\n\n${rows.join('\n')}\n\n프런티어 브레인들도 자네를 기다리고 있다네.` : '나는 스콧. 배틀 시설에 숨은 강자를 찾고 있다네.\n\n접수처에서 배틀타워나 배틀팩토리에 도전해 보게나!';
+}
+
+/** What people say about you once you have made a name for yourself (null = nothing yet). */
+function fame(meta: import('../../game/types').Meta, who: 'gentleman' | 'fan' | 'guide'): string | null {
+  const rec = meta.facilities ?? {};
+  const sum = (id: string, k: 'titles' | 'best' | 'floor') => Math.max(0, ...[50, 100].map(l => (rec[`${id}:${l}`]?.[k] as number | undefined) ?? 0));
+  const symbols = symbolCount(meta);
+  const pwt = [50, 100].reduce((n, l) => n + (rec[`pwt:${l}`]?.titles ?? 0), 0);
+  const lines: string[] = [];
+  if (who === 'fan') {
+    if (pwt >= 1) lines.push(`앗, 월드 토너먼트 우승자${meta.clears >= 1 ? " 겸 탑 정복자" : ""}님이다! 사인해 주세요! ${pwt}번이나 우승하셨잖아요!`);
+    if (sum('luck', 'titles') >= 1) lines.push('운빨 대전 우승자시죠? 운도 실력이라더니 진짜였어요!');
+    if (meta.clears >= 1) lines.push('탑을 정복한 트레이너를 직접 보다니! 오늘은 운이 좋은 날이에요!');
+  }
+  if (who === 'gentleman') {
+    if (symbols >= 8) lines.push(`상징을 ${symbols}개나 모으다니… 자네는 프런티어의 전설이 될 걸세.`);
+    else if (symbols >= 1) lines.push(`오, 그 상징! 프런티어 브레인을 이겼다는 증거로군. ${symbols}개째인가?`);
+    if (sum('adversity', 'floor') >= 20) lines.push(`하나의 난관에서 ${sum('adversity', 'floor')}층까지 갔다고? 대단한 끈기일세.`);
+    if (sum('tower', 'best') >= 20) lines.push(`배틀타워 ${sum('tower', 'best')}연승이라… 타워 타이쿤도 자네 이름을 알고 있을 걸세.`);
+  }
+  if (who === 'guide') {
+    if (meta.clears >= 5) lines.push('자네는 이미 탑의 전설이야. 다음 승천에도 도전해 보겠나?');
+    else if (meta.clears >= 1) lines.push('탑을 정복했다며? 이 마을에서 자네 이야기를 모르는 사람이 없어!');
+    else if (meta.bestStage >= 5) lines.push(`벌써 ${meta.bestStage}스테이지까지 갔다며? 정상이 머지않았군!`);
+  }
+  return lines.length ? lines[Math.floor(Date.now() / 60000) % lines.length] : null;
 }
 
 // Things the townspeople say.
@@ -110,7 +137,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       : opts.map(([id, label]) => ({ label, run: () => openFacility(id) })));
     return {
       mauville: [
-        npc('guide', 13, -1, 'expert_m', '탑 안내원', '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
+        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '보라시티 게시판\n\n새로운 공지는 없다.' }) },
         npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
         npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
@@ -133,8 +160,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') },
           { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
         ]), { label: '난관 · 토너먼트' }),
-        npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
-        npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
+        npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
+        npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),

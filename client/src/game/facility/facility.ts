@@ -60,6 +60,7 @@ export interface FacilityState {
   augOffer?: string[]; // ...and the pick waiting before the next round
   augRerolled?: number[];
   adv?: AdvState; // 하나의 난관
+  entry?: { uids: string[]; partner: number }; // what the challenge started with (quick retry)
   luckReward?: import('./luck').LuckReward; // new move / new Pokemon after a won round
   save?: ControllerSave; // battle in progress
   startedAt: number;

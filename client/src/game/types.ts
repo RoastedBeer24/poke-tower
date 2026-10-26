@@ -23,6 +23,7 @@ export interface Mon {
   teraType: string;
   gender: 'M' | 'F' | 'N';
   shiny: boolean;
+  fav?: boolean; // external box: favourite (kept out of bulk release, sorted first)
   ball?: string; // the ball it was caught in (send-out effects); Poke Ball if unset
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with BP, free to swap in later
@@ -164,7 +165,8 @@ export interface Meta {
   pvp?: { wins: number; losses: number };
   shinyDex?: string[]; // species caught shiny
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
-  cardThemes?: string[]; // backgrounds bought in the BP shop
+  cardThemes?: string[];
+  seenHelp?: string[]; // facility guides already shown // backgrounds bought in the BP shop
   passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
   raidGen?: Record<string, { gen: number; at: number }>; // raid board slot -> next generation and when it appears

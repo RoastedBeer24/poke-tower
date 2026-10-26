@@ -36,9 +36,23 @@ const act = (fn: (meta: Meta) => boolean | void, ok?: string) => {
 export function StorageScreen() {
   const meta = useMeta();
   const [sel, setSel] = useState<string | null>(null);
+  const [sort, setSort] = useState<'new' | 'old' | 'level' | 'bst' | 'dex'>('new');
+  const [q, setQ] = useState('');
+  const [bulk, setBulk] = useState<string[] | null>(null); // release mode: picked uids
   if (!meta) return null;
   const st = storageOf(meta);
   const mon = st.mons.find(m => m.uid === sel) ?? null;
+  // Sorting and searching only change what is shown; the box keeps its order.
+  const order = st.mons.map((m, i) => ({ m, i }));
+  const key = ({ m, i }: { m: Mon; i: number }) => sort === 'new' ? -i : sort === 'old' ? i : sort === 'level' ? -m.level : sort === 'bst' ? -species(m.species).bst : species(m.species).num;
+  const shown = order.filter(({ m }) => !q || (m.nickname ?? koSpecies(m.species)).includes(q) || koSpecies(m.species).includes(q))
+    .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || key(a) - key(b)).map(x => x.m);
+  const releaseMany = () => {
+    if (!bulk?.length || !confirm(`${bulk.length}마리를 놓아줄까요? 지닌 도구는 가방으로 돌아가요. 되돌릴 수 없어요.`)) return;
+    act(m => { for (const u of bulk) release(m, u); }, `${bulk.length}마리를 놓아주었다.`);
+    setBulk(null);
+    setSel(null);
+  };
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
@@ -51,9 +65,25 @@ export function StorageScreen() {
         </div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>등반이 끝날 때 육성한 포켓몬을 맡길 수 있어요. 맡긴 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 무료로 다시 분배할 수 있어요.</p>
+      <div className="row" style={{ gap: 6 }}>
+        <div className="tabs">
+          {([['new', '최근'], ['old', '오래된'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}
+        </div>
+        <input id="box-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 140 }} />
+        {bulk ? <>
+          <button className="btn small dark" disabled={!bulk.length} onClick={releaseMany}>{bulk.length}마리 놓아주기</button>
+          <button className="btn small" onClick={() => setBulk(null)}>취소</button>
+        </> : <button className="btn small" onClick={() => { setBulk([]); setSel(null); }}>여러 마리 놓아주기</button>}
+      </div>
+      {bulk && <span className="muted" style={{ fontSize: 12 }}>놓아줄 포켓몬을 누르세요. ★ 즐겨찾기한 포켓몬은 고를 수 없어요.</span>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
-        {st.mons.map(m => (
-          <button key={m.uid} className={'card' + (m.uid === sel ? ' sel' : '')} onClick={() => { sfx('select'); setSel(m.uid); }} style={{ color: 'var(--ink)', alignItems: 'center' }}>
+        {shown.map(m => (
+          <button key={m.uid} className={'card' + (m.uid === sel || bulk?.includes(m.uid) ? ' sel' : '') + (bulk && m.fav ? ' off' : '')} onClick={() => {
+            sfx('select');
+            if (bulk) { if (!m.fav) setBulk(bulk.includes(m.uid) ? bulk.filter(u => u !== m.uid) : [...bulk, m.uid]); }
+            else setSel(m.uid);
+          }} style={{ color: 'var(--ink)', alignItems: 'center', position: 'relative' }}>
+            <span role="button" title="즐겨찾기" style={{ position: 'absolute', left: 6, top: 4, color: m.fav ? '#ffd24a' : 'var(--muted)', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); updateSlot(s => { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) t.fav = !t.fav || undefined; }); }}>{m.fav ? '★' : '☆'}</span>
             <span className="num" style={{ fontSize: 11, alignSelf: 'flex-end' }}>Lv.{m.level}</span>
             <Sprite species={m.species} size={56} shiny={m.shiny} />
             <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
