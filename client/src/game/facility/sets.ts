@@ -138,3 +138,8 @@ export function luckMoveOffer(rng: Rng, m: Mon): string[] {
   const known = new Set(m.moves.map(x => x.id));
   return rng.shuffle(luckPools().moves.filter(id => !known.has(id))).slice(0, 3);
 }
+
+/** ...or three random abilities (any ability, not just its own). */
+export function luckAbilityOffer(rng: Rng, m: Mon): string[] {
+  return rng.shuffle(luckPools().abilities.filter(id => id !== m.ability)).slice(0, 3);
+}

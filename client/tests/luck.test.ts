@@ -59,6 +59,9 @@ describe('완전 운빨 대전', () => {
     let r = rewardOffer({ kind: 'move', i: 0 }, team, 7, 50);
     expect(r.moves!.length).toBe(3);
     expect(r.moves!.some(id => team[0].moves.some(x => x.id === id))).toBe(false);
+    const ab = rewardOffer({ kind: 'ability', i: 0 }, team, 7, 50);
+    expect(ab.abilities!.length).toBe(3);
+    expect(ab.abilities!.includes(team[0].ability)).toBe(false);
     r = rewardOffer({ kind: 'mon', i: 0 }, team, 7, 50);
     expect(r.mons!.length).toBe(3);
     let n: typeof r | null = r;

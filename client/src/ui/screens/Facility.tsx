@@ -6,7 +6,7 @@ import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koItem, koMove } from '../../game/dex';
+import { koSpecies, koItem, koMove, koAbility, koAbilityDesc } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { createPortal } from 'react-dom';
@@ -327,10 +327,13 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
     return (
       <div className="col" style={{ gap: 12 }}>
         <h1>라운드 보상</h1>
-        <p className="muted">둘 중 하나를 고르세요. 고른 쪽을 포켓몬마다 한 번씩 받아요 (건너뛸 수도 있어요).</p>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+        <p className="muted">셋 중 하나를 고르세요. 고른 쪽을 포켓몬마다 한 번씩 받아요 (건너뛸 수도 있어요).</p>
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
           <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'move', i: 0 }, team, seed, level), team); }}>
             <b style={{ fontSize: 18 }}>📖 기술 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 기술 3개 중 하나를 배운다.</span>
+          </button>
+          <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'ability', i: 0 }, team, seed, level), team); }}>
+            <b style={{ fontSize: 18 }}>✨ 특성 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 특성 3개 중 하나로 바꿀 수 있다.</span>
           </button>
           <button className="card" style={{ color: 'var(--ink)', padding: 16 }} onClick={() => { sfx('confirm'); onChange(rewardOffer({ kind: 'mon', i: 0 }, team, seed, level), team); }}>
             <b style={{ fontSize: 18 }}>🎲 포켓몬 뽑기</b><span className="muted" style={{ fontSize: 12 }}>포켓몬마다 무작위 포켓몬 3마리 중 하나로 바꿀 수 있다.</span>
@@ -343,7 +346,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
   if (!cur) return null;
   return (
     <div className="col" style={{ gap: 12 }}>
-      <h1>{reward.kind === 'move' ? '기술 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
+      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div style={{ width: 130 }}><MonCard m={cur} /></div>
         <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
@@ -375,6 +378,16 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
             ))}
           </div>
           <button className="btn small dark" data-esc onClick={() => setLearn(null)}><Kbd k="Esc" />다른 기술 고르기</button>
+        </div>
+      )}
+      {reward.kind === 'ability' && (
+        <div className="col" style={{ gap: 6 }} data-numkeys>
+          <span style={{ fontSize: 12 }}>지금 특성: <b>{koAbility(cur.ability)}</b> <span className="muted">{koAbilityDesc(cur.ability)}</span></span>
+          {reward.abilities!.map(id => (
+            <button key={id} className="btn" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }} onClick={() => { sfx('confirm'); const t = [...team]; t[reward.i] = { ...cur, ability: id }; next(t); }}>
+              <b>{koAbility(id)}</b><span className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(id)}</span>
+            </button>
+          ))}
         </div>
       )}
       {reward.kind === 'mon' && (
