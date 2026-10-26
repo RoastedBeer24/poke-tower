@@ -83,6 +83,14 @@ const DELAY = { slow: 1500, normal: 950, fast: 480, instant: 180 };
 /** Items that work every turn: no banner each time. */
 const QUIET_ITEMS = new Set(['leftovers', 'blacksludge', 'lifeorb', 'shellbell', 'rockyhelmet', 'choiceband', 'choicespecs', 'choicescarf']);
 
+/** Looping marks over a Pokemon's head: Zzz while asleep, stars while confused, sparks while paralysed... */
+function StatusFx({ status, vols }: { status: string | null; vols?: string[] }) {
+  const marks = [status && ['slp', 'par', 'brn', 'frz', 'psn', 'tox'].includes(status) ? status : '', vols?.some(v => /confusion/i.test(v)) ? 'cnf' : '', vols?.some(v => /attract/i.test(v)) ? 'att' : ''].filter(Boolean);
+  if (!marks.length) return null;
+  const glyph: Record<string, string> = { slp: 'Z z z', par: 'ϟ ϟ', brn: '🔥', frz: '❄', psn: '•°•', tox: '•°•', cnf: '★ ☆ ★', att: '♥' };
+  return <div className="status-fx" aria-hidden="true">{marks.map(k => <span key={k} className={'sfx-' + k}>{glyph[k]}</span>)}</div>;
+}
+
 export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
   const me = feed.side;
   const foe = me === 'p1' ? 'p2' : 'p1';
@@ -661,6 +669,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
             </div>
+            <StatusFx status={v.status} vols={field.vols[`${foe}:${v.index}`]} />
           </div>
         ))}
         {view.me.map((v, i) => v && (
@@ -669,6 +678,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
             </div>
+            <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
         ))}
         {throwing && <div className="pokeball-throw" />}

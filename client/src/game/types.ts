@@ -177,6 +177,8 @@ export interface Meta {
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'brendan' | 'may'; // lobby town character
   petDay?: string; // last day the follower was talked to (friendship +2 once a day)
+  slots?: { day: string; spins: number }; // game corner: slot spins today
+  stocks?: Record<string, { qty: number; cost: number }>; // 포켓 증권: shares held and BP paid for them
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town

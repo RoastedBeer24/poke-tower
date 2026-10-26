@@ -8,6 +8,7 @@ import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { calcStats, healMon } from '../../game/mon';
 import { CenterHeal } from '../components/CenterHeal';
+import { SlotMachine, StockBoard } from '../components/Corner';
 import { setSetupAug } from './Setup';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
@@ -148,6 +149,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
   } } : {};
   const [healing, setHealing] = useState(false);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -240,6 +242,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
+        // The machines: slots on the right, the old roulette tables are now 포켓 증권 terminals.
+        ...[14, 15, 18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'BP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) }))),
+        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9], [7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `stock${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '포켓 증권 단말기', text: '포켓몬 회사들의 주식 시세가 나오는 단말기다.\n\nBP로 주식을 사고팔 수 있다.', choices: [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '그만둔다', run: () => undefined }] }) })),
         npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
       house1: [
@@ -269,6 +274,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
+      { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '배틀 시설 기록', note: '상징 · 연승', run: () => go('records') },
@@ -353,6 +359,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   return (
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} />
+      {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
+      {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.

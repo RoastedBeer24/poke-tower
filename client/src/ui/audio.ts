@@ -172,6 +172,36 @@ function synth(kind: 'select' | 'confirm' | 'error', v: number) {
   }
 }
 
+/** A crowd cheering (filtered noise that swells and fades), for tournament finals. */
+export function cheer(sec = 2.6) {
+  const v = vol('sfx');
+  if (v <= 0) return;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+  } catch {
+    return;
+  }
+  const n = Math.floor(ctx.sampleRate * sec);
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  // Noise with a slow random "voices" flutter.
+  let flutter = 0;
+  for (let i = 0; i < n; i++) { if (i % 800 === 0) flutter = 0.6 + Math.random() * 0.4; d[i] = (Math.random() * 2 - 1) * flutter; }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6;
+  const g = ctx.createGain();
+  const t = ctx.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v * 0.35, t + 0.5);
+  g.gain.setValueAtTime(v * 0.35, t + sec * 0.55);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + sec);
+  src.connect(bp).connect(g).connect(ctx.destination);
+  src.start(t);
+}
+
 export function sfx(kind: Sfx) {
   const v = vol('sfx');
   if (v <= 0) return;

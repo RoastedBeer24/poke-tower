@@ -2,9 +2,9 @@ import { eul } from '../../game/battle/josa';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, go, toast } from '../store';
+import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
-import { sfx, music, battleTrack, encounterTrack } from '../audio';
+import { sfx, music, battleTrack, encounterTrack, cheer } from '../audio';
 import type { Mon } from '../../game/types';
 import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip, species, koType } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
@@ -39,6 +39,17 @@ function factoryHint(op: FacilityState['opponent']): string {
   const [top, cnt] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
   const type = cnt >= 2 ? `${koType(top)} 타입 포켓몬을 여럿 데리고 있는 것 같아요.` : '타입이 제각각인 팀이에요.';
   return `다음 상대는 ${type} ${STYLE_HINT[op.style ?? 'balanced'] ?? '균형 잡힌 싸움'}을 좋아한대요.`;
+}
+
+/** 월드 토너먼트 final: the commentator calls it over a cheering crowd. */
+export function FinalCall({ me, foe }: { me: string; foe: string }) {
+  useEffect(() => { cheer(); }, []);
+  return (
+    <div className="final-call">
+      <span className="final-mic">🎙 해설</span>
+      <p>{`관중 여러분, 기다리셨습니다! 드디어 포켓몬 월드 토너먼트 결승전입니다!\n\n파죽지세로 올라온 ${me} 선수, 그리고 맞서는 상대는 ${foe}! 우승 트로피는 과연 누구의 손에?!`}</p>
+    </div>
+  );
 }
 
 export function FacilityScreen() {
@@ -276,6 +287,7 @@ function Hub({ st }: { st: FacilityState }) {
   return (
     <div className={'col streak ' + heat} style={{ gap: 12 }}>
       {heat && <div className="streak-banner">{heat === 'blaze' ? `🔥 ${st.wins}연승! 관중석이 들끓고 있다!` : `✨ ${st.wins}연승! 관중이 술렁이기 시작했다…`}</div>}
+      {st.id === 'pwt' && st.wins % PWT_ROUNDS.length === PWT_ROUNDS.length - 1 && <FinalCall key={st.wins} me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
       <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>

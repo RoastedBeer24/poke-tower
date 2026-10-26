@@ -267,3 +267,20 @@
 .ab-banner > div { display: flex; flex-direction: column; }
 .ab-banner.item { background: linear-gradient(90deg, #2a5a3a, #4a9a6a); }
 .ab-banner.item.foe { background: linear-gradient(270deg, #5a4a1a, #a88a3a); }
+.hp.drop { animation: hp-drop .6s steps(2) 1; }
+@keyframes hp-drop { 0%, 100% { filter: none; } 50% { filter: brightness(2.2); box-shadow: 0 0 6px 2px rgba(255,220,90,.8); } }
+/* Status marks over a Pokemon's head */
+.status-fx { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: none; z-index: 3; white-space: nowrap; font-weight: 800; text-shadow: 0 1px 2px #000; }
+.status-fx span { font-size: 14px; animation: sfx-bob 1.6s ease-in-out infinite; }
+.status-fx .sfx-slp { color: #cfe2ff; animation: sfx-zzz 2s ease-in-out infinite; }
+.status-fx .sfx-par { color: #ffe34a; animation: sfx-zap .5s steps(2) infinite; }
+.status-fx .sfx-brn { font-size: 12px; }
+.status-fx .sfx-frz { color: #bff4ff; }
+.status-fx .sfx-psn, .status-fx .sfx-tox { color: #c87af0; }
+.status-fx .sfx-cnf { color: #ffe680; animation: sfx-spin 1.2s linear infinite; }
+.status-fx .sfx-att { color: #ff7ab0; }
+@keyframes sfx-bob { 50% { transform: translateY(-4px); } }
+@keyframes sfx-zzz { 0% { opacity: 0; transform: translate(-4px, 4px) scale(.8); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -10px) scale(1.1); } }
+@keyframes sfx-zap { 50% { opacity: .2; } }
+@keyframes sfx-spin { to { transform: rotate(360deg); } }
+.arena.doubles .status-fx span { font-size: 11px; }

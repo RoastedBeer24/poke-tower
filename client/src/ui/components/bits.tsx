@@ -1,7 +1,7 @@
 import { Kbd } from './Kbd';
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
 import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
@@ -13,8 +13,20 @@ export function TypeBadge({ type }: { type: string }) {
 export function HpBar({ hp, max, width }: { hp: number; max: number; width?: number | string }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
   const cls = pct <= 20 ? 'low' : pct <= 50 ? 'mid' : '';
+  // Dropping into yellow or red: the bar flashes once.
+  const prev = useRef(cls);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    const rank = (c: string) => (c === 'low' ? 2 : c === 'mid' ? 1 : 0);
+    const worse = rank(cls) > rank(prev.current);
+    prev.current = cls;
+    if (!worse) return;
+    setFlash(true);
+    const t = setTimeout(() => setFlash(false), 650);
+    return () => clearTimeout(t);
+  }, [cls]);
   return (
-    <div className={'hp ' + cls} style={{ width }} role="meter" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+    <div className={'hp ' + cls + (flash ? ' drop' : '')} style={{ width }} role="meter" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
       <i style={{ width: pct + '%' }} />
     </div>
   );

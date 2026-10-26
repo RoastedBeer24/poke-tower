@@ -12,7 +12,7 @@ import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
 import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
-import { RentalPick, Swap, MonCard, LuckRewardView } from './Facility';
+import { RentalPick, Swap, MonCard, LuckRewardView, FinalCall } from './Facility';
 import { luckTeam } from '../../game/facility/sets';
 import { healAll } from '../../game/facility/rules';
 import { roundTier, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
@@ -251,6 +251,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
   if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); onDone(o.winner === 'p1', op.team); }} />;
   return (
     <div className="col" style={{ gap: 10 }}>
+      {st.kind === 'pwt' && st.round === tourRounds(st.kind).length - 1 && <FinalCall me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
       <div className="box col" style={{ gap: 8 }}>
         <h3>{tourRounds(st.kind)[st.round]} 상대</h3>
         <div className="row"><TrainerSprite sprite={op.sprite} size={64} /><b>{op.title} {op.name}</b></div>
