@@ -11,6 +11,7 @@ import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
 import { Modal } from '../components/bits';
+import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
@@ -107,6 +108,7 @@ function Entry({ id }: { id: FacilityId }) {
         {!def.rental && (
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
+            <TeamPresets picked={picked} size={def.size} onLoad={u => setPicked(u.filter(x => !banned(box.find(m => m.uid === x)?.species ?? '')))} />
             {!box.length && <p>외부 박스에 포켓몬이 없어요. 등반이 끝난 뒤 포켓몬을 맡겨 주세요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {

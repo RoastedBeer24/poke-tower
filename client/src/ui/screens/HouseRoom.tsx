@@ -10,7 +10,10 @@ import { InviteFriends } from '../components/InviteFriends';
 import { Kbd } from '../components/Kbd';
 import { BattleView, type Feed } from './BattleView';
 import { MonCard } from './Facility';
+import { TeamPresets } from '../components/TeamPresets';
 import { banned } from '../../game/facility/rules';
+import { storageOf } from '../../game/storage';
+import { addRibbon } from '../../game/mon';
 import { FACILITIES, isBossBattle, recordKey } from '../../game/facility/facility';
 import { useHouse, createHouseRoom, enterHouseRoom, leaveHouseRoom, houseSend, isHouseHost, houseProblem, houseSubscribe, houseChoose, type HouseState } from '../multi/house';
 
@@ -35,6 +38,8 @@ export function HouseRoomScreen() {
       const bi = FACILITIES.house.bosses.indexOf(st.wins);
       if (bi === 0) rec.silver = true;
       if (bi === 1) rec.gold = true;
+      // Ribbons for my own two (the stored ones).
+      if (bi >= 0) for (const m of st.teams[me] ?? []) { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) addRibbon(t, `배틀하우스 ${bi ? '금' : '은'} 상징`); }
     });
     toast(`BP ${st.lastBp}를 받았다!`);
   }, [st?.wins]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,6 +103,7 @@ function Lobby({ st, me }: { st: HouseState; me: string }) {
       <div className="box col" style={{ gap: 8 }}>
         <h3>내 포켓몬 {mine ? '(확정)' : `${picked.length}/2`}</h3>
         {!box.length && <p>외부 박스에 포켓몬이 없어요.</p>}
+        {!mine && <TeamPresets picked={picked} size={2} onLoad={setPicked} />}
         {!mine && (
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
             {box.map(m => {

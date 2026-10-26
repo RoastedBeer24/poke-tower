@@ -1,3 +1,4 @@
+import { TeamPresets } from '../components/TeamPresets';
 import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useMemo, useState } from 'react';
@@ -124,6 +125,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
     <div className="col" style={{ gap: 10 }}>
       {isHost && (
         <div className="box col" style={{ gap: 8 }}>
+        {!locked && <TeamPresets picked={team} size={TEAM_MAX} onLoad={setTeam} />}
           <b>방 설정 (방장)</b>
           <div className="row">
             {(['singles', 'doubles'] as const).map(f => <button key={f} className={'btn small' + (st.format === f ? ' primary' : '')} onClick={() => pvpSend({ t: 'pvp-settings', format: f })}>{FORMAT_KO[f]}</button>)}

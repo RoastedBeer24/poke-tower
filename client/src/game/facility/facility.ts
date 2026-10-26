@@ -6,6 +6,8 @@ import { makeTeam, makeBossTeam, luckTeam } from './sets';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { checkAchievements } from '../meta';
+import { storageOf } from '../storage';
+import { addRibbon } from '../mon';
 import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
@@ -188,6 +190,11 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const rounds = s.id === 'luck' ? LUCK_ROUNDS.length : s.id === 'pwt' ? PWT_ROUNDS.length : 0;
   if (rounds && s.wins % rounds === 0) rec.titles = (rec.titles ?? 0) + 1;
   if (s.adv) rec.floor = Math.max(rec.floor ?? 0, s.adv.floor + 1);
+  // Ribbons for your own Pokemon (never rentals): symbols, tournament titles, every 10 floors of 하나의 난관.
+  const ribbon = bi === 0 ? `${def.name} 은 상징` : bi === 1 ? `${def.name} 금 상징`
+    : rounds && s.wins % rounds === 0 && s.id === 'pwt' ? '월드 토너먼트 우승'
+    : s.adv && (s.adv.floor + 1) % 10 === 0 ? `하나의 난관 ${s.adv.floor + 1}층 돌파` : null;
+  if (ribbon && !def.rental) for (const u of s.entry?.uids ?? []) { const m = storageOf(meta).mons.find(x => x.uid === u); if (m) addRibbon(m, ribbon); }
   checkAchievements(meta);
   if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
   if (s.adv) {

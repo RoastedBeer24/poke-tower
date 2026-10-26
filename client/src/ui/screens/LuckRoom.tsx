@@ -20,6 +20,7 @@ import type { FacilityState } from '../../game/facility/facility';
 import { tourRounds, type TourKind } from '../multi/luck';
 import { pwtOpponent } from '../../game/facility/pwt';
 import { celebrateShiny } from '../shinyFx';
+import { TeamPresets } from '../components/TeamPresets';
 import { teamProblem, banned, atLevel } from '../../game/facility/rules';
 import { luckWatch } from '../multi/luck';
 import type { FeedEvent } from '../../game/battle/controller';
@@ -317,6 +318,7 @@ function BoxPick({ level, onPick }: { level: 50 | 100; onPick: (team: Mon[]) => 
     <div className="col" style={{ gap: 10 }}>
       <h2>출전할 포켓몬 3마리 ({sel.length}/3)</h2>
       <span className="muted" style={{ fontSize: 12 }}>초전설·환상은 안 되고, 600족·준전설·희귀는 한 마리만. 레벨은 Lv.{level}으로 맞춰져요.</span>
+      <TeamPresets picked={sel} size={3} onLoad={setSel} />
       {!box.length && <p>외부 박스에 포켓몬이 없어요.</p>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
         {box.map(m => {
