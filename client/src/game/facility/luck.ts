@@ -15,7 +15,10 @@ export const LUCK_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
 export const LUCK_SIZE = 32;
 
 /** Every augment that does something in a battle (economy / map ones are left out). */
-const POOL = CONCEPTS.filter(c => c.scope !== 'player').map(c => c.id);
+// Left out too: trainer augments that only rebuild a climb trainer's team before the battle (items, levels,
+// EVs, an extra Pokemon, passives) and so would do nothing here.
+const TEAM_ONLY = new Set(['e05', 'e06', 'e07', 'e20', 'e24']);
+const POOL = CONCEPTS.filter(c => c.scope !== 'player' && !TEAM_ONLY.has(c.id)).map(c => c.id);
 
 /** The augment tier of a round: random, but the same for everyone in that tournament round. */
 export const roundTier = (seed: number, round: number): Tier => new Rng(seed * 31 + round * 977 + 5).pick([1, 2, 3] as Tier[]);
