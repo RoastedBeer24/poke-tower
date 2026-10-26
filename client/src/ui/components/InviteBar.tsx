@@ -10,7 +10,7 @@ import { sfx } from '../audio';
 import type { Invite } from '../../net/api';
 
 const NONE: Invite[] = [];
-const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '테라 레이드', luck: '완전 운빨 대전', house: '배틀하우스' };
+const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '테라 레이드', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트' };
 
 /** Friend invites shown on top of any screen once a save slot is open. */
 export function InviteBar() {
@@ -25,6 +25,7 @@ export function InviteBar() {
     const ch = currentSlot().character;
     if (inv.mode === 'pvp') { enterPvp(inv.room, me, ch.name); go('pvp'); }
     else if (inv.mode === 'trade') { enterTrade(inv.room, me, ch.name); go('trade'); }
+    else if (inv.mode === 'pwt') { enterLuckRoom(inv.room, me, ch.name, 'pwt'); go('pwtroom'); }
     else if (inv.mode === 'house') { enterHouseRoom(inv.room, me, ch.name); go('houseroom'); }
     else if (inv.mode === 'luck') { enterLuckRoom(inv.room, me, ch.name); go('luckroom'); }
     else if (inv.mode === 'raid') { enterRaidRoom(inv.room, me, ch.name); go('raid'); }

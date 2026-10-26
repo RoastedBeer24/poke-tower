@@ -47,9 +47,9 @@ export function augSides(p1: Mon[], a1: string[], p2: Mon[], a2: string[]): Augm
 }
 
 /** An NPC entrant of the bracket. */
-export interface LuckNpc { name: string; title: string; sprite: string }
+export interface LuckNpc { name: string; title: string; sprite: string; team?: string[] }
 /** Every named trainer of the series (gym leaders, Elite Four, champions, rivals...). */
-const NAMED: LuckNpc[] = Object.values(REGIONS).flatMap(r => [...r.leaders, ...r.elite4, r.champion, ...r.npcs].map(b => ({ name: b.name, title: `${r.name} ${b.title}`, sprite: b.sprite })));
+const NAMED: LuckNpc[] = Object.values(REGIONS).flatMap(r => [...r.leaders, ...r.elite4, r.champion, ...r.npcs].map(b => ({ name: b.name, title: `${r.name} ${b.title}`, sprite: b.sprite, team: b.team })));
 /** A named trainer; within one bracket (same seed) the first ${NAMED.length} picks never repeat. */
 export function namedTrainer(seed: number, i: number): LuckNpc {
   const order = new Rng(seed * 17 + 3).shuffle([...NAMED]);

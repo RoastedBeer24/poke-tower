@@ -22,6 +22,7 @@ import { MoveInfo } from '../components/MoveInfo';
 import { maxPP } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { AdversityHub } from './Adversity';
+import { PWT_ROUNDS } from '../../game/facility/pwt';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
 let entry: FacilityId = 'tower';
@@ -92,6 +93,9 @@ function Entry({ id }: { id: FacilityId }) {
             </div>
           </>
         )}
+        {id === 'pwt' && (
+          <div className="row"><button className="btn" onClick={() => go('pwtroom')}>친구와 함께 출전 (방 만들기·참가)</button><span className="muted" style={{ fontSize: 11 }}>같은 방 플레이어가 한 대진표에 들어가요. 만나면 실시간 대전!</span></div>
+        )}
         {id === 'adversity' && (
           <div className="row">
             <span>모드</span>
@@ -131,6 +135,8 @@ function Entry({ id }: { id: FacilityId }) {
 
 function Hub({ st }: { st: FacilityState }) {
   const def = FACILITIES[st.id];
+  // Tournament facilities: the rounds of one bracket.
+  const TOUR = st.id === 'luck' ? LUCK_ROUNDS : st.id === 'pwt' ? PWT_ROUNDS : null;
   const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.save ? 'battle' : 'hub');
   const [bp, setBp] = useState(0);
   const save = (fn: (s: FacilityState) => void) => updateSlot(x => { if (x.facility) fn(x.facility); });
@@ -183,7 +189,7 @@ function Hub({ st }: { st: FacilityState }) {
     return (
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
-        {st.id === 'luck' && st.wins % LUCK_ROUNDS.length === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / LUCK_ROUNDS.length}번째)</p>}
+        {!!TOUR && st.wins % TOUR!.length === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / TOUR!.length}번째)</p>}
         <p>BP {eul(String(bp))} 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
@@ -202,12 +208,12 @@ function Hub({ st }: { st: FacilityState }) {
   const boss = isBossBattle(def, st.wins);
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{st.id === 'luck' ? `${Math.floor(st.wins / LUCK_ROUNDS.length) + 1}번째 토너먼트 · ${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
-        {st.id === 'luck' && (
+        {!!TOUR && (
           <div className="row" style={{ gap: 4 }}>
-            {LUCK_ROUNDS.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.wins % LUCK_ROUNDS.length ? 0.5 : 1, outline: i === st.wins % LUCK_ROUNDS.length ? '2px solid var(--gold)' : undefined }}>{i < st.wins % LUCK_ROUNDS.length ? '✓ ' : ''}{r}</span>)}
+            {TOUR!.map((r, i) => <span key={r} className="chip" style={{ opacity: i < st.wins % TOUR!.length ? 0.5 : 1, outline: i === st.wins % TOUR!.length ? '2px solid var(--gold)' : undefined }}>{i < st.wins % TOUR!.length ? '✓ ' : ''}{r}</span>)}
             <span>→ 🏆</span>
           </div>
         )}

@@ -47,7 +47,7 @@ const talk = (gfx: string | undefined, name: string, text: string, choices?: Tal
 
 /** Scott (Battle Frontier) sums up your facility records. */
 function facilityTalk(rec: Record<string, { best: number; gold?: boolean; silver?: boolean }> | undefined): string {
-  const names: Record<string, string> = { tower: '배틀타워', house: '배틀하우스', factory: '배틀팩토리', roulette: '배틀룰렛', luck: '완전 운빨 대전', adversity: '하나의 난관' };
+  const names: Record<string, string> = { tower: '배틀타워', house: '배틀하우스', factory: '배틀팩토리', roulette: '배틀룰렛', luck: '완전 운빨 대전', adversity: '하나의 난관', pwt: '월드 토너먼트' };
   const rows = Object.entries(rec ?? {}).filter(([, r]) => r.best > 0).sort((a, b) => b[1].best - a[1].best).slice(0, 3)
     .map(([k, r]) => { const [id, lv] = k.split(':'); return `${names[id] ?? id} Lv.${lv}: ${r.best}연승${r.gold ? ' (금상징)' : r.silver ? ' (은상징)' : ''}`; });
   return rows.length ? `오오, 자네의 기록을 보았네!\n\n${rows.join('\n')}\n\n프런티어 브레인들도 자네를 기다리고 있다네.` : '나는 스콧. 배틀 시설에 숨은 강자를 찾고 있다네.\n\n접수처에서 배틀타워나 배틀팩토리에 도전해 보게나!';
@@ -126,11 +126,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
         npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
         npc('desk3', 14, 5, 'teala', '접수원', () => facText('배틀팩토리 · 배틀룰렛', '대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
-        npc('desk4', 18, 5, 'teala', '접수원', () => facText('', '하나의 난관 · 완전 운빨 대전 창구입니다!\n\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '운빨 대전 방으로 돌아가기', run: () => go('luckroom') }] : fst ? fac([]) : [
+        npc('desk4', 18, 5, 'teala', '접수원', () => facText('', '하나의 난관 · 월드 토너먼트 · 완전 운빨 대전 창구입니다!\n\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n월드 토너먼트는 시리즈의 강자들과 겨루는 8명 토너먼트예요.\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go(slot.luckRoom?.kind === 'pwt' ? 'pwtroom' : 'luckroom') }] : fst ? fac([]) : [
           { label: '하나의 난관', run: () => openFacility('adversity') },
+          { label: '포켓몬 월드 토너먼트 (혼자)', run: () => openFacility('pwt') },
+          { label: '포켓몬 월드 토너먼트 (친구와 방)', run: () => go('pwtroom') },
           { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') },
           { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
-        ]), { label: '난관 · 운빨' }),
+        ]), { label: '난관 · 토너먼트' }),
         npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),

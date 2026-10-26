@@ -184,7 +184,7 @@ export interface SaveSlot {
   meta: Meta;
   run?: Run;
   facility?: import('./facility/facility').FacilityState; // battle facility challenge in progress
-  luckRoom?: { code: string; mine: unknown }; // 완전 운빨 대전 room: this player's rentals, augments, swaps
+  luckRoom?: { code: string; mine: unknown; kind?: 'luck' | 'pwt' }; // 완전 운빨 대전 room: this player's rentals, augments, swaps
   updatedAt: number;
   version?: number; // save format version (see SAVE_VERSION in ui/save.ts)
 }

@@ -4,11 +4,12 @@ import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
+import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
-export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity';
+export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt';
 
 export interface FacilityDef {
   id: FacilityId;
@@ -24,6 +25,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
   house: { id: 'house', name: '배틀하우스', desc: '가진 포켓몬 2마리와 파트너의 2마리로 멀티배틀 연승에 도전한다.', size: 2, doubles: true, rental: false, bosses: [21, 49] },
   factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
   adversity: { id: 'adversity', name: '하나의 난관', desc: '가진 포켓몬 3마리로 층을 올라가는 로그라이크. 층마다 문을 골라 트레이너, 강한 트레이너(보상), 휴식 중 하나를 만난다. HP와 상태이상은 전투가 끝나도 이어지고, 10층마다 강자가 기다린다. 블랙은 모든 배틀 기믹을 쓰고, 화이트는 기믹과 패시브 없이 싸운다.', size: 3, doubles: false, rental: false, bosses: [] },
+  pwt: { id: 'pwt', name: '포켓몬 월드 토너먼트', desc: '가진 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나간다. 상대는 시리즈 각지의 관장·사천왕·챔피언이 자신의 포켓몬으로 나온다. 우승하면 다음 토너먼트가 이어진다.', size: 3, doubles: false, rental: false, bosses: [] },
   luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 8명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [] },
   roulette: { id: 'roulette', name: '배틀룰렛', desc: '대여 포켓몬 3마리로 싸운다. 전투마다 룰렛을 돌려 그 전투의 규칙이 정해진다.', size: 3, doubles: false, rental: true, bosses: [21, 49] },
 };
@@ -106,6 +108,10 @@ export const teamSize = (s: Pick<FacilityState, 'id'>) => FACILITIES[s.id].size;
 export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner'>): Opponent {
   const def = FACILITIES[s.id];
   const rng = new Rng(s.seed * 7919 + s.wins * 104729 + 17);
+  if (s.id === 'pwt') {
+    const t = Math.floor(s.wins / PWT_ROUNDS.length), round = s.wins % PWT_ROUNDS.length;
+    return pwtOpponent(s.seed + t * 7, round, namedTrainer(s.seed + t * 7, round), s.level);
+  }
   if (s.id === 'luck') {
     // A fresh 32-entrant bracket each tournament; you meet one NPC per round.
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
@@ -138,6 +144,7 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
 
 /** BP for a win: grows with the streak; Frontier Brains pay a big bonus. */
 export function winBp(def: FacilityDef, wins: number): number {
+  if (def.id === 'pwt') return 4 + (wins % PWT_ROUNDS.length === 0 ? 20 + Math.min(20, (wins / PWT_ROUNDS.length) * 4) : 0);
   if (def.id === 'luck') return 3 + (wins % LUCK_ROUNDS.length === 0 ? 15 + Math.min(15, (wins / LUCK_ROUNDS.length) * 3) : 0);
   const base = 2 + Math.min(8, setIndex(wins - 1));
   const boss = def.bosses.indexOf(wins);

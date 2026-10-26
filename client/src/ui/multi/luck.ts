@@ -9,11 +9,15 @@ import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom } from '../social';
 import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides } from '../../game/facility/luck';
+import { PWT_ROUNDS, PWT_SIZE } from '../../game/facility/pwt';
 import { healAll, type FacilityLevel } from '../../game/facility/rules';
 
 export interface LuckEntrant { user?: string; name: string; title: string; sprite: string }
 export interface LuckMatch { id: string; a: number; b: number; winner?: number; pvp?: boolean; started?: boolean }
+export type TourKind = 'luck' | 'pwt';
+export const tourRounds = (k: TourKind) => (k === 'pwt' ? PWT_ROUNDS : LUCK_ROUNDS);
 export interface LuckRoomState {
+  kind: TourKind; // 완전 운빨 대전 (32, rentals) or 포켓몬 월드 토너먼트 (8, own Pokemon)
   players: string[];
   names: Record<string, string>;
   phase: 'lobby' | 'play' | 'done';
@@ -60,8 +64,8 @@ export class LuckHost {
   private missing: Record<string, number> = {};
   private timer: ReturnType<typeof setInterval>;
 
-  constructor(private room: RoomClient, name: string) {
-    this.state = { players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
+  constructor(private room: RoomClient, name: string, kind: TourKind = 'luck') {
+    this.state = { kind, players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
     // The host reloaded the page: pick the bracket up again. Live battles that were cut off start over.
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY + room.code) ?? 'null') as LuckRoomState | null;
@@ -162,7 +166,7 @@ export class LuckHost {
     const st = this.state;
     const rng = new Rng(st.seed);
     const entrants: LuckEntrant[] = st.players.map(u => ({ user: u, name: st.names[u] ?? u, title: '플레이어', sprite: 'red' }));
-    for (let i = 0; entrants.length < LUCK_SIZE; i++) entrants.push(namedTrainer(st.seed, i));
+    for (let i = 0; entrants.length < (st.kind === 'pwt' ? PWT_SIZE : LUCK_SIZE); i++) entrants.push(namedTrainer(st.seed, i));
     st.bracket = rng.shuffle(entrants);
     st.alive = st.bracket.map((_, i) => i);
     st.round = 0;
@@ -201,7 +205,7 @@ export class LuckHost {
       const ctl = new BattleController({
         p1: ta, p2: tb, kind: 'pvp', gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
         augments: augSides(ta, ra.augs, tb, rb.augs),
-        trainers: { p1: { name: st.names[ua] ?? ua, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: ra.augs }, p2: { name: st.names[ub] ?? ub, title: LUCK_ROUNDS[st.round], sprite: 'red', augments: rb.augs } },
+        trainers: { p1: { name: st.names[ua] ?? ua, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: ra.augs }, p2: { name: st.names[ub] ?? ub, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: rb.augs } },
       });
       this.ctls.set(m.id, ctl);
       this.logs[m.id] = { p1: [], p2: [] };
@@ -249,7 +253,7 @@ export class LuckHost {
     st.alive = [...st.matches.map(m => m.winner!), ...bye].filter(x => x !== undefined);
     // Keep bracket order.
     st.alive.sort((x, y) => st.history[st.history.length - 1].indexOf(x) - st.history[st.history.length - 1].indexOf(y));
-    if (st.alive.length <= 1 || st.round >= LUCK_ROUNDS.length - 1) {
+    if (st.alive.length <= 1 || st.round >= tourRounds(st.kind).length - 1) {
       st.champion = st.alive[0];
       st.phase = 'done';
       st.history.push([...st.alive]);
@@ -272,16 +276,16 @@ export class LuckHost {
 let host: LuckHost | null = null;
 
 // ---------------- client API ----------------
-export async function createLuckRoom(me: string, name: string) {
+export async function createLuckRoom(me: string, name: string, kind: TourKind = 'luck') {
   const { room } = await api.createRoom('versus');
-  enterLuckRoom(room, me, name);
+  enterLuckRoom(room, me, name, kind);
 }
-export function enterLuckRoom(code: string, me: string, name: string) {
+export function enterLuckRoom(code: string, me: string, name: string, kind: TourKind = 'luck') {
   host?.stop();
   host = null;
   inbox = [];
   const room = joinRoom(code, me);
-  setCurrentRoom({ code: room.code, kind: 'luck' });
+  setCurrentRoom({ code: room.code, kind });
   set({ code: room.code, state: null, members: [] });
   room.onStatus(c => {
     set({ connected: c });
@@ -289,7 +293,7 @@ export function enterLuckRoom(code: string, me: string, name: string) {
   });
   room.onMembers((members, h) => {
     set({ members });
-    if (h === me && !host) host = new LuckHost(room, name);
+    if (h === me && !host) host = new LuckHost(room, name, kind);
     host?.members(members);
     host?.publish();
   });
