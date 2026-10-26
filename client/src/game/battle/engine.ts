@@ -235,11 +235,17 @@ export class BattleSession {
       let ok = true;
       if (c.kind === 'move') {
         const g = c.gimmick;
-        const active = side.active[i];
-        const moveId = active?.moveSlots[c.slot]?.id;
-        const tgt = moveId ? this.battle.dex.moves.get(moveId).target : 'self';
+        // Read the move from the request, not the move slots: a Pokemon locked into Outrage, Uproar or
+        // Struggle is offered just that one move, and such moves take no target.
+        const offered = (req as { active?: { moves: { id: string; target?: string }[] }[] }).active?.[i]?.moves?.[c.slot];
+        const tgt = offered?.target ?? (offered ? this.battle.dex.moves.get(offered.id).target : 'self');
         const needsTarget = side.active.length > 1 && ['normal', 'any', 'adjacentFoe', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(tgt);
         ok = !!side.chooseMove(c.slot + 1, needsTarget ? c.target ?? 1 : 0, (g ?? '') as never);
+        if (!ok && needsTarget && /target/i.test(side.choice.error ?? '')) {
+          // Last resort: let the simulator pick the target rather than get stuck.
+          side.choice.error = '';
+          ok = !!side.chooseMove(c.slot + 1, 0, (g ?? '') as never);
+        }
       } else if (c.kind === 'switch') {
         ok = !!side.chooseSwitch(String(c.to + 1));
       } else {

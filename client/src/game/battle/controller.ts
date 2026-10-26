@@ -289,7 +289,11 @@ export class BattleController {
     if (this.done || !this.needs(side)) return null;
     const r = this.s.request(side) as unknown as SideRequest;
     const simSide = this.s.side(side);
-    const slots = (r.forceSwitch ? r.forceSwitch.map((f, i) => (f ? i : -1)) : (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i));
+    // A forced switch only asks for as many slots as there are Pokemon left to send out (doubles:
+    // both fainted but one left on the bench -> one choice; the other slot passes).
+    const bench = simSide.pokemon.filter(p => !p.fainted && !p.isActive).length;
+    const forced = r.forceSwitch ? r.forceSwitch.map((f, i) => (f ? i : -1)).filter(i => i >= 0).slice(0, bench) : null;
+    const slots = (forced ?? (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i));
     return {
       forceSwitch: r.forceSwitch,
       active: r.active,
