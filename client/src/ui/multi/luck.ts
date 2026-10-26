@@ -64,7 +64,8 @@ export class LuckHost {
   private missing: Record<string, number> = {};
   private timer: ReturnType<typeof setInterval>;
 
-  constructor(private room: RoomClient, name: string, kind: TourKind = 'luck') {
+  private off: () => void;
+  constructor(private room: RoomClient, name: string, kind: TourKind = 'luck', init?: LuckRoomState) {
     this.state = { kind, players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
     // The host reloaded the page: pick the bracket up again. Live battles that were cut off start over.
     try {
@@ -74,12 +75,17 @@ export class LuckHost {
         for (const m of saved.matches) if (m.pvp && m.winner === undefined) m.started = false;
       }
     } catch { /* no storage */ }
-    room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
+    if (init && this.state.players.length === 1 && (init.phase !== 'lobby' || init.players.length > 1)) {
+      // Taking over from a host who left: carry on from the last shared state.
+      this.state = structuredClone(init);
+      for (const m of this.state.matches) if (m.pvp && m.winner === undefined) m.started = false;
+    }
+    this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     // Players who stay disconnected for a minute during the tournament lose their match.
     this.timer = setInterval(() => this.checkMissing(), 10_000);
     this.publish();
   }
-  stop() { clearInterval(this.timer); }
+  stop() { clearInterval(this.timer); this.off(); }
 
   publish() {
     this.state.version++;
@@ -293,7 +299,8 @@ export function enterLuckRoom(code: string, me: string, name: string, kind: Tour
   });
   room.onMembers((members, h) => {
     set({ members });
-    if (h === me && !host) host = new LuckHost(room, name, kind);
+    if (h === me && !host) { host = new LuckHost(room, name, local.state?.kind ?? kind, local.state ?? undefined); room.sendSys('handover'); }
+    else if (h !== me && host) { host.stop(); host = null; }
     host?.members(members);
     host?.publish();
   });

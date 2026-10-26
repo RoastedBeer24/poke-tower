@@ -281,6 +281,15 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             arr[i] = { ...(arr[i] as SlotView), status: ev.status };
             return { ...v, [k]: arr };
           });
+          // A status landing: the Pokemon glows in its colour for a moment.
+          if (ev.status && settings.battleAnim) {
+            const i = slotOfIndex(ev.side, ev.index, viewRef.current);
+            if (i >= 0) {
+              patch(ev.side, i, { fx: 'st-' + ev.status });
+              await wait(450 * anim);
+              patch(ev.side, i, { fx: '' });
+            }
+          }
           break;
         case 'gimmick': {
           const arena = arenaRef.current;

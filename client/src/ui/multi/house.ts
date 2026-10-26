@@ -39,13 +39,16 @@ export class HouseHost {
   private log: FeedEvent[] = [];
   private localSub: ((evs: FeedEvent[]) => void) | null = null;
 
-  constructor(private room: RoomClient, name: string) {
+  private off: () => void;
+  constructor(private room: RoomClient, name: string, init?: HouseState) {
     this.state = { players: [room.me], names: { [room.me]: name }, teams: {}, level: 50, seed: Math.floor(Math.random() * 2 ** 30), phase: 'lobby', wins: 0, version: 0 };
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY + room.code) ?? 'null') as HouseState | null;
       if (saved?.players) { this.state = saved; if (saved.phase === 'battle') this.state.phase = 'hub'; } // a cut-off battle is fought again
     } catch { /* no storage */ }
-    room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
+    // Taking over from a host who left: carry on from the last shared state.
+    if (init?.players && this.state.players.length === 1 && init.players.length > 1) { this.state = structuredClone(init); if (init.phase === 'battle') this.state.phase = 'hub'; }
+    this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
 
@@ -196,7 +199,7 @@ export class HouseHost {
     cb(this.log);
     return () => { this.localSub = null; };
   }
-  stop() { this.ctl = null; }
+  stop() { this.ctl = null; this.off(); }
 }
 
 let host: HouseHost | null = null;
@@ -217,7 +220,8 @@ export function enterHouseRoom(code: string, me: string, name: string) {
   });
   room.onMembers((members, h) => {
     set({ members });
-    if (h === me && !host) host = new HouseHost(room, name);
+    if (h === me && !host) { host = new HouseHost(room, name, local.state ?? undefined); room.sendSys('handover'); }
+    else if (h !== me && host) { host.stop(); host = null; }
     else host?.publish();
   });
   room.on(m => {

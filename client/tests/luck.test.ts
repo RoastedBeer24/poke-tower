@@ -126,6 +126,21 @@ describe('luck room: host reload', () => {
   });
 });
 
+describe('luck room: host handover', () => {
+  it('a guest who becomes host carries on from the last shared state', () => {
+    const room = { me: 'a', code: 'HAND1', on: () => () => undefined, send: () => undefined } as never;
+    const h = new LuckHost(room, 'A');
+    h.handle('b', { t: 'lk-hello', name: 'B' });
+    h.handle('a', { t: 'lk-start' });
+    h.stop();
+    const room2 = { me: 'b', code: 'HAND1', on: () => () => undefined, send: () => undefined } as never;
+    const h2 = new LuckHost(room2, 'B', 'luck', structuredClone(h.state));
+    h2.stop();
+    expect(h2.state.phase).toBe('play');
+    expect(h2.state.bracket.map(e => e.name)).toEqual(h.state.bracket.map(e => e.name));
+  });
+});
+
 describe('roulette effects', () => {
   it('every effect runs a battle', () => {
     const rng = new Rng(5);

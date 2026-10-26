@@ -71,6 +71,13 @@ export class RoomClient {
     else this.outbox.push(msg);
   }
 
+  /** Messages for the room itself ('handover': the room may pass the host on; 'leave': leaving for good). */
+  sendSys(sys: 'handover' | 'leave') {
+    const msg = JSON.stringify({ sys });
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
+    else if (sys === 'handover') this.outbox.push(msg);
+  }
+
   on(h: Handler) {
     this.handlers.add(h);
     return () => this.handlers.delete(h);
@@ -99,6 +106,7 @@ export function joinRoom(code: string, me: string) {
   return current;
 }
 export function leaveRoom() {
+  current?.sendSys('leave');
   current?.close();
   current = null;
 }

@@ -68,15 +68,34 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
+  /** Rooms that can carry on without their host (the clients keep the shared state) opt in to a handover. */
+  private async handOver(leaving: string) {
+    if (!(await this.ctx.storage.get<boolean>('handover'))) return;
+    const host = await this.hostName();
+    if (host !== leaving) return;
+    const next = this.members().find(m => m.a.user !== leaving);
+    if (!next) return;
+    await this.ctx.storage.put('host', next.a.user);
+    await this.broadcastMembers();
+  }
+
+  async alarm() {
+    const host = await this.hostName();
+    if (host && !this.members().some(m => m.a.user === host)) await this.handOver(host);
+  }
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const from = (ws.deserializeAttachment() as Attachment | null)?.user;
     if (!from || typeof raw !== 'string') return;
-    let msg: { to?: string; data?: unknown };
+    let msg: { to?: string; data?: unknown; sys?: string };
     try {
       msg = JSON.parse(raw);
     } catch {
       return;
     }
+    // sys 'handover': this room may pass the host on; sys 'leave': the host is leaving for good.
+    if (msg.sys === 'handover') { await this.ctx.storage.put('handover', true); return; }
+    if (msg.sys === 'leave') { ws.serializeAttachment(null); await this.handOver(from); await this.broadcastMembers(); return; }
     if (msg.data === undefined) return;
     const out = JSON.stringify({ from, data: msg.data });
     for (const m of this.members()) {
@@ -87,8 +106,11 @@ export class Room extends DurableObject {
   }
 
   async webSocketClose(ws: WebSocket) {
+    const user = (ws.deserializeAttachment() as Attachment | null)?.user;
     ws.serializeAttachment(null);
     await this.broadcastMembers();
+    // A host who stays away for 20 seconds hands the room to the next player (handover rooms only).
+    if (user && user === (await this.hostName())) await this.ctx.storage.setAlarm(Date.now() + 20_000);
   }
 
   async webSocketError(ws: WebSocket) {
