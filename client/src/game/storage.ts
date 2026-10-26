@@ -1,3 +1,4 @@
+import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
 import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES, evolutions } from './dex';
@@ -136,6 +137,14 @@ export function changeAbility(meta: Meta, m: Mon, id: string) {
   m.ability = id;
   return true;
 }
+export function changeBall(meta: Meta, m: Mon, ball: string) {
+  const b = BALLS.find(x => x.id === ball);
+  if (!b || meta.bp < b.price || (m.ball ?? 'pokeball') === ball) return false;
+  meta.bp -= b.price;
+  m.ball = ball;
+  return true;
+}
+
 export function changeTera(meta: Meta, m: Mon, type: string) {
   if (meta.bp < TERA_BP || !TYPES.includes(type) || m.teraType === type) return false;
   meta.bp -= TERA_BP;

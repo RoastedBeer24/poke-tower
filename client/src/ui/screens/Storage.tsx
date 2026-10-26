@@ -1,4 +1,5 @@
 import { eul, ro } from '../../game/battle/josa';
+import { BALLS, ballDef, ballIcon, type BallDef } from '../../game/balls';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
@@ -12,7 +13,7 @@ import { calcStats, setEv, evTotal, MAX_EV_TOTAL } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
-  NATURE_BP, TERA_BP, CANDY_BP, EXP_CANDIES, useExpCandy, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, STORAGE_MAX, type MoveSource,
+  NATURE_BP, TERA_BP, CANDY_BP, EXP_CANDIES, useExpCandy, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon } from '../components/bits';
@@ -129,6 +130,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
               {NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}
             </select>
           </label>
+          <BallPicker mon={mon} meta={meta} onPick={b => act(m => changeBall(m, find(m), b.id), `${ro(b.ko)} 옮겼다!`)} />
           <label className="field">테라스탈 타입 (BP {TERA_BP})
             <select id="st-tera" value={mon.teraType} disabled={meta.bp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${ro(koType(e.target.value))} 바꿨다!`)}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
@@ -278,6 +280,24 @@ export function BpShop() {
       </div>
       <PadNav onBack={() => go('lobby')} />
       {touchPad() && <div style={{ height: 190 }} />}
+    </div>
+  );
+}
+
+/** Move the Pokemon into another ball (BP). */
+function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: BallDef) => void }) {
+  const cur = mon.ball ?? 'pokeball';
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <span>볼 · 지금 <b>{ballDef(cur).ko}</b> <span className="muted" style={{ fontSize: 11 }}>(전투에서 꺼낼 때의 볼과 이펙트)</span></span>
+      <div className="row" style={{ gap: 4 }}>
+        {BALLS.map(b => (
+          <button key={b.id} className={'btn small' + (b.id === cur ? ' primary' : '')} title={`${b.ko} · BP ${b.price}`} disabled={b.id === cur || meta.bp < b.price}
+            onClick={() => { if (confirm(`${ro(b.ko)} 옮길까요? (BP ${b.price})`)) onPick(b); }} style={{ padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
+            <img src={ballIcon(b.id)} alt={b.ko} width={24} height={24} style={{ imageRendering: 'pixelated' }} /><span style={{ fontSize: 10 }}>{b.price}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

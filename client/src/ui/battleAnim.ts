@@ -1,6 +1,7 @@
 // Plays PokeRogue's move animations (converted from the original RPG Maker / Showdown anims)
 // on a canvas laid over the arena. Coordinates in the data put the user at (0,0) and the
 // target at (128,-64) on PokeRogue's 320x180 screen; we map that line onto the real sprites.
+import { ballDef, ballIcon } from '../game/balls';
 import { getState, battleSpeed } from './store';
 
 const BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta';
@@ -229,12 +230,25 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
   }
 }
 
-/** Release colours per ball, like the particles of the games. */
-const BALL_FX: Record<string, string[]> = {
-  pokeball: ['#ff5a5a', '#ffffff'], greatball: ['#4aa8ff', '#bfe3ff'], ultraball: ['#ffd84a', '#ffffff'], masterball: ['#c060ff', '#ff8ad8'],
-  luxuryball: ['#ffb43a', '#fff0a0'], rogueball: ['#5affc8', '#ffffff'], premierball: ['#ff4040', '#ffffff'],
-};
-const ballFx = (key: string) => BALL_FX[key] ?? BALL_FX.pokeball;
+const ballFx = (key: string) => ballDef(key).fx;
+/** Closed and open sprites: PokeRogue's for the balls it has, else the item icon (no open frame). */
+async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImageElement | null]> {
+  if (BALL_SPRITE[key]) {
+    const base = ballSprite(key);
+    const [a, b] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
+    return [a, b];
+  }
+  // Item icons are drawn at twice the size of the battle ball sprites: halve them.
+  const icon = await timeout(loadImg(ballIcon(key)), 800, null);
+  if (!icon) return [null, null];
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(icon.width / 2); c.height = Math.ceil(icon.height / 2);
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(icon, 0, 0, c.width, c.height);
+  const small = c as unknown as HTMLImageElement;
+  return [small, small];
+}
 
 /** Sparks out of an opening ball. */
 function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, cols: string[]) {
@@ -252,8 +266,7 @@ function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px:
 
 /** Send out: the ball flies in from the trainer's side, opens with its sparks and the Pokemon appears in a flash. */
 export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean) {
-  const base = ballSprite(key);
-  const [closed, open] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
+  const [closed, open] = await ballImgs(key);
   const px = arena.clientHeight / 180;
   const { c, g } = overlay(arena);
   const t = centre(arena, target);
@@ -296,8 +309,7 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
 
 /** Recall: a red beam pulls the Pokemon into its ball, which goes back to the trainer. */
 export async function playRecall(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean) {
-  const base = ballSprite(key);
-  const [closed, open] = await Promise.all(['', '_open'].map(s => timeout(loadImg(`${base}${s}.png`), 800, null)));
+  const [closed, open] = await ballImgs(key);
   const px = arena.clientHeight / 180;
   const { c, g } = overlay(arena);
   const t = centre(arena, target);
