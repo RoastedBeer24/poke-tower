@@ -21,6 +21,8 @@ import { tourRounds, type TourKind } from '../multi/luck';
 import { pwtOpponent } from '../../game/facility/pwt';
 import { celebrateShiny } from '../shinyFx';
 import { teamProblem, banned, atLevel } from '../../game/facility/rules';
+import { luckWatch } from '../multi/luck';
+import type { FeedEvent } from '../../game/battle/controller';
 import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
 
 /** This player's own side of the tournament (kept while the room is open). */
@@ -112,6 +114,7 @@ function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
 
 function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const [, force] = useState(0);
+  const [watch, setWatch] = useState<string | null>(null);
   const refresh = () => { saveMine(); force(x => x + 1); };
   const inbox = useLuckInbox();
   const m = mine!;
@@ -153,7 +156,10 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bracket = <Bracket st={st} me={myIdx} />;
+  const bracket = <Bracket st={st} me={myIdx} onWatch={setWatch} />;
+  // Watching someone else's live match (your own match takes over when it starts).
+  const watching = watch && st.matches.some(x => x.id === watch && x.winner === undefined) && !notice;
+  if (watching) return <WatchBattle id={watch!} onClose={() => setWatch(null)} />;
   if (st.phase === 'done') {
     const champ = st.bracket[st.champion ?? 0];
     return (
@@ -278,7 +284,7 @@ function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppNa
 }
 
 /** The current round's pairings, with players highlighted. */
-function Bracket({ st, me }: { st: LuckRoomState; me: number }) {
+function Bracket({ st, me, onWatch }: { st: LuckRoomState; me: number; onWatch?: (id: string) => void }) {
   const name = (i: number) => st.bracket[i]?.name ?? '?';
   const who = (i: number) => (st.bracket[i]?.user ? (i === me ? 'var(--gold)' : '#5ad7ff') : undefined);
   return (
@@ -288,7 +294,9 @@ function Bracket({ st, me }: { st: LuckRoomState; me: number }) {
         {st.matches.map(x => (
           <div key={x.id} className="card" style={{ flexDirection: 'row', justifyContent: 'space-between', fontSize: 12, padding: '4px 8px' }}>
             <span style={{ color: who(x.a), fontWeight: x.winner === x.a ? 700 : undefined, opacity: x.winner === x.b ? 0.45 : 1 }}>{name(x.a)}</span>
-            <span className="muted">{x.pvp ? '⚔' : 'vs'}</span>
+            {x.pvp && x.started && x.winner === undefined && x.a !== me && x.b !== me && onWatch
+              ? <button className="btn small" style={{ padding: '0 6px' }} onClick={() => onWatch(x.id)}>👁 관전</button>
+              : <span className="muted">{x.pvp ? '⚔' : 'vs'}</span>}
             <span style={{ color: who(x.b), fontWeight: x.winner === x.b ? 700 : undefined, opacity: x.winner === x.a ? 0.45 : 1 }}>{name(x.b)}</span>
           </div>
         ))}
@@ -323,3 +331,23 @@ function BoxPick({ level, onPick }: { level: 50 | 100; onPick: (team: Mon[]) => 
 }
 
 export const PwtRoomScreen = () => <LuckRoomScreen kind="pwt" />;
+
+/** Spectating a live match between two other players (player 1's side). */
+function WatchBattle({ id, onClose }: { id: string; onClose: () => void }) {
+  const [info, setInfo] = useState<{ teams: [Mon[], Mon[]]; names: [string, string] } | null>(null);
+  const buf = useRef<FeedEvent[]>([]);
+  const sub = useRef<((evs: FeedEvent[]) => void) | null>(null);
+  useEffect(() => luckWatch(id, (teams, names) => setInfo({ teams, names }), evs => { if (sub.current) sub.current(evs); else buf.current.push(...evs); }), [id]);
+  const feed = useMemo<Feed | null>(() => (info ? {
+    side: 'p1', controls: () => false, team: info.teams[0], foeTeam: info.teams[1], wild: false,
+    foeTrainer: { name: info.names[1], title: '플레이어', sprite: 'red' }, biome: 'temple',
+    subscribe: cb => { sub.current = cb; cb(buf.current.splice(0)); return () => { sub.current = null; }; },
+    choose: () => undefined,
+  } : null), [info]);
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="box spread"><b>👁 관전 중{info ? `: ${info.names[0]} vs ${info.names[1]}` : '...'}</b><button className="btn small" onClick={onClose}><Kbd k="Esc" />그만 보기</button></div>
+      {feed && <BattleView key={id} feed={feed} onEnd={() => undefined} />}
+    </div>
+  );
+}

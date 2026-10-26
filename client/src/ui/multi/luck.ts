@@ -61,6 +61,15 @@ export class LuckHost {
   private ctls = new Map<string, BattleController>();
   private logs: Record<string, Record<'p1' | 'p2', FeedEvent[]>> = {};
   private localSub = new Map<string, (evs: FeedEvent[]) => void>();
+  /** Spectators: player 1's view of each live match (no requests), with both teams. */
+  private spec: Record<string, { teams: [Mon[], Mon[]]; names: [string, string]; evs: FeedEvent[] }> = {};
+  private specLocal = new Map<string, (evs: FeedEvent[]) => void>();
+  watchLocal(id: string, cb: (evs: FeedEvent[]) => void) {
+    cb(this.spec[id]?.evs ?? []);
+    this.specLocal.set(id, cb);
+    return () => this.specLocal.delete(id);
+  }
+  specInfo(id: string) { return this.spec[id]; }
   private missing: Record<string, number> = {};
   private timer: ReturnType<typeof setInterval>;
 
@@ -158,6 +167,11 @@ export class LuckHost {
         if (side) ctl.choose(side, d.slot as number, d.action as Action);
         return;
       }
+      case 'lk-watch': {
+        const sp = this.spec[d.id as string];
+        if (sp) this.room.send({ t: 'lk-spec-replay', id: d.id, ...sp }, from);
+        return;
+      }
       case 'lk-replay': {
         const m = st.matches.find(x => x.id === d.id);
         const log = this.logs[d.id as string];
@@ -215,8 +229,15 @@ export class LuckHost {
       });
       this.ctls.set(m.id, ctl);
       this.logs[m.id] = { p1: [], p2: [] };
+      this.spec[m.id] = { teams: [ta, tb], names: [st.names[ua] ?? ua, st.names[ub] ?? ub], evs: [] };
       ctl.on((side, evs) => {
         this.logs[m.id][side].push(...evs);
+        if (side === 'p1') {
+          const pub = evs.filter(e => e.t !== 'request');
+          this.spec[m.id].evs.push(...pub);
+          this.room.send({ t: 'lk-spec', id: m.id, evs: pub });
+          this.specLocal.get(m.id)?.(pub);
+        }
         const user = side === 'p1' ? ua : ub;
         if (user === this.room.me) this.localSub.get(m.id)?.(evs);
         else this.room.send({ t: 'lk-ev', id: m.id, evs }, user);
@@ -342,3 +363,24 @@ export function luckSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () =>
   return off;
 }
 export const luckChoose = (id: string, slot: number, action: Action) => luckSend({ t: 'lk-choose', id, slot, action });
+
+/** Watch another live match from player 1's side; `onInfo` gets both teams and names first. */
+export function luckWatch(id: string, onInfo: (teams: [Mon[], Mon[]], names: [string, string]) => void, cb: (evs: FeedEvent[]) => void): () => void {
+  if (host) {
+    const sp = host.specInfo(id);
+    if (sp) onInfo(sp.teams, sp.names);
+    return host.watchLocal(id, cb);
+  }
+  const room = getRoom()!;
+  let got = false;
+  const off = room.on(m => {
+    if (m.data.id !== id) return;
+    if (m.data.t === 'lk-spec-replay' && !got) {
+      got = true;
+      onInfo(m.data.teams as [Mon[], Mon[]], m.data.names as [string, string]);
+      cb(m.data.evs as FeedEvent[]);
+    } else if (m.data.t === 'lk-spec' && got) cb(m.data.evs as FeedEvent[]);
+  });
+  room.send({ t: 'lk-watch', id }, room.host ?? undefined);
+  return off;
+}
