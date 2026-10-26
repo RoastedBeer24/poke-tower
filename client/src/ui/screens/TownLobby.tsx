@@ -126,7 +126,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
         npc('desk2', 10, 5, 'teala', '접수원', () => facText('배틀타워 · 배틀하우스', '가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
         npc('desk3', 14, 5, 'teala', '접수원', () => facText('배틀팩토리 · 배틀룰렛', '대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
-        npc('desk4', 18, 5, 'teala', '접수원', () => facText('완전 운빨 대전', '완전 운빨 대전 창구입니다!\n포켓몬, 기술, 특성, 도구까지 전부 무작위인 대여 포켓몬으로 토너먼트를 오릅니다.\n\n하나의 난관과 포켓몬 월드 토너먼트는 준비 중이에요.'), () => (fst ? fac([]) : [{ label: '혼자 도전', run: () => openFacility('luck') }, { label: '친구와 함께 (방)', run: () => go('luckroom') }]), { label: '운빨 대전' }),
+        npc('desk4', 18, 5, 'teala', '접수원', () => facText('완전 운빨 대전', '완전 운빨 대전 창구입니다!\n포켓몬, 기술, 특성, 도구까지 전부 무작위인 대여 포켓몬으로 토너먼트를 오릅니다.\n\n하나의 난관과 포켓몬 월드 토너먼트는 준비 중이에요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go('luckroom') }] : fst ? fac([]) : [{ label: '혼자 도전', run: () => openFacility('luck') }, { label: '친구와 함께 (방)', run: () => go('luckroom') }]), { label: '운빨 대전' }),
         npc('t1', 23, 5, 'man_4', '신사', '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', '포켓몬 월드 토너먼트가 열리면 꼭 보러 올 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),

@@ -10,7 +10,7 @@ import { TrainerSprite } from '../components/Sprite';
 import { InviteFriends } from '../components/InviteFriends';
 import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
-import { BattleController } from '../../game/battle/controller';
+import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
 import { RentalPick, Swap, MonCard } from './Facility';
 import { luckTeam } from '../../game/facility/sets';
@@ -31,8 +31,16 @@ interface Mine {
   readyFor?: string; // match id we sent our team for
   done: Record<string, boolean>; // match ids already settled here
   wins: number;
+  champPaid?: boolean;
+  live?: LuckNotice; // the PvP match in progress (teams), for reopening it
+  npcSave?: { id: string; save: ControllerSave }; // NPC battle in progress
 }
 let mine: Mine | null = null;
+/** Keep this player's side in the save slot, so a reload or a crash picks it up again. */
+function saveMine() {
+  const m = mine;
+  updateSlot(s => { s.luckRoom = m ? { code: m.code, mine: structuredClone(m) } : undefined; });
+}
 const WIN_BP = 3;
 const CHAMP_BP = 40;
 
@@ -47,13 +55,18 @@ export function LuckRoomScreen() {
       <div className="spread">
         <h1>완전 운빨 대전 · 함께</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="luck" />}
-          <button className="btn" onClick={() => { if (code) { if (st?.phase === 'play' && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
+          <button className="btn" onClick={() => { if (code) { if (st?.phase === 'play' && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>
       {body}
     </div>
   );
   useEffect(() => { music('town'); }, []);
+  // Back after a reload: rejoin the room this save was in.
+  const savedRoom = useApp(s => (s.slot !== null ? s.slots[s.slot]?.luckRoom : undefined));
+  useEffect(() => {
+    if (!code && savedRoom && account && !account.offline) enterLuckRoom(savedRoom.code, account.username, currentSlot().character.name);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!account || account.offline) return frame(<div className="box"><p>함께 하는 토너먼트는 로그인해야 이용할 수 있어요.</p></div>);
   const name = currentSlot().character.name;
   if (!code) {
@@ -66,7 +79,10 @@ export function LuckRoomScreen() {
   }
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} />);
-  if (!mine || mine.code !== code) mine = { code, team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+  if (!mine || mine.code !== code) {
+    const saved = currentSlot().luckRoom;
+    mine = saved?.code === code ? (saved.mine as Mine) : { code, team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+  }
   return frame(<Play st={st} me={me} />, true);
 }
 
@@ -89,14 +105,18 @@ function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
 
 function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const [, force] = useState(0);
-  const refresh = () => force(x => x + 1);
+  const refresh = () => { saveMine(); force(x => x + 1); };
   const inbox = useLuckInbox();
   const m = mine!;
   const myIdx = st.bracket.findIndex(e => e.user === me);
   const match = st.matches.find(x => x.a === myIdx || x.b === myIdx);
   const alive = st.phase === 'play' ? st.alive.includes(myIdx) : st.champion === myIdx;
   const oppIdx = match ? (match.a === myIdx ? match.b : match.a) : -1;
-  const notice = inbox.find(n => n.t === 'lk-match' && n.id === match?.id);
+  const fresh = inbox.find(n => n.t === 'lk-match' && n.id === match?.id);
+  useEffect(() => { if (fresh && m.live?.id !== fresh.id) { m.live = fresh; saveMine(); } }, [fresh?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The host restarted a cut-off battle: forget the old one and send the team again.
+  if (match?.pvp && !match.started && m.live?.id === match.id) { m.live = undefined; m.readyFor = undefined; takeNotice(match.id, 'lk-match'); }
+  const notice = fresh ?? (m.live?.id === match?.id ? m.live : undefined);
 
   // Settle finished PvP matches (BP, swap offer).
   useEffect(() => {
@@ -105,15 +125,24 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       takeNotice(n.id, 'lk-match');
       if (m.done[n.id]) continue;
       m.done[n.id] = true;
+      if (m.live?.id === n.id) m.live = undefined;
       if (n.won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (n.theirs?.length) m.swap = n.theirs.map(x => ({ ...x })); }
       healAll(m.team);
       refresh();
     }
   }, [inbox]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Champion bonus, once.
-  const paid = useRef(false);
+  // A PvP result that arrived while we were away: settle it from the bracket.
   useEffect(() => {
-    if (st.phase === 'done' && st.champion === myIdx && !paid.current) { paid.current = true; updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); }
+    if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
+    m.done[match.id] = true;
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); if (m.live?.theirs?.length) m.swap = m.live.theirs.map(x => ({ ...x })); }
+    m.live = undefined;
+    healAll(m.team);
+    refresh();
+  }, [st.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Champion bonus, once.
+  useEffect(() => {
+    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const bracket = <Bracket st={st} me={myIdx} />;
@@ -151,11 +180,12 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   // 5a) against another player: send the team, then the host starts the battle.
   if (match.pvp) {
     if (notice) return <PvpBattle n={notice} st={st} oppName={opp.name} />;
-    return <ReadyWait matchId={match.id} oppName={opp.name} bracket={bracket} />;
+    return <ReadyWait matchId={match.id} started={!!match.started} version={st.version} oppName={opp.name} bracket={bracket} />;
   }
   // 5b) against an NPC: fought here.
   return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(won, foe) => {
     m.done[match.id] = true;
+    m.npcSave = undefined;
     if (won) { m.wins++; updateSlot(s => { s.meta.bp += WIN_BP; }); m.swap = foe.map(x => ({ ...x })); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won });
@@ -163,20 +193,23 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   }} />;
 }
 
-function ReadyWait({ matchId, oppName, bracket }: { matchId: string; oppName: string; bracket: React.ReactNode }) {
+function ReadyWait({ matchId, started, version, oppName, bracket }: { matchId: string; started: boolean; version: number; oppName: string; bracket: React.ReactNode }) {
   const m = mine!;
+  // Send the team (again while the match has not started: the host may have reloaded since).
+  const last = useRef(0);
   useEffect(() => {
-    if (m.readyFor === matchId) return;
+    if (started || Date.now() - last.current < 3000) return;
+    last.current = Date.now();
     m.readyFor = matchId;
     luckSend({ t: 'lk-ready', team: m.team, augs: m.augs });
-  }, [matchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [matchId, started, version]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="col" style={{ gap: 10 }}><div className="box"><b>vs {oppName}</b> — 상대가 준비하기를 기다리는 중... (실시간 대전)</div>{bracket}</div>;
 }
 
 function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState; matchId: string; oppIdx: number; bracket: React.ReactNode; onDone: (won: boolean, foe: Mon[]) => void }) {
   const m = mine!;
   const op = useMemo(() => npcOpponent(st.seed, st.round, st.bracket[oppIdx], st.level, oppIdx), [matchId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [fight, setFight] = useState(false);
+  const [fight, setFight] = useState(m.npcSave?.id === matchId);
   const done = useRef(false);
   const feed = useMemo(() => {
     if (!fight) return null;
@@ -186,6 +219,12 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
       p1, p2, kind: 'trainer', canForfeit: true, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
       ai: { p2: op.skill }, aiStyle: { p2: op.style }, augments: augSides(p1, m.augs, p2, op.augs),
       trainers: { p2: { name: op.name, title: op.title, sprite: op.sprite, augments: op.augs } },
+      resume: m.npcSave?.id === matchId ? m.npcSave.save : undefined,
+    });
+    ctl.on((side, evs) => {
+      if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
+      m.npcSave = { id: matchId, save: ctl.snapshot() };
+      saveMine();
     });
     return localFeed(ctl, 'p1', 'battle', undefined);
   }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps

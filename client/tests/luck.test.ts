@@ -74,6 +74,23 @@ describe('완전 운빨 대전', () => {
   });
 });
 
+describe('luck room: host reload', () => {
+  it('a new host on the same room code picks the bracket up again', () => {
+    const store: Record<string, string> = {};
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+    const room = { me: 'a', code: 'ABCDE', on: () => () => undefined, send: () => undefined } as never;
+    const h = new LuckHost(room, 'A');
+    h.handle('b', { t: 'lk-hello', name: 'B' });
+    h.handle('a', { t: 'lk-start' });
+    h.stop();
+    const h2 = new LuckHost(room, 'A');
+    h2.stop();
+    expect(h2.state.phase).toBe('play');
+    expect(h2.state.bracket.map(e => e.name)).toEqual(h.state.bracket.map(e => e.name));
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+});
+
 describe('roulette effects', () => {
   it('every effect runs a battle', () => {
     const rng = new Rng(5);

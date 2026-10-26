@@ -28,6 +28,7 @@ export interface LuckRoomState {
   version: number;
 }
 const MAX_PLAYERS = 8;
+const SAVE_KEY = 'luck-host:';
 
 // ---------------- local store ----------------
 interface Local { code: string | null; connected: boolean; members: string[]; state: LuckRoomState | null }
@@ -61,6 +62,14 @@ export class LuckHost {
 
   constructor(private room: RoomClient, name: string) {
     this.state = { players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
+    // The host reloaded the page: pick the bracket up again. Live battles that were cut off start over.
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY + room.code) ?? 'null') as LuckRoomState | null;
+      if (saved?.bracket) {
+        this.state = saved;
+        for (const m of saved.matches) if (m.pvp && m.winner === undefined) m.started = false;
+      }
+    } catch { /* no storage */ }
     room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     // Players who stay disconnected for a minute during the tournament lose their match.
     this.timer = setInterval(() => this.checkMissing(), 10_000);
@@ -70,6 +79,7 @@ export class LuckHost {
 
   publish() {
     this.state.version++;
+    try { localStorage.setItem(SAVE_KEY + this.room.code, JSON.stringify(this.state)); } catch { /* no storage */ }
     this.room.send({ t: 'lk-state', state: this.state });
     set({ state: structuredClone(this.state) });
   }
@@ -209,9 +219,10 @@ export class LuckHost {
           this.afterMatch();
         }
       });
+      // State first (started), then the match: a client that sees a started match without its notice waits.
+      this.publish();
       this.sendTo(ua, { t: 'lk-match', id: m.id, side: 'p1', mine: ta, theirs: tb, augs: ra.augs, foeAugs: rb.augs, opp: m.b });
       this.sendTo(ub, { t: 'lk-match', id: m.id, side: 'p2', mine: tb, theirs: ta, augs: rb.augs, foeAugs: ra.augs, opp: m.a });
-      this.publish();
       setTimeout(() => ctl.start(), 1500);
     }
   }
