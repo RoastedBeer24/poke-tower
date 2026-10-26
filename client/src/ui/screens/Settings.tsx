@@ -62,6 +62,9 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-allywarn" type="checkbox" checked={s.allyWarn !== false} onChange={e => set({ allyWarn: e.target.checked })} /> 더블배틀에서 같은 편을 맞히는 기술은 한 번 더 묻기
+      </label>
       <label className="field">전투 배속
         <select id="set-speed" value={s.battleSpeed ?? 1} onChange={e => set({ battleSpeed: +e.target.value as S['battleSpeed'] })}>
           <option value={1}>1배</option>

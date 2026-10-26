@@ -36,6 +36,8 @@ export interface Feed {
   choose(slot: number, action: Action): void;
   /** Local battles: the weather straight from the simulator (also right after resuming a saved battle). */
   weatherNow?: () => string;
+  /** Battle facilities: "항복" instead of "도망친다" in trainer battles. */
+  canForfeit?: boolean;
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -54,6 +56,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     start: () => ctl.start(),
     choose: (slot, action) => void ctl.choose(side, slot, action),
     weatherNow: () => String(ctl.s.battle.field.weather ?? ''),
+    canForfeit: !!ctl.cfg.canForfeit,
   };
 }
 
@@ -68,7 +71,7 @@ interface SlotView {
   tera: string | null;
 }
 
-type Phase = 'idle' | 'command' | 'fight' | 'bag' | 'bagTarget' | 'party' | 'target' | 'end';
+type Phase = 'idle' | 'command' | 'fight' | 'bag' | 'bagTarget' | 'party' | 'target' | 'allyWarn' | 'forfeit' | 'end';
 const DELAY = { slow: 1500, normal: 950, fast: 480, instant: 180 };
 
 export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
@@ -79,6 +82,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [busy, setBusy] = useState(true);
   const [req, setReq] = useState<SideRequest | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
+  const [allyWarn, setAllyWarn] = useState<{ i: number; target: number; spread: boolean } | null>(null);
   const [gimmick, setGimmick] = useState<'mega' | 'zmove' | 'dynamax' | 'terastallize'>();
   const [pendingItem, setPendingItem] = useState<string | null>(null);
   const [pendingMove, setPendingMove] = useState<number | null>(null);
@@ -414,7 +418,18 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
       setPhase('target');
       return;
     }
-    send({ kind: 'move', slot: i, gimmick, target: opts[0]?.target ?? (foesAlive[0] ? foesAlive[0][1] + 1 : 1) });
+    aim(i, opts[0]?.target ?? (foesAlive[0] ? foesAlive[0][1] + 1 : 1));
+  }
+  /** Use a move on a target; damaging moves that would hit the partner ask first (settings can turn it off). */
+  function aim(i: number, target: number) {
+    const mv = shownMove(i).mv;
+    const hitsAlly = mv.category !== 'Status' && allyAlive && (target < 0 || mv.target === 'allAdjacent');
+    if (hitsAlly && settings.allyWarn !== false) {
+      setAllyWarn({ i, target, spread: target >= 0 });
+      setPhase('allyWarn');
+      return;
+    }
+    send({ kind: 'move', slot: i, gimmick, target });
   }
 
   // The move as it will be used (Z-Move / Max Move when that gimmick is chosen or the Pokemon is Dynamaxed).
@@ -551,7 +566,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               <button className="btn primary" onClick={() => { sfx('select'); setPhase('fight'); }}>싸운다</button>
               <button className="btn" onClick={() => { sfx('select'); setPhase('bag'); }}>가방</button>
               <button className="btn" onClick={() => { sfx('select'); setPhase('party'); }}>포켓몬</button>
-              <button className="btn" disabled={!feed.wild} onClick={() => send({ kind: 'flee' })}>도망친다</button>
+              {feed.wild || !feed.canForfeit
+                ? <button className="btn" disabled={!feed.wild} onClick={() => send({ kind: 'flee' })}>도망친다</button>
+                : <button className="btn" onClick={() => { sfx('select'); setPhase('forfeit'); }}>항복</button>}
             </div>
           )}
           {phase === 'fight' && act && (
@@ -583,6 +600,25 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               </div>
             </div>
           )}
+          {phase === 'forfeit' && (
+            <div className="col" style={{ gap: 8 }}>
+              <span style={{ fontSize: 13 }}>정말 항복할까? 이 전투는 진 것으로 처리되고 연승이 끝나요.</span>
+              <div className="row" data-numkeys>
+                <button className="btn primary" onClick={() => send({ kind: 'flee' })}>항복한다</button>
+                <button className="btn" data-esc onClick={() => setPhase('command')}>계속 싸운다</button>
+              </div>
+            </div>
+          )}
+          {phase === 'allyWarn' && allyWarn && (
+            <div className="col" style={{ gap: 8 }}>
+              <span style={{ fontSize: 13, color: '#d8453b' }}><b>⚠ {allyWarn.spread ? eun(koMove(shownMove(allyWarn.i).mv.id)) : eul(koMove(shownMove(allyWarn.i).mv.id))}</b> {allyWarn.spread ? '같은 편 포켓몬도 맞혀요.' : '같은 편 포켓몬에게 써요.'} 정말 쓸까?</span>
+              <div className="row" data-numkeys>
+                <button className="btn primary" onClick={() => send({ kind: 'move', slot: allyWarn.i, gimmick, target: allyWarn.target })}>쓴다</button>
+                <button className="btn" data-esc onClick={() => setPhase('fight')}>다른 기술 고르기</button>
+              </div>
+              <span className="muted" style={{ fontSize: 11 }}>이 경고는 설정에서 끌 수 있어요.</span>
+            </div>
+          )}
           {phase === 'target' && (
             <div className="col" style={{ gap: 6 }}>
               <span style={{ fontSize: 13 }}>{eul(koMove(act?.moves[pendingMove ?? 0]?.id ?? ''))} 누구에게 쓸까?</span>
@@ -591,7 +627,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   const mon = (o.who === 'foe' ? feed.foeTeam : feed.team)[o.v.index];
                   const e = o.who === 'foe' ? preview(pendingMove, o.v) : null;
                   return (
-                    <button key={o.target} className={'target-card ' + o.who} onClick={() => send({ kind: 'move', slot: pendingMove, gimmick, target: o.target })}>
+                    <button key={o.target} className={'target-card ' + o.who} onClick={() => aim(pendingMove, o.target)}>
                       <Sprite species={o.v.species} size={48} shiny={mon?.shiny} />
                       <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}>
                         <b style={{ fontSize: 13 }}>{koSpecies(o.v.species)}</b>

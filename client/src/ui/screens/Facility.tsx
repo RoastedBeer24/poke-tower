@@ -242,6 +242,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     const p2 = st.opponent.team.map(m => ({ ...m }));
     const extra = st.id === 'roulette' ? rouletteBattle(st, p1, p2) : undefined;
     const ctl = new BattleController({
+      canForfeit: true,
       p1,
       p2,
       kind: 'trainer',

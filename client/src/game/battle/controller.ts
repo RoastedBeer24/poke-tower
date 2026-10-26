@@ -54,6 +54,7 @@ export interface ControllerConfig {
   seed?: number;
   augments?: AugmentSides;
   catchMult?: number; // p04: ball bonus multiplier
+  canForfeit?: boolean; // battle facilities: the player may give up a trainer battle (counts as a loss)
   resume?: ControllerSave; // continue a battle saved mid-way
   /** Multi battles: an AI partner on the human side controls the Pokemon with this owner. */
   allyAi?: { owner: string; skill: number; style?: AiStyle };
@@ -95,6 +96,7 @@ export class BattleController {
   private participants = new Set<string>();
   private lastMover: Partial<Record<SideId, number>> = {};
   private kos: { side: SideId; index: number }[] = [];
+  private forfeit: SideId | null = null;
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
   private bigHit: BigHit | null = null;
   private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
@@ -305,6 +307,11 @@ export class BattleController {
   /** A human chooses for one active slot. Resolves the turn once every slot on every side has chosen. */
   choose(side: SideId, slot: number, action: Action): string | null {
     if (this.done) return null;
+    if (action.kind === 'flee' && this.cfg.kind !== 'wild' && this.cfg.canForfeit) {
+      this.forfeit = side;
+      this.emitBoth(() => [{ t: 'msg', text: '승부를 포기했다...' }]);
+      return this.finish();
+    }
     if (action.kind === 'flee') {
       if (this.cfg.kind !== 'wild') return '도망칠 수 없다!';
       this.fled = true;
@@ -424,7 +431,7 @@ export class BattleController {
   private finish(): null {
     if (this.done) return null;
     this.done = true;
-    const winner = this.caught ? 'p1' : this.fled ? null : this.s.winner === 'tie' ? null : this.s.winner;
+    const winner = this.forfeit ? (this.forfeit === 'p1' ? 'p2' : 'p1') : this.caught ? 'p1' : this.fled ? null : this.s.winner === 'tie' ? null : this.s.winner;
     const defeated: ControllerOutcome['defeated'] = [];
     for (const side of ['p1', 'p2'] as const) for (const p of this.s.side(side).pokemon) if (p.fainted) defeated.push({ side, index: this.s.monIndex(p) });
     this.s.sync('p1', this.cfg.p1);

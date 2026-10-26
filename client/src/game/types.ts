@@ -195,7 +195,8 @@ export interface Settings {
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
-  battleSpeed?: BattleSpeed; // multiplies every battle delay and animation
+  battleSpeed?: BattleSpeed;
+  allyWarn?: boolean; // doubles: ask before a damaging move hits the partner (default on) // multiplies every battle delay and animation
   hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain
   townPad?: 'auto' | 'on' | 'off'; // on-screen joystick and XYAB (touch screens only; 'on' = 'auto')
   townStickAt?: { x: number; y: number }; // joystick centre, as a fraction of the viewport (dragged)
