@@ -8,7 +8,9 @@ import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { calcStats, healMon } from '../../game/mon';
 import { CenterHeal } from '../components/CenterHeal';
+import { startPractice, type PracticeFoe } from './Practice';
 import { SlotMachine, StockBoard } from '../components/Corner';
+import { Quiz } from '../components/Quiz';
 import { setSetupAug } from './Setup';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
@@ -40,8 +42,8 @@ const PORTRAIT: Record<string, string> = {
   steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
 };
 const TRAVEL: [string, string, string][] = [
-  ['mauville', '보라시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴', '테라 레이드'],
-  ['center', '포켓몬센터', ''], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
+  ['mauville', '보라시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
+  ['center', '포켓몬센터', '회복'], ['center2', '센터 2층 통신 클럽', '대전, 친구, 교환'], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
   ['house1', '집', ''], ['house2', '연구소', '도감'],
 ];
 
@@ -113,6 +115,11 @@ function dexVerdict(caught: number, seen: number): string {
   return head + v + '\n\n도감은 X 메뉴에서 볼 수 있단다.';
 }
 
+/** Music inside buildings (the plaza uses the town / night track). */
+const PLACE_BGM: Record<string, string> = {
+  center: 'heal', center2: 'heal', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
+};
+
 // Things the townspeople say.
 const TIPS = [
   '지도의 칸을 한 번 누르면 무엇이 있는지 미리 볼 수 있어.\n한 번 더 누르면 이동하고.',
@@ -149,7 +156,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
   } } : {};
   const [healing, setHealing] = useState(false);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -161,12 +168,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
-  // A quieter tune for the town at night.
-  useEffect(() => { music(night ? 'lake' : 'town'); }, [night]);
+  // Each building has its own tune; the plaza gets a quieter one at night.
+  const [here, setHere] = useState<string>(() => meta.townPos?.map ?? 'mauville');
+  useEffect(() => { music(PLACE_BGM[here] ?? (night ? 'lake' : 'town')); }, [night, here]);
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
       ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
     const tip = (i: number) => TIPS[i % TIPS.length];
+    // Some townspeople take on a practice battle (box Pokemon, no rewards).
+    const spar = (f: PracticeFoe): (() => Talk['choices']) => () => [{ label: '연습 대전 하기', run: () => startPractice(f) }, { label: '다음에', run: () => undefined }];
     const climb = (): Talk['choices'] => (run
       ? [{ label: '이어서 오르기', run: () => go('map') }, { label: '이번 등반 포기', run: () => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); } }]
       : [{ label: '기본 등반', run: () => { setSetupAug(false); go('setup'); } }, { label: '증강 등반', run: () => { setSetupAug(true); go('setup'); } }]);
@@ -191,8 +201,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ]),
         dayPhase === 'evening' ? npc('w1', 26, 6, 'woman_4', '아주머니', '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
           : night ? null : npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
-        npc('w3', 14, 10, 'maniac', '마니아', night ? '밤에만 나타나는 포켓몬이 있다는 소문, 들어 봤어? 그래서 이 시간에 나와 있지. 후후후…' : tip(2), undefined, { wander: night ? 1 : 2 }),
-        night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
+        npc('w3', 14, 10, 'maniac', '마니아', night ? '밤에만 나타나는 포켓몬이 있다는 소문, 들어 봤어? 그래서 이 시간에 나와 있지. 후후후…' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
+        night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
         npc('w8', 37, 8, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
         ...(night ? [npc('n1', 20, 12, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
         // The raid boss of the moment wanders near the raid cave.
@@ -223,18 +233,24 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('c2', 11, 4, 'woman_5', '포켓몬 팬', tip(10)),
         npc('c3', 2, 7, 'youngster', '반바지 꼬마', tip(11), undefined, { face: 'up' }),
         npc('c4', 12, 5, 'lass', '아가씨', () => (leadMon ? `${eun(petName)} ${eul(slot.character.name)} 정말 좋아하는 것 같아!\n\n함께 다니는 포켓몬은 파티의 첫 번째 포켓몬이야.` : '포켓몬과 함께 다니면 즐거울 텐데!'), undefined, { face: 'left' }),
-        { id: 'stairs', kind: 'sign', x: 1, y: 6, talk: () => ({ name: '2층 안내', text: '2층은 통신 클럽이다.\n\n친구, 대전, 교환은 Y 버튼 통신 메뉴에서 할 수 있다.' }) },
+      ],
+      // 2F: the cable club. Desks: battles (left), friends and rooms (middle), trades (right).
+      center2: [
+        npc('club1', 2, 2, 'teala', '대전 접수원', () => `콜로세움입니다! 다른 트레이너와 PvP 배틀을 할 수 있어요.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패시네요.`, () => [{ label: 'PvP 배틀', run: () => go('pvp') }, { label: '협동 · 대전 방', run: () => go('multi') }, { label: '괜찮아요', run: () => undefined }], { label: '대전' }),
+        npc('club2', 6, 2, 'teala', '유니언룸 접수원', '유니언룸입니다! 친구를 만들고 함께 놀 수 있어요.', () => [{ label: '친구', run: () => go('friends') }, { label: '괜찮아요', run: () => undefined }], { label: '친구' }),
+        npc('club3', 10, 2, 'teala', '교환 접수원', '트레이드 센터입니다! 포켓몬을 교환할 수 있어요.', () => [{ label: '포켓몬 교환', run: () => go('trade') }, { label: '괜찮아요', run: () => undefined }], { label: '교환' }),
+        npc('club4', 8, 7, 'youngster', '반바지 꼬마', '여기 접수원한테 말을 걸어도 되고, Y 버튼 통신 메뉴를 써도 돼!', undefined, { wander: 1 }),
       ],
       mart: [
         npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${eul(String(meta.bp))} 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
-        npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), undefined, { face: 'left' }),
+        npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '이상한사탕은 10BP래! 외부 박스 포켓몬 레벨을 올릴 때 좋대.', undefined, { face: 'left' }),
       ],
       gym: [
         npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 대전은 Y 버튼 통신 메뉴에서 할 수 있다네.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군!`),
         npc('g1', 7, 18, 'man_5', '가이드', '전기 바리케이드 너머는 아직 들어갈 수 없어.', undefined, { face: 'left' }),
-        npc('g2', 2, 15, 'girl_3', '대전 팬', () => `PvP 기록은 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패구나!\n\n싱글과 더블 모두 외부 박스의 포켓몬으로 싸워.`, undefined, { face: 'right' }),
+        npc('g2', 2, 15, 'girl_3', '대전 팬', () => `PvP 기록은 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패구나!\n\n심심하면 나랑 연습 대전 할래?`, spar({ name: '하은', title: '대전 팬', sprite: 'pokefan_f', tier: 1, win: '앗싸! 체육관에서 매일 연습한 보람이 있네!', lose: '역시 강하구나! 또 붙어 줘!' }), { face: 'right' }),
       ],
       // The Game Corner is the raid cave: the desk opens raids.
       corner: [
@@ -251,7 +267,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`),
         npc('h1', 8, 3, 'little_girl', '여동생', () => `오빠, 언니! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
       ],
-      house2: [npc('lab', 4, 5, 'prof_birch', '오박사', () => dexVerdict(meta.caught.length, meta.seen.length))],
+      house2: [
+        npc('lab', 4, 5, 'prof_birch', '오박사', () => dexVerdict(meta.caught.length, meta.seen.length)),
+        npc('quiz', 2, 3, 'scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요!\n\n맞히면 하루 10 BP까지 드려요.', () => [{ label: '퀴즈 풀기', run: () => setCorner('quiz') }, { label: '다음에', run: () => undefined }], { face: 'right', label: '퀴즈' }),
+      ],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
         npc('b1', 7, 6, 'man_5', '손님', '교환으로 받은 포켓몬도 기록에 어디서 왔는지 남는대.', undefined, { wander: 1 }),
@@ -346,10 +365,26 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // Remember where we were (saved now and then, and when leaving the town).
   const saveAt = useRef(0);
+  const steps = useRef(0);
   const savePos = () => { const p = me.current; if (p) updateSlot(s => { s.meta.townPos = p; }); };
   useEffect(() => () => savePos(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = (p: TownPos) => {
     const mapChanged = me.current?.map !== p.map;
+    if (mapChanged) setHere(p.map);
+    // Walking the plaza with your follower: every 150 steps it grows a little fonder of you (up to +5 a day).
+    if (!mapChanged && p.map === 'mauville' && leadMon && (me.current?.x !== p.x || me.current?.y !== p.y) && ++steps.current >= 150) {
+      steps.current = 0;
+      const day = new Date().toDateString();
+      const done = meta.walk?.day === day ? meta.walk.gained : 0;
+      if (done < 5) {
+        updateSlot(s => {
+          s.meta.walk = { day, gained: done + 1 };
+          const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid);
+          if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 1);
+        });
+        toast(`${iga(petName)} 산책을 즐거워하는 것 같다!`);
+      }
+    }
     me.current = p;
     room?.send({ t: 'town', ...p, look, name: slot.character.name });
     if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
@@ -361,6 +396,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
+      {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.

@@ -67,7 +67,7 @@ const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
 const WALK: Record<Dir, [number, number]> = { down: [3, 4], up: [5, 6], left: [7, 8], right: [7, 8] };
 /** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
 export const MAP_KEY: Record<string, string> = {
-  MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
+  MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_POKEMON_CENTER_2F: 'center2', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
   MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_HOUSE2: 'house2', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
@@ -323,7 +323,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       setFade(true);
       loadMap(dest).then(m => {
         const door = m.warps.find(w => MAP_KEY[w.to] === OUTSIDE);
-        state.arrive = dest === OUTSIDE || !door ? null : { x: door.x, y: door.y - 1, dir: 'up' };
+        const stairs = m.warps.find(w => MAP_KEY[w.to]); // upstairs rooms: arrive beside the stairs
+        state.arrive = dest === OUTSIDE ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null;
         setTimeout(() => {
           if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); state.arrive = null; }
           setMapKey(dest);

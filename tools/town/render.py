@@ -27,6 +27,7 @@ NUM_PRIMARY_PALS = 6
 MAPS = {
     'mauville': ('MauvilleCity', 18, (0, 16)),  # 18: room above the north road for the Battle Tower
     'center': ('MauvilleCity_PokemonCenter_1F', 0, None),
+    'center2': ('MauvilleCity_PokemonCenter_2F', 0, None),
     'mart': ('MauvilleCity_Mart', 0, None),
     'gym': ('MauvilleCity_Gym', 0, None),
     'corner': ('MauvilleCity_GameCorner', 0, None),

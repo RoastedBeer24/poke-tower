@@ -4,6 +4,7 @@ import type { Meta, Mon, Storage } from './types';
 import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES, evolutions } from './dex';
 import { healMon, maxPP, setLevel, evolve, gainExp } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
+import { marketBp } from './corner';
 
 export const STORAGE_BASE = 2;
 export const STORAGE_STEP = 1; // slots added per expansion
@@ -64,7 +65,7 @@ export function learnableMoves(m: Mon): { id: string; source: MoveSource }[] {
 }
 /** BP to unlock a move: level-up moves are free, TM moves 20, egg moves 40. */
 export function moveBpPrice(_id: string, source: MoveSource): number {
-  return source === 'level' ? 0 : source === 'tm' ? 20 : 40;
+  return source === 'level' ? 0 : marketBp(source === 'tm' ? 20 : 40, 'friendly');
 }
 export const knows = (m: Mon, id: string) => (m.learned ?? []).includes(id) || m.moves.some(x => x.id === id);
 export function buyMove(meta: Meta, m: Mon, id: string, source: MoveSource): boolean {
@@ -88,7 +89,7 @@ export function forgetMove(m: Mon, slot: number) {
 // ---------------- items ----------------
 /** Held items cost 50 BP; gimmick items (Mega Stones, Z-Crystals) 100. */
 export function itemBpPrice(key: string): number {
-  return (MEGA_STONES as string[]).includes(key) || (Z_CRYSTALS as string[]).includes(key) ? 100 : 50;
+  return marketBp((MEGA_STONES as string[]).includes(key) || (Z_CRYSTALS as string[]).includes(key) ? 100 : 50, 'silph');
 }
 export const BP_ITEMS: string[] = [...HELD, ...MEGA_STONES, ...Z_CRYSTALS.filter(z => Dex.items.get(z).zMoveType)];
 export function buyItem(meta: Meta, key: string): boolean {

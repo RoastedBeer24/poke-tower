@@ -349,10 +349,13 @@ function CardThemes({ meta }: { meta: Meta }) {
   return (
     <div className="box col" style={{ gap: 6 }}>
       <b>트레이너 카드 배경</b>
+      {[['상점 배경', CARD_THEMES.filter(t => !t.ach)], [`업적 배경 (${CARD_THEMES.filter(t => t.ach && t.ok!(meta)).length}/${CARD_THEMES.filter(t => t.ach).length} · 업적을 달성하면 열려요)`, CARD_THEMES.filter(t => t.ach)]].map(([title, list]) => (
+      <div key={title as string} className="col" style={{ gap: 4 }}>
+      <span className="muted" style={{ fontSize: 12 }}>{title as string}</span>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
-        {CARD_THEMES.map(t => {
+        {(list as typeof CARD_THEMES).map(t => {
           const locked = t.ok && !t.ok(meta);
-          const have = owned.has(t.id);
+          const have = owned.has(t.id) || (!!t.ach && !locked);
           return (
             <div key={t.id} className="card" style={{ cursor: 'default', gap: 4, opacity: locked ? 0.55 : 1 }}>
               <div style={{ height: 36, borderRadius: 6, background: t.bg, outline: cur === t.id ? '2px solid var(--gold)' : undefined }} />
@@ -364,6 +367,8 @@ function CardThemes({ meta }: { meta: Meta }) {
           );
         })}
       </div>
+      </div>
+      ))}
     </div>
   );
 }

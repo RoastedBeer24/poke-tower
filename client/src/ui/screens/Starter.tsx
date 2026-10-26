@@ -2,7 +2,8 @@ import { Kbd } from '../components/Kbd';
 import { Synergy } from '../components/Synergy';
 import { Hint } from '../components/Hint';
 import { useMemo, useState } from 'react';
-import { useApp, go } from '../store';
+import { useApp, go, toast } from '../store';
+import { effectOn } from '../../game/corner';
 import { updateSlot } from '../save';
 import { DEFAULT_OPTIONS, newRun, PARTY_MAX, withRng } from '../../game/run';
 import { initAugments, startPicks, SOLO } from '../../game/augments/run';
@@ -30,6 +31,7 @@ export function Starter() {
       onBack={() => go('setup')}
       onPick={mons => {
         const run = newRun(pendingOptions, mons);
+        if (effectOn('devon')) { run.money += 500; toast('[데봉코퍼레이션 호황] 등반 자금 +500원!'); }
         updateSlot(slot => {
           if (run.options.augments) {
             initAugments(run, [SOLO]);

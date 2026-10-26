@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
+import { checkAchievements, TITLES } from '../../game/meta';
 import { sfx } from '../audio';
 import { Modal, ItemIcon } from './bits';
-import { REEL, spin, payout, SPINS_PER_DAY, BETS, today, COMPANIES, price, buyPrice, sellPrice, news, tickNow, TICK_MS, MAX_SHARES, type Reel } from '../../game/corner';
+import { REEL, spin, payout, spinsToday, marketEffects, eventOf, BETS, today, COMPANIES, price, buyPrice, sellPrice, news, tickNow, TICK_MS, MAX_SHARES, type Reel } from '../../game/corner';
 
 const ICON = (n: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-viii/icons/${n}.png`;
 function Symbol({ s }: { s: Reel }) {
@@ -25,10 +26,10 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
   useEffect(() => () => clearInterval(timer.current), []);
   const go = () => {
     if (rolling.some(Boolean)) return;
-    if (used >= SPINS_PER_DAY) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
+    if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
     if (meta.bp < bet) return setMsg('BP가 모자라요.');
     const result = spin();
-    updateSlot(s => { s.meta.bp -= bet; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
+    updateSlot(s => { s.meta.bp -= bet; (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
     sfx('select');
     setRolling([true, true, true]);
     setMsg('...');
@@ -44,7 +45,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
         clearInterval(timer.current);
         const win = payout(result) * bet;
         if (win) {
-          updateSlot(s => { s.meta.bp += win; });
+          updateSlot(s => { s.meta.bp += win; if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
           sfx(payout(result) >= 15 ? 'shiny' : 'buy');
           setMsg(payout(result) >= 30 ? `대박! ${win} BP를 얻었다!` : `${win} BP를 얻었다!`);
         } else setMsg('꽝… 다시 도전!');
@@ -61,7 +62,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
           <div className="tabs">{BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
           <button className="btn primary" data-numkeys onClick={go} disabled={rolling.some(Boolean)}>레버 당기기</button>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>BP {meta.bp} · 오늘 남은 횟수 {SPINS_PER_DAY - used}/{SPINS_PER_DAY}</span>
+        <span className="muted" style={{ fontSize: 12 }}>BP {meta.bp} · 오늘 남은 횟수 {spinsToday() - used}/{spinsToday()}</span>
         <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>배당: 7 7 7 ×100 · BAR ×30 · 피카츄 ×15 · 마릴 ×8 · 뚜벅쵸 ×5 · 버치열매 ×4<br />왼쪽부터 버치열매 2개 ×5 · 1개 ×2</span>
       </div>
     </Modal>
@@ -98,7 +99,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
       const k = Math.min(-n, h.qty);
       if (!k) return;
       const get = sellPrice(c, tick) * k;
-      updateSlot(s => { const x = s.meta.stocks![id]; s.meta.bp += get; x.cost = Math.round(x.cost * (1 - k / x.qty)); x.qty -= k; if (!x.qty) delete s.meta.stocks![id]; });
+      updateSlot(s => { const x = s.meta.stocks![id]; s.meta.bp += get; const paid = Math.round(x.cost * (k / x.qty)); (s.meta.corner ??= {}).profit = (s.meta.corner.profit ?? 0) + get - paid; x.cost -= paid; x.qty -= k; if (!x.qty) delete s.meta.stocks![id]; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
       sfx('confirm');
     }
   };
@@ -116,7 +117,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
                 <Spark pts={pts} />
                 <div className="col" style={{ gap: 0, alignItems: 'flex-end' }}><b>{p} BP</b><span style={{ fontSize: 11, color: p > prev ? '#e0524a' : p < prev ? '#3d7be0' : undefined }}>{p > prev ? '▲' : p < prev ? '▼' : '-'} {Math.abs(p - prev)}</span></div>
               </div>
-              <span className="muted" style={{ fontSize: 11 }}>📰 {news(c, tick)}</span>
+              <span className={eventOf(c, tick) ? '' : 'muted'} style={{ fontSize: 11, fontWeight: eventOf(c, tick) ? 700 : undefined, color: eventOf(c, tick) ? (eventOf(c, tick)!.up ? '#e0524a' : '#3d7be0') : undefined }}>📰 {news(c, tick)}</span>
               <div className="row" style={{ gap: 4 }}>
                 <span style={{ flex: 1, fontSize: 12 }}>{h ? `${h.qty}주 보유 · 평균 ${Math.round(h.cost / h.qty)} BP` : '보유 없음'}</span>
                 <button className="btn small" onClick={() => trade(c.id, 1)}>사기 ({buyPrice(c, tick)})</button>
@@ -127,7 +128,11 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
             </div>
           );
         })}
-        <span className="muted" style={{ fontSize: 11 }}>시세는 10분마다 바뀌고 모든 트레이너에게 같아요. 살 때는 수수료 3%가 붙어요.</span>
+        <div className="box col" style={{ gap: 2, padding: 8 }}>
+          <b style={{ fontSize: 12 }}>시장 효과</b>
+          {marketEffects(tick).map(e => <span key={e.id} style={{ fontSize: 11, opacity: e.on ? 1 : 0.45 }}>{e.on ? '● ' : '○ '}{e.cond} → {e.text}</span>)}
+        </div>
+        <span className="muted" style={{ fontSize: 11 }}>시세는 10분마다 바뀌고 모든 트레이너에게 같아요. 살 때는 수수료가 붙어요.</span>
       </div>
     </Modal>
   );

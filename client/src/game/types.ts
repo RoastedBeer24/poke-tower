@@ -176,9 +176,12 @@ export interface Meta {
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'brendan' | 'may'; // lobby town character
+  quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: BP earned today, best streak
+  walk?: { day: string; gained: number }; // plaza walks with the follower: friendship gained today
   petDay?: string; // last day the follower was talked to (friendship +2 once a day)
   slots?: { day: string; spins: number }; // game corner: slot spins today
-  stocks?: Record<string, { qty: number; cost: number }>; // 포켓 증권: shares held and BP paid for them
+  stocks?: Record<string, { qty: number; cost: number }>;
+  corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (BP), 7-7-7s, slot spins // 포켓 증권: shares held and BP paid for them
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town

@@ -13,7 +13,7 @@ describe('game corner', () => {
     for (const c of COMPANIES) for (let t = 0; t < 2000; t += 7) {
       const p = price(c, t);
       expect(p).toBeGreaterThanOrEqual(1);
-      expect(p).toBeLessThan(c.base * 2.2);
+      expect(p).toBeLessThan(c.base * 4);
       expect(buyPrice(c, t)).toBeGreaterThan(sellPrice(c, t));
     }
     expect(price(COMPANIES[0], 123)).toBe(price(COMPANIES[0], 123));

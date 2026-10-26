@@ -1,0 +1,70 @@
+// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. 1 BP per right answer, 10 a day.
+import { useMemo, useState } from 'react';
+import { useApp } from '../store';
+import { updateSlot } from '../save';
+import { sfx, playCry } from '../audio';
+import { ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
+import { Modal, TypeBadge } from './bits';
+import { Sprite } from './Sprite';
+
+export const QUIZ_BP_PER_DAY = 10;
+type Kind = 'silhouette' | 'cry' | 'type';
+interface Q { kind: Kind; answer: string; choices: string[]; mon: string }
+
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+function makeQuestion(): Q {
+  const kind = pick<Kind>(['silhouette', 'silhouette', 'cry', 'type']);
+  const mon = pick(ALL_SPECIES);
+  if (kind === 'type') {
+    const types = species(mon).types;
+    const answer = pick(types);
+    const wrong = TYPES.filter(t => !types.includes(t)).sort(() => Math.random() - 0.5).slice(0, 3);
+    return { kind, mon, answer, choices: [answer, ...wrong].sort(() => Math.random() - 0.5) };
+  }
+  const wrong = new Set<string>();
+  while (wrong.size < 3) { const w = pick(ALL_SPECIES); if (w !== mon) wrong.add(w); }
+  return { kind, mon, answer: mon, choices: [mon, ...wrong].sort(() => Math.random() - 0.5) };
+}
+
+export function Quiz({ onClose }: { onClose: () => void }) {
+  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
+  const day = new Date().toDateString();
+  const earned = meta.quiz?.day === day ? meta.quiz.bp : 0;
+  const [n, setN] = useState(0);
+  const q = useMemo(makeQuestion, [n]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [streak, setStreak] = useState(0);
+  const answer = (c: string) => {
+    if (chosen) return;
+    setChosen(c);
+    if (q.kind !== 'type') playCry(q.mon);
+    if (c === q.answer) {
+      sfx('level');
+      setStreak(streak + 1);
+      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_BP_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_BP_PER_DAY) s.meta.bp += 1; });
+    } else { sfx('error'); setStreak(0); }
+  };
+  const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));
+  const hidden = q.kind === 'silhouette' && !chosen;
+  return (
+    <Modal title="포켓몬 퀴즈" onClose={onClose}>
+      <div className="col" style={{ gap: 10, alignItems: 'center' }}>
+        <b>{q.kind === 'silhouette' ? '이 포켓몬은 누구일까?' : q.kind === 'cry' ? '이 울음소리의 주인은?' : `${koSpecies(q.mon)}의 타입 중 하나는?`}</b>
+        <div style={{ minHeight: 110, display: 'grid', placeItems: 'center' }}>
+          {q.kind === 'cry' && !chosen ? <button className="btn" onClick={() => playCry(q.mon)}>🔊 다시 듣기</button>
+            : <div style={{ filter: hidden ? 'brightness(0)' : undefined, transition: 'filter .4s' }}><Sprite species={q.mon} size={110} /></div>}
+        </div>
+        <div className="grid" data-numkeys style={{ gridTemplateColumns: '1fr 1fr', width: '100%', gap: 6 }}>
+          {q.choices.map(c => (
+            <button key={c} className={'btn' + (chosen && c === q.answer ? ' primary' : '')} style={{ opacity: chosen && c !== q.answer && c !== chosen ? 0.5 : 1, textDecoration: chosen === c && c !== q.answer ? 'line-through' : undefined }} onClick={() => answer(c)}>
+              {q.kind === 'type' ? <TypeBadge type={c} /> : label(c)}
+            </button>
+          ))}
+        </div>
+        {chosen && <b>{chosen === q.answer ? `정답! ${earned < QUIZ_BP_PER_DAY ? '+1 BP' : '(오늘 BP는 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
+        {chosen && <button className="btn primary" onClick={() => { setChosen(null); setN(n + 1); }}>다음 문제</button>}
+        <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 BP {earned}/{QUIZ_BP_PER_DAY}</span>
+      </div>
+    </Modal>
+  );
+}
