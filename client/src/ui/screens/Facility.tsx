@@ -21,6 +21,7 @@ import { augReroll, augSides, rewardOffer, nextReward, type LuckReward } from '.
 import { MoveInfo } from '../components/MoveInfo';
 import { maxPP } from '../../game/mon';
 import { Rng } from '../../game/rng';
+import { AdversityHub } from './Adversity';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
 
 let entry: FacilityId = 'tower';
@@ -57,12 +58,13 @@ function Entry({ id }: { id: FacilityId }) {
   const [level, setLevel] = useState<FacilityLevel>(50);
   const [picked, setPicked] = useState<string[]>([]);
   const [partner, setPartner] = useState(0);
+  const [mode, setMode] = useState<'black' | 'white'>('black');
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
   const problem = def.rental ? null : teamProblem(team, def.size);
   const rec = slot.meta.facilities?.[recordKey(id, level)];
   const start = () => {
-    const s = startFacility(id, level, team, partner);
+    const s = startFacility(id, level, team, partner, undefined, mode);
     updateSlot(x => { x.facility = s; });
     sfx('confirm');
   };
@@ -89,6 +91,16 @@ function Entry({ id }: { id: FacilityId }) {
               })}
             </div>
           </>
+        )}
+        {id === 'adversity' && (
+          <div className="row">
+            <span>모드</span>
+            <div className="tabs">
+              <button className={'tab' + (mode === 'black' ? ' on' : '')} onClick={() => setMode('black')}>⚫ 블랙</button>
+              <button className={'tab' + (mode === 'white' ? ' on' : '')} onClick={() => setMode('white')}>⚪ 화이트</button>
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>{mode === 'black' ? '메가진화·Z기술·다이맥스·테라스탈 모두 사용 (상대도)' : '배틀 기믹과 패시브 없이 순수한 실력으로'}</span>
+          </div>
         )}
         {id === 'luck' && (
           <div className="row">
@@ -132,6 +144,9 @@ function Hub({ st }: { st: FacilityState }) {
 
   // Factory / roulette: choose rentals first.
   if (st.rentalOffer) return <RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />;
+  if (st.adv && view === 'hub') {
+    return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
+  }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
     return <LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />;
   }
@@ -144,10 +159,12 @@ function Hub({ st }: { st: FacilityState }) {
   }
   if (st.swapOffer && view === 'hub') return <Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />;
 
-  if (view === 'battle') return <FacilityBattle st={st} onEnd={o => {
+  if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after) => {
     if (o.winner === 'p1') {
       let got = 0;
-      updateSlot(x => { if (x.facility) { got = winBattle(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
+      updateSlot(x => { if (x.facility) {
+        // 하나의 난관: HP, status and PP stay as the battle left them.
+        if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winBattle(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
       setBp(got);
       setView('won');
     } else {
@@ -270,23 +287,30 @@ export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number,
   );
 }
 
-function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome) => void }) {
+function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome, after: Mon[]) => void }) {
   const done = useRef(false);
+  const side = useRef<Mon[]>([]);
   const feed = useMemo(() => {
     music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: 9 }));
     // Multi battles: slot A is yours, slot B the partner's.
     const mine = st.team.map(m => ({ ...m, owner: 'me' as string | undefined }));
+    // 하나의 난관: fainted Pokemon stay fainted; the first one still standing leads.
+    if (st.adv) mine.sort((x, y) => Number(y.hp > 0) - Number(x.hp > 0));
     const p1 = st.partner ? [mine[0], { ...st.partner.team[0], owner: 'npc' }, ...mine.slice(1), ...st.partner.team.slice(1).map(m => ({ ...m, owner: 'npc' }))] : mine;
     const p2 = st.opponent.team.map(m => ({ ...m }));
+    side.current = p1;
     const extra = st.id === 'roulette' ? rouletteBattle(st, p1, p2) : undefined;
+    // 하나의 난관 (White): no gimmicks and no passives on either side.
+    const white = st.adv?.mode === 'white';
+    if (white) for (const m of [...p1, ...p2]) m.passive = undefined;
     const ctl = new BattleController({
       canForfeit: true,
       p1,
       p2,
       kind: 'trainer',
       doubles: isDoubles(st),
-      gimmicks: { mega: true, z: true, dmax: true, tera: true },
-      enemyGimmicks: true,
+      gimmicks: white ? { mega: false, z: false, dmax: false, tera: false } : { mega: true, z: true, dmax: true, tera: true },
+      enemyGimmicks: !white,
       ai: { p2: st.opponent.skill },
       aiStyle: { p2: st.opponent.style },
       allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,
@@ -309,7 +333,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o); }} />;
+  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current); }} />;
 }
 
 export function FacilityRecords() {

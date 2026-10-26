@@ -3,11 +3,12 @@ import type { Mon, Meta } from '../types';
 import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
+import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
-export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette' | 'luck';
+export type FacilityId = 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity';
 
 export interface FacilityDef {
   id: FacilityId;
@@ -22,6 +23,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
   tower: { id: 'tower', name: '배틀타워', desc: '가진 포켓몬 3마리로 싱글배틀 연승에 도전한다. 7연승마다 한 세트.', size: 3, doubles: false, rental: false, bosses: [21, 49] },
   house: { id: 'house', name: '배틀하우스', desc: '가진 포켓몬 2마리와 파트너의 2마리로 멀티배틀 연승에 도전한다.', size: 2, doubles: true, rental: false, bosses: [21, 49] },
   factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
+  adversity: { id: 'adversity', name: '하나의 난관', desc: '가진 포켓몬 3마리로 층을 올라가는 로그라이크. 층마다 문을 골라 트레이너, 강한 트레이너(보상), 휴식 중 하나를 만난다. HP와 상태이상은 전투가 끝나도 이어지고, 10층마다 강자가 기다린다. 블랙은 모든 배틀 기믹을 쓰고, 화이트는 기믹과 패시브 없이 싸운다.', size: 3, doubles: false, rental: false, bosses: [] },
   luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 8명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [] },
   roulette: { id: 'roulette', name: '배틀룰렛', desc: '대여 포켓몬 3마리로 싸운다. 전투마다 룰렛을 돌려 그 전투의 규칙이 정해진다.', size: 3, doubles: false, rental: true, bosses: [21, 49] },
 };
@@ -54,6 +56,7 @@ export interface FacilityState {
   augs?: string[]; // 완전 운빨 대전: augments held this tournament
   augOffer?: string[]; // ...and the pick waiting before the next round
   augRerolled?: number[];
+  adv?: AdvState; // 하나의 난관
   luckReward?: import('./luck').LuckReward; // new move / new Pokemon after a won round
   save?: ControllerSave; // battle in progress
   startedAt: number;
@@ -141,7 +144,7 @@ export function winBp(def: FacilityDef, wins: number): number {
   return base + (boss === 0 ? 20 : boss === 1 ? 50 : 0);
 }
 
-export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30)): FacilityState {
+export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), mode: AdvMode = 'black'): FacilityState {
   const def = FACILITIES[id];
   const rng = new Rng(seed);
   const s: FacilityState = { id, level, seed, team: own.map(m => atLevel(m, level)), wins: 0, opponent: null as unknown as Opponent, startedAt: Date.now() };
@@ -149,6 +152,7 @@ export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], 
     s.team = [];
     s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level) : makeTeam(rng, 6, 0, level);
   }
+  if (id === 'adversity') s.adv = { mode, floor: 0, doors: makeDoors(seed, 0) };
   if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], roundTier(seed, 0)); }
   if (id === 'house') {
     const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
@@ -163,7 +167,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const def = FACILITIES[s.id];
   s.wins++;
   s.save = undefined;
-  const bp = winBp(def, s.wins);
+  const bp = s.adv ? advBp(s.adv.floor, s.adv.current ?? 'battle') : winBp(def, s.wins);
   meta.bp += bp;
   const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
@@ -172,6 +176,16 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   if (bi === 0) rec.silver = true;
   if (bi === 1) rec.gold = true;
   if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
+  if (s.adv) {
+    // HP carries over; the next floor's doors, and a reward after a strong trainer.
+    const a = s.adv;
+    if (a.current === 'elite') a.reward = rewardChoices(s.seed, a.floor);
+    a.floor++;
+    a.current = undefined;
+    a.doors = makeDoors(s.seed, a.floor);
+    s.opponent = makeOpponent(s);
+    return bp;
+  }
   healAll(s.team);
   if (s.partner) healAll(s.partner.team);
   if (s.id === 'luck') {
