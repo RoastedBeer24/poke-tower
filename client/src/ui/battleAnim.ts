@@ -244,10 +244,13 @@ async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImag
   const frame = (n: number) => {
     const c = document.createElement('canvas');
     c.width = 16; c.height = 16;
-    c.getContext('2d')!.drawImage(sheet, 0, n * 16, 16, 16, 0, 0, 16, 16);
-    return c as unknown as HTMLImageElement;
+    const g = c.getContext('2d')!;
+    g.drawImage(sheet, 0, n * 16, 16, 16, 0, 0, 16, 16);
+    // Some sheets leave the open frame empty.
+    const empty = !g.getImageData(0, 0, 16, 16).data.some((v, i) => i % 4 === 3 && v > 0);
+    return empty ? null : (c as unknown as HTMLImageElement);
   };
-  return [frame(0), frame(2)];
+  return [frame(0), frame(2) ?? frame(1)];
 }
 
 /** Sparks out of an opening ball. */
