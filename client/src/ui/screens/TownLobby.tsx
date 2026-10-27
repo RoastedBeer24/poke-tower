@@ -8,12 +8,14 @@ import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { calcStats, healMon, createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
+import { bagOf, addMoney } from '../../game/asdalBag';
 import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
 import { startWild } from './Wild';
 import { regionWorld, setFlag, type RegionIndex, type WildRow } from '../asdal';
 import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
+import { AsdalShop, AsdalBag } from '../components/AsdalShop';
 import { setSetupAug } from './Setup';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
@@ -189,7 +191,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -208,12 +210,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => {
       ok = deposit(s.meta, [mon]) > 0;
       if (!ok) return;
-      s.meta.asdal = { ...s.meta.asdal, starter: id, balls: (s.meta.asdal?.balls ?? 0) + 10 };
+      s.meta.asdal = { ...s.meta.asdal, starter: id }; const bag = bagOf(s.meta); bag.pokeball = (bag.pokeball ?? 0) + 5; bag.potion = (bag.potion ?? 0) + 2; addMoney(s.meta, 3000);
       for (const sp of [id]) { if (!s.meta.seen.includes(sp)) s.meta.seen.push(sp); if (!s.meta.caught.includes(sp)) s.meta.caught.push(sp); }
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 10개도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
+    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
@@ -291,10 +293,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('club4', 8, 7, 'youngster', '반바지 꼬마', '여기 접수원한테 말을 걸어도 되고, Y 버튼 통신 메뉴를 써도 돼!', undefined, { wander: 1 }),
       ],
       mart: [
-        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요. BP ${eul(String(meta.bp))} 가지고 계시네요.\n\n모험에 쓸 몬스터볼은 여기서, 그 밖의 물건은 X 메뉴의 "가방"에서 살 수 있어요.\n(지금 가진 몬스터볼: ${meta.asdal?.balls ?? 0}개)`, () => [
-          { label: '몬스터볼 5개 (5 BP)', run: () => { if (meta.bp < 5) { toast('BP가 모자라요.'); return; } updateSlot(s => { s.meta.bp -= 5; s.meta.asdal = { ...s.meta.asdal, balls: (s.meta.asdal?.balls ?? 0) + 5 }; }); sfx('buy'); toast('몬스터볼 5개를 샀다!'); } },
-          { label: '괜찮아요', run: () => undefined },
-        ], { face: 'right' }),
+        npc('clerk', 1, 3, 'mart_employee', '점원', '어서 오세요. 모험에 필요한 물건은 이쪽에서 원으로, 배틀 시설용 물건은 X 메뉴의 "가방"에서 BP로 살 수 있어요.', () => [{ label: '모험 물품 사기', run: () => setCorner('shop') }, { label: '괜찮아요', run: () => undefined }], { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '이상한사탕은 10BP래! 외부 박스 포켓몬 레벨을 올릴 때 좋대.', undefined, { face: 'left' }),
@@ -329,7 +328,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     };
     // 아스달 maps: people, signs, trainers and story roles (ui/asdal.ts).
     const region = asdal ? regionWorld(asdal, {
-      meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), takeStarter,
+      meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), shop: () => setCorner('shop'), takeStarter,
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
@@ -368,6 +367,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }] : []),
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
@@ -480,6 +480,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
+      {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
+      {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.

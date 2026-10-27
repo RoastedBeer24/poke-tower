@@ -6,6 +6,7 @@ import { updateSlot } from './save';
 import { toast } from './store';
 import { sfx } from './audio';
 import { healMon } from '../game/mon';
+import { bagOf, addMoney } from '../game/asdalBag';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 
 export interface RegionNpc {
@@ -35,6 +36,7 @@ export interface StoryCtx {
   talk: (gfx: string | undefined, name: string, text: string, choices?: Talk['choices']) => Talk;
   notice: (t: Talk) => void;
   quiz: () => void;
+  shop: () => void;
   takeStarter: (id: string, ko: string) => void;
   dexVerdict: () => string;
 }
@@ -101,17 +103,14 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       sfx('heal');
       return talk('nurse', '간호순', '맡기신 포켓몬은 모두 건강해졌어요.\n\n쓰러지면 이곳으로 모셔 올게요. 또 오세요.');
     },
-    clerk_ball: n => talk('mart_employee', n.name, `어서 오세요. 몬스터볼은 5개에 5 BP예요.\n(가진 몬스터볼: ${story.balls ?? 0}개 · BP ${meta.bp})`, [
-      { label: '몬스터볼 5개 (5 BP)', run: () => { if (meta.bp < 5) { toast('BP가 모자라요.'); return; } updateSlot(s => { s.meta.bp -= 5; s.meta.asdal = { ...s.meta.asdal, balls: (s.meta.asdal?.balls ?? 0) + 5 }; }); sfx('buy'); toast('몬스터볼 5개를 샀다!'); } },
-      { label: '괜찮아요', run: () => undefined },
-    ]),
+    clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')
         ? '하늘 거울을… 도둑맞았습니다. 흰 옷을 입은 자들이었어요. 북쪽, 쑥마늘 숲으로 달아났습니다.\n\n그들은 거울을 「열쇠」라고 불렀어요.'
         : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 신단수 아래에서 나왔다는 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.'),
     prof_dock: () => {
-      const done = () => { setFlag('ch1'); updateSlot(s => { s.meta.bp += 100; }); toast('1장 완료! BP 100을 받았다.'); };
+      const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('단목 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
       return talk('prof_birch', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
         [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n(2장은 준비 중입니다.)' }); } }]);
     },

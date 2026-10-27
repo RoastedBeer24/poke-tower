@@ -31,6 +31,7 @@ export function Lobby() {
           <span className="muted" style={{ fontSize: 12 }}>{meta.title ? `「${TITLES[meta.title]}」` : '칭호 없음'}</span>
         </div>
         <span className="chip">BP {meta.bp}</span>
+        {meta.asdal?.starter && <span className="chip" title="아스달 모험에서 쓰는 돈">{(meta.asdal.money ?? 0).toLocaleString()}원</span>}
         <span className="chip">도감 {meta.caught.length}</span>
         <span className="chip">정복 {meta.clears}</span>
         <button className="btn small" onClick={() => setAvatarOpen(true)}>아바타 변경</button>

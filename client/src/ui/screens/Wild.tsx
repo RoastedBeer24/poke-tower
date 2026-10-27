@@ -13,6 +13,7 @@ import { deposit } from '../../game/storage';
 import { registerDex } from '../../game/run';
 import { eun, iga, eul } from '../../game/battle/josa';
 import type { Meta, Mon } from '../../game/types';
+import { bagOf, BALLS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
 
 export type Encounter =
   | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string }
@@ -50,7 +51,7 @@ export function WildScreen() {
       ai: { p2: enc.kind === 'wild' ? 1 : enc.skill ?? 2 },
       trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose } } : undefined,
     });
-    if (enc.kind === 'wild') ctl.bag.p1 = meta.asdal?.balls ? { pokeball: meta.asdal.balls } : {};
+    if (enc.kind === 'wild') { const bag = bagOf(structuredClone(meta)); ctl.bag.p1 = Object.fromEntries(BALLS.filter(b => bag[b]).map(b => [b, bag[b]])); }
     return localFeed(ctl, 'p1', enc.kind === 'wild' ? 'grass' : 'battle', ctl.bag.p1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!enc || !feed) { go('lobby'); return null; }
@@ -64,8 +65,8 @@ export function WildScreen() {
     updateSlot(s => {
       const box = s.meta.storage?.mons ?? [];
       if (enc.kind === 'wild') {
-        const left = feed.bag?.pokeball ?? 0;
-        if (s.meta.asdal?.balls !== undefined) s.meta.asdal.balls = left;
+        const bag = bagOf(s.meta);
+        for (const b of BALLS) if (bag[b] !== undefined) bag[b] = feed.bag?.[b] ?? 0;
       }
       for (const t of team.current) {
         const m = box.find(x => x.uid === t.uid);
@@ -87,7 +88,7 @@ export function WildScreen() {
           }
           if (m.level >= cap) notes.push(`${eun(name)} 지금 배지로는 더 강해질 수 없다. (레벨 상한 ${cap})`);
         }
-        if (trainer && enc.reward) { s.meta.bp += enc.reward; notes.push(`BP ${enc.reward}를 받았다.`); }
+        if (trainer) { const p = prize(foes.current.map(f => f.level), enc.boss); addMoney(s.meta, p); notes.push(`상금으로 ${wonText(p)}을 받았다.`); }
       }
       if (o.caught) {
         const c = foes.current[0];
@@ -97,6 +98,7 @@ export function WildScreen() {
       if (!adventureParty(box).some(m => m.hp > 0)) {
         blackout = true;
         for (const m of box) healMon(m);
+        const lost = Math.floor(money(s.meta) / 2); addMoney(s.meta, -lost); if (lost) notes.push(`당황해서 ${wonText(lost)}을 잃어버렸다…`);
         s.meta.townPos = s.meta.asdal?.center ?? HOME;
       }
     });

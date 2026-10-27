@@ -7,17 +7,21 @@ m = Map('asdal/solmoe', 24, 20, 'LittlerootTown', base=(9, 3), name='솔뫼마�
 m.fill('tree', 0, 0, 10, 2); m.fill('tree', 14, 0, 10, 2)
 m.fill('tree', 0, 2, 2, 18); m.fill('tree', 22, 2, 2, 18); m.fill('tree', 2, 18, 20, 2)
 m.fill('path', 10, 0, 4, 18); m.fill('path', 4, 9, 16, 2)
-# Home (left), neighbour (right), 단목 연구소 (bottom).
-m.put('house', 3, 3); m.put('house', 15, 3); m.put('lab', 8, 11)
-m.fill('flowers', 3, 8, 3, 1); m.fill('flowers', 17, 8, 3, 1); m.fill('flowers', 4, 15, 2, 2)
+# Home (left), neighbour (right): tiled-roof hanok behind low stone walls. 단목 연구소: an old hall (bottom).
+home_door = m.building('giwa', 3, 4, 5, 4)
+next_door = m.building('choga', 16, 4, 4, 4)
+lab_door = m.building('hall', 8, 11, 7, 5)
+m.wall('dol', 2, 8, 3); m.wall('dol', 6, 8, 3)
+m.wall('dol', 15, 8, 3); m.wall('dol', 19, 8, 2)
+m.fill('flowers', 4, 15, 2, 2)
 m.put('sign', 9, 9)
 m.spawn = (12, 10)
-m.warp(6, 7, 'asdal/home')      # 0
-m.warp(18, 7, 'asdal/house2')   # 1
-m.warp(12, 16, 'asdal/lab')     # 2
+m.warp(*home_door, 'asdal/home')      # 0
+m.warp(*next_door, 'asdal/house2')    # 1
+m.warp(*lab_door, 'asdal/lab')        # 2
 for x in (10, 11, 12, 13):        # 3..6: north road -> 1번 도로
     m.warp(x, 0, 'asdal/route1', 3 + min(x - 10, 3), dir='down')
-m.sign(11, 16, '단목 연구소\n아스달 고대사와 포켓몬을 연구합니다')
+m.sign(9, 16, '단목 연구소\n아스달 고대사와 포켓몬을 연구합니다')
 m.sign(9, 9, '솔뫼마을\n소나무 언덕 아래, 하늘과 가장 가까운 마을')
 # The village gate: a pair of 장승 by the north road, a 솟대 by the square, the old dolmen behind the lab.
 m.prop('jangseung', 9, 2); m.prop('jangseung', 14, 2)

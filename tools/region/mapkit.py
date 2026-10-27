@@ -81,6 +81,21 @@ class Map:
             for xx in range(x, x + w, sw):
                 self.stamp(sm, sx, sy, min(sw, x + w - xx), min(sh, y + h - yy), xx, yy)
 
+    def building(self, kind, x, y, w, h):
+        """A hand-drawn building (buildings.py) with its top-left tile at (x, y); returns its door tile.
+        The top row stays walkable (you pass behind the roof, as in the games)."""
+        from buildings import build
+        im, door = build(kind, w, h)
+        self.props.append((im, x, y + h - 1, w, h, h - 1))
+        return (x + door, y + h - 1)
+
+    def wall(self, kind, x, y, n, vertical=False):
+        """A run of n wall tiles (buildings.wall_piece: 'dol' 돌담 / 'giwa' 기와 담장); solid."""
+        from buildings import wall_piece
+        im = wall_piece(kind)
+        for i in range(n):
+            self.props.append((im, x + (0 if vertical else i), y + (i if vertical else 0), 1, 1, 1))
+
     def prop(self, name, x, y):
         """A hand-drawn prop (props.py) whose bottom-left tile is at (x, y)."""
         self.props.append((name, x, y))
@@ -156,8 +171,12 @@ class Map:
             grass.append(gr)
         # Props: the blocked bottom rows go under people, the rest over them (so you can walk behind).
         from props import PROPS
-        for name, x, y in self.props:
-            im, tw, th, solid = PROPS[name]
+        for p in self.props:
+            if isinstance(p[0], str):
+                name, x, y = p
+                im, tw, th, solid = PROPS[name]
+            else:
+                im, x, y, tw, th, solid = p
             left, top = x * 16, (y - th + 1) * 16
             cut = (th - solid) * 16
             below.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
@@ -214,6 +233,9 @@ def check():
                 continue
             # Where you come out must be a tile you can stand on (same rule as the game).
             tw = t.warps[w['id']]
+            if tw['to'] != m.key:
+                print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]}, which leads to {tw["to"]}, not back here')
+                bad += 1
             d = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
             ax, ay = (tw['x'] + d[tw['dir']][0], tw['y'] + d[tw['dir']][1]) if tw.get('dir') else (tw['x'], tw['y'] + (1 if t.outdoor else -1))
             if not (0 <= ay < t.h and 0 <= ax < t.w and t.walk_grid[ay][ax] == '1'):

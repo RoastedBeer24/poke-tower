@@ -18,25 +18,27 @@ for y in range(2, 26): S(20, 10, 2, 1, 16, y); S(20, 10, 2, 1, 18, y)
 for x in range(2, 36): S(20, 10, 1, 1, x, 12); S(20, 10, 1, 1, x, 13)
 for y in (12, 13, 14, 15): S(20, 10, 1, 1, 35, y); S(20, 10, 1, 1, 34, y)
 # Buildings: museum (top left), gym (top right), center and mart (bottom), houses.
-S(7, 7, 10, 9, 3, 2)        # 청동 박물관, doors (7,10),(8,10)
-S(24, 15, 6, 5, 24, 5)      # 체육관, door (27,9)
-S(23, 19, 1, 1, 23, 9)      # gym sign
+mus_door = m.building('temple', 3, 4, 9, 7)      # 청동 박물관: an ancient stepped temple
+gym_door = m.building('hall', 23, 4, 7, 6)       # 체육관: a government-hall hanok
+m.wall('giwa', 22, 10, 2); m.wall('giwa', 27, 10, 3)
 S(15, 35, 4, 4, 5, 18)      # 포켓몬센터, door (6,21)
 S(15, 42, 4, 4, 11, 18)     # 마트, door (12,21)
-S(31, 15, 5, 5, 23, 17)     # 집, door (25,21)
-S(27, 38, 3, 3, 28, 14)     # fountain
-for x, y in ((14, 3), (21, 3), (14, 15), (21, 15)): S(19, 15, 1, 2, x, y)  # lamps
+house_door = m.building('giwa', 23, 18, 5, 4)
+m.building('choga', 3, 23, 4, 3); m.building('choga', 9, 23, 4, 3); m.building('giwa', 28, 20, 5, 4)   # neighbours
+m.wall('dol', 2, 26, 12)
+m.prop('well', 28, 16); m.sign(28, 16, '마을 우물. 물맛이 쇠처럼 차고 단단하다고들 한다.')
+for x, y in ((14, 4), (21, 4), (14, 16), (21, 16)): m.prop('lantern', x, y)   # 석등
 m.prop('obelisk', 9, 15); m.sign(9, 15, '박물관 앞의 돌기둥. 「아스달의 옛 글」 특별전 안내가 붙어 있다.')
 m.prop('dolmen', 29, 25); m.sign(29, 25, '청동시 석공들이 대대로 손질해 온 고인돌이다.'); m.sign(30, 25, '덮개돌 모서리가 매끈하게 다듬어져 있다. 돌담 관장의 솜씨라고 한다.')
 m.spawn = (17, 14)
-m.warp(7, 10, 'asdal/museum', 0); m.warp(8, 10, 'asdal/museum', 0)            # 0, 1
-m.warp(27, 9, 'asdal/gym_rock', 0)                                             # 2
+m.warp(*mus_door, 'asdal/museum', 0); m.warp(*mus_door, 'asdal/museum', 0)                # 0, 1 (one door)
+m.warp(*gym_door, 'asdal/gym_rock', 0)                                          # 2
 m.warp(6, 21, 'asdal/cd_center', 0)                                            # 3
 m.warp(12, 21, 'asdal/cd_mart', 0)                                             # 4
-m.warp(25, 21, 'asdal/cd_house', 0)                                            # 5
+m.warp(*house_door, 'asdal/cd_house', 0)                                       # 5
 for i, y in enumerate((12, 13, 14, 15)): m.warp(35, y, 'asdal/route2', 4 + i, dir='left')   # 6..9
 for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13
-m.sign(23, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
+m.sign(22, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
 m.npc('cd_smith', 21, 20, 'man_5', '대장장이', '쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.', wander=1)
 m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
 # North gate: closed until you hold the first badge.

@@ -175,7 +175,48 @@ ALTAR = [  # 곰 제단: a stone table with a crouching bear carved at its back
     "...hhhhhhhhhhhhhhhhhh...",
 ]
 
+LANTERN = [  # 석등: a stone lantern
+    "....ddd....",
+    "..dllllld..",
+    ".dlllllllg.",
+    "..ddddddd..",
+    "...lgYgd...",
+    "...lYyYd...",
+    "...lgYgd...",
+    "..ddddddd..",
+    "...lllgd...",
+    "....lgd....",
+    "....lgd....",
+    "....lgd....",
+    "....lgd....",
+    "...llggd...",
+    "..lllgggd..",
+    "..ddddddd..",
+    "hhhhhhhhhhh",
+]
+WELL = [  # 우물: a stone well with a little tiled roof on posts
+    "..ddddddddddddddddddd..",
+    ".dggggggggggggggggggggd",
+    "dgllllllllllllllllllgd.",
+    ".ddddddddddddddddddddd.",
+    "...mb..............mb..",
+    "...mb..............mb..",
+    "...mb...nnnnnnnn...mb..",
+    "...mb......m.......mb..",
+    "...mb......m.......mb..",
+    "..lllllllllllllllllllg.",
+    ".lwwlllllllllllllllllgd",
+    ".llddddddddddddddddlggd",
+    ".lldbbbbbbbbbbbbbbdlggd",
+    ".llgllllgllllgllllllggd",
+    ".lllllgllllllllgllllggd",
+    "..ddddddddddddddddddd..",
+    "hhhhhhhhhhhhhhhhhhhhhhh",
+]
+
 PROPS = {
+    'lantern': (draw(LANTERN, 1, 2), 1, 2, 1),
+    'well': (draw(WELL, 2, 2), 2, 2, 1),
     'altar': (draw(ALTAR, 2, 2), 2, 2, 1),
     'dolmen': (draw(DOLMEN, 2, 2), 2, 2, 1),
     'jangseung': (draw(JANGSEUNG, 1, 2), 1, 2, 1),

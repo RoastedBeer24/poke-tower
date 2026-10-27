@@ -18,7 +18,7 @@ west = [i for i, w in enumerate(mv['warps']) if w['to'] == 'asdal/route2']
 for i, y in enumerate((7, 8, 9, 10)):
     m.warp(43, y, 'MAP_MAUVILLE_CITY', west[i], dir='left')     # 0..3 east edge
 for i, y in enumerate((7, 8, 9, 10)):
-    m.warp(0, y, 'asdal/cheongdong', i, dir='right')             # 4..7 west edge
+    m.warp(0, y, 'asdal/cheongdong', 6 + i, dir='right')         # 4..7 west edge
 m.trainer('r2_bug', 9, 4, 'bug_catcher', '민호', '곤충채집 소년', [('wurmple', 6), ('weedle', 6), ('cascoon', 7)], 'bug_catcher',
           '풀숲에서 너를 계속 보고 있었어. 승부다!', '…졌다. 벌레들도 지쳤나 봐.', '이 도로 풀숲은 밤이 되면 분위기가 달라져.', face='down', sight=3)
 m.trainer('r2_hiker', 24, 12, 'hiker', '덕배', '등산가', [('geodude', 8), ('nosepass', 8)], 'hiker',

@@ -30,8 +30,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (which way you walk in). Plan: the 아스달 plan artifact (story A, chapter 1). Wild Pokemon are visible in the
   grass (symbol encounters: map `wild` tables in `maps/*.py` → index; `TownLobby` spawns a few per map every
   10 min; touching one opens `ui/screens/Wild.tsx`). The adventure party = the first six box Pokemon; HP/status/PP
-  carry over, exp is permanent, mom (home) and the Pokemon Center heal, all fainted = back home. Balls:
-  `meta.asdal.balls` (10 from the professor, 5 BP per 5 at the 송학 mart). Hand-drawn props (고인돌, 장승, 솟대,
+  carry over, exp is permanent, mom (home) and the Pokemon Center heal, all fainted = back home. Story money is 원
+  (`meta.asdal.money`, `game/asdalBag.ts`: prizes from trainers, shop in 원, bag `meta.asdal.bag` with balls/potions;
+  NEVER give or charge BP for story things). Buildings: hand-drawn hanok (기와집/초가/관아) and the ancient temple in
+  `tools/region/buildings.py` (`m.building()`, `m.wall()`); 송학시티's houses are replaced the same way in `render.py` (`HANOK`). Hand-drawn props (고인돌, 장승, 솟대,
   돌탑, 오벨리스크) in `tools/region/props.py`, placed with `m.prop()`. Tone: serious, not childish.
   Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
   쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
