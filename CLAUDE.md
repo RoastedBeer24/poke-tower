@@ -46,6 +46,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
   `meta.asdal.flags`, badges `meta.asdal.badges`, last center `meta.asdal.center`); battles in `ui/screens/Wild.tsx`
   (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`; item balls `m.item(id, x, y, item, n)` (bag id or "won", picked up once, flag `item:<id>`).
+  Field systems: `m.obstacle(id, x, y, 'rock'|'boulder')` (바위깨기 with 고인돌 배지 / 괴력 with 나루 배지, flag `cleared:<id>`),
+  `m.berry(id, x, y, kind)` (sprites by `tools/town/berries.py`; a few berries a day, `meta.asdal.berryDay`; berries heal from the
+  bag, `asdalBag.ts` `BERRIES`), fishing (`m.fish` table; water tiles in the map JSON; rod = flag `rod` from 수철; `TownLobby`
+  `fishAt`), dark rooms (`gym.dark`, `asdal.ts` `lightIn`), story scenes (`Town.tsx` `playScene`: walk/say/hide; use
+  `exitScene` in `asdal.ts`, which sets the flag first), 아스달 도감 (`game/asdalDex.ts`, X menu; 단목 박사 rewards `dexr:<n>`).
+  `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
 - `docs/` balance reports.
 
 ## Commands
