@@ -34,6 +34,9 @@ const fail = msg => { throw new Error(msg); };
       await page.locator('input').first().fill('테스트');
       await page.getByText('모험 시작').click();
       await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+      // The opening dream (솔뫼마을): advance and close it.
+      await page.waitForTimeout(1500);
+      for (let i = 0; i < 4; i++) { await page.keyboard.press('u'); await page.waitForTimeout(300); }
     });
     await step('town: O opens the menu, Esc closes it, fast travel', async () => {
       await page.waitForTimeout(1500);

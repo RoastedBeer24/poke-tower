@@ -28,7 +28,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
-interface MapData { w: number; h: number; pad: number; outdoor?: boolean; name?: string; grass?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number }[]; signs: { x: number; y: number }[] }
+interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
@@ -211,8 +211,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   useEffect(() => {
     if (!map) return;
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
-    let a = state.arrive ?? { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
-    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' };
+    const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
+    let a = state.arrive ?? home;
+    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
     const back = DIRS[a.dir];
@@ -350,7 +351,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     setFade(true);
     loadMap(dest).then(m => {
       const t = m.warps[w.id] ?? m.warps[0];
-      state.arrive = isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
+      // Map edges say which way you walk in; doors drop you below (outside) or above (rooms).
+      state.arrive = t.dir ? { x: t.x + DIRS[t.dir][0], y: t.y + DIRS[t.dir][1], dir: t.dir } : isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);

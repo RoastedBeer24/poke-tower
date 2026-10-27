@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
-import { calcStats, healMon } from '../../game/mon';
+import { calcStats, healMon, createMon } from '../../game/mon';
+import { deposit } from '../../game/storage';
 import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
 import { SlotMachine, StockBoard } from '../components/Corner';
@@ -21,7 +22,7 @@ import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
 import { FriendCard } from './Card';
 import { Modal } from '../components/bits';
-import { music } from '../audio';
+import { music, sfx } from '../audio';
 import { openFacility } from './Facility';
 import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
@@ -42,9 +43,9 @@ const PORTRAIT: Record<string, string> = {
   steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
 };
 const TRAVEL: [string, string, string][] = [
-  ['mauville', '보라시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
+  ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
   ['center', '포켓몬센터', '회복'], ['center2', '센터 2층 통신 클럽', '대전, 친구, 교환'], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
-  ['house1', '집', ''], ['house2', '연구소', '도감'],
+  ['house1', '송학시티 민가', ''], ['house2', '송학시티 학자의 집', ''],
 ];
 
 interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
@@ -117,8 +118,13 @@ function dexVerdict(caught: number, seen: number): string {
 
 /** Music inside buildings (the plaza uses the town / night track). */
 const PLACE_BGM: Record<string, string> = {
+  'asdal/solmoe': 'meadow', 'asdal/route1': 'grass', 'asdal/home': 'town', 'asdal/home2f': 'town', 'asdal/house2': 'town', 'asdal/lab': 'laboratory',
   center: 'heal', center2: 'heal', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
 };
+
+const NEW_START: TownPos = { map: 'asdal/home2f', x: 4, y: 4, dir: 'down' };
+const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
+interface RegionIndex { [key: string]: { name: string; outdoor: boolean; npcs: { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'] }[]; signs: { x: number; y: number; text: string }[] } }
 
 // Things the townspeople say.
 const TIPS = [
@@ -156,6 +162,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
   } } : {};
   const [healing, setHealing] = useState(false);
+  const [notice, setNotice] = useState<Talk | null>(null);
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
@@ -166,6 +173,22 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => { live = false; };
   }, [lead, leadMon?.friendship, leadMon?.hp, leadMon?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 아스달: the region index (maps' people and signs) and the story so far.
+  const [asdal, setAsdal] = useState<RegionIndex | null>(null);
+  useEffect(() => { fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then(setAsdal, () => undefined); }, []);
+  const takeStarter = (id: string, ko: string) => {
+    const mon = createMon(id, { level: 5 });
+    let ok = false;
+    updateSlot(s => {
+      ok = deposit(s.meta, [mon]) > 0;
+      if (!ok) return;
+      s.meta.asdal = { ...s.meta.asdal, starter: id };
+      for (const sp of [id]) { if (!s.meta.seen.includes(sp)) s.meta.seen.push(sp); if (!s.meta.caught.includes(sp)) s.meta.caught.push(sp); }
+    });
+    if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
+    sfx('level');
+    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 파티의 첫 번째로 두면 함께 걸을 수 있지.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
+  };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
   // Each building has its own tune; the plaza gets a quieter one at night.
@@ -189,10 +212,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const fac = (opts: [FacilityId, string][]): Talk['choices'] => (fst
       ? [{ label: '이어서 도전', run: () => openFacility(fst.id) }]
       : opts.map(([id, label]) => ({ label, run: () => openFacility(id) })));
-    return {
+    const base: Record<string, Spot[]> = {
       mauville: ([
         npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
-        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '보라시티 게시판\n\n새로운 공지는 없다.' }) },
+        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '송학시티 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
           npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
@@ -264,20 +287,48 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
       house1: [
-        npc('mom', 4, 4, 'woman_2', '엄마', `${slot.character.name}, 어서 와!\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`),
-        npc('h1', 8, 3, 'little_girl', '여동생', () => `오빠, 언니! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
+        npc('h0', 4, 4, 'woman_2', '아주머니', '송학시티에 온 걸 환영해! 저 탑이 바로 아스달의 자랑, 포켓몬 타워란다.'),
+        npc('h1', 8, 3, 'little_girl', '꼬마', () => `언니, 오빠! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
       ],
       house2: [
-        npc('lab', 4, 5, 'prof_birch', '오박사', () => dexVerdict(meta.caught.length, meta.seen.length)),
-        npc('quiz', 2, 3, 'scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요!\n\n맞히면 하루 10 BP까지 드려요.', () => [{ label: '퀴즈 풀기', run: () => setCorner('quiz') }, { label: '다음에', run: () => undefined }], { face: 'right', label: '퀴즈' }),
+        npc('scholar', 4, 5, 'expert_m', '학자', '송학시티는 옛날 학이 소나무에 앉아 쉬던 곳이라 붙은 이름이라네.\n\n남쪽 1번 도로를 따라가면 솔뫼마을이 나오지.'),
       ],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
         npc('b1', 7, 6, 'man_5', '손님', '교환으로 받은 포켓몬도 기록에 어디서 왔는지 남는대.', undefined, { wander: 1 }),
       ],
     };
+    // 아스달 maps: people and signs come from the region index; a few have story roles here.
+    const story = meta.asdal ?? {};
+    const special: Record<string, () => Talk> = {
+      mom: () => talk('woman_2', '엄마', story.starter
+        ? `${slot.character.name}, 어서 와! 몸은 괜찮니?\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`
+        : '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.'),
+      prof: () => (story.starter
+        ? talk('prof_birch', '단목 박사', dexVerdict(meta.caught.length, meta.seen.length))
+        : talk('prof_birch', '단목 박사', `오, ${slot.character.name}! 기다리고 있었단다. 나는 아스달의 옛이야기를 연구하는 단목이란다.\n\n요즘 탑 꿈을 꾼다고? 그건 탑이 너를 부르는 걸지도 모르지.\n\n자, 이 아이들 중 한 마리를 데려가렴. 너의 첫 파트너란다!`,
+          STARTERS.map(([id, ko]) => ({ label: ko, run: () => takeStarter(id, ko) })))),
+      aide: () => talk('scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요!\n\n맞히면 하루 10 BP까지 드려요.', [{ label: '퀴즈 풀기', run: () => setCorner('quiz') }, { label: '다음에', run: () => undefined }]),
+    };
+    const region: Record<string, Spot[]> = {};
+    for (const [key, m] of Object.entries(asdal ?? {})) {
+      region[key] = [
+        ...m.npcs.map(n => ({ id: n.id, kind: 'npc' as const, x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, label: n.id === 'aide' ? '퀴즈' : undefined, talk: special[n.id] ?? (() => talk(n.gfx, n.name, n.text)) })),
+        ...m.signs.map((g, i) => ({ id: `sign${i}`, kind: 'sign' as const, x: g.x, y: g.y, talk: () => ({ name: m.name, text: g.text }) })),
+      ];
+    }
+    // No partner yet: someone stops you at the edge of the tall grass.
+    if (!story.starter && region['asdal/solmoe']) {
+      const stop = '앗, 잠깐! 포켓몬 없이 풀숲에 들어가면 위험해!\n\n단목 박사님 연구소에 먼저 들러 봐.';
+      region['asdal/solmoe'].push(
+        npc('guard', 11, 1, 'boy_1', '동네 아이', stop, undefined, { face: 'down' }),
+        npc('guard2', 12, 1, 'twin', '동네 아이', stop, undefined, { face: 'down' }),
+        ...[10, 13].map(x => ({ id: `stop${x}`, kind: 'sign' as const, x, y: 1, talk: () => talk('boy_1', '동네 아이', stop) })),
+      );
+    }
+    return { ...base, ...region };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase]);
+  }, [slot, notices, dayPhase, asdal]);
 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
@@ -297,7 +348,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '배틀 시설 기록', note: '상징 · 연승', run: () => go('records') },
-      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }, { id: 'region', icon: '⛵', label: '아스달 (개발 중)', note: '관리자만', run: () => go('region') }] : []),
+      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [
       { id: 'friends', icon: '👥', label: '친구', note: invites ? `초대 ${invites}개` : undefined, badge: invites > 0, run: () => go('friends') },
@@ -315,7 +366,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [visitors, setVisitors] = useState<Visitor[]>([]);
   const [cardOf, setCardOf] = useState<string | null>(null);
   const [travelOpen, setTravelOpen] = useState(false);
-  const [notice, setNotice] = useState<Talk | null>(null);
+  
   const account = useApp(s => s.account);
   const myName = slot.character.name;
   const ask = (v: Visitor, kind: Ask['kind']) => {
@@ -389,7 +440,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     room?.send({ t: 'town', ...p, look, name: slot.character.name });
     if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
   };
-  const [start] = useState(() => meta.townPos);
+  const [start] = useState(() => meta.townPos ?? NEW_START);
+  // A new adventure: wake up in your room in 솔뫼마을 after the dream of the tower.
+  useEffect(() => {
+    if (meta.asdal?.woke) return;
+    updateSlot(s => { s.meta.asdal = { ...s.meta.asdal, woke: true }; });
+    if (!meta.townPos) setNotice({ name: '', text: '…하늘 끝까지 닿은 거대한 탑.\n꼭대기에서 누군가 이쪽을 부르고 있다…\n\n…꿈이었다. 아래층에서 엄마가 부르는 소리가 들린다.' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="col" style={{ gap: 6 }}>

@@ -23,8 +23,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
   (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
   (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all
-  and checks warps / NPC tiles. The game walks them with the town engine (`Town.tsx`, keys like `asdal/solmoe`) in
-  `ui/screens/Region.tsx` (admin-only X-menu entry for now). Plan: the 아스달 plan artifact (story A, chapter 1).
+  and checks warps / NPC tiles. The game walks them with the town engine (`Town.tsx`, keys like `asdal/solmoe`): they are part of the
+  lobby world (`TownLobby.tsx` merges `index.json`; story roles by NPC id, `meta.asdal`). New saves wake up in
+  솔뫼마을 (home 2F), get a starter (나몰빼미/수댕이/브케인) from 단목 박사, and walk 1번 도로 north to 송학시티 (the
+  old Mauville town; its south road warps to `asdal/route1`, set in `tools/town/render.py`). Edge warps carry `dir`
+  (which way you walk in). Plan: the 아스달 plan artifact (story A, chapter 1). Wild Pokemon will be visible in the
+  grass (symbol encounters), not random.
 - `docs/` balance reports.
 
 ## Commands

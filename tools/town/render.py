@@ -45,6 +45,8 @@ TOWER_DOOR = (16, 14)
 # last row sits right above the road (road top is y 0), the door lines up with the road's middle (x 16).
 TOWER_AT = (8, -17)
 TOWER_LOBBY = 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY'
+# The south road's last row (padded coordinates): warps to 아스달 1번 도로 (its north edge warps 0..2).
+SOUTH_EXIT, SOUTH_Y = (33, 34, 35), 37
 
 
 def fetch(path):
@@ -212,6 +214,9 @@ if __name__ == '__main__':
             continue
         render(k, m, p, pat)
     door_warp = bake_tower(town, tower_piece())
+    # 송학시티's south road leads down 1번 도로 to 솔뫼마을 (아스달). Arrive walking up into town.
+    for x in SOUTH_EXIT:
+        town[2]['warps'].append({'x': x, 'y': SOUTH_Y, 'to': 'asdal/route1', 'id': SOUTH_EXIT.index(x), 'dir': 'up'})
     save('mauville', *town)
     # The lobby's exit mats lead back to the tower door in Mauville.
     lb, la, ld = build(*MAPS['towerlobby'][0:1], 0, None)

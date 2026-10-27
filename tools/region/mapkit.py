@@ -37,6 +37,7 @@ class Map:
         sw, sh, scells, self.tilesets = source(tileset_from)
         self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
+        self.spawn = None  # where fast travel drops you
 
     @classmethod
     def copy(cls, key, src_map, name=''):
@@ -46,8 +47,14 @@ class Map:
         m.w, m.h, cells, m.tilesets = source(src_map)
         m.cells = list(cells)
         m.warps, m.signs, m.npcs, m.marks = [], [], [], []
+        m.spawn = None
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
+        # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
+        for b in meta.get('bg_events', []):
+            text = next((t for k, t in FURNITURE.items() if k in (b.get('script') or '')), None)
+            if text:
+                m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
 
     # --- painting ---
@@ -71,8 +78,9 @@ class Map:
                 self.stamp(sm, sx, sy, min(sw, x + w - xx), min(sh, y + h - yy), xx, yy)
 
     # --- events ---
-    def warp(self, x, y, to, to_warp=0):
-        self.warps.append({'x': x, 'y': y, 'to': to, 'id': to_warp})
+    def warp(self, x, y, to, to_warp=0, dir=None):
+        """A door or a map edge. dir: which way you walk off this warp when you arrive here (edges)."""
+        self.warps.append({'x': x, 'y': y, 'to': to, 'id': to_warp, **({'dir': dir} if dir else {})})
         return len(self.warps) - 1
 
     def sign(self, x, y, text):
@@ -136,7 +144,7 @@ class Map:
         bg.save(base + '_below.png', optimize=True)
         above.save(base + '_above.png', optimize=True)
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
-                'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs}
+                'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1':
                 print(f'  ! {self.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
@@ -161,11 +169,25 @@ def check():
     bad = 0
     for m in _built:
         for w in m.warps:
+            if w['to'].startswith('MAP_'):
+                continue  # into the old town (송학시티); checked by hand
             t = keys.get(w['to'])
             if not t or w['id'] >= len(t.warps):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]} goes nowhere')
                 bad += 1
     print('warps ok' if not bad else f'{bad} broken warps')
+
+
+FURNITURE = {
+    'Bookshelf': '아스달의 옛이야기에 관한 책이 빽빽이 꽂혀 있다.',
+    'Book': '펼쳐진 책이다. 「하늘에서 내려온 이가 신단수 아래 도읍을 세우니…」',
+    'Machine': '포켓몬을 조사하는 복잡한 기계다.',
+    'PC': 'PC다. 외부 박스의 포켓몬은 X 메뉴의 "포켓몬"에서 볼 수 있다.',
+    'Notebook': '공책이다. 탑에 대한 꿈 이야기가 적혀 있다.',
+    'WallClock': '벽시계가 째깍째깍 가고 있다.',
+    'GameCube': '게임기다! 오늘은 그만하자.',
+    'TV': 'TV에서 송학시티 배틀 시설 소식이 나오고 있다.',
+}
 
 
 # Stamps: (source map, x, y, w, h). All from maps on the General + Petalburg tileset pair.
