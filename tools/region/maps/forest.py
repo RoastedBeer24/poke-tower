@@ -40,4 +40,7 @@ m.item('it_fo3', 2, 2, 'won', 1000, '흰 천 조각에 싸여 있었다. 기원�
 # Berry trees.
 m.berry('br_fo1', 32, 10, 'lum')
 m.berry('br_fo2', 33, 10, 'sitrus')
+# Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
+m.ore('ore_fo1', 3, 10, ['iron', 'copper', 'gold'])
+m.ore('ore_fo2', 32, 29, ['coal', 'copper'])
 m.save()

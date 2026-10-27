@@ -23,7 +23,7 @@ gym_door = m.place('rb_gym', 24, 5)       # 체육관
 S(15, 35, 4, 4, 5, 18)      # 포켓몬센터, door (6,21)
 S(15, 42, 4, 4, 11, 18)     # 마트, door (12,21)
 house_door = m.place('rb_house', 23, 17)  # 석공의 집
-house2_door = m.place('rb_house2', 28, 17)   # 대장장이네
+house2_door = m.place('rb_house2', 28, 17)   # 대장간 (청동 대장간)
 S(27, 38, 3, 3, 7, 24)                    # the fountain
 for x, y in ((14, 3), (21, 3), (14, 15), (21, 15)): S(19, 15, 1, 2, x, y)   # street lamps
 S(17, 20, 1, 1, 9, 15); m.sign(9, 15, '청동 박물관\n「아스달의 옛 글」 특별전 — 하늘 거울을 공개합니다.')
@@ -36,9 +36,8 @@ m.warp(12, 21, 'asdal/cd_mart', 0)                                             #
 m.warp(*house_door, 'asdal/cd_house', 0)                                       # 5
 for i, y in enumerate((12, 13, 14, 15)): m.warp(35, y, 'asdal/route2', 4 + i, dir='left')   # 6..9
 for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13
-m.warp(*house2_door, 'asdal/cd_house2', 0)                                     # 14
+m.warp(*house2_door, 'asdal/smithy', 0)                                     # 14
 m.sign(22, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
-m.npc('cd_smith', 21, 20, 'man_5', '대장장이', '쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.', wander=1)
 m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
 # North gate: closed until you hold the first badge.
 m.npc('cd_gate', 17, 2, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
@@ -50,6 +49,8 @@ m.item('it_cd2', 2, 27, 'potion', 1)
 # Berry trees.
 m.berry('br_cd1', 30, 8, 'cheri')
 m.berry('br_cd2', 31, 8, 'rawst')
+# Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
+m.ore('ore_cd1', 32, 3, ['iron', 'coal'])
 m.save()
 
 # Rooms.
@@ -89,7 +90,17 @@ for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
 house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
 house.save()
 
-house2 = Map.copy('asdal/cd_house2', 'RustboroCity_House2', name='대장장이네 집')
-for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/cheongdong', 14)
-house2.npc('cd_smithwife', 3, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
-house2.save()
+# 청동 대장간: built from the fan-made smithy tile sheet. 쇠돌 장인 runs the forge (대장장이 일, ui/forge).
+smithy = Map.sheet_room('asdal/smithy', 14, 11, name='청동 대장간', door=7)
+smithy.warp(7, 10, 'asdal/cheongdong', 14)
+smithy.obj('smelter', 1, 5, '용광로다. 광석을 녹여 쇳물을 받아 낸다.')
+smithy.obj('weapon_rack', 5, 1)
+smithy.obj('hearth', 5, 3, '작은 화덕이다. 집게와 정을 달구는 데 쓴다.')
+smithy.obj('furnace', 9, 5, '커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다.')
+smithy.obj('anvil', 7, 5, '모루다. 수없이 두드린 자국이 반질반질하다.')
+smithy.obj('workbench', 1, 8, '작업대 위에 주문서가 쌓여 있다. 쇠돌 장인에게 말을 걸면 볼 수 있다.')
+smithy.obj('grind_bench', 8, 8, '숫돌이 달린 작업대다. 날을 세우는 곳이다.')
+smithy.obj('coal', 1, 9); smithy.obj('copper_ore', 3, 9); smithy.obj('barrel', 11, 9)
+smithy.npc('smith', 6, 6, 'man_5', '쇠돌 장인', '…', story=True, face='down')
+smithy.npc('cd_smithwife', 4, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
+smithy.save()

@@ -1,4 +1,5 @@
 import { AsdalDex } from '../components/AsdalDex';
+import { Forge } from '../components/Forge';
 import { heroOf } from '../avatars';
 import { eul, eun, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
@@ -196,7 +197,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -333,7 +334,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     };
     // 아스달 maps: people, signs, trainers and story roles (ui/asdal.ts).
     const region = asdal ? regionWorld(asdal, {
-      meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), shop: () => setCorner('shop'), takeStarter,
+      meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), shop: () => setCorner('shop'), forge: () => setCorner('forge'), takeStarter,
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
@@ -481,17 +482,19 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // Fishing (낡은낚싯대 from 수철 on 3번 도로): a bite about two times in three, then a wild battle.
   const fishAt = (key: string): Talk => {
-    const rows = asdal?.[key]?.fish;
+    const good = (meta.asdal?.flags ?? []).includes('goodrod');
+    const rows = asdal?.[key]?.fish?.filter(w => !w.rod || good);
     if (!rows?.length) return { name: '', text: '물이 맑다. 포켓몬은 보이지 않는다.' };
-    if (!(meta.asdal?.flags ?? []).includes('rod')) return { name: '', text: '물속에 포켓몬의 그림자가 어른거린다.\n\n낚싯대가 있으면 낚을 수 있을 것 같다.' };
+    if (!good && !(meta.asdal?.flags ?? []).includes('rod')) return { name: '', text: '물속에 포켓몬의 그림자가 어른거린다.\n\n낚싯대가 있으면 낚을 수 있을 것 같다.' };
     const party = (meta.storage?.mons ?? []).slice(0, 6);
     if (!party.some(p => p.hp > 0)) return { name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' };
-    if (Math.random() > 0.65) return { name: '', text: '낡은낚싯대를 드리웠다…\n\n…아무것도 걸리지 않았다.' };
+    const rod = good ? '좋은낚싯대' : '낡은낚싯대';
+    if (Math.random() > (good ? 0.9 : 0.65)) return { name: '', text: `${rod}를 드리웠다…\n\n…아무것도 걸리지 않았다.` };
     const total = rows.reduce((n, w) => n + w.weight, 0);
     let x = Math.random() * total, row = rows[0];
     for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
     const level = row.min + Math.floor(Math.random() * (row.max - row.min + 1));
-    return { name: '', text: '낡은낚싯대를 드리웠다…\n\n앗! 입질이 왔다!', choices: [
+    return { name: '', text: `${rod}를 드리웠다…\n\n앗! 입질이 왔다!`, choices: [
       { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}` }, () => undefined) },
       { label: '놓아준다', run: () => undefined },
     ] };
@@ -506,6 +509,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
+      {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.

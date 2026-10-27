@@ -62,6 +62,26 @@ class Map:
                 m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
 
+    @classmethod
+    def sheet_room(cls, key, w, h, name='', door=None):
+        """A room drawn from the fan-made smithy tile sheet (sheetroom.py) instead of pokeemerald metatiles.
+        Furniture: obj(). The door is a gap in the front frame at x = door (default: the middle)."""
+        from sheetroom import build
+        m = cls('', w, h, 'LittlerootTown_BrendansHouse_1F', base=(4, 4), outdoor=False, name=name)
+        m.key = key
+        m.door = w // 2 if door is None else door
+        m.sheet = build(w, h, m.door)
+        m.src_warps = [(m.door, h - 1)]
+        return m
+
+    def obj(self, name, x, y, text=None):
+        """A piece of furniture from the smithy sheet, bottom-left tile at (x, y); text makes it checkable."""
+        from sheetroom import place
+        below, above, blocks = self.sheet
+        place(below, above, blocks, name, x, y)
+        if text:
+            self.sign(x, y, text)
+
     # --- painting ---
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
         """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
@@ -117,6 +137,10 @@ class Map:
     def thing(self, id, x, y, kind, text):
         """A pokeemerald field object you can check: 'boulder' (the Strength boulder) or 'rock' (a Rock Smash rock)."""
         self.npc(id, x, y, {'boulder': 'pushable_boulder', 'rock': 'breakable_rock'}[kind], '', text)
+
+    def ore(self, id, x, y, kinds):
+        """A mining spot (a Rock Smash rock): with the 곡괭이 from 쇠돌 장인, 1-3 ores of these kinds once a day."""
+        self.npc(id, x, y, 'breakable_rock', '', '', ore=list(kinds))
 
     def berry(self, id, x, y, kind):
         """A berry tree (berries.py sprites): a few berries once a day, into the adventure bag."""
@@ -187,6 +211,10 @@ class Map:
             grass.append(gr)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
+        if getattr(self, 'sheet', None):   # a room from the smithy sheet: its own picture, collision and doorway
+            bg, above, blocks = self.sheet
+            walk = [''.join('0' if (x, y) in blocks else '1' for x in range(W)) for y in range(H)]
+            self.behav = [[0x65 if (x, y) == (self.door, H - 1) else 0 for x in range(W)] for y in range(H)]
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
@@ -207,7 +235,7 @@ class Map:
         if getattr(self, 'dark', None):
             entry['dark'] = self.dark
         if self.fish:
-            entry['fish'] = [{'species': f[0], 'min': f[1], 'max': f[2], 'weight': f[3]} for f in self.fish]
+            entry['fish'] = [{'species': f[0], 'min': f[1], 'max': f[2], 'weight': f[3], **({'rod': f[4]} if len(f) > 4 else {})} for f in self.fish]
         if self.wild:
             entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
             entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']

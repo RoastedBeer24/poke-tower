@@ -51,6 +51,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   bag, `asdalBag.ts` `BERRIES`), fishing (`m.fish` table; water tiles in the map JSON; rod = flag `rod` from 수철; `TownLobby`
   `fishAt`), dark rooms (`gym.dark`, `asdal.ts` `lightIn`), story scenes (`Town.tsx` `playScene`: walk/say/hide; use
   `exitScene` in `asdal.ts`, which sets the flag first), 아스달 도감 (`game/asdalDex.ts`, X menu; 단목 박사 rewards `dexr:<n>`).
+  청동 대장간 (`asdal/smithy`): a room from the fan-made smithy sheet (`tools/region/sheetroom.py`, `Map.sheet_room` + `m.obj`,
+  sheet in `tools/region/assets/forge_tiles.png`); 쇠돌 장인 (`smith`) gives the 곡괭이 and opens `ui/components/Forge.tsx`
+  (heat / hammer / quench minigame, grades, selling, daily orders; rules in `game/forge.ts`, state `meta.asdal.forge`);
+  mining spots `m.ore(id, x, y, kinds)` once a day; 좋은낚싯대 (flag `goodrod`) unlocks fish rows marked 'good'.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
 - `docs/` balance reports.
 

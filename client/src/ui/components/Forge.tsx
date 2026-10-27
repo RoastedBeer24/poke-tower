@@ -1,0 +1,227 @@
+// 청동 대장간 (talk to 쇠돌 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
+// the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
+import { useEffect, useRef, useState } from 'react';
+import { useApp, toast } from '../store';
+import { updateSlot } from '../save';
+import { sfx } from '../audio';
+import { Modal } from './bits';
+import { Kbd } from './Kbd';
+import { eul } from '../../game/battle/josa';
+import { won, money } from '../../game/asdalBag';
+import {
+  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, sell, ordersToday, deliver, buyOre, recipe, salePrice,
+  type Ore, type Recipe,
+} from '../../game/forge';
+import type { Meta } from '../../game/types';
+
+const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
+const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
+const BOX: Record<string, [number, number, number, number]> = {
+  furnace: [128, 0, 192, 89], anvil: [32, 34, 64, 62], trough: [192, 96, 256, 125], iron: [102, 68, 120, 97],
+  coal: [3, 72, 29, 97], gold: [35, 72, 61, 97], copper: [67, 72, 93, 97], tongs: [7, 128, 25, 157],
+};
+function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
+  const [l, t, r, b] = BOX[k];
+  return <span aria-hidden="true" style={{ display: 'inline-block', width: (r - l) * scale, height: (b - t) * scale, background: `url(${SHEET}) -${l * scale}px -${t * scale}px / ${256 * scale}px ${392 * scale}px`, imageRendering: 'pixelated', flexShrink: 0 }} />;
+}
+const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
+const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold' };
+const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
+
+export function Forge({ onClose }: { onClose: () => void }) {
+  const meta = useMeta();
+  const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order'>('make');
+  const [crafting, setCrafting] = useState<Recipe | null>(null);
+  const f = meta.asdal?.forge ?? { ore: {}, xp: 0, goods: [] };
+  const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
+  if (crafting) return <Minigame r={crafting} onDone={q => {
+    let res = { g: 0, levelUp: false };
+    updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
+    sfx(res.g === 3 ? 'level' : 'confirm');
+    toast(crafting.key ? `${eul(crafting.name)} 완성했다! (${GRADES[res.g]})` : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
+    if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}!`);
+    setCrafting(null);
+  }} onCancel={() => setCrafting(null)} />;
+  const has = (flag: string) => (meta.asdal?.flags ?? []).includes(flag);
+  return (
+    <Modal title="청동 대장간" onClose={onClose}>
+      <div className="col" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <b>{LEVEL_NAME[lv]} 대장장이</b>
+          <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 가진 돈 {won(money(meta))}</span>
+        </div>
+        <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+          {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
+        </div>
+        <div className="tabs">
+          {([['make', '대장일'], ['ore', '재료 사기'], ['sell', `물건 팔기 (${f.goods.length})`], ['order', '오늘의 주문']] as const).map(([k, l]) => (
+            <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
+          ))}
+        </div>
+        {tab === 'make' && RECIPES.map(r => {
+          const locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
+          return (
+            <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
+              <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : `${won(r.price)}~`}</span></span>
+                <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
+                <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
+              </div>
+              <button className="btn small primary" disabled={locked || made || !ok} onClick={() => { sfx('confirm'); setCrafting(r); }}>
+                {locked ? `${LEVEL_NAME[r.level]} 등급부터` : made ? '이미 만듦' : ok ? '만들기' : '재료 부족'}
+              </button>
+            </div>
+          );
+        })}
+        {tab === 'ore' && (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => (
+          <div key={o} className="row" style={{ gap: 8 }}>
+            <Pic k={ORE_PIC[o]} scale={1} />
+            <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{won(ORES[o].price!)}</span></span>
+            {[1, 5].map(n => (
+              <button key={n} className="btn small" disabled={money(meta) < ORES[o].price! * n} onClick={() => {
+                let ok = false;
+                updateSlot(s => { ok = buyOre(s.meta, o, n); });
+                if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
+              }}>×{n} {won(ORES[o].price! * n)}</button>
+            ))}
+          </div>
+        ))}
+        {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않습니다. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
+        {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
+          <div key={i} className="row" style={{ gap: 8 }}>
+            <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>
+            <button className="btn small" onClick={() => {
+              let p = 0;
+              updateSlot(s => { p = sell(s.meta, i); });
+              sfx('buy'); toast(`${eul(recipe(g.id).name)} ${won(p)}에 팔았다.`);
+            }}>{won(salePrice(recipe(g.id), g.g))}에 팔기</button>
+          </div>
+        )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
+        {tab === 'order' && <Orders meta={meta} />}
+      </div>
+    </Modal>
+  );
+}
+
+function Orders({ meta }: { meta: Meta }) {
+  const { list, done } = ordersToday(structuredClone(meta));
+  const goods = meta.asdal?.forge?.goods ?? [];
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      {list.map((o, i) => {
+        const r = recipe(o.recipe), fin = done.includes(i), have = goods.some(g => g.id === o.recipe && g.g >= o.min);
+        return (
+          <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
+            <div className="col grow" style={{ gap: 0 }}>
+              <span><b>{o.client}</b>: {r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {won(o.reward)}</span>
+            </div>
+            <button className="btn small primary" disabled={fin || !have} onClick={() => {
+              let p = 0;
+              updateSlot(s => { p = deliver(s.meta, i); });
+              if (p) { sfx('buy'); toast(`${o.client}에게 ${eul(r.name)} 건넸다. 사례로 ${won(p)}을 받았다.`); }
+            }}>{fin ? '완료' : have ? '건네기' : '물건 없음'}</button>
+          </div>
+        );
+      })}
+      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀝니다. 등급 조건을 넘는 물건 중 가장 낮은 것을 건넵니다.</span>
+    </div>
+  );
+}
+
+/** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
+ * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
+function Minigame({ r, onDone, onCancel }: { r: Recipe; onDone: (q: number) => void; onCancel: () => void }) {
+  const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
+  const [, force] = useState(0);
+  const st = useRef({ temp: 20, held: false, inBand: 0, firstIn: 0, t: 0, heat: 0, pos: 0, dir: 1, hits: [] as number[], qv: 100, quench: 0, last: '' });
+  const press = useRef<(down: boolean) => void>(() => undefined);
+  const finish = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let raf = 0, last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const s = st.current;
+      if (phase === 'heat') {
+        s.t += dt;
+        s.temp = Math.max(0, Math.min(100, s.temp + (s.held ? 42 : -22) * dt));
+        const inside = s.temp >= r.heat[0] && s.temp <= r.heat[1];
+        if (inside) { s.inBand += dt; if (!s.firstIn) s.firstIn = s.t; }
+        if (s.inBand >= 2) { s.heat = Math.min(1, 2 / Math.max(2, s.t - s.firstIn)); setPhase('hammer'); sfx('confirm'); }
+        else if (s.t > 10) { s.heat = (s.inBand / 2) * 0.6; setPhase('hammer'); }
+      } else if (phase === 'hammer') {
+        const speed = 0.9 + s.hits.length * 0.12;
+        s.pos += s.dir * speed * dt;
+        if (s.pos > 1) { s.pos = 1; s.dir = -1; } else if (s.pos < 0) { s.pos = 0; s.dir = 1; }
+      } else if (phase === 'quench') {
+        s.qv = Math.max(0, s.qv - 38 * dt);
+        if (s.qv <= 0 && !s.quench) { s.quench = 0.1; s.last = '너무 늦었다…'; setPhase('done'); }
+      }
+      force(n => n + 1);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    press.current = down => {
+      const s = st.current;
+      if (phase === 'done') { if (down) finish.current(); return; }
+      if (phase === 'heat') s.held = down;
+      else if (!down) return;
+      else if (phase === 'hammer') {
+        const d = Math.abs(s.pos - 0.5);
+        const v = d < 0.06 ? 1 : d < 0.15 ? 0.6 : 0.15;
+        s.hits.push(v); s.last = v === 1 ? '쾅! 완벽한 타격!' : v > 0.5 ? '깡! 좋은 타격' : '틱… 빗나갔다';
+        sfx(v > 0.5 ? 'hit' : 'weak');
+        if (s.hits.length >= r.strikes) setPhase('quench');
+      } else if (phase === 'quench') {
+        const d = Math.abs(s.qv - 40);
+        s.quench = d < 6 ? 1 : d < 15 ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
+        sfx('confirm'); setPhase('done');
+      }
+    };
+    return () => cancelAnimationFrame(raf);
+  }, [phase, r]);
+  useEffect(() => {
+    const isKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'u' || e.key === 'Enter';
+    const kd = (e: KeyboardEvent) => { if (isKey(e) && !e.repeat) { e.preventDefault(); press.current(true); } };
+    const ku = (e: KeyboardEvent) => { if (isKey(e)) { e.preventDefault(); press.current(false); } };
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
+  }, []);
+  const s = st.current;
+  const hammer = s.hits.length ? s.hits.reduce((a, b) => a + b, 0) / s.hits.length : 0;
+  const q = Math.round(100 * (0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
+  finish.current = () => onDone(q);
+  const bar = (v: number, mark?: [number, number], color = 'var(--accent, #d8453b)') => (
+    <div style={{ position: 'relative', height: 18, background: 'rgba(0,0,0,.25)', borderRadius: 6, overflow: 'hidden' }}>
+      {mark && <div style={{ position: 'absolute', left: mark[0] + '%', width: mark[1] - mark[0] + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.55)' }} />}
+      <div style={{ position: 'absolute', left: `calc(${v}% - 3px)`, width: 6, top: 0, bottom: 0, background: color }} />
+    </div>
+  );
+  const label = { heat: '1. 가열 — 버튼을 누르고 있으면 풀무질. 초록 구간에 불을 2초 동안 유지하세요.', hammer: `2. 단조 — 표시가 가운데에 올 때 두드리세요. (${s.hits.length}/${r.strikes})`, quench: '3. 담금질 — 쇠가 식어 초록 구간에 들어올 때 물에 담그세요.', done: '완성!' }[phase];
+  return (
+    <Modal title={`대장일: ${r.name}`} onClose={phase === 'done' ? () => onDone(q) : onCancel}>
+      <div className="col" style={{ gap: 12, userSelect: 'none' }}>
+        <span style={{ fontSize: 13 }}>{label}</span>
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', minHeight: 120 }}>
+          {phase === 'heat' && <Pic k="furnace" scale={2} />}
+          {phase === 'hammer' && <Pic k="anvil" scale={3} />}
+          {phase === 'quench' && <Pic k="trough" scale={2} />}
+          {phase === 'done' && <Pic k="tongs" scale={3} />}
+        </div>
+        {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>불 세기 {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
+        {phase === 'hammer' && bar(s.pos * 100, [41, 59], '#f0c05a')}
+        {phase === 'quench' && bar(s.qv, [34, 46], '#5ad7ff')}
+        {s.last && <b style={{ textAlign: 'center' }}>{s.last}</b>}
+        {phase === 'done'
+          ? <>
+            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[q >= 85 ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0]}</b> {stars(q >= 85 ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0)}</span>
+            <button className="btn primary" onClick={() => onDone(q)}><Kbd k="U" />받기</button>
+          </>
+          : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
+            onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
+            <Kbd k="Space" />{phase === 'heat' ? '풀무질 (누르고 있기)' : phase === 'hammer' ? '두드리기' : '담그기'}
+          </button>}
+      </div>
+    </Modal>
+  );
+}

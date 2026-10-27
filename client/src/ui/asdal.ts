@@ -9,6 +9,7 @@ import { healMon } from '../game/mon';
 import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { eul } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
+import { mine, forgeOf, ORES, type Ore } from '../game/forge';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 import { playScene } from './screens/Town';
 
@@ -19,11 +20,13 @@ export interface RegionNpc {
   item?: { id: string; n: number };
   /** A berry tree: a few berries once a day. */
   berry?: string;
+  /** A mining spot: these ores, once a day, with the 곡괭이. */
+  ore?: string[];
   /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
-export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
+export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; rod?: 'good' }
 export interface RegionMap { fish?: WildRow[]; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
@@ -56,6 +59,7 @@ export interface StoryCtx {
   notice: (t: Talk) => void;
   quiz: () => void;
   shop: () => void;
+  forge: () => void;
   takeStarter: (id: string, ko: string) => void;
   dexVerdict: () => string;
 }
@@ -161,6 +165,17 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       sfx('heal');
       return talk('nurse', '간호순', '맡기신 포켓몬은 모두 건강해졌어요.\n\n쓰러지면 이곳으로 모셔 올게요. 또 오세요.');
     },
+    // 쇠돌 장인 (청동 대장간): the first visit gives the 곡괭이 and a little ore; then the smithy (ui/components/Forge.tsx).
+    smith: n => {
+      if (!f.has('pickaxe')) {
+        setFlag('pickaxe');
+        updateSlot(s => { const fo = forgeOf(s.meta); fo.ore.iron = (fo.ore.iron ?? 0) + 2; fo.ore.coal = (fo.ore.coal ?? 0) + 2; });
+        sfx('buy');
+        return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.\n\n자, 이 곡괭이를 가져가게. 길가의 광석 바위에서 하루 한 번 광석을 캘 수 있어.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 언제든 와서 모루 앞에 서게.',
+          [{ label: '대장일 하기', run: ctx.forge }, { label: '나중에', run: () => undefined }]);
+      }
+      return talk(n.gfx, n.name, '불은 꺼지지 않았네. 무엇을 하겠나?', [{ label: '대장일 하기', run: ctx.forge }, { label: '그만두기', run: () => undefined }]);
+    },
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
@@ -184,7 +199,17 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.when && !f.has(n.when)) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.berry) {
+      if (n.ore) {
+        const kinds = n.ore as Ore[];
+        base.talk = () => {
+          if (!f.has('pickaxe')) return { name: '', text: '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.\n\n곡괭이가 있으면 캘 수 있을 것 같다. (청동시 대장간)' };
+          let got: ReturnType<typeof mine> = null;
+          updateSlot(s => { got = mine(s.meta, n.id, kinds); });
+          if (!got) return { name: '', text: '오늘은 더 캘 만한 광석이 없다.\n\n내일 다시 와 보자.' };
+          sfx('hit');
+          return { name: '', text: `곡괭이로 바위를 내리쳤다!\n\n${(got as { ore: Ore; n: number }[]).map(g => `${ORES[g.ore].name} ${g.n}개`).join(', ')}를 캤다.` };
+        };
+      } else if (n.berry) {
         const b = BERRIES.find(x => x.kind === n.berry)!;
         const day = today();
         const picked = ctx.meta.asdal?.berryDay?.[n.id] === day;

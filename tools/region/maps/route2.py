@@ -32,4 +32,7 @@ m.item('it_r2b', 0, 3, 'fullheal', 1)
 # Berry trees.
 m.berry('br_r2a', 12, 2, 'chesto')
 m.berry('br_r2b', 13, 2, 'rawst')
+# Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
+m.ore('ore_r2a', 31, 15, ['iron', 'coal'])
+m.ore('ore_r2b', 35, 13, ['copper', 'coal'])
 m.save()

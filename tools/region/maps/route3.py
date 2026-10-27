@@ -32,5 +32,8 @@ m.obstacle('ob_r3a', 1, 23, 'boulder'); m.obstacle('ob_r3b', 0, 22, 'boulder')
 m.berry('br_r3a', 3, 9, 'sitrus')
 m.berry('br_r3b', 4, 9, 'oran')
 # What bites (낡은낚싯대).
-m.fish = [('magikarp', 8, 14, 50), ('goldeen', 10, 14, 25), ('poliwag', 10, 14, 15), ('barboach', 11, 14, 10)]
+m.fish = [('magikarp', 8, 14, 50), ('goldeen', 10, 14, 25), ('poliwag', 10, 14, 15), ('barboach', 11, 14, 10),
+          ('marill', 14, 17, 20, 'good'), ('corphish', 14, 17, 15, 'good'), ('lotad', 14, 17, 15, 'good')]   # good: 좋은낚싯대 only
+# Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
+m.ore('ore_r3a', 38, 2, ['iron', 'copper', 'gold'])
 m.save()

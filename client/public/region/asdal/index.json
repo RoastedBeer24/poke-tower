@@ -30,22 +30,6 @@
   ],
   "signs": []
  },
- "asdal/cd_house2": {
-  "name": "대장장이네 집",
-  "outdoor": false,
-  "npcs": [
-   {
-    "id": "cd_smithwife",
-    "x": 3,
-    "y": 6,
-    "gfx": "woman_4",
-    "name": "대장장이 아내",
-    "text": "우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.",
-    "wander": 1
-   }
-  ],
-  "signs": []
- },
  "asdal/cd_mart": {
   "name": "청동시 마트",
   "outdoor": false,
@@ -67,15 +51,6 @@
   "name": "청동시",
   "outdoor": true,
   "npcs": [
-   {
-    "id": "cd_smith",
-    "x": 21,
-    "y": 20,
-    "gfx": "man_5",
-    "name": "대장장이",
-    "text": "쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.",
-    "wander": 1
-   },
    {
     "id": "cd_woman",
     "x": 10,
@@ -157,6 +132,18 @@
     "name": "",
     "text": "",
     "berry": "rawst"
+   },
+   {
+    "id": "ore_cd1",
+    "x": 32,
+    "y": 3,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "coal"
+    ]
    }
   ],
   "signs": [
@@ -434,6 +421,31 @@
     "name": "",
     "text": "",
     "berry": "sitrus"
+   },
+   {
+    "id": "ore_fo1",
+    "x": 3,
+    "y": 10,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "copper",
+     "gold"
+    ]
+   },
+   {
+    "id": "ore_fo2",
+    "x": 32,
+    "y": 29,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "coal",
+     "copper"
+    ]
    }
   ],
   "signs": [
@@ -1489,6 +1501,27 @@
     "min": 15,
     "max": 18,
     "weight": 5
+   },
+   {
+    "species": "wailmer",
+    "min": 17,
+    "max": 21,
+    "weight": 20,
+    "rod": "good"
+   },
+   {
+    "species": "feebas",
+    "min": 17,
+    "max": 21,
+    "weight": 10,
+    "rod": "good"
+   },
+   {
+    "species": "whiscash",
+    "min": 18,
+    "max": 21,
+    "weight": 8,
+    "rod": "good"
    }
   ]
  },
@@ -2767,6 +2800,30 @@
     "name": "",
     "text": "",
     "berry": "rawst"
+   },
+   {
+    "id": "ore_r2a",
+    "x": 31,
+    "y": 15,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "coal"
+    ]
+   },
+   {
+    "id": "ore_r2b",
+    "x": 35,
+    "y": 13,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "copper",
+     "coal"
+    ]
    }
   ],
   "signs": [
@@ -3481,6 +3538,19 @@
     "name": "",
     "text": "",
     "berry": "oran"
+   },
+   {
+    "id": "ore_r3a",
+    "x": 38,
+    "y": 2,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "copper",
+     "gold"
+    ]
    }
   ],
   "signs": [
@@ -3514,6 +3584,27 @@
     "min": 11,
     "max": 14,
     "weight": 10
+   },
+   {
+    "species": "marill",
+    "min": 14,
+    "max": 17,
+    "weight": 20,
+    "rod": "good"
+   },
+   {
+    "species": "corphish",
+    "min": 14,
+    "max": 17,
+    "weight": 15,
+    "rod": "good"
+   },
+   {
+    "species": "lotad",
+    "min": 14,
+    "max": 17,
+    "weight": 15,
+    "rod": "good"
    }
   ],
   "wild": [
@@ -3977,6 +4068,63 @@
     13,
     22
    ]
+  ]
+ },
+ "asdal/smithy": {
+  "name": "청동 대장간",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "smith",
+    "x": 6,
+    "y": 6,
+    "gfx": "man_5",
+    "name": "쇠돌 장인",
+    "text": "…",
+    "story": true,
+    "face": "down"
+   },
+   {
+    "id": "cd_smithwife",
+    "x": 4,
+    "y": 6,
+    "gfx": "woman_4",
+    "name": "대장장이 아내",
+    "text": "우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.",
+    "wander": 1
+   }
+  ],
+  "signs": [
+   {
+    "x": 1,
+    "y": 5,
+    "text": "용광로다. 광석을 녹여 쇳물을 받아 낸다."
+   },
+   {
+    "x": 5,
+    "y": 3,
+    "text": "작은 화덕이다. 집게와 정을 달구는 데 쓴다."
+   },
+   {
+    "x": 9,
+    "y": 5,
+    "text": "커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다."
+   },
+   {
+    "x": 7,
+    "y": 5,
+    "text": "모루다. 수없이 두드린 자국이 반질반질하다."
+   },
+   {
+    "x": 1,
+    "y": 8,
+    "text": "작업대 위에 주문서가 쌓여 있다. 쇠돌 장인에게 말을 걸면 볼 수 있다."
+   },
+   {
+    "x": 8,
+    "y": 8,
+    "text": "숫돌이 달린 작업대다. 날을 세우는 곳이다."
+   }
   ]
  },
  "asdal/solmoe": {
