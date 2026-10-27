@@ -28,4 +28,7 @@ m.wild = [('marill', 12, 14, 20), ('lotad', 11, 13, 20), ('psyduck', 12, 14, 15)
 m.item('it_r3a', 39, 13, 'greatball', 2)
 m.item('it_r3b', 0, 23, 'won', 3000, '물에 젖은 지갑이다. 주인을 찾을 길은 없어 보인다.')
 m.obstacle('ob_r3a', 1, 23, 'boulder'); m.obstacle('ob_r3b', 0, 22, 'boulder')
+# Berry trees.
+m.berry('br_r3a', 3, 9, 'sitrus')
+m.berry('br_r3b', 4, 9, 'oran')
 m.save()

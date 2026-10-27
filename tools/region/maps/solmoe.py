@@ -27,6 +27,9 @@ m.npc('granny', 6, 12, 'woman_2', '할머니', '단목 박사님은 요 며칠 �
 # Item balls off the beaten path.
 m.item('it_sm1', 21, 17, 'superpotion', 2, '바위 틈에 누군가 숨겨 둔 것 같다.')
 m.obstacle('ob_sm1', 21, 16, 'rock'); m.obstacle('ob_sm2', 20, 17, 'rock')
+# Berry trees.
+m.berry('br_sm1', 20, 11, 'oran')
+m.berry('br_sm2', 21, 11, 'pecha')
 m.save()
 
 home = Map.copy('asdal/home', 'LittlerootTown_BrendansHouse_1F', name='우리 집')

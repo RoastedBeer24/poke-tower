@@ -29,4 +29,7 @@ m.wild = [('wurmple', 4, 6, 25), ('zigzagoon', 4, 6, 20), ('pidgey', 4, 6, 20, '
 # Item balls off the beaten path.
 m.item('it_r2a', 42, 15, 'potion', 2)
 m.item('it_r2b', 0, 3, 'fullheal', 1)
+# Berry trees.
+m.berry('br_r2a', 12, 2, 'chesto')
+m.berry('br_r2b', 13, 2, 'rawst')
 m.save()

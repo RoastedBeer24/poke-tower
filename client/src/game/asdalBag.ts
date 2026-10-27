@@ -11,6 +11,20 @@ export const SHOP: ShopItem[] = [
   { id: 'superpotion', name: '좋은상처약', price: 700, desc: 'HP를 60 회복한다. (가방·전투에서 사용)', need: 'rock' },
 ];
 export const BALLS = ['pokeball', 'greatball'];
+/** Berries from the trees in the fields (not sold): healed from the bag outside battle. */
+export interface Berry { id: string; kind: string; name: string; desc: string; heal?: number; healPct?: number; cures?: string[] }
+export const BERRIES: Berry[] = [
+  { id: 'oranberry', kind: 'oran', name: '오랭열매', desc: 'HP를 10 회복한다.', heal: 10 },
+  { id: 'sitrusberry', kind: 'sitrus', name: '자뭉열매', desc: '최대 HP의 4분의 1을 회복한다.', healPct: 25 },
+  { id: 'cheriberry', kind: 'cheri', name: '버치열매', desc: '마비를 치료한다.', cures: ['par'] },
+  { id: 'pechaberry', kind: 'pecha', name: '복슝열매', desc: '독을 치료한다.', cures: ['psn', 'tox'] },
+  { id: 'rawstberry', kind: 'rawst', name: '복분열매', desc: '화상을 치료한다.', cures: ['brn'] },
+  { id: 'chestoberry', kind: 'chesto', name: '유루열매', desc: '잠듦을 치료한다.', cures: ['slp'] },
+  { id: 'lumberry', kind: 'lum', name: '리샘열매', desc: '모든 상태이상을 치료한다.', cures: ['par', 'psn', 'tox', 'brn', 'slp', 'frz'] },
+];
+export const itemName = (id: string) => SHOP.find(i => i.id === id)?.name ?? BERRIES.find(b => b.id === id)?.name ?? id;
+/** Today's number (local time): berry trees bear again each new day. */
+export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
 export const MEDS = ['potion', 'superpotion', 'fullheal'];
 
 /** The bag, folding in the old ball counter. */

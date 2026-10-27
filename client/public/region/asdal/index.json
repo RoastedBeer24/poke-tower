@@ -139,6 +139,24 @@
      "id": "potion",
      "n": 1
     }
+   },
+   {
+    "id": "br_cd1",
+    "x": 30,
+    "y": 8,
+    "gfx": "berry_cheri",
+    "name": "",
+    "text": "",
+    "berry": "cheri"
+   },
+   {
+    "id": "br_cd2",
+    "x": 31,
+    "y": 8,
+    "gfx": "berry_rawst",
+    "name": "",
+    "text": "",
+    "berry": "rawst"
    }
   ],
   "signs": [
@@ -398,6 +416,24 @@
      "id": "won",
      "n": 1000
     }
+   },
+   {
+    "id": "br_fo1",
+    "x": 32,
+    "y": 10,
+    "gfx": "berry_lum",
+    "name": "",
+    "text": "",
+    "berry": "lum"
+   },
+   {
+    "id": "br_fo2",
+    "x": 33,
+    "y": 10,
+    "gfx": "berry_sitrus",
+    "name": "",
+    "text": "",
+    "berry": "sitrus"
    }
   ],
   "signs": [
@@ -1391,6 +1427,24 @@
      "kind": "boulder"
     },
     "unless": "cleared:ob_gn2"
+   },
+   {
+    "id": "br_gn1",
+    "x": 6,
+    "y": 2,
+    "gfx": "berry_pecha",
+    "name": "",
+    "text": "",
+    "berry": "pecha"
+   },
+   {
+    "id": "br_gn2",
+    "x": 7,
+    "y": 2,
+    "gfx": "berry_sitrus",
+    "name": "",
+    "text": "",
+    "berry": "sitrus"
    }
   ],
   "signs": [
@@ -2017,6 +2071,24 @@
      "id": "potion",
      "n": 1
     }
+   },
+   {
+    "id": "br_r1a",
+    "x": 15,
+    "y": 4,
+    "gfx": "berry_oran",
+    "name": "",
+    "text": "",
+    "berry": "oran"
+   },
+   {
+    "id": "br_r1b",
+    "x": 16,
+    "y": 4,
+    "gfx": "berry_cheri",
+    "name": "",
+    "text": "",
+    "berry": "cheri"
    }
   ],
   "signs": [
@@ -2645,6 +2717,24 @@
      "id": "fullheal",
      "n": 1
     }
+   },
+   {
+    "id": "br_r2a",
+    "x": 12,
+    "y": 2,
+    "gfx": "berry_chesto",
+    "name": "",
+    "text": "",
+    "berry": "chesto"
+   },
+   {
+    "id": "br_r2b",
+    "x": 13,
+    "y": 2,
+    "gfx": "berry_rawst",
+    "name": "",
+    "text": "",
+    "berry": "rawst"
    }
   ],
   "signs": [
@@ -3341,6 +3431,24 @@
      "kind": "boulder"
     },
     "unless": "cleared:ob_r3b"
+   },
+   {
+    "id": "br_r3a",
+    "x": 3,
+    "y": 9,
+    "gfx": "berry_sitrus",
+    "name": "",
+    "text": "",
+    "berry": "sitrus"
+   },
+   {
+    "id": "br_r3b",
+    "x": 4,
+    "y": 9,
+    "gfx": "berry_oran",
+    "name": "",
+    "text": "",
+    "berry": "oran"
    }
   ],
   "signs": [
@@ -3874,6 +3982,24 @@
      "kind": "rock"
     },
     "unless": "cleared:ob_sm2"
+   },
+   {
+    "id": "br_sm1",
+    "x": 20,
+    "y": 11,
+    "gfx": "berry_oran",
+    "name": "",
+    "text": "",
+    "berry": "oran"
+   },
+   {
+    "id": "br_sm2",
+    "x": 21,
+    "y": 11,
+    "gfx": "berry_pecha",
+    "name": "",
+    "text": "",
+    "berry": "pecha"
    }
   ],
   "signs": [

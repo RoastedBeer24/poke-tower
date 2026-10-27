@@ -36,4 +36,7 @@ m.wild = [('zigzagoon', 2, 4, 30), ('sentret', 2, 4, 25), ('starly', 3, 5, 25), 
 m.item('it_r1a', 3, 14, 'greatball', 3)
 m.obstacle('ob_r1a', 3, 13, 'rock'); m.obstacle('ob_r1b', 3, 15, 'rock')
 m.item('it_r1b', 16, 31, 'potion', 1)
+# Berry trees.
+m.berry('br_r1a', 15, 4, 'oran')
+m.berry('br_r1b', 16, 4, 'cheri')
 m.save()

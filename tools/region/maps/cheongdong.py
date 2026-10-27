@@ -47,6 +47,9 @@ m.npc('cd_grunt', 18, 4, 'man_2', '흰 옷의 사내', '…거울은 우리 것�
 # Item balls off the beaten path.
 m.item('it_cd1', 33, 22, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
 m.item('it_cd2', 2, 27, 'potion', 1)
+# Berry trees.
+m.berry('br_cd1', 30, 8, 'cheri')
+m.berry('br_cd2', 31, 8, 'rawst')
 m.save()
 
 # Rooms.

@@ -115,6 +115,10 @@ class Map:
         """A pokeemerald field object you can check: 'boulder' (the Strength boulder) or 'rock' (a Rock Smash rock)."""
         self.npc(id, x, y, {'boulder': 'pushable_boulder', 'rock': 'breakable_rock'}[kind], '', text)
 
+    def berry(self, id, x, y, kind):
+        """A berry tree (berries.py sprites): a few berries once a day, into the adventure bag."""
+        self.npc(id, x, y, f'berry_{kind}', '', '', berry=kind)
+
     def obstacle(self, id, x, y, kind):
         """A field obstacle the player clears once they hold the badge for it (then it is gone for good, flag
         cleared:<id>): 'rock' = 바위깨기 (고인돌 배지), 'boulder' = 괴력 (나루 배지)."""

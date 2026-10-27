@@ -30,6 +30,9 @@ m.npc('prof_dock', 20, 11, 'prof_birch', '단목 박사', '…', when='badge:wat
 m.item('it_gn1', 0, 2, 'fullheal', 2)
 m.item('it_gn2', 29, 23, 'greatball', 5)
 m.obstacle('ob_gn1', 29, 22, 'boulder'); m.obstacle('ob_gn2', 28, 23, 'boulder')
+# Berry trees.
+m.berry('br_gn1', 6, 2, 'pecha')
+m.berry('br_gn2', 7, 2, 'sitrus')
 m.save()
 
 cen = Map.copy('asdal/gn_center', 'DewfordTown_PokemonCenter_1F', name='곰나루시 포켓몬센터')

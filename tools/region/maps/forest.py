@@ -37,4 +37,7 @@ m.item('it_fo2', 33, 26, 'greatball', 2)
 m.obstacle('ob_fo1', 2, 3, 'rock'); m.obstacle('ob_fo2', 3, 2, 'rock')
 m.obstacle('ob_fo3', 32, 26, 'boulder'); m.obstacle('ob_fo4', 33, 27, 'boulder')
 m.item('it_fo3', 2, 2, 'won', 1000, '흰 천 조각에 싸여 있었다. 기원단원이 떨어뜨린 걸까.')
+# Berry trees.
+m.berry('br_fo1', 32, 10, 'lum')
+m.berry('br_fo2', 33, 10, 'sitrus')
 m.save()

@@ -639,8 +639,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const hasRun = im.naturalWidth >= 16 * 18;
       let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
       if (a.moving && a.running && hasRun) f += 9;
+      const still = im.naturalWidth <= 16;   // field objects (berry trees, rocks, item balls): one frame, never mirrored
+      if (still) f = 0;
       g.save();
-      if (a.dir === 'right') { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
+      if (a.dir === 'right' && !still) { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
       else g.drawImage(im, f * 16, 0, 16, fh, x, y + 16 - fh, 16, fh);
       g.restore();
     };

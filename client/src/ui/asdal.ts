@@ -6,7 +6,7 @@ import { updateSlot } from './save';
 import { toast } from './store';
 import { sfx } from './audio';
 import { healMon } from '../game/mon';
-import { bagOf, addMoney, SHOP, won } from '../game/asdalBag';
+import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { eul } from '../game/battle/josa';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 
@@ -15,6 +15,8 @@ export interface RegionNpc {
   when?: string; unless?: string; story?: boolean;
   /** An item ball lying on the map: picked up once (flag `item:<id>`). id 'won' = money. */
   item?: { id: string; n: number };
+  /** A berry tree: a few berries once a day. */
+  berry?: string;
   /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
@@ -135,7 +137,19 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.when && !f.has(n.when)) continue;
       if (n.unless && f.has(n.unless)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.obstacle) {
+      if (n.berry) {
+        const b = BERRIES.find(x => x.kind === n.berry)!;
+        const day = today();
+        const picked = ctx.meta.asdal?.berryDay?.[n.id] === day;
+        base.gfx = picked ? `berry_${n.berry}_bare` : `berry_${n.berry}`;
+        base.talk = () => {
+          if (picked) return { name: '', text: `${b.name} 나무다. 열매는 다 땄다.\n\n내일이면 다시 열릴 것 같다.` };
+          const k = 2 + ([...n.id].reduce((h, c) => h + c.charCodeAt(0), day) % 3);
+          updateSlot(s => { const a = (s.meta.asdal ??= {}); (a.berryDay ??= {})[n.id] = day; const bag = bagOf(s.meta); bag[b.id] = (bag[b.id] ?? 0) + k; });
+          sfx('buy');
+          return { name: '', text: `${b.name} 나무에 열매가 주렁주렁 열려 있다!\n\n${eul(b.name)} ${k}개 땄다.` };
+        };
+      } else if (n.obstacle) {
         const ob = n.obstacle;
         const what = ob.kind === 'rock' ? '금이 간 바위' : '커다란 바위';
         base.talk = () => f.has(ob.need)
@@ -149,7 +163,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         const it = n.item;
         if (f.has(`item:${n.id}`)) continue;
         base.talk = () => {
-          const what = it.id === 'won' ? won(it.n) : `${SHOP.find(i => i.id === it.id)?.name ?? it.id}${it.n > 1 ? ` ${it.n}개` : ''}`;
+          const what = it.id === 'won' ? won(it.n) : `${itemName(it.id)}${it.n > 1 ? ` ${it.n}개` : ''}`;
           updateSlot(s => { if (it.id === 'won') addMoney(s.meta, it.n); else { const bag = bagOf(s.meta); bag[it.id] = (bag[it.id] ?? 0) + it.n; } });
           setFlag(`item:${n.id}`);
           sfx('buy');

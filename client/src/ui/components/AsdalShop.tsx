@@ -5,7 +5,7 @@ import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { Modal, ItemIcon, HpBar } from './bits';
 import { Sprite } from './Sprite';
-import { SHOP, buy, bagOf, money, won } from '../../game/asdalBag';
+import { SHOP, buy, bagOf, money, won, BERRIES, itemName } from '../../game/asdalBag';
 import { calcStats } from '../../game/mon';
 import { koSpecies } from '../../game/dex';
 import { eun } from '../../game/battle/josa';
@@ -52,7 +52,7 @@ export function AsdalBag({ onClose }: { onClose: () => void }) {
   const [use, setUse] = useState<string | null>(null);
   const bag = meta.asdal?.bag ?? {};
   const party = (meta.storage?.mons ?? []).slice(0, 6);
-  const items = SHOP.filter(it => (bag[it.id] ?? 0) > 0);
+  const items = [...SHOP, ...BERRIES].filter(it => (bag[it.id] ?? 0) > 0);
   const apply = (uid: string) => {
     const id = use!;
     let msg = '';
@@ -63,6 +63,16 @@ export function AsdalBag({ onClose }: { onClose: () => void }) {
       if (HEAL[id]) {
         if (m.hp <= 0 || m.hp >= max) { msg = '지금은 써도 효과가 없다.'; return; }
         const before = m.hp; m.hp = Math.min(max, m.hp + HEAL[id]); msg = `${eun(name)} HP가 ${m.hp - before} 회복되었다.`;
+      } else if (BERRIES.some(b => b.id === id)) {
+        const b = BERRIES.find(x => x.id === id)!;
+        if (m.hp <= 0) { msg = '기절한 포켓몬에게는 쓸 수 없다.'; return; }
+        if (b.cures) {
+          if (!m.status || !b.cures.includes(m.status)) { msg = '지금은 써도 효과가 없다.'; return; }
+          m.status = undefined; msg = `${eun(name)} 건강한 상태가 되었다.`;
+        } else {
+          if (m.hp >= max) { msg = '지금은 써도 효과가 없다.'; return; }
+          const before = m.hp; m.hp = Math.min(max, m.hp + (b.heal ?? Math.floor((max * (b.healPct ?? 0)) / 100))); msg = `${eun(name)} HP가 ${m.hp - before} 회복되었다.`;
+        }
       } else if (id === 'fullheal') {
         if (!m.status || m.hp <= 0) { msg = '지금은 써도 효과가 없다.'; return; }
         m.status = undefined; msg = `${eun(name)} 건강한 상태가 되었다.`;
@@ -85,7 +95,7 @@ export function AsdalBag({ onClose }: { onClose: () => void }) {
         ))}
         {use && (
           <div className="col" style={{ gap: 6 }}>
-            <span>누구에게 쓸까? ({SHOP.find(s => s.id === use)?.name})</span>
+            <span>누구에게 쓸까? ({itemName(use)})</span>
             {party.map(m => (
               <button key={m.uid} className="btn" style={{ display: 'flex', gap: 8, alignItems: 'center' }} onClick={() => apply(m.uid)}>
                 <Sprite species={m.species} size={32} shiny={m.shiny} />
