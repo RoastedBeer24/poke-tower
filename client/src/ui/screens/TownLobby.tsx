@@ -1,6 +1,8 @@
 import { AsdalDex } from '../components/AsdalDex';
 import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
+import { Safari } from '../components/Safari';
+import { isSafari } from '../../game/safari';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
 import { DayCare } from '../components/DayCare';
@@ -397,6 +399,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           habitat: w.sea ? 'sea' : 'grass', big: w.alpha,
           talk: () => ({ name: koSpecies(w.species), text: w.alpha ? `강한 기운을 내뿜는 ${koSpecies(w.species)}다…! 보통 녀석이 아니다.` : `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
           onTouch: () => {
+            // 사파리존: no battle, the safari window (ball, bait, mud).
+            if (isSafari(key)) { setSafariMon({ key, id: w.id, species: w.species, level: w.level, shiny: w.shiny }); return; }
             const party = (meta.storage?.mons ?? []).slice(0, 6);
             if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
             startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, arena: w.sea ? 'sea' : m.arena, weather: weatherOf(m.weather, key) }, (e, won) => {
@@ -458,6 +462,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   visitorsRef.current = visitors;
   const [cardOf, setCardOf] = useState<string | null>(null);
   const [travelOpen, setTravelOpen] = useState(false);
+  const [safariMon, setSafariMon] = useState<{ key: string; id: string; species: string; level: number; shiny: boolean } | null>(null);
   
   const account = useApp(s => s.account);
   const myName = slot.character.name;
@@ -534,9 +539,22 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }, 1000);
     return () => clearInterval(t);
   }, [here, meta.asdal?.flags]);
+  const endSafari = (why: string) => {
+    updateSlot(s => { if (s.meta.asdal) delete s.meta.asdal.safari; });
+    setNotice({ name: '', text: why });
+    fastTravel('asdal/sf_gate', { x: 12, y: 5, dir: 'up' });
+  };
   const onMove = (p: TownPos) => {
     const mapChanged = me.current?.map !== p.map;
     if (mapChanged || me.current?.x !== p.x || me.current?.y !== p.y) stillSince.current = Date.now();
+    // 사파리존: you get in by paying at the gate; inside, every step counts down; out of steps, you are walked back.
+    const sf = meta.asdal?.safari;
+    if (isSafari(p.map) && !sf) { setNotice({ name: '사파리존 안내원', text: '잠깐만요! 사파리존에 들어가려면 입구에서 접수를 해 주세요.' }); fastTravel('asdal/sf_gate', { x: 12, y: 5, dir: 'up' }); return; }
+    if (sf && !isSafari(p.map)) { updateSlot(s => { if (s.meta.asdal) delete s.meta.asdal.safari; }); toast('사파리 게임을 마쳤다. 또 오세요!'); }
+    else if (sf && !mapChanged && (me.current?.x !== p.x || me.current?.y !== p.y)) {
+      if (sf.steps <= 1) { endSafari('삐삐삐! 안내 방송입니다. 사파리 게임 시간이 끝났습니다. 입구로 돌아와 주세요.'); return; }
+      updateSlot(s => { const a = s.meta.asdal?.safari; if (a) a.steps -= 1; });
+    }
     if (mapChanged && p.map !== 'asdal/base' && visitBase) setVisitBase(null);
     // Steps for the 키우미집 and the eggs you carry, saved every 16 steps.
     if (!mapChanged && (me.current?.x !== p.x || me.current?.y !== p.y) && (meta.asdal?.daycare?.mons.length || meta.asdal?.eggs?.length) && ++eggSteps.current >= 16) {
@@ -612,6 +630,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
+      {safariMon && <Safari species={safariMon.species} level={safariMon.level} shiny={safariMon.shiny} onEnd={() => {
+        const c = wildCache[safariMon.key];
+        if (c) c.mons = c.mons.filter(x => x.id !== safariMon.id);
+        setSafariMon(null);
+        if ((meta.asdal?.safari?.balls ?? 0) <= 0) endSafari('삐삐삐! 안내 방송입니다. 사파리볼을 모두 쓰셨습니다. 입구로 돌아와 주세요.');
+      }} />}
       {corner === 'map' && <AsdalMap index={asdal} here={here} pos={me.current} onClose={() => setCorner(null)} onFly={map => { setCorner(null); fastTravel(map); }} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'daycare' && <DayCare onClose={() => setCorner(null)} />}
@@ -638,6 +662,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           </div>
         </Modal>
       )}
+      {meta.asdal?.safari && isSafari(here) && <span style={{ fontSize: 13 }}>사파리볼 <b>{meta.asdal.safari.balls}</b>개 · 남은 걸음 <b>{meta.asdal.safari.steps}</b></span>}
       {room && <span className="muted" style={{ fontSize: 11 }}>{getRoom() ? `방 ${room.code}에 있는 사람들이 마을에 보여요.` : '지금 접속한 사람들이 마을과 아스달에 보여요.'}</span>}
     </div>
   );

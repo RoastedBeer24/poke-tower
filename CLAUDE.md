@@ -92,6 +92,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   and shinies show on the map (`TownLobby` `wildsFor`). Systems: 키우미집/eggs `game/daycare.ts`, 포켓블럭/콘테스트
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
   `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
+  사파리존 (`tools/region/maps/safari.py`: Emerald's Safari Zone, four areas + rest house, gate off 5번 도로's west edge): pay
+  `SAFARI_FEE` 원 at the desk (`sf_desk`) for 사파리볼 and steps (`meta.asdal.safari`); no battles, touching a wild one opens
+  `ui/components/Safari.tsx` (ball / bait / mud, rules in `game/safari.ts`); out of steps or balls you are sent back to the gate;
+  walking in unpaid bounces you. Many species live only there.
   Field weather (`game/weather.ts`): `m.weather = [(kind, %)]` per map (rain / fog / snow / sand), rolled every 6 hours
   (`weatherOf`, same for everyone); wild rows with a weather as 5th item come out only then; battles there start in it
   for good (`fieldWeather` install; fog has none). Drawn in `Town.tsx` `drawWeather` with Emerald's sprites

@@ -20,6 +20,7 @@ m.spawn = (3, 7)
 for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2), dir='right')   # 0..3: 해송시
 for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사
 m.warp(19, 23, 'asdal/slab', 0)                                                           # 6: 그을린 바위굴
+for i, y in enumerate((26, 27, 28)): m.warp(0, y, 'asdal/sf_gate', 2 + min(i, 1), dir='right')   # 7..9: 사파리존 입구
 m.sign(27, 3, '5번 도로\n서쪽: 해송시 · 동쪽: 무학사')
 m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12), ('kecleon', 27, 30, 6), ('tropius', 28, 31, 5),
           ('absol', 29, 31, 3), ('marill', 26, 29, 8), ('bramblin', 27, 30, 8), ('smoliv', 26, 29, 10), ('deerling', 27, 30, 8, 'day'),

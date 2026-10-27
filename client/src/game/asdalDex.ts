@@ -11,7 +11,8 @@ interface IndexLike { [key: string]: { name: string; wild?: Row[]; fish?: Row[];
 const STARTER_LINES = ['rowlet', 'oshawott', 'cyndaquil'];
 /** Region maps in story order, for the dex order. */
 const ORDER = ['asdal/route1', 'asdal/route2', 'asdal/forest', 'asdal/route3', 'asdal/gomnaru', 'asdal/route4', 'asdal/haesong',
-  'asdal/route5', 'asdal/musan', 'asdal/ruins', 'asdal/route6', 'asdal/michuhol', 'asdal/route7'];
+  'asdal/route5', 'asdal/musan', 'asdal/ruins', 'asdal/route6', 'asdal/michuhol', 'asdal/route7',
+  'asdal/sf_south', 'asdal/sf_sw', 'asdal/sf_north', 'asdal/sf_nw'];
 /** Pokémon you meet in other ways: fossils revived at the museum, the three kings and the giant. */
 const SPECIAL: [string, string][] = [['omanyte', '화석'], ['kabuto', '화석'], ['anorith', '화석'], ['lileep', '화석'], ['cranidos', '화석'],
   ['shieldon', '화석'], ['aerodactyl', '화석'], ['registeel', '쇠의 왕의 고분'], ['regirock', '바위의 왕의 무덤'], ['regice', '얼음의 왕의 동굴'],

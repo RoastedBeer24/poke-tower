@@ -6,7 +6,8 @@ import { updateSlot } from './save';
 import { toast } from './store';
 import { sfx } from './audio';
 import { healMon, createMon } from '../game/mon';
-import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
+import { bagOf, addMoney, money, won, BERRIES, itemName, today } from '../game/asdalBag';
+import { SAFARI_FEE, SAFARI_BALLS, SAFARI_STEPS } from '../game/safari';
 import { eul, eun } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
@@ -14,7 +15,7 @@ import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
 import { deposit } from '../game/storage';
 import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
-import { playScene } from './screens/Town';
+import { playScene, fastTravel } from './screens/Town';
 import { weatherOf, type Weather } from '../game/weather';
 
 export interface RegionNpc {
@@ -382,6 +383,15 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       sfx('heal');
       return talk('old_woman', '온천 할머니', '어서 와. 불의 산이 데운 물이란다. 포켓몬이랑 같이 몸을 담그렴.\n\n(따뜻한 물에 몸을 담갔다. 포켓몬들이 모두 기운을 되찾았다.)\n\n쓰러지거든 이리 오렴. 물은 늘 데워져 있으니.');
     },
+    sf_desk: n => talk(n.gfx, n.name, `사파리존에 어서 오세요! 이곳의 포켓몬은 싸워서 잡을 수 없어요. 사파리볼과 먹이, 진흙만 쓸 수 있답니다.\n\n입장료는 ${won(SAFARI_FEE)}이에요. 사파리볼 ${SAFARI_BALLS}개를 드리고, ${SAFARI_STEPS}걸음을 걸을 수 있어요.`, [
+      { label: `입장한다 (${won(SAFARI_FEE)})`, run: () => {
+        if (money(ctx.meta) < SAFARI_FEE) { ctx.notice({ name: n.name, text: '죄송하지만 입장료가 모자라요.' }); return; }
+        updateSlot(s => { addMoney(s.meta, -SAFARI_FEE); (s.meta.asdal ??= {}).safari = { balls: SAFARI_BALLS, steps: SAFARI_STEPS }; });
+        sfx('buy');
+        fastTravel('asdal/sf_south', { x: 32, y: 34, dir: 'down' });
+      } },
+      { label: '그만둔다', run: () => undefined },
+    ]),
     chiu: n => talk(n.gfx, '치우', '…', [{ label: '…', run: () => undefined }]),
     hanui_har: n => talk(n.gfx, '하늬', '…지금은 말 걸지 마.'),
     daycare: n => {
