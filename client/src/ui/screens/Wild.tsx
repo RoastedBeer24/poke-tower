@@ -9,6 +9,7 @@ import { battleTransition } from '../battleTransition';
 import { updateSlot } from '../save';
 import { music, battleTrack } from '../audio';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
+import { fieldWeather, type Weather } from '../../game/weather';
 import { BattleView, localFeed } from './BattleView';
 import { createMon, gainExp, evolve, learnMove, remember, expYield, healMon } from '../../game/mon';
 import { koSpecies, koMove, specMeta, expForLevel } from '../../game/dex';
@@ -24,8 +25,8 @@ import { species as speciesOf, toID } from '../../game/dex';
 const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
 
 export type Encounter =
-  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string }
-  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string };
+  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null }
+  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean) => void) | null = null;
 /** Start a battle from the town; `done` hears back once it is over. */
@@ -61,6 +62,7 @@ export function WildScreen() {
       gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false,
       ai: { p2: enc.kind === 'wild' ? 1 : enc.skill ?? 2 },
       trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose } } : undefined,
+      install: fieldWeather(enc.weather),
     });
     // Your adventure bag: balls (wild only) and medicine.
     const bag = bagOf(structuredClone(meta));
@@ -160,5 +162,5 @@ export function WildScreen() {
       </div>
     );
   }
-  return <BattleView feed={{ ...feed, canForfeit: false }} onEnd={finish} />;
+  return <BattleView feed={{ ...feed, canForfeit: false, lastingWeather: !!fieldWeather(enc?.weather) }} onEnd={finish} />;
 }

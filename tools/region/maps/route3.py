@@ -42,4 +42,7 @@ m.ore('ore_r3a', 36, 7, ['iron', 'copper', 'gold'])
 m.trainer('r3_night', 31, 16, 'fisherman', '만석', '밤낚시꾼', [('barboach', 14), ('wooper', 14), ('chewtle', 15)], 'fisherman',
           '쉿! 물고기 다 도망간다… 아니, 네가 승부를 하자고? 좋지!', '허허, 오늘 밤엔 내가 낚였구먼.', '밤에는 우파랑 고라파덕이 강가로 올라온다네. 낚싯대를 드리워 봐.', time='night', face='left', sight=2)
 m.item('it_r3_night', 21, 25, 'greatball', 2, '강물에 떠내려 온 볼이다.', time='night')
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('rain', 25)]
+m.wild += [('palpitoad', 13, 14, 12, 'rain'), ('goomy', 12, 14, 12, 'rain'), ('shellos', 11, 13, 20, 'rain')]
 m.save()

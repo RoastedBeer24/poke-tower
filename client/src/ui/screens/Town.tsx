@@ -7,6 +7,7 @@ import { eun, iga } from '../../game/battle/josa';
 import { getState } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
+import type { Weather } from '../../game/weather';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -170,7 +171,51 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish, canSurf, pc }: {
+// Field weather, drawn the way pokeemerald's field_weather_effect.c does with its sprites (tools/town/weather.py):
+// raindrops fall 18 frames at (-6.5, 13) px a frame and splash; snowflakes drift down swaying; fog and sandstorm
+// are 64x64 tiles scrolling over the map (fog half see-through). Positions are kept on the screen, in map pixels.
+type Drop = { x: number; y: number; t0: number; kind: number };
+const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
+function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number) {
+  const now = performance.now(), F = 1000 / 60;
+  const im = img(BASE + 'weather/' + wx + '.png');
+  if (!im.complete || !im.naturalWidth) return;
+  if (wx === 'rain') {
+    g.fillStyle = 'rgba(24,34,64,.22)';
+    g.fillRect(cx, cy, w, h);
+    const n = Math.round(w * h / 2400);
+    while (wxState.drops.length < n) wxState.drops.push({ x: Math.random() * (w + 120), y: Math.random() * h, t0: now - Math.random() * 18 * F, kind: 0 });
+    wxState.drops.length = n;
+    for (const d of wxState.drops) {
+      let f = (now - d.t0) / F;
+      if (f > 18 + 15) { d.x = Math.random() * (w + 120); d.y = Math.random() * h; d.t0 = now; f = 0; }
+      if (f < 18) g.drawImage(im, 0, 0, 16, 32, cx + d.x + (18 - f) * 6.5 - 8, cy + d.y - (18 - f) * 13 - 32, 16, 32);
+      else g.drawImage(im, 0, 32 * (1 + Math.min(4, Math.floor((f - 18) / 3))), 16, 32, cx + d.x - 8, cy + d.y - 32, 16, 32);
+    }
+  } else if (wx === 'snow') {
+    const n = Math.round(w * h / 1800);
+    while (wxState.flakes.length < n) wxState.flakes.push({ x: Math.random() * w, y: Math.random() * h, t0: Math.random() * 6.28, kind: Math.random() < 0.4 ? 0 : 1 });
+    wxState.flakes.length = n;
+    for (const d of wxState.flakes) {
+      d.y += d.kind ? 0.45 : 0.7;
+      if (d.y > h + 8) { d.y = -8; d.x = Math.random() * w; }
+      const sx = Math.sin(now / 900 + d.t0) * 6;
+      g.drawImage(im, d.kind * 8, 0, 8, 8, Math.round(cx + ((d.x + sx) % w + w) % w), Math.round(cy + d.y), 8, 8);
+    }
+  } else {
+    // Fog drifts slowly, sand blows hard; both stay with the ground as you walk (scroll with the map).
+    const sand = wx === 'sand';
+    if (sand) { g.fillStyle = 'rgba(210,160,80,.20)'; g.fillRect(cx, cy, w, h); }
+    const ox = ((sand ? -now * 0.24 : now * 0.012) % 64 + 64) % 64, oy = sand ? ((now * 0.06) % 64 + 64) % 64 : 0;
+    g.save();
+    g.globalAlpha = sand ? 1 : 0.45;
+    const x0 = Math.floor((cx - ox) / 64) * 64 + ox, y0 = Math.floor((cy - oy) / 64) * 64 + oy;
+    for (let y = y0 - 64; y < cy + h; y += 64) for (let x = x0 - 64; x < cx + w; x += 64) g.drawImage(im, Math.round(x), Math.round(y));
+    g.restore();
+  }
+}
+
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -184,6 +229,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   notice?: Talk | null;
   /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
   light?: (mapKey: string) => number | null;
+  /** Field weather on this map (rain, fog, snow, sandstorm), or null. */
+  weather?: (mapKey: string) => Weather | null;
   /** Facing water with nothing to talk to: fishing (what happens is up to the caller). */
   fish?: (mapKey: string) => Talk;
   /** 파도타기: may the player ride out onto deep water (map `surf` cells)? */
@@ -998,6 +1045,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const tint = h >= 20 || h < 5 ? 'rgba(20,30,90,.32)' : h >= 18 ? 'rgba(255,120,40,.12)' : h < 7 ? 'rgba(120,120,200,.15)' : '';
         if (tint) { g.fillStyle = tint; g.fillRect(state.cam.x, state.cam.y, viewW, viewH); }
       }
+      const wx = weather?.(mapKey);
+      if (wx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -1010,7 +1059,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       {isOutdoor(mapKey, map) && <div className={'town-tint ' + dayPhase} />}
-      {isOutdoor(mapKey, map) && <SeasonFx phase={dayPhase} />}
+      {isOutdoor(mapKey, map) && !weather?.(mapKey) && <SeasonFx phase={dayPhase} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}

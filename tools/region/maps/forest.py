@@ -46,4 +46,7 @@ m.arena = "forest"
 m.trainer('fo_night', 20, 24, 'hex_maniac', '달래', '무당', [('misdreavus', 13), ('sinistea', 13), ('greavard', 14)], 'hex_maniac',
           '곰이 사람이 되던 밤에도 이렇게 달이 밝았대. 너도 시험을 받아 봐.', '…곰신께서 너를 보고 계셨어.', '제단에 쑥과 마늘을 올리는 건, 백 일을 견딘 마음을 잊지 말자는 뜻이야.', time='night', face='up', sight=4)
 m.item('it_fo_night', 34, 23, 'lumberry', 1, '반딧불이 맴돌던 자리에 열매 하나가 떨어져 있었다.', time='night')
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('fog', 30), ('rain', 10)]
+m.wild += [('phantump', 10, 12, 15, 'fog'), ('drifloon', 9, 11, 12, 'fog'), ('pumpkaboo', 10, 12, 8, 'fog'), ('tympole', 9, 11, 15, 'rain'), ('dewpider', 9, 11, 12, 'rain')]
 m.save()

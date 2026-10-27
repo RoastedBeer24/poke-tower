@@ -15,6 +15,7 @@ import { deposit } from '../game/storage';
 import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 import { playScene } from './screens/Town';
+import { weatherOf, type Weather } from '../game/weather';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -35,8 +36,8 @@ export interface RegionNpc {
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
-export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; rod?: 'good' }
-export interface RegionMap { sec?: string; fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
+export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; weather?: Weather; rod?: 'good' }
+export interface RegionMap { sec?: string; weather?: [Weather, number][]; fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
 /** Story people whose dialogue portrait isn't their overworld class: the gym leaders and 기원단원. */
@@ -176,13 +177,13 @@ const PUZZLE = ['ne', 'se', 'sw', 'nw'];
 const puzzle = { step: 0 };
 const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
 
-function battle(n: RegionNpc, ctx: StoryCtx, arena?: string) {
+function battle(n: RegionNpc, ctx: StoryCtx, arena?: string, weather?: Weather | null) {
   const t = n.trainer!;
   const party = adventureParty(ctx.meta.storage?.mons ?? []);
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? (lv >= 16 ? RIVAL[mine][1] : RIVAL[mine][0]) : sp, lv] as [string, number]);
-  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena }, (_e, won) => {
+  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
   });
@@ -416,7 +417,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } else if (n.trainer) {
         const beaten = f.has(`t:${n.id}`);
         if (!beaten) {
-          const go = () => battle(n, ctx, m.arena);
+          const go = () => battle(n, ctx, m.arena, weatherOf(m.weather, key));
           // Like the games: the trainer says their line on the field, and the battle starts when the box closes.
           const intro = (): Talk => { const t0 = talk(n.gfx, n.name, n.trainer!.intro || '눈이 마주쳤군. 승부다!'); const own = STORY_PORTRAIT[n.id]; return { ...t0, ...(own ? { portrait: own, gfx: undefined } : {}), then: go }; };
           base.sight = n.trainer.sight || undefined;

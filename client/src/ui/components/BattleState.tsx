@@ -26,14 +26,15 @@ const DURATION: Record<string, number> = {
 };
 
 /** Small chips over the arena: weather, fields and side effects with turns left. */
-export function FieldChips({ field, me }: { field: FieldState; me: string }) {
+export function FieldChips({ field, me, lastingWeather }: { field: FieldState; me: string; lastingWeather?: boolean }) {
   const chip = (key: string, label: string, dur?: number, cls = '') => {
     const start = field.since[key];
     const left = dur && start !== undefined ? dur - (field.turn - start) : undefined;
     return <span key={key} className={'fchip ' + cls}>{label}{left !== undefined && left > 0 ? ` ${left}턴` : ''}</span>;
   };
   const out: React.ReactNode[] = [];
-  if (field.weather) out.push(chip('weather', envName(field.weather), DURATION.weather));
+  // A weather the battle opened with that lasts for good (field weather) has no count; one set later is timed.
+  if (field.weather) out.push(chip('weather', envName(field.weather), lastingWeather && !field.since.weather ? undefined : DURATION.weather));
   for (const f of field.fields) out.push(chip(f, envName(f), DURATION[f]));
   for (const [sd, list] of Object.entries(field.sides)) for (const c of list) out.push(chip(`${sd}:${c}`, `${sd === me ? '자신' : '상대'} ${envName(c)}`, DURATION[c], sd === me ? 'mine' : 'theirs'));
   if (!out.length) return null;

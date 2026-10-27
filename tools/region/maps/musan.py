@@ -54,6 +54,8 @@ for i, y in enumerate((12, 13)):              # the east path is closed until �
     m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')
 m.item('it_ms1', 29, 21, 'superpotion', 2)
 m.berry('br_ms1', 3, 11, 'lum')
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('snow', 30), ('fog', 10)]
 m.save()
 
 # --- 무학 도장 (the 격투 gym): plank floor, shoji walls, the master's dais at the far end.

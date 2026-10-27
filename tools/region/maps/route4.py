@@ -30,4 +30,7 @@ m.item('it_r4a', 44, 11, 'superpotion', 2)
 m.item('it_r4b', 27, 17, 'won', 2500, '모래에 반쯤 묻힌 동전 주머니다.')
 m.ore('ore_r4a', 32, 12, ['iron', 'copper', 'silver'])
 m.arena = 'beach'
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('rain', 35)]
+m.surfwild += [('pelipper', 22, 25, 15, 'rain'), ('chinchou', 21, 24, 15, 'rain'), ('mareanie', 21, 24, 10, 'rain')]
 m.save()

@@ -42,6 +42,9 @@ m.item('it_r5b', 31, 11, 'greatball', 3)
 m.item('it_r5c', 24, 40, 'won', 3000, '누군가 떨어뜨린 지갑이다…')
 m.berry('br_r5a', 4, 20, 'sitrus'); m.berry('br_r5b', 2, 27, 'chesto')
 m.ore('ore_r5a', 26, 11, ['iron', 'copper', 'coal'])
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('rain', 40), ('fog', 15)]
+m.wild += [('sliggoo', 28, 31, 6, 'rain'), ('goomy', 26, 29, 12, 'rain'), ('palpitoad', 27, 30, 12, 'rain'), ('drifblim', 28, 31, 6, 'fog'), ('duskull', 26, 29, 12, 'fog'), ('mimikyu', 28, 31, 3, 'fog')]
 m.save()
 
 # 그을린 바위굴 (Emerald's Scorched Slab): a short cave under the lake, hot and dim.

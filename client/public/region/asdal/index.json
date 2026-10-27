@@ -777,7 +777,52 @@
     "min": 9,
     "max": 11,
     "weight": 3
+   },
+   {
+    "species": "phantump",
+    "min": 10,
+    "max": 12,
+    "weight": 15,
+    "weather": "fog"
+   },
+   {
+    "species": "drifloon",
+    "min": 9,
+    "max": 11,
+    "weight": 12,
+    "weather": "fog"
+   },
+   {
+    "species": "pumpkaboo",
+    "min": 10,
+    "max": 12,
+    "weight": 8,
+    "weather": "fog"
+   },
+   {
+    "species": "tympole",
+    "min": 9,
+    "max": 11,
+    "weight": 15,
+    "weather": "rain"
+   },
+   {
+    "species": "dewpider",
+    "min": 9,
+    "max": 11,
+    "weight": 12,
+    "weather": "rain"
    }
+  ],
+  "weather": [
+   [
+    "fog",
+    30
+   ],
+   [
+    "rain",
+    10
+   ]
   ],
   "grass": [
    [
@@ -6360,7 +6405,18 @@
     "text": "무학사\n「몸을 닦는 자, 마음도 닦는다」\n북쪽: 무학 도장 (포켓몬 체육관) · 동쪽: 옛 도읍 유적"
    }
   ],
-  "sec": "FORTREE_CITY"
+  "sec": "FORTREE_CITY",
+  "weather": [
+   [
+    "snow",
+    30
+   ],
+   [
+    "fog",
+    10
+   ]
+  ],
+  "grass": []
  },
  "asdal/museum": {
   "name": "청동 박물관",
@@ -6685,7 +6741,27 @@
     "min": 3,
     "max": 5,
     "weight": 3
+   },
+   {
+    "species": "wooper",
+    "min": 3,
+    "max": 5,
+    "weight": 25,
+    "weather": "rain"
+   },
+   {
+    "species": "tympole",
+    "min": 3,
+    "max": 5,
+    "weight": 15,
+    "weather": "rain"
    }
+  ],
+  "weather": [
+   [
+    "rain",
+    15
+   ]
   ],
   "grass": [
    [
@@ -7387,7 +7463,45 @@
     "min": 6,
     "max": 7,
     "weight": 3
+   },
+   {
+    "species": "shellos",
+    "min": 5,
+    "max": 7,
+    "weight": 25,
+    "weather": "rain"
+   },
+   {
+    "species": "lotad",
+    "min": 5,
+    "max": 7,
+    "weight": 15,
+    "weather": "rain"
+   },
+   {
+    "species": "misdreavus",
+    "min": 6,
+    "max": 7,
+    "weight": 10,
+    "weather": "fog"
+   },
+   {
+    "species": "drifloon",
+    "min": 5,
+    "max": 7,
+    "weight": 15,
+    "weather": "fog"
    }
+  ],
+  "weather": [
+   [
+    "rain",
+    20
+   ],
+   [
+    "fog",
+    10
+   ]
   ],
   "grass": [
    [
@@ -8010,7 +8124,34 @@
     "min": 13,
     "max": 14,
     "weight": 2
+   },
+   {
+    "species": "palpitoad",
+    "min": 13,
+    "max": 14,
+    "weight": 12,
+    "weather": "rain"
+   },
+   {
+    "species": "goomy",
+    "min": 12,
+    "max": 14,
+    "weight": 12,
+    "weather": "rain"
+   },
+   {
+    "species": "shellos",
+    "min": 11,
+    "max": 13,
+    "weight": 20,
+    "weather": "rain"
    }
+  ],
+  "weather": [
+   [
+    "rain",
+    25
+   ]
   ],
   "grass": [
    [
@@ -8433,6 +8574,27 @@
     "min": 23,
     "max": 25,
     "weight": 6
+   },
+   {
+    "species": "pelipper",
+    "min": 22,
+    "max": 25,
+    "weight": 15,
+    "weather": "rain"
+   },
+   {
+    "species": "chinchou",
+    "min": 21,
+    "max": 24,
+    "weight": 15,
+    "weather": "rain"
+   },
+   {
+    "species": "mareanie",
+    "min": 21,
+    "max": 24,
+    "weight": 10,
+    "weather": "rain"
    }
   ],
   "sea": [
@@ -12588,7 +12750,14 @@
     72,
     19
    ]
-  ]
+  ],
+  "weather": [
+   [
+    "rain",
+    35
+   ]
+  ],
+  "grass": []
  },
  "asdal/route5": {
   "name": "5번 도로",
@@ -13462,7 +13631,59 @@
     "min": 30,
     "max": 31,
     "weight": 1
+   },
+   {
+    "species": "sliggoo",
+    "min": 28,
+    "max": 31,
+    "weight": 6,
+    "weather": "rain"
+   },
+   {
+    "species": "goomy",
+    "min": 26,
+    "max": 29,
+    "weight": 12,
+    "weather": "rain"
+   },
+   {
+    "species": "palpitoad",
+    "min": 27,
+    "max": 30,
+    "weight": 12,
+    "weather": "rain"
+   },
+   {
+    "species": "drifblim",
+    "min": 28,
+    "max": 31,
+    "weight": 6,
+    "weather": "fog"
+   },
+   {
+    "species": "duskull",
+    "min": 26,
+    "max": 29,
+    "weight": 12,
+    "weather": "fog"
+   },
+   {
+    "species": "mimikyu",
+    "min": 28,
+    "max": 31,
+    "weight": 3,
+    "weather": "fog"
    }
+  ],
+  "weather": [
+   [
+    "rain",
+    40
+   ],
+   [
+    "fog",
+    15
+   ]
   ],
   "grass": [
    [
@@ -14198,7 +14419,77 @@
     "min": 32,
     "max": 33,
     "weight": 2
+   },
+   {
+    "species": "duskull",
+    "min": 29,
+    "max": 32,
+    "weight": 12,
+    "weather": "fog"
+   },
+   {
+    "species": "sinistea",
+    "min": 30,
+    "max": 33,
+    "weight": 8,
+    "weather": "fog"
+   },
+   {
+    "species": "hippopotas",
+    "min": 29,
+    "max": 32,
+    "weight": 15,
+    "weather": "sand"
+   },
+   {
+    "species": "sandile",
+    "min": 29,
+    "max": 32,
+    "weight": 15,
+    "weather": "sand"
+   },
+   {
+    "species": "gible",
+    "min": 30,
+    "max": 32,
+    "weight": 3,
+    "weather": "sand"
+   },
+   {
+    "species": "snorunt",
+    "min": 29,
+    "max": 32,
+    "weight": 15,
+    "weather": "snow"
+   },
+   {
+    "species": "cubchoo",
+    "min": 29,
+    "max": 32,
+    "weight": 12,
+    "weather": "snow"
+   },
+   {
+    "species": "snover",
+    "min": 30,
+    "max": 33,
+    "weight": 10,
+    "weather": "snow"
    }
+  ],
+  "weather": [
+   [
+    "fog",
+    25
+   ],
+   [
+    "sand",
+    15
+   ],
+   [
+    "snow",
+    10
+   ]
   ],
   "grass": [
    [

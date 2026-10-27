@@ -50,6 +50,9 @@ m.trainer('rn_grunt1', 22, 15, 'rocket_m', '단원', '기원단 단원', [('migh
 m.trainer('rn_grunt2', 9, 11, 'rocket_f', '단원', '기원단 단원', [('golbat', 31), ('skuntank', 32)], 'rocket_grunt_f',
           '여기서부턴 출입 금지야.', '…으으.', '석판에 적힌 대로 하면 문이 열린대. 간부님이 그러셨어.', face='right', sight=4)
 m.arena = 'ruins'
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('fog', 25), ('sand', 15), ('snow', 10)]
+m.wild += [('duskull', 29, 32, 12, 'fog'), ('sinistea', 30, 33, 8, 'fog'), ('hippopotas', 29, 32, 15, 'sand'), ('sandile', 29, 32, 15, 'sand'), ('gible', 30, 32, 3, 'sand'), ('snorunt', 29, 32, 15, 'snow'), ('cubchoo', 29, 32, 12, 'snow'), ('snover', 30, 33, 10, 'snow')]
 m.save()
 
 # --- 고분: the tomb of the 쇠의 왕 (Emerald's Ancient Tomb, where Registeel sleeps).

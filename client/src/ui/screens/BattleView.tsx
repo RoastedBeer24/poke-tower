@@ -32,6 +32,8 @@ export interface Feed {
   wild: boolean;
   foeTrainer?: TrainerInfo;
   biome: string;
+  /** The field's weather lasts the whole battle (아스달 roads in rain / snow / sandstorm): no turn count on it. */
+  lastingWeather?: boolean;
   bag?: Record<string, number>;
   canUse?: (m: Mon) => boolean; // co-op: only your own Pokemon (unless your partner is out)
   subscribe(cb: (evs: FeedEvent[]) => void): () => void;
@@ -681,7 +683,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
-        <FieldChips field={field} me={me} />
+        <FieldChips field={field} me={me} lastingWeather={feed.lastingWeather} />
         {[me, foe].map(sd => (field.sides[sd] ?? []).length > 0 && (
           <div key={'sfx' + sd} className={'side-fx ' + (sd === me ? 'me' : 'foe') + (doublesView ? ' doubles' : '')} aria-hidden="true">
             {(field.sides[sd] ?? []).map(c => <i key={c} className={'sc-' + c.replace(/[^A-Za-z]/g, '')} />)}

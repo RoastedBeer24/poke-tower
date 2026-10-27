@@ -1,4 +1,5 @@
 import { AsdalDex } from '../components/AsdalDex';
+import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
@@ -157,15 +158,16 @@ let regionCache: RegionIndex | null = null;
 
 /** Wild Pokemon wandering the grass: a few per map, reshuffled every 10 minutes; beaten or caught ones stay gone. */
 interface WildState { id: string; species: string; level: number; shiny: boolean; x: number; y: number; sea?: boolean; alpha?: boolean }
-const wildCache: Record<string, { window: number; mons: WildState[] }> = {};
+const wildCache: Record<string, { window: number; weather?: Weather | null; mons: WildState[] }> = {};
 function wildsFor(key: string, m: RegionIndex[string]): WildState[] {
   const window = Math.floor(Date.now() / 600_000);
   const hit = wildCache[key];
-  if (hit && hit.window === window) return hit.mons;
+  if (hit && hit.window === window && hit.weather === weatherOf(m.weather, key)) return hit.mons;
   const night = new Date().getHours() >= 19 || new Date().getHours() < 6;
+  const wx = weatherOf(m.weather, key);
   const mons: WildState[] = [];
   const spawn = (table: WildRow[] | undefined, where: [number, number][] | undefined, n: number, sea: boolean) => {
-    const rows = (table ?? []).filter(w => !w.time || (w.time === 'night') === night);
+    const rows = (table ?? []).filter(w => (!w.time || (w.time === 'night') === night) && (!w.weather || w.weather === wx));
     if (!rows.length || !where?.length) return;
     const total = rows.reduce((t, w) => t + w.weight, 0);
     const cells = [...where].sort(() => Math.random() - 0.5);
@@ -183,7 +185,7 @@ function wildsFor(key: string, m: RegionIndex[string]): WildState[] {
     const top = Math.max(...rows.map(r => r.max));
     Object.assign(a, { alpha: true, level: top + 5 + Math.floor(Math.random() * 3), shiny: Math.random() < 1 / 128 });
   }
-  wildCache[key] = { window, mons };
+  wildCache[key] = { window, weather: wx, mons };
   return mons;
 }
 
@@ -397,7 +399,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           onTouch: () => {
             const party = (meta.storage?.mons ?? []).slice(0, 6);
             if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
-            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, arena: w.sea ? 'sea' : m.arena }, (e, won) => {
+            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, arena: w.sea ? 'sea' : m.arena, weather: weatherOf(m.weather, key) }, (e, won) => {
               if (!won || e.kind !== 'wild') return;
               const c = wildCache[e.map];
               if (c) c.mons = c.mons.filter(x => x.id !== e.id);
@@ -581,14 +583,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
     const level = row.min + Math.floor(Math.random() * (row.max - row.min + 1));
     return { name: '', text: `${rod}를 드리웠다…\n\n앗! 입질이 왔다!`, choices: [
-      { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}`, arena: asdal?.[key]?.surfwild ? 'sea' : 'lake' }, () => undefined) },
+      { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}`, arena: asdal?.[key]?.surfwild ? 'sea' : 'lake', weather: weatherOf(asdal?.[key]?.weather, key) }, () => undefined) },
       { label: '놓아준다', run: () => undefined },
     ] };
   };
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}

@@ -16,6 +16,14 @@ sys.path.insert(0, os.path.join(HERE, '..', 'town'))
 from render import fetch, load_tileset, NUM_PRIMARY_TILES, NUM_PRIMARY_PALS, NUM_PRIMARY_METATILES  # noqa: E402
 
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
+# Field weather (m.weather = [(kind, % of days), ...]; the rest is clear). A wild row's 5th item is a time ('day' /
+# 'night') or a weather: it shows only then.
+WEATHERS = ('rain', 'fog', 'snow', 'sand')
+
+
+def row(w):
+    extra = w[4] if len(w) > 4 else None
+    return {'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'weather' if extra in WEATHERS else 'time': extra} if extra else {})}
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
 MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water
 MB_SURF = MB_FISHABLE | {0x13, 0x19, 0x50, 0x51, 0x52, 0x53}   # + waterfall, no-surfacing, the four currents
@@ -100,7 +108,7 @@ class Map:
         self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
         self.spawn = None  # where fast travel drops you
-        self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | None)
+        self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | a weather | None)
         self.fish = []  # (species, min level, max level, weight): what bites in this map's water
         self.surfwild = []  # (species, min, max, weight[, time]): met on the water while surfing
         self.arena = None  # battle background (a PokeRogue arena: 'sea', 'cave', 'dojo', 'ruins'...)
@@ -430,10 +438,13 @@ class Map:
         if getattr(self, 'arena', None):
             entry['arena'] = self.arena
         if getattr(self, 'surfwild', None):
-            entry['surfwild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.surfwild]
+            entry['surfwild'] = [row(w) for w in self.surfwild]
             entry['sea'] = [[x, y] for y in range(H) for x in range(W) if surf[y][x] == '1']
         if self.wild:
-            entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
+            entry['wild'] = [row(w) for w in self.wild]
+        if getattr(self, 'weather', None):
+            assert all(k in WEATHERS for k, _ in self.weather), self.weather
+            entry['weather'] = [list(w) for w in self.weather]
             entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']
         index[self.key] = entry
         json.dump(dict(sorted(index.items())), open(ip, 'w'), ensure_ascii=False, indent=1)

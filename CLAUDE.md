@@ -82,6 +82,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   and shinies show on the map (`TownLobby` `wildsFor`). Systems: 키우미집/eggs `game/daycare.ts`, 포켓블럭/콘테스트
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
   `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
+  Field weather (`game/weather.ts`): `m.weather = [(kind, %)]` per map (rain / fog / snow / sand), rolled every 6 hours
+  (`weatherOf`, same for everyone); wild rows with a weather as 5th item come out only then; battles there start in it
+  for good (`fieldWeather` install; fog has none). Drawn in `Town.tsx` `drawWeather` with Emerald's sprites
+  (`tools/town/weather.py` → `public/town/weather`).
   아스달 지도 (X menu, `ui/components/AsdalMap.tsx`): Emerald's region map (`tools/region/regionmap.py`, run by build.py); each
   map sits on its source map's section (`sec` in index.json; fan-tileset maps set `m.sec`, rooms take the section of the outdoor
   map that leads in). Outdoor maps you enter set `visit:<key>`; with 갈매기 배지 (`wind`) 공중날기 to visited towns (`FLY`), outdoors

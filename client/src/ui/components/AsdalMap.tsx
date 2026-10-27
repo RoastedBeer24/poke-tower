@@ -7,6 +7,7 @@ import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { sfx } from '../audio';
 import type { RegionIndex } from '../asdal';
+import { weatherOf, WEATHER_KO } from '../../game/weather';
 
 const BASE = import.meta.env.BASE_URL + 'region/asdal/';
 // The picture is 31x19 squares; map sections count from square (1, 2) (tools/region/regionmap.py).
@@ -58,11 +59,12 @@ export function AsdalMap({ index, here, pos, onFly, onClose }: {
   const towns = FLY.filter(([map]) => visited(map));
   const name = (sec: string) => seen.get(sec)?.join(' · ');
   const hereName = here.startsWith('asdal/') ? index?.[here]?.name : '송학시티';
+  const wxNow = index?.[here]?.outdoor ? weatherOf(index[here].weather, here) : null;
 
   return (
     <Modal title="아스달 지도" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
-        <span>현재 위치: <b>{mySec ? hereName : '지하대동굴'}</b>{!mySec && <span className="muted"> (지도에 나오지 않는 곳)</span>}</span>
+        <span>현재 위치: <b>{mySec ? hereName : '지하대동굴'}</b>{wxNow && <span className="muted"> · {WEATHER_KO[wxNow]}</span>}{!mySec && <span className="muted"> (지도에 나오지 않는 곳)</span>}</span>
         <div style={{ position: 'relative', width: '100%', maxWidth: W * SQ * 3, aspectRatio: `${W} / ${H}`, imageRendering: 'pixelated', borderRadius: 6, overflow: 'hidden', boxShadow: '0 0 0 2px rgba(0,0,0,.35)' }}>
           <img src={BASE + 'regionmap.png'} alt="" style={{ width: '100%', height: '100%', imageRendering: 'pixelated', display: 'block' }} draggable={false} />
           {secs && [...seen.keys()].map(sec => secs[sec] && (

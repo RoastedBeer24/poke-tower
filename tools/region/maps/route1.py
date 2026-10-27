@@ -36,4 +36,7 @@ m.berry('br_r1b', 14, 2, 'cheri')
 m.trainer('r1_night', 11, 14, 'hex_maniac', '은비', '오컬트 마니아', [('gastly', 6), ('murkrow', 6)], 'hex_maniac',
           '…이 시간에 길을 걷는 아이라니. 어둠이 너를 시험하고 싶대.', '후후… 어둠이 너를 마음에 들어 하네.', '밤에만 나오는 포켓몬이 있어. 부엉이 울음이 들리면 풀숲을 잘 봐.', time='night', face='left', sight=3)
 m.item('it_r1_night', 3, 16, 'superpotion', 1, '이슬에 젖은 약병이다. 낮에는 풀에 가려 보이지 않았다.', time='night')
+# Field weather (a daily roll) and who comes out only then.
+m.weather = [('rain', 15)]
+m.wild += [('wooper', 3, 5, 25, 'rain'), ('tympole', 3, 5, 15, 'rain')]
 m.save()
