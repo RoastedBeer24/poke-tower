@@ -23,7 +23,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): `tools/town/hero.py` cleans
   the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (4 directions x stand/walk/run,
   same size as the pokeemerald people, drawn by `Town.tsx`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
-  dialogue). The battle/online avatar (`character.avatar`) is still a trainer sprite.
+  dialogue). Battle art from the same tool in `public/trainers/` (PokeRogue atlas format, `assets.ts` `isHero`/`trainerAtlas`):
+  avatar `hero_m|f` (front, idle), `_ball` pose for gimmick cut-ins, `hero_<g>_back.png` throw strip played at battle start
+  (`BattleView` `heroBack`). New saves use the hero as `character.avatar`; other trainer avatars stay pickable.
 - `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
   (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
   (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all

@@ -80,7 +80,9 @@ export function trainerKey(sprite: string): string {
   const k = TRAINER_ALIAS[sprite] ?? sprite.replace(/-/g, '_');
   return trainerSet.has(k) ? k : 'unknown_m';
 }
-export const trainerAtlas = (sprite: string) => `${PR}/trainer/${trainerKey(sprite)}`;
+/** The protagonists' own battle art (tools/town/hero.py): hero_m / hero_f, plus _ball and _point poses. */
+export const isHero = (sprite: string) => /^hero_[mf](_ball|_point)?$/.test(sprite);
+export const trainerAtlas = (sprite: string) => (isHero(sprite) ? `${import.meta.env.BASE_URL}trainers/${sprite}` : `${PR}/trainer/${trainerKey(sprite)}`);
 
 export function arena(biome: string) {
   const k = biome.replace(/-/g, '_');
@@ -89,4 +91,4 @@ export function arena(biome: string) {
 }
 
 /** Player character choices (PokeRogue trainer art) until custom art is provided. */
-export const AVATARS = ['player_m', 'player_f', 'player_m_2', 'player_f_2', 'rival_m', 'rival_f', 'red', 'blue', 'nate', 'rosa', 'hugh', 'hau', 'nemona', 'kieran'].filter(a => trainerSet.has(a));
+export const AVATARS = ['hero_m', 'hero_f', ...['player_m', 'player_f', 'player_m_2', 'player_f_2', 'rival_m', 'rival_f', 'red', 'blue', 'nate', 'rosa', 'hugh', 'hau', 'nemona', 'kieran'].filter(a => trainerSet.has(a))];

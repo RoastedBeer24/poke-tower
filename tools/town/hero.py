@@ -177,7 +177,90 @@ def portrait(g):
     print('portrait', g, out.size)
 
 
+def strip(name, n):
+    """The n frames of a one-row sheet, left to right (each trimmed, RGBA). Frames may touch (an arm reaching into
+    the next one), so each blob goes to the frame its centre falls in."""
+    a = np.asarray(Image.open(os.path.join(SRC, name + '.webp')).convert('RGB'))
+    fg = key_green(a)
+    H, W = fg.shape
+    lab = np.zeros((H, W), int)
+    blobs = []
+    for y in range(0, H):
+        for x in np.where(fg[y] & (lab[y] == 0))[0]:
+            if lab[y, x]:
+                continue
+            k = len(blobs) + 1
+            q = deque([(y, x)]); lab[y, x] = k; pts = []
+            while q:
+                cy, cx = q.popleft(); pts.append((cy, cx))
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    yy, xx = cy + dy, cx + dx
+                    if 0 <= yy < H and 0 <= xx < W and fg[yy, xx] and not lab[yy, xx]:
+                        lab[yy, xx] = k; q.append((yy, xx))
+            ys = np.array([p[0] for p in pts]); xs = np.array([p[1] for p in pts])
+            blobs.append((k, len(pts), xs.mean()))
+    big = max(b[1] for b in blobs)
+    out = []
+    for i in range(n):
+        keep = [k for k, size, cx in blobs if size >= big * 0.01 and i * W / n <= cx < (i + 1) * W / n]
+        m = np.isin(lab, keep)
+        ys, xs = np.where(m)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        m = m[y0:y1, x0:x1]
+        rgb = a[y0:y1, x0:x1].astype(int)
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        rgb[..., 1] = np.where(g > np.maximum(r, b) + 20, np.maximum(r, b), g)
+        rgb[~m] = OUTLINE
+        out.append(Image.fromarray(np.dstack([rgb, m * 255]).astype(np.uint8), 'RGBA'))
+    return out
+
+
+def battle(g):
+    """Battle art, in the PokeRogue atlas format the game already draws trainers with (client/public/trainers/):
+    hero_<g> (front, idle loop), hero_<g>_ball / hero_<g>_point (single poses, for cut-ins), and
+    hero_<g>_back.png: the 5-frame Poke Ball throw seen from behind (a strip, played at the start of a battle)."""
+    out = os.path.join(HERE, '..', '..', 'client', 'public', 'trainers')
+    os.makedirs(out, exist_ok=True)
+    front = strip(f'{g}_front', 4)
+    scale = 79 / max(f.height for f in front)
+    front = [outline(shrink(f, scale)) for f in front]
+    W, H = max(f.width for f in front) + 2, 80
+
+    def cell(f, w, h):
+        c = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        a = np.asarray(f)
+        top = a[: max(1, int(f.height * 0.3)), :, 3] > 0
+        cx = np.where(top)[1].mean() if top.any() else f.width / 2
+        c.alpha_composite(f, (max(0, min(w - f.width, int(round(w / 2 - cx)))), h - f.height))
+        return c
+
+    def atlas(name, cells, seq):
+        sheet = Image.new('RGBA', (W * len(cells), H), (0, 0, 0, 0))
+        for i, c in enumerate(cells):
+            sheet.alpha_composite(c, (i * W, 0))
+        sheet.save(os.path.join(out, name + '.png'), optimize=True)
+        frames = [{'filename': f'{k:04d}', 'frame': {'x': i * W, 'y': 0, 'w': W, 'h': H},
+                   'spriteSourceSize': {'x': 0, 'y': 0, 'w': W, 'h': H}, 'sourceSize': {'w': W, 'h': H}} for k, i in enumerate(seq)]
+        json.dump({'frames': frames}, open(os.path.join(out, name + '.json'), 'w'))
+
+    cells = [cell(f, W, H) for f in front]
+    atlas(f'hero_{g}', cells[:2], [0] * 36 + [1] * 12)   # standing, now and then the second pose (12 fps)
+    atlas(f'hero_{g}_ball', [cells[2]], [0])
+    atlas(f'hero_{g}_point', [cells[3]], [0])
+    back = strip(f'{g}_back', 5)
+    bs = 92 / max(f.height for f in back)
+    back = [outline(shrink(f, bs)) for f in back]
+    bw = max(f.width for f in back) + 24
+    sheet = Image.new('RGBA', (bw * 5, 96), (0, 0, 0, 0))
+    for i, f in enumerate(back):
+        sheet.alpha_composite(cell(f, bw, 96), (i * bw, 0))
+    sheet.save(os.path.join(out, f'hero_{g}_back.png'), optimize=True)
+    print('battle', g, (W, H), 'back', (bw, 96))
+
+
 if __name__ == '__main__':
+    import json
     for g in ('m', 'f'):
         build(g)
         portrait(g)
+        battle(g)

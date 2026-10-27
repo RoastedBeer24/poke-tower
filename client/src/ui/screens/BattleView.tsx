@@ -108,6 +108,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [sheet, setSheet] = useState<{ m: Mon; hp: [number, number] } | null>(null);
   const [pendingMove, setPendingMove] = useState<number | null>(null);
   const [throwing, setThrowing] = useState(false);
+  // The protagonist seen from behind, throwing the first Poke Ball (only with their own art).
+  const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
+  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf]$/.test(myAvatar) && getState().settings.battleAnim ? 'idle' : null);
+  const heroBackRef = useRef(heroBack);
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
@@ -229,6 +233,12 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             const el = arena!.querySelector<HTMLElement>(sel);
             if (el) await playRecall(arena!, el, ballOf(prev.index), foeSide).catch(() => undefined);
           }
+          if (!foeSide && heroBackRef.current === 'idle') {
+            heroBackRef.current = 'throw';
+            setHeroBack('throw');
+            await wait(480);
+            setTimeout(() => { heroBackRef.current = 'gone'; setHeroBack('gone'); }, 350);
+          }
           if (balls) {
             // Hidden (class, so a re-rendered sprite stays hidden too) until the ball opens.
             patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'hidden', dmax: false, tera: null });
@@ -325,7 +335,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           const el = arena?.querySelector<HTMLElement>(`.mon.${who(ev.side)}.s${ev.slot}`);
           // The trainer raises their Key Stone / Dynamax Band / Tera Orb / Z-Ring first.
           const ITEM: Record<string, string> = { mega: '키스톤', primal: '', dmax: '다이맥스밴드', tera: '테라스탈오브', zpower: 'Z링' };
-          const sprite = ev.side === me ? getState().slots[getState().slot ?? 0]?.character.avatar : feed.foeTrainer?.sprite;
+          const mine = getState().slots[getState().slot ?? 0]?.character.avatar;
+          const sprite = ev.side === me ? (mine && /^hero_[mf]$/.test(mine) ? `${mine}_ball` : mine) : feed.foeTrainer?.sprite;
           if (settings.battleAnim && ITEM[ev.kind] && sprite && !(ev.side !== me && feed.wild)) {
             setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
             sfx('confirm');
@@ -681,6 +692,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
         ))}
+        {heroBack && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 1.15) }} aria-hidden="true" />}
         {throwing && <div className="pokeball-throw" />}
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
