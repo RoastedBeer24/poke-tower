@@ -10,6 +10,7 @@ import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag
 import { eul } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
+import { playScene } from './screens/Town';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -57,11 +58,23 @@ export interface StoryCtx {
   dexVerdict: () => string;
 }
 
+/** People kept on the map while their exit scene plays, though their story flag is already set (so closing
+ * the game mid-scene can't leave the story stuck). */
+const sceneHold = new Set<string>();
+function exitScene(id: string, steps: Parameters<typeof playScene>[0], ...fs: string[]) {
+  sceneHold.add(id);
+  setFlag(...fs);
+  void playScene(steps).then(() => { sceneHold.delete(id); setFlag(`scene:${id}`); });
+}
+
 /** What happens after a story trainer battle (won or not). */
 function afterStory(id: string, won: boolean, ctx: StoryCtx) {
+  // Story scenes after a battle: the person says their piece and walks off (the flag that removes them is set after).
   if (id === 'hanui1') {
-    setFlag('rival1');
-    if (!won) ctx.notice(ctx.talk('lass', '하늬', '…생각보다 별거 아니네. 다음엔 실망시키지 마.'));
+    exitScene('hanui1', [
+      { say: ctx.talk('lass', '하늬', won ? '…할아버지가 왜 너를 골랐는지, 조금은 알 것 같아.\n\n그래도 탑의 비밀은 내가 먼저 찾을 거야.' : '…생각보다 별거 아니네. 다음엔 실망시키지 마.') },
+      { who: 'hanui1', walk: ['down', 'down'] }, { hide: 'hanui1' },
+    ], 'rival1');
     return;
   }
   if (!won) return;
@@ -72,10 +85,18 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
     ctx.notice({ name: '', text: `고인돌 배지를 받았다!\n\n(배지 1개: 포켓몬이 레벨 ${LEVEL_CAPS[1]}까지 자란다.)\n\n…그때, 체육관 밖에서 비명 소리가 들려왔다.\n「박물관이다! 하늘 거울이 사라졌어!」` });
   }
   if (id === 'anu') {
-    setFlag('anu', 'mirror1');
-    ctx.notice({ name: '', text: '하늘 거울의 반쪽을 되찾았다.\n\n반쪽짜리 거울에 탑의 모습이 비친다. 꼭대기에서, 무언가가 이쪽을 보고 있다…' });
+    exitScene('anu', [
+      { say: ctx.talk('scientist_1', '아누', '…좋다, 반쪽은 가져가라. 어차피 거울은 스스로 짝을 찾아간다.\n\n탑이 깨어나는 걸 막을 수 있다고 생각하나? 그 꿈을 꾸는 건 너만이 아니다.') },
+      { who: 'anu', walk: ['right', 'right', 'right', 'right', 'right', 'right'] }, { hide: 'anu' },
+      { say: { name: '', text: '하늘 거울의 반쪽을 되찾았다.\n\n반쪽짜리 거울에 탑의 모습이 비친다. 꼭대기에서, 무언가가 이쪽을 보고 있다…' } },
+    ], 'anu', 'mirror1');
   }
-  if (id === 'hanui2') setFlag('rival2');
+  if (id === 'hanui2') {
+    exitScene('hanui2', [
+      { say: ctx.talk('lass', '하늬', '…곰나루에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.') },
+      { who: 'hanui2', walk: ['right', 'right', 'right', 'right', 'right'] }, { hide: 'hanui2' },
+    ], 'rival2');
+  }
   if (id === 'naru') {
     addBadge('water');
     sfx('level');
@@ -159,7 +180,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     const spots: Spot[] = [];
     for (const n of m.npcs) {
       if (n.when && !f.has(n.when)) continue;
-      if (n.unless && f.has(n.unless)) continue;
+      if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
       if (n.berry) {
         const b = BERRIES.find(x => x.kind === n.berry)!;

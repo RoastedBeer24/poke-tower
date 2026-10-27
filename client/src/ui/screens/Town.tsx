@@ -113,6 +113,18 @@ function SeasonFx({ phase }: { phase: string }) {
   return <div className={'town-season ' + kind}>{bits.map((b, i) => <i key={i} style={{ left: b.l + '%', animationDuration: b.d + 's', animationDelay: b.delay + 's', transform: `scale(${b.s})` }} />)}</div>;
 }
 
+// Story scenes: people walk, talk and leave while the player watches. Queued until a town is on screen
+// (a scene asked for right after a battle plays once the town is back).
+export type SceneStep =
+  | { who: string; walk: Dir[] }   // an NPC by id ('me' = the player) walks these steps (scripted: ignores collisions)
+  | { who: string; face: Dir }
+  | { say: Talk }                  // a dialogue box; the scene goes on once it is closed
+  | { hide: string }               // the NPC is gone (the story flag set after the scene keeps it gone)
+  | { wait: number };
+const sceneQueue: { steps: SceneStep[]; done: () => void }[] = [];
+let sceneKick: (() => void) | null = null;
+export const playScene = (steps: SceneStep[]) => new Promise<void>(done => { sceneQueue.push({ steps, done }); sceneKick?.(); });
+
 // Fast travel (X menu): asks the mounted town to jump to a map.
 let travelTo: ((map: string) => void) | null = null;
 export const fastTravel = (map: string) => travelTo?.(map);
@@ -345,6 +357,45 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     else if (b === 'X') { sfx('select'); setMenu('x'); }
     else if (b === 'Y') { sfx('select'); setMenu('y'); }
   };
+
+  // Scenes: run queued story scenes one at a time once the map and its people are in place.
+  const talkClosed = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    let running = false;
+    const until = (ok: () => boolean) => new Promise<void>(res => { const tick = () => (ok() ? res() : setTimeout(tick, 30)); tick(); });
+    const run = async () => {
+      if (running || !sceneQueue.length || !state.me || !map) return;
+      running = true;
+      while (sceneQueue.length) {
+        const sc = sceneQueue.shift()!;
+        state.busy = true;
+        state.path = [];
+        for (const st of sc.steps) {
+          const actor = (id: string) => (id === 'me' ? state.me : state.npcs.find(a => a.spot?.id === id));
+          if ('walk' in st) {
+            for (const d of st.walk) {
+              const a = actor(st.who);
+              if (!a) break;
+              await until(() => !a.moving);
+              const [dx, dy] = DIRS[d];
+              a.dir = d; a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = WALK_MS; a.step++;
+            }
+            const a = actor(st.who);
+            if (a) await until(() => !a.moving);
+          } else if ('face' in st) { const a = actor(st.who); if (a) a.dir = st.face; }
+          else if ('say' in st) { await new Promise<void>(res => { talkClosed.current = res; setTalk(st.say); }); }
+          else if ('hide' in st) state.npcs = state.npcs.filter(a => a.spot?.id !== st.hide);
+          else await new Promise(res => setTimeout(res, st.wait));
+        }
+        state.busy = false;
+        sc.done();
+      }
+      running = false;
+    };
+    sceneKick = () => void run();
+    const t = setTimeout(run, 400);   // a scene queued before this town mounted
+    return () => { clearTimeout(t); sceneKick = null; };
+  }, [map]);
 
   /** Fast travel: fade out and appear inside the building's entrance (or on the plaza). */
   useEffect(() => {
@@ -793,7 +844,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       )}
       {menu === 'x' && <TownMenu title="메뉴" items={menus.x} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
       {menu === 'y' && <TownMenu title="통신" items={menus.y} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
-      {talk && <Dialogue key={talk.name + talk.text} talk={talk} onClose={() => setTalk(null)} bind={h => (ui.current = h)} />}
+      {talk && <Dialogue key={talk.name + talk.text} talk={talk} onClose={() => { setTalk(null); const c = talkClosed.current; talkClosed.current = null; c?.(); }} bind={h => (ui.current = h)} />}
     </div>
   );
 }
