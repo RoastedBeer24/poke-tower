@@ -40,6 +40,8 @@ cen.save()
 # 곰나루시 체육관: a pavilion over a lotus pond. Plank bridges zigzag up to 나루's 누각.
 gym = Map.copy('asdal/gym_water', 'DewfordTown_Gym', name='곰나루시 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/gomnaru', 5)
+# Dark like Dewford's gym: you see 2 tiles round you, 1.5 more for each trainer beaten; lit once both are.
+gym.dark = {'base': 2, 'step': 1.5, 'trainers': ['gw_1', 'gw_2']}
 gym.trainer('gw_1', 5, 22, 'man_3', '강산', '뱃사공', [('lotad', 15), ('marill', 16)], 'fisherman',
             '물살을 거스르면 휩쓸릴 뿐이다!', '…흐름을 탔군.', '관장님은 상대의 흐름을 먼저 읽으신다.', face='right', sight=4)
 gw2 = gym.trainer('gw_2', 12, 14, 'woman_5', '이슬', '수영 선수', [('goldeen', 16), ('psyduck', 16)], 'swimmer_f',

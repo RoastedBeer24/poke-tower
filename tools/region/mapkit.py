@@ -195,6 +195,8 @@ class Map:
         ip = os.path.join(OUT, region, 'index.json')
         index = json.load(open(ip)) if os.path.exists(ip) else {}
         entry = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
+        if getattr(self, 'dark', None):
+            entry['dark'] = self.dark
         if self.wild:
             entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
             entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']

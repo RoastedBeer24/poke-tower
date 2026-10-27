@@ -1602,7 +1602,15 @@
     "story": true
    }
   ],
-  "signs": []
+  "signs": [],
+  "dark": {
+   "base": 2,
+   "step": 1.5,
+   "trainers": [
+    "gw_1",
+    "gw_2"
+   ]
+  }
  },
  "asdal/home": {
   "name": "우리 집",

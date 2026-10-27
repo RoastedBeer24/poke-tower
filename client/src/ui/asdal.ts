@@ -20,7 +20,7 @@ export interface RegionNpc {
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
-export interface RegionMap { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
+export interface RegionMap { name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
@@ -28,6 +28,14 @@ export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshaw
 const RIVAL: Record<string, [string, string]> = { rowlet: ['cyndaquil', 'quilava'], oshawott: ['rowlet', 'dartrix'], cyndaquil: ['oshawott', 'dewott'] };
 
 export const flags = (meta: Meta) => new Set([...(meta.asdal?.flags ?? []), ...(meta.asdal?.starter ? ['starter'] : []), ...(meta.asdal?.badges ?? []).map(b => `badge:${b}`)]);
+/** How far you can see in a dark map (tiles), or null when it is lit: brighter with each listed trainer beaten. */
+export function lightIn(index: RegionIndex | null, key: string, meta: Meta): number | null {
+  const d = index?.[key]?.dark;
+  if (!d) return null;
+  const f = flags(meta);
+  const n = d.trainers.filter(t => f.has(`t:${t}`)).length;
+  return n >= d.trainers.length ? null : d.base + d.step * n;
+}
 export function setFlag(...fs: string[]) {
   updateSlot(s => { const a = (s.meta.asdal ??= {}); a.flags = [...new Set([...(a.flags ?? []), ...fs])]; });
 }

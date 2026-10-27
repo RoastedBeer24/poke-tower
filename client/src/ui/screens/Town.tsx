@@ -141,7 +141,7 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -153,6 +153,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   visitorChoices?: (v: Visitor) => Talk['choices'];
   /** A message to pop up (e.g. someone asks you for a battle); shown once per new object. */
   notice?: Talk | null;
+  /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
+  light?: (mapKey: string) => number | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -725,6 +727,21 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         }
       }
       if (above.complete) g.drawImage(above, 0, 0);
+      // A dark room (like Dewford's gym): black all round, a soft circle of light around you.
+      const r = light?.(mapKey);
+      if (r) {
+        const cx = me.fx * TILE + 8, cy = me.fy * TILE + 4, rad = r * TILE;
+        const grad = g.createRadialGradient(cx, cy, rad * 0.55, cx, cy, rad);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.94)');
+        g.fillStyle = grad;
+        g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        g.fillStyle = 'rgba(0,0,0,0.94)';
+        g.beginPath();
+        g.rect(state.cam.x - TILE, state.cam.y - TILE, cw / z + TILE * 2, ch / z + TILE * 2);
+        g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
+        g.fill('evenodd');
+      }
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, ex = Math.round(e.fx * TILE) + 8, ey = Math.round(e.fy * TILE) - 20;
         g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 1;
