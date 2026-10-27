@@ -7,6 +7,7 @@ import { TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
+import { actionOf, keyOf } from '../keymap';
 
 export type Btn = 'A' | 'B' | 'X' | 'Y' | 'up' | 'down' | 'left' | 'right';
 export interface Choice { label: string; run: () => void; disabled?: boolean; note?: string }
@@ -279,9 +280,10 @@ export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEdi
   );
 }
 
-const PC_KEYS: Record<string, Btn> = {
-  w: 'up', a: 'left', s: 'down', d: 'right', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-  u: 'A', i: 'B', o: 'X', p: 'Y', Enter: 'A', Escape: 'B',
+const FIXED_BTN: Record<string, Btn> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'A', Escape: 'B' };
+const pcKey = (k: string): Btn | undefined => {
+  const a = actionOf(k);
+  return a && a !== 'run' && a !== 'gimmick' && a !== 'log' && a !== 'speed' ? a : FIXED_BTN[k];
 };
 
 /** Pad + keys for ordinary screens (e.g. the BP shop): the stick / WASD moves focus between buttons,
@@ -300,7 +302,7 @@ export function PadNav({ onBack }: { onBack: () => void }) {
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
-      const b = PC_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      const b = pcKey(keyOf(e));
       if (!b) return;
       e.preventDefault();
       pressRef.current(b);

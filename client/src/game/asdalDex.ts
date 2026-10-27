@@ -43,12 +43,12 @@ export function asdalDex(index: IndexLike | null): DexEntry[] {
 }
 
 /** 서식지: where (and how, and when) a species can be met in the region. */
-export interface Habitat { map: string; how: string; time?: string; min: number; max: number }
+export interface Habitat { key?: string; map: string; how: string; time?: string; min: number; max: number }
 export function habitats(index: IndexLike | null, id: string): Habitat[] {
   const out: Habitat[] = [];
-  for (const m of Object.values(index ?? {})) {
+  for (const [key, m] of Object.entries(index ?? {})) {
     const add = (rows: Row[] | undefined, how: (r: Row) => string) => {
-      for (const r of rows ?? []) if (r.species === id) out.push({ map: m.name, how: how(r), time: r.weather ? WEATHER_WHEN[r.weather] : r.time === 'night' ? '밤' : r.time === 'day' ? '낮' : undefined, min: r.min, max: r.max });
+      for (const r of rows ?? []) if (r.species === id) out.push({ key, map: m.name, how: how(r), time: r.weather ? WEATHER_WHEN[r.weather] : r.time === 'night' ? '밤' : r.time === 'day' ? '낮' : undefined, min: r.min, max: r.max });
     };
     add(m.wild, () => '풀숲');
     add(m.surfwild, () => '파도타기');

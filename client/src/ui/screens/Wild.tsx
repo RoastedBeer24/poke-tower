@@ -20,6 +20,7 @@ import type { Meta, Mon } from '../../game/types';
 import { bagOf, BALLS, MEDS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
 import { forgeOf, ORES, type Ore } from '../../game/forge';
 import { species as speciesOf, toID } from '../../game/dex';
+import { keyFor } from '../keymap';
 
 /** A strong wild Pokémon has its hidden ability (or its first one). */
 const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
@@ -103,8 +104,8 @@ export function WildScreen() {
     if (!asking) return;
     const key = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'u' || k === 'enter' || k === ' ') { e.preventDefault(); quickWin(); }
-      else if (k === 'i' || k === 'escape') { e.preventDefault(); setAsking(false); }
+      if (k === keyFor('A').toLowerCase() || k === 'enter' || k === ' ') { e.preventDefault(); quickWin(); }
+      else if (k === keyFor('B').toLowerCase() || k === 'escape') { e.preventDefault(); setAsking(false); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

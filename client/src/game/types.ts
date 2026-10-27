@@ -23,6 +23,8 @@ export interface Mon {
   teraType: string;
   gender: 'M' | 'F' | 'N';
   shiny: boolean;
+  box?: number; // external box: which box it sits in (Storage.boxes), 0 if unset
+  marks?: number; // box markings ●▲■♥ (bits 0-3)
   fav?: boolean; // external box: favourite (kept out of bulk release, sorted first)
   ball?: string; // the ball it was caught in (send-out effects); Poke Ball if unset
   owner?: string; // co-op: which player owns it
@@ -226,6 +228,9 @@ export interface Settings {
   colorblind?: boolean; // colour-safe HP bars and badges with symbols
   highContrast?: boolean;
   reduceMotion?: boolean; // no pulsing, weather or shake animations
+  lowFx?: boolean; // 가벼운 모드: no field weather, shadows or seasonal particles (slow phones)
+  keys?: Partial<Record<import('../ui/keymap').KeyAction, string>>; // PC key bindings changed in 설정
+  lowFxAsked?: boolean; // the town already suggested 가벼운 모드 once
   fontScale?: number; // 0.85 - 1.4
   vibration?: boolean; // haptic feedback on phones (default on)
   manualText?: boolean; // battle text waits for a tap
@@ -236,6 +241,8 @@ export interface Settings {
 export interface Storage {
   capacity: number;
   mons: Mon[];
+  /** Boxes to sort them into (Mon.box), each with a name and an Emerald wallpaper (public/box). */
+  boxes?: { name: string; wall: string }[];
 }
 
 /** A pen stroke drawn on the map; points are fractions of the map's width / height. */

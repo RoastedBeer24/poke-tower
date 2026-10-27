@@ -9,6 +9,7 @@ import type { Settings as S } from '../../game/types';
 import { sfx } from '../audio';
 import { touchPad, editPad } from './TownUI';
 import { BattleBgmSetting } from '../components/BgmPicker';
+import { KEY_ACTIONS, DEFAULT_KEYS, FIXED_KEYS, keyName, keyOf, type KeyAction } from '../keymap';
 
 export function SettingsPanel() {
   const s = useApp(st => st.settings);
@@ -104,9 +105,11 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}><input id="set-cb" type="checkbox" checked={!!s.colorblind} onChange={e => set({ colorblind: e.target.checked })} /> 색약 모드 (HP·상성 표시를 색이 아닌 모양으로도 구분)</label>
       <label className="row" style={{ fontSize: 13 }}><input id="set-hc" type="checkbox" checked={!!s.highContrast} onChange={e => set({ highContrast: e.target.checked })} /> 고대비 모드</label>
       <label className="row" style={{ fontSize: 13 }}><input id="set-rm" type="checkbox" checked={!!s.reduceMotion} onChange={e => set({ reduceMotion: e.target.checked })} /> 움직임 줄이기 (깜빡임, 날씨 효과, 흔들림 끄기)</label>
+      <label className="row" style={{ fontSize: 13 }}><input id="set-lowfx" type="checkbox" checked={!!s.lowFx} onChange={e => set({ lowFx: e.target.checked })} /> 가벼운 모드 (들판의 날씨·그림자·계절 효과 끄기, 느린 기기용)</label>
       <label className="row" style={{ fontSize: 13 }}><input id="set-vib" type="checkbox" checked={s.vibration !== false} onChange={e => set({ vibration: e.target.checked })} /> 진동</label>
       <label className="row" style={{ fontSize: 13 }}><input id="set-manual" type="checkbox" checked={!!s.manualText} onChange={e => set({ manualText: e.target.checked })} /> 전투 메시지를 눌러서 넘기기 (자동으로 넘어가지 않음)</label>
       <label className="row" style={{ fontSize: 13 }}><input id="set-lh" type="checkbox" checked={!!s.leftHanded} onChange={e => set({ leftHanded: e.target.checked })} /> 왼손 모드 (전투 명령 버튼을 왼쪽에)</label>
+      <KeyBinds />
       <h3>표시</h3>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-syn" type="checkbox" checked={s.showSynergy !== false} onChange={e => set({ showSynergy: e.target.checked })} /> 파티 상성 요약 표시
@@ -118,6 +121,44 @@ export function SettingsPanel() {
         <input id="set-dmg" type="checkbox" checked={s.showDamage !== false} onChange={e => set({ showDamage: e.target.checked })} /> 예상 피해와 확정 몇 타 표시 (추정치)
       </label>
     </div>
+  );
+}
+
+/** 키 바꾸기: click an action, then press the new key (Esc cancels). A key already in use swaps over. */
+function KeyBinds() {
+  const keys = useApp(st => st.settings.keys);
+  const [wait, setWait] = useState<KeyAction | null>(null);
+  useEffect(() => {
+    if (!wait) return;
+    const down = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const k = keyOf(e);
+      if (k === 'Escape') { setWait(null); return; }
+      if (FIXED_KEYS.includes(k) || e.key === 'Dead' || e.key === 'Process' || e.isComposing) { toast('그 키는 정해진 역할이 있어요. (방향키, Space, Enter, Esc, 숫자)'); return; }
+      const cur = { ...DEFAULT_KEYS, ...keys };
+      const other = (Object.keys(cur) as KeyAction[]).find(a => a !== wait && cur[a] === k);
+      const next = { ...keys, [wait]: k, ...(other ? { [other]: cur[wait] } : {}) };
+      setState({ settings: { ...getState().settings, keys: next } });
+      setWait(null);
+    };
+    window.addEventListener('keydown', down, true);
+    return () => window.removeEventListener('keydown', down, true);
+  }, [wait, keys]);
+  if (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return null;
+  return (
+    <>
+      <h3>키 바꾸기 (PC)</h3>
+      <p className="muted" style={{ fontSize: 12 }}>바꿀 동작을 누른 뒤 새 키를 누르세요. 이미 쓰는 키면 서로 바뀝니다. 방향키·Space·Enter·Esc는 언제나 그대로 쓸 수 있어요.</p>
+      <div className="keybinds">
+        {KEY_ACTIONS.map(([a, label]) => (
+          <button key={a} id={'key-' + a} className={'btn small' + (wait === a ? ' primary' : '')} onClick={() => setWait(wait === a ? null : a)}>
+            <span>{label}</span><kbd className="kbd">{wait === a ? '…' : keyName(keys?.[a] ?? DEFAULT_KEYS[a])}</kbd>
+          </button>
+        ))}
+      </div>
+      <div className="row"><button className="btn small" onClick={() => setState({ settings: { ...getState().settings, keys: undefined } })}>기본 키로 되돌리기</button></div>
+    </>
   );
 }
 

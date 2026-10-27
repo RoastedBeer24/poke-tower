@@ -1,6 +1,7 @@
 import { AsdalDex } from '../components/AsdalDex';
 import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
+import { AsdalParty } from '../components/AsdalParty';
 import { Safari } from '../components/Safari';
 import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
 import { isSafari } from '../../game/safari';
@@ -33,7 +34,7 @@ import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
 import { AsdalShop, AsdalBag } from '../components/AsdalShop';
 import { setSetupAug } from './Setup';
-import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
 import { getRoom, getPresence } from '../../net/room';
@@ -144,7 +145,23 @@ function dexVerdict(caught: number, seen: number): string {
 }
 
 /** Music inside buildings (the plaza uses the town / night track). */
+/** Map name pop-ups: Emerald's frame theme for each map section (tools/town/popup.py), loaded once. */
+let popupThemes: Record<string, string> = {};
+fetch(import.meta.env.BASE_URL + 'town/popup/popup.json').then(r => r.json()).then(t => { popupThemes = t; }, () => undefined);
+/** Indoor maps that are places of their own (caves, ruins, hideouts), so they get a pop-up too. */
+const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground)$/;
+function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme: string } | null {
+  if (key === 'mauville') return { name: '송학시티', theme: 'marble' };
+  const r = asdal?.[key];
+  if (!r || !(r.outdoor || DUNGEON.test(key))) return null;
+  return { name: r.name, theme: popupThemes[r.sec ?? ''] ?? (r.outdoor ? 'wood' : 'stone') };
+}
+
 const PLACE_BGM: Record<string, string> = {
+  // 3장 and the 사파리존
+  'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
+  'asdal/michuhol': 'rocky_coast', 'asdal/gym_ice': 'ice_cave', 'asdal/mc_harbor': 'sea', 'asdal/mc_museum': 'ruins', 'asdal/route7': 'sea',
+  'asdal/icecave': 'ice_cave', 'asdal/sf_south': 'jungle', 'asdal/sf_sw': 'jungle', 'asdal/sf_north': 'jungle', 'asdal/sf_nw': 'jungle',
   'asdal/solmoe': 'meadow', 'asdal/route1': 'grass', 'asdal/route2': 'grass', 'asdal/route3': 'lake', 'asdal/forest': 'forest',
   'asdal/cheongdong': 'metropolis', 'asdal/gomnaru': 'beach', 'asdal/museum': 'ruins', 'asdal/gym_rock': 'cave', 'asdal/gym_water': 'sea',
   'asdal/route4': 'sea', 'asdal/haesong': 'island', 'asdal/route5': 'tall_grass', 'asdal/musan': 'dojo', 'asdal/ruins': 'ruins', 'asdal/tomb': 'abyss',
@@ -153,6 +170,18 @@ const PLACE_BGM: Record<string, string> = {
   'asdal/cd_center': 'mystery_encounter_gen_5_gts', 'asdal/gn_center': 'mystery_encounter_gen_5_gts', 'asdal/cd_mart': 'town', 'asdal/cd_house': 'town', 'asdal/gn_house': 'town', 'asdal/home': 'town', 'asdal/home2f': 'town', 'asdal/house2': 'town', 'asdal/lab': 'laboratory', 'asdal/museum2': 'ruins', 'asdal/hs_harbor': 'beach', 'asdal/gn_hall': 'town', 'asdal/base': 'cave',
   center: 'mystery_encounter_gen_5_gts', center2: 'mystery_encounter_gen_6_gts', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
 };
+
+/** At night the outdoor maps play a quieter track of the same kind (towns, roads, desert, sea). */
+const NIGHT_BGM: Record<string, string> = {
+  town: 'lake', metropolis: 'lake', beach: 'lake', island: 'lake', rocky_coast: 'lake', mountain: 'lake', meadow: 'lake',
+  grass: 'swamp', tall_grass: 'swamp', plains: 'swamp', jungle: 'swamp', desert: 'wasteland', sea: 'seabed',
+};
+/** A map's music: its own track; a room without one plays the town's (a 포켓몬센터 its own theme). */
+function placeTrack(key: string, night: boolean, outdoor: boolean): string {
+  const own = PLACE_BGM[key] ?? (key.startsWith('asdal/') && !outdoor ? (/center/.test(key) ? 'mystery_encounter_gen_5_gts' : 'town') : null);
+  if (!own) return night ? 'lake' : 'town';
+  return night && outdoor ? NIGHT_BGM[own] ?? own : own;
+}
 
 const NEW_START: TownPos = { map: 'asdal/home2f', x: 4, y: 4, dir: 'down' };
 const UNDERGROUND = 'asdal/underground', UG_SPAWN = { x: 14, y: 14 };
@@ -229,7 +258,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | null>(null);
+  const [mapMarks, setMapMarks] = useState<{ keys: string[]; label: string } | null>(null);
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
@@ -274,7 +304,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const night = dayPhase === 'night';
   // Each building has its own tune; the plaza gets a quieter one at night.
   const [here, setHere] = useState<string>(() => meta.townPos?.map ?? 'mauville');
-  useEffect(() => { music(PLACE_BGM[here] ?? (night ? 'lake' : 'town')); }, [night, here]);
+  useEffect(() => { music(placeTrack(here, night, !!asdal?.[here]?.outdoor)); }, [night, here, asdal]);
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
       ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
@@ -447,7 +477,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; if (/^hero_[mf]$/.test(s.character.avatar)) s.character.avatar = `hero_${s.meta.townLook}`; }) },
       ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
-      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => setCorner('map') }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }] : []),
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }] : []),
+      { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
@@ -650,20 +681,33 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} place={k => placeOf(asdal, k)} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
-      {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
+      {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
+      {corner === 'log' && (
+        <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
+          <div className="talk-log">
+            {dialogueLog().length ? [...dialogueLog()].reverse().map((l, i) => (
+              <div key={i} className="talk-log-item">
+                <div className="spread"><b>{l.name || '　'}</b><span className="muted" style={{ fontSize: 11 }}>{new Date(l.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</span></div>
+                <p>{l.text.replace(/\n\n+/g, '\n')}</p>
+              </div>
+            )) : <p className="muted">아직 나눈 대화가 없다.</p>}
+          </div>
+        </Modal>
+      )}
+      {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} onMap={(keys, label) => { setMapMarks({ keys, label }); setCorner('map'); }} />}
       {safariMon && <Safari species={safariMon.species} level={safariMon.level} shiny={safariMon.shiny} onEnd={() => {
         const c = wildCache[safariMon.key];
         if (c) c.mons = c.mons.filter(x => x.id !== safariMon.id);
         setSafariMon(null);
         if ((meta.asdal?.safari?.balls ?? 0) <= 0) endSafari('삐삐삐! 안내 방송입니다. 사파리볼을 모두 쓰셨습니다. 입구로 돌아와 주세요.');
       }} />}
-      {corner === 'map' && <AsdalMap index={asdal} here={here} pos={me.current} onClose={() => setCorner(null)} onFly={map => { setCorner(null); fastTravel(map); }} />}
+      {corner === 'map' && <AsdalMap index={asdal} here={here} pos={me.current} marks={mapMarks} players={visitors.map(v => ({ name: v.name, map: v.map }))} onClose={() => { setCorner(null); setMapMarks(null); }} onFly={map => { setCorner(null); fastTravel(map); }} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'daycare' && <DayCare onClose={() => setCorner(null)} />}
       {corner === 'blender' && <Blender onClose={() => setCorner(null)} />}

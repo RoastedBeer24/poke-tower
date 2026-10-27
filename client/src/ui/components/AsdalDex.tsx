@@ -9,7 +9,7 @@ import type { RegionIndex } from '../asdal';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
-export function AsdalDex({ index, onClose }: { index: RegionIndex | null; onClose: () => void }) {
+export function AsdalDex({ index, onClose, onMap }: { index: RegionIndex | null; onClose: () => void; /** 서식지를 지도에서 보기 */ onMap?: (keys: string[], label: string) => void }) {
   const meta = useMeta();
   const dex = asdalDex(index);
   const caught = caughtIn(dex, meta);
@@ -26,6 +26,7 @@ export function AsdalDex({ index, onClose }: { index: RegionIndex | null; onClos
             {hab.length ? hab.map((h, i) => (
               <span key={i} style={{ fontSize: 13 }}>· {h.map} — {h.how}{h.time ? ` (${h.time})` : ''} <span className="muted">Lv.{h.min === h.max ? h.min : `${h.min}~${h.max}`}</span></span>
             )) : <span className="muted" style={{ fontSize: 13 }}>야생에서는 만날 수 없다. 진화시키거나 알에서 태어나게 하자.</span>}
+            {onMap && hab.some(h => h.key) && <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => onMap([...new Set(hab.flatMap(h => (h.key ? [h.key] : [])))], `${koSpecies(pick)}의 서식지`)}>🧭 지도에서 보기</button>}
           </div>
         )}
         <span><b>{caught}</b> / {dex.length}종 포획{next ? <span className="muted"> · {next.n}종을 잡으면 단목 박사에게 보여 주자</span> : null}</span>

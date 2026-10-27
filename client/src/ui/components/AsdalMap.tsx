@@ -26,9 +26,13 @@ const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : nul
 /** The map section of a map key: the region's own maps from the index; the lobby town and its buildings are 송학시티. */
 export const secOf = (index: RegionIndex | null, key: string) => (key.startsWith('asdal/') ? index?.[key]?.sec : 'MAUVILLE_CITY');
 
-export function AsdalMap({ index, here, pos, onFly, onClose }: {
+export function AsdalMap({ index, here, pos, onFly, onClose, marks, players = [] }: {
   index: RegionIndex | null; here: string; pos: { x: number; y: number } | null;
   onFly: (map: string) => void; onClose: () => void;
+  /** Maps to light up (a species' habitats from the 도감), with what they are. */
+  marks?: { keys: string[]; label: string } | null;
+  /** Other players in the world right now (presence), shown where they are. */
+  players?: { name: string; map: string }[];
 }) {
   const meta = useMeta();
   const flags = meta.asdal?.flags ?? [];
@@ -61,6 +65,10 @@ export function AsdalMap({ index, here, pos, onFly, onClose }: {
   const name = (sec: string) => seen.get(sec)?.join(' · ');
   const hereName = here.startsWith('asdal/') ? index?.[here]?.name : '송학시티';
   const wxNow = index?.[here]?.outdoor ? weatherOf(index[here].weather, here) : null;
+  const markSecs = [...new Set((marks?.keys ?? []).map(k => secOf(index, k)).filter((x): x is string => !!x))];
+  // Other players, grouped by section (the middle square of it).
+  const others = new Map<string, string[]>();
+  for (const p of players) { const sc = secOf(index, p.map); if (sc) others.set(sc, [...(others.get(sc) ?? []), p.name]); }
 
   return (
     <Modal title="아스달 지도" onClose={onClose}>
@@ -73,12 +81,21 @@ export function AsdalMap({ index, here, pos, onFly, onClose }: {
               style={{ position: 'absolute', left: pct(OX + secs[sec][0], W), top: pct(OY + secs[sec][1], H), width: pct(secs[sec][2], W), height: pct(secs[sec][3], H), padding: 0, background: 'transparent', border: 'none', cursor: 'pointer',
                 outline: pick === sec ? '2px solid #fff' : undefined, outlineOffset: -1 }} />
           ))}
+          {secs && markSecs.map(sec => secs[sec] && (
+            <div key={'m' + sec} className="map-mark" style={{ left: pct(OX + secs[sec][0], W), top: pct(OY + secs[sec][1], H), width: pct(secs[sec][2], W), height: pct(secs[sec][3], H) }} />
+          ))}
+          {secs && [...others].map(([sec, names]) => secs[sec] && (
+            <button key={'p' + sec} className="map-player" title={names.join(', ')} onClick={() => setPick('@' + sec)}
+              style={{ left: pct(OX + secs[sec][0] + secs[sec][2] / 2 - 0.4, W), top: pct(OY + secs[sec][1] + secs[sec][3] / 2 - 0.4, H), width: pct(0.8, W), height: pct(0.8, H) }} />
+          ))}
           {me && (
             <div style={{ position: 'absolute', left: pct(me.x - 0.5, W), top: pct(me.y - 0.5, H), width: pct(2, W), height: pct(2, H), pointerEvents: 'none',
               backgroundImage: `url(${BASE}regionmap_cursor.png)`, backgroundSize: '100% 200%', backgroundPosition: `0 ${blink ? 100 : 0}%`, imageRendering: 'pixelated' }} />
           )}
         </div>
-        <span className="muted" style={{ fontSize: 13, minHeight: '1.2em' }}>{pick ? name(pick) : '가 본 곳을 누르면 이름이 나온다.'}</span>
+        <span className="muted" style={{ fontSize: 13, minHeight: '1.2em' }}>{pick?.startsWith('@') ? `여기 있는 트레이너: ${others.get(pick.slice(1))?.join(', ')}` : pick ? name(pick) : '가 본 곳을 누르면 이름이 나온다.'}</span>
+        {marks && <span style={{ fontSize: 13 }}><span className="map-mark-key" /> {marks.label}: {[...new Set(marks.keys.map(k => index?.[k]?.name).filter(Boolean))].join(' · ') || '없음'}</span>}
+        {others.size > 0 && <span style={{ fontSize: 13 }}><span className="map-player-key" /> 지금 아스달에 있는 트레이너 {players.length}명</span>}
         <b style={{ fontSize: 14 }}>공중날기</b>
         {!canFly ? (
           <span className="muted" style={{ fontSize: 13 }}>갈매기 배지가 있으면 가 본 마을로 날아갈 수 있다.</span>

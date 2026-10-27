@@ -125,6 +125,14 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (32x32, the protagonists' layout; `"hg": true` in chars.json, drawn like the hero) for ordinary classes, and into
   `follow/<id>.png` for gen 1-4 followers (run it after followers.py).
   Tall grass parts and covers feet (Emerald's field effect, `fx_tall_grass.png` from emotes.py).
+  Convenience: area name pop-up (`tools/town/popup.py` → `public/town/popup`, Emerald frames per MAPSEC; `Town` `place`,
+  `TownLobby` `placeOf`: outdoor maps + caves/ruins `DUNGEON`), 대화 다시 보기 (`Town` `dialogueLog`), 모험 파티
+  (`ui/components/AsdalParty.tsx`: swap order, bring in from the box, team presets), habitats and other players on the
+  아스달 지도 (`AsdalMap` `marks`/`players`), scene camera (`playScene` steps with `who` turn the camera to that NPC,
+  `state.focus`), place music by map + night tracks (`PLACE_BGM`, `NIGHT_BGM`), 가벼운 모드 (`settings.lowFx`).
+  PC keys can be rebound (`ui/keymap.ts`, 설정 → 키 바꾸기; read keys with `keyFor(action)`, never hard-code U/I/G/L/F).
+  External box: boxes with names and Emerald wallpapers (`tools/town/wallpapers.py` → `public/box`, `Storage.boxes`,
+  `Mon.box`), markings ●▲■♥ (`Mon.marks`).
 - `docs/` balance reports.
 
 ## Commands

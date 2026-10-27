@@ -11,6 +11,7 @@ import { Sprite } from './Sprite';
 import { koSpecies } from '../../game/dex';
 import { itemName, bagOf } from '../../game/asdalBag';
 import { blend, blendable, blocksOf, feed, condOf, CATS, CAT_KO, type Block } from '../../game/contest';
+import { keyFor, keyOf } from '../keymap';
 
 const BASE = import.meta.env.BASE_URL + 'contest/';
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
@@ -114,7 +115,7 @@ function Spin({ berry, onDone }: { berry: string; onDone: (b: Block, speed: numb
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    const kd = (e: KeyboardEvent) => { if ((e.key === ' ' || e.key === 'u' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } };
+    const kd = (e: KeyboardEvent) => { if ((e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter') && !e.repeat) { e.preventDefault(); press(); } };
     window.addEventListener('keydown', kd);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

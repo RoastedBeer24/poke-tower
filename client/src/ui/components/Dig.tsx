@@ -7,6 +7,7 @@ import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, markDug, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
+import { keyFor } from '../keymap';
 
 const BASE = import.meta.env.BASE_URL + 'dig/';
 interface Sheet { fx: Record<string, [number, number, number, number]>; objects: Record<string, ObjMeta> }
@@ -122,11 +123,11 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      const mv: Record<string, [number, number]> = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
+      const mv: Record<string, [number, number]> = { arrowleft: [-1, 0], [keyFor('left').toLowerCase()]: [-1, 0], arrowright: [1, 0], [keyFor('right').toLowerCase()]: [1, 0], arrowup: [0, -1], [keyFor('up').toLowerCase()]: [0, -1], arrowdown: [0, 1], [keyFor('down').toLowerCase()]: [0, 1] };
       if (mv[k]) {
         e.preventDefault();
         setCursor(c => ({ x: Math.max(0, Math.min(DIG_W - 1, c.x + mv[k][0])), y: Math.max(0, Math.min(DIG_H - 1, c.y + mv[k][1])) }));
-      } else if ((k === ' ' || k === 'enter' || k === 'u') && !e.repeat) { e.preventDefault(); hitRef.current(curRef.current.x, curRef.current.y); }
+      } else if ((k === ' ' || k === 'enter' || k === keyFor('A').toLowerCase()) && !e.repeat) { e.preventDefault(); hitRef.current(curRef.current.x, curRef.current.y); }
       else if (k === 'q' || k === '1') setTool('hammer');
       else if (k === 'e' || k === '2') setTool('pick');
       else return;

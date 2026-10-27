@@ -1,9 +1,19 @@
 import { eul } from '../../game/battle/josa';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp, go, setState, toast } from '../store';
 import { deleteSlot, exportSlot, importSlot, restoreBackup, localBackups, restoreLocalBackup } from '../save';
 import { setToken, api } from '../../net/api';
-import { AvatarImage } from '../components/Sprite';
+import { AvatarImage, Sprite } from '../components/Sprite';
+import type { SaveSlot } from '../../game/types';
+
+/** Map names for the preview (아스달 index), fetched once. */
+let placeNames: Record<string, { name: string }> | null = null;
+function placeOf(s: SaveSlot): string {
+  const k = s.meta.townPos?.map;
+  if (!k) return '';
+  if (k.startsWith('asdal/')) return placeNames?.[k]?.name ?? '';
+  return '송학시티';
+}
 import { Modal } from '../components/bits';
 
 export function Slots() {
@@ -12,6 +22,8 @@ export function Slots() {
   const [confirm, setConfirm] = useState<number | null>(null);
   const [io, setIo] = useState<{ slot: number; mode: 'export' | 'import' } | null>(null);
   const [code, setCode] = useState('');
+  const [, setNames] = useState(placeNames);
+  useEffect(() => { if (!placeNames) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then(j => { placeNames = j; setNames(j); }, () => undefined); }, []);
   const [backups, setBackups] = useState<{ slot: number; list: { saved_at: number; updated_at: number; size: number }[] | null } | null>(null);
   const openBackups = (i: number) => {
     setBackups({ slot: i, list: account?.offline ? [] : null });
@@ -46,9 +58,16 @@ export function Slots() {
             <div className="col" style={{ gap: 2 }}>
               <h3>기록 {i + 1}{s ? ` · ${s.character.name}` : ''}</h3>
               {s ? (
-                <p className="muted" style={{ fontSize: 12 }}>
-                  도감 {s.meta.caught.length}종 · 정복 {s.meta.clears}회 · {s.run?.status === 'active' ? `등반 중 (스테이지 ${s.run.stage})` : '대기 중'}
-                </p>
+                <>
+                  <p className="muted" style={{ fontSize: 12 }}>
+                    {placeOf(s) && `${placeOf(s)} · `}배지 {s.meta.asdal?.badges?.length ?? 0}개 · 도감 {s.meta.caught.length}종 · 정복 {s.meta.clears}회 · {s.run?.status === 'active' ? `등반 중 (스테이지 ${s.run.stage})` : '대기 중'}
+                  </p>
+                  {!!s.meta.storage?.mons?.length && (
+                    <div className="row slot-party" style={{ gap: 0 }}>
+                      {s.meta.storage.mons.slice(0, 6).map((m, j) => <Sprite key={j} species={m.species} shiny={m.shiny} size={36} />)}
+                    </div>
+                  )}
+                </>
               ) : (
                 <p className="muted" style={{ fontSize: 12 }}>비어 있음</p>
               )}

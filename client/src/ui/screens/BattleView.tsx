@@ -14,6 +14,7 @@ import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../compone
 import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
 import { Kbd } from '../components/Kbd';
+import { keyFor, keyOf } from '../keymap';
 import { TypeIcon } from '../components/TypeIcon';
 import { eul } from '../../game/battle/josa';
 import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, playGimmick, playBigMove, playShiny, fallbackAnim, TYPE_COLOR } from '../battleAnim';
@@ -641,19 +642,19 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'SELECT' || t?.tagName === 'TEXTAREA' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const k = keyOf(e);
       if (showLog || inspect) return; // the open window handles Esc itself
-      if (k === ' ' || k === 'Enter' || k === 'u') {
+      if (k === ' ' || k === 'Enter' || k === keyFor('A')) {
         if (skipRef.current) { e.preventDefault(); skipRef.current(); }
         return;
       }
-      if (k === 'Escape' || k === 'i' || k === 'Backspace') {
+      if (k === 'Escape' || k === keyFor('B') || k === 'Backspace') {
         if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }
         return;
       }
-      if (k === 'l') { setShowLog(true); return; }
-      if (k === 'f') { arenaRef.current?.closest('.battle')?.querySelector<HTMLButtonElement>('.speed-btn:not(.log-btn)')?.click(); return; }
-      if (k === 'g' && phase === 'fight') {
+      if (k === keyFor('log')) { setShowLog(true); return; }
+      if (k === keyFor('speed')) { arenaRef.current?.closest('.battle')?.querySelector<HTMLButtonElement>('.speed-btn:not(.log-btn)')?.click(); return; }
+      if (k === keyFor('gimmick') && phase === 'fight') {
         // G cycles through the gimmicks on offer, then back to none.
         const gs = [...(arenaRef.current?.closest('.battle')?.querySelectorAll<HTMLButtonElement>('.gimmicks .gimmick') ?? [])];
         const on = gs.findIndex(b => b.classList.contains('on'));

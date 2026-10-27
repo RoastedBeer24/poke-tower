@@ -14,6 +14,7 @@ import {
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
+import { keyFor, keyOf } from '../keymap';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
@@ -227,7 +228,7 @@ function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean
     return () => cancelAnimationFrame(raf);
   }, [phase, r]);
   useEffect(() => {
-    const isKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'u' || e.key === 'Enter';
+    const isKey = (e: KeyboardEvent) => e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter';
     const kd = (e: KeyboardEvent) => { if (isKey(e) && !e.repeat) { e.preventDefault(); press.current(true); } };
     const ku = (e: KeyboardEvent) => { if (isKey(e)) { e.preventDefault(); press.current(false); } };
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);

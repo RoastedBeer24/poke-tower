@@ -4,10 +4,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { eun, iga } from '../../game/battle/josa';
-import { getState } from '../store';
+import { getState, setState, toast } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 import type { Weather } from '../../game/weather';
+import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -176,13 +177,15 @@ const loadMap = (key: string) => {
 // are 64x64 tiles scrolling over the map (fog half see-through). Positions are kept on the screen, in map pixels.
 type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
-function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number) {
-  const now = performance.now(), F = 1000 / 60;
+function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number, still: boolean) {
+  // 움직임 줄이기: only the weather's tint and a still fog / sand layer, nothing falling or blowing.
+  const now = still ? 0 : performance.now(), F = 1000 / 60;
   const im = img(BASE + 'weather/' + wx + '.png');
   if (!im.complete || !im.naturalWidth) return;
   if (wx === 'rain') {
     g.fillStyle = 'rgba(24,34,64,.22)';
     g.fillRect(cx, cy, w, h);
+    if (still) return;
     const n = Math.round(w * h / 2400);
     while (wxState.drops.length < n) wxState.drops.push({ x: Math.random() * (w + 120), y: Math.random() * h, t0: now - Math.random() * 18 * F, kind: 0 });
     wxState.drops.length = n;
@@ -193,6 +196,7 @@ function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: n
       else g.drawImage(im, 0, 32 * (1 + Math.min(4, Math.floor((f - 18) / 3))), 16, 32, cx + d.x - 8, cy + d.y - 32, 16, 32);
     }
   } else if (wx === 'snow') {
+    if (still) { g.fillStyle = 'rgba(230,240,255,.12)'; g.fillRect(cx, cy, w, h); return; }
     const n = Math.round(w * h / 1800);
     while (wxState.flakes.length < n) wxState.flakes.push({ x: Math.random() * w, y: Math.random() * h, t0: Math.random() * 6.28, kind: Math.random() < 0.4 ? 0 : 1 });
     wxState.flakes.length = n;
@@ -215,7 +219,20 @@ function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: n
   }
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc }: {
+/** What was said in town this session (대화 다시 보기), oldest first. */
+const talkLog: { name: string; text: string; at: number }[] = [];
+export const dialogueLog = () => talkLog;
+
+/** Emerald's map name pop-up: the sign that drops in at the top left when you walk into a new area. */
+function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDone: () => void }) {
+  return (
+    <div className={'town-popup' + (getState().settings.reduceMotion ? ' still' : '')} style={{ backgroundImage: `url(${BASE}popup/${theme}.png)` }} onAnimationEnd={onDone}>
+      <span>{name}</span>
+    </div>
+  );
+}
+
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -237,15 +254,26 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   canSurf?: boolean;
   /** Checking a PC (Pokémon Centers). */
   pc?: () => Talk;
+  /** The area name pop-up for a map (name + Emerald frame theme), or null for none (houses, centers...). */
+  place?: (mapKey: string) => { name: string; theme: string } | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
   useEffect(() => { if (notice) setTalk(notice); }, [notice]);
+  useEffect(() => {
+    if (!talk?.text) return;
+    const last = talkLog[talkLog.length - 1];
+    if (last && last.text === talk.text && last.name === talk.name) return;
+    talkLog.push({ name: talk.name, text: talk.text, at: Date.now() });
+    if (talkLog.length > 60) talkLog.shift();
+  }, [talk]);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
   const [padEdit, setPadEdit] = useEditPad();
   const [fade, setFade] = useState(false);
+  const [popup, setPopup] = useState<{ name: string; theme: string; n: number } | null>(null);
+  const lastPlace = useRef('');
   const ui = useRef<((b: Btn) => void) | null>(null);
   const busyUi = !!talk || !!menu;
   const busyRef = useRef(false);
@@ -279,6 +307,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     emote: null as null | { a: Actor; until: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
     surfing: false,
+    /** Scene camera: who the camera follows during a story scene (null = you), and where it looks now (px). */
+    focus: null as Actor | null,
+    camAt: null as null | { x: number; y: number },
+    camGlide: false,   // gliding to a new focus (otherwise the camera snaps: warps, map changes)
     /** A door opening (you walk in), held open, or closing behind you. */
     door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
   }), [start]);
@@ -289,6 +321,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     loadMap(mapKey).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
     return () => { live = false; };
   }, [mapKey]);
+
+  // A new area's name drops in once the map is loaded (not again for the same area, e.g. back out of a house).
+  useEffect(() => {
+    if (!map) return;
+    const p = place?.(mapKey);
+    if (!p || p.name === lastPlace.current) return;
+    lastPlace.current = p.name;
+    setPopup({ ...p, n: Date.now() });
+  }, [map, mapKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mk = (x: number, y: number, dir: Dir = 'down', spot?: Spot): Actor => ({ x, y, fx: x, fy: y, dir, step: 0, t: 0, dur: WALK_MS, moving: false, home: { x, y }, spot, nextWander: performance.now() + 1500 + Math.random() * 3000 });
 
@@ -480,6 +521,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         state.path = [];
         for (const st of sc.steps) {
           const actor = (id: string) => (id === 'me' ? state.me : state.npcs.find(a => a.spot?.id === id));
+          // The camera turns to whoever acts in the scene (back to you when you move or the scene ends).
+          if ('who' in st) { const f = st.who === 'me' ? null : actor(st.who) ?? state.focus; if (f !== state.focus) { state.focus = f; state.camGlide = true; } }
           if ('walk' in st) {
             for (const d of st.walk) {
               const a = actor(st.who);
@@ -492,10 +535,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
             if (a) await until(() => !a.moving);
           } else if ('face' in st) { const a = actor(st.who); if (a) a.dir = st.face; }
           else if ('say' in st) { await new Promise<void>(res => { talkClosed.current = res; setTalk(st.say); }); }
-          else if ('hide' in st) state.npcs = state.npcs.filter(a => a.spot?.id !== st.hide);
+          else if ('hide' in st) { if (state.focus?.spot?.id === st.hide) { state.focus = null; state.camGlide = true; } state.npcs = state.npcs.filter(a => a.spot?.id !== st.hide); }
           else await new Promise(res => setTimeout(res, st.wait));
         }
         state.busy = false;
+        if (state.focus) { state.focus = null; state.camGlide = true; }
         sc.done();
       }
       running = false;
@@ -558,14 +602,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   // Keyboard: WASD / arrows walk (or move the cursor in menus), U = A, I = B, O = X menu, P = Y menu
   // (Space/Enter = A, Esc = B too), Shift = run. The mouse can click to walk / talk.
   useEffect(() => {
-    const keys: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right' };
-    const btnKeys: Record<string, Btn> = { u: 'A', i: 'B', o: 'X', p: 'Y', ' ': 'A', Enter: 'A', Escape: 'B', Backspace: 'B' };
+    const keys: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', [keyFor('up')]: 'up', [keyFor('down')]: 'down', [keyFor('left')]: 'left', [keyFor('right')]: 'right' };
+    const btnKeys: Record<string, Btn> = { ' ': 'A', Enter: 'A', Escape: 'B', Backspace: 'B', [keyFor('A')]: 'A', [keyFor('B')]: 'B', [keyFor('X')]: 'X', [keyFor('Y')]: 'Y' };
+    const run = keyFor('run');
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
       if (document.querySelector('.overlay')) return; // a window is open over the town
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (k === 'Shift') { state.runHeld = true; return; }
+      const k = keyOf(e);
+      if (k === run) { state.runHeld = true; return; }
       const d = keys[k];
       if (d) {
         e.preventDefault();
@@ -578,8 +623,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (b && !e.repeat) { e.preventDefault(); press(b); }
     };
     const up = (e: KeyboardEvent) => {
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (k === 'Shift') state.runHeld = false;
+      const k = keyOf(e);
+      if (k === run) state.runHeld = false;
       if (keys[k]) state.held = state.held.filter(x => x !== keys[k]);
     };
     const blur = () => { state.held = []; state.runHeld = false; };
@@ -738,9 +783,24 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       state.pad.dir = dpad ?? (Math.hypot(ax, ay) > 0.4 ? (Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up') : null);
       state.padRun = !!gp.buttons[0]?.pressed;
     };
+    // A slow phone: after two slow 5-second stretches, suggest 가벼운 모드 once.
+    const perf = { t0: 0, n: 0, slow: 0 };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now;
+      if (!document.hidden) {
+        if (!perf.t0) perf.t0 = now;
+        perf.n++;
+        if (now - perf.t0 > 5000) {
+          perf.slow = perf.n / ((now - perf.t0) / 1000) < 28 ? perf.slow + 1 : 0;
+          perf.t0 = now; perf.n = 0;
+          const st = getState().settings;
+          if (perf.slow >= 2 && !st.lowFx && !st.lowFxAsked) {
+            setState({ settings: { ...st, lowFxAsked: true } });
+            toast('화면이 느려 보여요. 설정에서 「가벼운 모드」를 켜면 부드러워질 수 있어요.');
+          }
+        }
+      }
       pollPad();
       const me = state.me;
       if (!me) { raf = requestAnimationFrame(frame); return; }
@@ -924,8 +984,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (!isOutdoor(mapKey, map)) z = Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
-      state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
-      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
+      // The camera follows you, or glides to whoever a story scene is about and back (snaps when close).
+      const look = state.focus ?? me;
+      const tx = look.fx * TILE + 8, ty = look.fy * TILE + 8;
+      const at = state.camAt ?? { x: tx, y: ty };
+      if (!state.camGlide || Math.hypot(tx - at.x, ty - at.y) < 2 || getState().settings.reduceMotion) { at.x = tx; at.y = ty; state.camGlide = false; } else { at.x += (tx - at.x) * 0.12; at.y += (ty - at.y) * 0.12; }
+      state.camAt = at;
+      state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, at.x - viewW / 2));
+      state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, at.y - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       // Round a map smaller than the screen: the game's border blocks (trees, sea) instead of empty space.
       if (map.border && (mw < viewW || mh < viewH)) {
@@ -955,9 +1021,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
+      const fx = getState().settings;
       for (const d of all) {
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
-        if (!(d.a === me && state.surfing) && d.sprite !== 'none') {
+        if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !fx.lowFx) {
           g.fillStyle = 'rgba(0,0,0,.25)';
           g.beginPath();
           g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);
@@ -1046,7 +1113,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (tint) { g.fillStyle = tint; g.fillRect(state.cam.x, state.cam.y, viewW, viewH); }
       }
       const wx = weather?.(mapKey);
-      if (wx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH);
+      if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -1059,10 +1126,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       {isOutdoor(mapKey, map) && <div className={'town-tint ' + dayPhase} />}
-      {isOutdoor(mapKey, map) && !weather?.(mapKey) && <SeasonFx phase={dayPhase} />}
+      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
+      {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
-      {!touch && !busyUi && <div className="town-keys">이동 WASD · A=U · B=I · 메뉴 O · 통신 P · 달리기 Shift · 마우스 클릭</div>}
+      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
       {showPad && (
         <Controls badgeY={menus.yBadge} editing={padEdit} onDoneEditing={() => setPadEdit(false)}
           onStick={v => { state.stick = v; }}
