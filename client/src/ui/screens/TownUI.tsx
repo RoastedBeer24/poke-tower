@@ -56,6 +56,7 @@ function GfxPortrait({ gfx }: { gfx: string }) {
   return <canvas ref={ref} width={96} height={160} style={{ width: 72, height: 120, imageRendering: 'pixelated' }} />;
 }
 
+const CANCEL = new Set(['그만두기', '그만둔다', '물러선다', '나중에', '괜찮아요', '고마워요']);
 /** Dialogue box: types the text out, A finishes / turns the page, then shows the choices. */
 export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => void; bind: (h: ((b: Btn) => void) | null) => void }) {
   const list = pages(talk.text);
@@ -65,7 +66,12 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
   const full = list[page];
   const done = shown >= full.length;
   const last = page === list.length - 1;
-  const choices = talk.choices ?? [];
+  // The box always ends with its own cancel row; a list that ends in a do-nothing choice (그만두기, 물러선다...)
+  // lends that row its label instead of showing two.
+  const all = talk.choices ?? [];
+  const tail = all.length > 1 && CANCEL.has(all[all.length - 1].label) ? all[all.length - 1].label : null;
+  const choices = tail ? all.slice(0, -1) : all;
+  const cancel = tail ?? '그만두기';
   useEffect(() => {
     setShown(0);
     const ms = CHAR_MS[getState().settings.textSpeed] ?? 24;
@@ -109,7 +115,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
               <span className="cur">{i === cursor ? '▶' : ''}</span>{c.label}{c.note && <small>{c.note}</small>}
             </button>
           ))}
-          <button className={cursor === choices.length ? 'on' : ''} onClick={onClose} onPointerEnter={() => setCursor(choices.length)}><span className="cur">{cursor === choices.length ? '▶' : ''}</span>그만두기</button>
+          <button className={cursor === choices.length ? 'on' : ''} onClick={onClose} onPointerEnter={() => setCursor(choices.length)}><span className="cur">{cursor === choices.length ? '▶' : ''}</span>{cancel}</button>
         </div>
       )}
       <div className="town-talk-box" onClick={() => handler('A')}>

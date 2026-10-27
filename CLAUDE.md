@@ -63,6 +63,17 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Finds: spheres / stones / shards → smithy ores (incl. 은광석, 보석 원석, only from digging), fossils → 화석 연구원
   (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
+  Chapter 2 「바다 건너」 (done): 곰나루 pier 나루 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles
+  are `surf` in the map JSON, `m.surfwild` tables) → 4번 수로 (Route106 sea) → 해송시 (Lilycove: rival 하늬 3, 비행 gym 하람
+  badge `wind`, contest hall, 키우미집, hideout cave guarded until `badge:wind`) → 기원단 아지트 (Aqua Hideout, 마고 → flag
+  `hideout`, which opens the west road) → 5번 도로 (Route120) → 무학사 (TAAR fan tileset dojo, 격투 gym 단야 badge `fist`, 주지
+  스님 heals) → 옛 도읍 유적 (statues `rp_*` in order ne→se→sw→nw → `ruins_open`) → 고분 (마고 2, then 레지스틸 → flags
+  `registeel`, `mirror2`, `ch2`). Fan tilesets: `Map.taar(...)` (TAAR triple-layer sheets in `tools/region/assets/taar/`).
+  Night: map objects with `time='night'` (NPCs, trainers, items) and `'night'` wild rows. Strong wild Pokémon (big, red aura)
+  and shinies show on the map (`TownLobby` `wildsFor`). Systems: 키우미집/eggs `game/daycare.ts`, 포켓블럭/콘테스트
+  `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
+  `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
+  Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
 - `docs/` balance reports.
 
 ## Commands

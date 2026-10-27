@@ -7,7 +7,7 @@ import { sfx } from '../audio';
 import { Modal, ItemIcon } from './bits';
 import { REEL, spin, payout, spinsToday, marketEffects, eventOf, BETS, today, COMPANIES, price, buyPrice, sellPrice, news, tickNow, TICK_MS, MAX_SHARES, type Reel } from '../../game/corner';
 
-const ICON = (n: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-viii/icons/${n}.png`;
+const ICON = (n: number) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-vii/icons/${n}.png`;
 function Symbol({ s }: { s: Reel }) {
   if (s === 'seven') return <b className="reel-7">7</b>;
   if (s === 'bar') return <b className="reel-bar">BAR</b>;

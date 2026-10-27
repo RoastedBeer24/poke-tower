@@ -39,4 +39,8 @@ m.item('it_r1b', 16, 31, 'potion', 1)
 # Berry trees.
 m.berry('br_r1a', 15, 4, 'oran')
 m.berry('br_r1b', 16, 4, 'cheri')
+# Night: someone who only walks the road after dark.
+m.trainer('r1_night', 10, 20, 'hex_maniac', '은비', '오컬트 마니아', [('gastly', 6), ('murkrow', 6)], 'hex_maniac',
+          '…이 시간에 길을 걷는 아이라니. 어둠이 너를 시험하고 싶대.', '후후… 어둠이 너를 마음에 들어 하네.', '밤에만 나오는 포켓몬이 있어. 부엉이 울음이 들리면 풀숲을 잘 봐.', time='night', face='left', sight=3)
+m.item('it_r1_night', 3, 22, 'superpotion', 1, '이슬에 젖은 약병이다. 낮에는 풀에 가려 보이지 않았다.', time='night')
 m.save()

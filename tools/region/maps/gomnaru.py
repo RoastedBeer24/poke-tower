@@ -38,6 +38,9 @@ m.berry('br_gn2', 7, 2, 'sitrus')
 # What bites (낡은낚싯대).
 m.fish = [('magikarp', 12, 18, 40), ('goldeen', 14, 18, 20), ('wooper', 14, 18, 15), ('corphish', 14, 18, 20), ('feebas', 15, 18, 5),
           ('wailmer', 17, 21, 20, 'good'), ('feebas', 17, 21, 10, 'good'), ('whiscash', 18, 21, 8, 'good')]   # good: 좋은낚싯대 only
+# Night: lanterns on the river.
+m.npc('gn_lantern', 15, 14, 'old_woman', '등불 할머니', '보름이면 강에 등불을 띄운단다. 물에 빠진 사람들 넋을 달래려고.\n\n…나루 관장님 아버님도 저 강에서 돌아오지 못하셨지.', time='night', face='down')
+m.item('it_gn_night', 25, 18, 'sitrusberry', 2, '강가에 떠밀려 온 열매다.', time='night')
 m.save()
 
 cen = Map.copy('asdal/gn_center', 'DewfordTown_PokemonCenter_1F', name='곰나루시 포켓몬센터')

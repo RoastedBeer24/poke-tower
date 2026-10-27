@@ -35,4 +35,8 @@ m.berry('br_r2b', 13, 2, 'rawst')
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_r2a', 31, 15, ['iron', 'coal'])
 m.ore('ore_r2b', 35, 13, ['copper', 'coal'])
+# Night: the stargazer by the dolmens, and a camper who turns into a trainer at dusk.
+m.npc('r2_star', 30, 9, 'scientist_2', '별지기', '고인돌 덮개돌에 새겨진 구멍들, 그냥 낸 게 아니야. 북두칠성이야.\n\n옛사람들은 별을 보고 문을 찾았다지. 흰 옷 패거리가 밤마다 여길 서성이는 것도 그래서겠지.', time='night', face='up')
+m.trainer('r2_night', 20, 5, 'psychic_m', '한결', '초능력자', [('ralts', 8), ('natu', 8)], 'psychic_m',
+          '밤에는 생각이 잘 들려. 네가 싸우고 싶어 하는 것도.', '…다음 수까지는 읽지 못했어.', '밤하늘이 맑으면 내 포켓몬들의 힘도 맑아져.', time='night', face='down', sight=3)
 m.save()

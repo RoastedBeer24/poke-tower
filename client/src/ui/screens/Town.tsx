@@ -763,7 +763,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const im = img(follower.icon);
         if (!im.complete || !im.naturalWidth) return;
         const bob = a.moving ? a.step % 2 : Math.floor(performance.now() / 400) % 2;
-        const k = im.naturalWidth > 80 ? 0.36 : 0.5;
+        const k = im.naturalWidth > 80 ? 0.36 : im.naturalWidth <= 40 ? 0.85 : 0.5;   // front sprite / gen 7 party icon
         const w = im.naturalWidth * k, h = im.naturalHeight * k;
         g.save();
         if (a.dir === 'right') { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
@@ -838,7 +838,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) continue;
           const bob = d.a.moving ? d.a.step % 2 : Math.floor(performance.now() / 400) % 2;
-          const k = im.naturalWidth > 80 ? 0.36 : 0.5;
+          const k = im.naturalWidth > 80 ? 0.36 : im.naturalWidth <= 40 ? 0.85 : 0.5;   // front sprite / gen 7 party icon
           const w = im.naturalWidth * k, h = im.naturalHeight * k;
           g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
         }

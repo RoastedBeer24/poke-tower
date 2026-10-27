@@ -30,6 +30,8 @@ m.obstacle('ob_sm1', 21, 16, 'rock'); m.obstacle('ob_sm2', 20, 17, 'rock')
 # Berry trees.
 m.berry('br_sm1', 20, 11, 'oran')
 m.berry('br_sm2', 21, 11, 'pecha')
+# Night: mom's friend looking at the tower light.
+m.npc('sm_night', 14, 8, 'woman_3', '이웃 누나', '저기 봐, 북쪽 탑 꼭대기. 또 빛나고 있어.\n\n어릴 땐 별인 줄 알았는데… 별은 저렇게 숨 쉬듯 깜빡이지 않잖아.', time='night', face='up')
 m.save()
 
 home = Map.copy('asdal/home', 'LittlerootTown_BrendansHouse_1F', name='우리 집')

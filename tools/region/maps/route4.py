@@ -9,15 +9,15 @@ m.stamp(R, 0, 0, 46, 20, 0, 0)
 m.spawn = (36, 14)
 for i, y in enumerate((8, 9)): m.warp(0, y, 'asdal/gomnaru', 9 + i, dir='right')      # 0, 1: 곰나루시
 for i, y in enumerate((8, 9, 10)): m.warp(45, y, 'asdal/haesong', 17 + i, dir='left')  # 2..4: 해송시
-m.surfwild = [('tentacool', 24, 27, 40), ('wingull', 24, 27, 30), ('pelipper', 27, 29, 8), ('finneon', 25, 28, 15), ('mantyke', 25, 28, 7)]
-m.fish = [('tentacool', 24, 27, 40), ('magikarp', 20, 25, 40), ('horsea', 25, 28, 20, 'good'), ('sharpedo', 28, 30, 6, 'good'), ('carvanha', 26, 28, 20, 'good')]
-m.trainer('r4_swim1', 12, 4, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('tentacool', 25), ('marill', 26)], 'swimmer_m',
+m.surfwild = [('tentacool', 20, 23, 40), ('wingull', 20, 23, 30), ('pelipper', 23, 25, 8), ('finneon', 21, 24, 15), ('mantyke', 21, 24, 7)]
+m.fish = [('tentacool', 20, 23, 40), ('magikarp', 16, 21, 40), ('horsea', 21, 24, 20, 'good'), ('sharpedo', 24, 26, 6, 'good'), ('carvanha', 22, 24, 20, 'good')]
+m.trainer('r4_swim1', 12, 4, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('tentacool', 21), ('marill', 22)], 'swimmer_m',
           '바다는 넓고 나는 빠르다!', '숨이 차…', '해송시까지는 동쪽으로 쭉 가면 돼. 도중에 섬에서 쉬어 가.', face='down', sight=3)
-m.trainer('r4_swim2', 24, 8, 'swimmer_f', '비키니 아가씨', '비키니 아가씨', [('goldeen', 26), ('staryu', 26)], 'swimmer_f',
+m.trainer('r4_swim2', 24, 8, 'swimmer_f', '비키니 아가씨', '비키니 아가씨', [('goldeen', 22), ('staryu', 22)], 'swimmer_f',
           '여기까지 헤엄쳐 오다니, 대단한걸?', '파도가 나를 버렸어.', '저 섬의 바위산에는 단단한 광석이 박혀 있대.', face='left', sight=4)
-m.trainer('r4_swim3', 38, 8, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('wingull', 26), ('wailmer', 27)], 'swimmer_m',
+m.trainer('r4_swim3', 38, 8, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('wingull', 22), ('wailmer', 23)], 'swimmer_m',
           '기원단의 배가 이쪽으로 지나갔어. 해송시 쪽이었지.', '파도타기 실력도 좋구나.', '해송시 동쪽 바닷가 동굴… 요즘 수상한 사람들이 드나들어.', face='down', sight=3)
-m.trainer('r4_fisher', 38, 11, 'fisherman', '낚시꾼', '낚시꾼', [('magikarp', 24), ('magikarp', 24), ('gyarados', 27)], 'fisherman',
+m.trainer('r4_fisher', 38, 11, 'fisherman', '낚시꾼', '낚시꾼', [('magikarp', 20), ('magikarp', 20), ('gyarados', 23)], 'fisherman',
           '낚싯대를 드리운 지 세 시간째…! 너라도 상대해 줘!', '오늘은 안 되는 날이군.', '좋은낚싯대가 있으면 사나운 이빨 포켓몬도 걸린다네.', face='left', sight=3)
 m.item('it_r4a', 44, 11, 'superpotion', 2)
 m.item('it_r4b', 27, 17, 'won', 2500, '모래에 반쯤 묻힌 동전 주머니다.')

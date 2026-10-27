@@ -73,3 +73,26 @@ describe('서식지', () => {
     expect(asdalDex(idx).some(e => e.id === 'registeel')).toBe(true);
   });
 });
+
+describe('smithy: held items and repairs', () => {
+  it('forging a held item puts more of it in the bag for better work', async () => {
+    const { recipe, finishCraft, forgeOf } = await import('../src/game/forge');
+    const m = meta();
+    forgeOf(m).ore = { iron: 4, coal: 2 };
+    finishCraft(m, recipe('f_hardstone'), 30);
+    finishCraft(m, recipe('f_hardstone'), 95);
+    expect(m.itemBag?.hardstone).toBe(4);
+    expect(forgeOf(m).goods.length).toBe(0);
+  });
+  it('a day has three orders and two repair jobs; a poor repair pays less, once', async () => {
+    const { ordersToday, finishRepair } = await import('../src/game/forge');
+    const m = meta();
+    const { list } = ordersToday(m);
+    expect(list.length).toBe(5);
+    const i = list.findIndex(o => o.repair);
+    const bad = finishRepair(m, i, 10);
+    expect(bad.ok).toBe(false);
+    expect(bad.pay).toBeLessThan(list[i].reward);
+    expect(finishRepair(m, i, 100).pay).toBe(0);
+  });
+});

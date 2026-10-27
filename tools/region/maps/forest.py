@@ -44,4 +44,8 @@ m.berry('br_fo2', 33, 10, 'sitrus')
 m.ore('ore_fo1', 3, 10, ['iron', 'copper', 'gold'])
 m.ore('ore_fo2', 32, 29, ['coal', 'copper'])
 m.arena = "forest"
+# Night: the forest is darker, and the old story is louder.
+m.trainer('fo_night', 20, 22, 'hex_maniac', '달래', '무당', [('misdreavus', 13), ('gastly', 13), ('duskull', 14)], 'hex_maniac',
+          '곰이 사람이 되던 밤에도 이렇게 달이 밝았대. 너도 시험을 받아 봐.', '…곰신께서 너를 보고 계셨어.', '제단에 쑥과 마늘을 올리는 건, 백 일을 견딘 마음을 잊지 말자는 뜻이야.', time='night', face='up', sight=4)
+m.item('it_fo_night', 31, 14, 'lumberry', 1, '반딧불이 맴돌던 자리에 열매 하나가 떨어져 있었다.', time='night')
 m.save()

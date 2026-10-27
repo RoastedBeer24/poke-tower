@@ -14,18 +14,18 @@ for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2
 for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사
 m.warp(19, 23, 'asdal/slab', 0)                                                           # 6: 그을린 바위굴
 m.sign(27, 3, '5번 도로\n서쪽: 해송시 · 동쪽: 무학사')
-m.wild = [('oddish', 28, 31, 20), ('seedot', 28, 31, 15), ('linoone', 29, 32, 20), ('kecleon', 29, 32, 10), ('tropius', 30, 33, 8),
-          ('absol', 31, 33, 4), ('marill', 28, 31, 10), ('hoothoot', 28, 31, 15, 'night'), ('noctowl', 31, 33, 5, 'night'),
-          ('gastly', 29, 32, 10, 'night')]
-m.surfwild = [('marill', 29, 32, 30), ('azumarill', 31, 33, 8), ('surskit', 28, 31, 20), ('goldeen', 28, 31, 20)]
-m.fish = [('goldeen', 28, 31, 40), ('magikarp', 25, 30, 40), ('seaking', 31, 33, 10, 'good'), ('barboach', 29, 32, 20, 'good')]
-m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('kakuna', 29), ('ninjask', 30), ('koffing', 30)], 'ninja_boy',
+m.wild = [('oddish', 26, 29, 20), ('seedot', 26, 29, 15), ('linoone', 27, 30, 20), ('kecleon', 27, 30, 10), ('tropius', 28, 31, 8),
+          ('absol', 29, 31, 4), ('marill', 26, 29, 10), ('hoothoot', 26, 29, 15, 'night'), ('noctowl', 29, 31, 5, 'night'),
+          ('gastly', 27, 30, 10, 'night')]
+m.surfwild = [('marill', 27, 30, 30), ('azumarill', 29, 31, 8), ('surskit', 26, 29, 20), ('goldeen', 26, 29, 20)]
+m.fish = [('goldeen', 26, 29, 40), ('magikarp', 23, 28, 40), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 20, 'good')]
+m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('kakuna', 27), ('ninjask', 28), ('koffing', 28)], 'ninja_boy',
           '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '무학사의 단야 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
-m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 30), ('pelipper', 30), ('noctowl', 31)], 'bird_keeper',
+m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',
           '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '해송시의 하람 관장도 새를 다루지. 그 사람은 바람을 읽어.', face='up', sight=4)
-m.trainer('r5_parasol', 6, 29, 'beauty', '파라솔누나', '파라솔누나', [('lombre', 30), ('castform', 31)], 'parasol_lady',
+m.trainer('r5_parasol', 6, 29, 'beauty', '파라솔누나', '파라솔누나', [('lombre', 28), ('castform', 29)], 'parasol_lady',
           '이 숲은 늘 안개가 끼어 있지. 날씨가 승부를 가른단다.', '어머, 맑게 개었네.', '안개 낀 날엔 기술이 잘 빗나가. 맑은 날엔 불꽃이 세지고.', face='right', sight=4)
-m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 29), ('grovyle', 31)], 'camper',
+m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 27), ('grovyle', 29)], 'camper',
           '이 숲에서 사흘째 야영 중이야. 심심하던 참이었어!', '졌다, 졌어.', '밤이 되면 숲에서 울음소리가 들려. 부엉이 포켓몬들이야.', face='up', sight=3)
 m.item('it_r5a', 9, 1, 'superpotion', 2, '안개 속에 반쯤 묻혀 있었다.')
 m.item('it_r5b', 31, 11, 'greatball', 3)

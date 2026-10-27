@@ -51,6 +51,9 @@ m.berry('br_cd1', 30, 8, 'cheri')
 m.berry('br_cd2', 31, 8, 'rawst')
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_cd1', 32, 3, ['iron', 'coal'])
+# Night: the museum guard is outside, and an ingot lies by the smithy.
+m.npc('cd_night', 12, 16, 'man_4', '야경꾼', '거울을 도둑맞은 뒤로 밤마다 이 거리를 돌고 있소.\n\n쇠돌 장인은 밤에도 풀무질을 하더군. 밤에 달군 쇠가 더 단단하다나.', time='night', wander=2)
+m.item('it_cd_night', 3, 20, 'won', 3000, '누군가 흘린 돈주머니다. 밤길이라 못 보고 지나쳤나 보다.', time='night')
 m.save()
 
 # Rooms.

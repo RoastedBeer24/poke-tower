@@ -43,12 +43,12 @@ import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 
-// Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite. Party icons have no shiny
+// Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
 // colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
 const ICON = (sp: string, shiny?: boolean) => {
   const n = species(sp).num;
   const PK = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
-  return shiny ? `${PK}shiny/${n}.png` : n <= 898 ? `${PK}versions/generation-viii/icons/${n}.png` : `${PK}${n}.png`;
+  return shiny ? `${PK}shiny/${n}.png` : n <= 809 ? `${PK}versions/generation-vii/icons/${n}.png` : `${PK}${n}.png`;
 };
 
 /** Temporary portraits: the closest trainer class sprite for each overworld sprite. */

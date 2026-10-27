@@ -36,4 +36,8 @@ m.fish = [('magikarp', 8, 14, 50), ('goldeen', 10, 14, 25), ('poliwag', 10, 14, 
           ('marill', 14, 17, 20, 'good'), ('corphish', 14, 17, 15, 'good'), ('lotad', 14, 17, 15, 'good')]   # good: 좋은낚싯대 only
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_r3a', 38, 2, ['iron', 'copper', 'gold'])
+# Night: the river at night.
+m.trainer('r3_night', 26, 14, 'fisherman', '만석', '밤낚시꾼', [('barboach', 14), ('wooper', 14), ('corphish', 15)], 'fisherman',
+          '쉿! 물고기 다 도망간다… 아니, 네가 승부를 하자고? 좋지!', '허허, 오늘 밤엔 내가 낚였구먼.', '밤에는 우파랑 고라파덕이 강가로 올라온다네. 낚싯대를 드리워 봐.', time='night', face='left', sight=2)
+m.item('it_r3_night', 38, 20, 'greatball', 2, '강물에 떠내려 온 볼이다.', time='night')
 m.save()

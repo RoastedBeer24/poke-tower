@@ -40,10 +40,10 @@ m.sign(4, 4, '닳은 석판이다. 겨우 읽을 수 있다.\n「하나. 새벽�
 m.sign(26, 4, '닳은 석판이다.\n「둘. 해는 동쪽 땅으로 내려와 쇠를 달구었고,\n셋. 서쪽 땅에 이르러 그 쇠를 식혔다.」')
 m.sign(15, 20, '닳은 석판이다.\n「넷. 마지막으로 서쪽 하늘의 별이 잠들었다.\n네 개의 돌을 그 차례대로 깨우는 자 앞에, 쇠의 왕이 잠든 문이 열리리라.」')
 m.sign(15, 11, '거대한 석비다. 갈라진 틈 사이로 희미한 빛이 새어 나온다.\n\n「거울의 두 쪽이 모이는 날, 하늘의 문이 열린다」')
-m.wild = [('pawniard', 32, 35, 25), ('bronzor', 32, 35, 25), ('baltoy', 32, 35, 20), ('sandshrew', 32, 34, 20), ('honedge', 33, 36, 10, 'night'), ('misdreavus', 33, 36, 15, 'night')]
-m.trainer('rn_grunt1', 22, 15, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 34), ('crobat', 34)], 'galactic_grunt_m',
+m.wild = [('pawniard', 29, 32, 25), ('bronzor', 29, 32, 25), ('baltoy', 29, 32, 20), ('sandshrew', 29, 31, 20), ('honedge', 30, 33, 10, 'night'), ('misdreavus', 30, 33, 15, 'night')]
+m.trainer('rn_grunt1', 22, 15, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 31), ('crobat', 31)], 'galactic_grunt_m',
           '간부님의 의식을 방해하지 마라!', '크윽… 이럴 수가.', '석상을 깨우는 순서…? 우리도 아직 못 풀었다. 그래서 간부님이 직접 오신 거고.', face='left', sight=4)
-m.trainer('rn_grunt2', 9, 11, 'aqua_member_f', '단원', '기원단 단원', [('golbat', 34), ('skuntank', 35)], 'galactic_grunt_f',
+m.trainer('rn_grunt2', 9, 11, 'aqua_member_f', '단원', '기원단 단원', [('golbat', 31), ('skuntank', 32)], 'galactic_grunt_f',
           '여기서부턴 출입 금지야.', '…으으.', '석판에 적힌 대로 하면 문이 열린대. 간부님이 그러셨어.', face='right', sight=4)
 m.arena = 'ruins'
 m.save()
@@ -54,7 +54,7 @@ tomb.warp(8, 29, 'asdal/ruins', 2)                       # 0
 tomb.warp(8, 20, 'asdal/tomb', 2, dir='down')             # 1: the cave mouth into the inner chamber
 tomb.warp(8, 11, 'asdal/tomb', 1, dir='up')               # 2
 tomb.fixture('tomb_seal', 8, 21, unless='t:mago2')        # 마고 stands guard; beaten, the way in is open
-tomb.trainer('mago2', 8, 23, 'aqua_member_f', '마고', '기원단 간부', [('crobat', 37), ('sharpedo', 37), ('bronzong', 38), ('drapion', 39)], 'shelly',
+tomb.trainer('mago2', 8, 23, 'aqua_member_f', '마고', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('bronzong', 34), ('drapion', 35)], 'shelly',
              '또 너냐. …잘 왔다. 거울의 반쪽이 이 안쪽의 왕을 부르고 있어. 그 증인이 되어라.', '…말도 안 돼. 내가, 또…!',
              '…', face='down', sight=5, reward=30, skill=3, boss=True, story=True)
 tomb.npc('registeel', 8, 7, 'registeel', '', '…', unless='registeel', story=True)

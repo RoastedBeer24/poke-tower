@@ -171,6 +171,29 @@
      "iron",
      "coal"
     ]
+   },
+   {
+    "id": "cd_night",
+    "x": 12,
+    "y": 16,
+    "gfx": "man_4",
+    "name": "야경꾼",
+    "text": "거울을 도둑맞은 뒤로 밤마다 이 거리를 돌고 있소.\n\n쇠돌 장인은 밤에도 풀무질을 하더군. 밤에 달군 쇠가 더 단단하다나.",
+    "time": "night",
+    "wander": 2
+   },
+   {
+    "id": "it_cd_night",
+    "x": 3,
+    "y": 20,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "누군가 흘린 돈주머니다. 밤길이라 못 보고 지나쳤나 보다.",
+    "item": {
+     "id": "won",
+     "n": 3000
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -520,6 +543,52 @@
      "coal",
      "copper"
     ]
+   },
+   {
+    "id": "fo_night",
+    "x": 20,
+    "y": 22,
+    "gfx": "hex_maniac",
+    "name": "달래",
+    "text": "제단에 쑥과 마늘을 올리는 건, 백 일을 견딘 마음을 잊지 말자는 뜻이야.",
+    "face": "up",
+    "trainer": {
+     "title": "무당",
+     "team": [
+      [
+       "misdreavus",
+       13
+      ],
+      [
+       "gastly",
+       13
+      ],
+      [
+       "duskull",
+       14
+      ]
+     ],
+     "sprite": "hex_maniac",
+     "intro": "곰이 사람이 되던 밤에도 이렇게 달이 밝았대. 너도 시험을 받아 봐.",
+     "lose": "…곰신께서 너를 보고 계셨어.",
+     "sight": 4,
+     "reward": 8,
+     "skill": 2
+    },
+    "time": "night"
+   },
+   {
+    "id": "it_fo_night",
+    "x": 31,
+    "y": 14,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "반딧불이 맴돌던 자리에 열매 하나가 떨어져 있었다.",
+    "item": {
+     "id": "lumberry",
+     "n": 1
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -1543,6 +1612,29 @@
     "name": "",
     "text": "",
     "berry": "sitrus"
+   },
+   {
+    "id": "gn_lantern",
+    "x": 15,
+    "y": 14,
+    "gfx": "old_woman",
+    "name": "등불 할머니",
+    "text": "보름이면 강에 등불을 띄운단다. 물에 빠진 사람들 넋을 달래려고.\n\n…나루 관장님 아버님도 저 강에서 돌아오지 못하셨지.",
+    "time": "night",
+    "face": "down"
+   },
+   {
+    "id": "it_gn_night",
+    "x": 25,
+    "y": 18,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "강가에 떠밀려 온 열매다.",
+    "item": {
+     "id": "sitrusberry",
+     "n": 2
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -1628,15 +1720,15 @@
      "team": [
       [
        "machop",
-       31
+       26
       ],
       [
        "makuhita",
-       31
+       26
       ],
       [
        "mankey",
-       32
+       27
       ]
      ],
      "sprite": "black_belt_m",
@@ -1660,15 +1752,15 @@
      "team": [
       [
        "meditite",
-       32
+       27
       ],
       [
        "tyrogue",
-       32
+       27
       ],
       [
        "riolu",
-       33
+       28
       ]
      ],
      "sprite": "black_belt_f",
@@ -1692,19 +1784,19 @@
      "team": [
       [
        "hitmontop",
-       34
+       29
       ],
       [
        "breloom",
-       34
+       29
       ],
       [
        "lucario",
-       35
+       30
       ],
       [
        "medicham",
-       36
+       31
       ]
      ],
      "sprite": "maylene",
@@ -1946,11 +2038,11 @@
      "team": [
       [
        "swellow",
-       28
+       23
       ],
       [
        "noctowl",
-       28
+       23
       ]
      ],
      "sprite": "bird_keeper",
@@ -1974,11 +2066,11 @@
      "team": [
       [
        "altaria",
-       29
+       24
       ],
       [
        "skarmory",
-       29
+       24
       ]
      ],
      "sprite": "bird_keeper_f",
@@ -2002,19 +2094,19 @@
      "team": [
       [
        "swanna",
-       29
+       24
       ],
       [
        "altaria",
-       30
+       25
       ],
       [
        "skarmory",
-       30
+       25
       ],
       [
        "staraptor",
-       31
+       26
       ]
      ],
      "sprite": "winona",
@@ -2107,19 +2199,19 @@
      "team": [
       [
        "RIVAL",
-       29
+       24
       ],
       [
        "swablu",
-       27
+       22
       ],
       [
        "kirlia",
-       28
+       23
       ],
       [
        "pelipper",
-       28
+       23
       ]
      ],
      "sprite": "rival_f",
@@ -2131,6 +2223,46 @@
     },
     "unless": "t:hanui3",
     "story": true
+   },
+   {
+    "id": "hs_cave_grunt",
+    "x": 70,
+    "y": 5,
+    "gfx": "aqua_member_m",
+    "name": "기원단 단원",
+    "text": "여긴 기원단의 배가 드나드는 곳이다. 배지 몇 개 달고 우쭐대는 꼬마가 올 데가 아니야.\n\n…해송의 관장이라도 이기고 오면 모를까.",
+    "unless": "badge:wind",
+    "face": "down"
+   },
+   {
+    "id": "hs_road0",
+    "x": 1,
+    "y": 15,
+    "gfx": "man_4",
+    "name": "도로 경비원",
+    "text": "5번 도로는 지금 막아 두었소. 흰 옷 입은 패거리가 길목마다 진을 치고 있어서 말이오.\n\n저들 아지트를 누가 손봐 주면 좋으련만.",
+    "unless": "hideout",
+    "face": "right"
+   },
+   {
+    "id": "hs_road1",
+    "x": 1,
+    "y": 16,
+    "gfx": "man_4",
+    "name": "도로 경비원",
+    "text": "5번 도로는 지금 막아 두었소. 흰 옷 입은 패거리가 길목마다 진을 치고 있어서 말이오.\n\n저들 아지트를 누가 손봐 주면 좋으련만.",
+    "unless": "hideout",
+    "face": "right"
+   },
+   {
+    "id": "hs_road2",
+    "x": 1,
+    "y": 17,
+    "gfx": "man_4",
+    "name": "도로 경비원",
+    "text": "5번 도로는 지금 막아 두었소. 흰 옷 입은 패거리가 길목마다 진을 치고 있어서 말이오.\n\n저들 아지트를 누가 손봐 주면 좋으련만.",
+    "unless": "hideout",
+    "face": "right"
    }
   ],
   "signs": [
@@ -2188,27 +2320,27 @@
   "fish": [
    {
     "species": "magikarp",
-    "min": 22,
-    "max": 28,
+    "min": 17,
+    "max": 23,
     "weight": 40
    },
    {
     "species": "staryu",
-    "min": 26,
-    "max": 29,
+    "min": 21,
+    "max": 24,
     "weight": 25
    },
    {
     "species": "corsola",
-    "min": 26,
-    "max": 29,
+    "min": 21,
+    "max": 24,
     "weight": 15,
     "rod": "good"
    },
    {
     "species": "sharpedo",
-    "min": 29,
-    "max": 31,
+    "min": 24,
+    "max": 26,
     "weight": 6,
     "rod": "good"
    }
@@ -2217,26 +2349,26 @@
   "surfwild": [
    {
     "species": "tentacool",
-    "min": 26,
-    "max": 29,
+    "min": 21,
+    "max": 24,
     "weight": 40
    },
    {
     "species": "wingull",
-    "min": 26,
-    "max": 29,
+    "min": 21,
+    "max": 24,
     "weight": 30
    },
    {
     "species": "pelipper",
-    "min": 28,
-    "max": 30,
+    "min": 23,
+    "max": 25,
     "weight": 10
    },
    {
     "species": "lapras",
-    "min": 30,
-    "max": 32,
+    "min": 25,
+    "max": 27,
     "weight": 2
    }
   ],
@@ -4820,11 +4952,11 @@
      "team": [
       [
        "mightyena",
-       29
+       26
       ],
       [
        "golbat",
-       29
+       26
       ]
      ],
      "sprite": "galactic_grunt_m",
@@ -4848,11 +4980,11 @@
      "team": [
       [
        "seviper",
-       30
+       27
       ],
       [
        "sharpedo",
-       29
+       26
       ]
      ],
      "sprite": "galactic_grunt_f",
@@ -4884,11 +5016,11 @@
      "team": [
       [
        "crobat",
-       30
+       27
       ],
       [
        "carvanha",
-       30
+       27
       ]
      ],
      "sprite": "galactic_grunt_m",
@@ -4912,15 +5044,15 @@
      "team": [
       [
        "sharpedo",
-       31
+       28
       ],
       [
        "crobat",
-       31
+       28
       ],
       [
        "bronzong",
-       32
+       29
       ]
      ],
      "sprite": "shelly",
@@ -5695,6 +5827,48 @@
     "name": "",
     "text": "",
     "berry": "cheri"
+   },
+   {
+    "id": "r1_night",
+    "x": 10,
+    "y": 20,
+    "gfx": "hex_maniac",
+    "name": "은비",
+    "text": "밤에만 나오는 포켓몬이 있어. 부엉이 울음이 들리면 풀숲을 잘 봐.",
+    "face": "left",
+    "trainer": {
+     "title": "오컬트 마니아",
+     "team": [
+      [
+       "gastly",
+       6
+      ],
+      [
+       "murkrow",
+       6
+      ]
+     ],
+     "sprite": "hex_maniac",
+     "intro": "…이 시간에 길을 걷는 아이라니. 어둠이 너를 시험하고 싶대.",
+     "lose": "후후… 어둠이 너를 마음에 들어 하네.",
+     "sight": 3,
+     "reward": 8,
+     "skill": 2
+    },
+    "time": "night"
+   },
+   {
+    "id": "it_r1_night",
+    "x": 3,
+    "y": 22,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "이슬에 젖은 약병이다. 낮에는 풀에 가려 보이지 않았다.",
+    "item": {
+     "id": "superpotion",
+     "n": 1
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -6365,6 +6539,45 @@
      "copper",
      "coal"
     ]
+   },
+   {
+    "id": "r2_star",
+    "x": 30,
+    "y": 9,
+    "gfx": "scientist_2",
+    "name": "별지기",
+    "text": "고인돌 덮개돌에 새겨진 구멍들, 그냥 낸 게 아니야. 북두칠성이야.\n\n옛사람들은 별을 보고 문을 찾았다지. 흰 옷 패거리가 밤마다 여길 서성이는 것도 그래서겠지.",
+    "time": "night",
+    "face": "up"
+   },
+   {
+    "id": "r2_night",
+    "x": 20,
+    "y": 5,
+    "gfx": "psychic_m",
+    "name": "한결",
+    "text": "밤하늘이 맑으면 내 포켓몬들의 힘도 맑아져.",
+    "face": "down",
+    "trainer": {
+     "title": "초능력자",
+     "team": [
+      [
+       "ralts",
+       8
+      ],
+      [
+       "natu",
+       8
+      ]
+     ],
+     "sprite": "psychic_m",
+     "intro": "밤에는 생각이 잘 들려. 네가 싸우고 싶어 하는 것도.",
+     "lose": "…다음 수까지는 읽지 못했어.",
+     "sight": 3,
+     "reward": 8,
+     "skill": 2
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -7092,6 +7305,52 @@
      "copper",
      "gold"
     ]
+   },
+   {
+    "id": "r3_night",
+    "x": 26,
+    "y": 14,
+    "gfx": "fisherman",
+    "name": "만석",
+    "text": "밤에는 우파랑 고라파덕이 강가로 올라온다네. 낚싯대를 드리워 봐.",
+    "face": "left",
+    "trainer": {
+     "title": "밤낚시꾼",
+     "team": [
+      [
+       "barboach",
+       14
+      ],
+      [
+       "wooper",
+       14
+      ],
+      [
+       "corphish",
+       15
+      ]
+     ],
+     "sprite": "fisherman",
+     "intro": "쉿! 물고기 다 도망간다… 아니, 네가 승부를 하자고? 좋지!",
+     "lose": "허허, 오늘 밤엔 내가 낚였구먼.",
+     "sight": 2,
+     "reward": 8,
+     "skill": 2
+    },
+    "time": "night"
+   },
+   {
+    "id": "it_r3_night",
+    "x": 38,
+    "y": 20,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "강물에 떠내려 온 볼이다.",
+    "item": {
+     "id": "greatball",
+     "n": 2
+    },
+    "time": "night"
    }
   ],
   "signs": [
@@ -7628,11 +7887,11 @@
      "team": [
       [
        "tentacool",
-       25
+       21
       ],
       [
        "marill",
-       26
+       22
       ]
      ],
      "sprite": "swimmer_m",
@@ -7656,11 +7915,11 @@
      "team": [
       [
        "goldeen",
-       26
+       22
       ],
       [
        "staryu",
-       26
+       22
       ]
      ],
      "sprite": "swimmer_f",
@@ -7684,11 +7943,11 @@
      "team": [
       [
        "wingull",
-       26
+       22
       ],
       [
        "wailmer",
-       27
+       23
       ]
      ],
      "sprite": "swimmer_m",
@@ -7712,15 +7971,15 @@
      "team": [
       [
        "magikarp",
-       24
+       20
       ],
       [
        "magikarp",
-       24
+       20
       ],
       [
        "gyarados",
-       27
+       23
       ]
      ],
      "sprite": "fisherman",
@@ -7773,34 +8032,34 @@
   "fish": [
    {
     "species": "tentacool",
-    "min": 24,
-    "max": 27,
+    "min": 20,
+    "max": 23,
     "weight": 40
    },
    {
     "species": "magikarp",
-    "min": 20,
-    "max": 25,
+    "min": 16,
+    "max": 21,
     "weight": 40
    },
    {
     "species": "horsea",
-    "min": 25,
-    "max": 28,
+    "min": 21,
+    "max": 24,
     "weight": 20,
     "rod": "good"
    },
    {
     "species": "sharpedo",
-    "min": 28,
-    "max": 30,
+    "min": 24,
+    "max": 26,
     "weight": 6,
     "rod": "good"
    },
    {
     "species": "carvanha",
-    "min": 26,
-    "max": 28,
+    "min": 22,
+    "max": 24,
     "weight": 20,
     "rod": "good"
    }
@@ -7809,32 +8068,32 @@
   "surfwild": [
    {
     "species": "tentacool",
-    "min": 24,
-    "max": 27,
+    "min": 20,
+    "max": 23,
     "weight": 40
    },
    {
     "species": "wingull",
-    "min": 24,
-    "max": 27,
+    "min": 20,
+    "max": 23,
     "weight": 30
    },
    {
     "species": "pelipper",
-    "min": 27,
-    "max": 29,
+    "min": 23,
+    "max": 25,
     "weight": 8
    },
    {
     "species": "finneon",
-    "min": 25,
-    "max": 28,
+    "min": 21,
+    "max": 24,
     "weight": 15
    },
    {
     "species": "mantyke",
-    "min": 25,
-    "max": 28,
+    "min": 21,
+    "max": 24,
     "weight": 7
    }
   ],
@@ -10854,15 +11113,15 @@
      "team": [
       [
        "kakuna",
-       29
+       27
       ],
       [
        "ninjask",
-       30
+       28
       ],
       [
        "koffing",
-       30
+       28
       ]
      ],
      "sprite": "ninja_boy",
@@ -10886,15 +11145,15 @@
      "team": [
       [
        "swellow",
-       30
+       28
       ],
       [
        "pelipper",
-       30
+       28
       ],
       [
        "noctowl",
-       31
+       29
       ]
      ],
      "sprite": "bird_keeper",
@@ -10918,11 +11177,11 @@
      "team": [
       [
        "lombre",
-       30
+       28
       ],
       [
        "castform",
-       31
+       29
       ]
      ],
      "sprite": "parasol_lady",
@@ -10946,11 +11205,11 @@
      "team": [
       [
        "nuzleaf",
-       29
+       27
       ],
       [
        "grovyle",
-       31
+       29
       ]
      ],
      "sprite": "camper",
@@ -11039,27 +11298,27 @@
   "fish": [
    {
     "species": "goldeen",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 40
    },
    {
     "species": "magikarp",
-    "min": 25,
-    "max": 30,
+    "min": 23,
+    "max": 28,
     "weight": 40
    },
    {
     "species": "seaking",
-    "min": 31,
-    "max": 33,
+    "min": 29,
+    "max": 31,
     "weight": 10,
     "rod": "good"
    },
    {
     "species": "barboach",
-    "min": 29,
-    "max": 32,
+    "min": 27,
+    "max": 30,
     "weight": 20,
     "rod": "good"
    }
@@ -11067,26 +11326,26 @@
   "surfwild": [
    {
     "species": "marill",
-    "min": 29,
-    "max": 32,
+    "min": 27,
+    "max": 30,
     "weight": 30
    },
    {
     "species": "azumarill",
-    "min": 31,
-    "max": 33,
+    "min": 29,
+    "max": 31,
     "weight": 8
    },
    {
     "species": "surskit",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 20
    },
    {
     "species": "goldeen",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 20
    }
   ],
@@ -11559,64 +11818,64 @@
   "wild": [
    {
     "species": "oddish",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 20
    },
    {
     "species": "seedot",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 15
    },
    {
     "species": "linoone",
-    "min": 29,
-    "max": 32,
+    "min": 27,
+    "max": 30,
     "weight": 20
    },
    {
     "species": "kecleon",
-    "min": 29,
-    "max": 32,
+    "min": 27,
+    "max": 30,
     "weight": 10
    },
    {
     "species": "tropius",
-    "min": 30,
-    "max": 33,
+    "min": 28,
+    "max": 31,
     "weight": 8
    },
    {
     "species": "absol",
-    "min": 31,
-    "max": 33,
+    "min": 29,
+    "max": 31,
     "weight": 4
    },
    {
     "species": "marill",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 10
    },
    {
     "species": "hoothoot",
-    "min": 28,
-    "max": 31,
+    "min": 26,
+    "max": 29,
     "weight": 15,
     "time": "night"
    },
    {
     "species": "noctowl",
-    "min": 31,
-    "max": 33,
+    "min": 29,
+    "max": 31,
     "weight": 5,
     "time": "night"
    },
    {
     "species": "gastly",
-    "min": 29,
-    "max": 32,
+    "min": 27,
+    "max": 30,
     "weight": 10,
     "time": "night"
    }
@@ -12296,11 +12555,11 @@
      "team": [
       [
        "mightyena",
-       34
+       31
       ],
       [
        "crobat",
-       34
+       31
       ]
      ],
      "sprite": "galactic_grunt_m",
@@ -12324,11 +12583,11 @@
      "team": [
       [
        "golbat",
-       34
+       31
       ],
       [
        "skuntank",
-       35
+       32
       ]
      ],
      "sprite": "galactic_grunt_f",
@@ -12366,39 +12625,39 @@
   "wild": [
    {
     "species": "pawniard",
-    "min": 32,
-    "max": 35,
+    "min": 29,
+    "max": 32,
     "weight": 25
    },
    {
     "species": "bronzor",
-    "min": 32,
-    "max": 35,
+    "min": 29,
+    "max": 32,
     "weight": 25
    },
    {
     "species": "baltoy",
-    "min": 32,
-    "max": 35,
+    "min": 29,
+    "max": 32,
     "weight": 20
    },
    {
     "species": "sandshrew",
-    "min": 32,
-    "max": 34,
+    "min": 29,
+    "max": 31,
     "weight": 20
    },
    {
     "species": "honedge",
-    "min": 33,
-    "max": 36,
+    "min": 30,
+    "max": 33,
     "weight": 10,
     "time": "night"
    },
    {
     "species": "misdreavus",
-    "min": 33,
-    "max": 36,
+    "min": 30,
+    "max": 33,
     "weight": 15,
     "time": "night"
    }
@@ -12659,6 +12918,16 @@
     "name": "",
     "text": "",
     "berry": "pecha"
+   },
+   {
+    "id": "sm_night",
+    "x": 14,
+    "y": 8,
+    "gfx": "woman_3",
+    "name": "이웃 누나",
+    "text": "저기 봐, 북쪽 탑 꼭대기. 또 빛나고 있어.\n\n어릴 땐 별인 줄 알았는데… 별은 저렇게 숨 쉬듯 깜빡이지 않잖아.",
+    "time": "night",
+    "face": "up"
    }
   ],
   "signs": [
@@ -12707,19 +12976,19 @@
      "team": [
       [
        "crobat",
-       37
+       33
       ],
       [
        "sharpedo",
-       37
+       33
       ],
       [
        "bronzong",
-       38
+       34
       ],
       [
        "drapion",
-       39
+       35
       ]
      ],
      "sprite": "shelly",

@@ -304,7 +304,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     ms_ghost: n => talk(n.gfx, n.name, '…돌을… 차례대로… 해가 뜨고… 지고… 별이 잠들면…\n\n(그림자는 바람에 흩어지듯 사라졌다.)'),
     rp_door: () => ({ name: '', text: '육중한 돌문이다. 틈 하나 없이 닫혀 있다.\n\n둘레에 네 개의 석상이 서 있다. 석판에 무언가 적혀 있는 것 같다.' }),
     registeel: () => talk('registeel', '', '…끼기기기… 쿵.\n\n거대한 쇳덩이가 눈을 떴다. 일곱 개의 점이 붉게 빛난다!', [
-      { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: 'registeel', level: 40, map: 'asdal/tomb', id: 'registeel', arena: 'ruins' }, (_e, won) => {
+      { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: 'registeel', level: 38, map: 'asdal/tomb', id: 'registeel', arena: 'ruins' }, (_e, won) => {
         // Beaten or caught, the 쇠의 왕 is gone; the mirror's other half is left on its pedestal.
         if (!won) return;
         setFlag('registeel', 'mirror2', 'ch2');

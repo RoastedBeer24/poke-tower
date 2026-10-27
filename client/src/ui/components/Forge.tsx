@@ -9,7 +9,7 @@ import { Kbd } from './Kbd';
 import { eul } from '../../game/battle/josa';
 import { won, money } from '../../game/asdalBag';
 import {
-  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, sell, ordersToday, deliver, buyOre, recipe, salePrice,
+  RECIPES, ORES, GRADES, LEVEL_NAME, HELD_COUNT, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
   type Ore, type Recipe,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
@@ -19,7 +19,7 @@ const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : nul
 const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
 const BOX: Record<string, [number, number, number, number]> = {
   furnace: [128, 0, 192, 89], anvil: [32, 34, 64, 62], trough: [192, 96, 256, 125], iron: [102, 68, 120, 97],
-  coal: [3, 72, 29, 97], gold: [35, 72, 61, 97], copper: [67, 72, 93, 97], tongs: [7, 128, 25, 157],
+  coal: [3, 72, 29, 97], gold: [35, 72, 61, 97], copper: [67, 72, 93, 97], tongs: [7, 128, 25, 157], grindstone: [32, 118, 64, 155],
 };
 function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
   // Silver and gems: the Platinum Underground treasures they are dug from (public/dig, tools/dig.py).
@@ -35,13 +35,26 @@ export function Forge({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt'>('make');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
+  const [repair, setRepair] = useState<number | null>(null);
   const f = meta.asdal?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
+  if (repair !== null) {
+    const o = ordersToday(structuredClone(meta)).list[repair];
+    return <Minigame r={repairRecipe(recipe(o.recipe))} repair onDone={q => {
+      let res = { pay: 0, ok: false };
+      updateSlot(s => { res = finishRepair(s.meta, repair, q); });
+      sfx(res.ok ? 'buy' : 'weak');
+      toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${won(res.pay)}을 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${won(res.pay)}을 받았다.`);
+      setRepair(null);
+    }} onCancel={() => setRepair(null)} />;
+  }
   if (crafting) return <Minigame r={crafting} onDone={q => {
     let res = { g: 0, levelUp: false };
     updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
     sfx(res.g === 3 ? 'level' : 'confirm');
-    toast(crafting.key ? `${eul(crafting.name)} 완성했다! (${GRADES[res.g]})` : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
+    toast(crafting.key ? `${eul(crafting.name)} 완성했다! (${GRADES[res.g]})`
+      : crafting.held ? `${crafting.name} ${HELD_COUNT[res.g]}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
+      : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
     if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}!`);
     setCrafting(null);
   }} onCancel={() => setCrafting(null)} />;
@@ -66,7 +79,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : `${won(r.price)}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${HELD_COUNT[0]}~${HELD_COUNT[3]}개` : `${won(r.price)}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
@@ -100,7 +113,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             }}>{won(salePrice(recipe(g.id), g.g))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
-        {tab === 'order' && <Orders meta={meta} />}
+        {tab === 'order' && <Orders meta={meta} onRepair={setRepair} />}
         {tab === 'melt' && (
           <>
             <span className="muted" style={{ fontSize: 12 }}>지하대동굴에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
@@ -127,13 +140,22 @@ export function Forge({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Orders({ meta }: { meta: Meta }) {
+function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void }) {
   const { list, done } = ordersToday(structuredClone(meta));
   const goods = meta.asdal?.forge?.goods ?? [];
   return (
     <div className="col" style={{ gap: 8 }}>
       {list.map((o, i) => {
         const r = recipe(o.recipe), fin = done.includes(i), have = goods.some(g => g.id === o.recipe && g.g >= o.min);
+        if (o.repair) return (
+          <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
+            <div className="col grow" style={{ gap: 0 }}>
+              <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
+              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {won(o.reward)}</span>
+            </div>
+            <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
+          </div>
+        );
         return (
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
@@ -148,14 +170,14 @@ function Orders({ meta }: { meta: Meta }) {
           </div>
         );
       })}
-      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀝니다. 등급 조건을 넘는 물건 중 가장 낮은 것을 건넵니다.</span>
+      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀝니다. 등급 조건을 넘는 물건 중 가장 낮은 것을 건넵니다. 수리는 재료 없이 바로 할 수 있지만, 솜씨가 모자라면 사례가 줄어요.</span>
     </div>
   );
 }
 
 /** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
  * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
-function Minigame({ r, onDone, onCancel }: { r: Recipe; onDone: (q: number) => void; onCancel: () => void }) {
+function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean; onDone: (q: number) => void; onCancel: () => void }) {
   const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
   const [, force] = useState(0);
   const st = useRef({ temp: 20, held: false, inBand: 0, firstIn: 0, t: 0, heat: 0, pos: 0, dir: 1, hits: [] as number[], qv: 100, quench: 0, last: '' });
@@ -195,7 +217,7 @@ function Minigame({ r, onDone, onCancel }: { r: Recipe; onDone: (q: number) => v
         const v = d < 0.06 ? 1 : d < 0.15 ? 0.6 : 0.15;
         s.hits.push(v); s.last = v === 1 ? '쾅! 완벽한 타격!' : v > 0.5 ? '깡! 좋은 타격' : '틱… 빗나갔다';
         sfx(v > 0.5 ? 'hit' : 'weak');
-        if (s.hits.length >= r.strikes) setPhase('quench');
+        if (s.hits.length >= r.strikes) { if (repair) { s.quench = 1; setPhase('done'); } else setPhase('quench'); }
       } else if (phase === 'quench') {
         const d = Math.abs(s.qv - 40);
         s.quench = d < 6 ? 1 : d < 15 ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
@@ -213,7 +235,8 @@ function Minigame({ r, onDone, onCancel }: { r: Recipe; onDone: (q: number) => v
   }, []);
   const s = st.current;
   const hammer = s.hits.length ? s.hits.reduce((a, b) => a + b, 0) / s.hits.length : 0;
-  const q = Math.round(100 * (0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
+  // A repair is half grinding, half hammering (no quench).
+  const q = Math.round(100 * (repair ? 0.5 * s.heat + 0.5 * hammer : 0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
   finish.current = () => onDone(q);
   const bar = (v: number, mark?: [number, number], color = 'var(--accent, #d8453b)') => (
     <div style={{ position: 'relative', height: 18, background: 'rgba(0,0,0,.25)', borderRadius: 6, overflow: 'hidden' }}>
@@ -221,29 +244,29 @@ function Minigame({ r, onDone, onCancel }: { r: Recipe; onDone: (q: number) => v
       <div style={{ position: 'absolute', left: `calc(${v}% - 3px)`, width: 6, top: 0, bottom: 0, background: color }} />
     </div>
   );
-  const label = { heat: '1. 가열 — 버튼을 누르고 있으면 풀무질. 초록 구간에 불을 2초 동안 유지하세요.', hammer: `2. 단조 — 표시가 가운데에 올 때 두드리세요. (${s.hits.length}/${r.strikes})`, quench: '3. 담금질 — 쇠가 식어 초록 구간에 들어올 때 물에 담그세요.', done: '완성!' }[phase];
+  const label = { heat: repair ? '1. 날 갈기 — 버튼을 누르고 있으면 날을 숫돌에 댑니다. 초록 구간을 2초 동안 유지하세요.' : '1. 가열 — 버튼을 누르고 있으면 풀무질. 초록 구간에 불을 2초 동안 유지하세요.', hammer: `2. 단조 — 표시가 가운데에 올 때 두드리세요. (${s.hits.length}/${r.strikes})`, quench: '3. 담금질 — 쇠가 식어 초록 구간에 들어올 때 물에 담그세요.', done: '완성!' }[phase];
   return (
-    <Modal title={`대장일: ${r.name}`} onClose={phase === 'done' ? () => onDone(q) : onCancel}>
+    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`} onClose={phase === 'done' ? () => onDone(q) : onCancel}>
       <div className="col" style={{ gap: 12, userSelect: 'none' }}>
         <span style={{ fontSize: 13 }}>{label}</span>
         <div className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', minHeight: 120 }}>
-          {phase === 'heat' && <Pic k="furnace" scale={2} />}
+          {phase === 'heat' && <Pic k={repair ? 'grindstone' : 'furnace'} scale={repair ? 3 : 2} />}
           {phase === 'hammer' && <Pic k="anvil" scale={3} />}
           {phase === 'quench' && <Pic k="trough" scale={2} />}
           {phase === 'done' && <Pic k="tongs" scale={3} />}
         </div>
-        {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>불 세기 {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
+        {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
         {phase === 'hammer' && bar(s.pos * 100, [41, 59], '#f0c05a')}
         {phase === 'quench' && bar(s.qv, [34, 46], '#5ad7ff')}
         {s.last && <b style={{ textAlign: 'center' }}>{s.last}</b>}
         {phase === 'done'
           ? <>
-            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[q >= 85 ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0]}</b> {stars(q >= 85 ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0)}</span>
+            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[gradeOf(q)]}</b> {stars(gradeOf(q))}</span>
             <button className="btn primary" onClick={() => onDone(q)}><Kbd k="U" />받기</button>
           </>
           : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
             onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
-            <Kbd k="Space" />{phase === 'heat' ? '풀무질 (누르고 있기)' : phase === 'hammer' ? '두드리기' : '담그기'}
+            <Kbd k="Space" />{phase === 'heat' ? (repair ? '날 갈기 (누르고 있기)' : '풀무질 (누르고 있기)') : phase === 'hammer' ? '두드리기' : '담그기'}
           </button>}
       </div>
     </Modal>
