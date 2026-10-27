@@ -22,7 +22,7 @@ export interface RegionNpc {
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
-export interface RegionMap { name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
+export interface RegionMap { fish?: WildRow[]; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
@@ -119,6 +119,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       return talk('nurse', '간호순', '맡기신 포켓몬은 모두 건강해졌어요.\n\n쓰러지면 이곳으로 모셔 올게요. 또 오세요.');
     },
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
+    // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
+    r3_fisher: n => (f.has('rod')
+      ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 곰나루 강에는 더 큰 녀석들이 있지.')
+      : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')
@@ -178,6 +182,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
           base.talk = () => talk(n.gfx, n.name, n.trainer!.boss ? '…준비가 되었다면, 시작하지.' : '눈이 마주쳤군. 승부다!', [{ label: '승부한다', run: go }, { label: '그만두기', run: () => undefined }]);
           if (n.trainer.boss) base.label = n.trainer.title.includes('관장') ? '관장' : undefined;
         }
+        else if (special[n.id]) base.talk = () => special[n.id](n, key);
       } else if (n.story && special[n.id]) base.talk = () => special[n.id](n, key);
       else if (special[n.id]) base.talk = () => special[n.id](n, key);
       if (n.id === 'aide') base.label = '퀴즈';

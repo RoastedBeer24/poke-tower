@@ -475,9 +475,27 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (!meta.townPos) setNotice({ name: '', text: '…하늘 끝까지 닿은 거대한 탑.\n꼭대기에서 누군가 이쪽을 부르고 있다…\n\n…꿈이었다. 아래층에서 엄마가 부르는 소리가 들린다.' });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Fishing (낡은낚싯대 from 수철 on 3번 도로): a bite about two times in three, then a wild battle.
+  const fishAt = (key: string): Talk => {
+    const rows = asdal?.[key]?.fish;
+    if (!rows?.length) return { name: '', text: '물이 맑다. 포켓몬은 보이지 않는다.' };
+    if (!(meta.asdal?.flags ?? []).includes('rod')) return { name: '', text: '물속에 포켓몬의 그림자가 어른거린다.\n\n낚싯대가 있으면 낚을 수 있을 것 같다.' };
+    const party = (meta.storage?.mons ?? []).slice(0, 6);
+    if (!party.some(p => p.hp > 0)) return { name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' };
+    if (Math.random() > 0.65) return { name: '', text: '낡은낚싯대를 드리웠다…\n\n…아무것도 걸리지 않았다.' };
+    const total = rows.reduce((n, w) => n + w.weight, 0);
+    let x = Math.random() * total, row = rows[0];
+    for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
+    const level = row.min + Math.floor(Math.random() * (row.max - row.min + 1));
+    return { name: '', text: '낡은낚싯대를 드리웠다…\n\n앗! 입질이 왔다!', choices: [
+      { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}` }, () => undefined) },
+      { label: '놓아준다', run: () => undefined },
+    ] };
+  };
+
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}

@@ -33,6 +33,8 @@ m.obstacle('ob_gn1', 29, 22, 'boulder'); m.obstacle('ob_gn2', 28, 23, 'boulder')
 # Berry trees.
 m.berry('br_gn1', 6, 2, 'pecha')
 m.berry('br_gn2', 7, 2, 'sitrus')
+# What bites (낡은낚싯대).
+m.fish = [('magikarp', 12, 18, 40), ('goldeen', 14, 18, 20), ('wooper', 14, 18, 15), ('corphish', 14, 18, 20), ('feebas', 15, 18, 5)]
 m.save()
 
 cen = Map.copy('asdal/gn_center', 'DewfordTown_PokemonCenter_1F', name='곰나루시 포켓몬센터')

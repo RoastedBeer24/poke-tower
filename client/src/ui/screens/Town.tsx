@@ -35,7 +35,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
-interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
+interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
@@ -141,7 +141,7 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -155,6 +155,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   notice?: Talk | null;
   /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
   light?: (mapKey: string) => number | null;
+  /** Facing water with nothing to talk to: fishing (what happens is up to the caller). */
+  fish?: (mapKey: string) => Talk;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -331,7 +333,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const press = (b: Btn) => {
     if (ui.current) return ui.current(b);
     if (state.busy || !state.me) return;
-    if (b === 'A') { if (!state.me.moving) { const a = ahead(); if (a) open(a.spot, a.actor); } }
+    if (b === 'A') {
+      if (state.me.moving) return;
+      const a = ahead();
+      if (a) open(a.spot, a.actor);
+      else if (fish && map) {
+        const [dx, dy] = DIRS[state.me.dir];
+        if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1') { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+      }
+    }
     else if (b === 'X') { sfx('select'); setMenu('x'); }
     else if (b === 'Y') { sfx('select'); setMenu('y'); }
   };

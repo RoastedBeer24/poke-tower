@@ -17,6 +17,7 @@ from render import fetch, load_tileset, NUM_PRIMARY_TILES, NUM_PRIMARY_PALS, NUM
 
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
+MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water
 _layouts = None
 
 
@@ -39,6 +40,7 @@ class Map:
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
         self.spawn = None  # where fast travel drops you
         self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | None)
+        self.fish = []  # (species, min level, max level, weight): what bites in this map's water
 
     @classmethod
     def copy(cls, key, src_map, name=''):
@@ -50,6 +52,7 @@ class Map:
         m.warps, m.signs, m.npcs, m.marks = [], [], [], []
         m.spawn = None
         m.wild = []
+        m.fish = []
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
         # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
@@ -188,7 +191,9 @@ class Map:
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
         above.save(base + '_above.png', optimize=True)
+        water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
+                **({'water': water} if any('1' in r for r in water) else {}),
                 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1':
@@ -201,6 +206,8 @@ class Map:
         entry = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
         if getattr(self, 'dark', None):
             entry['dark'] = self.dark
+        if self.fish:
+            entry['fish'] = [{'species': f[0], 'min': f[1], 'max': f[2], 'weight': f[3]} for f in self.fish]
         if self.wild:
             entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
             entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']

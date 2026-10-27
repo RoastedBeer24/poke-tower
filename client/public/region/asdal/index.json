@@ -1458,6 +1458,38 @@
     "y": 19,
     "text": "곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」"
    }
+  ],
+  "fish": [
+   {
+    "species": "magikarp",
+    "min": 12,
+    "max": 18,
+    "weight": 40
+   },
+   {
+    "species": "goldeen",
+    "min": 14,
+    "max": 18,
+    "weight": 20
+   },
+   {
+    "species": "wooper",
+    "min": 14,
+    "max": 18,
+    "weight": 15
+   },
+   {
+    "species": "corphish",
+    "min": 14,
+    "max": 18,
+    "weight": 20
+   },
+   {
+    "species": "feebas",
+    "min": 15,
+    "max": 18,
+    "weight": 5
+   }
   ]
  },
  "asdal/gym_rock": {
@@ -3456,6 +3488,32 @@
     "x": 37,
     "y": 18,
     "text": "3번 도로\n→ 곰나루시   ← 쑥마늘 숲"
+   }
+  ],
+  "fish": [
+   {
+    "species": "magikarp",
+    "min": 8,
+    "max": 14,
+    "weight": 50
+   },
+   {
+    "species": "goldeen",
+    "min": 10,
+    "max": 14,
+    "weight": 25
+   },
+   {
+    "species": "poliwag",
+    "min": 10,
+    "max": 14,
+    "weight": 15
+   },
+   {
+    "species": "barboach",
+    "min": 11,
+    "max": 14,
+    "weight": 10
    }
   ],
   "wild": [
