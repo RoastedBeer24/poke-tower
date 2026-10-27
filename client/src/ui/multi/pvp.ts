@@ -190,6 +190,22 @@ class PvpHost {
     });
     this.publish();
     setTimeout(() => ctl.start(), 1200);
+    // Turn timer: a player gone from the room for 45 s gives up; anyone who has not chosen in 2 minutes
+    // gets a choice made for them, so a battle never hangs on a closed tab.
+    const since: Record<'p1' | 'p2', number> = { p1: 0, p2: 0 }, away: Record<'p1' | 'p2', number> = { p1: 0, p2: 0 };
+    const timer = setInterval(() => {
+      if (ctl !== this.ctl || ctl.done) { clearInterval(timer); return; }
+      const now = Date.now();
+      for (const sd of ['p1', 'p2'] as const) {
+        const who = sd === 'p1' ? a : b;
+        if (!ctl.needs(sd)) { since[sd] = 0; continue; }
+        since[sd] ||= now;
+        const gone = !local.members.includes(who) && who !== this.room.me;
+        away[sd] = gone ? away[sd] || now : 0;
+        if (gone && now - away[sd] > 45_000) ctl.forfeitSide(sd);
+        else if (now - since[sd] > 120_000) { since[sd] = 0; ctl.timeOut(sd); }
+      }
+    }, 5000);
   }
 
   subscribeLocal(cb: (evs: FeedEvent[]) => void) {

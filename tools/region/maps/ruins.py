@@ -40,7 +40,10 @@ m.sign(4, 4, '닳은 석판이다. 겨우 읽을 수 있다.\n「하나. 새벽�
 m.sign(26, 4, '닳은 석판이다.\n「둘. 해는 동쪽 땅으로 내려와 쇠를 달구었고,\n셋. 서쪽 땅에 이르러 그 쇠를 식혔다.」')
 m.sign(15, 20, '닳은 석판이다.\n「넷. 마지막으로 서쪽 하늘의 별이 잠들었다.\n네 개의 돌을 그 차례대로 깨우는 자 앞에, 쇠의 왕이 잠든 문이 열리리라.」')
 m.sign(15, 11, '거대한 석비다. 갈라진 틈 사이로 희미한 빛이 새어 나온다.\n\n「거울의 두 쪽이 모이는 날, 하늘의 문이 열린다」')
-m.wild = [('pawniard', 29, 32, 25), ('bronzor', 29, 32, 25), ('baltoy', 29, 32, 20), ('sandshrew', 29, 31, 20), ('honedge', 30, 33, 10, 'night'), ('misdreavus', 30, 33, 15, 'night')]
+m.wild = [('pawniard', 29, 32, 15), ('bronzor', 29, 32, 15), ('baltoy', 29, 32, 12), ('sandshrew', 29, 31, 10), ('sigilyph', 30, 33, 6),
+          ('golett', 30, 33, 8), ('nacli', 29, 32, 10), ('dwebble', 29, 31, 10), ('elgyem', 29, 32, 8), ('tinkatink', 30, 32, 6), ('varoom', 30, 33, 4),
+          ('honedge', 30, 33, 10, 'night'), ('misdreavus', 30, 33, 12, 'night'), ('sinistea', 30, 33, 8, 'night'), ('greavard', 30, 33, 8, 'night'),
+          ('litwick', 30, 33, 8, 'night'), ('carbink', 32, 33, 2)]
 m.trainer('rn_grunt1', 22, 15, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 31), ('crobat', 31)], 'galactic_grunt_m',
           '간부님의 의식을 방해하지 마라!', '크윽… 이럴 수가.', '석상을 깨우는 순서…? 우리도 아직 못 풀었다. 그래서 간부님이 직접 오신 거고.', face='left', sight=4)
 m.trainer('rn_grunt2', 9, 11, 'aqua_member_f', '단원', '기원단 단원', [('golbat', 31), ('skuntank', 32)], 'galactic_grunt_f',

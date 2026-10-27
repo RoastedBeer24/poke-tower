@@ -38,8 +38,15 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
-interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; surf?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface MapData {
+  w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; surf?: string[]; walk: string[];
+  warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
+  /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
+  doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
+}
+interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; jump?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
+const DOOR_FRAME_MS = 70;
 
 const TILE = 16;
 const WALK_MS = 200;
@@ -161,7 +168,7 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish, canSurf }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish, canSurf, pc }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -179,6 +186,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   fish?: (mapKey: string) => Talk;
   /** 파도타기: may the player ride out onto deep water (map `surf` cells)? */
   canSurf?: boolean;
+  /** Checking a PC (Pokémon Centers). */
+  pc?: () => Talk;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -208,7 +217,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     padRun: false,
     cam: { x: 0, y: 0 },
     zoom: 3,
-    arrive: start ? { x: start.x, y: start.y, dir: start.dir } : null as null | { x: number; y: number; dir: Dir },
+    arrive: (start ? { x: start.x, y: start.y, dir: start.dir } : null) as null | Arrive,
     busy: false,
     lastStickDir: null as Dir | null,
     inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
@@ -219,6 +228,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     emote: null as null | { a: Actor; until: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
     surfing: false,
+    /** A door opening (you walk in), held open, or closing behind you. */
+    door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
   }), [start]);
 
   useEffect(() => {
@@ -232,6 +243,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   const signAt = (x: number, y: number) => (map ? spots.find(s => s.kind === 'sign' && s.x + map.pad === x && s.y + map.pad === y) : undefined);
   const warpAt = (x: number, y: number) => map?.warps.find(w => w.x === x && w.y === y);
+  const ledgeAt = (x: number, y: number) => map?.ledges?.find(l => l[0] === x && l[1] === y)?.[2];
+  const doorAt = (x: number, y: number) => map?.doors?.find(d => d.x === x && d.y === y);
+  const escalatorAt = (x: number, y: number) => !!map?.escalators?.some(e => e[0] === x && e[1] === y);
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
@@ -255,6 +269,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
     state.surfing = map.surf?.[a.y]?.[a.x] === '1';
+    state.door = null;
+    // Out through a door: it stands open, you step out, it closes behind you.
+    const dr = (a as Arrive).door ? doorAt(a.x, a.y) : undefined;
+    if (dr) {
+      state.door = { x: dr.x, y: dr.y, i: dr.i, t0: performance.now(), mode: 'held' };
+      state.busy = true;
+      setTimeout(() => {
+        state.busy = false;
+        const me = state.me;
+        if (!me || me.x !== dr.x || me.y !== dr.y) return;
+        if (!blocked(me.x, me.y + 1, me)) tryStepRef.current?.(me, 'down', false, true);
+        setTimeout(() => { if (state.door) { state.door = { ...state.door, mode: 'close', t0: performance.now() }; sfx('door'); } }, WALK_MS);
+      }, 320);
+    }
     const back = DIRS[a.dir];
     state.pet = follower ? mk(a.x - back[0], a.y - back[1]) : null;
     if (state.pet && (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y))) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
@@ -307,8 +335,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         }
         return out;
       }
-      for (const [dx, dy] of Object.values(DIRS)) {
-        const nx = x + dx, ny = y + dy;
+      for (const [dn, [dx, dy]] of Object.entries(DIRS) as [Dir, [number, number]][]) {
+        let nx = x + dx, ny = y + dy;
+        // A ledge facing this way: hop over it to the tile beyond.
+        if (ledgeAt(nx, ny) === dn) { nx += dx; ny += dy; }
         const key = `${nx},${ny}`;
         // Doors only as the destination, never walked through on the way.
         if (prev.has(key) || blocked(nx, ny, me) || (warpAt(nx, ny) && !(nx === tx && ny === ty && !adjacent))) continue;
@@ -359,6 +389,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     if (state.busy || !state.me) return;
     if (b === 'A') {
       if (state.me.moving) return;
+      // A PC right in front (the Pokémon Center's, a room's): before any sign on the same tile.
+      const [fx, fy] = DIRS[state.me.dir];
+      if (pc && map?.pcs?.some(q => q[0] === state.me!.x + fx && q[1] === state.me!.y + fy)) { sfx('select'); state.path = []; setTalk(pc()); return; }
       const a = ahead();
       if (a) open(a.spot, a.actor);
       else if (map) {
@@ -434,7 +467,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
         state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
         setTimeout(() => {
-          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; }
+          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; state.door = null; }
           setMapKey(dest);
           setTimeout(() => { setFade(false); state.busy = false; }, 160);
         }, 260);
@@ -453,11 +486,18 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     setFade(true);
     loadMap(dest).then(m => {
       const t = m.warps[w.id] ?? m.warps[0];
-      // Map edges say which way you walk in; doors drop you below (outside) or above (rooms).
-      state.arrive = t.dir ? { x: t.x + DIRS[t.dir][0], y: t.y + DIRS[t.dir][1], dir: t.dir } : isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
+      // Map edges say which way you walk in; doors drop you below (outside) or above (rooms); an animated door
+      // opens and you step out of it; off an escalator you step onto the floor beside it.
+      const free = (x: number, y: number) => m.walk[y]?.[x] === '1' && !m.warps.some(o => o.x === x && o.y === y);
+      const esc = m.escalators?.some(e => e[0] === t.x && e[1] === t.y);
+      const side = esc ? (['right', 'down', 'left', 'up'] as Dir[]).find(d => free(t.x + DIRS[d][0], t.y + DIRS[d][1])) : undefined;
+      state.arrive = t.dir ? { x: t.x + DIRS[t.dir][0], y: t.y + DIRS[t.dir][1], dir: t.dir }
+        : side ? { x: t.x + DIRS[side][0], y: t.y + DIRS[side][1], dir: side }
+          : m.doors?.some(d => d.x === t.x && d.y === t.y) && free(t.x, t.y + 1) ? { x: t.x, y: t.y, dir: 'down', door: true }
+            : isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
         // A warp within the same map (지하대동굴's ladders): just move.
-        if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; }
+        if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; state.door = null; }
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);
       }, 260);
@@ -544,23 +584,54 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const above = img(mapUrl(mapKey) + '_above.png');
     let raf = 0;
     let last = performance.now();
-    const tryStep = (a: Actor, d: Dir, run = false, force = false) => {
+    /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
+    const followTo = (pet: Actor, x: number, y: number, dur: number) => {
+      const ddx = x - pet.x, ddy = y - pet.y;
+      pet.dir = ddx > 0 ? 'right' : ddx < 0 ? 'left' : ddy > 0 ? 'down' : 'up';
+      pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
+      pet.x = x; pet.y = y; pet.moving = true; pet.t = 0; pet.dur = pet.jump ? WALK_MS * 1.8 : dur; pet.step++;
+    };
+    const tryStep = (a: Actor, d: Dir, run = false, force = false): boolean => {
       a.dir = d;
       const [dx, dy] = DIRS[d];
+      if (a === state.me && !force) {
+        const tx = a.x + dx, ty = a.y + dy;
+        // A ledge: hop down it (only the way it faces).
+        if (ledgeAt(tx, ty) === d && !state.surfing) {
+          if (blocked(tx + dx, ty + dy, a) || warpAt(tx + dx, ty + dy)) return false;
+          if (state.pet) followTo(state.pet, a.x, a.y, WALK_MS * 1.8);
+          a.x += dx * 2; a.y += dy * 2; a.moving = true; a.t = 0; a.dur = WALK_MS * 1.8; a.running = false; a.jump = true; a.step++;
+          sfx('jump');
+          onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+          return true;
+        }
+        // A door: it slides or swings open first, then you walk in.
+        const w = warpAt(tx, ty), dr = w && destOf(w.to) ? doorAt(tx, ty) : undefined;
+        if (dr && !state.door) {
+          state.busy = true;
+          state.path = [];
+          state.door = { x: tx, y: ty, i: dr.i, t0: performance.now(), mode: 'open' };
+          sfx('door');
+          setTimeout(() => { state.busy = false; if (state.door) state.door.mode = 'held'; tryStep(a, d, false, true); }, DOOR_FRAME_MS * 3 + 40);
+          return true;
+        }
+        // An escalator: you ride it away (the fade starts as you step on).
+        if (w && destOf(w.to) && escalatorAt(tx, ty) && !blocked(tx, ty, a)) {
+          const ok = tryStep(a, d, false, true);
+          if (ok) takeWarp(w);
+          return ok;
+        }
+      }
       if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
           const wild = a === state.me ? state.npcs.find(n => n.x === a.x + dx && n.y === a.y + dy && n.spot?.onTouch)?.spot : a.spot?.onTouch && state.me && state.me.x === a.x + dx && state.me.y === a.y + dy ? a.spot : undefined;
-          if (wild?.onTouch) { state.busy = true; wild.onTouch(); }
+          if (wild?.onTouch) { state.busy = true; wild.onTouch(); setTimeout(() => { state.busy = false; }, 1200); }   // no battle (nobody can fight): don't stay frozen
         }
         return false;
       }
       const dur = run ? RUN_MS : WALK_MS;
-      if (a === state.me && state.pet) {
-        const pet = state.pet;
-        pet.dir = pet.x < a.x ? 'right' : pet.x > a.x ? 'left' : pet.y < a.y ? 'down' : 'up';
-        pet.x = a.x; pet.y = a.y; pet.moving = true; pet.t = 0; pet.dur = dur; pet.step++;
-      }
+      if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run; a.step++;
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
@@ -596,7 +667,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const k = Math.min(1, dt / left);
       a.fx += (a.x - a.fx) * k;
       a.fy += (a.y - a.fy) * k;
-      if (a.t >= a.dur) { a.moving = false; a.fx = a.x; a.fy = a.y; }
+      if (a.t >= a.dur) { a.moving = false; a.jump = false; a.fx = a.x; a.fy = a.y; }
     };
     // Gamepad (standard mapping, Switch layout: A right, B bottom, X top, Y left).
     const pollPad = () => {
@@ -690,6 +761,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           state.approach = null;
           me.dir = a.x < me.x ? 'left' : a.x > me.x ? 'right' : a.y < me.y ? 'up' : 'down';
           then();
+          setTimeout(() => { if (!state.approach) state.busy = false; }, 1200);   // the battle did not start (no one can fight): free the player
         }
       }
       if (state.pet) advance(state.pet, dt);
@@ -737,7 +809,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const hasRun = im.naturalWidth >= 16 * 18;
       let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
       if (a.moving && a.running && hasRun) f += 9;
-      const still = im.naturalWidth <= 16 || sprite === 'dig_sparkle';   // field objects (berry trees, rocks, item balls): one frame, never mirrored
+      // Field objects (berry trees, rocks, boulders, item balls, dolls): one frame, never turned or mirrored
+      // (a rock's other frames are its Rock Smash crumble).
+      const still = im.naturalWidth <= 16 || fh <= 16 || sprite === 'dig_sparkle';
       if (still) f = sprite === 'dig_sparkle' ? Math.floor(performance.now() / 170) % 6 : 0;   // a diggable wall's glint loops
       g.save();
       if (a.dir === 'right' && !still) { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
@@ -793,22 +867,35 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       if (below.complete) g.drawImage(below, 0, 0);
+      // A door in motion: its frame over the map (pokeemerald's door animation, rendered for this map).
+      if (state.door) {
+        const dd = state.door, el = performance.now() - dd.t0;
+        const f = dd.mode === 'held' ? 2 : dd.mode === 'open' ? Math.min(2, Math.floor(el / DOOR_FRAME_MS)) : 2 - Math.floor(el / DOOR_FRAME_MS);
+        if (f < 0) state.door = null;
+        else {
+          const dim = img(mapUrl(mapKey) + '_doors.png');
+          if (dim.complete && dim.naturalWidth) g.drawImage(dim, f * 16, dd.i * 32, 16, 32, dd.x * TILE, (dd.y - 1) * TILE, 16, 32);
+        }
+      }
       type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string; species?: string; shiny?: boolean };
       const all: D[] = [
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
         { a: me, kind: 'person' as const, sprite: player },
-        ...(state.pet && follower && !state.surfing ? [{ a: state.pet, kind: 'pet' as const }] : []),
+        // The follower comes out from behind you after a door or warp (not drawn while on your tile).
+        ...(state.pet && follower && !state.surfing && Math.abs(state.pet.fx - me.fx) + Math.abs(state.pet.fy - me.fy) > 0.6 ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
       for (const d of all) {
-        const x = Math.round(d.a.fx * TILE), y = Math.round(d.a.fy * TILE);
+        const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
         if (!(d.a === me && state.surfing) && d.sprite !== 'none') {
           g.fillStyle = 'rgba(0,0,0,.25)';
           g.beginPath();
-          g.ellipse(x + 8, y + 14, 6, 2.5, 0, 0, Math.PI * 2);
+          g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);
           g.fill();
         }
+        // Hopping a ledge: up in an arc over the shadow.
+        const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0;
         if (d.a === me && state.surfing) {
           // 파도타기: the player rides the Surf blob, bobbing on the waves.
           const blob = img(BASE + 'chars/surf_blob.png');

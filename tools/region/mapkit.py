@@ -310,13 +310,25 @@ class Map:
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
         above.save(base + '_above.png', optimize=True)
+        # Doors (opening frames in <key>_doors.png), ledges, PCs, escalators (tools/town/doors.py).
+        from doors import specials
+        if getattr(self, 'sheet', None):
+            extra, dsheet = {}, None
+        else:
+            taar = self.tilesets[1].startswith('taar:')   # fan tilesets: their ids are not Emerald's door metatiles
+            extra, dsheet = specials(lambda x, y: self.behav[y][x], lambda x, y: -1 if taar and (self.cells[y * W + x] & 0x3FF) >= NUM_PRIMARY_METATILES else self.cells[y * W + x] & 0x3FF, pals, W, H)
+        self.ledge_cells = extra.get('ledges', [])
+        if dsheet:
+            dsheet.save(base + '_doors.png', optimize=True)
+        elif os.path.exists(base + '_doors.png'):
+            os.remove(base + '_doors.png')
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
         surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
-                'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
+                **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1' and not n.get('dig') and not n.get('fixture') and surf[n['y']][n['x']] != '1':
                 print(f'  ! {self.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
@@ -429,6 +441,34 @@ def check():
                     bad += 1
             elif m.walk_grid[n['y']][n['x']] != '1' and not n.get('fixture') and m.surf_grid[n['y']][n['x']] != '1':
                 print(f'  ! {m.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
+                bad += 1
+    # Gates (guards, obstacles, seals) must actually cut the way: with them in place, the tiles on their
+    # sides may not all join up again around them (you could just walk past).
+    import re as _re
+    for m in _built:
+        W, H = m.w, m.h
+        stand = {(n['x'], n['y']) for n in m.npcs if not n.get('item') and not n.get('dig')}
+        groups = {}
+        for n in m.npcs:
+            if n.get('obstacle') or _re.search(r'gate|guard|road\d|cave_grunt|seal|rp_door', n['id']):
+                groups.setdefault(n.get('unless') or n['id'], []).append((n['x'], n['y']))
+        ledge = {(l[0], l[1]) for l in getattr(m, 'ledge_cells', [])}
+        for key, cells in groups.items():
+            cut = set(cells)
+            def ok(x, y):
+                return 0 <= x < W and 0 <= y < H and (x, y) not in cut and (x, y) not in (stand - cut) and (m.walk_grid[y][x] == '1' or (x, y) in ledge or m.surf_grid[y][x] == '1')
+            near = [(x + dx, y + dy) for x, y in cells for dx, dy in d4 if ok(x + dx, y + dy)]
+            if len(near) < 2:
+                continue
+            seen, todo = set(), [near[0]]
+            while todo:
+                c = todo.pop()
+                if c in seen:
+                    continue
+                seen.add(c)
+                todo.extend((c[0] + dx, c[1] + dy) for dx, dy in d4 if ok(c[0] + dx, c[1] + dy))
+            if all(c in seen for c in near):
+                print(f'  ! {m.key}: gate {key} {cells} can be walked around')
                 bad += 1
     print('warps ok' if not bad else f'{bad} problems')
 

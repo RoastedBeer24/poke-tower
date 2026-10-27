@@ -118,6 +118,8 @@ export class BattleController {
   private lastSaid = new Set<SideId>();
   private sentOut = false;
   private forfeit: SideId | null = null;
+  /** Set when the simulator broke beyond repair: the side with more HP left is judged the winner. */
+  private judged: SideId | null | undefined = undefined;
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
   private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
   private bigHit: BigHit | null = null;
@@ -222,7 +224,42 @@ export class BattleController {
       }
       return evs;
     });
-    this.flush();
+    this.safely(() => this.flush());
+  }
+
+  /** Online battles: a side that let its turn time out gets a choice made for it. */
+  timeOut(side: SideId) {
+    if (this.done || !this.needs(side)) return;
+    this.pending[side] = new Map();
+    this.emitBoth(() => [{ t: 'msg', text: '시간이 다 되어 자동으로 행동을 골랐다.' }]);
+    this.safely(() => { this.s.autoChoose(side); if (this.s.battle.allChoicesDone() || this.s.ended || !this.needs(side)) this.flush(); });
+  }
+  /** Online battles: a player who left gives up. */
+  forfeitSide(side: SideId) {
+    if (this.done) return;
+    this.forfeit = side;
+    this.emitBoth(() => [{ t: 'msg', text: '상대와의 연결이 끊겨 승부가 끝났다.' }]);
+    this.finish();
+  }
+
+  /** Run a step of the battle; if the simulator throws (a broken effect), let it pick legal choices and go
+   * on, and if even that fails, end the battle judged by the HP left, instead of freezing. */
+  private safely<T>(f: () => T): T | null {
+    try { return f(); } catch (e) {
+      console.error('battle error', e);
+      try {
+        for (const sd of ['p1', 'p2'] as const) if (this.needs(sd)) this.s.autoChoose(sd);
+        this.pending = { p1: new Map(), p2: new Map() };
+        this.flush();
+        return null;
+      } catch (e2) {
+        console.error('battle error (recovery)', e2);
+        const left = (sd: SideId) => this.s.side(sd).pokemon.reduce((n, p) => n + (p.fainted ? 0 : p.hp / p.maxhp), 0);
+        this.judged = left('p1') >= left('p2') ? 'p1' : 'p2';
+        this.emitBoth(() => [{ t: 'msg', text: '전투를 더 이어 갈 수 없어, 남은 체력으로 승부를 가렸다.' }]);
+        return this.finish() as T | null;
+      }
+    }
   }
 
   /** Parse new simulator log lines, send them to each human side, then ask for the next choices. */
@@ -286,7 +323,8 @@ export class BattleController {
       const skill = this.cfg.ai[side];
       if (skill && this.needs(side)) {
         const before = this.s.battle.log.length;
-        this.s.submit(side, chooseAI(this.s, side, this.rng, skill, this.cfg.aiStyle?.[side]));
+        // A choice the simulator refuses (a move Gravity, Taunt or a Choice item forbids...) must not stall the battle.
+        if (this.s.submit(side, chooseAI(this.s, side, this.rng, skill, this.cfg.aiStyle?.[side]))) this.s.autoChoose(side);
         if (this.s.ended || this.s.battle.log.length > before) return this.flush();
       }
     }
@@ -367,7 +405,7 @@ export class BattleController {
       this.emit(side, [{ t: 'request', req }]);
       return null;
     }
-    return this.commit(side);
+    return this.safely(() => this.commit(side));
   }
 
   private commit(side: SideId): string | null {
@@ -405,7 +443,10 @@ export class BattleController {
       this.emit(side, [{ t: 'msg', text: translateError(err) }, { t: 'request', req: this.requestFor(side) }]);
       return err;
     }
-    const resolved = this.s.battle.log.length > before || this.s.ended;
+    let resolved = this.s.battle.log.length > before || this.s.ended;
+    // The AI side still owes a choice (it was refused earlier): let the simulator choose for it.
+    const other = side === 'p1' ? 'p2' : 'p1';
+    if (!resolved && this.cfg.ai[other] && this.needs(other)) { this.s.autoChoose(other); resolved = this.s.battle.log.length > before || this.s.ended; }
     if (!resolved) {
       // Waiting for the other human.
       this.emit(side, [{ t: 'msg', text: '상대의 선택을 기다리는 중...' }]);
@@ -475,7 +516,7 @@ export class BattleController {
   private finish(): null {
     if (this.done) return null;
     this.done = true;
-    const winner = this.forfeit ? (this.forfeit === 'p1' ? 'p2' : 'p1') : this.caught ? 'p1' : this.fled ? null : this.s.winner === 'tie' ? null : this.s.winner;
+    const winner = this.judged !== undefined ? this.judged : this.forfeit ? (this.forfeit === 'p1' ? 'p2' : 'p1') : this.caught ? 'p1' : this.fled ? null : this.s.winner === 'tie' ? null : this.s.winner;
     const defeated: ControllerOutcome['defeated'] = [];
     for (const side of ['p1', 'p2'] as const) for (const p of this.s.side(side).pokemon) if (p.fainted) defeated.push({ side, index: this.s.monIndex(p) });
     this.s.sync('p1', this.cfg.p1);

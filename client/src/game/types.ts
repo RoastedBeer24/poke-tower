@@ -183,7 +183,7 @@ export interface Meta {
   asdal?: { woke?: boolean; starter?: string; balls?: number; money?: number; bag?: Record<string, number>; flags?: string[]; badges?: string[]; berryDay?: Record<string, number>; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; daycare?: import('./daycare').DayCare; eggs?: import('./daycare').Egg[]; blocks?: import('./contest').Block[]; base?: import('./base').BaseSave; contest?: Partial<Record<import('./contest').Cat, number>>; ugReturn?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }; center?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' } }; // 아스달 story: woke up after the dream, partner from 단목 박사
   slots?: { day: string; spins: number }; // game corner: slot spins today
   stocks?: Record<string, { qty: number; cost: number }>;
-  corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (BP), 7-7-7s, slot spins // 포켓 증권: shares held and BP paid for them
+  corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (원), 7-7-7s, slot spins // 포켓 증권: shares held and 원 paid for them
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)

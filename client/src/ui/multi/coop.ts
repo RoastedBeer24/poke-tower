@@ -1,4 +1,5 @@
 // Co-op mode: the host runs the shared run and every battle; the guest sends intents.
+import { turnTimer } from './turnTimer';
 import type { Mon, Run, RunOptions } from '../../game/types';
 import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
 import { reachable } from '../../game/map';
@@ -396,6 +397,7 @@ export class CoopHost {
       if (started || ctl !== this.ctl) return;
       started = true;
       ctl.start();
+      turnTimer(ctl);
     };
     this.guestReady = go;
     setTimeout(go, 4000);

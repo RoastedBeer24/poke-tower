@@ -63,6 +63,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Finds: spheres / stones / shards → smithy ores (incl. 은광석, 보석 원석, only from digging), fossils → 화석 연구원
   (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
+  Gates (ids with gate/guard/road/seal, obstacles) must really cut the way: the check fails if you can walk around them.
+  Tile behaviours (`tools/town/doors.py`, used by both renderers): animated doors (`doors` + `<key>_doors.png`, pokeemerald
+  door_anims), ledges (`ledges`, hop down one way), PCs (`pcs`, open the box), escalators (`escalators`) in each map JSON.
   Chapter 2 「바다 건너」 (done): 곰나루 pier 나루 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles
   are `surf` in the map JSON, `m.surfwild` tables) → 4번 수로 (Route106 sea) → 해송시 (Lilycove: rival 하늬 3, 비행 gym 하람
   badge `wind`, contest hall, 키우미집, hideout cave guarded until `badge:wind`) → 기원단 아지트 (Aqua Hideout, 마고 → flag
@@ -98,6 +101,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - Rare Candy costs 10 BP; experience candies come from raids.
+- 포켓 증권 (stocks) trade in 원 (story money), not BP. Online battles have turn timers (`ui/multi/turnTimer.ts`);
+  a refused AI choice or a simulator error never stalls a battle (`controller.ts` `safely`, `engine.autoChoose`).
 - Raid board (`game/raid.ts`) is always 10 normal (★1-5, new board every 2h; a beaten one is replaced by a
   random normal raid within a minute) + 3 hard (★6-7) + 1 event (admin event if running), new every 12h; a beaten
   hard/event raid respawns 10 minutes later until the board resets. Respawns are per player (`meta.raidGen`);

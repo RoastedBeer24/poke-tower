@@ -36,8 +36,10 @@ m.trainer('hanui3', 28, 28, 'lass', '하늬', '라이벌', [('RIVAL', 24), ('swa
 m.npc('hs_cave_grunt', 70, 5, 'aqua_member_m', '기원단 단원', '여긴 기원단의 배가 드나드는 곳이다. 배지 몇 개 달고 우쭐대는 꼬마가 올 데가 아니야.\n\n…해송의 관장이라도 이기고 오면 모를까.', unless='badge:wind', face='down')
 for i, y in enumerate((15, 16, 17)):
     m.npc(f'hs_road{i}', 1, y, 'man_4', '도로 경비원', '5번 도로는 지금 막아 두었소. 흰 옷 입은 패거리가 길목마다 진을 치고 있어서 말이오.\n\n저들 아지트를 누가 손봐 주면 좋으련만.', unless='hideout', face='right')
-m.surfwild = [('tentacool', 21, 24, 40), ('wingull', 21, 24, 30), ('pelipper', 23, 25, 10), ('lapras', 25, 27, 2)]
-m.fish = [('magikarp', 17, 23, 40), ('staryu', 21, 24, 25), ('corsola', 21, 24, 15, 'good'), ('sharpedo', 24, 26, 6, 'good')]
+m.surfwild = [('tentacool', 21, 24, 30), ('wingull', 21, 24, 25), ('pelipper', 23, 25, 10), ('mareanie', 21, 24, 8), ('pyukumuku', 21, 24, 6),
+          ('alomomola', 22, 24, 5), ('lapras', 25, 27, 2)]
+m.fish = [('magikarp', 17, 23, 35), ('staryu', 21, 24, 20), ('remoraid', 21, 24, 15), ('luvdisc', 21, 24, 10), ('corsola', 21, 24, 12, 'good'),
+          ('sharpedo', 24, 26, 6, 'good'), ('bruxish', 22, 24, 6, 'good'), ('dhelmise', 24, 26, 1, 'good')]
 m.arena = 'beach'
 m.save()
 

@@ -146,9 +146,9 @@ const PLACE_BGM: Record<string, string> = {
   'asdal/cheongdong': 'metropolis', 'asdal/gomnaru': 'beach', 'asdal/museum': 'ruins', 'asdal/gym_rock': 'cave', 'asdal/gym_water': 'sea',
   'asdal/route4': 'sea', 'asdal/haesong': 'island', 'asdal/route5': 'tall_grass', 'asdal/musan': 'dojo', 'asdal/ruins': 'ruins', 'asdal/tomb': 'abyss',
   'asdal/gym_wind': 'mountain', 'asdal/gym_fist': 'dojo', 'asdal/hideout1': 'factory', 'asdal/hideout2': 'factory', 'asdal/contest': 'metropolis', 'asdal/slab': 'volcano',
-  'asdal/hs_center': 'heal', 'asdal/ms_yosa': 'temple', 'asdal/hs_daycare': 'town', 'asdal/hs_lab': 'laboratory', 'asdal/underground': 'cave', 'asdal/smithy': 'town',
-  'asdal/cd_center': 'heal', 'asdal/gn_center': 'heal', 'asdal/cd_mart': 'town', 'asdal/cd_house': 'town', 'asdal/gn_house': 'town', 'asdal/home': 'town', 'asdal/home2f': 'town', 'asdal/house2': 'town', 'asdal/lab': 'laboratory',
-  center: 'heal', center2: 'heal', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
+  'asdal/hs_center': 'mystery_encounter_gen_5_gts', 'asdal/ms_yosa': 'temple', 'asdal/hs_daycare': 'town', 'asdal/hs_lab': 'laboratory', 'asdal/underground': 'cave', 'asdal/smithy': 'town',
+  'asdal/cd_center': 'mystery_encounter_gen_5_gts', 'asdal/gn_center': 'mystery_encounter_gen_5_gts', 'asdal/cd_mart': 'town', 'asdal/cd_house': 'town', 'asdal/gn_house': 'town', 'asdal/home': 'town', 'asdal/home2f': 'town', 'asdal/house2': 'town', 'asdal/lab': 'laboratory', 'asdal/museum2': 'ruins', 'asdal/hs_harbor': 'beach', 'asdal/gn_hall': 'town', 'asdal/base': 'cave',
+  center: 'mystery_encounter_gen_5_gts', center2: 'mystery_encounter_gen_6_gts', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
 };
 
 const NEW_START: TownPos = { map: 'asdal/home2f', x: 4, y: 4, dir: 'down' };
@@ -360,7 +360,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
         // The machines: slots on the right, the old roulette tables are now 포켓 증권 terminals.
         ...[14, 15, 18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'BP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) }))),
-        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9], [7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `stock${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '포켓 증권 단말기', text: '포켓몬 회사들의 주식 시세가 나오는 단말기다.\n\nBP로 주식을 사고팔 수 있다.', choices: [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '그만둔다', run: () => undefined }] }) })),
+        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9], [7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `stock${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '포켓 증권 단말기', text: '포켓몬 회사들의 주식 시세가 나오는 단말기다.\n\n돈(원)으로 주식을 사고팔 수 있다.', choices: [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '그만둔다', run: () => undefined }] }) })),
         npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
       house1: [
@@ -561,6 +561,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fishing (낡은낚싯대 from 수철 on 3번 도로): a bite about two times in three, then a wild battle.
+  // The PC in a Pokémon Center: your box (the first six are the adventure party) and the bag.
+  const pcAt = (): Talk => ({ name: '', text: `${slot.character.name}의 PC를 켰다.\n\n무엇을 할까?`, choices: [
+    { label: '포켓몬 박스', run: () => go('storage') },
+    { label: '가방 · BP 상점', run: () => go('bpshop') },
+    ...(meta.asdal?.starter ? [{ label: '모험 가방', run: () => setCorner('bag') }] : []),
+    { label: 'PC를 끈다', run: () => undefined },
+  ] });
   const fishAt = (key: string): Talk => {
     const good = (meta.asdal?.flags ?? []).includes('goodrod');
     const rows = asdal?.[key]?.fish?.filter(w => !w.rod || good);
@@ -582,7 +589,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}

@@ -136,8 +136,14 @@ def build(map_name, pad, pattern):
                 v = cells[my * W + mx]
                 mid, coll = v & 0x3FF, (v >> 10) & 3
             elif pattern:
-                # Outside the map: a dense forest copied from the map's own tree blocks.
-                mid, coll = cells[(pattern[1] + my % 2) * W + pattern[0] + mx % 2] & 0x3FF, 1
+                # Outside the map: a dense forest copied from the map's own tree blocks; water reaching the
+                # edge (a pond, a river) flows on a few tiles first instead of being cut off.
+                ex, ey = min(max(mx, 0), W - 1), min(max(my, 0), H - 1)
+                edge = cells[ey * W + ex] & 0x3FF
+                if abs(mx - ex) + abs(my - ey) <= 3 and (metatile(edge)[1] & 0xFF) in (0x10, 0x11, 0x12, 0x15):
+                    mid, coll = edge, 1
+                else:
+                    mid, coll = cells[(pattern[1] + my % 2) * W + pattern[0] + mx % 2] & 0x3FF, 1
             else:
                 row.append(0)
                 continue
@@ -161,11 +167,20 @@ def build(map_name, pad, pattern):
         'npcs': [{'x': o['x'] + pad, 'y': o['y'] + pad, 'gfx': o['graphics_id']} for o in meta['object_events']],
         'signs': [{'x': b['x'] + pad, 'y': b['y'] + pad} for b in meta.get('bg_events', [])],
     }
+    # Doors (with their opening frames), ledges, PCs, escalators.
+    from doors import specials
+    extra, sheet = specials(lambda x, y: metatile(cells[y * W + x] & 0x3FF)[1] & 0xFF, lambda x, y: cells[y * W + x] & 0x3FF, pals, W, H, pad, pad)
+    data.update(extra)
+    if sheet:
+        data['_doors'] = sheet
     return below, above, data
 
 
 def save(key, below, above, data):
     os.makedirs(OUT, exist_ok=True)
+    sheet = data.pop('_doors', None)
+    if sheet:
+        sheet.save(os.path.join(OUT, f'{key}_doors.png'), optimize=True)
     below.save(os.path.join(OUT, f'{key}_below.png'), optimize=True)
     above.save(os.path.join(OUT, f'{key}_above.png'), optimize=True)
     json.dump(data, open(os.path.join(OUT, f'{key}.json'), 'w'))
@@ -187,7 +202,12 @@ def tower_piece():
         'walk': [r[cx:cx + cw] for r in data['walk'][cy:cy + ch]],
         'at': {'x': TOWER_AT[0], 'y': TOWER_AT[1]},
     }
-    save('towerext', below.crop(box), above.crop(box), piece)
+    # The tower's own (sliding) door keeps its animation once baked into the town.
+    d = next((d for d in data.get('doors', []) if (d['x'], d['y']) == TOWER_DOOR), None)
+    if d:
+        piece['door_anim'] = (data['_doors'].crop((0, 32 * d['i'], 48, 32 * d['i'] + 32)), d['slide'])
+    pc = {k: v for k, v in piece.items() if k != 'door_anim'}
+    save('towerext', below.crop(box), above.crop(box), pc)
     return below.crop(box), above.crop(box), piece
 
 
@@ -208,6 +228,16 @@ def bake_tower(town, piece_imgs):
     data['walk'] = [''.join(r) for r in walk]
     dx, dy = TOWER_AT[0] + piece['door']['x'] + pad, TOWER_AT[1] + piece['door']['y'] + pad
     data['warps'].append({'x': dx, 'y': dy, 'to': TOWER_LOBBY, 'id': 0})
+    if piece.get('door_anim'):
+        strip, slide = piece['door_anim']
+        old = data.get('_doors')
+        n = old.height // 32 if old else 0
+        sheet = Image.new('RGBA', (48, 32 * (n + 1)))
+        if old:
+            sheet.paste(old, (0, 0))
+        sheet.paste(strip, (0, 32 * n))
+        data['_doors'] = sheet
+        data.setdefault('doors', []).append({'x': dx, 'y': dy, 'i': n, 'slide': slide})
     return len(data['warps']) - 1
 
 

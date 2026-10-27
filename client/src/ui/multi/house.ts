@@ -1,6 +1,7 @@
 // 배틀하우스 with a friend: two players bring two Pokemon each into multi battles against the
 // house's trainers (the Battle Chatelaines as bosses). The room host runs the battles; each player
 // picks for their own Pokemon. Wins pay BP to both; the streak is kept by the host (and survives a reload).
+import { turnTimer } from './turnTimer';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
@@ -179,6 +180,7 @@ export class HouseHost {
     });
     this.publish();
     setTimeout(() => ctl.start(), 1500);
+    turnTimer(ctl);
   }
 
   private endBattle(won: boolean) {

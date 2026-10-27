@@ -115,8 +115,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'pwt-10', name: '전설의 챔피언', desc: '포켓몬 월드 토너먼트에서 10번 우승한다.', check: m => [50, 100].reduce((n, l) => n + (m.facilities?.[`pwt:${l}`]?.titles ?? 0), 0) >= 10 },
   { id: 'luck-1', name: '행운의 주인공', desc: '완전 운빨 대전에서 우승한다.', check: m => [50, 100].some(l => (m.facilities?.[`luck:${l}`]?.titles ?? 0) >= 1) },
   // Game Corner.
-  { id: 'stock-100', name: '개미 투자자', desc: '포켓 증권에서 누적 수익 100 BP를 낸다.', check: m => (m.corner?.profit ?? 0) >= 100 },
-  { id: 'stock-1000', name: '증권가의 큰손', desc: '포켓 증권에서 누적 수익 1,000 BP를 낸다.', check: m => (m.corner?.profit ?? 0) >= 1000 },
+  { id: 'stock-100', name: '개미 투자자', desc: '포켓 증권에서 누적 수익 10,000원을 낸다.', check: m => (m.corner?.profit ?? 0) >= 10000 },
+  { id: 'stock-1000', name: '증권가의 큰손', desc: '포켓 증권에서 누적 수익 100,000원을 낸다.', check: m => (m.corner?.profit ?? 0) >= 100000 },
   { id: 'slots-100', name: '게임코너 단골', desc: '슬롯머신을 100번 돌린다.', check: m => (m.corner?.spins ?? 0) >= 100 },
   { id: 'jackpot', name: '잭팟!', desc: '슬롯머신에서 7 7 7을 맞춘다.', check: m => (m.corner?.jackpots ?? 0) >= 1 },
   { id: 'shiny-100', name: '빛의 주인', desc: '이로치 도감 100종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:100') },

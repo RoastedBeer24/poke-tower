@@ -24,8 +24,9 @@ m.trainer('r2_bug', 9, 4, 'bug_catcher', '민호', '곤충채집 소년', [('wur
 m.trainer('r2_hiker', 24, 12, 'hiker', '덕배', '등산가', [('geodude', 8), ('nosepass', 8)], 'hiker',
           '청동시로 가는 길이냐? 돌을 다룰 줄 아는지 보자!', '허허, 단단하구먼.', '돌담 관장은 바위처럼 무뚝뚝하지만, 실력은 진짜다.', face='up', sight=4)
 m.npc('r2_old', 33, 9, 'old_man', '노인', '흰 옷 입은 패거리가 고인돌마다 천을 묶고 다니더구먼.\n\n저들 말로는 「문을 찾는 표식」이라던데… 꺼림칙해.', wander=1)
-m.wild = [('wurmple', 4, 6, 25), ('zigzagoon', 4, 6, 20), ('pidgey', 4, 6, 20, 'day'), ('nincada', 5, 7, 15), ('oddish', 4, 6, 25, 'night'),
-          ('spinarak', 4, 6, 20, 'night'), ('shinx', 5, 6, 8), ('abra', 6, 6, 3)]
+m.wild = [('wurmple', 4, 6, 15), ('scatterbug', 4, 6, 10), ('nincada', 5, 7, 12), ('pidove', 4, 6, 15, 'day'), ('rookidee', 5, 7, 10, 'day'),
+          ('bunnelby', 4, 6, 15), ('shinx', 5, 6, 8), ('pawmi', 5, 7, 8), ('tandemaus', 5, 7, 6), ('oddish', 4, 6, 20, 'night'),
+          ('spinarak', 4, 6, 15, 'night'), ('purrloin', 4, 6, 15, 'night'), ('abra', 6, 6, 3), ('rockruff', 6, 7, 3)]
 # Item balls off the beaten path.
 m.item('it_r2a', 42, 15, 'potion', 2)
 m.item('it_r2b', 0, 3, 'fullheal', 1)

@@ -29,8 +29,10 @@ m.trainer('anu', 13, 5, 'scientist_1', '아누', '기원단 간부', [('sableye'
           '…그렇군. 거울이 너를 고른 이유를 조금은 알겠다.',
           '반쪽은 돌려주지. 나머지 반쪽은 이미 바다를 건넜다.\n\n기억해 둬라. 우리는 세상을 부수려는 게 아니다. 처음으로 되돌리려는 것이다.', face='down', sight=3, reward=40, skill=3, boss=True, when='theft', unless='anu', story=True)
 m.npc('fo_ranger', 30, 20, 'man_5', '숲지기', '이 숲에서 백 일을 견딘 곰이 사람이 되었다는 이야기가 있지.\n\n…요즘 제단 쪽에서 밤마다 이상한 노랫소리가 들려.', wander=1)
-m.wild = [('kricketot', 8, 11, 20), ('venonat', 9, 12, 15), ('shroomish', 8, 11, 20), ('teddiursa', 10, 12, 6), ('pineco', 9, 11, 15),
-          ('hoothoot', 9, 12, 20, 'night'), ('gastly', 10, 12, 12, 'night'), ('teddiursa', 10, 12, 10, 'night'), ('ralts', 9, 11, 3)]
+m.wild = [('kricketot', 8, 11, 12), ('venonat', 9, 12, 10), ('shroomish', 8, 11, 12), ('foongus', 9, 11, 10), ('sewaddle', 8, 11, 12),
+          ('pineco', 9, 11, 10), ('teddiursa', 10, 12, 8), ('skwovet', 9, 11, 8), ('cutiefly', 9, 12, 8), ('fomantis', 9, 11, 6, 'day'),
+          ('toedscool', 10, 12, 5), ('morelull', 9, 12, 10, 'night'), ('hoothoot', 9, 12, 15, 'night'), ('gastly', 10, 12, 10, 'night'),
+          ('phantump', 10, 12, 8, 'night'), ('impidimp', 10, 12, 4, 'night'), ('ralts', 9, 11, 3)]
 # Item balls off the beaten path.
 m.item('it_fo1', 2, 29, 'superpotion', 1)
 m.item('it_fo2', 33, 26, 'greatball', 2)

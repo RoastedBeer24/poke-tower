@@ -1,5 +1,6 @@
 // Versus mode: everyone climbs their own tower (same seed). After each stage boss the room host
 // pairs up the players for a rival battle; after the champion there is a tournament.
+import { turnTimer } from './turnTimer';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
 import { healMon } from '../../game/mon';
@@ -190,6 +191,7 @@ export class VersusHost {
     this.publish();
     // Give both screens a moment to subscribe.
     setTimeout(() => ctl.start(), 1500);
+    turnTimer(ctl, 120_000);
     return id;
   }
 

@@ -1,6 +1,7 @@
 // 완전 운빨 대전 with friends: everyone in the room enters the same 32-entrant bracket, NPCs fill
 // the rest. The room host keeps the bracket and runs player-vs-player battles; battles against
 // NPCs run on each player's own device and only the result is reported.
+import { turnTimer } from './turnTimer';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
@@ -255,6 +256,7 @@ export class LuckHost {
       this.sendTo(ua, { t: 'lk-match', id: m.id, side: 'p1', mine: ta, theirs: tb, augs: ra.augs, foeAugs: rb.augs, opp: m.b });
       this.sendTo(ub, { t: 'lk-match', id: m.id, side: 'p2', mine: tb, theirs: ta, augs: rb.augs, foeAugs: ra.augs, opp: m.a });
       setTimeout(() => ctl.start(), 1500);
+      turnTimer(ctl, 120_000);
     }
   }
 

@@ -40,8 +40,11 @@ m.warp(*house2_door, 'asdal/smithy', 0)                                     # 14
 m.sign(22, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
 m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
 # North gate: closed until you hold the first badge.
-m.npc('cd_gate', 17, 2, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
-m.npc('cd_gate2', 18, 2, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
+# The north road is four tiles wide: the gate watch stands across all of it.
+m.npc('cd_gate', 17, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
+m.npc('cd_gate2', 18, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
+m.npc('cd_gate3', 16, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
+m.npc('cd_gate4', 19, 1, 'black_belt', '파수꾼', '성문은 돌담 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
 m.npc('cd_grunt', 18, 4, 'man_2', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
 # Item balls off the beaten path.
 m.item('it_cd1', 33, 22, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')

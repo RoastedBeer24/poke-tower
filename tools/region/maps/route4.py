@@ -9,8 +9,10 @@ m.stamp(R, 0, 0, 46, 20, 0, 0)
 m.spawn = (36, 14)
 for i, y in enumerate((8, 9)): m.warp(0, y, 'asdal/gomnaru', 9 + i, dir='right')      # 0, 1: 곰나루시
 for i, y in enumerate((8, 9, 10)): m.warp(45, y, 'asdal/haesong', 17 + i, dir='left')  # 2..4: 해송시
-m.surfwild = [('tentacool', 20, 23, 40), ('wingull', 20, 23, 30), ('pelipper', 23, 25, 8), ('finneon', 21, 24, 15), ('mantyke', 21, 24, 7)]
-m.fish = [('tentacool', 20, 23, 40), ('magikarp', 16, 21, 40), ('horsea', 21, 24, 20, 'good'), ('sharpedo', 24, 26, 6, 'good'), ('carvanha', 22, 24, 20, 'good')]
+m.surfwild = [('tentacool', 20, 23, 30), ('wingull', 20, 23, 25), ('finneon', 21, 24, 12), ('mantyke', 21, 24, 6), ('wattrel', 21, 24, 10),
+          ('finizen', 21, 24, 8), ('frillish', 21, 24, 8), ('pelipper', 23, 25, 6)]
+m.fish = [('tentacool', 20, 23, 30), ('magikarp', 16, 21, 30), ('arrokuda', 20, 23, 15), ('horsea', 21, 24, 15, 'good'), ('carvanha', 22, 24, 15, 'good'),
+          ('sharpedo', 24, 26, 5, 'good'), ('skrelp', 21, 24, 10, 'good'), ('clauncher', 21, 24, 10, 'good')]
 m.trainer('r4_swim1', 12, 4, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('tentacool', 21), ('marill', 22)], 'swimmer_m',
           '바다는 넓고 나는 빠르다!', '숨이 차…', '해송시까지는 동쪽으로 쭉 가면 돼. 도중에 섬에서 쉬어 가.', face='down', sight=3)
 m.trainer('r4_swim2', 24, 8, 'swimmer_f', '비키니 아가씨', '비키니 아가씨', [('goldeen', 22), ('staryu', 22)], 'swimmer_f',

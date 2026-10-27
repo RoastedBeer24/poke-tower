@@ -7,7 +7,7 @@ const LOCAL_KEY = (user: string) => `pt:slots:${user}`;
 const BACKUP_KEY = (user: string, slot: number) => `pt:bak:${user}:${slot}`;
 
 /** Save format version. Bump it with a step in `migrate` when the shape of a save changes. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const BACKUP_EVERY = 10 * 60_000; // a local backup at most every 10 minutes per slot
 const BACKUPS_KEPT = 3;
 
@@ -16,6 +16,13 @@ export function migrate(s: SaveSlot): SaveSlot {
   const v = s.version ?? 0;
   if (v < 1) {
     s.meta = { ...emptyMeta(), ...s.meta };
+  }
+  if (v < 2) {
+    // 포켓 증권 now trades in 원: shares bought with BP are refunded at what was paid, profit is counted in 원.
+    const st = s.meta.stocks ?? {};
+    s.meta.bp += Object.values(st).reduce((n, h) => n + h.cost, 0);
+    s.meta.stocks = {};
+    if (s.meta.corner?.profit) s.meta.corner.profit *= 100;
   }
   s.version = Math.max(v, SAVE_VERSION);
   return s;

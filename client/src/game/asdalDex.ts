@@ -51,7 +51,7 @@ export function habitats(index: IndexLike | null, id: string): Habitat[] {
     add(m.fish, r => (r.rod === 'good' ? '좋은낚싯대' : '낚시'));
   }
   const sp = SPECIAL.find(([s]) => s === id);
-  if (sp) out.push({ map: sp[1] === '화석' ? '지하대동굴 → 청동 박물관' : sp[1], how: sp[1] === '화석' ? '화석 복원' : '단 한 번', min: sp[0] === 'registeel' ? 40 : 5, max: sp[0] === 'registeel' ? 40 : 20 });
+  if (sp) out.push({ map: sp[1] === '화석' ? '지하대동굴 → 청동 박물관' : sp[1], how: sp[1] === '화석' ? '화석 복원' : '단 한 번', min: sp[0] === 'registeel' ? 38 : 5, max: sp[0] === 'registeel' ? 38 : 20 });
   return out;
 }
 

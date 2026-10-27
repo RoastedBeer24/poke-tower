@@ -271,6 +271,16 @@ export class BattleSession {
     return null;
   }
 
+  /** Let the simulator pick a legal choice for a side (when ours was refused), so a battle never stalls. */
+  autoChoose(id: SideId) {
+    const side = this.battle[id];
+    if (!side.activeRequest || side.activeRequest.wait) return;
+    side.clearChoice();
+    side.choice.error = '';
+    try { side.autoChoose(); } catch { /* nothing left to choose */ }
+    if (this.battle.allChoicesDone()) this.battle.commitChoices();
+  }
+
   /** Raw log lines produced since the last call. */
   takeLog(): string[] {
     const lines = this.battle.log.slice(this.logIndex);

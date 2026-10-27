@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { checkAchievements, TITLES } from '../../game/meta';
+import { won, money, addMoney } from '../../game/asdalBag';
 import { sfx } from '../audio';
 import { Modal, ItemIcon } from './bits';
 import { REEL, spin, payout, spinsToday, marketEffects, eventOf, BETS, today, COMPANIES, price, buyPrice, sellPrice, news, tickNow, TICK_MS, MAX_SHARES, type Reel } from '../../game/corner';
@@ -92,21 +93,21 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
       n = Math.min(n, MAX_SHARES - h.qty);
       const pay = buyPrice(c, tick) * n;
       if (n <= 0) return toast(`한 회사의 주식은 ${MAX_SHARES}주까지 가질 수 있어요.`);
-      if (pay > meta.bp) return toast('BP가 모자라요.');
-      updateSlot(s => { const x = ((s.meta.stocks ??= {})[id] ??= { qty: 0, cost: 0 }); s.meta.bp -= pay; x.qty += n; x.cost += pay; });
+      if (pay > money(meta)) return toast('돈이 모자라요.');
+      updateSlot(s => { const x = ((s.meta.stocks ??= {})[id] ??= { qty: 0, cost: 0 }); addMoney(s.meta, -pay); x.qty += n; x.cost += pay; });
       sfx('buy');
     } else {
       const k = Math.min(-n, h.qty);
       if (!k) return;
       const get = sellPrice(c, tick) * k;
-      updateSlot(s => { const x = s.meta.stocks![id]; s.meta.bp += get; const paid = Math.round(x.cost * (k / x.qty)); (s.meta.corner ??= {}).profit = (s.meta.corner.profit ?? 0) + get - paid; x.cost -= paid; x.qty -= k; if (!x.qty) delete s.meta.stocks![id]; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
+      updateSlot(s => { const x = s.meta.stocks![id]; addMoney(s.meta, get); const paid = Math.round(x.cost * (k / x.qty)); (s.meta.corner ??= {}).profit = (s.meta.corner.profit ?? 0) + get - paid; x.cost -= paid; x.qty -= k; if (!x.qty) delete s.meta.stocks![id]; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
       sfx('confirm');
     }
   };
   return (
     <Modal title="포켓 증권" onClose={onClose}>
       <div className="col" style={{ gap: 8, fontSize: 13 }}>
-        <div className="spread"><span>BP {meta.bp} · 평가액 {value} BP{cost ? <span style={{ color: value >= cost ? '#e0524a' : '#3d7be0' }}> ({value >= cost ? '+' : ''}{value - cost})</span> : null}</span><span className="muted">다음 시세까지 {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></div>
+        <div className="spread"><span>가진 돈 {won(money(meta))} · 평가액 {won(value)}{cost ? <span style={{ color: value >= cost ? '#e0524a' : '#3d7be0' }}> ({value >= cost ? '+' : ''}{(value - cost).toLocaleString()})</span> : null}</span><span className="muted">다음 시세까지 {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span></div>
         {COMPANIES.map(c => {
           const p = price(c, tick), prev = price(c, tick - 1), h = held[c.id];
           const pts = Array.from({ length: 36 }, (_, i) => price(c, tick - 35 + i));
@@ -115,12 +116,12 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
               <div className="spread">
                 <div className="col" style={{ gap: 0 }}><b>{c.name}</b><span className="muted" style={{ fontSize: 11 }}>{c.desc}</span></div>
                 <Spark pts={pts} />
-                <div className="col" style={{ gap: 0, alignItems: 'flex-end' }}><b>{p} BP</b><span style={{ fontSize: 11, color: p > prev ? '#e0524a' : p < prev ? '#3d7be0' : undefined }}>{p > prev ? '▲' : p < prev ? '▼' : '-'} {Math.abs(p - prev)}</span></div>
+                <div className="col" style={{ gap: 0, alignItems: 'flex-end' }}><b>{won(p)}</b><span style={{ fontSize: 11, color: p > prev ? '#e0524a' : p < prev ? '#3d7be0' : undefined }}>{p > prev ? '▲' : p < prev ? '▼' : '-'} {Math.abs(p - prev).toLocaleString()}</span></div>
               </div>
               <span className={eventOf(c, tick) ? '' : 'muted'} style={{ fontSize: 11, fontWeight: eventOf(c, tick) ? 700 : undefined, color: eventOf(c, tick) ? (eventOf(c, tick)!.up ? '#e0524a' : '#3d7be0') : undefined }}>📰 {news(c, tick)}</span>
               <div className="row" style={{ gap: 4 }}>
-                <span style={{ flex: 1, fontSize: 12 }}>{h ? `${h.qty}주 보유 · 평균 ${Math.round(h.cost / h.qty)} BP` : '보유 없음'}</span>
-                <button className="btn small" onClick={() => trade(c.id, 1)}>사기 ({buyPrice(c, tick)})</button>
+                <span style={{ flex: 1, fontSize: 12 }}>{h ? `${h.qty}주 보유 · 평균 ${won(Math.round(h.cost / h.qty))}` : '보유 없음'}</span>
+                <button className="btn small" onClick={() => trade(c.id, 1)}>사기 ({buyPrice(c, tick).toLocaleString()})</button>
                 <button className="btn small" onClick={() => trade(c.id, 10)}>×10</button>
                 <button className="btn small" disabled={!h} onClick={() => trade(c.id, -1)}>팔기</button>
                 <button className="btn small" disabled={!h} onClick={() => trade(c.id, -(h?.qty ?? 0))}>전부</button>

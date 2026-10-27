@@ -63,6 +63,8 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
   const [page, setPage] = useState(0);
   const [shown, setShown] = useState(0);
   const [cursor, setCursor] = useState(0);
+  const choiceBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { (choiceBox.current?.querySelectorAll('button')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor]);
   const full = list[page];
   const done = shown >= full.length;
   const last = page === list.length - 1;
@@ -109,7 +111,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
   return (
     <div className="town-talk" role="dialog" onClick={e => { if (e.target === e.currentTarget) handler('A'); }}>
       {done && last && choices.length > 0 && (
-        <div className="town-choices" role="menu">
+        <div className="town-choices" role="menu" ref={choiceBox}>
           {choices.map((c, i) => (
             <button key={c.label} role="menuitem" className={i === cursor ? 'on' : ''} disabled={c.disabled} onClick={() => choose(i)} onPointerEnter={() => setCursor(i)}>
               <span className="cur">{i === cursor ? '▶' : ''}</span>{c.label}{c.note && <small>{c.note}</small>}
@@ -145,9 +147,12 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
     else if (b === 'B' || b === 'X' || b === 'Y') { sfx('select'); onClose(); }
   };
   useEffect(() => { bind(handler); return () => bind(null); });
+  // The list scrolls with the cursor (long menus on small screens).
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { (box.current?.querySelectorAll('button')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor]);
   return (
     <div className="town-menu-wrap" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="town-menu" role="menu">
+      <div className="town-menu" role="menu" ref={box}>
         <b className="town-menu-title">{title}</b>
         {items.map((it, i) => (
           <button key={it.id} role="menuitem" className={i === cursor ? 'on' : ''} onClick={() => pick(i)} onPointerEnter={() => setCursor(i)}>

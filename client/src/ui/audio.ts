@@ -141,7 +141,7 @@ subscribeSettings(() => {
 });
 
 // ---------------- sound effects ----------------
-type Sfx = 'select' | 'confirm' | 'hit' | 'super' | 'weak' | 'faint' | 'heal' | 'ball' | 'catch' | 'level' | 'error' | 'statup' | 'statdown' | 'buy' | 'flee' | 'shiny';
+type Sfx = 'select' | 'confirm' | 'door' | 'jump' | 'hit' | 'super' | 'weak' | 'faint' | 'heal' | 'ball' | 'catch' | 'level' | 'error' | 'statup' | 'statdown' | 'buy' | 'flee' | 'shiny';
 const FILES: Partial<Record<Sfx, string>> = {
   hit: 'hit', super: 'hit_strong', weak: 'hit_weak', faint: 'faint', heal: 'restore', ball: 'pb_throw', catch: 'pb_catch',
   level: 'level_up', statup: 'stat_up', statdown: 'stat_down', buy: 'buy', flee: 'flee', shiny: 'sparkle',
@@ -149,14 +149,14 @@ const FILES: Partial<Record<Sfx, string>> = {
 const cache: Record<string, HTMLAudioElement> = {};
 
 let ctx: AudioContext | null = null;
-function synth(kind: 'select' | 'confirm' | 'error', v: number) {
+function synth(kind: 'select' | 'confirm' | 'error' | 'door' | 'jump', v: number) {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
   } catch {
     return;
   }
-  const seq: Record<string, [number, number][]> = { select: [[880, 0.04]], confirm: [[660, 0.05], [990, 0.07]], error: [[200, 0.12]] };
+  const seq: Record<string, [number, number][]> = { select: [[880, 0.04]], confirm: [[660, 0.05], [990, 0.07]], error: [[200, 0.12]], door: [[330, 0.03], [220, 0.06]], jump: [[440, 0.03], [660, 0.03], [880, 0.05]] };
   let t = ctx.currentTime;
   for (const [f, d] of seq[kind]) {
     const o = ctx.createOscillator();
@@ -206,7 +206,7 @@ export function sfx(kind: Sfx) {
   const v = vol('sfx');
   if (v <= 0) return;
   const file = FILES[kind];
-  if (!file) return synth(kind as 'select' | 'confirm' | 'error', v);
+  if (!file) return synth(kind as 'select' | 'confirm' | 'error' | 'door' | 'jump', v);
   try {
     const base = (cache[file] ??= corsAudio(`${ASSETS}/se/${file}.wav`));
     const el = base.cloneNode() as HTMLAudioElement;

@@ -6,19 +6,25 @@ from mapkit import Map
 R = 'Route120'
 m = Map('asdal/route5', 40, 46, R, base=(14, 4), name='5번 도로')
 m.stamp(R, 0, 0, 40, 46, 0, 0)
-for x in range(0, 40, 2):                     # the wood closes the south end
-    if x in (2, 4, 6, 8, 10, 12, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38):
-        m.stamp('LittlerootTown', 0, 0, 2, 2, x, 44)
+# The wood closes the south end (Route 120's own trees, so its cliffs don't just stop at the map edge).
+for x in range(0, 40, 2):
+    m.stamp(R, 0, 0, 2, 2, x, 44)
+for y in range(36, 44, 2):
+    for x in range(0, 22, 2):
+        m.stamp(R, 0, 0, 2, 2, x, y)
 m.spawn = (3, 7)
 for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2), dir='right')   # 0..3: 해송시
 for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사
 m.warp(19, 23, 'asdal/slab', 0)                                                           # 6: 그을린 바위굴
 m.sign(27, 3, '5번 도로\n서쪽: 해송시 · 동쪽: 무학사')
-m.wild = [('oddish', 26, 29, 20), ('seedot', 26, 29, 15), ('linoone', 27, 30, 20), ('kecleon', 27, 30, 10), ('tropius', 28, 31, 8),
-          ('absol', 29, 31, 4), ('marill', 26, 29, 10), ('hoothoot', 26, 29, 15, 'night'), ('noctowl', 29, 31, 5, 'night'),
-          ('gastly', 27, 30, 10, 'night')]
-m.surfwild = [('marill', 27, 30, 30), ('azumarill', 29, 31, 8), ('surskit', 26, 29, 20), ('goldeen', 26, 29, 20)]
-m.fish = [('goldeen', 26, 29, 40), ('magikarp', 23, 28, 40), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 20, 'good')]
+m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12), ('kecleon', 27, 30, 6), ('tropius', 28, 31, 5),
+          ('absol', 29, 31, 3), ('marill', 26, 29, 8), ('bramblin', 27, 30, 8), ('smoliv', 26, 29, 10), ('deerling', 27, 30, 8, 'day'),
+          ('skiddo', 27, 30, 8, 'day'), ('cottonee', 26, 29, 8, 'day'), ('petilil', 26, 29, 8, 'day'), ('hoothoot', 26, 29, 10, 'night'),
+          ('noctowl', 29, 31, 4, 'night'), ('gastly', 27, 30, 8, 'night'), ('zorua', 28, 30, 3, 'night'), ('shroodle', 27, 30, 8, 'night'),
+          ('sliggoo', 30, 31, 1)]
+m.surfwild = [('marill', 27, 30, 25), ('azumarill', 29, 31, 6), ('surskit', 26, 29, 18), ('goldeen', 26, 29, 18), ('lotad', 26, 29, 15), ('ducklett', 26, 29, 12)]
+m.fish = [('goldeen', 26, 29, 35), ('magikarp', 23, 28, 35), ('basculin', 27, 30, 15), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 15, 'good'),
+          ('whiscash', 29, 31, 6, 'good')]
 m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('kakuna', 27), ('ninjask', 28), ('koffing', 28)], 'ninja_boy',
           '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '무학사의 단야 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
 m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',

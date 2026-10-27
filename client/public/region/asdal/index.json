@@ -90,7 +90,7 @@
    {
     "id": "cd_gate",
     "x": 17,
-    "y": 2,
+    "y": 1,
     "gfx": "man_4",
     "name": "성문지기",
     "text": "이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.",
@@ -100,10 +100,30 @@
    {
     "id": "cd_gate2",
     "x": 18,
-    "y": 2,
+    "y": 1,
     "gfx": "man_4",
     "name": "성문지기",
     "text": "배지 없이는 지나갈 수 없소.",
+    "unless": "badge:rock",
+    "face": "down"
+   },
+   {
+    "id": "cd_gate3",
+    "x": 16,
+    "y": 1,
+    "gfx": "black_belt",
+    "name": "파수꾼",
+    "text": "숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.",
+    "unless": "badge:rock",
+    "face": "down"
+   },
+   {
+    "id": "cd_gate4",
+    "x": 19,
+    "y": 1,
+    "gfx": "black_belt",
+    "name": "파수꾼",
+    "text": "성문은 돌담 관장의 허락이 있어야 열리오.",
     "unless": "badge:rock",
     "face": "down"
    },
@@ -609,51 +629,102 @@
     "species": "kricketot",
     "min": 8,
     "max": 11,
-    "weight": 20
+    "weight": 12
    },
    {
     "species": "venonat",
     "min": 9,
     "max": 12,
-    "weight": 15
+    "weight": 10
    },
    {
     "species": "shroomish",
     "min": 8,
     "max": 11,
-    "weight": 20
+    "weight": 12
    },
    {
-    "species": "teddiursa",
-    "min": 10,
-    "max": 12,
-    "weight": 6
+    "species": "foongus",
+    "min": 9,
+    "max": 11,
+    "weight": 10
+   },
+   {
+    "species": "sewaddle",
+    "min": 8,
+    "max": 11,
+    "weight": 12
    },
    {
     "species": "pineco",
     "min": 9,
     "max": 11,
-    "weight": 15
+    "weight": 10
+   },
+   {
+    "species": "teddiursa",
+    "min": 10,
+    "max": 12,
+    "weight": 8
+   },
+   {
+    "species": "skwovet",
+    "min": 9,
+    "max": 11,
+    "weight": 8
+   },
+   {
+    "species": "cutiefly",
+    "min": 9,
+    "max": 12,
+    "weight": 8
+   },
+   {
+    "species": "fomantis",
+    "min": 9,
+    "max": 11,
+    "weight": 6,
+    "time": "day"
+   },
+   {
+    "species": "toedscool",
+    "min": 10,
+    "max": 12,
+    "weight": 5
+   },
+   {
+    "species": "morelull",
+    "min": 9,
+    "max": 12,
+    "weight": 10,
+    "time": "night"
    },
    {
     "species": "hoothoot",
     "min": 9,
     "max": 12,
-    "weight": 20,
+    "weight": 15,
     "time": "night"
    },
    {
     "species": "gastly",
     "min": 10,
     "max": 12,
-    "weight": 12,
+    "weight": 10,
     "time": "night"
    },
    {
-    "species": "teddiursa",
+    "species": "phantump",
     "min": 10,
     "max": 12,
-    "weight": 10,
+    "weight": 8,
+    "time": "night"
+   },
+   {
+    "species": "impidimp",
+    "min": 10,
+    "max": 12,
+    "weight": 4,
     "time": "night"
    },
    {
@@ -1654,7 +1725,7 @@
     "species": "magikarp",
     "min": 12,
     "max": 18,
-    "weight": 40
+    "weight": 35
    },
    {
     "species": "goldeen",
@@ -1666,32 +1737,44 @@
     "species": "wooper",
     "min": 14,
     "max": 18,
-    "weight": 15
+    "weight": 12
    },
    {
     "species": "corphish",
     "min": 14,
     "max": 18,
-    "weight": 20
+    "weight": 15
    },
    {
     "species": "feebas",
     "min": 15,
     "max": 18,
-    "weight": 5
+    "weight": 4
+   },
+   {
+    "species": "basculin",
+    "min": 15,
+    "max": 18,
+    "weight": 10
+   },
+   {
+    "species": "tynamo",
+    "min": 15,
+    "max": 18,
+    "weight": 6
    },
    {
     "species": "wailmer",
     "min": 17,
     "max": 21,
-    "weight": 20,
+    "weight": 12,
     "rod": "good"
    },
    {
     "species": "feebas",
     "min": 17,
     "max": 21,
-    "weight": 10,
+    "weight": 8,
     "rod": "good"
    },
    {
@@ -1699,6 +1782,20 @@
     "min": 18,
     "max": 21,
     "weight": 8,
+    "rod": "good"
+   },
+   {
+    "species": "frillish",
+    "min": 17,
+    "max": 21,
+    "weight": 8,
+    "rod": "good"
+   },
+   {
+    "species": "bruxish",
+    "min": 18,
+    "max": 21,
+    "weight": 4,
     "rod": "good"
    }
   ]
@@ -2322,19 +2419,31 @@
     "species": "magikarp",
     "min": 17,
     "max": 23,
-    "weight": 40
+    "weight": 35
    },
    {
     "species": "staryu",
     "min": 21,
     "max": 24,
-    "weight": 25
+    "weight": 20
+   },
+   {
+    "species": "remoraid",
+    "min": 21,
+    "max": 24,
+    "weight": 15
+   },
+   {
+    "species": "luvdisc",
+    "min": 21,
+    "max": 24,
+    "weight": 10
    },
    {
     "species": "corsola",
     "min": 21,
     "max": 24,
-    "weight": 15,
+    "weight": 12,
     "rod": "good"
    },
    {
@@ -2342,6 +2451,20 @@
     "min": 24,
     "max": 26,
     "weight": 6,
+    "rod": "good"
+   },
+   {
+    "species": "bruxish",
+    "min": 22,
+    "max": 24,
+    "weight": 6,
+    "rod": "good"
+   },
+   {
+    "species": "dhelmise",
+    "min": 24,
+    "max": 26,
+    "weight": 1,
     "rod": "good"
    }
   ],
@@ -2351,19 +2474,37 @@
     "species": "tentacool",
     "min": 21,
     "max": 24,
-    "weight": 40
+    "weight": 30
    },
    {
     "species": "wingull",
     "min": 21,
     "max": 24,
-    "weight": 30
+    "weight": 25
    },
    {
     "species": "pelipper",
     "min": 23,
     "max": 25,
     "weight": 10
+   },
+   {
+    "species": "mareanie",
+    "min": 21,
+    "max": 24,
+    "weight": 8
+   },
+   {
+    "species": "pyukumuku",
+    "min": 21,
+    "max": 24,
+    "weight": 6
+   },
+   {
+    "species": "alomomola",
+    "min": 22,
+    "max": 24,
+    "weight": 5
    },
    {
     "species": "lapras",
@@ -5885,47 +6026,86 @@
   ],
   "wild": [
    {
-    "species": "zigzagoon",
+    "species": "lechonk",
     "min": 2,
     "max": 4,
-    "weight": 30
+    "weight": 20
    },
    {
-    "species": "sentret",
+    "species": "skwovet",
     "min": 2,
     "max": 4,
-    "weight": 25
+    "weight": 18
    },
    {
     "species": "starly",
     "min": 3,
     "max": 5,
-    "weight": 25
+    "weight": 18
    },
    {
-    "species": "rattata",
+    "species": "sentret",
     "min": 2,
     "max": 4,
-    "weight": 20,
+    "weight": 15,
     "time": "day"
    },
    {
-    "species": "hoothoot",
-    "min": 3,
-    "max": 5,
-    "weight": 30,
-    "time": "night"
+    "species": "pidgey",
+    "min": 2,
+    "max": 4,
+    "weight": 15,
+    "time": "day"
    },
    {
-    "species": "poochyena",
+    "species": "yungoos",
+    "min": 2,
+    "max": 4,
+    "weight": 12,
+    "time": "day"
+   },
+   {
+    "species": "fletchling",
+    "min": 3,
+    "max": 5,
+    "weight": 10
+   },
+   {
+    "species": "wooloo",
+    "min": 3,
+    "max": 5,
+    "weight": 8
+   },
+   {
+    "species": "hoothoot",
     "min": 3,
     "max": 5,
     "weight": 25,
     "time": "night"
    },
    {
+    "species": "rattata",
+    "min": 2,
+    "max": 4,
+    "weight": 20,
+    "time": "night"
+   },
+   {
+    "species": "nickit",
+    "min": 3,
+    "max": 5,
+    "weight": 15,
+    "time": "night"
+   },
+   {
     "species": "ralts",
     "min": 4,
+    "max": 5,
+    "weight": 3
+   },
+   {
+    "species": "pichu",
+    "min": 3,
     "max": 5,
     "weight": 3
    }
@@ -6597,40 +6777,39 @@
     "species": "wurmple",
     "min": 4,
     "max": 6,
-    "weight": 25
+    "weight": 15
    },
    {
-    "species": "zigzagoon",
+    "species": "scatterbug",
     "min": 4,
     "max": 6,
-    "weight": 20
-   },
-   {
-    "species": "pidgey",
-    "min": 4,
-    "max": 6,
-    "weight": 20,
-    "time": "day"
+    "weight": 10
    },
    {
     "species": "nincada",
     "min": 5,
     "max": 7,
+    "weight": 12
+   },
+   {
+    "species": "pidove",
+    "min": 4,
+    "max": 6,
+    "weight": 15,
+    "time": "day"
+   },
+   {
+    "species": "rookidee",
+    "min": 5,
+    "max": 7,
+    "weight": 10,
+    "time": "day"
+   },
+   {
+    "species": "bunnelby",
+    "min": 4,
+    "max": 6,
     "weight": 15
-   },
-   {
-    "species": "oddish",
-    "min": 4,
-    "max": 6,
-    "weight": 25,
-    "time": "night"
-   },
-   {
-    "species": "spinarak",
-    "min": 4,
-    "max": 6,
-    "weight": 20,
-    "time": "night"
    },
    {
     "species": "shinx",
@@ -6639,9 +6818,48 @@
     "weight": 8
    },
    {
+    "species": "pawmi",
+    "min": 5,
+    "max": 7,
+    "weight": 8
+   },
+   {
+    "species": "tandemaus",
+    "min": 5,
+    "max": 7,
+    "weight": 6
+   },
+   {
+    "species": "oddish",
+    "min": 4,
+    "max": 6,
+    "weight": 20,
+    "time": "night"
+   },
+   {
+    "species": "spinarak",
+    "min": 4,
+    "max": 6,
+    "weight": 15,
+    "time": "night"
+   },
+   {
+    "species": "purrloin",
+    "min": 4,
+    "max": 6,
+    "weight": 15,
+    "time": "night"
+   },
+   {
     "species": "abra",
     "min": 6,
     "max": 6,
+    "weight": 3
+   },
+   {
+    "species": "rockruff",
+    "min": 6,
+    "max": 7,
     "weight": 3
    }
   ],
@@ -7365,13 +7583,13 @@
     "species": "magikarp",
     "min": 8,
     "max": 14,
-    "weight": 50
+    "weight": 45
    },
    {
     "species": "goldeen",
     "min": 10,
     "max": 14,
-    "weight": 25
+    "weight": 20
    },
    {
     "species": "poliwag",
@@ -7386,10 +7604,16 @@
     "weight": 10
    },
    {
+    "species": "basculin",
+    "min": 12,
+    "max": 14,
+    "weight": 8
+   },
+   {
     "species": "marill",
     "min": 14,
     "max": 17,
-    "weight": 20,
+    "weight": 15,
     "rod": "good"
    },
    {
@@ -7400,10 +7624,10 @@
     "rod": "good"
    },
    {
-    "species": "lotad",
+    "species": "chewtle",
     "min": 14,
     "max": 17,
-    "weight": 15,
+    "weight": 10,
     "rod": "good"
    }
   ],
@@ -7412,25 +7636,25 @@
     "species": "marill",
     "min": 12,
     "max": 14,
-    "weight": 20
+    "weight": 15
    },
    {
     "species": "lotad",
     "min": 11,
     "max": 13,
-    "weight": 20
+    "weight": 15
    },
    {
     "species": "psyduck",
     "min": 12,
     "max": 14,
-    "weight": 15
+    "weight": 12
    },
    {
     "species": "wooper",
     "min": 11,
     "max": 14,
-    "weight": 20
+    "weight": 15
    },
    {
     "species": "surskit",
@@ -7439,24 +7663,56 @@
     "weight": 10
    },
    {
-    "species": "wooper",
+    "species": "ducklett",
+    "min": 11,
+    "max": 13,
+    "weight": 10,
+    "time": "day"
+   },
+   {
+    "species": "chewtle",
     "min": 12,
     "max": 14,
-    "weight": 25,
+    "weight": 10
+   },
+   {
+    "species": "wattrel",
+    "min": 12,
+    "max": 14,
+    "weight": 8,
+    "time": "day"
+   },
+   {
+    "species": "tympole",
+    "min": 11,
+    "max": 13,
+    "weight": 12,
     "time": "night"
    },
    {
-    "species": "psyduck",
+    "species": "wooper",
     "min": 12,
     "max": 14,
-    "weight": 20,
+    "weight": 15,
     "time": "night"
+   },
+   {
+    "species": "mudbray",
+    "min": 13,
+    "max": 14,
+    "weight": 6
    },
    {
     "species": "azurill",
     "min": 11,
     "max": 13,
-    "weight": 8
+    "weight": 6
+   },
+   {
+    "species": "goomy",
+    "min": 13,
+    "max": 14,
+    "weight": 2
    }
   ],
   "grass": [
@@ -8034,33 +8290,53 @@
     "species": "tentacool",
     "min": 20,
     "max": 23,
-    "weight": 40
+    "weight": 30
    },
    {
     "species": "magikarp",
     "min": 16,
     "max": 21,
-    "weight": 40
+    "weight": 30
+   },
+   {
+    "species": "arrokuda",
+    "min": 20,
+    "max": 23,
+    "weight": 15
    },
    {
     "species": "horsea",
     "min": 21,
     "max": 24,
-    "weight": 20,
-    "rod": "good"
-   },
-   {
-    "species": "sharpedo",
-    "min": 24,
-    "max": 26,
-    "weight": 6,
+    "weight": 15,
     "rod": "good"
    },
    {
     "species": "carvanha",
     "min": 22,
     "max": 24,
-    "weight": 20,
+    "weight": 15,
+    "rod": "good"
+   },
+   {
+    "species": "sharpedo",
+    "min": 24,
+    "max": 26,
+    "weight": 5,
+    "rod": "good"
+   },
+   {
+    "species": "skrelp",
+    "min": 21,
+    "max": 24,
+    "weight": 10,
+    "rod": "good"
+   },
+   {
+    "species": "clauncher",
+    "min": 21,
+    "max": 24,
+    "weight": 10,
     "rod": "good"
    }
   ],
@@ -8070,31 +8346,49 @@
     "species": "tentacool",
     "min": 20,
     "max": 23,
-    "weight": 40
+    "weight": 30
    },
    {
     "species": "wingull",
     "min": 20,
     "max": 23,
-    "weight": 30
-   },
-   {
-    "species": "pelipper",
-    "min": 23,
-    "max": 25,
-    "weight": 8
+    "weight": 25
    },
    {
     "species": "finneon",
     "min": 21,
     "max": 24,
-    "weight": 15
+    "weight": 12
    },
    {
     "species": "mantyke",
     "min": 21,
     "max": 24,
-    "weight": 7
+    "weight": 6
+   },
+   {
+    "species": "wattrel",
+    "min": 21,
+    "max": 24,
+    "weight": 10
+   },
+   {
+    "species": "finizen",
+    "min": 21,
+    "max": 24,
+    "weight": 8
+   },
+   {
+    "species": "frillish",
+    "min": 21,
+    "max": 24,
+    "weight": 8
+   },
+   {
+    "species": "pelipper",
+    "min": 23,
+    "max": 25,
+    "weight": 6
    }
   ],
   "sea": [
@@ -11300,13 +11594,19 @@
     "species": "goldeen",
     "min": 26,
     "max": 29,
-    "weight": 40
+    "weight": 35
    },
    {
     "species": "magikarp",
     "min": 23,
     "max": 28,
-    "weight": 40
+    "weight": 35
+   },
+   {
+    "species": "basculin",
+    "min": 27,
+    "max": 30,
+    "weight": 15
    },
    {
     "species": "seaking",
@@ -11319,7 +11619,14 @@
     "species": "barboach",
     "min": 27,
     "max": 30,
-    "weight": 20,
+    "weight": 15,
+    "rod": "good"
+   },
+   {
+    "species": "whiscash",
+    "min": 29,
+    "max": 31,
+    "weight": 6,
     "rod": "good"
    }
   ],
@@ -11328,25 +11635,37 @@
     "species": "marill",
     "min": 27,
     "max": 30,
-    "weight": 30
+    "weight": 25
    },
    {
     "species": "azumarill",
     "min": 29,
     "max": 31,
-    "weight": 8
+    "weight": 6
    },
    {
     "species": "surskit",
     "min": 26,
     "max": 29,
-    "weight": 20
+    "weight": 18
    },
    {
     "species": "goldeen",
     "min": 26,
     "max": 29,
-    "weight": 20
+    "weight": 18
+   },
+   {
+    "species": "lotad",
+    "min": 26,
+    "max": 29,
+    "weight": 15
+   },
+   {
+    "species": "ducklett",
+    "min": 26,
+    "max": 29,
+    "weight": 12
    }
   ],
   "sea": [
@@ -11820,64 +12139,124 @@
     "species": "oddish",
     "min": 26,
     "max": 29,
-    "weight": 20
+    "weight": 12
    },
    {
     "species": "seedot",
     "min": 26,
     "max": 29,
-    "weight": 15
+    "weight": 10
    },
    {
     "species": "linoone",
     "min": 27,
     "max": 30,
-    "weight": 20
+    "weight": 12
    },
    {
     "species": "kecleon",
     "min": 27,
     "max": 30,
-    "weight": 10
+    "weight": 6
    },
    {
     "species": "tropius",
     "min": 28,
     "max": 31,
-    "weight": 8
+    "weight": 5
    },
    {
     "species": "absol",
     "min": 29,
     "max": 31,
-    "weight": 4
+    "weight": 3
    },
    {
     "species": "marill",
     "min": 26,
     "max": 29,
+    "weight": 8
+   },
+   {
+    "species": "bramblin",
+    "min": 27,
+    "max": 30,
+    "weight": 8
+   },
+   {
+    "species": "smoliv",
+    "min": 26,
+    "max": 29,
     "weight": 10
+   },
+   {
+    "species": "deerling",
+    "min": 27,
+    "max": 30,
+    "weight": 8,
+    "time": "day"
+   },
+   {
+    "species": "skiddo",
+    "min": 27,
+    "max": 30,
+    "weight": 8,
+    "time": "day"
+   },
+   {
+    "species": "cottonee",
+    "min": 26,
+    "max": 29,
+    "weight": 8,
+    "time": "day"
+   },
+   {
+    "species": "petilil",
+    "min": 26,
+    "max": 29,
+    "weight": 8,
+    "time": "day"
    },
    {
     "species": "hoothoot",
     "min": 26,
     "max": 29,
-    "weight": 15,
+    "weight": 10,
     "time": "night"
    },
    {
     "species": "noctowl",
     "min": 29,
     "max": 31,
-    "weight": 5,
+    "weight": 4,
     "time": "night"
    },
    {
     "species": "gastly",
     "min": 27,
     "max": 30,
-    "weight": 10,
+    "weight": 8,
     "time": "night"
+   },
+   {
+    "species": "zorua",
+    "min": 28,
+    "max": 30,
+    "weight": 3,
+    "time": "night"
+   },
+   {
+    "species": "shroodle",
+    "min": 27,
+    "max": 30,
+    "weight": 8,
+    "time": "night"
+   },
+   {
+    "species": "sliggoo",
+    "min": 30,
+    "max": 31,
+    "weight": 1
    }
   ],
   "grass": [
@@ -12222,46 +12601,6 @@
     13
    ],
    [
-    13,
-    36
-   ],
-   [
-    13,
-    37
-   ],
-   [
-    14,
-    37
-   ],
-   [
-    15,
-    37
-   ],
-   [
-    15,
-    38
-   ],
-   [
-    16,
-    38
-   ],
-   [
-    16,
-    39
-   ],
-   [
-    17,
-    39
-   ],
-   [
-    16,
-    40
-   ],
-   [
-    17,
-    40
-   ],
-   [
     24,
     40
    ],
@@ -12308,10 +12647,6 @@
    [
     36,
     40
-   ],
-   [
-    17,
-    41
    ],
    [
     24,
@@ -12362,32 +12697,12 @@
     41
    ],
    [
-    18,
-    42
-   ],
-   [
     35,
     42
    ],
    [
     36,
     42
-   ],
-   [
-    18,
-    43
-   ],
-   [
-    19,
-    43
-   ],
-   [
-    20,
-    43
-   ],
-   [
-    21,
-    43
    ],
    [
     22,
@@ -12627,25 +12942,67 @@
     "species": "pawniard",
     "min": 29,
     "max": 32,
-    "weight": 25
+    "weight": 15
    },
    {
     "species": "bronzor",
     "min": 29,
     "max": 32,
-    "weight": 25
+    "weight": 15
    },
    {
     "species": "baltoy",
     "min": 29,
     "max": 32,
-    "weight": 20
+    "weight": 12
    },
    {
     "species": "sandshrew",
     "min": 29,
     "max": 31,
-    "weight": 20
+    "weight": 10
+   },
+   {
+    "species": "sigilyph",
+    "min": 30,
+    "max": 33,
+    "weight": 6
+   },
+   {
+    "species": "golett",
+    "min": 30,
+    "max": 33,
+    "weight": 8
+   },
+   {
+    "species": "nacli",
+    "min": 29,
+    "max": 32,
+    "weight": 10
+   },
+   {
+    "species": "dwebble",
+    "min": 29,
+    "max": 31,
+    "weight": 10
+   },
+   {
+    "species": "elgyem",
+    "min": 29,
+    "max": 32,
+    "weight": 8
+   },
+   {
+    "species": "tinkatink",
+    "min": 30,
+    "max": 32,
+    "weight": 6
+   },
+   {
+    "species": "varoom",
+    "min": 30,
+    "max": 33,
+    "weight": 4
    },
    {
     "species": "honedge",
@@ -12658,8 +13015,35 @@
     "species": "misdreavus",
     "min": 30,
     "max": 33,
-    "weight": 15,
+    "weight": 12,
     "time": "night"
+   },
+   {
+    "species": "sinistea",
+    "min": 30,
+    "max": 33,
+    "weight": 8,
+    "time": "night"
+   },
+   {
+    "species": "greavard",
+    "min": 30,
+    "max": 33,
+    "weight": 8,
+    "time": "night"
+   },
+   {
+    "species": "litwick",
+    "min": 30,
+    "max": 33,
+    "weight": 8,
+    "time": "night"
+   },
+   {
+    "species": "carbink",
+    "min": 32,
+    "max": 33,
+    "weight": 2
    }
   ],
   "grass": [

@@ -22,8 +22,9 @@ m.trainer('hanui2', 30, 21, 'lass', '하늬', '라이벌', [('starly', 14), ('RI
           '…또 만났네. 숲에서 무슨 일이 있었는지 들었어.\n\n아누라는 사람… 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이라고.\n…어느 쪽이 맞는지 확인하고 싶어. 네 실력으로.',
           '…강해졌구나. 나보다 훨씬.',
           '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='left', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
-m.wild = [('marill', 12, 14, 20), ('lotad', 11, 13, 20), ('psyduck', 12, 14, 15), ('wooper', 11, 14, 20), ('surskit', 11, 13, 10),
-          ('wooper', 12, 14, 25, 'night'), ('psyduck', 12, 14, 20, 'night'), ('azurill', 11, 13, 8)]
+m.wild = [('marill', 12, 14, 15), ('lotad', 11, 13, 15), ('psyduck', 12, 14, 12), ('wooper', 11, 14, 15), ('surskit', 11, 13, 10),
+          ('ducklett', 11, 13, 10, 'day'), ('chewtle', 12, 14, 10), ('wattrel', 12, 14, 8, 'day'), ('tympole', 11, 13, 12, 'night'),
+          ('wooper', 12, 14, 15, 'night'), ('mudbray', 13, 14, 6), ('azurill', 11, 13, 6), ('goomy', 13, 14, 2)]
 # Item balls off the beaten path.
 m.item('it_r3a', 39, 13, 'greatball', 2)
 m.item('it_r3b', 0, 23, 'won', 3000, '물에 젖은 지갑이다. 주인을 찾을 길은 없어 보인다.')
@@ -32,8 +33,8 @@ m.obstacle('ob_r3a', 1, 23, 'boulder'); m.obstacle('ob_r3b', 0, 22, 'boulder')
 m.berry('br_r3a', 3, 9, 'sitrus')
 m.berry('br_r3b', 4, 9, 'oran')
 # What bites (낡은낚싯대).
-m.fish = [('magikarp', 8, 14, 50), ('goldeen', 10, 14, 25), ('poliwag', 10, 14, 15), ('barboach', 11, 14, 10),
-          ('marill', 14, 17, 20, 'good'), ('corphish', 14, 17, 15, 'good'), ('lotad', 14, 17, 15, 'good')]   # good: 좋은낚싯대 only
+m.fish = [('magikarp', 8, 14, 45), ('goldeen', 10, 14, 20), ('poliwag', 10, 14, 15), ('barboach', 11, 14, 10), ('basculin', 12, 14, 8),
+          ('marill', 14, 17, 15, 'good'), ('corphish', 14, 17, 15, 'good'), ('chewtle', 14, 17, 10, 'good')]   # good: 좋은낚싯대 only
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_r3a', 38, 2, ['iron', 'copper', 'gold'])
 # Night: the river at night.

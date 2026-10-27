@@ -1,4 +1,4 @@
-// Game Corner: a slot machine paid in BP, and 포켓 증권 — a small stock market whose prices every client
+// Game Corner: a slot machine paid in BP, and 포켓 증권 — a small stock market (in 원, the story money) whose prices every client
 // computes from the clock (no server), so everyone sees the same board.
 
 // ---- Slots ----
@@ -34,11 +34,11 @@ export const today = () => new Date().toDateString();
 // ---- Stocks ----
 export interface Company { id: string; name: string; desc: string; base: number; swing: number }
 export const COMPANIES: Company[] = [
-  { id: 'silph', name: '실프주식회사', desc: '몬스터볼과 기술머신의 명가', base: 60, swing: 0.25 },
-  { id: 'devon', name: '데봉코퍼레이션', desc: '호연의 기술 기업. 포켓내비 제조', base: 45, swing: 0.3 },
-  { id: 'macro', name: '매크로코스모스', desc: '가라르의 거대 복합 기업', base: 90, swing: 0.2 },
-  { id: 'aether', name: '에테르재단', desc: '포켓몬 보호와 연구… 라고 한다', base: 30, swing: 0.45 },
-  { id: 'friendly', name: '프렌들리숍', desc: '어느 마을에나 있는 그 가게', base: 20, swing: 0.15 },
+  { id: 'silph', name: '실프주식회사', desc: '몬스터볼과 기술머신의 명가', base: 6000, swing: 0.25 },
+  { id: 'devon', name: '데봉코퍼레이션', desc: '호연의 기술 기업. 포켓내비 제조', base: 4500, swing: 0.3 },
+  { id: 'macro', name: '매크로코스모스', desc: '가라르의 거대 복합 기업', base: 9000, swing: 0.2 },
+  { id: 'aether', name: '에테르재단', desc: '포켓몬 보호와 연구… 라고 한다', base: 3000, swing: 0.45 },
+  { id: 'friendly', name: '프렌들리숍', desc: '어느 마을에나 있는 그 가게', base: 2000, swing: 0.15 },
 ];
 export const TICK_MS = 10 * 60 * 1000; // prices move every 10 minutes
 export const tickNow = (now = Date.now()) => Math.floor(now / TICK_MS);
