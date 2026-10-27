@@ -8,6 +8,7 @@ import { sfx } from './audio';
 import { healMon } from '../game/mon';
 import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { eul } from '../game/battle/josa';
+import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 
 export interface RegionNpc {
@@ -104,7 +105,26 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     mom: () => talk('woman_2', '엄마', story.starter
       ? (heal(), `${ctx.name}, 어서 와. 많이 지쳤구나.\n\n…포켓몬들도 푹 쉬게 해 줬단다. 무리하지는 말렴.`)
       : '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.'),
-    prof: () => (story.starter
+    prof: (n, key) => {
+      // 아스달 도감 milestones first: everything newly earned at once.
+      const caught = caughtIn(asdalDex(index), ctx.meta);
+      const due = story.starter ? DEX_REWARDS.filter(r => caught >= r.n && !f.has(`dexr:${r.n}`)) : [];
+      if (due.length) {
+        const got: string[] = [];
+        updateSlot(s => {
+          const bag = bagOf(s.meta);
+          for (const r of due) {
+            if (r.won) { addMoney(s.meta, r.won); got.push(won(r.won)); }
+            for (const [id, k] of r.items ?? []) { bag[id] = (bag[id] ?? 0) + k; got.push(`${itemName(id)} ${k}개`); }
+          }
+        });
+        setFlag(...due.map(r => `dexr:${r.n}`));
+        sfx('buy');
+        return talk('prof_birch', '단목 박사', `오, 아스달 도감에 ${caught}종이나 모였구나! 이 땅의 포켓몬을 이만큼 만난 트레이너는 드물지.\n\n연구에 큰 도움이 됐네. 이건 내 고마움일세.\n\n(받은 것: ${got.join(', ')})`);
+      }
+      return special.prof_base(n, key);
+    },
+    prof_base: () => (story.starter
       ? talk('prof_birch', '단목 박사', f.has('mirror1')
         ? `거울의 반쪽을 되찾았다고? …그래, 결국 이렇게 되는구나.\n\n나머지 반쪽의 행방을 쫓아 주게. 곰나루시 쪽이라고 들었네.\n\n${ctx.dexVerdict()}`
         : ctx.dexVerdict())
