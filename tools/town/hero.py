@@ -32,7 +32,8 @@ ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, d
 
 def key_green(a):
     r, g, b = a[..., 0].astype(int), a[..., 1].astype(int), a[..., 2].astype(int)
-    bg = (g > 120) & (g - r > 45) & (g - b > 45)
+    # Only the chroma green: the art itself has greenish shading (a glove in shadow) that must stay.
+    bg = (g > 150) & (g - np.maximum(r, b) > 90)
     return ~bg
 
 
@@ -221,18 +222,25 @@ def battle(g):
     hero_<g>_back.png: the 5-frame Poke Ball throw seen from behind (a strip, played at the start of a battle)."""
     out = os.path.join(HERE, '..', '..', 'client', 'public', 'trainers')
     os.makedirs(out, exist_ok=True)
-    front = strip(f'{g}_front', 4)
-    scale = 79 / max(f.height for f in front)
-    front = [outline(shrink(f, scale)) for f in front]
-    W, H = max(f.width for f in front) + 2, 80
+
+    def head_x(f):
+        a = np.asarray(f)
+        top = a[: max(1, int(f.height * 0.3)), :, 3] > 0
+        return np.where(top)[1].mean() if top.any() else f.width / 2
+
+    def fit(frames):
+        """A cell wide enough that every frame fits with its head on the centre line (no clamping, no sliding)."""
+        return int(max(2 * max(head_x(f), f.width - head_x(f)) for f in frames)) + 4
 
     def cell(f, w, h):
         c = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        a = np.asarray(f)
-        top = a[: max(1, int(f.height * 0.3)), :, 3] > 0
-        cx = np.where(top)[1].mean() if top.any() else f.width / 2
-        c.alpha_composite(f, (max(0, min(w - f.width, int(round(w / 2 - cx)))), h - f.height))
+        c.alpha_composite(f, (int(round(w / 2 - head_x(f))), h - f.height))
         return c
+
+    front = strip(f'{g}_front', 4)
+    scale = 79 / max(f.height for f in front)
+    front = [outline(shrink(f, scale)) for f in front]
+    W, H = fit(front), 80
 
     def atlas(name, cells, seq):
         sheet = Image.new('RGBA', (W * len(cells), H), (0, 0, 0, 0))
@@ -250,7 +258,7 @@ def battle(g):
     back = strip(f'{g}_back', 5)
     bs = 92 / max(f.height for f in back)
     back = [outline(shrink(f, bs)) for f in back]
-    bw = max(f.width for f in back) + 24
+    bw = max(fit(back), 136)   # one width for both heroes (the page sizes it by aspect ratio)
     sheet = Image.new('RGBA', (bw * 5, 96), (0, 0, 0, 0))
     for i, f in enumerate(back):
         sheet.alpha_composite(cell(f, bw, 96), (i * bw, 0))

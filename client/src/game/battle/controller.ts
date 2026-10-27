@@ -93,6 +93,19 @@ export interface BigHit { side: SideId; index: number; move: string; pct: number
 type Listener = (side: SideId, ev: FeedEvent[]) => void;
 
 /** Runs one battle: the simulator, AI sides, items and balls, and produces per-side event feeds. */
+/** Reorder the opening send-outs so the opponent's come first (with their trainer's line), then yours;
+ * anything after a switch (entry abilities...) stays with the group it followed. */
+function foeFirst(evs: FeedEvent[], foe: SideId): FeedEvent[] {
+  const pre: FeedEvent[] = [], theirs: FeedEvent[] = [], mine: FeedEvent[] = [];
+  let cur = pre;
+  for (const ev of evs) {
+    if (ev.t === 'trainer' && !ev.show && ev.side === foe) cur = theirs;
+    else if (ev.t === 'switch') cur = ev.side === foe ? theirs : mine;
+    cur.push(ev);
+  }
+  return [...pre, ...theirs, ...mine];
+}
+
 export class BattleController {
   s: BattleSession;
   cfg: ControllerConfig;
@@ -103,6 +116,7 @@ export class BattleController {
   private lastMover: Partial<Record<SideId, number>> = {};
   private kos: { side: SideId; index: number }[] = [];
   private lastSaid = new Set<SideId>();
+  private sentOut = false;
   private forfeit: SideId | null = null;
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
   private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
@@ -188,11 +202,14 @@ export class BattleController {
   }
 
   start() {
+    if (this.cfg.resume) this.sentOut = true;
     this.emitBoth(side => {
       const evs: FeedEvent[] = [];
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
       if (this.cfg.resume) {
+        // Mid-battle: the trainer already sent their Pokemon out, so they are not standing on the field.
+        if (t) evs.push({ t: 'trainer', side: foe, show: false });
         evs.push(...parseLog(this.resumeLines(), (sd, i) => this.name(side, sd, i), side));
         evs.push({ t: 'msg', text: '중단된 곳부터 전투를 이어 간다!' });
         return evs;
@@ -246,18 +263,22 @@ export class BattleController {
       return this.s.side(sd).pokemon.filter(p => !p.fainted).length === 1;
     });
     if (lastNow) this.lastSaid.add(lastNow);
+    // The very first send-outs: like the games, the opponent's Pokemon come out before yours.
+    const opening = !this.sentOut && lines.some(l => l.startsWith('|switch|'));
+    if (opening) this.sentOut = true;
     this.emitBoth(side => {
       const evs: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
       if (lastNow && lastNow !== side) { const t = this.cfg.trainers![lastNow]!; evs.push({ t: 'trainer', side: lastNow, show: true }, { t: 'msg', text: `${t.name}: 「${t.last}」` }, { t: 'trainer', side: lastNow, show: false }); }
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
       // Rewrite the opponent's send-out message for trainers.
-      return evs.flatMap(ev => {
+      const out = evs.flatMap(ev => {
         if (ev.t === 'switch' && ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === foe && this.cfg.kind === 'wild') return [ev, { t: 'msg', text: `앗! ${iga(this.name(side, foe, ev.index))} 나타났다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
         return [ev];
       });
+      return opening ? foeFirst(out, foe) : out;
     });
     if (this.s.ended) return this.finish();
     // AI sides choose immediately.

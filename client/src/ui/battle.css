@@ -286,7 +286,7 @@
 .arena.doubles .status-fx span { font-size: 11px; }
 
 /* The protagonist throwing the first Poke Ball (5-frame strip, tools/town/hero.py). */
-.hero-back { position: absolute; left: 24%; bottom: 0; aspect-ratio: 124 / 96; transform: translateX(-50%); background-repeat: no-repeat; background-size: 500% 100%; background-position: 0 0; image-rendering: pixelated; z-index: 4; pointer-events: none; transition: transform .4s ease-in, opacity .4s ease-in; }
-.hero-back.throw { animation: hero-throw .48s steps(4, jump-none) forwards; }
+.hero-back { position: absolute; left: 26%; bottom: 0; aspect-ratio: 136 / 96; transform: translateX(-50%); background-repeat: no-repeat; background-size: 500% 100%; background-position: 0 0; image-rendering: pixelated; z-index: 4; pointer-events: none; transition: transform .55s ease-in, opacity .55s ease-in; }
+.hero-back.throw { animation: hero-throw .8s steps(5, jump-none) forwards; }
 .hero-back.gone { background-position: 100% 0; transform: translateX(-190%); opacity: 0; }
 @keyframes hero-throw { from { background-position: 0 0; } to { background-position: 100% 0; } }

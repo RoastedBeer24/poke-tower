@@ -39,6 +39,8 @@ export interface Feed {
   choose(slot: number, action: Action): void;
   /** Local battles: the weather straight from the simulator (also right after resuming a saved battle). */
   weatherNow?: () => string;
+  /** A saved battle picked up mid-fight: no intro (trainer off the field, no throw). */
+  resumed?: boolean;
   /** Battle facilities: "항복" instead of "도망친다" in trainer battles. */
   canForfeit?: boolean;
   /** Augments per team index, mine and the foe's (they are public), for the damage preview. */
@@ -56,6 +58,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     foeTeam: ctl.team(foe),
     wild: ctl.cfg.kind === 'wild',
     foeTrainer: ctl.cfg.trainers?.[foe],
+    resumed: !!ctl.cfg.resume,
     biome,
     bag,
     subscribe: cb => ctl.on((s, evs) => s === side && cb(evs)),
@@ -110,9 +113,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [throwing, setThrowing] = useState(false);
   // The protagonist seen from behind, throwing the first Poke Ball (only with their own art).
   const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
-  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf]$/.test(myAvatar) && getState().settings.battleAnim ? 'idle' : null);
+  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf]$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed ? 'idle' : null);
   const heroBackRef = useRef(heroBack);
-  const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer);
+  const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer && !feed.resumed);
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
   const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; item: string; kind: string; key: number } | null>(null);
@@ -236,8 +239,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           if (!foeSide && heroBackRef.current === 'idle') {
             heroBackRef.current = 'throw';
             setHeroBack('throw');
-            await wait(480);
-            setTimeout(() => { heroBackRef.current = 'gone'; setHeroBack('gone'); }, 350);
+            await wait(850);
+            setTimeout(() => { heroBackRef.current = 'gone'; setHeroBack('gone'); }, 450);
           }
           if (balls) {
             // Hidden (class, so a re-rendered sprite stays hidden too) until the ball opens.
@@ -692,7 +695,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
         ))}
-        {heroBack && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 1.15) }} aria-hidden="true" />}
+        {heroBack && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 0.95) }} aria-hidden="true" />}
         {throwing && <div className="pokeball-throw" />}
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
