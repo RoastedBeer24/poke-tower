@@ -25,12 +25,16 @@ const simStubs = {
   },
 };
 
+// version.json: the build id, read fresh (never cached) at start-up so an installed app learns of an update at once.
+const versionFile = { name: 'version-file', generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD }) }); } };
+
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(BUILD) },
   // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
   esbuild: { keepNames: true },
   base: desktop ? './' : '/',
   plugins: [
+    versionFile,
     simStubs,
     react(),
     !desktop &&
