@@ -27,12 +27,41 @@ const FORME_KO: Record<string, string> = {
   Mega: '메가', 'Mega-X': '메가X', 'Mega-Y': '메가Y', Alola: '알로라', Galar: '가라르', Hisui: '히스이', Paldea: '팔데아',
   Gmax: '거다이맥스', Primal: '원시', Origin: '오리진', Therian: '영물', Black: '블랙', White: '화이트', Crowned: '검왕',
   'Paldea-Combat': '팔데아 컴뱃종', 'Paldea-Blaze': '팔데아 블레이즈종', 'Paldea-Aqua': '팔데아 워터종', Bloodmoon: '붉은달',
+  'Alola-Totem': '알로라 주인', Totem: '주인', 'Busted-Totem': '주인', Cosplay: '옷갈아입기', 'Rock-Star': '하드록', Belle: '마담',
+  'Pop-Star': '아이돌', PhD: '닥터', Libre: '마스크드', Original: '500년 전의 색', Hoenn: '호연캡', Sinnoh: '신오캡', Unova: '하나캡',
+  Kalos: '칼로스캡', Partner: '파트너캡', World: '월드캡', 'Spiky-eared': '삐쭉귀', Sunny: '태양의 모습', Rainy: '빗방울의 모습',
+  Snowy: '설운의 모습', Attack: '어택폼', Defense: '디펜스폼', Speed: '스피드폼', Sandy: '모래땅도롱', Trash: '슈레도롱',
+  Sunshine: '포지폼', East: '동쪽바다', Heat: '히트', Wash: '워시', Frost: '프로스트', Fan: '스핀', Mow: '커트', Sky: '스카이폼',
+  Bug: '벌레', Dark: '악', Dragon: '드래곤', Electric: '전기', Fairy: '페어리', Fighting: '격투', Fire: '불꽃', Flying: '비행',
+  Ghost: '고스트', Grass: '풀', Ground: '땅', Ice: '얼음', Poison: '독', Psychic: '에스퍼', Rock: '바위', Steel: '강철', Water: '물',
+  'Blue-Striped': '푸른줄무늬', 'White-Striped': '하얀줄무늬', Zen: '달마모드', 'Galar-Zen': '가라르 달마모드', Summer: '여름',
+  Autumn: '가을', Winter: '겨울', Resolute: '각오의 모습', Pirouette: '스텝폼', Douse: '아쿠아카세트', Shock: '번개카세트',
+  Burn: '블레이즈카세트', Chill: '프리즈카세트', Bond: '유대변화', Ash: '지우개굴닌자', 'Icy Snow': '빙설', Polar: '설국',
+  Tundra: '설원', Continental: '대륙', Garden: '정원', Elegant: '우아', Modern: '모던', Marine: '마린', Archipelago: '군도',
+  'High Plains': '황야', Sandstorm: '사진', River: '리버', Monsoon: '스콜', Savanna: '사바나', Sun: '태양', Ocean: '오션',
+  Jungle: '정글', Fancy: '팬시', Pokeball: '볼', Eternal: '영원의 꽃', F: '암컷', Blade: '블레이드폼', Small: '작은 사이즈',
+  Large: '큰 사이즈', Super: '특대 사이즈', Complete: '퍼펙트폼', Unbound: '굴레를 벗어난 모습', 'Pom-Pom': '파칙파칙스타일',
+  "Pa'u": '훌라훌라스타일', Sensu: '하늘하늘스타일', Dusk: '황혼의 모습', Midnight: '한밤중의 모습', School: '군집의 모습',
+  Orange: '주황', Yellow: '노랑', Green: '초록', Blue: '파랑', Indigo: '남색', Violet: '보라', Meteor: '유성의 모습',
+  Busted: '정체가 드러난 모습', 'Dusk-Mane': '황혼의 갈기', 'Dawn-Wings': '새벽의 날개', Ultra: '울트라', Gulping: '그대로 삼킨 모습',
+  Gorging: '통째로 삼킨 모습', 'Low-Key': '로우한 모습', 'Low-Key-Gmax': '거다이맥스', Antique: '진품', 'Ruby-Cream': '루비크림',
+  'Matcha-Cream': '말차크림', 'Mint-Cream': '민트크림', 'Lemon-Cream': '레몬크림', 'Ruby-Swirl': '루비믹스',
+  'Caramel-Swirl': '캐러멜믹스', 'Rainbow-Swirl': '트리플믹스', Noice: '나이스페이스', Hangry: '배고픈 모양', Eternamax: '무한다이맥스',
+  'Rapid-Strike': '연격의 태세', 'Rapid-Strike-Gmax': '거다이맥스 (연격)', Dada: '아빠', Shadow: '흑마 탄 모습', Four: '네 식구',
+  Hero: '마이티폼', Droopy: '축 늘어진 모습', Stretchy: '쭉 뻗은 모습', 'Three-Segment': '세 마디폼', Roaming: '도보폼',
+  Artisan: '범작', Masterpiece: '걸작', Wellspring: '우물의 가면', Hearthflame: '화덕의 가면', Cornerstone: '주춧돌의 가면',
+  'Teal-Tera': '벽록의 가면 테라스탈', 'Wellspring-Tera': '우물의 가면 테라스탈', 'Hearthflame-Tera': '화덕의 가면 테라스탈',
+  'Cornerstone-Tera': '주춧돌의 가면 테라스탈', Terastal: '테라스탈폼', Stellar: '스텔라폼',
+};
+/** Formes whose name means something else for one species (Calyrex rides a horse; Pikachu wears Ash's caps). */
+const SPECIES_FORME_KO: Record<string, string> = {
+  'Calyrex-Ice': '백마 탄 모습', 'Pikachu-Original': '오리지널캡', 'Pikachu-Alola': '알로라캡',
 };
 export function koSpecies(id: string): string {
   const s = species(id);
   const base = KO.species[s.num] ?? s.name;
   if (!s.forme) return base;
-  return `${base} (${FORME_KO[s.forme] ?? s.forme})`;
+  return `${base} (${SPECIES_FORME_KO[`${s.baseSpecies}-${s.forme}`] ?? FORME_KO[s.forme] ?? s.forme})`;
 }
 export const koMove = (id: string) => KO.moves[toID(id)] ?? MOVE_KO_EXTRA[toID(id)] ?? Dex.moves.get(id).name;
 /** Z-Moves and G-Max moves (Korean names from Sun / Moon and Sword / Shield; missing from the name data). */
