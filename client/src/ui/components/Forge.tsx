@@ -21,11 +21,13 @@ const BOX: Record<string, [number, number, number, number]> = {
   coal: [3, 72, 29, 97], gold: [35, 72, 61, 97], copper: [67, 72, 93, 97], tongs: [7, 128, 25, 157],
 };
 function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
+  // Silver and gems: the Platinum Underground treasures they are dug from (public/dig, tools/dig.py).
+  if (k.startsWith('dig:')) return <img src={`${import.meta.env.BASE_URL}dig/objects/${k.slice(4)}.png`} alt="" aria-hidden="true" style={{ width: 24 * scale, height: 24 * scale, objectFit: 'contain', imageRendering: 'pixelated', flexShrink: 0 }} />;
   const [l, t, r, b] = BOX[k];
   return <span aria-hidden="true" style={{ display: 'inline-block', width: (r - l) * scale, height: (b - t) * scale, background: `url(${SHEET}) -${l * scale}px -${t * scale}px / ${256 * scale}px ${392 * scale}px`, imageRendering: 'pixelated', flexShrink: 0 }} />;
 }
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
-const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold' };
+const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold', silver: 'dig:small_pale_sphere', gem: 'dig:red_shard' };
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
 
 export function Forge({ onClose }: { onClose: () => void }) {

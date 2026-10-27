@@ -4,9 +4,11 @@
 import type { Meta } from './types';
 import { addMoney, today } from './asdalBag';
 
-export type Ore = 'iron' | 'copper' | 'coal' | 'gold';
+export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem';
+/** Silver and gems come only from digging in 지하대동굴 (game/dig.ts). */
 export const ORES: Record<Ore, { name: string; price?: number }> = {
   iron: { name: '철광석', price: 250 }, copper: { name: '구리광석', price: 300 }, coal: { name: '석탄', price: 100 }, gold: { name: '금광석' },
+  silver: { name: '은광석' }, gem: { name: '보석 원석' },
 };
 
 export interface Recipe {
@@ -22,7 +24,10 @@ export const RECIPES: Recipe[] = [
   { id: 'sickle', name: '쇠 낫', desc: '농사꾼의 낫. 날이 고르게 서야 한다.', needs: { iron: 2, coal: 1 }, price: 2200, level: 1, heat: [60, 80], strikes: 7 },
   { id: 'goodrod', name: '좋은낚싯대', desc: '쇠로 감은 튼튼한 낚싯대. 입질이 잦아지고, 더 큰 포켓몬이 걸린다.', needs: { iron: 3, coal: 2 }, price: 0, level: 1, heat: [60, 78], strikes: 8, key: true },
   { id: 'mirror', name: '청동 거울', desc: '하늘 거울을 본뜬 거울. 뒷면 무늬까지 새겨야 한다.', needs: { copper: 3, coal: 2 }, price: 4500, level: 2, heat: [50, 68], strikes: 9 },
+  { id: 'silverbell', name: '은방울', desc: '지하에서 캔 은으로 만든 방울. 소리가 오래 남는다.', needs: { silver: 2, coal: 1 }, price: 3200, level: 1, heat: [48, 66], strikes: 7 },
+  { id: 'hairpin', name: '보석 비녀', desc: '은 비녀에 보석을 박는다. 손이 떨리면 보석이 깨진다.', needs: { silver: 1, gem: 1, coal: 1 }, price: 6500, level: 2, heat: [44, 60], strikes: 9 },
   { id: 'jewel', name: '금 장신구', desc: '금과 구리를 엮은 장신구. 가장 섬세한 일이다.', needs: { gold: 1, copper: 1, coal: 1 }, price: 8000, level: 3, heat: [40, 58], strikes: 10 },
+  { id: 'crown', name: '금관', desc: '옛 왕의 금관을 본뜬다. 금과 보석, 그리고 명장의 손이 있어야 한다.', needs: { gold: 2, gem: 2, silver: 1, coal: 2 }, price: 18000, level: 4, heat: [42, 56], strikes: 12 },
 ];
 export const recipe = (id: string) => RECIPES.find(r => r.id === id)!;
 

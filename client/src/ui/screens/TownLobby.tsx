@@ -1,5 +1,6 @@
 import { AsdalDex } from '../components/AsdalDex';
 import { Forge } from '../components/Forge';
+import { Dig } from '../components/Dig';
 import { heroOf } from '../avatars';
 import { eul, eun, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
@@ -135,6 +136,7 @@ const PLACE_BGM: Record<string, string> = {
 };
 
 const NEW_START: TownPos = { map: 'asdal/home2f', x: 4, y: 4, dir: 'down' };
+const UNDERGROUND = 'asdal/underground', UG_SPAWN = { x: 14, y: 14 };
 
 let regionCache: RegionIndex | null = null;
 
@@ -198,6 +200,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | null>(null);
+  const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean } | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -210,6 +213,18 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 아스달: the region index (maps' people and signs) and the story so far.
   const [asdal, setAsdal] = useState<RegionIndex | null>(regionCache);
   useEffect(() => { if (!regionCache) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then((j: RegionIndex) => { regionCache = j; setAsdal(j); }, () => undefined); }, []);
+  /** The 탐사 키트: dig a hole down into 지하대동굴 from any outdoor 아스달 map, and climb back out where you went in. */
+  const underground = (down: boolean) => {
+    if (down) {
+      const p = me.current;
+      if (p) updateSlot(s => { (s.meta.asdal ??= {}).ugReturn = p; });
+      sfx('hit');
+      fastTravel(UNDERGROUND, { ...UG_SPAWN, dir: 'down' });
+    } else {
+      const r = meta.asdal?.ugReturn ?? { map: 'asdal/cheongdong', x: 15, y: 12, dir: 'down' as const };
+      fastTravel(r.map, { x: r.x, y: r.y, dir: r.dir });
+    }
+  };
   const takeStarter = (id: string, ko: string) => {
     const mon = createMon(id, { level: 5 });
     let ok = false;
@@ -335,6 +350,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // 아스달 maps: people, signs, trainers and story roles (ui/asdal.ts).
     const region = asdal ? regionWorld(asdal, {
       meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), shop: () => setCorner('shop'), forge: () => setCorner('forge'), takeStarter,
+      dig: (spot, first) => setDigSpot({ spot, first }), underground,
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
@@ -373,6 +389,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; if (/^hero_[mf]$/.test(s.character.avatar)) s.character.avatar = `hero_${s.meta.townLook}`; }) },
+      ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
       ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }] : []),
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
@@ -389,7 +406,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     ];
     return { x, y, yBadge: invites > 0 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, admin, invites]);
+  }, [slot, admin, invites, here, asdal]);
 
   // Players in the same room show up in town. Talking to one offers card / friend / battle / trade;
   // battle and trade requests go through the shared room, so you don't need to be friends.
@@ -510,6 +527,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
+      {digSpot && <Dig spot={digSpot.spot} first={digSpot.first} onClose={() => setDigSpot(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.

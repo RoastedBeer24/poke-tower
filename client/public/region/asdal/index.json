@@ -26,6 +26,16 @@
     "gfx": "old_man",
     "name": "늙은 석공",
     "text": "젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?"
+   },
+   {
+    "id": "ug_man",
+    "x": 10,
+    "y": 4,
+    "gfx": "hiker",
+    "name": "지하 탐험가",
+    "text": "…",
+    "story": true,
+    "face": "left"
    }
   ],
   "signs": []
@@ -1963,6 +1973,16 @@
     "name": "관장",
     "text": "청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.",
     "story": true
+   },
+   {
+    "id": "fossil_sci",
+    "x": 3,
+    "y": 6,
+    "gfx": "scientist_1",
+    "name": "화석 연구원",
+    "text": "…",
+    "story": true,
+    "face": "right"
    }
   ],
   "signs": [
@@ -4223,6 +4243,173 @@
     "x": 9,
     "y": 2,
     "text": "북쪽: 1번 도로 → 송학시티\n「풀숲에는 야생 포켓몬이 있습니다. 포켓몬 없이 들어가지 마세요.」"
+   }
+  ]
+ },
+ "asdal/underground": {
+  "name": "지하대동굴",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "ug_guide",
+    "x": 17,
+    "y": 14,
+    "gfx": "hiker",
+    "name": "지하 탐험가 조수",
+    "text": "…",
+    "story": true,
+    "face": "down"
+   },
+   {
+    "id": "ug_digger",
+    "x": 24,
+    "y": 18,
+    "gfx": "man_5",
+    "name": "광부",
+    "text": "반짝이는 벽은 날마다 자리를 옮겨. 어제 판 곳을 또 찾지 말고, 반짝임을 따라가라고.\n\n망치는 시원하게 파이지만 벽이 금방 무너져. 보물이 보이면 곡괭이로 바꿔.",
+    "wander": 2
+   },
+   {
+    "id": "ug_girl",
+    "x": 4,
+    "y": 3,
+    "gfx": "picnicker",
+    "name": "탐험가 소녀",
+    "text": "구슬을 대장간에 가져가면 녹여서 광석으로 써 준대. 빨강구슬은 구리, 파랑구슬은 쇠, 펄구슬은 은!",
+    "wander": 1
+   },
+   {
+    "id": "dig_0",
+    "x": 9,
+    "y": 2,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_1",
+    "x": 25,
+    "y": 2,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_2",
+    "x": 10,
+    "y": 5,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_3",
+    "x": 14,
+    "y": 10,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_4",
+    "x": 20,
+    "y": 10,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_5",
+    "x": 8,
+    "y": 11,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_6",
+    "x": 26,
+    "y": 11,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_7",
+    "x": 5,
+    "y": 13,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_8",
+    "x": 17,
+    "y": 13,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_9",
+    "x": 25,
+    "y": 15,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_10",
+    "x": 16,
+    "y": 16,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_11",
+    "x": 10,
+    "y": 17,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_12",
+    "x": 6,
+    "y": 19,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_13",
+    "x": 11,
+    "y": 21,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   }
+  ],
+  "signs": [
+   {
+    "x": 29,
+    "y": 2,
+    "text": "사다리가 더 깊은 곳으로 이어져 있지만, 무너진 흙더미에 막혀 있다."
    }
   ]
  }

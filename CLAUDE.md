@@ -55,6 +55,13 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   sheet in `tools/region/assets/forge_tiles.png`); 쇠돌 장인 (`smith`) gives the 곡괭이 and opens `ui/components/Forge.tsx`
   (heat / hammer / quench minigame, grades, selling, daily orders; rules in `game/forge.ts`, state `meta.asdal.forge`);
   mining spots `m.ore(id, x, y, kinds)` once a day; 좋은낚싯대 (flag `goodrod`) unlocks fish rows marked 'good'.
+  지하대동굴 (`asdal/underground`, Platinum's Underground on Emerald's Granite Cave B2F): the 지하 탐험가 (`ug_man`, 청동시
+  석공의 집) gives the 탐사 키트 (flag `kit`, needs `pickaxe`); X menu → 탐사 키트 digs down from any outdoor 아스달 map and
+  back up to the same spot (`meta.asdal.ugReturn`, `fastTravel(map, at)`). Sparkling walls `m.dig(id, x, y)` (on wall
+  tiles; 5 of them sparkle a day, `asdal.ts` `sparkling`) open the Platinum mining minigame `ui/components/Dig.tsx`
+  (rules ported from pokeplatinum `src/underground/mining.c` in `game/dig.ts`; graphics by `tools/dig.py` → `public/dig`).
+  Finds: spheres / stones / shards → smithy ores (incl. 은광석, 보석 원석, only from digging), fossils → 화석 연구원
+  (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
 - `docs/` balance reports.
 

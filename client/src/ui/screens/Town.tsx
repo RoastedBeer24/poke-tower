@@ -126,8 +126,9 @@ let sceneKick: (() => void) | null = null;
 export const playScene = (steps: SceneStep[]) => new Promise<void>(done => { sceneQueue.push({ steps, done }); sceneKick?.(); });
 
 // Fast travel (X menu): asks the mounted town to jump to a map.
-let travelTo: ((map: string) => void) | null = null;
-export const fastTravel = (map: string) => travelTo?.(map);
+let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) | null = null;
+/** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
+export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
 
 const imgCache = new Map<string, HTMLImageElement>();
 function img(src: string): HTMLImageElement {
@@ -399,7 +400,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   /** Fast travel: fade out and appear inside the building's entrance (or on the plaza). */
   useEffect(() => {
-    travelTo = dest => {
+    travelTo = (dest, at) => {
       if (state.busy || !(MAP_VALUES.has(dest) || isRegionKey(dest))) return;
       state.busy = true;
       state.path = [];
@@ -408,9 +409,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       loadMap(dest).then(m => {
         const door = m.warps.find(w => { const d = destOf(w.to); return !!d && (d === OUTSIDE || isRegionKey(d)); });
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
-        state.arrive = isOutdoor(dest, m) ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null;
+        state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
         setTimeout(() => {
-          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); state.arrive = null; }
+          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; }
           setMapKey(dest);
           setTimeout(() => { setFade(false); state.busy = false; }, 160);
         }, 260);
@@ -432,6 +433,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       // Map edges say which way you walk in; doors drop you below (outside) or above (rooms).
       state.arrive = t.dir ? { x: t.x + DIRS[t.dir][0], y: t.y + DIRS[t.dir][1], dir: t.dir } : isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
+        // A warp within the same map (지하대동굴's ladders): just move.
+        if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; }
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);
       }, 260);
@@ -700,8 +703,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const hasRun = im.naturalWidth >= 16 * 18;
       let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
       if (a.moving && a.running && hasRun) f += 9;
-      const still = im.naturalWidth <= 16;   // field objects (berry trees, rocks, item balls): one frame, never mirrored
-      if (still) f = 0;
+      const still = im.naturalWidth <= 16 || sprite === 'dig_sparkle';   // field objects (berry trees, rocks, item balls): one frame, never mirrored
+      if (still) f = sprite === 'dig_sparkle' ? Math.floor(performance.now() / 170) % 6 : 0;   // a diggable wall's glint loops
       g.save();
       if (a.dir === 'right' && !still) { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
       else g.drawImage(im, f * 16, 0, 16, fh, x, y + 16 - fh, 16, fh);

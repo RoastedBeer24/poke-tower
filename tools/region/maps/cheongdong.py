@@ -59,6 +59,7 @@ for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
 mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.', story=True)
 mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 탑과 계단, 그리고 원 안의 별이 새겨져 있다. 절반만 남아 있다.')
 mus.sign(3, 2, '비파형 동검\n청동시 북쪽 고분에서 나왔다. 칼날이 비파를 닮았다.')
+mus.npc('fossil_sci', 3, 6, 'scientist_1', '화석 연구원', '…', story=True, face='right')   # restores 지하대동굴 fossils
 mus.warp(14, 1, 'asdal/museum2', 0, dir='down')   # stairs up
 mus.save()
 
@@ -88,6 +89,7 @@ mart.save()
 house = Map.copy('asdal/cd_house', 'RustboroCity_House1', name='석공의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
 house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
+house.npc('ug_man', 10, 4, 'hiker', '지하 탐험가', '…', story=True, face='left')   # 탐사 키트, buys treasures
 house.save()
 
 # 청동 대장간: built from the fan-made smithy tile sheet. 쇠돌 장인 runs the forge (대장장이 일, ui/forge).

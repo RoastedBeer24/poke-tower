@@ -142,6 +142,10 @@ class Map:
         """A mining spot (a Rock Smash rock): with the 곡괭이 from 쇠돌 장인, 1-3 ores of these kinds once a day."""
         self.npc(id, x, y, 'breakable_rock', '', '', ore=list(kinds))
 
+    def dig(self, id, x, y):
+        """A sparkling wall in 지하대동굴 (on a wall tile next to the floor): the Platinum digging minigame, once a day."""
+        self.npc(id, x, y, 'dig_sparkle', '', '', dig=True)
+
     def berry(self, id, x, y, kind):
         """A berry tree (berries.py sprites): a few berries once a day, into the adventure bag."""
         self.npc(id, x, y, f'berry_{kind}', '', '', berry=kind)
@@ -224,7 +228,7 @@ class Map:
                 **({'water': water} if any('1' in r for r in water) else {}),
                 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
-            if walk[n['y']][n['x']] != '1':
+            if walk[n['y']][n['x']] != '1' and not n.get('dig'):
                 print(f'  ! {self.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
         json.dump(data, open(base + '.json', 'w'), ensure_ascii=False)
         # The region index: every map's name, people and signs (the game builds its talk spots from it).
@@ -279,6 +283,8 @@ def check():
         solid = {(n['x'], n['y']) for n in m.npcs if not n.get('obstacle')}
         seen, todo = set(), []
         d4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        if m.spawn:   # maps you arrive in without a door (지하대동굴, reached with the 탐사 키트)
+            todo.append(tuple(m.spawn))
         for w in m.warps:
             for dx, dy in d4:
                 x, y = w['x'] + dx, w['y'] + dy
@@ -294,10 +300,10 @@ def check():
                 if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid and (x, y) not in seen:
                     todo.append((x, y))
         for n in m.npcs:
-            if not (n.get('trainer') or n.get('story') or n.get('item') or n.get('obstacle')):
+            if not (n.get('trainer') or n.get('story') or n.get('item') or n.get('obstacle') or n.get('dig')):
                 continue
             # Talking across a counter: the tile two steps away counts too.
-            near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in (1, 2)]
+            near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in ((1,) if n.get('dig') else (1, 2))]
             if not any(c in seen for c in near):
                 print(f'  ! {m.key}: {n["id"]} at ({n["x"]}, {n["y"]}) cannot be reached on foot')
                 bad += 1
@@ -320,7 +326,11 @@ def check():
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) is not on a door tile')
                 bad += 1
         for n in m.npcs:
-            if m.walk_grid[n['y']][n['x']] != '1':
+            if n.get('dig'):
+                if m.walk_grid[n['y']][n['x']] == '1':
+                    print(f'  ! {m.key}: dig spot {n["id"]} is on open floor, not in a wall ({n["x"]}, {n["y"]})')
+                    bad += 1
+            elif m.walk_grid[n['y']][n['x']] != '1':
                 print(f'  ! {m.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
                 bad += 1
     print('warps ok' if not bad else f'{bad} problems')

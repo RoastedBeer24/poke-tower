@@ -1,0 +1,191 @@
+// 지하대동굴 발굴 (Pokémon Platinum's Underground mining, src/underground/mining.c): a 13x10 wall of dirt layers
+// hiding 2-4 treasures and some rocks. The hammer clears more but cracks the wall twice as fast; the dig ends when every
+// treasure is out or the wall collapses (integrity 196). Finds feed the smithy (ores), the museum (fossils) or the
+// explorer's counter (treasures, sold for 원). Never BP. State: meta.asdal.dig.
+import type { Meta } from './types';
+import { addMoney, today } from './asdalBag';
+import { forgeOf, ORES, type Ore } from './forge';
+
+export const DIG_W = 13, DIG_H = 10, WALL = 196;
+export type Tool = 'hammer' | 'pick';
+/** dig.json (tools/dig.py): each object's picture size and shape in 16px cells. */
+export interface ObjMeta { w: number; h: number; shape: string[] }
+export interface Buried { id: string; img: string; x: number; y: number; w: number; h: number; shape: string[]; rock?: boolean }
+export interface DigWall { dirt: number[][]; objs: Buried[]; wall: number }
+
+export type Reward = { ore: [Ore, number][] } | { fossil: string } | { sell: number };
+export interface Find { id: string; name: string; weight: number; imgs: string[]; reward: Reward }
+const ore = (...o: [Ore, number][]): Reward => ({ ore: o });
+/** What can be buried, how often (out of the total), and what it becomes. imgs: the picture and its rotations. */
+export const FINDS: Find[] = [
+  { id: 'small_red_sphere', name: '작은 빨강구슬', weight: 160, imgs: ['small_red_sphere'], reward: ore(['copper', 1]) },
+  { id: 'large_red_sphere', name: '큰 빨강구슬', weight: 70, imgs: ['large_red_sphere'], reward: ore(['copper', 3]) },
+  { id: 'small_blue_sphere', name: '작은 파랑구슬', weight: 160, imgs: ['small_blue_sphere'], reward: ore(['iron', 1]) },
+  { id: 'large_blue_sphere', name: '큰 파랑구슬', weight: 70, imgs: ['large_blue_sphere'], reward: ore(['iron', 3]) },
+  { id: 'small_green_sphere', name: '작은 초록구슬', weight: 130, imgs: ['small_green_sphere'], reward: ore(['coal', 2]) },
+  { id: 'large_green_sphere', name: '큰 초록구슬', weight: 60, imgs: ['large_green_sphere'], reward: ore(['coal', 4]) },
+  { id: 'small_pale_sphere', name: '작은 펄구슬', weight: 40, imgs: ['small_pale_sphere'], reward: ore(['silver', 1]) },
+  { id: 'large_pale_sphere', name: '큰 펄구슬', weight: 18, imgs: ['large_pale_sphere'], reward: ore(['silver', 2]) },
+  { id: 'small_prism_sphere', name: '작은 프리즘구슬', weight: 30, imgs: ['small_prism_sphere'], reward: ore(['gold', 1]) },
+  { id: 'large_prism_sphere', name: '큰 프리즘구슬', weight: 12, imgs: ['large_prism_sphere'], reward: ore(['gold', 2]) },
+  { id: 'hard_stone', name: '딱딱한돌', weight: 30, imgs: ['hard_stone'], reward: ore(['iron', 2]) },
+  { id: 'iron_ball', name: '검은철구', weight: 16, imgs: ['iron_ball'], reward: ore(['iron', 4]) },
+  { id: 'heat_rock', name: '뜨거운바위', weight: 16, imgs: ['heat_rock'], reward: ore(['coal', 5]) },
+  { id: 'icy_rock', name: '차가운바위', weight: 16, imgs: ['icy_rock'], reward: ore(['silver', 1], ['iron', 1]) },
+  { id: 'smooth_rock', name: '보송보송바위', weight: 16, imgs: ['smooth_rock'], reward: ore(['copper', 2]) },
+  { id: 'damp_rock', name: '축축한바위', weight: 16, imgs: ['damp_rock'], reward: ore(['iron', 1], ['copper', 1]) },
+  { id: 'light_clay', name: '빛의점토', weight: 14, imgs: ['light_clay'], reward: ore(['copper', 1], ['coal', 2]) },
+  { id: 'red_shard', name: '빨강조각', weight: 18, imgs: ['red_shard'], reward: ore(['gem', 1]) },
+  { id: 'blue_shard', name: '파랑조각', weight: 18, imgs: ['blue_shard'], reward: ore(['gem', 1]) },
+  { id: 'yellow_shard', name: '노랑조각', weight: 18, imgs: ['yellow_shard'], reward: ore(['gem', 1]) },
+  { id: 'green_shard', name: '초록조각', weight: 18, imgs: ['green_shard'], reward: ore(['gem', 1]) },
+  { id: 'star_piece', name: '별의조각', weight: 10, imgs: ['star_piece'], reward: ore(['gem', 2]) },
+  { id: 'heart_scale', name: '하트비늘', weight: 20, imgs: ['heart_scale'], reward: { sell: 600 } },
+  { id: 'everstone', name: '변함없는돌', weight: 10, imgs: ['everstone'], reward: { sell: 1500 } },
+  { id: 'oval_stone', name: '동글동글돌', weight: 8, imgs: ['oval_stone'], reward: { sell: 1500 } },
+  { id: 'revive', name: '기력의조각', weight: 10, imgs: ['revive'], reward: { sell: 1500 } },
+  { id: 'max_revive', name: '기력의덩어리', weight: 3, imgs: ['max_revive'], reward: { sell: 4000 } },
+  { id: 'fire_stone', name: '불꽃의돌', weight: 6, imgs: ['fire_stone'], reward: { sell: 2500 } },
+  { id: 'water_stone', name: '물의돌', weight: 6, imgs: ['water_stone'], reward: { sell: 2500 } },
+  { id: 'thunderstone', name: '천둥의돌', weight: 6, imgs: ['thunderstone'], reward: { sell: 2500 } },
+  { id: 'leaf_stone', name: '리프의돌', weight: 6, imgs: ['leaf_stone', 'leaf_stone_90'], reward: { sell: 2500 } },
+  { id: 'moon_stone', name: '달의돌', weight: 4, imgs: ['moon_stone', 'moon_stone_90'], reward: { sell: 3500 } },
+  { id: 'sun_stone', name: '태양의돌', weight: 4, imgs: ['sun_stone'], reward: { sell: 3500 } },
+  { id: 'rare_bone', name: '귀중한뼈', weight: 4, imgs: ['rare_bone', 'rare_bone_90'], reward: { sell: 5000 } },
+  { id: 'odd_keystone', name: '쐐기돌', weight: 2, imgs: ['odd_keystone'], reward: { sell: 6000 } },
+  { id: 'flame_plate', name: '불구슬플레이트', weight: 1, imgs: ['flame_plate'], reward: { sell: 10000 } },
+  { id: 'splash_plate', name: '물방울플레이트', weight: 1, imgs: ['splash_plate'], reward: { sell: 10000 } },
+  { id: 'zap_plate', name: '우뢰플레이트', weight: 1, imgs: ['zap_plate'], reward: { sell: 10000 } },
+  { id: 'meadow_plate', name: '초록플레이트', weight: 1, imgs: ['meadow_plate'], reward: { sell: 10000 } },
+  { id: 'icicle_plate', name: '고드름플레이트', weight: 1, imgs: ['icicle_plate'], reward: { sell: 10000 } },
+  { id: 'iron_plate', name: '강철플레이트', weight: 1, imgs: ['iron_plate'], reward: { sell: 10000 } },
+  { id: 'helix_fossil', name: '조개화석', weight: 4, imgs: ['helix_fossil', 'helix_fossil_90', 'helix_fossil_180', 'helix_fossil_270'], reward: { fossil: 'omanyte' } },
+  { id: 'dome_fossil', name: '껍질화석', weight: 4, imgs: ['dome_fossil'], reward: { fossil: 'kabuto' } },
+  { id: 'claw_fossil', name: '발톱화석', weight: 4, imgs: ['claw_fossil', 'claw_fossil_90', 'claw_fossil_180', 'claw_fossil_270'], reward: { fossil: 'anorith' } },
+  { id: 'root_fossil', name: '뿌리화석', weight: 4, imgs: ['root_fossil', 'root_fossil_90', 'root_fossil_180', 'root_fossil_270'], reward: { fossil: 'lileep' } },
+  { id: 'skull_fossil', name: '두개의화석', weight: 4, imgs: ['skull_fossil'], reward: { fossil: 'cranidos' } },
+  { id: 'armor_fossil', name: '방패의화석', weight: 4, imgs: ['armor_fossil'], reward: { fossil: 'shieldon' } },
+  { id: 'old_amber', name: '비밀의호박', weight: 3, imgs: ['old_amber', 'old_amber_90'], reward: { fossil: 'aerodactyl' } },
+];
+export const find = (id: string) => FINDS.find(f => f.id === id)!;
+const ROCKS = ['rock_line', 'rock_line_90', 'rock_square', 'rock_t', 'rock_t_90', 'rock_t_180', 'rock_t_270', 'rock_z', 'rock_z_90', 'rock_s', 'rock_s_90', 'rock_big', 'rock_rect', 'rock_rect_90'];
+const MAX_OBJECTS = 8;
+
+const covers = (o: { x: number; y: number; shape: string[] }, x: number, y: number) =>
+  y >= o.y && x >= o.x && o.shape[y - o.y]?.[x - o.x] === '1';
+export const objectAt = (w: DigWall, x: number, y: number) => w.objs.find(o => covers(o, x, y));
+
+/** A fresh wall (mining.c Mining_GenerateGameLayout + Mining_RandomizeDirtLayers). first: the very first dig has
+ * exactly three treasures and no rocks, like the game's tutorial wall. */
+export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false): DigWall {
+  const r = (n: number) => Math.floor(rnd() * n);
+  const dirt = Array.from({ length: DIG_H }, () => Array<number>(DIG_W).fill(2));
+  const L4 = ['00444400', '04444440', '44444400', '44444400', '44444400', '44444400', '04444440', '00444400'];
+  const L6 = ['06660', '66666', '66666', '66666', '06660'];
+  for (let i = 0; i < 10; i++) {
+    const sx = r(DIG_W + 8) - 8, sy = r(DIG_H + 8) - 5;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const v = +L4[y][x], X = sx + x, Y = sy + y;
+      if (v && X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H) dirt[Y][X] = v;
+    }
+  }
+  for (let i = 0; i < 15; i++) {
+    const sx = r(DIG_W + 5) - 5, sy = r(DIG_H + 5) - 5;
+    let ok = true;
+    for (let y = 0; y < 5 && ok; y++) for (let x = 0; x < 5; x++) {
+      const X = sx + x, Y = sy + y;
+      if (+L4[y][x] && X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H && dirt[Y][X] < 4) { ok = false; break; }
+    }
+    if (!ok) continue;
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+      const v = +L6[y][x], X = sx + x, Y = sy + y;
+      if (v && X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H) dirt[Y][X] = v;
+    }
+  }
+  const objs: Buried[] = [];
+  const tryPlace = (id: string, img: string, rock: boolean) => {
+    const m = meta[img];
+    if (!m) return false;
+    const x = r(DIG_W), y = r(DIG_H);
+    if (x + m.w > DIG_W || y + m.h > DIG_H) return false;
+    const o: Buried = { id, img, x, y, w: m.w, h: m.h, shape: m.shape, ...(rock ? { rock: true } : {}) };
+    for (let yy = 0; yy < m.h; yy++) for (let xx = 0; xx < m.w; xx++) if (m.shape[yy][xx] === '1' && objectAt({ dirt, objs, wall: 0 }, x + xx, y + yy)) return false;
+    objs.push(o);
+    return true;
+  };
+  const items = first ? 3 : 2 + r(3);
+  const total = FINDS.reduce((s, f) => s + f.weight, 0);
+  for (let tries = 0; objs.length < items && tries < 500; tries++) {
+    let k = r(total), f = FINDS[0];
+    for (const c of FINDS) { if (k < c.weight) { f = c; break; } k -= c.weight; }
+    if (f.id.endsWith('_plate') && objs.some(o => o.id === f.id)) continue;   // never the same plate twice
+    tryPlace(f.id, f.imgs[r(f.imgs.length)], false);
+  }
+  if (!first) for (let j = 0; j < 100 && objs.length < MAX_OBJECTS; j++) {
+    const img = ROCKS[r(ROCKS.length)];
+    tryPlace('rock', img, true);
+  }
+  return { dirt, objs, wall: WALL };
+}
+
+/** One blow at (x, y) (mining.c Mining_RemoveDirt): two layers off the cell, one off its neighbours (the hammer: two,
+ * and one off the diagonals too). Striking bare rock does nothing but shake the wall. */
+export function strike(w: DigWall, x: number, y: number, tool: Tool): { rock: boolean; found: boolean } {
+  const d = w.dirt;
+  const dig = (X: number, Y: number, n: number) => { if (X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H) d[Y][X] = Math.max(0, d[Y][X] - n); };
+  const before = done(w);
+  dig(x, y, 2);
+  const o = objectAt(w, x, y);
+  const rock = !!o?.rock && d[y][x] === 0;
+  if (!rock) {
+    for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) dig(x + dx, y + dy, tool === 'hammer' ? 2 : 1);
+    if (tool === 'hammer') for (const [dx, dy] of [[1, 1], [-1, -1], [-1, 1], [1, -1]]) dig(x + dx, y + dy, 1);
+  }
+  w.wall = Math.max(0, w.wall - (tool === 'hammer' ? 8 : 4));
+  return { rock, found: done(w).length > before.length };
+}
+/** Treasures with every cell uncovered. */
+export const done = (w: DigWall) => w.objs.filter(o => !o.rock && o.shape.every((row, yy) => [...row].every((c, xx) => c !== '1' || w.dirt[o.y + yy][o.x + xx] === 0)));
+export const treasures = (w: DigWall) => w.objs.filter(o => !o.rock);
+export const finished = (w: DigWall) => w.wall === 0 || done(w).length === treasures(w).length;
+/** Crack meter columns shown (mining.c Mining_DrawWallCrack). */
+export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - (Math.floor(wall / 4) * 4 + 8)) / 8));
+
+export interface DigSave { day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
+export function digOf(meta: Meta): DigSave { const a = (meta.asdal ??= {}); return (a.dig ??= {}); }
+/** A sparkling wall can be dug once a day. */
+export const dugToday = (meta: Meta, spot: string) => meta.asdal?.dig?.day?.[spot] === today();
+export function markDug(meta: Meta, spot: string) { const d = digOf(meta); (d.day ??= {})[spot] = today(); d.count = (d.count ?? 0) + 1; }
+
+/** Bank the treasures dug out: ores straight to the smithy, fossils and treasures to the dig bag. */
+export function collect(meta: Meta, ids: string[]): string[] {
+  const d = digOf(meta), f = forgeOf(meta), lines: string[] = [];
+  for (const id of ids) {
+    const it = find(id);
+    (d.log ??= {})[id] = (d.log[id] ?? 0) + 1;
+    const r = it.reward;
+    if ('ore' in r) {
+      for (const [o, n] of r.ore) f.ore[o] = (f.ore[o] ?? 0) + n;
+      lines.push(`${it.name} → ${r.ore.map(([o, n]) => `${ORES[o].name} ${n}개`).join(', ')}`);
+    } else if ('fossil' in r) {
+      (d.fossils ??= {})[id] = (d.fossils[id] ?? 0) + 1;
+      lines.push(`${it.name} (청동 박물관에서 되살릴 수 있다)`);
+    } else {
+      (d.treasure ??= {})[id] = (d.treasure[id] ?? 0) + 1;
+      lines.push(`${it.name} (지하 탐험가에게 팔 수 있다)`);
+    }
+  }
+  return lines;
+}
+/** Sell every treasure to the explorer. */
+export function sellTreasures(meta: Meta): number {
+  const d = digOf(meta);
+  let sum = 0;
+  for (const [id, n] of Object.entries(d.treasure ?? {})) {
+    const r = find(id).reward;
+    if ('sell' in r) sum += r.sell * n;
+  }
+  d.treasure = {};
+  addMoney(meta, sum);
+  return sum;
+}

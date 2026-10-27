@@ -5,11 +5,14 @@ import type { Spot, Talk, TownPos } from './screens/Town';
 import { updateSlot } from './save';
 import { toast } from './store';
 import { sfx } from './audio';
-import { healMon } from '../game/mon';
+import { healMon, createMon } from '../game/mon';
 import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { eul } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
+import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
+import { deposit } from '../game/storage';
+import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 import { playScene } from './screens/Town';
 
@@ -22,6 +25,8 @@ export interface RegionNpc {
   berry?: string;
   /** A mining spot: these ores, once a day, with the 곡괭이. */
   ore?: string[];
+  /** A sparkling wall in 지하대동굴: the digging minigame (a few of them sparkle each day). */
+  dig?: boolean;
   /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
@@ -62,6 +67,15 @@ export interface StoryCtx {
   forge: () => void;
   takeStarter: (id: string, ko: string) => void;
   dexVerdict: () => string;
+  dig: (spot: string, first: boolean) => void;   // open the digging minigame at this wall
+  underground: (down: boolean) => void;           // the 탐사 키트: into 지하대동굴, or back up where you went in
+}
+
+/** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
+const SPARKLES_A_DAY = 5;
+export function sparkling(ids: string[], day: number): Set<string> {
+  const h = (id: string) => [...`${day}:${id}`].reduce((a, c) => (Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
+  return new Set([...ids].sort((a, b) => h(a) - h(b)).slice(0, SPARKLES_A_DAY));
 }
 
 /** People kept on the map while their exit scene plays, though their story flag is already set (so closing
@@ -128,6 +142,15 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   const f = flags(meta);
   const story = meta.asdal ?? {};
   const heal = () => updateSlot(s => { for (const m of s.meta.storage?.mons ?? []) healMon(m); });
+  // Selling what you dug up (not ores or fossils) to the explorers, for 원.
+  const treasureWorth = () => Object.entries(ctx.meta.asdal?.dig?.treasure ?? {}).reduce((sum, [id, k]) => { const r = digFind(id).reward; return sum + ('sell' in r ? r.sell * k : 0); }, 0);
+  const ugSell = (n: RegionNpc): NonNullable<Talk['choices']> => (treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${won(treasureWorth())})`, run: () => {
+    let got = 0;
+    updateSlot(s2 => { got = sellTreasures(s2.meta); });
+    sfx('buy');
+    ctx.notice({ name: n.name, text: `좋은 물건들이군! ${won(got)}에 사겠네.`, gfx: n.gfx });
+  } }] : []);
+  const ugTrade = (n: RegionNpc, text: string) => talk(n.gfx, n.name, text, [...ugSell(n), { label: '이야기하기', run: () => ctx.notice({ name: n.name, text: `지금까지 벽을 ${ctx.meta.asdal?.dig?.count ?? 0}번 팠군. 구슬은 대장간에서 녹이면 광석이 되고, 조각이나 별의조각은 보석 원석이 되지.\n\n돌이나 비늘, 플레이트 같은 건 내가 값을 쳐 주겠네. 화석은 박물관 1층의 연구원에게 가져가게.`, gfx: n.gfx }) }, { label: '그만두기', run: () => undefined }]);
   const special: Record<string, (n: RegionNpc, key: string) => Talk> = {
     mom: () => talk('woman_2', '엄마', story.starter
       ? (heal(), `${ctx.name}, 어서 와. 많이 지쳤구나.\n\n…포켓몬들도 푹 쉬게 해 줬단다. 무리하지는 말렴.`)
@@ -176,6 +199,48 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       }
       return talk(n.gfx, n.name, '불은 꺼지지 않았네. 무엇을 하겠나?', [{ label: '대장일 하기', run: ctx.forge }, { label: '그만두기', run: () => undefined }]);
     },
+    // 지하 탐험가 (청동시 석공의 집): the 탐사 키트 once you can dig, and he buys what you bring up.
+    ug_man: n => {
+      if (!f.has('pickaxe')) return talk(n.gfx, n.name, '이 땅 밑에는 끝없는 굴이 있다네. 옛사람들이 거울의 재료를 캐던 곳이지.\n\n하지만 곡괭이 한 자루 없이 들어갈 곳은 아니야. 대장간의 쇠돌 영감부터 만나 보게.');
+      if (!f.has('kit')) {
+        setFlag('kit');
+        sfx('buy');
+        return talk(n.gfx, n.name, '오, 쇠돌 영감의 곡괭이로군. 그렇다면 자격은 충분해.\n\n이걸 가져가게. 탐사 키트일세. 바깥이라면 어디서든 X 메뉴에서 꺼내 땅을 파고 지하대동굴로 내려갈 수 있지.\n\n(탐사 키트를 받았다!)\n\n굴 벽이 반짝이는 곳을 파 보게. 구슬이며 돌이며, 운이 좋으면 아주 오래된 화석도 나와. 구슬은 대장간에서 녹여 광석으로 쓰고, 화석은 박물관에서 되살려 준다네.');
+      }
+      return ugTrade(n, '지하는 어떤가? 반짝이는 벽은 날마다 자리를 옮기니, 매일 내려가 보게.');
+    },
+    ug_guide: n => talk(n.gfx, n.name, '여긴 지하대동굴이에요. 반짝이는 벽을 찾아 보세요. 하루에 몇 군데씩 반짝인답니다.', [
+      { label: '지상으로 올라가기', run: () => ctx.underground(false) },
+      ...ugSell(n),
+      { label: '그만두기', run: () => undefined },
+    ]),
+    // 화석 연구원 (청동 박물관): brings 지하대동굴 fossils back to life.
+    fossil_sci: n => {
+      const fossils = Object.entries(ctx.meta.asdal?.dig?.fossils ?? {}).filter(([, k]) => k > 0);
+      if (!fossils.length) return talk(n.gfx, n.name, '화석에 남은 유전 정보로 옛 포켓몬을 되살리는 연구를 하고 있어요.\n\n지하대동굴에서 화석을 캐 오면 되살려 드릴게요.');
+      return talk(n.gfx, n.name, '화석을 가져오셨군요! 어느 것을 되살릴까요?', [
+        ...fossils.map(([id]) => {
+          const it = digFind(id), sp = 'fossil' in it.reward ? it.reward.fossil : '';
+          return { label: `${it.name} → ${koSpecies(sp)}`, run: () => {
+            const lv = Math.min(20, LEVEL_CAPS[Math.min(LEVEL_CAPS.length - 1, ctx.meta.asdal?.badges?.length ?? 0)]);
+            const mon = createMon(sp, { level: lv });
+            let ok = false;
+            updateSlot(s2 => {
+              ok = deposit(s2.meta, [mon]) > 0;
+              if (!ok) return;
+              const d = digOf(s2.meta);
+              d.fossils![id] -= 1;
+              if (!s2.meta.seen.includes(sp)) s2.meta.seen.push(sp);
+              if (!s2.meta.caught.includes(sp)) s2.meta.caught.push(sp);
+            });
+            if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
+            sfx('level');
+            ctx.notice({ name: n.name, text: `되살아났어요! ${koSpecies(sp)}예요.\n\n(${eul(koSpecies(sp))} 외부 박스에 보냈다. Lv.${lv})`, gfx: n.gfx });
+          } };
+        }),
+        { label: '그만두기', run: () => undefined },
+      ]);
+    },
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
@@ -195,11 +260,16 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   const out: Record<string, Spot[]> = {};
   for (const [key, m] of Object.entries(index)) {
     const spots: Spot[] = [];
+    const lit = sparkling(m.npcs.filter(x => x.dig).map(x => x.id), today());
     for (const n of m.npcs) {
       if (n.when && !f.has(n.when)) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.ore) {
+      if (n.dig) {
+        if (!lit.has(n.id) || dugToday(meta, n.id)) continue;
+        base.talk = () => talk(undefined, '', '벽 속에서 무언가가 반짝인다…', [
+          { label: '파 본다', run: () => ctx.dig(n.id, !meta.asdal?.dig?.count) }, { label: '그만둔다', run: () => undefined }]);
+      } else if (n.ore) {
         const kinds = n.ore as Ore[];
         base.talk = () => {
           if (!f.has('pickaxe')) return { name: '', text: '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.\n\n곡괭이가 있으면 캘 수 있을 것 같다. (청동시 대장간)' };
