@@ -19,9 +19,9 @@ for i, x in enumerate((10, 11, 11, 11)):
     m.warp(x, 19, 'asdal/solmoe', 3 + i, dir='up')              # 3..6 (the road is two tiles wide here)
 m.warp(8, 0, 'MAP_MAUVILLE_CITY', south[0], dir='down')          # 7: the north road's fourth tile
 m.npc('youngster', 8, 16, 'youngster', '반바지 꼬마', '풀숲 속 포켓몬들 보여? 가까이 가면 싸움을 걸어 와.\n\n턱이 있는 곳은 아래로 뛰어내릴 수 있어. 위로는 못 올라가지만!', wander=1)
-m.trainer('r1_kid', 16, 10, 'youngster', '준기', '반바지 꼬마', [('zigzagoon', 4), ('starly', 5)], 'youngster_m',
+m.trainer('r1_kid', 16, 10, 'youngster', '준기', '반바지 꼬마', [('lechonk', 4), ('starly', 5)], 'youngster_m',
           '눈이 마주쳤으면 승부야!', '으윽, 졌다…', '송학시티 탑에는 엄청 강한 트레이너들이 모인대.', face='left', sight=4)
-m.trainer('r1_lass', 8, 10, 'lass', '은비', '짧은치마', [('sentret', 5), ('hoothoot', 5)], 'lass',
+m.trainer('r1_lass', 8, 10, 'lass', '은비', '짧은치마', [('skwovet', 5), ('fidough', 5)], 'lass',
           '고인돌 들판 산책 중이었는데… 마침 잘 됐다, 붙어 보자!', '생각보다 강하네.', '고인돌에 묶인 흰 천, 너도 봤어? 볼 때마다 소름 돋아.', face='left', sight=4)
 m.wild = [('lechonk', 2, 4, 20), ('skwovet', 2, 4, 18), ('starly', 3, 5, 18), ('sentret', 2, 4, 15, 'day'), ('pidgey', 2, 4, 15, 'day'),
           ('yungoos', 2, 4, 12, 'day'), ('fletchling', 3, 5, 10), ('wooloo', 3, 5, 8), ('hoothoot', 3, 5, 25, 'night'), ('rattata', 2, 4, 20, 'night'),

@@ -54,17 +54,15 @@ const ICON = (sp: string, shiny?: boolean) => {
 /** Temporary portraits: the closest trainer class sprite for each overworld sprite. */
 // Dialogue portraits: 'npc:<name>' = a real bust (Pokémon Masters EX icons, tools/town/portraits.py), otherwise a
 // crop of a trainer battle sprite for classes it has no bust for.
+// Dialogue busts: only where the bust is the same person as the overworld sprite (a real PMEX bust, or the
+// same trainer class's battle sprite). Anyone else shows their own overworld sprite, enlarged.
 const PORTRAIT: Record<string, string> = {
-  lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', boy_3: 'npc:youngster', boy_1: 'npc:kid', girl_2: 'npc:kid', girl_3: 'npc:kid',
-  twin: 'npc:kid', scientist_1: 'npc:scientist', beauty: 'npc:beauty', woman_5: 'npc:swimmer_f', black_belt: 'npc:black_belt', bug_catcher: 'npc:camper',
-  nurse: 'doctor_f', mart_employee: 'clerk_m', wattson: 'wattson', prof_birch: 'scientist_m', expert_m: 'veteran_m',
-  woman_4: 'pokefan_f', maniac: 'ruin_maniac', school_kid_m: 'school_kid_m', old_man: 'veteran_m', woman_2: 'rich_f', woman_1: 'aroma_lady', man_3: 'worker_m',
-  man_2: 'clerk_m_2', man_5: 'black_belt_m', gentleman: 'rich_m', cook: 'baker', pokefan_m: 'pokefan_m',
-  steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', reporter_f: 'interviewers',
-  swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', fisherman: 'fisherman', sailor: 'sailor', winona: 'npc:winona',
-  aqua_member_m: 'npc:grunt', aqua_member_f: 'npc:grunt', expert_f: 'black_belt_f', hex_maniac: 'hex_maniac', ninja_boy: 'youngster_m',
-  old_woman: 'veteran_f', man_1: 'worker_m', girl_1: 'npc:kid', boy_2: 'npc:kid', little_boy: 'npc:kid', tuber_m: 'npc:kid', tuber_f: 'npc:kid',
-  contest_judge: 'rich_m', scientist_2: 'scientist_m', psychic_m: 'psychic_m', artist: 'artist', pokefan_f: 'pokefan_f', rich_boy: 'rich_kid_m',
+  lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
+  camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', winona: 'npc:winona', roxanne: 'npc:roxanne', wallace: 'npc:wallace',
+  brawly: 'npc:brawly', may_normal: 'npc:may', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
+  sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
+  rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
+  aqua_member_m: 'aqua_grunt_m', aqua_member_f: 'aqua_grunt_f',
 };
 const TRAVEL: [string, string, string][] = [
   ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['asdal/haesong', '해송시', '3번 체육관, 콘테스트, 키우미집'], ['asdal/musan', '무학사', '4번 체육관 (도장)'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],

@@ -16,6 +16,7 @@ export interface Talk {
   choices?: Choice[];
   portrait?: string; // trainer sprite, or 'npc:<name>' for a real bust (public/portraits/npc)
   gfx?: string; // overworld sprite, enlarged, when there is no trainer sprite
+  then?: () => void; // run once the box is closed (a trainer's challenge -> the battle)
 }
 export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean }
 

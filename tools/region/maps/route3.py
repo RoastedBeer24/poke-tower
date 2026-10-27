@@ -14,11 +14,11 @@ for i, y in enumerate((6, 7, 8, 9)): m.warp(0, y, 'asdal/forest', 4 + i, dir='ri
 for i, y in enumerate((19, 20, 21, 22)): m.warp(39, y, 'asdal/gomnaru', i, dir='left')     # 4..7
 m.stamp('RustboroCity', 17, 20, 1, 1, 37, 18); m.sign(37, 18, '3번 도로\n→ 곰나루시   ← 쑥마늘 숲')
 m.thing('r3_rock', 5, 19, 'rock', '강가의 바위. 물에 떠내려간 이들을 기리며 쌓아 둔 것이라 한다.')
-m.trainer('r3_fisher', 22, 22, 'man_3', '수철', '낚시꾼', [('magikarp', 12), ('goldeen', 13), ('marill', 13)], 'fisherman',
+m.trainer('r3_fisher', 22, 22, 'fisherman', '수철', '낚시꾼', [('magikarp', 12), ('arrokuda', 13), ('marill', 13)], 'fisherman',
           '쉿, 고기가 놀라잖아… 아니, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '나루 관장은 강물 읽는 데는 따라올 사람이 없지.', face='up', sight=4)
-m.trainer('r3_lass', 35, 10, 'lass', '수아', '짧은치마', [('azurill', 12), ('lotad', 13)], 'lass',
+m.trainer('r3_lass', 35, 10, 'lass', '수아', '짧은치마', [('azurill', 12), ('smoliv', 13)], 'lass',
           '강바람 맞으며 산책 중이었는데, 승부하자!', '으앙, 졌어.', '곰나루시는 강 바로 건너편이야.', face='left', sight=4)
-m.trainer('hanui2', 30, 21, 'lass', '하늬', '라이벌', [('starly', 14), ('RIVAL', 16)], 'rival_f',
+m.trainer('hanui2', 30, 21, 'may_normal', '하늬', '라이벌', [('fletchling', 14), ('RIVAL', 16)], 'rival_f',
           '…또 만났네. 숲에서 무슨 일이 있었는지 들었어.\n\n아누라는 사람… 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이라고.\n…어느 쪽이 맞는지 확인하고 싶어. 네 실력으로.',
           '…강해졌구나. 나보다 훨씬.',
           '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='left', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
@@ -38,7 +38,7 @@ m.fish = [('magikarp', 8, 14, 45), ('goldeen', 10, 14, 20), ('poliwag', 10, 14, 
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_r3a', 38, 2, ['iron', 'copper', 'gold'])
 # Night: the river at night.
-m.trainer('r3_night', 26, 14, 'fisherman', '만석', '밤낚시꾼', [('barboach', 14), ('wooper', 14), ('corphish', 15)], 'fisherman',
+m.trainer('r3_night', 26, 14, 'fisherman', '만석', '밤낚시꾼', [('barboach', 14), ('wooper', 14), ('chewtle', 15)], 'fisherman',
           '쉿! 물고기 다 도망간다… 아니, 네가 승부를 하자고? 좋지!', '허허, 오늘 밤엔 내가 낚였구먼.', '밤에는 우파랑 고라파덕이 강가로 올라온다네. 낚싯대를 드리워 봐.', time='night', face='left', sight=2)
 m.item('it_r3_night', 38, 20, 'greatball', 2, '강물에 떠내려 온 볼이다.', time='night')
 m.save()

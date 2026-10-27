@@ -25,13 +25,13 @@ m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12
 m.surfwild = [('marill', 27, 30, 25), ('azumarill', 29, 31, 6), ('surskit', 26, 29, 18), ('goldeen', 26, 29, 18), ('lotad', 26, 29, 15), ('ducklett', 26, 29, 12)]
 m.fish = [('goldeen', 26, 29, 35), ('magikarp', 23, 28, 35), ('basculin', 27, 30, 15), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 15, 'good'),
           ('whiscash', 29, 31, 6, 'good')]
-m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('kakuna', 27), ('ninjask', 28), ('koffing', 28)], 'ninja_boy',
+m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('ninjask', 27), ('frogadier', 28), ('koffing', 28)], 'ninja_boy',
           '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '무학사의 단야 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
-m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',
+m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('unfezant', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',
           '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '해송시의 하람 관장도 새를 다루지. 그 사람은 바람을 읽어.', face='up', sight=4)
 m.trainer('r5_parasol', 6, 29, 'beauty', '파라솔누나', '파라솔누나', [('lombre', 28), ('castform', 29)], 'parasol_lady',
           '이 숲은 늘 안개가 끼어 있지. 날씨가 승부를 가른단다.', '어머, 맑게 개었네.', '안개 낀 날엔 기술이 잘 빗나가. 맑은 날엔 불꽃이 세지고.', face='right', sight=4)
-m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 27), ('grovyle', 29)], 'camper',
+m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 27), ('bramblin', 27), ('grovyle', 29)], 'camper',
           '이 숲에서 사흘째 야영 중이야. 심심하던 참이었어!', '졌다, 졌어.', '밤이 되면 숲에서 울음소리가 들려. 부엉이 포켓몬들이야.', face='up', sight=3)
 m.item('it_r5a', 9, 1, 'superpotion', 2, '안개 속에 반쯤 묻혀 있었다.')
 m.item('it_r5b', 31, 11, 'greatball', 3)

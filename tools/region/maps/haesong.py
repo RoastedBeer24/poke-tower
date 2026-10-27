@@ -29,7 +29,7 @@ m.npc('hs_man', 16, 9, 'man_1', '아저씨', '하람 관장은 갈매기 소리�
 m.npc('hs_old', 35, 27, 'old_woman', '할머니', '키우미집에 두 마리를 맡기면, 가끔 알이 생긴단다. 어디서 왔는지는 아무도 모르지.', face='left')
 m.npc('hs_night', 57, 17, 'hex_maniac', '밤바다의 여인', '…밤에만 들리는 노래가 있어. 바다 밑에 잠든 것들이 부르는 노래.\n\n오늘 밤엔 동쪽 바닷가에 반짝이는 것이 떠밀려 왔대.', time='night', face='down')
 m.item('it_hs_night', 61, 36, 'won', 8000, '파도에 떠밀려 온 보물 상자다. (밤에만 보인다)', time='night')
-m.trainer('hanui3', 28, 28, 'lass', '하늬', '라이벌', [('RIVAL', 24), ('swablu', 22), ('kirlia', 23), ('pelipper', 23)], 'rival_f',
+m.trainer('hanui3', 28, 28, 'may_normal', '하늬', '라이벌', [('RIVAL', 24), ('fletchinder', 22), ('kirlia', 23), ('pawmo', 23)], 'rival_f',
           '…늦었네. 기원단은 이 도시 북동쪽 동굴에 숨어 있어. 그 전에 네 실력부터 볼까.', '…흥. 조금은 쓸 만해졌네.',
           '…', face='left', sight=4, reward=20, skill=3, unless='t:hanui3', story=True)
 # Gates: the hideout cave is watched until 하람's badge; the west road is closed until the hideout is cleared.
@@ -94,11 +94,11 @@ con.save()
 # 해송시 체육관 (Emerald's Fortree gym), in the old museum: 비행 관장 하람.
 gym = Map.copy('asdal/gym_wind', 'FortreeCity_Gym', name='해송시 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/haesong', 3)
-gym.trainer('gw_bird1', 5, 17, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 23), ('noctowl', 23)], 'bird_keeper',
+gym.trainer('gw_bird1', 5, 17, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 23), ('tranquill', 23)], 'bird_keeper',
             '바람을 거슬러 날 수 있겠어?', '추락이다…', '하람 관장님은 높은 곳에서 내려다보며 싸우셔. 바위나 전기 기술이 잘 통하지.', face='left', sight=3)
-gym.trainer('gw_bird2', 10, 10, 'expert_f', '새사냥꾼', '새사냥꾼', [('altaria', 24), ('skarmory', 24)], 'bird_keeper_f',
+gym.trainer('gw_bird2', 10, 10, 'expert_f', '새사냥꾼', '새사냥꾼', [('altaria', 24), ('corvisquire', 24)], 'bird_keeper_f',
             '날개를 펼쳐라!', '바람이 멎었어.', '마지막의 그 포켓몬은 날개가 강철처럼 단단해.', face='right', sight=3)
-gym.trainer('haram', 15, 2, 'winona', '하람', '관장', [('swanna', 24), ('altaria', 25), ('skarmory', 25), ('staraptor', 26)], 'winona',
+gym.trainer('haram', 15, 2, 'winona', '하람', '관장', [('swanna', 24), ('skarmory', 25), ('flamigo', 25), ('altaria', 26)], 'winona',
             '해송시 체육관의 관장, 하람이에요. 바람은 거스르는 것이 아니라 타는 것. 당신은 어느 쪽인가요?', '…좋은 바람이었어요. 당신이라면 그들을 막을 수 있을지도.',
             '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True)
 gym.arena = 'mountain'
@@ -108,9 +108,9 @@ gym.save()
 h1 = Map.copy('asdal/hideout1', 'AquaHideout_1F', name='기원단 아지트')
 h1.warp(13, 27, 'asdal/haesong', 6); h1.warp(14, 27, 'asdal/haesong', 6, dir='up')
 h1.warp(22, 1, 'asdal/hideout2', 0, dir='down')
-h1.trainer('hd_grunt1', 13, 11, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 26), ('golbat', 26)], 'galactic_grunt_m',
+h1.trainer('hd_grunt1', 13, 11, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 26), ('qwilfish', 26)], 'aqua_grunt_m',
            '여긴 어떻게 알고 왔지?!', '크윽… 간부님께 알려야 해!', '마고 간부님은 아래층 부두에 계셔. 바닥의 발판을 밟으면 다른 곳으로 날아가.', face='down', sight=4)
-h1.trainer('hd_grunt2', 20, 4, 'aqua_member_f', '단원', '기원단 단원', [('seviper', 27), ('sharpedo', 26)], 'galactic_grunt_f',
+h1.trainer('hd_grunt2', 20, 4, 'aqua_member_f', '단원', '기원단 단원', [('mareanie', 27), ('sharpedo', 26)], 'aqua_grunt_f',
            '거울은 원래 하나였어. 우리는 그걸 되돌릴 뿐이야.', '…진짜 강하네.', '거울의 반쪽은 이미 옛 도읍으로 보냈어. 늦었다고!', face='left', sight=4)
 h1.arena = 'cave'
 h1.save()
@@ -122,9 +122,9 @@ order = list(PADS)
 for (x, y) in order:                                               # 1..6: the warp pads (as in the game)
     h2.warp(x, y, 'asdal/hideout2', 1 + order.index(PADS[(x, y)]), dir=ARRIVE[(x, y)])
 for x, y in ((12, 1), (3, 3), (32, 20)): h2.close(x, y)
-h2.trainer('hd_grunt3', 23, 10, 'aqua_member_m', '단원', '기원단 단원', [('crobat', 27), ('carvanha', 27)], 'galactic_grunt_m',
+h2.trainer('hd_grunt3', 23, 10, 'aqua_member_m', '단원', '기원단 단원', [('golbat', 27), ('clauncher', 27)], 'aqua_grunt_m',
            '발판 미로를 뚫고 왔다고?', '…말도 안 돼.', '간부님 방은 저 오른쪽 발판에서 이어져.', face='down', sight=4)
-h2.trainer('mago1', 2, 5, 'aqua_member_f', '마고', '기원단 간부', [('sharpedo', 28), ('crobat', 28), ('bronzong', 29)], 'shelly',
+h2.trainer('mago1', 2, 5, 'aqua_member_f', '마고', '기원단 간부', [('sharpedo', 28), ('toxapex', 28), ('golisopod', 29)], 'shelly',
            '기원단 간부, 마고다. 아누를 이긴 꼬마가 너로구나. …거울의 반쪽은 이미 옛 도읍으로 떠났다. 그래도 싸우겠다면 상대해 주지.',
            '…흥, 시간은 충분히 벌었다.', '…', face='down', sight=3, reward=28, skill=3, boss=True, story=True)
 h2.item('it_hd', 3, 13, 'superpotion', 3)

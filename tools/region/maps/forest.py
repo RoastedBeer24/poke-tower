@@ -15,13 +15,13 @@ m.thing('fo_altar', 34, 4, 'boulder', '곰을 닮은 커다란 제단석이다. 
 m.thing('fo_altar2', 35, 4, 'boulder', '제단석 옆에 받침돌이 놓여 있다. 오래된 제물 자국이 남아 있다.')
 m.sign(11, 8, '↑ 3번 도로   → 곰 제단\n「길을 잃으면 물소리를 따라가시오」')
 m.sign(14, 32, '쑥마늘 숲\n「곰이 쑥과 마늘을 먹고 사람이 되었다는 숲」')
-m.trainer('fo_bug', 6, 9, 'bug_catcher', '영재', '곤충채집 소년', [('kricketot', 10), ('venonat', 11)], 'bug_catcher',
+m.trainer('fo_bug', 6, 9, 'bug_catcher', '영재', '곤충채집 소년', [('sewaddle', 10), ('nymble', 11)], 'bug_catcher',
           '숲 깊은 곳까지 들어오다니, 겁이 없구나!', '으… 숲에서 지다니.', '요즘 숲에 흰 옷 입은 어른들이 드나들어. 무서워.', face='right', sight=4)
-m.trainer('fo_grunt1', 25, 9, 'man_2', '단원', '기원단 단원', [('poochyena', 11), ('zubat', 11)], 'galactic_grunt_m',
+m.trainer('fo_grunt1', 25, 9, 'aqua_member_m', '단원', '기원단 단원', [('poochyena', 11), ('carvanha', 11)], 'aqua_grunt_m',
           '여기서부터는 기원단의 성역이다. 돌아가라.', '…강하군. 하지만 의식은 이미 시작됐다.', '문이 열리면 너도 알게 될 거다. 이 세상이 얼마나 뒤틀렸는지.', face='left', sight=4, when='theft', unless='anu')
-m.trainer('fo_grunt2', 36, 9, 'woman_1', '단원', '기원단 단원', [('koffing', 12), ('seviper', 12)], 'galactic_grunt_f',
+m.trainer('fo_grunt2', 36, 9, 'aqua_member_f', '단원', '기원단 단원', [('zubat', 12), ('mareanie', 12)], 'aqua_grunt_f',
           '아누 님의 의식을 방해하게 둘 순 없어!', '아누 님… 죄송합니다.', '아누 님은 우리를 「처음」으로 데려가실 분이야.', face='down', sight=4, when='theft', unless='anu')
-m.trainer('anu', 34, 5, 'scientist_1', '아누', '기원단 간부', [('sableye', 15), ('golbat', 15), ('mightyena', 16)], 'mars',
+m.trainer('anu', 34, 5, 'aqua_member_m', '아누', '기원단 간부', [('sableye', 15), ('mareanie', 15), ('mightyena', 16)], 'matt',
           '…거울의 반쪽을 가져왔느냐고? 아니. 너는 그저 길을 잃은 아이일 뿐이다.\n\n이 제단은 문의 첫 번째 열쇠. 그리고 탑은 문 그 자체다.\n…방해한다면, 처음의 이름으로 너를 지우겠다.',
           '…그렇군. 거울이 너를 고른 이유를 조금은 알겠다.',
           '반쪽은 돌려주지. 나머지 반쪽은 이미 바다를 건넜다.\n\n기억해 둬라. 우리는 세상을 부수려는 게 아니다. 처음으로 되돌리려는 것이다.', face='down', sight=3, reward=40, skill=3, boss=True, when='theft', unless='anu', story=True)
@@ -43,7 +43,7 @@ m.ore('ore_fo1', 5, 13, ['iron', 'copper', 'gold'])
 m.ore('ore_fo2', 33, 31, ['coal', 'copper'])
 m.arena = "forest"
 # Night: the forest is darker, and the old story is louder.
-m.trainer('fo_night', 20, 24, 'hex_maniac', '달래', '무당', [('misdreavus', 13), ('gastly', 13), ('duskull', 14)], 'hex_maniac',
+m.trainer('fo_night', 20, 24, 'hex_maniac', '달래', '무당', [('misdreavus', 13), ('sinistea', 13), ('greavard', 14)], 'hex_maniac',
           '곰이 사람이 되던 밤에도 이렇게 달이 밝았대. 너도 시험을 받아 봐.', '…곰신께서 너를 보고 계셨어.', '제단에 쑥과 마늘을 올리는 건, 백 일을 견딘 마음을 잊지 말자는 뜻이야.', time='night', face='up', sight=4)
 m.item('it_fo_night', 34, 23, 'lumberry', 1, '반딧불이 맴돌던 자리에 열매 하나가 떨어져 있었다.', time='night')
 m.save()

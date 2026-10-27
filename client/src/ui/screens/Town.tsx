@@ -985,7 +985,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       )}
       {menu === 'x' && <TownMenu title="메뉴" items={menus.x} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
       {menu === 'y' && <TownMenu title="통신" items={menus.y} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
-      {talk && <Dialogue key={talk.name + talk.text} talk={talk} onClose={() => { setTalk(null); const c = talkClosed.current; talkClosed.current = null; c?.(); }} bind={h => (ui.current = h)} />}
+      {talk && <Dialogue key={talk.name + talk.text} talk={talk} onClose={() => { const th = talk.then; setTalk(null); const c = talkClosed.current; talkClosed.current = null; c?.(); th?.(); }} bind={h => (ui.current = h)} />}
     </div>
   );
 }

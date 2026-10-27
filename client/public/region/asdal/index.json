@@ -131,7 +131,7 @@
     "id": "cd_grunt",
     "x": 18,
     "y": 4,
-    "gfx": "man_2",
+    "gfx": "aqua_member_m",
     "name": "흰 옷의 사내",
     "text": "…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.",
     "when": "theft",
@@ -308,11 +308,11 @@
      "title": "곤충채집 소년",
      "team": [
       [
-       "kricketot",
+       "sewaddle",
        10
       ],
       [
-       "venonat",
+       "nymble",
        11
       ]
      ],
@@ -328,7 +328,7 @@
     "id": "fo_grunt1",
     "x": 25,
     "y": 9,
-    "gfx": "man_2",
+    "gfx": "aqua_member_m",
     "name": "단원",
     "text": "문이 열리면 너도 알게 될 거다. 이 세상이 얼마나 뒤틀렸는지.",
     "face": "left",
@@ -340,11 +340,11 @@
        11
       ],
       [
-       "zubat",
+       "carvanha",
        11
       ]
      ],
-     "sprite": "galactic_grunt_m",
+     "sprite": "aqua_grunt_m",
      "intro": "여기서부터는 기원단의 성역이다. 돌아가라.",
      "lose": "…강하군. 하지만 의식은 이미 시작됐다.",
      "sight": 4,
@@ -358,7 +358,7 @@
     "id": "fo_grunt2",
     "x": 36,
     "y": 9,
-    "gfx": "woman_1",
+    "gfx": "aqua_member_f",
     "name": "단원",
     "text": "아누 님은 우리를 「처음」으로 데려가실 분이야.",
     "face": "down",
@@ -366,15 +366,15 @@
      "title": "기원단 단원",
      "team": [
       [
-       "koffing",
+       "zubat",
        12
       ],
       [
-       "seviper",
+       "mareanie",
        12
       ]
      ],
-     "sprite": "galactic_grunt_f",
+     "sprite": "aqua_grunt_f",
      "intro": "아누 님의 의식을 방해하게 둘 순 없어!",
      "lose": "아누 님… 죄송합니다.",
      "sight": 4,
@@ -388,7 +388,7 @@
     "id": "anu",
     "x": 34,
     "y": 5,
-    "gfx": "scientist_1",
+    "gfx": "aqua_member_m",
     "name": "아누",
     "text": "반쪽은 돌려주지. 나머지 반쪽은 이미 바다를 건넜다.\n\n기억해 둬라. 우리는 세상을 부수려는 게 아니다. 처음으로 되돌리려는 것이다.",
     "face": "down",
@@ -400,7 +400,7 @@
        15
       ],
       [
-       "golbat",
+       "mareanie",
        15
       ],
       [
@@ -408,7 +408,7 @@
        16
       ]
      ],
-     "sprite": "mars",
+     "sprite": "matt",
      "intro": "…거울의 반쪽을 가져왔느냐고? 아니. 너는 그저 길을 잃은 아이일 뿐이다.\n\n이 제단은 문의 첫 번째 열쇠. 그리고 탑은 문 그 자체다.\n…방해한다면, 처음의 이름으로 너를 지우겠다.",
      "lose": "…그렇군. 거울이 너를 고른 이유를 조금은 알겠다.",
      "sight": 3,
@@ -554,11 +554,11 @@
        13
       ],
       [
-       "gastly",
+       "sinistea",
        13
       ],
       [
-       "duskull",
+       "greavard",
        14
       ]
      ],
@@ -2135,7 +2135,7 @@
     "id": "naru_pier",
     "x": 20,
     "y": 11,
-    "gfx": "man_5",
+    "gfx": "wallace",
     "name": "나루",
     "text": "…",
     "when": "ch1",
@@ -2356,15 +2356,15 @@
      "title": "태권왕",
      "team": [
       [
-       "machop",
+       "timburr",
        26
       ],
       [
-       "makuhita",
+       "pancham",
        26
       ],
       [
-       "mankey",
+       "mienfoo",
        27
       ]
      ],
@@ -2392,7 +2392,7 @@
        27
       ],
       [
-       "tyrogue",
+       "crabrawler",
        27
       ],
       [
@@ -2412,7 +2412,7 @@
     "id": "danya",
     "x": 6,
     "y": 4,
-    "gfx": "expert_f",
+    "gfx": "brawly",
     "name": "단야",
     "text": "…",
     "face": "down",
@@ -2424,7 +2424,7 @@
        29
       ],
       [
-       "breloom",
+       "hawlucha",
        29
       ],
       [
@@ -2432,11 +2432,11 @@
        30
       ],
       [
-       "medicham",
+       "hariyama",
        31
       ]
      ],
-     "sprite": "maylene",
+     "sprite": "brawly",
      "intro": "무학 도장의 사범, 단야다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.",
      "lose": "…졌다. 너의 주먹에는 망설임이 없구나.",
      "sight": 0,
@@ -2466,11 +2466,11 @@
      "title": "석공",
      "team": [
       [
-       "geodude",
+       "roggenrola",
        9
       ],
       [
-       "roggenrola",
+       "rolycoly",
        10
       ]
      ],
@@ -2494,11 +2494,11 @@
      "title": "석공",
      "team": [
       [
-       "nosepass",
+       "nacli",
        10
       ],
       [
-       "onix",
+       "dwebble",
        11
       ]
      ],
@@ -2514,7 +2514,7 @@
     "id": "dodam",
     "x": 5,
     "y": 2,
-    "gfx": "expert_m",
+    "gfx": "roxanne",
     "name": "돌담",
     "text": "고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.",
     "face": "down",
@@ -2522,19 +2522,19 @@
      "title": "청동시 체육관 관장",
      "team": [
       [
-       "roggenrola",
-       12
-      ],
-      [
        "geodude",
        12
       ],
       [
-       "onix",
+       "rockruff",
+       12
+      ],
+      [
+       "nosepass",
        14
       ]
      ],
-     "sprite": "roark",
+     "sprite": "roxanne",
      "intro": "…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.",
      "lose": "…좋다. 네 안에 꺾이지 않는 것이 있군.",
      "sight": 0,
@@ -2556,7 +2556,7 @@
     "id": "gw_1",
     "x": 5,
     "y": 22,
-    "gfx": "man_3",
+    "gfx": "fisherman",
     "name": "강산",
     "text": "관장님은 상대의 흐름을 먼저 읽으신다.",
     "face": "right",
@@ -2568,7 +2568,7 @@
        15
       ],
       [
-       "marill",
+       "chewtle",
        16
       ]
      ],
@@ -2584,7 +2584,7 @@
     "id": "gw_2",
     "x": 12,
     "y": 14,
-    "gfx": "woman_5",
+    "gfx": "swimmer_f",
     "name": "이슬",
     "text": "관장님은 저 안쪽에 계셔.",
     "face": "left",
@@ -2596,7 +2596,7 @@
        16
       ],
       [
-       "psyduck",
+       "finizen",
        16
       ]
      ],
@@ -2612,7 +2612,7 @@
     "id": "naru",
     "x": 7,
     "y": 5,
-    "gfx": "man_5",
+    "gfx": "wallace",
     "name": "나루",
     "text": "나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.",
     "face": "down",
@@ -2620,11 +2620,11 @@
      "title": "곰나루시 체육관 관장",
      "team": [
       [
-       "wooper",
+       "frillish",
        17
       ],
       [
-       "psyduck",
+       "wooper",
        17
       ],
       [
@@ -2632,11 +2632,11 @@
        18
       ],
       [
-       "quagsire",
+       "milotic",
        19
       ]
      ],
-     "sprite": "marlon",
+     "sprite": "wallace",
      "intro": "강은 수천 년 동안 같은 자리를 흘렀지만, 같은 물은 한 번도 없었다.\n\n…네 안의 흐름을 보여 다오. 고여 있는지, 흐르고 있는지.",
      "lose": "…맑은 물이군. 거스르지도, 고이지도 않았다.",
      "sight": 0,
@@ -2678,7 +2678,7 @@
        23
       ],
       [
-       "noctowl",
+       "tranquill",
        23
       ]
      ],
@@ -2706,7 +2706,7 @@
        24
       ],
       [
-       "skarmory",
+       "corvisquire",
        24
       ]
      ],
@@ -2734,15 +2734,15 @@
        24
       ],
       [
-       "altaria",
-       25
-      ],
-      [
        "skarmory",
        25
       ],
       [
-       "staraptor",
+       "flamigo",
+       25
+      ],
+      [
+       "altaria",
        26
       ]
      ],
@@ -2827,7 +2827,7 @@
     "id": "hanui3",
     "x": 28,
     "y": 28,
-    "gfx": "lass",
+    "gfx": "may_normal",
     "name": "하늬",
     "text": "…",
     "face": "left",
@@ -2839,7 +2839,7 @@
        24
       ],
       [
-       "swablu",
+       "fletchinder",
        22
       ],
       [
@@ -2847,7 +2847,7 @@
        23
       ],
       [
-       "pelipper",
+       "pawmo",
        23
       ]
      ],
@@ -5636,11 +5636,11 @@
        26
       ],
       [
-       "golbat",
+       "qwilfish",
        26
       ]
      ],
-     "sprite": "galactic_grunt_m",
+     "sprite": "aqua_grunt_m",
      "intro": "여긴 어떻게 알고 왔지?!",
      "lose": "크윽… 간부님께 알려야 해!",
      "sight": 4,
@@ -5660,7 +5660,7 @@
      "title": "기원단 단원",
      "team": [
       [
-       "seviper",
+       "mareanie",
        27
       ],
       [
@@ -5668,7 +5668,7 @@
        26
       ]
      ],
-     "sprite": "galactic_grunt_f",
+     "sprite": "aqua_grunt_f",
      "intro": "거울은 원래 하나였어. 우리는 그걸 되돌릴 뿐이야.",
      "lose": "…진짜 강하네.",
      "sight": 4,
@@ -5696,15 +5696,15 @@
      "title": "기원단 단원",
      "team": [
       [
-       "crobat",
+       "golbat",
        27
       ],
       [
-       "carvanha",
+       "clauncher",
        27
       ]
      ],
-     "sprite": "galactic_grunt_m",
+     "sprite": "aqua_grunt_m",
      "intro": "발판 미로를 뚫고 왔다고?",
      "lose": "…말도 안 돼.",
      "sight": 4,
@@ -5728,11 +5728,11 @@
        28
       ],
       [
-       "crobat",
+       "toxapex",
        28
       ],
       [
-       "bronzong",
+       "golisopod",
        29
       ]
      ],
@@ -6065,7 +6065,7 @@
     "id": "hanui1",
     "x": 6,
     "y": 10,
-    "gfx": "lass",
+    "gfx": "may_normal",
     "name": "하늬",
     "text": "나는 먼저 갈게. 탑의 비밀은… 내가 먼저 찾을 거야.",
     "face": "up",
@@ -6395,7 +6395,7 @@
      "title": "반바지 꼬마",
      "team": [
       [
-       "zigzagoon",
+       "lechonk",
        4
       ],
       [
@@ -6423,11 +6423,11 @@
      "title": "짧은치마",
      "team": [
       [
-       "sentret",
+       "skwovet",
        5
       ],
       [
-       "hoothoot",
+       "fidough",
        5
       ]
      ],
@@ -7012,7 +7012,7 @@
        6
       ],
       [
-       "weedle",
+       "scatterbug",
        6
       ],
       [
@@ -7044,7 +7044,7 @@
        8
       ],
       [
-       "nosepass",
+       "rolycoly",
        8
       ]
      ],
@@ -7157,7 +7157,7 @@
        8
       ],
       [
-       "natu",
+       "espurr",
        8
       ]
      ],
@@ -7597,7 +7597,7 @@
     "id": "r3_fisher",
     "x": 22,
     "y": 22,
-    "gfx": "man_3",
+    "gfx": "fisherman",
     "name": "수철",
     "text": "나루 관장은 강물 읽는 데는 따라올 사람이 없지.",
     "face": "up",
@@ -7609,7 +7609,7 @@
        12
       ],
       [
-       "goldeen",
+       "arrokuda",
        13
       ],
       [
@@ -7641,7 +7641,7 @@
        12
       ],
       [
-       "lotad",
+       "smoliv",
        13
       ]
      ],
@@ -7657,7 +7657,7 @@
     "id": "hanui2",
     "x": 30,
     "y": 21,
-    "gfx": "lass",
+    "gfx": "may_normal",
     "name": "하늬",
     "text": "할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.",
     "face": "left",
@@ -7665,7 +7665,7 @@
      "title": "라이벌",
      "team": [
       [
-       "starly",
+       "fletchling",
        14
       ],
       [
@@ -7787,7 +7787,7 @@
        14
       ],
       [
-       "corphish",
+       "chewtle",
        15
       ]
      ],
@@ -8389,7 +8389,7 @@
        21
       ],
       [
-       "marill",
+       "finizen",
        22
       ]
      ],
@@ -8413,7 +8413,7 @@
      "title": "비키니 아가씨",
      "team": [
       [
-       "goldeen",
+       "luvdisc",
        22
       ],
       [
@@ -8441,7 +8441,7 @@
      "title": "수영팬티소년",
      "team": [
       [
-       "wingull",
+       "wattrel",
        22
       ],
       [
@@ -11649,11 +11649,11 @@
      "title": "닌자보이",
      "team": [
       [
-       "kakuna",
+       "ninjask",
        27
       ],
       [
-       "ninjask",
+       "frogadier",
        28
       ],
       [
@@ -11681,7 +11681,7 @@
      "title": "새사냥꾼",
      "team": [
       [
-       "swellow",
+       "unfezant",
        28
       ],
       [
@@ -11742,6 +11742,10 @@
      "team": [
       [
        "nuzleaf",
+       27
+      ],
+      [
+       "bramblin",
        27
       ],
       [
@@ -13116,11 +13120,11 @@
        31
       ],
       [
-       "crobat",
+       "skrelp",
        31
       ]
      ],
-     "sprite": "galactic_grunt_m",
+     "sprite": "aqua_grunt_m",
      "intro": "간부님의 의식을 방해하지 마라!",
      "lose": "크윽… 이럴 수가.",
      "sight": 4,
@@ -13148,7 +13152,7 @@
        32
       ]
      ],
-     "sprite": "galactic_grunt_f",
+     "sprite": "aqua_grunt_f",
      "intro": "여기서부턴 출입 금지야.",
      "lose": "…으으.",
      "sight": 4,
@@ -13473,7 +13477,7 @@
    {
     "id": "kid",
     "x": 16,
-    "y": 12,
+    "y": 10,
     "gfx": "boy_1",
     "name": "꼬마",
     "text": "할아버지가 그러셨어. 북쪽 탑이 다시 빛나기 시작하면, 오래 잠든 것이 깨어난다고.\n\n…요즘 밤마다 탑 꼭대기가 빛나.",
@@ -13481,8 +13485,8 @@
    },
    {
     "id": "granny",
-    "x": 6,
-    "y": 12,
+    "x": 3,
+    "y": 11,
     "gfx": "woman_2",
     "name": "할머니",
     "text": "단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.",
@@ -13490,7 +13494,7 @@
    },
    {
     "id": "it_sm1",
-    "x": 21,
+    "x": 0,
     "y": 17,
     "gfx": "item_ball",
     "name": "",
@@ -13502,7 +13506,7 @@
    },
    {
     "id": "ob_sm1",
-    "x": 21,
+    "x": 0,
     "y": 16,
     "gfx": "breakable_rock",
     "name": "",
@@ -13512,11 +13516,12 @@
      "move": "바위깨기",
      "kind": "rock"
     },
-    "unless": "cleared:ob_sm1"
+    "unless": "cleared:ob_sm1",
+    "group": "sm_corner"
    },
    {
     "id": "ob_sm2",
-    "x": 20,
+    "x": 1,
     "y": 17,
     "gfx": "breakable_rock",
     "name": "",
@@ -13526,11 +13531,12 @@
      "move": "바위깨기",
      "kind": "rock"
     },
-    "unless": "cleared:ob_sm2"
+    "unless": "cleared:ob_sm2",
+    "group": "sm_corner"
    },
    {
     "id": "br_sm1",
-    "x": 20,
+    "x": 18,
     "y": 11,
     "gfx": "berry_oran",
     "name": "",
@@ -13539,7 +13545,7 @@
    },
    {
     "id": "br_sm2",
-    "x": 21,
+    "x": 19,
     "y": 11,
     "gfx": "berry_pecha",
     "name": "",
@@ -13548,8 +13554,8 @@
    },
    {
     "id": "sm_night",
-    "x": 14,
-    "y": 8,
+    "x": 12,
+    "y": 4,
     "gfx": "woman_3",
     "name": "이웃 누나",
     "text": "저기 봐, 북쪽 탑 꼭대기. 또 빛나고 있어.\n\n어릴 땐 별인 줄 알았는데… 별은 저렇게 숨 쉬듯 깜빡이지 않잖아.",
@@ -13559,19 +13565,24 @@
   ],
   "signs": [
    {
-    "x": 7,
-    "y": 15,
+    "x": 6,
+    "y": 17,
     "text": "단목 연구소\n아스달 고대사와 포켓몬을 연구합니다"
    },
    {
-    "x": 9,
-    "y": 9,
-    "text": "솔뫼마을\n소나무 언덕 아래, 하늘과 가장 가까운 마을"
+    "x": 15,
+    "y": 13,
+    "text": "솔뫼마을\n소나무 언덕 아래, 하늘과 가장 가까운 마을\n\n북쪽: 1번 도로 → 송학시티"
    },
    {
-    "x": 9,
-    "y": 2,
-    "text": "북쪽: 1번 도로 → 송학시티\n「풀숲에는 야생 포켓몬이 있습니다. 포켓몬 없이 들어가지 마세요.」"
+    "x": 7,
+    "y": 8,
+    "text": "우리 집"
+   },
+   {
+    "x": 12,
+    "y": 8,
+    "text": "이웃집"
    }
   ]
  },
@@ -13610,11 +13621,11 @@
        33
       ],
       [
-       "bronzong",
+       "toxapex",
        34
       ],
       [
-       "drapion",
+       "golisopod",
        35
       ]
      ],

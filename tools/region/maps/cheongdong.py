@@ -45,7 +45,7 @@ m.npc('cd_gate', 17, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이
 m.npc('cd_gate2', 18, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
 m.npc('cd_gate3', 16, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
 m.npc('cd_gate4', 19, 1, 'black_belt', '파수꾼', '성문은 돌담 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
-m.npc('cd_grunt', 18, 4, 'man_2', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
+m.npc('cd_grunt', 18, 4, 'aqua_member_m', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
 # Item balls off the beaten path.
 m.item('it_cd1', 33, 22, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
 m.item('it_cd2', 2, 27, 'potion', 1)
@@ -76,11 +76,11 @@ mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 �
 mus2.save()
 gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
-gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('geodude', 9), ('roggenrola', 10)], 'hiker',
+gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('roggenrola', 9), ('rolycoly', 10)], 'hiker',
             '돌담 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='down', sight=4)
-gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nosepass', 10), ('onix', 11)], 'black_belt_m',
+gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nacli', 10), ('dwebble', 11)], 'black_belt_m',
             '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
-gym.trainer('dodam', 5, 2, 'expert_m', '돌담', '청동시 체육관 관장', [('roggenrola', 12), ('geodude', 12), ('onix', 14)], 'roark',
+gym.trainer('dodam', 5, 2, 'roxanne', '돌담', '청동시 체육관 관장', [('geodude', 12), ('rockruff', 12), ('nosepass', 14)], 'roxanne',
             '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
             '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
 gym.arena = "mountain"

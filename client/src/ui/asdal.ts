@@ -41,10 +41,13 @@ export type RegionIndex = Record<string, RegionMap>;
 
 /** Story people whose dialogue portrait isn't their overworld class: the gym leaders and 기원단원. */
 const STORY_PORTRAIT: Record<string, string> = {
-  dodam: 'npc:roark', naru: 'npc:marlon', naru_pier: 'npc:marlon', cd_grunt: 'npc:grunt', fo_grunt1: 'npc:grunt', fo_grunt2: 'npc:grunt',
-  haram: 'npc:winona', danya: 'npc:maylene', mago1: 'npc:shelly', mago2: 'npc:shelly',
-  hd_grunt1: 'npc:grunt', hd_grunt2: 'npc:grunt', hd_grunt3: 'npc:grunt', rn_grunt1: 'npc:grunt', rn_grunt2: 'npc:grunt',
+  // Each story character is a Hoenn character: the same person on the field, in the dialogue box and in battle.
+  dodam: 'npc:roxanne', naru: 'npc:wallace', naru_pier: 'npc:wallace', haram: 'npc:winona', danya: 'npc:brawly',
+  anu: 'npc:matt', mago1: 'npc:shelly', mago2: 'npc:shelly', hanui1: 'npc:may', hanui2: 'npc:may', hanui3: 'npc:may',
 };
+/** A story scene line with the speaker's own bust (the Hoenn character they are). */
+const SPEAKER: Record<string, string> = { 하늬: 'npc:may', 아누: 'npc:matt', 마고: 'npc:shelly' };
+const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
 const RIVAL: Record<string, [string, string]> = { rowlet: ['cyndaquil', 'quilava'], oshawott: ['rowlet', 'dartrix'], cyndaquil: ['oshawott', 'dewott'] };
@@ -106,7 +109,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   // Story scenes after a battle: the person says their piece and walks off (the flag that removes them is set after).
   if (id === 'hanui1') {
     exitScene('hanui1', [
-      { say: ctx.talk('lass', '하늬', won ? '…할아버지가 왜 너를 골랐는지, 조금은 알 것 같아.\n\n그래도 탑의 비밀은 내가 먼저 찾을 거야.' : '…생각보다 별거 아니네. 다음엔 실망시키지 마.') },
+      { say: story(ctx.talk('may_normal', '하늬', won ? '…할아버지가 왜 너를 골랐는지, 조금은 알 것 같아.\n\n그래도 탑의 비밀은 내가 먼저 찾을 거야.' : '…생각보다 별거 아니네. 다음엔 실망시키지 마.')) },
       { who: 'hanui1', walk: ['down', 'down'] }, { hide: 'hanui1' },
     ], 'rival1');
     return;
@@ -120,14 +123,14 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'anu') {
     exitScene('anu', [
-      { say: ctx.talk('scientist_1', '아누', '…좋다, 반쪽은 가져가라. 어차피 거울은 스스로 짝을 찾아간다.\n\n탑이 깨어나는 걸 막을 수 있다고 생각하나? 그 꿈을 꾸는 건 너만이 아니다.') },
+      { say: story(ctx.talk('aqua_member_m', '아누', '…좋다, 반쪽은 가져가라. 어차피 거울은 스스로 짝을 찾아간다.\n\n탑이 깨어나는 걸 막을 수 있다고 생각하나? 그 꿈을 꾸는 건 너만이 아니다.')) },
       { who: 'anu', walk: ['right', 'right', 'right', 'right', 'right', 'right'] }, { hide: 'anu' },
       { say: { name: '', text: '하늘 거울의 반쪽을 되찾았다.\n\n반쪽짜리 거울에 탑의 모습이 비친다. 꼭대기에서, 무언가가 이쪽을 보고 있다…' } },
     ], 'anu', 'mirror1');
   }
   if (id === 'hanui2') {
     exitScene('hanui2', [
-      { say: ctx.talk('lass', '하늬', '…곰나루에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.') },
+      { say: story(ctx.talk('may_normal', '하늬', '…곰나루에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.')) },
       { who: 'hanui2', walk: ['right', 'right', 'right', 'right', 'right'] }, { hide: 'hanui2' },
     ], 'rival2');
   }
@@ -139,7 +142,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   // --- 2장 「바다 건너」
   if (id === 'hanui3') {
     exitScene('hanui3', [
-      { say: ctx.talk('lass', '하늬', '…좋아, 인정할게. 넌 강해.\n\n난 기원단을 쫓다가 알았어. 그들이 말하는 「탑의 문」 너머에… 할아버지가 계실지도 몰라.\n\n아지트는 북동쪽 바다 동굴이야. 파도타기로 갈 수 있어. 먼저 가서 기다릴게.') },
+      { say: story(ctx.talk('may_normal', '하늬', '…좋아, 인정할게. 넌 강해.\n\n난 기원단을 쫓다가 알았어. 그들이 말하는 「탑의 문」 너머에… 할아버지가 계실지도 몰라.\n\n아지트는 북동쪽 바다 동굴이야. 파도타기로 갈 수 있어. 먼저 가서 기다릴게.')) },
       { who: 'hanui3', walk: ['up', 'up', 'up'] }, { hide: 'hanui3' },
     ], 'rival3');
   }
@@ -150,7 +153,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'mago1') {
     exitScene('mago1', [
-      { say: ctx.talk('aqua_member_f', '마고', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.') },
+      { say: story(ctx.talk('aqua_member_f', '마고', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.')) },
       { who: 'mago1', walk: ['right', 'right', 'right'] }, { hide: 'mago1' },
       { say: { name: '', text: '마고는 발판을 밟고 사라졌다.\n\n옛 도읍… 무학사 동쪽에 있다는 폐허다. 5번 도로를 지나 무학사로 가 보자.' } },
     ], 'hideout');
@@ -162,7 +165,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'mago2') {
     exitScene('mago2', [
-      { say: ctx.talk('aqua_member_f', '마고', '…상관없다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.') },
+      { say: story(ctx.talk('aqua_member_f', '마고', '…상관없다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.')) },
       { who: 'mago2', walk: ['down', 'down', 'down'] }, { hide: 'mago2' },
     ], 'mago2');
   }
@@ -179,7 +182,7 @@ function battle(n: RegionNpc, ctx: StoryCtx, arena?: string) {
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? (lv >= 16 ? RIVAL[mine][1] : RIVAL[mine][0]) : sp, lv] as [string, number]);
-  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, intro: t.intro, lose: t.lose, reward: t.reward, boss: t.boss, arena }, (_e, won) => {
+  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
   });
@@ -414,9 +417,11 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         const beaten = f.has(`t:${n.id}`);
         if (!beaten) {
           const go = () => battle(n, ctx, m.arena);
+          // Like the games: the trainer says their line on the field, and the battle starts when the box closes.
+          const intro = (): Talk => { const t0 = talk(n.gfx, n.name, n.trainer!.intro || '눈이 마주쳤군. 승부다!'); const own = STORY_PORTRAIT[n.id]; return { ...t0, ...(own ? { portrait: own, gfx: undefined } : {}), then: go }; };
           base.sight = n.trainer.sight || undefined;
-          base.onSight = go;
-          base.talk = () => talk(n.gfx, n.name, n.trainer!.boss ? '…준비가 되었다면, 시작하지.' : '눈이 마주쳤군. 승부다!', [{ label: '승부한다', run: go }, { label: '그만두기', run: () => undefined }]);
+          base.onSight = () => ctx.notice(intro());
+          base.talk = intro;
           if (n.trainer.boss) base.label = n.trainer.title.includes('관장') ? '관장' : undefined;
         }
         else if (special[n.id]) base.talk = () => special[n.id](n, key);
@@ -434,9 +439,8 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   if (!story.starter && out['asdal/solmoe']) {
     const stop = '잠깐. 포켓몬 없이 풀숲에 들어가면 위험해.\n\n단목 박사님 연구소에 먼저 들러 봐.';
     out['asdal/solmoe'].push(
-      { id: 'guard', kind: 'npc', x: 11, y: 1, gfx: 'boy_1', face: 'down', talk: () => talk('boy_1', '동네 아이', stop) },
-      { id: 'guard2', kind: 'npc', x: 12, y: 1, gfx: 'twin', face: 'down', talk: () => talk('twin', '동네 아이', stop) },
-      ...[10, 13].map(x => ({ id: `stop${x}`, kind: 'sign' as const, x, y: 1, talk: () => talk('boy_1', '동네 아이', stop) })),
+      { id: 'guard', kind: 'npc', x: 10, y: 1, gfx: 'boy_1', face: 'down', talk: () => talk('boy_1', '동네 아이', stop) },
+      { id: 'guard2', kind: 'npc', x: 11, y: 1, gfx: 'twin', face: 'down', talk: () => talk('twin', '동네 아이', stop) },
     );
   }
   return out;

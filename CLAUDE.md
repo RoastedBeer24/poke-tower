@@ -77,6 +77,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
   `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
+  Cast: each story character is a Hoenn character, the same on the field, in the dialogue bust and in battle (돌담=Roxanne,
+  나루=Wallace, 하람=Winona, 단야=Brawly, 아누=Matt, 마고=Shelly, 하늬=May; 기원단 = Team Aqua grunts). Generic NPCs show a bust only
+  when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
+  field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
 - `docs/` balance reports.
 
 ## Commands
