@@ -13,10 +13,10 @@ S(1, 7, 4, 4, 2, 6)              # 포켓몬센터, door (3,9)
 S(5, 13, 6, 5, 9, 14)            # 체육관, door (12,18)
 S(1, 0, 5, 4, 2, 15)             # 집, door (4,18)
 S(16, 11, 4, 4, 24, 14)          # 나루터 집, door (25,17)
-m.prop('jangseung', 1, 21); m.sign(1, 21, '곰나루 장승. 「물 건너 오는 것을 막는다」고 새겨져 있다.')
+m.prop('jangseung', 1, 16); m.sign(1, 16, '곰나루 장승. 「물 건너 오는 것을 막는다」고 새겨져 있다.')
 m.prop('dolmen', 7, 11); m.sign(7, 11, '강가의 고인돌. 옛날 이곳에 사람이 된 곰이 살았다는 전설이 있다.'); m.sign(8, 11, '덮개돌에 강물 무늬와 곰 발자국이 새겨져 있다.')
 m.spawn = (6, 20)
-for i, y in enumerate((19, 20, 21, 22)): m.warp(0, y, 'asdal/route3', 4 + i, dir='right')     # 0..3  (y 22 is woods; kept for pairing)
+for i, y in enumerate((18, 19, 20, 21)): m.warp(0, y, 'asdal/route3', 4 + i, dir='right')     # 0..3
 m.warp(3, 9, 'asdal/gn_center', 0)        # 4
 m.warp(12, 18, 'asdal/gym_water', 0)      # 5
 m.warp(4, 18, 'asdal/gn_house', 0)        # 6

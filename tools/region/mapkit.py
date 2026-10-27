@@ -192,6 +192,7 @@ class Map:
         json.dump(dict(sorted(index.items())), open(ip, 'w'), ensure_ascii=False, indent=1)
 
         print(self.key, W, H, 'grass cells', sum(r.count('1') for r in grass))
+        self.walk_grid = walk
         _built.append(self)
 
 
@@ -209,6 +210,14 @@ def check():
             t = keys.get(w['to'])
             if not t or w['id'] >= len(t.warps):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]} goes nowhere')
+                bad += 1
+                continue
+            # Where you come out must be a tile you can stand on (same rule as the game).
+            tw = t.warps[w['id']]
+            d = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
+            ax, ay = (tw['x'] + d[tw['dir']][0], tw['y'] + d[tw['dir']][1]) if tw.get('dir') else (tw['x'], tw['y'] + (1 if t.outdoor else -1))
+            if not (0 <= ay < t.h and 0 <= ax < t.w and t.walk_grid[ay][ax] == '1'):
+                print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) lands on a blocked tile ({ax}, {ay}) in {t.key}')
                 bad += 1
     print('warps ok' if not bad else f'{bad} broken warps')
 
