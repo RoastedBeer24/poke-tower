@@ -1,11 +1,12 @@
 """5번 도로: the misty forest between 해송시 and 무학사 (Emerald's Route 120, upper half): tall grass, a lake under the
 old bridge, ponds, and the 그을린 바위굴 (Scorched Slab) by the water. West: 해송시. East: 무학사."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from mapkit import Map
+from mapkit import Map, border_of
 
 R = 'Route120'
 m = Map('asdal/route5', 40, 46, R, base=(14, 4), name='5번 도로')
 m.stamp(R, 0, 0, 40, 46, 0, 0)
+m.border = border_of(R)
 # The wood closes the south end (Route 120's own trees, so its cliffs don't just stop at the map edge).
 for x in range(0, 40, 2):
     m.stamp(R, 0, 0, 2, 2, x, 44)

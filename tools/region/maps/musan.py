@@ -8,15 +8,6 @@ RAKED = [648 + r * 8 + c for r in range(4) for c in range(4)]      # raked-sand 
 WALK = [SAND, 519, 512] + RAKED
 
 m = Map.taar('asdal/musan', 32, 26, 'dojo_exterior', SAND, name='무학사', walkable=WALK)
-TREE = ('LittlerootTown', 0, 0, 2, 2)
-
-
-def trees(x, y, w, h):
-    for yy in range(y, y + h, 2):
-        for xx in range(x, x + w, 2):
-            m.stamp(*TREE, xx, yy)
-
-
 def hall(x, y):
     """The dojo building (7 wide, 9 tall): roof, then the front wall with its sliding door at (x + 3, y + 7)."""
     m.block(520, 7, 7, x, y)
@@ -27,9 +18,15 @@ def hall(x, y):
     return (x + 3, y + 7)
 
 
-# The wood all round, with the south gate (5번 도로) and the east path (옛 도읍 유적).
-trees(0, 0, 32, 2); trees(0, 24, 14, 2); trees(18, 24, 14, 2)
-trees(0, 2, 2, 22); trees(30, 2, 2, 10); trees(30, 14, 2, 10)
+# The temple's palisade all round (the dojo set's own wall, as in its example map), with the south gate
+# (5번 도로) and a gap east (옛 도읍 유적).
+FENCE, WALL_W, WALL_E = 604, 551, (551, 551)
+m.tile(FENCE, 0, 0, 32, 2, walk=False)
+m.tile(FENCE, 0, 24, 13, 2, walk=False); m.tile(FENCE, 19, 24, 13, 2, walk=False)
+m.tile(526, 13, 24, 1, 2, walk=False); m.tile(600, 18, 24, 1, 2, walk=False); m.tile(609, 18, 23, walk=False)   # gate posts
+m.tile(WALL_W, 0, 2, 1, 22, walk=False)
+for y in list(range(2, 12)) + list(range(14, 24)):
+    m.tile(WALL_E[y % 2], 31, y, walk=False)
 gym_door = hall(12, 2)                     # 체육관 (도장)
 yosa_door = hall(22, 12)                   # 요사채
 for x, y in ((3, 3), (7, 3), (3, 15), (23, 3)):   # cherry trees
@@ -53,7 +50,7 @@ m.npc('ms_monk2', 20, 9, 'black_belt', '수련생', '하나! 둘! …사범님�
 m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 숲 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나.', wander=1)
 m.npc('ms_ghost', 7, 13, 'hex_maniac', '흐릿한 그림자', '…돌아가라… 쇠의 왕이 잠든 곳에… 손대지 마라…', time='night', story=True, face='down')
 for i, y in enumerate((12, 13)):              # the east path is closed until 단야 lets you through
-    m.npc(f'ms_gate{i}', 29, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')
+    m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')
 m.item('it_ms1', 29, 21, 'superpotion', 2)
 m.berry('br_ms1', 3, 11, 'lum')
 m.save()

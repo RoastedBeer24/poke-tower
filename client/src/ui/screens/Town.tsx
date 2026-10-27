@@ -39,7 +39,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; surf?: string[]; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; surf?: string[]; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -164,6 +164,7 @@ const loadMap = (key: string) => {
     mapCache.set(key, p);
     img(mapUrl(key) + '_below.png');
     img(mapUrl(key) + '_above.png');
+    p.then(d => { if (d.border) img(mapUrl(key) + '_border.png'); }, () => undefined);
   }
   return p;
 };
@@ -866,6 +867,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, me.fx * TILE + 8 - viewW / 2));
       state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
+      // Round a map smaller than the screen: the game's border blocks (trees, sea) instead of empty space.
+      if (map.border && (mw < viewW || mh < viewH)) {
+        const bi = img(mapUrl(mapKey) + '_border.png');
+        const pat = bi.complete && bi.naturalWidth ? g.createPattern(bi, 'repeat') : null;
+        if (pat) { g.fillStyle = pat; g.fillRect(state.cam.x - TILE, state.cam.y - TILE, viewW + TILE * 2, viewH + TILE * 2); }
+      }
       if (below.complete) g.drawImage(below, 0, 0);
       // A door in motion: its frame over the map (pokeemerald's door animation, rendered for this map).
       if (state.door) {

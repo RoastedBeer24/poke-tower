@@ -66,6 +66,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   1번=Route101, 2번=Route117, 청동=Rustboro, 쑥마늘 숲=Petalburg Woods, 3번=Route104 north, 곰나루=Dewford, 4번=Route106,
   해송=Lilycove, 5번=Route120 north. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
   them with metatiles that sit side by side in the original maps (the town renderer mends its forest padding the same way).
+  Copied maps also save the layout's 2x2 border blocks (`<key>_border.png`, `border` in the JSON); `Town.tsx` repeats them
+  round a map smaller than the screen. 무학사 is walled with the dojo set's own palisade.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
   Gates (ids with gate/guard/road/seal, obstacles) must really cut the way: the check fails if you can walk around them.
   Tile behaviours (`tools/town/doors.py`, used by both renderers): animated doors (`doors` + `<key>_doors.png`, pokeemerald

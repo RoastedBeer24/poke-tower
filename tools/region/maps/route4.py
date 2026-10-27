@@ -5,6 +5,7 @@ from mapkit import Map
 
 m = Map.copy('asdal/route4', 'Route106', name='4번 수로')   # whole: the island runs on to the east edge
 m.outdoor = True
+m.border = [m.cells[8 * m.w + 20]] * 4   # open sea all round (the game shows the next routes here)
 # The reef cuts the west water off from the rest (Dewford's side in the game): open water where it meets the north edge.
 for y in (0, 1):
     for x in (8, 9): m.cells[y * m.w + x] = m.cells[y * m.w + 4]

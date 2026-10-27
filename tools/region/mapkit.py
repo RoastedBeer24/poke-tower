@@ -52,6 +52,15 @@ def source(map_name):
     return lay['width'], lay['height'], list(struct.unpack(f'<{len(raw) // 2}H', raw)), (lay['primary_tileset'], lay['secondary_tileset'])
 
 
+
+def border_of(map_name):
+    """The 2x2 border blocks the game draws all round a map (trees, sea...)."""
+    source(map_name)
+    meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
+    lay = next(l for l in _layouts if l['id'] == meta['layout'])
+    return list(struct.unpack('<4H', open(fetch(lay['border_filepath']), 'rb').read()[:8]))
+
+
 _pairs = {}
 
 
@@ -152,6 +161,7 @@ class Map:
         m.fish = []
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
+        m.border = border_of(src_map)
         # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
         for b in meta.get('bg_events', []):
             text = next((t for k, t in FURNITURE.items() if k in (b.get('script') or '')), None)
@@ -361,6 +371,15 @@ class Map:
             grass.append(gr)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
+        # Outside the map the game repeats the layout's 2x2 border blocks (trees, sea...): drawn round small maps.
+        border = None
+        if self.outdoor and getattr(self, 'border', None):
+            border = Image.new('RGBA', (32, 32), tuple(p_pals[0][0]) + (255,))
+            bpx = border.load()
+            for i, v in enumerate(self.border):
+                m, _ = metatile(v & 0x3FF)
+                for k in range(8):
+                    draw(bpx, m[k], (i % 2) * 16 + (k % 2) * 8, (i // 2) * 16 + ((k % 4) // 2) * 8)
         if getattr(self, 'sheet', None):   # a room from the smithy sheet: its own picture, collision and doorway
             bg, above, blocks = self.sheet
             walk = [''.join('0' if (x, y) in blocks else '1' for x in range(W)) for y in range(H)]
@@ -368,6 +387,10 @@ class Map:
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
+        if border:
+            border.save(base + '_border.png', optimize=True)
+        elif os.path.exists(base + '_border.png'):
+            os.remove(base + '_border.png')
         above.save(base + '_above.png', optimize=True)
         # Doors (opening frames in <key>_doors.png), ledges, PCs, escalators (tools/town/doors.py).
         from doors import specials
@@ -384,7 +407,7 @@ class Map:
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
         surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
-        data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
+        data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass, **({'border': True} if border else {}),
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
