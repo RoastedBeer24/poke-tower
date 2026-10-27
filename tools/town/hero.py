@@ -1,8 +1,11 @@
 """The two protagonists (남/여): clean the generated 8-direction sprite sheets in hero_src/ into game sheets.
 
 Sources (green background, 8 rows x 3 frames): <g>_walk.webp, <g>_run.webp, and <g>_portrait.webp (white background).
-Each frame is keyed out, trimmed, scaled to the height of the pokeemerald people (22 px, same pixel size), given a dark
-edge, reduced to one shared palette per character and set in a 32x32 cell, feet on the bottom row, head centred.
+Each frame is keyed out and trimmed; then, like hand-made pixel art rather than a blurred thumbnail: colours a little
+brighter, the whole character reduced to one 12-colour palette (median cut over every frame), thin details smoothed
+away with a mode filter, and each game pixel takes the colour most of its source block has (no blended in-between
+colours). Then a dark edge, and a 32x32 cell (the size of the HGSS people in town, 25 px tall), feet on the bottom row,
+head centred.
 Only the 4 straight directions are used (like every other person in town).
 
 Output client/public/town/chars/hero_<g>.png: 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3), 32x32 each;
@@ -12,14 +15,15 @@ Run: python3 tools/town/hero.py
 import os
 from collections import deque
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'hero_src')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town', 'chars')
 PORTRAITS = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits')
 DIRS = ['down', 'left', 'up', 'right']
-CELL, BODY = 32, 22
+CELL, BODY = 32, 25
+COLOURS = 12
 OUTLINE = (34, 28, 40)
 # Which source row shows which direction (None = mirror the opposite side). The sheets don't all agree.
 ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, down-right (m_run lacks a straight up: 3)
@@ -114,6 +118,46 @@ def shrink(fr, scale):
     return Image.fromarray(a, 'RGBA')
 
 
+def brighten(f):
+    rgb, a = f.convert('RGB'), f.getchannel('A')
+    rgb = ImageEnhance.Brightness(ImageEnhance.Contrast(ImageEnhance.Color(rgb).enhance(1.2)).enhance(1.12)).enhance(1.1)
+    rgb.putalpha(a)
+    return rgb
+
+
+def palette_of(frames, n=COLOURS):
+    """One palette for a character: median cut over (a sample of) every opaque pixel of every frame."""
+    px = np.concatenate([np.asarray(f)[np.asarray(f)[..., 3] > 0][:, :3][::7] for row in frames for f in row])
+    q = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    return np.array(q.getpalette()[:n * 3], float).reshape(n, 3)
+
+
+def pixelate(fr, scale, pal, smooth=5):
+    """Shrink a big frame to game pixels: palette indices, a mode filter, then the commonest index of each block
+    (a block counts as drawn when 45% of it is)."""
+    a = np.asarray(fr)
+    idx = (((a[..., :3].astype(float)[:, :, None, :] - pal[None, None]) ** 2).sum(-1)).argmin(-1).astype(np.uint8)
+    idx[a[..., 3] == 0] = 255
+    idx = np.asarray(Image.fromarray(idx, 'L').filter(ImageFilter.ModeFilter(smooth)))
+    H, W = idx.shape
+    w, h = max(1, round(W * scale)), max(1, round(H * scale))
+    out = np.full((h, w), 255, np.uint8)
+    for y in range(h):
+        y0 = int(y / scale); y1 = max(y0 + 1, int((y + 1) / scale))
+        for x in range(w):
+            x0 = int(x / scale); x1 = max(x0 + 1, int((x + 1) / scale))
+            blk = idx[y0:y1, x0:x1].ravel()
+            if (blk != 255).mean() < 0.45:
+                continue
+            vals, cnt = np.unique(blk[blk != 255], return_counts=True)
+            out[y, x] = vals[cnt.argmax()]
+    res = np.zeros((h, w, 4), np.uint8)
+    m = out != 255
+    res[m, :3] = pal[out[m]]
+    res[m, 3] = 255
+    return Image.fromarray(res, 'RGBA')
+
+
 def outline(img):
     """A 1px dark outline round the opaque shape where the source had none."""
     a = np.asarray(img).copy()
@@ -138,6 +182,8 @@ def place(fr):
 
 def build(g):
     walk, run = frames(f'{g}_walk'), frames(f'{g}_run')
+    walk, run = [[brighten(f) for f in r] for r in walk], [[brighten(f) for f in r] for r in run]
+    pal = palette_of(walk + run)
     sheet = Image.new('RGBA', (CELL * 6, CELL * len(DIRS)), (0, 0, 0, 0))
     for src, cols, rows in ((walk, (0, 1, 2), ROWS[f'{g}_walk']), (run, (3, 4, 5), ROWS[f'{g}_run'])):
         # One scale per sheet, from its median frame height, so walk and run match.
@@ -145,15 +191,11 @@ def build(g):
         scale = (BODY - 1) / hs[len(hs) // 2]
         for di, r in enumerate(rows):
             for k, col in enumerate(cols):
-                fr = outline(shrink(src[r][k], scale))
+                fr = outline(pixelate(src[r][k], scale, pal))
                 sheet.alpha_composite(place(fr), (col * CELL, di * CELL))
-    # One palette for the whole character (keeps colours steady between frames).
-    alpha = sheet.getchannel('A')
-    q = sheet.convert('RGB').quantize(colors=32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA')
-    q.putalpha(alpha)
     os.makedirs(OUT, exist_ok=True)
-    q.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
-    print('hero', g, q.size)
+    sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
+    print('hero', g, sheet.size)
 
 
 def portrait(g):
