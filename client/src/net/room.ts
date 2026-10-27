@@ -22,14 +22,16 @@ export class RoomClient {
   private retry = 0;
   private outbox: string[] = [];
 
-  constructor(code: string, me: string) {
+  private url?: string;
+  constructor(code: string, me: string, url?: string) {
     this.code = code;
     this.me = me;
+    this.url = url;
     this.open();
   }
 
   private open() {
-    const ws = new WebSocket(api.wsUrl(this.code));
+    const ws = new WebSocket(this.url ?? api.wsUrl(this.code));
     this.ws = ws;
     ws.onopen = () => {
       this.connected = true;
@@ -105,6 +107,18 @@ export function joinRoom(code: string, me: string) {
   current = new RoomClient(code.toUpperCase(), me);
   return current;
 }
+/** The town presence room: everyone online on this build of the game (so the same maps and story), joined
+ * automatically while you are in town and not in a room of your own. */
+declare const __BUILD__: string;
+let presence: RoomClient | null = null;
+export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+export function getPresence(me: string) {
+  if (presence && presence.me === me) return presence;
+  presence?.close();
+  presence = new RoomClient('TOWN', me, api.presenceUrl(BUILD.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'dev'));
+  return presence;
+}
+export function leavePresence() { presence?.close(); presence = null; }
 export function leaveRoom() {
   current?.sendSys('leave');
   current?.close();

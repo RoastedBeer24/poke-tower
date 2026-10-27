@@ -48,7 +48,9 @@ export class Room extends DurableObject {
     const user = new URL(req.url).searchParams.get('user') ?? 'guest';
     const existing = this.members();
     const same = existing.find(m => m.a.user === user);
-    if (!same && existing.length >= MAX_MEMBERS) return new Response('room full', { status: 409 });
+    // Presence rooms (everyone in town on the same build) take more people; the worker sets this, never the client.
+    const max = Number(req.headers.get('x-room-max')) || MAX_MEMBERS;
+    if (!same && existing.length >= max) return new Response('room full', { status: 409 });
     const joined = (await this.ctx.storage.get<Record<string, number>>('joined')) ?? {};
     const pair = new WebSocketPair();
     // Reconnecting keeps the original join time (and so host status).

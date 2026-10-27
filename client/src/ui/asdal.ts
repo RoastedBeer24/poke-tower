@@ -77,6 +77,12 @@ export interface StoryCtx {
   dexVerdict: () => string;
   dig: (spot: string, first: boolean) => void;   // open the digging minigame at this wall
   underground: (down: boolean) => void;           // the 탐사 키트: into 지하대동굴, or back up where you went in
+  daycare: () => void;                            // 해송 키우미집
+  dex: () => void;                                // the 아스달 도감 (서식지)
+  blender: () => void;                            // 포켓블럭 (berry blender, feeding)
+  contest: () => void;                            // 해송 콘테스트
+  trader: () => void;                             // 구슬 상인 (지하대동굴)
+  baseEdit: () => void;                           // 비밀기지 PC
 }
 
 /** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
@@ -308,6 +314,16 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       }) },
       { label: '물러선다', run: () => undefined },
     ]),
+    daycare: n => {
+      const d = ctx.meta.asdal?.daycare;
+      return talk(n.gfx, n.name, d?.egg ? '어머, 왔구나! 네가 맡긴 아이들을 돌보다 보니, 글쎄 알이 하나 있지 뭐니.\n\n어디서 왔는지는 나도 모르겠구나. 가져가겠니?'
+        : '키우미집에 어서 오렴. 포켓몬을 맡아 줄까? 네가 걷는 만큼 맡긴 아이들도 자란단다.', [{ label: '키우미집 이용하기', run: ctx.daycare }, { label: '그만두기', run: () => undefined }]);
+    },
+    ug_trader: n => talk(n.gfx, n.name, '구슬이라면 뭐든 받지. 기지를 꾸밀 인형이나 쿠션, 포켓몬에게 지니게 할 물건과 바꿔 주겠네.\n\n구슬을 대장간에서 녹여 광석으로 쓰는 것도 자네 마음이고.', [{ label: '바꾸기', run: ctx.trader }, { label: '그만두기', run: () => undefined }]),
+    base_pc: () => talk(undefined, '', '비밀기지의 PC다. 기지를 꾸밀 수 있다.', [{ label: '꾸미기', run: ctx.baseEdit }, { label: '그만두기', run: () => undefined }]),
+    contest_desk: n => talk(n.gfx, n.name, '해송 콘테스트 회장에 어서 오세요! 멋짐, 아름다움, 귀여움, 슬기로움, 강인함 — 다섯 부문이 있어요.\n\n포켓블럭으로 컨디션을 올려 두면 첫 심사에서 유리하답니다.', [{ label: '콘테스트에 나간다', run: ctx.contest }, { label: '그만두기', run: () => undefined }]),
+    blender: n => talk(n.gfx, n.name, '열매를 블렌더에 넣고 돌리면 포켓블럭이 돼요! 포켓몬에게 먹이면 콘테스트 컨디션이 올라가고, 사이도 좋아진답니다.', [{ label: '포켓블럭 만들기 · 먹이기', run: ctx.blender }, { label: '그만두기', run: () => undefined }]),
+    habitat: n => talk(n.gfx, n.name, '포켓몬은 사는 곳이 저마다 달라요. 풀숲, 물 위, 낚싯대 끝, 그리고 밤에만 나오는 녀석들도 있죠.\n\n아스달 도감에서 만나 본 포켓몬을 누르면 어디에 사는지 알 수 있게 해 두었어요.', [{ label: '아스달 도감 보기', run: ctx.dex }, { label: '고마워요', run: () => undefined }]),
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')

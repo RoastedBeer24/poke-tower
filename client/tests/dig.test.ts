@@ -33,6 +33,15 @@ describe('지하대동굴 digging (Platinum rules)', () => {
     expect(crackCols(WALL)).toBe(0); expect(crackCols(0)).toBe(25);
   });
 
+  it('melting spheres gives ores; the trader takes spheres', async () => {
+    const { melt, paySpheres } = await import('../src/game/dig');
+    const meta = { asdal: { dig: { spheres: { red: 3, green: 2 } } } } as unknown as Meta;
+    expect(melt(meta, 'red', 2)).toBe(2);
+    expect(meta.asdal!.forge!.ore.copper).toBe(2);
+    expect(melt(meta, 'green', 5)).toBe(4);
+    expect(paySpheres(meta, { red: 2 })).toBe(false);
+    expect(paySpheres(meta, { red: 1 })).toBe(true);
+  });
   it('digging everything out banks ores in the smithy, fossils for the museum, treasures for sale', () => {
     let got = 0;
     for (let s = 1; s < 200; s++) {
@@ -45,7 +54,7 @@ describe('지하대동굴 digging (Platinum rules)', () => {
       expect(lines.length).toBe(done(w).length);
       got += done(w).length;
       const ores = Object.values(meta.asdal!.forge?.ore ?? {}).reduce((x, y) => x + (y ?? 0), 0);
-      const kept = Object.values(meta.asdal!.dig?.fossils ?? {}).length + Object.values(meta.asdal!.dig?.treasure ?? {}).length;
+      const kept = Object.values(meta.asdal!.dig?.fossils ?? {}).length + Object.values(meta.asdal!.dig?.treasure ?? {}).length + Object.values(meta.asdal!.dig?.spheres ?? {}).reduce((x, y) => x + (y ?? 0), 0);
       expect(ores + kept).toBeGreaterThan(0);
       const before = meta.asdal!.money ?? 0;
       const paid = sellTreasures(meta);

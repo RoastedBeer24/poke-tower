@@ -27,6 +27,7 @@ export interface CardData {
   facility?: { symbols: number; tower: number; pwt: number; floor: number; luck: number };
   showcase: { species: string; level: number; shiny: boolean; nickname?: string; ribbons: number }[];
   stats: { clears: number; bestStage: number; ascension: number; caught: number; shiny: number; pvpW: number; pvpL: number; raids: number; marks: number };
+  base?: { id: string; x: number; y: number }[]; // 비밀기지 decorations (visitors walk through it)
 }
 
 /** What other players see on your trainer card. */
@@ -48,6 +49,7 @@ export function buildCard(slot: SaveSlot): CardData {
       luck: [50, 100].reduce((n, l) => n + (m.facilities?.[`luck:${l}`]?.titles ?? 0), 0),
       floor: Math.max(0, ...[50, 100].map(l => m.facilities?.[`adversity:${l}`]?.floor ?? 0)),
     },
+    base: m.asdal?.base?.items,
     showcase: show.map(x => ({ species: x!.species, level: x!.level, shiny: x!.shiny, nickname: x!.nickname, ribbons: x!.ribbons?.length ?? 0 })),
     stats: {
       clears: m.clears, bestStage: m.bestStage, ascension: (m.ascensionCleared ?? -1) + 1, caught: m.caught.length, shiny: m.shinyDex?.length ?? 0,

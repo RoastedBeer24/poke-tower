@@ -13,6 +13,7 @@ import {
   type Ore, type Recipe,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
+import { SPHERES, melt, type Sphere } from '../../game/dig';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
@@ -32,7 +33,7 @@ const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES
 
 export function Forge({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
-  const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order'>('make');
+  const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt'>('make');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const f = meta.asdal?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
@@ -56,7 +57,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
         </div>
         <div className="tabs">
-          {([['make', '대장일'], ['ore', '재료 사기'], ['sell', `물건 팔기 (${f.goods.length})`], ['order', '오늘의 주문']] as const).map(([k, l]) => (
+          {([['make', '대장일'], ['ore', '재료 사기'], ['sell', `물건 팔기 (${f.goods.length})`], ['order', '오늘의 주문'], ['melt', '구슬 녹이기']] as const).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -100,6 +101,27 @@ export function Forge({ onClose }: { onClose: () => void }) {
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
         {tab === 'order' && <Orders meta={meta} />}
+        {tab === 'melt' && (
+          <>
+            <span className="muted" style={{ fontSize: 12 }}>지하대동굴에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
+            {(Object.keys(SPHERES) as Sphere[]).map(c => {
+              const have = meta.asdal?.dig?.spheres?.[c] ?? 0;
+              return (
+                <div key={c} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                  <Pic k={`dig:small_${c}_sphere`} scale={1} />
+                  <span className="grow">{SPHERES[c].name} <b>{have}</b> <span className="muted" style={{ fontSize: 12 }}>→ {ORES[SPHERES[c].ore].name} {SPHERES[c].per}개씩</span></span>
+                  {[1, 5].map(n => (
+                    <button key={n} className="btn small" disabled={have < 1} onClick={() => {
+                      let got = 0;
+                      updateSlot(s => { got = melt(s.meta, c, n); });
+                      if (got) { sfx('hit'); toast(`${SPHERES[c].name}을 녹여 ${ORES[SPHERES[c].ore].name} ${got}개를 얻었다.`); }
+                    }}>×{n}</button>
+                  ))}
+                </div>
+              );
+            })}
+          </>
+        )}
       </div>
     </Modal>
   );

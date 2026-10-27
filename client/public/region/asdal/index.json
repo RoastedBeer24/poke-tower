@@ -1,4 +1,21 @@
 {
+ "asdal/base": {
+  "name": "비밀기지",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "base_pc",
+    "x": 9,
+    "y": 1,
+    "gfx": "none",
+    "name": "",
+    "text": "",
+    "fixture": true,
+    "story": true
+   }
+  ],
+  "signs": []
+ },
  "asdal/cd_center": {
   "name": "청동시 포켓몬센터",
   "outdoor": false,
@@ -12759,6 +12776,16 @@
     "wander": 2
    },
    {
+    "id": "ug_trader",
+    "x": 13,
+    "y": 15,
+    "gfx": "pokefan_m",
+    "name": "구슬 상인",
+    "text": "…",
+    "story": true,
+    "face": "down"
+   },
+   {
     "id": "ug_girl",
     "x": 4,
     "y": 3,
@@ -12894,13 +12921,7 @@
     "dig": true
    }
   ],
-  "signs": [
-   {
-    "x": 29,
-    "y": 2,
-    "text": "사다리가 더 깊은 곳으로 이어져 있지만, 무너진 흙더미에 막혀 있다."
-   }
-  ],
+  "signs": [],
   "arena": "cave"
  }
 }

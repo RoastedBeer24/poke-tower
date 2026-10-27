@@ -70,15 +70,20 @@ def read_pal(path):
 
 def load_tileset(kind, ts_name):
     folder = f'data/tilesets/{kind}/{snake(ts_name.replace("gTileset_", ""))}'
+    meta_folder = folder
+    # Secret bases share their metatiles (secondary/secret_base/) between the cave colours (secret_base/red_cave/...).
+    if kind == 'secondary' and ts_name.startswith('gTileset_SecretBase') and ts_name != 'gTileset_SecretBase':
+        folder = 'data/tilesets/secondary/secret_base/' + snake(ts_name.replace('gTileset_SecretBase', ''))
+        meta_folder = 'data/tilesets/secondary/secret_base'
     tiles = Image.open(fetch(folder + '/tiles.png'))
     if tiles.mode != 'P':
         tiles = tiles.convert('P')
     w, h = tiles.size
     px = tiles.load()
     tile_list = [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)] for ty in range(h // 8) for tx in range(w // 8)]
-    raw = open(fetch(folder + '/metatiles.bin'), 'rb').read()
+    raw = open(fetch(meta_folder + '/metatiles.bin'), 'rb').read()
     metatiles = [struct.unpack_from('<8H', raw, i * 16) for i in range(len(raw) // 16)]
-    attr_raw = open(fetch(folder + '/metatile_attributes.bin'), 'rb').read()
+    attr_raw = open(fetch(meta_folder + '/metatile_attributes.bin'), 'rb').read()
     attrs = [struct.unpack_from('<H', attr_raw, i * 2)[0] for i in range(len(attr_raw) // 2)]
     pals = [read_pal(fetch(f'{folder}/palettes/{i:02d}.pal')) for i in range(16)]
     return tile_list, metatiles, attrs, pals

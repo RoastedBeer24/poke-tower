@@ -13,21 +13,27 @@ export interface ObjMeta { w: number; h: number; shape: string[] }
 export interface Buried { id: string; img: string; x: number; y: number; w: number; h: number; shape: string[]; rock?: boolean }
 export interface DigWall { dirt: number[][]; objs: Buried[]; wall: number }
 
-export type Reward = { ore: [Ore, number][] } | { fossil: string } | { sell: number };
+export type Sphere = 'red' | 'blue' | 'green' | 'pale' | 'prism';
+export type Reward = { ore: [Ore, number][] } | { fossil: string } | { sell: number } | { sphere: [Sphere, number] };
+/** Spheres are kept as they are (Platinum style): melt them at the smithy, or trade them at the 구슬 상인. */
+export const SPHERES: Record<Sphere, { name: string; ore: Ore; per: number }> = {
+  red: { name: '빨강구슬', ore: 'copper', per: 1 }, blue: { name: '파랑구슬', ore: 'iron', per: 1 }, green: { name: '초록구슬', ore: 'coal', per: 2 },
+  pale: { name: '펄구슬', ore: 'silver', per: 1 }, prism: { name: '프리즘구슬', ore: 'gold', per: 1 },
+};
 export interface Find { id: string; name: string; weight: number; imgs: string[]; reward: Reward }
 const ore = (...o: [Ore, number][]): Reward => ({ ore: o });
 /** What can be buried, how often (out of the total), and what it becomes. imgs: the picture and its rotations. */
 export const FINDS: Find[] = [
-  { id: 'small_red_sphere', name: '작은 빨강구슬', weight: 160, imgs: ['small_red_sphere'], reward: ore(['copper', 1]) },
-  { id: 'large_red_sphere', name: '큰 빨강구슬', weight: 70, imgs: ['large_red_sphere'], reward: ore(['copper', 3]) },
-  { id: 'small_blue_sphere', name: '작은 파랑구슬', weight: 160, imgs: ['small_blue_sphere'], reward: ore(['iron', 1]) },
-  { id: 'large_blue_sphere', name: '큰 파랑구슬', weight: 70, imgs: ['large_blue_sphere'], reward: ore(['iron', 3]) },
-  { id: 'small_green_sphere', name: '작은 초록구슬', weight: 130, imgs: ['small_green_sphere'], reward: ore(['coal', 2]) },
-  { id: 'large_green_sphere', name: '큰 초록구슬', weight: 60, imgs: ['large_green_sphere'], reward: ore(['coal', 4]) },
-  { id: 'small_pale_sphere', name: '작은 펄구슬', weight: 40, imgs: ['small_pale_sphere'], reward: ore(['silver', 1]) },
-  { id: 'large_pale_sphere', name: '큰 펄구슬', weight: 18, imgs: ['large_pale_sphere'], reward: ore(['silver', 2]) },
-  { id: 'small_prism_sphere', name: '작은 프리즘구슬', weight: 30, imgs: ['small_prism_sphere'], reward: ore(['gold', 1]) },
-  { id: 'large_prism_sphere', name: '큰 프리즘구슬', weight: 12, imgs: ['large_prism_sphere'], reward: ore(['gold', 2]) },
+  { id: 'small_red_sphere', name: '작은 빨강구슬', weight: 160, imgs: ['small_red_sphere'], reward: { sphere: ['red', 1] } },
+  { id: 'large_red_sphere', name: '큰 빨강구슬', weight: 70, imgs: ['large_red_sphere'], reward: { sphere: ['red', 3] } },
+  { id: 'small_blue_sphere', name: '작은 파랑구슬', weight: 160, imgs: ['small_blue_sphere'], reward: { sphere: ['blue', 1] } },
+  { id: 'large_blue_sphere', name: '큰 파랑구슬', weight: 70, imgs: ['large_blue_sphere'], reward: { sphere: ['blue', 3] } },
+  { id: 'small_green_sphere', name: '작은 초록구슬', weight: 130, imgs: ['small_green_sphere'], reward: { sphere: ['green', 1] } },
+  { id: 'large_green_sphere', name: '큰 초록구슬', weight: 60, imgs: ['large_green_sphere'], reward: { sphere: ['green', 3] } },
+  { id: 'small_pale_sphere', name: '작은 펄구슬', weight: 40, imgs: ['small_pale_sphere'], reward: { sphere: ['pale', 1] } },
+  { id: 'large_pale_sphere', name: '큰 펄구슬', weight: 18, imgs: ['large_pale_sphere'], reward: { sphere: ['pale', 3] } },
+  { id: 'small_prism_sphere', name: '작은 프리즘구슬', weight: 30, imgs: ['small_prism_sphere'], reward: { sphere: ['prism', 1] } },
+  { id: 'large_prism_sphere', name: '큰 프리즘구슬', weight: 12, imgs: ['large_prism_sphere'], reward: { sphere: ['prism', 3] } },
   { id: 'hard_stone', name: '딱딱한돌', weight: 30, imgs: ['hard_stone'], reward: ore(['iron', 2]) },
   { id: 'iron_ball', name: '검은철구', weight: 16, imgs: ['iron_ball'], reward: ore(['iron', 4]) },
   { id: 'heat_rock', name: '뜨거운바위', weight: 16, imgs: ['heat_rock'], reward: ore(['coal', 5]) },
@@ -130,7 +136,7 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
 
 /** One blow at (x, y) (mining.c Mining_RemoveDirt): two layers off the cell, one off its neighbours (the hammer: two,
  * and one off the diagonals too). Striking bare rock does nothing but shake the wall. */
-export function strike(w: DigWall, x: number, y: number, tool: Tool): { rock: boolean; found: boolean } {
+export function strike(w: DigWall, x: number, y: number, tool: Tool, assist = 0, rnd: () => number = Math.random): { rock: boolean; found: boolean } {
   const d = w.dirt;
   const dig = (X: number, Y: number, n: number) => { if (X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H) d[Y][X] = Math.max(0, d[Y][X] - n); };
   const before = done(w);
@@ -141,7 +147,13 @@ export function strike(w: DigWall, x: number, y: number, tool: Tool): { rock: bo
     for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) dig(x + dx, y + dy, tool === 'hammer' ? 2 : 1);
     if (tool === 'hammer') for (const [dx, dy] of [[1, 1], [-1, -1], [-1, 1], [1, -1]]) dig(x + dx, y + dy, 1);
   }
-  w.wall = Math.max(0, w.wall - (tool === 'hammer' ? 8 : 4));
+  // Friends digging alongside (같이 파기, like Platinum's nearby players): each knocks a layer off a cell next to
+  // yours, and the wall takes a little less of the blow.
+  for (let i = 0; i < Math.min(2, assist) && !rock; i++) {
+    const [dx, dy] = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]][Math.floor(rnd() * 8)];
+    dig(x + dx, y + dy, 1);
+  }
+  w.wall = Math.max(0, w.wall - Math.max(2, (tool === 'hammer' ? 8 : 4) - Math.min(2, assist)));
   return { rock, found: done(w).length > before.length };
 }
 /** Treasures with every cell uncovered. */
@@ -151,7 +163,7 @@ export const finished = (w: DigWall) => w.wall === 0 || done(w).length === treas
 /** Crack meter columns shown (mining.c Mining_DrawWallCrack). */
 export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - (Math.floor(wall / 4) * 4 + 8)) / 8));
 
-export interface DigSave { day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
+export interface DigSave { spheres?: Partial<Record<Sphere, number>>; day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
 export function digOf(meta: Meta): DigSave { const a = (meta.asdal ??= {}); return (a.dig ??= {}); }
 /** A sparkling wall can be dug once a day. */
 export const dugToday = (meta: Meta, spot: string) => meta.asdal?.dig?.day?.[spot] === today();
@@ -164,7 +176,11 @@ export function collect(meta: Meta, ids: string[]): string[] {
     const it = find(id);
     (d.log ??= {})[id] = (d.log[id] ?? 0) + 1;
     const r = it.reward;
-    if ('ore' in r) {
+    if ('sphere' in r) {
+      const [c, n] = r.sphere;
+      (d.spheres ??= {})[c] = (d.spheres[c] ?? 0) + n;
+      lines.push(`${it.name} → ${SPHERES[c].name} ${n}개 (대장간에서 녹이거나 구슬 상인과 바꿀 수 있다)`);
+    } else if ('ore' in r) {
       for (const [o, n] of r.ore) f.ore[o] = (f.ore[o] ?? 0) + n;
       lines.push(`${it.name} → ${r.ore.map(([o, n]) => `${ORES[o].name} ${n}개`).join(', ')}`);
     } else if ('fossil' in r) {
@@ -188,4 +204,21 @@ export function sellTreasures(meta: Meta): number {
   d.treasure = {};
   addMoney(meta, sum);
   return sum;
+}
+
+/** Melt spheres at the smithy: each one gives its ore (green: two coal). */
+export function melt(meta: Meta, c: Sphere, n: number): number {
+  const d = digOf(meta), have = d.spheres?.[c] ?? 0, k = Math.min(n, have);
+  if (k <= 0) return 0;
+  d.spheres![c] = have - k;
+  const f = forgeOf(meta), o = SPHERES[c].ore;
+  f.ore[o] = (f.ore[o] ?? 0) + k * SPHERES[c].per;
+  return k * SPHERES[c].per;
+}
+/** Pay spheres (the 구슬 상인's prices); false if you don't have enough. */
+export function paySpheres(meta: Meta, cost: Partial<Record<Sphere, number>>): boolean {
+  const d = digOf(meta);
+  if (Object.entries(cost).some(([c, n]) => (d.spheres?.[c as Sphere] ?? 0) < (n ?? 0))) return false;
+  for (const [c, n] of Object.entries(cost)) d.spheres![c as Sphere] = (d.spheres![c as Sphere] ?? 0) - (n ?? 0);
+  return true;
 }

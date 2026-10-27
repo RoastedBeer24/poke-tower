@@ -1,6 +1,13 @@
 import { AsdalDex } from '../components/AsdalDex';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
+import { DayCare } from '../components/DayCare';
+import { Blender } from '../components/Blender';
+import { Contest } from '../components/Contest';
+import { Trader, BaseEditor } from '../components/Base';
+import { decor } from '../../game/base';
+import { buildCard } from './Card';
+import { walk as dayCareWalk } from '../../game/daycare';
 import { heroOf } from '../avatars';
 import { eul, eun, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
@@ -24,7 +31,7 @@ import { setSetupAug } from './Setup';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';
-import { getRoom } from '../../net/room';
+import { getRoom, getPresence } from '../../net/room';
 import { api } from '../../net/api';
 import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
@@ -218,8 +225,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | null>(null);
-  const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean } | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | null>(null);
+  // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
+  const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
+  const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
@@ -369,7 +378,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // 아스달 maps: people, signs, trainers and story roles (ui/asdal.ts).
     const region = asdal ? regionWorld(asdal, {
       meta, name: slot.character.name, talk, notice: setNotice, quiz: () => setCorner('quiz'), shop: () => setCorner('shop'), forge: () => setCorner('forge'), takeStarter,
-      dig: (spot, first) => setDigSpot({ spot, first }), underground,
+      dig: (spot, first) => {
+        // Players online nearby in the cave dig along (같이 파기); they hear about it too.
+        const p = me.current;
+        const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
+        if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
+        setDigSpot({ spot, first, helpers: near });
+      }, underground, daycare: () => setCorner('daycare'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      baseEdit: () => (visitBase ? setNotice({ name: '', text: `${visitBase.name}의 비밀기지 PC다. 주인만 꾸밀 수 있다.` }) : setCorner('base')),
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
@@ -391,9 +407,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         });
       }
     }
+    // 비밀기지: the decorations (yours, or those of the player you are visiting).
+    const deco = visitBase?.items ?? meta.asdal?.base?.items ?? [];
+    region['asdal/base'] = [...(region['asdal/base'] ?? []), ...deco.map((d, i) => ({
+      id: `decor${i}`, kind: 'npc' as const, x: d.x, y: d.y, gfx: d.id,
+      talk: () => ({ name: '', text: `${decor(d.id)?.name ?? '장식'}이다.${visitBase ? `\n\n${visitBase.name}의 기지에 놓여 있다.` : ''}` }),
+    }))];
     return { ...base, ...region };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase, asdal]);
+  }, [slot, notices, dayPhase, asdal, visitBase]);
 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
@@ -431,13 +453,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Players in the same room show up in town. Talking to one offers card / friend / battle / trade;
   // battle and trade requests go through the shared room, so you don't need to be friends.
   const [visitors, setVisitors] = useState<Visitor[]>([]);
+  const visitorsRef = useRef<Visitor[]>([]);
+  visitorsRef.current = visitors;
   const [cardOf, setCardOf] = useState<string | null>(null);
   const [travelOpen, setTravelOpen] = useState(false);
   
   const account = useApp(s => s.account);
   const myName = slot.character.name;
   const ask = (v: Visitor, kind: Ask['kind']) => {
-    const r = getRoom();
+    const r = room;
     if (!r || !account) return;
     // Get a room code first and send the request over the town room, then move into the new room.
     void api.createRoom('versus').then(({ room: code }) => {
@@ -448,6 +472,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   };
   const visitorChoices = (v: Visitor): Talk['choices'] => [
     { label: '트레이너 카드 보기', run: () => setCardOf(v.id) },
+    { label: '비밀기지 구경', run: () => void api.profile(v.id).then(r => {
+      const items = (JSON.parse(r.data) as { base?: { id: string; x: number; y: number }[] }).base;
+      if (!items?.length) { toast(`${v.name}의 비밀기지는 아직 비어 있어요.`); return; }
+      setVisitBase({ name: v.name, items });
+      fastTravel('asdal/base', { x: 1, y: 6, dir: 'up' });
+    }, () => toast('기지를 찾을 수 없어요. 상대가 트레이너 카드를 공개해야 해요.')), disabled: !account || account.offline },
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: !account || account.offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: !account || account.offline },
     { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: !account || account.offline },
@@ -460,13 +490,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     ] });
   };
   const me = useRef<TownPos | null>(null);
-  const room = getRoom();
+  const eggSteps = useRef(0);
+  // Your room if you are in one; otherwise, online, everyone in town on this build of the game.
+  const room = getRoom() ?? (account && !account.offline ? getPresence(account.username) : null);
   useEffect(() => {
     if (!room) return;
     const seen = new Map<string, Visitor & { at: number }>();
     const off = room.on(m => {
       const d = m.data as { t?: string } & Partial<Visitor>;
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.from, m.data as unknown as Ask); return; }
+      if (d.t === 'digging' && d.map === me.current?.map) { toast(`${d.name ?? m.from}가 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
       seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, at: Date.now() });
@@ -488,6 +521,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => () => savePos(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = (p: TownPos) => {
     const mapChanged = me.current?.map !== p.map;
+    if (mapChanged && p.map !== 'asdal/base' && visitBase) setVisitBase(null);
+    // Steps for the 키우미집 and the eggs you carry, saved every 16 steps.
+    if (!mapChanged && (me.current?.x !== p.x || me.current?.y !== p.y) && (meta.asdal?.daycare?.mons.length || meta.asdal?.eggs?.length) && ++eggSteps.current >= 16) {
+      const n = eggSteps.current;
+      eggSteps.current = 0;
+      let res: ReturnType<typeof dayCareWalk> = { hatched: [], newEgg: false };
+      updateSlot(s => { res = dayCareWalk(s.meta, n); });
+      for (const m of res.hatched) { sfx('level'); setNotice({ name: '', text: `…어라?\n\n알에서 ${iga(koSpecies(m.species))} 태어났다!\n\n(외부 박스로 보냈다.)` }); }
+      if (res.newEgg) toast('키우미집에서 무슨 일이 있었던 것 같다…');
+    }
     if (mapChanged) setHere(p.map);
     // Towns you have reached can be fast-travelled to.
     if (mapChanged && ['asdal/cheongdong', 'asdal/gomnaru', 'asdal/haesong', 'asdal/musan'].includes(p.map) && !(meta.asdal?.flags ?? []).includes(`visit:${p.map}`)) setFlag(`visit:${p.map}`);
@@ -547,7 +590,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
-      {digSpot && <Dig spot={digSpot.spot} first={digSpot.first} onClose={() => setDigSpot(null)} />}
+      {corner === 'daycare' && <DayCare onClose={() => setCorner(null)} />}
+      {corner === 'blender' && <Blender onClose={() => setCorner(null)} />}
+      {corner === 'contest' && <Contest onClose={() => setCorner(null)} />}
+      {corner === 'trader' && <Trader onClose={() => setCorner(null)} />}
+      {corner === 'base' && <BaseEditor onClose={() => setCorner(null)} onSaved={() => { if (account && !account.offline) void api.putProfile(JSON.stringify(buildCard(slot))).catch(() => undefined); }} />}
+      {digSpot && <Dig spot={digSpot.spot} first={digSpot.first} helpers={digSpot.helpers} onClose={() => setDigSpot(null)} />}
       {healing && <CenterHeal balls={(run?.party ?? meta.storage?.mons ?? []).slice(0, 6).map(m => m.ball ?? 'pokeball')} onDone={() => {
         setHealing(false);
         // The external box rests here; a climb's party only heals inside the tower.
@@ -566,7 +614,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           </div>
         </Modal>
       )}
-      {room && <span className="muted" style={{ fontSize: 11 }}>방 {room.code}에 있는 사람들이 마을에 보여요.</span>}
+      {room && <span className="muted" style={{ fontSize: 11 }}>{getRoom() ? `방 ${room.code}에 있는 사람들이 마을에 보여요.` : '지금 접속한 사람들이 마을과 아스달에 보여요.'}</span>}
     </div>
   );
 }

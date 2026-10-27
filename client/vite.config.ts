@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
+import { execSync } from 'node:child_process';
+
+// The build's id (git commit): players on the same build share the town presence room (net/room.ts getPresence).
+const BUILD = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; } })();
 
 // The desktop app loads the build from disk, so it skips the service worker.
 const desktop = process.env.BUILD_TARGET === 'desktop';
@@ -22,6 +26,7 @@ const simStubs = {
 };
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(BUILD) },
   // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
   esbuild: { keepNames: true },
   base: desktop ? './' : '/',

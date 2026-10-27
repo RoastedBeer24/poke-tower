@@ -255,14 +255,19 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true });
   }
 
+  // Rooms by code, and the town presence room of a build (players on the same version see each other in town).
   const roomWs = /^\/rooms\/([A-Z0-9]{5})\/ws$/.exec(path);
-  if (roomWs) {
+  const presence = /^\/presence\/([a-z0-9]{1,16})\/ws$/.exec(path);
+  if (roomWs || presence) {
     const user = await userFromToken(env, url.searchParams.get('token'));
     if (!user) return fail(401, '로그인이 필요해요.');
-    const stub = env.ROOMS.get(env.ROOMS.idFromName(roomWs[1]));
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(roomWs ? roomWs[1] : `presence:${presence![1]}`));
     const fwd = new URL(req.url);
     fwd.searchParams.set('user', user.username);
-    return stub.fetch(new Request(fwd.toString(), req));
+    const headers = new Headers(req.headers);
+    headers.delete('x-room-max');
+    if (presence) headers.set('x-room-max', '200');
+    return stub.fetch(new Request(fwd.toString(), { method: req.method, headers }));
   }
 
   const user = await userFromToken(env, bearer(req));

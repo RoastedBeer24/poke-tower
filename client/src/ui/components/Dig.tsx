@@ -21,7 +21,7 @@ const TOP = 32;   // the wall starts below the crack meter strip
 
 interface Fx { x: number; y: number; tool: Tool; rock: boolean; t: number }
 
-export function Dig({ spot, first, onClose }: { spot: string; first?: boolean; onClose: () => void }) {
+export function Dig({ spot, first, helpers = [], onClose }: { spot: string; first?: boolean; helpers?: string[]; onClose: () => void }) {
   const [wall, setWall] = useState<DigWall | null>(null);
   const [meta, setMeta] = useState<Sheet | null>(null);
   const [tool, setTool] = useState<Tool>('pick');
@@ -56,7 +56,7 @@ export function Dig({ spot, first, onClose }: { spot: string; first?: boolean; o
   const hit = (x: number, y: number) => {
     if (!wall || result || finished(wall)) return;
     const before = done(wall).length;
-    const r = strike(wall, x, y, tool);
+    const r = strike(wall, x, y, tool, helpers.length);
     fx.current.push({ x, y, tool, rock: r.rock, t: performance.now() });
     shake.current = performance.now();
     sfx(r.rock ? 'weak' : 'hit');
@@ -167,7 +167,7 @@ export function Dig({ spot, first, onClose }: { spot: string; first?: boolean; o
               <button className={`btn small${tool === 'hammer' ? ' primary' : ''}`} onClick={() => setTool('hammer')}><Kbd k="Q" />망치</button>
               <button className={`btn small${tool === 'pick' ? ' primary' : ''}`} onClick={() => setTool('pick')}><Kbd k="E" />곡괭이</button>
               <span className="muted grow" style={{ fontSize: 13, alignSelf: 'center' }}>
-                {wall ? `${left > 0 ? `무언가가 ${left}개 묻혀 있다` : ''}` : '벽을 살피는 중…'}
+                {wall ? `${left > 0 ? `무언가가 ${left}개 묻혀 있다` : ''}` : '벽을 살피는 중…'}{helpers.length ? ` · ${helpers.join(', ')}와 함께 파는 중!` : ''}
               </span>
             </div>
             <div className="muted" style={{ fontSize: 12, width: '100%' }}>

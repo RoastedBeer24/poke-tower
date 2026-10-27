@@ -31,6 +31,7 @@ export interface Mon {
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
   rec?: MonRecord; // lifetime record (kept in the external box)
+  cond?: import('./contest').Cond; // 콘테스트 conditions from Pokéblocks
   ribbons?: string[]; // keepsakes: badges won together, champion, raid... // this run: never offer level-up evolution (PokeRogue style)
 }
 
@@ -179,7 +180,7 @@ export interface Meta {
   quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: BP earned today, best streak
   walk?: { day: string; gained: number }; // plaza walks with the follower: friendship gained today
   petDay?: string; // last day the follower was talked to (friendship +2 once a day)
-  asdal?: { woke?: boolean; starter?: string; balls?: number; money?: number; bag?: Record<string, number>; flags?: string[]; badges?: string[]; berryDay?: Record<string, number>; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; ugReturn?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }; center?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' } }; // 아스달 story: woke up after the dream, partner from 단목 박사
+  asdal?: { woke?: boolean; starter?: string; balls?: number; money?: number; bag?: Record<string, number>; flags?: string[]; badges?: string[]; berryDay?: Record<string, number>; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; daycare?: import('./daycare').DayCare; eggs?: import('./daycare').Egg[]; blocks?: import('./contest').Block[]; base?: import('./base').BaseSave; contest?: Partial<Record<import('./contest').Cat, number>>; ugReturn?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }; center?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' } }; // 아스달 story: woke up after the dream, partner from 단목 박사
   slots?: { day: string; spins: number }; // game corner: slot spins today
   stocks?: Record<string, { qty: number; cost: number }>;
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (BP), 7-7-7s, slot spins // 포켓 증권: shares held and BP paid for them

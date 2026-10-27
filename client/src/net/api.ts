@@ -53,6 +53,13 @@ export const api = {
     u.search = token ? `?token=${encodeURIComponent(token)}` : '';
     return u.toString();
   },
+  presenceUrl: (ver: string) => {
+    const u = new URL(BASE || location.origin);
+    u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+    u.pathname = `/api/presence/${ver}/ws`;
+    u.search = token ? `?token=${encodeURIComponent(token)}` : '';
+    return u.toString();
+  },
   createRoom: (mode: 'coop' | 'versus') => call<{ room: string }>('POST', '/rooms', { mode }),
   putProfile: (data: string) => call<{ ok: true }>('PUT', '/profile', { data }),
   putHistory: (history: string) => call<{ ok: true }>('PUT', '/profile/history', { history }),
