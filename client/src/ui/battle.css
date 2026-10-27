@@ -290,3 +290,10 @@
 .hero-back.throw { animation: hero-throw .8s steps(5, jump-none) forwards; }
 .hero-back.gone { background-position: 100% 0; transform: translateX(-190%); opacity: 0; }
 @keyframes hero-throw { from { background-position: 0 0; } to { background-position: 100% 0; } }
+
+/* Opening: both trainers slide in from their sides (fill backwards only, so leaving still transitions). */
+.trainer-pic.intro { animation: trainer-in .7s cubic-bezier(.2,.8,.3,1) backwards; }
+.hero-back.idle { animation: hero-in .7s cubic-bezier(.2,.8,.3,1) backwards; }
+@keyframes trainer-in { from { transform: translate(160%, -100%); } }
+@keyframes hero-in { from { transform: translateX(-170%); } }
+@media (prefers-reduced-motion: reduce) { .trainer-pic.intro, .hero-back.idle { animation: none; } }

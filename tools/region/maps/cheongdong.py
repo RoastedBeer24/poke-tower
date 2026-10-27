@@ -23,7 +23,7 @@ gym_door = m.place('rb_gym', 24, 5)       # 체육관
 S(15, 35, 4, 4, 5, 18)      # 포켓몬센터, door (6,21)
 S(15, 42, 4, 4, 11, 18)     # 마트, door (12,21)
 house_door = m.place('rb_house', 23, 17)  # 석공의 집
-m.place('rb_house2', 28, 17)              # a neighbour
+house2_door = m.place('rb_house2', 28, 17)   # 대장장이네
 S(27, 38, 3, 3, 7, 24)                    # the fountain
 for x, y in ((14, 3), (21, 3), (14, 15), (21, 15)): S(19, 15, 1, 2, x, y)   # street lamps
 S(17, 20, 1, 1, 9, 15); m.sign(9, 15, '청동 박물관\n「아스달의 옛 글」 특별전 — 하늘 거울을 공개합니다.')
@@ -36,6 +36,7 @@ m.warp(12, 21, 'asdal/cd_mart', 0)                                             #
 m.warp(*house_door, 'asdal/cd_house', 0)                                       # 5
 for i, y in enumerate((12, 13, 14, 15)): m.warp(35, y, 'asdal/route2', 4 + i, dir='left')   # 6..9
 for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13
+m.warp(*house2_door, 'asdal/cd_house2', 0)                                     # 14
 m.sign(22, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
 m.npc('cd_smith', 21, 20, 'man_5', '대장장이', '쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.', wander=1)
 m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
@@ -52,8 +53,16 @@ m.save()
 mus = Map.copy('asdal/museum', 'RustboroCity_DevonCorp_1F', name='청동 박물관')
 for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
 mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.', story=True)
-mus.sign(13, 3, '하늘 거울 (청동거울)\n뒷면에 탑과 계단, 그리고 원 안의 별이 새겨져 있다. 절반만 남아 있다.')
+mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 탑과 계단, 그리고 원 안의 별이 새겨져 있다. 절반만 남아 있다.')
+mus.sign(3, 2, '비파형 동검\n청동시 북쪽 고분에서 나왔다. 칼날이 비파를 닮았다.')
+mus.warp(14, 1, 'asdal/museum2', 0, dir='down')   # stairs up
 mus.save()
+
+mus2 = Map.copy('asdal/museum2', 'RustboroCity_DevonCorp_2F', name='청동 박물관 2층 기록실')
+mus2.warp(14, 1, 'asdal/museum', 2, dir='down')
+mus2.close(2, 1, '수장고\n관계자 외 출입 금지')
+mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 기록은 모두 하늘 거울 이야기예요. 거울은 원래 두 쪽이 아니라 한 덩어리였대요.\n\n누군가 일부러 쪼개 두었다는 설도 있어요. 둘이 모이면 안 되는 이유가 있었던 거죠.', wander=1)
+mus2.save()
 gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
 gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('geodude', 9), ('roggenrola', 10)], 'hiker',
@@ -76,3 +85,8 @@ house = Map.copy('asdal/cd_house', 'RustboroCity_House1', name='석공의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
 house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
 house.save()
+
+house2 = Map.copy('asdal/cd_house2', 'RustboroCity_House2', name='대장장이네 집')
+for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/cheongdong', 14)
+house2.npc('cd_smithwife', 3, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
+house2.save()

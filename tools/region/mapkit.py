@@ -91,6 +91,13 @@ class Map:
         self.warps.append({'x': x, 'y': y, 'to': to, 'id': to_warp, **({'dir': dir} if dir else {})})
         return len(self.warps) - 1
 
+    def close(self, x, y, text=None):
+        """Shut a door / staircase that leads nowhere in this game (solid; optionally checkable)."""
+        self.cells[y * self.w + x] |= 1 << 10
+        self.closed = getattr(self, 'closed', set()) | {(x, y)}
+        if text:
+            self.sign(x, y, text)
+
     def sign(self, x, y, text):
         self.signs.append({'x': x, 'y': y, 'text': text})
 
@@ -148,6 +155,7 @@ class Map:
                         px[ox + xx, oy + yy] = (r, g, b, 255)
 
         walk, grass = [], []
+        self.behav = [[0] * W for _ in range(H)]
         for y in range(H):
             wr, gr = '', ''
             for x in range(W):
@@ -156,6 +164,7 @@ class Map:
                 m, attr = metatile(mid)
                 wr += '1' if coll == 0 else '0'
                 gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
+                self.behav[y][x] = attr & 0xFF
                 layer = (attr >> 12) & 0xF
                 for k in range(4):
                     draw(bp, m[k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
@@ -244,6 +253,28 @@ def check():
             near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in (1, 2)]
             if not any(c in seen for c in near):
                 print(f'  ! {m.key}: {n["id"]} at ({n["x"]}, {n["y"]}) cannot be reached on foot')
+                bad += 1
+    # Things the player sees but can't use: signs on bare ground, doors / stairs without a warp,
+    # warps on tiles that aren't doors, people standing in walls.
+    WARP_MB = set(range(0x60, 0x70))
+    for m in _built:
+        ws = {(w['x'], w['y']) for w in m.warps}
+        for s in m.signs:
+            if m.walk_grid[s['y']][s['x']] == '1':
+                print(f'  ! {m.key}: sign at ({s["x"]}, {s["y"]}) is on bare ground (nothing to read): {s["text"][:16]!r}')
+                bad += 1
+        for y, row in enumerate(m.behav):
+            for x, b in enumerate(row):
+                if b in (0x60, 0x69) and (x, y) not in ws and (x, y) not in getattr(m, 'closed', set()):
+                    print(f'  ! {m.key}: door at ({x}, {y}) leads nowhere (add a warp or m.close())')
+                    bad += 1
+        for w in m.warps:
+            if not w.get('dir') and m.behav[w['y']][w['x']] not in WARP_MB:
+                print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) is not on a door tile')
+                bad += 1
+        for n in m.npcs:
+            if m.walk_grid[n['y']][n['x']] != '1':
+                print(f'  ! {m.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
                 bad += 1
     print('warps ok' if not bad else f'{bad} problems')
 

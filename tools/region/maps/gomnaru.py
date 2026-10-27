@@ -12,7 +12,7 @@ S(0, 18, 2, 2, 0, 0); S(0, 18, 10, 2, 0, 0); S(0, 18, 2, 2, 10, 0)
 S(1, 7, 4, 4, 2, 6)              # 포켓몬센터, door (3,9)
 gym_door = m.place('df_gym', 9, 14)           # 체육관
 house_door = m.place('df_house', 2, 15)       # 뱃사람의 집
-m.place('df_house_b', 24, 14); m.place('df_hall', 18, 15)   # 나루터 사람들의 집
+house2_door = m.place('df_house_b', 24, 14); hall_door = m.place('df_hall', 18, 15)   # 나루터 사람들의 집, 나루 회관
 S(11, 15, 1, 2, 15, 18)          # the gym's sign post
 S(2, 4, 1, 1, 7, 11); m.sign(7, 11, '곰나루\n옛날 이 강가에 사람이 된 곰이 살았다는 전설이 있다. 나루터의 이름도 거기서 왔다.')
 m.spawn = (6, 20)
@@ -20,6 +20,8 @@ for i, y in enumerate((18, 19, 20, 21)): m.warp(0, y, 'asdal/route3', 4 + i, dir
 m.warp(3, 9, 'asdal/gn_center', 0)        # 4
 m.warp(*gym_door, 'asdal/gym_water', 0)    # 5
 m.warp(*house_door, 'asdal/gn_house', 0)   # 6
+m.warp(*house2_door, 'asdal/gn_house2', 0)   # 7
+m.warp(*hall_door, 'asdal/gn_hall', 0)       # 8
 m.sign(15, 19, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」')
 m.npc('gn_boatman', 22, 12, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 흰 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
 m.npc('gn_girl', 17, 20, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2)
@@ -50,3 +52,14 @@ house = Map.copy('asdal/gn_house', 'DewfordTown_House1', name='뱃사람의 집'
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/gomnaru', 6)
 house.npc('gn_old', 2, 4, 'old_man', '늙은 뱃사람', '어젯밤 흰 옷 입은 자들이 배 한 척을 빌려 갔다. 강 건너, 바다 쪽으로.\n\n거울 반쪽을 품에 안고 있었다더군.')
 house.save()
+
+house2 = Map.copy('asdal/gn_house2', 'DewfordTown_House2', name='나루터 집')
+for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/gomnaru', 7)
+house2.npc('gn_mother', 6, 5, 'woman_2', '아주머니', '곰나루라는 이름은 말이지, 강을 건너던 곰이 사람이 되어 처음 닿은 나루라서 붙었대.\n\n그 곰이 품고 있던 게 거울이었다는 얘기도 있어.', wander=1)
+house2.save()
+
+hall = Map.copy('asdal/gn_hall', 'DewfordTown_Hall', name='나루 회관')
+for x, y in hall.src_warps[:2]: hall.warp(x, y, 'asdal/gomnaru', 8)
+hall.npc('gn_elder', 9, 6, 'old_man', '회관 어르신', '여기선 뱃사람들이 모여 물때를 의논하지.\n\n요 며칠 밤마다 강 건너 섬에서 불빛이 보여. 흰 옷 입은 자들이 무언가를 짓고 있는 모양이야.', wander=1)
+hall.npc('gn_sailor', 13, 4, 'sailor', '뱃사람', '나루 관장님은 이 회관 출신이야. 어릴 때부터 물소리만 듣고도 물때를 맞혔지.', wander=1)
+hall.save()

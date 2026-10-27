@@ -41,7 +41,13 @@ room.save()
 house2 = Map.copy('asdal/house2', 'LittlerootTown_MaysHouse_1F', name='이웃집')
 for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/solmoe', 1)
 house2.npc('neighbor', 6, 5, 'man_3', '아저씨', '솔뫼 언덕 너머에 오래된 고인돌이 있단다. 누가, 왜 세웠는지는 아무도 몰라.\n\n다만 옛 기록에는 「하늘의 문을 지키는 돌」이라고만 적혀 있다더군.')
+house2.warp(2, 2, 'asdal/house2_2f', 0, dir='down')   # stairs
 house2.save()
+
+h2f = Map.copy('asdal/house2_2f', 'LittlerootTown_MaysHouse_2F', name='이웃집 2층')
+h2f.warp(1, 1, 'asdal/house2', 2, dir='down')
+h2f.npc('neighbor_kid', 5, 5, 'girl_3', '이웃집 아이', '언니(오빠)도 탑 꿈 꿔? 나는 가끔 꿔. 계단을 계속 오르는데 끝이 안 나와.\n\n…꼭대기에서 누가 부르는 것 같았어.', wander=1)
+h2f.save()
 
 lab = Map.copy('asdal/lab', 'LittlerootTown_ProfessorBirchsLab', name='단목 연구소')
 for x, y in lab.src_warps[:2]: lab.warp(x, y, 'asdal/solmoe', 2)

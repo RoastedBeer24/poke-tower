@@ -7,7 +7,7 @@ import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
 import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility, koItem } from '../../game/dex';
 import { itemDef, itemName, itemDesc } from '../../game/items';
-import { arena, monAtlas } from '../assets';
+import { arena, monAtlas, trainerAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
@@ -17,7 +17,7 @@ import { Kbd } from '../components/Kbd';
 import { TypeIcon } from '../components/TypeIcon';
 import { eul } from '../../game/battle/josa';
 import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, playGimmick, playBigMove, playShiny, fallbackAnim, TYPE_COLOR } from '../battleAnim';
-import { preloadAtlas } from '../components/Atlas';
+import { preloadAtlas, atlasReady } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
 import { AugBar } from '../components/Augments';
@@ -115,6 +115,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
   const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf]$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed ? 'idle' : null);
   const heroBackRef = useRef(heroBack);
+  const [opened, setOpened] = useState(false);   // arena and trainer art loaded: the opening can play
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer && !feed.resumed);
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
@@ -520,10 +521,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     }
   }
 
+  // The opening waits (at most 2s) for the arena and the opposing trainer to load, so the slide-in is seen.
+  const assetsReady = useRef<Promise<unknown> | null>(null);
+  if (!assetsReady.current) {
+    const bg = new Promise<void>(res => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = arena(feed.biome).bg; });
+    assetsReady.current = Promise.race([Promise.all([bg, feed.foeTrainer ? atlasReady(trainerAtlas(feed.foeTrainer.sprite)) : null]), wait(2000)]);
+  }
+  useEffect(() => { void assetsReady.current!.then(() => setOpened(true)); }, []);
   useEffect(() => {
     const unsub = feed.subscribe(evs => {
       queue.current.push(...evs);
-      void run();
+      void assetsReady.current!.then(() => run());
     });
     feed.start?.();
     return () => {
@@ -676,7 +684,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
-        {feed.foeTrainer && <div className={'trainer-pic' + (trainerShown ? '' : ' gone')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
+        {feed.foeTrainer && opened && <div className={'trainer-pic' + (trainerShown ? '' : ' gone') + (!feed.resumed && settings.battleAnim ? ' intro' : '')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
           <div key={'f' + i} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
@@ -695,7 +703,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
         ))}
-        {heroBack && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 0.95) }} aria-hidden="true" />}
+        {heroBack && opened && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 0.95) }} aria-hidden="true" />}
         {throwing && <div className="pokeball-throw" />}
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
