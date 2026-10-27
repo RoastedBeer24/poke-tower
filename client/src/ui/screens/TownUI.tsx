@@ -14,7 +14,7 @@ export interface Talk {
   name: string;
   text: string; // pages are split by a blank line
   choices?: Choice[];
-  portrait?: string; // trainer sprite
+  portrait?: string; // trainer sprite, or 'npc:<name>' for a real bust (public/portraits/npc)
   gfx?: string; // overworld sprite, enlarged, when there is no trainer sprite
 }
 export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean }
@@ -115,7 +115,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
       <div className="town-talk-box" onClick={() => handler('A')}>
         {(talk.portrait || talk.gfx) && (
           <div className="town-portrait">
-            <div className="town-portrait-frame">{talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still bust /> : <GfxPortrait gfx={talk.gfx!} />}</div>
+            <div className="town-portrait-frame">{talk.portrait?.startsWith('npc:') ? <img src={`${import.meta.env.BASE_URL}portraits/npc/${talk.portrait.slice(4)}.png`} alt="" style={{ width: 124, height: 124, objectFit: 'contain' }} /> : talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still bust /> : <GfxPortrait gfx={talk.gfx!} />}</div>
             <span>{talk.name}</span>
           </div>
         )}

@@ -83,7 +83,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk.
   Exceptions: Battle Tower lobby desks (start a climb), raid cave desk. Controls: fixed joystick
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
-  Portraits are temporary (trainer sprites); real portraits later.
+  Dialogue portraits: real busts (Pokémon Masters EX icons, `tools/town/portraits.py` → `public/portraits/npc`, `'npc:<name>'`
+  in `TownLobby` `PORTRAIT` / `asdal.ts` `STORY_PORTRAIT`); classes with no bust still use a trainer-sprite crop.
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.

@@ -41,12 +41,15 @@ const ICON = (sp: string) => {
 };
 
 /** Temporary portraits: the closest trainer class sprite for each overworld sprite. */
+// Dialogue portraits: 'npc:<name>' = a real bust (Pokémon Masters EX icons, tools/town/portraits.py), otherwise a
+// crop of a trainer battle sprite for classes it has no bust for.
 const PORTRAIT: Record<string, string> = {
-  nurse: 'doctor_f', mart_employee: 'clerk_m', wattson: 'wattson', prof_birch: 'scientist_m', scientist_1: 'scientist_m', expert_m: 'veteran_m',
-  twin: 'twins', woman_4: 'pokefan_f', boy_3: 'youngster_m', maniac: 'ruin_maniac', school_kid_m: 'school_kid_m', hiker: 'hiker', lass: 'youngster_f',
-  old_man: 'veteran_m', beauty: 'beauty', woman_2: 'rich_f', woman_1: 'aroma_lady', woman_5: 'pokefan_f', youngster: 'youngster_m', man_3: 'worker_m',
-  man_2: 'clerk_m_2', man_5: 'black_belt_m', girl_3: 'school_kid_f', gentleman: 'rich_m', cook: 'baker', girl_2: 'preschooler_f', pokefan_m: 'pokefan_m',
-  steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', boy_1: 'youngster_m', reporter_f: 'interviewers',
+  lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', boy_3: 'npc:youngster', boy_1: 'npc:kid', girl_2: 'npc:kid', girl_3: 'npc:kid',
+  twin: 'npc:kid', scientist_1: 'npc:scientist', beauty: 'npc:beauty', woman_5: 'npc:swimmer_f', black_belt: 'npc:black_belt', bug_catcher: 'npc:camper',
+  nurse: 'doctor_f', mart_employee: 'clerk_m', wattson: 'wattson', prof_birch: 'scientist_m', expert_m: 'veteran_m',
+  woman_4: 'pokefan_f', maniac: 'ruin_maniac', school_kid_m: 'school_kid_m', old_man: 'veteran_m', woman_2: 'rich_f', woman_1: 'aroma_lady', man_3: 'worker_m',
+  man_2: 'clerk_m_2', man_5: 'black_belt_m', gentleman: 'rich_m', cook: 'baker', pokefan_m: 'pokefan_m',
+  steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', reporter_f: 'interviewers',
 };
 const TRAVEL: [string, string, string][] = [
   ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],

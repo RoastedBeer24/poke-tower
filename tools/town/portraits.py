@@ -1,0 +1,39 @@
+"""Dialogue portraits for the town: Pokémon Masters EX bust icons (128x128) from the PoMaTools site's assets.
+Writes client/public/portraits/npc/<name>.png. Which overworld sprite (or story character) gets which: ui/portraits.ts.
+Run: python3 tools/town/portraits.py"""
+import os
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits', 'npc')
+RAW = 'https://raw.githubusercontent.com/pomatools/pomatools.github.io/master/assets/img/trainer/{}_00_128.png'
+# name -> PMEX character id (Korean class names from the site's ko.json)
+WANT = {
+    'lass': '007900',        # 짧은 치마
+    'hiker': '008000',       # 등산가
+    'black_belt': '007300',  # 태권왕
+    'youngster': '007400',   # 반바지 꼬마
+    'camper': '008600',      # 캠프보이
+    'kid': '008100',         # 보육원아
+    'scientist': '008400',   # 연구원
+    'beauty': '007100',      # 아가씨
+    'swimmer_f': '007500',   # 비키니 아가씨
+    'swimmer_m': '007200',   # 수영팬티소년
+    'ace_m': '006900',       # 엘리트 트레이너
+    'grunt': '053800',       # 갤럭시단의 조무래기 (기원단원)
+    'roark': '003800',       # 강석 (돌담)
+    'marlon': '005200',      # 시즈 (나루)
+}
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    for name, cid in WANT.items():
+        dst = os.path.join(OUT, name + '.png')
+        if not os.path.exists(dst):
+            urllib.request.urlretrieve(RAW.format(cid), dst)
+        print(name, os.path.getsize(dst))
+
+
+if __name__ == '__main__':
+    main()

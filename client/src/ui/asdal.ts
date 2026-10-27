@@ -27,6 +27,8 @@ export interface WildRow { species: string; min: number; max: number; weight: nu
 export interface RegionMap { fish?: WildRow[]; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
+/** Story people whose dialogue portrait isn't their overworld class: the gym leaders and 기원단원. */
+const STORY_PORTRAIT: Record<string, string> = { dodam: 'npc:roark', naru: 'npc:marlon', cd_grunt: 'npc:grunt', fo_grunt1: 'npc:grunt', fo_grunt2: 'npc:grunt' };
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
 const RIVAL: Record<string, [string, string]> = { rowlet: ['cyndaquil', 'quilava'], oshawott: ['rowlet', 'dartrix'], cyndaquil: ['oshawott', 'dewott'] };
@@ -227,6 +229,8 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } else if (n.story && special[n.id]) base.talk = () => special[n.id](n, key);
       else if (special[n.id]) base.talk = () => special[n.id](n, key);
       if (n.id === 'aide') base.label = '퀴즈';
+      const own = STORY_PORTRAIT[n.id];
+      if (own) { const t0 = base.talk; base.talk = () => ({ ...t0(), portrait: own, gfx: undefined }); }
       spots.push(base);
     }
     m.signs.forEach((g, i) => spots.push({ id: `sign${i}`, kind: 'sign', x: g.x, y: g.y, talk: () => ({ name: m.name, text: g.text }) }));
