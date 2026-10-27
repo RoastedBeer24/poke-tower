@@ -115,6 +115,12 @@ class Map:
         """A pokeemerald field object you can check: 'boulder' (the Strength boulder) or 'rock' (a Rock Smash rock)."""
         self.npc(id, x, y, {'boulder': 'pushable_boulder', 'rock': 'breakable_rock'}[kind], '', text)
 
+    def obstacle(self, id, x, y, kind):
+        """A field obstacle the player clears once they hold the badge for it (then it is gone for good, flag
+        cleared:<id>): 'rock' = 바위깨기 (고인돌 배지), 'boulder' = 괴력 (나루 배지)."""
+        need, move, gfx = {'rock': ('badge:rock', '바위깨기', 'breakable_rock'), 'boulder': ('badge:water', '괴력', 'pushable_boulder')}[kind]
+        self.npc(id, x, y, gfx, '', '', obstacle={'need': need, 'move': move, 'kind': kind}, unless=f'cleared:{id}')
+
     def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
         """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
         sprite: battle trainer sprite; after: what they say once beaten."""
@@ -229,7 +235,7 @@ def check():
     # Everyone you must talk to (and every trainer) has to be reachable on foot from a door or edge.
     for m in _built:
         W, H, g = m.w, m.h, m.walk_grid
-        solid = {(n['x'], n['y']) for n in m.npcs}
+        solid = {(n['x'], n['y']) for n in m.npcs if not n.get('obstacle')}
         seen, todo = set(), []
         d4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
         for w in m.warps:
@@ -247,7 +253,7 @@ def check():
                 if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid and (x, y) not in seen:
                     todo.append((x, y))
         for n in m.npcs:
-            if not (n.get('trainer') or n.get('story') or n.get('item')):
+            if not (n.get('trainer') or n.get('story') or n.get('item') or n.get('obstacle')):
                 continue
             # Talking across a counter: the tile two steps away counts too.
             near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in (1, 2)]

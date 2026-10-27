@@ -25,7 +25,8 @@ m.sign(9, 2, '북쪽: 1번 도로 → 송학시티\n「풀숲에는 야생 포�
 m.npc('kid', 16, 12, 'boy_1', '꼬마', '할아버지가 그러셨어. 북쪽 탑이 다시 빛나기 시작하면, 오래 잠든 것이 깨어난다고.\n\n…요즘 밤마다 탑 꼭대기가 빛나.', wander=2)
 m.npc('granny', 6, 12, 'woman_2', '할머니', '단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.', wander=1)
 # Item balls off the beaten path.
-m.item('it_sm1', 21, 17, 'potion', 1, '나무 그늘에 누군가 숨겨 둔 것 같다.')
+m.item('it_sm1', 21, 17, 'superpotion', 2, '바위 틈에 누군가 숨겨 둔 것 같다.')
+m.obstacle('ob_sm1', 21, 16, 'rock'); m.obstacle('ob_sm2', 20, 17, 'rock')
 m.save()
 
 home = Map.copy('asdal/home', 'LittlerootTown_BrendansHouse_1F', name='우리 집')

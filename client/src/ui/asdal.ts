@@ -15,6 +15,8 @@ export interface RegionNpc {
   when?: string; unless?: string; story?: boolean;
   /** An item ball lying on the map: picked up once (flag `item:<id>`). id 'won' = money. */
   item?: { id: string; n: number };
+  /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
+  obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
@@ -125,7 +127,17 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.when && !f.has(n.when)) continue;
       if (n.unless && f.has(n.unless)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.item) {
+      if (n.obstacle) {
+        const ob = n.obstacle;
+        const what = ob.kind === 'rock' ? '금이 간 바위' : '커다란 바위';
+        base.talk = () => f.has(ob.need)
+          ? talk(undefined, '', `${what}다. 포켓몬의 ${eul(ob.move)} 쓸 수 있을 것 같다.`, [
+            { label: `${eul(ob.move)} 쓴다`, run: () => { setFlag(`cleared:${n.id}`); sfx('hit'); ctx.notice({ name: '', text: ob.kind === 'rock' ? '포켓몬이 바위를 깨뜨렸다!' : '포켓몬이 바위를 밀어냈다!' }); } },
+            { label: '그만둔다', run: () => undefined }])
+          : { name: '', text: ob.kind === 'rock'
+            ? `${what}다. 단단한 포켓몬이라면 깨뜨릴 수 있을 것 같은데…\n\n(고인돌 배지를 얻으면 바위깨기를 쓸 수 있다.)`
+            : `${what}다. 꿈쩍도 하지 않는다.\n\n(나루 배지를 얻으면 괴력을 쓸 수 있다.)` };
+      } else if (n.item) {
         const it = n.item;
         if (f.has(`item:${n.id}`)) continue;
         base.talk = () => {

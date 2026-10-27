@@ -332,6 +332,62 @@
     }
    },
    {
+    "id": "ob_fo1",
+    "x": 2,
+    "y": 3,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_fo1"
+   },
+   {
+    "id": "ob_fo2",
+    "x": 3,
+    "y": 2,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_fo2"
+   },
+   {
+    "id": "ob_fo3",
+    "x": 32,
+    "y": 26,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_fo3"
+   },
+   {
+    "id": "ob_fo4",
+    "x": 33,
+    "y": 27,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_fo4"
+   },
+   {
     "id": "it_fo3",
     "x": 2,
     "y": 2,
@@ -1305,8 +1361,36 @@
     "text": "",
     "item": {
      "id": "greatball",
-     "n": 3
+     "n": 5
     }
+   },
+   {
+    "id": "ob_gn1",
+    "x": 29,
+    "y": 22,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_gn1"
+   },
+   {
+    "id": "ob_gn2",
+    "x": 28,
+    "y": 23,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_gn2"
    }
   ],
   "signs": [
@@ -1882,9 +1966,37 @@
     "name": "",
     "text": "",
     "item": {
-     "id": "pokeball",
+     "id": "greatball",
      "n": 3
     }
+   },
+   {
+    "id": "ob_r1a",
+    "x": 3,
+    "y": 13,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_r1a"
+   },
+   {
+    "id": "ob_r1b",
+    "x": 3,
+    "y": 15,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_r1b"
    },
    {
     "id": "it_r1b",
@@ -3188,11 +3300,39 @@
     "y": 23,
     "gfx": "item_ball",
     "name": "",
-    "text": "",
+    "text": "물에 젖은 지갑이다. 주인을 찾을 길은 없어 보인다.",
     "item": {
-     "id": "superpotion",
-     "n": 1
+     "id": "won",
+     "n": 3000
     }
+   },
+   {
+    "id": "ob_r3a",
+    "x": 1,
+    "y": 23,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_r3a"
+   },
+   {
+    "id": "ob_r3b",
+    "x": 0,
+    "y": 22,
+    "gfx": "pushable_boulder",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:water",
+     "move": "괴력",
+     "kind": "boulder"
+    },
+    "unless": "cleared:ob_r3b"
    }
   ],
   "signs": [
@@ -3693,11 +3833,39 @@
     "y": 17,
     "gfx": "item_ball",
     "name": "",
-    "text": "나무 그늘에 누군가 숨겨 둔 것 같다.",
+    "text": "바위 틈에 누군가 숨겨 둔 것 같다.",
     "item": {
-     "id": "potion",
-     "n": 1
+     "id": "superpotion",
+     "n": 2
     }
+   },
+   {
+    "id": "ob_sm1",
+    "x": 21,
+    "y": 16,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_sm1"
+   },
+   {
+    "id": "ob_sm2",
+    "x": 20,
+    "y": 17,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:ob_sm2"
    }
   ],
   "signs": [

@@ -33,6 +33,7 @@ m.trainer('r1_lass', 5, 12, 'lass', '은비', '짧은치마', [('sentret', 5), (
 m.wild = [('zigzagoon', 2, 4, 30), ('sentret', 2, 4, 25), ('starly', 3, 5, 25), ('rattata', 2, 4, 20, 'day'),
           ('hoothoot', 3, 5, 30, 'night'), ('poochyena', 3, 5, 25, 'night'), ('ralts', 4, 5, 3)]
 # Item balls off the beaten path.
-m.item('it_r1a', 3, 14, 'pokeball', 3)
+m.item('it_r1a', 3, 14, 'greatball', 3)
+m.obstacle('ob_r1a', 3, 13, 'rock'); m.obstacle('ob_r1b', 3, 15, 'rock')
 m.item('it_r1b', 16, 31, 'potion', 1)
 m.save()

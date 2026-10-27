@@ -28,7 +28,8 @@ m.npc('gn_girl', 17, 20, 'girl_3', '소녀', '나루 관장님은 매일 새벽 
 m.npc('prof_dock', 20, 11, 'prof_birch', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
 # Item balls off the beaten path.
 m.item('it_gn1', 0, 2, 'fullheal', 2)
-m.item('it_gn2', 29, 23, 'greatball', 3)
+m.item('it_gn2', 29, 23, 'greatball', 5)
+m.obstacle('ob_gn1', 29, 22, 'boulder'); m.obstacle('ob_gn2', 28, 23, 'boulder')
 m.save()
 
 cen = Map.copy('asdal/gn_center', 'DewfordTown_PokemonCenter_1F', name='곰나루시 포켓몬센터')

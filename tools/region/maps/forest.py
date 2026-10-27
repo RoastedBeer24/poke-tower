@@ -34,5 +34,7 @@ m.wild = [('kricketot', 8, 11, 20), ('venonat', 9, 12, 15), ('shroomish', 8, 11,
 # Item balls off the beaten path.
 m.item('it_fo1', 2, 29, 'superpotion', 1)
 m.item('it_fo2', 33, 26, 'greatball', 2)
+m.obstacle('ob_fo1', 2, 3, 'rock'); m.obstacle('ob_fo2', 3, 2, 'rock')
+m.obstacle('ob_fo3', 32, 26, 'boulder'); m.obstacle('ob_fo4', 33, 27, 'boulder')
 m.item('it_fo3', 2, 2, 'won', 1000, '흰 천 조각에 싸여 있었다. 기원단원이 떨어뜨린 걸까.')
 m.save()
