@@ -1,4 +1,5 @@
 import { AsdalDex } from '../components/AsdalDex';
+import { AsdalMap } from '../components/AsdalMap';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
 import { DayCare } from '../components/DayCare';
@@ -65,7 +66,7 @@ const PORTRAIT: Record<string, string> = {
   rocket_m: 'npc:rocket_m', rocket_f: 'npc:rocket_f',
 };
 const TRAVEL: [string, string, string][] = [
-  ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['asdal/haesong', '해송시', '3번 체육관, 콘테스트, 키우미집'], ['asdal/musan', '무학사', '4번 체육관 (도장)'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
+  ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
   ['center', '포켓몬센터', '회복'], ['center2', '센터 2층 통신 클럽', '대전, 친구, 교환'], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
   ['house1', '송학시티 민가', ''], ['house2', '송학시티 학자의 집', ''],
 ];
@@ -223,7 +224,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | null>(null);
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
@@ -430,7 +431,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; if (/^hero_[mf]$/.test(s.character.avatar)) s.character.avatar = `hero_${s.meta.townLook}`; }) },
       ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
-      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }] : []),
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => setCorner('map') }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }] : []),
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
@@ -530,8 +531,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (res.newEgg) toast('키우미집에서 무슨 일이 있었던 것 같다…');
     }
     if (mapChanged) setHere(p.map);
-    // Towns you have reached can be fast-travelled to.
-    if (mapChanged && ['asdal/cheongdong', 'asdal/gomnaru', 'asdal/haesong', 'asdal/musan'].includes(p.map) && !(meta.asdal?.flags ?? []).includes(`visit:${p.map}`)) setFlag(`visit:${p.map}`);
+    // Places you have been show on the 아스달 지도; the towns among them are 공중날기 destinations.
+    if (mapChanged && asdal?.[p.map]?.outdoor && !(meta.asdal?.flags ?? []).includes(`visit:${p.map}`)) setFlag(`visit:${p.map}`);
     // Walking the plaza with your follower: every 150 steps it grows a little fonder of you (up to +5 a day).
     if (!mapChanged && p.map === 'mauville' && leadMon && (me.current?.x !== p.x || me.current?.y !== p.y) && ++steps.current >= 150) {
       steps.current = 0;
@@ -594,6 +595,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} />}
+      {corner === 'map' && <AsdalMap index={asdal} here={here} pos={me.current} onClose={() => setCorner(null)} onFly={map => { setCorner(null); fastTravel(map); }} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'daycare' && <DayCare onClose={() => setCorner(null)} />}
       {corner === 'blender' && <Blender onClose={() => setCorner(null)} />}
@@ -611,7 +613,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>
           <div className="col" data-numkeys style={{ gap: 6 }}>
-            {TRAVEL.filter(([map]) => !map.startsWith('asdal/') || map === 'asdal/solmoe' || (meta.asdal?.flags ?? []).includes(`visit:${map}`)).map(([map, label, note]) => (
+            {TRAVEL.map(([map, label, note]) => (
               <button key={map} className="btn" style={{ display: 'flex', justifyContent: 'space-between' }} onClick={() => { setTravelOpen(false); fastTravel(map); }}>
                 <span>{label}</span><span className="muted" style={{ fontSize: 12 }}>{note}</span>
               </button>

@@ -36,7 +36,7 @@ export interface RegionNpc {
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; rod?: 'good' }
-export interface RegionMap { fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
+export interface RegionMap { sec?: string; fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
 /** Story people whose dialogue portrait isn't their overworld class: the gym leaders and 기원단원. */
@@ -149,7 +149,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   if (id === 'haram') {
     addBadge('wind');
     sfx('level');
-    ctx.notice({ name: '', text: `하람에게서 갈매기 배지를 받았다!\n\n(배지 3개: 포켓몬이 레벨 ${LEVEL_CAPS[3]}까지 자란다.)\n\n「기원단의 아지트는 북동쪽 바다 동굴이에요. …조심하세요. 바람이 이상하게 무거워요.」` });
+    ctx.notice({ name: '', text: `하람에게서 갈매기 배지를 받았다!\n\n(배지 3개: 포켓몬이 레벨 ${LEVEL_CAPS[3]}까지 자란다. 아스달 지도에서 공중날기로 가 본 마을에 날아갈 수 있다.)\n\n「기원단의 아지트는 북동쪽 바다 동굴이에요. …조심하세요. 바람이 이상하게 무거워요.」` });
   }
   if (id === 'mago1') {
     exitScene('mago1', [

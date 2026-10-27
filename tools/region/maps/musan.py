@@ -8,6 +8,7 @@ RAKED = [648 + r * 8 + c for r in range(4) for c in range(4)]      # raked-sand 
 WALK = [SAND, 519, 512] + RAKED
 
 m = Map.taar('asdal/musan', 32, 26, 'dojo_exterior', SAND, name='무학사', walkable=WALK)
+m.sec = 'FORTREE_CITY'   # region map: Fortree's square (a fan tileset, no Emerald map of its own)
 def hall(x, y):
     """The dojo building (7 wide, 9 tall): roof, then the front wall with its sliding door at (x + 3, y + 7)."""
     m.block(520, 7, 7, x, y)

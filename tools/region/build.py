@@ -12,3 +12,5 @@ import mapkit  # noqa: E402
 for f in sorted(glob.glob(os.path.join(HERE, 'maps', '*.py'))):
     runpy.run_path(f, run_name='__build__')
 mapkit.check()
+import regionmap  # noqa: E402
+regionmap.build()

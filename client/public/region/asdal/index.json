@@ -30,7 +30,8 @@
     "story": true
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/cd_house": {
   "name": "석공의 집",
@@ -55,7 +56,8 @@
     "face": "left"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/cd_mart": {
   "name": "청동시 마트",
@@ -72,7 +74,8 @@
     "face": "right"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/cheongdong": {
   "name": "청동시",
@@ -282,7 +285,8 @@
     "y": 38,
     "text": "나무꾼의 집"
    }
-  ]
+  ],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/contest": {
   "name": "해송 콘테스트 회장",
@@ -329,7 +333,8 @@
     "y": 1,
     "text": "위층은 지금 공사 중이다."
    }
-  ]
+  ],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/forest": {
   "name": "쑥마늘 숲",
@@ -662,6 +667,7 @@
     "text": "쑥마늘 숲\n「곰이 쑥과 마늘을 먹고 사람이 되었다는 숲」"
    }
   ],
+  "sec": "PETALBURG_WOODS",
   "arena": "forest",
   "wild": [
    {
@@ -2100,7 +2106,8 @@
     "face": "left"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "DEWFORD_TOWN"
  },
  "asdal/gn_hall": {
   "name": "나루 회관",
@@ -2131,7 +2138,8 @@
     "y": 1,
     "text": "아스달의 옛이야기에 관한 책이 빽빽이 꽂혀 있다."
    }
-  ]
+  ],
+  "sec": "DEWFORD_TOWN"
  },
  "asdal/gn_house": {
   "name": "뱃사람의 집",
@@ -2146,7 +2154,8 @@
     "text": "어젯밤 검은 옷 입은 자들이 배 한 척을 빌려 갔다. 강 건너, 바다 쪽으로.\n\n거울 반쪽을 품에 안고 있었다더군."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "DEWFORD_TOWN"
  },
  "asdal/gn_house2": {
   "name": "나루터 집",
@@ -2162,7 +2171,8 @@
     "wander": 1
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "DEWFORD_TOWN"
  },
  "asdal/gomnaru": {
   "name": "곰나루시",
@@ -2292,6 +2302,7 @@
     "text": "나루 회관\n「뱃사람과 나루터 사람들의 모임터」"
    }
   ],
+  "sec": "DEWFORD_TOWN",
   "fish": [
    {
     "species": "magikarp",
@@ -2480,7 +2491,8 @@
    }
   ],
   "signs": [],
-  "arena": "dojo"
+  "arena": "dojo",
+  "sec": "FORTREE_CITY"
  },
  "asdal/gym_rock": {
   "name": "청동시 체육관",
@@ -2578,6 +2590,7 @@
    }
   ],
   "signs": [],
+  "sec": "RUSTBORO_CITY",
   "arena": "mountain"
  },
  "asdal/gym_water": {
@@ -2680,6 +2693,7 @@
    }
   ],
   "signs": [],
+  "sec": "DEWFORD_TOWN",
   "dark": {
    "base": 2,
    "step": 1.5,
@@ -2790,6 +2804,7 @@
    }
   ],
   "signs": [],
+  "sec": "LILYCOVE_CITY",
   "arena": "mountain"
  },
  "asdal/haesong": {
@@ -2986,6 +3001,7 @@
     "text": "기술 떠올리기의 집"
    }
   ],
+  "sec": "LILYCOVE_CITY",
   "fish": [
    {
     "species": "magikarp",
@@ -5710,6 +5726,7 @@
    }
   ],
   "signs": [],
+  "sec": "LILYCOVE_CITY",
   "arena": "cave"
  },
  "asdal/hideout2": {
@@ -5792,6 +5809,7 @@
    }
   ],
   "signs": [],
+  "sec": "LILYCOVE_CITY",
   "arena": "cave"
  },
  "asdal/home": {
@@ -5807,7 +5825,8 @@
     "text": "잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/home2f": {
   "name": "내 방",
@@ -5834,7 +5853,8 @@
     "y": 1,
     "text": "게임기다! 오늘은 그만하자."
    }
-  ]
+  ],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/house2": {
   "name": "이웃집",
@@ -5849,7 +5869,8 @@
     "text": "솔뫼 언덕 너머에 오래된 고인돌이 있단다. 누가, 왜 세웠는지는 아무도 몰라.\n\n다만 옛 기록에는 「하늘의 문을 지키는 돌」이라고만 적혀 있다더군."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/house2_2f": {
   "name": "이웃집 2층",
@@ -5886,7 +5907,8 @@
     "y": 1,
     "text": "PC다. 외부 박스의 포켓몬은 X 메뉴의 \"포켓몬\"에서 볼 수 있다."
    }
-  ]
+  ],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/hs_center": {
   "name": "해송시 포켓몬센터",
@@ -5908,7 +5930,8 @@
     "y": 6,
     "text": "위층은 지금 공사 중이다."
    }
-  ]
+  ],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_daycare": {
   "name": "해송 키우미집",
@@ -5925,7 +5948,8 @@
     "face": "down"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_harbor": {
   "name": "해송항",
@@ -5941,7 +5965,8 @@
     "face": "down"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_house1": {
   "name": "바닷가 집",
@@ -5956,7 +5981,8 @@
     "text": "남편이 해송항에서 배를 타. 요즘은 검은 옷 입은 사람들 때문에 배가 안 뜬대."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_house2": {
   "name": "언덕 위 집",
@@ -5971,7 +5997,8 @@
     "text": "옛날 이 도시는 거울을 만드는 장인들의 마을이었지. 청동 거울을 배에 실어 온 세상에 팔았다네."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_house3": {
   "name": "어부의 집",
@@ -5986,7 +6013,8 @@
     "text": "밤바다에는 낮에 안 보이는 녀석들이 떠올라. 좋은낚싯대가 있으면 한번 해 보게."
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_house4": {
   "name": "꼬마의 집",
@@ -6001,7 +6029,8 @@
     "text": "나도 크면 하람 관장님처럼 새 포켓몬이랑 하늘을 날 거야!"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_lab": {
   "name": "포켓몬 서식지 연구소",
@@ -6018,7 +6047,8 @@
     "face": "down"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_mart": {
   "name": "해송 백화점",
@@ -6055,7 +6085,8 @@
     "y": 1,
     "text": "위층은 지금 공사 중이다."
    }
-  ]
+  ],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/hs_tutor": {
   "name": "기술 떠올리기의 집",
@@ -6071,7 +6102,8 @@
     "face": "down"
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "LILYCOVE_CITY"
  },
  "asdal/lab": {
   "name": "단목 연구소",
@@ -6197,7 +6229,8 @@
     "y": 9,
     "text": "PC다. 외부 박스의 포켓몬은 X 메뉴의 \"포켓몬\"에서 볼 수 있다."
    }
-  ]
+  ],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/ms_yosa": {
   "name": "무학사 요사채",
@@ -6233,7 +6266,8 @@
     "wander": 1
    }
   ],
-  "signs": []
+  "signs": [],
+  "sec": "FORTREE_CITY"
  },
  "asdal/musan": {
   "name": "무학사",
@@ -6325,7 +6359,8 @@
     "y": 12,
     "text": "무학사\n「몸을 닦는 자, 마음도 닦는다」\n북쪽: 무학 도장 (포켓몬 체육관) · 동쪽: 옛 도읍 유적"
    }
-  ]
+  ],
+  "sec": "FORTREE_CITY"
  },
  "asdal/museum": {
   "name": "청동 박물관",
@@ -6362,7 +6397,8 @@
     "y": 2,
     "text": "비파형 동검\n청동시 북쪽 고분에서 나왔다. 칼날이 비파를 닮았다."
    }
-  ]
+  ],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/museum2": {
   "name": "청동 박물관 2층 기록실",
@@ -6384,7 +6420,8 @@
     "y": 1,
     "text": "수장고\n관계자 외 출입 금지"
    }
-  ]
+  ],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/route1": {
   "name": "1번 도로",
@@ -6563,6 +6600,7 @@
     "text": "1번 도로\n↑ 송학시티   ↓ 솔뫼마을"
    }
   ],
+  "sec": "ROUTE_101",
   "wild": [
    {
     "species": "lechonk",
@@ -7225,6 +7263,7 @@
     "text": "← 청동시\n「여기서부터 쇠와 돌의 고을」"
    }
   ],
+  "sec": "ROUTE_117",
   "fish": [
    {
     "species": "magikarp",
@@ -7835,6 +7874,7 @@
     "text": "↑ 곰나루시\n「나루터까지 조금만 더」"
    }
   ],
+  "sec": "ROUTE_104",
   "fish": [
    {
     "species": "magikarp",
@@ -8288,6 +8328,7 @@
     "text": "동굴 입구가 무너진 바위로 막혀 있다."
    }
   ],
+  "sec": "ROUTE_106",
   "fish": [
    {
     "species": "tentacool",
@@ -12752,6 +12793,7 @@
     "text": "5번 도로\n서쪽: 해송시 · 동쪽: 무학사"
    }
   ],
+  "sec": "ROUTE_120",
   "fish": [
    {
     "species": "goldeen",
@@ -14047,6 +14089,7 @@
     "text": "거대한 석비다. 갈라진 틈 사이로 희미한 빛이 새어 나온다.\n\n「거울의 두 쪽이 모이는 날, 하늘의 문이 열린다」"
    }
   ],
+  "sec": "ANCIENT_TOMB",
   "arena": "ruins",
   "wild": [
    {
@@ -14275,6 +14318,7 @@
    }
   ],
   "signs": [],
+  "sec": "ROUTE_120",
   "arena": "cave"
  },
  "asdal/smithy": {
@@ -14332,7 +14376,8 @@
     "y": 8,
     "text": "숫돌이 달린 작업대다. 날을 세우는 곳이다."
    }
-  ]
+  ],
+  "sec": "RUSTBORO_CITY"
  },
  "asdal/solmoe": {
   "name": "솔뫼마을",
@@ -14448,7 +14493,8 @@
     "y": 8,
     "text": "이웃집"
    }
-  ]
+  ],
+  "sec": "LITTLEROOT_TOWN"
  },
  "asdal/tomb": {
   "name": "쇠의 왕의 고분",
@@ -14521,6 +14567,7 @@
     "text": "벽에 점자 같은 무늬가 새겨져 있다.\n「쇠의 왕은 거울을 지키노라. 탐하는 자는 쇠가 되리라」"
    }
   ],
+  "sec": "ANCIENT_TOMB",
   "arena": "ruins"
  },
  "asdal/underground": {

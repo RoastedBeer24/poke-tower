@@ -7,6 +7,7 @@ from mapkit import Map
 DIRT = 571
 WALK = [DIRT, 570, 572, 581, 582, 589, 590, 605, 606, 559, 565, 566, 567, 573, 574, 575, 583]
 m = Map.taar('asdal/ruins', 32, 26, 'autumn_ruins', DIRT, name='옛 도읍 유적', walkable=WALK)
+m.sec = 'ANCIENT_TOMB'
 
 
 def tree(x, y):

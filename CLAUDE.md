@@ -82,6 +82,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   and shinies show on the map (`TownLobby` `wildsFor`). Systems: 키우미집/eggs `game/daycare.ts`, 포켓블럭/콘테스트
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
   `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
+  아스달 지도 (X menu, `ui/components/AsdalMap.tsx`): Emerald's region map (`tools/region/regionmap.py`, run by build.py); each
+  map sits on its source map's section (`sec` in index.json; fan-tileset maps set `m.sec`, rooms take the section of the outdoor
+  map that leads in). Outdoor maps you enter set `visit:<key>`; with 갈매기 배지 (`wind`) 공중날기 to visited towns (`FLY`), outdoors
+  only. Asdal towns are not in 빠른 이동.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
   (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 아누=Archer, 마고=Ariana, 하늬=Lyra (battle: `rival_f`, no Lyra art exists),

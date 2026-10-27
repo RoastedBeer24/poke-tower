@@ -5,6 +5,7 @@ from mapkit import Map, border_of
 
 R = 'Route120'
 m = Map('asdal/route5', 40, 46, R, base=(14, 4), name='5번 도로')
+m.sec = 'ROUTE_120'
 m.stamp(R, 0, 0, 40, 46, 0, 0)
 m.border = border_of(R)
 # The wood closes the south end (Route 120's own trees, so its cliffs don't just stop at the map edge).

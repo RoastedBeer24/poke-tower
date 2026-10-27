@@ -95,6 +95,7 @@ class Map:
     def __init__(self, key, w, h, tileset_from, base, outdoor=True, name=''):
         """tileset_from: a pokeemerald map whose tileset pair we use; base: (src_x, src_y) of the fill cell."""
         self.key, self.w, self.h, self.outdoor, self.name = key, w, h, outdoor, name
+        self.sec = None   # where it sits on the region map (an Emerald MAPSEC without the prefix); copy() takes the source's
         sw, sh, scells, self.tilesets = source(tileset_from)
         self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
@@ -111,6 +112,7 @@ class Map:
         (everything else from the secondary is solid unless block() says otherwise)."""
         m = cls.__new__(cls)
         m.key, m.w, m.h, m.outdoor, m.name = key, w, h, outdoor, name
+        m.sec = None
         m.tilesets = ('gTileset_General', 'taar:' + slug)
         m.walkable = set(walkable) | {base}
         m.cells = [base | (0 if base in m.walkable else 1 << 10)] * (w * h)
@@ -160,6 +162,7 @@ class Map:
         m.wild = []
         m.fish = []
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
+        m.sec = meta.get('region_map_section', '').replace('MAPSEC_', '') or None
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
         m.border = border_of(src_map)
         # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
@@ -419,7 +422,7 @@ class Map:
         region = self.key.split('/')[0]
         ip = os.path.join(OUT, region, 'index.json')
         index = json.load(open(ip)) if os.path.exists(ip) else {}
-        entry = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
+        entry = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs, **({'sec': self.sec} if getattr(self, 'sec', None) else {})}
         if getattr(self, 'dark', None):
             entry['dark'] = self.dark
         if self.fish:
