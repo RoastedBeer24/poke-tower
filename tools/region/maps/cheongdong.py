@@ -77,6 +77,7 @@ gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nosepass', 10), (
 gym.trainer('dodam', 5, 2, 'expert_m', '돌담', '청동시 체육관 관장', [('roggenrola', 12), ('geodude', 12), ('onix', 14)], 'roark',
             '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
             '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
+gym.arena = "mountain"
 gym.save()
 cen = Map.copy('asdal/cd_center', 'RustboroCity_PokemonCenter_1F', name='청동시 포켓몬센터')
 for x, y in cen.src_warps[:2]: cen.warp(x, y, 'asdal/cheongdong', 3)

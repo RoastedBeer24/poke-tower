@@ -22,9 +22,11 @@ m.warp(*gym_door, 'asdal/gym_water', 0)    # 5
 m.warp(*house_door, 'asdal/gn_house', 0)   # 6
 m.warp(*house2_door, 'asdal/gn_house2', 0)   # 7
 m.warp(*hall_door, 'asdal/gn_hall', 0)       # 8
+for i, y in enumerate((8, 9)): m.warp(29, y, 'asdal/route4', i, dir='left')     # 9, 10: 4번 수로 (파도타기)
 m.sign(15, 19, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」')
 m.npc('gn_boatman', 22, 12, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 흰 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
 m.npc('gn_girl', 17, 20, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2)
+m.npc('naru_pier', 20, 11, 'man_5', '나루', '…', when='ch1', story=True, face='right')
 m.npc('prof_dock', 20, 11, 'prof_birch', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
 # Item balls off the beaten path.
 m.item('it_gn1', 0, 2, 'fullheal', 2)
@@ -56,6 +58,7 @@ gym.trainer('naru', 7, 5, 'man_5', '나루', '곰나루시 체육관 관장', [(
             '강은 수천 년 동안 같은 자리를 흘렀지만, 같은 물은 한 번도 없었다.\n\n…네 안의 흐름을 보여 다오. 고여 있는지, 흐르고 있는지.',
             '…맑은 물이군. 거스르지도, 고이지도 않았다.',
             '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True)
+gym.arena = "lake"
 gym.save()
 house = Map.copy('asdal/gn_house', 'DewfordTown_House1', name='뱃사람의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/gomnaru', 6)

@@ -43,4 +43,5 @@ m.berry('br_fo2', 33, 10, 'sitrus')
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
 m.ore('ore_fo1', 3, 10, ['iron', 'copper', 'gold'])
 m.ore('ore_fo2', 32, 29, ['coal', 'copper'])
+m.arena = "forest"
 m.save()

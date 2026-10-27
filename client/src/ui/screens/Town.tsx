@@ -25,6 +25,9 @@ export interface Spot {
   /** Wild Pokemon in the grass: drawn with its walking sprite, stays on grass, and touching it starts a battle. */
   species?: string;
   shiny?: boolean;
+  /** Where a wild one roams (grass cells, or deep water for ones you meet surfing); big = a strong one, drawn larger. */
+  habitat?: 'grass' | 'sea';
+  big?: boolean;
   onTouch?: () => void;
   /** Trainers: they spot you within `sight` tiles in the way they face, walk up and call `onSight`. */
   sight?: number;
@@ -35,7 +38,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
-interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
+interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; water?: string[]; surf?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
@@ -130,6 +133,10 @@ let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) |
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
 export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
 
+// Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
+let charMeta: Record<string, { w: number; h: number; frames: number }> = {};
+void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
+
 const imgCache = new Map<string, HTMLImageElement>();
 function img(src: string): HTMLImageElement {
   let i = imgCache.get(src);
@@ -154,7 +161,7 @@ const loadMap = (key: string) => {
   return p;
 };
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, fish, canSurf }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -170,6 +177,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   light?: (mapKey: string) => number | null;
   /** Facing water with nothing to talk to: fishing (what happens is up to the caller). */
   fish?: (mapKey: string) => Talk;
+  /** 파도타기: may the player ride out onto deep water (map `surf` cells)? */
+  canSurf?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -209,6 +218,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     held: [] as Dir[],
     emote: null as null | { a: Actor; until: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
+    surfing: false,
   }), [start]);
 
   useEffect(() => {
@@ -228,7 +238,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const w = warpAt(x, y);
     // Doors we know lead somewhere; any other warp (escalators, stairs to unbuilt floors) is solid.
     if (w) { if (!destOf(w.to) || self !== state.me) return true; }
-    else if (map.walk[y][x] !== '1') return true;
+    else if (map.walk[y][x] !== '1' && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
     if (state.npcs.some(a => a !== self && a.x === x && a.y === y)) return true;
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
@@ -241,9 +251,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
     const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
     let a = state.arrive ?? home;
-    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
+    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && map.surf?.[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
+    state.surfing = map.surf?.[a.y]?.[a.x] === '1';
     const back = DIRS[a.dir];
     state.pet = follower ? mk(a.x - back[0], a.y - back[1]) : null;
     if (state.pet && (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y))) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
@@ -350,9 +361,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (state.me.moving) return;
       const a = ahead();
       if (a) open(a.spot, a.actor);
-      else if (fish && map) {
+      else if (map) {
         const [dx, dy] = DIRS[state.me.dir];
-        if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1') { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+        const tx = state.me.x + dx, ty = state.me.y + dy;
+        const water = map.water?.[ty]?.[tx] === '1';
+        const deep = !state.surfing && map.surf?.[ty]?.[tx] === '1';
+        if (deep && canSurf) {
+          sfx('select'); state.path = [];
+          setTalk({ name: '', text: '물이 깊고 푸르다.\n\n파도타기를 쓸까?', choices: [
+            { label: '파도타기', run: () => { const me = state.me!; state.surfing = true; sfx('confirm'); tryStepRef.current?.(me, me.dir, false, true); } },
+            ...(water && fish ? [{ label: '낚시하기', run: () => setTalk(fish(mapKey)) }] : []),
+            { label: '그만두기', run: () => undefined },
+          ] });
+        } else if (water && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+        else if (deep) { sfx('select'); setTalk({ name: '', text: '물이 깊고 푸르다.\n\n포켓몬의 힘을 빌리면 건너갈 수 있을 것 같다. (나루 배지)' }); }
       }
     }
     else if (b === 'X') { sfx('select'); setMenu('x'); }
@@ -361,6 +383,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   // Scenes: run queued story scenes one at a time once the map and its people are in place.
   const talkClosed = useRef<(() => void) | null>(null);
+  const tryStepRef = useRef<((a: Actor, d: Dir, run?: boolean, force?: boolean) => boolean) | null>(null);
   useEffect(() => {
     let running = false;
     const until = (ok: () => boolean) => new Promise<void>(res => { const tick = () => (ok() ? res() : setTimeout(tick, 30)); tick(); });
@@ -521,10 +544,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const above = img(mapUrl(mapKey) + '_above.png');
     let raf = 0;
     let last = performance.now();
-    const tryStep = (a: Actor, d: Dir, run = false) => {
+    const tryStep = (a: Actor, d: Dir, run = false, force = false) => {
       a.dir = d;
       const [dx, dy] = DIRS[d];
-      if (blocked(a.x + dx, a.y + dy, a)) {
+      if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
           const wild = a === state.me ? state.npcs.find(n => n.x === a.x + dx && n.y === a.y + dy && n.spot?.onTouch)?.spot : a.spot?.onTouch && state.me && state.me.x === a.x + dx && state.me.y === a.y + dy ? a.spot : undefined;
@@ -539,9 +562,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         pet.x = a.x; pet.y = a.y; pet.moving = true; pet.t = 0; pet.dur = dur; pet.step++;
       }
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run; a.step++;
-      if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+      if (a === state.me) {
+        // Back on dry land: off the Surf blob.
+        if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
+        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+      }
       return true;
     };
+    tryStepRef.current = tryStep;
     // Diagonal step: only when the target and both side tiles are free (no corner cutting);
     // otherwise slide along whichever axis is open. Faces `face`.
     const tryStepV = (a: Actor, vx: number, vy: number, face: Dir, run = false) => {
@@ -609,7 +637,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         } else if (sd.dir) { vx = sd.vx ?? 0; vy = sd.vy ?? 0; dir = sd.dir; }
         else if (state.pad.dir) { [vx, vy] = state.pad.v; dir = state.pad.dir; }
         if (dir && !vx && !vy) [vx, vy] = DIRS[dir];
-        const run = state.runHeld || state.padRun || sd.run;
+        const run = (state.runHeld || state.padRun || sd.run) && !state.surfing;
         if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
         // Like the games: a tap in a new direction turns on the spot; holding it walks.
         if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
@@ -672,7 +700,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           n.nextWander = now + 1800 + Math.random() * 3500;
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
-            if (n.spot!.onTouch) return map.grass?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
+            if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           const d = ds[Math.floor(Math.random() * ds.length)];
@@ -691,6 +719,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       g.fillText(text, x, y + 1);
     };
     const drawPerson = (g: CanvasRenderingContext2D, a: Actor, sprite: string, x: number, y: number) => {
+      if (sprite === 'none') return;   // a checkable spot drawn in the map itself (statues, sealed doors)
       const im = img(BASE + 'chars/' + sprite + '.png');
       if (!im.complete || !im.naturalWidth) return;
       if (sprite.startsWith('hero_')) {
@@ -700,6 +729,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         return;
       }
       const fh = im.naturalHeight;
+      const fw = charMeta[sprite]?.w ?? 16;
+      if (fw > 16) {   // a big field object (a legendary): its first frame, centred on its tile
+        g.drawImage(im, FRAME[a.dir === 'right' ? 'left' : a.dir] * fw, 0, fw, fh, x + 8 - fw / 2, y + 16 - fh, fw, fh);
+        return;
+      }
       const hasRun = im.naturalWidth >= 16 * 18;
       let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
       if (a.moving && a.running && hasRun) f += 9;
@@ -764,25 +798,42 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
         { a: me, kind: 'person' as const, sprite: player },
-        ...(state.pet && follower ? [{ a: state.pet, kind: 'pet' as const }] : []),
+        ...(state.pet && follower && !state.surfing ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
       for (const d of all) {
         const x = Math.round(d.a.fx * TILE), y = Math.round(d.a.fy * TILE);
-        g.fillStyle = 'rgba(0,0,0,.25)';
-        g.beginPath();
-        g.ellipse(x + 8, y + 14, 6, 2.5, 0, 0, Math.PI * 2);
-        g.fill();
-        if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
+        if (!(d.a === me && state.surfing) && d.sprite !== 'none') {
+          g.fillStyle = 'rgba(0,0,0,.25)';
+          g.beginPath();
+          g.ellipse(x + 8, y + 14, 6, 2.5, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        if (d.a === me && state.surfing) {
+          // 파도타기: the player rides the Surf blob, bobbing on the waves.
+          const blob = img(BASE + 'chars/surf_blob.png');
+          const bob = Math.floor(performance.now() / 500) % 2;
+          const f = me.dir === 'down' ? 0 : me.dir === 'up' ? 1 : 2;
+          if (blob.complete && blob.naturalWidth) {
+            g.save();
+            if (me.dir === 'right') { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
+            g.drawImage(blob, f * 32, 0, 32, 32, x - 8, y - 8 + bob, 32, 32);
+            g.restore();
+          }
+          drawPerson(g, d.a, d.sprite!, x, y - 6 + bob);
+        } else if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
         else if (d.kind === 'pet') drawFollower(g, d.a, x, y);
         else if (d.species && followerSprite(d.species)) {
           const sh = followerSprite(d.species)!, im = img(sh.url);
           if (!im.complete || !im.naturalWidth) continue;
           const { sx, sy, flip } = sh.frame(d.a.dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
+          const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           g.save();
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
-          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - sh.w / 2, y + 16 - sh.h + (sh.h > 32 ? 4 : 0), sh.w, sh.h);
+          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, y + 16 - h + (sh.h > 32 ? 4 : 0), w, h);
           g.restore();
+          // A strong one glows red now and then (the 강한 기운 aura).
+          if (d.a.spot?.big && Math.floor(performance.now() / 700) % 2) { g.fillStyle = 'rgba(255,60,40,.18)'; g.beginPath(); g.ellipse(x + 8, y + 10, 12, 8, 0, 0, Math.PI * 2); g.fill(); }
         } else {
           const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) continue;

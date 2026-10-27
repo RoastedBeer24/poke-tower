@@ -18,7 +18,28 @@ from render import fetch, load_tileset, NUM_PRIMARY_TILES, NUM_PRIMARY_PALS, NUM
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
 MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water
+MB_SURF = MB_FISHABLE | {0x13, 0x19, 0x50, 0x51, 0x52, 0x53}   # + waterfall, no-surfacing, the four currents
+TAAR = os.path.join(HERE, 'assets', 'taar')
 _layouts = None
+_taar = {}
+
+
+def load_taar(slug):
+    """A fan-made triple-layer secondary tileset (assets/taar/<slug>, Team Aqua's Asset Repo): tiles, metatiles
+    as 12 entries (bottom, middle, top layer), attributes, palettes 6-12."""
+    if slug not in _taar:
+        from render import read_pal
+        d = os.path.join(TAAR, slug)
+        im = Image.open(os.path.join(d, 'tiles.png'))
+        px, (w, h) = im.load(), im.size
+        tiles = [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)] for ty in range(h // 8) for tx in range(w // 8)]
+        raw = open(os.path.join(d, 'metatiles.bin'), 'rb').read()
+        meta = [struct.unpack_from('<12H', raw, i * 24) for i in range(len(raw) // 24)]
+        ar = open(os.path.join(d, 'metatile_attributes.bin'), 'rb').read()
+        attrs = [struct.unpack_from('<H', ar, i * 2)[0] for i in range(len(ar) // 2)]
+        pals = {i: read_pal(os.path.join(d, 'palettes', f'{i:02d}.pal')) for i in range(6, 13)}
+        _taar[slug] = (tiles, meta, attrs, pals)
+    return _taar[slug]
 
 
 def source(map_name):
@@ -41,6 +62,52 @@ class Map:
         self.spawn = None  # where fast travel drops you
         self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | None)
         self.fish = []  # (species, min level, max level, weight): what bites in this map's water
+        self.surfwild = []  # (species, min, max, weight[, time]): met on the water while surfing
+        self.arena = None  # battle background (a PokeRogue arena: 'sea', 'cave', 'dojo', 'ruins'...)
+
+    @classmethod
+    def taar(cls, key, w, h, slug, base, outdoor=True, name='', walkable=()):
+        """A map on Emerald's general primary + a fan-made secondary (assets/taar/<slug>), filled with metatile `base`.
+        Place pieces with block() (rectangles of the tileset's 8-wide sheet); walkable: metatile ids you can stand on
+        (everything else from the secondary is solid unless block() says otherwise)."""
+        m = cls.__new__(cls)
+        m.key, m.w, m.h, m.outdoor, m.name = key, w, h, outdoor, name
+        m.tilesets = ('gTileset_General', 'taar:' + slug)
+        m.walkable = set(walkable) | {base}
+        m.cells = [base | (0 if base in m.walkable else 1 << 10)] * (w * h)
+        m.under = base   # drawn beneath every cell: these sheets leave the ground out of many pieces
+        m.warps, m.signs, m.npcs, m.marks = [], [], [], []
+        m.spawn = None
+        m.wild, m.fish = [], []
+        return m
+
+    def block(self, top_left, w, h, x, y, walk=None):
+        """A w x h rectangle of a fan-made sheet (8 metatiles a row) whose top-left metatile is `top_left`, at (x, y).
+        walk: rows of '1' (walkable) / '0' (solid) / '.' (by the tileset's walkable list); default: the list."""
+        for dy in range(h):
+            for dx in range(w):
+                X, Y = x + dx, y + dy
+                if not (0 <= X < self.w and 0 <= Y < self.h):
+                    continue
+                mid = top_left + dy * 8 + dx
+                c = walk[dy][dx] if walk else '.'
+                ok = mid in self.walkable if c == '.' else c == '1'
+                self.cells[Y * self.w + X] = mid | (0 if ok else 1 << 10)
+
+    def tile(self, mid, x, y, w=1, h=1, walk=None):
+        """Fill a rectangle with one metatile (ground, floor). walk: True / False / None = the walkable list."""
+        ok = (mid in getattr(self, 'walkable', set())) if walk is None else walk
+        for Y in range(y, y + h):
+            for X in range(x, x + w):
+                if 0 <= X < self.w and 0 <= Y < self.h:
+                    self.cells[Y * self.w + X] = mid | (0 if ok else 1 << 10)
+
+    def solid(self, x, y, w=1, h=1, on=True):
+        """Make cells solid (or walkable with on=False) without changing how they look."""
+        for Y in range(y, y + h):
+            for X in range(x, x + w):
+                v = self.cells[Y * self.w + X] & ~(3 << 10)
+                self.cells[Y * self.w + X] = v | (1 << 10 if on else 0)
 
     @classmethod
     def copy(cls, key, src_map, name=''):
@@ -86,7 +153,8 @@ class Map:
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
         """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
         w, h, cells, ts = source(src_map)
-        assert ts == self.tilesets, f'{src_map} uses {ts}, map uses {self.tilesets}'
+        prim_only = ts[0] == self.tilesets[0] and all((cells[(sy + dy) * w + sx + dx] & 0x3FF) < NUM_PRIMARY_METATILES for dy in range(sh) for dx in range(sw))
+        assert ts == self.tilesets or prim_only, f'{src_map} uses {ts}, map uses {self.tilesets}'
         for dy in range(sh):
             for dx in range(sw):
                 if 0 <= x + dx < self.w and 0 <= y + dy < self.h:
@@ -129,10 +197,10 @@ class Map:
         (the game gives them a scripted role by id)."""
         self.npcs.append({'id': id, 'x': x, 'y': y, 'gfx': gfx, 'name': name, 'text': text, **extra})
 
-    def item(self, id, x, y, item, n=1, text=''):
+    def item(self, id, x, y, item, n=1, text='', **extra):
         """An item ball on the ground (picked up once). item: a bag id (asdalBag SHOP) or 'won' (n = money);
         text: a line shown after picking it up (whose it was, a hint...)."""
-        self.npc(id, x, y, 'item_ball', '', text, item={'id': item, 'n': n})
+        self.npc(id, x, y, 'item_ball', '', text, item={'id': item, 'n': n}, **extra)
 
     def thing(self, id, x, y, kind, text):
         """A pokeemerald field object you can check: 'boulder' (the Strength boulder) or 'rock' (a Rock Smash rock)."""
@@ -145,6 +213,11 @@ class Map:
     def dig(self, id, x, y):
         """A sparkling wall in 지하대동굴 (on a wall tile next to the floor): the Platinum digging minigame, once a day."""
         self.npc(id, x, y, 'dig_sparkle', '', '', dig=True)
+
+    def fixture(self, id, x, y, **extra):
+        """Something drawn in the map itself (a statue, a sealed door) that the story makes checkable: an invisible
+        person on that (solid) tile; the game gives it a role by id (asdal.ts)."""
+        self.npc(id, x, y, 'none', '', '', fixture=True, story=True, **extra)
 
     def berry(self, id, x, y, kind):
         """A berry tree (berries.py sprites): a few berries once a day, into the adventure bag."""
@@ -166,7 +239,11 @@ class Map:
     # --- output ---
     def save(self):
         p_tiles, p_meta, p_attr, p_pals = load_tileset('primary', self.tilesets[0])
-        s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', self.tilesets[1])
+        if self.tilesets[1].startswith('taar:'):
+            s_tiles, s_meta, s_attr, tp = load_taar(self.tilesets[1][5:])
+            s_pals = [tp.get(i, p_pals[i]) for i in range(16)]
+        else:
+            s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', self.tilesets[1])
         tiles = p_tiles[:NUM_PRIMARY_TILES] + [None] * max(0, NUM_PRIMARY_TILES - len(p_tiles)) + s_tiles
         pals = p_pals[:NUM_PRIMARY_PALS] + s_pals[NUM_PRIMARY_PALS:]
 
@@ -203,10 +280,20 @@ class Map:
                 v = self.cells[y * W + x]
                 mid, coll = v & 0x3FF, (v >> 10) & 3
                 m, attr = metatile(mid)
-                wr += '1' if coll == 0 else '0'
+                wr += '1' if coll == 0 and (attr & 0xFF) not in MB_SURF else '0'
                 gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
                 self.behav[y][x] = attr & 0xFF
                 layer = (attr >> 12) & 0xF
+                if getattr(self, 'under', None) is not None and mid != self.under:
+                    um, _ = metatile(self.under)
+                    for k in range(len(um) - 4):
+                        draw(bp, um[k], x * 16 + (k % 2) * 8, y * 16 + ((k % 4) // 2) * 8)
+                if len(m) == 12:   # triple-layer metatile: bottom and middle under the player, top above
+                    for k in range(8):
+                        draw(bp, m[k], x * 16 + (k % 2) * 8, y * 16 + ((k % 4) // 2) * 8)
+                    for k in range(4):
+                        draw(ap, m[8 + k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
+                    continue
                 for k in range(4):
                     draw(bp, m[k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
                 for k in range(4):
@@ -224,11 +311,14 @@ class Map:
         bg.save(base + '_below.png', optimize=True)
         above.save(base + '_above.png', optimize=True)
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
+        # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
+        surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass,
                 **({'water': water} if any('1' in r for r in water) else {}),
+                **({'surf': surf} if any('1' in r for r in surf) else {}),
                 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
-            if walk[n['y']][n['x']] != '1' and not n.get('dig'):
+            if walk[n['y']][n['x']] != '1' and not n.get('dig') and not n.get('fixture') and surf[n['y']][n['x']] != '1':
                 print(f'  ! {self.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
         json.dump(data, open(base + '.json', 'w'), ensure_ascii=False)
         # The region index: every map's name, people and signs (the game builds its talk spots from it).
@@ -240,6 +330,11 @@ class Map:
             entry['dark'] = self.dark
         if self.fish:
             entry['fish'] = [{'species': f[0], 'min': f[1], 'max': f[2], 'weight': f[3], **({'rod': f[4]} if len(f) > 4 else {})} for f in self.fish]
+        if getattr(self, 'arena', None):
+            entry['arena'] = self.arena
+        if getattr(self, 'surfwild', None):
+            entry['surfwild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.surfwild]
+            entry['sea'] = [[x, y] for y in range(H) for x in range(W) if surf[y][x] == '1']
         if self.wild:
             entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
             entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']
@@ -248,6 +343,7 @@ class Map:
 
         print(self.key, W, H, 'grass cells', sum(r.count('1') for r in grass))
         self.walk_grid = walk
+        self.surf_grid = surf
         _built.append(self)
 
 
@@ -274,12 +370,13 @@ def check():
                 bad += 1
             d = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
             ax, ay = (tw['x'] + d[tw['dir']][0], tw['y'] + d[tw['dir']][1]) if tw.get('dir') else (tw['x'], tw['y'] + (1 if t.outdoor else -1))
-            if not (0 <= ay < t.h and 0 <= ax < t.w and t.walk_grid[ay][ax] == '1'):
+            if not (0 <= ay < t.h and 0 <= ax < t.w and (t.walk_grid[ay][ax] == '1' or t.surf_grid[ay][ax] == '1')):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) lands on a blocked tile ({ax}, {ay}) in {t.key}')
                 bad += 1
     # Everyone you must talk to (and every trainer) has to be reachable on foot from a door or edge.
     for m in _built:
-        W, H, g = m.w, m.h, m.walk_grid
+        W, H = m.w, m.h
+        g = [''.join('1' if a == '1' or b == '1' else '0' for a, b in zip(r1, r2)) for r1, r2 in zip(m.walk_grid, m.surf_grid)]   # on foot or surfing
         solid = {(n['x'], n['y']) for n in m.npcs if not n.get('obstacle')}
         seen, todo = set(), []
         d4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -303,7 +400,7 @@ def check():
             if not (n.get('trainer') or n.get('story') or n.get('item') or n.get('obstacle') or n.get('dig')):
                 continue
             # Talking across a counter: the tile two steps away counts too.
-            near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in ((1,) if n.get('dig') else (1, 2))]
+            near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in ((1,) if n.get('dig') or n.get('fixture') else (1, 2))]
             if not any(c in seen for c in near):
                 print(f'  ! {m.key}: {n["id"]} at ({n["x"]}, {n["y"]}) cannot be reached on foot')
                 bad += 1
@@ -330,7 +427,7 @@ def check():
                 if m.walk_grid[n['y']][n['x']] == '1':
                     print(f'  ! {m.key}: dig spot {n["id"]} is on open floor, not in a wall ({n["x"]}, {n["y"]})')
                     bad += 1
-            elif m.walk_grid[n['y']][n['x']] != '1':
+            elif m.walk_grid[n['y']][n['x']] != '1' and not n.get('fixture') and m.surf_grid[n['y']][n['x']] != '1':
                 print(f'  ! {m.key}: {n["id"]} stands on a blocked tile ({n["x"]}, {n["y"]})')
                 bad += 1
     print('warps ok' if not bad else f'{bad} problems')

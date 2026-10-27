@@ -14,10 +14,15 @@ import { registerDex } from '../../game/run';
 import { eun, iga, eul } from '../../game/battle/josa';
 import type { Meta, Mon } from '../../game/types';
 import { bagOf, BALLS, MEDS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
+import { forgeOf, ORES, type Ore } from '../../game/forge';
+import { species as speciesOf, toID } from '../../game/dex';
+
+/** A strong wild Pokémon has its hidden ability (or its first one). */
+const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
 
 export type Encounter =
-  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string }
-  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean };
+  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string }
+  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string };
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean) => void) | null = null;
 /** Start a battle from the town; `done` hears back once it is over. */
@@ -41,8 +46,9 @@ export function WildScreen() {
     p1.sort((a, b) => Number(b.hp > 0) - Number(a.hp > 0));
     team.current = p1;
     const p2 = enc.kind === 'wild'
-      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } })]
+      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha ? { ability: hiddenAbility(enc.species) } : {}) })]
       : enc.team.map(([sp, lv, moves]) => createMon(sp, { level: lv, moves }));
+    if (enc.kind === 'wild' && enc.alpha) p2[0].ribbons = ['강한 기운'];
     foes.current = p2;
     music(enc.kind === 'wild' ? battleTrack({ kind: 'wild', region: 'hoenn', stage: 1, species: enc.species }) : battleTrack({ kind: enc.boss ? 'boss' : 'trainer', region: 'hoenn', stage: enc.boss ? 3 : 1, sprite: enc.sprite }));
     const ctl = new BattleController({
@@ -54,7 +60,7 @@ export function WildScreen() {
     // Your adventure bag: balls (wild only) and medicine.
     const bag = bagOf(structuredClone(meta));
     ctl.bag.p1 = Object.fromEntries([...(enc.kind === 'wild' ? BALLS : []), ...MEDS].filter(b => bag[b]).map(b => [b, bag[b]]));
-    return localFeed(ctl, 'p1', enc.kind === 'wild' ? 'grass' : 'battle', ctl.bag.p1);
+    return localFeed(ctl, 'p1', enc.arena ?? (enc.kind === 'wild' ? 'grass' : 'battle'), ctl.bag.p1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!enc || !feed) { go('lobby'); return null; }
 
@@ -89,6 +95,14 @@ export function WildScreen() {
           if (m.level >= cap) notes.push(`${eun(name)} 지금 배지로는 더 강해질 수 없다. (레벨 상한 ${cap})`);
         }
         if (trainer) { const p = prize(foes.current.map(f => f.level), enc.boss); addMoney(s.meta, p); notes.push(`상금으로 ${wonText(p)}을 받았다.`); }
+        // A strong one (강한 기운): it drops something when it is beaten or caught.
+        if (enc.kind === 'wild' && enc.alpha) {
+          const p = 1500 + foes.current[0].level * 40;
+          addMoney(s.meta, p);
+          const f = forgeOf(s.meta), ore = (['iron', 'copper', 'silver', 'gem', 'gold'] as Ore[])[Math.floor(Math.random() * 5)];
+          f.ore[ore] = (f.ore[ore] ?? 0) + 2;
+          notes.push(`강한 기운의 포켓몬이 떨어뜨린 ${wonText(p)}과 ${ORES[ore].name} 2개를 주웠다!`);
+        }
       }
       if (o.caught) {
         const c = foes.current[0];

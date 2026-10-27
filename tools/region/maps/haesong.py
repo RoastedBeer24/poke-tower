@@ -1,0 +1,126 @@
+"""해송시: the harbour city across the sea from 곰나루 (Emerald's Lilycove City, whole): the 비행 체육관 (관장 하람) in
+the old museum, the 콘테스트 회장, the 키우미집 (in the old motel), a department store, the harbour, and the 기원단's
+hideout in the sea cave to the north-east (Aqua Hideout). West road: 5번 도로. West sea: 4번 수로."""
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from mapkit import Map
+
+m = Map.copy('asdal/haesong', 'LilycoveCity', name='해송시')
+m.outdoor = True
+# Lilycove's own doors, in its order (0..13), then the roads.
+DOORS = ['hs_mart', 'hs_daycare', 'hs_center', 'gym_wind', 'contest', 'hs_lab', 'hideout1', 'hs_tutor', 'hs_house1',
+         'hs_house2', 'hs_house3', 'hs_house4', 'hs_harbor', 'gym_wind']
+for i, (x, y) in enumerate(m.src_warps):
+    m.warp(x, y, 'asdal/' + DOORS[i], 1 if i == 13 else 0)
+for i, y in enumerate((15, 16, 17)): m.warp(0, y, 'asdal/route5', i, dir='right')      # 14..16: 5번 도로
+for i, y in enumerate((27, 28, 29)): m.warp(0, y, 'asdal/route4', 2 + i, dir='right')  # 17..19: 4번 수로
+m.spawn = (24, 16)
+m.sign(6, 15, '해송시\n「바다와 소나무가 만나는 항구 도시」')
+m.sign(25, 14, '포켓몬센터'); m.sign(26, 14, '포켓몬센터')
+m.sign(19, 7, '해송시 포켓몬 체육관\n관장 하람 — 「바람을 읽는 사람」')
+m.sign(29, 7, '해송 백화점\n모험에 필요한 물건이 다 있습니다')
+m.sign(29, 24, '해송 콘테스트 회장\n멋짐 · 아름다움 · 귀여움 · 슬기로움 · 강인함')
+m.sign(35, 24, '키우미집\n포켓몬을 맡아 드립니다. 알이 생길지도…?')
+m.sign(6, 30, '해송항')
+m.sign(36, 14, '포켓몬 서식지 연구소')
+m.sign(34, 6, '기술 떠올리기의 집')
+m.npc('hs_sailor', 16, 34, 'sailor', '뱃사람', '저 바다 건너 동굴에 흰 옷 입은 녀석들이 배를 대고 있어. 파도타기라면 북동쪽 바다로 갈 수 있지.', wander=2)
+m.npc('hs_girl', 15, 18, 'girl_3', '소녀', '콘테스트에 나가려면 포켓블럭을 먹여서 컨디션을 올려야 한대! 회장 안에서 열매로 만들 수 있어.', wander=2)
+m.npc('hs_man', 16, 9, 'man_1', '아저씨', '하람 관장은 갈매기 소리만 듣고 바람의 방향을 안다더군.', wander=1)
+m.npc('hs_old', 35, 27, 'old_woman', '할머니', '키우미집에 두 마리를 맡기면, 가끔 알이 생긴단다. 어디서 왔는지는 아무도 모르지.', face='left')
+m.npc('hs_night', 57, 17, 'hex_maniac', '밤바다의 여인', '…밤에만 들리는 노래가 있어. 바다 밑에 잠든 것들이 부르는 노래.\n\n오늘 밤엔 동쪽 바닷가에 반짝이는 것이 떠밀려 왔대.', time='night', face='down')
+m.item('it_hs_night', 61, 36, 'won', 8000, '파도에 떠밀려 온 보물 상자다. (밤에만 보인다)', time='night')
+m.trainer('hanui3', 28, 28, 'lass', '하늬', '라이벌', [('RIVAL', 29), ('swablu', 27), ('kirlia', 28), ('pelipper', 28)], 'rival_f',
+          '…늦었네. 기원단은 이 도시 북동쪽 동굴에 숨어 있어. 그 전에 네 실력부터 볼까.', '…흥. 조금은 쓸 만해졌네.',
+          '…', face='left', sight=4, reward=20, skill=3, unless='t:hanui3', story=True)
+m.surfwild = [('tentacool', 26, 29, 40), ('wingull', 26, 29, 30), ('pelipper', 28, 30, 10), ('lapras', 30, 32, 2)]
+m.fish = [('magikarp', 22, 28, 40), ('staryu', 26, 29, 25), ('corsola', 26, 29, 15, 'good'), ('sharpedo', 29, 31, 6, 'good')]
+m.arena = 'beach'
+m.save()
+
+
+def room(key, src, back, name, n_exits=2):
+    """A Lilycove room whose first doors lead back out; any other stairs are closed."""
+    r = Map.copy('asdal/' + key, src, name=name)
+    for x, y in r.src_warps[:n_exits]:
+        r.warp(x, y, 'asdal/haesong', back)
+    for x, y in r.src_warps[n_exits:]:
+        r.close(x, y, '위층은 지금 공사 중이다.')
+    return r
+
+
+cen = room('hs_center', 'LilycoveCity_PokemonCenter_1F', 2, '해송시 포켓몬센터')
+cen.npc('nurse', 7, 2, 'nurse', '간호순', '…', story=True)
+cen.save()
+mart = room('hs_mart', 'LilycoveCity_DepartmentStore_1F', 0, '해송 백화점')
+mart.npc('clerk_ball', 8, 2, 'mart_employee', '점원', '…', story=True, face='right')
+mart.npc('hs_shopper', 14, 5, 'woman_3', '손님', '위층은 공사 중이래. 그래도 1층에 필요한 건 다 있어.', wander=1)
+mart.save()
+day = Map.copy('asdal/hs_daycare', 'Route117_PokemonDayCare', name='해송 키우미집')
+for x, y in day.src_warps[:2]: day.warp(x, y, 'asdal/haesong', 1)
+day.npc('daycare', 2, 2, 'old_woman', '키우미집 할머니', '…', story=True, face='down')
+day.save()
+lab = room('hs_lab', 'LilycoveCity_PokemonTrainerFanClub', 5, '포켓몬 서식지 연구소')
+lab.npc('habitat', 11, 5, 'scientist_2', '서식지 연구원', '…', story=True, face='down')
+lab.save()
+tut = room('hs_tutor', 'LilycoveCity_MoveDeletersHouse', 7, '기술 떠올리기의 집')
+tut.npc('hs_tutor_man', 4, 4, 'old_man', '떠올리기 할아버지', '포켓몬은 잊은 기술도 마음속에 품고 있지. 외부 박스의 「기술」에서 언제든 다시 가르칠 수 있다네.', face='down')
+tut.save()
+for i, (key, src, nm, who) in enumerate([
+        ('hs_house1', 'LilycoveCity_House1', '바닷가 집', ('hs_h1', 'woman_2', '아주머니', '남편이 해송항에서 배를 타. 요즘은 흰 옷 입은 사람들 때문에 배가 안 뜬대.')),
+        ('hs_house2', 'LilycoveCity_House2', '언덕 위 집', ('hs_h2', 'gentleman', '노신사', '옛날 이 도시는 거울을 만드는 장인들의 마을이었지. 청동 거울을 배에 실어 온 세상에 팔았다네.')),
+        ('hs_house3', 'LilycoveCity_House3', '어부의 집', ('hs_h3', 'fisherman', '어부', '밤바다에는 낮에 안 보이는 녀석들이 떠올라. 좋은낚싯대가 있으면 한번 해 보게.')),
+        ('hs_house4', 'LilycoveCity_House4', '꼬마의 집', ('hs_h4', 'little_boy', '꼬마', '나도 크면 하람 관장님처럼 새 포켓몬이랑 하늘을 날 거야!'))]):
+    h = room(key, src, 8 + i, nm)
+    h.npc(who[0], *[(4, 5), (0, 4), (7, 4), (7, 4)][i], who[1], who[2], who[3])
+    h.save()
+harbor = room('hs_harbor', 'LilycoveCity_Harbor', 12, '해송항')
+harbor.npc('hs_harbor_man', 3, 13, 'sailor', '항구 직원', '정기선은 기원단이 항구를 막은 뒤로 끊겼어. 언젠가 다시 뜨겠지.', face='down')
+harbor.save()
+
+# 해송 콘테스트 회장 (Lilycove's contest lobby): the reception runs contests (ui/components/Contest.tsx), and the
+# berry blender lady makes Pokéblocks.
+con = room('contest', 'LilycoveCity_ContestLobby', 4, '해송 콘테스트 회장')
+con.npc('contest_desk', 14, 2, 'woman_3', '접수원', '…', story=True, face='down')
+con.npc('blender', 5, 6, 'woman_5', '포켓블럭 아가씨', '…', story=True, face='down')
+con.npc('con_judge', 26, 5, 'contest_judge', '심사위원장', '콘테스트는 기술의 「어필」로 겨루는 무대입니다. 같은 부문의 기술을 이어 쓰면 관객이 달아오르지요.', face='down')
+con.save()
+
+# 해송시 체육관 (Emerald's Fortree gym), in the old museum: 비행 관장 하람.
+gym = Map.copy('asdal/gym_wind', 'FortreeCity_Gym', name='해송시 체육관')
+for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/haesong', 3)
+gym.trainer('gw_bird1', 5, 17, 'expert_m', '새사냥꾼', '새사냥꾼', [('swellow', 28), ('noctowl', 28)], 'bird_keeper',
+            '바람을 거슬러 날 수 있겠어?', '추락이다…', '하람 관장님은 높은 곳에서 내려다보며 싸우셔. 바위나 전기 기술이 잘 통하지.', face='left', sight=3)
+gym.trainer('gw_bird2', 10, 10, 'expert_f', '새사냥꾼', '새사냥꾼', [('altaria', 29), ('skarmory', 29)], 'bird_keeper_f',
+            '날개를 펼쳐라!', '바람이 멎었어.', '마지막의 그 포켓몬은 날개가 강철처럼 단단해.', face='right', sight=3)
+gym.trainer('haram', 15, 2, 'winona', '하람', '관장', [('swanna', 29), ('altaria', 30), ('skarmory', 30), ('staraptor', 31)], 'winona',
+            '해송시 체육관의 관장, 하람이에요. 바람은 거스르는 것이 아니라 타는 것. 당신은 어느 쪽인가요?', '…좋은 바람이었어요. 당신이라면 그들을 막을 수 있을지도.',
+            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True)
+gym.arena = 'mountain'
+gym.save()
+
+# 기원단 아지트 (Emerald's Aqua Hideout): the entrance hall, then the dock with its warp pads.
+h1 = Map.copy('asdal/hideout1', 'AquaHideout_1F', name='기원단 아지트')
+h1.warp(13, 27, 'asdal/haesong', 6); h1.warp(14, 27, 'asdal/haesong', 6, dir='up')
+h1.warp(22, 1, 'asdal/hideout2', 0, dir='down')
+h1.trainer('hd_grunt1', 13, 11, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 29), ('golbat', 29)], 'galactic_grunt_m',
+           '여긴 어떻게 알고 왔지?!', '크윽… 간부님께 알려야 해!', '마고 간부님은 아래층 부두에 계셔. 바닥의 발판을 밟으면 다른 곳으로 날아가.', face='down', sight=4)
+h1.trainer('hd_grunt2', 20, 4, 'aqua_member_f', '단원', '기원단 단원', [('seviper', 30), ('sharpedo', 29)], 'galactic_grunt_f',
+           '거울은 원래 하나였어. 우리는 그걸 되돌릴 뿐이야.', '…진짜 강하네.', '거울의 반쪽은 이미 옛 도읍으로 보냈어. 늦었다고!', face='left', sight=4)
+h1.arena = 'cave'
+h1.save()
+h2 = Map.copy('asdal/hideout2', 'AquaHideout_B2F', name='기원단 아지트 지하 부두')
+h2.warp(18, 1, 'asdal/hideout1', 2, dir='down')                    # 0
+PADS = {(31, 8): (5, 8), (8, 8): (31, 17), (5, 8): (31, 8), (18, 13): (12, 13), (12, 13): (18, 13), (31, 17): (8, 8)}
+ARRIVE = {(5, 8): 'down', (31, 8): 'down', (8, 8): 'down', (31, 17): 'left', (12, 13): 'down', (18, 13): 'down'}   # step off the pad
+order = list(PADS)
+for (x, y) in order:                                               # 1..6: the warp pads (as in the game)
+    h2.warp(x, y, 'asdal/hideout2', 1 + order.index(PADS[(x, y)]), dir=ARRIVE[(x, y)])
+for x, y in ((12, 1), (3, 3), (32, 20)): h2.close(x, y)
+h2.trainer('hd_grunt3', 23, 10, 'aqua_member_m', '단원', '기원단 단원', [('crobat', 30), ('carvanha', 30)], 'galactic_grunt_m',
+           '발판 미로를 뚫고 왔다고?', '…말도 안 돼.', '간부님 방은 저 오른쪽 발판에서 이어져.', face='down', sight=4)
+h2.trainer('mago1', 2, 5, 'aqua_member_f', '마고', '기원단 간부', [('sharpedo', 31), ('crobat', 31), ('bronzong', 32)], 'shelly',
+           '기원단 간부, 마고다. 아누를 이긴 꼬마가 너로구나. …거울의 반쪽은 이미 옛 도읍으로 떠났다. 그래도 싸우겠다면 상대해 주지.',
+           '…흥, 시간은 충분히 벌었다.', '…', face='down', sight=3, reward=28, skill=3, boss=True, story=True)
+h2.item('it_hd', 3, 13, 'superpotion', 3)
+h2.arena = 'cave'
+h2.save()

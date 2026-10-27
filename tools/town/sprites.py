@@ -50,7 +50,9 @@ def main():
     gfx = src('src/data/object_events/object_event_graphics.h')
     movement = src('src/event_object_movement.c')
     os.makedirs(OUT, exist_ok=True)
-    meta = {}
+    # Keep what earlier runs made (berry trees, field objects, other people); add or replace these.
+    cj = os.path.join(OUT, 'chars.json')
+    meta = json.load(open(cj)) if os.path.exists(cj) else {}
     for name in WANT:
         m = re.search(r'\[OBJ_EVENT_GFX_%s\]\s*=\s*&(\w+)' % name, pointers)
         if not m:

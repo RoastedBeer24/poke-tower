@@ -36,10 +36,12 @@ import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 
-// Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite.
-const ICON = (sp: string) => {
+// Gen 8 party icons go up to #898; newer Pokemon use their normal front sprite. Party icons have no shiny
+// colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
+const ICON = (sp: string, shiny?: boolean) => {
   const n = species(sp).num;
-  return n <= 898 ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-viii/icons/${n}.png` : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${n}.png`;
+  const PK = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+  return shiny ? `${PK}shiny/${n}.png` : n <= 898 ? `${PK}versions/generation-viii/icons/${n}.png` : `${PK}${n}.png`;
 };
 
 /** Temporary portraits: the closest trainer class sprite for each overworld sprite. */
@@ -52,9 +54,13 @@ const PORTRAIT: Record<string, string> = {
   woman_4: 'pokefan_f', maniac: 'ruin_maniac', school_kid_m: 'school_kid_m', old_man: 'veteran_m', woman_2: 'rich_f', woman_1: 'aroma_lady', man_3: 'worker_m',
   man_2: 'clerk_m_2', man_5: 'black_belt_m', gentleman: 'rich_m', cook: 'baker', pokefan_m: 'pokefan_m',
   steven: 'steven', woman_3: 'scientist_f', teala: 'clerk_f', man_4: 'rich_m', reporter_f: 'interviewers',
+  swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', fisherman: 'fisherman', sailor: 'sailor', winona: 'npc:winona',
+  aqua_member_m: 'npc:grunt', aqua_member_f: 'npc:grunt', expert_f: 'black_belt_f', hex_maniac: 'hex_maniac', ninja_boy: 'youngster_m',
+  old_woman: 'veteran_f', man_1: 'worker_m', girl_1: 'npc:kid', boy_2: 'npc:kid', little_boy: 'npc:kid', tuber_m: 'npc:kid', tuber_f: 'npc:kid',
+  contest_judge: 'rich_m', scientist_2: 'scientist_m', psychic_m: 'psychic_m', artist: 'artist', pokefan_f: 'pokefan_f', rich_boy: 'rich_kid_m',
 };
 const TRAVEL: [string, string, string][] = [
-  ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
+  ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['asdal/haesong', '해송시', '3번 체육관, 콘테스트, 키우미집'], ['asdal/musan', '무학사', '4번 체육관 (도장)'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
   ['center', '포켓몬센터', '회복'], ['center2', '센터 2층 통신 클럽', '대전, 친구, 교환'], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
   ['house1', '송학시티 민가', ''], ['house2', '송학시티 학자의 집', ''],
 ];
@@ -131,6 +137,9 @@ function dexVerdict(caught: number, seen: number): string {
 const PLACE_BGM: Record<string, string> = {
   'asdal/solmoe': 'meadow', 'asdal/route1': 'grass', 'asdal/route2': 'grass', 'asdal/route3': 'lake', 'asdal/forest': 'forest',
   'asdal/cheongdong': 'metropolis', 'asdal/gomnaru': 'beach', 'asdal/museum': 'ruins', 'asdal/gym_rock': 'cave', 'asdal/gym_water': 'sea',
+  'asdal/route4': 'sea', 'asdal/haesong': 'island', 'asdal/route5': 'tall_grass', 'asdal/musan': 'dojo', 'asdal/ruins': 'ruins', 'asdal/tomb': 'abyss',
+  'asdal/gym_wind': 'mountain', 'asdal/gym_fist': 'dojo', 'asdal/hideout1': 'factory', 'asdal/hideout2': 'factory', 'asdal/contest': 'metropolis', 'asdal/slab': 'volcano',
+  'asdal/hs_center': 'heal', 'asdal/ms_yosa': 'temple', 'asdal/hs_daycare': 'town', 'asdal/hs_lab': 'laboratory', 'asdal/underground': 'cave', 'asdal/smithy': 'town',
   'asdal/cd_center': 'heal', 'asdal/gn_center': 'heal', 'asdal/cd_mart': 'town', 'asdal/cd_house': 'town', 'asdal/gn_house': 'town', 'asdal/home': 'town', 'asdal/home2f': 'town', 'asdal/house2': 'town', 'asdal/lab': 'laboratory',
   center: 'heal', center2: 'heal', mart: 'meadow', gym: 'power_plant', corner: 'mystery_encounter_fun_and_games', house1: 'meadow', house2: 'laboratory', bikeshop: 'construction_site', towerlobby: 'metropolis',
 };
@@ -141,22 +150,32 @@ const UNDERGROUND = 'asdal/underground', UG_SPAWN = { x: 14, y: 14 };
 let regionCache: RegionIndex | null = null;
 
 /** Wild Pokemon wandering the grass: a few per map, reshuffled every 10 minutes; beaten or caught ones stay gone. */
-interface WildState { id: string; species: string; level: number; shiny: boolean; x: number; y: number }
+interface WildState { id: string; species: string; level: number; shiny: boolean; x: number; y: number; sea?: boolean; alpha?: boolean }
 const wildCache: Record<string, { window: number; mons: WildState[] }> = {};
-function wildsFor(key: string, m: { wild?: WildRow[]; grass?: [number, number][] }): WildState[] {
-  if (!m.wild?.length || !m.grass?.length) return [];
+function wildsFor(key: string, m: RegionIndex[string]): WildState[] {
   const window = Math.floor(Date.now() / 600_000);
   const hit = wildCache[key];
   if (hit && hit.window === window) return hit.mons;
   const night = new Date().getHours() >= 19 || new Date().getHours() < 6;
-  const rows = m.wild.filter(w => !w.time || (w.time === 'night') === night);
-  const total = rows.reduce((n, w) => n + w.weight, 0);
-  const cells = [...m.grass].sort(() => Math.random() - 0.5);
   const mons: WildState[] = [];
-  for (let i = 0; i < Math.min(5, Math.ceil(m.grass.length / 20), cells.length); i++) {
-    let x = Math.random() * total, row = rows[0];
-    for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
-    mons.push({ id: `wild${window}-${i}`, species: row.species, level: row.min + Math.floor(Math.random() * (row.max - row.min + 1)), shiny: Math.random() < 1 / 512, x: cells[i][0], y: cells[i][1] });
+  const spawn = (table: WildRow[] | undefined, where: [number, number][] | undefined, n: number, sea: boolean) => {
+    const rows = (table ?? []).filter(w => !w.time || (w.time === 'night') === night);
+    if (!rows.length || !where?.length) return;
+    const total = rows.reduce((t, w) => t + w.weight, 0);
+    const cells = [...where].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < Math.min(n, cells.length); i++) {
+      let x = Math.random() * total, row = rows[0];
+      for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
+      mons.push({ id: `wild${window}-${sea ? 's' : ''}${i}`, species: row.species, level: row.min + Math.floor(Math.random() * (row.max - row.min + 1)), shiny: Math.random() < 1 / 512, x: cells[i][0], y: cells[i][1], ...(sea ? { sea } : {}) });
+    }
+  };
+  spawn(m.wild, m.grass, Math.min(5, Math.ceil((m.grass?.length ?? 0) / 20)), false);
+  spawn(m.surfwild, m.sea, Math.min(4, Math.ceil((m.sea?.length ?? 0) / 40)), true);
+  // Now and then one of them is a strong one (강한 기운): bigger, stronger, its hidden ability, and it drops loot.
+  if (mons.length && Math.random() < 0.3) {
+    const a = mons[0], rows = (a.sea ? m.surfwild : m.wild) ?? [];
+    const top = Math.max(...rows.map(r => r.max));
+    Object.assign(a, { alpha: true, level: top + 5 + Math.floor(Math.random() * 3), shiny: Math.random() < 1 / 128 });
   }
   wildCache[key] = { window, mons };
   return mons;
@@ -201,14 +220,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [notice, setNotice] = useState<Talk | null>(null);
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | null>(null);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean } | null>(null);
-  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead), species: lead, name: petName, ...mood } : undefined);
+  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;
     if (!lead) { setFollower(undefined); return; }
-    setFollower({ icon: ICON(lead), species: lead, name: petName, ...mood });
-    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead), shiny: leadMon?.shiny, species: lead, name: petName, ...mood }); }, () => undefined);
+    setFollower({ icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...mood });
+    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...mood }); }, () => undefined);
     return () => { live = false; };
-  }, [lead, leadMon?.friendship, leadMon?.hp, leadMon?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lead, leadMon?.shiny, leadMon?.friendship, leadMon?.hp, leadMon?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 아스달: the region index (maps' people and signs) and the story so far.
   const [asdal, setAsdal] = useState<RegionIndex | null>(regionCache);
@@ -357,12 +376,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     for (const [key, m] of Object.entries(asdal ?? {})) {
       for (const w of wildsFor(key, m)) {
         (region[key] ??= []).push({
-          id: w.id, kind: 'mon', x: w.x, y: w.y, species: w.species, shiny: w.shiny, gfx: ICON(w.species), wander: 1,
-          talk: () => ({ name: koSpecies(w.species), text: `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
+          id: w.id, kind: 'mon', x: w.x, y: w.y, species: w.species, shiny: w.shiny, gfx: ICON(w.species, w.shiny), wander: 1,
+          habitat: w.sea ? 'sea' : 'grass', big: w.alpha,
+          talk: () => ({ name: koSpecies(w.species), text: w.alpha ? `강한 기운을 내뿜는 ${koSpecies(w.species)}다…! 보통 녀석이 아니다.` : `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
           onTouch: () => {
             const party = (meta.storage?.mons ?? []).slice(0, 6);
             if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
-            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id }, (e, won) => {
+            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, arena: w.sea ? 'sea' : m.arena }, (e, won) => {
               if (!won || e.kind !== 'wild') return;
               const c = wildCache[e.map];
               if (c) c.mons = c.mons.filter(x => x.id !== e.id);
@@ -470,7 +490,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const mapChanged = me.current?.map !== p.map;
     if (mapChanged) setHere(p.map);
     // Towns you have reached can be fast-travelled to.
-    if (mapChanged && (p.map === 'asdal/cheongdong' || p.map === 'asdal/gomnaru') && !(meta.asdal?.flags ?? []).includes(`visit:${p.map}`)) setFlag(`visit:${p.map}`);
+    if (mapChanged && ['asdal/cheongdong', 'asdal/gomnaru', 'asdal/haesong', 'asdal/musan'].includes(p.map) && !(meta.asdal?.flags ?? []).includes(`visit:${p.map}`)) setFlag(`visit:${p.map}`);
     // Walking the plaza with your follower: every 150 steps it grows a little fonder of you (up to +5 a day).
     if (!mapChanged && p.map === 'mauville' && leadMon && (me.current?.x !== p.x || me.current?.y !== p.y) && ++steps.current >= 150) {
       steps.current = 0;
@@ -512,14 +532,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
     const level = row.min + Math.floor(Math.random() * (row.max - row.min + 1));
     return { name: '', text: `${rod}를 드리웠다…\n\n앗! 입질이 왔다!`, choices: [
-      { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}` }, () => undefined) },
+      { label: '끌어올린다', run: () => startWild({ species: row.species, level, shiny: Math.random() < 1 / 512, map: key, id: `fish${Date.now()}`, arena: asdal?.[key]?.surfwild ? 'sea' : 'lake' }, () => undefined) },
       { label: '놓아준다', run: () => undefined },
     ] };
   };
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} fish={fishAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}

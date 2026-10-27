@@ -75,6 +75,7 @@ const TRAINER_ALIAS: Record<string, string> = {
   picnicker: 'camper_f', ilima: 'youngster_m', lana: 'swimmer_f', kiawe: 'firebreather', mallow: 'school_kid_f', sophocles: 'scientist_m',
   mina: 'artist', nanu: 'officer', hapu: 'hiker', hop: 'rival_m', rose: 'rose', n: 'unknown_m', ghetsis: 'ghetsis', lysandre: 'lysandre',
   rika: 'rika', hassel: 'hassel', larry: 'larry', poppy: 'poppy', geeta: 'geeta', blue: 'blue', red: 'red', leon: 'leon',
+  camper: 'camper_m', bird_keeper: 'bird_keeper_m', tuber: 'preschooler_m', tuber_f: 'preschooler_f', ninja_boy: 'youngster_m', expert_m: 'veteran_m', gentleman: 'rich_m', lady: 'rich_f',
 };
 export function trainerKey(sprite: string): string {
   const k = TRAINER_ALIAS[sprite] ?? sprite.replace(/-/g, '_');

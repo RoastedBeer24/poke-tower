@@ -25,6 +25,10 @@ export interface RegionNpc {
   berry?: string;
   /** A mining spot: these ores, once a day, with the 곡괭이. */
   ore?: string[];
+  /** Only there at this time of day (night: 19-6 o'clock). */
+  time?: 'night' | 'day';
+  /** Drawn in the map itself (a statue, a sealed door): an invisible, checkable spot. */
+  fixture?: boolean;
   /** A sparkling wall in 지하대동굴: the digging minigame (a few of them sparkle each day). */
   dig?: boolean;
   /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
@@ -32,11 +36,15 @@ export interface RegionNpc {
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; rod?: 'good' }
-export interface RegionMap { fish?: WildRow[]; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
+export interface RegionMap { fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
 /** Story people whose dialogue portrait isn't their overworld class: the gym leaders and 기원단원. */
-const STORY_PORTRAIT: Record<string, string> = { dodam: 'npc:roark', naru: 'npc:marlon', cd_grunt: 'npc:grunt', fo_grunt1: 'npc:grunt', fo_grunt2: 'npc:grunt' };
+const STORY_PORTRAIT: Record<string, string> = {
+  dodam: 'npc:roark', naru: 'npc:marlon', naru_pier: 'npc:marlon', cd_grunt: 'npc:grunt', fo_grunt1: 'npc:grunt', fo_grunt2: 'npc:grunt',
+  haram: 'npc:winona', danya: 'npc:maylene', mago1: 'npc:shelly', mago2: 'npc:shelly',
+  hd_grunt1: 'npc:grunt', hd_grunt2: 'npc:grunt', hd_grunt3: 'npc:grunt', rn_grunt1: 'npc:grunt', rn_grunt2: 'npc:grunt',
+};
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
 const RIVAL: Record<string, [string, string]> = { rowlet: ['cyndaquil', 'quilava'], oshawott: ['rowlet', 'dartrix'], cyndaquil: ['oshawott', 'dewott'] };
@@ -122,15 +130,50 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
     sfx('level');
     ctx.notice({ name: '', text: `나루 배지를 받았다!\n\n(배지 2개: 포켓몬이 레벨 ${LEVEL_CAPS[2]}까지 자란다.)` });
   }
+  // --- 2장 「바다 건너」
+  if (id === 'hanui3') {
+    exitScene('hanui3', [
+      { say: ctx.talk('lass', '하늬', '…좋아, 인정할게. 넌 강해.\n\n난 기원단을 쫓다가 알았어. 그들이 말하는 「탑의 문」 너머에… 할아버지가 계실지도 몰라.\n\n아지트는 북동쪽 바다 동굴이야. 파도타기로 갈 수 있어. 먼저 가서 기다릴게.') },
+      { who: 'hanui3', walk: ['up', 'up', 'up'] }, { hide: 'hanui3' },
+    ], 'rival3');
+  }
+  if (id === 'haram') {
+    addBadge('wind');
+    sfx('level');
+    ctx.notice({ name: '', text: `하람에게서 갈매기 배지를 받았다!\n\n(배지 3개: 포켓몬이 레벨 ${LEVEL_CAPS[3]}까지 자란다.)\n\n「기원단의 아지트는 북동쪽 바다 동굴이에요. …조심하세요. 바람이 이상하게 무거워요.」` });
+  }
+  if (id === 'mago1') {
+    exitScene('mago1', [
+      { say: ctx.talk('aqua_member_f', '마고', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.') },
+      { who: 'mago1', walk: ['right', 'right', 'right'] }, { hide: 'mago1' },
+      { say: { name: '', text: '마고는 발판을 밟고 사라졌다.\n\n옛 도읍… 무학사 동쪽에 있다는 폐허다. 5번 도로를 지나 무학사로 가 보자.' } },
+    ], 'hideout');
+  }
+  if (id === 'danya') {
+    addBadge('fist');
+    sfx('level');
+    ctx.notice({ name: '', text: `단야에게서 무학 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「동쪽 유적의 문은 내가 지키고 있었다. 이제 네가 가라. 흰 옷의 무리가 이미 들어갔다.」` });
+  }
+  if (id === 'mago2') {
+    exitScene('mago2', [
+      { say: ctx.talk('aqua_member_f', '마고', '…상관없다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.') },
+      { who: 'mago2', walk: ['down', 'down', 'down'] }, { hide: 'mago2' },
+    ], 'mago2');
+  }
 }
 
-function battle(n: RegionNpc, ctx: StoryCtx) {
+/** The ruins puzzle (옛 도읍 유적): the statues woken in the order the plaques tell. */
+const PUZZLE = ['ne', 'se', 'sw', 'nw'];
+const puzzle = { step: 0 };
+const isNight = () => { const h = new Date().getHours(); return h >= 19 || h < 6; };
+
+function battle(n: RegionNpc, ctx: StoryCtx, arena?: string) {
   const t = n.trainer!;
   const party = adventureParty(ctx.meta.storage?.mons ?? []);
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? (lv >= 16 ? RIVAL[mine][1] : RIVAL[mine][0]) : sp, lv] as [string, number]);
-  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, intro: t.intro, lose: t.lose, reward: t.reward, boss: t.boss }, (_e, won) => {
+  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, intro: t.intro, lose: t.lose, reward: t.reward, boss: t.boss, arena }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
   });
@@ -241,6 +284,30 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ]);
     },
+    // 2장: 나루 at the 곰나루 pier teaches 파도타기 once 1장 is over.
+    naru_pier: n => (f.has('surf')
+      ? talk(n.gfx, n.name, '물가에서 물을 바라보고 A를 누르면 파도타기를 쓸 수 있어요. 동쪽 바다 건너가 해송시예요.')
+      : (setFlag('surf'), sfx('level'), talk(n.gfx, n.name, '기원단의 배는 동쪽 바다 건너, 해송시로 향했어요.\n\n당신의 포켓몬이라면 그 바다를 건널 수 있을 거예요. 나루 배지를 가진 사람에게 이 기술을 전하는 게 제 일이죠.\n\n(파도타기를 쓸 수 있게 되었다!)\n\n물가에서 깊은 물을 바라보고 A를 누르세요. 바다 위에도 포켓몬이 살고 있답니다.'))),
+    // 무학사 주지 스님: rest (like a Pokémon Center).
+    monk: (_n, key) => {
+      heal();
+      updateSlot(s => { (s.meta.asdal ??= {}).center = { map: key, x: 4, y: 5, dir: 'up' } as NonNullable<Meta['asdal']>['center']; });
+      sfx('heal');
+      return talk('old_man', '주지 스님', '먼 길을 왔구나. 차 한 잔 하고 쉬어 가거라.\n\n(포켓몬들이 모두 기운을 되찾았다.)\n\n쓰러지거든 이곳으로 오너라. 문은 늘 열려 있다.');
+    },
+    ms_ghost: n => talk(n.gfx, n.name, '…돌을… 차례대로… 해가 뜨고… 지고… 별이 잠들면…\n\n(그림자는 바람에 흩어지듯 사라졌다.)'),
+    rp_door: () => ({ name: '', text: '육중한 돌문이다. 틈 하나 없이 닫혀 있다.\n\n둘레에 네 개의 석상이 서 있다. 석판에 무언가 적혀 있는 것 같다.' }),
+    registeel: () => talk('registeel', '', '…끼기기기… 쿵.\n\n거대한 쇳덩이가 눈을 떴다. 일곱 개의 점이 붉게 빛난다!', [
+      { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: 'registeel', level: 40, map: 'asdal/tomb', id: 'registeel', arena: 'ruins' }, (_e, won) => {
+        // Beaten or caught, the 쇠의 왕 is gone; the mirror's other half is left on its pedestal.
+        if (!won) return;
+        setFlag('registeel', 'mirror2', 'ch2');
+        updateSlot(s => { addMoney(s.meta, 10000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 10; });
+        sfx('level');
+        ctx.notice({ name: '', text: '쇠의 왕이 잠잠해졌다.\n\n받침돌 위에 하늘 거울의 나머지 반쪽이 놓여 있다. 두 쪽을 맞대자, 거울이 하나가 되어 빛을 뿜었다.\n\n빛줄기가 하늘을 가르고, 멀리 송학시티의 포켓몬 타워를 가리킨다…\n\n(하늘 거울을 완성했다! 연구 지원금 10,000원과 슈퍼볼 10개를 받았다.)\n\n— 아스달 2장 「바다 건너」 끝 —' });
+      }) },
+      { label: '물러선다', run: () => undefined },
+    ]),
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
@@ -254,7 +321,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     prof_dock: () => {
       const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('단목 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
       return talk('prof_birch', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
-        [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n(2장은 준비 중입니다.)' }); } }]);
+        [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n나루 관장이 부두에서 무언가를 기다리고 있다…' }); } }]);
     },
   };
   const out: Record<string, Spot[]> = {};
@@ -263,9 +330,25 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     const lit = sparkling(m.npcs.filter(x => x.dig).map(x => x.id), today());
     for (const n of m.npcs) {
       if (n.when && !f.has(n.when)) continue;
+      if (n.time && (n.time === 'night') !== isNight()) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.dig) {
+      if (/^rp_(ne|se|sw|nw)2?$/.test(n.id)) {
+        const k = n.id.slice(3, 5);
+        base.talk = () => {
+          if (f.has('ruins_open')) return { name: '', text: '석상의 눈이 은은하게 빛나고 있다.' };
+          if (PUZZLE[puzzle.step] === k) {
+            puzzle.step++;
+            if (puzzle.step === PUZZLE.length) { setFlag('ruins_open'); sfx('level'); return { name: '', text: '네 번째 석상의 눈이 빛났다!\n\n…쿠구구궁. 사원 쪽에서 돌문이 열리는 소리가 울렸다.' }; }
+            sfx('confirm');
+            return { name: '', text: `석상에 손을 대자, 돌로 된 눈이 희미하게 빛나기 시작했다. (${puzzle.step}/${PUZZLE.length})` };
+          }
+          const lit = puzzle.step;
+          puzzle.step = 0;
+          sfx('weak');
+          return { name: '', text: lit ? '석상에 손을 대자… 빛나던 석상들의 눈이 모두 꺼졌다.\n\n순서가 틀린 것 같다. 석판을 다시 읽어 보자.' : '오래된 석상이다. 손을 대도 아무 일도 일어나지 않는다.\n\n어딘가에 순서가 적혀 있을지도 모른다.' };
+        };
+      } else if (n.dig) {
         if (!lit.has(n.id) || dugToday(meta, n.id)) continue;
         base.talk = () => talk(undefined, '', '벽 속에서 무언가가 반짝인다…', [
           { label: '파 본다', run: () => ctx.dig(n.id, !meta.asdal?.dig?.count) }, { label: '그만둔다', run: () => undefined }]);
@@ -314,7 +397,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } else if (n.trainer) {
         const beaten = f.has(`t:${n.id}`);
         if (!beaten) {
-          const go = () => battle(n, ctx);
+          const go = () => battle(n, ctx, m.arena);
           base.sight = n.trainer.sight || undefined;
           base.onSight = go;
           base.talk = () => talk(n.gfx, n.name, n.trainer!.boss ? '…준비가 되었다면, 시작하지.' : '눈이 마주쳤군. 승부다!', [{ label: '승부한다', run: go }, { label: '그만두기', run: () => undefined }]);
