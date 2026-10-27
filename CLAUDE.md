@@ -92,6 +92,11 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Pokemon waiting for its ball is `.fx.hidden` (no fade, keyed by slot+index so a new one never shows early); when the foe
   trainer steps back in (last Pokemon, the end) their Pokemon go `away` and the foe info box hides.
   `tests/lobbySpots.test.ts` fails if a lobby-town person stands on a blocked tile (roof, wall, trees).
+  HGSS field sprites (owner's choice: maps stay Emerald): `tools/town/hgss.py` reads pokeheartgold's overworld models
+  (NSBTX textures, `tools/town/nsbtx.py`; repo cloned into `tools/town/cache/pokeheartgold`) into `chars/hg/<gfx>.png`
+  (32x32, the protagonists' layout; `"hg": true` in chars.json, drawn like the hero) for ordinary classes, and into
+  `follow/<id>.png` for gen 1-4 followers (run it after followers.py). Story cast stay Emerald (Hoenn people HGSS lacks).
+  Tall grass parts and covers feet (Emerald's field effect, `fx_tall_grass.png` from emotes.py).
 - `docs/` balance reports.
 
 ## Commands

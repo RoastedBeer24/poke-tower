@@ -42,16 +42,20 @@ function GfxPortrait({ gfx }: { gfx: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const hero = /^hero_([mf])$/.exec(gfx)?.[1] as Hero | undefined;
   useEffect(() => {
-    const im = new Image();
-    im.src = BASE + 'chars/' + gfx + '.png';
-    im.onload = () => {
+    const draw = (im: HTMLImageElement, hg: boolean) => {
       const c = ref.current;
       if (!c) return;
       const g = c.getContext('2d')!;
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, c.width, c.height);
-      g.drawImage(im, 0, 0, 16, im.naturalHeight, 8, 0, 80, im.naturalHeight * 5);
+      if (hg) g.drawImage(im, 0, 0, 32, 32, -32, 0, 160, 160);   // HGSS sheet: the first (standing, facing down) frame
+      else g.drawImage(im, 0, 0, 16, im.naturalHeight, 8, 0, 80, im.naturalHeight * 5);
     };
+    // The HGSS version of the class if there is one (tools/town/hgss.py), else the Emerald sprite.
+    const im = new Image();
+    im.onload = () => draw(im, true);
+    im.onerror = () => { const e = new Image(); e.onload = () => draw(e, false); e.src = BASE + 'chars/' + gfx + '.png'; };
+    im.src = BASE + 'chars/hg/' + gfx + '.png';
   }, [gfx]);
   if (hero) return <img src={heroPortrait(hero)} alt="" style={{ width: 72, height: 120, objectFit: 'cover', objectPosition: 'top' }} />;
   return <canvas ref={ref} width={96} height={160} style={{ width: 72, height: 120, imageRendering: 'pixelated' }} />;

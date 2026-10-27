@@ -141,7 +141,7 @@ let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) |
 export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
-let charMeta: Record<string, { w: number; h: number; frames: number }> = {};
+let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
 const imgCache = new Map<string, HTMLImageElement>();
@@ -223,6 +223,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     busy: false,
     lastStickDir: null as Dir | null,
     stickRepeat: null as null | { at: number; n: number },
+    grassFx: new Map<string, number>(),   // tall grass someone stands in -> when they stepped in
     inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
     inputSince: 0,
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
@@ -802,9 +803,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     };
     const drawPerson = (g: CanvasRenderingContext2D, a: Actor, sprite: string, x: number, y: number) => {
       if (sprite === 'none') return;   // a checkable spot drawn in the map itself (statues, sealed doors)
-      const im = img(BASE + 'chars/' + sprite + '.png');
+      // HGSS people (tools/town/hgss.py) come in the protagonists' 32x32 layout.
+      const hg = !!charMeta[sprite]?.hg;
+      const im = img(BASE + 'chars/' + (hg ? 'hg/' : '') + sprite + '.png');
       if (!im.complete || !im.naturalWidth) return;
-      if (sprite.startsWith('hero_')) {
+      if (hg || sprite.startsWith('hero_')) {
         const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
         const col = !a.moving ? 0 : a.running ? 3 + (a.step * 2 + half) % 3 : half ? 0 : 1 + a.step % 2;
         g.drawImage(im, col * 32, HERO_ROW[a.dir] * 32, 32, 32, x - 8, y - 16, 32, 32);
@@ -902,6 +905,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         ...(state.pet && follower && !state.surfing && Math.abs(state.pet.fx - me.fx) + Math.abs(state.pet.fy - me.fy) > 0.6 ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
+      const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       for (const d of all) {
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
         if (!(d.a === me && state.surfing) && d.sprite !== 'none') {
@@ -909,6 +913,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           g.beginPath();
           g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);
           g.fill();
+        }
+        // Tall grass (pokeemerald's field effect): parts as someone steps in, then hides their feet while they stand in it.
+        if (map.grass?.[d.a.y]?.[d.a.x] === '1' && !(d.a === me && state.surfing) && grassFx.complete && grassFx.naturalWidth) {
+          const key = d.a.x + ',' + d.a.y;
+          inGrass.add(key);
+          if (!state.grassFx.has(key)) state.grassFx.set(key, performance.now());
         }
         // Hopping a ledge: up in an arc over the shadow.
         const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0;
@@ -945,6 +955,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           const w = im.naturalWidth * k, h = im.naturalHeight * k;
           g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
         }
+      }
+      // The grass over the feet of whoever is in it: frames 1-4 as they step in (10 game frames each), then 0.
+      for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
+      for (const [key, t0] of state.grassFx) {
+        const [gx, gy] = key.split(',').map(Number), el = performance.now() - t0;
+        const f = el < 664 ? 1 + Math.floor(el / 166) : 0;
+        g.drawImage(grassFx, f * 16, 0, 16, 16, gx * TILE, gy * TILE, 16, 16);
       }
       if (above.complete) g.drawImage(above, 0, 0);
       // A dark room (like Dewford's gym): black all round, a soft circle of light around you.

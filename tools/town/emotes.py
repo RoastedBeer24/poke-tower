@@ -1,5 +1,7 @@
-"""Field emotes from pokeemerald (graphics/field_effects/pics/emotion_*.png) with OBJ palette 0:
-the "!" a trainer shows when they spot you. -> client/public/town/emote_<name>.png"""
+"""Field emotes and effects from pokeemerald. Emotes (graphics/field_effects/pics/emotion_*.png) with OBJ palette 0:
+the "!" a trainer shows when they spot you. -> client/public/town/emote_<name>.png.
+The tall grass a walker parts (graphics/field_effects/pics/tall_grass.png, 5 frames of 16x16, field effect palette
+general 1) -> client/public/town/fx_tall_grass.png (frames side by side)."""
 import os
 from PIL import Image
 from render import fetch, read_pal
@@ -16,3 +18,18 @@ for name in ('exclamation', 'question'):
                 out.putpixel((x, y), tuple(pal[c]) + (255,))
     out.save(os.path.join(OUT, f'emote_{name}.png'), optimize=True)
     print(name, src.size)
+
+gpal = read_pal(fetch('graphics/field_effects/palettes/general_1.pal'))
+src = Image.open(fetch('graphics/field_effects/pics/tall_grass.png'))
+px = src.load()
+n = max(src.width, src.height) // 16
+wide = src.width > src.height
+out = Image.new('RGBA', (16 * n, 16))
+for f in range(n):
+    for y in range(16):
+        for x in range(16):
+            c = (px[f * 16 + x, y] if wide else px[x, f * 16 + y]) & 15
+            if c:
+                out.putpixel((f * 16 + x, y), tuple(gpal[c]) + (255,))
+out.save(os.path.join(OUT, 'fx_tall_grass.png'), optimize=True)
+print('tall_grass', src.size)
