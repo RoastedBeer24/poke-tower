@@ -68,8 +68,9 @@ const fail = msg => { throw new Error(msg); };
     await step('battle factory: pick rentals and fight one battle by keyboard', async () => {
       await pt('facility', 'factory');
       // First visit: the facility guide opens; close it.
+      // (it can open a moment after the screen, so wait for it rather than checking once)
       const ok = page.getByText('알겠어요');
-      if (await ok.count()) await ok.click();
+      if (await ok.waitFor({ timeout: 3000 }).then(() => true, () => false)) await ok.click();
       await page.getByText('도전 시작').click();
       for (let k = 0; k < 3; k++) await page.locator('button.card').nth(k).click();
       await page.getByText('이 3마리로 시작').click();
