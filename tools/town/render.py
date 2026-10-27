@@ -47,6 +47,7 @@ TOWER_AT = (8, -17)
 TOWER_LOBBY = 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY'
 # The south road's last row (padded coordinates): warps to 아스달 1번 도로 (its north edge warps 0..2).
 SOUTH_EXIT, SOUTH_Y = (33, 34, 35), 37
+WEST_EXIT, WEST_X = (25, 26, 27, 28), 18
 
 
 def fetch(path):
@@ -217,6 +218,9 @@ if __name__ == '__main__':
     # 송학시티's south road leads down 1번 도로 to 솔뫼마을 (아스달). Arrive walking up into town.
     for x in SOUTH_EXIT:
         town[2]['warps'].append({'x': x, 'y': SOUTH_Y, 'to': 'asdal/route1', 'id': SOUTH_EXIT.index(x), 'dir': 'up'})
+    # West road -> 2번 도로 (its east edge warps 0..3). Arrive walking right into town.
+    for i, y in enumerate(WEST_EXIT):
+        town[2]['warps'].append({'x': WEST_X, 'y': y, 'to': 'asdal/route2', 'id': i, 'dir': 'right'})
     save('mauville', *town)
     # The lobby's exit mats lead back to the tower door in Mauville.
     lb, la, ld = build(*MAPS['towerlobby'][0:1], 0, None)

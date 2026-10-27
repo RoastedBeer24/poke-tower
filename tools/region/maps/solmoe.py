@@ -53,4 +53,8 @@ lab = Map.copy('asdal/lab', 'LittlerootTown_ProfessorBirchsLab', name='단목 �
 for x, y in lab.src_warps[:2]: lab.warp(x, y, 'asdal/solmoe', 2)
 lab.npc('prof', 6, 3, 'prof_birch', '단목 박사', '오, 왔구나! 나는 이 아스달의 옛이야기를 연구하는 단목이란다.\n\n(아직 준비 중인 지방이에요. 곧 첫 포켓몬을 받을 수 있어요!)')
 lab.npc('aide', 9, 9, 'scientist_1', '조수', '박사님은 평생 포켓몬 타워의 기원을 쫓고 계세요.')
+lab.trainer('hanui1', 6, 10, 'lass', '하늬', '박사의 손녀', [('RIVAL', 5)], 'rival_f',
+            '…너구나, 할아버지가 기다리던 아이가.\n\n나는 하늬. 할아버지는 나한테는 탑 이야기를 해 주신 적이 없어. 그런데 너한테는 포켓몬까지 주시네.\n…네가 정말 그럴 만한지, 확인해 볼게.',
+            '…이게 할아버지가 본 거구나.',
+            '나는 먼저 갈게. 탑의 비밀은… 내가 먼저 찾을 거야.', face='up', sight=6, reward=10, when='starter', unless='rival1', story=True)
 lab.save()

@@ -26,6 +26,9 @@ export interface Spot {
   species?: string;
   shiny?: boolean;
   onTouch?: () => void;
+  /** Trainers: they spot you within `sight` tiles in the way they face, walk up and call `onSight`. */
+  sight?: number;
+  onSight?: () => void;
 }
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
@@ -185,6 +188,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
     pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[] },
     held: [] as Dir[],
+    emote: null as null | { a: Actor; until: number },
+    approach: null as null | { a: Actor; at: number; then: () => void },
   }), [start]);
 
   useEffect(() => {
@@ -230,7 +235,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   }, [map]);
   useEffect(() => {
     if (!map) return;
-    for (const a of state.npcs) a.spot = spots.find(s => s.id === a.spot?.id) ?? a.spot;
+    // People come and go with the story: keep the ones still here (where they stand), add the new ones.
+    const here = spots.filter(s => s.kind !== 'sign');
+    state.npcs = state.npcs.filter(a => here.some(s => s.id === a.spot?.id));
+    for (const a of state.npcs) a.spot = here.find(s => s.id === a.spot?.id) ?? a.spot;
+    for (const s of here) if (!state.npcs.some(a => a.spot?.id === s.id)) state.npcs.push(mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
   useEffect(() => {
@@ -554,6 +563,38 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (wasMoving && !me.moving && !state.busy) {
         const w = warpAt(me.x, me.y);
         if (w) takeWarp(w);
+        else {
+          // A trainer who can see you: "!", then they walk up to you.
+          for (const n of state.npcs) {
+            const sp = n.spot;
+            if (!sp?.sight || !sp.onSight || n.moving) continue;
+            const [dx, dy] = DIRS[n.dir];
+            let seen = false;
+            for (let k = 1; k <= sp.sight; k++) {
+              const x = n.x + dx * k, y = n.y + dy * k;
+              if (x === me.x && y === me.y) { seen = true; break; }
+              if (blocked(x, y, n)) break;
+            }
+            if (!seen) continue;
+            state.busy = true;
+            state.path = [];
+            state.emote = { a: n, until: now + 800 };
+            state.approach = { a: n, at: now + 800, then: sp.onSight };
+            sfx('select');
+            break;
+          }
+        }
+      }
+      // The trainer who spotted you closes in, then the battle starts.
+      if (state.approach && now >= state.approach.at && !state.approach.a.moving) {
+        const { a, then } = state.approach;
+        const dist = Math.abs(a.x - me.x) + Math.abs(a.y - me.y);
+        if (dist > 1) { tryStep(a, a.dir); state.approach.at = now; }
+        else {
+          state.approach = null;
+          me.dir = a.x < me.x ? 'left' : a.x > me.x ? 'right' : a.y < me.y ? 'up' : 'down';
+          then();
+        }
       }
       if (state.pet) advance(state.pet, dt);
       for (const o of state.others.values()) advance(o, dt);
@@ -676,6 +717,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         }
       }
       if (above.complete) g.drawImage(above, 0, 0);
+      if (state.emote && performance.now() < state.emote.until) {
+        const e = state.emote.a, ex = Math.round(e.fx * TILE) + 8, ey = Math.round(e.fy * TILE) - 20;
+        g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 1;
+        g.beginPath(); g.roundRect?.(ex - 5, ey - 7, 10, 11, 3); g.fill(); g.stroke();
+        g.fillStyle = '#d33'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('!', ex, ey + 2);
+      }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';
       for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#ffe08a');

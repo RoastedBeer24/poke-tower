@@ -1,0 +1,29 @@
+"""2번 도로: 송학시티 (east) to 청동시 (west). Paddy dikes, a watermill stream later; grass, ledges, travellers."""
+import json, os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from mapkit import Map, OUT
+
+m = Map('asdal/route2', 44, 18, 'Route101', base=(6, 3), name='2번 도로')
+m.fill('tree', 0, 0, 44, 2); m.fill('tree', 0, 16, 44, 2)
+m.fill('path', 0, 7, 44, 4)
+m.fill('tallgrass', 4, 2, 8, 5); m.fill('tallgrass', 18, 11, 10, 5); m.fill('tallgrass', 31, 2, 7, 4)
+m.fill('tree', 14, 2, 2, 4); m.fill('tree', 28, 12, 2, 4); m.fill('tree', 38, 12, 4, 4)
+m.put('ledge', 18, 6); m.put('ledge', 21, 6)
+m.put('sign', 40, 6)
+m.sign(40, 6, '2번 도로\n← 청동시   → 송학시티')
+m.prop('cairn', 26, 6); m.sign(26, 6, '길가의 돌탑. 맨 위의 돌에 흰 천이 감겨 있다.')
+m.prop('jangseung', 2, 6); m.sign(2, 6, '청동시 어귀의 장승. 「여기서부터 쇠와 돌의 고을」이라 새겨져 있다.')
+m.spawn = (36, 8)
+mv = json.load(open(os.path.join(OUT, '..', 'town', 'mauville.json')))
+west = [i for i, w in enumerate(mv['warps']) if w['to'] == 'asdal/route2']
+for i, y in enumerate((7, 8, 9, 10)):
+    m.warp(43, y, 'MAP_MAUVILLE_CITY', west[i], dir='left')     # 0..3 east edge
+for i, y in enumerate((7, 8, 9, 10)):
+    m.warp(0, y, 'asdal/cheongdong', i, dir='right')             # 4..7 west edge
+m.trainer('r2_bug', 9, 4, 'bug_catcher', '민호', '곤충채집 소년', [('wurmple', 6), ('weedle', 6), ('cascoon', 7)], 'bug_catcher',
+          '풀숲에서 너를 계속 보고 있었어. 승부다!', '…졌다. 벌레들도 지쳤나 봐.', '이 도로 풀숲은 밤이 되면 분위기가 달라져.', face='down', sight=3)
+m.trainer('r2_hiker', 24, 12, 'hiker', '덕배', '등산가', [('geodude', 8), ('nosepass', 8)], 'hiker',
+          '청동시로 가는 길이냐? 돌을 다룰 줄 아는지 보자!', '허허, 단단하구먼.', '돌담 관장은 바위처럼 무뚝뚝하지만, 실력은 진짜다.', face='up', sight=4)
+m.npc('r2_old', 33, 9, 'old_man', '노인', '흰 옷 입은 패거리가 고인돌마다 천을 묶고 다니더구먼.\n\n저들 말로는 「문을 찾는 표식」이라던데… 꺼림칙해.', wander=1)
+m.wild = [('wurmple', 4, 6, 25), ('zigzagoon', 4, 6, 20), ('pidgey', 4, 6, 20, 'day'), ('nincada', 5, 7, 15), ('oddish', 4, 6, 25, 'night'),
+          ('spinarak', 4, 6, 20, 'night'), ('shinx', 5, 6, 8), ('abra', 6, 6, 3)]
+m.save()

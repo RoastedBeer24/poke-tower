@@ -29,6 +29,10 @@ for i, x in enumerate((9, 10, 11)):
 for i, x in enumerate((8, 9, 10, 11)):
     m.warp(x, 35, 'asdal/solmoe', 3 + i, dir='up')
 m.npc('youngster', 9, 28, 'youngster', '반바지 꼬마', '풀숲 속 포켓몬들 보여? 가까이 가면 싸움을 걸어 와.\n\n지친 포켓몬은 집이나 포켓몬센터에서 쉬게 해 줘.', wander=1)
+m.trainer('r1_kid', 14, 24, 'youngster', '준기', '반바지 꼬마', [('zigzagoon', 4), ('starly', 5)], 'youngster_m',
+          '눈이 마주쳤으면 승부야!', '으윽, 졌다…', '송학시티 탑에는 엄청 강한 트레이너들이 모인대.', face='left', sight=4)
+m.trainer('r1_lass', 5, 12, 'lass', '은비', '짧은치마', [('sentret', 5), ('hoothoot', 5)], 'lass',
+          '고인돌 들판 산책 중이었는데… 마침 잘 됐다, 붙어 보자!', '생각보다 강하네.', '고인돌에 묶인 흰 천, 너도 봤어? 볼 때마다 소름 돋아.', face='right', sight=4)
 m.wild = [('zigzagoon', 2, 4, 30), ('sentret', 2, 4, 25), ('starly', 3, 5, 25), ('rattata', 2, 4, 20, 'day'),
           ('hoothoot', 3, 5, 30, 'night'), ('poochyena', 3, 5, 25, 'night'), ('ralts', 4, 5, 3)]
 m.save()

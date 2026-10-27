@@ -95,7 +95,16 @@ class Map:
         self.signs.append({'x': x, 'y': y, 'text': text})
 
     def npc(self, id, x, y, gfx, name, text, **extra):
+        """A person. extra: wander, face, when='flag' (only once set), unless='flag' (gone once set), story=True
+        (the game gives them a scripted role by id)."""
         self.npcs.append({'id': id, 'x': x, 'y': y, 'gfx': gfx, 'name': name, 'text': text, **extra})
+
+    def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
+        """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
+        sprite: battle trainer sprite; after: what they say once beaten."""
+        self.npc(id, x, y, gfx, name, after, face=face, trainer={
+            'title': title, 'team': [list(t) for t in team], 'sprite': sprite, 'intro': intro, 'lose': lose,
+            'sight': sight, 'reward': reward, 'skill': skill, **({'boss': True} if boss else {})}, **extra)
 
     # --- output ---
     def save(self):

@@ -155,7 +155,28 @@ OBELISK = [  # 오벨리스크: an ancient pillar with carved signs
     "hhhhhhhhhhhh",
 ]
 
+ALTAR = [  # 곰 제단: a stone table with a crouching bear carved at its back
+    "....dgd..........dgd....",
+    "...dgggd........dgggd...",
+    "...dgllgddddddddgllgd...",
+    "....dgllllllllllllgd....",
+    "...dgllwlllllllllllgd...",
+    "...dglelllllllllelllgd..",
+    "....dgllllkkkkllllgd....",
+    ".....dggllllllllggd.....",
+    "...yYyyyyyyyyyyyyyyYy...",
+    "..lwwwwwwwwwwwwwwwwwwl..",
+    "..lllllllllllllllllllg..",
+    "..ggggggggggggggggggggd.",
+    "..dddddddddddddddddddd..",
+    "....lgd..........lgd....",
+    "....lgd..........lgd....",
+    "....ggd..........ggd....",
+    "...hhhhhhhhhhhhhhhhhh...",
+]
+
 PROPS = {
+    'altar': (draw(ALTAR, 2, 2), 2, 2, 1),
     'dolmen': (draw(DOLMEN, 2, 2), 2, 2, 1),
     'jangseung': (draw(JANGSEUNG, 1, 2), 1, 2, 1),
     'sotdae': (draw(SOTDAE, 1, 2), 1, 2, 1),

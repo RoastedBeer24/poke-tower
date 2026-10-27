@@ -1,0 +1,27 @@
+"""3번 도로: the reed banks of the great river, from 쑥마늘 숲 (west) to 곰나루시 (east). Stepping-stone piers."""
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from mapkit import Map
+
+R = 'Route104'
+m = Map('asdal/route3', 40, 26, R, base=(10, 20), name='3번 도로')
+T = lambda x, y, w, h: [m.stamp(R, 0, 0, 2, 2, xx, yy) for yy in range(y, y + h, 2) for xx in range(x, x + w, 2)]
+G = lambda x, y, w, h: [m.stamp(R, 6, 4, 1, 1, xx, yy) for yy in range(y, y + h) for xx in range(x, x + w)]
+T(0, 0, 40, 2); T(0, 24, 40, 2)
+m.stamp(R, 13, 9, 26, 13, 8, 4)        # the river bend with its piers
+G(1, 12, 6, 6); G(2, 20, 12, 3); G(34, 3, 5, 6)
+m.spawn = (3, 8)
+for i, y in enumerate((6, 7, 8, 9)): m.warp(0, y, 'asdal/forest', 4 + i, dir='right')     # 0..3
+for i, y in enumerate((19, 20, 21, 22)): m.warp(39, y, 'asdal/gomnaru', i, dir='left')     # 4..7
+m.prop('jangseung', 37, 18); m.sign(37, 18, '곰나루 어귀의 장승. 강 건너를 노려보듯 서 있다.')
+m.prop('cairn', 5, 19); m.sign(5, 19, '강가의 돌탑. 물에 떠내려간 이들을 기리는 것이라 한다.')
+m.trainer('r3_fisher', 22, 22, 'man_3', '수철', '낚시꾼', [('magikarp', 12), ('goldeen', 13), ('marill', 13)], 'fisherman',
+          '쉿, 고기가 놀라잖아… 아니, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '나루 관장은 강물 읽는 데는 따라올 사람이 없지.', face='up', sight=4)
+m.trainer('r3_lass', 35, 10, 'lass', '수아', '짧은치마', [('azurill', 12), ('lotad', 13)], 'lass',
+          '강바람 맞으며 산책 중이었는데, 승부하자!', '으앙, 졌어.', '곰나루시는 강 바로 건너편이야.', face='left', sight=4)
+m.trainer('hanui2', 30, 21, 'lass', '하늬', '라이벌', [('starly', 14), ('RIVAL', 16)], 'rival_f',
+          '…또 만났네. 숲에서 무슨 일이 있었는지 들었어.\n\n아누라는 사람… 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이라고.\n…어느 쪽이 맞는지 확인하고 싶어. 네 실력으로.',
+          '…강해졌구나. 나보다 훨씬.',
+          '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='left', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
+m.wild = [('marill', 12, 14, 20), ('lotad', 11, 13, 20), ('psyduck', 12, 14, 15), ('wooper', 11, 14, 20), ('surskit', 11, 13, 10),
+          ('wooper', 12, 14, 25, 'night'), ('psyduck', 12, 14, 20, 'night'), ('azurill', 11, 13, 8)]
+m.save()

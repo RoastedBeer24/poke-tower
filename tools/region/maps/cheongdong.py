@@ -1,0 +1,75 @@
+"""청동시: a market town of smiths and stonemasons. The bronze museum (a stepped hall) keeps the 청동거울;
+돌담's rock gym. East road -> 2번 도로, north gate -> 쑥마늘 숲."""
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from mapkit import Map
+
+R = 'RustboroCity'
+m = Map('asdal/cheongdong', 36, 30, R, base=(11, 21), name='청동시')
+S = lambda sx, sy, w, h, x, y: m.stamp(R, sx, sy, w, h, x, y)
+# Woods all round, the north gate road and the east road.
+for x in range(0, 36, 2):
+    S(24, 0, 2, 2, x, 0); S(24, 0, 2, 2, x, 28)
+for y in range(2, 28, 2):
+    S(24, 0, 2, 2, 0, y); S(24, 0, 2, 2, 34, y)
+for y in range(0, 30): S(20, 10, 1, 1, 34, y) if 12 <= y <= 15 else None
+for x in range(16, 20):
+    S(20, 10, 1, 1, x, 0); S(20, 10, 1, 1, x, 1)
+for y in range(2, 26): S(20, 10, 2, 1, 16, y); S(20, 10, 2, 1, 18, y)
+for x in range(2, 36): S(20, 10, 1, 1, x, 12); S(20, 10, 1, 1, x, 13)
+for y in (12, 13, 14, 15): S(20, 10, 1, 1, 35, y); S(20, 10, 1, 1, 34, y)
+# Buildings: museum (top left), gym (top right), center and mart (bottom), houses.
+S(7, 7, 10, 9, 3, 2)        # 청동 박물관, doors (7,10),(8,10)
+S(24, 15, 6, 5, 24, 5)      # 체육관, door (27,9)
+S(23, 19, 1, 1, 23, 9)      # gym sign
+S(15, 35, 4, 4, 5, 18)      # 포켓몬센터, door (6,21)
+S(15, 42, 4, 4, 11, 18)     # 마트, door (12,21)
+S(31, 15, 5, 5, 23, 17)     # 집, door (25,21)
+S(27, 38, 3, 3, 28, 14)     # fountain
+for x, y in ((14, 3), (21, 3), (14, 15), (21, 15)): S(19, 15, 1, 2, x, y)  # lamps
+m.prop('obelisk', 9, 15); m.sign(9, 15, '박물관 앞의 돌기둥. 「아스달의 옛 글」 특별전 안내가 붙어 있다.')
+m.prop('dolmen', 29, 25); m.sign(29, 25, '청동시 석공들이 대대로 손질해 온 고인돌이다.'); m.sign(30, 25, '덮개돌 모서리가 매끈하게 다듬어져 있다. 돌담 관장의 솜씨라고 한다.')
+m.spawn = (17, 14)
+m.warp(7, 10, 'asdal/museum', 0); m.warp(8, 10, 'asdal/museum', 0)            # 0, 1
+m.warp(27, 9, 'asdal/gym_rock', 0)                                             # 2
+m.warp(6, 21, 'asdal/cd_center', 0)                                            # 3
+m.warp(12, 21, 'asdal/cd_mart', 0)                                             # 4
+m.warp(25, 21, 'asdal/cd_house', 0)                                            # 5
+for i, y in enumerate((12, 13, 14, 15)): m.warp(35, y, 'asdal/route2', 4 + i, dir='left')   # 6..9
+for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13
+m.sign(23, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
+m.npc('cd_smith', 21, 20, 'man_5', '대장장이', '쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지야.', wander=1)
+m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
+# North gate: closed until you hold the first badge.
+m.npc('cd_gate', 17, 2, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
+m.npc('cd_gate2', 18, 2, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
+m.npc('cd_grunt', 18, 4, 'man_2', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
+m.save()
+
+# Rooms.
+mus = Map.copy('asdal/museum', 'RustboroCity_DevonCorp_1F', name='청동 박물관')
+for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
+mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.', story=True)
+mus.sign(13, 3, '하늘 거울 (청동거울)\n뒷면에 탑과 계단, 그리고 원 안의 별이 새겨져 있다. 절반만 남아 있다.')
+mus.save()
+gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시 체육관')
+for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
+gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('geodude', 9), ('roggenrola', 10)], 'hiker',
+            '돌담 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='down', sight=4)
+gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nosepass', 10), ('onix', 11)], 'black_belt_m',
+            '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
+gym.trainer('dodam', 5, 2, 'expert_m', '돌담', '청동시 체육관 관장', [('roggenrola', 12), ('geodude', 12), ('onix', 14)], 'roark',
+            '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
+            '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
+gym.save()
+cen = Map.copy('asdal/cd_center', 'RustboroCity_PokemonCenter_1F', name='청동시 포켓몬센터')
+for x, y in cen.src_warps[:2]: cen.warp(x, y, 'asdal/cheongdong', 3)
+cen.npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터입니다. 포켓몬을 쉬게 해 드릴까요?', story=True)
+cen.save()
+mart = Map.copy('asdal/cd_mart', 'RustboroCity_Mart', name='청동시 마트')
+for x, y in mart.src_warps[:2]: mart.warp(x, y, 'asdal/cheongdong', 4)
+mart.npc('clerk_ball', 1, 3, 'mart_employee', '점원', '어서 오세요.', story=True, face='right')
+mart.save()
+house = Map.copy('asdal/cd_house', 'RustboroCity_House1', name='석공의 집')
+for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
+house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
+house.save()

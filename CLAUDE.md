@@ -33,6 +33,11 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   carry over, exp is permanent, mom (home) and the Pokemon Center heal, all fainted = back home. Balls:
   `meta.asdal.balls` (10 from the professor, 5 BP per 5 at the 송학 mart). Hand-drawn props (고인돌, 장승, 솟대,
   돌탑, 오벨리스크) in `tools/region/props.py`, placed with `m.prop()`. Tone: serious, not childish.
+  Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
+  쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
+  Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
+  `meta.asdal.flags`, badges `meta.asdal.badges`, last center `meta.asdal.center`); battles in `ui/screens/Wild.tsx`
+  (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`.
 - `docs/` balance reports.
 
 ## Commands
