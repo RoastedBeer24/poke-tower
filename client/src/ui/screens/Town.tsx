@@ -902,8 +902,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
         { a: me, kind: 'person' as const, sprite: player },
-        // The follower comes out from behind you after a door or warp (not drawn while on your tile).
-        ...(state.pet && follower && !state.surfing && Math.abs(state.pet.fx - me.fx) + Math.abs(state.pet.fy - me.fy) > 0.6 ? [{ a: state.pet, kind: 'pet' as const }] : []),
+        // The follower comes out from behind you after a door or warp (not drawn while on your tile, or while someone in a
+        // scene walks over it).
+        ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => p.a.fy - q.a.fy);
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();

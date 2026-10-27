@@ -20,7 +20,7 @@ m.trainer('r3_fisher', 24, 12, 'fisherman', '수철', '낚시꾼', [('magikarp',
           '쉿, 고기가 놀라잖아… 아니, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '나루 관장은 강물 읽는 데는 따라올 사람이 없지.', face='down', sight=4)
 m.trainer('r3_lass', 30, 24, 'lass', '수아', '짧은치마', [('azurill', 12), ('smoliv', 13)], 'lass',
           '강바람 맞으며 산책 중이었는데, 승부하자!', '으앙, 졌어.', '곰나루시는 강 바로 건너편이야.', face='left', sight=4)
-m.trainer('hanui2', 25, 9, 'may_normal', '하늬', '라이벌', [('fletchling', 14), ('RIVAL', 16)], 'rival_f',
+m.trainer('hanui2', 25, 9, 'lyra', '하늬', '라이벌', [('fletchling', 14), ('RIVAL', 16)], 'rival_f',
           '…또 만났네. 숲에서 무슨 일이 있었는지 들었어.\n\n아누라는 사람… 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이라고.\n…어느 쪽이 맞는지 확인하고 싶어. 네 실력으로.',
           '…강해졌구나. 나보다 훨씬.',
           '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='down', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)

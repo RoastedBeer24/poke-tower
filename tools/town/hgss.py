@@ -3,8 +3,8 @@ read by nsbtx.py). The maps stay Emerald; the people and the follower Pokemon be
 
 People: client/public/town/chars/hg/<emerald gfx>.png, in the protagonists' layout (32x32 frames; rows down, left,
 up, right; columns stand, walk 1, walk 2, then the run frames, which are the walk frames again for NPCs), and
-`"hg": true` on that gfx in chars/chars.json. Only ordinary classes are swapped: the story cast are Hoenn people
-HGSS doesn't have, and stay Emerald so they match their battle sprite and dialogue bust.
+`"hg": true` on that gfx in chars/chars.json. Ordinary classes keep their Emerald gfx names; the story cast get their
+own (CAST), each an HGSS character whose bust and battle sprite exist too.
 
 Followers (gen 1-4, the ones HGSS has): client/public/town/follow/<showdown id>.png in followers.py's strip format
 (6 frames: walk down, up, left; row 0 normal, row 1 shiny) and their size in follow/index.json. Run after
@@ -38,6 +38,11 @@ PEOPLE = {
     'reporter_f': 'REPORTER', 'psychic_m': 'MYSTERY', 'hex_maniac': 'ITAKO', 'maniac': 'MANIA', 'artist': 'ARTIST',
     'steven': 'DAIGO',
 }
+# The 아스달 story cast, as the HGSS people they are (dialogue bust and battle sprite match: portraits.py, maps/*.py).
+CAST = {
+    'jasmine': 'GSLEADER6', 'morty': 'GSLEADER4', 'clair': 'GSLEADER8', 'chuck': 'GSLEADER5', 'lyra': 'HEROINE',
+    'archer': 'RKANBUM', 'ariana': 'RKANBUW', 'rocket_m': 'ROCKETM', 'rocket_f': 'ROCKETW', 'oak': 'OOKIDO',
+}
 # HGSS frame numbers (1-based) per direction: stand, walk, stand, walk.
 DIR_FRAMES = {'up': (1, 2, 3, 4), 'down': (5, 6, 7, 8), 'left': (9, 10, 11, 12), 'right': (13, 14, 15, 16)}
 HERO_ROWS = ('down', 'left', 'up', 'right')
@@ -69,7 +74,7 @@ def people(ids):
     os.makedirs(out, exist_ok=True)
     meta_path = os.path.join(TOWN, 'chars', 'chars.json')
     meta = json.load(open(meta_path))
-    for gfx, model in PEOPLE.items():
+    for gfx, model in {**PEOPLE, **CAST}.items():
         fr = frames(ids[model])
         sheet = Image.new('RGBA', (32 * 6, 32 * 4))
         for row, d in enumerate(HERO_ROWS):
@@ -79,7 +84,7 @@ def people(ids):
         sheet.save(os.path.join(out, gfx + '.png'), optimize=True)
         meta.setdefault(gfx, {'w': 16, 'h': 32, 'frames': 9})['hg'] = True
     json.dump(meta, open(meta_path, 'w'))
-    print('people', len(PEOPLE))
+    print('people', len(PEOPLE) + len(CAST))
 
 
 def followers():

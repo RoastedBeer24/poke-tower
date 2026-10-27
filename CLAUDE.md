@@ -83,8 +83,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
   `game/base.ts` (bases ride on the trainer card so others can visit), smithy held items (`held` recipes) and repair jobs.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
-  Cast: each story character is a Hoenn character, the same on the field, in the dialogue bust and in battle (돌담=Roxanne,
-  나루=Wallace, 하람=Winona, 단야=Brawly, 아누=Matt, 마고=Shelly, 하늬=May; 기원단 = Team Aqua grunts). Generic NPCs show a bust only
+  Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
+  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 아누=Archer, 마고=Ariana, 하늬=Lyra (battle: `rival_f`, no Lyra art exists),
+  단목 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
   Presentation: a trainer who spots you shows pokeemerald's "!" emote (`tools/town/emotes.py` → `public/town/emote_*.png`);
@@ -95,7 +96,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   HGSS field sprites (owner's choice: maps stay Emerald): `tools/town/hgss.py` reads pokeheartgold's overworld models
   (NSBTX textures, `tools/town/nsbtx.py`; repo cloned into `tools/town/cache/pokeheartgold`) into `chars/hg/<gfx>.png`
   (32x32, the protagonists' layout; `"hg": true` in chars.json, drawn like the hero) for ordinary classes, and into
-  `follow/<id>.png` for gen 1-4 followers (run it after followers.py). Story cast stay Emerald (Hoenn people HGSS lacks).
+  `follow/<id>.png` for gen 1-4 followers (run it after followers.py).
   Tall grass parts and covers feet (Emerald's field effect, `fx_tall_grass.png` from emotes.py).
 - `docs/` balance reports.
 

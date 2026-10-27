@@ -58,11 +58,11 @@ const ICON = (sp: string, shiny?: boolean) => {
 // same trainer class's battle sprite). Anyone else shows their own overworld sprite, enlarged.
 const PORTRAIT: Record<string, string> = {
   lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
-  camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', winona: 'npc:winona', roxanne: 'npc:roxanne', wallace: 'npc:wallace',
-  brawly: 'npc:brawly', may_normal: 'npc:may', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
+  camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', jasmine: 'npc:jasmine', morty: 'npc:morty', clair: 'npc:clair',
+  chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
   sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
-  aqua_member_m: 'aqua_grunt_m', aqua_member_f: 'aqua_grunt_f',
+  rocket_m: 'npc:rocket_m', rocket_f: 'npc:rocket_f',
 };
 const TRAVEL: [string, string, string][] = [
   ['asdal/solmoe', '솔뫼마을', '우리 집, 단목 연구소'], ['asdal/cheongdong', '청동시', '1번 체육관, 박물관'], ['asdal/gomnaru', '곰나루시', '2번 체육관, 나루터'], ['asdal/haesong', '해송시', '3번 체육관, 콘테스트, 키우미집'], ['asdal/musan', '무학사', '4번 체육관 (도장)'], ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
@@ -262,7 +262,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
+    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';

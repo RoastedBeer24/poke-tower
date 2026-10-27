@@ -44,9 +44,9 @@ m.wild = [('pawniard', 29, 32, 15), ('bronzor', 29, 32, 15), ('baltoy', 29, 32, 
           ('golett', 30, 33, 8), ('nacli', 29, 32, 10), ('dwebble', 29, 31, 10), ('elgyem', 29, 32, 8), ('tinkatink', 30, 32, 6), ('varoom', 30, 33, 4),
           ('honedge', 30, 33, 10, 'night'), ('misdreavus', 30, 33, 12, 'night'), ('sinistea', 30, 33, 8, 'night'), ('greavard', 30, 33, 8, 'night'),
           ('litwick', 30, 33, 8, 'night'), ('carbink', 32, 33, 2)]
-m.trainer('rn_grunt1', 22, 15, 'aqua_member_m', '단원', '기원단 단원', [('mightyena', 31), ('skrelp', 31)], 'aqua_grunt_m',
+m.trainer('rn_grunt1', 22, 15, 'rocket_m', '단원', '기원단 단원', [('mightyena', 31), ('skrelp', 31)], 'rocket_grunt_m',
           '간부님의 의식을 방해하지 마라!', '크윽… 이럴 수가.', '석상을 깨우는 순서…? 우리도 아직 못 풀었다. 그래서 간부님이 직접 오신 거고.', face='left', sight=4)
-m.trainer('rn_grunt2', 9, 11, 'aqua_member_f', '단원', '기원단 단원', [('golbat', 31), ('skuntank', 32)], 'aqua_grunt_f',
+m.trainer('rn_grunt2', 9, 11, 'rocket_f', '단원', '기원단 단원', [('golbat', 31), ('skuntank', 32)], 'rocket_grunt_f',
           '여기서부턴 출입 금지야.', '…으으.', '석판에 적힌 대로 하면 문이 열린대. 간부님이 그러셨어.', face='right', sight=4)
 m.arena = 'ruins'
 m.save()
@@ -57,7 +57,7 @@ tomb.warp(8, 29, 'asdal/ruins', 2)                       # 0
 tomb.warp(8, 20, 'asdal/tomb', 2, dir='down')             # 1: the cave mouth into the inner chamber
 tomb.warp(8, 11, 'asdal/tomb', 1, dir='up')               # 2
 tomb.fixture('tomb_seal', 8, 21, unless='t:mago2')        # 마고 stands guard; beaten, the way in is open
-tomb.trainer('mago2', 8, 23, 'aqua_member_f', '마고', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('toxapex', 34), ('golisopod', 35)], 'shelly',
+tomb.trainer('mago2', 8, 23, 'ariana', '마고', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('toxapex', 34), ('golisopod', 35)], 'ariana',
              '또 너냐. …잘 왔다. 거울의 반쪽이 이 안쪽의 왕을 부르고 있어. 그 증인이 되어라.', '…말도 안 돼. 내가, 또…!',
              '…', face='down', sight=5, reward=30, skill=3, boss=True, story=True)
 tomb.npc('registeel', 8, 7, 'registeel', '', '…', unless='registeel', story=True)

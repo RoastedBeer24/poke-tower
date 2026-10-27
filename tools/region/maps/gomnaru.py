@@ -21,10 +21,10 @@ for i, y in enumerate((13, 8, 9, 10)): m.warp(0, y, 'asdal/route3', 2 + min(i, 3
 m.sign(10, 10, '곰나루\n옛날 이 강가에 사람이 된 곰이 살았다는 전설이 있다. 나루터의 이름도 거기서 왔다.')
 m.sign(11, 16, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」')
 m.sign(2, 4, '나루 회관\n「뱃사람과 나루터 사람들의 모임터」')
-m.npc('gn_boatman', 10, 11, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 흰 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
+m.npc('gn_boatman', 10, 11, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 검은 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
 m.npc('gn_girl', 12, 12, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2)
-m.npc('naru_pier', 13, 9, 'wallace', '나루', '…', when='ch1', story=True, face='right')
-m.npc('prof_dock', 13, 9, 'prof_birch', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
+m.npc('naru_pier', 13, 9, 'morty', '나루', '…', when='ch1', story=True, face='right')
+m.npc('prof_dock', 13, 9, 'oak', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
 # Item balls off the beaten path.
 m.item('it_gn1', 1, 4, 'fullheal', 2)
 m.item('it_gn2', 18, 17, 'greatball', 5)
@@ -54,7 +54,7 @@ gym.trainer('gw_1', 5, 22, 'fisherman', '강산', '뱃사공', [('lotad', 15), (
             '물살을 거스르면 휩쓸릴 뿐이다!', '…흐름을 탔군.', '관장님은 상대의 흐름을 먼저 읽으신다.', face='right', sight=4)
 gw2 = gym.trainer('gw_2', 12, 14, 'swimmer_f', '이슬', '수영 선수', [('goldeen', 16), ('finizen', 16)], 'swimmer_f',
             '여기서 멈춰!', '물에 빠진 기분이야…', '관장님은 저 안쪽에 계셔.', face='left', sight=4)
-gym.trainer('naru', 7, 5, 'wallace', '나루', '곰나루시 체육관 관장', [('frillish', 17), ('wooper', 17), ('marill', 18), ('milotic', 19)], 'wallace',
+gym.trainer('naru', 7, 5, 'morty', '나루', '곰나루시 체육관 관장', [('frillish', 17), ('wooper', 17), ('marill', 18), ('milotic', 19)], 'morty',
             '강은 수천 년 동안 같은 자리를 흘렀지만, 같은 물은 한 번도 없었다.\n\n…네 안의 흐름을 보여 다오. 고여 있는지, 흐르고 있는지.',
             '…맑은 물이군. 거스르지도, 고이지도 않았다.',
             '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True)
@@ -62,7 +62,7 @@ gym.arena = "lake"
 gym.save()
 house = Map.copy('asdal/gn_house', 'DewfordTown_House1', name='뱃사람의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/gomnaru', 6)
-house.npc('gn_old', 2, 4, 'old_man', '늙은 뱃사람', '어젯밤 흰 옷 입은 자들이 배 한 척을 빌려 갔다. 강 건너, 바다 쪽으로.\n\n거울 반쪽을 품에 안고 있었다더군.')
+house.npc('gn_old', 2, 4, 'old_man', '늙은 뱃사람', '어젯밤 검은 옷 입은 자들이 배 한 척을 빌려 갔다. 강 건너, 바다 쪽으로.\n\n거울 반쪽을 품에 안고 있었다더군.')
 house.save()
 
 house2 = Map.copy('asdal/gn_house2', 'DewfordTown_House2', name='나루터 집')
@@ -72,6 +72,6 @@ house2.save()
 
 hall = Map.copy('asdal/gn_hall', 'DewfordTown_Hall', name='나루 회관')
 for x, y in hall.src_warps[:2]: hall.warp(x, y, 'asdal/gomnaru', 8)
-hall.npc('gn_elder', 9, 6, 'old_man', '회관 어르신', '여기선 뱃사람들이 모여 물때를 의논하지.\n\n요 며칠 밤마다 강 건너 섬에서 불빛이 보여. 흰 옷 입은 자들이 무언가를 짓고 있는 모양이야.', wander=1)
+hall.npc('gn_elder', 9, 6, 'old_man', '회관 어르신', '여기선 뱃사람들이 모여 물때를 의논하지.\n\n요 며칠 밤마다 강 건너 섬에서 불빛이 보여. 검은 옷 입은 자들이 무언가를 짓고 있는 모양이야.', wander=1)
 hall.npc('gn_sailor', 13, 4, 'sailor', '뱃사람', '나루 관장님은 이 회관 출신이야. 어릴 때부터 물소리만 듣고도 물때를 맞혔지.', wander=1)
 hall.save()

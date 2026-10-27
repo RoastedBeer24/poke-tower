@@ -35,14 +35,14 @@ m.sign(19, 49, '청동시\n「쇠와 돌의 고을」')
 m.sign(30, 8, '↑ 쑥마늘 숲   → 2번 도로 · 송학시티')
 m.sign(25, 35, '청동 서당\n「돌을 다루기 전에 마음을 다듬어라」')
 m.sign(12, 38, '나무꾼의 집')
-m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
+m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 검은 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
 # North gate: closed until you hold the first badge. The north road is five tiles wide: the watch stands across all of it.
 m.npc('cd_gate', 21, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
 m.npc('cd_gate2', 22, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
 m.npc('cd_gate3', 19, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
 m.npc('cd_gate4', 20, 1, 'black_belt', '파수꾼', '성문은 돌담 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
 m.npc('cd_gate5', 23, 1, 'man_4', '성문지기', '돌담 관장의 배지를 보여 주시오.', unless='badge:rock', face='down')
-m.npc('cd_grunt', 14, 17, 'aqua_member_m', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
+m.npc('cd_grunt', 14, 17, 'rocket_m', '검은 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
 # Item balls off the beaten path.
 m.item('it_cd1', 37, 7, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
 m.item('it_cd2', 3, 52, 'potion', 1)
@@ -77,7 +77,7 @@ gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('roggenrola', 9), ('ro
             '돌담 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='down', sight=4)
 gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nacli', 10), ('dwebble', 11)], 'black_belt_m',
             '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
-gym.trainer('dodam', 5, 2, 'roxanne', '돌담', '청동시 체육관 관장', [('geodude', 12), ('rockruff', 12), ('nosepass', 14)], 'roxanne',
+gym.trainer('dodam', 5, 2, 'jasmine', '돌담', '청동시 체육관 관장', [('geodude', 12), ('rockruff', 12), ('nosepass', 14)], 'jasmine',
             '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
             '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
 gym.arena = "mountain"
@@ -108,5 +108,5 @@ smithy.obj('workbench', 1, 8, '작업대 위에 주문서가 쌓여 있다. 쇠�
 smithy.obj('grind_bench', 8, 8, '숫돌이 달린 작업대다. 날을 세우는 곳이다.')
 smithy.obj('coal', 1, 9); smithy.obj('copper_ore', 3, 9); smithy.obj('barrel', 11, 9)
 smithy.npc('smith', 6, 6, 'man_5', '쇠돌 장인', '…', story=True, face='down')
-smithy.npc('cd_smithwife', 4, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 흰 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
+smithy.npc('cd_smithwife', 4, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 검은 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
 smithy.save()

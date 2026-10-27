@@ -1,7 +1,9 @@
 // 아스달 battles: a wild Pokemon you touched in the grass, or a trainer who spotted you (story bosses too).
 // Your first six box Pokemon fight as they are (HP, status and PP carry over); winners gain experience up to the
 // badge level cap; a caught Pokemon goes to the box. All fainted = carried back to the last Pokemon Center (or home).
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Sprite } from '../components/Sprite';
+import { Kbd } from '../components/Kbd';
 import { go, toast, currentSlot } from '../store';
 import { battleTransition } from '../battleTransition';
 import { updateSlot } from '../save';
@@ -65,6 +67,21 @@ export function WildScreen() {
     ctl.bag.p1 = Object.fromEntries([...(enc.kind === 'wild' ? BALLS : []), ...MEDS].filter(b => bag[b]).map(b => [b, bag[b]]));
     return localFeed(ctl, 'p1', enc.arena ?? (enc.kind === 'wild' ? 'grass' : 'battle'), ctl.bag.p1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 빠른 전투: a plain wild Pokemon far below your lead can be beaten at once (exp as usual). Not offered for a
+  // strong one or a shiny, which you may want to catch.
+  const lead = team.current.find(m => m.hp > 0);
+  const quick = !!enc && enc.kind === 'wild' && !enc.alpha && !enc.shiny && !!lead && lead.level >= enc.level + 10;
+  const [asking, setAsking] = useState(quick);
+  useEffect(() => {
+    if (!asking) return;
+    const key = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'u' || k === 'enter' || k === ' ') { e.preventDefault(); quickWin(); }
+      else if (k === 'i' || k === 'escape') { e.preventDefault(); setAsking(false); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
   if (!enc || !feed) { go('lobby'); return null; }
 
   const finish = (o: ControllerOutcome) => {
@@ -125,5 +142,23 @@ export function WildScreen() {
     music('');
     go('lobby');
   };
+  function quickWin() {
+    if (done.current || !lead) return;
+    if (enc!.kind === 'wild') toast(`${eul(koSpecies(enc!.species))} 가볍게 물리쳤다!`);
+    finish({ winner: 'p1', fled: false, defeated: [{ side: 'p2', index: 0 }], participants: [{ side: 'p1', index: team.current.indexOf(lead) }] });
+  }
+  if (asking && enc.kind === 'wild') {
+    return (
+      <div className="col" style={{ gap: 14, alignItems: 'center', justifyContent: 'center', minHeight: '60vh', textAlign: 'center' }}>
+        <Sprite species={enc.species} shiny={false} size={120} />
+        <b style={{ fontSize: 18 }}>야생 {koSpecies(enc.species)} Lv.{enc.level}</b>
+        <span className="muted" style={{ maxWidth: 320 }}>{lead!.nickname ?? koSpecies(lead!.species)}(Lv.{lead!.level})와 레벨 차이가 커서 바로 물리칠 수 있다. 경험치는 그대로 받는다.</span>
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn primary" onClick={quickWin}><Kbd k="U" />빠른 전투</button>
+          <button className="btn" onClick={() => setAsking(false)}><Kbd k="I" />싸운다</button>
+        </div>
+      </div>
+    );
+  }
   return <BattleView feed={{ ...feed, canForfeit: false }} onEnd={finish} />;
 }

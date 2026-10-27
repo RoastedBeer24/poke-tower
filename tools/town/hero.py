@@ -126,10 +126,10 @@ def brighten(f):
     return rgb
 
 
-def palette_of(frames, n=COLOURS):
+def palette_of(frames, n=COLOURS, method=Image.Quantize.MEDIANCUT):
     """One palette for a character: median cut over (a sample of) every opaque pixel of every frame."""
     px = np.concatenate([np.asarray(f)[np.asarray(f)[..., 3] > 0][:, :3][::7] for row in frames for f in row])
-    q = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=n, method=method, dither=Image.Dither.NONE)
     return np.array(q.getpalette()[:n * 3], float).reshape(n, 3)
 
 
@@ -287,8 +287,11 @@ def battle(g):
         return c
 
     front = strip(f'{g}_front', 4)
+    back = strip(f'{g}_back', 5)
+    # Same treatment as the field sheets: one palette for the character, block-majority shrink (no blended pixels).
+    pal = palette_of([front, back], 64, Image.Quantize.FASTOCTREE)   # octree keeps small colours (the hat's duck, skin)
     scale = 79 / max(f.height for f in front)
-    front = [outline(shrink(f, scale)) for f in front]
+    front = [outline(pixelate(f, scale, pal)) for f in front]
     W, H = fit(front), 80
 
     def atlas(name, cells, seq):
@@ -304,9 +307,8 @@ def battle(g):
     atlas(f'hero_{g}', cells[:2], [0] * 36 + [1] * 12)   # standing, now and then the second pose (12 fps)
     atlas(f'hero_{g}_ball', [cells[2]], [0])
     atlas(f'hero_{g}_point', [cells[3]], [0])
-    back = strip(f'{g}_back', 5)
     bs = 92 / max(f.height for f in back)
-    back = [outline(shrink(f, bs)) for f in back]
+    back = [outline(pixelate(f, bs, pal)) for f in back]
     bw = max(fit(back), 136)   # one width for both heroes (the page sizes it by aspect ratio)
     sheet = Image.new('RGBA', (bw * 5, 96), (0, 0, 0, 0))
     for i, f in enumerate(back):

@@ -70,7 +70,7 @@ gym.trainer('gf_1', 3, 8, 'black_belt', '수련생', '태권왕', [('timburr', 2
             '주먹으로 대화하자!', '…졌다. 수련이 부족했어.', '사범님의 포켓몬은 한 방 한 방이 무겁다. 상성을 잘 생각해.', face='right', sight=3, reward=10)
 gym.trainer('gf_2', 9, 6, 'expert_f', '수련생', '배틀걸', [('meditite', 27), ('crabrawler', 27), ('riolu', 28)], 'black_belt_f',
             '마음을 비우고, 덤벼!', '훌륭한 집중력이야.', '사범님은 맞으면서 강해지는 포켓몬을 쓰셔. 오래 끌면 불리해.', face='left', sight=3, reward=10)
-gym.trainer('danya', 6, 4, 'brawly', '단야', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'brawly',
+gym.trainer('danya', 6, 4, 'chuck', '단야', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'chuck',
             '무학 도장의 사범, 단야다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.', '…졌다. 너의 주먹에는 망설임이 없구나.',
             '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True)
 gym.arena = 'dojo'
