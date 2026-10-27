@@ -19,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'cache')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town')
 RAW = 'https://raw.githubusercontent.com/pret/pokeemerald/master/'
+# FireRed / LeafGreen (pokefirered): paths and tileset names prefixed 'fr:' come from there (Tanoby Ruins, Sevii Islands...).
+RAW_FR = 'https://raw.githubusercontent.com/pret/pokefirered/master/'
 
 NUM_PRIMARY_TILES = 512
 NUM_PRIMARY_METATILES = 512
@@ -52,11 +54,37 @@ WEST_EXIT, WEST_X = (25, 26, 27, 28), 18
 
 
 def fetch(path):
-    local = os.path.join(CACHE, path)
+    raw = RAW
+    if path.startswith('fr:'):
+        path, raw = path[3:], RAW_FR
+        local = os.path.join(CACHE, 'pokefirered', path)
+    else:
+        local = os.path.join(CACHE, path)
     if not os.path.exists(local):
         os.makedirs(os.path.dirname(local), exist_ok=True)
-        urllib.request.urlretrieve(RAW + path, local)
+        urllib.request.urlretrieve(raw + path, local)
     return local
+
+
+def primary_sizes(ts_name):
+    """(tiles, metatiles, palettes) in a primary tileset: Emerald 512/512/6, FireRed 640/640/7."""
+    return (640, 640, 7) if ts_name.startswith('fr:') else (NUM_PRIMARY_TILES, NUM_PRIMARY_METATILES, NUM_PRIMARY_PALS)
+
+
+_fr_behav = None
+
+
+def fr_behaviour(b):
+    """A FireRed metatile behaviour as the Emerald one of the same name (0 = normal when Emerald has none)."""
+    global _fr_behav
+    if _fr_behav is None:
+        em = open(fetch('include/constants/metatile_behaviors.h')).read()
+        em = em[em.index('enum {'):]
+        names = re.findall(r'^\s*(MB_\w+)', em, re.M)
+        em_id = {n: i for i, n in enumerate(names)}
+        fr = open(fetch('fr:include/constants/metatile_behaviors.h')).read()
+        _fr_behav = {int(v, 16): em_id.get(n, 0) for n, v in re.findall(r'#define (MB_\w+) (0x[0-9A-Fa-f]+)', fr)}
+    return _fr_behav.get(b, 0)
 
 
 def snake(name):
@@ -69,7 +97,14 @@ def read_pal(path):
 
 
 def load_tileset(kind, ts_name):
+    fr = ts_name.startswith('fr:')
+    if fr:
+        ts_name = ts_name[3:]
     folder = f'data/tilesets/{kind}/{snake(ts_name.replace("gTileset_", ""))}'
+    if fr:   # FireRed's folder names don't always follow the tileset name (sevii_islands_67): ask its metatiles table
+        tab = open(fetch('fr:src/data/tilesets/metatiles.h')).read()
+        hit = re.search(r'gMetatiles_%s\[\] = INCBIN_U16\("(data/tilesets/[^"]+)/metatiles\.bin"' % ts_name.replace('gTileset_', ''), tab)
+        folder = 'fr:' + (hit.group(1) if hit else folder)
     meta_folder = folder
     # Secret bases share their metatiles (secondary/secret_base/) between the cave colours (secret_base/red_cave/...).
     if kind == 'secondary' and ts_name.startswith('gTileset_SecretBase') and ts_name != 'gTileset_SecretBase':
@@ -84,7 +119,11 @@ def load_tileset(kind, ts_name):
     raw = open(fetch(meta_folder + '/metatiles.bin'), 'rb').read()
     metatiles = [struct.unpack_from('<8H', raw, i * 16) for i in range(len(raw) // 16)]
     attr_raw = open(fetch(meta_folder + '/metatile_attributes.bin'), 'rb').read()
-    attrs = [struct.unpack_from('<H', attr_raw, i * 2)[0] for i in range(len(attr_raw) // 2)]
+    if fr:   # 32-bit: behaviour bits 0-8, layer type bits 29-30 -> Emerald's 16-bit form (behaviour, layer << 12)
+        a32 = [struct.unpack_from('<I', attr_raw, i * 4)[0] for i in range(len(attr_raw) // 4)]
+        attrs = [fr_behaviour(a & 0x1FF) | (((a >> 29) & 3) << 12) for a in a32]
+    else:
+        attrs = [struct.unpack_from('<H', attr_raw, i * 2)[0] for i in range(len(attr_raw) // 2)]
     pals = [read_pal(fetch(f'{folder}/palettes/{i:02d}.pal')) for i in range(16)]
     return tile_list, metatiles, attrs, pals
 

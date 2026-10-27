@@ -13,7 +13,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'town'))
-from render import fetch, load_tileset, NUM_PRIMARY_TILES, NUM_PRIMARY_PALS, NUM_PRIMARY_METATILES  # noqa: E402
+from render import fetch, load_tileset, primary_sizes, NUM_PRIMARY_METATILES  # noqa: E402
 
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
 # Field weather (m.weather = [(kind, % of days), ...]; the rest is clear). A wild row's 5th item is a time ('day' /
@@ -21,11 +21,6 @@ OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
 WEATHERS = ('rain', 'fog', 'snow', 'sand')
 
 
-
-def chosung(text):
-    """아스달 옛 비문: only the first sound of each syllable is carved (the regi puzzles' inscriptions)."""
-    CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
-    return ''.join(CHO[(ord(c) - 0xAC00) // 588] if '가' <= c <= '힣' else c for c in text)
 
 def row(w):
     extra = w[4] if len(w) > 4 else None
@@ -57,23 +52,41 @@ def load_taar(slug):
     return _taar[slug]
 
 
-def source(map_name):
-    """(width, height, cells, (primary, secondary)) of a pokeemerald map."""
+def game(name):
+    """'fr:' for a FireRed map / tileset name (pokefirered), else '' (pokeemerald)."""
+    return 'fr:' if name.startswith('fr:') else ''
+
+
+def layouts(g=''):
     global _layouts
-    _layouts = _layouts or json.load(open(fetch('data/layouts/layouts.json')))['layouts']
-    meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
-    lay = next(l for l in _layouts if l['id'] == meta['layout'])
-    raw = open(fetch(lay['blockdata_filepath']), 'rb').read()
-    return lay['width'], lay['height'], list(struct.unpack(f'<{len(raw) // 2}H', raw)), (lay['primary_tileset'], lay['secondary_tileset'])
+    _layouts = _layouts or {}
+    if g not in _layouts:
+        _layouts[g] = json.load(open(fetch(g + 'data/layouts/layouts.json')))['layouts']
+    return _layouts[g]
+
+
+def map_meta(map_name):
+    g = game(map_name)
+    return json.load(open(fetch(f'{g}data/maps/{map_name[len(g):]}/map.json')))
+
+
+def source(map_name):
+    """(width, height, cells, (primary, secondary)) of a pokeemerald map ('fr:<map>' = a pokefirered map; its
+    tileset names keep the 'fr:' prefix)."""
+    g = game(map_name)
+    meta = map_meta(map_name)
+    lay = next(l for l in layouts(g) if l.get('id') == meta['layout'])
+    raw = open(fetch(g + lay['blockdata_filepath']), 'rb').read()
+    return lay['width'], lay['height'], list(struct.unpack(f'<{len(raw) // 2}H', raw)), (g + lay['primary_tileset'], g + lay['secondary_tileset'])
 
 
 
 def border_of(map_name):
     """The 2x2 border blocks the game draws all round a map (trees, sea...)."""
-    source(map_name)
-    meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
-    lay = next(l for l in _layouts if l['id'] == meta['layout'])
-    return list(struct.unpack('<4H', open(fetch(lay['border_filepath']), 'rb').read()[:8]))
+    g = game(map_name)
+    meta = map_meta(map_name)
+    lay = next(l for l in layouts(g) if l.get('id') == meta['layout'])
+    return list(struct.unpack('<4H', open(fetch(g + lay['border_filepath']), 'rb').read()[:8]))
 
 
 _pairs = {}
@@ -82,15 +95,14 @@ _pairs = {}
 def neighbours(tilesets):
     """Which metatiles sit next to which in the original maps on this tileset pair: (right pairs, down pairs,
     the usual collision of each metatile)."""
-    global _layouts
     if tilesets in _pairs:
         return _pairs[tilesets]
-    _layouts = _layouts or json.load(open(fetch('data/layouts/layouts.json')))['layouts']
+    g = game(tilesets[0])
     H, V, coll = set(), set(), {}
-    for l in _layouts:
-        if (l.get('primary_tileset'), l.get('secondary_tileset')) != tilesets:
+    for l in layouts(g):
+        if (g + str(l.get('primary_tileset')), g + str(l.get('secondary_tileset'))) != tilesets:
             continue
-        raw = open(fetch(l['blockdata_filepath']), 'rb').read()
+        raw = open(fetch(g + l['blockdata_filepath']), 'rb').read()
         c = struct.unpack(f'<{len(raw) // 2}H', raw)
         W, Hh = l['width'], l['height']
         for y in range(Hh):
@@ -176,7 +188,7 @@ class Map:
         m.spawn = None
         m.wild = []
         m.fish = []
-        meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
+        meta = map_meta(src_map)
         m.sec = meta.get('region_map_section', '').replace('MAPSEC_', '') or None
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
         m.border = border_of(src_map)
@@ -240,7 +252,7 @@ class Map:
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
         """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
         w, h, cells, ts = source(src_map)
-        prim_only = ts[0] == self.tilesets[0] and all((cells[(sy + dy) * w + sx + dx] & 0x3FF) < NUM_PRIMARY_METATILES for dy in range(sh) for dx in range(sw))
+        prim_only = ts[0] == self.tilesets[0] and all((cells[(sy + dy) * w + sx + dx] & 0x3FF) < primary_sizes(ts[0])[1] for dy in range(sh) for dx in range(sw))
         assert ts == self.tilesets or prim_only, f'{src_map} uses {ts}, map uses {self.tilesets}'
         for dy in range(sh):
             for dx in range(sw):
@@ -331,13 +343,14 @@ class Map:
             s_pals = [tp.get(i, p_pals[i]) for i in range(16)]
         else:
             s_tiles, s_meta, s_attr, s_pals = load_tileset('secondary', self.tilesets[1])
-        tiles = p_tiles[:NUM_PRIMARY_TILES] + [None] * max(0, NUM_PRIMARY_TILES - len(p_tiles)) + s_tiles
-        pals = p_pals[:NUM_PRIMARY_PALS] + s_pals[NUM_PRIMARY_PALS:]
+        NT, NM, NP = primary_sizes(self.tilesets[0])
+        tiles = p_tiles[:NT] + [None] * max(0, NT - len(p_tiles)) + s_tiles
+        pals = p_pals[:NP] + s_pals[NP:]
 
         def metatile(i):
-            if i < NUM_PRIMARY_METATILES:
+            if i < NM:
                 return (p_meta[i], p_attr[i]) if i < len(p_meta) else ((0,) * 8, 0)
-            j = i - NUM_PRIMARY_METATILES
+            j = i - NM
             return (s_meta[j], s_attr[j]) if j < len(s_meta) else ((0,) * 8, 0)
 
         W, H = self.w, self.h
@@ -418,8 +431,8 @@ class Map:
         if getattr(self, 'sheet', None):
             extra, dsheet = {}, None
         else:
-            taar = self.tilesets[1].startswith('taar:')   # fan tilesets: their ids are not Emerald's door metatiles
-            extra, dsheet = specials(lambda x, y: self.behav[y][x], lambda x, y: -1 if taar and (self.cells[y * W + x] & 0x3FF) >= NUM_PRIMARY_METATILES else self.cells[y * W + x] & 0x3FF, pals, W, H)
+            taar = self.tilesets[1].startswith(('taar:', 'fr:'))   # fan / FireRed tilesets: their ids are not Emerald's door metatiles
+            extra, dsheet = specials(lambda x, y: self.behav[y][x], lambda x, y: -1 if self.tilesets[0].startswith('fr:') or (taar and (self.cells[y * W + x] & 0x3FF) >= NUM_PRIMARY_METATILES) else self.cells[y * W + x] & 0x3FF, pals, W, H)
         self.ledge_cells = extra.get('ledges', [])
         if dsheet:
             dsheet.save(base + '_doors.png', optimize=True)

@@ -1,7 +1,7 @@
 """7번 수로: the sea east of 미추홀시, crossed with 파도타기 (Emerald's Route 105): reefs, sandbars, swimmers. On the
 small island in the north, 얼음의 왕의 동굴 (Emerald's Island Cave, Regice): its inscription asks for stillness."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from mapkit import Map, chosung
+from mapkit import Map
 
 m = Map.copy('asdal/route7', 'Route105', name='7번 수로')
 m.outdoor = True
@@ -34,8 +34,8 @@ ic.warp(8, 29, 'asdal/route7', 2)                          # 0
 ic.warp(8, 20, 'asdal/icecave', 2, dir='down')              # 1: the cave mouth into the inner chamber
 ic.warp(8, 11, 'asdal/icecave', 1, dir='up')                # 2
 ic.fixture('ic_seal', 8, 21, unless='ic_open')
-ic.npc('ic_text', 7, 20, 'none', '', f'벽에 옛 아스달 글자가 새겨져 있다. 첫소리만 남은 글이다.\n\n「{chosung(INSCRIPTION)}」', fixture=True, story=True)   # reading it starts the stillness (TownLobby)
+ic.npc('ic_text', 7, 20, 'none', '', f'벽에 옛 글자가 새겨져 있다.\n\n⟪{INSCRIPTION}⟫', fixture=True, story=True)   # reading it starts the stillness (TownLobby)
 ic.npc('regice', 8, 7, 'regice', '', '…', unless='regi:regice', story=True)
-ic.sign(8, 2, f'벽에 옛 글자가 새겨져 있다.\n\n「{chosung("세 왕이 모두 모이면 거인이 깨어난다")}」')
+ic.sign(8, 2, '벽에 옛 글자가 새겨져 있다.\n\n⟪세 왕이 모두 모이면 거인이 깨어난다⟫')
 ic.arena = 'ice_cave'
 ic.save()

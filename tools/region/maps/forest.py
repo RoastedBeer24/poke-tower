@@ -1,4 +1,4 @@
-"""쑥마늘 숲: the deep wood of the bear legend (a bear that lived on mugwort and garlic for a hundred days).
+"""쑥마늘 숲: the deep wood. The bear legend is a later tale; the altar is older: a star altar of the sky builders.
 Emerald's Petalburg Woods, whole. South gate -> 청동시, north gate -> 3번 도로. The bear altar is in the north-east clearing."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
@@ -11,10 +11,10 @@ for i, x in enumerate((16, 17, 16, 17)): m.warp(x, 38, 'asdal/cheongdong', 10 + 
 for i, x in enumerate((14, 15, 15, 15)): m.warp(x, 5, 'asdal/route3', min(i, 1), dir='down')               # 4..7
 m.close(36, 38, '덩굴이 빽빽하게 얽혀 있어 지나갈 수 없다.'); m.close(37, 38, '덩굴이 빽빽하게 얽혀 있어 지나갈 수 없다.')
 # The bear altar in the north-east clearing.
-m.thing('fo_altar', 34, 4, 'boulder', '곰을 닮은 커다란 제단석이다. 쑥과 마늘이 시들어 놓여 있다.\n\n가운데 둥근 홈이 파여 있다. 거울 하나가 꼭 들어갈 크기다…')
+m.thing('fo_altar', 34, 4, 'boulder', '커다란 제단석이다. 사람들은 곰을 닮았다고 하지만, 가까이서 보니 계단 모양의 탑과 여덟 갈래 별이 새겨져 있다.\n\n가운데 둥근 홈이 파여 있다. 거울 하나가 꼭 들어갈 크기다…')
 m.thing('fo_altar2', 35, 4, 'boulder', '제단석 옆에 받침돌이 놓여 있다. 오래된 제물 자국이 남아 있다.')
-m.sign(11, 8, '↑ 3번 도로   → 곰 제단\n「길을 잃으면 물소리를 따라가시오」')
-m.sign(14, 32, '쑥마늘 숲\n「곰이 쑥과 마늘을 먹고 사람이 되었다는 숲」')
+m.sign(11, 8, '↑ 3번 도로   → 별 제단\n「길을 잃으면 물소리를 따라가시오」')
+m.sign(14, 32, '쑥마늘 숲\n숲 깊은 곳에 아스달보다 오래된 별 제단이 있다.')
 m.trainer('fo_bug', 6, 9, 'bug_catcher', '영재', '곤충채집 소년', [('sewaddle', 10), ('nymble', 11)], 'bug_catcher',
           '숲 깊은 곳까지 들어오다니, 겁이 없구나!', '으… 숲에서 지다니.', '요즘 숲에 검은 옷 입은 어른들이 드나들어. 무서워.', face='right', sight=4)
 m.trainer('fo_grunt1', 25, 9, 'rocket_m', '단원', '기원단 단원', [('poochyena', 11), ('carvanha', 11)], 'rocket_grunt_m',
@@ -25,7 +25,7 @@ m.trainer('anu', 34, 5, 'archer', '아누', '기원단 간부', [('sableye', 15)
           '…거울의 반쪽을 가져왔느냐고? 아니. 너는 그저 길을 잃은 아이일 뿐이다.\n\n이 제단은 문의 첫 번째 열쇠. 그리고 탑은 문 그 자체다.\n…방해한다면, 처음의 이름으로 너를 지우겠다.',
           '…그렇군. 거울이 너를 고른 이유를 조금은 알겠다.',
           '반쪽은 돌려주지. 나머지 반쪽은 이미 바다를 건넜다.\n\n기억해 둬라. 우리는 세상을 부수려는 게 아니다. 처음으로 되돌리려는 것이다.', face='down', sight=3, reward=40, skill=3, boss=True, when='theft', unless='anu', story=True)
-m.npc('fo_ranger', 17, 25, 'man_5', '숲지기', '이 숲에서 백 일을 견딘 곰이 사람이 되었다는 이야기가 있지.\n\n…요즘 제단 쪽에서 밤마다 이상한 노랫소리가 들려.', wander=1)
+m.npc('fo_ranger', 17, 25, 'man_5', '숲지기', '마을 사람들은 저 제단을 곰 제단이라 부르지만, 원래는 별을 보던 자리였다는군. 새겨진 별 무늬가 송학시티 탑 꼭대기의 문양과 똑같대.\n\n제단 밑돌에 이상한 글자표가 새겨져 있길래 탁본을 떠 뒀지. 옛 글자 몇 개와 그 소리를 짝지어 놓은 것 같아. 자, 가져가게.', glyph=1, wander=1)
 m.wild = [('kricketot', 8, 11, 12), ('venonat', 9, 12, 10), ('shroomish', 8, 11, 12), ('foongus', 9, 11, 10), ('sewaddle', 8, 11, 12),
           ('pineco', 9, 11, 10), ('teddiursa', 10, 12, 8), ('skwovet', 9, 11, 8), ('cutiefly', 9, 12, 8), ('fomantis', 9, 11, 6, 'day'),
           ('toedscool', 10, 12, 5), ('morelull', 9, 12, 10, 'night'), ('hoothoot', 9, 12, 15, 'night'), ('gastly', 10, 12, 10, 'night'),
@@ -44,7 +44,7 @@ m.ore('ore_fo2', 33, 31, ['coal', 'copper'])
 m.arena = "forest"
 # Night: the forest is darker, and the old story is louder.
 m.trainer('fo_night', 20, 24, 'hex_maniac', '달래', '무당', [('misdreavus', 13), ('sinistea', 13), ('greavard', 14)], 'hex_maniac',
-          '곰이 사람이 되던 밤에도 이렇게 달이 밝았대. 너도 시험을 받아 봐.', '…곰신께서 너를 보고 계셨어.', '제단에 쑥과 마늘을 올리는 건, 백 일을 견딘 마음을 잊지 말자는 뜻이야.', time='night', face='up', sight=4)
+          '제단의 별이 뜨는 밤이야. 너도 시험을 받아 봐.', '…별이 너를 보고 있었어.', '곰 이야기는 나중에 붙은 거래. 처음 이 제단을 쌓은 사람들은 하늘의 문을 지켜보고 있었대.', time='night', face='up', sight=4)
 m.item('it_fo_night', 34, 23, 'lumberry', 1, '반딧불이 맴돌던 자리에 열매 하나가 떨어져 있었다.', time='night')
 # Field weather (a daily roll) and who comes out only then.
 m.weather = [('fog', 30), ('rain', 10)]

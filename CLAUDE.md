@@ -85,7 +85,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   and 하늬 leave on the black ship (`ch3`). 7번 수로 (Route105) east of 미추홀 by surf.
   Three kings (optional): 바위의 왕의 무덤 (Desert Ruins on 6번 도로: push the boulder the inscription names, `dr_open`),
   얼음의 왕의 동굴 (Island Cave on 7번 수로: read the inscription, keep still a minute, `ic_open`, TownLobby), 쇠의 왕 (고분).
-  Inscriptions are 아스달 옛글: the first sound of each syllable (`mapkit.chosung`). Caught = flag `regi:<species>`; beaten, a
+  Inscriptions are 아스달 옛글 (`game/oldScript.ts`): in map text ⟪...⟫ is carved letter by letter in Unown glyphs
+  (`tools/town/glyphs.py` → `public/glyph`, pokeemerald Unown icons); the 해독표 comes in 6 pieces from NPCs with
+  `glyph=n` (flag `glyph:<n>`), and the dialogue shows what you can read under each syllable. Caught = flag `regi:<species>`; beaten, a
   king stays for another try; all three (`regi3`, derived in `flags()`) wake Regigigas in the 고분. Story NPC gfx
   `mon:<species>` draws a Pokemon with its follower sprite. Quick battle is only for grass spawns and fishing.
   Night: map objects with `time='night'` (NPCs, trainers, items) and `'night'` wild rows. Strong wild Pokémon (big, red aura)
@@ -133,6 +135,17 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   PC keys can be rebound (`ui/keymap.ts`, 설정 → 키 바꾸기; read keys with `keyFor(action)`, never hard-code U/I/G/L/F).
   External box: boxes with names and Emerald wallpapers (`tools/town/wallpapers.py` → `public/box`, `Storage.boxes`,
   `Mon.box`), markings ●▲■♥ (`Mon.marks`).
+  Story direction (owner's call): ancient civilisations are the main axis, Korean myth only in old names. The tower =
+  the sky stair that 아스달's founders, Babylon and Egypt all built (Etemenanki); its top = 「신들의 문」; 하늘 거울 = the
+  key (Ishtar's eight-pointed star). 기원단 = a Babylonian cult ONLY: head 마르두크 (Giovanni, id `chiu`), officers 아누
+  (Archer), 이슈타르 (Ariana, ids `mago1/2`); new officers also take Babylonian gods' names. Third faction 「호루스의 눈」
+  (Egyptian, from ch. 4): heirs of those who sealed the gate, will break the mirror to keep it shut; 라 = Lance, 토트 =
+  Will, 아누비스 = Koga, 세크메트 = Karen (HGSS models + PMEX busts + PokeRogue sprites). New towns / people get names from
+  ancient places and myths; existing names stay. Bear / 단군 lore is a later folk tale over older star altars.
+  FireRed maps: `Map.copy(key, 'fr:<MapName>')` reads pokefirered (Tanoby chambers, Ruin Valley, Dotted Hole, Sevault
+  Canyon...; `render.py` `fr:` paths, 32-bit attributes and behaviours translated by name, 640-tile primaries); set
+  `m.sec` to an Emerald section for the region map. There is no Pokémon fan-made Egyptian tileset worth using; ancient
+  places use these real ruins (+ Emerald's Desert Ruins, Sky Pillar, Mirage Tower, Sealed Chamber).
 - `docs/` balance reports.
 
 ## Commands

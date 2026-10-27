@@ -59,9 +59,9 @@ m.save()
 # Rooms.
 mus = Map.copy('asdal/museum', 'RustboroCity_DevonCorp_1F', name='청동 박물관')
 for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
-mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.', story=True)
-mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 탑과 계단, 그리고 원 안의 별이 새겨져 있다. 절반만 남아 있다.')
-mus.sign(3, 2, '비파형 동검\n청동시 북쪽 고분에서 나왔다. 칼날이 비파를 닮았다.')
+mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.', story=True)
+mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 계단 모양의 탑과 여덟 갈래 별이 새겨져 있다. 같은 문양이 먼 서쪽의 점토판에도 있다고 한다. 절반만 남아 있다.')
+mus.sign(3, 2, '쐐기문자 점토판\n하늘 거울과 같은 지층에서 나왔다. 먼 서쪽 바빌론의 글자와 같은 꼴이다. 「신들의 문」이라는 낱말만 읽혔다.')
 mus.npc('fossil_sci', 3, 6, 'scientist_1', '화석 연구원', '…', story=True, face='right')   # restores 지하대동굴 fossils
 mus.warp(14, 1, 'asdal/museum2', 0, dir='down')   # stairs up
 mus.save()
@@ -69,7 +69,7 @@ mus.save()
 mus2 = Map.copy('asdal/museum2', 'RustboroCity_DevonCorp_2F', name='청동 박물관 2층 기록실')
 mus2.warp(14, 1, 'asdal/museum', 2, dir='down')
 mus2.close(2, 1, '수장고\n관계자 외 출입 금지')
-mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 기록은 모두 하늘 거울 이야기예요. 거울은 원래 두 쪽이 아니라 한 덩어리였대요.\n\n누군가 일부러 쪼개 두었다는 설도 있어요. 둘이 모이면 안 되는 이유가 있었던 거죠.', wander=1)
+mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 기록은 모두 하늘 거울 이야기예요. 거울은 원래 두 쪽이 아니라 한 덩어리였대요.\n\n누군가 일부러 쪼개 두었다는 설도 있어요. 둘이 모이면 안 되는 이유가 있었던 거죠.\n\n아, 이것도 보세요. 거울 상자 바닥에 붙어 있던 글자표 사본이에요. 옛 글자는 한 글자가 한 소리래요. 하나 드릴게요.', glyph=2, wander=1)
 mus2.save()
 gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
@@ -92,7 +92,7 @@ mart.npc('clerk_ball', 1, 3, 'mart_employee', '점원', '어서 오세요.', sto
 mart.save()
 house = Map.copy('asdal/cd_house', 'RustboroCity_House1', name='석공의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
-house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 곰 모양 돌이 있는 곳 말이야.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
+house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 사람들이 곰 제단이라 부르는 곳 말이야. 돌을 다듬은 솜씨가 이 땅의 것이 아니었어.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
 house.npc('ug_man', 10, 4, 'hiker', '지하 탐험가', '…', story=True, face='left')   # 탐사 키트, buys treasures
 house.save()
 

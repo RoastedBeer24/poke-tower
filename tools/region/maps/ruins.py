@@ -2,7 +2,7 @@
 Four stone statues must be touched in the order the carved plaques tell (asdal.ts `rp_*`) before the shrine's door
 opens; inside is the 고분 (Emerald's Ancient Tomb), where 기원단 tries to wake the 쇠의 왕 (Registeel)."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from mapkit import Map, chosung
+from mapkit import Map
 
 DIRT = 571
 WALK = [DIRT, 570, 572, 581, 582, 589, 590, 605, 606, 559, 565, 566, 567, 573, 574, 575, 583]
@@ -66,13 +66,13 @@ tomb = Map.copy('asdal/tomb', 'AncientTomb', name='쇠의 왕의 고분')
 tomb.warp(8, 29, 'asdal/ruins', 2)                       # 0
 tomb.warp(8, 20, 'asdal/tomb', 2, dir='down')             # 1: the cave mouth into the inner chamber
 tomb.warp(8, 11, 'asdal/tomb', 1, dir='up')               # 2
-tomb.fixture('tomb_seal', 8, 21, unless='t:mago2')        # 마고 stands guard; beaten, the way in is open
-tomb.trainer('mago2', 8, 23, 'ariana', '마고', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('toxapex', 34), ('golisopod', 35)], 'ariana',
+tomb.fixture('tomb_seal', 8, 21, unless='t:mago2')        # 이슈타르 (id mago2) stands guard; beaten, the way in is open
+tomb.trainer('mago2', 8, 23, 'ariana', '이슈타르', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('toxapex', 34), ('golisopod', 35)], 'ariana',
              '또 너냐. …잘 왔다. 거울의 반쪽이 이 안쪽의 왕을 부르고 있어. 그 증인이 되어라.', '…말도 안 돼. 내가, 또…!',
              '…', face='down', sight=5, reward=30, skill=3, boss=True, story=True)
 tomb.npc('registeel', 8, 7, 'registeel', '', '…', unless='regi:registeel', story=True)
 # All three kings caught: the giant who made them wakes where the 쇠의 왕 slept.
 tomb.npc('regigigas', 8, 5, 'mon:regigigas', '', '…', when='regi3', unless='regi:regigigas', story=True)
-tomb.sign(8, 2, '벽에 옛 아스달 글자가 새겨져 있다.\n「쇠의 왕은 거울을 지키노라. 탐하는 자는 쇠가 되리라」\n\n그 아래 첫소리만 남은 글이 이어진다.\n「' + chosung('바위와 얼음과 쇠의 왕이 모두 모이면 그들을 빚은 거인이 깨어난다') + '」')
+tomb.sign(8, 2, '벽에 옛 글자가 새겨져 있다.\n⟪쇠의 왕은 거울을 지키노라⟫\n\n그 아래 글이 이어진다.\n⟪세 왕이 모두 모이면 그들을 빚은 거인이 깨어난다⟫')
 tomb.arena = 'ruins'
 tomb.save()

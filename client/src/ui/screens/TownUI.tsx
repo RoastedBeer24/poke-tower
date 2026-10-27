@@ -8,6 +8,8 @@ import { createPortal } from 'react-dom';
 import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
 import { actionOf, keyOf } from '../keymap';
+import { OldScript } from '../components/OldScript';
+import { scriptParts } from '../../game/oldScript';
 
 export type Btn = 'A' | 'B' | 'X' | 'Y' | 'up' | 'down' | 'left' | 'right';
 export interface Choice { label: string; run: () => void; disabled?: boolean; note?: string }
@@ -135,7 +137,16 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
         )}
         <div className="town-talk-body">
           {!(talk.portrait || talk.gfx) && talk.name && <b className="town-talk-name">{talk.name}</b>}
-          <p>{full.slice(0, shown)}</p>
+          <p>{full.includes('⟪') ? (() => {
+            // ⟪old script⟫ shows whole once the typing reaches it.
+            let at = 0;
+            return scriptParts(full).map((part, i) => {
+              const from = at;
+              at += part.text.length + (part.old ? 2 : 0);
+              if (shown <= from) return null;
+              return part.old ? (shown >= at ? <OldScript key={i} text={part.text} /> : null) : <span key={i}>{part.text.slice(0, shown - from)}</span>;
+            });
+          })() : full.slice(0, shown)}</p>
           {done && (!last || !choices.length) && <span className="town-more">▼</span>}
         </div>
       </div>

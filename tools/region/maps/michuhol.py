@@ -66,7 +66,7 @@ mart = room('mc_mart', 'SlateportCity_Mart', 'mart', '미추홀 상점')
 mart.npc('clerk_ball', 1, 3, 'mart_employee', '점원', '…', story=True, face='right')
 mart.save()
 mus = room('mc_museum', 'SlateportCity_OceanicMuseum_1F', 'museum', '미추홀 바다 박물관')
-mus.npc('mc_curator', 10, 4, 'scientist_1', '학예사', '이 박물관에는 바다에서 건진 옛 아스달의 유물이 있어요.\n\n저 청동 방울은 미추홀 앞바다 섬 동굴 근처에서 나왔죠. 동굴 벽에도 옛 글자가 있다던데… 첫소리만 새긴 글이라 읽기가 어렵대요.', face='down')
+mus.npc('mc_curator', 10, 4, 'scientist_1', '학예사', '이 박물관에는 바다에서 건진 유물이 있어요.\n\n저 푸른 풍뎅이 부적은 미추홀 앞바다에 가라앉은 옛 배에서 나왔죠. 나일 강가 사람들이 만든 거예요. 그 먼 곳의 배가 왜 아스달 바다에 있었을까요?\n\n섬 동굴 벽에도 옛 글자가 있다던데… 읽을 수 있는 사람이 없대요.\n\n그 배에서 나온 점토 조각에도 같은 글자가 짝지어 적혀 있었어요. 연구는 끝났으니 가져가세요.', glyph=6, face='down')
 mus.npc('mc_m1', 4, 6, 'woman_1', '관람객', '옛날 사람들은 얼음의 왕이 바다 밑 동굴에서 잠든다고 믿었대요. 소리를 내면 깨지 않는다나요.', wander=1)
 mus.save()
 house = room('mc_house', 'SlateportCity_NameRatersHouse', 'house', '바닷가 집')
@@ -92,14 +92,14 @@ gym.trainer('seori', 8, 6, 'pryce', '서리', '미추홀시 체육관 관장', [
 gym.arena = 'ice_cave'
 gym.save()
 
-# --- 항구: the black ship. After 서리's badge, 아누 guards it; beaten, 치우 (the 기원단's head) shows himself.
+# --- 항구: the black ship. After 서리's badge, 아누 guards it; beaten, 마르두크 (the 기원단's head, id chiu) shows himself.
 har = Map.copy('asdal/mc_harbor', 'SlateportCity_Harbor', name='미추홀항')
 for x, y in har.src_warps[:2]: har.warp(x, y, 'asdal/michuhol', door['harbor'])
 # (its other two warps lead off the map to the ships: left out)
 har.trainer('anu2', 12, 11, 'archer', '아누', '기원단 간부', [('honchkrow', 41), ('houndoom', 42), ('weezing', 42), ('drapion', 43)], 'archer',
             '…또 너인가. 쑥마늘 숲 이후로 꽤 멀리 왔군.\n\n두목님께서 너를 보고 싶어 하신다. 하지만 그 전에, 내 체면은 지키게 해 다오.', '…두목님. 이 아이입니다.',
             '…', face='down', sight=3, reward=40, skill=3, boss=True, when='badge:ice', unless='t:anu2', story=True)
-har.npc('chiu', 14, 11, 'giovanni', '치우', '…', when='badge:ice', unless='ch3', story=True, face='down')
+har.npc('chiu', 14, 11, 'giovanni', '마르두크', '…', when='badge:ice', unless='ch3', story=True, face='down')
 har.npc('hanui_har', 15, 11, 'lyra', '하늬', '…', when='badge:ice', unless='ch3', story=True, face='down')
 har.npc('mc_dock', 8, 11, 'sailor', '항구 관리인', '저 검은 배가 들어온 뒤로 다른 배들이 다 피해 가. 기분 나쁜 배야.', face='right')
 har.save()

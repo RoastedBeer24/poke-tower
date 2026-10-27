@@ -17,10 +17,13 @@ import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 import { playScene, fastTravel } from './screens/Town';
 import { weatherOf, type Weather } from '../game/weather';
+import { PIECES } from '../game/oldScript';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
   when?: string; unless?: string; story?: boolean;
+  /** Gives a piece of the 해독표 (game/oldScript.ts) the first time you talk (flag `glyph:<n>`). */
+  glyph?: number;
   /** An item ball lying on the map: picked up once (flag `item:<id>`). id 'won' = money. */
   item?: { id: string; n: number };
   /** A berry tree: a few berries once a day. */
@@ -49,7 +52,8 @@ const STORY_PORTRAIT: Record<string, string> = {
   bulmi: 'npc:blaine', seori: 'npc:pryce', anu2: 'npc:archer', hanui4: 'npc:lyra', hanui_har: 'npc:lyra', chiu: 'npc:giovanni',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
-const SPEAKER: Record<string, string> = { 하늬: 'npc:lyra', 아누: 'npc:archer', 마고: 'npc:ariana', 치우: 'npc:giovanni' };
+// 기원단 is a Babylonian cult: its head and officers carry Babylonian gods' names (ids mago*/chiu stay: saved flags use them).
+const SPEAKER: Record<string, string> = { 하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni' };
 const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
@@ -167,9 +171,9 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'mago1') {
     exitScene('mago1', [
-      { say: story(ctx.talk('ariana', '마고', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.')) },
+      { say: story(ctx.talk('ariana', '이슈타르', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.')) },
       { who: 'mago1', walk: ['right', 'right', 'right'] }, { hide: 'mago1' },
-      { say: { name: '', text: '마고는 발판을 밟고 사라졌다.\n\n옛 도읍… 무학사 동쪽에 있다는 폐허다. 5번 도로를 지나 무학사로 가 보자.' } },
+      { say: { name: '', text: '이슈타르는 발판을 밟고 사라졌다.\n\n옛 도읍… 무학사 동쪽에 있다는 폐허다. 5번 도로를 지나 무학사로 가 보자.' } },
     ], 'hideout');
   }
   if (id === 'danya') {
@@ -198,11 +202,11 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
     exitScene(['anu2', 'chiu', 'hanui_har'], [
       { who: 'anu2', walk: ['left'] }, { who: 'anu2', face: 'right' },
       { who: 'chiu', walk: ['left'] }, { who: 'chiu', face: 'down' },
-      { say: story(ctx.talk('giovanni', '치우', `네가 하늘 거울을 맞춘 아이로군.\n\n나는 치우. 기원단을 이끌고 있다.\n\n…물러설 것 없다. 오늘은 싸우러 온 게 아니야. 너를 보러 왔지, ${ctx.name}.`)) },
-      { say: story(ctx.talk('giovanni', '치우', '탑은 아스달을 세운 이들이 하늘에 닿으려고 쌓은 계단이다. 그들은 꼭대기의 문을 열었고, 무언가를 보았고, 다시 닫았다.\n\n처음의 모습이 두려웠던 거지. 나는 두렵지 않다.\n\n바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
+      { say: story(ctx.talk('giovanni', '마르두크', `네가 하늘 거울을 맞춘 아이로군.\n\n나는 마르두크. 기원단을 이끌고 있다.\n\n…물러설 것 없다. 오늘은 싸우러 온 게 아니야. 너를 보러 왔지, ${ctx.name}.`)) },
+      { say: story(ctx.talk('giovanni', '마르두크', '저 탑은 「하늘과 땅의 기초가 되는 집」, 옛 바빌론 사람들이 에테메난키라 부르던 계단이다. 아스달을 세운 이들도, 나일 강가의 왕들도 같은 하늘을 보며 같은 계단을 쌓았지.\n\n그들은 꼭대기의 「신들의 문」을 열었고, 하늘이 이름을 얻기 전의 바다를 보았고, 두려워서 다시 닫았다.\n\n나는 두렵지 않다. 바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
       { who: 'hanui_har', face: 'left' },
-      { say: story(ctx.talk('lyra', '하늬', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n치우는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
-      { say: story(ctx.talk('giovanni', '치우', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…송학시티에서 보자, 꿈꾸는 아이야.')) },
+      { say: story(ctx.talk('lyra', '하늬', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n마르두크는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
+      { say: story(ctx.talk('giovanni', '마르두크', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…송학시티에서 보자, 꿈꾸는 아이야.')) },
       { who: 'chiu', walk: ['right', 'right', 'right'] }, { hide: 'chiu' },
       { who: 'hanui_har', walk: ['right', 'right'] }, { hide: 'hanui_har' },
       { who: 'anu2', walk: ['right', 'right', 'right', 'right'] }, { hide: 'anu2' },
@@ -211,7 +215,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'mago2') {
     exitScene('mago2', [
-      { say: story(ctx.talk('ariana', '마고', '…상관없다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.')) },
+      { say: story(ctx.talk('ariana', '이슈타르', '…상관없다. 거울에 새겨진 건 내 별이다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.')) },
       { who: 'mago2', walk: ['down', 'down', 'down'] }, { hide: 'mago2' },
     ], 'mago2');
   }
@@ -397,7 +401,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } },
       { label: '그만둔다', run: () => undefined },
     ]),
-    chiu: n => talk(n.gfx, '치우', '…', [{ label: '…', run: () => undefined }]),
+    chiu: n => talk(n.gfx, '마르두크', '…', [{ label: '…', run: () => undefined }]),
     hanui_har: n => talk(n.gfx, '하늬', '…지금은 말 걸지 마.'),
     daycare: n => {
       const d = ctx.meta.asdal?.daycare;
@@ -418,7 +422,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')
         ? '하늘 거울을… 도둑맞았습니다. 검은 옷을 입은 자들이었어요. 북쪽, 쑥마늘 숲으로 달아났습니다.\n\n그들은 거울을 「열쇠」라고 불렀어요.'
-        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 신단수 아래에서 나왔다는 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.'),
+        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.'),
     prof_dock: () => {
       const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('단목 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
       return talk('oak', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
@@ -436,6 +440,16 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
       // A Pokemon with no Emerald overworld sprite of its own (gfx 'mon:<species>'): drawn with its follower sprite.
       if (n.gfx?.startsWith('mon:')) Object.assign(base, { kind: 'mon', species: n.gfx.slice(4), gfx: undefined });
+      if (n.glyph) {
+        const g = n.glyph;
+        base.talk = () => {
+          if (f.has(`glyph:${g}`)) return talk(n.gfx, n.name, n.text);
+          setFlag(`glyph:${g}`);
+          sfx('level');
+          const have = PIECES.filter((_, i) => i + 1 === g || f.has(`glyph:${i + 1}`)).length;
+          return talk(n.gfx, n.name, `${n.text}\n\n(해독표 조각을 받았다! ${have}/${PIECES.length})\n옛 글자 가운데 「${[...PIECES[g - 1]].join(' ')}」를 읽을 수 있게 되었다.`);
+        };
+      }
       if (/^dr_b\d$/.test(n.id)) {
         // 바위의 왕의 무덤: the inscription says which boulder to push (남쪽 줄 동쪽 끝 = dr_b3), with 괴력 (나루 배지).
         base.talk = () => {

@@ -109,7 +109,7 @@ h1 = Map.copy('asdal/hideout1', 'AquaHideout_1F', name='기원단 아지트')
 h1.warp(13, 27, 'asdal/haesong', 6); h1.warp(14, 27, 'asdal/haesong', 6, dir='up')
 h1.warp(22, 1, 'asdal/hideout2', 0, dir='down')
 h1.trainer('hd_grunt1', 13, 11, 'rocket_m', '단원', '기원단 단원', [('mightyena', 26), ('qwilfish', 26)], 'rocket_grunt_m',
-           '여긴 어떻게 알고 왔지?!', '크윽… 간부님께 알려야 해!', '마고 간부님은 아래층 부두에 계셔. 바닥의 발판을 밟으면 다른 곳으로 날아가.', face='down', sight=4)
+           '여긴 어떻게 알고 왔지?!', '크윽… 간부님께 알려야 해!', '이슈타르 간부님은 아래층 부두에 계셔. 바닥의 발판을 밟으면 다른 곳으로 날아가.', face='down', sight=4)
 h1.trainer('hd_grunt2', 20, 4, 'rocket_f', '단원', '기원단 단원', [('mareanie', 27), ('sharpedo', 26)], 'rocket_grunt_f',
            '거울은 원래 하나였어. 우리는 그걸 되돌릴 뿐이야.', '…진짜 강하네.', '거울의 반쪽은 이미 옛 도읍으로 보냈어. 늦었다고!', face='left', sight=4)
 h1.arena = 'cave'
@@ -124,8 +124,8 @@ for (x, y) in order:                                               # 1..6: the w
 for x, y in ((12, 1), (3, 3), (32, 20)): h2.close(x, y)
 h2.trainer('hd_grunt3', 23, 10, 'rocket_m', '단원', '기원단 단원', [('golbat', 27), ('clauncher', 27)], 'rocket_grunt_m',
            '발판 미로를 뚫고 왔다고?', '…말도 안 돼.', '간부님 방은 저 오른쪽 발판에서 이어져.', face='down', sight=4)
-h2.trainer('mago1', 2, 5, 'ariana', '마고', '기원단 간부', [('sharpedo', 28), ('toxapex', 28), ('golisopod', 29)], 'ariana',
-           '기원단 간부, 마고다. 아누를 이긴 꼬마가 너로구나. …거울의 반쪽은 이미 옛 도읍으로 떠났다. 그래도 싸우겠다면 상대해 주지.',
+h2.trainer('mago1', 2, 5, 'ariana', '이슈타르', '기원단 간부', [('sharpedo', 28), ('toxapex', 28), ('golisopod', 29)], 'ariana',
+           '기원단 간부, 이슈타르다. 별과 싸움의 이름을 받았지. 아누를 이긴 꼬마가 너로구나. …거울의 반쪽은 이미 옛 도읍으로 떠났다. 그래도 싸우겠다면 상대해 주지.',
            '…흥, 시간은 충분히 벌었다.', '…', face='down', sight=3, reward=28, skill=3, boss=True, story=True)
 h2.item('it_hd', 3, 13, 'superpotion', 3)
 h2.arena = 'cave'

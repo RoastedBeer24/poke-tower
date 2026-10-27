@@ -18,7 +18,7 @@ m.warp(8, 8, 'asdal/gn_house2', 0)        # 7
 m.warp(3, 3, 'asdal/gn_hall', 0)          # 8
 for i, y in enumerate((8, 9)): m.warp(19, y, 'asdal/route4', i, dir='left')     # 9, 10: 4번 수로 (파도타기)
 for i, y in enumerate((13, 8, 9, 10)): m.warp(0, y, 'asdal/route3', 2 + min(i, 3), dir='right')     # 11..14 the rest of the west edge
-m.sign(10, 10, '곰나루\n옛날 이 강가에 사람이 된 곰이 살았다는 전설이 있다. 나루터의 이름도 거기서 왔다.')
+m.sign(10, 10, '곰나루\n큰 강의 나루터. 강물이 크게 불어나는 해에는 강바닥의 옛 돌기둥이 드러난다고 한다.')
 m.sign(11, 16, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」')
 m.sign(2, 4, '나루 회관\n「뱃사람과 나루터 사람들의 모임터」')
 m.npc('gn_boatman', 10, 11, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 검은 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
@@ -67,7 +67,7 @@ house.save()
 
 house2 = Map.copy('asdal/gn_house2', 'DewfordTown_House2', name='나루터 집')
 for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/gomnaru', 7)
-house2.npc('gn_mother', 6, 5, 'woman_2', '아주머니', '곰나루라는 이름은 말이지, 강을 건너던 곰이 사람이 되어 처음 닿은 나루라서 붙었대.\n\n그 곰이 품고 있던 게 거울이었다는 얘기도 있어.', wander=1)
+house2.npc('gn_mother', 6, 5, 'woman_2', '아주머니', '곰나루라는 이름은 옛이야기에서 왔대. 그런데 할머니 말로는 그보다 훨씬 전에, 별을 읽는 사람들이 이 강을 건너 탑을 쌓으러 갔다는구나.\n\n그 사람들이 품고 있던 게 거울이었다는 얘기도 있어.\n\n…강바닥 돌기둥에서 떼어 왔다는 돌조각이 집에 있는데, 글자가 새겨져 있어. 난 못 읽으니 네가 가져가렴.', glyph=3, wander=1)
 house2.save()
 
 hall = Map.copy('asdal/gn_hall', 'DewfordTown_Hall', name='나루 회관')
