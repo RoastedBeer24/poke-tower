@@ -80,7 +80,7 @@ lab = Map.room('asdal/lab', 13, 13, name='단목 연구소', floor='maru', door=
 lab.warp(6, 12, 'asdal/solmoe', 2)
 for x in (1, 3):
     lab.furn('bookcase', x, 2, '고조선과 아스달에 관한 기록이 빽빽하다. 「하늘 거울」이라는 말이 몇 번이나 눈에 띈다.')
-for x in (9, 11):
+for x in (8, 10):
     lab.furn('bookcase', x, 2, '탑의 기원을 다룬 논문 묶음이다. 여백마다 박사의 글씨가 빼곡하다.')
 lab.furn('seoan', 8, 4, '책상 위에 몬스터볼 세 개가 나란히 놓여 있다.')
 lab.furn('deungjan', 4, 4)

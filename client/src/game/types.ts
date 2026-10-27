@@ -175,7 +175,7 @@ export interface Meta {
   itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
-  townLook?: 'brendan' | 'may'; // lobby town character
+  townLook?: 'm' | 'f' | 'brendan' | 'may'; // the protagonist (ui/avatars.ts heroOf); brendan/may = old saves
   quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: BP earned today, best streak
   walk?: { day: string; gained: number }; // plaza walks with the follower: friendship gained today
   petDay?: string; // last day the follower was talked to (friendship +2 once a day)

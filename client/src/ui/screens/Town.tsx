@@ -36,7 +36,7 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
 
 interface MapData { w: number; h: number; pad: number; outdoor?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; walk: string[]; warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[] }
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; /** set while facing diagonally (8-direction sprites), for this dir */ diag?: { d: string; for: Dir }; step: number; t: number; dur: number; moving: boolean; running?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 
 const TILE = 16;
 const WALK_MS = 200;
@@ -72,6 +72,8 @@ const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
 const WALK: Record<Dir, [number, number]> = { down: [3, 4], up: [5, 6], left: [7, 8], right: [7, 8] };
+/** The protagonists' sheets (tools/town/hero.py): 8 direction rows x (stand, walk 1-2, run 1-3), 64x64 at 2x detail. */
+const HERO_ROWS = ['down', 'down_left', 'left', 'up_left', 'up', 'up_right', 'right', 'down_right'];
 /** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
 export const MAP_KEY: Record<string, string> = {
   MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_POKEMON_CENTER_2F: 'center2', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
@@ -455,6 +457,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     let last = performance.now();
     const tryStep = (a: Actor, d: Dir, run = false) => {
       a.dir = d;
+      a.diag = undefined;
       const [dx, dy] = DIRS[d];
       if (blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
@@ -483,6 +486,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const ok = tryStep(a, hx, run);
         if (!ok) return false;
         a.y += vy; a.dur = Math.round(a.dur * 1.41); a.dir = face;
+        a.diag = { d: `${hy}_${hx}`, for: face };
         if (state.pet) state.pet.dur = a.dur;
         if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: face });
         return true;
@@ -625,6 +629,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const drawPerson = (g: CanvasRenderingContext2D, a: Actor, sprite: string, x: number, y: number) => {
       const im = img(BASE + 'chars/' + sprite + '.png');
       if (!im.complete || !im.naturalWidth) return;
+      if (sprite.startsWith('hero_')) {
+        const row = HERO_ROWS.indexOf(a.diag?.for === a.dir ? a.diag.d : a.dir);
+        const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
+        const col = !a.moving ? 0 : a.running ? 3 + (a.step * 2 + half) % 3 : half ? 0 : 1 + a.step % 2;
+        g.drawImage(im, col * 64, row * 64, 64, 64, x - 8, y - 16, 32, 32);
+        return;
+      }
       const fh = im.naturalHeight;
       const hasRun = im.naturalWidth >= 16 * 18;
       let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];

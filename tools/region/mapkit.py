@@ -100,6 +100,9 @@ class Map:
         Stairs (solid 0) are drawn into the floor and their top tile left open for the warp."""
         from interiors import furniture
         im, tw, th, solid = furniture(name)
+        # Inside the room: between the side frames, above the front sill (the top may lean on the back wall).
+        if not (1 <= x and x + tw <= self.w - 1 and y <= self.h - 2 and y - th + 1 >= 0):
+            raise ValueError(f'{self.key}: {name} at ({x}, {y}) sticks out of the room')
         if solid:
             self.props.append((im, x, y, tw, th, solid))
         else:

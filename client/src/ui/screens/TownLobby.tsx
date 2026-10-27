@@ -1,3 +1,4 @@
+import { heroOf } from '../avatars';
 import { eul, eun, iga } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
 // (online play). Places that are features in themselves keep their person: the Battle Tower
@@ -178,7 +179,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const leadMon = run?.party[0] ?? meta.storage?.mons[0];
   const lead = leadMon?.species;
   const raid = regularRaid();
-  const look = meta.townLook === 'may' ? 'may_normal' : 'brendan_normal';
+  const look = `hero_${heroOf(meta)}`;
   const invites = useApp(s => s.invites?.length ?? 0);
 
   // Follower: a walking overworld sprite when we have one, otherwise the party icon.
@@ -369,7 +370,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
-      { id: 'look', icon: '↔', label: `마을 모습: ${meta.townLook === 'may' ? '봄이' : '한솔'}`, run: () => updateSlot(s => { s.meta.townLook = s.meta.townLook === 'may' ? 'brendan' : 'may'; }) },
+      { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; }) },
       ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }] : []),
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },

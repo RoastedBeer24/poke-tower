@@ -11,6 +11,7 @@ import { cardTheme, symbolCount } from '../../game/cardThemes';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { sfx } from '../audio';
+import { heroOf, heroPortrait, HERO_NAME, type Hero } from '../avatars';
 import { REGIONS } from '../../game/regions';
 import type { RegionId } from '../../game/types';
 import type { HistoryEntry, HistorySummary } from '../social';
@@ -18,6 +19,8 @@ import type { HistoryEntry, HistorySummary } from '../social';
 export interface CardData {
   name: string;
   avatar: string;
+  /** the protagonist: the card shows their portrait */
+  hero?: Hero;
   title?: string;
   comment?: string;
   theme?: string;
@@ -34,6 +37,7 @@ export function buildCard(slot: SaveSlot): CardData {
   return {
     name: slot.character.name,
     avatar: slot.character.avatar,
+    hero: heroOf(m),
     title: m.title ? TITLES[m.title] : undefined,
     comment: m.card?.comment,
     theme: m.card?.theme,
@@ -56,7 +60,9 @@ export function CardView({ card }: { card: CardData }) {
   return (
     <div className="trainer-card col" style={{ gap: 10, background: cardTheme(card.theme).bg, borderRadius: 12, padding: 12 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <TrainerSprite sprite={card.avatar} size={72} still />
+        {card.hero
+          ? <img src={heroPortrait(card.hero)} alt={HERO_NAME[card.hero]} style={{ width: 96, height: 112, objectFit: 'cover', objectPosition: 'top', flexShrink: 0, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }} />
+          : <TrainerSprite sprite={card.avatar} size={72} still />}
         <div className="col" style={{ gap: 2 }}>
           <b style={{ fontSize: 18 }}>{card.name}</b>
           <span style={{ fontSize: 12 }}>{card.title ? `「${card.title}」` : '칭호 없음'}</span>
