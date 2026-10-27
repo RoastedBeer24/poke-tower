@@ -19,6 +19,8 @@ export type FeedEvent =
 
 export interface SideRequest {
   forceSwitch?: boolean[];
+  /** Revival Blessing: the forced "switch" picks a fainted Pokemon to bring back (it stays on the bench). */
+  revive?: boolean;
   active?: {
     moves: { id: string; pp: number; maxpp: number; disabled?: boolean; target?: string }[];
     canMegaEvo?: boolean;
@@ -374,11 +376,13 @@ export class BattleController {
     const simSide = this.s.side(side);
     // A forced switch only asks for as many slots as there are Pokemon left to send out (doubles:
     // both fainted but one left on the bench -> one choice; the other slot passes).
-    const bench = simSide.pokemon.filter(p => !p.fainted && !p.isActive).length;
+    const revive = !!r.forceSwitch && simSide.active.some(p => p && simSide.slotConditions[p.position]?.revivalblessing);
+    const bench = simSide.pokemon.filter(p => (revive ? p.fainted : !p.fainted) && !p.isActive).length;
     const forced = r.forceSwitch ? r.forceSwitch.map((f, i) => (f ? i : -1)).filter(i => i >= 0).slice(0, bench) : null;
     const slots = (forced ?? (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i));
     return {
       forceSwitch: r.forceSwitch,
+      ...(revive ? { revive } : {}),
       active: r.active,
       slots,
       team: simSide.pokemon.map(p => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string })),

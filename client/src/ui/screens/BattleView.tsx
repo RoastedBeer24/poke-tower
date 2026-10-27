@@ -554,7 +554,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     setGimmick(undefined);
     setPhase(req!.forceSwitch ? 'party' : 'command');
     const active = view.me[slot!];
-    setMessage(req!.forceSwitch ? '다음 포켓몬을 골라 주세요.' : `${eun(active ? name(active.index) : '')} 무엇을 할까?`);
+    setMessage(req!.revive ? '되살릴 포켓몬을 골라 주세요.' : req!.forceSwitch ? '다음 포켓몬을 골라 주세요.' : `${eun(active ? name(active.index) : '')} 무엇을 할까?`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, req, slot]);
 
@@ -863,6 +863,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                 const def = pendingItem ? itemDef(pendingItem) : null;
                 let disabled: boolean;
                 if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted : t.fainted;
+                else if (req?.revive) disabled = !t.fainted;   // Revival Blessing: pick a fainted Pokemon to bring back
                 else disabled = t.fainted || t.active || (!req?.forceSwitch && !!act?.trapped);
                 return (
                   <button key={m.uid} className={'btn small' + (disabled ? ' off' : '')} aria-disabled={disabled} style={{ display: 'flex', gap: 8, alignItems: 'center', opacity: disabled ? 0.55 : undefined, WebkitTouchCallout: 'none', userSelect: 'none' }} {...holdHandlers(() => setSheet({ m, hp: [t.hp, t.maxhp] }))} onClick={() => {

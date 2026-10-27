@@ -358,7 +358,10 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     }
     const t12 = sideLv(side, 'e12');
     if (t12) {
-      side.addSideCondition('tailwind', p);
+      // As if the move were used: Wind Power's Charge reads the active move's name and crashed with none set.
+      const prev = this.activeMove;
+      this.activeMove = prev ?? this.dex.getActiveMove('tailwind');
+      try { side.addSideCondition('tailwind', p); } finally { this.activeMove = prev; }
       if (side.sideConditions.tailwind) side.sideConditions.tailwind.duration = val('e12', t12);
     }
     const t13 = sideLv(side, 'e13');
