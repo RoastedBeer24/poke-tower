@@ -38,23 +38,54 @@ m.npc('kid', 16, 12, 'boy_1', '꼬마', '할아버지가 그러셨어. 북쪽 �
 m.npc('granny', 6, 12, 'woman_2', '할머니', '단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.', wander=1)
 m.save()
 
-home = Map.copy('asdal/home', 'LittlerootTown_BrendansHouse_1F', name='우리 집')
-for x, y in home.src_warps[:2]: home.warp(x, y, 'asdal/solmoe', 0)
-home.warp(*home.src_warps[2], 'asdal/home2f', 0, dir='down')   # stairs
-home.npc('mom', 4, 5, 'woman_2', '엄마', '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.')
+# 우리 집: an old 기와집. Kitchen (부뚜막) on the left, the 대청 with a low table, stairs to the attic room.
+home = Map.room('asdal/home', 11, 9, name='우리 집', door=5, windows=(4,),
+                decor=[('rug_big', 3, 4), ('cushion', 3, 5), ('cushion_red', 6, 5), ('clock', 3, 0), ('scroll', 8, 0)])
+home.warp(5, 8, 'asdal/solmoe', 0)                                   # 0
+home.warp(*home.furn('stairs_up', 9, 2), 'asdal/home2f', 0, dir='down')  # 1: stairs
+home.furn('buttumak', 1, 2, '부뚜막 위 가마솥에서 구수한 냄새가 난다. 엄마가 아침을 짓고 계셨다.')
+home.furn('hangari', 3, 2, '장독이다. 엄마가 담근 된장이 익어 가고 있다.')
+home.furn('jagaejang', 6, 2, '외할머니께 물려받은 자개장이다. 학과 구름이 은은하게 빛난다.')
+home.furn('table', 4, 5, '밥상이다. 숟가락이 두 벌 놓여 있다.')
+home.furn('deungjan', 8, 4)
+home.furn('hwabun', 1, 7, '작은 소나무 분재다. 아버지가 떠나기 전에 심어 두셨다고 한다.')
+home.npc('mom', 2, 4, 'woman_2', '엄마', '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.')
 home.save()
 
-room = Map.copy('asdal/home2f', 'LittlerootTown_BrendansHouse_2F', name='내 방')
-room.warp(*room.src_warps[0], 'asdal/home', 2, dir='down')
+# 내 방: the attic room you wake up in.
+room = Map.room('asdal/home2f', 9, 8, name='내 방', door=False, windows=(1,), decor=[('yo', 4, 4), ('scroll_tower', 3, 0)])
+room.warp(*room.furn('stairs_down', 1, 3), 'asdal/home', 1, dir='right')   # 0
+room.furn('ijuljang', 4, 2, '개어 둔 이불이 차곡차곡 쌓여 있다.')
+room.furn('bookcase', 6, 2, '아스달의 옛이야기에 관한 책이 빽빽이 꽂혀 있다. 「하늘에서 내려온 이가 신단수 아래 도읍을 세우니…」')
+room.furn('pcdesk', 1, 6, 'PC다. 외부 박스의 포켓몬은 X 메뉴의 "포켓몬"에서 볼 수 있다.')
+room.furn('seoan', 6, 6, '공책이 펼쳐져 있다. 꿈에서 본 탑을 몇 번이고 그려 놓았다. 계단은 언제나 하늘로 이어진다.')
 room.save()
 
-house2 = Map.copy('asdal/house2', 'LittlerootTown_MaysHouse_1F', name='이웃집')
-for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/solmoe', 1)
-house2.npc('neighbor', 6, 5, 'man_3', '아저씨', '연구소 뒤 고인돌 말이야. 누가, 왜 세웠는지는 아무도 몰라.\n\n다만 옛 기록에는 「하늘의 문을 지키는 돌」이라고만 적혀 있다더군.')
+# 이웃집: a thatched house; a folding screen, a chest and a tea table.
+house2 = Map.room('asdal/house2', 11, 8, name='이웃집', door=5, windows=(1, 8), decor=[('cushion', 4, 4), ('cushion_red', 6, 4), ('scroll_text', 7, 0)])
+house2.warp(5, 7, 'asdal/solmoe', 1)
+house2.furn('byeongpung', 3, 2, '소나무와 산이 그려진 병풍이다. 산 너머로 붉은 해가 떠 있다.')
+house2.furn('bandaji', 7, 2, '반닫이다. 놋쇠 장식이 반들반들하다.')
+house2.furn('soban', 5, 4, '소반 위에 식은 보리차가 놓여 있다.')
+house2.furn('jangdok', 1, 6)
+house2.furn('deungjan', 9, 6)
+house2.npc('neighbor', 7, 4, 'man_3', '아저씨', '연구소 뒤 고인돌 말이야. 누가, 왜 세웠는지는 아무도 몰라.\n\n다만 옛 기록에는 「하늘의 문을 지키는 돌」이라고만 적혀 있다더군.')
 house2.save()
 
-lab = Map.copy('asdal/lab', 'LittlerootTown_ProfessorBirchsLab', name='단목 연구소')
-for x, y in lab.src_warps[:2]: lab.warp(x, y, 'asdal/solmoe', 2)
+# 단목 연구소: an old hall turned study. Bookcases of records, a 혼천의, and a modern analyzer.
+lab = Map.room('asdal/lab', 13, 13, name='단목 연구소', floor='maru', door=6,
+               decor=[('map', 5, 0), ('scroll_tower', 7, 0), ('rug_blue', 5, 8)])
+lab.warp(6, 12, 'asdal/solmoe', 2)
+for x in (1, 3):
+    lab.furn('bookcase', x, 2, '고조선과 아스달에 관한 기록이 빽빽하다. 「하늘 거울」이라는 말이 몇 번이나 눈에 띈다.')
+for x in (9, 11):
+    lab.furn('bookcase', x, 2, '탑의 기원을 다룬 논문 묶음이다. 여백마다 박사의 글씨가 빼곡하다.')
+lab.furn('seoan', 8, 4, '책상 위에 몬스터볼 세 개가 나란히 놓여 있다.')
+lab.furn('deungjan', 4, 4)
+lab.furn('machine', 1, 7, '포켓몬을 조사하는 기계다. 렌즈가 청동거울 모양이다.')
+lab.furn('honcheonui', 10, 7, '혼천의다. 하늘의 움직임을 재던 옛 기구인데, 고리 하나가 탑 쪽을 가리킨 채 멈춰 있다.')
+lab.furn('pcdesk', 1, 11, 'PC다. 외부 박스의 포켓몬은 X 메뉴의 "포켓몬"에서 볼 수 있다.')
+lab.furn('hwabun', 11, 11, '분재다. 박사가 매일 아침 물을 준다.')
 lab.npc('prof', 6, 3, 'prof_birch', '단목 박사', '오, 왔구나! 나는 이 아스달의 옛이야기를 연구하는 단목이란다.\n\n(아직 준비 중인 지방이에요. 곧 첫 포켓몬을 받을 수 있어요!)')
 lab.npc('aide', 9, 9, 'scientist_1', '조수', '박사님은 평생 포켓몬 타워의 기원을 쫓고 계세요.')
 lab.trainer('hanui1', 6, 10, 'lass', '하늬', '박사의 손녀', [('RIVAL', 5)], 'rival_f',

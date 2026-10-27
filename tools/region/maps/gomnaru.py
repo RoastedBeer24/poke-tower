@@ -42,7 +42,11 @@ gym.trainer('naru', 7, 5, 'man_5', '나루', '곰나루시 체육관 관장', [(
             '…맑은 물이군. 거스르지도, 고이지도 않았다.',
             '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True)
 gym.save()
-house = Map.copy('asdal/gn_house', 'DewfordTown_House1', name='뱃사람의 집')
-for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/gomnaru', 6)
+house = Map.room('asdal/gn_house', 9, 8, name='뱃사람의 집', door=4, windows=(1,), decor=[('rug_blue', 3, 4), ('scroll', 4, 0)])
+house.warp(4, 7, 'asdal/gomnaru', 6)
+house.furn('nets', 6, 2, '손질하다 만 그물이다. 바다 냄새가 밴다.')
+house.furn('soban', 4, 5, '소반 위에 말린 생선 몇 마리가 놓여 있다.')
+house.furn('jangdok', 1, 6, '젓갈 항아리다. 뚜껑을 열지 않아도 냄새가 난다.')
+house.furn('deungjan', 7, 6)
 house.npc('gn_old', 2, 4, 'old_man', '늙은 뱃사람', '어젯밤 흰 옷 입은 자들이 배 한 척을 빌려 갔다. 강 건너, 바다 쪽으로.\n\n거울 반쪽을 품에 안고 있었다더군.')
 house.save()

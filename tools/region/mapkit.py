@@ -61,6 +61,34 @@ class Map:
                 m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
 
+    @classmethod
+    def room(cls, key, w, h, name='', floor='jangpan', door=None, windows=(), decor=()):
+        """A hand-drawn hanok room (interiors.py): back wall on rows 0-1, a frame round the sides and front,
+        the door in the bottom row at x = door (default: the middle). Add furniture with furn()."""
+        from interiors import room_image
+        m = cls('', w, h, 'LittlerootTown_BrendansHouse_1F', base=(4, 4), outdoor=False, name=name)
+        m.key = key
+        m.door = None if door is False else door if door is not None else w // 2
+        m.bg = room_image(w, h, floor, windows, () if m.door is None else (m.door,), decor)
+        m.blocks = {(x, y) for y in range(h) for x in range(w) if y < 2 or x in (0, w - 1) or y == h - 1}
+        m.opens = set()
+        m.src_warps = [] if m.door is None else [(m.door, h - 1)]
+        return m
+
+    def furn(self, name, x, y, text=None):
+        """A piece of hand-drawn furniture whose bottom-left tile is (x, y); text makes it checkable.
+        Stairs (solid 0) are drawn into the floor and their top tile left open for the warp."""
+        from interiors import furniture
+        im, tw, th, solid = furniture(name)
+        if solid:
+            self.props.append((im, x, y, tw, th, solid))
+        else:
+            self.bg.alpha_composite(im, (x * 16, (y - th + 1) * 16))
+            self.opens.add((x, y - th + 1))
+        if text:
+            self.sign(x, y, text)
+        return (x, y - th + 1)
+
     # --- painting ---
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
         """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
@@ -189,6 +217,18 @@ class Map:
                 walk[y - dy] = ''.join(row)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
+        if getattr(self, 'bg', None) is not None:   # hand-drawn room: its picture replaces the tiles
+            bg = self.bg.copy()
+            for y in range(H):
+                walk[y] = ''.join('0' if (x, y) in self.blocks and (x, y) not in self.opens else '1' for x in range(W))
+            # furniture again, over the room picture
+            for p in self.props:
+                im, x, y, tw, th, solid = (PROPS[p[0]][0], p[1], p[2], *PROPS[p[0]][1:]) if isinstance(p[0], str) else p
+                left, top = x * 16, (y - th + 1) * 16
+                cut = (th - solid) * 16
+                bg.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
+                for dy in range(solid):
+                    walk[y - dy] = ''.join('0' if x <= xx < x + tw else c for xx, c in enumerate(walk[y - dy]))
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
