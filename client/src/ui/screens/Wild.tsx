@@ -3,6 +3,7 @@
 // badge level cap; a caught Pokemon goes to the box. All fainted = carried back to the last Pokemon Center (or home).
 import { useMemo, useRef } from 'react';
 import { go, toast, currentSlot } from '../store';
+import { battleTransition } from '../battleTransition';
 import { updateSlot } from '../save';
 import { music, battleTrack } from '../audio';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
@@ -26,7 +27,9 @@ export type Encounter =
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean) => void) | null = null;
 /** Start a battle from the town; `done` hears back once it is over. */
-export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean) => void = () => undefined) { pending = e; after = done; go('wild'); }
+export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean) => void = () => undefined) {
+  battleTransition(e.kind === 'wild' ? 'wild' : e.boss ? 'boss' : 'trainer', () => { pending = e; after = done; go('wild'); });
+}
 export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
 export const adventureParty = (box: Mon[]) => box.slice(0, 6);
 export const HOME: { map: string; x: number; y: number; dir: 'down' } = { map: 'asdal/home', x: 5, y: 5, dir: 'down' };

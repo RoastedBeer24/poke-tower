@@ -155,6 +155,7 @@ function img(src: string): HTMLImageElement {
   }
   return i;
 }
+if (typeof Image !== 'undefined') img(BASE + 'emote_exclamation.png');   // ready before the first trainer spots you
 const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
@@ -953,11 +954,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
+      // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
-        const e = state.emote.a, ex = Math.round(e.fx * TILE) + 8, ey = Math.round(e.fy * TILE) - 20;
-        g.fillStyle = '#fff'; g.strokeStyle = '#222'; g.lineWidth = 1;
-        g.beginPath(); g.roundRect?.(ex - 5, ey - 7, 10, 11, 3); g.fill(); g.stroke();
-        g.fillStyle = '#d33'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('!', ex, ey + 2);
+        const e = state.emote.a, t = 800 - (state.emote.until - performance.now());
+        const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 4) : 0;
+        const ei = img(BASE + 'emote_exclamation.png');
+        if (ei.complete && ei.naturalWidth) g.drawImage(ei, Math.round(e.fx * TILE), Math.round(e.fy * TILE) - 30 - hop);
       }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';

@@ -383,3 +383,15 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 @keyframes final-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 .keys-table { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .kbd-cap { min-width: 120px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--muted); background: rgba(0,0,0,.08); font-family: inherit; font-size: 11px; }
+
+/* Field -> battle (ui/battleTransition.ts): two flashes, then black bands close over the screen. */
+.battle-wipe { position: fixed; inset: 0; z-index: 9000; pointer-events: none; animation: wipe-flash .42s steps(1) 1; transition: opacity .35s ease; }
+.battle-wipe.out { opacity: 0; }
+.battle-wipe i { position: absolute; left: 0; right: 0; top: calc(var(--i) * 12.5%); height: 12.6%; background: #05070c; transform: scaleX(0); transform-origin: left; animation: wipe-band .34s ease-in forwards; animation-delay: calc(.44s + var(--i) * .03s); }
+.battle-wipe.trainer i:nth-child(even) { transform-origin: right; }
+.battle-wipe.boss { animation: wipe-flash-boss .5s steps(1) 1; }
+.battle-wipe.boss i { animation-duration: .5s; animation-delay: calc(.55s + var(--i) * .04s); }
+.battle-wipe.boss i:nth-child(even) { transform-origin: right; }
+@keyframes wipe-flash-boss { 0%, 50% { background: rgba(255, 255, 255, .9); } 25%, 75% { background: rgba(255, 60, 60, .35); } 100% { background: transparent; } }
+@keyframes wipe-flash { 0%, 50% { background: rgba(255, 255, 255, .85); } 25%, 75%, 100% { background: transparent; } }
+@keyframes wipe-band { to { transform: scaleX(1); } }

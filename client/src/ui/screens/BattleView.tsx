@@ -211,6 +211,12 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             await wait(1700);
             setVs(false);
           }
+          // The trainer steps back onto the field (their last Pokemon, the end of the battle): their Pokemon
+          // make room instead of standing inside the trainer's picture; they come back when the trainer leaves.
+          if (ev.side !== me) {
+            setView(v => ({ ...v, foe: v.foe.map(x => (x ? { ...x, fx: ev.show ? 'away' : x.hp > 0 ? '' : x.fx } : x)) }));
+            if (ev.show && settings.battleAnim) await wait(250);
+          }
           setTrainerShown(ev.show);
           break;
         case 'switch': {
@@ -671,7 +677,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
@@ -686,7 +692,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
         {feed.foeTrainer && opened && <div className={'trainer-pic' + (trainerShown ? '' : ' gone') + (!feed.resumed && settings.battleAnim ? ' intro' : '')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
-          <div key={'f' + i} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
+          <div key={'f' + i + ':' + v.index} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
@@ -695,7 +701,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         ))}
         {view.me.map((v, i) => v && (
-          <div key={'m' + i} className={`mon me s${i}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
+          <div key={'m' + i + ':' + v.index} className={`mon me s${i}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />

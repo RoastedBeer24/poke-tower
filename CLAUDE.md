@@ -87,6 +87,11 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   나루=Wallace, 하람=Winona, 단야=Brawly, 아누=Matt, 마고=Shelly, 하늬=May; 기원단 = Team Aqua grunts). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
+  Presentation: a trainer who spots you shows pokeemerald's "!" emote (`tools/town/emotes.py` → `public/town/emote_*.png`);
+  field battles open with `ui/battleTransition.ts` (flashes, then black bands; wild / trainer / boss variants). In battle a
+  Pokemon waiting for its ball is `.fx.hidden` (no fade, keyed by slot+index so a new one never shows early); when the foe
+  trainer steps back in (last Pokemon, the end) their Pokemon go `away` and the foe info box hides.
+  `tests/lobbySpots.test.ts` fails if a lobby-town person stands on a blocked tile (roof, wall, trees).
 - `docs/` balance reports.
 
 ## Commands

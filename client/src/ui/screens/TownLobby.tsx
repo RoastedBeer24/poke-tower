@@ -302,7 +302,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('w3', 14, 10, 'maniac', '마니아', night ? '밤에만 나타나는 포켓몬이 있다는 소문, 들어 봤어? 그래서 이 시간에 나와 있지. 후후후…' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
         night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
         npc('w8', 37, 8, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
-        ...(night ? [npc('n1', 20, 12, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
+        ...(night ? [npc('n1', 24, 16, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
         // The raid boss of the moment wanders near the raid cave.
         { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${iga(koSpecies(raid.species))} 레이드 굴 쪽을 바라보고 있다...` }) },
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
