@@ -223,11 +223,11 @@ class Map:
         """A berry tree (berries.py sprites): a few berries once a day, into the adventure bag."""
         self.npc(id, x, y, f'berry_{kind}', '', '', berry=kind)
 
-    def obstacle(self, id, x, y, kind):
+    def obstacle(self, id, x, y, kind, group=None):
         """A field obstacle the player clears once they hold the badge for it (then it is gone for good, flag
         cleared:<id>): 'rock' = 바위깨기 (고인돌 배지), 'boulder' = 괴력 (나루 배지)."""
         need, move, gfx = {'rock': ('badge:rock', '바위깨기', 'breakable_rock'), 'boulder': ('badge:water', '괴력', 'pushable_boulder')}[kind]
-        self.npc(id, x, y, gfx, '', '', obstacle={'need': need, 'move': move, 'kind': kind}, unless=f'cleared:{id}')
+        self.npc(id, x, y, gfx, '', '', obstacle={'need': need, 'move': move, 'kind': kind}, unless=f'cleared:{id}', **({'group': group} if group else {}))
 
     def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
         """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
@@ -392,6 +392,7 @@ def check():
         solid = {(n['x'], n['y']) for n in m.npcs if not n.get('obstacle')}
         seen, todo = set(), []
         d4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        hops = {(l[0], l[1], {'right': (1, 0), 'left': (-1, 0), 'up': (0, -1), 'down': (0, 1)}[l[2]]) for l in getattr(m, 'ledge_cells', [])}
         if m.spawn:   # maps you arrive in without a door (지하대동굴, reached with the 탐사 키트)
             todo.append(tuple(m.spawn))
         for w in m.warps:
@@ -408,6 +409,34 @@ def check():
                 x, y = c[0] + dx, c[1] + dy
                 if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid and (x, y) not in seen:
                     todo.append((x, y))
+                # Hopping down a ledge (one way) to the tile beyond it.
+                if (x, y, (dx, dy)) in hops and 0 <= x + dx < W and 0 <= y + dy < H and g[y + dy][x + dx] == '1' and (x + dx, y + dy) not in solid:
+                    todo.append((x + dx, y + dy))
+        # No dead ends: from everywhere you can get to, a door or edge must still be reachable (ledges are one way).
+        if hops and m.warps:
+            back, todo = set(), []
+            for w in m.warps:
+                for dx, dy in d4:
+                    x, y = w['x'] + dx, w['y'] + dy
+                    if (x, y) in seen:
+                        todo.append((x, y))
+            while todo:
+                c = todo.pop()
+                if c in back:
+                    continue
+                back.add(c)
+                for dx, dy in d4:
+                    x, y = c[0] + dx, c[1] + dy
+                    if (x, y) in seen and (x, y) not in back:
+                        todo.append((x, y))
+                    # reverse hop: someone standing two tiles back over a ledge could have jumped here
+                    ox, oy = c[0] - 2 * dx, c[1] - 2 * dy
+                    if (c[0] - dx, c[1] - dy, (dx, dy)) in hops and (ox, oy) in seen and (ox, oy) not in back:
+                        todo.append((ox, oy))
+            stuck = seen - back
+            if stuck:
+                print(f'  ! {m.key}: {len(stuck)} tiles past a ledge have no way out, e.g. {sorted(stuck)[:3]}')
+                bad += 1
         for n in m.npcs:
             if not (n.get('trainer') or n.get('story') or n.get('item') or n.get('obstacle') or n.get('dig')):
                 continue
@@ -451,8 +480,8 @@ def check():
         groups = {}
         for n in m.npcs:
             if n.get('obstacle') or _re.search(r'gate|guard|road\d|cave_grunt|seal|rp_door', n['id']):
-                groups.setdefault(n.get('unless') or n['id'], []).append((n['x'], n['y']))
-        ledge = {(l[0], l[1]) for l in getattr(m, 'ledge_cells', [])}
+                groups.setdefault(n.get('group') or n.get('unless') or n['id'], []).append((n['x'], n['y']))
+        ledge = set()   # ledges only lead out (you can't climb back up them), so they never get you past a gate
         for key, cells in groups.items():
             cut = set(cells)
             def ok(x, y):
