@@ -241,7 +241,35 @@ def check():
             if not (0 <= ay < t.h and 0 <= ax < t.w and t.walk_grid[ay][ax] == '1'):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) lands on a blocked tile ({ax}, {ay}) in {t.key}')
                 bad += 1
-    print('warps ok' if not bad else f'{bad} broken warps')
+    # Everyone you must talk to (and every trainer) has to be reachable on foot from a door or edge.
+    for m in _built:
+        W, H, g = m.w, m.h, m.walk_grid
+        solid = {(n['x'], n['y']) for n in m.npcs}
+        seen, todo = set(), []
+        d4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+        for w in m.warps:
+            for dx, dy in d4:
+                x, y = w['x'] + dx, w['y'] + dy
+                if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid:
+                    todo.append((x, y))
+        while todo:
+            c = todo.pop()
+            if c in seen:
+                continue
+            seen.add(c)
+            for dx, dy in d4:
+                x, y = c[0] + dx, c[1] + dy
+                if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid and (x, y) not in seen:
+                    todo.append((x, y))
+        for n in m.npcs:
+            if not (n.get('trainer') or n.get('story')):
+                continue
+            # Talking across a counter: the tile two steps away counts too.
+            near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in (1, 2)]
+            if not any(c in seen for c in near):
+                print(f'  ! {m.key}: {n["id"]} at ({n["x"]}, {n["y"]}) cannot be reached on foot')
+                bad += 1
+    print('warps ok' if not bad else f'{bad} problems')
 
 
 FURNITURE = {
