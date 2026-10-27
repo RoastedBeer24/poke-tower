@@ -186,53 +186,6 @@ def tower_piece():
     return below.crop(box), above.crop(box), piece
 
 
-# 송학시티: the Emerald houses become hanok of the same size with the door in the same place
-# (kind, x, y, w, h, door offset or None for no door) in padded map coordinates.
-HANOK = [
-    ('hall', 23, 19, 6, 5, 3),       # 체육관
-    ('hall', 23, 28, 7, 4, 3),       # 게임코너 (레이드 굴)
-    ('giwa', 52, 20, 5, 4, 1),       # 교환소
-    ('giwa', 36, 29, 4, 4, 1),       # 민가
-    ('giwa', 49, 29, 5, 4, 1),       # 학자의 집
-    ('choga', 54, 29, 4, 5, None),   # (no door)
-]
-GRASS_AT = (31, 29)
-
-
-def hanok_town(town):
-    sys.path.insert(0, os.path.join(HERE, '..', 'region'))
-    from buildings import build as draw_building
-    below, above, data = town
-    gx, gy = GRASS_AT[0] * 16, GRASS_AT[1] * 16
-    grass = below.crop((gx, gy, gx + 16, gy + 16))
-    clear = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    walk = [list(r) for r in data['walk']]
-    for kind, x, y, w, h, door in HANOK:
-        for yy in range(y, y + h):
-            for xx in range(x, x + w):
-                below.paste(grass, (xx * 16, yy * 16))
-                above.paste(clear, (xx * 16, yy * 16))
-                walk[yy][xx] = '1' if yy == y else '0'
-        im, _ = draw_building(kind, w, h, door if door is not None else w // 2)
-        cut = 16
-        below.alpha_composite(im.crop((0, cut, im.width, im.height)), (x * 16, y * 16 + cut))
-        above.alpha_composite(im.crop((0, 0, im.width, cut)), (x * 16, y * 16))
-    # Village things: guardian posts at the south gate, stone lanterns by the tower road, a 솟대 and a cairn.
-    from props import PROPS
-    for name, x, y in (('jangseung', 32, 35), ('jangseung', 37, 35), ('lantern', 31, 20), ('lantern', 37, 20),
-                       ('obelisk', 30, 18), ('sotdae', 41, 33), ('cairn', 47, 34)):
-        im, tw, th, solid = PROPS[name]
-        left, top = x * 16, (y - th + 1) * 16
-        cut = (th - solid) * 16
-        below.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
-        if cut:
-            above.alpha_composite(im.crop((0, 0, im.width, cut)), (left, top))
-        for dy in range(solid):
-            for dx in range(tw):
-                walk[y - dy][x + dx] = '0'
-    data['walk'] = [''.join(r) for r in walk]
-
-
 def bake_tower(town, piece_imgs):
     """Paste the tower into the town images and grid, and add its door as warp to the lobby."""
     below, above, data = town
@@ -263,7 +216,6 @@ if __name__ == '__main__':
             continue
         render(k, m, p, pat)
     door_warp = bake_tower(town, tower_piece())
-    hanok_town(town)
     # 송학시티's south road leads down 1번 도로 to 솔뫼마을 (아스달). Arrive walking up into town.
     for x in SOUTH_EXIT:
         town[2]['warps'].append({'x': x, 'y': SOUTH_Y, 'to': 'asdal/route1', 'id': SOUTH_EXIT.index(x), 'dir': 'up'})

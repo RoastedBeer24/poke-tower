@@ -38,10 +38,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   10 min; touching one opens `ui/screens/Wild.tsx`). The adventure party = the first six box Pokemon; HP/status/PP
   carry over, exp is permanent, mom (home) and the Pokemon Center heal, all fainted = back home. Story money is 원
   (`meta.asdal.money`, `game/asdalBag.ts`: prizes from trainers, shop in 원, bag `meta.asdal.bag` with balls/potions;
-  NEVER give or charge BP for story things). Buildings: hand-drawn hanok (기와집/초가/관아) and the ancient temple in
-  `tools/region/buildings.py` (`m.building()`, `m.wall()`); 송학시티's houses are replaced the same way in `render.py` (`HANOK`). Hand-drawn props (고인돌, 장승, 솟대,
-  돌탑, 오벨리스크) in `tools/region/props.py`, placed with `m.prop()`. Rooms are hand-drawn hanok interiors (`tools/region/interiors.py`: `Map.room()` + `m.furn()`,
-  자개장/병풍/부뚜막/혼천의/진열장..., checkable with a text); gyms too (`m.paint()`: 박석 stone, water, plank decks); centers and marts are still pokeemerald copies. Tone: serious, not childish.
+  NEVER give or charge BP for story things). Buildings are real pokeemerald buildings stamped with `m.place(name, x, y)`
+  (`BUILDINGS` in `mapkit.py`: Littleroot/Oldale/Rustboro/Dewford houses, labs, gyms, centers...); rooms are whole pokeemerald
+  rooms (`Map.copy`); checkable field objects (boulder / Rock Smash rock) via `m.thing()`. Tone: serious, not childish.
   Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
   쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
@@ -79,7 +78,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Exceptions: Battle Tower lobby desks (start a climb), raid cave desk. Controls: fixed joystick
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
   Portraits are temporary (trainer sprites); real portraits later.
-- Copyrighted assets are fine (local, small-scale use) — prefer real game assets over drawing our own.
+- Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
+  use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.
   Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with

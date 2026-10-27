@@ -10,8 +10,8 @@ m.fill('tree', 14, 2, 2, 4); m.fill('tree', 28, 12, 2, 4); m.fill('tree', 38, 12
 m.put('ledge', 18, 6); m.put('ledge', 21, 6)
 m.put('sign', 40, 6)
 m.sign(40, 6, '2번 도로\n← 청동시   → 송학시티')
-m.prop('cairn', 26, 6); m.sign(26, 6, '길가의 돌탑. 맨 위의 돌에 흰 천이 감겨 있다.')
-m.prop('jangseung', 2, 6); m.sign(2, 6, '청동시 어귀의 장승. 「여기서부터 쇠와 돌의 고을」이라 새겨져 있다.')
+m.thing('r2_rock', 26, 6, 'rock', '길가의 바위. 누군가 흰 천을 감아 두었다.')
+m.put('sign', 2, 6); m.sign(2, 6, '← 청동시\n「여기서부터 쇠와 돌의 고을」')
 m.spawn = (36, 8)
 mv = json.load(open(os.path.join(OUT, '..', 'town', 'mauville.json')))
 west = [i for i, w in enumerate(mv['warps']) if w['to'] == 'asdal/route2']

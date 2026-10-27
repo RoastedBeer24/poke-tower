@@ -14,9 +14,10 @@ G(3, 26, 10, 3); G(22, 26, 10, 3); G(2, 18, 6, 4); G(26, 14, 8, 6); G(10, 10, 6,
 m.spawn = (17, 28)
 for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 31, 'asdal/cheongdong', 10 + i, dir='up')   # 0..3
 for i, y in enumerate((6, 7, 8, 9)): m.warp(35, y, 'asdal/route3', i, dir='left')              # 4..7
-m.prop('altar', 12, 4); m.sign(12, 4, '곰 모양의 제단석이다. 쑥과 마늘이 시들어 놓여 있다.'); m.sign(13, 4, '제단 가운데 둥근 홈이 파여 있다. 거울 하나가 꼭 들어갈 크기다…')
-m.prop('cairn', 29, 28); m.sign(29, 28, '길 잃은 이를 위한 돌탑. 북쪽으로 가면 제단, 동쪽으로 가면 강이라 적혀 있다.')
-m.prop('sotdae', 6, 28); m.sign(6, 28, '숲 어귀의 솟대. 나무 새의 머리가 숲 안쪽을 향하고 있다.')
+m.thing('fo_altar', 12, 4, 'boulder', '곰을 닮은 커다란 제단석이다. 쑥과 마늘이 시들어 놓여 있다.\n\n가운데 둥근 홈이 파여 있다. 거울 하나가 꼭 들어갈 크기다…')
+m.thing('fo_altar2', 13, 4, 'boulder', '제단석 옆에 받침돌이 놓여 있다. 오래된 제물 자국이 남아 있다.')
+m.stamp(W, 11, 8, 1, 1, 29, 28); m.sign(29, 28, '↑ 곰 제단   → 3번 도로\n「길을 잃으면 물소리를 따라가시오」')
+m.stamp(W, 11, 8, 1, 1, 6, 28); m.sign(6, 28, '쑥마늘 숲\n「곰이 쑥과 마늘을 먹고 사람이 되었다는 숲」')
 m.trainer('fo_bug', 4, 20, 'bug_catcher', '영재', '곤충채집 소년', [('kricketot', 10), ('venonat', 11)], 'bug_catcher',
           '숲 깊은 곳까지 들어오다니, 겁이 없구나!', '으… 숲에서 지다니.', '요즘 숲에 흰 옷 입은 어른들이 드나들어. 무서워.', face='right', sight=4)
 m.trainer('fo_grunt1', 17, 12, 'man_2', '단원', '기원단 단원', [('poochyena', 11), ('zubat', 11)], 'galactic_grunt_m',

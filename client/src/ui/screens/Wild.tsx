@@ -24,7 +24,7 @@ let after: ((e: Encounter, won: boolean) => void) | null = null;
 export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean) => void = () => undefined) { pending = e; after = done; go('wild'); }
 export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
 export const adventureParty = (box: Mon[]) => box.slice(0, 6);
-export const HOME: { map: string; x: number; y: number; dir: 'down' } = { map: 'asdal/home', x: 5, y: 6, dir: 'down' };
+export const HOME: { map: string; x: number; y: number; dir: 'down' } = { map: 'asdal/home', x: 5, y: 5, dir: 'down' };
 /** Levels your Pokemon can reach by battling, by badges held (0, 1, 2...). */
 export const LEVEL_CAPS = [15, 20, 25, 30, 35, 40, 45, 50, 60];
 export const levelCap = (meta: Meta) => LEVEL_CAPS[Math.min(LEVEL_CAPS.length - 1, meta.asdal?.badges?.length ?? 0)];

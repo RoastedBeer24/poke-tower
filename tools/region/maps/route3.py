@@ -12,8 +12,8 @@ G(1, 12, 6, 6); G(2, 20, 12, 3); G(34, 3, 5, 6)
 m.spawn = (3, 8)
 for i, y in enumerate((6, 7, 8, 9)): m.warp(0, y, 'asdal/forest', 4 + i, dir='right')     # 0..3
 for i, y in enumerate((19, 20, 21, 22)): m.warp(39, y, 'asdal/gomnaru', i, dir='left')     # 4..7
-m.prop('jangseung', 37, 18); m.sign(37, 18, '곰나루 어귀의 장승. 강 건너를 노려보듯 서 있다.')
-m.prop('cairn', 5, 19); m.sign(5, 19, '강가의 돌탑. 물에 떠내려간 이들을 기리는 것이라 한다.')
+m.stamp('RustboroCity', 17, 20, 1, 1, 37, 18); m.sign(37, 18, '3번 도로\n→ 곰나루시   ← 쑥마늘 숲')
+m.thing('r3_rock', 5, 19, 'rock', '강가의 바위. 물에 떠내려간 이들을 기리며 쌓아 둔 것이라 한다.')
 m.trainer('r3_fisher', 22, 22, 'man_3', '수철', '낚시꾼', [('magikarp', 12), ('goldeen', 13), ('marill', 13)], 'fisherman',
           '쉿, 고기가 놀라잖아… 아니, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '나루 관장은 강물 읽는 데는 따라올 사람이 없지.', face='up', sight=4)
 m.trainer('r3_lass', 35, 10, 'lass', '수아', '짧은치마', [('azurill', 12), ('lotad', 13)], 'lass',

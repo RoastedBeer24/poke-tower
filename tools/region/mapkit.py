@@ -38,7 +38,6 @@ class Map:
         self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
         self.spawn = None  # where fast travel drops you
-        self.props = []
         self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | None)
 
     @classmethod
@@ -51,7 +50,6 @@ class Map:
         m.warps, m.signs, m.npcs, m.marks = [], [], [], []
         m.spawn = None
         m.wild = []
-        m.props = []
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
         # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
@@ -60,57 +58,6 @@ class Map:
             if text:
                 m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
-
-    @classmethod
-    def room(cls, key, w, h, name='', floor='jangpan', door=None, windows=(), decor=(), wall='hanji'):
-        """A hand-drawn hanok room (interiors.py): back wall on rows 0-1, a frame round the sides and front,
-        the door in the bottom row at x = door (default: the middle). Add furniture with furn()."""
-        from interiors import room_image
-        m = cls('', w, h, 'LittlerootTown_BrendansHouse_1F', base=(4, 4), outdoor=False, name=name)
-        m.key = key
-        m.door = None if door is False else door if door is not None else w // 2
-        m.bg = room_image(w, h, floor, windows, () if m.door is None else (m.door,), decor, wall)
-        m.floor = {}
-        m.blocks = {(x, y) for y in range(h) for x in range(w) if y < 2 or x in (0, w - 1) or y == h - 1}
-        m.opens = set()
-        m.src_warps = [] if m.door is None else [(m.door, h - 1)]
-        return m
-
-    def paint(self, kind, x, y, w=1, h=1):
-        """Repaint room floor tiles (interiors.paint); water can't be walked on."""
-        for yy in range(y, y + h):
-            for xx in range(x, x + w):
-                self.floor[(xx, yy)] = kind
-        for yy in range(y - 1, y + h):   # the tile above may need its shadow redrawn
-            for xx in range(x, x + w):
-                if (xx, yy) in self.floor:
-                    self._paint_tile(xx, yy)
-
-    def _paint_tile(self, x, y):
-        from interiors import paint
-        kind = self.floor[(x, y)]
-        paint(self.bg, kind, x, y, self.floor.get((x, y + 1)))
-        if kind in ('water', 'lotus'):
-            self.blocks.add((x, y))
-        else:
-            self.blocks.discard((x, y))
-
-    def furn(self, name, x, y, text=None):
-        """A piece of hand-drawn furniture whose bottom-left tile is (x, y); text makes it checkable.
-        Stairs (solid 0) are drawn into the floor and their top tile left open for the warp."""
-        from interiors import furniture
-        im, tw, th, solid = furniture(name)
-        # Inside the room: between the side frames, above the front sill (the top may lean on the back wall).
-        if not (1 <= x and x + tw <= self.w - 1 and y <= self.h - 2 and y - th + 1 >= 0):
-            raise ValueError(f'{self.key}: {name} at ({x}, {y}) sticks out of the room')
-        if solid:
-            self.props.append((im, x, y, tw, th, solid))
-        else:
-            self.bg.alpha_composite(im, (x * 16, (y - th + 1) * 16))
-            self.opens.add((x, y - th + 1))
-        if text:
-            self.sign(x, y, text)
-        return (x, y - th + 1)
 
     # --- painting ---
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
@@ -132,24 +79,11 @@ class Map:
             for xx in range(x, x + w, sw):
                 self.stamp(sm, sx, sy, min(sw, x + w - xx), min(sh, y + h - yy), xx, yy)
 
-    def building(self, kind, x, y, w, h):
-        """A hand-drawn building (buildings.py) with its top-left tile at (x, y); returns its door tile.
-        The top row stays walkable (you pass behind the roof, as in the games)."""
-        from buildings import build
-        im, door = build(kind, w, h)
-        self.props.append((im, x, y + h - 1, w, h, h - 1))
-        return (x + door, y + h - 1)
-
-    def wall(self, kind, x, y, n, vertical=False):
-        """A run of n wall tiles (buildings.wall_piece: 'dol' 돌담 / 'giwa' 기와 담장); solid."""
-        from buildings import wall_piece
-        im = wall_piece(kind)
-        for i in range(n):
-            self.props.append((im, x + (0 if vertical else i), y + (i if vertical else 0), 1, 1, 1))
-
-    def prop(self, name, x, y):
-        """A hand-drawn prop (props.py) whose bottom-left tile is at (x, y)."""
-        self.props.append((name, x, y))
+    def place(self, name, x, y):
+        """A real pokeemerald building (BUILDINGS) with its top-left tile at (x, y); returns its door tile."""
+        src, sx, sy, w, h, dx, dy = BUILDINGS[name]
+        self.stamp(src, sx, sy, w, h, x, y)
+        return (x + dx, y + dy)
 
     # --- events ---
     def warp(self, x, y, to, to_warp=0, dir=None):
@@ -169,6 +103,10 @@ class Map:
         """An item ball on the ground (picked up once). item: a bag id (asdalBag SHOP) or 'won' (n = money);
         text: a line shown after picking it up (whose it was, a hint...)."""
         self.npc(id, x, y, 'item_ball', '', text, item={'id': item, 'n': n})
+
+    def thing(self, id, x, y, kind, text):
+        """A pokeemerald field object you can check: 'boulder' (the Strength boulder) or 'rock' (a Rock Smash rock)."""
+        self.npc(id, x, y, {'boulder': 'pushable_boulder', 'rock': 'breakable_rock'}[kind], '', text)
 
     def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
         """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
@@ -225,38 +163,8 @@ class Map:
                     draw(bp if layer == 1 else ap, m[4 + k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
             walk.append(wr)
             grass.append(gr)
-        # Props: the blocked bottom rows go under people, the rest over them (so you can walk behind).
-        from props import PROPS
-        for p in self.props:
-            if isinstance(p[0], str):
-                name, x, y = p
-                im, tw, th, solid = PROPS[name]
-            else:
-                im, x, y, tw, th, solid = p
-            left, top = x * 16, (y - th + 1) * 16
-            cut = (th - solid) * 16
-            below.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
-            if cut:
-                above.alpha_composite(im.crop((0, 0, im.width, cut)), (left, top))
-            for dy in range(solid):
-                row = list(walk[y - dy])
-                for dx in range(tw):
-                    row[x + dx] = '0'
-                walk[y - dy] = ''.join(row)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
-        if getattr(self, 'bg', None) is not None:   # hand-drawn room: its picture replaces the tiles
-            bg = self.bg.copy()
-            for y in range(H):
-                walk[y] = ''.join('0' if (x, y) in self.blocks and (x, y) not in self.opens else '1' for x in range(W))
-            # furniture again, over the room picture
-            for p in self.props:
-                im, x, y, tw, th, solid = (PROPS[p[0]][0], p[1], p[2], *PROPS[p[0]][1:]) if isinstance(p[0], str) else p
-                left, top = x * 16, (y - th + 1) * 16
-                cut = (th - solid) * 16
-                bg.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
-                for dy in range(solid):
-                    walk[y - dy] = ''.join('0' if x <= xx < x + tw else c for xx, c in enumerate(walk[y - dy]))
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         bg.save(base + '_below.png', optimize=True)
@@ -351,6 +259,32 @@ FURNITURE = {
     'TV': 'TV에서 송학시티 배틀 시설 소식이 나오고 있다.',
 }
 
+
+# Real buildings: (source map, x, y, w, h, door x, door y) - the door relative to the top-left.
+# Littleroot/Oldale = General+Petalburg, Rustboro = General+Rustboro, Dewford = General+Dewford.
+BUILDINGS = {
+    'lr_house_a': ('LittlerootTown', 2, 4, 5, 5, 3, 4),      # Brendan's house
+    'lr_house_b': ('LittlerootTown', 13, 4, 5, 5, 1, 4),     # May's house
+    'lr_lab': ('LittlerootTown', 3, 12, 7, 5, 4, 4),         # Birch's lab
+    'od_house': ('OldaleTown', 4, 4, 4, 4, 1, 3),
+    'od_house_b': ('OldaleTown', 14, 13, 4, 4, 1, 3),
+    'od_center': ('OldaleTown', 5, 13, 4, 4, 1, 3),
+    'od_mart': ('OldaleTown', 13, 3, 4, 4, 1, 3),
+    'rb_devon': ('RustboroCity', 7, 7, 10, 9, 4, 8),         # Devon Corp. (two doors: dx 4 and 5)
+    'rb_gym': ('RustboroCity', 24, 15, 6, 5, 3, 4),
+    'rb_house': ('RustboroCity', 31, 15, 5, 5, 2, 4),
+    'rb_center': ('RustboroCity', 15, 35, 4, 4, 1, 3),
+    'rb_mart': ('RustboroCity', 15, 42, 4, 4, 1, 3),
+    'rb_cutter': ('RustboroCity', 7, 34, 5, 5, 2, 4),
+    'rb_house2': ('RustboroCity', 28, 24, 5, 5, 2, 4),
+    'rb_school': ('RustboroCity', 24, 30, 7, 5, 3, 4),
+    'rb_house3': ('RustboroCity', 24, 42, 6, 5, 2, 4),
+    'df_hall': ('DewfordTown', 1, 0, 5, 4, 2, 3),
+    'df_center': ('DewfordTown', 1, 7, 4, 4, 1, 3),
+    'df_house': ('DewfordTown', 7, 5, 4, 4, 1, 3),
+    'df_house_b': ('DewfordTown', 16, 11, 4, 4, 1, 3),
+    'df_gym': ('DewfordTown', 5, 13, 6, 5, 3, 4),
+}
 
 # Stamps: (source map, x, y, w, h). All from maps on the General + Petalburg tileset pair.
 STAMPS = {
