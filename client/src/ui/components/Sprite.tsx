@@ -1,6 +1,7 @@
 import { koSpecies } from '../../game/dex';
 import { monAtlas, monStatic, trainerAtlas } from '../assets';
 import { AtlasSprite, AtlasBust } from './Atlas';
+import { heroAvatar, heroPortrait } from '../avatars';
 
 /** Animated 2D Pokemon sprite. `size` fits a square box; `scale` keeps native relative size (battles). */
 export function Sprite({ species, back, shiny, size = 96, scale, className = '', style }: { species: string; back?: boolean; shiny?: boolean; size?: number; scale?: number; className?: string; style?: React.CSSProperties }) {
@@ -17,6 +18,14 @@ export function Sprite({ species, back, shiny, size = 96, scale, className = '',
   );
   // Shiny outside battle: a sparkle mark, and cards around it get a prism frame (CSS :has).
   return shiny && !scale ? <span className="shiny-wrap">{img}</span> : img;
+}
+
+/** A player's avatar: the protagonists show their full-resolution portrait (head and shoulders), others their
+ *  trainer sprite. */
+export function AvatarImage({ avatar, size = 64 }: { avatar: string; size?: number }) {
+  const h = heroAvatar(avatar);
+  if (!h) return <TrainerSprite sprite={avatar} size={size} still />;
+  return <img src={heroPortrait(h)} alt="" draggable={false} style={{ width: size, height: Math.round(size * 1.15), objectFit: 'cover', objectPosition: 'top', flexShrink: 0, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }} />;
 }
 
 export function TrainerSprite({ sprite, size = 96, still, bust }: { sprite: string; size?: number; still?: boolean; bust?: boolean }) {

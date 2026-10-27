@@ -34,7 +34,22 @@ export function koSpecies(id: string): string {
   if (!s.forme) return base;
   return `${base} (${FORME_KO[s.forme] ?? s.forme})`;
 }
-export const koMove = (id: string) => KO.moves[toID(id)] ?? Dex.moves.get(id).name;
+export const koMove = (id: string) => KO.moves[toID(id)] ?? MOVE_KO_EXTRA[toID(id)] ?? Dex.moves.get(id).name;
+/** Z-Moves and G-Max moves (Korean names from Sun / Moon and Sword / Shield; missing from the name data). */
+const MOVE_KO_EXTRA: Record<string, string> = {
+  breakneckblitz: '울트라대시어택', alloutpummeling: '전력무쌍격렬권', supersonicskystrike: '파이널다이브클래시', aciddownpour: '애시드포이즌딜리트',
+  tectonicrage: '라이징랜드오버', continentalcrush: '월즈엔드폴', savagespinout: '절대포식회전참', neverendingnightmare: '무한암야로의유인',
+  corkscrewcrash: '초월나선연격', infernooverdrive: '다이내믹풀플레임', hydrovortex: '슈퍼아쿠아토네이도', bloomdoom: '블룸샤인엑스트라',
+  gigavolthavoc: '스파킹기가볼트', shatteredpsyche: '맥시멈사이브레이커', subzeroslammer: '레이징지오프리즈', devastatingdrake: '얼티밋드래곤번',
+  blackholeeclipse: '블랙홀이클립스', twinkletackle: '러블리스타임팩트',
+  gmaxvinelash: '거다이편타', gmaxwildfire: '거다이전화', gmaxcannonade: '거다이포격', gmaxbefuddle: '거다이갈팡질팡', gmaxvoltcrash: '거다이만뢰',
+  gmaxgoldrush: '거다이금화', gmaxchistrike: '거다이회심격', gmaxterror: '거다이그림자숨기', gmaxresonance: '거다이선율', gmaxcuddle: '거다이포옹',
+  gmaxreplenish: '거다이재생', gmaxmalodor: '거다이악취', gmaxmeltdown: '거다이용해', gmaxdrumsolo: '거다이난타', gmaxfireball: '거다이화구',
+  gmaxhydrosnipe: '거다이저격', gmaxwindrage: '거다이폭풍', gmaxgravitas: '거다이천도', gmaxstonesurge: '거다이암진', gmaxvolcalith: '거다이분석',
+  gmaxtartness: '거다이산격', gmaxsweetness: '거다이감로', gmaxsandblast: '거다이사진', gmaxstunshock: '거다이감전', gmaxcentiferno: '거다이백화',
+  gmaxsmite: '거다이천벌', gmaxsnooze: '거다이수면', gmaxfinale: '거다이피날레', gmaxsteelsurge: '거다이강철', gmaxdepletion: '거다이감쇠',
+  gmaxoneblow: '거다이일격', gmaxrapidflow: '거다이연격', gmaxfoamburst: '거다이거품',
+};
 export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
 export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
@@ -55,7 +70,21 @@ export function moveTip(id: string, power?: number): string {
 export const abilityTip = (id: string) => `${koAbility(id)}: ${koAbilityDesc(id)}`;
 export const koType = (t: string) => KO.types[toID(t)] ?? t;
 export const koNature = (n: string) => KO.natures[toID(n)] ?? n;
-const ITEM_KO_EXTRA: Record<string, string> = { linkingcord: '연결의끈', abilitycapsule: '특성캡슐' };
+const ITEM_KO_EXTRA: Record<string, string> = {
+  linkingcord: '연결의끈', abilitycapsule: '특성캡슐', leek: '대파', mail: '메일',
+  // Z-Crystals (Sun / Moon Korean names; missing from the name data)
+  normaliumz: '노말Z', firiumz: '불꽃Z', wateriumz: '물Z', electriumz: '전기Z', grassiumz: '풀Z', iciumz: '얼음Z',
+  fightiniumz: '격투Z', poisoniumz: '독Z', groundiumz: '땅Z', flyiniumz: '비행Z', psychiumz: '에스퍼Z', buginiumz: '벌레Z',
+  rockiumz: '바위Z', ghostiumz: '고스트Z', dragoniumz: '드래곤Z', darkiniumz: '악Z', steeliumz: '강철Z', fairiumz: '페어리Z',
+  pikaniumz: '피카츄Z', aloraichiumz: '라이츄Z', decidiumz: '모크나이퍼Z', inciniumz: '어흥염Z', primariumz: '누리레느Z',
+  tapuniumz: '카푸Z', marshadiumz: '마샤도Z', snorliumz: '잠만보Z', eeviumz: '이브이Z', mewniumz: '뮤Z', pikashuniumz: '지우피카츄Z',
+  solganiumz: '솔가레오Z', lunaliumz: '루나아라Z', ultranecroziumz: '울트라네크로Z', mimikiumz: '따라큐Z', lycaniumz: '루가루암Z',
+  kommoniumz: '짜랑고우거Z',
+  // Gen 2 items
+  berry: '열매', berserkgene: '버서크유전자', bitterberry: '쓴열매', burntberry: '탄열매', goldberry: '금열매', iceberry: '얼음열매',
+  mintberry: '박하열매', miracleberry: '기적의열매', mysteryberry: '신비의열매', pinkbow: '분홍리본', polkadotbow: '물방울리본',
+  przcureberry: '마비치료열매', psncureberry: '독치료열매',
+};
 
 export const TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'];
 export const NATURES = Dex.natures.all().map(n => n.id);

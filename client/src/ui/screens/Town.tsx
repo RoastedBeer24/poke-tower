@@ -810,7 +810,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (hg || sprite.startsWith('hero_')) {
         const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
         const col = !a.moving ? 0 : a.running ? 3 + (a.step * 2 + half) % 3 : half ? 0 : 1 + a.step % 2;
-        g.drawImage(im, col * 32, HERO_ROW[a.dir] * 32, 32, 32, x - 8, y - 16, 32, 32);
+        const fs = im.naturalWidth / 6;   // 32, or 64 for the protagonists (drawn at twice the pixel density)
+        g.drawImage(im, col * fs, HERO_ROW[a.dir] * fs, fs, fs, x - 8, y - 16, 32, 32);
         return;
       }
       const fh = im.naturalHeight;

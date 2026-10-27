@@ -1,5 +1,5 @@
 import { useApp, go, setState } from '../store';
-import { TrainerSprite, Sprite } from '../components/Sprite';
+import { Sprite, AvatarImage } from '../components/Sprite';
 import { TITLES } from '../../game/meta';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -25,7 +25,7 @@ export function Lobby() {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="topbar">
-        <TrainerSprite sprite={slot.character.avatar} size={56} />
+        <AvatarImage avatar={slot.character.avatar} size={64} />
         <div className="col grow" style={{ gap: 0 }}>
           <h2>{slot.character.name}</h2>
           <span className="muted" style={{ fontSize: 12 }}>{meta.title ? `「${TITLES[meta.title]}」` : '칭호 없음'}</span>

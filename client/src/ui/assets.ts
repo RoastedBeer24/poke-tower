@@ -92,4 +92,5 @@ export function arena(biome: string) {
 }
 
 /** Player character choices (PokeRogue trainer art) until custom art is provided. */
-export const AVATARS = ['hero_m', 'hero_f', ...['player_m', 'player_f', 'player_m_2', 'player_f_2', 'rival_m', 'rival_f', 'red', 'blue', 'nate', 'rosa', 'hugh', 'hau', 'nemona', 'kieran'].filter(a => trainerSet.has(a))];
+/** The basic avatars: the two protagonists (other trainers are special avatars, unlocked by achievements). */
+export const AVATARS = ['hero_m', 'hero_f'];

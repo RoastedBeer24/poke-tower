@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useApp, go, setState, toast } from '../store';
 import { deleteSlot, exportSlot, importSlot, restoreBackup, localBackups, restoreLocalBackup } from '../save';
 import { setToken, api } from '../../net/api';
-import { TrainerSprite } from '../components/Sprite';
+import { AvatarImage } from '../components/Sprite';
 import { Modal } from '../components/bits';
 
 export function Slots() {
@@ -42,7 +42,7 @@ export function Slots() {
       {slots.map((s, i) => (
         <div key={i} className="box spread" style={{ gap: 12 }}>
           <div className="row" style={{ gap: 12 }}>
-            {s ? <TrainerSprite sprite={s.character.avatar} size={64} /> : <div style={{ width: 64, height: 64 }} />}
+            {s ? <AvatarImage avatar={s.character.avatar} size={64} /> : <div style={{ width: 64, height: 64 }} />}
             <div className="col" style={{ gap: 2 }}>
               <h3>기록 {i + 1}{s ? ` · ${s.character.name}` : ''}</h3>
               {s ? (

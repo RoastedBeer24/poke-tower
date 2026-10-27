@@ -22,8 +22,9 @@ SRC = os.path.join(HERE, 'hero_src')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town', 'chars')
 PORTRAITS = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits')
 DIRS = ['down', 'left', 'up', 'right']
-CELL, BODY = 32, 27
-COLOURS = 16
+RES = 2          # the field sheet is drawn at twice the pixel density of the map (64x64 frames shown in 32x32)
+CELL, BODY = 32 * RES, 27 * RES
+COLOURS = 24
 OUTLINE = (34, 28, 40)
 # Which source row shows which direction (None = mirror the opposite side). The sheets don't all agree.
 ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, down-right (m_run lacks a straight up: 3)
@@ -120,7 +121,7 @@ def shrink(fr, scale):
 
 def brighten(f):
     rgb, a = f.convert('RGB'), f.getchannel('A')
-    rgb = ImageEnhance.Brightness(ImageEnhance.Contrast(ImageEnhance.Color(rgb).enhance(1.2)).enhance(1.12)).enhance(1.1)
+    rgb = ImageEnhance.Contrast(ImageEnhance.Color(rgb).enhance(1.12)).enhance(1.05)   # gently: brighter blew the white hat out
     rgb.putalpha(a)
     return rgb
 
@@ -192,7 +193,12 @@ def build(g):
         scale = (BODY - 1) / hs[len(hs) // 2]
         for di, r in enumerate(rows):
             for k, col in enumerate(cols):
-                fr = outline(pixelate(src[r][k], scale, pal))
+                fr = pixelate(src[r][k], scale, pal)
+                padded = Image.new('RGBA', (fr.width + 2 * RES, fr.height + 2 * RES))
+                padded.paste(fr, (RES, RES))
+                fr = padded   # room for the edge (it was clipped at the frame's bounding box)
+                for _ in range(RES):   # the dark edge is one map pixel wide
+                    fr = outline(fr)
                 sheet.alpha_composite(place(fr), (col * CELL, di * CELL))
     os.makedirs(OUT, exist_ok=True)
     sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
