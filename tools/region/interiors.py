@@ -27,7 +27,7 @@ def R(d, x0, y0, x1, y1, col):
 
 
 # --- room shell ---
-def room_image(w, h, floor='jangpan', windows=(), doors=(), decor=()):
+def room_image(w, h, floor='jangpan', windows=(), doors=(), decor=(), wall='hanji'):
     """windows: wall bays (tile x) that get a lattice window; doors: bottom-row tile xs left open;
     decor: (name, x, y) floor/wall pieces drawn into the room (rugs, cushions, scrolls)."""
     im = Image.new('RGBA', (w * T, h * T), F['void'] + (255,))
@@ -67,6 +67,14 @@ def room_image(w, h, floor='jangpan', windows=(), doors=(), decor=()):
         R(d, px, 5, px + 2, 31, F['post_l'])
         R(d, px + 2, 5, px + 3, 31, F['post_d'])
     R(d, x1 - 3, 5, x1, 31, F['post_l'])
+    if wall == 'stone':   # a quarried rock face instead of paper walls
+        R(d, x0, 0, x1, 2 * T - 1, (70, 64, 60))
+        for by in range(0, 2 * T, 8):
+            off = (by // 8) % 2 * 8
+            for bx in range(x0 - off, x1, 16):
+                R(d, max(x0, bx + 1), by + 1, min(x1, bx + 14), by + 6, (108, 100, 94))
+                R(d, max(x0, bx + 1), by + 1, min(x1, bx + 14), by + 1, (132, 124, 116))
+        R(d, x0, 0, x1, 3, F['post_d']); R(d, x0, 26, x1, 31, F['post']); R(d, x0, 26, x1, 26, F['post_l'])
     for wx in windows:
         wl, wr = wx * T + 2, wx * T + 2 * T - 3
         R(d, wl, 7, wr, 23, F['post'])
@@ -94,6 +102,49 @@ def room_image(w, h, floor='jangpan', windows=(), doors=(), decor=()):
         R(d, px + 1, py + 6, px + T - 2, py + 7, C['stone_l'])
     for name, x, y in decor:
         DECOR[name](d, im, x * T, y * T)
+    return im
+
+
+def paint(im, kind, x, y, below=None):
+    """Repaint one floor tile: 'stone' (박석 flagstones), 'dais' (dressed stone), 'water', 'deck' (a plank bridge;
+    below = what is under its south edge, for the shadow), 'lotus' (water with a lotus pad)."""
+    d = ImageDraw.Draw(im)
+    px, py = x * T, y * T
+    if kind in ('stone', 'dais'):
+        # 박석: big irregular flagstones laid on a 2x2-tile pattern, each stone its own shade.
+        mortar = (112, 104, 96) if kind == 'stone' else (150, 140, 124)
+        shades = [(150, 144, 134), (162, 154, 142), (140, 134, 126), (170, 162, 148)] if kind == 'stone' else \
+            [(204, 194, 174), (214, 204, 184), (196, 186, 166), (222, 212, 194)]
+        R(d, px, py, px + 15, py + 15, mortar)
+        q = (x % 2, y % 2)
+        stones = {  # rectangles inside a 32x32 block, (x0, y0, x1, y1)
+            (0, 0): [(1, 1, 13, 10), (15, 1, 15, 15), (1, 12, 9, 15), (11, 12, 15, 15)],
+            (1, 0): [(0, 1, 6, 15), (8, 1, 14, 8), (8, 10, 14, 15)],
+            (0, 1): [(1, 0, 9, 5), (11, 0, 15, 7), (1, 7, 7, 14), (9, 9, 15, 14)],
+            (1, 1): [(0, 0, 6, 7), (0, 9, 6, 14), (8, 0, 14, 14)],
+        }[q]
+        for i, (a0, b0, a1, b1) in enumerate(stones):
+            col = shades[(x * 3 + y * 5 + i * 7) % 4]
+            R(d, px + a0, py + b0, px + a1, py + b1, col)
+            R(d, px + a0, py + b0, px + a1, py + b0, tuple(min(255, c + 18) for c in col))
+            R(d, px + a0, py + b1, px + a1, py + b1, tuple(c - 16 for c in col))
+    elif kind in ('water', 'lotus'):
+        R(d, px, py, px + 15, py + 15, (56, 112, 152))
+        v = (x * 7 + y * 5) % 3
+        R(d, px + 2 + v * 3, py + 4 + v, px + 7 + v * 3, py + 4 + v, (96, 152, 192))
+        R(d, px + 8 - v, py + 11 - v, px + 12 - v, py + 11 - v, (96, 152, 192))
+        if kind == 'lotus':
+            d.ellipse([px + 2, py + 3, px + 13, py + 12], fill=(64, 132, 80))
+            R(d, px + 7, py + 3, px + 8, py + 7, (56, 112, 152))
+            R(d, px + 9, py + 5, px + 11, py + 7, (236, 150, 176)); R(d, px + 10, py + 4, px + 10, py + 4, (250, 210, 220))
+    elif kind == 'deck':
+        R(d, px, py, px + 15, py + 15, F['maru'])
+        for k in range(0, 16, 4):
+            R(d, px, py + k, px + 15, py + k, F['maru_d'])
+            R(d, px, py + k + 1, px + 15, py + k + 1, F['maru_l'])
+        R(d, px + (y % 2) * 8 + 3, py + 1, px + (y % 2) * 8 + 3, py + 15, F['maru_s'])
+        if below in ('water', 'lotus'):
+            R(d, px, py + 13, px + 15, py + 15, F['maru_s'])
     return im
 
 
@@ -444,7 +495,43 @@ def tools_rack():
     return _outline(im)
 
 
+def boulder():
+    im, d = _canvas(1, 1)
+    d.ellipse([1, 3, 14, 15], fill=C['stone_d']); d.ellipse([2, 3, 13, 12], fill=C['stone'])
+    R(d, 4, 5, 7, 6, C['stone_l']); R(d, 9, 9, 11, 9, C['stone_d'])
+    return _outline(im)
+
+
+def rock_big():
+    im, d = _canvas(2, 2)
+    d.polygon([(2, 30), (4, 12), (12, 3), (22, 5), (29, 14), (30, 30)], fill=C['stone_d'])
+    d.polygon([(4, 27), (6, 13), (12, 6), (21, 7), (27, 15), (27, 26)], fill=C['stone'])
+    d.line([(9, 10), (14, 7), (20, 9)], fill=C['stone_l'], width=2)
+    d.line([(16, 14), (13, 22)], fill=C['stone_d'], width=1)
+    return _outline(im)
+
+
+def brazier():
+    """화로대: an iron fire bowl on a tripod (1x2)."""
+    im, d = _canvas(1, 2)
+    R(d, 3, 18, 4, 30, F['iron']); R(d, 11, 18, 12, 30, F['iron']); R(d, 7, 18, 8, 29, F['iron_l'])
+    R(d, 1, 14, 14, 18, F['iron']); R(d, 2, 14, 13, 14, F['iron_l'])
+    d.polygon([(3, 14), (5, 7), (7, 10), (8, 3), (10, 9), (12, 6), (12, 14)], fill=F['fire'])
+    d.polygon([(5, 14), (7, 9), (8, 12), (10, 10), (10, 14)], fill=(250, 210, 100))
+    return _outline(im)
+
+
+def pillar():
+    """A red 기둥 on a stone base (1x2)."""
+    im, d = _canvas(1, 2)
+    R(d, 4, 0, 11, 26, F['red']); R(d, 4, 0, 5, 26, F['red_l']); R(d, 10, 0, 11, 26, F['red_d'])
+    R(d, 3, 0, 12, 2, F['green'])
+    R(d, 2, 26, 13, 31, C['stone']); R(d, 2, 26, 13, 27, C['stone_l'])
+    return _outline(im)
+
+
 FURN = {
+    'boulder': (boulder, 1, 1, 1), 'rock_big': (rock_big, 2, 2, 2), 'brazier': (brazier, 1, 2, 1), 'pillar': (pillar, 1, 2, 1),
     'jagaejang': (jagaejang, 2, 2, 1), 'bandaji': (bandaji, 2, 2, 1), 'byeongpung': (byeongpung, 3, 2, 1),
     'soban': (soban, 1, 1, 1), 'table': (table, 2, 1, 1), 'ijuljang': (ijuljang, 2, 2, 1), 'bookcase': (bookcase, 2, 2, 1),
     'seoan': (seoan, 2, 1, 1), 'pcdesk': (pcdesk, 2, 2, 1), 'honcheonui': (honcheonui, 2, 2, 1), 'machine': (machine, 2, 2, 1),

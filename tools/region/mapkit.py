@@ -62,18 +62,38 @@ class Map:
         return m
 
     @classmethod
-    def room(cls, key, w, h, name='', floor='jangpan', door=None, windows=(), decor=()):
+    def room(cls, key, w, h, name='', floor='jangpan', door=None, windows=(), decor=(), wall='hanji'):
         """A hand-drawn hanok room (interiors.py): back wall on rows 0-1, a frame round the sides and front,
         the door in the bottom row at x = door (default: the middle). Add furniture with furn()."""
         from interiors import room_image
         m = cls('', w, h, 'LittlerootTown_BrendansHouse_1F', base=(4, 4), outdoor=False, name=name)
         m.key = key
         m.door = None if door is False else door if door is not None else w // 2
-        m.bg = room_image(w, h, floor, windows, () if m.door is None else (m.door,), decor)
+        m.bg = room_image(w, h, floor, windows, () if m.door is None else (m.door,), decor, wall)
+        m.floor = {}
         m.blocks = {(x, y) for y in range(h) for x in range(w) if y < 2 or x in (0, w - 1) or y == h - 1}
         m.opens = set()
         m.src_warps = [] if m.door is None else [(m.door, h - 1)]
         return m
+
+    def paint(self, kind, x, y, w=1, h=1):
+        """Repaint room floor tiles (interiors.paint); water can't be walked on."""
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self.floor[(xx, yy)] = kind
+        for yy in range(y - 1, y + h):   # the tile above may need its shadow redrawn
+            for xx in range(x, x + w):
+                if (xx, yy) in self.floor:
+                    self._paint_tile(xx, yy)
+
+    def _paint_tile(self, x, y):
+        from interiors import paint
+        kind = self.floor[(x, y)]
+        paint(self.bg, kind, x, y, self.floor.get((x, y + 1)))
+        if kind in ('water', 'lotus'):
+            self.blocks.add((x, y))
+        else:
+            self.blocks.discard((x, y))
 
     def furn(self, name, x, y, text=None):
         """A piece of hand-drawn furniture whose bottom-left tile is (x, y); text makes it checkable.

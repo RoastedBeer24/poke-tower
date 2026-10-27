@@ -63,13 +63,24 @@ mus.furn('deungjan', 5, 3); mus.furn('deungjan', 9, 3)
 mus.furn('counter', 11, 10, '안내 데스크다. 「관람은 무료입니다」')
 mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 신단수 아래에서 나왔다는 청동거울입니다.', story=True)
 mus.save()
-gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시 체육관')
-for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
-gym.trainer('gr_1', 5, 13, 'hiker', '석구', '석공', [('geodude', 9), ('roggenrola', 10)], 'hiker',
-            '돌담 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='down', sight=4)
-gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nosepass', 10), ('onix', 11)], 'black_belt_m',
-            '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
-gym.trainer('dodam', 5, 2, 'expert_m', '돌담', '청동시 체육관 관장', [('roggenrola', 12), ('geodude', 12), ('onix', 14)], 'roark',
+# 청동시 체육관: a quarry hall of flagstones. Rows of boulders make a winding path up to 돌담's dais.
+gym = Map.room('asdal/gym_rock', 13, 18, name='청동시 체육관', door=6, wall='stone')
+gym.paint('stone', 1, 2, 11, 15)
+gym.paint('dais', 3, 2, 7, 3)
+gym.warp(6, 17, 'asdal/cheongdong', 2)
+for x in range(1, 10): gym.furn('boulder', x, 7)       # gap on the right (x 10-11)
+for x in range(3, 12): gym.furn('boulder', x, 12)      # gap on the left (x 1-2)
+gym.furn('rock_big', 9, 16); gym.furn('rock_big', 2, 16)
+gym.furn('rock_big', 6, 10); gym.furn('boulder', 2, 9); gym.furn('boulder', 11, 14)
+gym.prop('obelisk', 3, 4); gym.prop('obelisk', 9, 4)
+gym.furn('brazier', 4, 3); gym.furn('brazier', 8, 3)
+gym.sign(3, 4, '고인돌 배지를 받은 트레이너\n…새겨진 이름 가운데 하늬라는 이름은 아직 없다.')
+gym.sign(9, 4, '「돌은 서두르지 않는다. 그래서 무너지지 않는다.」')
+gym.trainer('gr_1', 4, 13, 'hiker', '석구', '석공', [('geodude', 9), ('roggenrola', 10)], 'hiker',
+            '돌담 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='left', sight=3)
+gym.trainer('gr_2', 9, 8, 'black_belt', '강돌', '석공', [('nosepass', 10), ('onix', 11)], 'black_belt_m',
+            '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=2)
+gym.trainer('dodam', 6, 3, 'expert_m', '돌담', '청동시 체육관 관장', [('roggenrola', 12), ('geodude', 12), ('onix', 14)], 'roark',
             '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
             '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
 gym.save()

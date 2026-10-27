@@ -31,13 +31,28 @@ for x, y in cen.src_warps[:2]: cen.warp(x, y, 'asdal/gomnaru', 4)
 cen.npc('nurse', 7, 2, 'nurse', '간호순', '포켓몬센터입니다. 포켓몬을 쉬게 해 드릴까요?', story=True)
 cen.npc('clerk_ball', 11, 4, 'mart_employee', '출장 판매원', '어서 오세요.', story=True, face='left')
 cen.save()
-gym = Map.copy('asdal/gym_water', 'DewfordTown_Gym', name='곰나루시 체육관')
-for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/gomnaru', 5)
-gym.trainer('gw_1', 5, 22, 'man_3', '강산', '뱃사공', [('lotad', 15), ('marill', 16)], 'fisherman',
-            '물살을 거스르면 휩쓸릴 뿐이다!', '…흐름을 탔군.', '관장님은 상대의 흐름을 먼저 읽으신다.', face='right', sight=4)
-gw2 = gym.trainer('gw_2', 12, 14, 'woman_5', '이슬', '수영 선수', [('goldeen', 16), ('psyduck', 16)], 'swimmer_f',
-            '여기서 멈춰!', '물에 빠진 기분이야…', '관장님은 저 안쪽에 계셔.', face='left', sight=4)
-gym.trainer('naru', 7, 5, 'man_5', '나루', '곰나루시 체육관 관장', [('wooper', 17), ('psyduck', 17), ('marill', 18), ('quagsire', 19)], 'marlon',
+# 곰나루시 체육관: a pavilion over a lotus pond. Plank bridges zigzag up to 나루's 누각.
+gym = Map.room('asdal/gym_water', 15, 20, name='곰나루시 체육관', door=7, floor='maru')
+gym.paint('water', 1, 2, 13, 17)
+for x, y in ((5, 12), (9, 13), (4, 7), (8, 7), (1, 17), (13, 16), (10, 3), (1, 4), (13, 12)):
+    gym.paint('lotus', x, y)
+gym.paint('deck', 6, 14, 3, 5)     # from the door
+gym.paint('deck', 2, 14, 7, 2)
+gym.paint('deck', 2, 9, 2, 7)
+gym.paint('deck', 1, 12)           # 강산's platform
+gym.paint('deck', 2, 9, 11, 2)
+gym.paint('deck', 11, 5, 2, 6)
+gym.paint('deck', 13, 7)           # 이슬's platform
+gym.paint('deck', 3, 2, 10, 4)     # the 누각
+gym.warp(7, 19, 'asdal/gomnaru', 5)
+gym.furn('pillar', 3, 3); gym.furn('pillar', 12, 3)
+gym.furn('brazier', 5, 3); gym.furn('brazier', 9, 3)
+gym.sign(3, 3, '기둥에 물결무늬가 새겨져 있다. 「같은 물은 두 번 흐르지 않는다.」')
+gym.trainer('gw_1', 1, 12, 'man_3', '강산', '뱃사공', [('lotad', 15), ('marill', 16)], 'fisherman',
+            '물살을 거스르면 휩쓸릴 뿐이다!', '…흐름을 탔군.', '관장님은 상대의 흐름을 먼저 읽으신다.', face='right', sight=3)
+gw2 = gym.trainer('gw_2', 13, 7, 'woman_5', '이슬', '수영 선수', [('goldeen', 16), ('psyduck', 16)], 'swimmer_f',
+            '여기서 멈춰!', '물에 빠진 기분이야…', '관장님은 저 안쪽에 계셔.', face='left', sight=3)
+gym.trainer('naru', 7, 3, 'man_5', '나루', '곰나루시 체육관 관장', [('wooper', 17), ('psyduck', 17), ('marill', 18), ('quagsire', 19)], 'marlon',
             '강은 수천 년 동안 같은 자리를 흘렀지만, 같은 물은 한 번도 없었다.\n\n…네 안의 흐름을 보여 다오. 고여 있는지, 흐르고 있는지.',
             '…맑은 물이군. 거스르지도, 고이지도 않았다.',
             '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True)

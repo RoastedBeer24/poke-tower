@@ -35,7 +35,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   NEVER give or charge BP for story things). Buildings: hand-drawn hanok (기와집/초가/관아) and the ancient temple in
   `tools/region/buildings.py` (`m.building()`, `m.wall()`); 송학시티's houses are replaced the same way in `render.py` (`HANOK`). Hand-drawn props (고인돌, 장승, 솟대,
   돌탑, 오벨리스크) in `tools/region/props.py`, placed with `m.prop()`. Rooms are hand-drawn hanok interiors (`tools/region/interiors.py`: `Map.room()` + `m.furn()`,
-  자개장/병풍/부뚜막/혼천의/진열장..., checkable with a text); centers, marts and gyms are still pokeemerald copies. Tone: serious, not childish.
+  자개장/병풍/부뚜막/혼천의/진열장..., checkable with a text); gyms too (`m.paint()`: 박석 stone, water, plank decks); centers and marts are still pokeemerald copies. Tone: serious, not childish.
   Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
   쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
