@@ -100,6 +100,8 @@ const fail = msg => { throw new Error(msg); };
   } catch (e) {
     await page.screenshot({ path: 'e2e-failure.png' }).catch(() => undefined);
     console.error('\nFAILED:', e.message, errors.length ? '\npage errors:\n' + errors.join('\n') : '');
+    // In GitHub Actions also as an annotation, so the reason shows in the run summary.
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Smoke test::${[`after: ${steps[steps.length - 1] ?? '(none)'}`, e.message, ...errors].join(' | ').replace(/\r?\n/g, ' ').slice(0, 900)}`);
     await browser.close();
     process.exit(1);
   }
