@@ -1,7 +1,7 @@
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
-import { Dex, species, levelMoves, tmMoves, eggMoves, NATURES, TYPES, evolutions } from './dex';
+import { Dex, species, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
 import { healMon, maxPP, setLevel, evolve, gainExp } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 import { marketBp } from './corner';
@@ -14,7 +14,29 @@ export const EXPAND_BP = 50;
 export function storageOf(meta: Meta): Storage {
   const st = (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
   st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, st.mons.length));
+  // Boxes saved before moves were checked on deposit: clean them once.
+  if ((meta.boxLegal ?? 0) < 1) { for (const m of st.mons) keepLegalMoves(m); meta.boxLegal = 1; }
   return st;
+}
+/** Every move the species (or anything it evolved from) can learn by level, TM or egg, at any level. */
+export function legalMoves(id: string): Set<string> {
+  const out = new Set<string>();
+  for (let s = species(id); s?.exists; s = s.prevo ? species(s.prevo) : (undefined as unknown as typeof s)) {
+    for (const [, m] of levelMoves(s.id)) out.add(m);
+    for (const m of tmMoves(s.id)) out.add(m);
+    for (const m of eggMoves(s.id)) out.add(m);
+    if (!s.prevo) break;
+  }
+  return out;
+}
+/** Moves picked up in a climb that the species can't learn (augments, events, move tutors in the tower) stay
+ * in the tower: they are dropped when the Pokemon is kept in the box. */
+export function keepLegalMoves(m: Mon) {
+  const ok = legalMoves(m.species);
+  if (!ok.size) return;
+  m.moves = m.moves.filter(x => ok.has(x.id));
+  if (!m.moves.length) m.moves = defaultMoves(m.species, m.level).map(id => ({ id, pp: maxPP(id) }));
+  if (m.learned) m.learned = m.learned.filter(id => ok.has(id));
 }
 /** Every expansion costs the same. */
 export const expandPrice = (_st?: Storage) => EXPAND_BP;
@@ -37,6 +59,7 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     delete c.owner;
     delete c.noEvolve;
     healMon(c);
+    keepLegalMoves(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);

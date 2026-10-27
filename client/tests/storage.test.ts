@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest';
-import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice } from '../src/game/storage';
+import { it, expect, describe } from 'vitest';
+import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
@@ -50,4 +50,23 @@ it('buys a learnable move once, then swaps it for free', () => {
   expect(changeAbility(meta, m, other.id)).toBe(true);
   expect(before - meta.bp).toBe(other.hidden ? 100 : 50);
   expect(m.ability).toBe(other.id);
+});
+
+describe('box keeps only learnable moves', () => {
+  it('drops a move the species cannot learn, keeps prevo and TM moves', () => {
+    const m = createMon('charizard', { level: 50 });
+    m.moves = [{ id: 'flamethrower', pp: 15 }, { id: 'spore', pp: 15 }, { id: 'ember', pp: 25 }];
+    m.learned = ['spore', 'flamethrower'];
+    keepLegalMoves(m);
+    expect(m.moves.map(x => x.id)).toEqual(['flamethrower', 'ember']);
+    expect(m.learned).toEqual(['flamethrower']);
+    expect(legalMoves('charizard').has('ember')).toBe(true);
+  });
+  it('gives level-up moves back when nothing legal is left', () => {
+    const m = createMon('pikachu', { level: 30 });
+    m.moves = [{ id: 'spore', pp: 15 }];
+    keepLegalMoves(m);
+    expect(m.moves.length).toBeGreaterThan(0);
+    expect(m.moves.some(x => x.id === 'spore')).toBe(false);
+  });
 });

@@ -185,6 +185,7 @@ export interface Meta {
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (BP), 7-7-7s, slot spins // 포켓 증권: shares held and BP paid for them
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
+  boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
 }
