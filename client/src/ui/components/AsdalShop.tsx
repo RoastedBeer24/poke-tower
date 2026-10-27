@@ -63,9 +63,9 @@ export function AsdalBag({ onClose }: { onClose: () => void }) {
       if (HEAL[id]) {
         if (m.hp <= 0 || m.hp >= max) { msg = '지금은 써도 효과가 없다.'; return; }
         const before = m.hp; m.hp = Math.min(max, m.hp + HEAL[id]); msg = `${eun(name)} HP가 ${m.hp - before} 회복되었다.`;
-      } else if (id === 'antidote') {
-        if (m.status !== 'psn' && m.status !== 'tox') { msg = '지금은 써도 효과가 없다.'; return; }
-        m.status = undefined; msg = `${eun(name)} 독이 사라졌다.`;
+      } else if (id === 'fullheal') {
+        if (!m.status || m.hp <= 0) { msg = '지금은 써도 효과가 없다.'; return; }
+        m.status = undefined; msg = `${eun(name)} 건강한 상태가 되었다.`;
       } else { msg = '여기서는 쓸 수 없다.'; return; }
       b[id]--;
     });

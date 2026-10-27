@@ -13,7 +13,7 @@ import { deposit } from '../../game/storage';
 import { registerDex } from '../../game/run';
 import { eun, iga, eul } from '../../game/battle/josa';
 import type { Meta, Mon } from '../../game/types';
-import { bagOf, BALLS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
+import { bagOf, BALLS, MEDS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
 
 export type Encounter =
   | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string }
@@ -51,7 +51,9 @@ export function WildScreen() {
       ai: { p2: enc.kind === 'wild' ? 1 : enc.skill ?? 2 },
       trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose } } : undefined,
     });
-    if (enc.kind === 'wild') { const bag = bagOf(structuredClone(meta)); ctl.bag.p1 = Object.fromEntries(BALLS.filter(b => bag[b]).map(b => [b, bag[b]])); }
+    // Your adventure bag: balls (wild only) and medicine.
+    const bag = bagOf(structuredClone(meta));
+    ctl.bag.p1 = Object.fromEntries([...(enc.kind === 'wild' ? BALLS : []), ...MEDS].filter(b => bag[b]).map(b => [b, bag[b]]));
     return localFeed(ctl, 'p1', enc.kind === 'wild' ? 'grass' : 'battle', ctl.bag.p1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!enc || !feed) { go('lobby'); return null; }
@@ -64,10 +66,8 @@ export function WildScreen() {
     let blackout = false;
     updateSlot(s => {
       const box = s.meta.storage?.mons ?? [];
-      if (enc.kind === 'wild') {
-        const bag = bagOf(s.meta);
-        for (const b of BALLS) if (bag[b] !== undefined) bag[b] = feed.bag?.[b] ?? 0;
-      }
+      const bag = bagOf(s.meta);
+      for (const b of [...(enc.kind === 'wild' ? BALLS : []), ...MEDS]) if (bag[b] !== undefined) bag[b] = feed.bag?.[b] ?? 0;
       for (const t of team.current) {
         const m = box.find(x => x.uid === t.uid);
         if (m) { m.hp = t.hp; m.status = t.status; m.moves = t.moves; }

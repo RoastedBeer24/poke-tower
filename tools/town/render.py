@@ -217,6 +217,19 @@ def hanok_town(town):
         cut = 16
         below.alpha_composite(im.crop((0, cut, im.width, im.height)), (x * 16, y * 16 + cut))
         above.alpha_composite(im.crop((0, 0, im.width, cut)), (x * 16, y * 16))
+    # Village things: guardian posts at the south gate, stone lanterns by the tower road, a 솟대 and a cairn.
+    from props import PROPS
+    for name, x, y in (('jangseung', 32, 35), ('jangseung', 37, 35), ('lantern', 31, 20), ('lantern', 37, 20),
+                       ('obelisk', 30, 18), ('sotdae', 41, 33), ('cairn', 47, 34)):
+        im, tw, th, solid = PROPS[name]
+        left, top = x * 16, (y - th + 1) * 16
+        cut = (th - solid) * 16
+        below.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
+        if cut:
+            above.alpha_composite(im.crop((0, 0, im.width, cut)), (left, top))
+        for dy in range(solid):
+            for dx in range(tw):
+                walk[y - dy][x + dx] = '0'
     data['walk'] = [''.join(r) for r in walk]
 
 

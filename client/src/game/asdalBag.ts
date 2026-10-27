@@ -6,11 +6,12 @@ export interface ShopItem { id: string; name: string; price: number; desc: strin
 export const SHOP: ShopItem[] = [
   { id: 'pokeball', name: '몬스터볼', price: 200, desc: '야생 포켓몬을 잡는 기본 볼.' },
   { id: 'greatball', name: '슈퍼볼', price: 600, desc: '몬스터볼보다 잘 잡힌다.', need: 'rock' },
-  { id: 'potion', name: '상처약', price: 300, desc: '모험 파티 한 마리의 HP를 20 회복한다. (가방에서 사용)' },
-  { id: 'antidote', name: '해독제', price: 100, desc: '독을 치료한다. (가방에서 사용)' },
-  { id: 'superpotion', name: '좋은상처약', price: 700, desc: 'HP를 60 회복한다. (가방에서 사용)', need: 'rock' },
+  { id: 'potion', name: '상처약', price: 300, desc: '모험 파티 한 마리의 HP를 20 회복한다. (가방·전투에서 사용)' },
+  { id: 'fullheal', name: '만병통치제', price: 400, desc: '모든 상태이상을 치료한다. (가방·전투에서 사용)' },
+  { id: 'superpotion', name: '좋은상처약', price: 700, desc: 'HP를 60 회복한다. (가방·전투에서 사용)', need: 'rock' },
 ];
 export const BALLS = ['pokeball', 'greatball'];
+export const MEDS = ['potion', 'superpotion', 'fullheal'];
 
 /** The bag, folding in the old ball counter. */
 export function bagOf(meta: Meta): Record<string, number> {

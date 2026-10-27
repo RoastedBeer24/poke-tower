@@ -243,6 +243,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const base: Record<string, Spot[]> = {
       mauville: ([
         npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
+        { id: 'js1', kind: 'sign', x: 14, y: 17, talk: () => ({ name: '송학시티', text: '천하대장군\n남쪽 솔뫼마을로 가는 길을 지키는 장승이다.' }) },
+        { id: 'js2', kind: 'sign', x: 19, y: 17, talk: () => ({ name: '송학시티', text: '지하여장군\n발치에 여행자들이 두고 간 동전이 소복하다.' }) },
+        { id: 'ob1', kind: 'sign', x: 12, y: 0, talk: () => ({ name: '송학시티', text: '탑으로 오르는 길목의 돌기둥. 탑 외벽의 문양과 같은 글자가 새겨져 있다.\n\n학자들은 이 글을 아직 읽지 못했다.' }) },
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '송학시티 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
