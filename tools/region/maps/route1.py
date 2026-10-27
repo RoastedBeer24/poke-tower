@@ -35,4 +35,7 @@ m.trainer('r1_lass', 5, 12, 'lass', '은비', '짧은치마', [('sentret', 5), (
           '고인돌 들판 산책 중이었는데… 마침 잘 됐다, 붙어 보자!', '생각보다 강하네.', '고인돌에 묶인 흰 천, 너도 봤어? 볼 때마다 소름 돋아.', face='right', sight=4)
 m.wild = [('zigzagoon', 2, 4, 30), ('sentret', 2, 4, 25), ('starly', 3, 5, 25), ('rattata', 2, 4, 20, 'day'),
           ('hoothoot', 3, 5, 30, 'night'), ('poochyena', 3, 5, 25, 'night'), ('ralts', 4, 5, 3)]
+# Item balls off the beaten path.
+m.item('it_r1a', 3, 14, 'pokeball', 3)
+m.item('it_r1b', 16, 31, 'potion', 1)
 m.save()

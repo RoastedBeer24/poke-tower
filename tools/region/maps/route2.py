@@ -26,4 +26,7 @@ m.trainer('r2_hiker', 24, 12, 'hiker', '덕배', '등산가', [('geodude', 8), (
 m.npc('r2_old', 33, 9, 'old_man', '노인', '흰 옷 입은 패거리가 고인돌마다 천을 묶고 다니더구먼.\n\n저들 말로는 「문을 찾는 표식」이라던데… 꺼림칙해.', wander=1)
 m.wild = [('wurmple', 4, 6, 25), ('zigzagoon', 4, 6, 20), ('pidgey', 4, 6, 20, 'day'), ('nincada', 5, 7, 15), ('oddish', 4, 6, 25, 'night'),
           ('spinarak', 4, 6, 20, 'night'), ('shinx', 5, 6, 8), ('abra', 6, 6, 3)]
+# Item balls off the beaten path.
+m.item('it_r2a', 42, 15, 'potion', 2)
+m.item('it_r2b', 0, 3, 'fullheal', 1)
 m.save()

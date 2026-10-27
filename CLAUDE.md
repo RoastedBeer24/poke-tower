@@ -40,7 +40,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
   `meta.asdal.flags`, badges `meta.asdal.badges`, last center `meta.asdal.center`); battles in `ui/screens/Wild.tsx`
-  (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`.
+  (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`; item balls `m.item(id, x, y, item, n)` (bag id or "won", picked up once, flag `item:<id>`).
 - `docs/` balance reports.
 
 ## Commands

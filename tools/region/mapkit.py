@@ -162,6 +162,11 @@ class Map:
         (the game gives them a scripted role by id)."""
         self.npcs.append({'id': id, 'x': x, 'y': y, 'gfx': gfx, 'name': name, 'text': text, **extra})
 
+    def item(self, id, x, y, item, n=1, text=''):
+        """An item ball on the ground (picked up once). item: a bag id (asdalBag SHOP) or 'won' (n = money);
+        text: a line shown after picking it up (whose it was, a hint...)."""
+        self.npc(id, x, y, 'item_ball', '', text, item={'id': item, 'n': n})
+
     def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
         """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
         sprite: battle trainer sprite; after: what they say once beaten."""
@@ -322,7 +327,7 @@ def check():
                 if 0 <= x < W and 0 <= y < H and g[y][x] == '1' and (x, y) not in solid and (x, y) not in seen:
                     todo.append((x, y))
         for n in m.npcs:
-            if not (n.get('trainer') or n.get('story')):
+            if not (n.get('trainer') or n.get('story') or n.get('item')):
                 continue
             # Talking across a counter: the tile two steps away counts too.
             near = [(n['x'] + dx * k, n['y'] + dy * k) for dx, dy in d4 for k in (1, 2)]

@@ -24,6 +24,9 @@ m.sign(15, 19, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을
 m.npc('gn_boatman', 22, 12, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 흰 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
 m.npc('gn_girl', 17, 20, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2)
 m.npc('prof_dock', 20, 11, 'prof_birch', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
+# Item balls off the beaten path.
+m.item('it_gn1', 0, 2, 'fullheal', 2)
+m.item('it_gn2', 29, 23, 'greatball', 3)
 m.save()
 
 cen = Map.copy('asdal/gn_center', 'DewfordTown_PokemonCenter_1F', name='곰나루시 포켓몬센터')

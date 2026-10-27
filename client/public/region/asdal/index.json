@@ -110,6 +110,30 @@
     "when": "theft",
     "unless": "anu",
     "face": "left"
+   },
+   {
+    "id": "it_cd1",
+    "x": 33,
+    "y": 22,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?",
+    "item": {
+     "id": "won",
+     "n": 1500
+    }
+   },
+   {
+    "id": "it_cd2",
+    "x": 2,
+    "y": 27,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "potion",
+     "n": 1
+    }
    }
   ],
   "signs": [
@@ -276,6 +300,42 @@
     "name": "숲지기",
     "text": "이 숲에서 백 일을 견딘 곰이 사람이 되었다는 이야기가 있지.\n\n…요즘 제단 쪽에서 밤마다 이상한 노랫소리가 들려.",
     "wander": 1
+   },
+   {
+    "id": "it_fo1",
+    "x": 2,
+    "y": 29,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "superpotion",
+     "n": 1
+    }
+   },
+   {
+    "id": "it_fo2",
+    "x": 33,
+    "y": 26,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "greatball",
+     "n": 2
+    }
+   },
+   {
+    "id": "it_fo3",
+    "x": 2,
+    "y": 2,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "흰 천 조각에 싸여 있었다. 기원단원이 떨어뜨린 걸까.",
+    "item": {
+     "id": "won",
+     "n": 1000
+    }
    }
   ],
   "signs": [
@@ -1204,6 +1264,30 @@
     "unless": "ch1",
     "story": true,
     "face": "down"
+   },
+   {
+    "id": "it_gn1",
+    "x": 0,
+    "y": 2,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "fullheal",
+     "n": 2
+    }
+   },
+   {
+    "id": "it_gn2",
+    "x": 29,
+    "y": 23,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "greatball",
+     "n": 3
+    }
    }
   ],
   "signs": [
@@ -1758,6 +1842,30 @@
      "sight": 4,
      "reward": 8,
      "skill": 2
+    }
+   },
+   {
+    "id": "it_r1a",
+    "x": 3,
+    "y": 14,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "pokeball",
+     "n": 3
+    }
+   },
+   {
+    "id": "it_r1b",
+    "x": 16,
+    "y": 31,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "potion",
+     "n": 1
     }
    }
   ],
@@ -2385,6 +2493,30 @@
     "name": "노인",
     "text": "흰 옷 입은 패거리가 고인돌마다 천을 묶고 다니더구먼.\n\n저들 말로는 「문을 찾는 표식」이라던데… 꺼림칙해.",
     "wander": 1
+   },
+   {
+    "id": "it_r2a",
+    "x": 42,
+    "y": 15,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "potion",
+     "n": 2
+    }
+   },
+   {
+    "id": "it_r2b",
+    "x": 0,
+    "y": 3,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "fullheal",
+     "n": 1
+    }
    }
   ],
   "signs": [
@@ -3026,6 +3158,30 @@
     "when": "anu",
     "unless": "rival2",
     "story": true
+   },
+   {
+    "id": "it_r3a",
+    "x": 39,
+    "y": 13,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "greatball",
+     "n": 2
+    }
+   },
+   {
+    "id": "it_r3b",
+    "x": 0,
+    "y": 23,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "superpotion",
+     "n": 1
+    }
    }
   ],
   "signs": [
@@ -3524,6 +3680,18 @@
     "name": "할머니",
     "text": "단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.",
     "wander": 1
+   },
+   {
+    "id": "it_sm1",
+    "x": 21,
+    "y": 17,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "고인돌 뒤에 누군가 숨겨 둔 것 같다.",
+    "item": {
+     "id": "potion",
+     "n": 1
+    }
    }
   ],
   "signs": [

@@ -24,4 +24,7 @@ m.trainer('hanui2', 30, 21, 'lass', '하늬', '라이벌', [('starly', 14), ('RI
           '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…곰나루시 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='left', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
 m.wild = [('marill', 12, 14, 20), ('lotad', 11, 13, 20), ('psyduck', 12, 14, 15), ('wooper', 11, 14, 20), ('surskit', 11, 13, 10),
           ('wooper', 12, 14, 25, 'night'), ('psyduck', 12, 14, 20, 'night'), ('azurill', 11, 13, 8)]
+# Item balls off the beaten path.
+m.item('it_r3a', 39, 13, 'greatball', 2)
+m.item('it_r3b', 0, 23, 'superpotion', 1)
 m.save()

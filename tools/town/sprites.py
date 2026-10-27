@@ -63,6 +63,7 @@ def main():
         table = re.search(r'\.images = (\w+)', block).group(1)
         tbody = re.search(r'%s\[\] = \{(.*?)\};' % table, tables, re.S).group(1)
         frames = re.findall(r'overworld_frame\((\w+), \d+, \d+, (\d+)\)', tbody)
+        frames = frames or [(p, '0') for p in re.findall(r'obj_frame_tiles\((\w+)\)', tbody)]   # one still frame (item balls)
         pal_var = re.search(r'\{(\w+),\s*%s\}' % pal_tag, movement).group(1)
         pal_path = re.search(r'%s\[\] = INC\w+\("([^"]+)"' % pal_var, gfx).group(1)
         pal = read_pal(fetch(pal_path))

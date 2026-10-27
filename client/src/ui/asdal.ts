@@ -6,12 +6,15 @@ import { updateSlot } from './save';
 import { toast } from './store';
 import { sfx } from './audio';
 import { healMon } from '../game/mon';
-import { bagOf, addMoney } from '../game/asdalBag';
+import { bagOf, addMoney, SHOP, won } from '../game/asdalBag';
+import { eul } from '../game/battle/josa';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
   when?: string; unless?: string; story?: boolean;
+  /** An item ball lying on the map: picked up once (flag `item:<id>`). id 'won' = money. */
+  item?: { id: string; n: number };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
@@ -122,7 +125,17 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.when && !f.has(n.when)) continue;
       if (n.unless && f.has(n.unless)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (n.trainer) {
+      if (n.item) {
+        const it = n.item;
+        if (f.has(`item:${n.id}`)) continue;
+        base.talk = () => {
+          const what = it.id === 'won' ? won(it.n) : `${SHOP.find(i => i.id === it.id)?.name ?? it.id}${it.n > 1 ? ` ${it.n}개` : ''}`;
+          updateSlot(s => { if (it.id === 'won') addMoney(s.meta, it.n); else { const bag = bagOf(s.meta); bag[it.id] = (bag[it.id] ?? 0) + it.n; } });
+          setFlag(`item:${n.id}`);
+          sfx('buy');
+          return { name: '', text: `${eul(what)} 손에 넣었다!${n.text ? `\n\n${n.text}` : ''}` };
+        };
+      } else if (n.trainer) {
         const beaten = f.has(`t:${n.id}`);
         if (!beaten) {
           const go = () => battle(n, ctx);

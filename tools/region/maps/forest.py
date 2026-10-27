@@ -30,4 +30,8 @@ m.trainer('anu', 13, 5, 'scientist_1', '아누', '기원단 간부', [('sableye'
 m.npc('fo_ranger', 30, 20, 'man_5', '숲지기', '이 숲에서 백 일을 견딘 곰이 사람이 되었다는 이야기가 있지.\n\n…요즘 제단 쪽에서 밤마다 이상한 노랫소리가 들려.', wander=1)
 m.wild = [('kricketot', 8, 11, 20), ('venonat', 9, 12, 15), ('shroomish', 8, 11, 20), ('teddiursa', 10, 12, 6), ('pineco', 9, 11, 15),
           ('hoothoot', 9, 12, 20, 'night'), ('gastly', 10, 12, 12, 'night'), ('teddiursa', 10, 12, 10, 'night'), ('ralts', 9, 11, 3)]
+# Item balls off the beaten path.
+m.item('it_fo1', 2, 29, 'superpotion', 1)
+m.item('it_fo2', 33, 26, 'greatball', 2)
+m.item('it_fo3', 2, 2, 'won', 1000, '흰 천 조각에 싸여 있었다. 기원단원이 떨어뜨린 걸까.')
 m.save()

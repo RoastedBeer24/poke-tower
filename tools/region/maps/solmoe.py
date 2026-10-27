@@ -36,6 +36,8 @@ m.prop('cairn', 4, 13)
 m.sign(4, 13, '지나가는 이들이 하나씩 얹은 돌탑이다. 무사히 돌아오기를 비는 마음이 쌓여 있다.')
 m.npc('kid', 16, 12, 'boy_1', '꼬마', '할아버지가 그러셨어. 북쪽 탑이 다시 빛나기 시작하면, 오래 잠든 것이 깨어난다고.\n\n…요즘 밤마다 탑 꼭대기가 빛나.', wander=2)
 m.npc('granny', 6, 12, 'woman_2', '할머니', '단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.', wander=1)
+# Item balls off the beaten path.
+m.item('it_sm1', 21, 17, 'potion', 1, '고인돌 뒤에 누군가 숨겨 둔 것 같다.')
 m.save()
 
 # 우리 집: an old 기와집. Kitchen (부뚜막) on the left, the 대청 with a low table, stairs to the attic room.
