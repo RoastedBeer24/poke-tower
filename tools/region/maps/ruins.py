@@ -2,7 +2,7 @@
 Four stone statues must be touched in the order the carved plaques tell (asdal.ts `rp_*`) before the shrine's door
 opens; inside is the 고분 (Emerald's Ancient Tomb), where 기원단 tries to wake the 쇠의 왕 (Registeel)."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from mapkit import Map
+from mapkit import Map, chosung
 
 DIRT = 571
 WALK = [DIRT, 570, 572, 581, 582, 589, 590, 605, 606, 559, 565, 566, 567, 573, 574, 575, 583]
@@ -15,7 +15,9 @@ def tree(x, y):
 
 
 for x in range(0, 32, 2):
-    tree(x, 0); tree(x, 23)
+    tree(x, 0)
+    if x != 14:
+        tree(x, 23)   # a gap in the south treeline: the road down to 6번 도로
 for y in range(3, 23, 3):
     if y not in (12,):
         tree(0, y)
@@ -34,6 +36,10 @@ m.spawn = (3, 13)
 for i, y in enumerate((12, 13)): m.warp(0, y, 'asdal/musan', 6 + i, dir='right')   # 0, 1: back to 무학사
 m.warp(16, 5, 'asdal/tomb', 0)                                                     # 2: the shrine door
 m.fixture('rp_door', 16, 6, unless='ruins_open')                                   # sealed until the puzzle is solved
+for i, x in enumerate((14, 15)): m.warp(x, 25, 'asdal/route6', i, dir='up')       # 3, 4: south road to 6번 도로
+# Rubble blocks the south road until the 쇠의 왕 is quieted (end of chapter 2).
+for i, x in enumerate((14, 15)):
+    m.npc(f'rn_seal{i}', x, 23, 'pushable_boulder', '', '무너진 돌무더기가 남쪽 길을 막고 있다.\n\n고분 쪽에서 울리는 쇳소리 때문인지, 돌들이 조금씩 흔들린다.', unless='ch2')
 STATUES = {'ne': (24, 8), 'se': (24, 17), 'sw': (6, 17), 'nw': (6, 8)}
 for k, (x, y) in STATUES.items():
     m.fixture(f'rp_{k}', x, y + 1); m.fixture(f'rp_{k}2', x + 1, y + 1)
@@ -64,7 +70,9 @@ tomb.fixture('tomb_seal', 8, 21, unless='t:mago2')        # 마고 stands guard;
 tomb.trainer('mago2', 8, 23, 'ariana', '마고', '기원단 간부', [('crobat', 33), ('sharpedo', 33), ('toxapex', 34), ('golisopod', 35)], 'ariana',
              '또 너냐. …잘 왔다. 거울의 반쪽이 이 안쪽의 왕을 부르고 있어. 그 증인이 되어라.', '…말도 안 돼. 내가, 또…!',
              '…', face='down', sight=5, reward=30, skill=3, boss=True, story=True)
-tomb.npc('registeel', 8, 7, 'registeel', '', '…', unless='registeel', story=True)
-tomb.sign(8, 2, '벽에 점자 같은 무늬가 새겨져 있다.\n「쇠의 왕은 거울을 지키노라. 탐하는 자는 쇠가 되리라」')
+tomb.npc('registeel', 8, 7, 'registeel', '', '…', unless='regi:registeel', story=True)
+# All three kings caught: the giant who made them wakes where the 쇠의 왕 slept.
+tomb.npc('regigigas', 8, 5, 'mon:regigigas', '', '…', when='regi3', unless='regi:regigigas', story=True)
+tomb.sign(8, 2, '벽에 옛 아스달 글자가 새겨져 있다.\n「쇠의 왕은 거울을 지키노라. 탐하는 자는 쇠가 되리라」\n\n그 아래 첫소리만 남은 글이 이어진다.\n「' + chosung('바위와 얼음과 쇠의 왕이 모두 모이면 그들을 빚은 거인이 깨어난다') + '」')
 tomb.arena = 'ruins'
 tomb.save()

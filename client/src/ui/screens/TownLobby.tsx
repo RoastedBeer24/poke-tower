@@ -61,7 +61,7 @@ const ICON = (sp: string, shiny?: boolean) => {
 const PORTRAIT: Record<string, string> = {
   lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
   camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', jasmine: 'npc:jasmine', morty: 'npc:morty', clair: 'npc:clair',
-  chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
+  chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', blaine: 'npc:blaine', pryce: 'npc:pryce', giovanni: 'npc:giovanni', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
   sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
   rocket_m: 'npc:rocket_m', rocket_f: 'npc:rocket_f',
@@ -520,8 +520,23 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const steps = useRef(0);
   const savePos = () => { const p = me.current; if (p) updateSlot(s => { s.meta.townPos = p; }); };
   useEffect(() => () => savePos(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 얼음의 왕의 동굴: once its inscription is read, keeping still for a minute opens the inner chamber.
+  const stillSince = useRef(Date.now());
+  useEffect(() => {
+    if (here !== 'asdal/icecave') return;
+    stillSince.current = Date.now();   // the minute counts from reading the inscription (a flag change)
+    const t = setInterval(() => {
+      const f = meta.asdal?.flags ?? [];
+      if (!f.includes('ic_read') || f.includes('ic_open') || Date.now() - stillSince.current < 60_000) return;
+      setFlag('ic_open');
+      sfx('level');
+      setNotice({ name: '', text: '…고요하다. 숨소리마저 얼어붙은 것 같다.\n\n…쩌저적. 동굴 안쪽에서 얼음벽이 갈라지는 소리가 울렸다!' });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [here, meta.asdal?.flags]);
   const onMove = (p: TownPos) => {
     const mapChanged = me.current?.map !== p.map;
+    if (mapChanged || me.current?.x !== p.x || me.current?.y !== p.y) stillSince.current = Date.now();
     if (mapChanged && p.map !== 'asdal/base' && visitBase) setVisitBase(null);
     // Steps for the 키우미집 and the eggs you carry, saved every 16 steps.
     if (!mapChanged && (me.current?.x !== p.x || me.current?.y !== p.y) && (meta.asdal?.daycare?.mons.length || meta.asdal?.eggs?.length) && ++eggSteps.current >= 16) {

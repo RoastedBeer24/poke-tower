@@ -37,6 +37,10 @@ def image(region):
 def build(region='asdal'):
     ip = os.path.join(OUT, region, 'index.json')
     index = json.load(open(ip))
+    # Maps no longer built (their file is gone) leave the index.
+    for k in [k for k in index if not os.path.exists(os.path.join(OUT, k + '.json'))]:
+        print('  dropped from the index:', k)
+        del index[k]
     warps = {k: json.load(open(os.path.join(OUT, k + '.json')))['warps'] for k in index}
     # Rooms: the section of the outdoor map you walk in from (through other rooms too).
     sec = {k: v['sec'] for k, v in index.items() if v['outdoor'] and v.get('sec')}

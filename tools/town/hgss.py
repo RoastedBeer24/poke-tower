@@ -42,6 +42,7 @@ PEOPLE = {
 CAST = {
     'jasmine': 'GSLEADER6', 'morty': 'GSLEADER4', 'clair': 'GSLEADER8', 'chuck': 'GSLEADER5', 'lyra': 'HEROINE',
     'archer': 'RKANBUM', 'ariana': 'RKANBUW', 'rocket_m': 'ROCKETM', 'rocket_f': 'ROCKETW', 'oak': 'OOKIDO',
+    'blaine': 'GSLEADER15', 'pryce': 'GSLEADER7', 'giovanni': 'SAKAKI',
 }
 # HGSS frame numbers (1-based) per direction: stand, walk, stand, walk.
 DIR_FRAMES = {'up': (1, 2, 3, 4), 'down': (5, 6, 7, 8), 'left': (9, 10, 11, 12), 'right': (13, 14, 15, 16)}

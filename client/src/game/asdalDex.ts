@@ -11,10 +11,12 @@ interface IndexLike { [key: string]: { name: string; wild?: Row[]; fish?: Row[];
 const STARTER_LINES = ['rowlet', 'oshawott', 'cyndaquil'];
 /** Region maps in story order, for the dex order. */
 const ORDER = ['asdal/route1', 'asdal/route2', 'asdal/forest', 'asdal/route3', 'asdal/gomnaru', 'asdal/route4', 'asdal/haesong',
-  'asdal/route5', 'asdal/musan', 'asdal/ruins'];
-/** Pokémon you meet in other ways: fossils revived at the museum, the 쇠의 왕. */
+  'asdal/route5', 'asdal/musan', 'asdal/ruins', 'asdal/route6', 'asdal/michuhol', 'asdal/route7'];
+/** Pokémon you meet in other ways: fossils revived at the museum, the three kings and the giant. */
 const SPECIAL: [string, string][] = [['omanyte', '화석'], ['kabuto', '화석'], ['anorith', '화석'], ['lileep', '화석'], ['cranidos', '화석'],
-  ['shieldon', '화석'], ['aerodactyl', '화석'], ['registeel', '쇠의 왕의 고분']];
+  ['shieldon', '화석'], ['aerodactyl', '화석'], ['registeel', '쇠의 왕의 고분'], ['regirock', '바위의 왕의 무덤'], ['regice', '얼음의 왕의 동굴'],
+  ['regigigas', '쇠의 왕의 고분']];
+const KING_LEVEL: Record<string, number> = { registeel: 38, regirock: 40, regice: 42, regigigas: 50 };
 
 export function asdalDex(index: IndexLike | null): DexEntry[] {
   const out = new Map<string, DexEntry>();
@@ -52,7 +54,7 @@ export function habitats(index: IndexLike | null, id: string): Habitat[] {
     add(m.fish, r => (r.rod === 'good' ? '좋은낚싯대' : '낚시'));
   }
   const sp = SPECIAL.find(([s]) => s === id);
-  if (sp) out.push({ map: sp[1] === '화석' ? '지하대동굴 → 청동 박물관' : sp[1], how: sp[1] === '화석' ? '화석 복원' : '단 한 번', min: sp[0] === 'registeel' ? 38 : 5, max: sp[0] === 'registeel' ? 38 : 20 });
+  if (sp) out.push({ map: sp[1] === '화석' ? '지하대동굴 → 청동 박물관' : sp[1], how: sp[1] === '화석' ? '화석 복원' : '한 마리뿐', min: KING_LEVEL[sp[0]] ?? 5, max: KING_LEVEL[sp[0]] ?? 20 });
   return out;
 }
 

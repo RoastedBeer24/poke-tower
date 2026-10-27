@@ -21,10 +21,17 @@ OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'region')
 WEATHERS = ('rain', 'fog', 'snow', 'sand')
 
 
+
+def chosung(text):
+    """아스달 옛 비문: only the first sound of each syllable is carved (the regi puzzles' inscriptions)."""
+    CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'
+    return ''.join(CHO[(ord(c) - 0xAC00) // 588] if '가' <= c <= '힣' else c for c in text)
+
 def row(w):
     extra = w[4] if len(w) > 4 else None
     return {'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'weather' if extra in WEATHERS else 'time': extra} if extra else {})}
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
+MB_SAND, MB_DEEP_SAND = 0x21, 0x06
 MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water
 MB_SURF = MB_FISHABLE | {0x13, 0x19, 0x50, 0x51, 0x52, 0x53}   # + waterfall, no-surfacing, the four currents
 TAAR = os.path.join(HERE, 'assets', 'taar')
@@ -352,16 +359,18 @@ class Map:
                         r, g, b = pal[c]
                         px[ox + xx, oy + yy] = (r, g, b, 255)
 
-        walk, grass = [], []
+        walk, grass, roam = [], [], []
+        sand = getattr(self, 'roam', None) == 'sand'   # a desert: wild Pokemon roam the sand instead of tall grass
         self.behav = [[0] * W for _ in range(H)]
         for y in range(H):
-            wr, gr = '', ''
+            wr, gr, rr = '', '', ''
             for x in range(W):
                 v = self.cells[y * W + x]
                 mid, coll = v & 0x3FF, (v >> 10) & 3
                 m, attr = metatile(mid)
                 wr += '1' if coll == 0 and (attr & 0xFF) not in MB_SURF else '0'
                 gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
+                rr += '1' if sand and coll == 0 and (attr & 0xFF) in (MB_SAND, MB_DEEP_SAND) else '0'
                 self.behav[y][x] = attr & 0xFF
                 layer = (attr >> 12) & 0xF
                 if getattr(self, 'under', None) is not None and mid != self.under:
@@ -380,6 +389,7 @@ class Map:
                     draw(bp if layer == 1 else ap, m[4 + k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
             walk.append(wr)
             grass.append(gr)
+            roam.append(rr)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
         # Outside the map the game repeats the layout's 2x2 border blocks (trees, sea...): drawn round small maps.
@@ -419,6 +429,7 @@ class Map:
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
         surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass, **({'border': True} if border else {}),
+                **({'roam': roam} if sand else {}),
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
@@ -445,7 +456,8 @@ class Map:
         if getattr(self, 'weather', None):
             assert all(k in WEATHERS for k, _ in self.weather), self.weather
             entry['weather'] = [list(w) for w in self.weather]
-            entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']
+            spots = roam if sand else grass
+            entry['grass'] = [[x, y] for y in range(H) for x in range(W) if spots[y][x] == '1']
         index[self.key] = entry
         json.dump(dict(sorted(index.items())), open(ip, 'w'), ensure_ascii=False, indent=1)
 

@@ -7,7 +7,7 @@ import { toast } from './store';
 import { sfx } from './audio';
 import { healMon, createMon } from '../game/mon';
 import { bagOf, addMoney, won, BERRIES, itemName, today } from '../game/asdalBag';
-import { eul } from '../game/battle/josa';
+import { eul, eun } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
@@ -45,15 +45,24 @@ const STORY_PORTRAIT: Record<string, string> = {
   // Each story character is an HGSS character: the same person on the field, in the dialogue box and in battle.
   dodam: 'npc:jasmine', naru: 'npc:morty', naru_pier: 'npc:morty', haram: 'npc:clair', danya: 'npc:chuck',
   anu: 'npc:archer', mago1: 'npc:ariana', mago2: 'npc:ariana', hanui1: 'npc:lyra', hanui2: 'npc:lyra', hanui3: 'npc:lyra',
+  bulmi: 'npc:blaine', seori: 'npc:pryce', anu2: 'npc:archer', hanui4: 'npc:lyra', hanui_har: 'npc:lyra', chiu: 'npc:giovanni',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
-const SPEAKER: Record<string, string> = { 하늬: 'npc:lyra', 아누: 'npc:archer', 마고: 'npc:ariana' };
+const SPEAKER: Record<string, string> = { 하늬: 'npc:lyra', 아누: 'npc:archer', 마고: 'npc:ariana', 치우: 'npc:giovanni' };
 const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
-const RIVAL: Record<string, [string, string]> = { rowlet: ['cyndaquil', 'quilava'], oshawott: ['rowlet', 'dartrix'], cyndaquil: ['oshawott', 'dewott'] };
+const RIVAL: Record<string, [string, string, string]> = { rowlet: ['cyndaquil', 'quilava', 'typhlosion'], oshawott: ['rowlet', 'dartrix', 'decidueye'], cyndaquil: ['oshawott', 'dewott', 'samurott'] };
 
-export const flags = (meta: Meta) => new Set([...(meta.asdal?.flags ?? []), ...(meta.asdal?.starter ? ['starter'] : []), ...(meta.asdal?.badges ?? []).map(b => `badge:${b}`)]);
+export const flags = (meta: Meta) => {
+  const f = new Set([...(meta.asdal?.flags ?? []), ...(meta.asdal?.starter ? ['starter'] : []), ...(meta.asdal?.badges ?? []).map(b => `badge:${b}`)]);
+  // Saves from before the kings were tracked: a 쇠의 왕 beaten there and in the dex counts as caught.
+  if (f.has('registeel') && meta.caught.includes('registeel')) f.add('regi:registeel');
+  if (KINGS.every(k => f.has(`regi:${k}`))) f.add('regi3');
+  return f;
+};
+/** The three kings (바위·얼음·쇠의 왕): caught all, and the giant who made them wakes in the 고분 (regi3). */
+const KINGS = ['regirock', 'regice', 'registeel'];
 /** How far you can see in a dark map (tiles), or null when it is lit: brighter with each listed trainer beaten. */
 export function lightIn(index: RegionIndex | null, key: string, meta: Meta): number | null {
   const d = index?.[key]?.dark;
@@ -99,10 +108,11 @@ export function sparkling(ids: string[], day: number): Set<string> {
 /** People kept on the map while their exit scene plays, though their story flag is already set (so closing
  * the game mid-scene can't leave the story stuck). */
 const sceneHold = new Set<string>();
-function exitScene(id: string, steps: Parameters<typeof playScene>[0], ...fs: string[]) {
-  sceneHold.add(id);
+function exitScene(id: string | string[], steps: Parameters<typeof playScene>[0], ...fs: string[]) {
+  const ids = typeof id === 'string' ? [id] : id;
+  for (const i of ids) sceneHold.add(i);
   setFlag(...fs);
-  void playScene(steps).then(() => { sceneHold.delete(id); setFlag(`scene:${id}`); });
+  void playScene(steps).then(() => { for (const i of ids) sceneHold.delete(i); setFlag(`scene:${ids[0]}`); });
 }
 
 /** What happens after a story trainer battle (won or not). */
@@ -164,6 +174,38 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
     sfx('level');
     ctx.notice({ name: '', text: `단야에게서 무학 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「동쪽 유적의 문은 내가 지키고 있었다. 이제 네가 가라. 검은 옷의 무리가 이미 들어갔다.」` });
   }
+  // --- 3장 「불과 얼음」
+  if (id === 'bulmi') {
+    addBadge('fire');
+    sfx('level');
+    ctx.notice({ name: '', text: `불미에게서 가마 배지를 받았다!\n\n(배지 5개: 포켓몬이 레벨 ${LEVEL_CAPS[5]}까지 자란다.)` });
+  }
+  if (id === 'hanui4') {
+    exitScene('hanui4', [
+      { say: story(ctx.talk('lyra', '하늬', '…난 먼저 미추홀로 갈게. 기원단 두목이 어떤 사람인지, 내 눈으로 봐야겠어.\n\n말리지 마. 할아버지도, 너도.')) },
+      { who: 'hanui4', walk: ['down', 'down', 'down', 'down'] }, { hide: 'hanui4' },
+    ], 'rival4');
+  }
+  if (id === 'seori') {
+    addBadge('ice');
+    sfx('level');
+    ctx.notice({ name: '', text: `서리에게서 서리 배지를 받았다!\n\n(배지 6개: 포켓몬이 레벨 ${LEVEL_CAPS[6]}까지 자란다.)` });
+  }
+  if (id === 'anu2') {
+    exitScene(['anu2', 'chiu', 'hanui_har'], [
+      { who: 'anu2', walk: ['left'] }, { who: 'anu2', face: 'right' },
+      { who: 'chiu', walk: ['left'] }, { who: 'chiu', face: 'down' },
+      { say: story(ctx.talk('giovanni', '치우', `네가 하늘 거울을 맞춘 아이로군.\n\n나는 치우. 기원단을 이끌고 있다.\n\n…물러설 것 없다. 오늘은 싸우러 온 게 아니야. 너를 보러 왔지, ${ctx.name}.`)) },
+      { say: story(ctx.talk('giovanni', '치우', '탑은 아스달을 세운 이들이 하늘에 닿으려고 쌓은 계단이다. 그들은 꼭대기의 문을 열었고, 무언가를 보았고, 다시 닫았다.\n\n처음의 모습이 두려웠던 거지. 나는 두렵지 않다.\n\n바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
+      { who: 'hanui_har', face: 'left' },
+      { say: story(ctx.talk('lyra', '하늬', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n치우는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
+      { say: story(ctx.talk('giovanni', '치우', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…송학시티에서 보자, 꿈꾸는 아이야.')) },
+      { who: 'chiu', walk: ['right', 'right', 'right'] }, { hide: 'chiu' },
+      { who: 'hanui_har', walk: ['right', 'right'] }, { hide: 'hanui_har' },
+      { who: 'anu2', walk: ['right', 'right', 'right', 'right'] }, { hide: 'anu2' },
+      { say: { name: '', text: '검은 배가 미추홀항을 떠났다.\n\n배가 사라진 북쪽 하늘, 송학시티의 탑 위로 구름이 소용돌이친다…\n\n— 아스달 3장 「불과 얼음」 끝 —' } },
+    ], 'ch3');
+  }
   if (id === 'mago2') {
     exitScene('mago2', [
       { say: story(ctx.talk('ariana', '마고', '…상관없다. 거울은 이미 왕을 깨웠다.\n\n들리느냐, 저 쇳소리가. 이제 네가 감당해 봐라.')) },
@@ -182,7 +224,7 @@ function battle(n: RegionNpc, ctx: StoryCtx, arena?: string, weather?: Weather |
   const party = adventureParty(ctx.meta.storage?.mons ?? []);
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
-  const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? (lv >= 16 ? RIVAL[mine][1] : RIVAL[mine][0]) : sp, lv] as [string, number]);
+  const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? RIVAL[mine][lv >= 36 ? 2 : lv >= 16 ? 1 : 0] : sp, lv] as [string, number]);
   startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
@@ -195,6 +237,19 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   const f = flags(meta);
   const story = meta.asdal ?? {};
   const heal = () => updateSlot(s => { for (const m of s.meta.storage?.mons ?? []) healMon(m); });
+  /** A king (or the giant): fight it; caught, it is yours (regi:<species>); beaten, it sleeps again and stays. */
+  const king = (sp: string, level: number, map: string, text: string, after?: () => void) => talk(sp === 'regigigas' ? undefined : sp, '', text, [
+    { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: sp, level, map, id: sp, arena: index[map]?.arena }, (_e, won, caught) => {
+      if (!won) return;
+      after?.();
+      if (!caught) { toast(`${eun(koSpecies(sp))} 다시 깊은 잠에 들었다… 언젠가 또 깨어날 것 같다.`); return; }
+      setFlag(`regi:${sp}`);
+      if (sp === 'regigigas') return;
+      const n = KINGS.filter(k => k === sp || f.has(`regi:${k}`)).length;
+      toast(n < KINGS.length ? `세 왕 가운데 ${n}마리를 모았다.` : '세 왕이 모두 모였다… 쇠의 왕의 고분 깊은 곳에서 무언가가 깨어나는 기운이 느껴진다.');
+    }) },
+    { label: '물러선다', run: () => undefined },
+  ]);
   // Selling what you dug up (not ores or fossils) to the explorers, for 원.
   const treasureWorth = () => Object.entries(ctx.meta.asdal?.dig?.treasure ?? {}).reduce((sum, [id, k]) => { const r = digFind(id).reward; return sum + ('sell' in r ? r.sell * k : 0); }, 0);
   const ugSell = (n: RegionNpc): NonNullable<Talk['choices']> => (treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${won(treasureWorth())})`, run: () => {
@@ -307,17 +362,28 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     },
     ms_ghost: n => talk(n.gfx, n.name, '…돌을… 차례대로… 해가 뜨고… 지고… 별이 잠들면…\n\n(그림자는 바람에 흩어지듯 사라졌다.)'),
     rp_door: () => ({ name: '', text: '육중한 돌문이다. 틈 하나 없이 닫혀 있다.\n\n둘레에 네 개의 석상이 서 있다. 석판에 무언가 적혀 있는 것 같다.' }),
-    registeel: () => talk('registeel', '', '…끼기기기… 쿵.\n\n거대한 쇳덩이가 눈을 떴다. 일곱 개의 점이 붉게 빛난다!', [
-      { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: 'registeel', level: 38, map: 'asdal/tomb', id: 'registeel', arena: 'ruins' }, (_e, won) => {
-        // Beaten or caught, the 쇠의 왕 is gone; the mirror's other half is left on its pedestal.
-        if (!won) return;
-        setFlag('registeel', 'mirror2', 'ch2');
-        updateSlot(s => { addMoney(s.meta, 10000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 10; });
-        sfx('level');
-        ctx.notice({ name: '', text: '쇠의 왕이 잠잠해졌다.\n\n받침돌 위에 하늘 거울의 나머지 반쪽이 놓여 있다. 두 쪽을 맞대자, 거울이 하나가 되어 빛을 뿜었다.\n\n빛줄기가 하늘을 가르고, 멀리 송학시티의 포켓몬 타워를 가리킨다…\n\n(하늘 거울을 완성했다! 연구 지원금 10,000원과 슈퍼볼 10개를 받았다.)\n\n— 아스달 2장 「바다 건너」 끝 —' });
-      }) },
-      { label: '물러선다', run: () => undefined },
-    ]),
+    registeel: () => king('registeel', 38, 'asdal/tomb', '…끼기기기… 쿵.\n\n거대한 쇳덩이가 눈을 떴다. 일곱 개의 점이 붉게 빛난다!', () => {
+      // Beaten or caught, the 쇠의 왕 is quieted; the mirror's other half is left on its pedestal (the first time).
+      if (f.has('ch2')) return;
+      setFlag('registeel', 'mirror2', 'ch2');
+      updateSlot(s => { addMoney(s.meta, 10000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 10; });
+      sfx('level');
+      ctx.notice({ name: '', text: '쇠의 왕이 잠잠해졌다.\n\n받침돌 위에 하늘 거울의 나머지 반쪽이 놓여 있다. 두 쪽을 맞대자, 거울이 하나가 되어 빛을 뿜었다.\n\n빛줄기가 하늘을 가르고, 멀리 송학시티의 포켓몬 타워를 가리킨다…\n\n(하늘 거울을 완성했다! 연구 지원금 10,000원과 슈퍼볼 10개를 받았다.)\n\n— 아스달 2장 「바다 건너」 끝 —\n\n…고분을 울리던 쇳소리가 그치자, 옛 도읍 유적 남쪽 길을 막고 있던 돌무더기가 무너져 내렸다.' });
+    }),
+    regirock: () => king('regirock', 40, 'asdal/rockruins', '…그그그긍.\n\n바위 덩어리가 몸을 일으켰다. 일곱 개의 점이 붉게 빛난다!'),
+    regice: () => king('regice', 42, 'asdal/icecave', '…끼이이잉.\n\n얼음 덩어리가 깨어났다. 차가운 공기가 동굴을 가득 채운다!'),
+    regigigas: () => king('regigigas', 50, 'asdal/tomb', '…쿠우우웅.\n\n세 왕의 기운이 모이자, 고분 깊은 곳에서 거인이 눈을 떴다!\n\n바위와 얼음과 쇠를 빚었다는 그 거인이다.'),
+    dr_seal: () => ({ name: '', text: '단단한 바위벽이 동굴 입구를 막고 있다.\n\n벽에 새겨진 옛 글자를 읽어 보자.' }),
+    ic_seal: () => ({ name: '', text: '얼음처럼 차가운 바위벽이 동굴 입구를 막고 있다.\n\n벽에 새겨진 옛 글자를 읽어 보자.' }),
+    ic_text: n => { setFlag('ic_read'); return { name: '', text: n.text }; },
+    gm_spring: (_n, key) => {
+      heal();
+      updateSlot(s => { (s.meta.asdal ??= {}).center = { map: key, x: 4, y: 9, dir: 'left' } as NonNullable<Meta['asdal']>['center']; });
+      sfx('heal');
+      return talk('old_woman', '온천 할머니', '어서 와. 불의 산이 데운 물이란다. 포켓몬이랑 같이 몸을 담그렴.\n\n(따뜻한 물에 몸을 담갔다. 포켓몬들이 모두 기운을 되찾았다.)\n\n쓰러지거든 이리 오렴. 물은 늘 데워져 있으니.');
+    },
+    chiu: n => talk(n.gfx, '치우', '…', [{ label: '…', run: () => undefined }]),
+    hanui_har: n => talk(n.gfx, '하늬', '…지금은 말 걸지 마.'),
     daycare: n => {
       const d = ctx.meta.asdal?.daycare;
       return talk(n.gfx, n.name, d?.egg ? '어머, 왔구나! 네가 맡긴 아이들을 돌보다 보니, 글쎄 알이 하나 있지 뭐니.\n\n어디서 왔는지는 나도 모르겠구나. 가져가겠니?'
@@ -353,7 +419,19 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.time && (n.time === 'night') !== isNight()) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
       const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
-      if (/^rp_(ne|se|sw|nw)2?$/.test(n.id)) {
+      // A Pokemon with no Emerald overworld sprite of its own (gfx 'mon:<species>'): drawn with its follower sprite.
+      if (n.gfx?.startsWith('mon:')) Object.assign(base, { kind: 'mon', species: n.gfx.slice(4), gfx: undefined });
+      if (/^dr_b\d$/.test(n.id)) {
+        // 바위의 왕의 무덤: the inscription says which boulder to push (남쪽 줄 동쪽 끝 = dr_b3), with 괴력 (나루 배지).
+        base.talk = () => {
+          if (f.has('dr_open')) return { name: '', text: '커다란 바위다. 이제는 움직일 필요가 없다.' };
+          if (!f.has('badge:water')) return { name: '', text: '커다란 바위다. 꿈쩍도 하지 않는다.\n\n(나루 배지를 얻으면 괴력을 쓸 수 있다.)' };
+          if (n.id !== 'dr_b3') { sfx('weak'); return { name: '', text: '괴력으로 바위를 밀어 보았다…\n\n아무 일도 일어나지 않았다. 벽의 글자를 다시 읽어 보자.' }; }
+          setFlag('dr_open');
+          sfx('level');
+          return { name: '', text: '괴력으로 바위를 밀었다!\n\n…쿠구궁. 안쪽 동굴 입구를 막던 바위벽이 무너져 내렸다!' };
+        };
+      } else if (/^rp_(ne|se|sw|nw)2?$/.test(n.id)) {
         const k = n.id.slice(3, 5);
         base.talk = () => {
           if (f.has('ruins_open')) return { name: '', text: '석상의 눈이 은은하게 빛나고 있다.' };

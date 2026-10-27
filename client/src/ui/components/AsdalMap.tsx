@@ -16,6 +16,7 @@ const SQ = 8, W = 31, H = 19, OX = 1, OY = 2;
 export const FLY: [string, string, string][] = [
   ['asdal/solmoe', '솔뫼마을', 'LITTLEROOT_TOWN'], ['mauville', '송학시티', 'MAUVILLE_CITY'], ['asdal/cheongdong', '청동시', 'RUSTBORO_CITY'],
   ['asdal/gomnaru', '곰나루시', 'DEWFORD_TOWN'], ['asdal/haesong', '해송시', 'LILYCOVE_CITY'], ['asdal/musan', '무학사', 'FORTREE_CITY'],
+  ['asdal/gamagol', '가마골', 'LAVARIDGE_TOWN'], ['asdal/michuhol', '미추홀시', 'SLATEPORT_CITY'],
 ];
 type Sections = Record<string, [number, number, number, number]>;
 let cached: Sections | null = null;

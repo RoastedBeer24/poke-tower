@@ -64,7 +64,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
   Outdoor maps are whole Emerald maps (`Map.copy`, `.crop(x, y, w, h)` for a stretch of a long route): 솔뫼=Littleroot,
   1번=Route101, 2번=Route117, 청동=Rustboro, 쑥마늘 숲=Petalburg Woods, 3번=Route104 north, 곰나루=Dewford, 4번=Route106,
-  해송=Lilycove, 5번=Route120 north. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
+  해송=Lilycove, 5번=Route120 north, 6번=Route111 desert, 가마골=Lavaridge, 미추홀=Slateport, 7번=Route105. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
   them with metatiles that sit side by side in the original maps (the town renderer mends its forest padding the same way).
   Copied maps also save the layout's 2x2 border blocks (`<key>_border.png`, `border` in the JSON); `Town.tsx` repeats them
   round a map smaller than the screen. 무학사 is walled with the dojo set's own palisade.
@@ -78,6 +78,16 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   `hideout`, which opens the west road) → 5번 도로 (Route120) → 무학사 (TAAR fan tileset dojo, 격투 gym 단야 badge `fist`, 주지
   스님 heals) → 옛 도읍 유적 (statues `rp_*` in order ne→se→sw→nw → `ruins_open`) → 고분 (마고 2, then 레지스틸 → flags
   `registeel`, `mirror2`, `ch2`). Fan tilesets: `Map.taar(...)` (TAAR triple-layer sheets in `tools/region/assets/taar/`).
+  Chapter 3 「불과 얼음」 (done): 옛 도읍 유적 south road (rubble until `ch2`) → 6번 도로 (Route111 desert crop, `m.roam = 'sand'`:
+  wild Pokemon roam the sand) → 가마골 (Lavaridge; 불꽃 gym 불미=Blaine badge `fire`, Lavaridge gym's two floors, holes and
+  ladders with `dir`; 온천 할머니 heals) → rival 하늬 4 at the south-east road (guards until `badge:fire`) → 미추홀시 (Slateport;
+  얼음 gym 서리=Pryce badge `ice` in the battle tent = Sootopolis gym B1F) → 미추홀항: 아누 2, then 기원단 두목 치우 (Giovanni)
+  and 하늬 leave on the black ship (`ch3`). 7번 수로 (Route105) east of 미추홀 by surf.
+  Three kings (optional): 바위의 왕의 무덤 (Desert Ruins on 6번 도로: push the boulder the inscription names, `dr_open`),
+  얼음의 왕의 동굴 (Island Cave on 7번 수로: read the inscription, keep still a minute, `ic_open`, TownLobby), 쇠의 왕 (고분).
+  Inscriptions are 아스달 옛글: the first sound of each syllable (`mapkit.chosung`). Caught = flag `regi:<species>`; beaten, a
+  king stays for another try; all three (`regi3`, derived in `flags()`) wake Regigigas in the 고분. Story NPC gfx
+  `mon:<species>` draws a Pokemon with its follower sprite. Quick battle is only for grass spawns and fishing.
   Night: map objects with `time='night'` (NPCs, trainers, items) and `'night'` wild rows. Strong wild Pokémon (big, red aura)
   and shinies show on the map (`TownLobby` `wildsFor`). Systems: 키우미집/eggs `game/daycare.ts`, 포켓블럭/콘테스트
   `game/contest.ts` (Emerald contest data/graphics by `tools/contest.py`), habitats in the 아스달 도감, 비밀기지 + 구슬 상인
@@ -92,8 +102,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   only. Asdal towns are not in 빠른 이동.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
-  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 아누=Archer, 마고=Ariana, 하늬=Lyra (battle: `rival_f`, no Lyra art exists),
-  단목 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
+  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 불미=Blaine, 서리=Pryce, 아누=Archer, 마고=Ariana, 치우=Giovanni,
+  하늬=Lyra (battle: `rival_f`, no Lyra art exists), 단목 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
   Presentation: a trainer who spots you shows pokeemerald's "!" emote (`tools/town/emotes.py` → `public/town/emote_*.png`);

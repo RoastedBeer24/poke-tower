@@ -28,9 +28,9 @@ export type Encounter =
   | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null }
   | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
 let pending: Encounter | null = null;
-let after: ((e: Encounter, won: boolean) => void) | null = null;
+let after: ((e: Encounter, won: boolean, caught: boolean) => void) | null = null;
 /** Start a battle from the town; `done` hears back once it is over. */
-export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean) => void = () => undefined) {
+export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean, caught: boolean) => void = () => undefined) {
   battleTransition(e.kind === 'wild' ? 'wild' : e.boss ? 'boss' : 'trainer', () => { pending = e; after = done; go('wild'); });
 }
 export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
@@ -70,9 +70,9 @@ export function WildScreen() {
     return localFeed(ctl, 'p1', enc.arena ?? (enc.kind === 'wild' ? 'grass' : 'battle'), ctl.bag.p1);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 빠른 전투: a plain wild Pokemon far below your lead can be beaten at once (exp as usual). Not offered for a
-  // strong one or a shiny, which you may want to catch.
+  // strong one or a shiny, which you may want to catch, nor for one-off encounters (the kings: only grass spawns and fishing).
   const lead = team.current.find(m => m.hp > 0);
-  const quick = !!enc && enc.kind === 'wild' && !enc.alpha && !enc.shiny && !!lead && lead.level >= enc.level + 10;
+  const quick = !!enc && enc.kind === 'wild' && /^(wild|fish)/.test(enc.id) && !enc.alpha && !enc.shiny && !!lead && lead.level >= enc.level + 10;
   const [asking, setAsking] = useState(quick);
   useEffect(() => {
     if (!asking) return;
@@ -140,7 +140,7 @@ export function WildScreen() {
     });
     if (blackout) toast('눈앞이 캄캄해졌다… 정신을 차려 보니 쉴 곳에 와 있었다.');
     for (const n of notes.slice(0, 5)) toast(n);
-    after?.(enc, won);
+    after?.(enc, won, !!o.caught);
     music('');
     go('lobby');
   };
