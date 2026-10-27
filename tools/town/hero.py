@@ -1,11 +1,12 @@
 """The two protagonists (남/여): clean the generated 8-direction sprite sheets in hero_src/ into game sheets.
 
 Sources (green background, 8 rows x 3 frames): <g>_walk.webp, <g>_run.webp, and <g>_portrait.webp (white background).
-Each frame is keyed out, trimmed, scaled so the character is ~28 game px tall at 2x detail (56 px), given a dark
-edge, reduced to one shared palette per character and set in a 64x64 cell, feet on the bottom row, head centred.
+Each frame is keyed out, trimmed, scaled to the height of the pokeemerald people (22 px, same pixel size), given a dark
+edge, reduced to one shared palette per character and set in a 32x32 cell, feet on the bottom row, head centred.
+Only the 4 straight directions are used (like every other person in town).
 
-Output client/public/town/chars/hero_<g>.png: 8 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3), 64x64 each,
-drawn at half size by the town engine; and client/public/portraits/hero_<g>.png (the trainer card portrait).
+Output client/public/town/chars/hero_<g>.png: 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3), 32x32 each;
+and client/public/portraits/hero_<g>.png (the trainer card portrait).
 Run: python3 tools/town/hero.py
 """
 import os
@@ -17,15 +18,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'hero_src')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town', 'chars')
 PORTRAITS = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits')
-DIRS = ['down', 'down_left', 'left', 'up_left', 'up', 'up_right', 'right', 'down_right']
-CELL, BODY = 64, 56
+DIRS = ['down', 'left', 'up', 'right']
+CELL, BODY = 32, 22
 OUTLINE = (34, 28, 40)
 # Which source row shows which direction (None = mirror the opposite side). The sheets don't all agree.
-ROWS = {
-    'm_walk': [0, 1, 2, 3, 4, 5, 6, 7],
-    'm_run': [0, 1, 2, ('mirror', 4), 3, 4, 5, 6],
-    'f_walk': [0, 1, 2, 3, 4, 5, 6, 7],
-    'f_run': [0, 1, 2, 3, 4, 5, 6, 7],
+ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, down-right (m_run lacks a straight up: 3)
+    'm_walk': [0, 2, 4, 6],
+    'm_run': [0, 2, 3, 5],
+    'f_walk': [0, 2, 4, 6],
+    'f_run': [0, 2, 4, 6],
 }
 
 
@@ -106,14 +107,9 @@ def frames(name):
 
 def shrink(fr, scale):
     w, h = max(1, round(fr.width * scale)), max(1, round(fr.height * scale))
-    sm = fr.resize((w, h), Image.BOX)
+    sm = fr.resize((w, h), Image.LANCZOS)
     a = np.asarray(sm).copy()
-    alpha = a[..., 3]
-    a[..., 3] = np.where(alpha >= 110, 255, 0)
-    # Pixels half on the edge read as outline: darken them toward the outline colour.
-    edge = (alpha >= 110) & (alpha < 200)
-    for c in range(3):
-        a[..., c] = np.where(edge, (a[..., c].astype(int) * 0.35 + OUTLINE[c] * 0.65).astype(np.uint8), a[..., c])
+    a[..., 3] = np.where(a[..., 3] >= 110, 255, 0)
     return Image.fromarray(a, 'RGBA')
 
 
@@ -141,23 +137,18 @@ def place(fr):
 
 def build(g):
     walk, run = frames(f'{g}_walk'), frames(f'{g}_run')
-    sheet = Image.new('RGBA', (CELL * 6, CELL * 8), (0, 0, 0, 0))
+    sheet = Image.new('RGBA', (CELL * 6, CELL * len(DIRS)), (0, 0, 0, 0))
     for src, cols, rows in ((walk, (0, 1, 2), ROWS[f'{g}_walk']), (run, (3, 4, 5), ROWS[f'{g}_run'])):
         # One scale per sheet, from its median frame height, so walk and run match.
         hs = sorted(f.height for r in src for f in r)
         scale = (BODY - 1) / hs[len(hs) // 2]
         for di, r in enumerate(rows):
-            flip = isinstance(r, tuple)
-            row = src[r[1] if flip else r]
             for k, col in enumerate(cols):
-                fr = row[k]
-                if flip:
-                    fr = fr.transpose(Image.FLIP_LEFT_RIGHT)
-                fr = outline(shrink(fr, scale))
+                fr = outline(shrink(src[r][k], scale))
                 sheet.alpha_composite(place(fr), (col * CELL, di * CELL))
     # One palette for the whole character (keeps colours steady between frames).
     alpha = sheet.getchannel('A')
-    q = sheet.convert('RGB').quantize(colors=64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA')
+    q = sheet.convert('RGB').quantize(colors=32, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA')
     q.putalpha(alpha)
     os.makedirs(OUT, exist_ok=True)
     q.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)

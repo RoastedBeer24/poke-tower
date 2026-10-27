@@ -21,8 +21,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
   `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls`. Downloads go to `tools/town/cache`.
 - Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): `tools/town/hero.py` cleans
-  the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (8 directions x stand/walk/run, 2x detail,
-  drawn by `Town.tsx`, diagonal facing via `Actor.diag`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
+  the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (4 directions x stand/walk/run,
+  same size as the pokeemerald people, drawn by `Town.tsx`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
   dialogue). The battle/online avatar (`character.avatar`) is still a trainer sprite.
 - `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
   (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
