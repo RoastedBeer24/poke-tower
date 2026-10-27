@@ -65,8 +65,6 @@ gym = Map.taar('asdal/gym_fist', 13, 14, 'dojo_interior', FLOOR, outdoor=False, 
 for x in range(0, 13, 3):
     gym.block(536, 3, 3, x, 0)              # shoji wall
 gym.block(539, 3, 2, 5, 3)                 # the master's dais
-for x in (1, 11):
-    gym.block(542, 1, 2, x, 3)             # potted plants
 for y in range(6, 12):                     # tatami lanes along both sides
     gym.tile(520 + (y % 2), 2, y); gym.tile(520 + (y % 2), 10, y)
 gym.block(573, 2, 2, 6, 12, walk=['11', '11'])   # the sliding door
@@ -91,7 +89,6 @@ for y in range(3, 7):
         yosa.tile(520 + ((x + y) % 2), x, y)
 yosa.block(517, 3, 3, 4, 3)                # rug
 yosa.block(598, 2, 1, 1, 4)                # low tea table
-yosa.block(542, 1, 2, 9, 3)
 yosa.block(573, 2, 2, 5, 7, walk=['11', '11'])
 for x in (5, 6): yosa.warp(x, 8, 'asdal/musan', 1)
 yosa.npc('monk', 4, 4, 'old_man', '주지 스님', '…', story=True, face='down')

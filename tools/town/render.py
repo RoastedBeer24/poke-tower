@@ -89,6 +89,38 @@ def load_tileset(kind, ts_name):
     return tile_list, metatiles, attrs, pals
 
 
+def mend(grid, band, tilesets, layouts, rounds=4):
+    """Redraw the cells in `band` of grid[y][x] = (metatile, collision) with the metatiles that fit their neighbours
+    best, judged by which metatiles sit next to each other in the original maps on the same tileset pair."""
+    Hs, Vs, coll = set(), set(), {}
+    for l in layouts:
+        if (l.get('primary_tileset'), l.get('secondary_tileset')) != tilesets:
+            continue
+        raw = open(fetch(l['blockdata_filepath']), 'rb').read()
+        c = struct.unpack(f'<{len(raw) // 2}H', raw)
+        w, h = l['width'], l['height']
+        for y in range(h):
+            for x in range(w):
+                t = c[y * w + x]
+                coll.setdefault(t & 0x3FF, {}).setdefault((t >> 10) & 3, 0)
+                coll[t & 0x3FF][(t >> 10) & 3] += 1
+                if x + 1 < w:
+                    Hs.add((t & 0x3FF, c[y * w + x + 1] & 0x3FF))
+                if y + 1 < h:
+                    Vs.add((t & 0x3FF, c[(y + 1) * w + x] & 0x3FF))
+    coll = {t: max(v, key=v.get) for t, v in coll.items()}
+    TH, TW = len(grid), len(grid[0])
+    g = lambda x, y: grid[y][x][0] if 0 <= x < TW and 0 <= y < TH and grid[y][x] else None
+    for _ in range(rounds):
+        for x, y in band:
+            def fit(t):
+                return (((g(x - 1, y), t) in Hs) + ((t, g(x + 1, y)) in Hs) + ((g(x, y - 1), t) in Vs) + ((t, g(x, y + 1)) in Vs))
+            cur = g(x, y)
+            best = max(coll, key=lambda t: (fit(t), t == cur))
+            if fit(best) > fit(cur):
+                grid[y][x] = (best, coll[best])
+
+
 def build(map_name, pad, pattern):
     """Draw one map: (below, above, data) with walk grid, warps, npcs and signs (padded coordinates)."""
     meta = json.load(open(fetch(f'data/maps/{map_name}/map.json')))
@@ -127,26 +159,30 @@ def build(map_name, pad, pattern):
                     r, g, b = pal[c]
                     img_px[ox + x, oy + y] = (r, g, b, 255)
 
-    walk = []
+    # The padded map as metatile cells first: outside the map, a dense forest copied from the map's own tree blocks.
+    grid = [[None] * TW for _ in range(TH)]
     for ty in range(TH):
-        row = []
         for tx in range(TW):
             mx, my = tx - pad, ty - pad
             if 0 <= mx < W and 0 <= my < H:
                 v = cells[my * W + mx]
-                mid, coll = v & 0x3FF, (v >> 10) & 3
+                grid[ty][tx] = (v & 0x3FF, (v >> 10) & 3)
             elif pattern:
-                # Outside the map: a dense forest copied from the map's own tree blocks; water reaching the
-                # edge (a pond, a river) flows on a few tiles first instead of being cut off.
-                ex, ey = min(max(mx, 0), W - 1), min(max(my, 0), H - 1)
-                edge = cells[ey * W + ex] & 0x3FF
-                if abs(mx - ex) + abs(my - ey) <= 3 and (metatile(edge)[1] & 0xFF) in (0x10, 0x11, 0x12, 0x15):
-                    mid, coll = edge, 1
-                else:
-                    mid, coll = cells[(pattern[1] + my % 2) * W + pattern[0] + mx % 2] & 0x3FF, 1
-            else:
+                grid[ty][tx] = (cells[(pattern[1] + my % 2) * W + pattern[0] + mx % 2] & 0x3FF, 1)
+    if pattern and pad:
+        # Where the map meets the forest, pick the metatiles that sit next to each other in the original maps
+        # (a road that runs into the wood, a pond at the edge): no tree, cliff or pond cut off at the seam.
+        band = [(x, y) for y in range(TH) for x in range(TW)
+                if (x < pad + 2 or x >= pad + W - 2 or y < pad + 2 or y >= pad + H - 2) and (pad - 3 <= x < pad + W + 3) and (pad - 3 <= y < pad + H + 3)]
+        mend(grid, band, (lay['primary_tileset'], lay['secondary_tileset']), layouts)
+    walk = []
+    for ty in range(TH):
+        row = []
+        for tx in range(TW):
+            if grid[ty][tx] is None:
                 row.append(0)
                 continue
+            mid, coll = grid[ty][tx]
             row.append(1 if coll == 0 else 0)
             m, attr = metatile(mid)
             layer = (attr >> 12) & 0xF  # 0 normal, 1 covered, 2 split
@@ -221,6 +257,14 @@ def bake_tower(town, piece_imgs):
     below.paste(pb, (ox, oy))
     above.paste(clear, (ox, oy))
     above.alpha_composite(pa, (ox, oy))
+    # The tower runs on above the cut (it rises past the top of Battle Frontier's map too): repeat its facade
+    # up to the top of the town instead of showing the flat cut against the wood.
+    y = oy
+    while y > 0:
+        y -= 32
+        below.paste(pb.crop((0, 32, pb.width, 64)), (ox, y))
+        above.paste(clear.crop((0, 0, pb.width, 32)), (ox, y))
+        above.alpha_composite(pa.crop((0, 32, pa.width, 64)), (ox, y))
     walk = [list(r) for r in data['walk']]
     for y, row in enumerate(piece['walk']):
         for x, c in enumerate(row):

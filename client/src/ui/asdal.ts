@@ -131,7 +131,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   if (id === 'hanui2') {
     exitScene('hanui2', [
       { say: story(ctx.talk('may_normal', '하늬', '…곰나루에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.')) },
-      { who: 'hanui2', walk: ['right', 'right', 'right', 'right', 'right'] }, { hide: 'hanui2' },
+      { who: 'hanui2', walk: ['up', 'up', 'up', 'up', 'up'] }, { hide: 'hanui2' },
     ], 'rival2');
   }
   if (id === 'naru') {

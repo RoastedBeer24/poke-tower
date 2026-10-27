@@ -52,6 +52,36 @@ def source(map_name):
     return lay['width'], lay['height'], list(struct.unpack(f'<{len(raw) // 2}H', raw)), (lay['primary_tileset'], lay['secondary_tileset'])
 
 
+_pairs = {}
+
+
+def neighbours(tilesets):
+    """Which metatiles sit next to which in the original maps on this tileset pair: (right pairs, down pairs,
+    the usual collision of each metatile)."""
+    global _layouts
+    if tilesets in _pairs:
+        return _pairs[tilesets]
+    _layouts = _layouts or json.load(open(fetch('data/layouts/layouts.json')))['layouts']
+    H, V, coll = set(), set(), {}
+    for l in _layouts:
+        if (l.get('primary_tileset'), l.get('secondary_tileset')) != tilesets:
+            continue
+        raw = open(fetch(l['blockdata_filepath']), 'rb').read()
+        c = struct.unpack(f'<{len(raw) // 2}H', raw)
+        W, Hh = l['width'], l['height']
+        for y in range(Hh):
+            for x in range(W):
+                t = c[y * W + x]
+                coll.setdefault(t & 0x3FF, {}).setdefault(t & 0xC00, 0)
+                coll[t & 0x3FF][t & 0xC00] += 1
+                if x + 1 < W:
+                    H.add((t & 0x3FF, c[y * W + x + 1] & 0x3FF))
+                if y + 1 < Hh:
+                    V.add((t & 0x3FF, c[(y + 1) * W + x] & 0x3FF))
+    _pairs[tilesets] = (H, V, {t: max(v, key=v.get) for t, v in coll.items()})
+    return _pairs[tilesets]
+
+
 class Map:
     def __init__(self, key, w, h, tileset_from, base, outdoor=True, name=''):
         """tileset_from: a pokeemerald map whose tileset pair we use; base: (src_x, src_y) of the fill cell."""
@@ -129,6 +159,14 @@ class Map:
                 m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
 
+    def crop(self, x, y, w, h):
+        """Keep only the w x h part at (x, y) (a stretch of a long route); src_warps move along, those left out drop."""
+        self.cells = [self.cells[(y + r) * self.w + x + c] for r in range(h) for c in range(w)]
+        self.src_warps = [(a - x, b - y) for a, b in self.src_warps if x <= a < x + w and y <= b < y + h]
+        self.signs = [dict(s, x=s['x'] - x, y=s['y'] - y) for s in self.signs if x <= s['x'] < x + w and y <= s['y'] < y + h]
+        self.w, self.h = w, h
+        return self
+
     @classmethod
     def sheet_room(cls, key, w, h, name='', door=None):
         """A room drawn from the fan-made smithy tile sheet (sheetroom.py) instead of pokeemerald metatiles.
@@ -150,6 +188,27 @@ class Map:
             self.sign(x, y, text)
 
     # --- painting ---
+    def mend(self, cells, rounds=3):
+        """Redraw the given cells (where pieces were put together) with the metatiles that fit their neighbours
+        best, judged by which metatiles sit next to each other in the original maps: no tree cut in half, no
+        pond or cliff that stops dead. Each cell keeps the usual collision of its new metatile."""
+        H, V, coll = neighbours(self.tilesets)
+        g = lambda x, y: self.cells[y * self.w + x] & 0x3FF
+        cells = [(x, y) for x, y in cells if 0 <= x < self.w and 0 <= y < self.h]
+        for _ in range(rounds):
+            for x, y in cells:
+                def fit(t):
+                    n = 0
+                    if x > 0: n += (g(x - 1, y), t) in H
+                    if x + 1 < self.w: n += (t, g(x + 1, y)) in H
+                    if y > 0: n += (g(x, y - 1), t) in V
+                    if y + 1 < self.h: n += (t, g(x, y + 1)) in V
+                    return n
+                cur = g(x, y)
+                best = max(coll, key=lambda t: (fit(t), t == cur))
+                if fit(best) > fit(cur):
+                    self.cells[y * self.w + x] = best | coll[best]
+
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
         """Copy a sw x sh rectangle from (sx, sy) of src_map to (x, y)."""
         w, h, cells, ts = source(src_map)

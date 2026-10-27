@@ -62,6 +62,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (rules ported from pokeplatinum `src/underground/mining.c` in `game/dig.ts`; graphics by `tools/dig.py` → `public/dig`).
   Finds: spheres / stones / shards → smithy ores (incl. 은광석, 보석 원석, only from digging), fossils → 화석 연구원
   (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
+  Outdoor maps are whole Emerald maps (`Map.copy`, `.crop(x, y, w, h)` for a stretch of a long route): 솔뫼=Littleroot,
+  1번=Route101, 2번=Route117, 청동=Rustboro, 쑥마늘 숲=Petalburg Woods, 3번=Route104 north, 곰나루=Dewford, 4번=Route106,
+  해송=Lilycove, 5번=Route120 north. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
+  them with metatiles that sit side by side in the original maps (the town renderer mends its forest padding the same way).
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
   Gates (ids with gate/guard/road/seal, obstacles) must really cut the way: the check fails if you can walk around them.
   Tile behaviours (`tools/town/doors.py`, used by both renderers): animated doors (`doors` + `<key>_doors.png`, pokeemerald

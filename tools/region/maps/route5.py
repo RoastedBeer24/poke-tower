@@ -12,6 +12,8 @@ for x in range(0, 40, 2):
 for y in range(36, 44, 2):
     for x in range(0, 22, 2):
         m.stamp(R, 0, 0, 2, 2, x, y)
+for x in (20, 21): m.cells[35 * m.w + x] = m.cells[35 * m.w + 23]   # a pond the wood would cut in half
+m.mend([(x, y) for y in range(34, 39) for x in range(10, 25)] + [(x, y) for y in range(42, 46) for x in range(20, 40)])
 m.spawn = (3, 7)
 for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2), dir='right')   # 0..3: 해송시
 for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사

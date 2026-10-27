@@ -3,60 +3,57 @@
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
 
-R = 'RustboroCity'
-m = Map('asdal/cheongdong', 36, 30, R, base=(11, 21), name='청동시')
-S = lambda sx, sy, w, h, x, y: m.stamp(R, sx, sy, w, h, x, y)
-# Woods all round, the north gate road and the east road.
-for x in range(0, 36, 2):
-    S(24, 0, 2, 2, x, 0); S(24, 0, 2, 2, x, 28)
-for y in range(2, 28, 2):
-    S(24, 0, 2, 2, 0, y); S(24, 0, 2, 2, 34, y)
-for y in range(0, 30): S(20, 10, 1, 1, 34, y) if 12 <= y <= 15 else None
-for x in range(16, 20):
-    S(20, 10, 1, 1, x, 0); S(20, 10, 1, 1, x, 1)
-for y in range(2, 26): S(20, 10, 2, 1, 16, y); S(20, 10, 2, 1, 18, y)
-for x in range(2, 36): S(20, 10, 1, 1, x, 12); S(20, 10, 1, 1, x, 13)
-for y in (12, 13, 14, 15): S(20, 10, 1, 1, 35, y); S(20, 10, 1, 1, 34, y)
-# Buildings: museum (top left), gym (top right), center and mart (bottom), houses.
-mus = m.place('rb_devon', 2, 2)           # 청동 박물관 (the big stone hall), doors (6,10) (7,10)
-gym_door = m.place('rb_gym', 24, 5)       # 체육관
-S(15, 35, 4, 4, 5, 18)      # 포켓몬센터, door (6,21)
-S(15, 42, 4, 4, 11, 18)     # 마트, door (12,21)
-house_door = m.place('rb_house', 23, 17)  # 석공의 집
-house2_door = m.place('rb_house2', 28, 17)   # 대장간 (청동 대장간)
-S(27, 38, 3, 3, 7, 24)                    # the fountain
-for x, y in ((14, 3), (21, 3), (14, 15), (21, 15)): S(19, 15, 1, 2, x, y)   # street lamps
-S(17, 20, 1, 1, 9, 15); m.sign(9, 15, '청동 박물관\n「아스달의 옛 글」 특별전 — 하늘 거울을 공개합니다.')
-S(17, 20, 1, 1, 22, 9)
-m.spawn = (17, 14)
-m.warp(mus[0], mus[1], 'asdal/museum', 0); m.warp(mus[0] + 1, mus[1], 'asdal/museum', 1)    # 0, 1 (two doors)
-m.warp(*gym_door, 'asdal/gym_rock', 0)                                          # 2
-m.warp(6, 21, 'asdal/cd_center', 0)                                            # 3
-m.warp(12, 21, 'asdal/cd_mart', 0)                                             # 4
-m.warp(*house_door, 'asdal/cd_house', 0)                                       # 5
-for i, y in enumerate((12, 13, 14, 15)): m.warp(35, y, 'asdal/route2', 4 + i, dir='left')   # 6..9
-for i, x in enumerate((16, 17, 18, 19)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13
-m.warp(*house2_door, 'asdal/smithy', 0)                                     # 14
-m.sign(22, 9, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
-m.npc('cd_woman', 10, 13, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
-# North gate: closed until you hold the first badge.
-# The north road is four tiles wide: the gate watch stands across all of it.
-m.npc('cd_gate', 17, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
-m.npc('cd_gate2', 18, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
-m.npc('cd_gate3', 16, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
-m.npc('cd_gate4', 19, 1, 'black_belt', '파수꾼', '성문은 돌담 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
-m.npc('cd_grunt', 18, 4, 'aqua_member_m', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
+# Emerald's Rustboro City, whole: the stone hall (Devon Corporation) is the museum, the school and flats stand closed.
+m = Map.copy('asdal/cheongdong', 'RustboroCity', name='청동시')
+m.outdoor = True
+# The south road (to Route 104 in the game) is a fenced wood here: the fence and trees of the south-east yard, moved over.
+for dx in range(10):
+    for dy in range(6):
+        m.cells[(54 + dy) * m.w + 11 + dx] = m.cells[(54 + dy) * m.w + 22 + dx]
+m.cells[54 * m.w + 20] = m.cells[54 * m.w + 19]   # the fence runs on unbroken
+for y in range(49, 54):   # the path that led out of town now stops at the square
+    for x in (15, 16): m.cells[y * m.w + x] = m.cells[y * m.w + 14]
+m.spawn = (16, 40)
+m.warp(11, 15, 'asdal/museum', 0); m.warp(12, 15, 'asdal/museum', 1)    # 0, 1 (two doors)
+m.warp(27, 19, 'asdal/gym_rock', 0)                                     # 2
+m.warp(16, 38, 'asdal/cd_center', 0)                                    # 3
+m.warp(16, 45, 'asdal/cd_mart', 0)                                      # 4
+m.warp(33, 19, 'asdal/cd_house', 0)                                     # 5
+for i, y in enumerate((8, 9, 10, 11)): m.warp(39, y, 'asdal/route2', 4 + i, dir='left')     # 6..9 east road
+for i, x in enumerate((19, 20, 21, 22)): m.warp(x, 0, 'asdal/forest', i, dir='down')        # 10..13 north gate
+m.warp(30, 28, 'asdal/smithy', 0)                                       # 14
+m.warp(39, 12, 'asdal/route2', 7, dir='left')                           # 15
+m.warp(23, 0, 'asdal/forest', 3, dir='down')                            # 16
+m.close(13, 30, '「청동 공방 숙소」\n장인들이 묵는 숙소다. 문이 잠겨 있다.')
+m.close(27, 34, '청동 서당\n「방학 중입니다」')
+m.close(9, 38, '문이 잠겨 있다. 주인은 숲에 나무를 하러 갔다고 한다.')
+m.close(5, 51, '「돌다리 연립」\n입주자 외 출입 금지')
+m.close(26, 46, '문이 잠겨 있다.')
+m.sign(23, 19, '청동시 포켓몬 체육관\n관장 돌담 — 「꺾이지 않는 돌」')
+m.sign(17, 20, '청동 박물관\n「아스달의 옛 글」 특별전 — 하늘 거울을 공개합니다.')
+m.sign(19, 49, '청동시\n「쇠와 돌의 고을」')
+m.sign(30, 8, '↑ 쑥마늘 숲   → 2번 도로 · 송학시티')
+m.sign(25, 35, '청동 서당\n「돌을 다루기 전에 마음을 다듬어라」')
+m.sign(12, 38, '나무꾼의 집')
+m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 흰 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
+# North gate: closed until you hold the first badge. The north road is five tiles wide: the watch stands across all of it.
+m.npc('cd_gate', 21, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
+m.npc('cd_gate2', 22, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
+m.npc('cd_gate3', 19, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
+m.npc('cd_gate4', 20, 1, 'black_belt', '파수꾼', '성문은 돌담 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
+m.npc('cd_gate5', 23, 1, 'man_4', '성문지기', '돌담 관장의 배지를 보여 주시오.', unless='badge:rock', face='down')
+m.npc('cd_grunt', 14, 17, 'aqua_member_m', '흰 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
 # Item balls off the beaten path.
-m.item('it_cd1', 33, 22, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
-m.item('it_cd2', 2, 27, 'potion', 1)
-# Berry trees.
-m.berry('br_cd1', 30, 8, 'cheri')
-m.berry('br_cd2', 31, 8, 'rawst')
+m.item('it_cd1', 37, 7, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
+m.item('it_cd2', 3, 52, 'potion', 1)
+# Berry trees in the garden by the smithy.
+m.berry('br_cd1', 34, 27, 'cheri')
+m.berry('br_cd2', 35, 27, 'rawst')
 # Mining spots (곡괭이 from 쇠돌 장인, 청동 대장간).
-m.ore('ore_cd1', 32, 3, ['iron', 'coal'])
+m.ore('ore_cd1', 10, 5, ['iron', 'coal'])
 # Night: the museum guard is outside, and an ingot lies by the smithy.
-m.npc('cd_night', 12, 16, 'man_4', '야경꾼', '거울을 도둑맞은 뒤로 밤마다 이 거리를 돌고 있소.\n\n쇠돌 장인은 밤에도 풀무질을 하더군. 밤에 달군 쇠가 더 단단하다나.', time='night', wander=2)
-m.item('it_cd_night', 3, 20, 'won', 3000, '누군가 흘린 돈주머니다. 밤길이라 못 보고 지나쳤나 보다.', time='night')
+m.npc('cd_night', 20, 30, 'man_4', '야경꾼', '거울을 도둑맞은 뒤로 밤마다 이 거리를 돌고 있소.\n\n쇠돌 장인은 밤에도 풀무질을 하더군. 밤에 달군 쇠가 더 단단하다나.', time='night', wander=2)
+m.item('it_cd_night', 31, 33, 'won', 3000, '누군가 흘린 돈주머니다. 밤길이라 못 보고 지나쳤나 보다.', time='night')
 m.save()
 
 # Rooms.

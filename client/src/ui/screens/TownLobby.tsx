@@ -247,7 +247,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       sfx('hit');
       fastTravel(UNDERGROUND, { ...UG_SPAWN, dir: 'down' });
     } else {
-      const r = meta.asdal?.ugReturn ?? { map: 'asdal/cheongdong', x: 15, y: 12, dir: 'down' as const };
+      const r = meta.asdal?.ugReturn ?? { map: 'asdal/cheongdong', x: 16, y: 40, dir: 'down' as const };
       fastTravel(r.map, { x: r.x, y: r.y, dir: r.dir });
     }
   };

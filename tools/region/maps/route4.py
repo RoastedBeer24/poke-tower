@@ -1,14 +1,18 @@
-"""4번 수로: the sea east of 곰나루시, crossed with 파도타기 (Emerald's Route 106, west part): reefs, a sandy island
+"""4번 수로: the sea east of 곰나루시, crossed with 파도타기 (Emerald's Route 106): reefs, a sandy island
 with a rocky hill, swimmers. West: 곰나루시. East: 해송시."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
 
-R = 'Route106'
-m = Map('asdal/route4', 46, 22, R, base=(20, 8), name='4번 수로')
-m.stamp(R, 0, 0, 46, 20, 0, 0)
+m = Map.copy('asdal/route4', 'Route106', name='4번 수로')   # whole: the island runs on to the east edge
+m.outdoor = True
+# The reef cuts the west water off from the rest (Dewford's side in the game): open water where it meets the north edge.
+for y in (0, 1):
+    for x in (8, 9): m.cells[y * m.w + x] = m.cells[y * m.w + 4]
+m.mend([(x, y) for y in range(0, 3) for x in range(7, 11)])
+m.close(48, 16, '동굴 입구가 무너진 바위로 막혀 있다.')
 m.spawn = (36, 14)
 for i, y in enumerate((8, 9)): m.warp(0, y, 'asdal/gomnaru', 9 + i, dir='right')      # 0, 1: 곰나루시
-for i, y in enumerate((8, 9, 10)): m.warp(45, y, 'asdal/haesong', 17 + i, dir='left')  # 2..4: 해송시
+for i, y in enumerate((8, 9, 10)): m.warp(79, y, 'asdal/haesong', 17 + i, dir='left')  # 2..4: 해송시
 m.surfwild = [('tentacool', 20, 23, 30), ('wingull', 20, 23, 25), ('finneon', 21, 24, 12), ('mantyke', 21, 24, 6), ('wattrel', 21, 24, 10),
           ('finizen', 21, 24, 8), ('frillish', 21, 24, 8), ('pelipper', 23, 25, 6)]
 m.fish = [('tentacool', 20, 23, 30), ('magikarp', 16, 21, 30), ('arrokuda', 20, 23, 15), ('horsea', 21, 24, 15, 'good'), ('carvanha', 22, 24, 15, 'good'),

@@ -8,7 +8,7 @@ m.outdoor = True
 m.spawn = (16, 36)
 # South gate (west door) -> 청동시; the east door is overgrown. North gate -> 3번 도로.
 for i, x in enumerate((16, 17, 16, 17)): m.warp(x, 38, 'asdal/cheongdong', 10 + i, dir='up')       # 0..3
-for i, x in enumerate((14, 15, 15, 15)): m.warp(x, 5, 'asdal/route3', i, dir='down')               # 4..7
+for i, x in enumerate((14, 15, 15, 15)): m.warp(x, 5, 'asdal/route3', min(i, 1), dir='down')               # 4..7
 m.close(36, 38, '덩굴이 빽빽하게 얽혀 있어 지나갈 수 없다.'); m.close(37, 38, '덩굴이 빽빽하게 얽혀 있어 지나갈 수 없다.')
 # The bear altar in the north-east clearing.
 m.thing('fo_altar', 34, 4, 'boulder', '곰을 닮은 커다란 제단석이다. 쑥과 마늘이 시들어 놓여 있다.\n\n가운데 둥근 홈이 파여 있다. 거울 하나가 꼭 들어갈 크기다…')
