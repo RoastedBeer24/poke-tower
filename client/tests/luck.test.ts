@@ -58,7 +58,8 @@ describe('완전 운빨 대전', () => {
     winBattle(st, meta);
     expect(st.augs!.length).toBe(0); // a new tournament
     expect(meta.bp).toBeGreaterThanOrEqual(30);
-    expect(st.swapOffer!.length).toBe(3);
+    expect(st.swapOffer).toBeUndefined(); // after the final: a fresh draw of rentals instead
+    expect(st.rentalOffer!.length).toBe(6);
   });
   it('round reward: a move or a Pokemon, once per Pokemon', () => {
     const team = luckTeam(new Rng(4), 3, 50);
