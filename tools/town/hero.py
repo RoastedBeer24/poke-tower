@@ -2,10 +2,10 @@
 
 Sources (green background, 8 rows x 3 frames): <g>_walk.webp, <g>_run.webp, and <g>_portrait.webp (white background).
 Each frame is keyed out and trimmed; then, like hand-made pixel art rather than a blurred thumbnail: colours a little
-brighter, the whole character reduced to one 12-colour palette (median cut over every frame), thin details smoothed
-away with a mode filter, and each game pixel takes the colour most of its source block has (no blended in-between
-colours). Then a dark edge, and a 32x32 cell (the size of the HGSS people in town, 25 px tall), feet on the bottom row,
-head centred.
+brighter, the whole character reduced to one 16-colour palette (median cut over every frame), and each game pixel
+takes the colour most of its source block has (no blended in-between colours; a mode filter that also smoothed thin
+details away blurred the faces). Then a dark edge, and a 32x32 cell (27 px tall, a little over the HGSS people in
+town), feet on the bottom row, head centred.
 Only the 4 straight directions are used (like every other person in town).
 
 Output client/public/town/chars/hero_<g>.png: 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3), 32x32 each;
@@ -22,8 +22,8 @@ SRC = os.path.join(HERE, 'hero_src')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town', 'chars')
 PORTRAITS = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits')
 DIRS = ['down', 'left', 'up', 'right']
-CELL, BODY = 32, 25
-COLOURS = 12
+CELL, BODY = 32, 27
+COLOURS = 16
 OUTLINE = (34, 28, 40)
 # Which source row shows which direction (None = mirror the opposite side). The sheets don't all agree.
 ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, down-right (m_run lacks a straight up: 3)
@@ -132,13 +132,14 @@ def palette_of(frames, n=COLOURS):
     return np.array(q.getpalette()[:n * 3], float).reshape(n, 3)
 
 
-def pixelate(fr, scale, pal, smooth=5):
-    """Shrink a big frame to game pixels: palette indices, a mode filter, then the commonest index of each block
-    (a block counts as drawn when 45% of it is)."""
+def pixelate(fr, scale, pal, smooth=1):
+    """Shrink a big frame to game pixels: palette indices (optionally a mode filter of size `smooth`), then the
+    commonest index of each block (a block counts as drawn when 45% of it is)."""
     a = np.asarray(fr)
     idx = (((a[..., :3].astype(float)[:, :, None, :] - pal[None, None]) ** 2).sum(-1)).argmin(-1).astype(np.uint8)
     idx[a[..., 3] == 0] = 255
-    idx = np.asarray(Image.fromarray(idx, 'L').filter(ImageFilter.ModeFilter(smooth)))
+    if smooth > 1:
+        idx = np.asarray(Image.fromarray(idx, 'L').filter(ImageFilter.ModeFilter(smooth)))
     H, W = idx.shape
     w, h = max(1, round(W * scale)), max(1, round(H * scale))
     out = np.full((h, w), 255, np.uint8)
