@@ -220,11 +220,17 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   healAll(s.team);
   if (s.partner) healAll(s.partner.team);
   if (s.id === 'luck') {
-    if (s.wins % LUCK_ROUNDS.length === 0) s.augs = [];
+    if (s.wins % LUCK_ROUNDS.length === 0) {
+      // Tournament won: the next one starts over with a fresh draw of rentals (no swap, no round rewards).
+      s.augs = [];
+      s.team = [];
+      s.swapOffer = undefined;
+      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), 6, s.level);
+    }
     // Same tier as the NPCs of this round (npcOpponent uses seed + tournament * 7).
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
     s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? [], roundTier(s.seed + t * 7, s.wins % LUCK_ROUNDS.length));
-    s.luckReward = { i: 0 };
+    s.luckReward = s.wins % LUCK_ROUNDS.length === 0 ? undefined : { i: 0 };
     s.augRerolled = [];
   }
   // Factory: rentals get stronger with each set.

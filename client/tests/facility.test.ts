@@ -81,3 +81,24 @@ describe('multi battle with an AI partner', () => {
     expect(slotsAsked.has(0)).toBe(true);
   });
 });
+
+describe('완전 운빨 대전 after a won tournament', () => {
+  it('starts the next tournament with a fresh draw of rentals, and offers held items as a round reward', async () => {
+    const { startFacility, winBattle, pickRentals } = await import('../src/game/facility/facility');
+    const { rewardOffer } = await import('../src/game/facility/luck');
+    const meta = { bp: 0, caught: [], seen: [] } as unknown as import('../src/game/types').Meta;
+    const s = startFacility('luck', 50, [], 0, 1234);
+    pickRentals(s, [0, 1, 2]);
+    const first = s.team.map(m => m.uid);
+    for (let i = 0; i < 4; i++) winBattle(s, meta);
+    expect(s.team.map(m => m.uid)).toEqual(first);
+    expect(s.luckReward).toBeTruthy();
+    const r = rewardOffer({ kind: 'item', i: 0 }, s.team, 7, 50);
+    expect(r.items?.length).toBe(3);
+    winBattle(s, meta);   // the final
+    expect(s.team.length).toBe(0);
+    expect(s.rentalOffer?.length).toBe(6);
+    expect(s.swapOffer).toBeUndefined();
+    expect(s.luckReward).toBeUndefined();
+  });
+});

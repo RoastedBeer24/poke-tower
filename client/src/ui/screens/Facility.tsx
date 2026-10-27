@@ -6,7 +6,7 @@ import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack, encounterTrack, cheer } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koItem, koMove, koAbility, koAbilityDesc, abilityTip, species, koType } from '../../game/dex';
+import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
@@ -84,7 +84,7 @@ const HELP: Record<FacilityId, string[]> = {
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
-  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 교환, 그리고 포켓몬마다 기술·특성·포켓몬 중 하나를 새로 뽑아요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·포켓몬 중 하나를 새로 뽑아요.'],
 };
 function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
   return (
@@ -221,6 +221,7 @@ function Hub({ st }: { st: FacilityState }) {
       onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
       onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })} />;
   }
+  if (st.swapOffer && view === 'hub' && st.id === 'luck') return <LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; })} />;
   if (st.swapOffer && view === 'hub') return <Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />;
 
   if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after) => {
@@ -374,6 +375,73 @@ export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number,
   );
 }
 
+/** 완전 운빨 대전 win reward: take one of the beaten opponent's Pokémon, or only one of its moves, its ability or its
+ * held item for one of yours. */
+type Take = { kind: 'mon' } | { kind: 'move'; id: string } | { kind: 'ability' } | { kind: 'item' };
+export function LuckSwap({ team, foe, onDone }: { team: Mon[]; foe: Mon[]; onDone: (team: Mon[] | null) => void }) {
+  const [pick, setPick] = useState<{ f: number; take: Take } | null>(null);
+  const [mineIdx, setMineIdx] = useState<number | null>(null);
+  const give = (i: number, slot?: number) => {
+    const p = pick!, src = foe[p.f], t = team.map(x => ({ ...x, moves: [...x.moves] }));
+    if (p.take.kind === 'mon') t[i] = src;
+    else if (p.take.kind === 'ability') t[i].ability = src.ability;
+    else if (p.take.kind === 'item') t[i].item = src.item;
+    else { const mv = { id: p.take.id, pp: maxPP(p.take.id) }; if (slot === undefined) t[i].moves.push(mv); else t[i].moves[slot] = mv; }
+    sfx('confirm');
+    onDone(t);
+  };
+  const label = (tk: Take, m: Mon) => tk.kind === 'mon' ? `${koSpecies(m.species)} 데려오기` : tk.kind === 'move' ? `기술 「${koMove(tk.id)}」` : tk.kind === 'ability' ? `특성 「${koAbility(m.ability)}」` : `도구 「${koItem(m.item!)}」`;
+  if (pick) {
+    const src = foe[pick.f], tk = pick.take;
+    const target = mineIdx !== null ? team[mineIdx] : null;
+    return (
+      <div className="col" style={{ gap: 12 }}>
+        <h1>승리 보상</h1>
+        <p>가져올 것: <b>{label(tk, src)}</b> <span className="muted">— {tk.kind === 'mon' ? '내보낼 포켓몬을 고르세요.' : '받을 포켓몬을 고르세요.'}</span></p>
+        {!target && (
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+            {team.map((m, i) => {
+              const knows = tk.kind === 'move' && m.moves.some(x => x.id === tk.id);
+              return (
+                <div key={m.uid} className="col" style={{ gap: 2, opacity: knows ? 0.5 : 1 }}>
+                  <MonCard m={m} note={knows ? '이미 알고 있다' : tk.kind === 'ability' ? `지금: ${koAbility(m.ability)}` : tk.kind === 'item' ? `지금: ${m.item ? koItem(m.item) : '없음'}` : undefined}
+                    onClick={() => { if (knows) return; if (tk.kind === 'move' && m.moves.length >= 4) { sfx('select'); setMineIdx(i); } else give(i); }} />
+                  {tk.kind !== 'mon' && <MoveList m={m} />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {target && tk.kind === 'move' && (
+          <div className="col" style={{ gap: 6 }} data-numkeys>
+            <span><b>{koMove(tk.id)}</b> 대신 잊을 기술을 고르세요.</span>
+            {target.moves.map((x, j) => <button key={x.id} className="btn" style={{ textAlign: 'left' }} onClick={() => give(mineIdx!, j)}><MoveInfo id={x.id} pp={x.pp} /></button>)}
+          </div>
+        )}
+        <button className="btn dark" data-esc onClick={() => { setPick(null); setMineIdx(null); }}><Kbd k="Esc" />다른 것 고르기</button>
+      </div>
+    );
+  }
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <h1>승리 보상</h1>
+      <p className="muted">방금 이긴 상대에게서 하나를 가져올 수 있어요: 포켓몬 1마리와 교환하거나, 그 포켓몬의 기술 하나·특성·도구 중 하나만.</p>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+        {foe.map((m, f) => (
+          <div key={m.uid} className="box col" style={{ gap: 4, padding: 8 }}>
+            <MonCard m={m} />
+            <button className="btn small primary" onClick={() => { sfx('select'); setPick({ f, take: { kind: 'mon' } }); }}>🎲 포켓몬째로 교환</button>
+            {m.moves.map(x => <button key={x.id} className="btn small" style={{ textAlign: 'left' }} onClick={() => { sfx('select'); setPick({ f, take: { kind: 'move', id: x.id } }); }}><MoveInfo id={x.id} /></button>)}
+            <button className="btn small" style={{ textAlign: 'left' }} title={koAbilityDesc(m.ability)} onClick={() => { sfx('select'); setPick({ f, take: { kind: 'ability' } }); }}>✨ 특성: {koAbility(m.ability)}</button>
+            {m.item && <button className="btn small" style={{ textAlign: 'left' }} onClick={() => { sfx('select'); setPick({ f, take: { kind: 'item' } }); }}>🎒 도구: {koItem(m.item)}</button>}
+          </div>
+        ))}
+      </div>
+      <button className="btn dark" onClick={() => onDone(null)}>아무것도 가져가지 않는다</button>
+    </div>
+  );
+}
+
 function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome, after: Mon[]) => void }) {
   const done = useRef(false);
   const side = useRef<Mon[]>([]);
@@ -424,15 +492,15 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
 }
 
 
-/** 완전 운빨 대전: after a won round, once per Pokemon a new move or a new Pokemon (one of three each). */
+/** 완전 운빨 대전: after a won round, once per Pokemon a new move, ability, held item or Pokemon (one of three each). */
 export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
   const [learn, setLearn] = useState<string | null>(null);
   const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
   const cur = team[reward.i];
   if (!cur) return null;
   if (!reward.kind) {
-    const pick = (kind: 'move' | 'ability' | 'mon') => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
-    const opt = (kind: 'move' | 'ability' | 'mon', title: string, desc: string) => (
+    const pick = (kind: 'move' | 'ability' | 'mon' | 'item') => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
+    const opt = (kind: 'move' | 'ability' | 'mon' | 'item', title: string, desc: string) => (
       <button className="card" style={{ color: 'var(--ink)', padding: 14 }} onClick={() => pick(kind)}><b style={{ fontSize: 17 }}>{title}</b><span className="muted" style={{ fontSize: 12 }}>{desc}</span></button>
     );
     return (
@@ -446,6 +514,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
           {opt('move', '📖 기술 뽑기', '무작위 기술 3개 중 하나를 배운다.')}
           {opt('ability', '✨ 특성 뽑기', '무작위 특성 3개 중 하나로 바꾼다.')}
+          {opt('item', '🎒 도구 뽑기', `무작위 지닌 도구 3개 중 하나로 바꾼다. (지금: ${cur.item ? koItem(cur.item) : '없음'})`)}
           {opt('mon', '🎲 포켓몬 뽑기', '무작위 포켓몬 3마리 중 하나로 바꾼다.')}
         </div>
         <button className="btn dark" onClick={() => next(team)}>이 포켓몬은 건너뛴다</button>
@@ -455,7 +524,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
+      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : reward.kind === 'item' ? '도구 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div style={{ width: 130 }}><MonCard m={cur} /></div>
         <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
@@ -495,6 +564,16 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
           {reward.abilities!.map(id => (
             <button key={id} className="btn" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }} onClick={() => { sfx('confirm'); const t = [...team]; t[reward.i] = { ...cur, ability: id }; next(t); }}>
               <b>{koAbility(id)}</b><span className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(id)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {reward.kind === 'item' && (
+        <div className="col" style={{ gap: 6 }} data-numkeys>
+          <span style={{ fontSize: 12 }}>지금 도구: <b>{cur.item ? koItem(cur.item) : '없음'}</b>{cur.item && <span className="muted"> {koItemDesc(cur.item) ?? ''}</span>}</span>
+          {reward.items!.map(id => (
+            <button key={id} className="btn" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }} onClick={() => { sfx('confirm'); const t = [...team]; t[reward.i] = { ...cur, item: id }; next(t); }}>
+              <b>{koItem(id)}</b><span className="muted" style={{ fontSize: 11 }}>{koItemDesc(id) ?? ''}</span>
             </button>
           ))}
         </div>

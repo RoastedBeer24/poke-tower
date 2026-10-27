@@ -12,7 +12,7 @@ import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
 import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
-import { RentalPick, Swap, MonCard, LuckRewardView, FinalCall } from './Facility';
+import { RentalPick, Swap, LuckSwap, MonCard, LuckRewardView, FinalCall } from './Facility';
 import { luckTeam } from '../../game/facility/sets';
 import { healAll } from '../../game/facility/rules';
 import { roundTier, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
@@ -38,6 +38,7 @@ interface Mine {
   swap?: Mon[];
   readyFor?: string; // match id we sent our team for
   done: Record<string, boolean>; // match ids already settled here
+  seed?: number; // the tournament this state belongs to (a new one in the same room starts fresh)
   wins: number;
   champPaid?: boolean;
   reward?: LuckReward; // new move / new Pokemon after a won round
@@ -88,9 +89,12 @@ export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
   }
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} />);
-  if (!mine || mine.code !== code) {
-    const saved = currentSlot().luckRoom;
-    mine = saved?.code === code ? (saved.mine as Mine) : { code, kind: st.kind ?? 'luck', team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+  if (!mine || mine.code !== code || mine.seed !== st.seed) {
+    // A new tournament in the same room starts with nothing from the last one (team, augments, wins).
+    const saved = currentSlot().luckRoom?.mine as Mine | undefined;
+    const ok = saved && saved.code === code && (saved.seed === undefined || saved.seed === st.seed);
+    mine = ok ? saved! : { code, kind: st.kind ?? 'luck', team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+    mine.seed = st.seed;
   }
   return frame(<Play st={st} me={me} />, true);
 }
@@ -184,7 +188,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   }
   // 2) swap after a win
   if (pwt) { m.swap = undefined; m.reward = undefined; }
-  if (m.swap) return <Swap st={{ id: 'luck', swapOffer: m.swap, team: m.team } as FacilityState} onDone={(a, b) => { if (a >= 0) m.team[a] = m.swap![b]; m.swap = undefined; refresh(); }} />;
+  if (m.swap && pwt) return <Swap st={{ id: 'luck', swapOffer: m.swap, team: m.team } as FacilityState} onDone={(a, b) => { if (a >= 0) m.team[a] = m.swap![b]; m.swap = undefined; refresh(); }} />;
+  if (m.swap) return <LuckSwap team={m.team} foe={m.swap} onDone={t => { if (t) m.team = t; m.swap = undefined; refresh(); }} />;
   // 2b) new move or new Pokemon (not after the final)
   if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }} />;
   // 3) waiting for the round to end

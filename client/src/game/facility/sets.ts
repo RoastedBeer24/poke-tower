@@ -139,6 +139,11 @@ export function luckMoveOffer(rng: Rng, m: Mon): string[] {
   return rng.shuffle(luckPools().moves.filter(id => !known.has(id))).slice(0, 3);
 }
 
+/** ...or three random held items. */
+export function luckItemOffer(rng: Rng, m: Mon): string[] {
+  return rng.shuffle(luckPools().items.filter(id => id !== m.item)).slice(0, 3);
+}
+
 /** ...or three random abilities (any ability, not just its own). */
 export function luckAbilityOffer(rng: Rng, m: Mon): string[] {
   return rng.shuffle(luckPools().abilities.filter(id => id !== m.ability)).slice(0, 3);
