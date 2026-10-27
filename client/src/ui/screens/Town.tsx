@@ -222,6 +222,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     arrive: (start ? { x: start.x, y: start.y, dir: start.dir } : null) as null | Arrive,
     busy: false,
     lastStickDir: null as Dir | null,
+    stickRepeat: null as null | { at: number; n: number },
     inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
     inputSince: 0,
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
@@ -696,9 +697,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const me = state.me;
       if (!me) { raf = requestAnimationFrame(frame); return; }
       const sd = stickDir();
-      // In menus the stick moves the cursor, once per push.
+      // In menus the stick moves the cursor: once per push, then (held) repeating, faster the longer it is held.
       if (busyRef.current) {
-        if (sd.dir && sd.dir !== state.lastStickDir) press(sd.dir);
+        if (sd.dir && sd.dir !== state.lastStickDir) { press(sd.dir); state.stickRepeat = { at: now + 380, n: 0 }; }
+        else if (sd.dir && state.stickRepeat && now >= state.stickRepeat.at) {
+          press(sd.dir);
+          state.stickRepeat = { at: now + Math.max(90, 170 - state.stickRepeat.n * 10), n: state.stickRepeat.n + 1 };
+        }
         state.lastStickDir = sd.dir;
       } else state.lastStickDir = null;
       if (!me.moving && !busyRef.current && !state.busy) {
@@ -712,8 +717,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (dir && !vx && !vy) [vx, vy] = DIRS[dir];
         const run = (state.runHeld || state.padRun || sd.run) && !state.surfing;
         if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
-        // Like the games: a tap in a new direction turns on the spot; holding it walks.
-        if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
+        const firmStick = !state.held.length && !!sd.dir && Math.hypot(state.stick!.x, state.stick!.y) >= 0.6;
+        // Like the games: a tap in a new direction turns on the spot; holding it walks. A firm push of the
+        // touch stick walks at once (a light touch still only turns).
+        if (dir && dir !== me.dir && firmStick) { state.path = []; me.dir = dir; state.turnedAt = -1; tryStepV(me, vx, vy, dir, run); }
+        else if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
         else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStepV(me, vx, vy, dir, run); }
         else if (state.path.length) {
           const nxt = state.path[0];

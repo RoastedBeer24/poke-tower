@@ -221,6 +221,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 /* Town controls: fixed joystick and Switch-style XYAB */
 .town-keys { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; background: rgba(10,14,26,.6); padding: 2px 8px; border-radius: 6px; pointer-events: none; }
 .stick { position: fixed; width: 120px; height: 120px; border-radius: 50%; background: rgba(20,24,40,.35); border: 3px solid rgba(255,255,255,.55); touch-action: none; display: flex; align-items: center; justify-content: center; z-index: 20; }
+.stick::before { content: ''; position: absolute; inset: -36px; border-radius: 50%; }   /* a thumb that slips off the ring still steers */
 .stick .knob { width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fafafa, #b9c0cf); border: 2px solid #0b0f18; box-shadow: 0 3px 6px rgba(0,0,0,.4); pointer-events: none; transition: transform .04s; }
 .xyab { position: fixed; width: 148px; height: 148px; z-index: 20; }
 .xyab button { position: absolute; width: 50px; height: 50px; border-radius: 50%; border: 2px solid #0b0f18; color: #fff; font-weight: 700; font-size: 17px; touch-action: none; box-shadow: 0 3px 0 rgba(0,0,0,.35); opacity: .9; padding: 0; }

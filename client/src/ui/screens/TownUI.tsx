@@ -243,7 +243,7 @@ export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEdi
   };
   const end = () => { setKnob(null); onStick(null); };
   const btn = (b: Btn) => (editing ? {} : {
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); onButton(b, true); },
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); navigator.vibrate?.(6); onButton(b, true); },
     onPointerUp: () => onButton(b, false),
     onPointerCancel: () => onButton(b, false),
   });
@@ -251,7 +251,7 @@ export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEdi
     <>
       <div className={'stick' + (editing ? ' editing' : '')} style={stick.style} ref={base}
         {...(editing ? stick.handlers : {
-          onPointerDown: (e: React.PointerEvent) => { (e.target as Element).setPointerCapture(e.pointerId); move(e); },
+          onPointerDown: (e: React.PointerEvent) => { try { (e.target as Element).setPointerCapture(e.pointerId); } catch { /* already released */ } move(e); },
           onPointerMove: (e: React.PointerEvent) => { if (knob) move(e); },
           onPointerUp: end, onPointerCancel: end,
         })}>
@@ -302,12 +302,16 @@ export function PadNav({ onBack }: { onBack: () => void }) {
       pressRef.current(b);
     };
     window.addEventListener('keydown', down);
-    // Holding the stick repeats the focus move.
+    // The stick moves focus at once when pushed, then (held) repeats, faster the longer it is held.
+    let last: Btn | null = null, next = 0, n = 0;
     const t = setInterval(() => {
       const v = held.current;
-      if (!v || Math.hypot(v.x, v.y) < 0.5) return;
-      pressRef.current(Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up');
-    }, 180);
+      const d: Btn | null = !v || Math.hypot(v.x, v.y) < 0.5 ? null : Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
+      const now = performance.now();
+      if (d && d !== last) { pressRef.current(d); next = now + 380; n = 0; }
+      else if (d && now >= next) { pressRef.current(d); next = now + Math.max(90, 170 - n++ * 10); }
+      last = d;
+    }, 30);
     return () => { window.removeEventListener('keydown', down); clearInterval(t); };
   }, []);
   if (!touchPad()) return null;
