@@ -6,7 +6,7 @@ import { sfx, playCry } from '../audio';
 import { eun, iga } from '../../game/battle/josa';
 import { getState } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
-import type { FollowerSprite } from '../follow';
+import { followerSprite, type FollowerSprite } from '../follow';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -22,6 +22,10 @@ export interface Spot {
   wander?: number;
   label?: string;
   talk: () => Talk;
+  /** Wild Pokemon in the grass: drawn with its walking sprite, stays on grass, and touching it starts a battle. */
+  species?: string;
+  shiny?: boolean;
+  onTouch?: () => void;
 }
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
@@ -443,7 +447,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const tryStep = (a: Actor, d: Dir, run = false) => {
       a.dir = d;
       const [dx, dy] = DIRS[d];
-      if (blocked(a.x + dx, a.y + dy, a)) return false;
+      if (blocked(a.x + dx, a.y + dy, a)) {
+        // Bumping into a wild Pokemon (or one running into you) starts the battle.
+        if (!state.busy && !busyRef.current) {
+          const wild = a === state.me ? state.npcs.find(n => n.x === a.x + dx && n.y === a.y + dy && n.spot?.onTouch)?.spot : a.spot?.onTouch && state.me && state.me.x === a.x + dx && state.me.y === a.y + dy ? a.spot : undefined;
+          if (wild?.onTouch) { state.busy = true; wild.onTouch(); }
+        }
+        return false;
+      }
       const dur = run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) {
         const pet = state.pet;
@@ -552,6 +563,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           n.nextWander = now + 1800 + Math.random() * 3500;
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
+            if (n.spot!.onTouch) return map.grass?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           const d = ds[Math.floor(Math.random() * ds.length)];
@@ -630,9 +642,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, me.fy * TILE + 8 - viewH / 2));
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       if (below.complete) g.drawImage(below, 0, 0);
-      type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string };
+      type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string; species?: string; shiny?: boolean };
       const all: D[] = [
-        ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx })),
+        ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
         { a: me, kind: 'person' as const, sprite: player },
         ...(state.pet && follower ? [{ a: state.pet, kind: 'pet' as const }] : []),
@@ -646,7 +658,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         g.fill();
         if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
         else if (d.kind === 'pet') drawFollower(g, d.a, x, y);
-        else {
+        else if (d.species && followerSprite(d.species)) {
+          const sh = followerSprite(d.species)!, im = img(sh.url);
+          if (!im.complete || !im.naturalWidth) continue;
+          const { sx, sy, flip } = sh.frame(d.a.dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
+          g.save();
+          if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
+          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - sh.w / 2, y + 16 - sh.h + (sh.h > 32 ? 4 : 0), sh.w, sh.h);
+          g.restore();
+        } else {
           const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) continue;
           const bob = d.a.moving ? d.a.step % 2 : Math.floor(performance.now() / 400) % 2;

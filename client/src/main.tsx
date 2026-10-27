@@ -9,8 +9,11 @@ void registerPwa();
 
 // Browser tests (e2e/smoke.cjs) open the game with ?e2e and jump between screens through this hook.
 if (new URLSearchParams(location.search).has('e2e')) {
-  void Promise.all([import('./ui/store'), import('./ui/screens/Facility')]).then(([store, fac]) => {
-    (window as unknown as { __pt: unknown }).__pt = { go: store.go, getState: store.getState, openFacility: fac.openFacility };
+  void Promise.all([import('./ui/store'), import('./ui/screens/Facility'), import('./ui/save')]).then(([store, fac, save]) => {
+    // place(): stand somewhere in the town (re-enters the town screen there).
+    const place = (map: string, x: number, y: number) => { store.go('settings'); setTimeout(() => { save.updateSlot(s => { s.meta.townPos = { map, x, y, dir: 'up' }; }); store.go('lobby'); }, 100); };
+    const edit = (f: (s: import('./game/types').SaveSlot) => void) => save.updateSlot(f);
+    (window as unknown as { __pt: unknown }).__pt = { go: store.go, getState: store.getState, openFacility: fac.openFacility, place, edit };
   });
 }
 

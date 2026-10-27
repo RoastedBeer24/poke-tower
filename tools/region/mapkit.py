@@ -38,6 +38,8 @@ class Map:
         self.cells = [scells[base[1] * sw + base[0]]] * (w * h)
         self.warps, self.signs, self.npcs, self.marks = [], [], [], []
         self.spawn = None  # where fast travel drops you
+        self.props = []
+        self.wild = []  # (species, min level, max level, weight, 'day' | 'night' | None)
 
     @classmethod
     def copy(cls, key, src_map, name=''):
@@ -48,6 +50,8 @@ class Map:
         m.cells = list(cells)
         m.warps, m.signs, m.npcs, m.marks = [], [], [], []
         m.spawn = None
+        m.wild = []
+        m.props = []
         meta = json.load(open(fetch(f'data/maps/{src_map}/map.json')))
         m.src_warps = [(w['x'], w['y']) for w in meta['warp_events']]
         # The room's furniture you can check (PCs, bookshelves, clocks...) becomes signs.
@@ -76,6 +80,10 @@ class Map:
         for yy in range(y, y + h, sh):
             for xx in range(x, x + w, sw):
                 self.stamp(sm, sx, sy, min(sw, x + w - xx), min(sh, y + h - yy), xx, yy)
+
+    def prop(self, name, x, y):
+        """A hand-drawn prop (props.py) whose bottom-left tile is at (x, y)."""
+        self.props.append((name, x, y))
 
     # --- events ---
     def warp(self, x, y, to, to_warp=0, dir=None):
@@ -137,6 +145,20 @@ class Map:
                     draw(bp if layer == 1 else ap, m[4 + k], x * 16 + (k % 2) * 8, y * 16 + (k // 2) * 8)
             walk.append(wr)
             grass.append(gr)
+        # Props: the blocked bottom rows go under people, the rest over them (so you can walk behind).
+        from props import PROPS
+        for name, x, y in self.props:
+            im, tw, th, solid = PROPS[name]
+            left, top = x * 16, (y - th + 1) * 16
+            cut = (th - solid) * 16
+            below.alpha_composite(im.crop((0, cut, im.width, im.height)), (left, top + cut))
+            if cut:
+                above.alpha_composite(im.crop((0, 0, im.width, cut)), (left, top))
+            for dy in range(solid):
+                row = list(walk[y - dy])
+                for dx in range(tw):
+                    row[x + dx] = '0'
+                walk[y - dy] = ''.join(row)
         bg = Image.new('RGBA', below.size, tuple(p_pals[0][0]) + (255,))
         bg.alpha_composite(below)
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
@@ -153,7 +175,11 @@ class Map:
         region = self.key.split('/')[0]
         ip = os.path.join(OUT, region, 'index.json')
         index = json.load(open(ip)) if os.path.exists(ip) else {}
-        index[self.key] = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
+        entry = {'name': self.name, 'outdoor': self.outdoor, 'npcs': self.npcs, 'signs': self.signs}
+        if self.wild:
+            entry['wild'] = [{'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'time': w[4]} if len(w) > 4 and w[4] else {})} for w in self.wild]
+            entry['grass'] = [[x, y] for y in range(H) for x in range(W) if grass[y][x] == '1']
+        index[self.key] = entry
         json.dump(dict(sorted(index.items())), open(ip, 'w'), ensure_ascii=False, indent=1)
 
         print(self.key, W, H, 'grass cells', sum(r.count('1') for r in grass))

@@ -11,6 +11,14 @@ m.fill('tree', 8, 14, 2, 4); m.fill('tree', 4, 14, 2, 2)
 m.fill('path', 8, 0, 4, 4); m.fill('path', 8, 32, 4, 4)
 m.put('ledge', 12, 19); m.put('ledge', 15, 19)
 m.put('sign', 7, 31)
+# The dolmen field and the waystones on the old road north.
+m.prop('dolmen', 13, 30); m.prop('dolmen', 3, 18)
+m.sign(13, 30, '고인돌 들판의 첫 번째 고인돌이다. 이끼 아래로 별자리 같은 홈이 파여 있다.'); m.sign(14, 30, '홈을 따라가 보면 북쪽, 탑이 있는 방향을 가리킨다.')
+m.sign(3, 18, '쓰러질 듯 기운 고인돌이다. 덮개돌 위에 누군가 흰 천 조각을 묶어 두었다.'); m.sign(4, 18, '흰 천에는 낯선 문양이 수놓여 있다. 원 안에 계단 같은 모양…')
+for y in (8, 22): m.prop('cairn', 8, y)
+m.sign(8, 8, '여행자들의 돌탑이다.'); m.sign(8, 22, '여행자들의 돌탑이다.')
+m.prop('obelisk', 11, 3)
+m.sign(11, 3, '모래빛 돌기둥이다. 이 땅의 것이 아닌 듯한 글자가 새겨져 있다.\n\n…아스달의 옛 글과 닮은 획이 섞여 있다.')
 m.spawn = (10, 33)
 m.sign(7, 31, '1번 도로\n↑ 송학시티   ↓ 솔뫼마을')
 # North edge -> 송학시티 south road (its last three warps); south edge -> 솔뫼마을's north road.
@@ -20,5 +28,7 @@ for i, x in enumerate((9, 10, 11)):
     m.warp(x, 0, 'MAP_MAUVILLE_CITY', south[i], dir='down')
 for i, x in enumerate((8, 9, 10, 11)):
     m.warp(x, 35, 'asdal/solmoe', 3 + i, dir='up')
-m.npc('youngster', 9, 28, 'youngster', '반바지 꼬마', '풀숲에서는 야생 포켓몬이 튀어나와!\n\n(야생 조우는 곧 열려요.)', wander=1)
+m.npc('youngster', 9, 28, 'youngster', '반바지 꼬마', '풀숲 속 포켓몬들 보여? 가까이 가면 싸움을 걸어 와.\n\n지친 포켓몬은 집이나 포켓몬센터에서 쉬게 해 줘.', wander=1)
+m.wild = [('zigzagoon', 2, 4, 30), ('sentret', 2, 4, 25), ('starly', 3, 5, 25), ('rattata', 2, 4, 20, 'day'),
+          ('hoothoot', 3, 5, 30, 'night'), ('poochyena', 3, 5, 25, 'night'), ('ralts', 4, 5, 3)]
 m.save()

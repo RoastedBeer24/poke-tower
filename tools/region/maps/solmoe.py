@@ -9,7 +9,7 @@ m.fill('tree', 0, 2, 2, 18); m.fill('tree', 22, 2, 2, 18); m.fill('tree', 2, 18,
 m.fill('path', 10, 0, 4, 18); m.fill('path', 4, 9, 16, 2)
 # Home (left), neighbour (right), 단목 연구소 (bottom).
 m.put('house', 3, 3); m.put('house', 15, 3); m.put('lab', 8, 11)
-m.fill('flowers', 3, 8, 3, 1); m.fill('flowers', 17, 8, 3, 1); m.fill('flowers', 4, 15, 2, 2); m.fill('flowers', 18, 15, 2, 2)
+m.fill('flowers', 3, 8, 3, 1); m.fill('flowers', 17, 8, 3, 1); m.fill('flowers', 4, 15, 2, 2)
 m.put('sign', 9, 9)
 m.spawn = (12, 10)
 m.warp(6, 7, 'asdal/home')      # 0
@@ -18,9 +18,20 @@ m.warp(12, 16, 'asdal/lab')     # 2
 for x in (10, 11, 12, 13):        # 3..6: north road -> 1번 도로
     m.warp(x, 0, 'asdal/route1', 3 + min(x - 10, 3), dir='down')
 m.sign(11, 16, '단목 연구소\n아스달 고대사와 포켓몬을 연구합니다')
-m.sign(9, 9, '솔뫼마을\n소나무 언덕 아래, 하늘과 가까운 마을')
-m.npc('kid', 16, 12, 'boy_1', '꼬마', '할아버지가 그러는데, 탑 꼭대기에는 하늘에서 내려온 신이 산대!', wander=2)
-m.npc('granny', 6, 13, 'woman_2', '할머니', '단목 박사님 연구소는 저 아래 큰 건물이란다.\n\n박사님 손녀 하늬도 요즘 바빠 보이더구나.', wander=1)
+m.sign(9, 9, '솔뫼마을\n소나무 언덕 아래, 하늘과 가장 가까운 마을')
+# The village gate: a pair of 장승 by the north road, a 솟대 by the square, the old dolmen behind the lab.
+m.prop('jangseung', 9, 2); m.prop('jangseung', 14, 2)
+m.sign(9, 2, '천하대장군\n마을 어귀를 지켜 온 장승이다. 갈라진 나뭇결 사이로 낯선 문양이 비친다.')
+m.sign(14, 2, '지하여장군\n누군가 장승 발치에 새 막걸리를 놓고 갔다.')
+m.prop('sotdae', 15, 9)
+m.sign(15, 9, '솟대 끝의 나무 새가 북쪽 하늘을 향하고 있다.\n옛사람들은 새가 하늘과 땅을 잇는다고 믿었다.')
+m.prop('dolmen', 18, 15)
+m.sign(18, 15, '고인돌이다. 아스달이 세워지기 전부터 이 자리에 있었다고 한다.')
+m.sign(19, 15, '덮개돌 아래쪽에 탑과 닮은 그림이 희미하게 새겨져 있다…')
+m.prop('cairn', 4, 13)
+m.sign(4, 13, '지나가는 이들이 하나씩 얹은 돌탑이다. 무사히 돌아오기를 비는 마음이 쌓여 있다.')
+m.npc('kid', 16, 12, 'boy_1', '꼬마', '할아버지가 그러셨어. 북쪽 탑이 다시 빛나기 시작하면, 오래 잠든 것이 깨어난다고.\n\n…요즘 밤마다 탑 꼭대기가 빛나.', wander=2)
+m.npc('granny', 6, 12, 'woman_2', '할머니', '단목 박사님은 요 며칠 연구소에서 나오질 않으시는구나.\n\n손녀 하늬도 낯선 사람들과 어울려 다닌다던데… 흰 옷을 입은 사람들이었다지.', wander=1)
 m.save()
 
 home = Map.copy('asdal/home', 'LittlerootTown_BrendansHouse_1F', name='우리 집')
@@ -35,7 +46,7 @@ room.save()
 
 house2 = Map.copy('asdal/house2', 'LittlerootTown_MaysHouse_1F', name='이웃집')
 for x, y in house2.src_warps[:2]: house2.warp(x, y, 'asdal/solmoe', 1)
-house2.npc('neighbor', 6, 5, 'man_3', '아저씨', '우리 집 고인돌 정원 봤니? 할아버지의 할아버지 때부터 있던 거란다.')
+house2.npc('neighbor', 6, 5, 'man_3', '아저씨', '연구소 뒤 고인돌 말이야. 누가, 왜 세웠는지는 아무도 몰라.\n\n다만 옛 기록에는 「하늘의 문을 지키는 돌」이라고만 적혀 있다더군.')
 house2.save()
 
 lab = Map.copy('asdal/lab', 'LittlerootTown_ProfessorBirchsLab', name='단목 연구소')

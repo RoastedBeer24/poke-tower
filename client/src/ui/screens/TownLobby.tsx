@@ -10,6 +10,7 @@ import { calcStats, healMon, createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
 import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
+import { startWild } from './Wild';
 import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
 import { setSetupAug } from './Setup';
@@ -124,7 +125,30 @@ const PLACE_BGM: Record<string, string> = {
 
 const NEW_START: TownPos = { map: 'asdal/home2f', x: 4, y: 4, dir: 'down' };
 const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
-interface RegionIndex { [key: string]: { name: string; outdoor: boolean; npcs: { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'] }[]; signs: { x: number; y: number; text: string }[] } }
+interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night' }
+interface RegionIndex { [key: string]: { wild?: WildRow[]; grass?: [number, number][]; name: string; outdoor: boolean; npcs: { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'] }[]; signs: { x: number; y: number; text: string }[] } }
+
+/** Wild Pokemon wandering the grass: a few per map, reshuffled every 10 minutes; beaten or caught ones stay gone. */
+interface WildState { id: string; species: string; level: number; shiny: boolean; x: number; y: number }
+const wildCache: Record<string, { window: number; mons: WildState[] }> = {};
+function wildsFor(key: string, m: { wild?: WildRow[]; grass?: [number, number][] }): WildState[] {
+  if (!m.wild?.length || !m.grass?.length) return [];
+  const window = Math.floor(Date.now() / 600_000);
+  const hit = wildCache[key];
+  if (hit && hit.window === window) return hit.mons;
+  const night = new Date().getHours() >= 19 || new Date().getHours() < 6;
+  const rows = m.wild.filter(w => !w.time || (w.time === 'night') === night);
+  const total = rows.reduce((n, w) => n + w.weight, 0);
+  const cells = [...m.grass].sort(() => Math.random() - 0.5);
+  const mons: WildState[] = [];
+  for (let i = 0; i < Math.min(5, Math.ceil(m.grass.length / 20), cells.length); i++) {
+    let x = Math.random() * total, row = rows[0];
+    for (const w of rows) { x -= w.weight; if (x < 0) { row = w; break; } }
+    mons.push({ id: `wild${window}-${i}`, species: row.species, level: row.min + Math.floor(Math.random() * (row.max - row.min + 1)), shiny: Math.random() < 1 / 512, x: cells[i][0], y: cells[i][1] });
+  }
+  wildCache[key] = { window, mons };
+  return mons;
+}
 
 // Things the townspeople say.
 const TIPS = [
@@ -182,12 +206,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => {
       ok = deposit(s.meta, [mon]) > 0;
       if (!ok) return;
-      s.meta.asdal = { ...s.meta.asdal, starter: id };
+      s.meta.asdal = { ...s.meta.asdal, starter: id, balls: (s.meta.asdal?.balls ?? 0) + 10 };
       for (const sp of [id]) { if (!s.meta.seen.includes(sp)) s.meta.seen.push(sp); if (!s.meta.caught.includes(sp)) s.meta.caught.push(sp); }
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 파티의 첫 번째로 두면 함께 걸을 수 있지.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
+    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 10개도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.prof_birch });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
@@ -265,7 +289,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('club4', 8, 7, 'youngster', '반바지 꼬마', '여기 접수원한테 말을 걸어도 되고, Y 버튼 통신 메뉴를 써도 돼!', undefined, { wander: 1 }),
       ],
       mart: [
-        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요! BP ${eul(String(meta.bp))} 가지고 계시네요.\n\nBP로 사는 물건은 X 메뉴의 "가방"에서 볼 수 있어요.`, undefined, { face: 'right' }),
+        npc('clerk', 1, 3, 'mart_employee', '점원', () => `어서 오세요. BP ${eul(String(meta.bp))} 가지고 계시네요.\n\n모험에 쓸 몬스터볼은 여기서, 그 밖의 물건은 X 메뉴의 "가방"에서 살 수 있어요.\n(지금 가진 몬스터볼: ${meta.asdal?.balls ?? 0}개)`, () => [
+          { label: '몬스터볼 5개 (5 BP)', run: () => { if (meta.bp < 5) { toast('BP가 모자라요.'); return; } updateSlot(s => { s.meta.bp -= 5; s.meta.asdal = { ...s.meta.asdal, balls: (s.meta.asdal?.balls ?? 0) + 5 }; }); sfx('buy'); toast('몬스터볼 5개를 샀다!'); } },
+          { label: '괜찮아요', run: () => undefined },
+        ], { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '이상한사탕은 10BP래! 외부 박스 포켓몬 레벨을 올릴 때 좋대.', undefined, { face: 'left' }),
@@ -302,7 +329,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const story = meta.asdal ?? {};
     const special: Record<string, () => Talk> = {
       mom: () => talk('woman_2', '엄마', story.starter
-        ? `${slot.character.name}, 어서 와! 몸은 괜찮니?\n\n카드나 모습을 바꾸고 싶으면 X 메뉴를 열어 보렴.`
+        ? (updateSlot(s => { for (const m of s.meta.storage?.mons ?? []) healMon(m); }), `${slot.character.name}, 어서 와. 많이 지쳤구나.\n\n…포켓몬들도 푹 쉬게 해 줬단다. 무리하지는 말렴.`)
         : '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.'),
       prof: () => (story.starter
         ? talk('prof_birch', '단목 박사', dexVerdict(meta.caught.length, meta.seen.length))
@@ -316,6 +343,24 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...m.npcs.map(n => ({ id: n.id, kind: 'npc' as const, x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, label: n.id === 'aide' ? '퀴즈' : undefined, talk: special[n.id] ?? (() => talk(n.gfx, n.name, n.text)) })),
         ...m.signs.map((g, i) => ({ id: `sign${i}`, kind: 'sign' as const, x: g.x, y: g.y, talk: () => ({ name: m.name, text: g.text }) })),
       ];
+    }
+    // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
+    for (const [key, m] of Object.entries(asdal ?? {})) {
+      for (const w of wildsFor(key, m)) {
+        (region[key] ??= []).push({
+          id: w.id, kind: 'mon', x: w.x, y: w.y, species: w.species, shiny: w.shiny, gfx: ICON(w.species), wander: 1,
+          talk: () => ({ name: koSpecies(w.species), text: `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
+          onTouch: () => {
+            const party = (meta.storage?.mons ?? []).slice(0, 6);
+            if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
+            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id }, (e, won) => {
+              if (!won) return;
+              const c = wildCache[e.map];
+              if (c) c.mons = c.mons.filter(x => x.id !== e.id);
+            });
+          },
+        });
+      }
     }
     // No partner yet: someone stops you at the edge of the tall grass.
     if (!story.starter && region['asdal/solmoe']) {

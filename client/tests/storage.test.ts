@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE } from '../src/game/storage';
+import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
@@ -36,10 +36,11 @@ it('buys a learnable move once, then swaps it for free', () => {
   const m = storageOf(meta).mons[0];
   const tm = learnableMoves(m).find(x => x.source === 'tm' && !knows(m, x.id))!;
   const bp = meta.bp;
+  const price = moveBpPrice(tm.id, tm.source); // 20, or 18 while the stock market discount is on
   expect(buyMove(meta, m, tm.id, tm.source)).toBe(true);
-  expect(meta.bp).toBe(bp - 20);
+  expect(meta.bp).toBe(bp - price);
   const lv = learnableMoves(m).find(x => x.source === 'level' && !knows(m, x.id));
-  if (lv) { expect(buyMove(meta, m, lv.id, 'level')).toBe(true); expect(meta.bp).toBe(bp - 20); }
+  if (lv) { expect(buyMove(meta, m, lv.id, 'level')).toBe(true); expect(meta.bp).toBe(bp - price); }
   expect(buyMove(meta, m, 'spore', 'egg')).toBe(false);
   setMove(m, 0, tm.id);
   expect(m.moves[0].id).toBe(tm.id);

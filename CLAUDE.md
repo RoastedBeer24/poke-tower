@@ -27,8 +27,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   lobby world (`TownLobby.tsx` merges `index.json`; story roles by NPC id, `meta.asdal`). New saves wake up in
   솔뫼마을 (home 2F), get a starter (나몰빼미/수댕이/브케인) from 단목 박사, and walk 1번 도로 north to 송학시티 (the
   old Mauville town; its south road warps to `asdal/route1`, set in `tools/town/render.py`). Edge warps carry `dir`
-  (which way you walk in). Plan: the 아스달 plan artifact (story A, chapter 1). Wild Pokemon will be visible in the
-  grass (symbol encounters), not random.
+  (which way you walk in). Plan: the 아스달 plan artifact (story A, chapter 1). Wild Pokemon are visible in the
+  grass (symbol encounters: map `wild` tables in `maps/*.py` → index; `TownLobby` spawns a few per map every
+  10 min; touching one opens `ui/screens/Wild.tsx`). The adventure party = the first six box Pokemon; HP/status/PP
+  carry over, exp is permanent, mom (home) and the Pokemon Center heal, all fainted = back home. Balls:
+  `meta.asdal.balls` (10 from the professor, 5 BP per 5 at the 송학 mart). Hand-drawn props (고인돌, 장승, 솟대,
+  돌탑, 오벨리스크) in `tools/region/props.py`, placed with `m.prop()`. Tone: serious, not childish.
 - `docs/` balance reports.
 
 ## Commands
