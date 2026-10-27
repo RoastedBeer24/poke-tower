@@ -104,6 +104,11 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   map sits on its source map's section (`sec` in index.json; fan-tileset maps set `m.sec`, rooms take the section of the outdoor
   map that leads in). Outdoor maps you enter set `visit:<key>`; with 갈매기 배지 (`wind`) 공중날기 to visited towns (`FLY`), outdoors
   only. Asdal towns are not in 빠른 이동.
+  함께 걷기 (`ui/multi/together.ts`, screen `Together.tsx`): talk to another player → 함께 걷기 신청; partners fight ordinary
+  trainers (not story / boss ones) as a doubles team when both are on the same map: the spotted player hosts the sim, 3
+  Pokemon each from their own parties, each picks for their own; each save applies its own result (`tgApply`: HP, exp via
+  `Wild.tsx` `giveExp`, prize, `t:<id>`). Messages go through the town's room (`to`-addressed); the subscription outlives
+  the town screen. A partner who can't answer in 4 s = a solo battle. Test: `tests/together.test.ts`.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
   (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 불미=Blaine, 서리=Pryce, 아누=Archer, 마고=Ariana, 치우=Giovanni,

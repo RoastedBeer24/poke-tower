@@ -97,6 +97,8 @@ export interface StoryCtx {
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
   baseEdit: () => void;                           // 비밀기지 PC
+  /** 함께 걷기: fight an ordinary trainer with your partner (resolves false to fight alone). */
+  together?: (n: RegionNpc, team: [string, number][], arena: string | undefined, weather: Weather | null | undefined) => Promise<boolean>;
 }
 
 /** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
@@ -226,10 +228,13 @@ function battle(n: RegionNpc, ctx: StoryCtx, arena?: string, weather?: Weather |
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? RIVAL[mine][lv >= 36 ? 2 : lv >= 16 ? 1 : 0] : sp, lv] as [string, number]);
-  startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
+  const solo = () => startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
   });
+  // With a 함께 걷기 partner on this map, an ordinary trainer is fought as a team (story battles stay yours alone).
+  if (!n.story && !t.boss && ctx.together) void ctx.together(n, team, arena, weather).then(ok => { if (!ok) solo(); });
+  else solo();
 }
 
 /** The talk spots and trainers of every region map, for the story so far. */

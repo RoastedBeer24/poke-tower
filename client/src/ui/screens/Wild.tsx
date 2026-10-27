@@ -36,6 +36,31 @@ export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean, 
 export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
 export const adventureParty = (box: Mon[]) => box.slice(0, 6);
 export const HOME: { map: string; x: number; y: number; dir: 'down' } = { map: 'asdal/home', x: 5, y: 5, dir: 'down' };
+/** Experience for the box Pokemon that fought (and are still standing), up to the badge level cap, with what they learn
+ * and evolve into as notes. Shared with 함께 걷기 battles (ui/multi/together.ts). */
+export function giveExp(meta: Meta, fought: Set<string | undefined>, amount: number, notes: string[]) {
+  const cap = levelCap(meta);
+  for (const m of (meta.storage?.mons ?? []).filter(x => fought.has(x.uid) && x.hp > 0)) {
+    if (m.level >= cap) continue;
+    const give = Math.min(amount, Math.max(0, expForLevel(m.species, cap) - m.exp));
+    const name = m.nickname ?? koSpecies(m.species);
+    for (const ev of gainExp(m, give)) {
+      if (ev.kind === 'level') notes.push(`${eun(name)} 레벨 ${ev.level}이 되었다!`);
+      if (ev.kind === 'learn') { if (m.moves.length < 4) { learnMove(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배웠다!`); } else { remember(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배울 수 있게 되었다. (박스에서 바꿀 수 있다)`); } }
+      if (ev.kind === 'evolve') { for (const l of evolve(m, ev.options[0])) if (l.kind === 'learn') { if (m.moves.length < 4) learnMove(m, l.move); else remember(m, l.move); } notes.push(`${iga(name)} ${koSpecies(m.species)}로 진화했다!`); }
+    }
+    if (m.level >= cap) notes.push(`${eun(name)} 지금 배지로는 더 강해질 수 없다. (레벨 상한 ${cap})`);
+  }
+}
+/** All of the adventure party down: carried back to the last center (or home), healed, half the money dropped. */
+export function blackoutIfDown(meta: Meta, notes: string[]): boolean {
+  const box = meta.storage?.mons ?? [];
+  if (adventureParty(box).some(m => m.hp > 0)) return false;
+  for (const m of box) healMon(m);
+  const lost = Math.floor(money(meta) / 2); addMoney(meta, -lost); if (lost) notes.push(`당황해서 ${wonText(lost)}을 잃어버렸다…`);
+  meta.townPos = meta.asdal?.center ?? HOME;
+  return true;
+}
 /** Levels your Pokemon can reach by battling, by badges held (0, 1, 2...). */
 export const LEVEL_CAPS = [15, 20, 25, 30, 35, 40, 45, 50, 60];
 export const levelCap = (meta: Meta) => LEVEL_CAPS[Math.min(LEVEL_CAPS.length - 1, meta.asdal?.badges?.length ?? 0)];
@@ -104,18 +129,7 @@ export function WildScreen() {
         const trainer = enc.kind === 'trainer';
         const amount = foes.current.reduce((n, f) => n + expYield(specMeta(f.species).baseExp, f.level, trainer), 0);
         const fought = new Set(o.participants.filter(p => p.side === 'p1').map(p => team.current[p.index]?.uid));
-        const cap = levelCap(s.meta);
-        for (const m of box.filter(x => fought.has(x.uid) && x.hp > 0)) {
-          if (m.level >= cap) continue;
-          const give = Math.min(amount, Math.max(0, expForLevel(m.species, cap) - m.exp));
-          const name = m.nickname ?? koSpecies(m.species);
-          for (const ev of gainExp(m, give)) {
-            if (ev.kind === 'level') notes.push(`${eun(name)} 레벨 ${ev.level}이 되었다!`);
-            if (ev.kind === 'learn') { if (m.moves.length < 4) { learnMove(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배웠다!`); } else { remember(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배울 수 있게 되었다. (박스에서 바꿀 수 있다)`); } }
-            if (ev.kind === 'evolve') { for (const l of evolve(m, ev.options[0])) if (l.kind === 'learn') { if (m.moves.length < 4) learnMove(m, l.move); else remember(m, l.move); } notes.push(`${iga(name)} ${koSpecies(m.species)}로 진화했다!`); }
-          }
-          if (m.level >= cap) notes.push(`${eun(name)} 지금 배지로는 더 강해질 수 없다. (레벨 상한 ${cap})`);
-        }
+        giveExp(s.meta, fought, amount, notes);
         if (trainer) { const p = prize(foes.current.map(f => f.level), enc.boss); addMoney(s.meta, p); notes.push(`상금으로 ${wonText(p)}을 받았다.`); }
         // A strong one (강한 기운): it drops something when it is beaten or caught.
         if (enc.kind === 'wild' && enc.alpha) {
@@ -131,12 +145,7 @@ export function WildScreen() {
         registerDex(s.meta, c.species, true, c.shiny);
         notes.push(deposit(s.meta, [c]) ? `${koSpecies(c.species)}는 외부 박스로 보내졌다.` : '외부 박스가 가득 차서 놓아주었다…');
       } else for (const f of foes.current) registerDex(s.meta, f.species, false);
-      if (!adventureParty(box).some(m => m.hp > 0)) {
-        blackout = true;
-        for (const m of box) healMon(m);
-        const lost = Math.floor(money(s.meta) / 2); addMoney(s.meta, -lost); if (lost) notes.push(`당황해서 ${wonText(lost)}을 잃어버렸다…`);
-        s.meta.townPos = s.meta.asdal?.center ?? HOME;
-      }
+      blackout = blackoutIfDown(s.meta, notes);
     });
     if (blackout) toast('눈앞이 캄캄해졌다… 정신을 차려 보니 쉴 곳에 와 있었다.');
     for (const n of notes.slice(0, 5)) toast(n);

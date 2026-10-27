@@ -2,6 +2,7 @@ import { AsdalDex } from '../components/AsdalDex';
 import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
 import { Safari } from '../components/Safari';
+import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
 import { isSafari } from '../../game/safari';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
@@ -388,6 +389,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
       }, underground, daycare: () => setCorner('daycare'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      together: (n, team, arena, weather) => {
+        const p = tgPartner();
+        if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
+        const mine = tgTeam(metaRef.current, account.username);
+        if (!mine.length) return Promise.resolve(false);
+        toast(`${p.name}와 함께 싸운다!`);
+        return callPartner(account.username, myName, mine, { id: n.id, name: n.name, title: n.trainer!.title, sprite: n.trainer!.sprite, team, skill: n.trainer!.skill }, arena, weather)
+          .then(ok => { if (ok) go('together'); else toast(`${p.name}가 지금은 함께 싸울 수 없다. 혼자 싸운다!`); return ok; });
+      },
       baseEdit: () => (visitBase ? setNotice({ name: '', text: `${visitBase.name}의 비밀기지 PC다. 주인만 꾸밀 수 있다.` }) : setCorner('base')),
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
@@ -484,6 +494,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       setVisitBase({ name: v.name, items });
       fastTravel('asdal/base', { x: 1, y: 6, dir: 'up' });
     }, () => toast('기지를 찾을 수 없어요. 상대가 트레이너 카드를 공개해야 해요.')), disabled: !account || account.offline },
+    tgPartner()?.id === v.id
+      ? { label: '함께 걷기 그만두기', run: () => { tgLeave(); toast(`${v.name}와 따로 걷기로 했다.`); } }
+      : { label: '함께 걷기 신청', run: () => { tgInvite(v.id, myName); toast(`${v.name}에게 함께 걷자고 했다.`); }, disabled: !account || account.offline },
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: !account || account.offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: !account || account.offline },
     { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: !account || account.offline },
@@ -519,6 +532,20 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }, 8000);
     return () => { off(); clearInterval(sweep); };
   }, [room, look, slot.character.name]);
+
+  // 함께 걷기: invitations, and the partner's trainer battles we are called into.
+  const hereRef = useRef(here); hereRef.current = here;
+  const metaRef = useRef(meta); metaRef.current = meta;
+  useEffect(() => bindTogether(room, {
+    invited: (from, name) => setNotice({ name, text: `${name}가 함께 걷자고 한다.\n\n같은 맵에서 트레이너를 만나면 둘이 한 팀이 되어 더블 배틀을 한다. (진행은 각자 저장된다)`, choices: [
+      { label: '함께 걷는다', run: () => { tgAccept(from, name, myName); toast(`${name}와 함께 걷게 되었다!`); } },
+      { label: '거절한다', run: () => undefined },
+    ] }),
+    // Called in only when I am in town on the partner's map with someone fit to fight.
+    called: ({ from }) => (hereRef.current.startsWith('asdal/') && visitorsRef.current.some(v => v.id === from && v.map === hereRef.current) ? tgTeam(metaRef.current, room!.me) : null),
+    started: () => go('together'),
+  }), [room]); // eslint-disable-line react-hooks/exhaustive-deps
+  const partnerNow = useTogether(st => st.partner);
 
   // Remember where we were (saved now and then, and when leaving the town).
   const saveAt = useRef(0);
@@ -623,7 +650,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
