@@ -605,3 +605,85 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .box-party-mon { flex: 0 0 auto; width: 58px; padding: 4px 2px; align-items: center; gap: 0; }
 .box-grid .card { padding: 4px 3px; gap: 1px; min-width: 0; }
 .box-grid .box-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ==== 포켓 증권 (ui/components/Market.tsx): stock board, chart, news, account. Korean colours: red = up, blue = down. ==== */
+.mk { --mk-up: #d2382f; --mk-down: #2f6fd0; font-size: 13px; }
+.mk h3 { margin-top: 2px; }
+.mk-fine { font-size: 11px; line-height: 1.45; }
+.mk-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; font-size: 12px; }
+.mk-head b { font-size: 13px; }
+.mk-log { display: flex; flex-direction: column; gap: 2px; position: relative; padding: 6px 34px 6px 8px; border-radius: 6px; background: #fffaf0; border: 1px solid #c4b48f; font-size: 12px; }
+.mk-log .btn { position: absolute; top: 4px; right: 4px; padding: 0 6px; }
+.mk-tabs .tab { flex: 1; text-align: center; min-width: 0; }
+.mk-chips { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.mk-chip { flex: none; padding: 3px 9px; border-radius: 999px; border: 1px solid #c4b48f; background: #fffaf0; color: var(--panel-ink); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.mk-chip.on { background: #2a3350; color: var(--gold); border-color: #2a3350; }
+.mk-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 8px; text-align: left; font: inherit; color: var(--panel-ink);
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(74, 68, 54, .28); cursor: pointer; }
+.mk-row:hover { background: #fff; }
+.mk-row.static { cursor: default; }
+.mk-row.short { border-style: dashed; }
+.mk-row-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mk-row-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.mk-row-name small, .mk-row-price small { font-size: 11px; color: #6f6656; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-row-price { flex: none; display: flex; flex-direction: column; align-items: flex-end; min-width: 64px; }
+.mk-spark { flex: none; }
+.mk-dot { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; vertical-align: 2px; background: #8a8068; }
+.mk-dot.up { background: var(--mk-up); }
+.mk-dot.down { background: var(--mk-down); }
+.mk-news { display: flex; align-items: flex-start; gap: 6px; width: 100%; padding: 5px 8px; border-radius: 6px; text-align: left; font: inherit; font-size: 12px; color: var(--panel-ink);
+  background: rgba(255, 255, 255, .5); border: 1px solid rgba(74, 68, 54, .2); border-left: 4px solid #8a8068; }
+.mk-news:not(:disabled) { cursor: pointer; }
+.mk-news:not(:disabled):hover { background: #fff; }
+.mk-news:disabled { opacity: 1; cursor: default; }
+.mk-news.up { border-left-color: var(--mk-up); }
+.mk-news.down { border-left-color: var(--mk-down); }
+.mk-news-text { flex: 1; min-width: 0; }
+.mk-tag { flex: none; display: inline-block; padding: 0 5px; border-radius: 4px; background: #e6dcc3; color: #3a3326; font-size: 10px; font-weight: 700; line-height: 16px; }
+.mk-sched { display: flex; gap: 8px; font-size: 12px; }
+.mk-sched b { flex: none; width: 52px; color: #6f6656; }
+.mk-sector { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #2a3350; color: var(--gold); }
+.mk-title { display: flex; gap: 8px; align-items: flex-start; }
+.mk-price-big { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.mk-price-big b { font-size: 18px; }
+.mk-price-big span { font-size: 11px; }
+.mk-chart { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 8px; background: #fffdf6; border: 1px solid #c4b48f; touch-action: pan-y; }
+.mk-chart svg { width: 100%; height: 130px; display: block; }
+.mk-chart-top { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #6f6656; }
+.mk-chart-note { font-size: 10px; color: #8a8068; }
+.mk-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; font-size: 12px; }
+.mk-pos { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: #f0e8d4; font-size: 12px; }
+.mk-trade { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 0 8px 8px 8px; background: #efe6cf; margin-top: -8px; }
+.mk-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; }
+.mk-qty > span:first-child { width: 44px; }
+.mk-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.mk-stepper b { min-width: 72px; text-align: center; font-size: 14px; }
+.mk-stepper .btn { min-width: 34px; }
+.mk-quick { display: inline-flex; gap: 4px; }
+.mk-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mk-actions .btn { display: flex; flex-direction: column; align-items: center; padding: 6px 8px; line-height: 1.25; }
+.mk-actions .btn small { font-size: 11px; font-weight: 400; opacity: .9; }
+.mk-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mk-summary > div { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 6px; background: #f0e8d4; min-width: 0; }
+.mk-summary small { font-size: 11px; color: #6f6656; }
+.mk-summary b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-bar { height: 8px; border-radius: 4px; background: #e6dcc3; overflow: hidden; }
+.mk-bar > i { display: block; height: 100%; background: #2a3350; }
+.mk-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 3px; height: 56px; padding: 4px; border-radius: 6px; background: #fffdf6; border: 1px solid #c4b48f;
+  background-image: linear-gradient(transparent calc(50% - .5px), #c4b48f calc(50% - .5px), #c4b48f calc(50% + .5px), transparent calc(50% + .5px)); align-items: stretch; }
+.mk-days-axis { display: flex; justify-content: space-between; margin-top: -6px; font-size: 10px; color: #8a8068; }
+.mk-day { height: 100%; display: flex; flex-direction: column; }
+.mk-day > span { flex: 1; display: flex; }
+.mk-day > .hi { align-items: flex-end; }
+.mk-day > .lo { align-items: flex-start; }
+.mk-day i { display: block; width: 100%; border-radius: 2px; }
+.mk-day i.up { background: var(--mk-up); }
+.mk-day i.down { background: var(--mk-down); }
+.mk-ach { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; background: rgba(255, 255, 255, .5); border: 1px solid rgba(74, 68, 54, .2); font-size: 12px; }
+.mk-ach small { display: block; font-size: 11px; color: #6f6656; }
+.mk-ach.done { opacity: .65; }
+.mk-ach-tick { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 2px solid #8a8068; display: flex; align-items: center; justify-content: center; color: #2f9e57; font-weight: 700; }
+.mk-ach.done .mk-ach-tick { border-color: #2f9e57; }
+.mk-ach-prize { flex: none; font-size: 11px; color: #6f6656; text-align: right; max-width: 34%; }
+@media (max-width: 420px) { .mk-spark { width: 48px; } .mk-row { gap: 6px; padding: 6px; } }
+/* ==== /포켓 증권 ==== */
