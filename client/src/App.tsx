@@ -26,6 +26,7 @@ const AugDex = lazyOf(() => import('./ui/screens/AugDex'), 'AugDex');
 const FacilityScreen = lazyOf(() => import('./ui/screens/Facility'), 'FacilityScreen');
 const PvpScreen = lazyOf(() => import('./ui/screens/Pvp'), 'PvpScreen');
 const RaidScreen = lazyOf(() => import('./ui/screens/Raid'), 'RaidScreen');
+const PyramidScreen = lazyOf(() => import('./ui/screens/Pyramid'), 'PyramidScreen');
 const FriendsScreen = lazyOf(() => import('./ui/screens/Friends'), 'FriendsScreen');
 const AdminScreen = lazyOf(() => import('./ui/screens/Admin'), 'AdminScreen');
 const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
@@ -70,7 +71,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'wild', 'together'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'eggshop', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'wild', 'together', 'pyramid'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -95,6 +96,7 @@ export default function App() {
       {current === 'bpshop' && <BpShop />}
       {current === 'pvp' && <PvpScreen />}
       {current === 'raid' && <RaidScreen />}
+      {current === 'pyramid' && <PyramidScreen />}
       {current === 'friends' && <FriendsScreen />}
       {current === 'passives' && <PassiveShop />}
       {current === 'augdex' && <AugDex />}

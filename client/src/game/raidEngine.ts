@@ -64,6 +64,7 @@ export interface RaidView {
   startedAt: number;
   endsAt: number;
   phase: 'fight' | 'won' | 'lost';
+  max?: boolean;
   log: LogLine[];
   version: number;
 }
@@ -97,19 +98,23 @@ export class RaidEngine {
   phase: RaidView['phase'] = 'fight';
   version = 0;
 
-  constructor(boss: RaidBoss, members: RaidMember[], now = Date.now(), seed = now) {
+  /** Dynamax rules (피라미드 탐사, game/pyramid.ts): the boss is Dynamaxed, a full gauge lets you Dynamax instead of Terastallize. */
+  max: boolean;
+
+  constructor(boss: RaidBoss, members: RaidMember[], now = Date.now(), seed = now, opts: { max?: boolean; ms?: number } = {}) {
     this.boss = boss;
+    this.max = !!opts.max;
     this.rng = new Rng(seed);
     const base = maxHp(raidMon(boss));
     this.baseHp = base;
     this.poolMax = this.pool = base * HP_MULT[boss.stars];
     this.startedAt = now;
-    this.endsAt = now + RAID_MS[boss.stars];
+    this.endsAt = now + (opts.ms ?? RAID_MS[boss.stars]);
     this.lastBossAction = now;
     for (const m of members.slice(0, RAID_SIZE)) {
       this.seats.push({ ...m, sim: this.newSim(m.mon), downUntil: 0, busyUntil: now + 1500, nextBotAt: now + 2000 + this.rng.int(0, 2500), cheers: CHEERS, orb: 0, tera: false });
     }
-    this.say(null, `테라 레이드 배틀 시작! ${iga(koSpecies(boss.species))} 테라스탈 오라를 두르고 있다!`);
+    this.say(null, this.max ? `${iga(koSpecies(boss.species))} 다이맥스의 힘으로 거대해졌다!` : `테라 레이드 배틀 시작! ${iga(koSpecies(boss.species))} 테라스탈 오라를 두르고 있다!`);
   }
 
   private say(seat: string | null, text: string) {
@@ -121,10 +126,15 @@ export class RaidEngine {
   private newSim(mon: Mon): BattleSession {
     const me = structuredClone(mon);
     healMon(me);
-    const sim = new BattleSession({ player: [me], enemy: [raidMon(this.boss)], gimmicks: { mega: false, z: false, dmax: false, tera: true }, enemyGimmicks: true, seed: this.rng.int(1, 2 ** 30), kind: 'wild' });
+    const sim = new BattleSession({ player: [me], enemy: [raidMon(this.boss)], gimmicks: { mega: false, z: false, dmax: this.max, tera: !this.max }, enemyGimmicks: true, seed: this.rng.int(1, 2 ** 30), kind: 'wild' });
     const b = sim.side('p2').active[0]!;
-    sim.battle.actions.terastallize(b);
-    (b as unknown as { canTerastallize: string | null }).canTerastallize = null;
+    if (this.max) {
+      b.addVolatile('dynamax');   // its moves become Max Moves
+      sim.side('p2').dynamaxUsed = true;
+    } else {
+      sim.battle.actions.terastallize(b);
+      (b as unknown as { canTerastallize: string | null }).canTerastallize = null;
+    }
     b.baseMaxhp = b.maxhp = this.poolMax;
     b.hp = this.pool;
     sim.takeLog();
@@ -190,12 +200,12 @@ export class RaidEngine {
     const boss = this.bossOf(s);
     boss.hp = this.pool;
     const before = this.pool;
-    const req = s.sim.request('p1') as { active?: { moves: { disabled?: boolean; pp: number }[]; canTerastallize?: string }[] } | null;
+    const req = s.sim.request('p1') as { active?: { moves: { disabled?: boolean; pp: number }[]; canTerastallize?: string; canDynamax?: boolean }[] } | null;
     const act = req?.active?.[0];
     let slot = action.slot;
     if (!act?.moves[slot] || act.moves[slot].disabled || act.moves[slot].pp <= 0) slot = Math.max(0, act?.moves.findIndex(m => !m.disabled && m.pp > 0) ?? 0);
-    const tera = !!action.tera && s.orb >= ORB && !s.tera && !!act?.canTerastallize;
-    const mine: SlotChoice = { kind: 'move', slot, gimmick: tera ? 'terastallize' : undefined };
+    const tera = !!action.tera && s.orb >= ORB && !s.tera && (this.max ? !!act?.canDynamax : !!act?.canTerastallize);
+    const mine: SlotChoice = { kind: 'move', slot, gimmick: tera ? (this.max ? 'dynamax' : 'terastallize') : undefined };
     if (s.sim.submit('p1', [mine])) s.sim.submit('p1', [{ kind: 'move', slot: 0 }]);
     // The boss answers this trainer's move (it is already terastallized, so no gimmicks).
     const bc = chooseAI(s.sim, 'p2', this.rng, 3).map(c => (c.kind === 'move' ? { ...c, gimmick: undefined } : c));
@@ -302,7 +312,7 @@ export class RaidEngine {
     if (any) this.say(null, `${eun(koSpecies(this.boss.species))} 자신의 능력 저하를 원래대로 되돌렸다!`);
     if (this.boss.stars >= 5) {
       for (const s of this.seats) if (!s.tera) s.orb = Math.max(0, s.orb - 1);
-      this.say(null, `${iga(koSpecies(this.boss.species))} 모두의 테라스탈 오브 에너지를 빼앗았다!`);
+      this.say(null, `${iga(koSpecies(this.boss.species))} 모두의 ${this.max ? '다이맥스 에너지' : '테라스탈 오브 에너지'}를 빼앗았다!`);
     }
     if (this.boss.stars >= 6) {
       for (const s of this.seats) this.monOf(s)?.clearBoosts();
@@ -333,6 +343,7 @@ export class RaidEngine {
       startedAt: this.startedAt,
       endsAt: this.endsAt,
       phase: this.phase,
+      max: this.max,
       log: this.log,
       version: this.version,
     };

@@ -435,7 +435,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ],
       // The Game Corner is the raid cave: the desk opens raids.
       corner: [
-        npc('raid', 11, 2, 'beauty', '레이드 접수원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }], { label: '레이드' }),
+        npc('raid', 11, 2, 'beauty', '레이드 접수원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }, { label: '피라미드 탐사', run: () => go('pyramid') }], { label: '레이드' }),
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),

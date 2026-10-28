@@ -185,6 +185,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   today's 대량발생 (`outbreak`, species ×6 on one map), the night ??? 주파수 names where unfound 해독표 pieces wait.
   탑의 고대 층 (`game/ancient.ts`): with `ch4`, a solo non-augment climb gets `options.ancient` (Starter) and goes on to stage 11
   (에테메난키: 네르갈 → 마르두크) and 12 (신들의 문: 세크메트 → 라); `lastStage(run)` replaces the fixed 10.
+  피라미드 탐사 (`game/pyramid.ts`, `ui/screens/Pyramid.tsx`, screen 'pyramid' from the raid desk / lobby): Max Adventure, solo + 3 bots,
+  rental Lv.65, 4 forked chambers + a legendary; `RaidEngine` with `{ max: true }` (boss Dynamaxed, gauge → Dynamax); `RaidBattle` exported with `send`.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

@@ -457,3 +457,4 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .ranch-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; border: 2px solid transparent; background: rgba(0,0,0,0.06); font-size: 11px; cursor: pointer; }
 .ranch-cell.on { border-color: #6fbf5a; background: rgba(111,191,90,0.18); }
 .btn.primary .muted { color: inherit; opacity: 0.85; }
+.dmax-glow { border-radius: 50%; padding: 6px; background: radial-gradient(circle, rgba(255,60,90,.28), transparent 70%); filter: drop-shadow(0 0 14px rgba(255,40,80,.85)); }

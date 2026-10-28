@@ -191,7 +191,7 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
   );
 }
 
-function RaidBattle({ v, me }: { v: RaidView; me: string }) {
+export function RaidBattle({ v, me, send = a => raidSend({ t: 'raid-act', action: a }) }: { v: RaidView; me: string; send?: (a: Record<string, unknown>) => void }) {
   const mine = v.members.find(m => m.id === me);
   const [tera, setTera] = useState(false);
   const [now, setNow] = useState(Date.now());
@@ -208,7 +208,7 @@ function RaidBattle({ v, me }: { v: RaidView; me: string }) {
   const total = v.endsAt - v.startedAt;
   const left = Math.max(0, v.endsAt - now);
   const ready = !!mine && !mine.down && now >= mine.busyUntil;
-  const act = (a: Record<string, unknown>) => { sfx('confirm'); setTera(false); raidSend({ t: 'raid-act', action: a }); };
+  const act = (a: Record<string, unknown>) => { sfx('confirm'); setTera(false); send(a); };
   const eff = (moveId: string) => {
     const mv = Dex.moves.get(moveId);
     if (mv.category === 'Status') return '';
@@ -225,7 +225,7 @@ function RaidBattle({ v, me }: { v: RaidView; me: string }) {
           <span className="num">{mm}:{String(ss).padStart(2, '0')}</span>
         </div>
         <div className="col" style={{ alignItems: 'center', gap: 4 }}>
-          <div className={`tera-glow t-${v.boss.teraType}`}><Sprite species={v.boss.species} size={140} /></div>
+          <div className={v.max ? 'dmax-glow' : `tera-glow t-${v.boss.teraType}`}><Sprite species={v.boss.species} size={v.max ? 170 : 140} /></div>
           <b>{koSpecies(v.boss.species)} Lv.{v.boss.level} <span style={{ color: v.boss.stars >= 7 ? '#ff6a5a' : v.boss.stars >= 6 ? '#c58bff' : 'var(--gold)' }}>{'★'.repeat(v.boss.stars)}</span></b>
           <div style={{ width: '100%', maxWidth: 420 }}><HpBar hp={v.boss.hp} max={v.boss.maxhp} /></div>
           {v.boss.shield > 0 && <div className="shield-bar" aria-label="실드"><i style={{ width: `${(v.boss.shield / v.boss.shieldMax) * 100}%` }} /><span>실드 {v.boss.shield}</span></div>}
@@ -236,7 +236,7 @@ function RaidBattle({ v, me }: { v: RaidView; me: string }) {
               <Sprite species={m.species} size={44} shiny={m.shiny} back />
               <span style={{ fontSize: 10 }}>{m.name}</span>
               <div style={{ width: '100%' }}><HpBar hp={m.hp} max={m.maxhp} /></div>
-              <span className="orb" aria-label={`테라 오브 ${m.orb}/3`}>{m.tera ? '✦ 테라' : '◆'.repeat(m.orb) + '◇'.repeat(3 - m.orb)}</span>
+              <span className="orb" aria-label={`${v.max ? '다이맥스 게이지' : '테라 오브'} ${m.orb}/3`}>{m.tera ? (v.max ? '✦ 다이맥스' : '✦ 테라') : '◆'.repeat(m.orb) + '◇'.repeat(3 - m.orb)}</span>
               {m.down ? <span style={{ fontSize: 9, color: 'var(--bad)' }}>기절</span> : now < m.busyUntil ? <span style={{ fontSize: 9 }} className="muted">행동 중</span> : null}
             </div>
           ))}
@@ -262,7 +262,7 @@ function RaidBattle({ v, me }: { v: RaidView; me: string }) {
                 ))}
               </div>
               <div className="row">
-                {mine.orb >= 3 && !mine.tera && <button className={'gimmick' + (tera ? ' on' : '')} onClick={() => setTera(!tera)}>테라스탈 ({koType(mine.teraType)})</button>}
+                {mine.orb >= 3 && !mine.tera && <button className={'gimmick' + (tera ? ' on' : '')} onClick={() => setTera(!tera)}>{v.max ? '다이맥스' : `테라스탈 (${koType(mine.teraType)})`}</button>}
                 {(['atk', 'def', 'heal'] as Cheer[]).map(c => <button key={c} className="btn small" disabled={!ready || mine.cheers <= 0} onClick={() => act({ kind: 'cheer', cheer: c })}>{CHEER_KO[c]}</button>)}
                 <span className="muted" style={{ fontSize: 11 }}>응원 {mine.cheers}회 남음{!ready ? ' · 행동하는 중...' : ''}</span>
               </div>
