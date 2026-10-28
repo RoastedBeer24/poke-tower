@@ -179,6 +179,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   water once a stage (물뿌리개 = flag `pail` from 정원사 `nv_man`; rain in 니네베 waters all), stage sprites from `tools/town/berries.py`.
   샌드위치 파워 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`): bread + fillings (미추홀 장터 `mc_market`) + berries → 30 min `meta.asdal.meal`:
   type ×4 in `wildsFor`, catch ×1.5 (`catchMult`), exp ×1.5, shiny ×3 (`shinyOdds`); X menu 샌드위치 when you have bread.
+  포켓몬 목장 (`game/ranch.ts`, `ui/components/Ranch.tsx`): 2번 도로's old day-care pen; 목장지기 `r2_ranch` takes up to 8 box Pokemon
+  (not the party), shown as `ranch:<uid>` mons (`extraNpcs`); talking: friendship 2/hour stayed, a found item once a day (35%).
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

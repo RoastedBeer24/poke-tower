@@ -23,6 +23,7 @@ import { roamersNow, indexWeather } from '../game/roamers';
 import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
 import { flooded, daysLeft } from '../game/flood';
 import { COURSES, FEE, PRIZE, type CourseId } from '../game/race';
+import { RANCH_MAP, RANCH_SPOTS, atRanch, visit, mood } from '../game/ranch';
 import { garden, plant, harvest, water, stageOf, plotGfx, STAGES, STAGE_MS } from '../game/garden';
 import { caravanTown, CAMP, MARTS, load as cargoLoad, robbed, AMBUSH, BANDITS, banditHere, today as tradeDay } from '../game/caravan';
 
@@ -119,6 +120,7 @@ export interface StoryCtx {
   trade?: (town: string, caravan: boolean) => void; // 사막 대상단 / selling goods at a mart
   race?: (id: CourseId, done: (place: number, time: number) => void) => void; // 전차 경주
   sandwich?: (market: boolean) => void;          // 미추홀 장터 / making a sandwich
+  ranch?: () => void;                             // 포켓몬 목장: who stays there
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -569,6 +571,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ]);
     },
+    r2_ranch: n => talk(n.gfx, n.name, `옛 키우미집 뒤 울타리 안은 이제 목장이네. 박스에서 쉬는 포켓몬들을 풀어놓으면 마음껏 뛰어놀지.\n\n오래 지낼수록 자네를 더 따르게 되고, 가끔은 뭘 주워 오기도 해. 지금 ${atRanch(meta).length}마리가 놀고 있네.`, [
+      { label: '포켓몬 맡기기·데려가기', run: () => ctx.ranch?.() },
+      { label: '그만두기', run: () => undefined },
+    ]),
     mc_market: n => talk(n.gfx, n.name, '어서 와요, 미추홀 장터예요! 배에서 갓 내린 재료들이죠.\n\n빵에 속재료랑 열매를 끼워 먹으면 기운이 난다니까요. 뭘 넣느냐에 따라 기운이 다르게 나요. 햄이랑 치즈는 같이 넣어야 제맛이고… 아, 이건 비밀인데.', [
       { label: '재료 사기', run: () => ctx.sandwich?.(true) },
       ...(meta.asdal?.bag?.bread ? [{ label: '샌드위치 만들기', run: () => ctx.sandwich?.(false) }] : []),
@@ -648,6 +654,24 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     if (!f.has('pail')) return { name: '', text: `${text}\n\n물을 줄 도구가 없다. 정원사에게 물어보자.` };
     return { name: '', text, choices: [{ label: '물을 준다', run: () => { updateSlot(s => { const q = garden(s.meta)[id]; if (q) water(q); }); sfx('heal'); ctx.notice({ name: '', text: `물뿌리개로 ${name}에 물을 주었다.` }); } }, { label: '그만두기', run: () => undefined }] };
   };
+  /** A Pokemon at the ranch: it reacts, grows fonder, and may hand over what it found. */
+  const ranchTalk = (uid: string): Talk => {
+    let res: ReturnType<typeof visit> = { gained: 0, gift: null };
+    updateSlot(s => { res = visit(s.meta, uid); });
+    const m = atRanch(ctx.meta).find(x => x.uid === uid);
+    if (!m) return { name: '', text: '…' };
+    const nm = m.nickname ?? koSpecies(m.species);
+    const lines = [
+      `${eun(nm)} 이쪽을 힐끔 보더니 다시 풀을 뜯는다.`,
+      `${eun(nm)} 다가와서 냄새를 킁킁 맡는다.`,
+      `${eun(nm)} 반갑다는 듯이 주위를 빙글빙글 돈다!`,
+      `${eun(nm)} 달려와 몸을 비빈다. 무척 행복해 보인다!`,
+    ];
+    const r = res as ReturnType<typeof visit>;
+    const gift = r.gift ? `\n\n${nm}에게서 무언가를 받았다! ${r.gift[0] === 'won' ? won(r.gift[1]) : `${itemName(r.gift[0])} ${r.gift[1]}개`}.` : '';
+    if (r.gift) sfx('buy');
+    return { name: '', text: lines[mood(m)]! + gift };
+  };
   /** People who come and go by the day: the caravan where it stands, a bandit on a road when you carry goods. */
   const extraNpcs = (key: string): RegionNpc[] => {
     const out: RegionNpc[] = [];
@@ -657,6 +681,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { id: 'caravan_hippo', x: x + 1, y, gfx: 'mon:hippowdon', name: '', text: '하마돈이 짐을 잔뜩 지고 느긋하게 하품을 한다.' },
         { id: 'caravan_camel', x: x + 1, y: y + 1, gfx: 'mon:camerupt', name: '', text: '폭타의 혹 위에 향신료 자루가 묶여 있다. 등이 따뜻하다.' });
     }
+    if (key === RANCH_MAP) atRanch(meta).forEach((m, i) => {
+      const [x, y] = RANCH_SPOTS[i % RANCH_SPOTS.length]!;
+      out.push({ id: `ranch:${m.uid}`, x, y, gfx: `mon:${m.species}`, name: '', text: '', wander: 2 });
+    });
     const amb = AMBUSH[key];
     if (amb && banditHere(key, meta)) {
       const day = tradeDay(), team = BANDITS[day % BANDITS.length]!;
@@ -726,6 +754,8 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
           sfx('hit');
           return { name: '', text: `곡괭이로 바위를 내리쳤다!\n\n${(got as { ore: Ore; n: number }[]).map(g => `${ORES[g.ore].name} ${g.n}개`).join(', ')}를 캤다.` };
         };
+      } else if (n.id.startsWith('ranch:')) {
+        base.talk = () => ranchTalk(n.id.slice(6));
       } else if (/^gd_\d$/.test(n.id)) {
         base.gfx = plotGfx(garden(meta)[n.id]);
         base.talk = () => plotTalk(n.id);

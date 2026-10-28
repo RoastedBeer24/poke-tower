@@ -42,4 +42,5 @@ m.trainer('r2_night', 20, 5, 'psychic_m', '한결', '초능력자', [('ralts', 8
 # Field weather (a daily roll) and who comes out only then.
 m.weather = [('rain', 20), ('fog', 10)]
 m.wild += [('shellos', 5, 7, 25, 'rain'), ('lotad', 5, 7, 15, 'rain'), ('misdreavus', 6, 7, 10, 'fog'), ('drifloon', 5, 7, 15, 'fog')]
+m.npc('r2_ranch', 46, 6, 'man_3', '목장지기', '…', face='down', story=True)   # 포켓몬 목장 in the old day-care pen (game/ranch.ts)
 m.save()

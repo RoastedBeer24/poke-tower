@@ -22456,6 +22456,16 @@
      "skill": 2
     },
     "time": "night"
+   },
+   {
+    "id": "r2_ranch",
+    "x": 46,
+    "y": 6,
+    "gfx": "man_3",
+    "name": "목장지기",
+    "text": "…",
+    "face": "down",
+    "story": true
    }
   ],
   "signs": [

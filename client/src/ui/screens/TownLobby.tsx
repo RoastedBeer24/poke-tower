@@ -6,6 +6,7 @@ import { Museum } from '../components/Museum';
 import { Stars } from '../components/Stars';
 import { Trade } from '../components/Trade';
 import { Sandwich } from '../components/Sandwich';
+import { Ranch } from '../components/Ranch';
 import { meal } from '../../game/sandwich';
 import { Dex } from '../../game/dex';
 import { Race } from '../components/Race';
@@ -296,7 +297,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [notice, setNotice] = useState<Talk | null>(null);
   const starsDone = useRef<(() => void) | null>(null);
   useEffect(() => { void loadFollowers(); }, []);   // Pokemon standing on the maps (mon:<species>) draw with these too
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | 'sandwich' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | 'sandwich' | 'ranch' | null>(null);
   const [market, setMarket] = useState(false);
   const [raceId, setRaceId] = useState<CourseId>('grass');
   const raceDone = useRef<((place: number, time: number) => void) | null>(null);
@@ -468,7 +469,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
-      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, trade: (town, caravan) => { setTradeAt({ town, caravan }); setCorner('trade'); }, race: (id, done) => { raceDone.current = done; setRaceId(id); setCorner('race'); }, sandwich: m => { setMarket(m); setCorner('sandwich'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, trade: (town, caravan) => { setTradeAt({ town, caravan }); setCorner('trade'); }, race: (id, done) => { raceDone.current = done; setRaceId(id); setCorner('race'); }, sandwich: m => { setMarket(m); setCorner('sandwich'); }, ranch: () => setCorner('ranch'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
       together: (n, team, arena, weather) => {
         const p = tgPartner();
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
@@ -804,6 +805,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
       {corner === 'museum' && <Museum onClose={() => setCorner(null)} />}
       {corner === 'race' && <Race id={raceId} onClose={() => setCorner(null)} onDone={(p, t) => { setCorner(null); raceDone.current?.(p, t); }} />}
+      {corner === 'ranch' && <Ranch onClose={() => setCorner(null)} />}
       {corner === 'sandwich' && <Sandwich market={market} onClose={() => setCorner(null)} />}
       {corner === 'trade' && <Trade town={tradeAt.town} caravan={tradeAt.caravan} onClose={() => setCorner(null)} />}
       {corner === 'stars' && <Stars onClose={() => setCorner(null)} onDone={() => { setCorner(null); starsDone.current?.(); }} />}
