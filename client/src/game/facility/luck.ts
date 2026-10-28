@@ -3,7 +3,7 @@
 // rooms with friends use the same pieces (ui/multi/luck.ts).
 import type { Mon } from '../types';
 import { Rng } from '../rng';
-import { CONCEPTS, toSet, type Tier } from '../augments/defs';
+import { CONCEPTS, CONCEPT, toSet, hasTier, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
 import { luckTeam, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs, GOLDEN_RATE } from './sets';
 import type { FacilityLevel } from './rules';
@@ -19,8 +19,10 @@ export const LUCK_SIZE = 32;
 /** Every augment that does something in a battle (economy / map ones are left out). */
 // Left out too: trainer augments that only rebuild a climb trainer's team before the battle (items, levels,
 // EVs, an extra Pokemon, passives) and so would do nothing here.
-const TEAM_ONLY = new Set(['e05', 'e06', 'e07', 'e20', 'e24']);
+export const TEAM_ONLY = new Set(['e05', 'e06', 'e07', 'e20', 'e24', 'e39']);
 const POOL = CONCEPTS.filter(c => c.scope !== 'player' && !TEAM_ONLY.has(c.id)).map(c => c.id);
+/** The pool for one tier (a few ideas exist in one tier only). */
+const poolOf = (tier: Tier) => POOL.filter(id => hasTier(CONCEPT[id], tier));
 
 /** The augment tier of a round: random, but the same for everyone in that tournament round. */
 export const roundTier = (seed: number, round: number): Tier => new Rng(seed * 31 + round * 977 + 5).pick([1, 2, 3] as Tier[]);
@@ -59,13 +61,13 @@ export function cleanRules(x: unknown): Partial<LuckRules> {
 /** Three augments of the round's tier, none already held. */
 export function augOffer(rng: Rng, owned: string[], tier: Tier = rng.pick([1, 2, 3] as Tier[])): string[] {
   const have = new Set(owned.map(k => k.split(':')[0]));
-  return rng.shuffle(POOL.filter(id => !have.has(id))).slice(0, 3).map(id => `${id}:${tier}`);
+  return rng.shuffle(poolOf(tier).filter(id => !have.has(id))).slice(0, 3).map(id => `${id}:${tier}`);
 }
 /** Replace one option with another of the same tier. */
 export function augReroll(rng: Rng, offer: string[], slot: number, owned: string[]): string[] {
   const tier = offer[slot].split(':')[1];
   const have = new Set([...owned, ...offer].map(k => k.split(':')[0]));
-  const id = rng.pick(POOL.filter(x => !have.has(x)));
+  const id = rng.pick(poolOf(Number(tier) as Tier).filter(x => !have.has(x)));
   const out = [...offer];
   if (id) out[slot] = `${id}:${tier}`;
   return out;

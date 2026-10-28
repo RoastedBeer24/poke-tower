@@ -456,7 +456,9 @@ export class CoopHost {
     const res = afterBattle(run, battle, outcome);
     if (outcome.caught) {
       const owner = this.thrower ?? this.host;
-      this.place({ ...outcome.caught, owner });
+      const mon = { ...outcome.caught, owner };
+      A.recruitLevel(run, mon);
+      this.place(mon);
       this.state.notice = `${iga(owner)} ${eul(koSpecies(outcome.caught.species))} 잡았다!`;
     }
     this.sendGrowth(res.growth);

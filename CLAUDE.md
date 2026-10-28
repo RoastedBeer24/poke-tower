@@ -7,7 +7,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 ## Layout
 - `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.
   - `src/game/` rules with no UI: `run.ts` (a climb), `trainers.ts`, `map.ts`, `events.ts`, `items.ts`,
-    `mon.ts`, `raid*.ts`, `storage.ts` (external box), `augments/` (300 augments: `defs.ts` data,
+    `mon.ts`, `raid*.ts`, `storage.ts` (external box), `augments/` (531 augments: 181 ideas, most in 3 tiers, `tiers` = tier-only ones; `defs.ts` data,
     `battle.ts` sim hooks, `run.ts` run effects, `team.ts` enemy team effects), `battle/`
     (`engine.ts` BattleSession wrapping the sim, `controller.ts` turn flow + AI sides, `ai.ts`,
     `calc.ts` damage preview, `text.ts` log → Korean messages).
@@ -243,6 +243,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Augments: all unlocked; picks show 3 of one tier, each option rerollable once; no option may be a
   strict upgrade of another (remake it instead). Balance targets per tier (win-rate delta):
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
+  Ideas: s01-s50 / p01-p25 / e01-e25 are the stat, economy and opener ones; s51-s77 (battle twists: type changes, echoes,
+  mirrors, decoys, rhythms, coin flips, shared damage, revival), p26-p52 (gambles, route leaps, shop twists, recruiting,
+  party-shape synergies, play-style prizes) and e26-e52 (boss phases, revival, arena rules, lingering curses, counters to
+  your strongest Pokemon, an all-in Tera trainer) must change how a battle or climb plays, not add flat stats. Each tier of
+  each scope keeps at least 25 of these (`tests/augTwists.test.ts`). Team-building enemy augments that do nothing in a
+  battle alone go in 운빨 대전's `TEAM_ONLY` (`facility/luck.ts`).
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - BP prices (owner's call, fixed, no market factor): Mega Stone 1000, Z-Crystal 750, any other BP item 100, box expansion 250,
   ability 100 / hidden ability 750, box egg moves 250 (TM moves can't be bought; level-up moves free). Rare Candy can't be

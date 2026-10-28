@@ -475,7 +475,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       case '-activate': {
         if (!id) break;
-        if ((parts[2] ?? '').startsWith('augment: ')) { lastAug = parts[2].slice(9); msg(`[${nm}의 증강: ${lastAug}]`); break; }
+        // An augment may add what happened ("앞면!", "공격과 방어를 맞바꿨다!").
+        if ((parts[2] ?? '').startsWith('augment: ')) { lastAug = parts[2].slice(9); msg(`[${nm}의 증강: ${lastAug}]` + (parts[3] && !parts[3].startsWith('[') ? ' ' + parts[3] : '')); break; }
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
         if (e === 'Protect' || e === 'Detect') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);

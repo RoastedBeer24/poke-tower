@@ -13,6 +13,7 @@ import { ascensionDef, ascensionBp, MAX_ASCENSION } from './meta';
 import * as A from './augments/run';
 import { markOrigin, runPlace, addKo, addClear } from './records';
 import { applyTeamAugments } from './augments/team';
+import { iga } from './battle/josa';
 
 export const PARTY_MAX = 6;
 export const BOX_MAX = 1;
@@ -85,7 +86,7 @@ export const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 :
 export function enterNode(run: Run, nodeId: string): NodeContent {
   if (run.pending?.nodeId === nodeId && run.pending.data) return run.pending.data as NodeContent;
   const node = run.map.nodes[nodeId];
-  if (A.shortcutTargets(run).includes(nodeId)) run.aug!.shortcuts!--;
+  A.useShortcut(run, nodeId);
   run.pos = nodeId;
   run.visited.push(nodeId);
   const floor = node.row + 1;
@@ -121,14 +122,16 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
       {
         // Sometimes the shop runs a sale: two items at half price.
         const stock = shopStock(rng, run.stage, run.options);
-        return { type: 'shop', stock, sale: rng.chance(0.25) ? rng.shuffle([...stock]).slice(0, 2) : undefined, rerolls: 0 };
+        const shop = { stock, sale: rng.chance(0.25) ? rng.shuffle([...stock]).slice(0, 2) : undefined };
+        A.shopTwist(rng, run, shop);
+        return { type: 'shop', ...shop, rerolls: 0 };
       }
       case 'center':
         return { type: 'center' };
       case 'trade':
         return { type: 'trade' };
       case 'event':
-        return { type: 'event', event: pickEvent(rng, run) };
+        return { type: 'event', event: pickEvent(rng, run), intro: A.eventFind(run, rng) };
     }
   });
   if (content.type === 'battle') withRng(run, rng => augmentBattle(run, rng, content.battle));
@@ -145,7 +148,7 @@ export function augmentBattle(run: Run, rng: Rng, b: BattleContent) {
     const kind: A.EnemyKind = b.kind === 'boss' ? (run.stage === 9 ? 'e4' : run.stage === 10 ? (i === 0 ? 'champion' : 'final') : 'gym') : b.kind === 'elite' ? 'elite' : b.kind === 'npc' ? 'npc' : 'trainer';
     t.augments = A.rollEnemyAugments(rng, run.options, run.aug!.tier, A.enemyAugCount(rng, kind, run.stage));
     if (b.kind === 'boss') for (const m of t.team) A.lowerLevel(m, A.bossLevelCut(run));
-    applyTeamAugments(rng, t, run.options);
+    applyTeamAugments(rng, t, run.options, run.party);
   });
 }
 
@@ -172,6 +175,8 @@ export interface AfterBattle {
   stageClear: boolean;
   bonus?: string; // p19 extra held item (already in the bag)
   eliteBonus?: number; // part of `money` paid as the elite bonus
+  augNotes?: string[]; // what augments did after the battle (gambles, streaks, curses...), for toasts
+  recruit?: Mon; // p47: a beaten trainer's Pokemon that joined (already in the party or box)
 }
 
 /** Apply exp, money, faint rules and rewards after a battle. Mon HP/PP already synced by the battle screen. */
@@ -194,10 +199,15 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   }
   const growth: GrowthEvent[] = [];
   const trainer = content.kind !== 'wild';
-  for (const d of outcome.defeated) {
-    const amount = expYield(specMeta(d.species).baseExp, d.level, trainer);
+  const augNotes: string[] = [];
+  const solo = outcome.participants.length === 1;
+  // p35 포획 경험치: a catch counts as a defeated Pokemon (a share of it).
+  const caughtExp = outcome.caught ? A.catchExp(run) : 0;
+  const beaten = [...outcome.defeated.map(d => ({ ...d, share: 1 })), ...(caughtExp ? [{ species: outcome.caught!.species, level: outcome.caught!.level, share: caughtExp }] : [])];
+  for (const d of beaten) {
+    const amount = expYield(specMeta(d.species).baseExp, d.level, trainer) * d.share;
     const recipients = partyMons.filter(m => !isFainted(m) && (run.options.exp === 'all' || outcome.participants.includes(m.uid)));
-    for (const m of recipients) growth.push(...gainExp(m, Math.floor((run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount) * A.expMult(run, m, partyMons)), A.evoBonus(run, m)));
+    for (const m of recipients) growth.push(...gainExp(m, Math.floor((run.options.exp === 'all' && !outcome.participants.includes(m.uid) ? Math.floor(amount * 0.5) : amount) * A.expMult(run, m, partyMons, solo && outcome.participants[0] === m.uid)), A.evoBonus(run, m)));
   }
   if (run.options.faint === 'permadeath') run.party = run.party.filter(m => !isFainted(m));
   // Patch the party up a little after every battle (difficulty-dependent).
@@ -211,8 +221,12 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   let stageClear = false;
   let bonus: string | undefined;
   let eliteBonus = 0;
+  const fainted = partyMons.some(m => outcome.participants.includes(m.uid) && isFainted(m));
+  let recruit: Mon | undefined;
   if (outcome.won && trainer && content.trainer) {
-    money = Math.round(content.trainer.money * A.moneyMult(run, content.kind !== 'trainer'));
+    const tw = withRng(run, rng => A.prizeTwists(run, rng, { solo, fainted }));
+    augNotes.push(...tw.notes);
+    money = Math.round(content.trainer.money * A.moneyMult(run, content.kind !== 'trainer') * tw.mult);
     // Elite trainers and villains: a 50% prize bonus on top.
     if (content.kind === 'elite' || content.kind === 'npc') {
       eliteBonus = Math.round(money * 0.5);
@@ -222,8 +236,26 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     run.stats.trainers++;
     rewards = withRng(run, rng => rollRewards(rng, run.stage, run.options, ascensionDef(run.options.ascension).rewardChoices + A.rewardBonus(run, rng, content.kind !== 'trainer'), content.kind !== 'trainer', run.party.map(m => m.species)));
     bonus = withRng(run, rng => A.bonusItem(run, rng)) ?? undefined;
+    A.trainEvs(run, partyMons.filter(m => outcome.participants.includes(m.uid)));
+    // p47 스카우트
+    const room = run.mode !== 'coop' && (run.party.length < PARTY_MAX || run.box.length < boxMax(run));
+    const joined = withRng(run, rng => A.scout(run, rng, content.trainer!.team, room && run.options.faint !== 'permadeath'));
+    if (joined) {
+      markOrigin(joined, `스카우트 (${runPlace(run)})`);
+      if (run.party.length < PARTY_MAX) run.party.push(joined); else run.box.push(joined);
+      recruit = joined;
+      augNotes.push(`[증강: 스카우트] ${content.trainer.name}의 ${iga(koSpecies(joined.species))} 동료가 되었다!`);
+    }
   } else if (outcome.won && !outcome.fled && !outcome.caught) {
-    rewards = withRng(run, rng => (rng.chance(0.5) ? rollRewards(rng, run.stage, run.options, 2, false, run.party.map(m => m.species)) : []));
+    const wr = A.wildReward(run);
+    rewards = withRng(run, rng => (rng.chance(wr.chance) ? rollRewards(rng, run.stage, run.options, wr.count, false, run.party.map(m => m.species)) : []));
+  }
+  // e30: a curse a trainer leaves behind; p52 야전 의무병.
+  const cursed = A.curseAfterBattle(run, content.trainer?.augments, outcome.won);
+  if (cursed) augNotes.push(cursed);
+  if (outcome.won) {
+    const n = A.fieldMedic(run, partyMons);
+    if (n) augNotes.push(`[증강: 야전 의무병] 쓰러진 포켓몬 ${n}마리가 다시 일어났다!`);
   }
   if (outcome.won && content.kind === 'boss' && !content.queue?.length) stageClear = true;
   const gameOver = !alive || (!outcome.won && !outcome.fled);
@@ -231,11 +263,12 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
     run.status = 'lost';
     run.stats.lostTo = content.trainer ? `${content.trainer.title} ${content.trainer.name}` : content.wild ? `야생 ${koSpecies(content.wild.species)}` : undefined;
   }
-  return { growth, money, rewards, gameOver, stageClear, bonus, eliteBonus };
+  return { growth, money, rewards, gameOver, stageClear, bonus, eliteBonus, augNotes: augNotes.length ? augNotes : undefined, recruit };
 }
 
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
   run.stats.caught++;
+  A.recruitLevel(run, mon);
   markOrigin(mon, runPlace(run));
   if (run.party.length < PARTY_MAX) {
     run.party.push(mon);
@@ -376,6 +409,7 @@ export function rerollShop(run: Run, content: Extract<NodeContent, { type: 'shop
   withRng(run, rng => {
     content.stock = shopStock(rng, run.stage, run.options);
     content.sale = rng.chance(0.25) ? rng.shuffle([...content.stock]).slice(0, 2) : undefined;
+    A.shopTwist(rng, run, content);
   });
   return true;
 }

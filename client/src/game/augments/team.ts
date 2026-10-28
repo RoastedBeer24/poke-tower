@@ -6,7 +6,7 @@ import type { TrainerData } from '../trainers';
 import { toSet } from './defs';
 import { CONCEPT } from './defs';
 import { createMon, scaledEvs, evTotal, maxHp } from '../mon';
-import { ALL_SPECIES, Dex, TYPES, species, isLegendary, defaultMoves } from '../dex';
+import { ALL_SPECIES, Dex, TYPES, species, isLegendary, defaultMoves, relearnable, tmMoves } from '../dex';
 import { HELD } from '../items';
 import { passiveOf } from '../passives';
 
@@ -44,8 +44,41 @@ function extraMon(rng: Rng, team: Mon[], level: number): Mon {
   return m;
 }
 
-/** Apply team-building enemy augments to a trainer in place. */
-export function applyTeamAugments(rng: Rng, t: TrainerData, opts: RunOptions) {
+/** The other side's strongest Pokemon: level x base stat total. */
+export function strongest(team: Mon[]): Mon | undefined {
+  const score = (m: Mon) => m.level * species(m.species).bst;
+  return team.reduce<Mon | undefined>((a, m) => (!a || score(m) > score(a) ? m : a), undefined);
+}
+
+/** e39 약점 연구: a move the Pokemon can learn that hits `target` super-effectively, in place of its weakest attack. */
+export function learnCounter(m: Mon, target: Mon): string | null {
+  const foeTypes = species(target.species).types;
+  const own = species(m.species);
+  const known = new Set(m.moves.map(x => x.id));
+  let best: string | null = null;
+  let score = 0;
+  for (const id of new Set([...relearnable(m.species, m.level), ...tmMoves(m.species)])) {
+    const mv = Dex.moves.get(id);
+    if (known.has(mv.id) || mv.category === 'Status' || !mv.basePower || mv.isNonstandard || mv.flags.charge || mv.flags.recharge || mv.selfdestruct) continue;
+    if (!Dex.getImmunity(mv.type, foeTypes) || Dex.getEffectiveness(mv.type, foeTypes) <= 0) continue;
+    const power = Math.min(120, mv.basePower) * (mv.accuracy === true ? 1 : mv.accuracy / 100) * 2 ** Dex.getEffectiveness(mv.type, foeTypes)
+      * (own.types.includes(mv.type) ? 1.5 : 1) * (mv.category === 'Physical' ? own.baseStats.atk : own.baseStats.spa);
+    if (power > score) { score = power; best = mv.id; }
+  }
+  if (!best) return null;
+  const slot = { id: best, pp: Dex.moves.get(best).pp };
+  if (m.moves.length < 4) m.moves.push(slot);
+  else {
+    // The weakest attack (or a status move if it has no attack weaker than the new one) makes room.
+    const worth = (id: string) => (Dex.moves.get(id).category === 'Status' ? 50 : Dex.moves.get(id).basePower);
+    const i = m.moves.reduce((a, x, j) => (worth(x.id) < worth(m.moves[a]!.id) ? j : a), 0);
+    m.moves[i] = slot;
+  }
+  return best;
+}
+
+/** Apply team-building enemy augments to a trainer in place. `foes`: the team it will face, when known. */
+export function applyTeamAugments(rng: Rng, t: TrainerData, opts: RunOptions, foes?: Mon[]) {
   const s = toSet(t.augments ?? []);
   const team = t.team;
   if (s.e20) {
@@ -66,4 +99,9 @@ export function applyTeamAugments(rng: Rng, t: TrainerData, opts: RunOptions) {
     for (const m of team.slice(-n)) m.passive = passiveOf(m.species) ?? m.passive;
   }
   if (s.e15 === 3) t.skill = Math.min(4, t.skill + 1);
+  const best = foes?.length ? strongest(foes) : undefined;
+  if (s.e39 && best) {
+    const n = s.e39 === 1 ? 1 : team.length;
+    for (const m of team.slice(-n)) learnCounter(m, best);
+  }
 }

@@ -139,6 +139,7 @@ export function RunScreen() {
     }
     commit();
     if (res.bonus) toast(`[증강: 도구 수집가] ${eul(itemName(res.bonus))} 하나 더 얻었다!`);
+    for (const n of res.augNotes ?? []) toast(n);
     if (!res.gameOver && outcome.won && !outcome.caught && battle.kind !== 'wild') jingle(battle.kind === 'boss' ? (run!.stage >= 10 ? 'bw/victory_champion' : 'bw/victory_gym') : 'bw/victory_trainer');
     if (res.gameOver) {
       if (versus) vsSend({ t: 'vs-out' });

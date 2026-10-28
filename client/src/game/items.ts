@@ -39,7 +39,7 @@ const BASE: ItemDef[] = [
   I('rarecandy', 'level', 2500),
   I('linkingcord', 'evo', 3000),
   I('abilitycapsule', 'ability', 5000),
-  I('abilitypatch', 'ability', 0),
+  I('abilitypatch', 'ability', 8000), // not in normal shops; 증강 암시장 (p32) sells it
 ];
 
 export const STONES = ['firestone', 'waterstone', 'thunderstone', 'leafstone', 'moonstone', 'sunstone', 'shinystone', 'duskstone', 'dawnstone', 'icestone', 'ovalstone'];
