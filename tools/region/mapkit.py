@@ -94,30 +94,36 @@ def border_of(map_name):
 _pairs = {}
 
 
-def neighbours(tilesets):
+def neighbours(tilesets, wide=False):
     """Which metatiles sit next to which in the original maps on this tileset pair: (right pairs, down pairs,
-    the usual collision of each metatile)."""
-    if tilesets in _pairs:
-        return _pairs[tilesets]
+    the usual collision of each metatile). wide: also learn pairs of primary-tileset metatiles from every map on
+    the same primary (more water / shore shapes than one secondary's maps show)."""
+    if (tilesets, wide) in _pairs:
+        return _pairs[(tilesets, wide)]
     g = game(tilesets[0])
     H, V, coll = set(), set(), {}
+    NM = primary_sizes(tilesets[0])[1]
     for l in layouts(g):
-        if (g + str(l.get('primary_tileset')), g + str(l.get('secondary_tileset'))) != tilesets:
+        same = (g + str(l.get('primary_tileset')), g + str(l.get('secondary_tileset'))) == tilesets
+        if not same and not (wide and g + str(l.get('primary_tileset')) == tilesets[0]):
             continue
         raw = open(fetch(g + l['blockdata_filepath']), 'rb').read()
         c = struct.unpack(f'<{len(raw) // 2}H', raw)
         W, Hh = l['width'], l['height']
+        ok = (lambda t: True) if same else (lambda t: (t & 0x3FF) < NM)
         for y in range(Hh):
             for x in range(W):
                 t = c[y * W + x]
+                if not ok(t):
+                    continue
                 coll.setdefault(t & 0x3FF, {}).setdefault(t & 0xC00, 0)
                 coll[t & 0x3FF][t & 0xC00] += 1
-                if x + 1 < W:
+                if x + 1 < W and ok(c[y * W + x + 1]):
                     H.add((t & 0x3FF, c[y * W + x + 1] & 0x3FF))
-                if y + 1 < Hh:
+                if y + 1 < Hh and ok(c[(y + 1) * W + x]):
                     V.add((t & 0x3FF, c[(y + 1) * W + x] & 0x3FF))
-    _pairs[tilesets] = (H, V, {t: max(v, key=v.get) for t, v in coll.items()})
-    return _pairs[tilesets]
+    _pairs[(tilesets, wide)] = (H, V, {t: max(v, key=v.get) for t, v in coll.items()})
+    return _pairs[(tilesets, wide)]
 
 
 class Map:
@@ -230,25 +236,31 @@ class Map:
             self.sign(x, y, text)
 
     # --- painting ---
-    def mend(self, cells, rounds=3):
+    def mend(self, cells, rounds=3, loose=False, wide=False):
         """Redraw the given cells (where pieces were put together) with the metatiles that fit their neighbours
         best, judged by which metatiles sit next to each other in the original maps: no tree cut in half, no
         pond or cliff that stops dead. Each cell keeps the usual collision of its new metatile."""
-        H, V, coll = neighbours(self.tilesets)
+        H, V, coll = neighbours(self.tilesets, wide)
         g = lambda x, y: self.cells[y * self.w + x] & 0x3FF
         cells = [(x, y) for x, y in cells if 0 <= x < self.w and 0 <= y < self.h]
-        for _ in range(rounds):
+        # loose: a neighbour that is being redrawn too counts as fitting any tile that has some partner on that side,
+        # so whole runs of edge pieces (a shoreline) can appear at once; the last round is strict again.
+        mine = set(cells) if loose else set()
+        Hl, Hr = {a for a, _ in H}, {b for _, b in H}
+        Vu, Vd = {a for a, _ in V}, {b for _, b in V}
+        for r in range(rounds):
+            wild = mine if r < rounds - 1 else set()
             for x, y in cells:
-                def fit(t):
+                def fit(t, wild=wild):
                     n = 0
-                    if x > 0: n += (g(x - 1, y), t) in H
-                    if x + 1 < self.w: n += (t, g(x + 1, y)) in H
-                    if y > 0: n += (g(x, y - 1), t) in V
-                    if y + 1 < self.h: n += (t, g(x, y + 1)) in V
+                    if x > 0: n += (t in Hr) if (x - 1, y) in wild else (g(x - 1, y), t) in H
+                    if x + 1 < self.w: n += (t in Hl) if (x + 1, y) in wild else (t, g(x + 1, y)) in H
+                    if y > 0: n += (t in Vd) if (x, y - 1) in wild else (g(x, y - 1), t) in V
+                    if y + 1 < self.h: n += (t in Vu) if (x, y + 1) in wild else (t, g(x, y + 1)) in V
                     return n
                 cur = g(x, y)
                 best = max(coll, key=lambda t: (fit(t), t == cur))
-                if fit(best) > fit(cur):
+                if fit(best) > fit(cur, set()):   # the current tile is judged strictly
                     self.cells[y * self.w + x] = best | coll[best]
 
     def stamp(self, src_map, sx, sy, sw, sh, x, y):
@@ -517,7 +529,7 @@ def check():
                 continue
             # Where you come out must be a tile you can stand on (same rule as the game).
             tw = t.warps[w['id']]
-            if tw['to'] != m.key:
+            if tw['to'] != m.key.removesuffix('_flood'):   # a season's version of a map (river.py) shares its warps
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]}, which leads to {tw["to"]}, not back here')
                 bad += 1
             d = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}

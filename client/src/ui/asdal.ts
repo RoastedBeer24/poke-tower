@@ -21,6 +21,7 @@ import { PIECES } from '../game/oldScript';
 import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
 import { roamersNow, indexWeather } from '../game/roamers';
 import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
+import { flooded, daysLeft } from '../game/flood';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -540,6 +541,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ])
       : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
+    rv_keeper: () => {
+      const fl = flooded(), d = daysLeft();
+      return talk('old_man', '강지기', `${fl ? '지금은 범람의 주일세. 강이 들판을 덮었지. 물 위로 다니면 마른 주에는 못 가는 섬에도 닿을 수 있네.' : '지금은 마른 주일세. 물이 빠진 들판에는 강이 남기고 간 것들이 드러나 있지.'}\n\n저 눈금 기둥을 보게. 옛사람들은 기둥에 물이 차오르는 높이로 한 해 농사를 점쳤다네.\n\n${d === 1 ? '내일이면' : `${d}일 뒤면`} ${fl ? '물이 빠지기 시작할 걸세.' : '강이 다시 넘칠 걸세.'}`);
+    },
     st_altar: () => {
       const c = tonight();
       const q = (j: (w: string) => string) => `「${c.name}」${j(c.name).slice(c.name.length)}`;

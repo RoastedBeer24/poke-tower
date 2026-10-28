@@ -167,6 +167,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   박물관 전시 (`game/museum.ts`, `ui/components/Museum.tsx`: lend dug finds to the 청동 박물관 curator; full halls pay),
   별의 신전 (`maps/startemple.py`: Mirage Tower floors off 6번 도로; roof altar `st_altar` at night opens `ui/components/Stars.tsx`,
   join tonight's MUL.APIN constellation (`game/stars.ts`, `meta.asdal.starNight`) → its Pokemon; meteor nights: Jirachi once).
+  하피 강 (`maps/river.py`, Route119's south half, west edge of 6번 도로): floods one week in two (`game/flood.ts`): the client
+  loads `asdal/river_flood` for `asdal/river` (`seasonal` in `Town` mapUrl, index aliased in `TownLobby`); `paint()` there solves
+  shore pieces for new water (`neighbours(..., wide=True)`); 강지기 (`rv_keeper`) tells the season.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

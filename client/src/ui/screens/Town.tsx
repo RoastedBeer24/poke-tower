@@ -1,6 +1,7 @@
 // The lobby as a small town (Mauville City from Emerald) with its buildings. One canvas draws the
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
+import { seasonal } from '../../game/flood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { eun, iga } from '../../game/battle/josa';
@@ -99,7 +100,7 @@ export const MAP_KEY: Record<string, string> = {
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
 /** Region maps (아스달) have keys like "asdal/solmoe" and live in public/region; their warps name the key itself. */
 const isRegionKey = (k: string) => k.includes('/');
-const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' : BASE) + key;
+const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + seasonal(key) : BASE + key);   // 하피 강 floods (game/flood.ts)
 const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) ? to : undefined);
 const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
 export const OUTSIDE = 'mauville';

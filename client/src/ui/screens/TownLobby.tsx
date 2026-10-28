@@ -4,6 +4,7 @@ import { AsdalMap } from '../components/AsdalMap';
 import { AsdalParty } from '../components/AsdalParty';
 import { Museum } from '../components/Museum';
 import { Stars } from '../components/Stars';
+import { FLOOD_MAPS, seasonal } from '../../game/flood';
 import { Safari } from '../components/Safari';
 import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
 import { isSafari } from '../../game/safari';
@@ -186,7 +187,7 @@ const PLACE_BGM: Record<string, string> = {
   'asdal/ur': 'mountain', 'asdal/vr_1f': 'cave', 'asdal/vr_b1f': 'cave', 'asdal/vr_b2f': 'cave', 'asdal/lg_hall': 'mystery_encounter_gen_5_gts',
   'asdal/lg_1': 'dojo', 'asdal/lg_2': 'seabed', 'asdal/lg_3': 'power_plant', 'asdal/lg_4': 'badlands', 'asdal/lg_champ': 'end', 'asdal/lg_fame': 'end',
   // 3장 and the 사파리존
-  'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/st_1f': 'ruins', 'asdal/st_2f': 'ruins', 'asdal/st_3f': 'ruins', 'asdal/st_4f': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
+  'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/river': 'grass', 'asdal/rv_house': 'town', 'asdal/st_1f': 'ruins', 'asdal/st_2f': 'ruins', 'asdal/st_3f': 'ruins', 'asdal/st_4f': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
   'asdal/michuhol': 'rocky_coast', 'asdal/gym_ice': 'ice_cave', 'asdal/mc_harbor': 'sea', 'asdal/mc_museum': 'ruins', 'asdal/route7': 'sea',
   'asdal/icecave': 'ice_cave', 'asdal/sf_south': 'jungle', 'asdal/sf_sw': 'jungle', 'asdal/sf_north': 'jungle', 'asdal/sf_nw': 'jungle',
   'asdal/solmoe': 'meadow', 'asdal/route1': 'grass', 'asdal/route2': 'grass', 'asdal/route3': 'lake', 'asdal/forest': 'forest',
@@ -302,7 +303,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // 아스달: the region index (maps' people and signs) and the story so far.
   const [asdal, setAsdal] = useState<RegionIndex | null>(regionCache);
-  useEffect(() => { if (!regionCache) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then((j: RegionIndex) => { regionCache = j; setAsdal(j); }, () => undefined); }, []);
+  useEffect(() => { if (!regionCache) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then((j: RegionIndex) => { for (const [k, v] of Object.entries(FLOOD_MAPS)) if (seasonal(k) === v && j[v]) j[k] = j[v]; regionCache = j; setAsdal(j); }, () => undefined); }, []);
   /** The 탐사 키트: dig a hole down into 지하대동굴 from any outdoor 아스달 map, and climb back out where you went in. */
   const underground = (down: boolean) => {
     if (down) {

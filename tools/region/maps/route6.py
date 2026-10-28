@@ -14,6 +14,7 @@ for i, x in enumerate((11, 12, 13, 14)): m.warp(x, 69, 'asdal/gamagol', 6 + i, d
 for i, x in enumerate((24, 25)): m.warp(x, 69, 'asdal/michuhol', 10 + i, dir='up')          # 7, 8: 미추홀시
 m.warp(*m.src_warps[0], 'asdal/rockruins', 0)                                                  # 9: 바위의 왕의 무덤
 m.warp(*m.src_warps[1], 'asdal/st_1f', 0)                                                     # 10: 별의 신전 (startemple.py)
+for i, y in enumerate(range(31, 37)): m.warp(0, y, 'asdal/river', i + (i >= 3), dir='right')       # 11..16: 하피 강
 # The road to 미추홀시 is shut by the sand until 불미 shows you the way.
 for i, x in enumerate((22, 23, 24)):
     m.npc(f'r6_guard{i}', x, 64, 'hiker', '등산가', '이 앞은 모래폭풍이 거세서 길을 잃기 쉬워. 미추홀시로 가는 길이지만…\n\n가마골의 관장 불미 씨라면 모래 속 길을 안다더군. 그 사람의 배지를 받으면 길을 알려 줄 거야.', unless='badge:fire', face='up')
