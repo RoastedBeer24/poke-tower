@@ -1,10 +1,13 @@
 import { koMove, koAbility, koItem, koType, Dex } from '../dex';
 import { eul, eun, iga, ro, gwa } from './josa';
 
+/** A move's direct damage (not poison, recoil, items...): critical hit and type effectiveness on that target. */
+export interface Hit { crit?: boolean; eff?: 'super' | 'weak' }
+
 export type BEvent =
   | { t: 'msg'; text: string }
   | { t: 'switch'; side: string; slot: number; index: number; species: string; hp: number; maxhp: number }
-  | { t: 'hp'; side: string; slot: number; index: number; hp: number; maxhp: number }
+  | { t: 'hp'; side: string; slot: number; index: number; hp: number; maxhp: number; hit?: Hit }
   | { t: 'faint'; side: string; slot: number; index: number }
   | { t: 'move'; side: string; slot: number; index: number; move: string; target?: { side: string; slot: number }; still?: boolean }
   | { t: 'status'; side: string; index: number; status: string | null }
@@ -97,6 +100,20 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
   const out: BEvent[] = [];
   const msg = (text: string) => out.push({ t: 'msg', text });
   let lastAug = ''; // the augment that just went off: damage it deals comes "from" the format itself
+  // -crit / -supereffective / -resisted come before the -damage line they belong to: kept per target until then.
+  // Their messages and the arena shake wait for that damage too, like the games (the HP drops, then "급소에 맞았다!").
+  // Any other line in between lets them out where they were.
+  const hits: Record<string, Hit> = {};
+  const held: Record<string, BEvent[]> = {};
+  const shakes: Record<string, boolean> = {};
+  const release = (only?: string) => {
+    for (const k of only !== undefined ? [only] : Object.keys({ ...held, ...shakes })) {
+      if (k in shakes) out.push({ t: 'shake', strong: shakes[k] });
+      out.push(...(held[k] ?? []));
+      delete held[k];
+      delete shakes[k];
+    }
+  };
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
     if (line.startsWith('|split|')) {
@@ -115,6 +132,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
     }
     const id = parseIdent(parts[1]);
     const nm = id ? name(id.side, id.index) : '';
+    const hitKey = id ? `${id.side}:${id.index}` : '';
+    if (!(id && (cmd === '-crit' || cmd === '-supereffective' || cmd === '-resisted' || (cmd === '-damage' && !kw.from)))) release();
     const fromName = effectName(kw.from);
     const of = parseIdent(kw.of);
     // Any ability that shows up in the log is now known to both players.
@@ -166,10 +185,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (!id) break;
         const mv = Dex.moves.get(parts[2]);
         const tg = parseIdent(parts[3]);
+        for (const k of Object.keys(hits)) delete hits[k];
         // The message first, then the animation (like the games).
         msg(`${nm}의 ${koMove(mv.id)}!`);
         out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: mv.id, target: tg ? { side: tg.side, slot: tg.slot } : undefined, still: parts.includes('[still]') });
-        if (parts.includes('[miss]')) msg(`하지만 맞지 않았다!`);
+        // [miss]: the |-miss| line that follows names who dodged ("X에게는 맞지 않았다!"), so nothing here.
         break;
       }
       case 'cant': {
@@ -188,7 +208,10 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-sethp': {
         if (!id) break;
         const hp = parseHp(parts[2]);
-        out.push({ t: 'hp', side: id.side, slot: id.slot, index: id.index, hp: hp.hp, maxhp: hp.maxhp });
+        const direct = cmd === '-damage' && !kw.from;
+        if (direct && hitKey in shakes) { out.push({ t: 'shake', strong: shakes[hitKey] }); delete shakes[hitKey]; }
+        out.push({ t: 'hp', side: id.side, slot: id.slot, index: id.index, hp: hp.hp, maxhp: hp.maxhp, ...(direct ? { hit: hits[hitKey] ?? {} } : {}) });
+        if (direct) { delete hits[hitKey]; release(hitKey); }
         if (cmd === '-damage' && kw.from) {
           const f = kw.from;
           if (f === 'psn' || f === 'tox') msg(`${eun(nm)} 독에 의한 데미지를 입었다!`);
@@ -225,18 +248,24 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         msg(`${eun(nm)} 쓰러졌다!`);
         break;
       case '-supereffective':
-        out.push({ t: 'shake', strong: false });
-        msg('효과가 굉장했다!');
+        if (!id) { out.push({ t: 'shake', strong: false }); msg('효과가 굉장했다!'); break; }
+        hits[hitKey] = { ...hits[hitKey], eff: 'super' };
+        shakes[hitKey] = !!shakes[hitKey];
+        (held[hitKey] ??= []).push({ t: 'msg', text: '효과가 굉장했다!' });
         break;
       case '-resisted':
-        msg('효과가 별로인 듯하다...');
+        if (!id) { msg('효과가 별로인 듯하다...'); break; }
+        hits[hitKey] = { ...hits[hitKey], eff: 'weak' };
+        (held[hitKey] ??= []).push({ t: 'msg', text: '효과가 별로인 듯하다...' });
         break;
       case '-immune':
         msg(`${nm}에게는 효과가 없는 것 같다...`);
         break;
       case '-crit':
-        out.push({ t: 'shake', strong: true });
-        msg('급소에 맞았다!');
+        if (!id) { out.push({ t: 'shake', strong: true }); msg('급소에 맞았다!'); break; }
+        hits[hitKey] = { ...hits[hitKey], crit: true };
+        shakes[hitKey] = true;
+        (held[hitKey] ??= []).push({ t: 'msg', text: '급소에 맞았다!' });
         break;
       case '-miss': {
         // |-miss|USER|TARGET: name the one that dodged, like the games.
@@ -549,6 +578,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
     }
   }
+  release();
   return out;
 }
 export { STATUS_KO };

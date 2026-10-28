@@ -1,0 +1,105 @@
+/* ---- Battle presentation: moving weather, hitstop + damage numbers, boss VS intro, victory summary ---- */
+
+/* Weather: Showdown's texture (.weather-layer, battle.css) + a tint + Emerald's weather sprites on a canvas. */
+.bw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; image-rendering: pixelated; }
+.bw-tint { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.bw-rain { background: linear-gradient(rgba(20, 32, 72, .26), rgba(20, 32, 72, .1)); }
+.bw-heavyrain { background: linear-gradient(rgba(10, 18, 56, .42), rgba(10, 18, 56, .22)); }
+.bw-sand { background: rgba(214, 162, 84, .2); }
+.bw-snow, .bw-hail { background: linear-gradient(rgba(220, 236, 255, .2), rgba(220, 236, 255, .06)); }
+.bw-fog { background: rgba(214, 220, 232, .2); }
+/* Sun has no sprite in the games: a glare from the top right with slowly turning rays, breathing. */
+.bw-sun, .bw-harsh { mix-blend-mode: screen; }
+.bw-sun::before, .bw-harsh::before { content: ''; position: absolute; left: 86%; top: -6%; width: 260vmax; height: 260vmax; transform: translate(-50%, -50%); background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 236, 170, .14) 0 5deg, transparent 5deg 15deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0, rgba(0, 0, 0, .55) 8%, transparent 22%); mask-image: radial-gradient(circle at 50% 50%, #000 0, rgba(0, 0, 0, .55) 8%, transparent 22%); animation: bw-rays 60s linear infinite; }
+.bw-sun::after, .bw-harsh::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 86% -6%, rgba(255, 252, 220, .8), rgba(255, 214, 110, .36) 18%, rgba(255, 170, 60, .1) 42%, transparent 62%); animation: bw-glare 3.2s ease-in-out infinite alternate; }
+.bw-harsh::after { background: radial-gradient(circle at 86% -6%, rgba(255, 246, 200, 1), rgba(255, 150, 50, .6) 22%, rgba(255, 90, 30, .22) 50%, transparent 72%); animation-duration: 1.6s; }
+@keyframes bw-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes bw-glare { from { opacity: .55; } to { opacity: 1; } }
+.bw-tint.still::before, .bw-tint.still::after, .weather-layer.still { animation: none; }
+/* Under moving particles the texture only colours the air; the extreme weathers stay heavy. */
+.arena .weather-layer.soft { opacity: .26; }
+.arena.w-SunnyDay .weather-layer.soft { animation: none; opacity: .22; }
+/* The info boxes inside the arena (wide screens) stay above the weather. */
+.arena > .infobox { z-index: 3; }
+.arena.w-PrimordialSea .weather-layer.soft, .arena.w-DesolateLand .weather-layer.soft, .arena.w-DeltaStream .weather-layer.soft { opacity: .5; }
+
+/* Hitstop: everything holds still for a few frames, the target flashes white. */
+.arena.hitstop, .arena.hitstop * { animation-play-state: paused !important; }
+.mon.hit-freeze .fx { filter: brightness(2.6) saturate(0); transform: translate(3px, -1px); transition: none; }
+.mon.hit-freeze.crit .fx { filter: brightness(3.2) saturate(0) drop-shadow(0 0 6px #fff); transform: translate(5px, -2px) scale(1.05); }
+
+/* Damage numbers over the target: % of HP for foes, real HP for your own. */
+.dmg-pops { position: absolute; inset: 0; pointer-events: none; z-index: 13; }
+.dmg-pop { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; line-height: 1; white-space: nowrap; animation: dmg-rise calc(1.4s / var(--spd, 1)) ease-out both; }
+.dmg-pop b { font-family: var(--font-big); font-size: clamp(17px, 4.4vw, 28px); font-weight: 900; color: #fff; -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; font-variant-numeric: tabular-nums; }
+.dmg-pop.mine b { color: #ffc0b4; }
+.dmg-pop.weak b { color: #c9d1de; font-size: clamp(14px, 3.6vw, 22px); }
+.dmg-pop.super b { color: #ffd23a; font-size: clamp(20px, 5.2vw, 32px); }
+.dmg-pop.crit b { color: #ff8a2a; font-size: clamp(24px, 6.4vw, 40px); }
+.dmg-pop i { font-style: normal; font-weight: 700; font-size: clamp(10px, 2.6vw, 13px); padding: 2px 6px; margin-bottom: 3px; border-radius: 4px; color: #fff; background: #c8202c; border: 1px solid #fff; box-shadow: 0 2px 0 #000; }
+.dmg-pop.super:not(.crit) i { background: #b86a00; }
+.dmg-pop.crit { animation-name: dmg-crit; }
+@keyframes dmg-rise {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(.6); }
+  12% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); }
+  22% { transform: translate(-50%, -60%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -150%); }
+}
+@keyframes dmg-crit {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-8deg); }
+  13% { opacity: 1; transform: translate(-50%, -62%) scale(1) rotate(-5deg); }
+  18% { transform: translate(-46%, -62%) rotate(-5deg); }
+  23% { transform: translate(-54%, -62%) rotate(-5deg); }
+  28% { transform: translate(-50%, -62%) rotate(-5deg); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -140%) rotate(-5deg); }
+}
+
+/* Boss VS intro: over the whole screen, you top left, the boss bottom right. */
+.vs-intro { position: fixed; inset: 0; z-index: 8000; overflow: hidden; cursor: pointer; color: #fff; font-family: var(--font); background: rgba(5, 8, 20, .9); animation: vsi-in .18s ease-out both; user-select: none; -webkit-tap-highlight-color: transparent; }
+.vs-intro::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: vsi-flash .45s .38s ease-out both; }
+.vs-intro { --sk: -7deg; }
+@media (min-width: 700px) { .vs-intro { --sk: -4deg; } }
+.vsi-band { position: absolute; left: -20%; right: -20%; height: 30%; transform: skewY(var(--sk)); }
+.vsi-band.me { top: 16%; background: linear-gradient(90deg, #0f2a66, #2c6ad4 55%, #8cc0ff); box-shadow: 0 0 0 4px #e9f2ff, 0 0 40px #000; transform-origin: left; animation: vsi-band .32s ease-out both; }
+.vsi-band.foe { bottom: 16%; background: linear-gradient(270deg, #66101a, #d4382c 55%, #ff9d8a); box-shadow: 0 0 0 4px #ffd84a, 0 0 40px #000; transform-origin: right; animation: vsi-band .32s .06s ease-out both; }
+.vsi-side { position: absolute; display: flex; align-items: center; gap: clamp(8px, 3vw, 24px); width: min(94vw, 640px); height: 30%; }
+.vsi-side.me { left: 50%; top: 16%; transform: translateX(-50%); }
+.vsi-side.foe { left: 50%; bottom: 16%; transform: translateX(-50%); flex-direction: row-reverse; text-align: right; }
+.vsi-side.me > * { animation: vsi-from-l .42s .1s ease-out both; }
+.vsi-side.foe > * { animation: vsi-from-r .42s .18s ease-out both; }
+.vsi-art { flex: none; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 5px 0 rgba(0, 0, 0, .55)); -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.vsi-name { display: flex; flex-direction: column; min-width: 0; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; }
+.vsi-name b { font-family: var(--font-big); font-size: clamp(22px, 6.4vw, 44px); line-height: 1.15; overflow-wrap: anywhere; }
+.vsi-name span { font-size: clamp(12px, 3.4vw, 18px); color: #ffe68a; }
+.vsi-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) skewX(-10deg); font-family: var(--font-big); font-size: clamp(64px, 18vw, 136px); font-weight: 900; line-height: 1; color: #ffd84a; -webkit-text-stroke: 4px #000; paint-order: stroke fill; text-shadow: 0 6px 0 #000, 0 0 30px rgba(255, 200, 60, .8); animation: vsi-pop .5s .32s cubic-bezier(.2, 1.6, .4, 1) both; }
+.vsi-skip { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 12px; opacity: .75; }
+.vsi-skip .kbd { color: #fff; }
+@keyframes vsi-in { from { opacity: 0; } }
+@keyframes vsi-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes vsi-from-l { from { transform: translateX(-110vw); } }
+@keyframes vsi-from-r { from { transform: translateX(110vw); } }
+@keyframes vsi-band { from { transform: skewY(var(--sk)) scaleX(0); } to { transform: skewY(var(--sk)) scaleX(1); } }
+@keyframes vsi-pop { from { transform: translate(-50%, -50%) skewX(-10deg) scale(3); opacity: 0; } }
+.vs-intro.still, .vs-intro.still *, .vs-intro.still::after { animation: none !important; }
+
+/* Victory summary */
+.vsum-back { position: fixed; inset: 0; z-index: 7000; display: grid; place-items: center; padding: 16px; background: rgba(5, 8, 20, .6); font-family: var(--font); animation: vsi-in .2s ease-out both; }
+.vsum { position: relative; width: min(100%, 430px); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 16px; border-radius: 12px; background: var(--panel); color: var(--panel-ink); border: 3px solid #0b0f18; box-shadow: 0 0 0 3px var(--gold), 0 10px 40px rgba(0, 0, 0, .6); animation: vsum-up .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.vsum-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.vsum-head b { font-family: var(--font-big); font-size: 24px; color: #c8352b; }
+.vsum-head span { font-size: 13px; color: var(--panel-line); }
+.vsum-rows { display: flex; flex-direction: column; gap: 4px; }
+.vsum-row { display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 8px; padding: 3px 8px 3px 4px; border-radius: 8px; background: rgba(0, 0, 0, .05); border: 2px solid transparent; }
+.vsum-row.mvp { background: linear-gradient(90deg, rgba(240, 192, 76, .35), rgba(240, 192, 76, .08)); border-color: var(--gold); }
+.vsum-name { font-weight: 700; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vsum-name em { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: #c8352b; color: #fff; font-size: 11px; vertical-align: 1px; }
+.vsum-stat { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; min-width: 52px; }
+.vsum-stat small { font-weight: 400; font-size: 10px; color: var(--panel-line); }
+.vsum-pay { display: flex; flex-wrap: wrap; gap: 6px; }
+.vsum-pay span { padding: 3px 10px; border-radius: 999px; background: #2c3650; color: #fff; font-size: 13px; font-weight: 700; }
+.vsum-go { align-self: stretch; }
+.vsum-timer { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--gold); transform-origin: left; animation: vsum-timer linear both; }
+@keyframes vsum-up { from { transform: translateY(24px) scale(.96); opacity: 0; } }
+@keyframes vsum-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }

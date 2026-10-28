@@ -2,12 +2,13 @@ import { api, getToken, setToken } from '../net/api';
 import { getState, setState } from './store';
 import type { Meta, SaveSlot } from '../game/types';
 import { STARTERS } from '../game/starters';
+import { migratePresets } from '../game/presets';
 
 const LOCAL_KEY = (user: string) => `pt:slots:${user}`;
 const BACKUP_KEY = (user: string, slot: number) => `pt:bak:${user}:${slot}`;
 
 /** Save format version. Bump it with a step in `migrate` when the shape of a save changes. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const BACKUP_EVERY = 10 * 60_000; // a local backup at most every 10 minutes per slot
 const BACKUPS_KEPT = 3;
 
@@ -23,6 +24,10 @@ export function migrate(s: SaveSlot): SaveSlot {
     s.meta.bp += Object.values(st).reduce((n, h) => n + h.cost, 0);
     s.meta.stocks = {};
     if (s.meta.corner?.profit) s.meta.corner.profit *= 100;
+  }
+  if (v < 3) {
+    // 팀 프리셋: one shared list for every team picker (game/presets.ts), cleaned up.
+    migratePresets(s.meta);
   }
   s.version = Math.max(v, SAVE_VERSION);
   return s;

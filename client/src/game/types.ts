@@ -174,7 +174,7 @@ export interface Meta {
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
   cardThemes?: string[];
   seenHelp?: string[];
-  teamPresets?: { name: string; uids: string[] }[]; // saved external box teams // facility guides already shown // backgrounds bought in the BP shop
+  teamPresets?: import('./presets').TeamPreset[]; // 팀 프리셋: saved external box teams, shared by every team picker (game/presets.ts) // facility guides already shown // backgrounds bought in the BP shop
   passives?: string[]; // base species whose passive ability is unlocked
   raids?: string[]; // raid boss ids already beaten (newest first)
   raidGen?: Record<string, { gen: number; at: number }>; // raid board slot -> next generation and when it appears
@@ -220,6 +220,8 @@ export interface Settings {
   battleAnim: boolean;
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
+  damageNumbers?: boolean; // battle: a short hitstop and the damage floating over the target (default on)
+  bagFav?: string[]; // battle bag: starred items, listed first
   battleSpeed?: BattleSpeed;
   battleBgm?: string; // old single choice for every battle: only the starting value of each content below
   battleBgms?: Record<string, string>; // per content (audio.ts BGM_CONTENTS): '' = automatic, '*fav' = a random favourite, else a track
@@ -243,6 +245,12 @@ export interface Settings {
   vibration?: boolean; // haptic feedback on phones (default on)
   manualText?: boolean; // battle text waits for a tap
   leftHanded?: boolean; // battle command panel on the left
+  // Town conveniences (field HUD, dialogue, sounds, badges):
+  showGoal?: boolean; // 다음 목표 line in the town HUD (default on)
+  interactHint?: boolean; // a small icon over what you face and can check / talk to (default on)
+  talkAuto?: boolean; // field dialogue turns its pages by itself (default off)
+  footsteps?: number; // footstep volume 0..1 (default 0.5; 0 = off)
+  badges?: boolean; // notification dots / counts on the X / Y menus (default on)
 }
 
 /** External box: Pokemon kept between runs. */

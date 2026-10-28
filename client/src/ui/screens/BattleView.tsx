@@ -1,7 +1,7 @@
 import { holdHandlers, heldClick } from '../components/longPress';
 import type { AugSet } from '../../game/augments/defs';
 import { MonSheet } from '../components/MonSheet';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
@@ -23,6 +23,11 @@ import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
 import { AugBar } from '../components/Augments';
 import { estimateDamage, gimmickPower, koLabel } from '../../game/battle/calc';
+import { BattleWeather } from '../components/battle/BattleWeather';
+import { useHitFx } from '../components/battle/HitFx';
+import { VsIntro } from '../components/battle/VsIntro';
+import { VictorySummary, type BattleRewards } from '../components/battle/VictorySummary';
+import { BattleTally, type BattleSummary } from '../../game/battle/tally';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
 /** Characters with their own bust (public/portraits/npc), by battle sprite: named people only, not trainer classes. */
@@ -41,11 +46,15 @@ export interface Feed {
   biome: string;
   /** The field's weather lasts the whole battle (아스달 roads in rain / snow / sandstorm): no turn count on it. */
   lastingWeather?: boolean;
+  /** The field is foggy (아스달): no battle weather, but the fog drifts over the arena. */
+  fog?: boolean;
   bag?: Record<string, number>;
   canUse?: (m: Mon) => boolean; // co-op: only your own Pokemon (unless your partner is out)
   subscribe(cb: (evs: FeedEvent[]) => void): () => void;
   start?(): void;
   choose(slot: number, action: Action): void;
+  /** Doubles: take back a slot's choice before the turn runs (local battles). */
+  undo?(slot: number): boolean;
   /** Local battles: the weather straight from the simulator (also right after resuming a saved battle). */
   weatherNow?: () => string;
   /** A saved battle picked up mid-fight: no intro (trainer off the field, no throw). */
@@ -77,6 +86,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     subscribe: cb => ctl.on((s, evs) => s === side && cb(evs)),
     start: () => ctl.start(),
     choose: (slot, action) => void ctl.choose(side, slot, action),
+    undo: slot => ctl.unchoose(side, slot),
     weatherNow: () => String(ctl.s.battle.field.weather ?? ''),
     canForfeit: !!ctl.cfg.canForfeit,
   };
@@ -107,7 +117,12 @@ function StatusFx({ status, vols }: { status: string | null; vols?: string[] }) 
   return <div className="status-fx" aria-hidden="true">{marks.map(k => <span key={k} className={'sfx-' + k}>{glyph[k]}</span>)}</div>;
 }
 
-export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerOutcome) => void }) {
+export function BattleView({ feed, onEnd, rewards }: {
+  feed: Feed;
+  onEnd: (o: ControllerOutcome) => void;
+  /** What a win pays (exp / BP / money), when the caller knows it before the battle hands over: shown in the victory summary. */
+  rewards?: (o: ControllerOutcome) => BattleRewards | undefined;
+}) {
   const me = feed.side;
   const foe = me === 'p1' ? 'p2' : 'p1';
   const [view, setView] = useState<Record<'me' | 'foe', (SlotView | undefined)[]>>({ me: [], foe: [] });
@@ -123,6 +138,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [pendingItem, setPendingItem] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ m: Mon; hp: [number, number] } | null>(null);
   const [pendingMove, setPendingMove] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<number[]>([]); // doubles: slots already chosen this turn (can be taken back)
+  // The battle log opens on its newest line (whichever box scrolls: the list or the window around it).
+  const logToEnd = useCallback((el: HTMLDivElement | null) => { if (el) { el.scrollTop = el.scrollHeight; el.lastElementChild?.scrollIntoView({ block: 'end' }); } }, []);
+  const [, setFavTick] = useState(0); // re-render after starring a bag item (settings are read once per render)
+  const [hl, setHl] = useState<string[]>([]); // arena Pokemon to highlight ('foe:0', 'me:1') while aiming
   const [throwing, setThrowing] = useState(false);
   // The protagonist seen from behind, throwing the first Poke Ball (only with their own art).
   const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
@@ -135,6 +155,9 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; avatar?: boolean; item: string; kind: string; key: number } | null>(null);
   const [banner, setBanner] = useState<{ side: 'me' | 'foe'; name: string; ability: string; item?: string; key: number } | null>(null);
   const vsShown = useRef(false);
+  const hitFx = useHitFx();
+  const tally = useRef(new BattleTally(me));
+  const [summary, setSummary] = useState<{ s: BattleSummary; rewards?: BattleRewards; done: () => void } | null>(null);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
   // Foe abilities the player has seen (revealed in the log, or the species only has one).
   const [speedLabel, setSpeedLabel] = useState(battleSpeed());
@@ -200,6 +223,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     const anim = settings.battleAnim ? 1 : 0.4;
     while (queue.current.length) {
       const ev = queue.current.shift()!;
+      tally.current.see(ev);
       switch (ev.t) {
         case 'msg': {
           // Short follow-up lines ("급소에 맞았다!", "효과가 굉장했다!") share one page with the line before.
@@ -221,7 +245,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             vsShown.current = true;
             setVs(true);
             sfx('confirm');
-            await wait(1700);
+            await wait(2600);   // a tap, Space or Enter skips it
             setVs(false);
           }
           // The trainer steps back onto the field (their last Pokemon, the end of the battle): their Pokemon
@@ -289,13 +313,17 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           // Let the bar finish draining before the next message (a KO bar must be empty before "기절").
           const before = viewRef.current[who(ev.side)][ev.slot];
           const drain = before && before.maxhp ? (Math.abs(before.hp - ev.hp) / before.maxhp) * HP_MS[getState().settings.hpSpeed ?? 'normal'] / battleSpeed() : 0;
+          // A move's hit: a few frames of hitstop, then the damage floats up over the target.
+          if (ev.hit && before && ev.hp < before.hp && getState().settings.damageNumbers !== false)
+            await hitFx.hit(arenaRef.current, who(ev.side), ev.slot, before, ev.hp, ev.hit, settings.battleAnim && !settings.reduceMotion);
           setView(v => {
             const k = who(ev.side);
             const cur = v[k][ev.slot];
             if (!cur) return v;
             if (ev.hp < cur.hp) sfx('hit');
             const arr = [...v[k]];
-            arr[ev.slot] = { ...cur, hp: ev.hp, maxhp: ev.maxhp, fx: ev.hp < cur.hp ? 'hit' : '' };
+            // A faint arrives as "0 fnt" with no max HP: keep the one we know (else the box reads 173/1).
+            arr[ev.slot] = { ...cur, hp: ev.hp, maxhp: ev.hp === 0 && ev.maxhp === 1 ? cur.maxhp : ev.maxhp, fx: ev.hp < cur.hp ? 'hit' : '' };
             return { ...v, [k]: arr };
           });
           await Promise.all([wait(500 * anim), new Promise(r => setTimeout(r, drain + 60))]);
@@ -421,6 +449,21 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           }
           setPhase('end');
           await wait(300);
+          // A won battle (not a wild one): a short summary first, one tap to go on.
+          if (o.winner === me && !o.fled && !o.caught && !feed.wild) {
+            const s = tally.current.summary(o);
+            let pay: BattleRewards | undefined;
+            try { pay = rewards?.(o); } catch (e) { console.error(e); }
+            if (s.mons.length) {
+              await new Promise<void>(res => {
+                let over = false;
+                const done = () => { if (over) return; over = true; skipRef.current = null; setSummary(null); res(); };
+                setSummary({ s, rewards: pay, done });
+                // Space / Enter too, after a moment (the key that ended the last message must not skip it).
+                setTimeout(() => { if (!over) skipRef.current = done; }, 350);
+              });
+            }
+          }
           running.current = false;
           finish(ev.outcome);
           return;
@@ -569,6 +612,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   useEffect(() => {
     if (!ready) return;
     setGimmick(undefined);
+    setChosen(c => c.filter(s => !req!.slots.includes(s)));
+    setHl([]);
     setPhase(req!.forceSwitch ? 'party' : 'command');
     const active = view.me[slot!];
     setMessage(req!.revive ? '되살릴 포켓몬을 골라 주세요.' : req!.forceSwitch ? '다음 포켓몬을 골라 주세요.' : `${eun(active ? name(active.index) : '')} 무엇을 할까?`);
@@ -583,8 +628,25 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
     sfx('select');
     setPhase('idle');
     setReq(null);
+    setHl([]);
+    if (feed.undo && action.kind !== 'flee' && (req?.slots.length ?? 0) > 1) setChosen(c => [...c, slot!]);
     feed.choose(slot!, action);
   }
+  /** Doubles: back to the previous slot's choice (the turn has not run yet). */
+  function undoChoice() {
+    const prev = chosen[chosen.length - 1];
+    if (prev === undefined || !feed.undo?.(prev)) return;
+    sfx('select');
+    setChosen(c => c.slice(0, -1));
+  }
+  /** Highlight the Pokemon a move would hit (spread moves: all of them; single targets: the one aimed at). */
+  function hlMove(i: number | null) {
+    if (i === null || !act || !doubles) return setHl([]);
+    const t = Dex.moves.get(shownMove(i).mv.id).target;
+    const foes = foesAlive.map(([, j]) => `foe:${j}`);
+    setHl(t === 'allAdjacentFoes' ? foes : t === 'allAdjacent' ? [...foes, ...(allyAlive ? [`me:${allySlot}`] : [])] : []);
+  }
+  const hlTarget = (target: number | null) => setHl(target === null ? [] : [target > 0 ? `foe:${target - 1}` : `me:${-target - 1}`]);
 
   const act = slot !== undefined ? req?.active?.[slot] : undefined;
   const doubles = (req?.active?.length ?? 1) > 1 || view.foe.length > 1;
@@ -663,7 +725,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         return;
       }
       if (k === 'Escape' || k === keyFor('B') || k === 'Backspace') {
-        if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }
+        if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setHl([]); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }
+        else if (phase === 'command' && chosen.length) { e.preventDefault(); undoChoice(); }
         return;
       }
       if (k === keyFor('log')) { setShowLog(true); return; }
@@ -688,16 +751,20 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const ar = arena(feed.biome);
   const envClass = [field.weather ? `w-${field.weather}` : '', ...field.fields.map(f => `f-${f.replace(/\s+/g, '')}`)].join(' ');
   const doublesView = view.foe.length > 1 || view.me.length > 1;
-  const bagItems = Object.entries(feed.bag ?? {}).filter(([k, n]) => n > 0 && itemDef(k).battle && (feed.wild || itemDef(k).kind !== 'ball'));
+  const fav = getState().settings.bagFav ?? [];
+  // Starred items first (in the order they were starred), then the rest as the bag has them.
+  const bagItems = Object.entries(feed.bag ?? {}).filter(([k, n]) => n > 0 && itemDef(k).battle && (feed.wild || itemDef(k).kind !== 'ball'))
+    .map((e, i) => ({ e, r: fav.includes(e[0]) ? fav.indexOf(e[0]) : fav.length + i })).sort((a, b) => a.r - b.r).map(x => x.e);
+  const toggleFav = (k: string) => { sfx('select'); setState({ settings: { ...getState().settings, bagFav: fav.includes(k) ? fav.filter(x => x !== k) : [...fav, k] } }); setFavTick(t => t + 1); };
   const team = req?.team ?? feed.team.map((m, i) => ({ index: i, hp: m.hp, maxhp: m.hp, fainted: m.hp <= 0, active: false, status: m.status ?? '' }));
 
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
-        {field.weather && <div className="weather-layer" aria-hidden="true" />}
+        <BattleWeather weather={field.weather} fog={feed.fog} />
         <FieldChips field={field} me={me} lastingWeather={feed.lastingWeather} />
         {[me, foe].map(sd => (field.sides[sd] ?? []).length > 0 && (
           <div key={'sfx' + sd} className={'side-fx ' + (sd === me ? 'me' : 'foe') + (doublesView ? ' doubles' : '')} aria-hidden="true">
@@ -710,7 +777,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {!!feed.myAugments?.length && <div className="my-augs"><AugBar keys={feed.myAugments} label="나" /></div>}
         {feed.foeTrainer && opened && <div className={'trainer-pic' + (trainerShown ? '' : ' gone') + (!feed.resumed && settings.battleAnim ? ' intro' : '')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
-          <div key={'f' + i + ':' + v.index} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
+          <div key={'f' + i + ':' + v.index} className={`mon foe s${i}${hl.includes(`foe:${i}`) ? ' hl' : ''}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
@@ -719,7 +786,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         ))}
         {view.me.map((v, i) => v && (
-          <div key={'m' + i + ':' + v.index} className={`mon me s${i}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
+          <div key={'m' + i + ':' + v.index} className={`mon me s${i}${hl.includes(`me:${i}`) ? ' hl' : ''}${doublesView && i === slot && ['command', 'fight', 'target', 'bag', 'bagTarget'].includes(phase) ? ' acting' : ''}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
               <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
@@ -739,13 +806,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {outcomeTag && <div key={outcomeTag.key} className="outcome-tag">{outcomeTag.text}</div>}
         {banner && <div key={banner.key} className={'ab-banner ' + banner.side + (banner.item ? ' item' : '')}>{banner.item && <ItemIcon id={banner.item} size={28} />}<div><span>{banner.name}의</span><b>{banner.ability}</b></div></div>}
         {vs && feed.foeTrainer && (
-          <div className="vs-splash">
-            <div className="vs-band" />
-            <div className="vs-trainer"><TrainerSprite sprite={feed.foeTrainer.sprite} size={150} still /></div>
-            <div className="vs-text"><span className="vs-title">{feed.foeTrainer.title}</span><b>{feed.foeTrainer.name}</b></div>
-            <div className="vs-mark">VS</div>
-          </div>
+          <VsIntro foe={feed.foeTrainer} foePic={feed.foeTrainer.avatar !== undefined ? feed.foeTrainer.avatar || null : uniqueBust(feed.foeTrainer.sprite)}
+            myPic={feed.myAvatar ?? myAvatar} myName={getState().slots[getState().slot ?? 0]?.character.name || '나'} onSkip={() => skipRef.current?.()} />
         )}
+        {hitFx.layer}
         {flash && <div className={`flash on t-${flash}`} />}
         <div className="arena-btns">
         <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}><Kbd k="L" />로그</button>
@@ -754,16 +818,16 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
-        {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'mi' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
       <div className="info-strip me">
-        {view.me.map((v, i) => v && <InfoBox key={'sm' + i} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.me.map((v, i) => v && <InfoBox key={'sm' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
 
       {showLog && (
         <Modal title="배틀 로그" onClose={() => setShowLog(false)}>
-          <div className="col battle-log" style={{ gap: 2, maxHeight: '60vh', overflowY: 'auto', fontSize: 13 }}>
+          <div ref={logToEnd} className="col battle-log" style={{ gap: 2, maxHeight: '60vh', overflowY: 'auto', fontSize: 13 }}>
             {log.current.length ? log.current.map((t, i) => <span key={i}>{t}</span>) : <span className="muted">아직 기록이 없어요.</span>}
           </div>
         </Modal>
@@ -789,6 +853,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
               {feed.wild || !feed.canForfeit
                 ? <button className="btn" disabled={!feed.wild} onClick={() => send({ kind: 'flee' })}>도망친다</button>
                 : <button className="btn" onClick={() => { sfx('select'); setPhase('forfeit'); }}>항복</button>}
+              {chosen.length > 0 && feed.undo && <button className="btn small dark undo-btn" onClick={undoChoice}><Kbd k="Esc" />↩ {name(view.me[chosen[chosen.length - 1]!]?.index ?? -1)} 다시 고르기</button>}
             </div>
           )}
           {phase === 'fight' && act && (
@@ -806,7 +871,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                     return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
                   }).filter(Boolean).join(' · ') : '';
                   return (
-                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i))} disabled={disabled} onClick={() => pickMove(i)}>
+                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i))} disabled={disabled} onClick={() => pickMove(i)} onMouseEnter={() => hlMove(i)} onMouseLeave={() => hlMove(null)} onFocus={() => hlMove(i)} onBlur={() => hlMove(null)}>
                       <span>{koMove(mv.id)}</span>
                       <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                       {dmg && <span className="dmg">{dmg}</span>}
@@ -850,7 +915,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   const mon = (o.who === 'foe' ? feed.foeTeam : feed.team)[o.v.index];
                   const e = o.who === 'foe' ? preview(pendingMove, o.v) : null;
                   return (
-                    <button key={o.target} className={'target-card ' + o.who} onClick={() => aim(pendingMove, o.target)}>
+                    <button key={o.target} className={'target-card ' + o.who} onClick={() => aim(pendingMove, o.target)} onMouseEnter={() => hlTarget(o.target)} onMouseLeave={() => hlTarget(null)} onFocus={() => hlTarget(o.target)} onBlur={() => hlTarget(null)} onTouchStart={() => hlTarget(o.target)}>
                       <Sprite species={o.v.species} size={48} shiny={mon?.shiny} />
                       <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}>
                         <b style={{ fontSize: 13 }}>{koSpecies(o.v.species)}</b>
@@ -872,7 +937,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   if (itemDef(k).kind === 'ball') send({ kind: 'ball', key: k, target: foesAlive[0]?.[1] !== undefined ? view.foe[foesAlive[0][1]]!.index : undefined });
                   else { sfx('select'); setPendingItem(k); setPhase('bagTarget'); }
                 }}>
-                  <span className="row tip" data-tip={itemDesc(k)} style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span><span className="num">×{n}</span>
+                  <span className="row tip" data-tip={itemDesc(k)} style={{ gap: 6 }}><ItemIcon id={k} />{itemName(k)}</span>
+                  <span className="row" style={{ gap: 6 }}><span className="num">×{n}</span><span role="button" className={'bag-fav' + (fav.includes(k) ? ' on' : '')} title={fav.includes(k) ? '즐겨찾기 해제' : '즐겨찾기 (맨 위에 보여요)'} aria-label="즐겨찾기" onClick={e => { e.stopPropagation(); toggleFav(k); }}>{fav.includes(k) ? '★' : '☆'}</span></span>
                 </button>
               ))}
               <button className="btn small dark" onClick={() => setPhase('command')}><Kbd k="I" />뒤로</button>
@@ -907,6 +973,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           )}
           {sheet && <MonSheet mon={sheet.m} hp={sheet.hp} onClose={() => setSheet(null)} />}
           {phase === 'end' && <EndFallback onRetry={() => ended.current && finish(ended.current)} error={endError} />}
+          {summary && <VictorySummary summary={summary.s} team={feed.team} rewards={summary.rewards} onContinue={summary.done} />}
           {phase === 'idle' && <p className="muted" style={{ fontSize: 12 }}>{busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}
         </div>
       </div>

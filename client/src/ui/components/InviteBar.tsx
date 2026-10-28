@@ -1,43 +1,55 @@
-import { useApp, go, currentSlot } from '../store';
-import { dismissInvite } from '../social';
-import { enterRoom } from '../multi/lobby';
-import { enterPvp } from '../multi/pvp';
-import { enterTrade } from '../multi/trade';
-import { enterRaidRoom } from '../multi/raidRoom';
-import { enterPyramidRoom } from '../multi/pyramidRoom';
-import { enterLuckRoom } from '../multi/luck';
-import { enterHouseRoom } from '../multi/house';
+import { useEffect, useRef, useState } from 'react';
+import { useApp, toast } from '../store';
+import { dismissInvite, rememberedRoom, forgetRoom, currentRoom, type RememberedRoom } from '../social';
+import { joinRoomOf, ROOM_KIND_KO } from '../multi/join';
+import { onRoomChange } from '../../net/room';
 import { sfx } from '../audio';
 import type { Invite } from '../../net/api';
 
 const NONE: Invite[] = [];
-const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', raid: '테라 레이드', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트', pyramid: '피라미드 탐사' };
 
-/** Friend invites shown on top of any screen once a save slot is open. */
+/** Friend invites (참가 = straight into the room) and, after a reload, the room you were in, on top of any
+ *  screen once a save slot is open. */
 export function InviteBar() {
   const invites = useApp(s => s.invites) ?? NONE;
   const slot = useApp(s => s.slot);
   const account = useApp(s => s.account);
-  if (slot === null || !account || account.offline || !invites.length) return null;
+  const [back, setBack] = useState<RememberedRoom | null>(null);
+  // Looked up once a save is open; gone as soon as any room is joined.
+  useEffect(() => {
+    setBack(slot !== null && !currentRoom() ? rememberedRoom() : null);
+    const t = setTimeout(() => setBack(null), 40_000); // not forgotten: offered again next time a save opens
+    const off = onRoomChange(r => { if (r) setBack(null); });
+    return () => { clearTimeout(t); off(); };
+  }, [slot, account?.username]);
+  // A new invite: a sound, so it is noticed during a battle too.
+  const newest = invites[0]?.id ?? 0;
+  const heard = useRef(newest);
+  useEffect(() => { if (newest > heard.current) { if (slot !== null) sfx('confirm'); heard.current = newest; } }, [newest, slot]);
+  if (slot === null || !account || account.offline) return null;
+  if (!invites.length && !back) return null;
   const join = (inv: Invite) => {
     void dismissInvite(inv);
     sfx('confirm');
-    const me = account.username;
-    const ch = currentSlot().character;
-    if (inv.mode === 'pvp') { enterPvp(inv.room, me, ch.name); go('pvp'); }
-    else if (inv.mode === 'trade') { enterTrade(inv.room, me, ch.name); go('trade'); }
-    else if (inv.mode === 'pwt') { enterLuckRoom(inv.room, me, ch.name, 'pwt'); go('pwtroom'); }
-    else if (inv.mode === 'house') { enterHouseRoom(inv.room, me, ch.name); go('houseroom'); }
-    else if (inv.mode === 'luck') { enterLuckRoom(inv.room, me, ch.name); go('luckroom'); }
-    else if (inv.mode === 'pyramid') { enterPyramidRoom(inv.room, me, ch.name); go('pyramid'); }
-    else if (inv.mode === 'raid') { enterRaidRoom(inv.room, me, ch.name); go('raid'); }
-    else { enterRoom(inv.room, me, { name: ch.name, avatar: ch.avatar }); go('multi'); }
+    if (!joinRoomOf(inv.mode, inv.room)) toast('지금은 방에 들어갈 수 없어요.');
+  };
+  const rejoin = (r: RememberedRoom) => {
+    setBack(null);
+    sfx('confirm');
+    if (!joinRoomOf(r.kind, r.code)) toast('지금은 방에 들어갈 수 없어요.');
   };
   return (
     <div className="invite-bar">
+      {back && (
+        <div className="box row" role="status" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
+          <span className="grow">하던 {ROOM_KIND_KO[back.kind] ?? back.kind} 방 <b>{back.code}</b>에 다시 들어갈까요?</span>
+          <button className="btn small primary" onClick={() => rejoin(back)}>다시 참가</button>
+          <button className="btn small dark" onClick={() => { forgetRoom(); setBack(null); }}>무시</button>
+        </div>
+      )}
       {invites.slice(0, 3).map(inv => (
-        <div key={inv.id} className="box row" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
-          <span className="grow"><b>{inv.from}</b>님의 {KIND_KO[inv.mode] ?? inv.mode} 초대</span>
+        <div key={inv.id} className="box row" role="status" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
+          <span className="grow"><b>{inv.from}</b>님의 {ROOM_KIND_KO[inv.mode] ?? inv.mode} 초대</span>
           <button className="btn small primary" onClick={() => join(inv)}>참가</button>
           <button className="btn small dark" onClick={() => void dismissInvite(inv)}>무시</button>
         </div>

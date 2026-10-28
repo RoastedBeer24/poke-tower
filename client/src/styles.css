@@ -494,3 +494,109 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .box-pick.off { background: rgba(13, 18, 32, .55); color: transparent; border-color: var(--muted); }
 .box-bulk select { width: auto; flex: 1 1 140px; padding: 4px 8px; }
 .box-where { font-size: 10px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Battle controls: doubles target highlight, the Pokemon choosing now, bag favourites, undo ---- */
+.arena .mon.hl::after { content: '▼'; position: absolute; left: 50%; top: -6px; transform: translateX(-50%); color: #ffe066; font-size: 18px; text-shadow: 0 0 4px #000, 0 0 2px #000; animation: hl-bob 0.7s ease-in-out infinite alternate; pointer-events: none; z-index: 6; }
+.arena .mon.hl .fx { filter: drop-shadow(0 0 5px #ffe066) drop-shadow(0 0 2px #fff6c4); }
+.arena .mon.acting::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 2px; height: 10px; border-radius: 50%; border: 2px solid rgba(120, 220, 255, 0.85); box-shadow: 0 0 8px rgba(120, 220, 255, 0.7); animation: hl-pulse 1.1s ease-in-out infinite; pointer-events: none; }
+@keyframes hl-bob { from { transform: translate(-50%, 0); } to { transform: translate(-50%, 5px); } }
+@keyframes hl-pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+.bag-fav { font-size: 16px; line-height: 1; padding: 0 2px; color: #9aa3ad; cursor: pointer; }
+.bag-fav.on { color: #f2c14e; }
+.cmds .undo-btn { grid-column: 1 / -1; }
+
+/* ==== 탑 오르기 연출: route preview on the climb map (MapView RouteCard), floor sign + stage clear band
+   (ui/components/ClimbBanner.tsx). Frames are Emerald's area pop-up (public/town/popup). ==== */
+.map-wrap { position: relative; }
+.map-node.on-route { box-shadow: 0 0 0 3px #9fd4ff, 0 0 10px rgba(159, 212, 255, .7); }
+.map-node.route-target { box-shadow: 0 0 0 4px #9fd4ff, 0 0 16px rgba(159, 212, 255, .95); z-index: 2; }
+.map-node.can.route-target { animation: none; }
+.map-node[aria-disabled=true] { -webkit-touch-callout: none; user-select: none; }
+.map-node.can { -webkit-touch-callout: none; user-select: none; }
+.route-card { position: absolute; z-index: 6; width: min(340px, calc(100% - 16px)); pointer-events: none;
+  background: rgba(11, 15, 24, .92); border: 2px solid #9fd4ff; border-radius: 10px; padding: 7px 10px; display: flex; flex-direction: column; gap: 4px;
+  font-size: 12px; color: var(--ink); box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+.route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.route-head b { font-size: 13px; color: #cfe8ff; }
+.route-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.route-tag { font-size: 10px; color: #0b0f18; background: #9fd4ff; border-radius: 4px; padding: 0 5px; font-weight: 700; flex: none; }
+.route-count { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.route-count b { color: var(--gold); }
+.route-count.mid b { color: #ff7a6a; }
+.route-dot { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+.climb-fx { position: fixed; inset: 0; z-index: 60; cursor: pointer; }
+.climb-fx.floor { background: transparent; }
+.floor-banner { position: absolute; left: 50%; top: 14vh; width: 288px; height: 120px; margin-left: -144px; background-size: 100% 100%; image-rendering: pixelated;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: #303030; text-shadow: 1px 1px 0 rgba(255, 255, 255, .55);
+  animation: floor-drop var(--fx-ms, 1.3s) linear forwards; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45)); }
+.floor-banner-stage { font-size: 11px; font-weight: 700; opacity: .8; }
+.floor-banner-num { font-family: var(--font-big); font-size: 34px; line-height: 1.05; letter-spacing: 1px; }
+.floor-banner-sub { font-size: 12px; max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes floor-drop { 0% { transform: translateY(-40vh); } 14% { transform: translateY(6px); } 20% { transform: translateY(0); } 84% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-40vh); opacity: .6; } }
+.floor-banner.still { animation-name: climb-still; }
+@keyframes climb-still { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+.climb-fx.clear { background: rgba(5, 8, 16, .62); display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; animation: clear-dim var(--fx-ms, 1.6s) linear forwards; }
+@keyframes clear-dim { 0% { background: rgba(5, 8, 16, 0); } 12%, 88% { background: rgba(5, 8, 16, .62); } 100% { background: rgba(5, 8, 16, .2); } }
+.clear-band { width: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px 16px;
+  background: linear-gradient(90deg, rgba(20, 26, 46, .0), rgba(20, 26, 46, .96) 12%, rgba(28, 36, 62, .98) 50%, rgba(20, 26, 46, .96) 88%, rgba(20, 26, 46, 0));
+  border-block: 3px solid var(--gold); box-shadow: 0 0 24px rgba(242, 193, 78, .35); animation: clear-sweep var(--fx-ms, 1.6s) cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes clear-sweep { 0% { clip-path: inset(0 100% 0 0); } 22% { clip-path: inset(0 0 0 0); } 88% { clip-path: inset(0 0 0 0); opacity: 1; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+.clear-boss { flex: none; filter: grayscale(.35) brightness(.85) drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.clear-text { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; min-width: 0; }
+.clear-place { font-size: 12px; color: #9fd4ff; letter-spacing: 1px; }
+.clear-title { font-family: var(--font-big); font-size: 32px; color: var(--gold); text-shadow: 2px 2px 0 #5a3a08; letter-spacing: 1px; animation: clear-pop var(--fx-ms, 1.6s) ease-out forwards; }
+@keyframes clear-pop { 0%, 10% { transform: scale(.6); opacity: 0; } 22% { transform: scale(1.08); opacity: 1; } 30%, 100% { transform: scale(1); } }
+.clear-sub { font-size: 13px; color: var(--ink); }
+.clear-next { font-size: 11px; color: var(--muted); }
+.clear-party { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 2px; }
+.clear-party > span { display: inline-block; animation: clear-hop .5s ease-out both; animation-delay: calc(200ms + var(--i, 0) * 60ms); }
+@keyframes clear-hop { 0% { transform: translateY(10px); opacity: 0; } 70% { transform: translateY(-3px); opacity: 1; } 100% { transform: translateY(0); } }
+.climb-fx-skip { font-size: 11px; color: rgba(255, 255, 255, .55); pointer-events: none; }
+.climb-fx.clear.still, .climb-fx.clear.still * { animation: none !important; }
+.climb-fx.clear.still .clear-band { clip-path: none; }
+@media (max-width: 600px) {
+  .clear-band { gap: 8px; padding: 10px 8px; }
+  .clear-boss { width: 64px; height: 88px; display: flex; align-items: center; justify-content: center; }
+  .clear-boss > * { transform: scale(.75); }
+  .clear-title { font-size: 24px; }
+}
+/* LinkStatus: a room's socket is reconnecting */
+.link-chip { position: fixed; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 800; background: #12263a; color: #9fd8ff; font-size: 11px; padding: 4px 8px; border-radius: 6px; border: 1px solid #2b4d6e; pointer-events: none; animation: link-blink 1.6s ease-in-out infinite; }
+@keyframes link-blink { 50% { opacity: .55; } }
+.rm .link-chip { animation: none; }
+
+/* ==== Town conveniences: 다음 목표 line (TownLobby hud), 대화 자동 넘김 button, menu badge counts, the A button glow
+   for the interaction hint, the soft dawn / dusk tint (game/daylight.ts) and the 오늘 할 일 board. ==== */
+.town-hud { position: absolute; left: 8px; top: 6px; z-index: 4; max-width: min(62%, 420px); pointer-events: none; }
+.town-goal { pointer-events: auto; display: flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 3px 9px; border-radius: 8px; cursor: pointer;
+  background: rgba(10, 14, 26, .62); border: 1px solid rgba(255, 255, 255, .16); color: #fff; font: inherit; font-size: 12px; line-height: 1.4; text-align: left; }
+.town-goal b { flex: none; color: #ffe08a; font-size: 11px; font-weight: 700; }
+.town-goal span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.town-goal:hover, .town-goal:focus-visible { background: rgba(10, 14, 26, .82); }
+@media (max-width: 600px) { .town-hud { max-width: calc(100% - 16px); } .town-goal { font-size: 11px; } }
+.town-auto { position: absolute; top: -13px; left: 14px; z-index: 1; padding: 0 8px; height: 20px; border-radius: 10px; font: inherit; font-size: 11px; line-height: 16px; cursor: pointer;
+  background: #f8f8f0; color: #4a5c88; border: 2px solid #4a5c88; }
+.town-auto.on { background: #4a5c88; color: #fff; }
+.town-menu .count { position: absolute; top: 3px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; box-sizing: border-box;
+  background: #ff3b5c; color: #fff; border: 2px solid #fff; font-size: 10px; font-style: normal; font-weight: 700; line-height: 14px; text-align: center; }
+.town-kdot { display: inline-block; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: #ff3b5c; vertical-align: 1px; }
+.xyab .b-a.cue { box-shadow: 0 0 0 3px #fff6c8, 0 0 12px 3px rgba(255, 110, 90, .85); animation: town-a-cue 1.2s ease-in-out infinite; }
+@keyframes town-a-cue { 50% { box-shadow: 0 0 0 2px #fff6c8, 0 0 5px 1px rgba(255, 110, 90, .5); } }
+.town-tint.sky { transition: background 30s linear; }
+.town-tint.sky.lite { mix-blend-mode: normal; }
+.todo-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.todo-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border-radius: 8px; text-align: left; font: inherit; font-size: 13px;
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(74, 68, 54, .28); color: var(--panel-ink); cursor: pointer; }
+.todo-row:disabled { cursor: default; }
+.todo-row:not(:disabled):hover { background: #fff; }
+.todo-row small { display: block; font-size: 11px; color: #6f6656; }
+.todo-row.done { opacity: .6; }
+.todo-row.done .todo-lab > span { text-decoration: line-through; text-decoration-color: rgba(74, 68, 54, .5); }
+.todo-tick { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 2px solid #8a8068; display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; color: #2f9e57; font-weight: 700; }
+.todo-row.done .todo-tick { border-color: #2f9e57; }
+.todo-row.news .todo-tick { border-color: transparent; color: #8a8068; }
+.todo-ico { flex: none; width: 22px; text-align: center; }
+.todo-lab { flex: 1; min-width: 0; }
+.todo-go { flex: none; font-size: 11px; color: #2f6fb0; white-space: nowrap; }

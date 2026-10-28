@@ -26,6 +26,7 @@ export function SettingsPanel() {
       <label className="field">전체 음량 {pct(s.master)}<input id="set-master" type="range" min={0} max={1} step={0.05} value={s.master} onChange={e => set({ master: +e.target.value })} onPointerUp={() => sfx('select')} /></label>
       <label className="field">배경음 {pct(s.bgm)}<input id="set-bgm" type="range" min={0} max={1} step={0.05} value={s.bgm} onChange={e => set({ bgm: +e.target.value })} /></label>
       <label className="field">효과음 {pct(s.sfx)}<input id="set-sfx" type="range" min={0} max={1} step={0.05} value={s.sfx} onChange={e => set({ sfx: +e.target.value })} onPointerUp={() => sfx('select')} /></label>
+      <label className="field">발소리 (마을·들판) {s.footsteps === 0 ? '끔' : pct(s.footsteps ?? 0.5)}<input id="set-steps" type="range" min={0} max={1} step={0.05} value={s.footsteps ?? 0.5} onChange={e => set({ footsteps: +e.target.value })} /></label>
       <BattleBgmSetting />
       <h3>화면</h3>
       <label className="field">화면 크기 {pct(s.scale)}<input id="set-scale" type="range" min={0.75} max={1.5} step={0.05} value={s.scale} onChange={e => set({ scale: +e.target.value })} /></label>
@@ -65,6 +66,18 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-talkauto" type="checkbox" checked={!!s.talkAuto} onChange={e => set({ talkAuto: e.target.checked })} /> 마을 대화 자동으로 넘기기 (글이 길수록 오래 보여 줌)
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-goal" type="checkbox" checked={s.showGoal !== false} onChange={e => set({ showGoal: e.target.checked })} /> 다음 목표 표시 (아스달 이야기)
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-hint" type="checkbox" checked={s.interactHint !== false} onChange={e => set({ interactHint: e.target.checked })} /> 바라보는 사람·물건 위에 상호작용 표시
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-badges" type="checkbox" checked={s.badges !== false} onChange={e => set({ badges: e.target.checked })} /> 메뉴 알림 배지 (받을 보상, 초대, 오늘 할 일)
+      </label>
       {touchPad() && (
         <label className="row" style={{ fontSize: 13 }}>
           달리기 (B 버튼)
@@ -88,6 +101,9 @@ export function SettingsPanel() {
       </label>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-anim" type="checkbox" checked={s.battleAnim} onChange={e => set({ battleAnim: e.target.checked })} /> 배틀 애니메이션 (끄면 기술·볼 연출 생략)
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-dmgnum" type="checkbox" checked={s.damageNumbers !== false} onChange={e => set({ damageNumbers: e.target.checked })} /> 피해 숫자와 타격 멈춤 (맞힌 순간 잠깐 멈추고 피해량을 띄움)
       </label>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-tut" type="checkbox" checked={s.tutorial === true} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트

@@ -125,7 +125,6 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
     <div className="col" style={{ gap: 10 }}>
       {isHost && (
         <div className="box col" style={{ gap: 8 }}>
-        {!locked && <TeamPresets picked={team} size={TEAM_MAX} onLoad={setTeam} />}
           <b>방 설정 (방장)</b>
           <div className="row">
             {(['singles', 'doubles'] as const).map(f => <button key={f} className={'btn small' + (st.format === f ? ' primary' : '')} onClick={() => pvpSend({ t: 'pvp-settings', format: f })}>{FORMAT_KO[f]}</button>)}
@@ -144,6 +143,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
           <b>데려갈 포켓몬 ({team.length}/{TEAM_MAX})</b>
           <span className="muted" style={{ fontSize: 12 }}>{need}마리 이상 고르면 좋아요. 순서는 상관없어요.</span>
         </div>
+        {!locked && <TeamPresets picked={team} size={TEAM_MAX} onLoad={setTeam} />}
         {!stored.length && <p className="muted">외부 박스가 비어 있어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {stored.map(m => (

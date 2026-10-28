@@ -1,7 +1,8 @@
 import { Kbd } from '../components/Kbd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Run, NodeType, MapStroke } from '../../game/types';
+import type { Run, NodeType, MapStroke, StageMap } from '../../game/types';
 import { reachable, COLS, FLOORS, NODE_LABEL } from '../../game/map';
+import { routeNodes, routeStats, reachableFrom, bossOf, type RouteKind, type RouteStats } from '../../game/route';
 import { shortcutTargets } from '../../game/augments/run';
 import { BIOMES, BIOME_POOLS } from '../../game/biomes';
 import type { MapNode } from '../../game/types';
@@ -39,39 +40,28 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   boss?: BossPreview; strokes?: MapStroke[]; onStrokes?: (s: MapStroke[]) => void;
 }) {
   const next = new Set([...reachable(run.map, run.pos), ...shortcutTargets(run)]);
-  // Path preview: every route from where you stand to the node under the pointer.
+  const starts = [...next];
+  const startKey = starts.join(',');
+  // Route preview (경로 미리 보기): every path from where you stand to the node under the pointer, the node held
+  // down (touch), the focused node (keyboard) or the tapped one, with what lies along the way.
   const [hover, setHover] = useState<string | null>(null);
-  const ahead = useMemo(() => {
-    const out = new Set<string>();
-    if (!hover) return out;
-    const nodes = run.map.nodes;
-    // Nodes reachable from the current position (or any first-floor node before the climb starts).
-    const from = run.pos ? [run.pos] : Object.values(nodes).filter(n => n.row === 0).map(n => n.id);
-    const reach = new Set<string>();
-    const stack = [...from];
-    while (stack.length) {
-      const id = stack.pop()!;
-      if (reach.has(id)) continue;
-      reach.add(id);
-      stack.push(...nodes[id].next);
-    }
-    if (!reach.has(hover)) return out;
-    // Walk back from the target through parents that are reachable.
-    const parents: Record<string, string[]> = {};
-    for (const n of Object.values(nodes)) for (const t of n.next) (parents[t] ??= []).push(n.id);
-    const back = [hover];
-    while (back.length) {
-      const id = back.pop()!;
-      if (out.has(id)) continue;
-      out.add(id);
-      for (const p of parents[id] ?? []) if (reach.has(p)) back.push(p);
-    }
-    return out;
-  }, [hover, run.map, run.pos]);
+  const [pin, setPin] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
+  const reach = useMemo(() => reachableFrom(run.map, starts), [run.map, startKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showBoss, setShowBoss] = useState(false);
   // Tap a node once to see what is there, tap again (or the button) to go.
   const [sel, setSel] = useState<string | null>(null);
   const info = sel;
+  const target = [pin, hover, focus, sel].find(id => id && reach.has(id)) ?? null;
+  const ahead = useMemo(() => {
+    if (!target) return new Set<string>();
+    const out = routeNodes(run.map, starts, target);
+    if (out.size && run.pos) out.add(run.pos);
+    return out;
+  }, [target, run.map, run.pos, startKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const btns = useRef(new Map<string, HTMLButtonElement>());
+  const press = useRef<{ id: string; timer: number; long: boolean } | null>(null);
+  const endPress = () => { if (press.current) window.clearTimeout(press.current.timer); };
   const [pen, setPen] = useState<string | null>(null); // drawing colour, null = not drawing
   const scroller = useRef<HTMLDivElement>(null);
   const curRow = run.pos ? run.map.nodes[run.pos].row : -1;
@@ -86,6 +76,32 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   const xPct = (col: number) => (col + 0.5) / COLS;
   const y = (row: number) => (FLOORS - 1 - row) * ROW_H + ROW_H / 2;
   const visited = new Set(run.visited);
+  // Keyboard: arrows walk the focus over the nodes you can reach (up = a higher floor), so the preview follows.
+  const arrow = (e: React.KeyboardEvent, n: MapNode) => {
+    const dirs: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+    const dir = dirs[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const pool = [...reach].map(id => run.map.nodes[id]);
+    let cands: MapNode[];
+    if (dir === 'left' || dir === 'right') cands = pool.filter(m => m.row === n.row && (dir === 'left' ? m.col < n.col : m.col > n.col));
+    else {
+      const rows = pool.map(m => m.row).filter(r => (dir === 'up' ? r > n.row : r < n.row));
+      const row = rows.length ? (dir === 'up' ? Math.min(...rows) : Math.max(...rows)) : -1;
+      cands = pool.filter(m => m.row === row);
+    }
+    // Nearest column; going up, a node this one leads to wins a tie.
+    const best = cands.sort((a, b) => Math.abs(a.col - n.col) - Math.abs(b.col - n.col) || +n.next.includes(b.id) - +n.next.includes(a.id))[0];
+    const el = best && btns.current.get(best.id);
+    if (el) { el.focus(); el.scrollIntoView({ block: 'nearest' }); }
+  };
+  const boss1 = bossOf(run.map);
+  // The route card hangs above the target (the way there is below it, so it stays in sight); near the top, below it.
+  const tn = target ? run.map.nodes[target] : null;
+  const cardStyle: React.CSSProperties | undefined = tn ? {
+    left: `clamp(8px, calc(${x(tn.col)} - min(170px, 50% - 8px)), calc(100% - min(340px, 100% - 16px) - 8px))`,
+    ...(tn.row >= FLOORS - 3 ? { top: y(tn.row) + (tn.type === 'boss' ? 30 : 20) + 8 } : { top: y(tn.row) - 20 - 8, transform: 'translateY(-100%)' }),
+  } : undefined;
 
   return (
     <div className="col" style={{ gap: 6 }}>
@@ -106,7 +122,8 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
       </div>
     )}
     {info && run.map.nodes[info] && <NodePreview node={run.map.nodes[info]} stage={run.stage} canGo={next.has(info) && !disabled} selected={sel === info} onGo={() => { sfx('confirm'); setSel(null); onPick(info); }} />}
-    <div ref={scroller} className="frame" style={{ height: 'min(68vh, 760px)', overflowY: 'auto', position: 'relative', padding: 0 }}>
+    <div className="map-wrap">
+    <div ref={scroller} className="frame" style={{ height: 'min(68vh, 760px)', overflowY: 'auto', position: 'relative', padding: 0 }} onClick={e => { if (e.target === e.currentTarget || !(e.target as HTMLElement).closest('.map-node')) setPin(null); }}>
       <div style={{ position: 'relative', height: FLOORS * ROW_H, minWidth: 300 }}>
         {Array.from({ length: FLOORS }, (_, r) => (
           <div key={r} className="num" style={{ position: 'absolute', left: 0, width: GUTTER - 6, textAlign: 'right', top: y(r) - 9, fontSize: 11, color: curRow === r ? 'var(--gold)' : 'var(--muted)' }}>{r + 1}층</div>
@@ -118,7 +135,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
                 const m = run.map.nodes[t];
                 const walked = visited.has(n.id) && visited.has(t);
                 const lit = ahead.has(n.id) && ahead.has(t);
-                return <line key={n.id + t} x1={xPct(n.col) * 100 + '%'} y1={y(n.row)} x2={xPct(m.col) * 100 + '%'} y2={y(m.row)} stroke={walked ? '#f0c04c' : lit ? '#9fd4ff' : '#3c4868'} strokeWidth={walked || lit ? 4 : 2} strokeDasharray={walked || lit ? '' : '4 5'} opacity={hover && !lit && !walked ? 0.4 : 1} />;
+                return <line key={n.id + t} x1={xPct(n.col) * 100 + '%'} y1={y(n.row)} x2={xPct(m.col) * 100 + '%'} y2={y(m.row)} stroke={walked ? '#f0c04c' : lit ? '#9fd4ff' : '#3c4868'} strokeWidth={walked || lit ? 4 : 2} strokeDasharray={walked || lit ? '' : '4 5'} opacity={target && ahead.size && !lit && !walked ? 0.4 : 1} />;
               }),
             )}
           </svg>
@@ -126,30 +143,51 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
         {Object.values(run.map.nodes).map(n => {
           const can = next.has(n.id) && !disabled;
           const here = n.id === run.pos;
+          const inReach = reach.has(n.id);
           const size = n.type === 'boss' ? 60 : 40;
+          const label = n.mid ? '중간 보스' : NODE_LABEL[n.type];
           return (
             <button
               key={n.id}
-              aria-label={`${n.row + 1}층 ${NODE_LABEL[n.type]}`}
-              data-tip={`${n.row + 1}층 · ${n.mid ? '중간 보스' : NODE_LABEL[n.type]} · ${BIOMES[n.biome]?.name ?? ''}`}
-              disabled={!can && n.type !== 'boss'}
-              onPointerEnter={() => setHover(n.id)}
-              onPointerLeave={() => setHover(h => (h === n.id ? null : h))}
-              onPointerDown={() => setHover(n.id)}
+              ref={el => { if (el) btns.current.set(n.id, el); else btns.current.delete(n.id); }}
+              aria-label={`${n.row + 1}층 ${label}${can ? '' : inReach ? ' (경로 미리 보기)' : ''}`}
+              data-tip={inReach ? undefined : `${n.row + 1}층 · ${label} · ${BIOMES[n.biome]?.name ?? ''}`}
+              disabled={!can && !inReach && n.type !== 'boss'}
+              aria-disabled={!can || undefined}
+              tabIndex={can ? 0 : -1}
+              onPointerEnter={e => { if (e.pointerType === 'mouse') setHover(n.id); }}
+              onPointerLeave={e => { if (e.pointerType === 'mouse') setHover(h => (h === n.id ? null : h)); endPress(); }}
+              onPointerDown={e => {
+                if (e.pointerType === 'mouse' || !inReach) return;
+                // Touch: hold a node to see the way there without moving.
+                endPress();
+                const p = { id: n.id, long: false, timer: 0 };
+                p.timer = window.setTimeout(() => { p.long = true; setPin(n.id); navigator.vibrate?.(10); }, 380);
+                press.current = p;
+              }}
+              onPointerUp={endPress}
+              onPointerCancel={endPress}
+              onContextMenu={e => { if (inReach && (e.nativeEvent as PointerEvent).pointerType !== 'mouse') e.preventDefault(); }} // a long press is the preview, not the menu
+              onFocus={() => setFocus(n.id)}
+              onBlur={() => setFocus(f => (f === n.id ? null : f))}
+              onKeyDown={e => arrow(e, n)}
               onClick={() => {
+                if (press.current?.id === n.id && press.current.long) { press.current = null; return; } // that was a long press
+                if (pin && pin !== n.id) setPin(null);
                 if (!can) { if (n.type === 'boss' && boss) { sfx('select'); setShowBoss(v => !v); } return; }
                 if (sel !== n.id) { sfx('select'); setSel(n.id); return; }
                 sfx('confirm');
                 setSel(null);
+                setPin(null);
                 onPick(n.id);
               }}
-              className={can ? 'map-node can' : 'map-node'}
+              className={'map-node' + (can ? ' can' : '') + (target && ahead.has(n.id) && !here ? ' on-route' : '') + (n.id === target ? ' route-target' : '')}
               style={{
                 left: `calc(${x(n.col)} - ${size / 2}px)`, top: y(n.row) - size / 2, width: size, height: size,
                 background: ICON[n.type].bg,
                 border: here ? '3px solid #f0c04c' : can ? '3px solid #fff' : n.mid ? '3px solid #ff5d5d' : '2px solid #0b0f18',
-                opacity: can || here || visited.has(n.id) || ahead.has(n.id) || n.type === 'boss' ? 1 : 0.6,
-                cursor: can || (n.type === 'boss' && boss) ? 'pointer' : 'default',
+                opacity: can || here || visited.has(n.id) || ahead.has(n.id) || n.type === 'boss' ? 1 : target && ahead.size ? 0.45 : 0.6,
+                cursor: can || (n.type === 'boss' && boss) ? 'pointer' : inReach ? 'help' : 'default',
               }}
             >
               {n.type === 'boss' && bossSprite ? <TrainerSprite sprite={bossSprite} size={50} still /> : <NodeIcon type={n.type} size={n.type === 'boss' ? 36 : 26} />}
@@ -157,8 +195,51 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
           );
         })}
         {onStrokes && <DrawLayer strokes={strokes ?? []} pen={pen} onStrokes={onStrokes} />}
+        {target && boss1 && <RouteCard map={run.map} starts={starts} target={target} boss={boss1} style={cardStyle} floorNow={curRow + 1} />}
       </div>
     </div>
+    </div>
+    </div>
+  );
+}
+
+const ROUTE_LABEL: Record<RouteKind, string> = {
+  battle: '전투', elite: '엘리트', mid: '중간 보스', event: '이벤트', shop: '상점', center: '센터', trade: '교환', boss: '보스',
+};
+const ROUTE_ORDER: RouteKind[] = ['battle', 'elite', 'mid', 'event', 'shop', 'center', 'trade'];
+
+function RouteCounts({ r }: { r: RouteStats }) {
+  const shown = ROUTE_ORDER.filter(k => r.max[k] > 0);
+  if (!shown.length) return <span className="muted">없음</span>;
+  return (
+    <>
+      {shown.map(k => (
+        <span key={k} className={'route-count' + (k === 'mid' ? ' mid' : '')}>
+          <span className="route-dot" style={{ background: ICON[k === 'mid' ? 'elite' : k].bg }}><NodeIcon type={k === 'mid' ? 'elite' : k} size={12} /></span>
+          {ROUTE_LABEL[k]} <b className="num">{r.min[k] === r.max[k] ? r.min[k] : `${r.min[k]}~${r.max[k]}`}</b>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** What lies on the way to the previewed node, and from there to the stage boss. */
+function RouteCard({ map, starts, target, boss, style, floorNow }: { map: StageMap; starts: string[]; target: string; boss: string; style?: React.CSSProperties; floorNow: number }) {
+  const t = map.nodes[target];
+  const there = useMemo(() => routeStats(map, starts, target), [map, starts.join(','), target]); // eslint-disable-line react-hooks/exhaustive-deps
+  const after = useMemo(() => (target === boss ? null : routeStats(map, t.next, boss)), [map, target, boss]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!there) return null;
+  const label = t.mid ? '중간 보스' : t.type === 'battle' ? (t.trainer ? '트레이너 전투' : '야생 포켓몬') : NODE_LABEL[t.type];
+  const up = t.row + 1 - floorNow;
+  return (
+    <div className="route-card" style={style} role="status" aria-live="polite">
+      <div className="route-head">
+        <b>{t.row + 1}층 {label} · {BIOMES[t.biome]?.name ?? ''}</b>
+        <span className="muted">{up > 0 ? `${up}층 위` : ''}{there.paths > 1 ? ` · 길 ${there.paths}갈래` : up > 1 ? ' · 외길' : ''}</span>
+      </div>
+      {up > 1 && <div className="route-line"><span className="route-tag">가는 길</span><RouteCounts r={there} /></div>}
+      {after && <div className="route-line"><span className="route-tag">보스까지</span><RouteCounts r={after} /></div>}
+      {target === boss && <div className="route-line muted">이 스테이지의 보스예요.</div>}
     </div>
   );
 }

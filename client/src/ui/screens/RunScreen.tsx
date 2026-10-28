@@ -43,6 +43,8 @@ import * as A from '../../game/augments/run';
 import { augment, recordAugments } from '../../game/augments/defs';
 import { AugBar, AugPick } from '../components/Augments';
 import { boxMax } from '../../game/run';
+import { FloorBanner, StageClearBanner } from '../components/ClimbBanner';
+import { NODE_LABEL } from '../../game/map';
 
 type View =
   | { k: 'map' }
@@ -55,10 +57,16 @@ type View =
   | { k: 'rival'; stage: number; name: string }
   | { k: 'eventResult'; result: EventResult };
 
+/** Short banners over the climb: the floor sign when moving up, the stage clear band after a boss. */
+type ClimbFx =
+  | { k: 'floor'; floor: number; stage: number; biome: string; what: string; then: () => void }
+  | { k: 'clear'; stage: number; place: string; boss: string; sprite?: string; next: number | null; then: () => void };
+
 export function RunScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const [view, setView] = useState<View>(() => initialView(slot?.run));
   const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
+  const [fx, setFx] = useState<ClimbFx | null>(null);
   const handledBattle = useRef<BattleContent | null>(null);
   const run = slot?.run;
   const trackKey = !run ? '' : view.k === 'battle' ? battleTrack({ kind: view.battle.kind, region: run.region, stage: run.stage, sprite: view.battle.trainer?.sprite, legendary: !!view.battle.wild && isLegendary(view.battle.wild.species), species: view.battle.wild?.species })
@@ -69,7 +77,12 @@ export function RunScreen() {
     music(trackKey); // '' on result screens: the battle music stops
   }, [trackKey]);
   if (!slot || !run) return null;
+  const banner = fx && (fx.k === 'floor'
+    ? <FloorBanner key="floor" floor={fx.floor} stage={fx.stage} place={BIOMES[fx.biome]?.name ?? ''} what={fx.what} biome={fx.biome} onDone={() => { setFx(null); fx.then(); }} />
+    : <StageClearBanner key="clear" stage={fx.stage} place={fx.place} boss={fx.boss} bossSprite={fx.sprite} party={run.party} next={fx.next} onDone={() => { setFx(null); fx.then(); }} />);
   if (run.status !== 'active') {
+    // The last stage's clear band plays before the end screen.
+    if (fx?.k === 'clear') return banner;
     setTimeout(() => go('end'), 0);
     return null;
   }
@@ -88,7 +101,10 @@ export function RunScreen() {
     const content = enterNode(run!, id);
     commit();
     report();
-    openContent(content, run!.map.nodes[id].type);
+    // The floor sign drops in, then the node opens (a reload resumes straight at the node: it is saved as pending).
+    const n = run!.map.nodes[id];
+    const what = n.mid ? '중간 보스' : n.type === 'battle' ? (n.trainer ? '트레이너 전투' : '야생 포켓몬') : NODE_LABEL[n.type];
+    setFx({ k: 'floor', floor: n.row + 1, stage: run!.stage, biome: n.biome, what, then: () => openContent(content, n.type) });
   }
   function openContent(content: NodeContent, nodeType: string) {
     if (content.type === 'battle') {
@@ -154,29 +170,30 @@ export function RunScreen() {
         setView({ k: 'rival', stage: run!.stage >= 10 ? FINAL : run!.stage, name: run!.stage === 9 ? '사천왕' : name });
         return;
       }
-      stageClear(name);
+      stageClear(name, v.battle.trainer?.sprite);
       return;
     }
     finishNode();
   }
 
-  function stageClear(name: string) {
+  function stageClear(name: string, sprite?: string) {
     {
       const stage = run!.stage;
+      const shown = stage === 9 ? '사천왕' : name;
+      const place = ANCIENT_FLOORS[stage]?.name ?? `${REGIONS[run!.region].name} 지방`;
       resolveNode(run!);
       const more = nextStage(run!);
+      // Set before saving: the last stage ends the run, and the band must still play before the end screen.
+      setFx({ k: 'clear', stage, place, boss: shown, sprite, next: more ? run!.stage : null, then: more ? () => undefined : () => go('end') });
       updateSlot(s => {
         if (more && A.augMode(run)) withRng(run!, rng => A.startPicks(rng, run!));
         s.meta.bestStage = Math.max(s.meta.bestStage, run!.stage);
         const got = checkAchievements(s.meta, run);
         if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
       });
-      if (!more) {
-        go('end');
-        return;
-      }
+      if (!more) return; // the band's end opens the end screen
       if (ANCIENT_FLOORS[run!.stage] && stage === 10) toast('챔피언 너머, 봉인되어 있던 위층의 문이 열렸다… 하늘의 계단이 이어진다.');
-      setView({ k: 'stageclear', name: stage === 9 ? '사천왕' : name });
+      setView({ k: 'stageclear', name: shown });
       report();
     }
   }
@@ -216,7 +233,7 @@ export function RunScreen() {
           <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
           <MapLegend />
         </div>
-        <MapView run={run} onPick={pick} bossSprite={ancient ? ancient.bosses[ancient.bosses.length - 1]!.sprite : run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
+        <MapView run={run} onPick={pick} disabled={!!fx} bossSprite={ancient ? ancient.bosses[ancient.bosses.length - 1]!.sprite : run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
           boss={bossPreview(run)}
           strokes={run.drawing?.stage === run.stage ? run.drawing.strokes : []}
           onStrokes={st => { run.drawing = { stage: run.stage, strokes: st }; commit(); }} />
@@ -266,6 +283,7 @@ export function RunScreen() {
       {view.k === 'battle' && <Hint id="battle" />}
       {view.k === 'node' && view.content.type === 'event' && <Hint id="event" />}
       {body}
+      {banner}
       {modal === 'party' && <Modal title="포켓몬" onClose={() => setModal(null)}><PartyPanel run={run} onChange={commit} allowRelearn={view.k === 'node' && view.content.type === 'center'} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
       {modal === 'bag' && <Modal title="가방" onClose={() => setModal(null)}><BagPanel run={run} onChange={commit} onGrowth={g => { setModal(null); setView({ k: 'growth', events: g, then: view }); }} /></Modal>}
       {modal === 'settings' && <Modal title="설정" onClose={() => setModal(null)}><SettingsPanel /></Modal>}

@@ -10,6 +10,7 @@ import { Create } from './ui/screens/Create';
 import { Lobby } from './ui/screens/Lobby';
 import { Settings } from './ui/screens/Settings';
 import { InviteBar } from './ui/components/InviteBar';
+import { LinkStatus } from './ui/components/LinkStatus';
 import { startSocial } from './ui/social';
 import { usePwa, hasUpdate, applyUpdate, updateComing } from './ui/pwa';
 import { music } from './ui/audio';
@@ -117,6 +118,7 @@ export default function App() {
       </Suspense>
       </ErrorBoundary>
       <InviteBar />
+      <LinkStatus />
       {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {updateComing() && screen !== 'map' && screen !== 'coop' && (

@@ -17,7 +17,7 @@ import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
-import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
+import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
 import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
@@ -29,6 +29,7 @@ import { OddTracker, recordOdd, ODD_BP, type OddFind } from '../../game/facility
 import { maxPP, calcStats } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { AdversityHub } from './Adversity';
+import { advBp } from '../../game/facility/adversity';
 import { celebrateShiny } from '../shinyFx';
 import { PWT_ROUNDS } from '../../game/facility/pwt';
 import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
@@ -138,7 +139,7 @@ function Entry({ id }: { id: FacilityId }) {
         {!def.rental && (
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
-            <TeamPresets picked={picked} size={def.size} onLoad={u => setPicked(u.filter(x => !banned(box.find(m => m.uid === x)?.species ?? '')))} />
+            <TeamPresets picked={picked} size={def.size} onLoad={setPicked} allow={m => !banned(m.species)} />
             {!box.length && <p>외부 박스에 포켓몬이 없어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {
@@ -627,7 +628,9 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current, st.id === 'luck' && o.winner === 'p1' ? odd.current.finds(side.current) : []); }} />;
+  // The win's BP, as winBattle will pay it (shown in the victory summary).
+  const rewards = () => ({ bp: st.adv ? advBp(st.adv.floor, st.adv.current ?? 'battle') : winBp(FACILITIES[st.id], st.wins + 1) });
+  return <BattleView feed={feed} rewards={rewards} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current, st.id === 'luck' && o.winner === 'p1' ? odd.current.finds(side.current) : []); }} />;
 }
 
 

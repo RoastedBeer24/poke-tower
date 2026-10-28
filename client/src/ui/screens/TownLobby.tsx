@@ -49,7 +49,7 @@ import { AsdalShop, AsdalBag } from '../components/AsdalShop';
 import { setSetupAug } from './Setup';
 import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
-import { regularRaid, STAR_LEVEL } from '../../game/raid';
+import { regularRaid, STAR_LEVEL } from '../../game/raid';   // board helpers for 오늘 할 일 below
 import { getRoom, getPresence } from '../../net/room';
 import { api } from '../../net/api';
 import { enterPvp } from '../multi/pvp';
@@ -65,6 +65,11 @@ import { keyFor, keyName } from '../keymap';
 import { measure, addRecord } from '../../game/fishRecord';
 import { roamersNow, indexWeather, ROAM_LEVEL } from '../../game/roamers';
 import { trailFor, today } from '../../game/trail';
+import { nextGoal } from '../../game/asdalGoal';
+import { dailyTodo, todoBadge } from '../../game/todo';
+import { asdalDex, caughtIn, DEX_REWARDS } from '../../game/asdalDex';
+import { dexRewards } from '../../game/dexRewards';
+import { activeRaids, raidCleared } from '../../game/raid';
 
 // Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
 // colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
@@ -299,7 +304,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [notice, setNotice] = useState<Talk | null>(null);
   const starsDone = useRef<(() => void) | null>(null);
   useEffect(() => { void loadFollowers(); }, []);   // Pokemon standing on the maps (mon:<species>) draw with these too
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | 'sandwich' | 'ranch' | 'radio' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | 'sandwich' | 'ranch' | 'radio' | 'todo' | null>(null);
   const [market, setMarket] = useState(false);
   const [raceId, setRaceId] = useState<CourseId>('grass');
   const raceDone = useRef<((place: number, time: number) => void) | null>(null);
@@ -571,12 +576,40 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (!canBike(k)) { toast('여기서는 자전거를 탈 수 없다.'); return; }
     toggleBike();
   };
+  // 오늘 할 일 and the menu badges (설정 → 메뉴 알림 배지 turns them all off). Refreshed each minute (tonight's stars...).
+  const settings = useApp(s => s.settings);
+  const badgesOn = settings.badges !== false;
+  const [minute, setMinute] = useState(0);
+  useEffect(() => { const t = setInterval(() => setMinute(n => n + 1), 60_000); return () => clearInterval(t); }, []);
+  const todo = useMemo(() => {
+    const hard = activeRaids(Date.now(), meta).filter(r => r.stars >= 6);
+    return dailyTodo(meta, asdal, { raids: hard.length ? { left: hard.filter(r => !raidCleared(meta, r)).length, total: hard.length } : undefined });
+  }, [slot, asdal, minute]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dexReady = useMemo(() => { const d = dexRewards(meta); return [...d.regions.flatMap(r => r.steps), ...d.shiny.steps].filter(x => x.reached && !x.claimed).length; }, [slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  const asdalDexDue = useMemo(() => {
+    if (!meta.asdal?.starter || !asdal) return 0;
+    const n = caughtIn(asdalDex(asdal), meta), fl = meta.asdal.flags ?? [];
+    return DEX_REWARDS.filter(r => n >= r.n && !fl.includes(`dexr:${r.n}`)).length;
+  }, [slot, asdal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Friend requests waiting for an answer (online only), looked up now and then.
+  const [requests, setRequests] = useState(0);
+  const onlineUser = useApp(s => (s.account && !s.account.offline ? s.account.username : null));
+  useEffect(() => {
+    if (!onlineUser) { setRequests(0); return; }
+    const look = () => void api.friends().then(r => setRequests(r.friends.filter(f => f.status === 'received').length), () => undefined);
+    look();
+    const t = setInterval(look, 120_000);
+    return () => clearInterval(t);
+  }, [onlineUser]);
+  const goal = settings.showGoal !== false ? nextGoal(meta) : null;
   const menus = useMemo(() => {
+    const todoLeft = todo.filter(t => t.done === false).length, todoDone = todo.filter(t => t.done).length;
     const x: MenuItem[] = [
       { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
       { id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) },
+      ...(todo.length ? [{ id: 'todo', icon: '✅', label: '오늘 할 일', note: todoLeft ? `남은 일 ${todoLeft} · 한 일 ${todoDone}` : '오늘 할 일을 모두 마쳤다', badge: badgesOn ? todoBadge(todo) : undefined, run: () => setCorner('todo') }] : []),
       ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
-      { id: 'dex', icon: '📕', label: '도감', note: `${meta.caught.length}종`, run: () => go('dex') },
+      { id: 'dex', icon: '📕', label: '도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
       { id: 'mons', icon: '◓', label: '포켓몬', note: `외부 박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', icon: '🎒', label: '가방 · BP 상점', note: `BP ${meta.bp}`, run: () => go('bpshop') },
       { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
@@ -588,7 +621,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ...(meta.asdal?.flags?.includes('bike') && canBike(here) ? [{ id: 'bikeride', icon: '🚲', label: meta.asdal?.riding ? '자전거에서 내리기' : '자전거 타기', run: () => toggleBike() }] : []),
       ...(registrable().length > 1 ? [{ id: 'register', icon: '★', label: '도구 등록', note: `${REG_NAME[meta.asdal?.registered ?? registrable()[0]]} (${keyName(keyFor('item'))})`, run: () => cycleRegistered() }] : []),
       ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
-      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }, { id: 'radio', icon: '📻', label: '라디오', note: meta.asdal.radio ? CHANNELS.find(c => c.id === meta.asdal!.radio)?.name : undefined, run: () => setCorner('radio') }, ...(meta.asdal.bag?.bread ? [{ id: 'sandwich', icon: '🥪', label: '샌드위치', note: meal(meta) ? `${Math.ceil((meal(meta)!.until - Date.now()) / 60000)}분 남음` : undefined, run: () => { setMarket(false); setCorner('sandwich'); } }] : [])] : []),
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', note: asdalDexDue ? '단목 박사에게 보상을 받을 수 있다' : undefined, badge: badgesOn ? asdalDexDue : undefined, run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }, { id: 'radio', icon: '📻', label: '라디오', note: meta.asdal.radio ? CHANNELS.find(c => c.id === meta.asdal!.radio)?.name : undefined, run: () => setCorner('radio') }, ...(meta.asdal.bag?.bread ? [{ id: 'sandwich', icon: '🥪', label: '샌드위치', note: meal(meta) ? `${Math.ceil((meal(meta)!.until - Date.now()) / 60000)}분 남음` : undefined, run: () => { setMarket(false); setCorner('sandwich'); } }] : [])] : []),
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
@@ -597,15 +630,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [
-      { id: 'friends', icon: '👥', label: '친구', note: invites ? `초대 ${invites}개` : undefined, badge: invites > 0, run: () => go('friends') },
+      { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
       { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
       { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
       { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
       { id: 'raid', icon: '★', label: '테라 레이드', note: `★${raid.stars} ${koSpecies(raid.species)}`, run: () => go('raid') },
     ];
-    return { x, y, yBadge: invites > 0 };
+    const lit = (l: MenuItem[]) => badgesOn && l.some(i => (typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));
+    return { x, y, yBadge: lit(y), xBadge: lit(x) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, admin, invites, here, asdal]);
+  }, [slot, admin, invites, here, asdal, todo, badgesOn, dexReady, asdalDexDue, requests]);
 
   // Players in the same room show up in town. Talking to one offers card / friend / battle / trade;
   // battle and trade requests go through the shared room, so you don't need to be friends.
@@ -799,7 +833,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} place={k => placeOf(asdal, k)} bike={k => !!meta.asdal?.riding && canBike(k)} onItem={onItem} prints={k => { const t = trailFor(today(), meta.asdal?.flags ?? [], m => asdal?.[m]?.grass); return t && t.map === k ? t.prints : []; }} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} place={k => placeOf(asdal, k)} bike={k => !!meta.asdal?.riding && canBike(k)} onItem={onItem} prints={k => { const t = trailFor(today(), meta.asdal?.flags ?? [], m => asdal?.[m]?.grass); return t && t.map === k ? t.prints : []; }}
+        hud={goal && <button type="button" className="town-goal" title={goal.hint ?? goal.text} onClick={() => { if (meta.asdal?.starter && goal.map && asdal?.[goal.map]) { setMapMarks({ keys: [goal.map], label: goal.text }); setCorner('map'); } else if (goal.hint) toast(goal.hint); }}><b>다음 목표</b><span>{goal.text}</span></button>} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
@@ -823,6 +858,24 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
               </div>
             )) : <p className="muted">아직 나눈 대화가 없다.</p>}
           </div>
+        </Modal>
+      )}
+      {corner === 'todo' && (
+        <Modal title="오늘 할 일" onClose={() => setCorner(null)}>
+          <div className="todo-list" data-numkeys>
+            {todo.map(t => {
+              const go2 = t.map && meta.asdal?.starter && asdal?.[t.map] ? () => { setMapMarks({ keys: [t.map!], label: t.label }); setCorner('map'); } : undefined;
+              return (
+                <button key={t.id} type="button" className={'todo-row' + (t.done ? ' done' : t.done === false ? ' open' : ' news')} disabled={!go2} onClick={go2}>
+                  <span className="todo-tick" aria-label={t.done ? '함' : t.done === false ? '안 함' : '소식'}>{t.done ? '✓' : t.done === false ? '' : '•'}</span>
+                  <span className="todo-ico">{t.icon}</span>
+                  <span className="todo-lab"><span>{t.label}</span>{t.note && <small>{t.note}</small>}</span>
+                  {go2 && <span className="todo-go">지도 ›</span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>하루가 지나면 새로 바뀐다. 줄을 누르면 아스달 지도에서 그곳을 보여 준다.</p>
         </Modal>
       )}
       {corner === 'dex' && <AsdalDex index={asdal} onClose={() => setCorner(null)} onMap={(keys, label) => { setMapMarks({ keys, label }); setCorner('map'); }} />}

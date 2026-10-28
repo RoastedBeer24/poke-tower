@@ -449,6 +449,15 @@ export class BattleController {
     return this.safely(() => this.commit(side));
   }
 
+  /** Doubles: take back the choice made for a slot while the turn still waits for the other one. */
+  unchoose(side: SideId, slot: number): boolean {
+    if (this.done || !this.pending[side].has(slot)) return false;
+    this.pending[side].delete(slot);
+    const req = this.requestFor(side);
+    if (req) this.emit(side, [{ t: 'request', req }]);
+    return true;
+  }
+
   private commit(side: SideId): string | null {
     const acts = this.pending[side];
     this.pending[side] = new Map();

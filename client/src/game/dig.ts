@@ -166,6 +166,12 @@ export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - 
 export interface DigSave { spheres?: Partial<Record<Sphere, number>>; day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
 export function digOf(meta: Meta): DigSave { const a = (meta.asdal ??= {}); return (a.dig ??= {}); }
 /** A sparkling wall can be dug once a day. */
+/** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
+export const SPARKLES_A_DAY = 5;
+export function sparkling(ids: string[], day: number): Set<string> {
+  const h = (id: string) => [...`${day}:${id}`].reduce((a, c) => (Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
+  return new Set([...ids].sort((a, b) => h(a) - h(b)).slice(0, SPARKLES_A_DAY));
+}
 export const dugToday = (meta: Meta, spot: string) => meta.asdal?.dig?.day?.[spot] === today();
 export function markDug(meta: Meta, spot: string) { const d = digOf(meta); (d.day ??= {})[spot] = today(); d.count = (d.count ?? 0) + 1; }
 

@@ -21,10 +21,14 @@ export interface Talk {
   gfx?: string; // overworld sprite, enlarged, when there is no trainer sprite
   then?: () => void; // run once the box is closed (a trainer's challenge -> the battle)
 }
-export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean }
+/** badge: a dot (true) or a count (number > 0) on the entry; the caller leaves it off when 설정 turns badges off. */
+export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean | number }
 
 const BASE = import.meta.env.BASE_URL + 'town/';
 const CHAR_MS = { slow: 45, normal: 24, fast: 10, instant: 0 } as const;
+/** 자동 넘김: how long a typed-out page stays, by its length (about 14 characters a second, scaled by the text speed). */
+const AUTO_SCALE = { slow: 1.3, normal: 1, fast: 0.8, instant: 0.8 } as const;
+export const autoPageMs = (text: string, speed: keyof typeof AUTO_SCALE = 'normal') => Math.min(9000, Math.round((1200 + [...text].length * 70) * (AUTO_SCALE[speed] ?? 1)));
 
 /** Splits text into pages: blank lines, then about three lines' worth of characters. */
 function pages(text: string): string[] {
@@ -116,6 +120,17 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     }
   };
   useEffect(() => { bind(handler); return () => bind(null); });
+  // 자동 넘김 (설정 or the box's 자동 button): a finished page turns by itself after a time that grows with its length.
+  // Never picks a choice for you.
+  const auto = useApp(st => !!st.settings.talkAuto);
+  const handlerRef = useRef(handler);
+  handlerRef.current = handler;
+  useEffect(() => {
+    if (!auto || !done || (last && choices.length)) return;
+    const t = setTimeout(() => handlerRef.current('A'), autoPageMs(full, getState().settings.textSpeed));
+    return () => clearTimeout(t);
+  }, [auto, done, page, last, choices.length, full]);
+  const toggleAuto = (e: React.MouseEvent) => { e.stopPropagation(); sfx('select'); setState({ settings: { ...getState().settings, talkAuto: !auto } }); };
   return (
     <div className="town-talk" role="dialog" onClick={e => { if (e.target === e.currentTarget) handler('A'); }}>
       {done && last && choices.length > 0 && (
@@ -129,6 +144,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
         </div>
       )}
       <div className="town-talk-box" onClick={() => handler('A')}>
+        <button type="button" className={'town-auto' + (auto ? ' on' : '')} aria-pressed={auto} title="대화 자동 넘김" onClick={toggleAuto}>자동{auto ? ' ▶' : ''}</button>
         {(talk.portrait || talk.gfx) && (
           <div className="town-portrait">
             <div className="town-portrait-frame">{talk.portrait?.startsWith('npc:') ? <img src={`${import.meta.env.BASE_URL}portraits/npc/${talk.portrait.slice(4)}.png`} alt="" style={{ width: 124, height: 124, objectFit: 'contain' }} /> : talk.portrait ? <TrainerSprite sprite={talk.portrait} size={124} still bust /> : <GfxPortrait gfx={talk.gfx!} />}</div>
@@ -176,7 +192,7 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
             <span className="cur">{i === cursor ? '▶' : ''}</span>
             <span className="ico">{it.icon}</span>
             <span className="lab">{it.label}{it.note && <small>{it.note}</small>}</span>
-            {it.badge && <i className="dot" />}
+            {typeof it.badge === 'number' ? it.badge > 0 && <i className="count">{it.badge > 9 ? '9+' : it.badge}</i> : it.badge && <i className="dot" />}
           </button>
         ))}
         <button onClick={onClose}><span className="cur" /><span className="ico">✕</span><span className="lab">닫기</span></button>
@@ -243,7 +259,7 @@ function useDrag(which: 'stick' | 'btn', size: number, editing: boolean) {
 
 /** Joystick + XYAB, fixed to the screen (by default in the empty space under the map).
  *  `editing` turns them into drag handles. */
-export function Controls({ onStick, onButton, badgeY, running, editing = false, onDoneEditing }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; badgeY?: boolean; running?: boolean; editing?: boolean; onDoneEditing?: () => void }) {
+export function Controls({ onStick, onButton, badgeY, badgeX, hintA, running, editing = false, onDoneEditing }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; badgeY?: boolean; /** X menu: something waits there */ badgeX?: boolean; /** something to talk to / check in front: the A button glows */ hintA?: boolean; running?: boolean; editing?: boolean; onDoneEditing?: () => void }) {
   const base = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const stick = useDrag('stick', STICK, editing);
@@ -274,9 +290,9 @@ export function Controls({ onStick, onButton, badgeY, running, editing = false, 
         <div className="knob" style={{ transform: `translate(${knob?.x ?? 0}px, ${knob?.y ?? 0}px)` }} />
       </div>
       <div className={'xyab' + (editing ? ' editing' : '')} style={pad.style} {...pad.handlers}>
-        <button className="b-x" {...btn('X')}>X</button>
+        <button className="b-x" {...btn('X')}>X{badgeX && <i className="dot" />}</button>
         <button className="b-y" {...btn('Y')}>Y{badgeY && <i className="dot" />}</button>
-        <button className="b-a" {...btn('A')}>A</button>
+        <button className={'b-a' + (hintA ? ' cue' : '')} {...btn('A')}>A</button>
         <button className={'b-b' + (running ? ' on' : '')} {...btn('B')}>B</button>
       </div>
       {editing && (

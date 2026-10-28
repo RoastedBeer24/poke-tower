@@ -24,7 +24,7 @@ export interface AppState {
   notices?: { id: number; title: string; body: string }[]; // announcements from the admin page
 }
 
-export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, battleSpeed: 1 };
+export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, damageNumbers: true, battleSpeed: 1 };
 
 function loadSettings(): Settings {
   try {

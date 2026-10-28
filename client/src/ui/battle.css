@@ -200,14 +200,7 @@
 /* Low HP: the bar pulses like the games' warning. */
 .hp.low > i { animation: hp-pulse 1s ease-in-out infinite; }
 @keyframes hp-pulse { 50% { filter: brightness(1.5); } }
-/* Boss VS splash */
-.vs-splash { position: absolute; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; background: rgba(5, 8, 20, .55); animation: vs-fade 1.7s ease both; }
-.vs-band { position: absolute; left: -10%; right: -10%; top: 30%; height: 40%; background: linear-gradient(90deg, #b8202c, #f04848 50%, #b8202c); transform: skewY(-6deg); box-shadow: 0 0 0 4px #ffd84a, 0 0 30px #000; animation: vs-band .35s ease-out both; }
-.vs-trainer { position: absolute; right: 6%; top: 18%; animation: vs-slide .45s .15s ease-out both; filter: drop-shadow(0 4px 0 #000); }
-.vs-text { position: absolute; left: 6%; top: 38%; display: flex; flex-direction: column; color: #fff; text-shadow: 2px 2px 0 #000; animation: vs-slide-l .45s .2s ease-out both; }
-.vs-text b { font-size: clamp(22px, 6vw, 38px); }
-.vs-title { font-size: clamp(12px, 3vw, 16px); color: #ffe68a; }
-.vs-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: clamp(48px, 14vw, 96px); font-weight: 900; color: #ffd84a; -webkit-text-stroke: 3px #000; animation: vs-pop .5s .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+/* Shared by the gimmick cut-in (the boss VS intro is in battleFx.css) */
 @keyframes vs-fade { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes vs-band { from { transform: skewY(-6deg) scaleX(0); } }
 @keyframes vs-slide { from { transform: translateX(120%); } }

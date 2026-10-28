@@ -208,6 +208,17 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   picks a rental, fork by vote (tie = host), the first to ask takes the beaten Pokemon, a trainer who leaves is played by a
   bot (`RaidEngine.autopilot`); each keeps one beaten Pokemon at the end. Invites kind 'pyramid'. Test: `tests/pyramidRoom.test.ts`.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
+- Presentation / convenience (5차): battle `ui/components/battle/` (`BattleWeather` canvas weather from Emerald's field
+  sprites, `HitFx` hitstop + damage numbers (`settings.damageNumbers`), `VsIntro` for `TrainerInfo.boss`, `VictorySummary`
+  after a won non-wild battle, tallied by `game/battle/tally.ts`; callers may pass `rewards`); doubles undo
+  (`controller.unchoose`, `Feed.undo`), target highlight (`.mon.hl`, `.acting`), bag favourites (`settings.bagFav`).
+  Move anims (`ui/battleAnim.ts`): PokeRogue `focus` 1/2/3/4 placement; `ALIAS` maps moves without a file.
+  Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
+  Town: `game/asdalGoal.ts` (다음 목표 HUD), interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
+  (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`), 오늘 할 일
+  (`game/todo.ts`), badges (`settings.badges`). Shared team presets `game/presets.ts` (`meta.teamPresets`, trimmed per
+  picker with `allow`). Right click = Esc and wheel → sideways rows (`ui/keys.ts`). Invites join via `ui/multi/join.ts`;
+  sockets reconnect with backoff + ping (`net/room.ts`), `LinkStatus` chip, rejoin offer after reload (`social.ts`).
 - `docs/` balance reports.
 
 ## Commands

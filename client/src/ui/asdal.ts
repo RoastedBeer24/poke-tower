@@ -11,7 +11,7 @@ import { SAFARI_FEE, SAFARI_BALLS, SAFARI_STEPS } from '../game/safari';
 import { eul, eun, gwa, iga, ieyo } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
-import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
+import { digOf, dugToday, find as digFind, sellTreasures, sparkling } from '../game/dig';
 import { deposit } from '../game/storage';
 import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
@@ -132,12 +132,8 @@ export interface StoryCtx {
   together?: (n: RegionNpc, team: [string, number][], arena: string | undefined, weather: Weather | null | undefined) => Promise<boolean>;
 }
 
-/** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
-const SPARKLES_A_DAY = 5;
-export function sparkling(ids: string[], day: number): Set<string> {
-  const h = (id: string) => [...`${day}:${id}`].reduce((a, c) => (Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
-  return new Set([...ids].sort((a, b) => h(a) - h(b)).slice(0, SPARKLES_A_DAY));
-}
+/** Which of 지하대동굴's walls sparkle today (game/dig.ts, so the 오늘 할 일 board can count them too). */
+export { sparkling } from '../game/dig';
 
 /** People kept on the map while their exit scene plays, though their story flag is already set (so closing
  * the game mid-scene can't leave the story stuck). */
@@ -831,6 +827,8 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } else if (n.story && special[n.id]) base.talk = () => special[n.id](n, key);
       else if (special[n.id]) base.talk = () => special[n.id](n, key);
       if (n.id === 'aide') base.label = '퀴즈';
+      // The hint over it when faced (Town hintAhead): "?" for things to check, not the A bubble meant for people.
+      if (n.item || n.berry || n.ore || n.dig || n.obstacle || n.fixture || /^(gd_\d|rp_|dr_b\d|regi)/.test(n.id)) base.hint = 'check';
       const own = STORY_PORTRAIT[n.id];
       if (own) { const t0 = base.talk; base.talk = () => ({ ...t0(), portrait: own, gfx: undefined }); }
       spots.push(base);

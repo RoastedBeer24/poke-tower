@@ -106,7 +106,7 @@ function Lobby({ st, me }: { st: HouseState; me: string }) {
       <div className="box col" style={{ gap: 8 }}>
         <h3>내 포켓몬 {mine ? '(확정)' : `${picked.length}/2`}</h3>
         {!box.length && <p>외부 박스에 포켓몬이 없어요.</p>}
-        {!mine && <TeamPresets picked={picked} size={2} onLoad={setPicked} />}
+        {!mine && <TeamPresets picked={picked} size={2} onLoad={setPicked} allow={m => !banned(m.species)} />}
         {!mine && (
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
             {box.map(m => {

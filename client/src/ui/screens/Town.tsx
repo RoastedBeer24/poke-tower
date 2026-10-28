@@ -11,6 +11,8 @@ import { followerSprite, type FollowerSprite } from '../follow';
 import type { Weather } from '../../game/weather';
 import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 import { Sprite } from '../components/Sprite';
+import { footstep } from '../footsteps';
+import { skyTint, skyCss } from '../../game/daylight';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -38,6 +40,8 @@ export interface Spot {
   /** Trainers: they spot you within `sight` tiles in the way they face, walk up and call `onSight`. */
   sight?: number;
   onSight?: () => void;
+  /** The icon over it when you face it: 'check' ("?": signs, items, trees, rocks), 'talk' (an A bubble), 'none'. Default by kind. */
+  hint?: 'talk' | 'check' | 'none';
 }
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
@@ -116,6 +120,13 @@ export function useDayPhase() {
   return p;
 }
 
+/** The sky tint over outdoor maps (game/daylight.ts), refreshed every half minute so dawn and dusk slide in. */
+function useSky() {
+  const [s, setS] = useState(() => skyTint());
+  useEffect(() => { const t = setInterval(() => setS(skyTint()), 30_000); return () => clearInterval(t); }, []);
+  return s;
+}
+
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export function seasonNow(): Season {
   const m = new Date().getMonth() + 1;
@@ -166,7 +177,7 @@ function img(src: string): HTMLImageElement {
   }
   return i;
 }
-if (typeof Image !== 'undefined') img(BASE + 'emote_exclamation.png');   // ready before the first trainer spots you
+if (typeof Image !== 'undefined') for (const f of ['emote_exclamation', 'emote_question', 'emote_heart', 'fx_arrow']) img(BASE + f + '.png');   // ready before the first trainer spots you / the first hint
 const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
@@ -241,14 +252,14 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
   visitors?: Visitor[];
   onMove?: (p: TownPos) => void;
   start?: TownPos;
-  menus: { x: MenuItem[]; y: MenuItem[]; yBadge?: boolean };
+  menus: { x: MenuItem[]; y: MenuItem[]; yBadge?: boolean; /** something in the X menu wants a look (badge dot) */ xBadge?: boolean };
   /** What you can do with another player you talk to (card, battle, trade...). */
   visitorChoices?: (v: Visitor) => Talk['choices'];
   /** A message to pop up (e.g. someone asks you for a battle); shown once per new object. */
@@ -271,6 +282,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   onItem?: (mapKey: string) => 'fish' | void;
   /** Footprints on the ground (발자국 추적): drawn under everyone, nothing to bump into. */
   prints?: (mapKey: string) => { x: number; y: number; dir: Dir }[];
+  /** A small line over the map's top corner (다음 목표), hidden while a window or the area pop-up is up. */
+  hud?: React.ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -290,6 +303,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const [fade, setFade] = useState(false);
   const [popup, setPopup] = useState<{ name: string; theme: string; n: number } | null>(null);
   const [cutin, setCutin] = useState<{ species: string; n: number } | null>(null);
+  const [hintA, setHintA] = useState(false);   // something to talk to / check in front: the touch A button glows
   useEffect(() => { cutinSet = setCutin; return () => { cutinSet = null; }; }, []);
   useEffect(() => { if (!cutin) return; const t = setTimeout(() => setCutin(null), 1300); return () => clearTimeout(t); }, [cutin]);
   const lastPlace = useRef('');
@@ -335,6 +349,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     camGlide: false,   // gliding to a new focus (otherwise the camera snaps: warps, map changes)
     /** A door opening (you walk in), held open, or closing behind you. */
     door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
+    hintShown: false,   // the A button glows for a hint (set only when that changes)
   }), [start]);
 
   useEffect(() => {
@@ -494,6 +509,31 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (v) return { spot: { id: 'v', kind: 'npc', x, y, talk: () => ({ name: v.visitor!.name, text: `${iga(v.visitor!.name)} 손을 흔들고 있다!\n\n무엇을 할까?`, gfx: v.visitor!.look, choices: visitorChoices?.(v.visitor!) }) }, actor: v };
       if (k === 1 && map && map.walk[y]?.[x] === '1') break; // open floor: no reaching over it
     }
+    return null;
+  };
+
+  /** The interaction hint (I-icons): what you face and could use A on, only the tile in front (or across a counter
+   *  indoors, or to someone facing you over it), never wild Pokemon you would bump into. */
+  type Hint = { kind: 'talk' | 'check' | 'heart' | 'exit'; x: number; y: number; tall: boolean; dir: Dir };
+  const hintAhead = (): Hint | null => {
+    const me = state.me;
+    if (!me || !map) return null;
+    const [dx, dy] = DIRS[me.dir];
+    const fx = me.x + dx, fy = me.y + dy;
+    if (pc && map.pcs?.some(q => q[0] === fx && q[1] === fy)) return { kind: 'check', x: fx, y: fy, tall: false, dir: me.dir };
+    const a = ahead();
+    if (a) {
+      const sp = a.spot, at = a.actor ? { x: a.actor.fx, y: a.actor.fy } : { x: sp.x + map.pad, y: sp.y + map.pad };
+      const far = Math.abs(Math.round(at.x) - me.x) + Math.abs(Math.round(at.y) - me.y) > 1;
+      const back: Dir = me.dir === 'up' ? 'down' : me.dir === 'down' ? 'up' : me.dir === 'left' ? 'right' : 'left';
+      // Across a tile: counters indoors; outdoors only someone looking back at you (a stall), never through a wall or trees.
+      if (far && isOutdoor(mapKey, map) && a.actor?.dir !== back) return null;
+      if (sp.onTouch || sp.hint === 'none') return null;
+      const kind = sp.id === 'pet' || sp.id.startsWith('ranch:') ? 'heart' : sp.hint ?? (sp.kind === 'sign' || sp.kind === 'mon' || sp.gfx === 'none' ? 'check' : 'talk');
+      return { kind, x: at.x, y: at.y, tall: !!a.actor && sp.gfx !== 'none', dir: me.dir };
+    }
+    const w = warpAt(fx, fy);
+    if (w && destOf(w.to) && !escalatorAt(fx, fy)) return { kind: 'exit', x: fx, y: fy, tall: false, dir: me.dir };
     return null;
   };
 
@@ -666,6 +706,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   });
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
     if (!map || !state.me || busyRef.current || state.busy || settings.townTap === false) return;
     const r = e.currentTarget.getBoundingClientRect();
     const z = state.zoom;
@@ -762,6 +803,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const dur = biking ? BIKE_MS : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
+      // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
+      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
@@ -1158,16 +1201,40 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const ei = img(BASE + 'emote_exclamation.png');
         if (ei.complete && ei.naturalWidth) g.drawImage(ei, Math.round(e.fx * TILE), Math.round(e.fy * TILE) - 30 - hop);
       }
+      // What you face and can use A on: "?" over things to check, a heart over your partner, the A button over people,
+      // Emerald's warp arrow on a way out. Only while standing free (no window, no scene).
+      const hint = fx.interactHint !== false && !busyRef.current && !state.busy && !me.moving && !state.focus ? hintAhead() : null;
+      const glow = !!hint && hint.kind !== 'exit';
+      if (glow !== state.hintShown) { state.hintShown = glow; setHintA(glow); }
+      if (hint) {
+        const now = performance.now(), bob = fx.reduceMotion ? 0 : Math.round(Math.sin(now / 260));
+        const hx = Math.round(hint.x * TILE), hy = Math.round(hint.y * TILE) - (hint.tall ? 28 : 16) + bob;
+        if (hint.kind === 'exit') {
+          const ai = img(BASE + 'fx_arrow.png');
+          const f = { up: 0, left: 1, right: 2, down: 3 }[hint.dir] + (fx.reduceMotion || Math.floor(now / 533) % 2 === 0 ? 0 : 4);
+          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, Math.round(hint.x * TILE), Math.round(hint.y * TILE), 16, 16);
+        } else if (hint.kind === 'talk') {
+          // The A button (on a PC, the key that does A), small, over the head.
+          const touchNow = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+          const label = touchNow ? 'A' : keyName(keyFor('A'));
+          g.save();
+          g.globalAlpha = 0.92;
+          g.fillStyle = '#d8453b'; g.strokeStyle = '#fff'; g.lineWidth = 1;
+          g.beginPath(); g.arc(hx + 8, hy + 8, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.fillStyle = '#fff'; g.font = 'bold 7px Galmuri11, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(label.length > 2 ? label.slice(0, 2) : label, hx + 8, hy + 8.5);
+          g.restore();
+        } else {
+          const ei = img(BASE + (hint.kind === 'heart' ? 'emote_heart.png' : 'emote_question.png'));
+          if (ei.complete && ei.naturalWidth) { g.save(); g.globalAlpha = 0.92; g.drawImage(ei, hx, hy); g.restore(); }
+        }
+      }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';
       for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#ffe08a');
       for (const a of state.others.values()) tag(g, a.visitor!.name, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#9fffb0');
       for (const s of spots) if (s.kind === 'sign' && s.label) tag(g, s.label, (s.x + map.pad) * TILE + 8, (s.y + map.pad) * TILE - 2, '#9fd4ff');
-      if (isOutdoor(mapKey, map)) {
-        const h = new Date().getHours();
-        const tint = h >= 20 || h < 5 ? 'rgba(20,30,90,.32)' : h >= 18 ? 'rgba(255,120,40,.12)' : h < 7 ? 'rgba(120,120,200,.15)' : '';
-        if (tint) { g.fillStyle = tint; g.fillRect(state.cam.x, state.cam.y, viewW, viewH); }
-      }
+      // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.
       const wx = weather?.(mapKey);
       if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
     };
@@ -1178,18 +1245,21 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = touchPad();
   const dayPhase = useDayPhase();
+  const sky = useSky();
+  const lowFx = !!getState().settings.lowFx;
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
-      {isOutdoor(mapKey, map) && <div className={'town-tint ' + dayPhase} />}
+      {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
-      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
+      {hud && map && !busyUi && !popup && <div className="town-hud">{hud}</div>}
+      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))}{menus.xBadge && <i className="town-kdot" aria-label="알림" />} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
       {showPad && (
-        <Controls badgeY={menus.yBadge} editing={padEdit} onDoneEditing={() => setPadEdit(false)} running={runOn}
+        <Controls badgeY={menus.yBadge} badgeX={menus.xBadge} hintA={hintA} editing={padEdit} onDoneEditing={() => setPadEdit(false)} running={runOn}
           onStick={v => { state.stick = v; }}
           onButton={(b, down) => {
             // B outside a window = run: held, or (setting) each press switches it on/off. In a window it is still "back".

@@ -10,6 +10,13 @@ interface Attachment {
 }
 
 export class Room extends DurableObject {
+  constructor(ctx: DurableObjectState, env: unknown) {
+    super(ctx, env);
+    // Clients send "ping" now and then to find sockets that died without closing; answered here without
+    // waking the room.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
   private members(): { ws: WebSocket; a: Attachment }[] {
     return this.ctx
       .getWebSockets()

@@ -18,6 +18,7 @@ function closeTop(): boolean {
 }
 
 export function installGlobalKeys() {
+  installGlobalMouse();
   window.addEventListener('keydown', e => {
     if (/^[1-9]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const t = e.target as HTMLElement;
@@ -37,4 +38,52 @@ export function installGlobalKeys() {
     // Let the screen's own handlers (registered later) run first.
     setTimeout(() => { if (!e.defaultPrevented) closeTop(); }, 0);
   });
+}
+
+// ---- Mouse (PC) ----
+// Right click = Esc (back), everywhere except where the browser's own menu is wanted (text fields, selected
+// text) and canvases that take clicks themselves (mining, map drawing, or anything marked data-no-back); in town
+// it is B, like Esc.
+// The wheel scrolls sideways rows that only scroll horizontally.
+const editable = (el: Element | null) => !!el?.closest('input, textarea, select, [contenteditable=""], [contenteditable=true]');
+let mouseDown = { button: -1, at: 0 };
+
+/** The same as pressing Esc: the screen's own handlers first (town = B, battle = back), then closeTop. */
+export function pressBack() {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+}
+
+function onContextMenu(e: MouseEvent) {
+  const t = e.target as Element | null;
+  if (editable(t)) return;
+  if (String(window.getSelection?.() ?? '').trim()) return; // copying text (a room code, ...)
+  // Only a real right click with the mouse: a long press on a touch screen also fires contextmenu.
+  const pt = (e as PointerEvent).pointerType;
+  if ((pt && pt !== 'mouse') || mouseDown.button !== 2 || Date.now() - mouseDown.at > 2000) return;
+  e.preventDefault();
+  if (t?.closest('.map-draw, [data-testid=dig-canvas], [data-no-back]')) return; // drawing on the map, the mining minigame
+  pressBack();
+}
+
+const scrolls = (v: string) => v === 'auto' || v === 'scroll' || v === 'overlay';
+function onWheel(e: WheelEvent) {
+  if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+  for (let el = e.target as Element | null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (!(el instanceof HTMLElement)) continue;
+    const cs = getComputedStyle(el);
+    // A list that scrolls up and down (and still can this way): the browser does it.
+    if (scrolls(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 && (dy > 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0)) return;
+    if (scrolls(cs.overflowX) && el.scrollWidth > el.clientWidth + 1 && (dy > 0 ? el.scrollLeft + el.clientWidth < el.scrollWidth - 1 : el.scrollLeft > 0)) {
+      el.scrollLeft += dy;
+      e.preventDefault();
+      return;
+    }
+  }
+}
+
+export function installGlobalMouse() {
+  window.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') mouseDown = { button: e.button, at: Date.now() }; }, true);
+  window.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('wheel', onWheel, { passive: false });
 }

@@ -6,7 +6,7 @@
 // Messages ride the room the town already uses (your room, or the presence room), addressed to the partner.
 import { useSyncExternalStore } from 'react';
 import type { Meta, Mon } from '../../game/types';
-import type { RoomClient } from '../../net/room';
+import { watchPresence, type RoomClient } from '../../net/room';
 import { BattleController, type Action, type FeedEvent, type ControllerOutcome } from '../../game/battle/controller';
 import { createMon, expYield } from '../../game/mon';
 import { specMeta } from '../../game/dex';
@@ -32,7 +32,7 @@ export interface TgFinal { id: string; won: boolean; mons: { owner: string; uid:
 interface Local { partner: { id: string; name: string } | null; battle: TgBattle | null; final: TgFinal | null }
 let local: Local = { partner: null, battle: null, final: null };
 const subs = new Set<() => void>();
-const set = (p: Partial<Local>) => { local = { ...local, ...p }; subs.forEach(s => s()); };
+const set = (p: Partial<Local>) => { local = { ...local, ...p }; watchPresence(!!local.partner); subs.forEach(s => s()); };
 export const useTogether = <T,>(sel: (s: Local) => T): T => useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => sel(local));
 export const partner = () => local.partner;
 export const currentBattle = () => local.battle;

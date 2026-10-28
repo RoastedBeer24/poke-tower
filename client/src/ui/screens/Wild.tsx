@@ -180,5 +180,11 @@ export function WildScreen() {
       </div>
     );
   }
-  return <BattleView feed={{ ...feed, canForfeit: false, lastingWeather: !!fieldWeather(enc?.weather) }} onEnd={finish} />;
+  // A trainer's prize and the exp each Pokemon that fought gets, as finish() pays them (victory summary).
+  const rewards = () => {
+    if (enc.kind !== 'trainer') return undefined;
+    const amount = foes.current.reduce((n, f) => n + expYield(specMeta(f.species).baseExp, f.level, true), 0);
+    return { exp: meal(currentSlot().meta)?.exp ? Math.round(amount * 1.5) : amount, money: prize(foes.current.map(f => f.level), enc.boss) };
+  };
+  return <BattleView feed={{ ...feed, canForfeit: false, lastingWeather: !!fieldWeather(enc?.weather), fog: enc?.weather === 'fog' }} rewards={rewards} onEnd={finish} />;
 }
