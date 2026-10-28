@@ -24,8 +24,13 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (4 directions x stand/walk/run,
   64x64 frames drawn into 32x32: twice the pixel density of the map, palette + block-majority shrink, `Town.tsx`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
   dialogue). Battle art from the same tool in `public/trainers/` (PokeRogue atlas format, `assets.ts` `isHero`/`trainerAtlas`):
-  avatar `hero_m|f` (front, idle; profiles and the avatar picker show the portrait via `AvatarImage`), `_ball` pose for gimmick cut-ins, `hero_<g>_back.png` throw strip played at battle start
+  avatar `hero_m|f` (front, idle; profiles, the avatar picker, the card and the dialogue box show the bust `portraits/hero_<g>_bust.png` via `heroBust`), `_ball` pose for gimmick cut-ins, `hero_<g>_back.png` throw strip played at battle start
   (`BattleView` `heroBack`). New saves use the hero as `character.avatar`; the basic avatars are only the two heroes (other trainers are special avatars).
+- Field walk frames: the generated hero frames are each drawn afresh, so `hero.py` `legs_under` keeps one upper body per
+  direction (stand / first run frame) and swaps only the legs; `Town.tsx` runs the run frames back and forth once per tile
+  and keeps the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
+  walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
+  `office_f` (회사원, 포켓 증권 직원 in the corner).
 - `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
   (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
   (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all

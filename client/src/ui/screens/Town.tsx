@@ -50,7 +50,7 @@ interface MapData {
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
 }
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; running?: boolean; jump?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -793,7 +793,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const k = Math.min(1, dt / left);
       a.fx += (a.x - a.fx) * k;
       a.fy += (a.y - a.fy) * k;
-      if (a.t >= a.dur) { a.moving = false; a.jump = false; a.fx = a.x; a.fy = a.y; }
+      if (a.t >= a.dur) { a.moving = false; a.jump = false; a.fx = a.x; a.fy = a.y; a.stoppedAt = performance.now(); }
     };
     // Gamepad (standard mapping, Switch layout: A right, B bottom, X top, Y left).
     const pollPad = () => {
@@ -949,8 +949,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const im = img(BASE + 'chars/' + (hg ? 'hg/' : '') + sprite + '.png');
       if (!im.complete || !im.naturalWidth) return;
       if (hg || sprite.startsWith('hero_')) {
+        // Between two steps (the next one starts a frame later) keep the running pose instead of flashing the
+        // standing frame for one frame.
+        const between = !a.moving && a.running && performance.now() - (a.stoppedAt ?? 0) < 90;
         const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
-        const col = !a.moving ? 0 : a.running ? 3 + (a.step * 2 + half) % 3 : half ? 0 : 1 + a.step % 2;
+        // Walking: step, stand, other step, stand (half a tile each, 100 ms). Running: the run frames back and
+        // forth one per tile (110 ms), not every half tile, which made the legs flicker.
+        const col = between ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
         const fs = im.naturalWidth / 6;   // 32, or 64 for the protagonists (drawn at twice the pixel density)
         g.drawImage(im, col * fs, HERO_ROW[a.dir] * fs, fs, fs, x - 8, y - 16, 32, 32);
         return;

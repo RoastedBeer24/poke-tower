@@ -1,7 +1,7 @@
 // On-screen controls (draggable joystick + Switch-style XYAB, touch screens only), the dialogue box and the X / Y menus
 // for the lobby town. Every input source (touch, keyboard, gamepad) ends up as the same
 // "buttons": up/down/left/right for menus, A, B, X, Y.
-import { heroPortrait, type Hero } from '../avatars';
+import { heroBust, type Hero } from '../avatars';
 import { useEffect, useRef, useState } from 'react';
 import { TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
@@ -60,7 +60,7 @@ function GfxPortrait({ gfx }: { gfx: string }) {
     im.onerror = () => { const e = new Image(); e.onload = () => draw(e, false); e.src = BASE + 'chars/' + gfx + '.png'; };
     im.src = BASE + 'chars/hg/' + gfx + '.png';
   }, [gfx]);
-  if (hero) return <img src={heroPortrait(hero)} alt="" style={{ width: 72, height: 120, objectFit: 'cover', objectPosition: 'top' }} />;
+  if (hero) return <img src={heroBust(hero)} alt="" style={{ width: 124, height: 124, objectFit: 'contain' }} />;
   return <canvas ref={ref} width={96} height={160} style={{ width: 72, height: 120, imageRendering: 'pixelated' }} />;
 }
 

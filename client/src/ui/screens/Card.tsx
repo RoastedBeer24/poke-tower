@@ -11,7 +11,7 @@ import { cardTheme, symbolCount } from '../../game/cardThemes';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { sfx } from '../audio';
-import { heroOf, heroPortrait, HERO_NAME, type Hero } from '../avatars';
+import { heroOf, heroBust, HERO_NAME, type Hero } from '../avatars';
 import { REGIONS } from '../../game/regions';
 import type { RegionId } from '../../game/types';
 import type { HistoryEntry, HistorySummary } from '../social';
@@ -63,7 +63,7 @@ export function CardView({ card }: { card: CardData }) {
     <div className="trainer-card col" style={{ gap: 10, background: cardTheme(card.theme).bg, borderRadius: 12, padding: 12 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         {card.hero
-          ? <img src={heroPortrait(card.hero)} alt={HERO_NAME[card.hero]} style={{ width: 96, height: 112, objectFit: 'cover', objectPosition: 'top', flexShrink: 0, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }} />
+          ? <img src={heroBust(card.hero)} alt={HERO_NAME[card.hero]} style={{ width: 104, height: 104, objectFit: 'contain', flexShrink: 0, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.35))' }} />
           : <TrainerSprite sprite={card.avatar} size={72} still />}
         <div className="col" style={{ gap: 2 }}>
           <b style={{ fontSize: 18 }}>{card.name}</b>

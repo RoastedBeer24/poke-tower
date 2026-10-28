@@ -182,6 +182,28 @@ def place(fr):
     return cell
 
 
+def legs_under(top, step, hip=0.70):
+    """`top`'s figure above the hip line (a share of its height from the head down), `step`'s legs below it,
+    lined up on the hip: the step's lower part is moved so its hips sit under the top's."""
+    a, b = np.asarray(top).copy(), np.asarray(step)
+    ys = np.where(a[..., 3].any(1))[0]
+    if not len(ys):
+        return step
+    y0, y1 = ys.min(), ys.max()
+    cut = int(y0 + (y1 - y0) * hip)
+    def mid(m, row):
+        xs = np.where(m[row, :, 3] > 0)[0]
+        return xs.mean() if len(xs) else m.shape[1] / 2
+    dx = int(round(mid(a, cut) - mid(b, cut)))
+    low = np.zeros_like(a)
+    low[cut:] = np.roll(b[cut:], dx, axis=1)
+    out = a.copy()
+    out[cut:] = 0
+    m = low[..., 3] > 0
+    out[m] = low[m]
+    return Image.fromarray(out, 'RGBA')
+
+
 def build(g):
     walk, run = frames(f'{g}_walk'), frames(f'{g}_run')
     walk, run = [[brighten(f) for f in r] for r in walk], [[brighten(f) for f in r] for r in run]
@@ -200,6 +222,15 @@ def build(g):
                 for _ in range(RES):   # the dark edge is one map pixel wide
                     fr = outline(fr)
                 sheet.alpha_composite(place(fr), (col * CELL, di * CELL))
+    # The generated frames are each drawn afresh, so hat, face and arms change from frame to frame and the
+    # whole figure seemed to jump at every step. Keep one upper body per direction (the standing frame for
+    # walking, the first run frame for running) and take only the legs from each step.
+    for di in range(len(DIRS)):
+        for base, cols in ((0, (1, 2)), (3, (4, 5))):
+            top = sheet.crop((base * CELL, di * CELL, (base + 1) * CELL, (di + 1) * CELL))
+            for col in cols:
+                step = sheet.crop((col * CELL, di * CELL, (col + 1) * CELL, (di + 1) * CELL))
+                sheet.paste(legs_under(top, step), (col * CELL, di * CELL))
     os.makedirs(OUT, exist_ok=True)
     sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
     print('hero', g, sheet.size)
@@ -218,13 +249,28 @@ def portrait(g):
         if 0 <= y < h and 0 <= x < w and white[y, x] and not bg[y, x]:
             bg[y, x] = True
             q.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
-    rgba = np.dstack([a, np.where(bg, 0, 255)]).astype(np.uint8)
-    out = Image.fromarray(rgba, 'RGBA')
+    # A soft edge (a hard 0/255 cut looked ragged once scaled down), kept at a good size.
+    alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.9))
+    out = im.copy()
+    out.putalpha(alpha)
     out = out.crop(out.getbbox())
-    out.thumbnail((512, 512), Image.LANCZOS)
+    full = out.copy()
+    full.thumbnail((900, 900), Image.LANCZOS)
     os.makedirs(PORTRAITS, exist_ok=True)
-    out.save(os.path.join(PORTRAITS, f'hero_{g}.png'), optimize=True)
-    print('portrait', g, out.size)
+    full.save(os.path.join(PORTRAITS, f'hero_{g}.png'), optimize=True)
+    # The bust for small places (avatars, the dialogue box): a square from the hat down to the shoulders.
+    m = np.asarray(out)[..., 3] > 0
+    ys = np.where(m.any(1))[0]
+    top = ys.min()
+    head = m[top: top + out.height // 3]
+    xs = np.where(head.any(0))[0]
+    side = int(min(out.width, (xs.max() - xs.min()) * 1.15))
+    cx = (xs.min() + xs.max()) // 2
+    box = (max(0, cx - side // 2), top, max(0, cx - side // 2) + side, top + side)
+    sq = Image.new('RGBA', (side, side))
+    sq.alpha_composite(out.crop(box))
+    sq.resize((320, 320), Image.LANCZOS).save(os.path.join(PORTRAITS, f'hero_{g}_bust.png'), optimize=True)
+    print('portrait', g, full.size)
 
 
 def strip(name, n):

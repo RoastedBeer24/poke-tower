@@ -80,7 +80,7 @@ const ICON = (sp: string, shiny?: boolean) => {
 // Dialogue busts: only where the bust is the same person as the overworld sprite (a real PMEX bust, or the
 // same trainer class's battle sprite). Anyone else shows their own overworld sprite, enlarged.
 const PORTRAIT: Record<string, string> = {
-  lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
+  office_f: 'npc:office_f', lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
   camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', jasmine: 'npc:jasmine', morty: 'npc:morty', clair: 'npc:clair',
   chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', blaine: 'npc:blaine', pryce: 'npc:pryce', giovanni: 'npc:giovanni', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
   sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
@@ -438,6 +438,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('raid', 11, 2, 'beauty', '레이드 접수원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }, { label: '피라미드 탐사', run: () => go('pyramid') }], { label: '레이드' }),
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
+        npc('stockclerk', 5, 9, 'office_f', '포켓 증권 직원', '포켓 증권 출장 창구입니다. 단말기에서 포켓몬 회사들의 주식을 원으로 사고팔 수 있어요.\n\n시세는 계속 바뀌니까, 싸게 사서 비싸게 파는 게 기본이죠. …저도 아직 잘은 못 하지만요.', () => [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '괜찮아요', run: () => undefined }], { face: 'up' }),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
         // The machines: slots on the right, the old roulette tables are now 포켓 증권 terminals.
         ...[14, 15, 18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'BP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) }))),
