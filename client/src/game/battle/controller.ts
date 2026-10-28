@@ -24,6 +24,7 @@ export interface SideRequest {
   active?: {
     moves: { id: string; pp: number; maxpp: number; disabled?: boolean; target?: string }[];
     canMegaEvo?: boolean;
+    canUltraBurst?: boolean;
     canZMove?: ({ move: string } | null)[];
     canDynamax?: boolean;
     maxMoves?: { maxMoves: { move: string; disabled?: boolean }[] };
@@ -32,7 +33,8 @@ export interface SideRequest {
   }[];
   slots: number[]; // active slots that still need a choice
   owners?: Record<number, string>; // co-op: which player controls each slot
-  team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string }[];
+  /** chosen: another slot of this side is already sending this one in (doubles). */
+  team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string; chosen?: boolean }[];
 }
 
 export type Action = SlotChoice | { kind: 'item'; key: string; target: number } | { kind: 'ball'; key: string; target?: number } | { kind: 'flee' };
@@ -136,10 +138,15 @@ export class BattleController {
   private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
   private bigHit: BigHit | null = null;
   private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
+  /** Who stands in each active slot as of the last log line read (to name Ally Switch's partner). */
+  private pos: Record<SideId, number[]> = { p1: [], p2: [] };
+  /** Illusion: a disguised Zoroark is logged under the name of the Pokemon it copies ("p2a" -> shown and real index). */
+  private disguise: Record<string, { shown: number; real: number }> = {};
   private lastMove: Partial<Record<SideId, string>> = {};
   private caught?: { index: number; side: SideId };
   private caughtBall?: string;
   private fled = false;
+  private allyRetry = false;
   private turns = 0;
   done = false;
   outcome?: ControllerOutcome;
@@ -169,6 +176,39 @@ export class BattleController {
       augments: cfg.augments,
       install: cfg.install,
     }, save?.sim);
+    for (const sd of ['p1', 'p2'] as const) this.pos[sd] = this.s.side(sd).active.map(p => (p ? this.s.monIndex(p) : -1));
+    // A battle saved while an Illusion holds: the disguise is still on.
+    for (const sd of this.s.battle.sides) sd.active.forEach((p, i) => {
+      const ill = p && (p as unknown as { illusion?: typeof p | null }).illusion;
+      if (ill) this.disguise[sd.id + 'abc'[i]] = { shown: this.s.monIndex(ill), real: this.s.monIndex(p) };
+    });
+  }
+
+  /**
+   * The log lines with a disguised Zoroark named as itself, to count what each Pokemon did (experience, knockouts,
+   * damage); the display keeps the disguise. A disguise ends with the |replace| that breaks it, or when another Pokemon
+   * comes into the slot; while it still holds at the end of these lines, the simulator says who is really there.
+   */
+  private unmask(lines: string[]): string[] {
+    return lines.map((l, k) => {
+      const sw = /^\|(switch|drag|replace)\|(p[12])([a-c]): m(\d+)/.exec(l);
+      if (sw) {
+        const slot = sw[2] + sw[3], shown = +sw[4];
+        delete this.disguise[slot];
+        if (sw[1] === 'replace') return l;
+        // (A |split| line pair repeats the same switch: look past its twin.)
+        const next = lines.slice(lines[k - 1]?.startsWith('|split|') ? k + 2 : k + 1).find(x => x.startsWith(`|switch|${slot}: `) || x.startsWith(`|drag|${slot}: `) || x.startsWith(`|replace|${slot}: `));
+        let real = shown;
+        if (next?.startsWith('|replace|')) real = +/: m(\d+)/.exec(next)![1];
+        else if (!next) {
+          const p = this.s.side(sw[2] as SideId).active[sw[3].charCodeAt(0) - 97];
+          const ill = p && (p as unknown as { illusion?: typeof p | null }).illusion;
+          if (p && ill && this.s.monIndex(ill) === shown) real = this.s.monIndex(p);
+        }
+        if (real !== shown) this.disguise[slot] = { shown, real };
+      }
+      return l.replace(/\b(p[12][a-c]): m(\d+)/g, (all, slot: string, i: string) => (this.disguise[slot]?.shown === +i ? `${slot}: m${this.disguise[slot].real}` : all));
+    });
   }
 
   /** Save point for a reload: call when a side is asked for its next choice. */
@@ -183,10 +223,11 @@ export class BattleController {
     for (const sd of b.sides) {
       sd.active.forEach((p, i) => {
         if (!p || p.fainted) return;
-        const id = `${sd.id}${'abc'[i]}: ${p.name}`;
-        lines.push(`|switch|${id}|${p.species.name}, L${p.level}|${p.hp}/${p.maxhp}${p.status ? ' ' + p.status : ''}`);
+        // A Zoroark whose Illusion holds is shown as the Pokemon it copies, as it was before the save.
+        const shown = (p as unknown as { illusion?: typeof p | null }).illusion ?? p;
+        const id = `${sd.id}${'abc'[i]}: ${shown.name}`;
+        lines.push(`|switch|${id}|${shown.species.name}, L${shown.level}|${p.hp}/${p.maxhp}${p.status ? ' ' + p.status : ''}`);
         for (const [st, n] of Object.entries(p.boosts)) if (n) lines.push(`|${n > 0 ? '-boost' : '-unboost'}|${id}|${st}|${Math.abs(n)}`);
-        if (p.terastallized) lines.push(`|-terastallize|${id}|${p.terastallized}`);
       });
     }
     const w = b.field.weather;
@@ -228,7 +269,19 @@ export class BattleController {
         evs.push(...parseLog(this.resumeLines(), (sd, i) => this.name(side, sd, i), side));
         // Still Dynamaxed: big on the field and Max Moves in the menu (quietly, no second cut-in).
         for (const sd of this.s.battle.sides) sd.active.forEach((p, slot) => {
-          if (p && !p.fainted && p.volatiles['dynamax']) evs.push({ t: 'forme', side: sd.id, slot, index: Number(p.name.slice(1)), species: '', dynamax: true });
+          if (!p || p.fainted) return;
+          const index = this.s.monIndex((p as unknown as { illusion?: typeof p | null }).illusion ?? p);
+          if (p.volatiles['dynamax']) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', dynamax: true, ...(p.gigantamax ? { gmax: true } : {}) });
+          if (p.volatiles['commanding']) evs.push({ t: 'vol', side: sd.id, index, name: 'Commander', on: true }); // inside Dondozo
+          // Transformed: your own one has its target's ability for now.
+          if ((p as unknown as { transformed?: boolean }).transformed && sd.id === side) evs.push({ t: 'ability', side: sd.id, index, ability: p.ability, temp: true, quiet: true });
+          // Terastallized (no second Tera effect) or with changed types (Soak, Protean, Transform...).
+          if (p.terastallized) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', tera: p.terastallized });
+          else if (!(p as unknown as { illusion?: unknown }).illusion) {
+            const types = p.getTypes(true);
+            if (types.join('/') !== p.species.types.join('/')) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', types });
+            if (p.addedType) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', addType: p.addedType });
+          }
         });
         evs.push({ t: 'msg', text: '중단된 곳부터 전투를 이어 간다!' });
         return evs;
@@ -282,20 +335,33 @@ export class BattleController {
   /** Parse new simulator log lines, send them to each human side, then ask for the next choices. */
   private flush(): null | void {
     const lines = this.s.takeLog();
-    for (const l of lines) {
-      const m = /^\|(?:switch|drag)\|(p[12])[a-c]: m(\d+)/.exec(l);
+    const real = this.unmask(lines);
+    for (let k = 0; k < lines.length; k++) {
+      const l = lines[k], t = real[k];
+      const at = /^\|(?:switch|drag|replace)\|(p[12])([a-c]): m(\d+)/.exec(l);
+      if (at) this.pos[at[1] as SideId][at[2].charCodeAt(0) - 97] = +at[3];
+      // Ally Switch: the log names only the mover; add the partner it traded places with as [of].
+      const sw = /^\|swap\|(p[12])([a-c]): m(\d+)\|(\d)/.exec(l);
+      if (sw) {
+        const row = this.pos[sw[1] as SideId], from = sw[2].charCodeAt(0) - 97, to = +sw[4];
+        const partner = row[to];
+        row[to] = +sw[3];
+        row[from] = partner ?? -1;
+        if (partner !== undefined && partner >= 0 && !l.includes('[of]')) lines[k] = `${l}|[of] ${sw[1]}${'abc'[to]}: m${partner}`;
+      }
+      const m = /^\|(?:switch|drag)\|(p[12])[a-c]: m(\d+)/.exec(t);
       if (m) this.participants.add(m[1] + ':' + m[2]);
-      const mv = /^\|move\|(p[12])[a-c]: m(\d+)\|([^|]+)/.exec(l);
+      const mv = /^\|move\|(p[12])[a-c]: m(\d+)\|([^|]+)/.exec(t);
       if (mv) { this.lastMover[mv[1] as SideId] = +mv[2]; this.lastMove[mv[1] as SideId] = mv[3]; }
       // HP tracking for the damage tally: switch-ins set the baseline, direct damage is credited to the last mover.
-      const hp = /^\|(switch|drag|-damage|-heal|-sethp)\|(p[12])[a-c]: m(\d+)\|(?:[^|]*\|)?(\d+)\/(\d+)/.exec(l) ?? /^\|(-damage|-heal)\|(p[12])[a-c]: m(\d+)\|(0) fnt/.exec(l);
+      const hp = /^\|(switch|drag|-damage|-heal|-sethp)\|(p[12])[a-c]: m(\d+)\|(?:[^|]*\|)?(\d+)\/(\d+)/.exec(t) ?? /^\|(-damage|-heal)\|(p[12])[a-c]: m(\d+)\|(0) fnt/.exec(t);
       if (hp) {
         const key = hp[2] + ':' + hp[3];
         const frac = hp[5] ? +hp[4] / +hp[5] : 0;
         const prev = this.hpFrac[key] ?? 1;
         this.hpFrac[key] = frac;
         const by = (hp[2] === 'p1' ? 'p2' : 'p1') as SideId;
-        if (hp[1] === '-damage' && !l.includes('[from]') && frac < prev && this.lastMover[by] !== undefined) {
+        if (hp[1] === '-damage' && !t.includes('[from]') && frac < prev && this.lastMover[by] !== undefined) {
           const pct = Math.round((prev - frac) * 100);
           const k = by + ':' + this.lastMover[by];
           this.dmg[k] = (this.dmg[k] ?? 0) + pct;
@@ -328,6 +394,8 @@ export class BattleController {
       const t = this.cfg.trainers?.[foe];
       // Rewrite the opponent's send-out message for trainers.
       const out = evs.flatMap(ev => {
+        // Dragged in (Roar, Dragon Tail, Red Card): nobody sent it out; "끌려나왔다" says it all.
+        if (ev.t === 'switch' && (ev.drag || ev.replace)) return [ev];
         if (ev.t === 'switch' && ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === foe && this.cfg.kind === 'wild') return [ev, { t: 'msg', text: `앗! ${iga(this.name(side, foe, ev.index))} 나타났다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
@@ -352,6 +420,13 @@ export class BattleController {
         if (this.s.ended || this.s.battle.log.length > before) return this.flush();
       }
     }
+    // A human side with nothing to choose (locked into Outrage, a charged Fly, a recharge...) goes on by itself.
+    for (const side of ['p1', 'p2'] as const) {
+      if (this.cfg.ai[side] || !this.needs(side) || this.requestFor(side)?.slots.length) continue;
+      const before = this.s.battle.log.length;
+      this.commit(side);
+      if (this.done || this.s.ended || this.s.battle.log.length > before) return;
+    }
     if (this.cfg.allyAi && !this.cfg.ai.p1 && this.allyChoose()) return;
     for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
   }
@@ -360,7 +435,8 @@ export class BattleController {
   private aiPotion(side: SideId): boolean {
     const left = this.cfg.aiPotions?.[side] ?? 0;
     const req = this.s.request(side) as unknown as SideRequest | null;
-    if (!left || !req || req.forceSwitch || this.cfg.doubles) return false;
+    // Not while locked into a move: the potion's turn would cancel the second turn of Fly, Outrage...
+    if (!left || !req || req.forceSwitch || this.cfg.doubles || this.autoSlots(side).size) return false;
     const act = this.s.side(side).active[0];
     if (!act || act.fainted || act.hp / act.maxhp > 0.3 || this.rng.next() > 0.6) return false;
     this.cfg.aiPotions![side] = left - 1;
@@ -380,8 +456,10 @@ export class BattleController {
     const ownerAt = (i: number) => this.cfg.p1[i]?.owner;
     const mine = req.slots.filter(slot => { const p = side.active[slot]; return p && ownerAt(this.s.monIndex(p)) === ally.owner; });
     if (!mine.length) return false;
-    const bench = (who?: string) => side.pokemon.map((p, i) => ({ p, i })).filter(({ p }) => !p.fainted && !p.isActive && (!who || ownerAt(this.s.monIndex(p)) === who));
-    const taken = new Set<number>();
+    // Revival Blessing: the partner picks one of the fainted (its own first), like any forced switch otherwise.
+    const bench = (who?: string) => side.pokemon.map((p, i) => ({ p, i })).filter(({ p }) => (req.revive ? p.fainted : !p.fainted) && !p.isActive && (!who || ownerAt(this.s.monIndex(p)) === who));
+    // Not one the player's slot is already sending in.
+    const taken = new Set<number>([...this.pending.p1.values()].flatMap(a => (a.kind === 'switch' ? [a.to] : [])));
     const full = req.forceSwitch ? [] : chooseAI(this.s, 'p1', this.rng, ally.skill, ally.style);
     for (const slot of mine) {
       let act: SlotChoice | undefined;
@@ -407,6 +485,29 @@ export class BattleController {
     return !!r && !r.wait && !this.s.side(side).isChoiceDone();
   }
 
+  /**
+   * Slots with nothing to choose this turn, and what they do: a Pokemon locked into a move (Outrage, Uproar, Rollout,
+   * Bide, the second turn of Fly / Solar Beam, a recharge) uses it, like the games where the turn just plays; a
+   * Tatsugiri inside Dondozo (Commander) and a Pokemon held up by Sky Drop pass. Never asked, so no item or ball can cancel a charged move.
+   */
+  private autoSlots(side: SideId): Map<number, SlotChoice> {
+    const out = new Map<number, SlotChoice>();
+    const r = this.s.request(side) as unknown as { forceSwitch?: boolean[]; wait?: boolean; active?: { moves: { id: string; pp?: number }[]; commanding?: boolean }[] } | null;
+    if (!r || r.wait || r.forceSwitch) return out;
+    const simSide = this.s.side(side);
+    (r.active ?? []).forEach((a, i) => {
+      const p = simSide.active[i];
+      if (!p || p.fainted) return;
+      // Carried up by a foe's Sky Drop: it can do nothing until it falls.
+      const carried = simSide.foe.active.some(f => f && !f.fainted && (f.volatiles['skydrop'] as { source?: unknown } | undefined)?.source === p);
+      if (a.commanding || p.volatiles['commanding'] || carried) out.set(i, { kind: 'pass' });
+      // A locked move is offered alone and without PP (Struggle, the other one-move request, has PP-less data too
+      // but can be swapped for an item or a switch, so it is still asked).
+      else if (a.moves.length === 1 && a.moves[0].pp === undefined && a.moves[0].id !== 'struggle') out.set(i, { kind: 'move', slot: 0 });
+    });
+    return out;
+  }
+
   requestFor(side: SideId): SideRequest | null {
     if (this.done || !this.needs(side)) return null;
     const r = this.s.request(side) as unknown as SideRequest;
@@ -416,13 +517,16 @@ export class BattleController {
     const revive = !!r.forceSwitch && simSide.active.some(p => p && simSide.slotConditions[p.position]?.revivalblessing);
     const bench = simSide.pokemon.filter(p => (revive ? p.fainted : !p.fainted) && !p.isActive).length;
     const forced = r.forceSwitch ? r.forceSwitch.map((f, i) => (f ? i : -1)).filter(i => i >= 0).slice(0, bench) : null;
-    const slots = (forced ?? (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i));
+    const auto = this.autoSlots(side);
+    const slots = (forced ?? (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i) && !auto.has(i));
+    // Doubles: a Pokemon another slot already chose to send in cannot be picked twice.
+    const chosen = new Set([...this.pending[side].values()].flatMap(a => (a.kind === 'switch' ? [a.to] : [])));
     return {
       forceSwitch: r.forceSwitch,
       ...(revive ? { revive } : {}),
       active: r.active,
       slots,
-      team: simSide.pokemon.map(p => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string })),
+      team: simSide.pokemon.map((p, i) => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string, ...(chosen.has(i) ? { chosen: true } : {}) })),
     };
   }
 
@@ -436,9 +540,21 @@ export class BattleController {
     }
     if (action.kind === 'flee') {
       if (this.cfg.kind !== 'wild') return '도망칠 수 없다!';
+      // Arena Trap, Shadow Tag, Mean Look, Fire Spin... keep you from running, as in the games (Ghost types are never
+      // trapped; Run Away and a Smoke Ball always get away).
+      const stuck = this.s.side(side).active.some(p => p && !p.fainted && p.trapped && !p.hasAbility('runaway') && !p.hasItem('smokeball'));
+      if (stuck && this.needs(side)) {
+        this.emit(side, [{ t: 'msg', text: '도망칠 수 없다!' }, { t: 'request', req: this.requestFor(side) }]);
+        return '도망칠 수 없다!';
+      }
       this.fled = true;
       this.emitBoth(() => [{ t: 'msg', text: '무사히 도망쳤다!' }]);
       return this.finish();
+    }
+    if (action.kind === 'switch' && [...this.pending[side]].some(([s, a]) => s !== slot && a.kind === 'switch' && a.to === action.to)) {
+      const p = this.s.side(side).pokemon[action.to];
+      this.emit(side, [{ t: 'msg', text: `${eun(p ? this.name(side, side, this.s.monIndex(p)) : '그 포켓몬')} 이미 내보내기로 했다!` }, { t: 'request', req: this.requestFor(side) }]);
+      return 'already switching in';
     }
     this.pending[side].set(slot, action);
     const req = this.requestFor(side);
@@ -465,8 +581,9 @@ export class BattleController {
     const count = r.forceSwitch ? r.forceSwitch.length : r.active?.length ?? 1;
     const choices: SlotChoice[] = [];
     const extra: FeedEvent[] = [];
+    const auto = this.autoSlots(side);
     for (let i = 0; i < count; i++) {
-      const a = acts.get(i);
+      const a = auto.get(i) ?? acts.get(i);
       if (!a) {
         choices.push({ kind: 'pass' });
         continue;
@@ -490,6 +607,22 @@ export class BattleController {
     const before = this.s.battle.log.length;
     const err = this.s.submit(side, choices);
     if (err) {
+      // Only the refused slot is asked again: the choices before it stand (an item already used stays used: a pass).
+      const failed = this.s.side(side).choice.actions.length;
+      for (const [i, a] of acts) if (i !== failed && !auto.has(i)) this.pending[side].set(i, a.kind === 'item' || a.kind === 'ball' ? { kind: 'pass' } : a);
+      if (!this.requestFor(side)?.slots.length) this.pending[side] = new Map(); // no telling which: ask for all of them
+      // The partner AI's slot must not be left waiting on the player: it picks again from the corrected request
+      // (a move Imprison turned out to block...); refused twice, the simulator picks for the side.
+      const ally = this.cfg.allyAi;
+      const active = this.s.side(side).active[failed];
+      if (side === 'p1' && ally && !this.cfg.ai.p1 && active && this.cfg.p1[this.s.monIndex(active)]?.owner === ally.owner) {
+        if (this.allyRetry) { this.pending.p1 = new Map(); this.s.autoChoose('p1'); if (!this.needs('p1')) this.flush(); return err; }
+        let went = false;
+        this.allyRetry = true;
+        try { went = this.allyChoose(); } finally { this.allyRetry = false; }
+        if (!went) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
+        return err;
+      }
       this.emit(side, [{ t: 'msg', text: translateError(err) }, { t: 'request', req: this.requestFor(side) }]);
       return err;
     }
@@ -507,7 +640,8 @@ export class BattleController {
     this.turns++;
     if (this.cfg.kind === 'wild' && this.cfg.wildFlees && this.turns >= this.cfg.wildFlees && !this.done && !this.s.ended) {
       const foe = this.s.side('p2').active.find(p => p && !p.fainted);
-      if (foe) {
+      // Mean Look, Shadow Tag, Arena Trap or a binding move hold it, as in the games.
+      if (foe && !foe.trapped) {
         this.fled = true;
         this.emitBoth(side => [{ t: 'msg', text: `${eun(this.name(side, 'p2', this.s.monIndex(foe)))} 재빨리 달아났다!` }]);
         return this.finish();

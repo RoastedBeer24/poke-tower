@@ -7,6 +7,7 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   const dex = session.battle.dex;
   const move = dex.moves.get(moveId);
   if (!target) return 1;
+  if (sureToFail(session, user, moveId, target)) return 0;
   if (move.category === 'Status') {
     // Prefer setup / status early when healthy, otherwise low.
     let s = 15;
@@ -34,6 +35,37 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
   return bp * eff * stab * (atk / Math.max(1, def)) * acc;
 }
+
+/** Moves that cannot work right now: Dream Eater on a Pokemon that is awake, Fake Out after the first turn out, Sucker Punch
+ *  on one with nothing but status moves... (what the AI can see: the foe's moves, status, item). */
+function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon): boolean {
+  const dex = session.battle.dex;
+  const foeMoves = target.moveSlots.map(m => dex.moves.get(m.id));
+  const asleep = (p: SimPokemon) => p.status === 'slp' || p.hasAbility('comatose');
+  switch (toID(moveId)) {
+    case 'fakeout': case 'firstimpression': case 'matblock': return user.activeMoveActions > 0;
+    case 'dreameater': case 'nightmare': return !asleep(target);
+    case 'snore': case 'sleeptalk': return !asleep(user);
+    case 'suckerpunch': case 'thunderclap': return foeMoves.every(m => m.category === 'Status');
+    case 'counter': return !foeMoves.some(m => m.category === 'Physical');
+    case 'mirrorcoat': return !foeMoves.some(m => m.category === 'Special');
+    case 'metalburst': case 'comeuppance': return foeMoves.every(m => m.category === 'Status');
+    case 'poltergeist': return !target.item;
+    case 'steelroller': return !session.battle.field.terrain;
+    case 'burnup': return !user.hasType('Fire');
+    case 'doubleshock': return !user.hasType('Electric');
+    case 'spitup': case 'swallow': return !user.volatiles['stockpile'];
+    case 'naturalgift': return !user.getItem().naturalGift;
+    case 'fling': return !user.getItem().fling;
+    case 'synchronoise': return !target.getTypes().some(t => user.hasType(t));
+    case 'aurawheel': return user.baseSpecies.baseSpecies !== 'Morpeko';
+    case 'futuresight': case 'doomdesire': return !!target.side.slotConditions[target.position]?.['futuremove'];
+    case 'lowkick': case 'grassknot': case 'heavyslam': case 'heatcrash': return !!target.volatiles['dynamax'];
+    case 'endeavor': return target.hp <= user.hp;
+  }
+  return false;
+}
+const toID = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Abilities that absorb or ignore a type of move. */
 const ABSORB: Record<string, string[]> = {
@@ -170,12 +202,15 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
 
   if (req.forceSwitch) {
     const used = new Set<number>();
-    return req.forceSwitch.map(need => {
+    return req.forceSwitch.map((need, slot) => {
       if (!need) return { kind: 'pass' as const };
+      // Revival Blessing: the "switch" names a fainted Pokemon to bring back (passing would waste the move).
+      const revive = !!s.active[slot] && !!s.slotConditions[s.active[slot].position]?.['revivalblessing'];
+      const pool = revive ? s.pokemon.map((p, i) => [p, i] as const).filter(([p]) => p.fainted) : bench;
       // Pick the bench member that hits the current foe hardest.
       let best = -1;
       let bestScore = -1;
-      for (const [p, i] of bench) {
+      for (const [p, i] of pool) {
         if (used.has(i)) continue;
         const sc = Math.max(0, ...p.moveSlots.map(m => scoreMove(session, p, m.id, foes[0]))) + rng.next() * (40 / skill);
         if (sc > bestScore) {
@@ -191,7 +226,8 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
 
   return (req.active ?? []).map((a, slotIdx) => {
     const user = s.active[slotIdx];
-    if (!user || user.fainted) return { kind: 'pass' as const };
+    // Fainted, or a Tatsugiri inside Dondozo (Commander): nothing to choose.
+    if (!user || user.fainted || (a as { commanding?: boolean }).commanding) return { kind: 'pass' as const };
     let bestSlot = 0;
     let bestScore = -1;
     let bestTarget = 1;
@@ -221,6 +257,13 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
     const ra = a as { trapped?: boolean; maybeTrapped?: boolean };
     const trapped = !!(ra.trapped || ra.maybeTrapped || user.trapped || user.volatiles['partiallytrapped'] || user.volatiles['trapped']);
     const usable = a.moves.map((m, i) => [m, i] as const).filter(([m]) => !m.disabled && m.pp > 0);
+    // Perish Song about to strike (count 1: it faints at the end of this turn): get out while it can.
+    const perish = user.volatiles['perishsong'] as { duration?: number } | undefined;
+    if (singles && !trapped && bench.length && perish?.duration === 1 && (skill >= 2 || rng.chance(0.5))) {
+      const theirs = (p: SimPokemon) => (foe ? best(foe.moveSlots.map(m => damageShare(session, foe, m.id, p))) : 0);
+      const pick = [...bench].sort((x, y) => theirs(x[0]) - theirs(y[0]))[0];
+      return { kind: 'switch' as const, to: pick[1] };
+    }
     if (singles && foe) {
       const myHits = (p: SimPokemon) => best(p.moveSlots.map(m => damageShare(session, p, m.id, foe)));
       const theirHits = (p: SimPokemon) => best(foe.moveSlots.map(m => damageShare(session, foe, m.id, p)));
@@ -282,7 +325,7 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
   });
 }
 
-type GimmickReq = { moves: { id: string }[]; canMegaEvo?: boolean; canTerastallize?: string; canDynamax?: boolean; canZMove?: unknown[] };
+type GimmickReq = { moves: { id: string }[]; canMegaEvo?: boolean; canUltraBurst?: boolean; canTerastallize?: string; canDynamax?: boolean; canZMove?: unknown[] };
 
 /** Damage share `foe` would deal to `user` if `user` had these defensive types. */
 function threatAs(session: BattleSession, foe: SimPokemon, user: SimPokemon, types: string[]): number {
@@ -303,8 +346,9 @@ function threatAs(session: BattleSession, foe: SimPokemon, user: SimPokemon, typ
  * When to use a gimmick. Mega right away. Z-move, Tera and Dynamax for the ace (last Pokemon), or,
  * for good trainers, when it changes the exchange: a KO it secures, or a weakness Tera removes.
  */
-function chooseGimmick(session: BattleSession, user: SimPokemon, a: GimmickReq, slot: number, foe: SimPokemon | undefined, lastOne: boolean, skill: number, rng: Rng): 'mega' | 'zmove' | 'dynamax' | 'terastallize' | undefined {
+function chooseGimmick(session: BattleSession, user: SimPokemon, a: GimmickReq, slot: number, foe: SimPokemon | undefined, lastOne: boolean, skill: number, rng: Rng): 'mega' | 'ultra' | 'zmove' | 'dynamax' | 'terastallize' | undefined {
   if (a.canMegaEvo) return 'mega';
+  if (a.canUltraBurst) return 'ultra'; // Necrozma: right away, like Mega Evolution
   const moveId = a.moves[slot]?.id;
   const share = foe && moveId ? damageShare(session, user, moveId, foe) : 0;
   const myBest = foe ? best(user.moveSlots.map(m => damageShare(session, user, m.id, foe))) : 0;

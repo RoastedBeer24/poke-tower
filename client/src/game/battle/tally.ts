@@ -22,6 +22,7 @@ export class BattleTally {
     switch (ev.t) {
       case 'turn': this.turns = Math.max(this.turns, ev.n); break;
       case 'switch':
+        if (ev.replace) break; // an Illusion broke: not a send-out, no HP on the line
         this.hp[`${ev.side}:${ev.index}`] = ev.maxhp ? ev.hp / ev.maxhp : 1;
         if (ev.side === this.me) this.out.add(ev.index);
         break;

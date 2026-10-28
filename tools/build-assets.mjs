@@ -22,7 +22,11 @@ const pokemon = {};
 // Default forms PokeRogue files under a suffix, and form names that differ from Showdown's.
 const DEFAULT_FORM = { arceus: '493-normal', deerling: '585-spring', sawsbuck: '586-spring', flabebe: '669-red', floette: '670-red', florges: '671-red',
   vivillon: '666-meadow', xerneas: '716-neutral', mimikyu: '778-disguised', mimikyutotem: '778-disguised', palafin: '964-zero', ogerpon: '1017-teal-mask',
-  basculin: '550-red-striped', shellos: '422-west', gastrodon: '423-west', squawkabilly: '931-green-plumage', eiscuenoice: '875-no-ice', minior: '774-red-meteor' };
+  basculin: '550-red-striped', shellos: '422-west', gastrodon: '423-west', squawkabilly: '931-green-plumage', eiscuenoice: '875-no-ice', minior: '774-red-meteor',
+  // Ogerpon's masks are files named "-mask" (Showdown's forme names lack it), the Tera ones "-mask-tera".
+  ogerpontealtera: '1017-teal-mask-tera', ogerponwellspring: '1017-wellspring-mask', ogerponwellspringtera: '1017-wellspring-mask-tera',
+  ogerponhearthflame: '1017-hearthflame-mask', ogerponhearthflametera: '1017-hearthflame-mask-tera', ogerponcornerstone: '1017-cornerstone-mask',
+  ogerponcornerstonetera: '1017-cornerstone-mask-tera' };
 const misses = [];
 for (const s of Dex.species.all()) {
   if (s.num <= 0 || s.num > 1025) continue;

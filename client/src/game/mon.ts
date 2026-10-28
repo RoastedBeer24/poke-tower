@@ -73,7 +73,8 @@ export function createMon(speciesId: string, opts: CreateOpts): Mon {
     // Base shiny rate is 1%; some events raise it.
     shiny: rng.chance(Math.max(shinyBase, opts.shinyChance ?? 0)),
   };
-  const forced = (s as unknown as { forceTeraType?: string }).forceTeraType;
+  // Ogerpon (its mask's type) and Terapagos (Stellar) can only Terastallize into one type.
+  const forced = (s as unknown as { requiredTeraType?: string; forceTeraType?: string }).requiredTeraType ?? (s as unknown as { forceTeraType?: string }).forceTeraType;
   if (forced) mon.teraType = forced;
   mon.hp = calcStats(mon).hp;
   return mon;

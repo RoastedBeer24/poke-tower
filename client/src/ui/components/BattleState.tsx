@@ -88,7 +88,7 @@ const STAT_KO: Record<string, string> = { atk: '공격', def: '방어', spa: '�
 
 /** Detail sheet for one Pokemon on the field: the same sheet as outside battle (MonSheet; a foe's shows only what has
  *  shown itself), plus stat stages, effects on it and the field. */
-export function MonStatus({ mon, side, index, mine, field, tera, ability, seen, hp, randomAbility, onClose }: { mon: Mon; side: string; index: number; mine: boolean; field: FieldState; tera: string | null; ability?: string; seen?: { moves: string[]; item?: string; gone?: boolean }; hp?: [number, number]; randomAbility?: boolean; onClose: () => void }) {
+export function MonStatus({ mon, side, index, mine, field, tera, forme, types, ability, seen, hp, randomAbility, onClose }: { mon: Mon; side: string; index: number; mine: boolean; field: FieldState; tera: string | null; forme?: string; types?: string[]; ability?: string; seen?: { moves: string[]; item?: string; gone?: boolean }; hp?: [number, number]; randomAbility?: boolean; onClose: () => void }) {
   const key = `${side}:${index}`;
   const boosts = Object.entries(field.boosts[key] ?? {}).filter(([, v]) => v);
   const vols = field.vols[key] ?? [];
@@ -111,7 +111,8 @@ export function MonStatus({ mon, side, index, mine, field, tera, ability, seen, 
     </div>
   );
   return (
-    <MonSheet mon={mon} hp={hp} onClose={onClose} types={tera ? [tera] : undefined} extra={extra}
+    // Your own: the ability it has now (Skill Swap, Trace, a Mega's...).
+    <MonSheet mon={mine && ability && ability !== mon.ability ? { ...mon, ability } : mon} hp={hp} onClose={onClose} types={tera && tera !== 'Stellar' ? [tera] : types} tera={tera} forme={forme} extra={extra}
       foe={mine ? undefined : { ability, item: seen?.item, itemGone: seen?.gone, moves: seen?.moves ?? [], randomAbility }} />
   );
 }

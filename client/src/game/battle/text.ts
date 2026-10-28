@@ -6,17 +6,21 @@ export interface Hit { crit?: boolean; eff?: 'super' | 'weak' }
 
 export type BEvent =
   | { t: 'msg'; text: string }
-  | { t: 'switch'; side: string; slot: number; index: number; species: string; hp: number; maxhp: number }
+  | { t: 'switch'; side: string; slot: number; index: number; species: string; hp: number; maxhp: number; drag?: boolean; replace?: boolean } // drag: Roar, Dragon Tail, Red Card; replace: an Illusion broke (the real one in place, HP unchanged: hp/maxhp -1)
+  | { t: 'swap'; side: string; slot: number; to: number } // Ally Switch: the Pokemon in `slot` and the one in `to` trade places
   | { t: 'hp'; side: string; slot: number; index: number; hp: number; maxhp: number; hit?: Hit }
   | { t: 'faint'; side: string; slot: number; index: number }
   | { t: 'move'; side: string; slot: number; index: number; move: string; target?: { side: string; slot: number }; still?: boolean }
   | { t: 'status'; side: string; index: number; status: string | null }
-  | { t: 'forme'; side: string; slot: number; index: number; species: string; dynamax?: boolean; tera?: string }
+  // species '' = unchanged. types: its types now (Soak, Protean...; null = back to its own); addType: Forest's Curse / Trick-or-Treat;
+  // copy: it took the look and types of the Pokemon in that slot (Transform, Imposter; Reflect Type: only the types); gmax: Gigantamax.
+  | { t: 'forme'; side: string; slot: number; index: number; species: string; dynamax?: boolean; gmax?: boolean; tera?: string; types?: string[] | null; addType?: string; copy?: { side: string; slot: number; types?: boolean } }
   | { t: 'boost'; side: string; index: number; stat: string; amount: number; clear?: boolean }
-  | { t: 'ability'; side: string; index: number; ability: string }
+  // temp: taken on for now (Trace, Skill Swap...), gone when it leaves the field; quiet: only revealed (no ability strip)
+  | { t: 'ability'; side: string; index: number; ability: string; temp?: boolean; quiet?: boolean }
   | { t: 'env'; weather?: string | null; field?: string; side?: string; on?: boolean }
   | { t: 'vol'; side: string; index: number; name: string; on: boolean }
-  | { t: 'gimmick'; kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
+  | { t: 'gimmick'; kind: 'mega' | 'primal' | 'ultra' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
   | { t: 'turn'; n: number }
   | { t: 'shake'; strong: boolean } // a critical or super-effective hit
   | { t: 'item'; side: string; index: number; item: string; gone?: boolean; use?: boolean }; // use: it went off (banner) // a held item seen in battle
@@ -106,6 +110,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
   const hits: Record<string, Hit> = {};
   const held: Record<string, BEvent[]> = {};
   const shakes: Record<string, boolean> = {};
+  // Pokemon whose ability is a borrowed one for now (Transform, Trace, Skill Swap...): what they show next is that one too.
+  const swapped = new Set<string>();
+  const ab = (who: Ident, a: string, temp = false, quiet = false) => {
+    const key = `${who.side}:${who.index}`;
+    if (temp) swapped.add(key);
+    out.push({ t: 'ability', side: who.side, index: who.index, ability: Dex.abilities.get(a).id, ...(swapped.has(key) ? { temp: true } : {}), ...(quiet ? { quiet } : {}) });
+  };
   const release = (only?: string) => {
     for (const k of only !== undefined ? [only] : Object.keys({ ...held, ...shakes })) {
       if (k in shakes) out.push({ t: 'shake', strong: shakes[k] });
@@ -136,14 +147,22 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
     if (!(id && (cmd === '-crit' || cmd === '-supereffective' || cmd === '-resisted' || (cmd === '-damage' && !kw.from)))) release();
     const fromName = effectName(kw.from);
     const of = parseIdent(kw.of);
-    // Any ability that shows up in the log is now known to both players.
-    if (kw.from?.startsWith('ability: ') && (of ?? id)) out.push({ t: 'ability', side: (of ?? id)!.side, index: (of ?? id)!.index, ability: Dex.abilities.get(kw.from.slice(9)).id });
-    if (cmd === '-ability' && id) out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(parts[2]).id });
+    // Any ability that shows up in the log is now known to both players. Trace, Receiver and Power of Alchemy name the
+    // Pokemon they copied from as [of]: those are the copier's own abilities, and the copied one is now its (and was the source's).
+    const copied = cmd === '-ability' && !!id && /^ability: (Trace|Receiver|Power of Alchemy)$/.test(kw.from ?? '');
+    if (kw.from?.startsWith('ability: ') && (of ?? id) && !copied) ab((of ?? id)!, kw.from.slice(9));
+    if (cmd === '-ability' && id) {
+      // Taking on another ability (copied, Role Play, Entrainment, Worry Seed...): the old one shows (parts[3]), then the new one, for now.
+      const change = copied || !!kw.from?.startsWith('move: ');
+      if (change && !(parts[3] ?? '').startsWith('[') && Dex.abilities.get(parts[3] ?? '').exists) ab(id, parts[3], false, !copied);
+      ab(id, parts[2], change);
+      if (of && (copied || /^move: (Role Play|Entrainment|Doodle)$/.test(kw.from ?? ''))) ab(of, parts[2], false, true);
+    }
     // An ability going off on its own line ("-activate|p2a: X|ability: Sturdy", or a bare name like Orichalcum Pulse).
     if (cmd === '-activate' && id && !kw.from) {
       const a = (parts[2] ?? '').replace(/^ability: /, '');
       if (((parts[2] ?? '').startsWith('ability: ') || (!/^(move|item): /.test(parts[2] ?? '') && !Dex.moves.get(a).exists && Dex.abilities.get(a).exists)) && !/^augment: /.test(parts[2] ?? ''))
-        out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(a).id });
+        ab(id, a);
     }
     // Lines caused by an ability say whose ability it was first, like the games' ability pop-up.
     if (kw.from?.startsWith('ability: ') && (of ?? id) && ['-immune', '-fail', '-boost', '-unboost', '-status', '-curestatus', '-clearnegativeboost', '-item', '-block', '-cureteam', '-transform', '-setboost', '-sethp', '-fieldstart', '-sidestart', '-formechange', '-clearboost'].includes(cmd))
@@ -166,9 +185,18 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (!id) break;
         const hp = parseHp(parts[3]);
         const spec = Dex.species.get(parts[2].split(',')[0]).id;
-        out.push({ t: 'switch', side: id.side, slot: id.slot, index: id.index, species: spec, hp: hp.hp, maxhp: hp.maxhp });
+        // replace: an Illusion broke, the real Pokemon is shown where it stood (the line has no HP: it did not change).
+        if (cmd === 'replace') { out.push({ t: 'switch', side: id.side, slot: id.slot, index: id.index, species: spec, hp: -1, maxhp: -1, replace: true }); break; }
+        out.push({ t: 'switch', side: id.side, slot: id.slot, index: id.index, species: spec, hp: hp.hp, maxhp: hp.maxhp, ...(cmd === 'drag' ? { drag: true } : {}) });
         if (hp.status) out.push({ t: 'status', side: id.side, index: id.index, status: hp.status });
         if (cmd === 'drag') msg(`${eun(nm)} 끌려나왔다!`);
+        break;
+      }
+      case 'swap': {
+        // "|swap|p1a: m0|1|[from] move: Ally Switch"; the controller adds the partner as [of].
+        if (!id || !/^\d$/.test(parts[2] ?? '')) break;
+        out.push({ t: 'swap', side: id.side, slot: id.slot, to: +parts[2] });
+        msg(of ? `${eun(nm)} ${gwa(name(of.side, of.index))} 자리를 바꿨다!` : `${eun(nm)} 자리를 바꿨다!`);
         break;
       }
       case 'detailschange':
@@ -178,6 +206,9 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         // Mega / Primal: the effect plays first, the new sprite appears inside it.
         if (parts[0] === 'detailschange' && /^Mega/.test(sp.forme)) out.push({ t: 'gimmick', kind: 'mega', side: id.side, slot: id.slot, index: id.index, species: sp.id });
         if (parts[0] === 'detailschange' && sp.forme === 'Primal') out.push({ t: 'gimmick', kind: 'primal', side: id.side, slot: id.slot, index: id.index, species: sp.id });
+        if (parts[0] === 'detailschange' && sp.forme === 'Ultra') out.push({ t: 'gimmick', kind: 'ultra', side: id.side, slot: id.slot, index: id.index, species: sp.id });
+        // Zen Mode changes form through an effect of its own, so the line names no ability: show its strip like the others.
+        if (cmd === '-formechange' && !kw.from && sp.baseSpecies === 'Darmanitan') { ab(id, 'Zen Mode'); msg(`[${nm}의 ${koAbility('Zen Mode')}]`); }
         out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: sp.id });
         break;
       }
@@ -186,8 +217,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         const mv = Dex.moves.get(parts[2]);
         const tg = parseIdent(parts[3]);
         for (const k of Object.keys(hits)) delete hits[k];
-        // The message first, then the animation (like the games).
-        msg(`${nm}의 ${koMove(mv.id)}!`);
+        // The message first, then the animation (like the games). A move sent back by Magic Coat / Magic Bounce is "bounced back".
+        if (/^(ability: Magic Bounce|Magic Coat|move: Magic Coat)$/.test(kw.from ?? '')) {
+          if (kw.from === 'ability: Magic Bounce') msg(`[${nm}의 ${koAbility('Magic Bounce')}]`);
+          msg(`${eun(nm)} ${eul(koMove(mv.id))} 되받아쳤다!`);
+        } else msg(`${nm}의 ${koMove(mv.id)}!`);
         out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: mv.id, target: tg ? { side: tg.side, slot: tg.slot } : undefined, still: parts.includes('[still]') });
         // [miss]: the |-miss| line that follows names who dodged ("X에게는 맞지 않았다!"), so nothing here.
         break;
@@ -210,6 +244,12 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         const hp = parseHp(parts[2]);
         const direct = cmd === '-damage' && !kw.from;
         if (direct && hitKey in shakes) { out.push({ t: 'shake', strong: shakes[hitKey] }); delete shakes[hitKey]; }
+        // Revival Blessing heals a Pokemon on the bench ("p2: m1", no slot letter): slot -1, not the one on the field.
+        if (!/^p\d[a-c]:/.test(parts[1] ?? '')) {
+          out.push({ t: 'hp', side: id.side, slot: -1, index: id.index, hp: hp.hp, maxhp: hp.maxhp });
+          if (kw.from?.includes('Revival Blessing')) msg(`${eun(nm)} 기운을 되찾았다!`);
+          break;
+        }
         out.push({ t: 'hp', side: id.side, slot: id.slot, index: id.index, hp: hp.hp, maxhp: hp.maxhp, ...(direct ? { hit: hits[hitKey] ?? {} } : {}) });
         if (direct) { delete hits[hitKey]; release(hitKey); }
         if (cmd === '-damage' && kw.from) {
@@ -230,6 +270,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f === 'Hail' || f === 'Snow') msg(`싸라기눈이 ${nm}에게 쏟아졌다!`);
           else if (f.startsWith('item: ')) msg(`${eun(nm)} ${ro(fromName)} 체력이 깎였다!`);
           else if (f.startsWith('ability: ')) msg(`[${of ? name(of.side, of.index) : nm}의 ${fromName}]`);
+          // Disguise: the busted form takes 1/8 of its HP ("[from] pokemon: Mimikyu-Busted").
+          else if (f.startsWith('pokemon: ')) msg(`${nm}의 탈이 벗겨졌다!`);
           // Damage from an augment: the simulator names the format ("[Gen 9] Custom Game") as its source.
           else if (/^\[Gen \d/.test(f) || /Custom Game/.test(f)) msg(`${eun(nm)} ${lastAug ? `증강 「${lastAug}」의` : '증강의'} 효과로 데미지를 입었다!`);
           else msg(`${eun(nm)} ${fromName}의 데미지를 입었다!`);
@@ -238,6 +280,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (cmd === '-heal') {
           if (kw.from?.startsWith('item: ')) msg(`${eun(nm)} ${ro(fromName)} 체력을 회복했다!`);
           else if (kw.from?.startsWith('ability: ')) msg(`[${nm}의 ${fromName}] 체력을 회복했다!`);
+          else if (kw.from === 'move: Wish' && kw.wisher) msg(`${kw.wisher.replace(/^m(\d+)$/, (_, n) => name(id.side, +n))}의 희망사항이 이루어졌다!`);
           else if (!parts.includes('[silent]')) msg(`${nm}의 체력이 회복되었다!`);
         }
         break;
@@ -323,6 +366,20 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         out.push({ t: 'boost', side: '*', index: -1, stat: '', amount: 0, clear: true });
         msg('모든 능력 변화가 원래대로 돌아왔다!');
         break;
+      case '-clearpositiveboost': {
+        // Spectral Thief: "|-clearpositiveboost|TARGET|THIEF|move: Spectral Thief" (the thief's -boost lines follow).
+        if (!id) break;
+        out.push({ t: 'boost', side: id.side, index: id.index, stat: 'positive', amount: 0, clear: true });
+        const by = parseIdent(parts[2]);
+        msg(by ? `${eun(name(by.side, by.index))} ${nm}의 능력 변화를 빼앗았다!` : `${nm}의 올라간 능력이 원래대로 돌아왔다!`);
+        break;
+      }
+      case '-anim': {
+        // The animation of a move whose |move| line was [still]: Spectral Thief after stealing, Dragon Darts' second target...
+        const tg = parseIdent(parts[3]);
+        if (id && parts[2]) out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: Dex.moves.get(parts[2]).id, target: tg ? { side: tg.side, slot: tg.slot } : undefined });
+        break;
+      }
       case '-clearboost':
       case '-clearnegativeboost':
         if (id) out.push({ t: 'boost', side: id.side, index: id.index, stat: cmd === '-clearnegativeboost' ? 'negative' : '', amount: 0, clear: true });
@@ -381,19 +438,27 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (e !== 'Dynamax') out.push({ t: 'vol', side: id.side, index: id.index, name: e, on: true });
         if (e === 'Dynamax') {
           out.push({ t: 'gimmick', kind: 'dmax', side: id.side, slot: id.slot, index: id.index });
-          out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: true });
-          msg(`${eun(nm)} 다이맥스했다!`);
+          const gmax = parts[3] === 'Gmax';
+          out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: true, ...(gmax ? { gmax } : {}) });
+          msg(`${eun(nm)} ${gmax ? '거다이맥스' : '다이맥스'}했다!`);
         } else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠졌다!`);
         else if (e === 'Substitute') msg(`${nm}의 대타가 나타났다!`);
         else if (e === 'Leech Seed') msg(`${nm}에게 씨앗을 심었다!`);
         else if (e === 'Taunt') msg(`${eun(nm)} 도발에 넘어갔다!`);
         else if (e === 'Encore') msg(`${eun(nm)} 앵콜을 받았다!`);
         else if (e === 'typechange') {
-          // "Rock/Poison" for two types; Reflect Type names no type, only whose it copied ([of]).
-          if (!parts[3] || parts[3].startsWith('[from]')) msg(of ? `${eun(nm)} ${gwa(name(of.side, of.index))} 같은 타입이 되었다!` : `${nm}의 타입이 바뀌었다!`);
+          // "Rock/Poison" for two types; Reflect Type names no type, only whose it copied ([of]). At the end of a turn the
+          // simulator quietly states a Pokemon's real types ([silent]): the types change, no line.
+          const types = parts[3] && !parts[3].startsWith('[') ? parts[3].split('/') : null;
+          if (types) out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', types });
+          else if (of) out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', copy: { side: of.side, slot: of.slot, types: true } });
+          if (parts.includes('[silent]')) { /* no line */ }
+          else if (kw.from === 'move: Burn Up') msg(`${nm}의 불꽃은 다 타 버렸다!`);
+          else if (kw.from === 'move: Double Shock') msg(`${nm}의 전기는 다 떨어져 버렸다!`);
+          else if (!parts[3] || parts[3].startsWith('[from]')) msg(of ? `${eun(nm)} ${gwa(name(of.side, of.index))} 같은 타입이 되었다!` : `${nm}의 타입이 바뀌었다!`);
           else msg(`${eun(nm)} ${parts[3].split('/').map(koType).join('·')} 타입이 되었다!`);
         }
-        else if (e.startsWith('perish')) msg(`${nm}의 멸망 카운트가 ${iga(e.slice(6))} 되었다!`);
+        else if (e.startsWith('perish') && !parts.includes('[silent]')) msg(`${nm}의 멸망 카운트가 ${iga(e.slice(6))} 되었다!`);
         else if (e === 'Yawn') msg(`${eun(nm)} 졸음이 오기 시작했다!`);
         else if (e === 'Disable') msg(`${nm}의 ${eul(koMove(parts[3] ?? ''))} 쓸 수 없게 되었다!`);
         else if (e === 'Attract') msg(`${eun(nm)} 헤롱헤롱해졌다!`);
@@ -404,7 +469,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Magnet Rise') msg(`${eun(nm)} 전자력으로 떠올랐다!`);
         else if (e === 'Ingrain') msg(`${eun(nm)} 뿌리를 내렸다!`);
         else if (e === 'Aqua Ring') msg(`${eun(nm)} 물의 베일을 둘렀다!`);
-        else if (e === 'Curse') msg(`${nm}에게 저주가 걸렸다!`);
+        else if (e === 'Curse') msg(of ? `${eun(name(of.side, of.index))} 자신의 체력을 깎아서 ${nm}에게 저주를 걸었다!` : `${nm}에게 저주가 걸렸다!`);
+        else if (e === 'Bide') msg(`${eun(nm)} 참기 시작했다!`);
         else if (e === 'Embargo') msg(`${eun(nm)} 도구를 쓸 수 없게 되었다!`);
         else if (e === 'Salt Cure') msg(`${eun(nm)} 소금절이 상태가 되었다!`);
         else if (e === 'Syrup Bomb') msg(`${eun(nm)} 끈적끈적한 물엿을 뒤집어썼다!`);
@@ -423,7 +489,10 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Telekinesis') msg(`${eun(nm)} 공중으로 떠올랐다!`);
         else if (e === 'Nightmare') msg(`${eun(nm)} 악몽을 꾸기 시작했다!`);
         else if (e === 'Autotomize') msg(`${eun(nm)} 몸이 가벼워졌다!`);
-        else if (e === 'typeadd') msg(`${nm}에게 ${koType(parts[3] ?? '')} 타입이 추가되었다!`);
+        else if (e === 'typeadd') {
+          out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', addType: parts[3] ?? '' });
+          if (!parts.includes('[silent]')) msg(`${nm}에게 ${koType(parts[3] ?? '')} 타입이 추가되었다!`);
+        }
         else if (e === 'Flash Fire') msg(`${nm}의 불꽃의 위력이 올라갔다!`);
         else if (e === 'Slow Start') msg(`${eun(nm)} 힘을 제대로 낼 수 없다!`);
         else if (/^(protosynthesis|quarkdrive)/i.test(e.replace(/\s/g, ''))) msg(`[${nm}의 ${koAbility(e.replace(/(atk|def|spa|spd|spe)$/i, ''))}] 능력이 올랐다!`);
@@ -437,7 +506,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           out.push({ t: 'gimmick', kind: 'dmaxEnd', side: id.side, slot: id.slot, index: id.index });
           out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', dynamax: false });
           msg(`${nm}의 다이맥스가 끝났다!`);
-        } else if (e === 'confusion') msg(`${eun(nm)} 혼란이 풀렸다!`);
+        } else if (e === 'typechange') out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', types: null }); // Mimicry: back to its own types
+        else if (e === 'confusion') msg(`${eun(nm)} 혼란이 풀렸다!`);
         else if (e === 'Substitute') msg(`${nm}의 대타는 사라져 버렸다...`);
         else if (parts.includes('[silent]')) break;
         else if (e === 'Taunt') msg(`${eun(nm)} 도발의 효과가 풀렸다!`);
@@ -448,7 +518,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Uproar') msg(`${eun(nm)} 소란을 멈췄다!`);
         else if (e === 'Slow Start') msg(`${eun(nm)} 드디어 힘을 되찾았다!`);
         else if (e === 'Future Sight' || e === 'Doom Desire') msg(`${nm}에게 ${koMove(e)} 공격이 들어갔다!`);
-        else if (e === 'Illusion') msg(`${nm}의 일루전이 풀렸다!`);
+        else if (e === 'Bide') msg(`${eun(nm)} 참았던 힘을 풀어놓았다!`);
+        else if (e === 'Illusion') { ab(id, 'Illusion', false, true); msg(`${nm}의 일루전이 풀렸다!`); }
         else if (e === 'Neutralizing Gas') msg('화학변화가스의 효과가 사라졌다!');
         else if (e === 'Magnet Rise') msg(`${nm}의 전자부유 효과가 끝났다!`);
         else if (e === 'Telekinesis') msg(`${eun(nm)} 염동력에서 풀려났다!`);
@@ -460,7 +531,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       }
       case '-ability':
         if (!id) break;
-        msg(`[${nm}의 ${koAbility(parts[2])}]`);
+        if (copied) {
+          const src = of ? `${name(of.side, of.index)}의 ` : '';
+          msg(`[${nm}의 ${koAbility(kw.from!.slice(9))}]`);
+          msg(kw.from === 'ability: Trace' ? `${eun(nm)} ${src}${eul(koAbility(parts[2]))} 트레이스했다!` : `${eun(nm)} ${src}${eul(koAbility(parts[2]))} 이어받았다!`);
+        } else if (kw.from === 'move: Role Play') msg(`${eun(nm)} ${of ? `${name(of.side, of.index)}의 ` : ''}${eul(koAbility(parts[2]))} 따라 했다!`);
+        else if (kw.from?.startsWith('move: ')) msg(`${nm}의 특성이 ${iga(koAbility(parts[2]))} 되었다!`);
+        else msg(`[${nm}의 ${koAbility(parts[2])}]`);
         break;
       case '-item':
         if (!id) break;
@@ -471,6 +548,9 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (!id) break;
         if (kw.eat !== undefined || parts.includes('[eat]')) msg(`${eun(nm)} ${eul(koItem(parts[2]))} 먹었다!`);
         else if (kw.from?.includes('Knock Off')) msg(`${eun(nm)} ${eul(koItem(parts[2]))} 떨어뜨렸다!`);
+        else if (kw.from === 'move: Fling') msg(`${eun(nm)} ${eul(koItem(parts[2]))} 내던졌다!`);
+        else if (!kw.from && (parts[2] === 'Eject Button' || parts[2] === 'Eject Pack')) msg(`${eun(nm)} ${ro(koItem(parts[2]))} 교체된다!`);
+        else if (!kw.from && parts[2] === 'Red Card' && of) msg(`${eun(nm)} ${name(of.side, of.index)}에게 ${eul(koItem(parts[2]))} 내밀었다!`);
         else msg(`${nm}의 ${eun(koItem(parts[2]))} 사라졌다!`);
         break;
       case '-activate': {
@@ -483,14 +563,36 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Focus Sash' || e === 'Sturdy') msg(`${eun(nm)} 공격을 버텼다!`);
         else if (e === 'Substitute') msg(`대타가 ${nm} 대신 공격을 받았다!`);
         else if (e === 'Disguise') msg(`탈이 대타가 되었다!`);
-        else if (e === 'Ice Face') msg(`${nm}의 얼음 머리가 대신 맞았다!`);
+        // Ice Face: taking a hit, or (with the change back to Eiscue right after) the face coming back in snow.
+        else if (e === 'Ice Face') msg(/^\|detailschange\|[^|]*\|Eiscue,/.test(lines[i + 1] ?? '') ? `${nm}의 얼음 머리가 다시 생겼다!` : `${nm}의 얼음 머리가 대신 맞았다!`);
         else if (e === 'Endure') msg(`${eun(nm)} 공격을 버텼다!`);
         else if (e === 'Mist') msg(`${eun(nm)} 흰안개에 둘러싸여 있다!`);
         else if (e === 'Sketch') msg(`${eun(nm)} ${eul(koMove(parts[3] ?? ''))} 스케치했다!`);
-        else if (e === 'Skill Swap') msg(`${eun(nm)} 상대와 특성을 맞바꿨다!`);
+        else if (e === 'Skill Swap') {
+          // "|-activate|USER|Skill Swap|its new ability|the target's new ability|[of] TARGET" (blank between partners).
+          if (of && parts[3] && parts[4] && !parts[3].startsWith('[')) { ab(id, parts[3], true); ab(of, parts[4], true); }
+          msg(`${eun(nm)} ${of ? gwa(name(of.side, of.index)) : '상대와'} 특성을 맞바꿨다!`);
+        }
+        // Commander: Tatsugiri hides inside Dondozo's mouth (until Dondozo faints; the simulator logs no line for that).
+        else if (e === 'Commander' && of) {
+          out.push({ t: 'vol', side: id.side, index: id.index, name: 'Commander', on: true });
+          msg(`[${nm}의 ${koAbility(e)}]`);
+          msg(`${eun(nm)} ${name(of.side, of.index)}의 입속으로 들어갔다!`);
+        }
+        // Mummy / Lingering Aroma: "|-activate|HOLDER|ability: Mummy|ATTACKER|[ability] its old ability".
+        else if ((e === 'Mummy' || e === 'Lingering Aroma') && parseIdent(parts[3])) {
+          const tg = parseIdent(parts[3])!;
+          ab(tg, e, true);
+          msg(`[${nm}의 ${koAbility(e)}]`);
+          msg(`${name(tg.side, tg.index)}의 특성이 ${iga(koAbility(e))} 되었다!`);
+        }
         else if (e === 'Poltergeist') msg(`${eun(nm)} ${eul(koItem(parts[3] ?? ''))} 지니고 있다!`);
         else if (e === 'Eerie Spell' || e === 'Spite') msg(`${nm}의 ${koMove(parts[3] ?? '')}의 PP가 ${parts[4] ?? ''} 줄었다!`);
         else if (e === 'Trick') msg(`${eun(nm)} 도구를 서로 맞바꿨다!`);
+        else if (e === 'Snatch') msg(`${eun(nm)} ${of ? name(of.side, of.index) + '의' : '상대의'} 기술을 가로챘다!`);
+        else if (e === 'Grudge') msg(`${nm}의 ${eun(koMove(parts[3] ?? ''))} 원념으로 PP가 0이 되었다!`);
+        else if (e === 'Bide') msg(`${eun(nm)} 공격을 참고 있다!`);
+        else if (e === 'Magnitude' && parts[3]) msg(`매그니튜드 ${parts[3]}!`);
         else if (e === 'Speed Swap') msg(`${eun(nm)} 상대와 스피드를 맞바꿨다!`);
         else if (e === 'Power Split') msg(`${eun(nm)} 상대와 힘을 나눠 가졌다!`);
         else if (e === 'Guard Split') msg(`${eun(nm)} 상대와 방어를 나눠 가졌다!`);
@@ -567,12 +669,39 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Electrify') msg(`${nm}의 기술이 전기 타입이 되었다!`);
         break;
       }
-      case '-transform':
+      case '-transform': {
+        // The look, types and ability of the target for as long as it stays on the field.
+        const tg = parseIdent(parts[2]);
+        if (id && tg) {
+          out.push({ t: 'forme', side: id.side, slot: id.slot, index: id.index, species: '', copy: { side: tg.side, slot: tg.slot } });
+          swapped.add(`${id.side}:${id.index}`);
+        }
         if (id) msg(`${eun(nm)} ${ro(name(parseIdent(parts[2])?.side ?? '', parseIdent(parts[2])?.index ?? 0))} 변신했다!`);
         break;
-      case '-prepare':
-        if (id) msg(`${eun(nm)} 힘을 모으고 있다!`);
+      }
+      case '-primal':
+        if (id) msg(`${nm}의 원시회귀! 원시의 모습을 되찾았다!`);
         break;
+      case '-burst':
+        if (id) msg(`${eun(nm)} 울트라버스트로 새로운 모습이 되었다!`);
+        break;
+      case '-prepare': {
+        // The charging turn of a two-turn move, worded like the games.
+        if (!id) break;
+        const tg = parseIdent(parts[3]);
+        const said: Record<string, string> = {
+          'Fly': `${eun(nm)} 하늘 높이 날아올랐다!`, 'Dig': `${eun(nm)} 땅으로 파고들었다!`, 'Dive': `${eun(nm)} 물속으로 숨었다!`,
+          'Bounce': `${eun(nm)} 높이 뛰어올랐다!`, 'Phantom Force': `${nm}의 모습이 사라졌다!`, 'Shadow Force': `${nm}의 모습이 사라졌다!`,
+          'Solar Beam': `${eun(nm)} 빛을 흡수했다!`, 'Solar Blade': `${eun(nm)} 빛을 흡수했다!`, 'Skull Bash': `${eun(nm)} 목을 움츠렸다!`,
+          'Sky Attack': `${eun(nm)} 격렬한 빛에 휩싸였다!`, 'Razor Wind': `${nm}의 주위에서 공기가 소용돌이친다!`,
+          'Meteor Beam': `${nm}에게 우주의 힘이 넘쳐흐른다!`, 'Electro Shot': `${eun(nm)} 전기를 모았다!`,
+          'Freeze Shock': `${eun(nm)} 차가운 빛에 휩싸였다!`, 'Ice Burn': `${eun(nm)} 얼어붙는 공기에 휩싸였다!`,
+          'Chilly Reception': `${eun(nm)} 썰렁한 개그를 하려 한다!`,
+          'Sky Drop': tg ? `${eun(nm)} ${eul(name(tg.side, tg.index))} 하늘 높이 데려갔다!` : `${eun(nm)} 하늘 높이 날아올랐다!`,
+        };
+        msg(said[parts[2]] ?? `${eun(nm)} 힘을 모으고 있다!`);
+        break;
+      }
       case '-mustrecharge':
         break;
       case '-message':

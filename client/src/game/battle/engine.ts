@@ -36,7 +36,7 @@ export interface MoveChoice {
   kind: 'move';
   slot: number; // move index 0-3
   target?: number; // doubles: 1/2 foe, -1/-2 ally
-  gimmick?: 'mega' | 'zmove' | 'dynamax' | 'terastallize';
+  gimmick?: 'mega' | 'ultra' | 'zmove' | 'dynamax' | 'terastallize'; // ultra: Necrozma's Ultra Burst
 }
 export interface SwitchChoice {
   kind: 'switch';
@@ -46,6 +46,16 @@ export interface PassChoice {
   kind: 'pass';
 }
 export type SlotChoice = MoveChoice | SwitchChoice | PassChoice;
+
+/** Arceus with a Plate (Multitype) and Silvally with a Memory (RKS System) fight in the forme of its type, as the
+ *  games show them; the simulator would keep the Normal forme's look while changing the type underneath. */
+function itemForme(m: Mon): string {
+  const s = Dex.species.get(m.species);
+  const item = m.item ? Dex.items.get(m.item) : undefined;
+  if (s.baseSpecies === 'Arceus' && toID(m.ability) === 'multitype') return item?.onPlate ? `Arceus-${item.onPlate}` : 'Arceus';
+  if (s.baseSpecies === 'Silvally' && toID(m.ability) === 'rkssystem') return item?.onMemory ? `Silvally-${item.onMemory}` : 'Silvally';
+  return s.name;
+}
 
 /** Wraps a Showdown battle. Team member names are "m{index}" so log idents map back to our Mon objects. */
 export class BattleSession {
@@ -109,9 +119,12 @@ export class BattleSession {
     const origMega = actions.canMegaEvo.bind(actions);
     const origZ = actions.canZMove.bind(actions);
     const origTera = actions.canTerastallize.bind(actions);
+    const origUltra = actions.canUltraBurst.bind(actions);
     actions.canMegaEvo = (p: SimPokemon) => (this.allowed(p, 'mega') ? origMega(p) : null);
     actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? origZ(p) : undefined);
     actions.canTerastallize = (p: SimPokemon) => (this.allowed(p, 'tera') ? origTera(p) : null);
+    // Ultra Burst needs Ultranecrozium Z: it comes and goes with Z-Moves.
+    actions.canUltraBurst = (p: SimPokemon) => (this.allowed(p, 'z') ? origUltra(p) : null);
   }
 
   /** Passives and augments (added again after a resume). */
@@ -156,7 +169,7 @@ export class BattleSession {
   private toSets(mons: Mon[]) {
     return mons.map((m, i) => ({
       name: 'm' + i,
-      species: Dex.species.get(m.species).name,
+      species: itemForme(m),
       item: m.item ? Dex.items.get(m.item).name : '',
       ability: Dex.abilities.get(m.ability).name,
       moves: m.moves.map(x => Dex.moves.get(x.id).name),
@@ -166,7 +179,8 @@ export class BattleSession {
       ivs: { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
       level: m.level,
       shiny: m.shiny,
-      teraType: m.teraType,
+      // Ogerpon and Terapagos have one Tera type whatever an older save says.
+      teraType: (Dex.species.get(itemForme(m)) as unknown as { requiredTeraType?: string }).requiredTeraType ?? m.teraType,
       gigantamax: !!m.gmax,
       happiness: m.friendship ?? 255,
     }));

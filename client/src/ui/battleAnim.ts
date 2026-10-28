@@ -475,18 +475,18 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms / battleSpeed())
  * Battle gimmick effects. `swap` runs at the moment the Pokemon changes (new sprite / size),
  * so the change happens inside the flash.
  */
-export async function playGimmick(arena: HTMLElement, mon: HTMLElement, kind: 'mega' | 'primal' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower', type?: string, swap?: () => void) {
+export async function playGimmick(arena: HTMLElement, mon: HTMLElement, kind: 'mega' | 'primal' | 'ultra' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower', type?: string, swap?: () => void) {
   const done: HTMLElement[] = [];
   const add = (cls: string, at?: HTMLElement | null, color?: string) => { const d = layer(arena, cls, at, color); done.push(d); return d; };
   try {
-    if (kind === 'mega' || kind === 'primal') {
+    if (kind === 'mega' || kind === 'primal' || kind === 'ultra') {  // Ultra Burst: the same light, Necrozma's own forme
       // Keystone light streaks into the Pokemon, it turns white inside a rainbow sphere, then bursts out.
       playSe('PRSFX- Mega Evolution1.wav');
-      add(kind === 'mega' ? 'mega-orb' : 'primal-orb', mon);
+      add(kind === 'primal' ? 'primal-orb' : 'mega-orb', mon);
       mon.dataset.gx = 'whiteout';
       await sleep(1100);
       swap?.();
-      add('burst', mon, kind === 'mega' ? '#ffffff' : '#ff5a3a');
+      add('burst', mon, kind === 'primal' ? '#ff5a3a' : kind === 'ultra' ? '#fff3a0' : '#ffffff');
       add('screen-flash', null, '#ffffff');
       await sleep(250);
       delete mon.dataset.gx;

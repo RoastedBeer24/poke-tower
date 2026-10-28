@@ -34,9 +34,11 @@ export interface FoeKnown { ability?: string; item?: string; itemGone?: boolean;
 
 /** The one Pokemon sheet: rentals, the party, and in battle (yours or the foe's, with `extra` battle sections and the
  *  Terastallized type). A foe sheet (`foe`) hides what has not shown itself. */
-export function MonSheet({ mon, hp, onClose, noPassive, foe, types, extra }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean; foe?: FoeKnown; types?: string[]; extra?: React.ReactNode }) {
-  const sp = species(mon.species);
-  const stats = calcStats(mon);
+export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme, extra }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean; foe?: FoeKnown;
+  /** In battle: its types now (Tera, Soak...), the type it Terastallized into, and the forme it is in (Mega, Zen Mode...). */
+  types?: string[]; tera?: string | null; forme?: string; extra?: React.ReactNode }) {
+  const sp = species(forme ?? mon.species);
+  const stats = calcStats(forme ? { ...mon, species: forme } : mon);
   const cands = [...new Set(Object.values(sp.abilities ?? {}) as string[])];
   const nat = Dex.natures.get(mon.nature);
   const mu = matchups(types ?? sp.types);
@@ -48,9 +50,9 @@ export function MonSheet({ mon, hp, onClose, noPassive, foe, types, extra }: { m
     <Modal title={mon.nickname ?? koSpecies(mon.species)} onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-          <Sprite species={mon.species} size={96} shiny={mon.shiny} />
+          <Sprite species={forme ?? mon.species} size={96} shiny={mon.shiny} />
           <div className="col" style={{ gap: 4, fontSize: 13, minWidth: 0 }}>
-            <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{types ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(types[0]!)}</span> : !foe && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
+            <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{tera ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(tera)}</span> : !foe && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
             <span className="num">Lv.{mon.level}{hp ? ` · HP ${hp[0]}/${hp[1]}` : ''}</span>
             {!foe || foe.ability
               ? <div><b>특성</b> {koAbility(foe?.ability ?? mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(foe?.ability ?? mon.ability)}</div></div>

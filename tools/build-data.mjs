@@ -36,7 +36,7 @@ const sid = s => s.replace(/[^a-z0-9]/g, '');
 async function names(table, nameTable, idKey) {
   const ids = Object.fromEntries((await csv(table)).map(r => [r.id, sid(r.identifier)]));
   const out = {};
-  for (const r of await csv(nameTable)) if (+r.local_language_id === KO && ids[r[idKey]]) out[ids[r[idKey]]] = r.name;
+  for (const r of await csv(nameTable)) if (+r.local_language_id === KO && ids[r[idKey]]) out[ids[r[idKey]]] = r.name.trim(); // PokeAPI has " 스텔라"
   return out;
 }
 
@@ -108,7 +108,8 @@ async function flavor(table, ftable, idKey, out) {
   for (const r of await csv(ftable)) {
     const k = ids[r[idKey]];
     const lang = +(r.language_id ?? r.local_language_id);
-    if (lang !== KO || !k || +r.version_group_id < (best[k] ?? 0)) continue;
+    // Scarlet/Violet list moves it dropped as "사용할 수 없는 기술입니다..." (unusable): they work here, so an older game's text.
+    if (lang !== KO || !k || +r.version_group_id < (best[k] ?? 0) || /사용할 수 없는/.test(r.flavor_text)) continue;
     best[k] = +r.version_group_id;
     out[k] = r.flavor_text.replace(/\s*\n\s*/g, ' ').trim();
   }
