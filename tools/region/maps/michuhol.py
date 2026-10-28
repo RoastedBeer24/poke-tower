@@ -46,6 +46,7 @@ m.surfwild = [('tentacool', 36, 39, 30), ('wingull', 36, 39, 20), ('pelipper', 3
 m.fish = [('magikarp', 25, 35, 35), ('tentacool', 34, 38, 25), ('wailmer', 35, 38, 20), ('qwilfish', 36, 39, 15, 'good'), ('sharpedo', 37, 40, 10, 'good'),
           ('dhelmise', 38, 40, 2, 'good')]
 m.arena = 'beach'
+m.npc('mc_market', 18, 32, 'woman_3', '장터 상인', '…', face='down', story=True)   # 미추홀 장터: bread and fillings (game/sandwich.ts)
 m.save()
 
 

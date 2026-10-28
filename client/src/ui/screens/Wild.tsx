@@ -1,6 +1,7 @@
 // 아스달 battles: a wild Pokemon you touched in the grass, or a trainer who spotted you (story bosses too).
 // Your first six box Pokemon fight as they are (HP, status and PP carry over); winners gain experience up to the
 // badge level cap; a caught Pokemon goes to the box. All fainted = carried back to the last Pokemon Center (or home).
+import { meal } from '../../game/sandwich';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sprite } from '../components/Sprite';
 import { Kbd } from '../components/Kbd';
@@ -94,6 +95,7 @@ export function WildScreen() {
       install: fieldWeather(enc.weather),
       ...(enc.kind === 'trainer' && enc.boss ? { aiPotions: { p2: 2 } } : {}),
       ...(enc.kind === 'wild' && enc.roamer ? { wildFlees: ROAM_TURNS } : {}),
+      ...(enc.kind === 'wild' && meal(meta)?.catch ? { catchMult: 1.5 } : {}),   // 샌드위치 파워
     });
     // Your adventure bag: balls (wild only) and medicine.
     const bag = bagOf(structuredClone(meta));
@@ -135,7 +137,7 @@ export function WildScreen() {
         const trainer = enc.kind === 'trainer';
         const amount = foes.current.reduce((n, f) => n + expYield(specMeta(f.species).baseExp, f.level, trainer), 0);
         const fought = new Set(o.participants.filter(p => p.side === 'p1').map(p => team.current[p.index]?.uid));
-        giveExp(s.meta, fought, amount, notes);
+        giveExp(s.meta, fought, meal(s.meta)?.exp ? Math.round(amount * 1.5) : amount, notes);
         if (trainer) { const p = prize(foes.current.map(f => f.level), enc.boss); addMoney(s.meta, p); notes.push(`상금으로 ${wonText(p)}을 받았다.`); }
         // A strong one (강한 기운): it drops something when it is beaten or caught.
         if (enc.kind === 'wild' && enc.alpha) {

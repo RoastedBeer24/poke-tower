@@ -118,6 +118,7 @@ export interface StoryCtx {
   stars?: (done: () => void) => void;             // 별의 신전: the star-joining tablet
   trade?: (town: string, caravan: boolean) => void; // 사막 대상단 / selling goods at a mart
   race?: (id: CourseId, done: (place: number, time: number) => void) => void; // 전차 경주
+  sandwich?: (market: boolean) => void;          // 미추홀 장터 / making a sandwich
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -568,6 +569,11 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ]);
     },
+    mc_market: n => talk(n.gfx, n.name, '어서 와요, 미추홀 장터예요! 배에서 갓 내린 재료들이죠.\n\n빵에 속재료랑 열매를 끼워 먹으면 기운이 난다니까요. 뭘 넣느냐에 따라 기운이 다르게 나요. 햄이랑 치즈는 같이 넣어야 제맛이고… 아, 이건 비밀인데.', [
+      { label: '재료 사기', run: () => ctx.sandwich?.(true) },
+      ...(meta.asdal?.bag?.bread ? [{ label: '샌드위치 만들기', run: () => ctx.sandwich?.(false) }] : []),
+      { label: '그만두기', run: () => undefined },
+    ]),
     nv_man: n => {
       if (f.has('pail')) return talk(n.gfx, n.name, '정원의 흙은 어떤가? 서로 다른 열매를 나란히 심어 보게. 가끔은 둘이 섞여 처음 보는 열매가 맺히지.\n\n버치와 유루, 복슝과 복분… 짝을 찾는 건 자네 몫이야.');
       setFlag('pail');

@@ -13350,6 +13350,16 @@
     "name": "",
     "text": "",
     "berry": "lum"
+   },
+   {
+    "id": "mc_market",
+    "x": 18,
+    "y": 32,
+    "gfx": "woman_3",
+    "name": "장터 상인",
+    "text": "…",
+    "face": "down",
+    "story": true
    }
   ],
   "signs": [

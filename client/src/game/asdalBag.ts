@@ -29,7 +29,9 @@ export const BERRIES: Berry[] = [
   { id: 'razzberry', kind: 'razz', name: '라즈열매', desc: '포켓블럭의 재료. 맵고 떫다.' },
   { id: 'wepearberry', kind: 'wepear', name: '서배열매', desc: '포켓블럭의 재료. 쓰고 시다.' },
 ];
-export const itemName = (id: string) => SHOP.find(i => i.id === id)?.name ?? BERRIES.find(b => b.id === id)?.name ?? id;
+/** Bread and fillings for sandwiches (game/sandwich.ts), bought at the 미추홀 장터. */
+export const FOODS: Record<string, string> = { bread: '빵', tomato: '토마토', lettuce: '양상추', cheese: '치즈', ham: '햄', pickle: '피클', onion: '양파', egg: '삶은 달걀', chili: '고추', fig: '말린 무화과', honey: '꿀' };
+export const itemName = (id: string) => SHOP.find(i => i.id === id)?.name ?? BERRIES.find(b => b.id === id)?.name ?? FOODS[id] ?? id;
 /** Today's number (local time): berry trees bear again each new day. */
 export const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
 export const MEDS = ['potion', 'superpotion', 'fullheal'];

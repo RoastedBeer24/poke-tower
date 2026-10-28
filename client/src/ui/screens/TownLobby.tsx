@@ -5,6 +5,9 @@ import { AsdalParty } from '../components/AsdalParty';
 import { Museum } from '../components/Museum';
 import { Stars } from '../components/Stars';
 import { Trade } from '../components/Trade';
+import { Sandwich } from '../components/Sandwich';
+import { meal } from '../../game/sandwich';
+import { Dex } from '../../game/dex';
 import { Race } from '../components/Race';
 import type { CourseId } from '../../game/race';
 import { FLOOD_MAPS, seasonal } from '../../game/flood';
@@ -221,16 +224,18 @@ let regionCache: RegionIndex | null = null;
 
 /** Wild Pokemon wandering the grass: a few per map, reshuffled every 10 minutes; beaten or caught ones stay gone. */
 interface WildState { id: string; species: string; level: number; shiny: boolean; x: number; y: number; sea?: boolean; alpha?: boolean }
-const wildCache: Record<string, { window: number; weather?: Weather | null; mons: WildState[] }> = {};
-function wildsFor(key: string, m: RegionIndex[string], odds: (species: string) => number = () => 1 / 512, flags: string[] = []): WildState[] {
+const wildCache: Record<string, { window: number; weather?: Weather | null; boost?: string; mons: WildState[] }> = {};
+function wildsFor(key: string, m: RegionIndex[string], odds: (species: string) => number = () => 1 / 512, flags: string[] = [], boost?: string): WildState[] {
   const window = Math.floor(Date.now() / 600_000);
   const hit = wildCache[key];
-  if (hit && hit.window === window && hit.weather === weatherOf(m.weather, key)) return hit.mons;
+  if (hit && hit.window === window && hit.weather === weatherOf(m.weather, key) && hit.boost === boost) return hit.mons;
   const night = new Date().getHours() >= 19 || new Date().getHours() < 6;
   const wx = weatherOf(m.weather, key);
   const mons: WildState[] = [];
   const spawn = (table: WildRow[] | undefined, where: [number, number][] | undefined, n: number, sea: boolean) => {
-    const rows = (table ?? []).filter(w => (!w.time || (w.time === 'night') === night) && (!w.weather || w.weather === wx) && (!w.when || flags.includes(w.when)));
+    const rows0 = (table ?? []).filter(w => (!w.time || (w.time === 'night') === night) && (!w.weather || w.weather === wx) && (!w.when || flags.includes(w.when)));
+    // 샌드위치 파워: one type comes out four times as often.
+    const rows = rows0.map(w => (boost && Dex.species.get(w.species).types.includes(boost) ? { ...w, weight: w.weight * 4 } : w));
     if (!rows.length || !where?.length) return;
     const total = rows.reduce((t, w) => t + w.weight, 0);
     const cells = [...where].sort(() => Math.random() - 0.5);
@@ -248,7 +253,7 @@ function wildsFor(key: string, m: RegionIndex[string], odds: (species: string) =
     const top = Math.max(...rows.map(r => r.max));
     Object.assign(a, { alpha: true, level: top + 5 + Math.floor(Math.random() * 3), shiny: Math.random() < odds(a.species) * 4 });
   }
-  wildCache[key] = { window, weather: wx, mons };
+  wildCache[key] = { window, weather: wx, boost, mons };
   return mons;
 }
 
@@ -291,7 +296,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [notice, setNotice] = useState<Talk | null>(null);
   const starsDone = useRef<(() => void) | null>(null);
   useEffect(() => { void loadFollowers(); }, []);   // Pokemon standing on the maps (mon:<species>) draw with these too
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | 'race' | 'sandwich' | null>(null);
+  const [market, setMarket] = useState(false);
   const [raceId, setRaceId] = useState<CourseId>('grass');
   const raceDone = useRef<((place: number, time: number) => void) | null>(null);
   const [tradeAt, setTradeAt] = useState<{ town: string; caravan: boolean }>({ town: '', caravan: false });
@@ -462,7 +468,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
-      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, trade: (town, caravan) => { setTradeAt({ town, caravan }); setCorner('trade'); }, race: (id, done) => { raceDone.current = done; setRaceId(id); setCorner('race'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, trade: (town, caravan) => { setTradeAt({ town, caravan }); setCorner('trade'); }, race: (id, done) => { raceDone.current = done; setRaceId(id); setCorner('race'); }, sandwich: m => { setMarket(m); setCorner('sandwich'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
       together: (n, team, arena, weather) => {
         const p = tgPartner();
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
@@ -478,7 +484,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
     const nightNow = new Date().getHours() >= 19 || new Date().getHours() < 6;
     for (const [key, m] of Object.entries(asdal ?? {})) {
-      for (const w of wildsFor(key, m, sp => shinyOdds(meta, sp), meta.asdal?.flags ?? [])) {
+      for (const w of wildsFor(key, m, sp => shinyOdds(meta, sp), meta.asdal?.flags ?? [], meal(meta)?.type)) {
         (region[key] ??= []).push({
           id: w.id, kind: 'mon', x: w.x, y: w.y, species: w.species, shiny: w.shiny, gfx: ICON(w.species, w.shiny), wander: 1,
           habitat: w.sea ? 'sea' : 'grass', big: w.alpha, temper: w.sea ? undefined : w.alpha ? 'bold' : temperOf(w.species, nightNow),
@@ -578,7 +584,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ...(meta.asdal?.flags?.includes('bike') && canBike(here) ? [{ id: 'bikeride', icon: '🚲', label: meta.asdal?.riding ? '자전거에서 내리기' : '자전거 타기', run: () => toggleBike() }] : []),
       ...(registrable().length > 1 ? [{ id: 'register', icon: '★', label: '도구 등록', note: `${REG_NAME[meta.asdal?.registered ?? registrable()[0]]} (${keyName(keyFor('item'))})`, run: () => cycleRegistered() }] : []),
       ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
-      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }] : []),
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }, ...(meta.asdal.bag?.bread ? [{ id: 'sandwich', icon: '🥪', label: '샌드위치', note: meal(meta) ? `${Math.ceil((meal(meta)!.until - Date.now()) / 60000)}분 남음` : undefined, run: () => { setMarket(false); setCorner('sandwich'); } }] : [])] : []),
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
@@ -798,6 +804,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
       {corner === 'museum' && <Museum onClose={() => setCorner(null)} />}
       {corner === 'race' && <Race id={raceId} onClose={() => setCorner(null)} onDone={(p, t) => { setCorner(null); raceDone.current?.(p, t); }} />}
+      {corner === 'sandwich' && <Sandwich market={market} onClose={() => setCorner(null)} />}
       {corner === 'trade' && <Trade town={tradeAt.town} caravan={tradeAt.caravan} onClose={() => setCorner(null)} />}
       {corner === 'stars' && <Stars onClose={() => setCorner(null)} onDone={() => { setCorner(null); starsDone.current?.(); }} />}
       {corner === 'log' && (

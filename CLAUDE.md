@@ -177,6 +177,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   돌파=뿔카노/breakable rocks, 장애물=가라르 날쌩마/fences; art cut from Emerald maps by `tools/race.py` → `public/race`; records `meta.asdal.race`.
   공중정원 텃밭 (`game/garden.ts`): six plots `gd_1..6` in 니네베 (one row, neighbours cross into rarer berries `MUTATIONS`), 2 h stages,
   water once a stage (물뿌리개 = flag `pail` from 정원사 `nv_man`; rain in 니네베 waters all), stage sprites from `tools/town/berries.py`.
+  샌드위치 파워 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`): bread + fillings (미추홀 장터 `mc_market`) + berries → 30 min `meta.asdal.meal`:
+  type ×4 in `wildsFor`, catch ×1.5 (`catchMult`), exp ×1.5, shiny ×3 (`shinyOdds`); X menu 샌드위치 when you have bread.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 
