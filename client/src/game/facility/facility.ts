@@ -67,6 +67,7 @@ export interface FacilityState {
   coins?: number; // 완전 운빨 대전: 행운 코인 left this tournament
   flip?: import('./luck').Flip; // 운명의 동전 waiting to be thrown (or not) before the next round
   save?: ControllerSave; // battle in progress
+  lost?: boolean; // the challenge ended in a loss (a reload shows the result, never the battle again)
   startedAt: number;
 }
 
@@ -257,4 +258,7 @@ export function pickRentals(s: FacilityState, idx: number[]) {
 export function loseFacility(s: FacilityState, meta: Meta) {
   const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
+  // The lost battle's save goes with it: reloading must not replay the last turn.
+  s.save = undefined;
+  s.lost = true;
 }

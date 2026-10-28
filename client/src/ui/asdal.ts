@@ -8,7 +8,7 @@ import { sfx } from './audio';
 import { healMon, createMon } from '../game/mon';
 import { bagOf, addMoney, money, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { SAFARI_FEE, SAFARI_BALLS, SAFARI_STEPS } from '../game/safari';
-import { eul, eun, gwa, iga } from '../game/battle/josa';
+import { eul, eun, gwa, iga, ieyo } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
@@ -433,7 +433,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         : ctx.dexVerdict())
       : talk('oak', '단목 박사', `오, ${ctx.name}. 기다리고 있었다. 나는 아스달의 옛이야기를 연구하는 단목이다.\n\n…탑의 꿈을 꾼다고? 옛 기록에는 탑이 깨어날 때, 그 꿈을 꾸는 아이가 나타난다고 적혀 있지.\n\n우연이 아닐지도 모르겠구나. 자, 이 아이들 중 하나를 데려가거라. 앞으로 너와 함께 걸을 동료다.`,
         STARTERS.map(([id, ko]) => ({ label: ko, run: () => ctx.takeStarter(id, ko) })))),
-    aide: () => talk('scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요.\n\n맞히면 하루 10 BP까지 드려요.', [{ label: '퀴즈 풀기', run: ctx.quiz }, { label: '다음에', run: () => undefined }]),
+    aide: () => talk('scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요.\n\n한 문제 맞힐 때마다 100원, 하루 1,000원까지 드려요.', [{ label: '퀴즈 풀기', run: ctx.quiz }, { label: '다음에', run: () => undefined }]),
     nurse: (_n, key) => {
       heal();
       const pos: TownPos = { map: key, x: 7, y: 5, dir: 'up' };
@@ -488,7 +488,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
             });
             if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
             sfx('level');
-            ctx.notice({ name: n.name, text: `되살아났어요! ${koSpecies(sp)}예요.\n\n(${eul(koSpecies(sp))} 외부 박스에 보냈다. Lv.${lv})`, gfx: n.gfx });
+            ctx.notice({ name: n.name, text: `되살아났어요! ${ieyo(koSpecies(sp))}.\n\n(${eul(koSpecies(sp))} 외부 박스에 보냈다. Lv.${lv})`, gfx: n.gfx });
           } };
         }),
         { label: '그만두기', run: () => undefined },

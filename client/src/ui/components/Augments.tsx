@@ -41,7 +41,7 @@ export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onS
   return (
     <div className="box col" style={{ gap: 12 }}>
       <h2>{title ?? '증강 선택'}{tier ? ` · ${TIER_KO[tier]}` : ''}</h2>
-      <p className="muted" style={{ fontSize: 12 }}>하나를 고르면 이번 등반이 끝날 때까지 유지됩니다. 선택지마다 한 번씩 다시 뽑을 수 있어요{extra ? ` (추가 다시 뽑기 ${extra}회 남음)` : ''}. 적 트레이너도 같은 등급의 증강을 가지고 나와요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>하나를 고르면 이번 등반이 끝날 때까지 유지돼요. 선택지마다 한 번씩 다시 뽑을 수 있어요{extra ? ` (추가 다시 뽑기 ${extra}회 남음)` : ''}. 적 트레이너도 같은 등급의 증강을 가지고 나와요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
         {offers.map((k, i) => (
           <div key={i} className="col" style={{ gap: 4 }}>

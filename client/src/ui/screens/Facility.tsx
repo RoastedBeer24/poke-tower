@@ -1,4 +1,4 @@
-import { eul } from '../../game/battle/josa';
+import { eul, ro } from '../../game/battle/josa';
 import { BgmButton } from '../components/BgmPicker';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
@@ -129,7 +129,7 @@ function Entry({ id }: { id: FacilityId }) {
           <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (level === l ? ' on' : '')} onClick={() => setLevel(l)}>Lv.{l}</button>)}</div>
           <span className="muted" style={{ fontSize: 12 }}>최고 기록 {rec?.best ?? 0}연승{rec?.silver ? ' · 은 상징' : ''}{rec?.gold ? ' · 금 상징' : ''}</span>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>초전설·환상은 참가할 수 없고, 600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요. 같은 포켓몬과 같은 도구는 겹칠 수 없어요. 레벨은 Lv.{level}으로 맞춰집니다.</span>
+        <span className="muted" style={{ fontSize: 12 }}>초전설·환상은 참가할 수 없고, 600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요. 같은 포켓몬과 같은 도구는 겹칠 수 없어요. 레벨은 {ro(`Lv.${level}`)} 맞춰져요.</span>
         {!def.rental && (
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
@@ -188,7 +188,7 @@ function Hub({ st }: { st: FacilityState }) {
   const def = FACILITIES[st.id];
   // Tournament facilities: the rounds of one bracket.
   const TOUR = st.id === 'luck' ? LUCK_ROUNDS : st.id === 'pwt' ? PWT_ROUNDS : null;
-  const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.save ? 'battle' : 'hub');
+  const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.lost ? 'lost' : st.save ? 'battle' : 'hub');
   const [bp, setBp] = useState(0);
   const save = (fn: (s: FacilityState) => void) => updateSlot(x => { if (x.facility) fn(x.facility); });
   // A tournament won or a symbol earned: sparkles and a banner.
@@ -231,10 +231,9 @@ function Hub({ st }: { st: FacilityState }) {
     return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />);
   }
   if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
-    return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []} onDone={thrown => save(s => {
-      if (thrown && s.flip) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; }
-      s.flip = undefined;
-    })} />);
+    return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []}
+      onThrow={() => save(s => { if (s.flip && !s.flip.thrown) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; s.flip.thrown = true; } })}
+      onDone={() => save(s => { s.flip = undefined; })} />);
   }
   if (st.augOffer && !st.swapOffer && view === 'hub') {
     const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
@@ -388,8 +387,9 @@ export function noteOdd(finds: OddFind[]) {
 }
 
 /** 운명의 동전: throw it (heads: a random augment; tails: one of yours is lost) or walk past. */
-export function CoinFlip({ flip, augs, onDone }: { flip: Flip; augs: string[]; onDone: (thrown: boolean) => void }) {
-  const [phase, setPhase] = useState<'ask' | 'spin' | 'shown'>('ask');
+/** The coin is applied and saved the moment it is thrown (onThrow), before it lands: reloading can't dodge tails. */
+export function CoinFlip({ flip, augs, onThrow, onDone }: { flip: Flip; augs: string[]; onThrow: () => void; onDone: () => void }) {
+  const [phase, setPhase] = useState<'ask' | 'spin' | 'shown'>(flip.thrown ? 'shown' : 'ask');
   useEffect(() => {
     if (phase !== 'spin') return;
     const t = setTimeout(() => { setPhase('shown'); sfx(flip.heads ? 'level' : 'faint'); if (flip.heads) celebrateShiny('앞면!'); }, 1600);
@@ -403,15 +403,15 @@ export function CoinFlip({ flip, augs, onDone }: { flip: Flip; augs: string[]; o
         <p>길 위에 낡은 동전 하나가 빛나고 있다. 던져 볼까?</p>
         <p className="muted" style={{ fontSize: 12 }}>앞면이면 무작위 증강 하나를 얻고(등급도 무작위), 뒷면이면 가진 증강 하나를 잃는다.{augs.length ? '' : ' 지금은 잃을 증강이 없다.'}</p>
         <div className="row" style={{ justifyContent: 'center' }}>
-          <button className="btn primary" onClick={() => { sfx('confirm'); setPhase('spin'); }}>던진다</button>
-          <button className="btn" onClick={() => onDone(false)}>그냥 지나간다</button>
+          <button className="btn primary" onClick={() => { sfx('confirm'); onThrow(); setPhase('spin'); }}>던진다</button>
+          <button className="btn" onClick={() => onDone()}>그냥 지나간다</button>
         </div>
       </>}
       {phase === 'shown' && <>
         <b style={{ fontSize: 20, color: flip.heads ? 'var(--gold)' : 'var(--bad)' }}>{flip.heads ? '앞면!' : '뒷면…'}</b>
         {flip.heads && flip.aug && <div style={{ maxWidth: 320, width: '100%' }}><AugCard k={flip.aug} /></div>}
         {!flip.heads && (flip.lost ? <><span>증강을 하나 잃었다.</span><div style={{ maxWidth: 320, width: '100%', opacity: 0.6 }}><AugCard k={flip.lost} /></div></> : <span>잃을 증강이 없어서 아무 일도 없었다.</span>)}
-        <button className="btn primary" onClick={() => onDone(true)}>계속</button>
+        <button className="btn primary" onClick={() => onDone()}>계속</button>
       </>}
     </div>
   );

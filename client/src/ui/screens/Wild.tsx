@@ -16,7 +16,7 @@ import { createMon, gainExp, evolve, learnMove, remember, expYield, healMon } fr
 import { koSpecies, koMove, specMeta, expForLevel } from '../../game/dex';
 import { deposit } from '../../game/storage';
 import { registerDex } from '../../game/run';
-import { eun, iga, eul } from '../../game/battle/josa';
+import { eun, iga, eul, gwa, ro } from '../../game/battle/josa';
 import type { Meta, Mon } from '../../game/types';
 import { bagOf, BALLS, MEDS, prize, addMoney, money, won as wonText } from '../../game/asdalBag';
 import { forgeOf, ORES, type Ore } from '../../game/forge';
@@ -49,9 +49,9 @@ export function giveExp(meta: Meta, fought: Set<string | undefined>, amount: num
     const give = Math.min(amount, Math.max(0, expForLevel(m.species, cap) - m.exp));
     const name = m.nickname ?? koSpecies(m.species);
     for (const ev of gainExp(m, give)) {
-      if (ev.kind === 'level') notes.push(`${eun(name)} 레벨 ${ev.level}이 되었다!`);
+      if (ev.kind === 'level') notes.push(`${eun(name)} ${iga(`레벨 ${ev.level}`)} 되었다!`);
       if (ev.kind === 'learn') { if (m.moves.length < 4) { learnMove(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배웠다!`); } else { remember(m, ev.move); notes.push(`${eun(name)} ${eul(koMove(ev.move))} 배울 수 있게 되었다. (박스에서 바꿀 수 있다)`); } }
-      if (ev.kind === 'evolve') { for (const l of evolve(m, ev.options[0])) if (l.kind === 'learn') { if (m.moves.length < 4) learnMove(m, l.move); else remember(m, l.move); } notes.push(`${iga(name)} ${koSpecies(m.species)}로 진화했다!`); }
+      if (ev.kind === 'evolve') { for (const l of evolve(m, ev.options[0])) if (l.kind === 'learn') { if (m.moves.length < 4) learnMove(m, l.move); else remember(m, l.move); } notes.push(`${iga(name)} ${ro(koSpecies(m.species))} 진화했다!`); }
     }
     if (m.level >= cap) notes.push(`${eun(name)} 지금 배지로는 더 강해질 수 없다. (레벨 상한 ${cap})`);
   }
@@ -152,7 +152,7 @@ export function WildScreen() {
         const c = foes.current[0];
         registerDex(s.meta, c.species, true, c.shiny);
         if (enc.kind === 'wild') { const n = addCatch(s.meta, c.species); if (n >= 2) notes.push(`${koSpecies(c.species)} 연속 포획 ${n}회째!${n === 10 || n === 20 || n === 30 ? ' 이로치를 만날 확률이 올랐다.' : ''}`); }
-        notes.push(deposit(s.meta, [c]) ? `${koSpecies(c.species)}는 외부 박스로 보내졌다.` : '외부 박스가 가득 차서 놓아주었다…');
+        notes.push(deposit(s.meta, [c]) ? `${eun(koSpecies(c.species))} 외부 박스로 보내졌다.` : '외부 박스가 가득 차서 놓아주었다…');
       } else for (const f of foes.current) registerDex(s.meta, f.species, false);
       blackout = blackoutIfDown(s.meta, notes);
     });
@@ -172,7 +172,7 @@ export function WildScreen() {
       <div className="col" style={{ gap: 14, alignItems: 'center', justifyContent: 'center', minHeight: '60vh', textAlign: 'center' }}>
         <Sprite species={enc.species} shiny={false} size={120} />
         <b style={{ fontSize: 18 }}>야생 {koSpecies(enc.species)} Lv.{enc.level}</b>
-        <span className="muted" style={{ maxWidth: 320 }}>{lead!.nickname ?? koSpecies(lead!.species)}(Lv.{lead!.level})와 레벨 차이가 커서 바로 물리칠 수 있다. 경험치는 그대로 받는다.</span>
+        <span className="muted" style={{ maxWidth: 320 }}>{gwa(`${lead!.nickname ?? koSpecies(lead!.species)}(Lv.${lead!.level})`)} 레벨 차이가 커서 바로 물리칠 수 있다. 경험치는 그대로 받는다.</span>
         <div className="row" style={{ gap: 10 }}>
           <button className="btn primary" onClick={quickWin}><Kbd k="U" />빠른 전투</button>
           <button className="btn" onClick={() => setAsking(false)}><Kbd k="I" />싸운다</button>

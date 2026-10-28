@@ -11,6 +11,7 @@ import { TrainerSprite } from '../components/Sprite';
 import { InviteFriends } from '../components/InviteFriends';
 import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
+import { eul } from '../../game/battle/josa';
 import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
 import { RentalPick, Swap, LuckSwap, MonCard, MoveList, LuckRewardView, FinalCall, CoinFlip, noteOdd } from './Facility';
@@ -176,6 +177,8 @@ function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
 function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const [, force] = useState(0);
   const [watch, setWatch] = useState<string | null>(null);
+  // Your PvP battle stays on screen until its last turn has played, even though the result (settled below) came first.
+  const [showing, setShowing] = useState<LuckNotice | null>(null);
   const refresh = () => { saveMine(); force(x => x + 1); };
   const inbox = useLuckInbox();
   const m = mine!;
@@ -219,6 +222,12 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (notice && showing?.id !== notice.id) setShowing(notice); }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onScreen = showing ?? notice;
+  if (onScreen) {
+    const opp = st.bracket[onScreen.opp ?? -1];
+    return <PvpBattle n={onScreen} st={st} oppName={opp?.name ?? '상대'} oppUser={opp?.user} onEnded={() => { setShowing(null); refresh(); }} />;
+  }
   const bracket = <Bracket st={st} me={myIdx} onWatch={setWatch} />;
   // Watching someone else's live match (your own match takes over when it starts).
   const watching = watch && st.matches.some(x => x.id === watch && x.winner === undefined) && !notice;
@@ -229,7 +238,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       <div className="col" style={{ gap: 10 }}>
         <div className="box col" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
           <h2>🏆 우승: {champ?.name}</h2>
-          {st.champion === myIdx ? <p style={{ color: 'var(--gold)' }}>축하합니다! BP {CHAMP_BP}를 추가로 받았다!</p> : <p>{m.wins}승으로 토너먼트를 마쳤다.</p>}
+          {st.champion === myIdx ? <p style={{ color: 'var(--gold)' }}>축하합니다! {eul(`BP ${CHAMP_BP}`)} 추가로 받았다!</p> : <p>{m.wins}승으로 토너먼트를 마쳤다.</p>}
         </div>
         {bracket}
       </div>
@@ -254,11 +263,9 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   // 2b) new move or new Pokemon (not after the final)
   if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }} />;
   // 2c) 운명의 동전
-  if (m.flip && !pwt) return <CoinFlip flip={m.flip} augs={m.augs} onDone={thrown => {
-    if (thrown) { m.augPicks ??= m.augs.length; const r = applyFlip(m.flip!, m.augs, m.offer); m.augs = r.augs; m.offer = r.offer; }
-    m.flip = undefined;
-    refresh();
-  }} />;
+  if (m.flip && !pwt) return <CoinFlip flip={m.flip} augs={m.augs}
+    onThrow={() => { if (m.flip!.thrown) return; m.augPicks ??= m.augs.length; const r = applyFlip(m.flip!, m.augs, m.offer); m.augs = r.augs; m.offer = r.offer; m.flip = { ...m.flip!, thrown: true }; saveMine(); }}
+    onDone={() => { m.flip = undefined; refresh(); }} />;
   // 3) waiting for the round to end
   if (!match || match.winner !== undefined) return <div className="col" style={{ gap: 10 }}><div className="box"><b>{tourRounds(st.kind)[st.round]}</b> 다른 경기가 끝나기를 기다리는 중...{!match && ' (부전승)'}</div>{bracket}</div>;
   // 4) augment for this round
@@ -272,7 +279,6 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const opp = st.bracket[oppIdx];
   // 5a) against another player: send the team, then the host starts the battle.
   if (match.pvp) {
-    if (notice) return <PvpBattle n={notice} st={st} oppName={opp.name} oppUser={opp.user} />;
     return <ReadyWait matchId={match.id} started={!!match.started} version={st.version} oppName={opp.name} bracket={bracket} />;
   }
   // 5b) against an NPC: fought here.
@@ -342,7 +348,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
   );
 }
 
-function PvpBattle({ n, st, oppName, oppUser }: { n: LuckNotice; st: LuckRoomState; oppName: string; oppUser?: string }) {
+function PvpBattle({ n, st, oppName, oppUser, onEnded }: { n: LuckNotice; st: LuckRoomState; oppName: string; oppUser?: string; onEnded: () => void }) {
   const odd = useMemo(() => new OddTracker(n.side!), [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const feed = useMemo<Feed>(() => {
     music(battleTrack({ kind: 'trainer', region: 'hoenn', stage: 9, pvp: true }));
@@ -361,7 +367,7 @@ function PvpBattle({ n, st, oppName, oppUser }: { n: LuckNotice; st: LuckRoomSta
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };
   }, [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={n.id} feed={feed} onEnd={o => { music('town'); if (o.winner === n.side && st.kind !== 'pwt') noteOdd(odd.finds(n.mine!)); }} />;
+  return <BattleView key={n.id} feed={feed} onEnd={o => { music('town'); if (o.winner === n.side && st.kind !== 'pwt') noteOdd(odd.finds(n.mine!)); onEnded(); }} />;
 }
 
 /** The current round's pairings, with players highlighted. */

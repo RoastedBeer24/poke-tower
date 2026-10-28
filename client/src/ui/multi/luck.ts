@@ -33,6 +33,7 @@ export interface LuckRoomState {
   matches: LuckMatch[]; // this round
   champion?: number;
   version: number;
+  gone?: string[]; // players who left after their match was decided: they lose their next match (unless they come back first)
   // 드래프트 (완전 운빨 대전, a room setting): a shared pool, picked one at a time in a fresh random order each lap.
   draft?: boolean;
   pool?: Mon[];
@@ -145,6 +146,7 @@ export class LuckHost {
     switch (d.t) {
       case 'lk-hello':
         if (!st.players.includes(from) && st.phase === 'lobby' && st.players.length < MAX_PLAYERS) st.players.push(from);
+        if (st.gone?.includes(from)) st.gone = st.gone.filter(u => u !== from); // back before the next round: plays on
         if (typeof d.name === 'string') st.names[from] = d.name;
         if (typeof d.avatar === 'string') (st.avatars ??= {})[from] = d.avatar;
         this.publish();
@@ -278,8 +280,14 @@ export class LuckHost {
       const a = st.alive[i], b = st.alive[i + 1];
       const ua = st.bracket[a].user, ub = st.bracket[b].user;
       const m: LuckMatch = { id: `${st.round}-${i / 2}-${rng.int(0, 1e6)}`, a, b, pvp: !!(ua && ub) };
-      // NPC against NPC: settled by the luck of the draw.
+      // NPC against NPC: settled by the luck of the draw. A player who left loses to whoever they meet.
+      const goneA = !!ua && !!st.gone?.includes(ua), goneB = !!ub && !!st.gone?.includes(ub);
       if (!ua && !ub) m.winner = rng.chance(0.5) ? a : b;
+      else if (goneA || goneB) {
+        m.winner = goneA && goneB ? (rng.chance(0.5) ? a : b) : goneA ? b : a;
+        const other = st.bracket[m.winner].user;
+        if (m.pvp && other && !st.gone?.includes(other)) setTimeout(() => this.sendTo(other, { t: 'lk-end', id: m.id, won: true, theirs: [] }), 0);
+      }
       st.matches.push(m);
     }
     this.publish();
@@ -316,7 +324,8 @@ export class LuckHost {
         if (user === this.room.me) this.localSub.get(m.id)?.(evs);
         else this.room.send({ t: 'lk-ev', id: m.id, evs }, user);
         for (const e of evs) {
-          if (e.t !== 'end' || side !== 'p1' || m.winner !== undefined) continue;
+          // Settled on p2's batch, the last one emitted: both players get their final turn before the result.
+          if (e.t !== 'end' || side !== 'p2' || m.winner !== undefined) continue;
           m.winner = e.outcome.winner === 'p2' ? m.b : m.a;
           this.ctls.delete(m.id);
           this.sendTo(ua, { t: 'lk-end', id: m.id, won: m.winner === m.a, theirs: tb });
@@ -343,8 +352,18 @@ export class LuckHost {
     if (m) {
       m.winner = m.a === me ? m.b : m.a;
       const other = st.bracket[m.winner].user;
-      if (m.pvp && other) { this.ctls.delete(m.id); this.sendTo(other, { t: 'lk-end', id: m.id, won: true, theirs: [] }); }
-    } else st.alive = st.alive.filter(x => x !== me);
+      if (m.pvp && other) {
+        // End the battle itself too (its turn timer would keep choosing for both sides).
+        const ctl = this.ctls.get(m.id);
+        this.ctls.delete(m.id);
+        ctl?.forfeitSide(m.a === me ? 'p1' : 'p2');
+        this.sendTo(other, { t: 'lk-end', id: m.id, won: true, theirs: [] });
+      }
+    } else if (!st.gone?.includes(user)) {
+      // Their match is already won: they stay in this round's result and lose the next match (alive is rebuilt from
+      // the winners when the round ends, so removing them here would bring a beaten entrant back as a bye).
+      (st.gone ??= []).push(user);
+    }
     this.afterMatch();
   }
 

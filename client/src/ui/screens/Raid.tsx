@@ -303,7 +303,7 @@ function RaidResult({ st, me }: { st: RaidRoomState; me: string }) {
       const mine = st.mons[me];
       const stored = mine ? storageOf(s.meta).mons.find(m => m.uid === mine.uid) : undefined;
       if (stored) addRibbon(stored, `테라 레이드 ★${boss.stars} 승리`);
-      const got = items.length ? eul(`BP ${bp}, ${items.map(itemName).join(', ')}`) : `BP ${bp}를`;
+      const got = items.length ? eul(`BP ${bp}, ${items.map(itemName).join(', ')}`) : eul(`BP ${bp}`);
       msg = `레이드 성공! ${got} 받았다. ${already7 ? `${koSpecies(boss.species)}의 최강의 증표는 이미 가지고 있어서 잡지 않았다.` : kept ? `${eul(koSpecies(boss.species))} 잡아 외부 박스에 보냈다!` : '외부 박스가 가득 차서 포켓몬은 데려가지 못했다.'}`;
     });
     sfx('catch');

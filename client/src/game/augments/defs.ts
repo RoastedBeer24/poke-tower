@@ -6,6 +6,7 @@
 // Every description talks about "자신의 포켓몬 / 자신의 파티": the trainer who holds the augment.
 // Tier values are kept modest on Silver; Prism is strong but usually comes with a cost.
 import { TYPES, koType } from '../dex';
+import { iga } from '../battle/josa';
 
 export type Tier = 1 | 2 | 3;
 export type Scope = 'shared' | 'player' | 'enemy' | 'luck';
@@ -47,7 +48,7 @@ const sharedRest: AugmentConcept[] = [
   { id: 's24', scope: 'shared', name: '급소 감각', v: [1, 2, 3], desc: (v, t) => `자신의 포켓몬의 급소율 ${v}단계 상승.` + (t === 3 ? ' 대신 급소가 아닐 때 피해 −5%.' : '') },
   { id: 's25', scope: 'shared', name: '정밀 조준', v: [0.15, 0.25, 1], desc: (v, t) => (t === 3 ? '자신의 포켓몬의 공격 기술이 반드시 명중하고 위력 +20%.' : `자신의 포켓몬의 명중률 +${pct(v)}, 기술 위력 +${t === 1 ? 5 : 10}%.`) },
   { id: 's26', scope: 'shared', name: '하늘의 은총', v: [2, 3, 4], desc: (v, t) => `자신의 포켓몬이 쓰는 기술의 추가효과 확률 ×${v}, 추가효과가 있는 기술의 위력 +${[0, 10, 20, 30][t]}%.` + (t === 3 ? ' 대신 추가효과가 없는 기술의 위력 −5%.' : '') },
-  { id: 's27', scope: 'shared', name: '자속 연마', v: [0.08, 0.18, 0.45], desc: (v, t) => `자신의 포켓몬의 자속 보정이 ×1.5에서 ×${(1.5 + v).toFixed(2)}가 된다.` + (t === 3 ? ' 대신 자속이 아닌 기술 위력 −10%.' : '') },
+  { id: 's27', scope: 'shared', name: '자속 연마', v: [0.08, 0.18, 0.45], desc: (v, t) => `자신의 포켓몬의 자속 보정이 ×1.5에서 ${iga(`×${(1.5 + v).toFixed(2)}`)} 된다.` + (t === 3 ? ' 대신 자속이 아닌 기술 위력 −10%.' : '') },
   { id: 's28', scope: 'shared', name: '약점 공략', v: [0.25, 0.5, 0.8], desc: v => `자신의 포켓몬이 효과가 굉장한 기술로 주는 피해 +${pct(v)}.` + '' },
   { id: 's29', scope: 'shared', name: '반감 돌파', v: [0.4, 0.8, 2], desc: v => `자신의 포켓몬이 효과가 별로인 기술로 주는 피해 +${pct(v)}.` },
   { id: 's30', scope: 'shared', name: '선제의 바람', v: [0.08, 0.15, 0.4], desc: (v, t) => `자신의 포켓몬이 상대보다 빠르면 주는 피해 +${pct(v)}.` + (t === 3 ? ' 대신 느리면 −5%.' : '') },

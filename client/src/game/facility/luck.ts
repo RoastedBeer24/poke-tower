@@ -118,7 +118,7 @@ export function rerollAllAugs(seed: number, offer: string[], owned: string[]): s
 // ---- 운명의 동전: between rounds (after a won round that is not the final), 20%. Heads: a random augment of a
 // random tier; tails: one of the augments you have is lost (none, nothing happens). Fixed when it appears.
 export const FLIP_RATE = 0.2;
-export interface Flip { heads: boolean; aug?: string; lost?: string }
+export interface Flip { heads: boolean; aug?: string; lost?: string; thrown?: boolean } // thrown: applied and saved (a reload shows the result)
 export function rollFlip(seed: number, owned: string[]): Flip | undefined {
   const rng = new Rng(seed * 13 + 4421);
   if (!rng.chance(FLIP_RATE)) return undefined;

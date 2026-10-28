@@ -38,7 +38,7 @@ function DexRewardsPanel({ meta }: { meta: Meta }) {
       const bp = claimDexReward(s.meta, st.id);
       if (!bp) return;
       const got = checkAchievements(s.meta);
-      toast(`도감 보상으로 BP ${bp}를 받았다!` + (got.length ? ` 칭호 「${TITLES[got[0]]}」 획득!` : ''));
+      toast(`도감 보상으로 ${eul(`BP ${bp}`)} 받았다!` + (got.length ? ` 칭호 「${TITLES[got[0]]}」 획득!` : ''));
     });
     sfx('catch');
   };
@@ -157,7 +157,7 @@ export function EggShop() {
                   updateSlot(s => { s.meta.bp -= price; s.meta.eggMoves.push(id); });
                   sfx('catch');
                   toast(`${koSpecies(id)}의 알기술을 해금했다!`);
-                }}>BP {price}로 해금</button>
+                }}>해금 (BP {price})</button>
               )}
               {open === id && <span className="muted" style={{ fontSize: 10 }}>{eggMoves(id).map(koMove).join(', ')}</span>}
             </div>

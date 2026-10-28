@@ -103,7 +103,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         ))}
-        {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않습니다. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
+        {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
         {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
           <div key={i} className="row" style={{ gap: 8 }}>
             <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>
@@ -171,7 +171,7 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           </div>
         );
       })}
-      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀝니다. 등급 조건을 넘는 물건 중 가장 낮은 것을 건넵니다. 수리는 재료 없이 바로 할 수 있지만, 솜씨가 모자라면 사례가 줄어요.</span>
+      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀌어요. 등급 조건을 넘는 물건 중 가장 낮은 것을 건네요. 수리는 재료 없이 바로 할 수 있지만, 솜씨가 모자라면 사례가 줄어요.</span>
     </div>
   );
 }

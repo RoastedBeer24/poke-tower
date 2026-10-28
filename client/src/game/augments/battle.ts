@@ -200,10 +200,11 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
       }
       if (d.e09 && tgt.hp <= tgt.maxhp / 4) {
         // Potions count for the trainer's whole party (sets are per Pokemon; one owner's are alike), not per Pokemon.
-        const used = ((tgt.side as unknown as { augPotions?: Map<string, number> }).augPotions ??= new Map());
+        // A plain object (not a Map): it rides along in Battle.toJSON when the battle is saved.
+        const used = ((tgt.side as unknown as { augPotions?: Record<string, number> }).augPotions ??= {});
         const owner = Object.keys(d).sort().map(k => k + d[k]).join();
-        if ((used.get(owner) ?? 0) < POTIONS[d.e09]!) {
-          used.set(owner, (used.get(owner) ?? 0) + 1);
+        if ((used[owner] ?? 0) < POTIONS[d.e09]!) {
+          used[owner] = (used[owner] ?? 0) + 1;
           note(tgt, 'e09');
           this.heal(Math.floor(tgt.maxhp * val('e09', d.e09)), tgt, tgt);
         }

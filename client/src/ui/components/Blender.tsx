@@ -42,7 +42,7 @@ export function Blender({ onClose }: { onClose: () => void }) {
         </div>
         {tab === 'make' && (
           <>
-            <span className="muted" style={{ fontSize: 13 }}>열매를 하나 넣으면 두 사람이 함께 돌려 줍니다. 표시가 맨 위를 지날 때 맞춰 누르면 블렌더가 빨라져 더 좋은 블럭이 나와요.</span>
+            <span className="muted" style={{ fontSize: 13 }}>열매를 하나 넣으면 두 사람이 함께 돌려요. 표시가 맨 위를 지날 때 맞춰 누르면 블렌더가 빨라져 더 좋은 블럭이 나와요.</span>
             {made && <span>방금 만든 블럭: <BlockIcon b={made} /> {blockText(made)}</span>}
             {berries.length ? berries.map(([id, n]) => (
               <button key={id} className="btn" onClick={() => { setMade(null); setBerry(id); }}>{itemName(id)} 넣기 <span className="muted">({n}개)</span></button>

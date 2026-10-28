@@ -1,4 +1,5 @@
 // 배틀하우스 with a friend: lobby (2 Pokemon each from the external box), the streak hub, the battles.
+import { eul } from '../../game/battle/josa';
 import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -42,7 +43,7 @@ export function HouseRoomScreen() {
       // Ribbons for my own two (the stored ones).
       if (bi >= 0) for (const m of st.teams[me] ?? []) { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) addRibbon(t, `배틀하우스 ${bi ? '금' : '은'} 상징`); }
     });
-    toast(`BP ${st.lastBp}를 받았다!`);
+    toast(`${eul(`BP ${st.lastBp}`)} 받았다!`);
   }, [st?.wins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (

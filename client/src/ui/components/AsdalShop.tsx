@@ -40,7 +40,7 @@ export function AsdalShop({ onClose }: { onClose: () => void }) {
             </div>
           );
         })}
-        <span className="muted" style={{ fontSize: 11 }}>모험 물품은 원으로 삽니다. 원은 트레이너와의 승부, 스토리 진행으로 얻어요.</span>
+        <span className="muted" style={{ fontSize: 11 }}>모험 물품은 원으로 사요. 원은 트레이너와의 승부, 스토리 진행으로 얻어요.</span>
       </div>
     </Modal>
   );

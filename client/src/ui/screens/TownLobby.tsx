@@ -28,7 +28,7 @@ import { decor } from '../../game/base';
 import { buildCard } from './Card';
 import { walk as dayCareWalk } from '../../game/daycare';
 import { heroOf } from '../avatars';
-import { eul, eun, iga } from '../../game/battle/josa';
+import { eul, eun, iga, gwa, ida } from '../../game/battle/josa';
 // The lobby town's contents: people and what they say, the X menu (your things) and the Y menu
 // (online play). Places that are features in themselves keep their person: the Battle Tower
 // reception starts a climb, the raid cave desk opens raids. Everyone else just talks.
@@ -343,7 +343,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${ko}는 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
+    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${eun(ko)} 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
@@ -478,9 +478,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
         const mine = tgTeam(metaRef.current, account.username);
         if (!mine.length) return Promise.resolve(false);
-        toast(`${p.name}와 함께 싸운다!`);
+        toast(`${gwa(p.name)} 함께 싸운다!`);
         return callPartner(account.username, myName, mine, { id: n.id, name: n.name, title: n.trainer!.title, sprite: n.trainer!.sprite, team, skill: n.trainer!.skill }, arena, weather)
-          .then(ok => { if (ok) go('together'); else toast(`${p.name}가 지금은 함께 싸울 수 없다. 혼자 싸운다!`); return ok; });
+          .then(ok => { if (ok) go('together'); else toast(`${iga(p.name)} 지금은 함께 싸울 수 없다. 혼자 싸운다!`); return ok; });
       },
       baseEdit: () => (visitBase ? setNotice({ name: '', text: `${visitBase.name}의 비밀기지 PC다. 주인만 꾸밀 수 있다.` }) : setCorner('base')),
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
@@ -517,7 +517,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       const shiny = (hour * 2654435761 >>> 0) % 4096 === 0;
       (region[r.map] ??= []).push({
         id: `roam:${r.species}`, kind: 'mon', x, y, species: r.species, gfx: ICON(r.species), wander: 2, big: true, habitat: m.grass?.length ? 'grass' : 'sea',
-        talk: () => ({ name: r.name, text: `${r.name}다! 바람처럼 빠른 기운이 느껴진다…` }),
+        talk: () => ({ name: r.name, text: `${ida(r.name)}! 바람처럼 빠른 기운이 느껴진다…` }),
         onTouch: () => {
           const party = (meta.storage?.mons ?? []).slice(0, 6);
           if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…' }); return; }
@@ -637,7 +637,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       fastTravel('asdal/base', { x: 1, y: 6, dir: 'up' });
     }, () => toast('기지를 찾을 수 없어요. 상대가 트레이너 카드를 공개해야 해요.')), disabled: !account || account.offline },
     tgPartner()?.id === v.id
-      ? { label: '함께 걷기 그만두기', run: () => { tgLeave(); toast(`${v.name}와 따로 걷기로 했다.`); } }
+      ? { label: '함께 걷기 그만두기', run: () => { tgLeave(); toast(`${gwa(v.name)} 따로 걷기로 했다.`); } }
       : { label: '함께 걷기 신청', run: () => { tgInvite(v.id, myName); toast(`${v.name}에게 함께 걷자고 했다.`); }, disabled: !account || account.offline },
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: !account || account.offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: !account || account.offline },
@@ -660,7 +660,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const off = room.on(m => {
       const d = m.data as { t?: string } & Partial<Visitor>;
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.from, m.data as unknown as Ask); return; }
-      if (d.t === 'digging' && d.map === me.current?.map) { toast(`${d.name ?? m.from}가 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
+      if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
       seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, at: Date.now() });
@@ -679,8 +679,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const hereRef = useRef(here); hereRef.current = here;
   const metaRef = useRef(meta); metaRef.current = meta;
   useEffect(() => bindTogether(room, {
-    invited: (from, name) => setNotice({ name, text: `${name}가 함께 걷자고 한다.\n\n같은 맵에서 트레이너를 만나면 둘이 한 팀이 되어 더블 배틀을 한다. (진행은 각자 저장된다)`, choices: [
-      { label: '함께 걷는다', run: () => { tgAccept(from, name, myName); toast(`${name}와 함께 걷게 되었다!`); } },
+    invited: (from, name) => setNotice({ name, text: `${iga(name)} 함께 걷자고 한다.\n\n같은 맵에서 트레이너를 만나면 둘이 한 팀이 되어 더블 배틀을 한다. (진행은 각자 저장된다)`, choices: [
+      { label: '함께 걷는다', run: () => { tgAccept(from, name, myName); toast(`${gwa(name)} 함께 걷게 되었다!`); } },
       { label: '거절한다', run: () => undefined },
     ] }),
     // Called in only when I am in town on the partner's map with someone fit to fight.

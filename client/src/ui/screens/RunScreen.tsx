@@ -118,7 +118,7 @@ export function RunScreen() {
         const unlocked = registerDex(s.meta, outcome.caught!.species, true, outcome.caught!.shiny);
         if (unlocked.length) toast(`${iga(koSpecies(unlocked[0]))} 스타팅으로 해금되었다!`);
         const bp = claimDexRewards(s.meta);
-        if (bp) toast(`도감 달성 보상으로 BP ${bp}를 받았다!`);
+        if (bp) toast(`도감 달성 보상으로 ${eul(`BP ${bp}`)} 받았다!`);
       });
     }
     commit();

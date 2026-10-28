@@ -70,7 +70,7 @@ export function BaseEditor({ onClose, onSaved }: { onClose: () => void; onSaved:
   return (
     <Modal title="비밀기지 꾸미기" onClose={() => { onSaved(b); onClose(); }}>
       <div className="col" style={{ gap: 8 }}>
-        <span className="muted" style={{ fontSize: 13 }}>장식을 고르고 바닥을 누르면 놓입니다 (최대 {MAX_DECOR}개). 놓인 장식을 누르면 치웁니다. 꾸민 기지는 트레이너 카드와 함께 공개되어 다른 사람이 놀러 올 수 있어요.</span>
+        <span className="muted" style={{ fontSize: 13 }}>장식을 고르고 바닥을 누르면 놓여요 (최대 {MAX_DECOR}개). 놓인 장식을 누르면 치워요. 꾸민 기지는 트레이너 카드와 함께 공개되어 다른 사람이 놀러 올 수 있어요.</span>
         <div style={{ position: 'relative', width: 14 * 16 * Z, height: 9 * 16 * Z, maxWidth: '100%', background: `url(${MAP}_below.png) 0 0 / ${14 * 16 * Z}px ${9 * 16 * Z}px`, imageRendering: 'pixelated', alignSelf: 'center' }}
           onClick={e => {
             const r = e.currentTarget.getBoundingClientRect();

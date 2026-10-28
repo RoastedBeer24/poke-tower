@@ -99,7 +99,7 @@ export function Contest({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="해송 콘테스트 회장" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
-        <span className="muted" style={{ fontSize: 13 }}>컨디션 심사 뒤 다섯 번 어필합니다. 부문과 같은 기술은 관객을 달아오르게 하고, 다섯 번 달아오르면 대열광! 같은 기술을 연달아 쓰면 지루해하고, 이어지는 기술(콤보)은 점수가 두 배예요. 우승하면 리본을 받고 다음 랭크가 열립니다.</span>
+        <span className="muted" style={{ fontSize: 13 }}>컨디션 심사 뒤 다섯 번 어필해요. 부문과 같은 기술은 관객을 달아오르게 하고, 다섯 번 달아오르면 대열광! 같은 기술을 연달아 쓰면 지루해하고, 이어지는 기술(콤보)은 점수가 두 배예요. 우승하면 리본을 받고 다음 랭크가 열려요.</span>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {CATS.map(c => (
             <button key={c} className={`btn small${cat === c ? ' primary' : ''}`} onClick={() => { setCat(c); setRank(Math.min(rank, openRank(meta, c))); }}>

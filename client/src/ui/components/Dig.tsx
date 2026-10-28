@@ -8,6 +8,7 @@ import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, markDug, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
 import { keyFor } from '../keymap';
+import { gwa } from '../../game/battle/josa';
 
 const BASE = import.meta.env.BASE_URL + 'dig/';
 interface Sheet { fx: Record<string, [number, number, number, number]>; objects: Record<string, ObjMeta> }
@@ -168,7 +169,7 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
               <button className={`btn small${tool === 'hammer' ? ' primary' : ''}`} onClick={() => setTool('hammer')}><Kbd k="Q" />망치</button>
               <button className={`btn small${tool === 'pick' ? ' primary' : ''}`} onClick={() => setTool('pick')}><Kbd k="E" />곡괭이</button>
               <span className="muted grow" style={{ fontSize: 13, alignSelf: 'center' }}>
-                {wall ? `${left > 0 ? `무언가가 ${left}개 묻혀 있다` : ''}` : '벽을 살피는 중…'}{helpers.length ? ` · ${helpers.join(', ')}와 함께 파는 중!` : ''}
+                {wall ? `${left > 0 ? `무언가가 ${left}개 묻혀 있다` : ''}` : '벽을 살피는 중…'}{helpers.length ? ` · ${gwa(helpers.join(', '))} 함께 파는 중!` : ''}
               </span>
             </div>
             <div className="muted" style={{ fontSize: 12, width: '100%' }}>
