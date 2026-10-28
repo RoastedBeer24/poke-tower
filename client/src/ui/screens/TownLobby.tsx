@@ -2,6 +2,7 @@ import { AsdalDex } from '../components/AsdalDex';
 import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
 import { AsdalParty } from '../components/AsdalParty';
+import { Museum } from '../components/Museum';
 import { Safari } from '../components/Safari';
 import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
 import { isSafari } from '../../game/safari';
@@ -283,7 +284,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | null>(null);
   const [mapMarks, setMapMarks] = useState<{ keys: string[]; label: string } | null>(null);
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
@@ -451,7 +452,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
-      }, underground, daycare: () => setCorner('daycare'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
       together: (n, team, arena, weather) => {
         const p = tgPartner();
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
@@ -785,6 +786,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shop' && <AsdalShop onClose={() => setCorner(null)} />}
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
+      {corner === 'museum' && <Museum onClose={() => setCorner(null)} />}
       {corner === 'log' && (
         <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
           <div className="talk-log">

@@ -109,6 +109,7 @@ export interface StoryCtx {
   underground: (down: boolean) => void;           // the 탐사 키트: into 지하대동굴, or back up where you went in
   daycare: () => void;                            // 해송 키우미집
   dex: () => void;                                // the 아스달 도감 (서식지)
+  museum?: () => void;                            // 청동 박물관 전시실
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -541,7 +542,8 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')
         ? '하늘 거울을… 도둑맞았습니다. 검은 옷을 입은 자들이었어요. 북쪽, 쑥마늘 숲으로 달아났습니다.\n\n그들은 거울을 「열쇠」라고 불렀어요.'
-        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.'),
+        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.',
+      [{ label: '전시실 보기', run: () => ctx.museum?.() }, { label: '그만두기', run: () => undefined }]),
     prof_dock: () => {
       const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('단목 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
       return talk('oak', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
