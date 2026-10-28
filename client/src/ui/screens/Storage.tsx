@@ -379,7 +379,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
           const mv = m && Dex.moves.get(m.id);
           return (
             <button key={i} className={'btn small' + (slot === i ? ' primary' : '')} onClick={() => setSlot(i)} data-tip={m ? moveTip(m.id) : undefined}>
-              {m ? <>{koMove(m.id)} <TypeBadge type={mv!.category === 'Status' ? 'Status' : mv!.type} /></> : '빈 칸'}
+              {m ? <>{koMove(m.id)} <TypeBadge type={mv!.type} /></> : '빈 칸'}
             </button>
           );
         })}
@@ -400,7 +400,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
           const price = moveBpPrice(id, source);
           return (
             <div key={id} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
-              <TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />
+              <TypeBadge type={mv.type} />
               <span className="grow tip-u" data-tip={moveTip(id)}>{koMove(id)}</span>
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>

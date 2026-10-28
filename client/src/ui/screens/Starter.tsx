@@ -214,7 +214,7 @@ function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave,
               const on = p.moves.includes(m);
               return (
                 <button key={m} className={'btn small' + (on ? ' primary' : '')} data-tip={moveTip(m)} onClick={() => toggle(m)} aria-pressed={on}>
-                  {koMove(m)} <TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />
+                  {koMove(m)} <TypeBadge type={mv.type} />
                   {eggs.includes(m) && !learnable.includes(m) ? ' (알)' : ''}
                 </button>
               );

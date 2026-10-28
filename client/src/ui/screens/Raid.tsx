@@ -258,7 +258,7 @@ export function RaidBattle({ v, me, send = a => raidSend({ t: 'raid-act', action
                 {mine.moves.map((m, i) => (
                   <button key={m.id + i} className="btn movebtn" data-tip={moveTip(m.id)} disabled={!ready || m.disabled || m.pp <= 0} onClick={() => act({ kind: 'move', slot: i, tera })}>
                     <span>{koMove(m.id)}</span>
-                    <span className="meta"><TypeBadge type={Dex.moves.get(m.id).category === 'Status' ? 'Status' : Dex.moves.get(m.id).type} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
+                    <span className="meta"><TypeBadge type={Dex.moves.get(m.id).type} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
                   </button>
                 ))}
               </div>

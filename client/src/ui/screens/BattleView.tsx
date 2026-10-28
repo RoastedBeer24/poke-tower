@@ -873,7 +873,7 @@ export function BattleView({ feed, onEnd, rewards }: {
                   return (
                     <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i))} disabled={disabled} onClick={() => pickMove(i)} onMouseEnter={() => hlMove(i)} onMouseLeave={() => hlMove(null)} onFocus={() => hlMove(i)} onBlur={() => hlMove(null)}>
                       <span>{koMove(mv.id)}</span>
-                      <span className="meta"><TypeBadge type={mv.category === 'Status' ? 'Status' : mv.type} />{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
+                      <span className="meta"><TypeBadge type={mv.type} />{mv.category === 'Status' && <span className="mv-cat">변화</span>}{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                       {dmg && <span className="dmg">{dmg}</span>}
                     </button>
                   );

@@ -687,3 +687,6 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .mk-ach-prize { flex: none; font-size: 11px; color: #6f6656; text-align: right; max-width: 34%; }
 @media (max-width: 420px) { .mk-spark { width: 48px; } .mk-row { gap: 6px; padding: 6px; } }
 /* ==== /포켓 증권 ==== */
+
+/* ---- Battle move buttons: status moves show their type and a small 변화 mark ---- */
+.movebtn .mv-cat { font-size: 10px; padding: 0 4px; border-radius: 4px; background: rgba(0, 0, 0, .25); color: #fff; }
