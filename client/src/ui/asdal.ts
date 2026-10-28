@@ -23,6 +23,7 @@ import { roamersNow, indexWeather } from '../game/roamers';
 import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
 import { flooded, daysLeft } from '../game/flood';
 import { COURSES, FEE, PRIZE, type CourseId } from '../game/race';
+import { garden, plant, harvest, water, stageOf, plotGfx, STAGES, STAGE_MS } from '../game/garden';
 import { caravanTown, CAMP, MARTS, load as cargoLoad, robbed, AMBUSH, BANDITS, banditHere, today as tradeDay } from '../game/caravan';
 
 export interface RegionNpc {
@@ -567,6 +568,13 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ]);
     },
+    nv_man: n => {
+      if (f.has('pail')) return talk(n.gfx, n.name, '정원의 흙은 어떤가? 서로 다른 열매를 나란히 심어 보게. 가끔은 둘이 섞여 처음 보는 열매가 맺히지.\n\n버치와 유루, 복슝과 복분… 짝을 찾는 건 자네 몫이야.');
+      setFlag('pail');
+      updateSlot(s => { const bag = bagOf(s.meta); bag.aspearberry = (bag.aspearberry ?? 0) + 2; });
+      sfx('level');
+      return talk(n.gfx, n.name, '니네베의 정원은 나무 위에 매달려 있어. 옛날 어느 왕비가 산을 그리워해서 만들었다는 이야기가 있지.\n\n자네도 한 뙈기 가꿔 보겠나? 아래쪽 정원의 흙 여섯 칸은 누구든 쓸 수 있네.\n\n(물뿌리개와 배리열매 2개를 받았다!)\n\n열매를 심고, 자랄 때마다 물을 주게. 비 오는 날은 하늘이 대신 주지.');
+    },
     caravan: (n, key) => talk(n.gfx, n.name, `사막을 건너는 대상단일세. 하마돈과 폭타가 짐을 지고, 우리는 하루에 한 마을씩 옮겨 다니지.\n\n이 마을에서 나는 물건은 싸게 넘기겠네. 다른 마을에 가져가면 값이 달라져. 어디가 무엇을 원하는지는 발품을 팔아 알아내게.`, [
       { label: '거래하기', run: () => ctx.trade?.(key, true) },
       { label: '그만두기', run: () => undefined },
@@ -604,6 +612,35 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       return talk('oak', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
         [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n나루 관장이 부두에서 무언가를 기다리고 있다…' }); } }]);
     },
+  };
+  /** 공중정원 텃밭 (game/garden.ts): plant, water, pick. Rain in 니네베 waters every plot. */
+  const berryName = (kind: string) => BERRIES.find(b => b.kind === kind)?.name ?? kind;
+  const plotTalk = (id: string): Talk => {
+    if (weatherOf(index['asdal/nineveh']?.weather, 'asdal/nineveh') === 'rain') updateSlot(s => { for (const p of Object.values(garden(s.meta))) water(p); });
+    const p = garden(ctx.meta)[id];
+    if (!p) {
+      const seeds = BERRIES.filter(b => (ctx.meta.asdal?.bag?.[b.id] ?? 0) > 0);
+      if (!seeds.length) return { name: '', text: '부드러운 흙이다. 열매를 심을 수 있을 것 같다.\n\n…심을 열매가 없다.' };
+      return { name: '', text: '부드러운 흙이다. 어떤 열매를 심을까?', choices: [...seeds.slice(0, 8).map(b => ({ label: `${b.name} (${ctx.meta.asdal!.bag![b.id]}개)`, run: () => {
+        updateSlot(s => { plant(s.meta, id, b.kind); });
+        sfx('confirm');
+        ctx.notice({ name: '', text: `${eul(b.name)} 심었다.\n\n단계마다 한 번씩 물을 주면 열매가 더 많이 열린다.` });
+      } })), { label: '그만두기', run: () => undefined }] };
+    }
+    const st = stageOf(p), name = berryName(p.kind);
+    if (st >= 4) {
+      let got: ReturnType<typeof harvest> = null;
+      updateSlot(s => { got = harvest(s.meta, id); });
+      const r = got as ReturnType<typeof harvest>;
+      sfx('buy');
+      return { name: '', text: `${name} 나무에 열매가 열렸다!\n\n${eul(name)} ${r?.n ?? 0}개 땄다.${r?.extra ? `\n\n…어라? 낯선 열매가 하나 섞여 있다. ${eul(berryName(r.extra))} 얻었다!` : ''}` };
+    }
+    const dry = !(p.watered & (1 << st));
+    const left = Math.ceil((4 * STAGE_MS - (Date.now() - p.at)) / 3600_000);
+    const text = `${name} — ${STAGES[st]}. 열매가 열리기까지 약 ${left}시간.${dry ? '\n\n흙이 말라 있다.' : '\n\n흙이 촉촉하다.'}`;
+    if (!dry) return { name: '', text };
+    if (!f.has('pail')) return { name: '', text: `${text}\n\n물을 줄 도구가 없다. 정원사에게 물어보자.` };
+    return { name: '', text, choices: [{ label: '물을 준다', run: () => { updateSlot(s => { const q = garden(s.meta)[id]; if (q) water(q); }); sfx('heal'); ctx.notice({ name: '', text: `물뿌리개로 ${name}에 물을 주었다.` }); } }, { label: '그만두기', run: () => undefined }] };
   };
   /** People who come and go by the day: the caravan where it stands, a bandit on a road when you carry goods. */
   const extraNpcs = (key: string): RegionNpc[] => {
@@ -683,6 +720,9 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
           sfx('hit');
           return { name: '', text: `곡괭이로 바위를 내리쳤다!\n\n${(got as { ore: Ore; n: number }[]).map(g => `${ORES[g.ore].name} ${g.n}개`).join(', ')}를 캤다.` };
         };
+      } else if (/^gd_\d$/.test(n.id)) {
+        base.gfx = plotGfx(garden(meta)[n.id]);
+        base.talk = () => plotTalk(n.id);
       } else if (n.berry) {
         const b = BERRIES.find(x => x.kind === n.berry)!;
         const day = today();

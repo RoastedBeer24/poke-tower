@@ -16,9 +16,11 @@ export type Cond = Record<Cat, number> & { sheen: number };
 
 // --- Pokéblocks ---
 /** Berry flavours (Emerald src/berry.c): spicy, dry, sweet, bitter, sour, smoothness. */
-const FLAVOR: Record<string, [number, number, number, number, number, number]> = {
+export const FLAVOR: Record<string, [number, number, number, number, number, number]> = {
   cheriberry: [10, 0, 0, 0, 0, 25], chestoberry: [0, 10, 0, 0, 0, 25], pechaberry: [0, 0, 10, 0, 0, 25],
   rawstberry: [0, 0, 0, 10, 0, 25], oranberry: [10, 10, 10, 10, 10, 20], sitrusberry: [10, 10, 10, 10, 10, 20], lumberry: [10, 10, 10, 10, 10, 20],
+  aspearberry: [0, 0, 0, 0, 10, 25], figyberry: [10, 0, 0, 0, 0, 25], magoberry: [0, 0, 10, 0, 0, 25], aguavberry: [0, 0, 0, 10, 0, 25],
+  persimberry: [10, 10, 10, 0, 10, 20], razzberry: [10, 10, 0, 0, 0, 20], wepearberry: [0, 0, 0, 10, 10, 20],
 };
 export const blendable = (id: string) => id in FLAVOR;
 export interface Block { color: string; cool: number; beauty: number; cute: number; smart: number; tough: number; feel: number }

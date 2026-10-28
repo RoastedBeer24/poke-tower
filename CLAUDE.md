@@ -175,6 +175,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   dear where wanted. Carrying goods, 사막 도적 trainers (`bandit<day>`, `AMBUSH`) wait on some roads; losing takes half the load.
   전차 경주 (`game/race.ts` sim, `ui/components/Race.tsx` canvas; 니네베 `nv_race`): 잔디=제브라이카/tall grass, 더트=만마드/boulders,
   돌파=뿔카노/breakable rocks, 장애물=가라르 날쌩마/fences; art cut from Emerald maps by `tools/race.py` → `public/race`; records `meta.asdal.race`.
+  공중정원 텃밭 (`game/garden.ts`): six plots `gd_1..6` in 니네베 (one row, neighbours cross into rarer berries `MUTATIONS`), 2 h stages,
+  water once a stage (물뿌리개 = flag `pail` from 정원사 `nv_man`; rain in 니네베 waters all), stage sprites from `tools/town/berries.py`.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

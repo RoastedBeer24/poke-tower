@@ -38,10 +38,13 @@ m.trainer('sekhmet', 3, 8, 'karen', '세크메트', '우제트', [('umbreon', 51
           '…그래. 라 님께서 왜 너를 보고 싶어 하시는지 알겠어.',
           '서쪽 계곡으로 가. 아누비스가 길을 열어 줄 거야.', face='right', sight=3, reward=60, skill=3, boss=True, when='badge:garden', unless='t:sekhmet', story=True)
 m.npc('nv_race', 35, 10, 'man_4', '전차 경주 관리인', '…', face='left', story=True)   # 전차 경주 (asdal.ts: nv_race, game/race.ts)
+for i, (x, y) in enumerate([(x, 17) for x in range(4, 10)]):   # 공중정원 텃밭 (game/garden.ts PLOTS)
+    m.npc(f'gd_{i + 1}', x, y, 'berry_dirt', '', '', story=True)
 m.item('it_nv1', 37, 17, 'won', 8000, '나무 그늘에 떨어져 있던 지갑이다.')
 m.berry('br_nv1', 15, 14, 'sitrus')
 m.berry('br_nv2', 16, 14, 'lum')
 m.arena = 'forest'
+m.weather = [('rain', 25)]   # rain waters the garden plots
 m.save()
 
 

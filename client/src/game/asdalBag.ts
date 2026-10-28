@@ -21,6 +21,13 @@ export const BERRIES: Berry[] = [
   { id: 'rawstberry', kind: 'rawst', name: '복분열매', desc: '화상을 치료한다.', cures: ['brn'] },
   { id: 'chestoberry', kind: 'chesto', name: '유루열매', desc: '잠듦을 치료한다.', cures: ['slp'] },
   { id: 'lumberry', kind: 'lum', name: '리샘열매', desc: '모든 상태이상을 치료한다.', cures: ['par', 'psn', 'tox', 'brn', 'slp', 'frz'] },
+  { id: 'aspearberry', kind: 'aspear', name: '배리열매', desc: '얼음 상태를 치료한다.', cures: ['frz'] },
+  { id: 'figyberry', kind: 'figy', name: '무화열매', desc: '최대 HP의 3분의 1을 회복한다.', healPct: 33 },
+  { id: 'magoberry', kind: 'mago', name: '마고열매', desc: '최대 HP의 3분의 1을 회복한다.', healPct: 33 },
+  { id: 'aguavberry', kind: 'aguav', name: '아바열매', desc: '최대 HP의 3분의 1을 회복한다.', healPct: 33 },
+  { id: 'persimberry', kind: 'persim', name: '시몬열매', desc: '포켓블럭의 재료. 맵고 떫고 달고 시다.' },
+  { id: 'razzberry', kind: 'razz', name: '라즈열매', desc: '포켓블럭의 재료. 맵고 떫다.' },
+  { id: 'wepearberry', kind: 'wepear', name: '서배열매', desc: '포켓블럭의 재료. 쓰고 시다.' },
 ];
 export const itemName = (id: string) => SHOP.find(i => i.id === id)?.name ?? BERRIES.find(b => b.id === id)?.name ?? id;
 /** Today's number (local time): berry trees bear again each new day. */

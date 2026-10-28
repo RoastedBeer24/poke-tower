@@ -15281,6 +15281,60 @@
     "story": true
    },
    {
+    "id": "gd_1",
+    "x": 4,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
+    "id": "gd_2",
+    "x": 5,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
+    "id": "gd_3",
+    "x": 6,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
+    "id": "gd_4",
+    "x": 7,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
+    "id": "gd_5",
+    "x": 8,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
+    "id": "gd_6",
+    "x": 9,
+    "y": 17,
+    "gfx": "berry_dirt",
+    "name": "",
+    "text": "",
+    "story": true
+   },
+   {
     "id": "it_nv1",
     "x": 37,
     "y": 17,
@@ -15349,7 +15403,14 @@
    }
   ],
   "sec": "FORTREE_CITY",
-  "arena": "forest"
+  "arena": "forest",
+  "weather": [
+   [
+    "rain",
+    25
+   ]
+  ],
+  "grass": []
  },
  "asdal/nv_center": {
   "name": "니네베 포켓몬센터",
