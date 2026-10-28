@@ -225,6 +225,7 @@ export interface Settings {
   townStickAt?: { x: number; y: number }; // joystick centre, as a fraction of the viewport (dragged)
   townBtnAt?: { x: number; y: number }; // XYAB centre, same
   townTap?: boolean; // tap the map to walk there
+  touchRun?: 'hold' | 'toggle'; // touch pad: run while B is held (default) or B switches running on/off
   tutorial?: boolean; // first-time tips
   showSynergy?: boolean; // party weakness / coverage panel
   colorblind?: boolean; // colour-safe HP bars and badges with symbols

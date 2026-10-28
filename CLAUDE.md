@@ -225,6 +225,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - Rare Candy costs 10 BP; experience candies come from raids.
+- The climb no longer sends Pokemon to the external box at the end: the box is filled by outside content only
+  (아스달, raids, pyramid, safari...).
+- 완전 운빨 대전 random held items: battle items only (`sets.ts` `luckPools`: items with a sim effect + `LUCK_ITEMS_EXTRA`,
+  minus EV training / harmful `LUCK_ITEMS_NO`, species-only, evolution items, sweets).
 - 포켓 증권 (stocks) trade in 원 (story money), not BP. Online battles have turn timers (`ui/multi/turnTimer.ts`);
   a refused AI choice or a simulator error never stalls a battle (`controller.ts` `safely`, `engine.autoChoose`).
 - Raid board (`game/raid.ts`) is always 10 normal (★1-5, new board every 2h; a beaten one is replaced by a
@@ -242,6 +246,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
   `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.
+  Touch running: only with B (held by default; `settings.touchRun = 'toggle'` makes each press switch it), never by pushing the stick.
 - Never paste tokens or secrets in chat or commits.
 
 ## Battle facilities

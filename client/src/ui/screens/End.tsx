@@ -5,7 +5,6 @@ import { runEndRewards, recordRun } from '../../game/run';
 import { checkAchievements, TITLES } from '../../game/meta';
 import { REGIONS } from '../../game/regions';
 import { Sprite } from '../components/Sprite';
-import { DepositPanel } from '../components/Deposit';
 import { koSpecies } from '../../game/dex';
 import { recordAugments } from '../../game/augments/defs';
 import { SOLO } from '../../game/augments/run';
@@ -73,7 +72,6 @@ export function End() {
           {bp > 0 && <b>BP {bp} 획득!</b>}
           {ach.map(a => <span key={a}>업적 달성: {TITLES[a]}</span>)}
         </div>
-        <DepositPanel mons={[...run.party, ...run.box]} />
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={() => void saveSummaryImage(run, sum, slot.character.name, wonRun, minutes)}>요약 이미지 저장</button>
           <button className="btn" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>

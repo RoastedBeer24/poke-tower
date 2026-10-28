@@ -286,6 +286,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   }, [talk]);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
   const [padEdit, setPadEdit] = useEditPad();
+  const [runOn, setRunOn] = useState(false);   // the B button lit while running on a touch pad
   const [fade, setFade] = useState(false);
   const [popup, setPopup] = useState<{ name: string; theme: string; n: number } | null>(null);
   const [cutin, setCutin] = useState<{ species: string; n: number } | null>(null);
@@ -312,6 +313,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     stick: null as { x: number; y: number } | null,
     runHeld: false,
     padRun: false,
+    runToggle: false,   // touch pad, 'toggle' setting: B switched running on
     cam: { x: 0, y: 0 },
     zoom: 3,
     arrive: (start ? { x: start.x, y: start.y, dir: start.dir } : null) as null | Arrive,
@@ -700,7 +702,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     // 8 sectors: a push within ~22° of a diagonal walks diagonally.
     const ang = Math.atan2(v.y, v.x), oct = Math.round(ang / (Math.PI / 4));
     const vx = Math.round(Math.cos(oct * Math.PI / 4)), vy = Math.round(Math.sin(oct * Math.PI / 4));
-    return { dir, run: m > 0.9, vx, vy };
+    // Running on a touch pad is the B button only (held, or switched on in the settings), not a full push.
+    return { dir, run: false, vx, vy };
   };
 
   useEffect(() => {
@@ -853,7 +856,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         } else if (sd.dir) { vx = sd.vx ?? 0; vy = sd.vy ?? 0; dir = sd.dir; }
         else if (state.pad.dir) { [vx, vy] = state.pad.v; dir = state.pad.dir; }
         if (dir && !vx && !vy) [vx, vy] = DIRS[dir];
-        const run = (state.runHeld || state.padRun || sd.run) && !state.surfing;
+        const run = (state.runHeld || state.padRun || state.runToggle || sd.run) && !state.surfing;
         if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
         const firmStick = !state.held.length && !!sd.dir && Math.hypot(state.stick!.x, state.stick!.y) >= 0.6;
         // Like the games: a tap in a new direction turns on the spot; holding it walks. A firm push of the
@@ -1186,9 +1189,16 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       {!map && <div className="town-loading">불러오는 중...</div>}
       {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
       {showPad && (
-        <Controls badgeY={menus.yBadge} editing={padEdit} onDoneEditing={() => setPadEdit(false)}
+        <Controls badgeY={menus.yBadge} editing={padEdit} onDoneEditing={() => setPadEdit(false)} running={runOn}
           onStick={v => { state.stick = v; }}
-          onButton={(b, down) => { if (b === 'B') state.runHeld = down; if (down) press(b); }} />
+          onButton={(b, down) => {
+            // B outside a window = run: held, or (setting) each press switches it on/off. In a window it is still "back".
+            if (b === 'B' && !ui.current) {
+              if (getState().settings.touchRun === 'toggle') { if (down) { state.runToggle = !state.runToggle; setRunOn(state.runToggle); } }
+              else { state.runHeld = down; setRunOn(down); }
+            } else if (b === 'B') { state.runHeld = false; setRunOn(state.runToggle); }
+            if (down) press(b);
+          }} />
       )}
       {menu === 'x' && <TownMenu title="메뉴" items={menus.x} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}
       {menu === 'y' && <TownMenu title="통신" items={menus.y} onClose={() => setMenu(null)} bind={h => (ui.current = h)} />}

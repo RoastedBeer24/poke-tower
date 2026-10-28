@@ -84,7 +84,7 @@ export function StorageScreen() {
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>등반이 끝날 때 육성한 포켓몬을 맡길 수 있어요. 맡긴 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 무료로 다시 분배할 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>아스달 모험, 레이드, 피라미드 탐사, 사파리 같은 바깥 콘텐츠에서 얻은 포켓몬이 모여요. 박스의 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 무료로 다시 분배할 수 있어요.</p>
       <div className="row" style={{ gap: 6 }}>
         <div className="tabs">
           {([['new', '최근'], ['old', '오래된'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}

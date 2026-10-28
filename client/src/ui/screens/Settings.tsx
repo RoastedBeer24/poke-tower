@@ -65,6 +65,15 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
+      {touchPad() && (
+        <label className="row" style={{ fontSize: 13 }}>
+          달리기 (B 버튼)
+          <select id="set-touchrun" value={s.touchRun ?? 'hold'} onChange={e => set({ touchRun: e.target.value as 'hold' | 'toggle' })}>
+            <option value="hold">누르고 있는 동안</option>
+            <option value="toggle">누를 때마다 켜고 끄기</option>
+          </select>
+        </label>
+      )}
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-allywarn" type="checkbox" checked={s.allyWarn !== false} onChange={e => set({ allyWarn: e.target.checked })} /> 더블배틀에서 같은 편을 맞히는 기술은 한 번 더 묻기
       </label>

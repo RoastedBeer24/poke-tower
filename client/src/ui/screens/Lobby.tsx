@@ -72,7 +72,7 @@ export function Lobby() {
       <div className="box col" style={{ gap: 8 }}>
         <div className="col" style={{ gap: 2 }}>
           <h2>증강 등반</h2>
-          <p className="muted">시작할 때와 스테이지를 오를 때마다 실버·골드·프리즘 증강을 하나씩 고른다. 적 트레이너도 증강을 가지고 나온다. 끝나면 포켓몬은 외부 박스에 맡길 수 있지만 증강은 사라진다.</p>
+          <p className="muted">시작할 때와 스테이지를 오를 때마다 실버·골드·프리즘 증강을 하나씩 고른다. 적 트레이너도 증강을 가지고 나온다. 끝나면 증강은 사라진다.</p>
         </div>
         <div className="row">
           <button className="btn primary" disabled={!!run} onClick={() => { sfx('confirm'); setSetupAug(true); go('setup'); }}>증강 등반 시작</button>

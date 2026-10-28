@@ -238,6 +238,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .xyab .b-y { left: 0; top: 49px; background: #2f9e57; }
 .xyab .b-a { right: 0; top: 49px; background: #d8453b; }
 .xyab .b-b { left: 49px; bottom: 0; background: #d6a51e; }
+.xyab .b-b.on { box-shadow: 0 0 0 3px #fff6c8, 0 0 12px 3px #ffd84a; }
 .xyab .dot, .town-menu .dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: #ff3b5c; border: 2px solid #fff; }
 /* Dialogue */
 .town-talk { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px; z-index: 8; }

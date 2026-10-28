@@ -2,7 +2,7 @@ import { species } from '../src/game/dex';
 import { describe, it, expect } from 'vitest';
 import { BattleController, type FeedEvent } from '../src/game/battle/controller';
 import { Rng } from '../src/game/rng';
-import { luckTeam } from '../src/game/facility/sets';
+import { luckTeam, luckItemOffer } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
 import { augSides, npcAugs, rewardOffer, nextReward } from '../src/game/facility/luck';
@@ -60,6 +60,15 @@ describe('완전 운빨 대전', () => {
     expect(meta.bp).toBeGreaterThanOrEqual(30);
     expect(st.swapOffer).toBeUndefined(); // after the final: a fresh draw of rentals instead
     expect(st.rentalOffer!.length).toBe(6);
+  });
+  it('random held items are battle items only', () => {
+    const team = luckTeam(new Rng(4), 3, 50);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) luckItemOffer(new Rng(i), team[0]).forEach(id => seen.add(id));
+    for (let i = 0; i < 60; i++) luckTeam(new Rng(i), 3, 50).forEach(m => m.item && seen.add(m.item));
+    for (const bad of ['powerlens', 'powerweight', 'machobrace', 'firestone', 'luckyegg', 'expshare', 'nugget', 'everstone', 'lightball', 'strawberrysweet', 'dubiousdisc'])
+      expect(seen.has(bad), bad).toBe(false);
+    for (const good of ['leftovers', 'choicescarf', 'sitrusberry', 'lifeorb', 'heavydutyboots', 'lightclay']) expect(seen.has(good), good).toBe(true);
   });
   it('round reward: a move or a Pokemon, once per Pokemon', () => {
     const team = luckTeam(new Rng(4), 3, 50);

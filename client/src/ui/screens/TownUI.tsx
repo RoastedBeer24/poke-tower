@@ -243,7 +243,7 @@ function useDrag(which: 'stick' | 'btn', size: number, editing: boolean) {
 
 /** Joystick + XYAB, fixed to the screen (by default in the empty space under the map).
  *  `editing` turns them into drag handles. */
-export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEditing }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; badgeY?: boolean; editing?: boolean; onDoneEditing?: () => void }) {
+export function Controls({ onStick, onButton, badgeY, running, editing = false, onDoneEditing }: { onStick: (v: { x: number; y: number } | null) => void; onButton: (b: Btn, down: boolean) => void; badgeY?: boolean; running?: boolean; editing?: boolean; onDoneEditing?: () => void }) {
   const base = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const stick = useDrag('stick', STICK, editing);
@@ -277,7 +277,7 @@ export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEdi
         <button className="b-x" {...btn('X')}>X</button>
         <button className="b-y" {...btn('Y')}>Y{badgeY && <i className="dot" />}</button>
         <button className="b-a" {...btn('A')}>A</button>
-        <button className="b-b" {...btn('B')}>B</button>
+        <button className={'b-b' + (running ? ' on' : '')} {...btn('B')}>B</button>
       </div>
       {editing && (
         <div className="pad-edit-bar">
