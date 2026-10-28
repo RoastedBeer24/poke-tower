@@ -207,23 +207,34 @@ function Hub({ st }: { st: FacilityState }) {
     go('lobby');
   };
 
+  // The steps between battles (rentals, rewards, augments, swaps) can be left too, not only the hub.
+  const leave = (body: React.ReactNode) => (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <BgmButton />
+        <button className="btn small" onClick={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }}>그만두기</button>
+      </div>
+      {body}
+    </div>
+  );
+
   // Factory / roulette: choose rentals first.
-  if (st.rentalOffer) return <RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />;
+  if (st.rentalOffer) return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />);
   if (st.adv && view === 'hub') {
     return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
-    return <LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />;
+    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />);
   }
   if (st.augOffer && !st.swapOffer && view === 'hub') {
     const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
-    return <AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
+    return leave(<AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
       canReroll={i => !(st.augRerolled ?? []).includes(i)}
       onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
-      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })} />;
+      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })} />);
   }
-  if (st.swapOffer && view === 'hub' && st.id === 'luck') return <LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; })} />;
-  if (st.swapOffer && view === 'hub') return <Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />;
+  if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; })} />);
+  if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
 
   if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after) => {
     if (o.winner === 'p1') {
