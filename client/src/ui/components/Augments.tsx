@@ -36,7 +36,7 @@ export function AugCard({ k, onClick, footer }: { k: string; onClick?: () => voi
 }
 
 /** Choose one of the offered augments. Each option has its own reroll button. */
-export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onSkip }: { offers: string[]; title?: string; canReroll: (slot: number) => boolean; extra: number; onPick: (k: string) => void; onReroll: (slot: number) => void; onSkip?: () => void }) {
+export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onSkip, coins, onRerollAll }: { offers: string[]; title?: string; canReroll: (slot: number) => boolean; extra: number; onPick: (k: string) => void; onReroll: (slot: number) => void; onSkip?: () => void; coins?: number; onRerollAll?: () => void }) {
   const tier = augment(offers[0] ?? '')?.tier;
   return (
     <div className="box col" style={{ gap: 12 }}>
@@ -50,6 +50,7 @@ export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onS
           </div>
         ))}
       </div>
+      {onRerollAll && !!coins && <button className="btn coin-btn" onClick={onRerollAll}>🪙 행운 코인으로 세 개 모두 다시 뽑기 <span className="muted">(코인 {coins}개)</span></button>}
       {onSkip && <div className="row"><button className="btn dark" onClick={onSkip}>{offers.length ? '고르지 않는다' : '계속'}</button></div>}
     </div>
   );

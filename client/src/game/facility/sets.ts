@@ -105,19 +105,26 @@ function luckPools() {
     && !/orb$/.test(i.id) && (acts(i) || LUCK_ITEMS_EXTRA.includes(i.id)) && !LUCK_ITEMS_NO.includes(i.id)).map(i => i.id as string).concat('lifeorb', 'flameorb', 'toxicorb');
   return (LUCK_CACHE = { mons, moves, abilities, items });
 }
-export function luckSet(rng: Rng, level: FacilityLevel): Mon {
+/** 황금 뽑기: one in fifty of the player's rentals and reward Pokemon is a restricted legendary (the rest stays random). */
+export const GOLDEN_RATE = 0.02;
+let GOLDEN: string[] | null = null;
+const goldenPool = () => (GOLDEN ??= ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && s.tags.includes('Restricted Legendary') && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length; }));
+export function luckSet(rng: Rng, level: FacilityLevel, golden = false): Mon {
   const p = luckPools();
-  const id = rng.pick(p.mons);
+  const id = rng.pick(golden ? goldenPool() : p.mons);
   const moves = rng.shuffle([...p.moves]).slice(0, 4);
   const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items), evs: randomEvs(rng) });
   m.passive = undefined;
+  if (golden) m.golden = true;
   return m;
 }
-export function luckTeam(rng: Rng, size: number, level: FacilityLevel): Mon[] {
+/** golden: the player's own draws (rentals, rewards) roll for 황금 뽑기; NPC teams never do. */
+export const luckDraw = (rng: Rng, level: FacilityLevel, golden: boolean) => luckSet(rng, level, golden && rng.chance(GOLDEN_RATE));
+export function luckTeam(rng: Rng, size: number, level: FacilityLevel, golden = false, avoid: Mon[] = []): Mon[] {
   const out: Mon[] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(avoid.map(m => species(m.species).baseSpecies));
   while (out.length < size) {
-    const m = luckSet(rng, level);
+    const m = luckDraw(rng, level, golden);
     if (used.has(species(m.species).baseSpecies)) continue;
     used.add(species(m.species).baseSpecies);
     out.push(m);

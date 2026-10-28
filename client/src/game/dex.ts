@@ -188,6 +188,15 @@ function sourceMoves(id: string, kind: 'E' | 'M'): string[] {
   if (kind === 'E') while (s.prevo) s = species(s.prevo);
   return (learnsetOf(s.id)?.[kind] ?? []).filter(usable);
 }
+/** How many species (forms included) can learn a move at all: 1-2 means a signature move. */
+let LEARNERS: Map<string, number> | null = null;
+export function moveLearners(move: string): number {
+  if (!LEARNERS) {
+    LEARNERS = new Map();
+    for (const ls of Object.values(LEARN)) for (const m of new Set([...ls.L.map(([, x]) => x), ...ls.E, ...ls.M])) LEARNERS.set(m, (LEARNERS.get(m) ?? 0) + 1);
+  }
+  return LEARNERS.get(move) ?? 0;
+}
 export const eggMoves = (id: string) => sourceMoves(id, 'E');
 export const tmMoves = (id: string) => sourceMoves(id, 'M');
 

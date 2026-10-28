@@ -2,6 +2,9 @@
 import { useApp, go } from '../store';
 import { Kbd } from '../components/Kbd';
 import { FACILITIES, recordKey, type FacilityId } from '../../game/facility/facility';
+import { ODD_BP } from '../../game/facility/oddities';
+import { Sprite } from '../components/Sprite';
+import type { Meta } from '../../game/types';
 
 const ORDER: FacilityId[] = ['tower', 'house', 'factory', 'roulette', 'adversity', 'pwt', 'luck'];
 const HAS_SYMBOL = new Set<FacilityId>(['tower', 'house', 'factory', 'roulette']);
@@ -49,6 +52,30 @@ export function RecordsScreen() {
             </div>
           );
         })}
+      </div>
+      <OddBook meta={slot.meta} />
+    </div>
+  );
+}
+
+/** 기묘한 조합 도감: the funny pairings won with in 완전 운빨 대전, newest first. */
+function OddBook({ meta }: { meta: Meta }) {
+  const list = Object.entries(meta.oddDex ?? {}).sort((a, b) => b[1].at - a[1].at);
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <div className="spread"><h2 style={{ margin: 0 }}>📜 기묘한 조합 도감</h2><span className="chip">{list.length}종</span></div>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>완전 운빨 대전에서 이긴 경기에 나온 이상한 조합이 모여요. 천하장사 잉어킹, 불꽃몸 배바닐라처럼 원래는 있을 수 없는 특성이나, 약한 포켓몬의 필살기 같은 것들이에요. 기술은 실제로 써야 올라가요. 새로 오를 때마다 BP {ODD_BP}.</p>
+      {!list.length && <span className="muted">아직 한 칸도 없어요.</span>}
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6 }}>
+        {list.map(([k, e]) => (
+          <div key={k} className="card" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, color: 'var(--ink)' }}>
+            <Sprite species={e.species} size={40} />
+            <div className="col" style={{ gap: 0, minWidth: 0 }}>
+              <b style={{ fontSize: 13 }}>{e.label}</b>
+              <span className="muted" style={{ fontSize: 11 }}>{e.why} · {new Date(e.at).toLocaleDateString('ko-KR')}</span>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -12,15 +12,17 @@ import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
 import { Modal } from '../components/bits';
+import { PR } from '../assets';
 import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
-import { AugPick, AugBar } from '../components/Augments';
-import { augReroll, augSides, rewardOffer, nextReward, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { AugPick, AugBar, AugCard } from '../components/Augments';
+import { augReroll, augSides, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
 import { MoveInfo } from '../components/MoveInfo';
+import { OddTracker, recordOdd, ODD_BP, type OddFind } from '../../game/facility/oddities';
 import { maxPP, calcStats } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { AdversityHub } from './Adversity';
@@ -65,9 +67,10 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
   const [sheet, setSheet] = useState(false);
   const { swallow, ...hold } = useLongPress(() => setSheet(true));
   return (
-    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '')} {...hold} onClick={() => { if (!swallow()) onClick?.(); }} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default', WebkitTouchCallout: 'none', userSelect: 'none' }}>
+    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '') + (m.golden ? ' golden' : '')} {...hold} onClick={() => { if (!swallow()) onClick?.(); }} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default', WebkitTouchCallout: 'none', userSelect: 'none' }}>
       <span role="button" className="chip" title="자세히" style={{ position: 'absolute', top: 4, right: 4, fontSize: 10, padding: '1px 6px', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); sfx('select'); setSheet(true); }}>정보</span>
       {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} onClose={() => setSheet(false)} /></div>, document.body)}
+      {m.golden && <span className="golden-tag">✦ 황금 뽑기</span>}
       <Sprite species={m.species} size={56} shiny={m.shiny} />
       <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
       <span className="tip-u" style={{ fontSize: 10 }} data-tip={abilityTip(m.ability)}>특성 {koAbility(m.ability)}</span>
@@ -85,7 +88,7 @@ const HELP: Record<FacilityId, string[]> = {
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
-  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·포켓몬 중 하나를 새로 뽑아요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요.'],
 };
 function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
   return (
@@ -219,24 +222,33 @@ function Hub({ st }: { st: FacilityState }) {
   );
 
   // Factory / roulette: choose rentals first.
-  if (st.rentalOffer) return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />);
+  if (st.rentalOffer) return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
+    onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level); }) : undefined} />);
   if (st.adv && view === 'hub') {
     return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
     return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />);
   }
+  if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
+    return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []} onDone={thrown => save(s => {
+      if (thrown && s.flip) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; }
+      s.flip = undefined;
+    })} />);
+  }
   if (st.augOffer && !st.swapOffer && view === 'hub') {
     const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
     return leave(<AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
       canReroll={i => !(st.augRerolled ?? []).includes(i)}
       onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
-      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })} />);
+      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })}
+      coins={st.coins} onRerollAll={() => save(s => { if (!s.coins || !s.augOffer) return; s.coins--; s.augOffer = rerollAllAugs(s.seed + s.wins * 61 + 5, s.augOffer, s.augs ?? []); s.augRerolled = []; })} />);
   }
   if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; })} />);
   if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
 
-  if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after) => {
+  if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after, odd) => {
+    if (odd.length) noteOdd(odd);
     if (o.winner === 'p1') {
       let got = 0;
       updateSlot(x => { if (x.facility) {
@@ -301,7 +313,7 @@ function Hub({ st }: { st: FacilityState }) {
     <div className={'col streak ' + heat} style={{ gap: 12 }}>
       {heat && <div className="streak-banner">{heat === 'blaze' ? `🔥 ${st.wins}연승! 관중석이 들끓고 있다!` : `✨ ${st.wins}연승! 관중이 술렁이기 시작했다…`}</div>}
       {st.id === 'pwt' && st.wins % PWT_ROUNDS.length === PWT_ROUNDS.length - 1 && <FinalCall key={st.wins} me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
-      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1><span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1>{st.id === 'luck' && <span className="chip" title="대여 포켓몬 또는 증강을 한 번 다시 뽑을 수 있어요. 토너먼트가 끝나면 사라져요.">🪙 행운 코인 {st.coins ?? 0}</span>}<span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
         {!!TOUR && (
@@ -340,9 +352,12 @@ function Hub({ st }: { st: FacilityState }) {
   );
 }
 
-export function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: number[]) => void }) {
+export function RentalPick({ st, onPick, coins, onReroll }: { st: FacilityState; onPick: (idx: number[]) => void; coins?: number; onReroll?: (keep: number[]) => void }) {
   const [sel, setSel] = useState<number[]>([]);
   const n = teamSize(st);
+  // A 황금 뽑기 among the rentals: a moment of fanfare once.
+  const gold = st.rentalOffer!.filter(m => m.golden).map(m => m.uid).join();
+  useEffect(() => { if (gold) celebrateShiny('✦ 황금 뽑기!'); }, [gold]);
   return (
     <div className="col" style={{ gap: 12 }}>
       <h1>{FACILITIES[st.id].name} · 대여 포켓몬</h1>
@@ -355,7 +370,49 @@ export function RentalPick({ st, onPick }: { st: FacilityState; onPick: (idx: nu
           </div>
         ))}
       </div>
+      {onReroll && !!coins && sel.length < st.rentalOffer!.length && (
+        <button className="btn coin-btn" onClick={() => { sfx('confirm'); onReroll(sel); }}>🪙 행운 코인으로 {sel.length ? '고르지 않은 포켓몬만' : '6마리 모두'} 다시 뽑기 <span className="muted">(코인 {coins}개{sel.length ? ` · 고른 ${sel.length}마리는 그대로` : ''})</span></button>
+      )}
       <button className="btn primary" disabled={sel.length !== n} onClick={() => onPick(sel)}>이 {n}마리로 시작</button>
+    </div>
+  );
+}
+
+/** 기묘한 조합 도감: new funny pairings from a won battle go into the book (and pay BP). */
+export function noteOdd(finds: OddFind[]) {
+  let fresh: OddFind[] = [];
+  updateSlot(x => { fresh = recordOdd(x.meta, finds); });
+  if (!fresh.length) return;
+  sfx('level');
+  toast(`📜 기묘한 조합 도감에 올랐다: ${fresh.map(f => f.label).join(', ')} (+${fresh.length * ODD_BP} BP)`);
+}
+
+/** 운명의 동전: throw it (heads: a random augment; tails: one of yours is lost) or walk past. */
+export function CoinFlip({ flip, augs, onDone }: { flip: Flip; augs: string[]; onDone: (thrown: boolean) => void }) {
+  const [phase, setPhase] = useState<'ask' | 'spin' | 'shown'>('ask');
+  useEffect(() => {
+    if (phase !== 'spin') return;
+    const t = setTimeout(() => { setPhase('shown'); sfx(flip.heads ? 'level' : 'faint'); if (flip.heads) celebrateShiny('앞면!'); }, 1600);
+    return () => clearTimeout(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="box col" style={{ gap: 12, alignItems: 'center', textAlign: 'center' }}>
+      <h2>운명의 동전</h2>
+      <div className={'fate-coin' + (phase === 'spin' ? ' spin' : '') + (phase === 'shown' ? (flip.heads ? ' heads' : ' tails') : '')}><img src={`${PR}/items/amulet_coin.png`} alt="" width={72} height={72} className="px" /></div>
+      {phase === 'ask' && <>
+        <p>길 위에 낡은 동전 하나가 빛나고 있다. 던져 볼까?</p>
+        <p className="muted" style={{ fontSize: 12 }}>앞면이면 무작위 증강 하나를 얻고(등급도 무작위), 뒷면이면 가진 증강 하나를 잃는다.{augs.length ? '' : ' 지금은 잃을 증강이 없다.'}</p>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn primary" onClick={() => { sfx('confirm'); setPhase('spin'); }}>던진다</button>
+          <button className="btn" onClick={() => onDone(false)}>그냥 지나간다</button>
+        </div>
+      </>}
+      {phase === 'shown' && <>
+        <b style={{ fontSize: 20, color: flip.heads ? 'var(--gold)' : 'var(--bad)' }}>{flip.heads ? '앞면!' : '뒷면…'}</b>
+        {flip.heads && flip.aug && <div style={{ maxWidth: 320, width: '100%' }}><AugCard k={flip.aug} /></div>}
+        {!flip.heads && (flip.lost ? <><span>증강을 하나 잃었다.</span><div style={{ maxWidth: 320, width: '100%', opacity: 0.6 }}><AugCard k={flip.lost} /></div></> : <span>잃을 증강이 없어서 아무 일도 없었다.</span>)}
+        <button className="btn primary" onClick={() => onDone(true)}>계속</button>
+      </>}
     </div>
   );
 }
@@ -454,9 +511,10 @@ export function LuckSwap({ team, foe, onDone }: { team: Mon[]; foe: Mon[]; onDon
   );
 }
 
-function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome, after: Mon[]) => void }) {
+function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: ControllerOutcome, after: Mon[], odd: OddFind[]) => void }) {
   const done = useRef(false);
   const side = useRef<Mon[]>([]);
+  const odd = useRef(new OddTracker('p1'));
   const feed = useMemo(() => {
     music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: st.opponent.boss && st.opponent.skill >= 4 ? 10 : 9, sprite: st.opponent.sprite }));
     // Multi battles: slot A is yours, slot B the partner's.
@@ -487,6 +545,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       ...extra,
     });
     ctl.on((side, evs) => {
+      if (side === 'p1' && st.id === 'luck') odd.current.see(evs);
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
       const snap: ControllerSave = ctl.snapshot();
       updateSlot(x => { if (x.facility) x.facility.save = snap; });
@@ -500,7 +559,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current); }} />;
+  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current, st.id === 'luck' && o.winner === 'p1' ? odd.current.finds(side.current) : []); }} />;
 }
 
 

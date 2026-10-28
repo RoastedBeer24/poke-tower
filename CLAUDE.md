@@ -262,6 +262,13 @@ Done: 배틀타워, 배틀하우스 (NPC partner via `ControllerConfig.allyAi`, 
 배틀팩토리, 배틀룰렛, 하나의 난관 (`adversity.ts`, `Adversity.tsx`), 포켓몬 월드 토너먼트 (`pwt.ts`; rooms share
 `ui/multi/luck.ts` / `LuckRoom.tsx` with kind 'pwt'), 완전 운빨 대전 (`luck.ts`; random sets, 32-entrant bracket,
 round augments incl. 6 luck-only ones `l01`-`l06`, per-Pokemon rewards: move / ability / item / EV spread / Pokemon), records screen (`Records.tsx`).
+운빨 대전 extras (solo and rooms): 행운 코인 (`LUCK_COINS` = 1 per tournament, gone at its end): reroll the opening rentals except the
+chosen ones (`rerollRentals`) or all three augment options once (`rerollAllAugs`); 황금 뽑기 (`sets.ts` `GOLDEN_RATE` 2%, `luckDraw`:
+the player's rentals and 포켓몬 뽑기 offers only, a restricted legendary with random moves/ability/item, `Mon.golden`); 운명의 동전
+(`rollFlip`/`applyFlip`: after a won non-final round, 20%, optional throw; heads = a random augment of a random tier, tails = lose one);
+기묘한 조합 도감 (`game/facility/oddities.ts`: funny pokemon+ability / pokemon+move pairs from won battles, moves only when used,
+`meta.oddDex`, `ODD_BP` per new entry, shown in Records); 드래프트 방 (room setting `draft`: pool = players × 6, a fresh random
+order each lap, 60 s per pick then random, 3 each; then the usual bracket).
 Lobby desks: desk2 = Tower/House, desk3 = Factory/Roulette, desk4 = 하나의 난관 / 월드 토너먼트 / 운빨 대전.
 Sim note: register augment effects inside the existing format handlers (`augments/battle.ts`); an extra handler on
 the same event changes the simulator's tie-breaking and so every random roll.

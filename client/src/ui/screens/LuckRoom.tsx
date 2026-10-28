@@ -13,10 +13,11 @@ import { AugPick, AugBar } from '../components/Augments';
 import { Kbd } from '../components/Kbd';
 import { BattleController, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed, type Feed } from './BattleView';
-import { RentalPick, Swap, LuckSwap, MonCard, LuckRewardView, FinalCall } from './Facility';
+import { RentalPick, Swap, LuckSwap, MonCard, MoveList, LuckRewardView, FinalCall, CoinFlip, noteOdd } from './Facility';
+import { OddTracker } from '../../game/facility/oddities';
 import { luckTeam } from '../../game/facility/sets';
 import { healAll } from '../../game/facility/rules';
-import { roundTier, augOffer, augReroll, augSides, npcOpponent, type LuckReward } from '../../game/facility/luck';
+import { roundTier, augOffer, augReroll, augSides, npcOpponent, rerollRentals, rerollAllAugs, rollFlip, applyFlip, LUCK_COINS, type Flip, type LuckReward } from '../../game/facility/luck';
 import type { FacilityState } from '../../game/facility/facility';
 import { tourRounds, type TourKind } from '../multi/luck';
 import { pwtOpponent } from '../../game/facility/pwt';
@@ -25,7 +26,7 @@ import { TeamPresets } from '../components/TeamPresets';
 import { teamProblem, banned, atLevel } from '../../game/facility/rules';
 import { luckWatch } from '../multi/luck';
 import type { FeedEvent } from '../../game/battle/controller';
-import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, type LuckRoomState, type LuckNotice } from '../multi/luck';
+import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, DRAFT_PICKS, type LuckRoomState, type LuckNotice } from '../multi/luck';
 
 /** This player's own side of the tournament (kept while the room is open). */
 interface Mine {
@@ -45,6 +46,9 @@ interface Mine {
   reward?: LuckReward; // new move / new Pokemon after a won round
   live?: LuckNotice; // the PvP match in progress (teams), for reopening it
   npcSave?: { id: string; save: ControllerSave }; // NPC battle in progress
+  coins?: number; // 행운 코인 left (one per tournament)
+  flip?: Flip; // 운명의 동전 waiting before the next round
+  augPicks?: number; // rounds whose augment was picked (the coin can add or take augments)
 }
 let mine: Mine | null = null;
 /** Keep this player's side in the save slot, so a reload or a crash picks it up again. */
@@ -67,7 +71,7 @@ export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
         <h1>{(st?.kind ?? kind) === 'pwt' ? '포켓몬 월드 토너먼트 · 함께' : '완전 운빨 대전 · 함께'}</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind={st.kind ?? 'luck'} />}
           <BgmButton />
-          <button className="btn" onClick={() => { if (code) { if (st?.phase === 'play' && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
+          <button className="btn" onClick={() => { if (code) { if ((st?.phase === 'play' || st?.phase === 'draft') && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>
       {body}
@@ -91,14 +95,58 @@ export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
   }
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} />);
+  if (st.phase === 'draft') return frame(<Draft st={st} me={me} />, true);
   if (!mine || mine.code !== code || mine.seed !== st.seed) {
     // A new tournament in the same room starts with nothing from the last one (team, augments, wins).
     const saved = currentSlot().luckRoom?.mine as Mine | undefined;
     const ok = saved && saved.code === code && (saved.seed === undefined || saved.seed === st.seed);
-    mine = ok ? saved! : { code, kind: st.kind ?? 'luck', team: [], augs: [], rerolled: [], done: {}, wins: 0 };
+    mine = ok ? saved! : { code, kind: st.kind ?? 'luck', team: [], augs: [], rerolled: [], done: {}, wins: 0, coins: LUCK_COINS };
     mine.seed = st.seed;
   }
   return frame(<Play st={st} me={me} />, true);
+}
+
+/** 드래프트: the shared pool; whoever's turn it is picks one (60 s, then a random one is picked for them). */
+function Draft({ st, me }: { st: LuckRoomState; me: string }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
+  const owner: Record<number, string> = {};
+  for (const [u, list] of Object.entries(st.picks ?? {})) for (const i of list) owner[i] = u;
+  const turn = st.order?.[st.turn ?? 0];
+  const mine = turn === me;
+  const left = Math.max(0, Math.ceil(((st.deadline ?? now) - now) / 1000));
+  const name = (u: string) => (u === me ? '나' : st.names[u] ?? u);
+  // Your turn: a sound once.
+  useEffect(() => { if (mine) sfx('confirm'); }, [mine, st.turn, st.lap]);
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="box col" style={{ gap: 6 }}>
+        <div className="spread">
+          <b>드래프트 · {(st.lap ?? 0) + 1}/{DRAFT_PICKS}바퀴</b>
+          <span className="chip" style={{ color: left <= 10 ? 'var(--bad)' : undefined }}>⏱ {left}초</span>
+        </div>
+        <div className="row" style={{ gap: 4 }}>
+          {st.order?.map((u, i) => <span key={u} className="chip" style={{ opacity: i < (st.turn ?? 0) ? 0.45 : 1, outline: i === st.turn ? '2px solid var(--gold)' : undefined }}>{i + 1}. {name(u)}</span>)}
+        </div>
+        <b style={{ color: mine ? 'var(--gold)' : undefined }}>{mine ? '내 차례! 한 마리를 고르세요.' : `${name(turn ?? '')}의 차례`}</b>
+        <div className="row" style={{ gap: 4, fontSize: 12 }}>
+          {Object.entries(st.picks ?? {}).map(([u, list]) => <span key={u} className="chip">{name(u)}: {list.length}/{DRAFT_PICKS}</span>)}
+        </div>
+      </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        {(st.pool ?? []).map((m, i) => {
+          const by = owner[i];
+          return (
+            <div key={m.uid} className="col" style={{ gap: 2, opacity: by && by !== me ? 0.5 : 1 }}>
+              <MonCard m={m} on={by === me} off={!!by && by !== me} note={by ? `${name(by)}의 포켓몬` : undefined}
+                onClick={mine && !by ? () => { sfx('select'); luckSend({ t: 'lk-pick', i }); } : undefined} />
+              <MoveList m={m} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
@@ -106,13 +154,19 @@ function Lobby({ st, me }: { st: LuckRoomState; me: string }) {
   return (
     <div className="box col" style={{ gap: 10 }}>
       {st.kind === 'pwt' ? <p className="muted" style={{ fontSize: 13 }}>가진 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나간다. 남는 자리는 시리즈의 관장·사천왕·챔피언이 자신의 포켓몬으로 채운다. 같은 방 플레이어끼리 만나면 실시간 대전!</p> :
-      <p className="muted" style={{ fontSize: 13 }}>포켓몬·기술·특성·도구가 전부 무작위인 대여 포켓몬으로 32강 토너먼트를 오른다. 라운드마다 증강을 하나 고르고(세 개 모두 같은 등급), 이기면 상대 포켓몬과 1마리 교환할 수 있다. 같은 방 플레이어끼리 만나면 실시간 대전!</p>}
+      <p className="muted" style={{ fontSize: 13 }}>포켓몬·기술·특성·도구가 전부 무작위인 대여 포켓몬으로 32강 토너먼트를 오른다. 라운드마다 증강을 하나 고르고(세 개 모두 같은 등급), 이기면 상대 포켓몬과 1마리 교환하고 포켓몬마다 보상을 뽑는다. 행운 코인 1개, 황금 뽑기, 운명의 동전, 기묘한 조합 도감도 혼자 할 때와 같다. 같은 방 플레이어끼리 만나면 실시간 대전!</p>}
       <h3>참가자 {st.players.length}/8</h3>
       <div className="row">{st.players.map(p => <span key={p} className="chip">{st.names[p] ?? p}{p === st.players[0] ? ' (방장)' : ''}{p === me ? ' · 나' : ''}</span>)}</div>
       <div className="row">
         <span>레벨</span>
         <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (st.level === l ? ' on' : '')} disabled={!host} onClick={() => luckSend({ t: 'lk-level', level: l })}>Lv.{l}</button>)}</div>
       </div>
+      {st.kind !== 'pwt' && (
+        <label className="row" style={{ fontSize: 13 }}>
+          <input id="luck-draft" type="checkbox" checked={!!st.draft} disabled={!host} onChange={e => luckSend({ t: 'lk-draft', on: e.target.checked })} />
+          드래프트: 참가자 수 × 6마리의 공용 후보에서 한 마리씩 번갈아 {DRAFT_PICKS}마리를 뽑는다 (바퀴마다 순서 무작위, 한 번에 60초)
+        </label>
+      )}
       {host ? <button className="btn primary" onClick={() => { sfx('confirm'); luckSend({ t: 'lk-start' }); }}>토너먼트 시작 ({st.players.length}명 + NPC {(st.kind === 'pwt' ? 8 : 32) - st.players.length}명)</button>
         : <p className="muted">방장이 시작하기를 기다리는 중...</p>}
     </div>
@@ -134,6 +188,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   // The host restarted a cut-off battle: forget the old one and send the team again.
   if (match?.pvp && !match.started && m.live?.id === match.id) { m.live = undefined; m.readyFor = undefined; takeNotice(match.id, 'lk-match'); }
   const notice = fresh ?? (m.live?.id === match?.id ? m.live : undefined);
+  // 운명의 동전 after a won round that is not the final (rentals only).
+  const won = () => { if (st.kind !== 'pwt' && st.round < tourRounds(st.kind).length - 1) m.flip = rollFlip(st.seed + myIdx * 389 + m.wins * 733, m.augs); };
 
   // Settle finished PvP matches (BP, swap offer).
   useEffect(() => {
@@ -144,7 +200,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       m.done[n.id] = true;
       if (m.live?.id === n.id) m.live = undefined;
       if (n.won) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); if (n.theirs?.length) m.swap = n.theirs.map(x => ({ ...x })); }
-      if (n.won) m.reward = { i: 0 };
+      if (n.won) { m.reward = { i: 0 }; won(); }
       healAll(m.team);
       refresh();
     }
@@ -153,7 +209,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   useEffect(() => {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
-    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); if (m.live?.theirs?.length) m.swap = m.live.theirs.map(x => ({ ...x })); m.reward = { i: 0 }; }
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); if (m.live?.theirs?.length) m.swap = m.live.theirs.map(x => ({ ...x })); m.reward = { i: 0 }; won(); }
     m.live = undefined;
     healAll(m.team);
     refresh();
@@ -184,9 +240,12 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const pwt = st.kind === 'pwt';
   // 1) team: your own Pokemon (World Tournament) or rentals
   if (!m.team.length && pwt) return <BoxPick level={st.level} onPick={team => { m.team = team; refresh(); }} />;
+  // Drafted: the three you picked.
+  if (!m.team.length && st.draft && st.picks?.[me]?.length) { m.team = st.picks[me]!.map(i => structuredClone(st.pool![i]!)); queueMicrotask(saveMine); }
   if (!m.team.length) {
-    m.rentals ??= luckTeam(new Rng(st.seed + myIdx * 101), 6, st.level);
-    return <RentalPick st={{ id: 'luck', rentalOffer: m.rentals } as FacilityState} onPick={idx => { m.team = idx.map(i => m.rentals![i]); m.rentals = undefined; refresh(); }} />;
+    m.rentals ??= luckTeam(new Rng(st.seed + myIdx * 101), 6, st.level, true);
+    return <RentalPick st={{ id: 'luck', rentalOffer: m.rentals } as FacilityState} onPick={idx => { m.team = idx.map(i => m.rentals![i]); m.rentals = undefined; refresh(); }}
+      coins={m.coins} onReroll={keep => { if (!m.coins) return; m.coins--; m.rentals = rerollRentals(m.rentals!, keep, st.seed + myIdx * 101 + 77, st.level); refresh(); }} />;
   }
   // 2) swap after a win
   if (pwt) { m.swap = undefined; m.reward = undefined; }
@@ -194,14 +253,21 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   if (m.swap) return <LuckSwap team={m.team} foe={m.swap} onDone={t => { if (t) m.team = t; m.swap = undefined; refresh(); }} />;
   // 2b) new move or new Pokemon (not after the final)
   if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }} />;
+  // 2c) 운명의 동전
+  if (m.flip && !pwt) return <CoinFlip flip={m.flip} augs={m.augs} onDone={thrown => {
+    if (thrown) { m.augPicks ??= m.augs.length; const r = applyFlip(m.flip!, m.augs, m.offer); m.augs = r.augs; m.offer = r.offer; }
+    m.flip = undefined;
+    refresh();
+  }} />;
   // 3) waiting for the round to end
   if (!match || match.winner !== undefined) return <div className="col" style={{ gap: 10 }}><div className="box"><b>{tourRounds(st.kind)[st.round]}</b> 다른 경기가 끝나기를 기다리는 중...{!match && ' (부전승)'}</div>{bracket}</div>;
   // 4) augment for this round
-  if (!pwt && m.augs.length < st.round + 1) {
+  if (!pwt && (m.augPicks ?? m.augs.length) < st.round + 1) {
     m.offer ??= augOffer(new Rng(st.seed + myIdx * 7 + st.round * 131), m.augs, roundTier(st.seed, st.round));
     return <AugPick offers={m.offer} title={`${tourRounds(st.kind)[st.round]} 증강 선택`} extra={0} canReroll={i => !m.rerolled.includes(i)}
       onReroll={i => { m.offer = augReroll(new Rng(), m.offer!, i, m.augs); m.rerolled.push(i); refresh(); }}
-      onPick={k => { m.augs.push(k); m.offer = undefined; m.rerolled = []; refresh(); }} />;
+      onPick={k => { m.augPicks = (m.augPicks ?? m.augs.length) + 1; m.augs.push(k); m.offer = undefined; m.rerolled = []; refresh(); }}
+      coins={m.coins} onRerollAll={() => { if (!m.coins || !m.offer) return; m.coins--; m.offer = rerollAllAugs(st.seed + myIdx * 7 + st.round * 131 + 5, m.offer, m.augs); m.rerolled = []; refresh(); }} />;
   }
   const opp = st.bracket[oppIdx];
   // 5a) against another player: send the team, then the host starts the battle.
@@ -210,12 +276,12 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     return <ReadyWait matchId={match.id} started={!!match.started} version={st.version} oppName={opp.name} bracket={bracket} />;
   }
   // 5b) against an NPC: fought here.
-  return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(won, foe) => {
+  return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(didWin, foe) => {
     m.done[match.id] = true;
     m.npcSave = undefined;
-    if (won) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.reward = { i: 0 }; }
+    if (didWin) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.reward = { i: 0 }; won(); }
     healAll(m.team);
-    luckSend({ t: 'lk-result', id: match.id, won });
+    luckSend({ t: 'lk-result', id: match.id, won: didWin });
     refresh();
   }} />;
 }
@@ -238,10 +304,13 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
   const op = useMemo(() => (st.kind === 'pwt' ? { ...pwtOpponent(st.seed, st.round, st.bracket[oppIdx], st.level, oppIdx), augs: [] as string[] } : npcOpponent(st.seed, st.round, st.bracket[oppIdx], st.level, oppIdx)), [matchId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fight, setFight] = useState(m.npcSave?.id === matchId);
   const done = useRef(false);
+  const odd = useRef(new OddTracker('p1'));
+  const p1Ref = useRef<Mon[]>([]);
   const feed = useMemo(() => {
     if (!fight) return null;
     music(battleTrack({ kind: st.round >= 3 ? 'boss' : 'trainer', region: 'hoenn', stage: 9, sprite: op.sprite }));
     const p1 = m.team.map(x => ({ ...x })), p2 = op.team.map(x => ({ ...x }));
+    p1Ref.current = p1;
     const ctl = new BattleController({
       p1, p2, kind: 'trainer', canForfeit: true, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
       ai: { p2: op.skill }, aiStyle: { p2: op.style }, augments: augSides(p1, m.augs, p2, op.augs),
@@ -249,13 +318,14 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
       resume: m.npcSave?.id === matchId ? m.npcSave.save : undefined,
     });
     ctl.on((side, evs) => {
+      if (side === 'p1' && st.kind !== 'pwt') odd.current.see(evs);
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
       m.npcSave = { id: matchId, save: ctl.snapshot() };
       saveMine();
     });
     return localFeed(ctl, 'p1', 'battle', undefined);
   }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); onDone(o.winner === 'p1', op.team); }} />;
+  if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); if (o.winner === 'p1' && st.kind !== 'pwt') noteOdd(odd.current.finds(p1Ref.current)); onDone(o.winner === 'p1', op.team); }} />;
   return (
     <div className="col" style={{ gap: 10 }}>
       {st.kind === 'pwt' && st.round === tourRounds(st.kind).length - 1 && <FinalCall me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
@@ -273,6 +343,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
 }
 
 function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppName: string }) {
+  const odd = useMemo(() => new OddTracker(n.side!), [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const feed = useMemo<Feed>(() => {
     music(battleTrack({ kind: 'trainer', region: 'hoenn', stage: 9, pvp: true }));
     return {
@@ -285,11 +356,11 @@ function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppNa
       biome: 'temple',
       canForfeit: true,
       augs: (() => { const a = augSides(n.mine!, n.augs ?? [], n.theirs!, n.foeAugs ?? []); return { me: a.p1, foe: a.p2 }; })(),
-      subscribe: cb => luckSubscribe(n.id, cb),
+      subscribe: cb => luckSubscribe(n.id, evs => { odd.see(evs); cb(evs); }),
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };
   }, [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={n.id} feed={feed} onEnd={() => music('town')} />;
+  return <BattleView key={n.id} feed={feed} onEnd={o => { music('town'); if (o.winner === n.side && st.kind !== 'pwt') noteOdd(odd.finds(n.mine!)); }} />;
 }
 
 /** The current round's pairings, with players highlighted. */

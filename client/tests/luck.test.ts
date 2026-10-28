@@ -1,11 +1,13 @@
 import { species } from '../src/game/dex';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { BattleController, type FeedEvent } from '../src/game/battle/controller';
 import { Rng } from '../src/game/rng';
 import { luckTeam, luckItemOffer } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
-import { augSides, npcAugs, rewardOffer, nextReward } from '../src/game/facility/luck';
+import { augSides, npcAugs, rewardOffer, nextReward, rerollRentals, rerollAllAugs, rollFlip, applyFlip } from '../src/game/facility/luck';
+import { oddAbility, oddMove, OddTracker, recordOdd, ODD_BP } from '../src/game/facility/oddities';
+import { createMon } from '../src/game/mon';
 import { LuckHost } from '../src/ui/multi/luck';
 import type { Battle } from '@pkmn/sim';
 import type { Meta, Mon } from '../src/game/types';
@@ -167,5 +169,87 @@ describe('roulette effects', () => {
       e.teams?.(a, b, rng, 50, 1);
       expect(fight(a, b, false, e.battle ? (bt => e.battle!(bt as never, 'p1')) : undefined), e.id).toBe(true);
     }
+  });
+});
+
+describe('운빨 대전 extras', () => {
+  it('행운 코인: rerolled rentals keep the chosen ones, every other slot is new', () => {
+    const offer = luckTeam(new Rng(5), 6, 50, true);
+    const next = rerollRentals(offer, [1, 4], 99, 50);
+    expect(next[1]).toBe(offer[1]);
+    expect(next[4]).toBe(offer[4]);
+    for (const i of [0, 2, 3, 5]) expect(next[i]!.uid).not.toBe(offer[i]!.uid);
+    expect(new Set(next.map(m => species(m.species).baseSpecies)).size).toBe(6);
+    const augs = rerollAllAugs(3, ['s01:2', 's02:2', 's03:2'], ['s04:1']);
+    expect(augs).toHaveLength(3);
+    expect(augs.every(k => k.endsWith(':2') && !['s01', 's02', 's03', 's04'].includes(k.split(':')[0]))).toBe(true);
+    const st = startFacility('luck', 50, [], 0, 3);
+    expect(st.coins).toBe(1);
+  });
+  it('황금 뽑기: about 2% of the player draws are restricted legendaries; NPC teams never', () => {
+    let gold = 0, n = 0;
+    for (let i = 0; i < 300; i++) for (const m of luckTeam(new Rng(i), 6, 50, true)) { n++; if (m.golden) { gold++; expect(species(m.species).tags).toContain('Restricted Legendary'); } }
+    expect(gold / n).toBeGreaterThan(0.008);
+    expect(gold / n).toBeLessThan(0.04);
+    for (let i = 0; i < 200; i++) expect(luckTeam(new Rng(i), 3, 50).some(m => m.golden)).toBe(false);
+  });
+  it('운명의 동전: 20% between rounds; heads adds an augment, tails takes one (or nothing)', () => {
+    const flips = Array.from({ length: 2000 }, (_, i) => rollFlip(i, ['s01:1', 's02:2']));
+    const shown = flips.filter(Boolean).length / flips.length;
+    expect(shown).toBeGreaterThan(0.16);
+    expect(shown).toBeLessThan(0.24);
+    const heads = flips.find(f => f?.heads)!, tails = flips.find(f => f && !f.heads)!;
+    expect(applyFlip(heads, ['s01:1', 's02:2']).augs).toHaveLength(3);
+    expect(applyFlip(tails, ['s01:1', 's02:2']).augs).toHaveLength(1);
+    expect(applyFlip({ heads: false }, []).augs).toEqual([]);
+    // The coin's augment is never also on this round's offer.
+    const r = applyFlip({ heads: true, aug: 's05:3' }, [], ['s05:1', 's06:1', 's07:1']);
+    expect(r.offer!.some(k => k.startsWith('s05:'))).toBe(false);
+  });
+  it('기묘한 조합 도감: funny pairings, only from Pokemon that fought (moves only when used)', () => {
+    expect(oddAbility('magikarp', 'hugepower')).toBeTruthy();
+    expect(oddAbility('vanilluxe', 'flamebody')).toBeTruthy();
+    expect(oddAbility('azumarill', 'hugepower')).toBeNull();   // its own ability
+    expect(oddMove({ species: 'magikarp', level: 50 }, 'vcreate')).toBeTruthy();
+    expect(oddMove({ species: 'pikachu', level: 50 }, 'thunderbolt')).toBeNull();
+    const team = [createMon('magikarp', { level: 50, moves: ['vcreate', 'splash'], ability: 'hugepower' }), createMon('vanilluxe', { level: 50, ability: 'flamebody' })];
+    const t = new OddTracker('p1');
+    t.see([{ t: 'switch', side: 'p1', slot: 0, index: 0, species: 'magikarp', hp: 1, maxhp: 1 }, { t: 'move', side: 'p1', slot: 0, index: 0, move: 'vcreate' }] as never);
+    const finds = t.finds(team);
+    expect(finds.map(f => f.label)).toEqual(['천하장사 잉어킹', 'V제너레이트를 쓰는 잉어킹']);
+    const meta = { bp: 0 } as Meta;
+    expect(recordOdd(meta, finds)).toHaveLength(2);
+    expect(meta.bp).toBe(2 * ODD_BP);
+    expect(recordOdd(meta, finds)).toHaveLength(0);
+  });
+  it('드래프트 방: random order every lap, three each, then the bracket with the picked teams', () => {
+    vi.useFakeTimers();
+    const room = { me: 'a', on: () => () => undefined, send: () => undefined } as never;
+    const h = new LuckHost(room, 'A');
+    h.handle('b', { t: 'lk-hello', name: 'B' });
+    h.handle('a', { t: 'lk-draft', on: true });
+    h.handle('a', { t: 'lk-start' });
+    const st = () => h.state;
+    expect(st().phase).toBe('draft');
+    expect(st().pool).toHaveLength(12);
+    // Out of turn: ignored.
+    const wrong = st().order![1]!;
+    h.handle(wrong, { t: 'lk-pick', i: 0 });
+    expect(st().picks![wrong]).toHaveLength(0);
+    const first = st().order![0]!;
+    h.handle(first, { t: 'lk-pick', i: 0 });
+    h.handle(st().order![1]!, { t: 'lk-pick', i: 0 });    // taken: ignored
+    expect(st().turn).toBe(1);
+    // The clock picks for whoever sits idle.
+    vi.advanceTimersByTime(61_000);
+    expect(st().lap).toBe(1);
+    for (let k = 0; k < 10 && st().phase === 'draft'; k++) vi.advanceTimersByTime(61_000);
+    expect(st().phase).toBe('play');
+    expect(st().picks!.a).toHaveLength(3);
+    expect(st().picks!.b).toHaveLength(3);
+    expect(new Set([...st().picks!.a!, ...st().picks!.b!]).size).toBe(6);
+    expect(st().bracket).toHaveLength(32);
+    h.stop();
+    vi.useRealTimers();
   });
 });

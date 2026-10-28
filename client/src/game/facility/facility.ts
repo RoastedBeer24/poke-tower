@@ -8,7 +8,7 @@ import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { checkAchievements } from '../meta';
 import { storageOf } from '../storage';
 import { addRibbon } from '../mon';
-import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, roundTier } from './luck';
+import { LUCK_ROUNDS, LUCK_COINS, npcOpponent, namedTrainer, augOffer, roundTier, rollFlip } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
@@ -64,6 +64,8 @@ export interface FacilityState {
   adv?: AdvState; // 하나의 난관
   entry?: { uids: string[]; partner: number }; // what the challenge started with (quick retry)
   luckReward?: import('./luck').LuckReward; // new move / new Pokemon after a won round
+  coins?: number; // 완전 운빨 대전: 행운 코인 left this tournament
+  flip?: import('./luck').Flip; // 운명의 동전 waiting to be thrown (or not) before the next round
   save?: ControllerSave; // battle in progress
   startedAt: number;
 }
@@ -171,10 +173,10 @@ export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], 
   const s: FacilityState = { id, level, seed, team: own.map(m => atLevel(m, level)), wins: 0, opponent: null as unknown as Opponent, startedAt: Date.now() };
   if (def.rental) {
     s.team = [];
-    s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level) : makeTeam(rng, 6, 0, level);
+    s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level, true) : makeTeam(rng, 6, 0, level);
   }
   if (id === 'adversity') s.adv = { mode, floor: 0, doors: makeDoors(seed, 0) };
-  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], roundTier(seed, 0)); }
+  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], roundTier(seed, 0)); s.coins = LUCK_COINS; }
   if (id === 'house') {
     const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
     s.partner = { ...p, team: makeTeam(rng, 2, 1, level, own.map(m => m.species), true) };
@@ -225,12 +227,14 @@ export function winBattle(s: FacilityState, meta: Meta): number {
       s.augs = [];
       s.team = [];
       s.swapOffer = undefined;
-      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), 6, s.level);
+      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), 6, s.level, true);
+      s.coins = LUCK_COINS;
     }
     // Same tier as the NPCs of this round (npcOpponent uses seed + tournament * 7).
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
     s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? [], roundTier(s.seed + t * 7, s.wins % LUCK_ROUNDS.length));
     s.luckReward = s.wins % LUCK_ROUNDS.length === 0 ? undefined : { i: 0 };
+    s.flip = s.wins % LUCK_ROUNDS.length === 0 ? undefined : rollFlip(s.seed + s.wins * 733, s.augs ?? []);
     s.augRerolled = [];
   }
   // Factory: rentals get stronger with each set.

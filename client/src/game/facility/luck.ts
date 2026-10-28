@@ -6,7 +6,7 @@ import { Rng } from '../rng';
 import { maxPP } from '../mon';
 import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
-import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
+import { luckTeam, luckSet, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
 import type { FacilityLevel } from './rules';
 import { STYLES, type Opponent } from './facility';
 import { REGIONS } from '../regions';
@@ -79,7 +79,7 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
   if (r.kind === 'evs') return { ...r, evs: [0, 1, 2].map(() => randomEvs(rng)) };
   const have = new Set(team.map(m => m.species));
   const mons: Mon[] = [];
-  while (mons.length < 3) { const m = luckSet(rng, level); if (!have.has(m.species)) { have.add(m.species); mons.push(m); } }
+  while (mons.length < 3) { const m = luckDraw(rng, level, true); if (!have.has(m.species)) { have.add(m.species); mons.push(m); } }
   return { ...r, mons, moves: undefined };
 }
 /** Move on to the next Pokemon; null when everyone had their turn. */
@@ -99,4 +99,37 @@ export function npcRewards(rng: Rng, team: Mon[], rounds: number, level: Facilit
       if (id) m.moves[rng.int(0, m.moves.length - 1)] = { id, pp: maxPP(id) };
     });
   }
+}
+
+// ---- 행운 코인: one per tournament, spent on one of two rerolls; unused, it is gone when the tournament ends.
+export const LUCK_COINS = 1;
+/** The opening rentals again, except the ones already chosen (they stay where they are). */
+export function rerollRentals(offer: Mon[], keep: number[], seed: number, level: FacilityLevel): Mon[] {
+  const kept = keep.map(i => offer[i]!);
+  const fresh = luckTeam(new Rng(seed), offer.length - kept.length, level, true, kept);
+  return offer.map((m, i) => (keep.includes(i) ? m : fresh.shift()!));
+}
+/** All three augment options again (same tier, none of the ones on offer or owned). */
+export function rerollAllAugs(seed: number, offer: string[], owned: string[]): string[] {
+  const tier = Number(offer[0]?.split(':')[1] ?? 1) as Tier;
+  return augOffer(new Rng(seed), [...owned, ...offer], tier);
+}
+
+// ---- 운명의 동전: between rounds (after a won round that is not the final), 20%. Heads: a random augment of a
+// random tier; tails: one of the augments you have is lost (none, nothing happens). Fixed when it appears.
+export const FLIP_RATE = 0.2;
+export interface Flip { heads: boolean; aug?: string; lost?: string }
+export function rollFlip(seed: number, owned: string[]): Flip | undefined {
+  const rng = new Rng(seed * 13 + 4421);
+  if (!rng.chance(FLIP_RATE)) return undefined;
+  if (rng.chance(0.5)) return { heads: true, aug: augOffer(rng, owned, rng.pick([1, 2, 3] as Tier[]))[0] };
+  return { heads: false, lost: owned.length ? rng.pick(owned) : undefined };
+}
+/** Apply a thrown coin to a set of augments (and keep this round's offer free of what you now have). */
+export function applyFlip(f: Flip, augs: string[], offer?: string[]): { augs: string[]; offer?: string[] } {
+  const next = f.heads ? (f.aug ? [...augs, f.aug] : augs) : augs.filter(k => k !== f.lost);
+  if (!offer || !f.aug) return { augs: next, offer };
+  const have = f.aug.split(':')[0];
+  const slot = offer.findIndex(k => k.split(':')[0] === have);
+  return { augs: next, offer: slot < 0 ? offer : augReroll(new Rng(augs.length * 977 + 3), offer, slot, next) };
 }

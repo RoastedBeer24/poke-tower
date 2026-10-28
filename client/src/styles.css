@@ -459,3 +459,14 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .ranch-cell.on { border-color: #6fbf5a; background: rgba(111,191,90,0.18); }
 .btn.primary .muted { color: inherit; opacity: 0.85; }
 .dmax-glow { border-radius: 50%; padding: 6px; background: radial-gradient(circle, rgba(255,60,90,.28), transparent 70%); filter: drop-shadow(0 0 14px rgba(255,40,80,.85)); }
+
+/* 완전 운빨 대전: 황금 뽑기, 행운 코인, 운명의 동전 */
+.card.golden { border-color: #f2c14e; box-shadow: 0 0 0 1px #f2c14e inset, 0 0 14px rgba(242, 193, 78, .45); }
+.golden-tag { position: absolute; top: 4px; left: 4px; font-size: 10px; font-weight: 700; color: #1a1406; background: linear-gradient(90deg, #f7d774, #e7a92c); border-radius: 999px; padding: 1px 7px; }
+.coin-btn { border-color: #e7b94c; }
+.fate-coin { width: 96px; height: 96px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(242, 193, 78, .25), transparent 70%); }
+.fate-coin.spin img { animation: fate-spin .4s linear infinite; }
+.fate-coin.heads { background: radial-gradient(circle, rgba(242, 193, 78, .6), transparent 70%); }
+.fate-coin.tails img { filter: grayscale(.8) brightness(.8); }
+@keyframes fate-spin { 0% { transform: scaleX(1); } 50% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .fate-coin.spin img { animation: none; } }

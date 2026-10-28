@@ -12,6 +12,7 @@ import { setCurrentRoom } from '../social';
 import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides } from '../../game/facility/luck';
 import { PWT_ROUNDS, PWT_SIZE } from '../../game/facility/pwt';
 import { healAll, type FacilityLevel } from '../../game/facility/rules';
+import { luckTeam } from '../../game/facility/sets';
 
 export interface LuckEntrant { user?: string; name: string; title: string; sprite: string }
 export interface LuckMatch { id: string; a: number; b: number; winner?: number; pvp?: boolean; started?: boolean }
@@ -21,7 +22,7 @@ export interface LuckRoomState {
   kind: TourKind; // 완전 운빨 대전 (32, rentals) or 포켓몬 월드 토너먼트 (8, own Pokemon)
   players: string[];
   names: Record<string, string>;
-  phase: 'lobby' | 'play' | 'done';
+  phase: 'lobby' | 'draft' | 'play' | 'done';
   level: FacilityLevel;
   seed: number;
   bracket: LuckEntrant[];
@@ -31,7 +32,16 @@ export interface LuckRoomState {
   matches: LuckMatch[]; // this round
   champion?: number;
   version: number;
+  // 드래프트 (완전 운빨 대전, a room setting): a shared pool, picked one at a time in a fresh random order each lap.
+  draft?: boolean;
+  pool?: Mon[];
+  picks?: Record<string, number[]>; // user -> pool indices
+  order?: string[]; // this lap's order
+  turn?: number; // index into order
+  lap?: number;
+  deadline?: number; // ms timestamp: past it, a random pick is made for the player whose turn it is
 }
+export const DRAFT_PICKS = 3, DRAFT_POOL = 6, DRAFT_MS = 60_000;
 const MAX_PLAYERS = 8;
 const SAVE_KEY = 'luck-host:';
 
@@ -73,6 +83,7 @@ export class LuckHost {
   specInfo(id: string) { return this.spec[id]; }
   private missing: Record<string, number> = {};
   private timer: ReturnType<typeof setInterval>;
+  private pickTimer: ReturnType<typeof setTimeout> | undefined;
 
   private off: () => void;
   constructor(private room: RoomClient, name: string, kind: TourKind = 'luck', init?: LuckRoomState) {
@@ -93,9 +104,10 @@ export class LuckHost {
     this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     // Players who stay disconnected for a minute during the tournament lose their match.
     this.timer = setInterval(() => this.checkMissing(), 10_000);
+    if (this.state.phase === 'draft') this.armPick();
     this.publish();
   }
-  stop() { clearInterval(this.timer); this.off(); }
+  stop() { clearInterval(this.timer); clearTimeout(this.pickTimer); this.off(); }
 
   publish() {
     this.state.version++;
@@ -113,6 +125,7 @@ export class LuckHost {
       if (list.includes(p)) delete this.missing[p];
       else this.missing[p] ??= now;
     }
+    if (this.state.phase === 'draft') this.armPick();
     if (this.state.phase === 'lobby') {
       const before = this.state.players.length;
       this.state.players = this.state.players.filter(p => p === this.room.me || list.includes(p));
@@ -139,6 +152,12 @@ export class LuckHost {
         return;
       case 'lk-start':
         if (from === this.room.me && st.phase === 'lobby') this.start();
+        return;
+      case 'lk-draft':
+        if (from === this.room.me && st.phase === 'lobby' && st.kind === 'luck') { st.draft = !!d.on; this.publish(); }
+        return;
+      case 'lk-pick':
+        if (st.phase === 'draft' && st.order?.[st.turn ?? 0] === from) this.pick(from, Number(d.i));
         return;
       case 'lk-ready': {
         // A player's team and augments for this round's PvP match.
@@ -184,6 +203,58 @@ export class LuckHost {
   }
 
   private start() {
+    const st = this.state;
+    if (st.draft && st.kind === 'luck') {
+      // Six per player, golden draws included; then everyone picks three, one at a time.
+      st.pool = luckTeam(new Rng(st.seed + 5), st.players.length * DRAFT_POOL, st.level, true);
+      st.picks = Object.fromEntries(st.players.map(p => [p, []]));
+      st.lap = 0;
+      st.phase = 'draft';
+      this.newLap();
+      return;
+    }
+    this.beginBracket();
+  }
+  private newLap() {
+    const st = this.state;
+    st.order = new Rng(st.seed + (st.lap ?? 0) * 17 + 3).shuffle([...st.players]);
+    st.turn = 0;
+    st.deadline = Date.now() + DRAFT_MS;
+    this.armPick();
+    this.publish();
+  }
+  /** The clock for the player whose turn it is (someone who left gets a quick random pick). */
+  private armPick() {
+    const st = this.state;
+    clearTimeout(this.pickTimer);
+    const user = st.order?.[st.turn ?? 0];
+    if (!user) return;
+    const left = this.missing[user] !== undefined;
+    const wait = left ? 3000 : Math.max(0, (st.deadline ?? 0) - Date.now());
+    this.pickTimer = setTimeout(() => {
+      const free = (st.pool ?? []).map((_, i) => i).filter(i => !Object.values(st.picks ?? {}).some(p => p.includes(i)));
+      if (st.phase === 'draft' && st.order?.[st.turn ?? 0] === user && free.length) this.pick(user, free[Math.floor(Math.random() * free.length)]!);
+    }, wait);
+  }
+  private pick(user: string, i: number) {
+    const st = this.state;
+    const taken = Object.values(st.picks ?? {}).some(p => p.includes(i));
+    if (!st.pool?.[i] || taken) return;
+    (st.picks![user] ??= []).push(i);
+    st.turn = (st.turn ?? 0) + 1;
+    if (st.turn < (st.order?.length ?? 0)) {
+      st.deadline = Date.now() + DRAFT_MS;
+      this.armPick();
+      this.publish();
+      return;
+    }
+    st.lap = (st.lap ?? 0) + 1;
+    if (st.lap < DRAFT_PICKS) { this.newLap(); return; }
+    clearTimeout(this.pickTimer);
+    this.beginBracket();
+  }
+
+  private beginBracket() {
     const st = this.state;
     const rng = new Rng(st.seed);
     const entrants: LuckEntrant[] = st.players.map(u => ({ user: u, name: st.names[u] ?? u, title: '플레이어', sprite: 'red' }));
