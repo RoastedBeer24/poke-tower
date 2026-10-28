@@ -233,6 +233,7 @@
 .cutin-trainer { position: absolute; top: 16%; filter: drop-shadow(0 0 8px var(--cut, #fff)); }
 .cutin.me .cutin-trainer { left: 8%; animation: vs-slide-l .35s ease-out both; }
 .cutin.foe .cutin-trainer { right: 8%; animation: vs-slide .35s ease-out both; }
+.cutin-trainer.avatar { top: 30%; } .cutin-trainer.avatar img { border-radius: 14px; background: linear-gradient(160deg, #2b3550, #161c2c); border: 3px solid #f8f8f0; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
 .cutin-item { position: absolute; top: 46%; font-weight: 900; font-size: clamp(16px, 4.5vw, 26px); color: #fff; text-shadow: 0 0 8px var(--cut), 2px 2px 0 #000; animation: vs-pop .4s .15s cubic-bezier(.2,1.6,.4,1) both; }
 .cutin.me .cutin-item { right: 10%; }
 .cutin.foe .cutin-item { left: 10%; }

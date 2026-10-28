@@ -9,7 +9,7 @@ import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility
 import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena, monAtlas, trainerAtlas } from '../assets';
 import { eun } from '../../game/battle/josa';
-import { Sprite, TrainerSprite } from '../components/Sprite';
+import { Sprite, TrainerSprite, AvatarImage } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
 import { MonStatus, emptyField, FieldChips, BoostBadges, type FieldState } from '../components/BattleState';
 import { getState, setState, battleSpeed } from '../store';
@@ -122,7 +122,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer && !feed.resumed);
   const [flash, setFlash] = useState<string | null>(null);
   const [vs, setVs] = useState(false);
-  const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; item: string; kind: string; key: number } | null>(null);
+  const [cutin, setCutin] = useState<{ side: 'me' | 'foe'; sprite: string; avatar?: boolean; item: string; kind: string; key: number } | null>(null);
   const [banner, setBanner] = useState<{ side: 'me' | 'foe'; name: string; ability: string; item?: string; key: number } | null>(null);
   const vsShown = useRef(false);
   const [fainted, setFainted] = useState<Set<number>>(new Set());
@@ -349,9 +349,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           // The trainer raises their Key Stone / Dynamax Band / Tera Orb / Z-Ring first.
           const ITEM: Record<string, string> = { mega: '키스톤', primal: '', dmax: '다이맥스밴드', tera: '테라스탈오브', zpower: 'Z링' };
           const mine = getState().slots[getState().slot ?? 0]?.character.avatar;
-          const sprite = ev.side === me ? (mine && /^hero_[mf]$/.test(mine) ? `${mine}_ball` : mine) : feed.foeTrainer?.sprite;
+          // Your own band shows your profile picture; the foe's, their trainer sprite.
+          const sprite = ev.side === me ? mine : feed.foeTrainer?.sprite;
           if (settings.battleAnim && ITEM[ev.kind] && sprite && !(ev.side !== me && feed.wild)) {
-            setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
+            setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, avatar: ev.side === me, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
             sfx('confirm');
             await wait(900);
             setCutin(null);
@@ -717,7 +718,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
             <div className="cutin-band" />
-            <div className="cutin-trainer"><TrainerSprite sprite={cutin.sprite} size={120} still /></div>
+            <div className={'cutin-trainer' + (cutin.avatar ? ' avatar' : '')}>{cutin.avatar ? <AvatarImage avatar={cutin.sprite} size={120} /> : <TrainerSprite sprite={cutin.sprite} size={120} still />}</div>
             <div className="cutin-item">✦ {cutin.item}</div>
           </div>
         )}
