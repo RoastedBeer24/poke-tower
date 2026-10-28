@@ -1,4 +1,5 @@
 import { lastLine } from '../../game/battle/lines';
+import { ANCIENT_FLOORS, lastStage } from '../../game/ancient';
 import { markOrigin, runPlace } from '../../game/records';
 import { applyPassives } from '../../game/passives';
 import { currentSlot } from '../store';
@@ -174,6 +175,7 @@ export function RunScreen() {
         go('end');
         return;
       }
+      if (ANCIENT_FLOORS[run!.stage] && stage === 10) toast('챔피언 너머, 봉인되어 있던 위층의 문이 열렸다… 하늘의 계단이 이어진다.');
       setView({ k: 'stageclear', name: stage === 9 ? '사천왕' : name });
       report();
     }
@@ -183,7 +185,7 @@ export function RunScreen() {
     <div className="topbar run">
       <div className="chips">
         <span className="chip">{region.name} 지방</span>
-        <span className="chip">스테이지 {run.stage}/10</span>
+        <span className="chip">스테이지 {run.stage}/{lastStage(run)}{ANCIENT_FLOORS[run.stage] ? ` · ${ANCIENT_FLOORS[run.stage]!.name}` : ''}</span>
         <span className="chip">{floor ? `${floor}층` : '입구'} · {BIOMES[biome]?.name}</span>
         <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
       </div>
@@ -206,14 +208,15 @@ export function RunScreen() {
       onReroll={i => { withRng(run, rng => A.rerollSlot(rng, run, A.SOLO, i)); commit(); sfx('select'); }}
       onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
   } else if (view.k === 'map') {
-    const bossName = run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
+    const ancient = ANCIENT_FLOORS[run.stage];
+    const bossName = ancient ? `${ancient.name} · ${ancient.bosses.map(b => b.name).join(', ')}` : run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
     body = (
       <div className="col">
         <div className="spread">
           <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
           <MapLegend />
         </div>
-        <MapView run={run} onPick={pick} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
+        <MapView run={run} onPick={pick} bossSprite={ancient ? ancient.bosses[ancient.bosses.length - 1]!.sprite : run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
           boss={bossPreview(run)}
           strokes={run.drawing?.stage === run.stage ? run.drawing.strokes : []}
           onStrokes={st => { run.drawing = { stage: run.stage, strokes: st }; commit(); }} />
@@ -607,6 +610,8 @@ function EventResultView({ result, run, commit, onDone }: { result: EventResult;
 function bossPreview(run: Run): BossPreview {
   const region = REGIONS[run.region];
   const asc = ascensionDef(run.options.ascension);
+  const ancient = ANCIENT_FLOORS[run.stage];
+  if (ancient) return { name: ancient.bosses.map(b => `${b.title} ${b.name}`).join(' → '), type: ancient.bosses[ancient.bosses.length - 1]!.type, team: ancient.bosses.flatMap(b => b.team.slice(-3)) };
   if (run.stage === 9) return { name: '사천왕', type: region.elite4[0].type, team: region.elite4.map(e => e.team[e.team.length - 1]) };
   const def = run.stage === 10 ? region.champion : region.leaders[run.leaderOrder[run.stage - 1]];
   const size = run.stage === 10 ? 6 : Math.min(6, (GYM_SIZES[run.stage - 1] ?? 6) + asc.gymExtraMon);

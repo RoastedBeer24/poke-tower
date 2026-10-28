@@ -183,6 +183,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (not the party), shown as `ranch:<uid>` mons (`extraNpcs`); talking: friendship 2/hour stayed, a found item once a day (35%).
   아스달 라디오 (`game/radio.ts`, `ui/components/Radio.tsx`, X menu): 행진곡/자장가 change grass spawn counts (`density`), 박사 방송 =
   today's 대량발생 (`outbreak`, species ×6 on one map), the night ??? 주파수 names where unfound 해독표 pieces wait.
+  탑의 고대 층 (`game/ancient.ts`): with `ch4`, a solo non-augment climb gets `options.ancient` (Starter) and goes on to stage 11
+  (에테메난키: 네르갈 → 마르두크) and 12 (신들의 문: 세크메트 → 라); `lastStage(run)` replaces the fixed 10.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

@@ -55,6 +55,7 @@ export interface RunOptions {
   exp: 'all' | 'participants';
   shinyRate?: number; // base shiny chance for this run (1%, 2% after clearing ascension 20)
   augments?: boolean; // Augment Climb mode
+  ancient?: boolean; // 탑의 고대 층: two more stages after the champion (game/ancient.ts; 아스달 chapter 4 done)
 }
 
 export type RegionId = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'paldea';

@@ -2,6 +2,7 @@ import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from '
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS, REGIONS } from './regions';
+import { ANCIENT_FLOORS, ancientBosses, isAncient, lastStage } from './ancient';
 import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, makeMidBoss, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
@@ -102,6 +103,10 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
         if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
         return { type: 'battle', battle: { kind: 'elite', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, true) } };
       case 'boss':
+        if (isAncient(run.stage)) {
+          const [first, ...rest] = ancientBosses(rng, run.stage, run.options);
+          return { type: 'battle', battle: { kind: 'boss', trainer: first!, queue: rest } };
+        }
         if (run.stage === 9) {
           const four = [0, 1, 2, 3].map(i => makeEliteFour(rng, run.region, i, run.options));
           return { type: 'battle', battle: { kind: 'boss', trainer: four[0], queue: four.slice(1) } };
@@ -246,9 +251,9 @@ export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
 export function nextStage(run: Run): boolean {
   // Everyone in the party keeps a memento of the boss they beat together.
   const region = REGIONS[run.region];
-  const memento = run.stage <= 8 ? `${region.leaders[run.leaderOrder[run.stage - 1]].name}의 배지` : run.stage === 9 ? `${region.name} 사천왕 돌파` : `${region.name} 챔피언 리본`;
+  const memento = isAncient(run.stage) ? `${ANCIENT_FLOORS[run.stage]!.name} 돌파` : run.stage <= 8 ? `${region.leaders[run.leaderOrder[run.stage - 1]].name}의 배지` : run.stage === 9 ? `${region.name} 사천왕 돌파` : `${region.name} 챔피언 리본`;
   for (const m of [...run.party, ...run.box]) addRibbon(m, memento);
-  if (run.stage >= 10) {
+  if (run.stage >= lastStage(run)) {
     run.status = 'won';
     for (const m of [...run.party, ...run.box]) addClear(m);
     return false;
@@ -293,10 +298,10 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 
 /** Meta rewards when a run ends. */
 export function runEndRewards(run: Run, meta: Meta): number {
-  const stagesCleared = run.status === 'won' ? 10 : run.stage - 1;
+  const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
   const bp = Math.round((stagesCleared * 10 + (run.status === 'won' ? 50 : 0)) * ascensionBp(run.options.ascension));
   meta.bp += bp;
-  meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? 11 : run.stage);
+  meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);
   if (run.status === 'won') {
     meta.clears++;
     // Clearing an ascension level unlocks the next one (only for solo runs at the highest unlocked level).
