@@ -3,7 +3,7 @@ ball-open particle sheet (particles.png: 8x8 frames, bars / star / glow / heart 
 unknown-item icon (items/question_mark.png -> public/items_unknown.png) and the Tera symbol over a Terastallized
 Pokemon (battle_anims/sprites/tera_symbol.png -> public/tera_symbol.png).
 The Pokemon Center heal machine (CenterHeal) is cut from the rendered Emerald Pokemon Center (public/region/asdal/
-cd_center_*.png) -> public/heal_machine.png, with pokeemerald's healing-ball sprite (field_effects/pics/pokeball_glow.png
+cd_center_*.png) -> public/heal_machine.png, with pokeemerald's healing-ball sprite (and the museum's glass case -> public/museum_case.png) (field_effects/pics/pokeball_glow.png
 in its own palette) -> public/heal_ball.png; field_effect.c places the balls 6 px apart across, 4 px down.
 Palette index 0 is the GBA transparent colour. Run: python3 tools/balls.py"""
 import io, os, urllib.request
@@ -38,6 +38,10 @@ PUB = os.path.join(OUT, '..')
 center = Image.open(os.path.join(PUB, 'region/asdal/cd_center_below.png')).convert('RGBA')
 center.alpha_composite(Image.open(os.path.join(PUB, 'region/asdal/cd_center_above.png')).convert('RGBA'))
 center.crop((80, 14, 112, 46)).save(os.path.join(PUB, 'heal_machine.png'))
+# The 청동 박물관 exhibit case (Museum.tsx): Emerald's glass display case from the Slateport museum render.
+museum = Image.open(os.path.join(PUB, 'region/asdal/mc_museum_below.png')).convert('RGBA')
+museum.alpha_composite(Image.open(os.path.join(PUB, 'region/asdal/mc_museum_above.png')).convert('RGBA'))
+museum.crop((240, 53, 256, 80)).save(os.path.join(PUB, 'museum_case.png'))
 glow = Image.open(io.BytesIO(urllib.request.urlopen(GFX + 'field_effects/pics/pokeball_glow.png').read()))
 pal = urllib.request.urlopen(GFX + 'field_effects/palettes/pokeball_glow.pal').read().decode().split('\n')[3:19]
 glow.putpalette([int(v) for line in pal for v in line.split()])

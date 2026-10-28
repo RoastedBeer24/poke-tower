@@ -110,7 +110,7 @@ export function RaidScreen() {
                     <span className="muted" style={{ fontSize: 11, padding: '14px 0' }}>{src === 'random' ? '새 레이드' : '다시 등장'}<br />{left(r.respawnAt - now)}</span>
                   ) : (
                     <>
-                      <Sprite species={r.species} size={48} />
+                      <Sprite species={r.species} size={48} fit />
                       <span style={{ fontSize: 11 }}>{koSpecies(r.species)}</span>
                     </>
                   )}
@@ -166,7 +166,7 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
             const m = p ? st.mons[p] : null;
             return (
               <div key={i} className="card" style={{ alignItems: 'center', cursor: 'default', minHeight: 110 }}>
-                {p ? <>{m ? <Sprite species={m.species} size={52} shiny={m.shiny} /> : <span className="muted" style={{ fontSize: 11 }}>고르는 중</span>}<span style={{ fontSize: 11 }}>{st.names[p] ?? p}</span></> : <span className="muted" style={{ fontSize: 11 }}>봇이 참가</span>}
+                {p ? <>{m ? <Sprite species={m.species} size={52} shiny={m.shiny} fit /> : <span className="muted" style={{ fontSize: 11 }}>고르는 중</span>}<span style={{ fontSize: 11 }}>{st.names[p] ?? p}</span></> : <span className="muted" style={{ fontSize: 11 }}>봇이 참가</span>}
               </div>
             );
           })}
@@ -178,7 +178,7 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
           {stored.map(m => (
             <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); const c = structuredClone(m); healMon(c); applyPassives(currentSlot()?.meta, [c]); raidSend({ t: 'raid-mon', mon: c }); }}>
-              <Sprite species={m.species} size={52} shiny={m.shiny} />
+              <Sprite species={m.species} size={52} shiny={m.shiny} fit />
               <span style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)} Lv.{m.level}</span>
               <span className="muted" style={{ fontSize: 10 }}>테라 {koType(m.teraType)}</span>
             </button>

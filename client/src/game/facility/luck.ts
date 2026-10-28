@@ -3,14 +3,14 @@
 // rooms with friends use the same pieces (ui/multi/luck.ts).
 import type { Mon } from '../types';
 import { Rng } from '../rng';
-import { maxPP } from '../mon';
 import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
-import { luckTeam, luckSet, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
+import { luckTeam, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
 import type { FacilityLevel } from './rules';
 import { STYLES, type Opponent } from './facility';
 import { REGIONS } from '../regions';
 import { species } from '../dex';
+import { botTeam, botAugment } from './luckBot';
 
 export const LUCK_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
 export const LUCK_SIZE = 32;
@@ -38,10 +38,6 @@ export function augReroll(rng: Rng, offer: string[], slot: number, owned: string
   if (id) out[slot] = `${id}:${tier}`;
   return out;
 }
-/** An NPC's augments: one per round so far, each of that round's tier (random tiers without a seed). */
-export function npcAugs(rng: Rng, n: number, seed?: number): string[] {
-  return rng.shuffle([...POOL]).slice(0, n).map((id, r) => `${id}:${seed === undefined ? rng.pick([1, 2, 3]) : roundTier(seed, r)}`);
-}
 export function augSides(p1: Mon[], a1: string[], p2: Mon[], a2: string[]): AugmentSides {
   const s1 = toSet(a1), s2 = toSet(a2);
   return { p1: p1.map(() => s1), p2: p2.map(() => s2) };
@@ -62,9 +58,11 @@ export function npcEntrant(rng: Rng): LuckNpc {
 /** The NPC's team and augments when you meet it in `round` (same on every client). */
 export function npcOpponent(seed: number, round: number, who: LuckNpc, level: FacilityLevel, key = 0): Opponent & { augs: string[] } {
   const rng = new Rng(seed * 7919 + round * 104729 + key * 31 + 17);
-  const team = luckTeam(rng, 3, level);
-  npcRewards(rng, team, round, level);
-  return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team, skill: round >= 3 ? 3 : 2, style: rng.pick(STYLES), augs: npcAugs(rng, round + 1, seed) };
+  // Played like a player (luckBot.ts): a drafted team that grew every round it won, augments chosen by their worth.
+  const team = botTeam(rng, round, level);
+  const augs: string[] = [];
+  for (let r = 0; r <= round; r++) augs.push(botAugment(augOffer(rng, augs, roundTier(seed, r)), team, rng));
+  return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team, skill: round >= 2 ? 4 : 3, style: rng.pick(STYLES), augs };
 }
 
 /** After each won round: once per Pokemon, a new move, ability, held item, effort values OR Pokemon (one of three each). */
@@ -89,19 +87,6 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
 export function nextReward(r: LuckReward, team: Mon[]): LuckReward | null {
   // Each Pokemon picks its own kind of reward.
   return r.i + 1 >= team.length ? null : { i: r.i + 1 };
-}
-/** NPCs get the same upgrades: one random reward per Pokemon for every round already played. */
-export function npcRewards(rng: Rng, team: Mon[], rounds: number, level: FacilityLevel) {
-  for (let r = 0; r < rounds; r++) {
-    team.forEach((m, i) => {
-      const kind = rng.pick(['move', 'ability', 'mon', 'item'] as const);
-      if (kind === 'item') { m.item = rng.pick(luckItemOffer(rng, m)) ?? m.item; return; }
-      if (kind === 'mon') { team[i] = luckSet(rng, level); return; }
-      if (kind === 'ability') { m.ability = rng.pick(luckAbilityOffer(rng, m)) ?? m.ability; return; }
-      const id = rng.pick(luckMoveOffer(rng, m));
-      if (id) m.moves[rng.int(0, m.moves.length - 1)] = { id, pp: maxPP(id) };
-    });
-  }
 }
 
 // ---- 행운 코인: one per tournament, spent on one of two rerolls; unused, it is gone when the tournament ends.

@@ -225,7 +225,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
 
 ## Rules and decisions
-- All player-facing text is natural Korean with correct josa (`game/battle/josa.ts`).
+- All player-facing text is natural Korean with correct josa (`game/battle/josa.ts`). Battle log text: `game/battle/text.ts`;
+  `tests/battleText.test.ts` fails on raw simulator text or effects with no message. In-battle Pokemon details use the same `MonSheet`
+  as everywhere (a foe's shows only what has been revealed: `FoeKnown`).
   Augment text says "자신의 포켓몬 / 자신의 파티", never "우리 편" (confusing in co-op).
 - Augments: all unlocked; picks show 3 of one tier, each option rerollable once; no option may be a
   strict upgrade of another (remake it instead). Balance targets per tier (win-rate delta):
@@ -267,6 +269,9 @@ round augments incl. 6 luck-only ones `l01`-`l06`, per-Pokemon rewards: move / a
 chosen ones (`rerollRentals`) or all three augment options once (`rerollAllAugs`); 황금 뽑기 (`sets.ts` `GOLDEN_RATE` 2%, `luckDraw`:
 the player's rentals and 포켓몬 뽑기 offers only, a restricted legendary with random moves/ability/item, `Mon.golden`); 운명의 동전
 (`rollFlip`/`applyFlip`: after a won non-final round, 20%, optional throw; heads = a random augment of a random tier, tails = lose one);
+NPC entrants play like players (`game/facility/luckBot.ts`: draft the best 3 of 6 by `setValue`, every won round take the best part of
+a beaten team and the best reward per Pokemon, augments ranked by the measured win rates in `augValue.ts` = `docs/augment-balance.md`'s table);
+in 운빨 battles a foe's ability is never guessed from its species (`Feed.randomAbilities`), only shown once it activates (info box tag).
 기묘한 조합 도감 (`game/facility/oddities.ts`: funny pokemon+ability / pokemon+move pairs from won battles, moves only when used,
 `meta.oddDex`, `ODD_BP` per new entry, shown in Records); 드래프트 방 (room setting `draft`: pool = players × 6, a fresh random
 order each lap, 60 s per pick then random, 3 each; then the usual bracket).

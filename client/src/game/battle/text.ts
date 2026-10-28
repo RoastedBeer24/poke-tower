@@ -1,5 +1,5 @@
 import { koMove, koAbility, koItem, koType, Dex } from '../dex';
-import { eul, eun, iga, ro } from './josa';
+import { eul, eun, iga, ro, gwa } from './josa';
 
 export type BEvent =
   | { t: 'msg'; text: string }
@@ -96,6 +96,7 @@ export interface Namer {
 export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEvent[] {
   const out: BEvent[] = [];
   const msg = (text: string) => out.push({ t: 'msg', text });
+  let lastAug = ''; // the augment that just went off: damage it deals comes "from" the format itself
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
     if (line.startsWith('|split|')) {
@@ -119,6 +120,15 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
     // Any ability that shows up in the log is now known to both players.
     if (kw.from?.startsWith('ability: ') && (of ?? id)) out.push({ t: 'ability', side: (of ?? id)!.side, index: (of ?? id)!.index, ability: Dex.abilities.get(kw.from.slice(9)).id });
     if (cmd === '-ability' && id) out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(parts[2]).id });
+    // An ability going off on its own line ("-activate|p2a: X|ability: Sturdy", or a bare name like Orichalcum Pulse).
+    if (cmd === '-activate' && id && !kw.from) {
+      const a = (parts[2] ?? '').replace(/^ability: /, '');
+      if (((parts[2] ?? '').startsWith('ability: ') || (!/^(move|item): /.test(parts[2] ?? '') && !Dex.moves.get(a).exists && Dex.abilities.get(a).exists)) && !/^augment: /.test(parts[2] ?? ''))
+        out.push({ t: 'ability', side: id.side, index: id.index, ability: Dex.abilities.get(a).id });
+    }
+    // Lines caused by an ability say whose ability it was first, like the games' ability pop-up.
+    if (kw.from?.startsWith('ability: ') && (of ?? id) && ['-immune', '-fail', '-boost', '-unboost', '-status', '-curestatus', '-clearnegativeboost', '-item', '-block', '-cureteam', '-transform', '-setboost', '-sethp', '-fieldstart', '-sidestart', '-formechange', '-clearboost'].includes(cmd))
+      msg(`[${name((of ?? id)!.side, (of ?? id)!.index)}의 ${koAbility(kw.from.slice(9))}]`);
     // Held items show up the same way (Leftovers healing, Life Orb recoil, a berry eaten...).
     if (kw.from?.startsWith('item: ') && (of ?? id)) out.push({ t: 'item', side: (of ?? id)!.side, index: (of ?? id)!.index, item: Dex.items.get(kw.from.slice(6)).id, use: true });
     if ((cmd === '-item' || cmd === '-enditem') && id) {
@@ -197,8 +207,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f === 'Hail' || f === 'Snow') msg(`싸라기눈이 ${nm}에게 쏟아졌다!`);
           else if (f.startsWith('item: ')) msg(`${eun(nm)} ${ro(fromName)} 체력이 깎였다!`);
           else if (f.startsWith('ability: ')) msg(`[${of ? name(of.side, of.index) : nm}의 ${fromName}]`);
+          // Damage from an augment: the simulator names the format ("[Gen 9] Custom Game") as its source.
+          else if (/^\[Gen \d/.test(f) || /Custom Game/.test(f)) msg(`${eun(nm)} ${lastAug ? `증강 「${lastAug}」의` : '증강의'} 효과로 데미지를 입었다!`);
           else msg(`${eun(nm)} ${fromName}의 데미지를 입었다!`);
         }
+        if (cmd === '-sethp' && kw.from?.includes('Pain Split') && !parts.includes('[silent]')) msg('서로의 체력을 나눠 가졌다!');
         if (cmd === '-heal') {
           if (kw.from?.startsWith('item: ')) msg(`${eun(nm)} ${ro(fromName)} 체력을 회복했다!`);
           else if (kw.from?.startsWith('ability: ')) msg(`[${nm}의 ${fromName}] 체력을 회복했다!`);
@@ -315,7 +328,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-sideend': {
         const e = parts[2].replace('move: ', '');
         out.push({ t: 'env', side: parts[1].slice(0, 2), field: e, on: false });
-        msg(`${parts[1].startsWith(perspective) ? '자신의 진영' : '상대 진영'}의 ${SIDE_KO[e] ?? effectName(parts[2])} 효과가 사라졌다!`);
+        msg(`${parts[1].startsWith(perspective) ? '자신의 진영' : '상대 진영'}에 걸린 ${SIDE_KO[e] ?? effectName(parts[2])}의 효과가 사라졌다!`);
         break;
       }
       case '-mega':
@@ -346,7 +359,11 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Leech Seed') msg(`${nm}에게 씨앗을 심었다!`);
         else if (e === 'Taunt') msg(`${eun(nm)} 도발에 넘어갔다!`);
         else if (e === 'Encore') msg(`${eun(nm)} 앵콜을 받았다!`);
-        else if (e === 'typechange') msg(`${eun(nm)} ${koType(parts[3])} 타입이 되었다!`);
+        else if (e === 'typechange') {
+          // "Rock/Poison" for two types; Reflect Type names no type, only whose it copied ([of]).
+          if (!parts[3] || parts[3].startsWith('[from]')) msg(of ? `${eun(nm)} ${gwa(name(of.side, of.index))} 같은 타입이 되었다!` : `${nm}의 타입이 바뀌었다!`);
+          else msg(`${eun(nm)} ${parts[3].split('/').map(koType).join('·')} 타입이 되었다!`);
+        }
         else if (e.startsWith('perish')) msg(`${nm}의 멸망 카운트가 ${iga(e.slice(6))} 되었다!`);
         else if (e === 'Yawn') msg(`${eun(nm)} 졸음이 오기 시작했다!`);
         else if (e === 'Disable') msg(`${nm}의 ${eul(koMove(parts[3] ?? ''))} 쓸 수 없게 되었다!`);
@@ -362,7 +379,22 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Embargo') msg(`${eun(nm)} 도구를 쓸 수 없게 되었다!`);
         else if (e === 'Salt Cure') msg(`${eun(nm)} 소금절이 상태가 되었다!`);
         else if (e === 'Syrup Bomb') msg(`${eun(nm)} 끈적끈적한 물엿을 뒤집어썼다!`);
-        else if (e === 'Stockpile') msg(`${eun(nm)} ${parts[3] ?? ''}개 비축했다!`);
+        else if (e === 'Stockpile' || /^stockpile\d$/.test(e)) msg(`${eun(nm)} ${parts[3] && /^\d$/.test(parts[3]) ? parts[3] : e.slice(9) || '1'}개 비축했다!`);
+        else if (e === 'Future Sight') msg(`${eun(nm)} 미래에 공격을 보냈다!`);
+        else if (e === 'Doom Desire') msg(`${eun(nm)} 파멸의소원을 미래에 맡겼다!`);
+        else if (e === 'Uproar') msg(parts.includes('[upkeep]') ? `${eun(nm)} 소란을 피우고 있다!` : `${eun(nm)} 소란을 피우기 시작했다!`);
+        else if (e === 'Tar Shot') msg(`${eun(nm)} 불꽃에 약해졌다!`);
+        else if (e === 'Power Trick') msg(`${eun(nm)} 공격과 방어를 맞바꿨다!`);
+        else if (e === 'Mimic') msg(`${eun(nm)} ${eul(koMove(parts[3] ?? ''))} 배웠다!`);
+        else if (e === 'Imprison') msg(`${eun(nm)} 상대가 가진 기술을 봉인했다!`);
+        else if (e === 'No Retreat') msg(`${eun(nm)} 배수의 진을 쳤다!`);
+        else if (e === 'Octolock') msg(`${eun(nm)} 문어굳히기에 걸렸다!`);
+        else if (e === 'Laser Focus') msg(`${eun(nm)} 정신을 집중했다!`);
+        else if (e === 'Smack Down') msg(`${eun(nm)} 땅으로 떨어졌다!`);
+        else if (e === 'Telekinesis') msg(`${eun(nm)} 공중으로 떠올랐다!`);
+        else if (e === 'Nightmare') msg(`${eun(nm)} 악몽을 꾸기 시작했다!`);
+        else if (e === 'Autotomize') msg(`${eun(nm)} 몸이 가벼워졌다!`);
+        else if (e === 'typeadd') msg(`${nm}에게 ${koType(parts[3] ?? '')} 타입이 추가되었다!`);
         else if (e === 'Flash Fire') msg(`${nm}의 불꽃의 위력이 올라갔다!`);
         else if (e === 'Slow Start') msg(`${eun(nm)} 힘을 제대로 낼 수 없다!`);
         else if (/^(protosynthesis|quarkdrive)/i.test(e.replace(/\s/g, ''))) msg(`[${nm}의 ${koAbility(e.replace(/(atk|def|spa|spd|spe)$/i, ''))}] 능력이 올랐다!`);
@@ -378,6 +410,22 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           msg(`${nm}의 다이맥스가 끝났다!`);
         } else if (e === 'confusion') msg(`${eun(nm)} 혼란이 풀렸다!`);
         else if (e === 'Substitute') msg(`${nm}의 대타는 사라져 버렸다...`);
+        else if (parts.includes('[silent]')) break;
+        else if (e === 'Taunt') msg(`${eun(nm)} 도발의 효과가 풀렸다!`);
+        else if (e === 'Encore') msg(`${nm}의 앵콜 상태가 풀렸다!`);
+        else if (e === 'Disable') msg(`${nm}의 사슬묶기가 풀렸다!`);
+        else if (e === 'Heal Block') msg(`${nm}의 회복봉인이 풀렸다!`);
+        else if (e === 'Embargo') msg(`${eun(nm)} 다시 도구를 쓸 수 있게 되었다!`);
+        else if (e === 'Uproar') msg(`${eun(nm)} 소란을 멈췄다!`);
+        else if (e === 'Slow Start') msg(`${eun(nm)} 드디어 힘을 되찾았다!`);
+        else if (e === 'Future Sight' || e === 'Doom Desire') msg(`${nm}에게 ${koMove(e)} 공격이 들어갔다!`);
+        else if (e === 'Illusion') msg(`${nm}의 일루전이 풀렸다!`);
+        else if (e === 'Neutralizing Gas') msg('화학변화가스의 효과가 사라졌다!');
+        else if (e === 'Magnet Rise') msg(`${nm}의 전자부유 효과가 끝났다!`);
+        else if (e === 'Telekinesis') msg(`${eun(nm)} 염동력에서 풀려났다!`);
+        else if (e === 'Leech Seed') msg(`${eun(nm)} 씨뿌리기에서 벗어났다!`);
+        else if (e === 'Salt Cure') msg(`${nm}의 소금절이 상태가 풀렸다!`);
+        else if (kw.partiallytrapped !== undefined || parts.includes('[partiallytrapped]')) msg(`${eun(nm)} ${koMove(e)}에서 풀려났다!`);
         break;
       }
       case '-ability':
@@ -397,7 +445,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       case '-activate': {
         if (!id) break;
-        if ((parts[2] ?? '').startsWith('augment: ')) { msg(`[${nm}의 증강: ${parts[2].slice(9)}]`); break; }
+        if ((parts[2] ?? '').startsWith('augment: ')) { lastAug = parts[2].slice(9); msg(`[${nm}의 증강: ${lastAug}]`); break; }
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
         if (e === 'Protect' || e === 'Detect') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);
@@ -406,14 +454,86 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Disguise') msg(`탈이 대타가 되었다!`);
         else if (e === 'Ice Face') msg(`${nm}의 얼음 머리가 대신 맞았다!`);
         else if (e === 'Endure') msg(`${eun(nm)} 공격을 버텼다!`);
-        else if ((parts[2] ?? '').startsWith('ability: ')) msg(`[${nm}의 ${koAbility(e)}]`);
+        else if (e === 'Mist') msg(`${eun(nm)} 흰안개에 둘러싸여 있다!`);
+        else if (e === 'Sketch') msg(`${eun(nm)} ${eul(koMove(parts[3] ?? ''))} 스케치했다!`);
+        else if (e === 'Skill Swap') msg(`${eun(nm)} 상대와 특성을 맞바꿨다!`);
+        else if (e === 'Poltergeist') msg(`${eun(nm)} ${eul(koItem(parts[3] ?? ''))} 지니고 있다!`);
+        else if (e === 'Eerie Spell' || e === 'Spite') msg(`${nm}의 ${koMove(parts[3] ?? '')}의 PP가 ${parts[4] ?? ''} 줄었다!`);
+        else if (e === 'Trick') msg(`${eun(nm)} 도구를 서로 맞바꿨다!`);
+        else if (e === 'Speed Swap') msg(`${eun(nm)} 상대와 스피드를 맞바꿨다!`);
+        else if (e === 'Power Split') msg(`${eun(nm)} 상대와 힘을 나눠 가졌다!`);
+        else if (e === 'Guard Split') msg(`${eun(nm)} 상대와 방어를 나눠 가졌다!`);
+        else if (e === 'Court Change') msg(`${eun(nm)} 서로의 진영 효과를 맞바꿨다!`);
+        else if (e === 'Attract') msg(`${eun(nm)} 헤롱헤롱해 있다!`);
+        else if (e === 'Heal Bell' || e === 'Aromatherapy') msg(`${e === 'Heal Bell' ? '방울 소리가' : '향기가'} 울려 퍼졌다!`);
+        else if (e === 'Lock-On' || e === 'Mind Reader') msg(`${eun(nm)} 상대를 노렸다!`);
+        else if (e === 'Celebrate') msg(`${eun(nm)} 축하하고 있다!`);
+        else if (e === 'Max Guard' || e === 'Quick Guard' || e === 'Wide Guard' || e === 'Mat Block' || e === 'Crafty Shield') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
+        else if (/Terrain$/.test(e)) msg(`${eun(nm)} ${FIELD_KO[e] ?? effectName(e)}의 보호를 받고 있다!`);
+        else if (e === 'Sticky Web') msg(`${eun(nm)} 끈적끈적네트에 걸렸다!`);
+        else if (e === 'Fickle Beam') msg(`${nm}의 변덕레이저가 강하게 빛났다!`);
+        else if (e === 'Struggle') msg(`${eun(nm)} 쓸 수 있는 기술이 없다!`);
+        else if (e === 'trapped') msg(`${eun(nm)} 도망칠 수 없다!`);
+        else if (e === 'Destiny Bond') msg(`${eun(nm)} 상대를 길동무로 삼았다!`);
+        else if (['Bind', 'Wrap', 'Fire Spin', 'Whirlpool', 'Sand Tomb', 'Magma Storm', 'Infestation', 'Clamp', 'Thunder Cage', 'Snap Trap'].includes(e)) msg(`${eun(nm)} ${koMove(e)}에 갇혔다!`);
+        else if ((parts[2] ?? '').startsWith('ability: ') || Dex.abilities.get(e).exists) msg(`[${nm}의 ${koAbility(e)}]`);
         else if ((parts[2] ?? '').startsWith('item: ')) msg(`${nm}의 ${eun(koItem(e))} 효과를 발휘했다!`);
         break;
       }
+      case '-fieldactivate': {
+        const e = (parts[1] ?? '').replace('move: ', '');
+        if (e === 'Perish Song') msg('멸망의노래를 들은 포켓몬은 3턴 후에 쓰러진다!');
+        else if (e === 'Fairy Lock') msg('다음 턴에는 도망칠 수 없게 되었다!');
+        else if (e === 'Teatime') msg('모두 지닌 나무열매를 먹었다!');
+        else if (e === 'Delta Stream') msg('수수께끼의 난기류가 공격을 약하게 만들었다!');
+        break;
+      }
+      case '-invertboost':
+        if (id) msg(`${nm}의 능력 변화가 뒤집혔다!`);
+        break;
+      case '-copyboost': {
+        const tg = parseIdent(parts[2]);
+        if (id) msg(`${eun(nm)} ${tg ? name(tg.side, tg.index) + '의' : '상대의'} 능력 변화를 따라 했다!`);
+        break;
+      }
+      case '-swapboost':
+        if (id) msg(`${eun(nm)} 상대와 능력 변화를 맞바꿨다!`);
+        break;
+      case '-setboost':
+        if (id && kw.from?.includes('Belly Drum')) msg(`${eun(nm)} 체력을 깎아서 공격을 최대로 올렸다!`);
+        else if (id) msg(`${nm}의 능력이 바뀌었다!`);
+        break;
+      case '-nothing':
+        msg('하지만 아무 일도 일어나지 않았다!');
+        break;
+      case '-swapsideconditions':
+        msg('서로의 진영 효과가 맞바뀌었다!');
+        break;
+      case '-zbroken':
+        if (id) msg(`${eun(nm)} 공격을 완전히 막지 못했다!`);
+        break;
+      case '-block':
+        if (id && parts[2] === 'Dynamax') msg(`${eun(nm)} 다이맥스 중이라 통하지 않는다!`);
+        break;
+      case '-endability':
+        if (id) msg(`${nm}의 특성이 효과를 잃었다!`);
+        break;
       case '-singleturn':
       case '-singlemove': {
         const e = (parts[2] ?? '').replace('move: ', '');
-        if (id && (e === 'Protect' || e === 'Detect')) msg(`${eun(nm)} 방어 태세에 들어갔다!`);
+        if (!id || parts.includes('[silent]')) break;
+        if (e === 'Protect' || e === 'Detect' || e === 'Max Guard' || e === "King's Shield" || e === 'Spiky Shield' || e === 'Baneful Bunker' || e === 'Silk Trap' || e === 'Burning Bulwark' || e === 'Obstruct') msg(`${eun(nm)} 방어 태세에 들어갔다!`);
+        else if (e === 'Endure') msg(`${eun(nm)} 버티기 태세에 들어갔다!`);
+        else if (e === 'Focus Punch') msg(`${eun(nm)} 집중력을 높이고 있다!`);
+        else if (e === 'Beak Blast') msg(`${eun(nm)} 부리를 달구기 시작했다!`);
+        else if (e === 'Shell Trap') msg(`${eun(nm)} 트랩셸을 설치했다!`);
+        else if (e === 'Quick Guard' || e === 'Wide Guard') msg(`${eun(nm)} ${eul(koMove(e))} 펼쳤다!`);
+        else if (e === 'Instruct') msg(`${eun(nm)} 지시를 받아 기술을 다시 쓴다!`);
+        else if (e === 'Destiny Bond') msg(`${eun(nm)} 상대를 길동무로 삼으려 하고 있다!`);
+        else if (e === 'Grudge') msg(`${eun(nm)} 상대에게 원한을 품으려 하고 있다!`);
+        else if (e === 'Snatch') msg(`${eun(nm)} 상대의 기술을 가로챌 준비를 했다!`);
+        else if (e === 'Magic Coat') msg(`${eun(nm)} 매직코트로 몸을 감쌌다!`);
+        else if (e === 'Electrify') msg(`${nm}의 기술이 전기 타입이 되었다!`);
         break;
       }
       case '-transform':

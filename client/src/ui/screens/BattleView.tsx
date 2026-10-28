@@ -56,6 +56,8 @@ export interface Feed {
   augs?: { me?: (AugSet | undefined)[]; foe?: (AugSet | undefined)[] };
   /** Your own augments, shown under the arena like the foe trainer's (Augment Climb, 운빨 대전). */
   myAugments?: string[];
+  /** Random sets (운빨 대전): a foe's ability is never guessed from its species, only learnt when it shows. */
+  randomAbilities?: boolean;
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -692,7 +694,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         {field.weather && <div className="weather-layer" aria-hidden="true" />}
@@ -752,7 +754,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={knownAbility(v, known, !feed.randomAbilities)} revealed={known[v.index]} onInspect={i => setInspect({ side: foe, index: i })} />)}
         {view.me.map((v, i) => v && <InfoBox key={'mi' + i} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
       <div className="info-strip me">
@@ -771,7 +773,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         const mon = (mine ? feed.team : feed.foeTeam)[inspect.index];
         const v = view[mine ? 'me' : 'foe'].find(x => x?.index === inspect.index);
         if (!mon || !v) return null;
-        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} ability={mine ? mon.ability : knownAbility(v, known)} seen={mine ? undefined : memo[inspect.index]} onClose={() => setInspect(null)} />;
+        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} ability={mine ? mon.ability : knownAbility(v, known, !feed.randomAbilities)} seen={mine ? undefined : memo[inspect.index]} hp={mine ? [Math.max(0, v.hp), v.maxhp] : undefined} randomAbility={feed.randomAbilities} onClose={() => setInspect(null)} />;
       })()}
       <div className="dock">
         <div className="box msg" onClick={() => skipRef.current?.()} role="status" aria-live="polite">
@@ -798,7 +800,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
                   // no longer apply: the Max Move's own flag decides, as the simulator does once Dynamaxed.
                   const maxOff = maxName && gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i] : undefined;
                   const disabled = (maxOff ? !!maxOff.disabled : !!m.disabled) || m.pp <= 0 || (gimmick === 'zmove' && !zName);
-                  const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '') : null;
+                  const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '', !feed.randomAbilities) : null;
                   const dmg = settings.showDamage !== false && mv.category !== 'Status' ? foesAlive.map(([v]) => {
                     const e = preview(i, v!);
                     return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
@@ -936,14 +938,16 @@ const ABILITY_MULT: Record<string, Record<string, number>> = {
 };
 
 /** The ability a foe is known to have: revealed in battle, or the only one its species can have. */
-function knownAbility(f: SlotView, known: Record<number, string>): string | undefined {
+function knownAbility(f: SlotView, known: Record<number, string>, guess = true): string | undefined {
   if (known[f.index]) return known[f.index];
+  // Random sets (운빨 대전) can have any ability: only what has shown itself counts.
+  if (!guess) return undefined;
   const abs = [...new Set(Object.values(species(f.species).abilities))];
   return abs.length === 1 ? Dex.abilities.get(abs[0]).id : undefined;
 }
 
 /** Damage multiplier of a move against the foes on the field (tera type and known abilities count). */
-function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known: Record<number, string>, myAbility: string): { label: string; cls: string } | null {
+function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known: Record<number, string>, myAbility: string, guess = true): { label: string; cls: string } | null {
   if (!foes.length) return null;
   const type = mv.id === 'flyingpress' ? 'Fighting' : mv.type;
   const breaker = ['moldbreaker', 'teravolt', 'turboblaze', 'myceliummight'].includes(myAbility);
@@ -954,7 +958,7 @@ function effectiveness(mv: { type: string; id: string }, foes: SlotView[], known
     if (!Dex.getImmunity(type, ghostless) && !(mv.id === 'thousandarrows' && type === 'Ground')) return 0;
     let x = Math.pow(2, Dex.getEffectiveness(type, types) + (mv.id === 'flyingpress' ? Dex.getEffectiveness('Flying', types) : 0));
     if (mv.id === 'freezedry' && types.includes('Water')) x *= 4;
-    const ab = breaker ? undefined : knownAbility(f, known);
+    const ab = breaker ? undefined : knownAbility(f, known, guess);
     if (ab === 'wonderguard' && x <= 1) return 0;
     const m = ab ? ABILITY_MULT[ab]?.[type] : undefined;
     if (m !== undefined) x *= m;
@@ -995,7 +999,7 @@ function useDrain(target: number, max: number): number {
   return shown;
 }
 
-function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string; boosts?: Record<string, number>; onInspect?: (index: number) => void }) {
+function InfoBox({ side, slot, v, mon, showNumbers, ability, revealed, boosts, onInspect }: { side: 'foe' | 'me'; slot: number; v: SlotView; mon?: Mon; showNumbers: boolean; ability?: string; revealed?: string; boosts?: Record<string, number>; onInspect?: (index: number) => void }) {
   const hp = useDrain(Math.max(0, v.hp), v.maxhp);
   if (!mon) return null;
   const ab = side === 'me' ? mon.ability : ability;
@@ -1005,7 +1009,7 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, boosts, onInspect }
         <span className="nm">{mon.nickname ?? koSpecies(species(v.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}
           <span className="types">{(v.tera ? [v.tera] : species(v.species).types).map(t => <TypeIcon key={t} type={t} scale={1.25} />)}</span>
         </span>
-        <span className="lv">Lv.{mon.level}</span>
+        <span className="lv">{side === 'foe' && revealed && <span className="ib-ab" title="드러난 특성">{koAbility(revealed)}</span>}Lv.{mon.level}</span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
         <span style={{ fontSize: 10, fontWeight: 700, color: '#d18c1d' }}>HP</span>

@@ -120,7 +120,7 @@ function Entry({ id }: { id: FacilityId }) {
   };
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name}</h1><div className="row"><BgmButton /><button className="btn small" onClick={() => setHelp(true)} aria-label="안내">?</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div></div>
+      <div className="spread" style={{ flexWrap: 'nowrap', gap: 8 }}><h1 style={{ minWidth: 0, fontSize: 'clamp(18px, 5.4vw, 28px)' }}>{def.name}</h1><div className="row" style={{ flexWrap: 'nowrap', flexShrink: 0 }}><BgmButton /><button className="btn small" onClick={() => setHelp(true)} aria-label="안내">?</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div></div>
       {help && <FacilityHelp id={id} onClose={closeHelp} />}
       <p className="muted">{def.desc}</p>
       <div className="box col" style={{ gap: 10 }}>
@@ -556,7 +556,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       updateSlot(x => { if (x.facility) x.facility.save = snap; });
     });
     const f = localFeed(ctl, 'p1', 'battle', undefined);
-    if (st.id === 'luck') f.myAugments = st.augs;
+    if (st.id === 'luck') { f.myAugments = st.augs; f.randomAbilities = true; }
     if (st.partner) {
       // Your own Pokemon only, unless you have none left.
       f.canUse = m => m.owner === 'me' || !p1.some(x => x.owner === 'me' && x.hp > 0);

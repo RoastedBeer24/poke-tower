@@ -29,11 +29,17 @@ export function matchups(types: string[]) {
   return out;
 }
 
-export function MonSheet({ mon, hp, onClose, noPassive }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean }) {
+/** What the player has seen of an opponent's Pokemon: only that is shown (ability, item, moves); nature and EVs stay hidden. */
+export interface FoeKnown { ability?: string; item?: string; itemGone?: boolean; moves: string[]; randomAbility?: boolean }
+
+/** The one Pokemon sheet: rentals, the party, and in battle (yours or the foe's, with `extra` battle sections and the
+ *  Terastallized type). A foe sheet (`foe`) hides what has not shown itself. */
+export function MonSheet({ mon, hp, onClose, noPassive, foe, types, extra }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean; foe?: FoeKnown; types?: string[]; extra?: React.ReactNode }) {
   const sp = species(mon.species);
   const stats = calcStats(mon);
+  const cands = [...new Set(Object.values(sp.abilities ?? {}) as string[])];
   const nat = Dex.natures.get(mon.nature);
-  const mu = matchups(sp.types);
+  const mu = matchups(types ?? sp.types);
   const evTotal = STAT_IDS.reduce((a, s) => a + mon.evs[s], 0);
   const row = (label: string, list: string[], color: string) => list.length > 0 && (
     <div className="row" style={{ gap: 4, fontSize: 12 }}><b style={{ width: 64, color }}>{label}</b>{list.map(t => <TypeBadge key={t} type={t} />)}</div>
@@ -44,19 +50,30 @@ export function MonSheet({ mon, hp, onClose, noPassive }: { mon: Mon; hp?: [numb
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           <Sprite species={mon.species} size={96} shiny={mon.shiny} />
           <div className="col" style={{ gap: 4, fontSize: 13, minWidth: 0 }}>
-            <div className="row">{sp.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span></div>
+            <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{types ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(types[0]!)}</span> : !foe && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
             <span className="num">Lv.{mon.level}{hp ? ` · HP ${hp[0]}/${hp[1]}` : ''}</span>
-            <div><b>특성</b> {koAbility(mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(mon.ability)}</div></div>
-            {!noPassive && mon.passive && <div><b style={{ color: 'var(--gold)' }}>패시브</b> {koAbility(mon.passive)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(mon.passive)}</div></div>}
+            {!foe || foe.ability
+              ? <div><b>특성</b> {koAbility(foe?.ability ?? mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(foe?.ability ?? mon.ability)}</div></div>
+              : <div><b>특성</b> <span className="muted">{foe.randomAbility ? '??? (아직 드러나지 않았다)' : `후보 ${cands.map(a => koAbility(a)).join(' / ')}`}</span></div>}
+            {!foe && !noPassive && mon.passive && <div><b style={{ color: 'var(--gold)' }}>패시브</b> {koAbility(mon.passive)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(mon.passive)}</div></div>}
           </div>
         </div>
         <div className="box col" style={{ gap: 4, padding: 8 }}>
-          <div className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-            {mon.item ? <ItemIcon id={mon.item} /> : null}
-            <div style={{ fontSize: 12 }}><b>도구</b> {mon.item ? itemName(mon.item) : '없음'}{mon.item && <div className="muted" style={{ fontSize: 11 }}>{itemDesc(mon.item)}</div>}</div>
-          </div>
-          <div style={{ fontSize: 12 }}><b>성격</b> {koNature(mon.nature)} {nat.plus && nat.minus ? <span className="muted">({STAT_KO[nat.plus as StatId]} ↑ · {STAT_KO[nat.minus as StatId]} ↓)</span> : <span className="muted">(능력 변화 없음)</span>}</div>
+          {foe ? (
+            <div className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+              {foe.item ? <ItemIcon id={foe.item} /> : null}
+              <div style={{ fontSize: 12 }}><b>도구</b> {foe.item ? `${itemName(foe.item)}${foe.itemGone ? ' (사라짐)' : ''}` : <span className="muted">??? (아직 드러나지 않았다)</span>}{foe.item && <div className="muted" style={{ fontSize: 11 }}>{itemDesc(foe.item)}</div>}</div>
+            </div>
+          ) : (
+            <div className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+              {mon.item ? <ItemIcon id={mon.item} /> : null}
+              <div style={{ fontSize: 12 }}><b>도구</b> {mon.item ? itemName(mon.item) : '없음'}{mon.item && <div className="muted" style={{ fontSize: 11 }}>{itemDesc(mon.item)}</div>}</div>
+            </div>
+          )}
+          {foe ? <div style={{ fontSize: 12 }}><b>성격</b> <span className="muted">???</span></div>
+            : <div style={{ fontSize: 12 }}><b>성격</b> {koNature(mon.nature)} {nat.plus && nat.minus ? <span className="muted">({STAT_KO[nat.plus as StatId]} ↑ · {STAT_KO[nat.minus as StatId]} ↓)</span> : <span className="muted">(능력 변화 없음)</span>}</div>}
         </div>
+        {extra}
         <div className="col" style={{ gap: 3 }}>
           <b style={{ fontSize: 13 }}>상성 <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>이 포켓몬이 받는 피해 (타입 기준)</span></b>
           {row('4배', mu['4'], '#ff5a5a')}
@@ -66,8 +83,14 @@ export function MonSheet({ mon, hp, onClose, noPassive }: { mon: Mon; hp?: [numb
           {row('무효', mu['0'], '#aaa')}
         </div>
         <div className="col" style={{ gap: 3 }}>
-          <b style={{ fontSize: 13 }}>능력치 <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>빨강 = 성격으로 오름, 파랑 = 내림 · 노력치 {evTotal}/508</span></b>
-          {STAT_IDS.map(st => (
+          <b style={{ fontSize: 13 }}>능력치 <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}>{foe ? '종족값 (실제 능력치는 알 수 없다)' : `빨강 = 성격으로 오름, 파랑 = 내림 · 노력치 ${evTotal}/508`}</span></b>
+          {foe ? STAT_IDS.map(st => (
+            <div key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }} title={STAT_HELP[st]}>
+              <span style={{ width: 58 }}>{STAT_KO[st]}</span>
+              <span className="num" style={{ width: 32, textAlign: 'right' }}>{sp.baseStats[st]}</span>
+              <div className="grow hp" style={{ height: 6 }}><i style={{ width: `${Math.min(100, (sp.baseStats[st] / 200) * 100)}%`, background: '#e0786a' }} /></div>
+            </div>
+          )) : STAT_IDS.map(st => (
             <div key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }} title={STAT_HELP[st]}>
               <span style={{ width: 58, color: nat.plus === st ? '#ff8a7a' : nat.minus === st ? '#7ab8ff' : undefined }}>{STAT_KO[st]}</span>
               <span className="num" style={{ width: 32, textAlign: 'right' }}>{stats[st]}</span>
@@ -78,13 +101,14 @@ export function MonSheet({ mon, hp, onClose, noPassive }: { mon: Mon; hp?: [numb
           ))}
         </div>
         <div className="col" style={{ gap: 6 }}>
-          <b style={{ fontSize: 13 }}>기술</b>
-          {mon.moves.map(m => (
+          <b style={{ fontSize: 13 }}>기술{foe ? <span className="muted" style={{ fontSize: 11, fontWeight: 400 }}> 확인된 기술 {foe.moves.length}/{mon.moves.length}</span> : null}</b>
+          {(foe ? foe.moves.map(id => ({ id, pp: undefined as number | undefined })) : mon.moves).map(m => (
             <div key={m.id} className="col" style={{ gap: 1 }}>
               <MoveInfo id={m.id} pp={m.pp} />
               <span className="muted" style={{ fontSize: 11, paddingLeft: 4 }}>{koMoveDesc(m.id)}</span>
             </div>
           ))}
+          {foe && foe.moves.length < mon.moves.length && <span className="muted" style={{ fontSize: 12 }}>{'??? · '.repeat(mon.moves.length - foe.moves.length).slice(0, -3)}</span>}
         </div>
       </div>
     </Modal>

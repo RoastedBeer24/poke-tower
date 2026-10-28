@@ -4,12 +4,13 @@ import { AtlasSprite, AtlasBust } from './Atlas';
 import { heroAvatar, heroBust } from '../avatars';
 
 /** Animated 2D Pokemon sprite. `size` fits a square box; `scale` keeps native relative size (battles). */
-export function Sprite({ species, back, shiny, size = 96, scale, className = '', style }: { species: string; back?: boolean; shiny?: boolean; size?: number; scale?: number; className?: string; style?: React.CSSProperties }) {
+export function Sprite({ species, back, shiny, size = 96, scale, fit, className = '', style }: { species: string; back?: boolean; shiny?: boolean; size?: number; scale?: number; fit?: boolean; className?: string; style?: React.CSSProperties }) {
   const img = (
     <AtlasSprite
       urls={monAtlas(species, { back, shiny })}
       box={scale ? undefined : size}
       scale={scale}
+      fit={fit}
       fallback={monStatic(species)}
       alt={koSpecies(species)}
       className={'sprite ' + className}

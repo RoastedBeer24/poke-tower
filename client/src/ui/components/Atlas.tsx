@@ -72,13 +72,16 @@ export interface AtlasProps {
   /** Or draw at this many CSS pixels per sprite pixel (keeps relative sizes between Pokemon). */
   scale?: number;
   still?: boolean; // first frame only
+  /** With `box`: crop to the pixels the frames actually use, so a small Pokemon fills a thumbnail like a big one
+   *  (at most 2x the normal fit). */
+  fit?: boolean;
   fallback?: string; // plain image used when no atlas loads
   className?: string;
   style?: React.CSSProperties;
   alt?: string;
 }
 
-export function AtlasSprite({ urls, box, scale, still, fallback, className = '', style, alt }: AtlasProps) {
+export function AtlasSprite({ urls, box, scale, still, fit, fallback, className = '', style, alt }: AtlasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [atlas, setAtlas] = useState<Atlas | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,28 +109,36 @@ export function AtlasSprite({ urls, box, scale, still, fallback, className = '',
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  // Where each frame lands on the canvas; with `fit`, the canvas is only the box all frames cover.
+  const place = (f: Atlas['frames'][number]) => ({ x: Math.floor(((atlas?.w ?? 0) - f.sourceSize.w) / 2) + f.spriteSourceSize.x, y: f.spriteSourceSize.y });
+  const used = atlas && fit ? (() => {
+    const fs = still ? [atlas.frames[0]!] : atlas.frames;
+    const x0 = Math.min(...fs.map(f => place(f).x)), y0 = Math.min(...fs.map(f => place(f).y));
+    const x1 = Math.max(...fs.map(f => place(f).x + f.frame.w)), y1 = Math.max(...fs.map(f => place(f).y + f.frame.h));
+    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+  })() : null;
   useEffect(() => {
     if (!atlas || !canvas.current) return;
     const ctx = canvas.current.getContext('2d')!;
     const draw = (t: number) => {
       const f = atlas.frames[still ? 0 : t % atlas.frames.length];
-      ctx.clearRect(0, 0, atlas.w, atlas.h);
-      const ox = Math.floor((atlas.w - f.sourceSize.w) / 2) + f.spriteSourceSize.x;
-      const oy = f.spriteSourceSize.y;
-      ctx.drawImage(atlas.img, f.frame.x, f.frame.y, f.frame.w, f.frame.h, ox, oy, f.frame.w, f.frame.h);
+      ctx.clearRect(0, 0, canvas.current?.width ?? atlas.w, canvas.current?.height ?? atlas.h);
+      const p = place(f);
+      ctx.drawImage(atlas.img, f.frame.x, f.frame.y, f.frame.w, f.frame.h, p.x - (used?.x ?? 0), p.y - (used?.y ?? 0), f.frame.w, f.frame.h);
     };
     draw(0);
     if (still || atlas.frames.length < 2) return;
     return subscribe(draw);
-  }, [atlas, still]);
+  }, [atlas, still, fit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (failed) {
     if (fallback) return <img src={fallback} alt={alt ?? ''} className={'px ' + className} style={{ width: box, height: box, objectFit: 'contain', ...style }} />;
     return <div style={{ width: box, height: box }} />;
   }
-  const w = atlas?.w ?? 1;
-  const h = atlas?.h ?? 1;
-  const s = scale ?? (box ? Math.min(box / w, box / h) : 1);
+  const w = used?.w ?? atlas?.w ?? 1;
+  const h = used?.h ?? atlas?.h ?? 1;
+  const normal = box && atlas ? Math.min(box / atlas.w, box / atlas.h) : 1;
+  const s = scale ?? (box ? Math.min(box / w, box / h, used ? normal * 2 : Infinity) : 1);
   return (
     <canvas
       ref={canvas}

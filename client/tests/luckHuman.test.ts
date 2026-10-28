@@ -2,7 +2,8 @@ import { it, expect } from 'vitest';
 import { BattleController, type FeedEvent, type SideRequest } from '../src/game/battle/controller';
 import { Rng } from '../src/game/rng';
 import { luckTeam } from '../src/game/facility/sets';
-import { augSides, npcAugs, npcRewards } from '../src/game/facility/luck';
+import { augSides, augOffer } from '../src/game/facility/luck';
+import { botTeam } from '../src/game/facility/luckBot';
 
 const G = { mega: true, z: true, dmax: true, tera: true };
 // 완전 운빨 대전 with a player who picks anything (moves, switches, every gimmick) against the AI: random sets,
@@ -18,9 +19,10 @@ it('random player choices always finish', () => {
   for (let i = 0; i < N; i++) {
     const rng = new Rng(5000 + i);
     const d = i % 3 === 0, lv = i % 2 ? 50 : 100;
-    const a = luckTeam(rng, d ? 4 : 3, lv), b = luckTeam(rng, d ? 4 : 3, lv);
-    npcRewards(rng, a, i % 5, lv as never); npcRewards(rng, b, i % 5, lv as never);
-    const A = npcAugs(rng, 1 + (i % 6)), B = npcAugs(rng, 1 + (i % 6));
+    // Singles: grown bot teams (luckBot.ts); doubles: four plain rentals.
+    const a = d ? luckTeam(rng, 4, lv) : botTeam(rng, i % 5, lv as never), b = d ? luckTeam(rng, 4, lv) : botTeam(rng, i % 5, lv as never);
+    const augsFor = (n: number) => { const out: string[] = []; for (let r = 0; r < n; r++) out.push(rng.pick(augOffer(rng, out))); return out; };
+    const A = augsFor(1 + (i % 6)), B = augsFor(1 + (i % 6));
     cur = `#${i} ${d ? 'D' : 'S'} augs ${A.join(',')} vs ${B.join(',')}`;
     const ctl = new BattleController({ p1: a, p2: b, kind: 'trainer', doubles: d, gimmicks: G, enemyGimmicks: true, ai: { p2: 2 }, augments: augSides(a, A, b, B) } as never);
     let req: SideRequest | null = null;

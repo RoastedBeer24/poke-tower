@@ -307,3 +307,5 @@
 @keyframes trainer-in { from { transform: translate(160%, -100%); } }
 @keyframes hero-in { from { transform: translateX(-170%); } }
 @media (prefers-reduced-motion: reduce) { .trainer-pic.intro, .hero-back.idle { animation: none; } }
+/* A foe's ability once it has shown itself (banner / log): kept on its info box. */
+.ib-ab { font-size: 10px; font-weight: 700; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #b84a6a; color: #fff; vertical-align: middle; white-space: nowrap; }

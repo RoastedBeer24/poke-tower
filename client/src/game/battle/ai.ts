@@ -19,6 +19,12 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
     return smart ?? s;
   }
   if (!dex.getImmunity(move.type, target.getTypes())) return 0;
+  // Abilities and effects that take the hit (random sets give any Pokemon any of these).
+  const breaks = user.hasAbility(['moldbreaker', 'teravolt', 'turboblaze']);
+  if (move.type === 'Ground' && !target.isGrounded() && move.id !== 'thousandarrows') return 0;
+  if (!breaks && (ABSORB[move.type] ?? []).some(a => target.hasAbility(a))) return 0;
+  if (!breaks && ((move.flags.sound && target.hasAbility('soundproof')) || (move.flags.bullet && target.hasAbility('bulletproof')) || (move.flags.wind && target.hasAbility('windrider')))) return 0;
+  if (!breaks && target.hasAbility('wonderguard') && dex.getEffectiveness(move.type, target.getTypes()) <= 0) return 0;
   let bp = move.basePower || 60;
   if (move.ohko) bp = 0;
   const eff = Math.pow(2, dex.getEffectiveness(move.type, target.getTypes()));
@@ -29,6 +35,11 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   return bp * eff * stab * (atk / Math.max(1, def)) * acc;
 }
 
+/** Abilities that absorb or ignore a type of move. */
+const ABSORB: Record<string, string[]> = {
+  Water: ['waterabsorb', 'stormdrain', 'dryskin'], Electric: ['voltabsorb', 'lightningrod', 'motordrive'], Fire: ['flashfire', 'wellbakedbody'],
+  Grass: ['sapsipper'], Ground: ['eartheater'],
+};
 const WEATHER_TYPES: Record<string, string[]> = { sunnyday: ['Fire'], raindance: ['Water'], sandstorm: ['Rock', 'Ground', 'Steel'], snowscape: ['Ice'], hail: ['Ice'], chillyreception: ['Ice'] };
 const WEATHER_ID: Record<string, string> = { sunnyday: 'sunnyday', raindance: 'raindance', sandstorm: 'sandstorm', snowscape: 'snow', hail: 'hail', chillyreception: 'snow' };
 const TERRAIN_TYPES: Record<string, string> = { electricterrain: 'Electric', grassyterrain: 'Grass', psychicterrain: 'Psychic', mistyterrain: 'Fairy' };

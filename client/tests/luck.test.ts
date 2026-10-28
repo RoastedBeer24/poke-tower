@@ -5,12 +5,14 @@ import { Rng } from '../src/game/rng';
 import { luckTeam, luckItemOffer } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
-import { augSides, npcAugs, rewardOffer, nextReward, rerollRentals, rerollAllAugs, rollFlip, applyFlip } from '../src/game/facility/luck';
+import { augSides, augOffer, rewardOffer, nextReward, rerollRentals, rerollAllAugs, rollFlip, applyFlip } from '../src/game/facility/luck';
 import { oddAbility, oddMove, OddTracker, recordOdd, ODD_BP } from '../src/game/facility/oddities';
 import { createMon } from '../src/game/mon';
 import { LuckHost } from '../src/ui/multi/luck';
 import type { Battle } from '@pkmn/sim';
 import type { Meta, Mon } from '../src/game/types';
+
+const augsFor = (rng: Rng, n: number) => { const out: string[] = []; for (let r = 0; r < n; r++) out.push(rng.pick(augOffer(rng, out))); return out; };
 
 const G = { mega: true, z: true, dmax: true, tera: true };
 function fight(p1: Mon[], p2: Mon[], doubles = false, install?: (b: Battle) => void, augs?: [string[], string[]]) {
@@ -36,7 +38,7 @@ describe('완전 운빨 대전', () => {
     for (let i = 0; i < 60; i++) {
       const d = i % 3 === 0;
       const a = luckTeam(rng, d ? 4 : 3, 50), b = luckTeam(rng, d ? 4 : 3, 50);
-      expect(fight(a, b, d, undefined, [npcAugs(rng, 1 + (i % 5)), npcAugs(rng, 1 + (i % 5))])).toBe(true);
+      expect(fight(a, b, d, undefined, [augsFor(rng, 1 + (i % 5)), augsFor(rng, 1 + (i % 5))])).toBe(true);
     }
   });
   it('solo tournament: 5 rounds from 32, an augment pick each round, swap offer, BP', () => {

@@ -64,7 +64,7 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
             <span key={id} className="wheel-label" style={{ transform: `rotate(${i * seg + seg / 2 - 90}deg)` }}>{effect(id)!.name}</span>
           ))}
         </div>
-        <div className="wheel-hub" />
+        <div className="wheel-hub" aria-hidden="true" />
       </div>
       {spinning || !res.length ? <p>룰렛이 돌아가고 있다...</p> : (
         <div className="box col" style={{ gap: 6, width: '100%', maxWidth: 560 }}>
