@@ -29,7 +29,7 @@ export const FACILITIES: Record<FacilityId, FacilityDef> = {
   factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
   adversity: { id: 'adversity', name: '하나의 난관', desc: '가진 포켓몬 3마리로 층을 올라가는 로그라이크. 층마다 문을 골라 트레이너, 강한 트레이너(보상), 휴식 중 하나를 만난다. HP와 상태이상은 전투가 끝나도 이어지고, 10층마다 강자가 기다린다. 블랙은 모든 배틀 기믹을 쓰고, 화이트는 기믹과 패시브 없이 싸운다.', size: 3, doubles: false, rental: false, bosses: [] },
   pwt: { id: 'pwt', name: '포켓몬 월드 토너먼트', desc: '가진 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나간다. 상대는 시리즈 각지의 관장·사천왕·챔피언이 자신의 포켓몬으로 나온다. 우승하면 다음 토너먼트가 이어진다.', size: 3, doubles: false, rental: false, bosses: [] },
-  luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 8명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [] },
+  luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 32명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 라운드마다 증강을 고르고, 이기면 상대 포켓몬과 1마리 교환하거나 기술·특성·도구·노력치·포켓몬을 새로 뽑는다.', size: 3, doubles: false, rental: true, bosses: [] },
   roulette: { id: 'roulette', name: '배틀룰렛', desc: '대여 포켓몬 3마리로 싸운다. 전투마다 룰렛을 돌려 그 전투의 규칙이 정해진다.', size: 3, doubles: false, rental: true, bosses: [21, 49] },
 };
 
