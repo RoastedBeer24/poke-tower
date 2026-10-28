@@ -10,6 +10,7 @@ import { luckTeam, luckSet, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemO
 import type { FacilityLevel } from './rules';
 import { STYLES, type Opponent } from './facility';
 import { REGIONS } from '../regions';
+import { species } from '../dex';
 
 export const LUCK_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
 export const LUCK_SIZE = 32;
@@ -77,9 +78,11 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
   if (r.kind === 'ability') return { ...r, abilities: luckAbilityOffer(rng, team[r.i]) };
   if (r.kind === 'item') return { ...r, items: luckItemOffer(rng, team[r.i]) };
   if (r.kind === 'evs') return { ...r, evs: [0, 1, 2].map(() => randomEvs(rng)) };
-  const have = new Set(team.map(m => m.species));
+  // No two of a species in a team (forms count as one).
+  const base = (sp: string) => species(sp).baseSpecies;
+  const have = new Set(team.map(m => base(m.species)));
   const mons: Mon[] = [];
-  while (mons.length < 3) { const m = luckDraw(rng, level, true); if (!have.has(m.species)) { have.add(m.species); mons.push(m); } }
+  while (mons.length < 3) { const m = luckDraw(rng, level, true); if (!have.has(base(m.species))) { have.add(base(m.species)); mons.push(m); } }
   return { ...r, mons, moves: undefined };
 }
 /** Move on to the next Pokemon; null when everyone had their turn. */

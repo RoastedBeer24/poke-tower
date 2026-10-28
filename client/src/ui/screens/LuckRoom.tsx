@@ -41,6 +41,7 @@ interface Mine {
   swap?: Mon[];
   readyFor?: string; // match id we sent our team for
   done: Record<string, boolean>; // match ids already settled here
+  results?: Record<string, boolean>; // NPC matches: won or not, resent until the host has it
   seed?: number; // the tournament this state belongs to (a new one in the same room starts fresh)
   wins: number;
   champPaid?: boolean;
@@ -281,15 +282,28 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   if (match.pvp) {
     return <ReadyWait matchId={match.id} started={!!match.started} version={st.version} oppName={opp.name} bracket={bracket} />;
   }
-  // 5b) against an NPC: fought here.
+  // 5b) against an NPC: fought here. Already fought (the host missed the result, e.g. it was reloading): send it again.
+  if (m.done[match.id]) return <ResendResult id={match.id} won={!!m.results?.[match.id]} version={st.version} bracket={bracket} />;
   return <NpcMatch st={st} matchId={match.id} oppIdx={oppIdx} bracket={bracket} onDone={(didWin, foe) => {
     m.done[match.id] = true;
+    (m.results ??= {})[match.id] = didWin;
     m.npcSave = undefined;
     if (didWin) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.reward = { i: 0 }; won(); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won: didWin });
     refresh();
   }} />;
+}
+
+function ResendResult({ id, won, version, bracket }: { id: string; won: boolean; version: number; bracket: React.ReactNode }) {
+  const last = useRef(0);
+  useEffect(() => {
+    if (Date.now() - last.current < 3000) return;
+    last.current = Date.now();
+    luckSend({ t: 'lk-result', id, won });
+  }, [version]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setInterval(() => luckSend({ t: 'lk-result', id, won }), 5000); return () => clearInterval(t); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="col" style={{ gap: 10 }}><div className="box">결과를 방장에게 전하는 중...</div>{bracket}</div>;
 }
 
 function ReadyWait({ matchId, started, version, oppName, bracket }: { matchId: string; started: boolean; version: number; oppName: string; bracket: React.ReactNode }) {

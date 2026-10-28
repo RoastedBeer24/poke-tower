@@ -278,6 +278,14 @@ export class RaidEngine {
     this.version++;
   }
 
+  /** A trainer whose seat a bot took (they dropped out) plays it again. */
+  release(id: string) {
+    const s = this.seats.find(s => s.id === id);
+    if (!s || !s.bot) return;
+    s.bot = false;
+    this.version++;
+  }
+
   /** Clock: bots act, fainted Pokemon return, boss actions, time limit. Call a few times per second. */
   tick(now = Date.now()) {
     if (this.phase !== 'fight') return;

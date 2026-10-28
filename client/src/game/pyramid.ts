@@ -40,7 +40,18 @@ export function rentals(seed: number): Mon[] {
 
 export function newAdventure(seed: number, rental: Mon): Adventure {
   const rng = new Rng(seed * 31 + 7), p = pool();
-  const forks = Array.from({ length: CHAMBERS }, () => [0, 1].map(() => { const sp = evolveForLevel(rng.pick(p), LEVEL, a => rng.pick(a)); return { species: sp, type: species(sp).types[0]! }; }));
+  // The two doors of a fork always differ in type (a choice between two of the same means nothing), and no species repeats.
+  const used = new Set<string>();
+  const door = (avoidType?: string) => {
+    for (let i = 0; ; i++) {
+      const sp = evolveForLevel(rng.pick(p), LEVEL, a => rng.pick(a));
+      const type = species(sp).types[0]!;
+      if (i < 200 && (used.has(sp) || type === avoidType)) continue;
+      used.add(sp);
+      return { species: sp, type };
+    }
+  };
+  const forks = Array.from({ length: CHAMBERS }, () => { const a = door(); return [a, door(a.type)]; });
   return { seed, rental, depth: 0, forks, legend: rng.pick(LEGENDS.filter(l => species(l).exists)), beaten: [] };
 }
 

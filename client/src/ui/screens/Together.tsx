@@ -16,6 +16,16 @@ export function TogetherScreen() {
   const me = useApp(s => s.account?.username ?? '');
   const [ended, setEnded] = useState(false);
   const applied = useRef(false);
+  // The guest's battle runs on the host's device: waiting a minute for it (after choosing, or for the result) with
+  // nothing coming means their tab closed, so offer a way out.
+  const waiting = useRef(0);
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    if (!battle || battle.host === me) return;
+    const t = setInterval(() => setStale(!applied.current && !!waiting.current && Date.now() - waiting.current > 60_000), 5000);
+    return () => clearInterval(t);
+  }, [battle?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ended && !final) waiting.current = Date.now(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   const feed = useMemo<Feed | null>(() => {
     if (!battle) return null;
     music(battleTrack({ kind: 'trainer', region: 'hoenn', stage: 3, sprite: battle.trainer.sprite }));
@@ -32,8 +42,8 @@ export function TogetherScreen() {
       lastingWeather: !!fieldWeather(battle.weather),
       canForfeit: false,
       canUse: m => m.owner === me || !battle.team.some(x => x.owner === me && x.hp > 0),
-      subscribe: cb => tgSubscribe(evs => { track(evs); cb(evs); }),
-      choose: (slot, action) => tgChoose(slot, action),
+      subscribe: cb => tgSubscribe(evs => { waiting.current = 0; track(evs); cb(evs); }),
+      choose: (slot, action) => { waiting.current = Date.now(); tgChoose(slot, action); },
     };
   }, [battle?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -55,5 +65,15 @@ export function TogetherScreen() {
   }, [ended, final]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!battle || !feed) { go('lobby'); return null; }
-  return <BattleView key={battle.id} feed={feed} onEnd={() => setEnded(true)} />;
+  return (
+    <>
+      {stale && (
+        <div className="box row" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 50, gap: 8, alignItems: 'center' }}>
+          <span>파트너와의 연결이 끊긴 것 같다.</span>
+          <button className="btn small" onClick={() => { applied.current = true; tgDone(); music(''); go('lobby'); }}>마을로 돌아가기</button>
+        </div>
+      )}
+      <BattleView key={battle.id} feed={feed} onEnd={() => setEnded(true)} />
+    </>
+  );
 }

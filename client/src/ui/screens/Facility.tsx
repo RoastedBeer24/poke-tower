@@ -471,10 +471,15 @@ export function LuckSwap({ team, foe, onDone }: { team: Mon[]; foe: Mon[]; onDon
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
             {team.map((m, i) => {
               const knows = tk.kind === 'move' && m.moves.some(x => x.id === tk.id);
+              // Facility rule: no two of the same species (forms count as one) or the same held item in a team.
+              const base = (sp: string) => species(sp).baseSpecies;
+              const dup = tk.kind === 'mon' ? team.some((x, j) => j !== i && base(x.species) === base(src.species))
+                : tk.kind === 'item' ? team.some((x, j) => j !== i && !!src.item && x.item === src.item) : false;
+              const off = knows || dup;
               return (
-                <div key={m.uid} className="col" style={{ gap: 2, opacity: knows ? 0.5 : 1 }}>
-                  <MonCard m={m} note={knows ? '이미 알고 있다' : tk.kind === 'ability' ? `지금: ${koAbility(m.ability)}` : tk.kind === 'item' ? `지금: ${m.item ? koItem(m.item) : '없음'}` : undefined}
-                    onClick={() => { if (knows) return; if (tk.kind === 'move' && m.moves.length >= 4) { sfx('select'); setMineIdx(i); } else give(i); }} />
+                <div key={m.uid} className="col" style={{ gap: 2, opacity: off ? 0.5 : 1 }}>
+                  <MonCard m={m} note={knows ? '이미 알고 있다' : dup ? (tk.kind === 'mon' ? '같은 포켓몬이 이미 있다' : '같은 도구를 가진 포켓몬이 있다') : tk.kind === 'ability' ? `지금: ${koAbility(m.ability)}` : tk.kind === 'item' ? `지금: ${m.item ? koItem(m.item) : '없음'}` : undefined}
+                    onClick={() => { if (off) return; if (tk.kind === 'move' && m.moves.length >= 4) { sfx('select'); setMineIdx(i); } else give(i); }} />
                   {tk.kind !== 'mon' && <MoveList m={m} />}
                 </div>
               );

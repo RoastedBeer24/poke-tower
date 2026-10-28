@@ -22,6 +22,7 @@ export interface PyrState {
   won?: Mon;                         // the Pokemon just beaten
   taken?: string;                    // who took it as their rental
   ready: string[];                   // who has moved on from the 'won' step
+  left?: string[];                   // trainers who dropped out mid-run (a bot plays them); saying hello again brings them back
   view?: RaidView;
   version: number;
 }
@@ -40,13 +41,15 @@ export class PyramidHost {
   state: PyrState;
   private engine: RaidEngine | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
+  private off: () => void = () => undefined;
   private seen = -1;
 
   constructor(private room: RoomClient | null, private me: string, name: string, from?: PyrState) {
     this.state = from ? structuredClone(from) : { phase: room ? 'lobby' : 'rent', seed: (Math.random() * 2 ** 30) | 0, players: [me], names: { [me]: name }, offers: {}, rentals: {}, votes: {}, ready: [], version: 0 };
     this.state.names[me] = name;
     if (!room) this.state.offers[me] = rentals(this.state.seed);
-    room?.on(m => this.handle(m.from, m.data as Msg));
+    if (room) this.off = room.on(m => this.handle(m.from, m.data as Msg));
     // Taking over mid-battle (the old host left): the chamber starts again.
     if (this.state.phase === 'battle') this.fight();
     this.publish();
@@ -66,6 +69,8 @@ export class PyramidHost {
     const gone = st.players.filter(p => !list.includes(p));
     if (!gone.length) return;
     st.players = st.players.filter(p => list.includes(p));
+    // Remembered: a dropped connection that comes back takes its seat again (pyr-hello).
+    if (st.phase !== 'lobby') st.left = [...new Set([...(st.left ?? []), ...gone])];
     for (const p of gone) this.engine?.autopilot(p);
     this.advance();
     this.publish();
@@ -74,6 +79,11 @@ export class PyramidHost {
     const st = this.state;
     if (d.t === 'pyr-hello') {
       if (!st.players.includes(from) && st.players.length < RAID_SIZE && st.phase === 'lobby') st.players.push(from);
+      else if (!st.players.includes(from) && st.left?.includes(from)) {
+        st.left = st.left.filter(p => p !== from);
+        st.players.push(from);
+        this.engine?.release(from);
+      }
       if (typeof d.name === 'string') st.names[from] = d.name;
       this.publish();
       return;
@@ -141,7 +151,7 @@ export class PyramidHost {
         clearInterval(this.timer);
         this.publish();
         // A moment to see the end of the fight before the next step.
-        setTimeout(() => this.ended(e.phase === 'won'), 1500);
+        this.endTimer = setTimeout(() => this.ended(e.phase === 'won'), 1500);
         return;
       }
       if (e.version !== this.seen) this.publish();
@@ -164,6 +174,8 @@ export class PyramidHost {
   }
   stop() {
     clearInterval(this.timer);
+    clearTimeout(this.endTimer);
+    this.off();
   }
 }
 
@@ -193,7 +205,8 @@ export function enterPyramidRoom(code: string, me: string, name: string) {
   room.onMembers((members, h) => {
     set({ members });
     // The host's seat passes on: the new host carries on from the last state it saw.
-    if (h === me && !host) host = new PyramidHost(room, me, name, local.state ?? undefined);
+    if (h === me && !host) { host = new PyramidHost(room, me, name, local.state ?? undefined); room.sendSys('handover'); }
+    else if (h !== me && host) { host.stop(); host = null; }
     host?.members(members);
   });
   room.on(m => {
