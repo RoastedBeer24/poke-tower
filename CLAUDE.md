@@ -250,7 +250,7 @@ stored in `slot.facility`, `roulette.ts` ~50 roulette effects) and `ui/screens/F
 Done: 배틀타워, 배틀하우스 (NPC partner via `ControllerConfig.allyAi`, or a friend: `ui/multi/house.ts` + `HouseRoom.tsx`),
 배틀팩토리, 배틀룰렛, 하나의 난관 (`adversity.ts`, `Adversity.tsx`), 포켓몬 월드 토너먼트 (`pwt.ts`; rooms share
 `ui/multi/luck.ts` / `LuckRoom.tsx` with kind 'pwt'), 완전 운빨 대전 (`luck.ts`; random sets, 32-entrant bracket,
-round augments incl. 6 luck-only ones `l01`-`l06`, per-Pokemon rewards), records screen (`Records.tsx`).
+round augments incl. 6 luck-only ones `l01`-`l06`, per-Pokemon rewards: move / ability / item / EV spread / Pokemon), records screen (`Records.tsx`).
 Lobby desks: desk2 = Tower/House, desk3 = Factory/Roulette, desk4 = 하나의 난관 / 월드 토너먼트 / 운빨 대전.
 Sim note: register augment effects inside the existing format handlers (`augments/battle.ts`); an extra handler on
 the same event changes the simulator's tie-breaking and so every random roll.

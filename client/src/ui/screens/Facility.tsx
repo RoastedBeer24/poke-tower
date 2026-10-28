@@ -19,9 +19,9 @@ import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar } from '../components/Augments';
-import { augReroll, augSides, rewardOffer, nextReward, type LuckReward } from '../../game/facility/luck';
+import { augReroll, augSides, rewardOffer, nextReward, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
 import { MoveInfo } from '../components/MoveInfo';
-import { maxPP } from '../../game/mon';
+import { maxPP, calcStats } from '../../game/mon';
 import { Rng } from '../../game/rng';
 import { AdversityHub } from './Adversity';
 import { celebrateShiny } from '../shinyFx';
@@ -493,15 +493,31 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
 }
 
 
-/** 완전 운빨 대전: after a won round, once per Pokemon a new move, ability, held item or Pokemon (one of three each). */
+const EV_KO: [keyof Mon['evs'], string][] = [['hp', 'HP'], ['atk', '공격'], ['def', '방어'], ['spa', '특공'], ['spd', '특방'], ['spe', '스피드']];
+/** An effort value spread and the stats it gives this Pokemon (changes from now in colour). */
+function EvSpread({ m, evs, label }: { m: Mon; evs: Mon['evs']; label?: string }) {
+  const now = calcStats(m), then = calcStats({ ...m, evs });
+  return (
+    <div className="row" style={{ gap: 4, flexWrap: 'wrap', fontSize: 12, alignItems: 'center' }}>
+      {label && <b style={{ minWidth: 34 }}>{label}</b>}
+      {EV_KO.map(([k, ko]) => (
+        <span key={k} style={{ minWidth: 86, padding: '2px 8px', border: '1px solid currentColor', borderRadius: 999, opacity: evs[k] ? 1 : 0.55 }}>
+          {ko} <b>{evs[k]}</b> <span style={{ color: label || then[k] === now[k] ? undefined : then[k] > now[k] ? '#c0392b' : '#2e6fd8' }}>({then[k]})</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 완전 운빨 대전: after a won round, once per Pokemon a new move, ability, held item, effort values or Pokemon (one of three each). */
 export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
   const [learn, setLearn] = useState<string | null>(null);
   const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
   const cur = team[reward.i];
   if (!cur) return null;
   if (!reward.kind) {
-    const pick = (kind: 'move' | 'ability' | 'mon' | 'item') => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
-    const opt = (kind: 'move' | 'ability' | 'mon' | 'item', title: string, desc: string) => (
+    const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
+    const opt = (kind: LuckRewardKind, title: string, desc: string) => (
       <button className="card" style={{ color: 'var(--ink)', padding: 14 }} onClick={() => pick(kind)}><b style={{ fontSize: 17 }}>{title}</b><span className="muted" style={{ fontSize: 12 }}>{desc}</span></button>
     );
     return (
@@ -516,6 +532,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
           {opt('move', '📖 기술 뽑기', '무작위 기술 3개 중 하나를 배운다.')}
           {opt('ability', '✨ 특성 뽑기', '무작위 특성 3개 중 하나로 바꾼다.')}
           {opt('item', '🎒 도구 뽑기', `무작위 지닌 도구 3개 중 하나로 바꾼다. (지금: ${cur.item ? koItem(cur.item) : '없음'})`)}
+          {opt('evs', '💪 노력치 뽑기', '무작위 노력치 배분 3개 중 하나로 바꾼다.')}
           {opt('mon', '🎲 포켓몬 뽑기', '무작위 포켓몬 3마리 중 하나로 바꾼다.')}
         </div>
         <button className="btn dark" onClick={() => next(team)}>이 포켓몬은 건너뛴다</button>
@@ -525,7 +542,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : reward.kind === 'item' ? '도구 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
+      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : reward.kind === 'item' ? '도구 뽑기' : reward.kind === 'evs' ? '노력치 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div style={{ width: 130 }}><MonCard m={cur} /></div>
         <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
@@ -576,6 +593,20 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
             <button key={id} className="btn" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }} onClick={() => { sfx('confirm'); const t = [...team]; t[reward.i] = { ...cur, item: id }; next(t); }}>
               <b>{koItem(id)}</b><span className="muted" style={{ fontSize: 11 }}>{koItemDesc(id) ?? ''}</span>
             </button>
+          ))}
+        </div>
+      )}
+      {reward.kind === 'evs' && (
+        <div className="col" style={{ gap: 6 }} data-numkeys>
+          <EvSpread m={cur} evs={cur.evs} label="지금" />
+          {reward.evs!.map((evs, j) => (
+            <button key={j} className="btn" style={{ textAlign: 'left' }} onClick={() => {
+              sfx('confirm');
+              const t = [...team];
+              const max = calcStats(cur).hp, after = { ...cur, evs };
+              t[reward.i] = { ...after, hp: Math.max(cur.hp ? 1 : 0, Math.round((cur.hp / max) * calcStats(after).hp)) };
+              next(t);
+            }}><EvSpread m={cur} evs={evs} /></button>
           ))}
         </div>
       )}

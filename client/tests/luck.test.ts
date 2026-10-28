@@ -69,6 +69,13 @@ describe('완전 운빨 대전', () => {
     const ab = rewardOffer({ kind: 'ability', i: 0 }, team, 7, 50);
     expect(ab.abilities!.length).toBe(3);
     expect(ab.abilities!.includes(team[0].ability)).toBe(false);
+    const ev = rewardOffer({ kind: 'evs', i: 0 }, team, 7, 50);
+    expect(ev.evs!.length).toBe(3);
+    for (const e of ev.evs!) {
+      expect(Object.values(e).reduce((a, b) => a + b, 0)).toBe(508);
+      expect(Math.max(...Object.values(e))).toBeLessThanOrEqual(252);
+    }
+    expect(JSON.stringify(ev.evs![0])).not.toBe(JSON.stringify(ev.evs![1]));
     r = rewardOffer({ kind: 'mon', i: 0 }, team, 7, 50);
     expect(r.mons!.length).toBe(3);
     let n: typeof r | null = r;

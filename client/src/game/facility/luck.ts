@@ -6,7 +6,7 @@ import { Rng } from '../rng';
 import { maxPP } from '../mon';
 import { CONCEPTS, toSet, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
-import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer, luckItemOffer } from './sets';
+import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
 import type { FacilityLevel } from './rules';
 import { STYLES, type Opponent } from './facility';
 import { REGIONS } from '../regions';
@@ -66,8 +66,9 @@ export function npcOpponent(seed: number, round: number, who: LuckNpc, level: Fa
   return { ...who, title: `${LUCK_ROUNDS[round]} · ${who.title}`, team, skill: round >= 3 ? 3 : 2, style: rng.pick(STYLES), augs: npcAugs(rng, round + 1, seed) };
 }
 
-/** After each won round: once per Pokemon, a new move, ability, held item OR Pokemon (one of three each). */
-export interface LuckReward { kind?: 'move' | 'mon' | 'ability' | 'item'; i: number; moves?: string[]; mons?: Mon[]; abilities?: string[]; items?: string[] }
+/** After each won round: once per Pokemon, a new move, ability, held item, effort values OR Pokemon (one of three each). */
+export type LuckRewardKind = 'move' | 'mon' | 'ability' | 'item' | 'evs';
+export interface LuckReward { kind?: LuckRewardKind; i: number; moves?: string[]; mons?: Mon[]; abilities?: string[]; items?: string[]; evs?: Mon['evs'][] }
 export const newReward = (): LuckReward => ({ i: 0 });
 /** Fill the offer for the Pokemon at reward.i. */
 export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel): LuckReward {
@@ -75,6 +76,7 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
   if (r.kind === 'move') return { ...r, moves: luckMoveOffer(rng, team[r.i]), mons: undefined };
   if (r.kind === 'ability') return { ...r, abilities: luckAbilityOffer(rng, team[r.i]) };
   if (r.kind === 'item') return { ...r, items: luckItemOffer(rng, team[r.i]) };
+  if (r.kind === 'evs') return { ...r, evs: [0, 1, 2].map(() => randomEvs(rng)) };
   const have = new Set(team.map(m => m.species));
   const mons: Mon[] = [];
   while (mons.length < 3) { const m = luckSet(rng, level); if (!have.has(m.species)) { have.add(m.species); mons.push(m); } }
