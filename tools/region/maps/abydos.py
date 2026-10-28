@@ -24,6 +24,7 @@ m.wild = [('sandile', 48, 51, 15), ('hippopotas', 48, 51, 15), ('sigilyph', 49, 
           ('baltoy', 48, 51, 12), ('trapinch', 48, 51, 12), ('maractus', 49, 51, 8), ('rhydon', 50, 52, 5), ('bronzor', 48, 51, 7, 'night')]
 m.weather = [('sand', 35)]
 m.wild += [('runerigus', 50, 52, 6, 'sand'), ('hippowdon', 51, 53, 4, 'sand')]
+m.wild += [('sandyshocks', 54, 56, 2, 'ch4'), ('greattusk', 54, 56, 2, 'ch4')]   # 패러독스: the gate twisted time
 m.surfwild = [('marill', 48, 50, 30), ('psyduck', 48, 50, 30)]
 m.arena = 'desert'
 m.save()

@@ -59,6 +59,7 @@ m.arena = 'ruins'
 # Field weather (a daily roll) and who comes out only then.
 m.weather = [('fog', 25), ('sand', 15), ('snow', 10)]
 m.wild += [('duskull', 29, 32, 12, 'fog'), ('sinistea', 30, 33, 8, 'fog'), ('hippopotas', 29, 32, 15, 'sand'), ('sandile', 29, 32, 15, 'sand'), ('gible', 30, 32, 3, 'sand'), ('snorunt', 29, 32, 15, 'snow'), ('cubchoo', 29, 32, 12, 'snow'), ('snover', 30, 33, 10, 'snow')]
+m.wild += [('fluttermane', 52, 55, 2, 'ch4'), ('screamtail', 52, 55, 2, 'ch4'), ('brutebonnet', 52, 55, 2, 'ch4')]   # 패러독스 포켓몬: after the gate opened (4장)
 m.save()
 
 # --- 고분: the tomb of the 쇠의 왕 (Emerald's Ancient Tomb, where Registeel sleeps).

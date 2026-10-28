@@ -18,6 +18,8 @@ import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
 import { playScene, fastTravel } from './screens/Town';
 import { weatherOf, type Weather } from '../game/weather';
 import { PIECES } from '../game/oldScript';
+import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
+import { roamersNow, indexWeather } from '../game/roamers';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -42,7 +44,7 @@ export interface RegionNpc {
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
   trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
 }
-export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; weather?: Weather; rod?: 'good' }
+export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; weather?: Weather; rod?: 'good'; /** a story flag the row waits for */ when?: string }
 export interface RegionMap { sec?: string; weather?: [Weather, number][]; fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
 export type RegionIndex = Record<string, RegionMap>;
 
@@ -362,6 +364,12 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       // 아스달 도감 milestones first: everything newly earned at once.
       const caught = caughtIn(asdalDex(index), ctx.meta);
       const due = story.starter ? DEX_REWARDS.filter(r => caught >= r.n && !f.has(`dexr:${r.n}`)) : [];
+      // 빛나는 부적: the whole 아스달 도감 caught.
+      if (story.starter && caught >= asdalDex(index).length && !f.has('charm')) {
+        setFlag('charm');
+        sfx('level');
+        return talk('oak', '단목 박사', `…아스달 도감이 전부 채워졌구나! 이 땅의 포켓몬을 모두 만난 트레이너는 네가 처음일 게다.\n\n이걸 받거라. 빛나는 부적이다. 이걸 지니고 있으면, 빛깔이 다른 포켓몬을 더 자주 만나게 된다고들 하지.\n\n(빛나는 부적을 받았다! 이로치를 만날 확률이 크게 올랐다.)`);
+      }
       if (due.length) {
         const got: string[] = [];
         updateSlot(s => {
@@ -512,11 +520,22 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     base_pc: () => talk(undefined, '', '비밀기지의 PC다. 기지를 꾸밀 수 있다.', [{ label: '꾸미기', run: ctx.baseEdit }, { label: '그만두기', run: () => undefined }]),
     contest_desk: n => talk(n.gfx, n.name, '해송 콘테스트 회장에 어서 오세요! 멋짐, 아름다움, 귀여움, 슬기로움, 강인함 — 다섯 부문이 있어요.\n\n포켓블럭으로 컨디션을 올려 두면 첫 심사에서 유리하답니다.', [{ label: '콘테스트에 나간다', run: ctx.contest }, { label: '그만두기', run: () => undefined }]),
     blender: n => talk(n.gfx, n.name, '열매를 블렌더에 넣고 돌리면 포켓블럭이 돼요! 포켓몬에게 먹이면 콘테스트 컨디션이 올라가고, 사이도 좋아진답니다.', [{ label: '포켓블럭 만들기 · 먹이기', run: ctx.blender }, { label: '그만두기', run: () => undefined }]),
-    habitat: n => talk(n.gfx, n.name, '포켓몬은 사는 곳이 저마다 달라요. 풀숲, 물 위, 낚싯대 끝, 그리고 밤에만 나오는 녀석들도 있죠.\n\n아스달 도감에서 만나 본 포켓몬을 누르면 어디에 사는지 알 수 있게 해 두었어요.', [{ label: '아스달 도감 보기', run: ctx.dex }, { label: '고마워요', run: () => undefined }]),
+    habitat: n => talk(n.gfx, n.name, (() => { const r = roamersNow([...f], indexWeather(index)); return r.length ? `오늘의 목격담이에요. ${r.map(x => `${x.name}: ${index[x.map]?.name ?? '?'}`).join(', ')}. 한 시간마다 자리를 옮기니 서두르세요.\n\n` : ''; })() + '포켓몬은 사는 곳이 저마다 달라요. 풀숲, 물 위, 낚싯대 끝, 그리고 밤에만 나오는 녀석들도 있죠.\n\n아스달 도감에서 만나 본 포켓몬을 누르면 어디에 사는지 알 수 있게 해 두었어요.', [{ label: '아스달 도감 보기', run: ctx.dex }, { label: '고마워요', run: () => undefined }]),
     clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
-      ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 곰나루 강에는 더 큰 녀석들이 있지.')
+      ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 곰나루 강에는 더 큰 녀석들이 있지.\n\n큰 놈을 낚으면 나한테 보여 주게. 처음 보는 기록이라면 값을 쳐 주지.', [
+        { label: '최대어 기록 보여 주기', run: () => {
+          const due = unpaid(ctx.meta);
+          if (!due.length) { ctx.notice({ name: n.name, text: '…이건 전에 본 기록이군. 더 큰 놈을 낚아 오게.', gfx: n.gfx }); return; }
+          const pay = due.length * RECORD_PRIZE;
+          updateSlot(s => { addMoney(s.meta, pay); for (const [id] of due) s.meta.asdal!.fishRec![id].paid = true; });
+          sfx('buy');
+          const best = due.map(([id, r]) => `${koSpecies(id)} ${r.cm}cm`).slice(0, 5).join(', ');
+          ctx.notice({ name: n.name, text: `호오! ${best}${due.length > 5 ? ' …' : ''}\n\n대단하군. 기록 ${due.length}개, ${won(pay)}을 주지.`, gfx: n.gfx });
+        } },
+        { label: '그만두기', run: () => undefined },
+      ])
       : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'

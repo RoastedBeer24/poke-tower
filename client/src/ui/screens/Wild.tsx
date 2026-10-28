@@ -21,12 +21,14 @@ import { bagOf, BALLS, MEDS, prize, addMoney, money, won as wonText } from '../.
 import { forgeOf, ORES, type Ore } from '../../game/forge';
 import { species as speciesOf, toID } from '../../game/dex';
 import { keyFor } from '../keymap';
+import { addCatch, hiddenOdds } from '../../game/asdalLuck';
+import { ROAM_TURNS } from '../../game/roamers';
 
 /** A strong wild Pokémon has its hidden ability (or its first one). */
 const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
 
 export type Encounter =
-  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null }
+  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null; /** 떠도는 세 마리: runs after a few turns */ roamer?: boolean }
   | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean, caught: boolean) => void) | null = null;
@@ -34,7 +36,7 @@ let after: ((e: Encounter, won: boolean, caught: boolean) => void) | null = null
 export function startEncounter(e: Encounter, done: (e: Encounter, won: boolean, caught: boolean) => void = () => undefined) {
   battleTransition(e.kind === 'wild' ? 'wild' : e.boss ? 'boss' : 'trainer', () => { pending = e; after = done; go('wild'); });
 }
-export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
+export const startWild = (e: Omit<Extract<Encounter, { kind: 'wild' }>, 'kind'>, done: (e: Encounter, won: boolean, caught: boolean) => void) => startEncounter({ kind: 'wild', ...e }, done);
 export const adventureParty = (box: Mon[]) => box.slice(0, 6);
 export const HOME: { map: string; x: number; y: number; dir: 'down' } = { map: 'asdal/home', x: 5, y: 5, dir: 'down' };
 /** Experience for the box Pokemon that fought (and are still standing), up to the badge level cap, with what they learn
@@ -78,7 +80,7 @@ export function WildScreen() {
     p1.sort((a, b) => Number(b.hp > 0) - Number(a.hp > 0));
     team.current = p1;
     const p2 = enc.kind === 'wild'
-      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha ? { ability: hiddenAbility(enc.species) } : {}) })]
+      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha || Math.random() < hiddenOdds(meta, enc.species) ? { ability: hiddenAbility(enc.species) } : {}) })]
       : enc.team.map(([sp, lv, moves]) => createMon(sp, { level: lv, moves }));
     if (enc.kind === 'wild' && enc.alpha) p2[0].ribbons = ['강한 기운'];
     foes.current = p2;
@@ -89,6 +91,7 @@ export function WildScreen() {
       ai: { p2: enc.kind === 'wild' ? 1 : enc.skill ?? 2 },
       trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose } } : undefined,
       install: fieldWeather(enc.weather),
+      ...(enc.kind === 'wild' && enc.roamer ? { wildFlees: ROAM_TURNS } : {}),
     });
     // Your adventure bag: balls (wild only) and medicine.
     const bag = bagOf(structuredClone(meta));
@@ -144,6 +147,7 @@ export function WildScreen() {
       if (o.caught) {
         const c = foes.current[0];
         registerDex(s.meta, c.species, true, c.shiny);
+        if (enc.kind === 'wild') { const n = addCatch(s.meta, c.species); if (n >= 2) notes.push(`${koSpecies(c.species)} 연속 포획 ${n}회째!${n === 10 || n === 20 || n === 30 ? ' 이로치를 만날 확률이 올랐다.' : ''}`); }
         notes.push(deposit(s.meta, [c]) ? `${koSpecies(c.species)}는 외부 박스로 보내졌다.` : '외부 박스가 가득 차서 놓아주었다…');
       } else for (const f of foes.current) registerDex(s.meta, f.species, false);
       blackout = blackoutIfDown(s.meta, notes);

@@ -24,7 +24,9 @@ WEATHERS = ('rain', 'fog', 'snow', 'sand')
 
 def row(w):
     extra = w[4] if len(w) > 4 else None
-    return {'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({'weather' if extra in WEATHERS else 'time': extra} if extra else {})}
+    # 5th item: a weather, 'day' / 'night', or a story flag the row waits for (e.g. 'ch4': only after 4장)
+    key = 'weather' if extra in WEATHERS else 'time' if extra in ('day', 'night') else 'when'
+    return {'species': w[0], 'min': w[1], 'max': w[2], 'weight': w[3], **({key: extra} if extra else {})}
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
 MB_SAND, MB_DEEP_SAND = 0x21, 0x06
 MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water

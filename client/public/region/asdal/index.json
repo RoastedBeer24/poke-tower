@@ -378,6 +378,20 @@
     "max": 53,
     "weight": 4,
     "weather": "sand"
+   },
+   {
+    "species": "sandyshocks",
+    "min": 54,
+    "max": 56,
+    "weight": 2,
+    "when": "ch4"
+   },
+   {
+    "species": "greattusk",
+    "min": 54,
+    "max": 56,
+    "weight": 2,
+    "when": "ch4"
    }
   ],
   "weather": [
@@ -6329,6 +6343,13 @@
     "max": 11,
     "weight": 12,
     "weather": "rain"
+   },
+   {
+    "species": "brutebonnet",
+    "min": 50,
+    "max": 53,
+    "weight": 1,
+    "when": "ch4"
    }
   ],
   "weather": [
@@ -23498,6 +23519,20 @@
     "max": 37,
     "weight": 10,
     "weather": "sand"
+   },
+   {
+    "species": "slitherwing",
+    "min": 52,
+    "max": 55,
+    "weight": 2,
+    "when": "ch4"
+   },
+   {
+    "species": "greattusk",
+    "min": 52,
+    "max": 55,
+    "weight": 2,
+    "when": "ch4"
    }
   ],
   "weather": [
@@ -60408,6 +60443,27 @@
     "max": 33,
     "weight": 10,
     "weather": "snow"
+   },
+   {
+    "species": "fluttermane",
+    "min": 52,
+    "max": 55,
+    "weight": 2,
+    "when": "ch4"
+   },
+   {
+    "species": "screamtail",
+    "min": 52,
+    "max": 55,
+    "weight": 2,
+    "when": "ch4"
+   },
+   {
+    "species": "brutebonnet",
+    "min": 52,
+    "max": 55,
+    "weight": 2,
+    "when": "ch4"
    }
   ],
   "weather": [
@@ -64344,7 +64400,7 @@
      ],
      [
       "ch4",
-      "탑의 문이 열렸다가 닫혔대. …그날 밤 바다 냄새가 여기까지 났어. 형도 거기 있었지?"
+      "탑의 문이 열렸다가 닫혔대. …그날 밤 바다 냄새가 여기까지 났어. 너도 거기 있었지?"
      ]
     ]
    },

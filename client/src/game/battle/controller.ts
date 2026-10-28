@@ -66,6 +66,8 @@ export interface ControllerConfig {
   /** Multi battles: an AI partner on the human side controls the Pokemon with this owner. */
   allyAi?: { owner: string; skill: number; style?: AiStyle };
   install?: BattleConfig['install'];
+  /** A wild Pokemon that runs away after this many turns (the roaming beasts). */
+  wildFlees?: number;
 }
 
 /** A battle in progress, saved at the start of a turn. */
@@ -130,6 +132,7 @@ export class BattleController {
   private caught?: { index: number; side: SideId };
   private caughtBall?: string;
   private fled = false;
+  private turns = 0;
   done = false;
   outcome?: ControllerOutcome;
   bag: Record<SideId, Record<string, number> | undefined> = { p1: undefined, p2: undefined };
@@ -457,6 +460,16 @@ export class BattleController {
       return null;
     }
     this.flush();
+    // A roaming beast does not stay: after a few turns it bolts.
+    this.turns++;
+    if (this.cfg.kind === 'wild' && this.cfg.wildFlees && this.turns >= this.cfg.wildFlees && !this.done && !this.s.ended) {
+      const foe = this.s.side('p2').active.find(p => p && !p.fainted);
+      if (foe) {
+        this.fled = true;
+        this.emitBoth(side => [{ t: 'msg', text: `${eun(this.name(side, 'p2', this.s.monIndex(foe)))} 재빨리 달아났다!` }]);
+        return this.finish();
+      }
+    }
     return null;
   }
 

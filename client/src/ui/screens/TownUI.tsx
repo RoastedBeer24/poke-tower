@@ -294,7 +294,7 @@ export function Controls({ onStick, onButton, badgeY, editing = false, onDoneEdi
 const FIXED_BTN: Record<string, Btn> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'A', Escape: 'B' };
 const pcKey = (k: string): Btn | undefined => {
   const a = actionOf(k);
-  return a && a !== 'run' && a !== 'gimmick' && a !== 'log' && a !== 'speed' ? a : FIXED_BTN[k];
+  return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' ? a : FIXED_BTN[k];
 };
 
 /** Pad + keys for ordinary screens (e.g. the BP shop): the stick / WASD moves focus between buttons,

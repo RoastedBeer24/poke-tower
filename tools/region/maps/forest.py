@@ -49,4 +49,5 @@ m.item('it_fo_night', 34, 23, 'lumberry', 1, '반딧불이 맴돌던 자리에 �
 # Field weather (a daily roll) and who comes out only then.
 m.weather = [('fog', 30), ('rain', 10)]
 m.wild += [('phantump', 10, 12, 15, 'fog'), ('drifloon', 9, 11, 12, 'fog'), ('pumpkaboo', 10, 12, 8, 'fog'), ('tympole', 9, 11, 15, 'rain'), ('dewpider', 9, 11, 12, 'rain')]
+m.wild += [('brutebonnet', 50, 53, 1, 'ch4')]   # 패러독스 포켓몬: after the gate opened (4장)
 m.save()

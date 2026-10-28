@@ -156,6 +156,12 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Canyon...; `render.py` `fr:` paths, 32-bit attributes and behaviours translated by name, 640-tile primaries); set
   `m.sec` to an Emerald section for the region map. There is no Pokémon fan-made Egyptian tileset worth using; ancient
   places use these real ruins (+ Emerald's Desert Ruins, Sky Pillar, Mirage Tower, Sealed Chamber).
+  Field extras (4차): 연속 포획 + 빛나는 부적 (`game/asdalLuck.ts`, `meta.asdal.chain`, flag `charm` from 단목 박사 when the 아스달 도감 is full),
+  패러독스 rows wait for `ch4` (wild row 5th item = a flag → `when`), 자전거 (flag `bike` from the lobby bike-shop owner, `Town` `bike`,
+  `meta.asdal.riding`), 도구 등록 key (`keymap` action `item`, `meta.asdal.registered`), 최대어 기록 (`game/fishRecord.ts`, the
+  3번 도로 fisherman pays for new records), 떠도는 세 마리 (`game/roamers.ts`: hourly maps, Suicune follows rain, `wildFlees`
+  in the controller, caught = `roam:<species>`).
+  Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 
 ## Commands

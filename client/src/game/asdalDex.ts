@@ -5,7 +5,7 @@ import { species, evolutions } from './dex';
 import { WEATHER_WHEN, type Weather } from './weather';
 
 export interface DexEntry { id: string; where: string[] }
-interface Row { species: string; min: number; max: number; time?: string; weather?: Weather; rod?: string }
+interface Row { species: string; min: number; max: number; time?: string; weather?: Weather; rod?: string; when?: string }
 interface IndexLike { [key: string]: { name: string; wild?: Row[]; fish?: Row[]; surfwild?: Row[] } }
 
 const STARTER_LINES = ['rowlet', 'oshawott', 'cyndaquil'];
@@ -48,7 +48,7 @@ export function habitats(index: IndexLike | null, id: string): Habitat[] {
   const out: Habitat[] = [];
   for (const [key, m] of Object.entries(index ?? {})) {
     const add = (rows: Row[] | undefined, how: (r: Row) => string) => {
-      for (const r of rows ?? []) if (r.species === id) out.push({ key, map: m.name, how: how(r), time: r.weather ? WEATHER_WHEN[r.weather] : r.time === 'night' ? '밤' : r.time === 'day' ? '낮' : undefined, min: r.min, max: r.max });
+      for (const r of rows ?? []) if (r.species === id) out.push({ key, map: m.name, how: how(r), time: r.weather ? WEATHER_WHEN[r.weather] : r.time === 'night' ? '밤' : r.time === 'day' ? '낮' : r.when ? '탑의 문이 열린 뒤' : undefined, min: r.min, max: r.max });
     };
     add(m.wild, () => '풀숲');
     add(m.surfwild, () => '파도타기');

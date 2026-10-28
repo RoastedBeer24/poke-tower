@@ -53,6 +53,7 @@ const DOOR_FRAME_MS = 70;
 const TILE = 16;
 const WALK_MS = 200;
 const RUN_MS = 110;
+const BIKE_MS = 70;   // 자전거
 const TURN_MS = 110; // a tap shorter than this only turns the player
 
 /** What the follower says when you talk to it: HGSS-style, from how it is doing, how close you are, the hour and season. */
@@ -232,7 +233,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -256,6 +257,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   pc?: () => Talk;
   /** The area name pop-up for a map (name + Emerald frame theme), or null for none (houses, centers...). */
   place?: (mapKey: string) => { name: string; theme: string } | null;
+  /** Riding the bike on this map (faster than running; the caller decides where it may be ridden). */
+  bike?: (mapKey: string) => boolean;
+  /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
+  onItem?: (mapKey: string) => 'fish' | void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -277,6 +282,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const ui = useRef<((b: Btn) => void) | null>(null);
   const busyUi = !!talk || !!menu;
   const busyRef = useRef(false);
+  const bikeRef = useRef(bike);
+  bikeRef.current = bike;
   busyRef.current = busyUi;
   const spots = world[mapKey] ?? [];
   const settings = getState().settings;
@@ -476,6 +483,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   };
 
   /** Every button press, from any input, lands here. */
+  /** The registered item: fishing faces the water in front; other items are the caller's. */
+  const applyItem = () => {
+    if (state.busy || !state.me || state.me.moving || !map) return;
+    if (onItem?.(mapKey) !== 'fish') return;
+    const [dx, dy] = DIRS[state.me.dir];
+    if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1' && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+    else setTalk({ name: '', text: '여기서는 낚싯대를 쓸 수 없다. 물을 바라보고 써 보자.' });
+  };
   const press = (b: Btn) => {
     if (ui.current) return ui.current(b);
     if (state.busy || !state.me) return;
@@ -611,6 +626,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       if (document.querySelector('.overlay')) return; // a window is open over the town
       const k = keyOf(e);
       if (k === run) { state.runHeld = true; return; }
+      if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
       const d = keys[k];
       if (d) {
         e.preventDefault();
@@ -726,9 +742,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         }
         return false;
       }
-      const dur = run ? RUN_MS : WALK_MS;
+      const biking = a === state.me && !state.surfing && !!bikeRef.current?.(mapKey);
+      const dur = biking ? BIKE_MS : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
-      a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run; a.step++;
+      a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;

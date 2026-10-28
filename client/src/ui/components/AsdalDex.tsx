@@ -5,6 +5,7 @@ import { Sprite } from './Sprite';
 import { koSpecies } from '../../game/dex';
 import { useState } from 'react';
 import { asdalDex, caughtIn, DEX_REWARDS, habitats } from '../../game/asdalDex';
+import { hasCharm } from '../../game/asdalLuck';
 import type { RegionIndex } from '../asdal';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
@@ -30,6 +31,21 @@ export function AsdalDex({ index, onClose, onMap }: { index: RegionIndex | null;
           </div>
         )}
         <span><b>{caught}</b> / {dex.length}종 포획{next ? <span className="muted"> · {next.n}종을 잡으면 단목 박사에게 보여 주자</span> : null}</span>
+        {(meta.asdal?.chain?.n ?? 0) >= 2 || hasCharm(meta) ? (
+          <span className="muted" style={{ fontSize: 12 }}>
+            {(meta.asdal?.chain?.n ?? 0) >= 2 && `연속 포획: ${koSpecies(meta.asdal!.chain!.species)} ${meta.asdal!.chain!.n}회`}
+            {(meta.asdal?.chain?.n ?? 0) >= 2 && hasCharm(meta) && ' · '}
+            {hasCharm(meta) && '✦ 빛나는 부적'}
+          </span>
+        ) : null}
+        {Object.keys(meta.asdal?.fishRec ?? {}).length > 0 && (
+          <details style={{ fontSize: 12 }}>
+            <summary>최대어 기록 {Object.keys(meta.asdal!.fishRec!).length}종</summary>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 4, marginTop: 4 }}>
+              {Object.entries(meta.asdal!.fishRec!).sort((a, b) => b[1].cm - a[1].cm).map(([id, r]) => <span key={id}>{koSpecies(id)} — {r.cm}cm · {r.kg}kg</span>)}
+            </div>
+          </details>
+        )}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
           {dex.map((e, i) => {
             const got = meta.caught.includes(e.id);

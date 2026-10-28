@@ -39,6 +39,7 @@ m.wild = [('sandile', 33, 36, 15), ('trapinch', 33, 36, 15), ('sandshrew', 33, 3
 m.arena = 'desert'
 m.weather = [('sand', 70)]
 m.wild += [('gible', 34, 36, 4, 'sand'), ('larvitar', 34, 36, 2, 'sand'), ('dugtrio', 35, 37, 10, 'sand')]
+m.wild += [('slitherwing', 52, 55, 2, 'ch4'), ('greattusk', 52, 55, 2, 'ch4')]   # 패러독스 포켓몬: after the gate opened (4장)
 m.save()
 
 # --- 바위의 왕의 무덤 (Emerald's Desert Ruins): Regirock behind a sealed cave mouth.
