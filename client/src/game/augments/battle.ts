@@ -12,6 +12,8 @@ type Move = { id: string; type: string; priority: number; multihit?: number | nu
 type Eff = { id?: string; effectType?: string } | null | undefined;
 
 const val = (id: string, t: number) => CONCEPT[id].v[t - 1];
+/** e09 회복약: potions per battle for the whole party, by tier. */
+export const POTIONS = [0, 2, 2, 3];
 const WEATHER: [string, string][] = [['Fire', 'sunnyday'], ['Water', 'raindance'], ['Rock', 'sandstorm'], ['Ground', 'sandstorm'], ['Ice', 'snow']];
 const TERRAIN: [string, string][] = [['Electric', 'electricterrain'], ['Grass', 'grassyterrain'], ['Psychic', 'psychicterrain'], ['Fairy', 'mistyterrain']];
 
@@ -196,10 +198,15 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         note(tgt, 'e14');
         this.boost(d.e14 === 3 ? { atk: n, spa: n, spe: 1 } : { atk: n, spa: n }, tgt, tgt);
       }
-      if (d.e09 && tgt.hp <= tgt.maxhp / 4 && (tgt.m.augPotions ?? 0) < (d.e09 === 3 ? 2 : 1)) {
-        tgt.m.augPotions = (tgt.m.augPotions ?? 0) + 1;
-        note(tgt, 'e09');
-        this.heal(Math.floor(tgt.maxhp * val('e09', d.e09)), tgt, tgt);
+      if (d.e09 && tgt.hp <= tgt.maxhp / 4) {
+        // Potions count for the trainer's whole party (sets are per Pokemon; one owner's are alike), not per Pokemon.
+        const used = ((tgt.side as unknown as { augPotions?: Map<string, number> }).augPotions ??= new Map());
+        const owner = Object.keys(d).sort().map(k => k + d[k]).join();
+        if ((used.get(owner) ?? 0) < POTIONS[d.e09]!) {
+          used.set(owner, (used.get(owner) ?? 0) + 1);
+          note(tgt, 'e09');
+          this.heal(Math.floor(tgt.maxhp * val('e09', d.e09)), tgt, tgt);
+        }
       }
       if (d.s39 && tgt.hp <= tgt.maxhp / 2 && !tgt.m.augAid) {
         tgt.m.augAid = true;

@@ -57,7 +57,7 @@ const rate = (key: string, type?: string) => {
 
 it.skipIf(!process.env.AUGBAL)('augment balance', () => {
   const from = +(process.env.FROM ?? 0), to = +(process.env.TO ?? 100);
-  const list = CONCEPTS.filter(c => c.scope !== 'player').slice(from, to);
+  const list = CONCEPTS.filter(c => c.scope !== 'player' && (!process.env.ONLY || process.env.ONLY.split(',').includes(c.id))).slice(from, to);
   const baseRate = rate(NOOP);
   const typeBase: Record<string, number> = {};
   const out: Record<string, { name: string; tiers: number[] }> = {};

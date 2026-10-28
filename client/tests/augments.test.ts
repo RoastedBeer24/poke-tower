@@ -29,6 +29,23 @@ describe('augments', () => {
     expect(CONCEPTS.filter(c => c.scope === 'enemy').length).toBe(25);
     for (const a of ALL_AUGMENTS) expect(a.desc).not.toContain('우리 편');
   });
+  it('회복약: potions count for the whole party, not per Pokemon', () => {
+    const rng = new Rng(2);
+    const foes = [0, 1, 2].map(() => createMon('chansey', { level: 30, rng, moves: ['splash'] }));
+    const s = new BattleSession({
+      player: [createMon('gengar', { level: 60, rng, moves: ['nightshade', 'seismictoss'] })],
+      enemy: foes, gimmicks: G, seed: 3, kind: 'trainer',
+      augments: { p2: foes.map(() => toSet(['e09:3'])) },   // one set per Pokemon, as enemySets builds them
+    });
+    // 60 fixed damage a hit: 199 → 139 → 79 → 19 (a potion, if any left) → down.
+    for (let i = 0; i < 100 && !s.battle.ended; i++) {
+      s.submit('p1', [{ kind: 'move', slot: i % 2 }]);
+      if ((s.battle.p2.activeRequest as { forceSwitch?: boolean[] } | null)?.forceSwitch) s.submit('p2', [{ kind: 'switch', to: s.battle.p2.pokemon.findIndex(p => !p.fainted && !p.isActive) }]);
+      else s.submit('p2', [{ kind: 'move', slot: 0 }]);
+    }
+    expect(s.battle.ended).toBe(true);
+    expect(s.battle.log.filter(l => l.includes('augment: 회복약')).length).toBe(3);
+  });
   it('attack augment raises damage, tiers in order', () => {
     const base = duel(undefined).dealt;
     const d = [1, 2, 3].map(t => duel({ p1: [toSet([`s19:${t}`])] }).dealt);
