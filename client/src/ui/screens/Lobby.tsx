@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { TownLobby } from './TownLobby';
 import { Modal } from '../components/bits';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { boxCount } from '../../game/storage';
 
 export function Lobby() {
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -93,7 +94,7 @@ export function Lobby() {
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="패시브 해금" desc={`${meta.passives?.length ?? 0}종 해금 · 원래 특성과 함께 발동`} onClick={() => go('passives')} />
         <LobbyCard title="알기술 해금" desc="BP로 알기술을 영구 해금한다." onClick={() => go('eggshop')} />
-        <LobbyCard title="외부 박스" desc={`${meta.storage?.mons.length ?? 0} / ${meta.storage?.capacity ?? 2}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
+        <LobbyCard title="외부 박스" desc={`${meta.storage ? boxCount(meta.storage) : 0} / ${meta.storage?.capacity ?? 2}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
         <LobbyCard title="PvP 배틀" desc={`외부 박스 포켓몬으로 싱글·더블 · ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`} onClick={() => go('pvp')} />
         <LobbyCard title="테라 레이드" desc="몇 시간마다 바뀌는 강한 포켓몬에 도전하고 잡는다." onClick={() => go('raid')} />
         <LobbyCard title="피라미드 탐사" desc="대여 포켓몬으로 무덤방을 내려가며 다이맥스 포켓몬과 싸운다. 맨 끝에는 전설이." onClick={() => go('pyramid')} />

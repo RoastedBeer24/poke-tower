@@ -431,7 +431,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('clerk', 1, 3, 'mart_employee', '점원', '어서 오세요. 모험에 필요한 물건은 이쪽에서 원으로, 배틀 시설용 물건은 X 메뉴의 "가방"에서 BP로 살 수 있어요.', () => [{ label: '모험 물품 사기', run: () => setCorner('shop') }, { label: '괜찮아요', run: () => undefined }], { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
-        npc('m3', 9, 6, 'twin', '쌍둥이', '이상한사탕은 10BP래! 외부 박스 포켓몬 레벨을 올릴 때 좋대.', undefined, { face: 'left' }),
+        npc('m3', 9, 6, 'twin', '쌍둥이', '외부 박스 포켓몬은 노력치를 BP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
       ],
       gym: [
         npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 대전은 Y 버튼 통신 메뉴에서 할 수 있다네.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군!`),

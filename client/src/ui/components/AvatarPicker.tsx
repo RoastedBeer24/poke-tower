@@ -16,8 +16,10 @@ export function AvatarPicker({ meta, current, onPick }: { meta: Meta; current: s
   return (
     <div className="col" style={{ gap: 10 }}>
       <div className="row" style={{ gap: 6 }}>{AVATARS.map(a => card(a))}</div>
-      <b style={{ fontSize: 13 }}>특별 아바타</b>
-      <div className="row" style={{ gap: 6 }}>{SPECIAL_AVATARS.map(a => card(a.sprite, avatarUnlocked(meta, a) ? undefined : a.label))}</div>
+      {SPECIAL_AVATARS.length > 0 && <>
+        <b style={{ fontSize: 13 }}>특별 아바타</b>
+        <div className="row" style={{ gap: 6 }}>{SPECIAL_AVATARS.map(a => card(a.sprite, avatarUnlocked(meta, a) ? undefined : a.label))}</div>
+      </>}
     </div>
   );
 }

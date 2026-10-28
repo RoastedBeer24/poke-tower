@@ -3,8 +3,8 @@
 // box, so they never end up in a battle) and hatch after enough steps into a level-5 Pokémon in the box. Steps are counted by the town (TownLobby `onMove`). State: meta.asdal.daycare.
 import type { Meta, Mon } from './types';
 import { species, baseForm, Dex } from './dex';
-import { createMon, gainExp } from './mon';
-import { deposit, storageOf } from './storage';
+import { createMon, gainExp, evTotal } from './mon';
+import { deposit, storageOf, boxFull } from './storage';
 
 export interface Egg { species: string; steps: number; shiny?: boolean; from: string }
 export interface DayCare { mons: Mon[]; steps: number; egg?: boolean; gained?: Record<string, number> }
@@ -51,13 +51,14 @@ export function leave(meta: Meta, uid: string): boolean {
 export function takeBack(meta: Meta, uid: string, cap: number): { mon: Mon; levels: number } | null {
   const d = dayCareOf(meta), st = storageOf(meta);
   const i = d.mons.findIndex(m => m.uid === uid);
-  if (i < 0 || st.mons.length >= st.capacity) return null;
+  if (i < 0 || boxFull(st)) return null;
   const mon = d.mons.splice(i, 1)[0];
   const before = mon.level;
   const exp = d.gained?.[uid] ?? 0;
   if (mon.level < cap) gainExp(mon, exp);
   if (mon.level > cap) mon.level = Math.max(before, cap);
   delete d.gained?.[uid];
+  mon.evBought ??= evTotal(mon.evs); // a boarder keeps its effort values (only new Pokemon start at zero)
   deposit(meta, [mon]);
   return { mon, levels: mon.level - before };
 }

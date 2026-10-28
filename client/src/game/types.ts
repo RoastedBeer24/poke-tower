@@ -36,6 +36,7 @@ export interface Mon {
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
   rec?: MonRecord; // lifetime record (kept in the external box)
+  evBought?: number; // external box: effort values bought with BP (spread freely up to this total)
   cond?: import('./contest').Cond; // 콘테스트 conditions from Pokéblocks
   ribbons?: string[]; // keepsakes: badges won together, champion, raid... // this run: never offer level-up evolution (PokeRogue style)
 }
@@ -194,6 +195,7 @@ export interface Meta {
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
   luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (BP only)
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
+  boxEv?: number; // box Pokemon given evBought from the effort values they had (once)
   boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it

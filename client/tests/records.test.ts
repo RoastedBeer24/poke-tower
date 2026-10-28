@@ -29,7 +29,9 @@ it('records origin, knockouts and clears, and keeps them in the external box', (
 });
 
 it('special avatars unlock from claimed dex rewards', () => {
-  const kanto = SPECIAL_AVATARS.find(a => a.claim === 'kanto:100')!;
-  expect(avatarUnlocked({ dexClaims: [] }, kanto)).toBe(false);
-  expect(avatarUnlocked({ dexClaims: ['kanto:100'] }, kanto)).toBe(true);
+  // Special avatars are empty for now; the unlock check still reads the claimed rewards.
+  expect(SPECIAL_AVATARS).toEqual([]);
+  const a = { sprite: 'x', claim: 'kanto:100', label: '' };
+  expect(avatarUnlocked({ dexClaims: [] }, a)).toBe(false);
+  expect(avatarUnlocked({ dexClaims: ['kanto:100'] }, a)).toBe(true);
 });

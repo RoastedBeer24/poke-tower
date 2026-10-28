@@ -244,7 +244,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   strict upgrade of another (remake it instead). Balance targets per tier (win-rate delta):
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
-- Rare Candy costs 10 BP; experience candies come from raids.
+- BP prices (owner's call, fixed, no market factor): Mega Stone 1000, Z-Crystal 750, any other BP item 100, box expansion 250,
+  ability 100 / hidden ability 750, box egg moves 250 (TM moves can't be bought; level-up moves free). Rare Candy can't be
+  bought with BP (box Pokemon grow outside; experience candies come from raids). Box Pokemon arrive with 0 EVs: EVs are
+  bought (2 BP per 4, up to 508, `storage.ts` `buyEvs`, `Mon.evBought`) and spread freely within what was bought.
 - The climb no longer sends Pokemon to the external box at the end: the box is filled by outside content only
   (아스달, raids, pyramid, safari...).
 - 완전 운빨 대전 random held items: battle items only (`sets.ts` `luckPools`: items with a sim effect + `LUCK_ITEMS_EXTRA`,

@@ -2,20 +2,28 @@ import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
 import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
-import { healMon, maxPP, setLevel, evolve, gainExp } from './mon';
+import { healMon, maxPP, setLevel, evolve, gainExp, evTotal, maxHp, zeroStats, MAX_EV_STAT } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
-import { marketBp } from './corner';
 
 export const STORAGE_BASE = 2;
 export const STORAGE_STEP = 1; // slots added per expansion
 export const STORAGE_MAX = 30;
-export const EXPAND_BP = 50;
+export const EXPAND_BP = 250;
 
+/** The 아스달 adventure party is the first six of the list (ui/screens/Wild.tsx `adventureParty`). They walk with you:
+ * the box screen shows them apart and they don't take box places. */
+export const PARTY_SIZE = 6;
+export const partyCount = (st: Pick<Storage, 'mons'>) => Math.min(PARTY_SIZE, st.mons.length);
+/** Pokemon in the box proper (not the party): what the capacity counts. */
+export const boxCount = (st: Pick<Storage, 'mons'>) => st.mons.length - partyCount(st);
+export const boxFull = (st: Storage) => boxCount(st) >= st.capacity;
 export function storageOf(meta: Meta): Storage {
   const st = (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
-  st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, st.mons.length));
+  st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, boxCount(st)));
   // Boxes saved before moves were checked on deposit: clean them once.
   if ((meta.boxLegal ?? 0) < 1) { for (const m of st.mons) keepLegalMoves(m); meta.boxLegal = 1; }
+  // Pokemon kept before effort values were bought with BP keep theirs as already bought.
+  if ((meta.boxEv ?? 0) < 1) { for (const m of st.mons) m.evBought ??= evTotal(m.evs); meta.boxEv = 1; }
   return st;
 }
 /** Every move the species (or anything it evolved from) can learn by level, TM or egg, at any level. */
@@ -54,14 +62,17 @@ export function deposit(meta: Meta, mons: Mon[]): number {
   const st = storageOf(meta);
   let n = 0;
   for (const m of mons) {
-    if (st.mons.length >= st.capacity || st.mons.some(x => x.uid === m.uid)) continue;
+    if (boxFull(st) || st.mons.some(x => x.uid === m.uid)) continue;
     const c = structuredClone(m);
     delete c.owner;
     delete c.noEvolve;
     healMon(c);
     keepLegalMoves(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
-    c.rec = { ...c.rec, at: c.rec?.at ?? Date.now() }; // when it joined the box (잡은 순서 sorting)
+    c.rec = { ...c.rec, at: c.rec?.at ?? Date.now() };
+    // A Pokemon new to the box starts with no effort values (bought with BP, then spread freely). One coming back
+    // (from the day-care) keeps what it had.
+    if (c.evBought === undefined) { c.evs = zeroStats(); c.evBought = 0; healMon(c); } // when it joined the box (잡은 순서 sorting)
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);
     n++;
@@ -87,14 +98,16 @@ export function learnableMoves(m: Mon): { id: string; source: MoveSource }[] {
     .filter(([id]) => Dex.moves.get(id).exists && !Dex.moves.get(id).isNonstandard && !Dex.moves.get(id).isZ && !Dex.moves.get(id).isMax)
     .map(([id, source]) => ({ id, source }));
 }
-/** BP to unlock a move: level-up moves are free, TM moves 20, egg moves 40. */
+/** Moves from level-up are free; egg moves are bought with BP; TM moves can't be bought (only ones learnt before). */
+export const EGG_MOVE_BP = 250;
 export function moveBpPrice(_id: string, source: MoveSource): number {
-  return source === 'level' ? 0 : marketBp(source === 'tm' ? 20 : 40, 'friendly');
+  return source === 'level' ? 0 : source === 'egg' ? EGG_MOVE_BP : Infinity;
 }
+export const canBuyMove = (source: MoveSource) => source !== 'tm';
 export const knows = (m: Mon, id: string) => (m.learned ?? []).includes(id) || m.moves.some(x => x.id === id);
 export function buyMove(meta: Meta, m: Mon, id: string, source: MoveSource): boolean {
   const price = moveBpPrice(id, source);
-  if (knows(m, id) || meta.bp < price || !learnableMoves(m).some(x => x.id === id)) return false;
+  if (knows(m, id) || !canBuyMove(source) || meta.bp < price || !learnableMoves(m).some(x => x.id === id)) return false;
   meta.bp -= price;
   m.learned = [...(m.learned ?? []), id];
   return true;
@@ -111,9 +124,10 @@ export function forgetMove(m: Mon, slot: number) {
 }
 
 // ---------------- items ----------------
-/** Held items cost 50 BP; gimmick items (Mega Stones, Z-Crystals) 100. */
+/** Fixed prices: Mega Stones 1000 BP, Z-Crystals 750, every other item 100. */
+export const MEGA_STONE_BP = 1000, Z_CRYSTAL_BP = 750, ITEM_BP = 100;
 export function itemBpPrice(key: string): number {
-  return marketBp((MEGA_STONES as string[]).includes(key) || (Z_CRYSTALS as string[]).includes(key) ? 100 : 50, 'silph');
+  return (MEGA_STONES as string[]).includes(key) ? MEGA_STONE_BP : (Z_CRYSTALS as string[]).includes(key) ? Z_CRYSTAL_BP : ITEM_BP;
 }
 export const BP_ITEMS: string[] = [...HELD, ...MEGA_STONES, ...Z_CRYSTALS.filter(z => Dex.items.get(z).zMoveType)];
 export function buyItem(meta: Meta, key: string): boolean {
@@ -138,8 +152,8 @@ export function equip(meta: Meta, m: Mon, key: string | null) {
 
 // ---------------- other changes ----------------
 export const NATURE_BP = 10;
-export const ABILITY_BP = 50;
-export const HIDDEN_ABILITY_BP = 100;
+export const ABILITY_BP = 100;
+export const HIDDEN_ABILITY_BP = 750;
 export const TERA_BP = 30;
 export function changeNature(meta: Meta, m: Mon, nature: string) {
   if (meta.bp < NATURE_BP || !(NATURES as string[]).includes(nature) || m.nature === nature) return false;
@@ -198,9 +212,11 @@ export function useExpCandy(meta: Meta, m: Mon, key: string, count = 1): number 
 }
 
 // ---------------- levels and evolution ----------------
-/** Rare Candy: one level per candy, bought with BP. */
+/** Rare Candy can no longer be bought with BP: box Pokemon are raised outside (아스달, raids, experience candies). */
 export const CANDY_BP = 10;
+export const CANDY_FOR_BP = false;
 export function buyCandies(meta: Meta, m: Mon, count: number): number {
+  if (!CANDY_FOR_BP) return 0;
   const n = Math.max(0, Math.min(count, 100 - m.level, Math.floor(meta.bp / CANDY_BP)));
   if (!n) return 0;
   meta.bp -= n * CANDY_BP;
@@ -210,7 +226,7 @@ export function buyCandies(meta: Meta, m: Mon, count: number): number {
   return n;
 }
 /** Evolutions a stored Pokemon can take now; stone and trade evolutions cost an item's worth of BP. */
-export const EVOLVE_ITEM_BP = 50;
+export const EVOLVE_ITEM_BP = ITEM_BP;
 export function evolveOptions(m: Mon): { to: string; price: number; why: string }[] {
   return evolutions(m.species).flatMap(e => {
     if (e.by === 'item' || e.by === 'trade') return [{ to: e.to, price: EVOLVE_ITEM_BP, why: e.by === 'trade' ? '통신교환' : '진화의 도구' }];
@@ -278,9 +294,34 @@ export function sortBox(mons: Mon[], box: number | null, by: BoxOrder): Mon[] {
   const out = [...mons];
   const boxIds = box === null ? [...new Set(mons.map(m => m.box ?? 0))] : [box];
   for (const id of boxIds) {
-    const at = out.flatMap((m, i) => ((m.box ?? 0) === id ? [i] : []));
+    // The adventure party (the first six) keeps its order: only the box proper is sorted.
+    const at = out.flatMap((m, i) => (i >= partyCount({ mons }) && (m.box ?? 0) === id ? [i] : []));
     const sorted = at.map(i => out[i]).sort(cmp); // stable: ties keep their order
     at.forEach((p, k) => { out[p] = sorted[k]; });
   }
   return out;
+}
+
+// ---------------- effort values (bought with BP, spread freely) ----------------
+/** 2 BP for every 4 effort values; at most 508 (127 × 4) per Pokemon. */
+export const EV_BP = 2, EV_STEP = 4, EV_MAX_BUY = 508;
+/** Effort values this Pokemon may spread (bought, or what it had before buying existed). */
+export const evBudget = (m: Mon) => m.evBought ?? evTotal(m.evs);
+export const evPrice = (n: number) => Math.ceil(n / EV_STEP) * EV_BP;
+/** Buy `n` more effort values (rounded down to steps of 4, as many as BP and the cap allow). Returns how many. */
+export function buyEvs(meta: Meta, m: Mon, n: number): number {
+  const room = EV_MAX_BUY - evBudget(m);
+  const k = Math.max(0, Math.min(Math.floor(n / EV_STEP), Math.floor(room / EV_STEP), Math.floor(meta.bp / EV_BP))) * EV_STEP;
+  if (!k) return 0;
+  meta.bp -= evPrice(k);
+  m.evBought = evBudget(m) + k;
+  return k;
+}
+/** Set one stat's effort values within what was bought (free to move around). */
+export function setBoxEv(m: Mon, stat: keyof Mon['evs'], value: number) {
+  const others = evTotal(m.evs) - m.evs[stat];
+  const v = Math.max(0, Math.min(MAX_EV_STAT, Math.floor(value / EV_STEP) * EV_STEP, evBudget(m) - others));
+  const max0 = maxHp(m);
+  m.evs[stat] = v;
+  if (stat === 'hp' && m.hp > 0) m.hp = Math.max(1, m.hp + maxHp(m) - max0);
 }
