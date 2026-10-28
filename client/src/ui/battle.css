@@ -94,21 +94,26 @@
 .battle-log span { padding: 2px 0; border-bottom: 1px solid rgba(127,127,127,.15); }
 /* Weather and terrain overlays */
 .weather-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.w-RainDance .weather-layer, .w-PrimordialSea .weather-layer { background-image: repeating-linear-gradient(105deg, rgba(180,210,255,.35) 0 2px, transparent 2px 22px); background-size: 120px 120px; animation: rain .35s linear infinite; background-color: rgba(30,50,90,.18); }
-@keyframes rain { to { background-position: -30px 120px; } }
-.w-SunnyDay .weather-layer, .w-DesolateLand .weather-layer { background: radial-gradient(circle at 85% 0%, rgba(255,230,140,.55), rgba(255,170,60,.12) 45%, transparent 70%); animation: sun 2.4s ease-in-out infinite alternate; }
-@keyframes sun { from { opacity: .7; } to { opacity: 1; } }
-.w-Sandstorm .weather-layer { background-image: repeating-linear-gradient(170deg, rgba(210,170,100,.35) 0 3px, transparent 3px 14px); background-color: rgba(190,150,80,.22); background-size: 200px 200px; animation: sand .6s linear infinite; }
-@keyframes sand { to { background-position: 200px 30px; } }
-.w-Snow .weather-layer, .w-Snowscape .weather-layer, .w-Hail .weather-layer { background-image: radial-gradient(circle, rgba(255,255,255,.9) 1.5px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.7) 1px, transparent 1.5px); background-size: 40px 40px, 25px 25px; background-color: rgba(200,230,255,.15); animation: snow 3s linear infinite; }
-@keyframes snow { to { background-position: 20px 40px, -15px 25px; } }
-.w-DeltaStream .weather-layer { background: linear-gradient(90deg, transparent, rgba(160,230,200,.2), transparent); animation: sun 1s ease-in-out infinite alternate; }
-.arena.f-ElectricTerrain::after, .arena.f-GrassyTerrain::after, .arena.f-MistyTerrain::after, .arena.f-PsychicTerrain::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; pointer-events: none; z-index: 1; }
-.arena.f-ElectricTerrain::after { background: linear-gradient(to top, rgba(255,230,60,.35), transparent); }
-.arena.f-GrassyTerrain::after { background: linear-gradient(to top, rgba(80,200,80,.35), transparent); }
-.arena.f-MistyTerrain::after { background: linear-gradient(to top, rgba(255,160,230,.35), transparent); }
-.arena.f-PsychicTerrain::after { background: linear-gradient(to top, rgba(200,90,255,.35), transparent); }
-.arena.f-TrickRoom { box-shadow: inset 0 0 0 4px rgba(255,120,255,.5); }
+/* Showdown's weather / terrain / room textures (public/fieldfx/bg, tools/fieldicons.py), laid over the arena as Showdown does. */
+.weather-layer { background: center / cover no-repeat; opacity: .45; }
+.w-RainDance .weather-layer, .w-PrimordialSea .weather-layer { background-image: url('/fieldfx/bg/raindance.jpg'); animation: wdrift 6s linear infinite alternate; }
+.w-SunnyDay .weather-layer, .w-DesolateLand .weather-layer { background-image: url('/fieldfx/bg/sunnyday.jpg'); animation: sun 2.4s ease-in-out infinite alternate; }
+.w-Sandstorm .weather-layer { background-image: url('/fieldfx/bg/sandstorm.jpg'); animation: wdrift 4s linear infinite alternate; }
+.w-Snow .weather-layer, .w-Snowscape .weather-layer, .w-Hail .weather-layer { background-image: url('/fieldfx/bg/hail.jpg'); animation: wdrift 8s linear infinite alternate; }
+.w-DeltaStream .weather-layer { background-image: url('/fieldfx/bg/strongwind.jpg'); animation: wdrift 3s linear infinite alternate; }
+.w-DesolateLand .weather-layer, .w-PrimordialSea .weather-layer, .w-DeltaStream .weather-layer { opacity: .7; }
+@keyframes wdrift { from { background-position: 45% 40%; } to { background-position: 55% 60%; } }
+@keyframes sun { from { opacity: .3; } to { opacity: .55; } }
+.arena.f-ElectricTerrain::after, .arena.f-GrassyTerrain::after, .arena.f-MistyTerrain::after, .arena.f-PsychicTerrain::after,
+.arena.f-TrickRoom::before, .arena.f-Gravity::before, .arena.f-WonderRoom::before, .arena.f-MagicRoom::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: center / cover no-repeat; opacity: .38; }
+.arena.f-ElectricTerrain::after { background-image: url('/fieldfx/bg/electricterrain.jpg'); }
+.arena.f-GrassyTerrain::after { background-image: url('/fieldfx/bg/grassyterrain.jpg'); }
+.arena.f-MistyTerrain::after { background-image: url('/fieldfx/bg/mistyterrain.jpg'); }
+.arena.f-PsychicTerrain::after { background-image: url('/fieldfx/bg/psychicterrain.jpg'); }
+.arena.f-TrickRoom::before { background-image: url('/fieldfx/bg/trickroom.jpg'); }
+.arena.f-Gravity::before { background-image: url('/fieldfx/bg/gravity.jpg'); }
+.arena.f-WonderRoom::before { background-image: url('/fieldfx/bg/wonderroom.jpg'); }
+.arena.f-MagicRoom::before { background-image: url('/fieldfx/bg/magicroom.jpg'); }
 .movebtn .dmg { display: block; font-size: 11px; color: #7a3a00; font-weight: 700; margin-top: 2px; white-space: normal; line-height: 1.3; }
 .targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
 .target-card { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; border: 2px solid #4a5c88; background: #1b2236; color: #f2f4f8; cursor: pointer; text-align: left; }
@@ -134,13 +139,11 @@
 .field-chips { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; justify-content: center; align-items: center; display: flex; flex-wrap: wrap; gap: 3px; max-width: 46%; z-index: 4; }
 .field-chips.mine { top: auto; bottom: 6px; left: auto; right: 8px; transform: none; justify-content: flex-end; }
 .field-chips .fsep { width: 1px; height: 14px; background: rgba(255,255,255,.55); margin: 0 2px; }
-.fchip { position: relative; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 700; line-height: 1; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.7);
-  border: 2px solid #eef2fa; box-shadow: 0 1px 2px rgba(0,0,0,.45); cursor: help; user-select: none; -webkit-touch-callout: none; }
-.fchip.mine { border-color: #57c26a; }
-.fchip.theirs { border-color: #e0605a; }
-.fchip b { position: absolute; right: -5px; bottom: -5px; min-width: 12px; height: 12px; padding: 0 2px; border-radius: 6px; font-size: 9px; line-height: 12px;
-  background: rgba(10,14,26,.88); color: #fff; text-shadow: none; text-align: center; }
+.fchip { position: relative; width: 26px; height: 26px; display: inline-block; cursor: help; user-select: none; -webkit-touch-callout: none;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
+.fchip img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.fchip b { position: absolute; right: -4px; bottom: -4px; min-width: 13px; height: 13px; padding: 0 2px; border-radius: 7px; font-size: 9px; line-height: 13px;
+  background: rgba(10,14,26,.9); color: #fff; text-align: center; font-weight: 700; }
 .boosts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .boosts span { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 4px; color: #fff; }
 .boosts .up { background: #c0503a; }
@@ -253,18 +256,17 @@
 .side-fx .sc-AuroraVeil { border-radius: 10px; background: linear-gradient(115deg, rgba(140,255,220,.15), rgba(160,180,255,.25), rgba(255,170,240,.15)); border: 2px solid rgba(180,240,255,.5); animation: wall 2.4s ease-in-out infinite; }
 .side-fx .sc-Safeguard, .side-fx .sc-Mist { border-radius: 50%; background: radial-gradient(rgba(200,230,255,.3), transparent 70%); animation: sun 2s ease-in-out infinite alternate; }
 .side-fx .sc-Tailwind { background-image: repeating-linear-gradient(170deg, transparent 0 18px, rgba(220,255,255,.45) 18px 20px, transparent 20px 40px); background-size: 200px 80px; animation: tail .5s linear infinite; opacity: .8; }
-.side-fx .sc-StealthRock { inset: auto 10% 6% 10%; height: 18%; background: radial-gradient(circle at 15% 50%, #8a7a62 0 6px, transparent 7px), radial-gradient(circle at 45% 30%, #a08d70 0 5px, transparent 6px), radial-gradient(circle at 75% 60%, #7a6a52 0 7px, transparent 8px); animation: float 2s ease-in-out infinite alternate; }
-.side-fx .sc-Spikes, .side-fx .sc-ToxicSpikes { inset: auto 15% 2% 15%; height: 10%; background: repeating-linear-gradient(90deg, transparent 0 10px, #777 10px 12px, transparent 12px 22px); clip-path: polygon(0 100%, 5% 0, 10% 100%, 15% 0, 20% 100%, 25% 0, 30% 100%, 35% 0, 40% 100%, 45% 0, 50% 100%, 55% 0, 60% 100%, 65% 0, 70% 100%, 75% 0, 80% 100%, 85% 0, 90% 100%, 95% 0, 100% 100%); background: #8a8a8a; }
-.side-fx .sc-ToxicSpikes { background: #a05cc8; inset: auto 25% 0 25%; }
-.side-fx .sc-StickyWeb { background: repeating-radial-gradient(circle at 50% 100%, transparent 0 12px, rgba(255,255,255,.4) 12px 13px), repeating-conic-gradient(from 0deg at 50% 100%, transparent 0 14deg, rgba(255,255,255,.35) 14deg 15deg); inset: auto 0 0 0; height: 45%; }
+/* Hazards: Showdown's own sprites, scattered on that side's ground. */
+.side-fx .sc-StealthRock { inset: auto 6% 4% 6%; height: 22%; background: url('/fieldfx/bg/rock1.png') 12% 70% / auto 70% no-repeat, url('/fieldfx/bg/rock2.png') 48% 10% / auto 60% no-repeat, url('/fieldfx/bg/rock3.png') 84% 80% / auto 70% no-repeat; animation: float 2s ease-in-out infinite alternate; }
+.side-fx .sc-Spikes { inset: auto 14% 0 14%; height: 14%; background: url('/fieldfx/bg/caltrop.png') 10% 100% / auto 100% no-repeat, url('/fieldfx/bg/caltrop.png') 50% 60% / auto 90% no-repeat, url('/fieldfx/bg/caltrop.png') 90% 100% / auto 100% no-repeat; }
+.side-fx .sc-ToxicSpikes { inset: auto 22% 0 22%; height: 14%; background: url('/fieldfx/bg/poisoncaltrop.png') 20% 100% / auto 100% no-repeat, url('/fieldfx/bg/poisoncaltrop.png') 80% 80% / auto 90% no-repeat; }
+.side-fx .sc-StickyWeb { inset: auto 10% 0 10%; height: 42%; background: url('/fieldfx/bg/web.png') center bottom / contain no-repeat; opacity: .8; }
+.side-fx .sc-GMaxSteelsurge { inset: auto 10% 2% 10%; height: 20%; background: url('/fieldfx/bg/greenmetal1.png') 20% 70% / auto 80% no-repeat, url('/fieldfx/bg/greenmetal2.png') 75% 30% / auto 80% no-repeat; }
 @keyframes wall { 0%, 100% { opacity: .55; background-position: 0 0; } 50% { opacity: 1; } }
 @keyframes tail { to { background-position: -200px 40px; } }
 @keyframes float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 .arena.f-ElectricTerrain::after, .arena.f-GrassyTerrain::after, .arena.f-MistyTerrain::after, .arena.f-PsychicTerrain::after { animation: terrain 2.2s ease-in-out infinite alternate; }
-@keyframes terrain { from { opacity: .6; } to { opacity: 1; } }
-.arena.f-Gravity::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(180deg, rgba(120,90,200,.12) 0 2px, transparent 2px 16px); animation: rain 1.4s linear infinite; }
-.arena.f-WonderRoom, .arena.f-MagicRoom { box-shadow: inset 0 0 0 4px rgba(120,200,255,.45); }
-.arena.f-MagicRoom { box-shadow: inset 0 0 0 4px rgba(255,200,90,.5); }
+@keyframes terrain { from { opacity: .26; } to { opacity: .42; } }
 .rm .side-fx i { animation: none; }
 /* Victory pose and close finishes */
 .fx.victory { animation: victory 1s ease-in-out 1; }

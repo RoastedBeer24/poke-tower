@@ -1,7 +1,6 @@
 import type { Mon } from '../../game/types';
-import { Dex } from '@pkmn/sim';
+import { Dex, toID } from '@pkmn/sim';
 import { species, koSpecies, koType, koAbility, abilityTip, koItem, koMoveDesc, koAbilityDesc } from '../../game/dex';
-import { TYPE_COLOR } from '../battleAnim';
 import { envName } from '../../game/battle/text';
 import { calcStats } from '../../game/mon';
 import { TypeBadge, Modal } from './bits';
@@ -27,11 +26,25 @@ const DURATION: Record<string, number> = {
   Reflect: 5, 'Light Screen': 5, 'Aurora Veil': 5, Tailwind: 4, Safeguard: 5, Mist: 5, 'Lucky Chant': 5,
 };
 
-/** The move (or ability) behind a weather / field / side effect, for its colour and description. */
+/** The move (or ability) behind a weather / field / side effect, for its description. */
 const SOURCE: Record<string, string> = {
   SunnyDay: 'sunnyday', RainDance: 'raindance', Sandstorm: 'sandstorm', Snow: 'snowscape', Snowscape: 'snowscape', Hail: 'hail',
 };
-const ABILITY_WEATHER: Record<string, [string, string]> = { DesolateLand: ['desolateland', 'Fire'], PrimordialSea: ['primordialsea', 'Water'], DeltaStream: ['deltastream', 'Flying'] };
+const ABILITY_WEATHER: Record<string, string> = { DesolateLand: 'desolateland', PrimordialSea: 'primordialsea', DeltaStream: 'deltastream' };
+/** Icon files in public/fieldfx (tools/fieldicons.py: Masters EX weather / side icons, Showdown textures and hazards). */
+const WEATHER_ICON: Record<string, string> = {
+  SunnyDay: 'sun', DesolateLand: 'sun', RainDance: 'rain', PrimordialSea: 'rain', Sandstorm: 'sand', Hail: 'hail', Snow: 'hail', Snowscape: 'hail', DeltaStream: 'wind',
+};
+const FIELD_ICON = new Set(['electricterrain', 'grassyterrain', 'mistyterrain', 'psychicterrain', 'trickroom', 'gravity', 'magicroom', 'wonderroom']);
+const SIDE_ICON = new Set(['reflect', 'lightscreen', 'auroraveil', 'tailwind', 'safeguard', 'mist', 'luckychant', 'stealthrock', 'spikes', 'toxicspikes', 'stickyweb', 'gmaxsteelsurge']);
+const FX = import.meta.env.BASE_URL + 'fieldfx/';
+const iconOf = (effect: string, who?: 'mine' | 'theirs') => {
+  if (WEATHER_ICON[effect]) return FX + WEATHER_ICON[effect] + '.png';
+  const id = toID(effect);
+  const s = who === 'theirs' ? '_R' : '_L'; // ally blue / foe tan, like Masters EX
+  if (!who) return FX + (FIELD_ICON.has(id) ? id : 'other' + s) + '.png';
+  return FX + (SIDE_ICON.has(id) ? id : 'other') + s + '.png';
+};
 
 /** Small round icons over the arena (weather, fields, side effects; turns left as a number). Hover or hold one for its name
  *  and what it does: a row of labelled chips covered the Pokemon once a few effects piled up. */
@@ -42,12 +55,12 @@ export function FieldChips({ field, me, lastingWeather }: { field: FieldState; m
     const name = envName(effect);
     const ab = ABILITY_WEATHER[effect];
     const mv = Dex.moves.get(SOURCE[effect] ?? effect);
-    const type = ab?.[1] ?? (mv.exists ? mv.type : 'Normal');
-    const desc = ab ? koAbilityDesc(ab[0]) : mv.exists ? koMoveDesc(mv.id) : '';
+    const desc = ab ? koAbilityDesc(ab) : mv.exists ? koMoveDesc(mv.id) : '';
     const tip = `${who ? (who === 'mine' ? '자신 진영: ' : '상대 진영: ') : ''}${name}${left !== undefined && left > 0 ? ` (${left}턴 남음)` : ''}${desc ? '\n' + desc : ''}`;
     return (
-      <span key={key} className={'fchip' + (who ? ' ' + who : '')} style={{ background: TYPE_COLOR[type] }} data-tip={tip} aria-label={tip}>
-        {name.slice(0, 1)}{left !== undefined && left > 0 && <b>{left}</b>}
+      <span key={key} className="fchip" data-tip={tip} aria-label={tip}>
+        <img src={iconOf(effect, who)} alt="" draggable={false} />
+        {left !== undefined && left > 0 && <b>{left}</b>}
       </span>
     );
   };
