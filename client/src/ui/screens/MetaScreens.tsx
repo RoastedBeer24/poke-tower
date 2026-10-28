@@ -3,8 +3,8 @@ import { Kbd } from '../components/Kbd';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
-import { ALL_SPECIES, koSpecies, species, eggMoves, koMove } from '../../game/dex';
-import { starterCost, eggMovePrice, ACHIEVEMENTS } from '../../game/meta';
+import { ALL_SPECIES, koSpecies, species } from '../../game/dex';
+import { starterCost, ACHIEVEMENTS } from '../../game/meta';
 import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
 import { passiveOf, passiveCost, passiveDiscount, passiveUnlocked, unlockPassive } from '../../game/passives';
 import { baseForm } from '../../game/dex';
@@ -120,49 +120,6 @@ export function Dex() {
         <button className="btn small" disabled={page === 0} onClick={() => setPage(page - 1)}>이전</button>
         <span className="num">{page + 1} / {Math.max(1, pages)}</span>
         <button className="btn small" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>다음</button>
-      </div>
-    </div>
-  );
-}
-
-export function EggShop() {
-  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState<string | null>(null);
-  if (!meta) return null;
-  const list = [...meta.starters].filter(id => eggMoves(id).length && (!q || koSpecies(id).includes(q))).sort((a, b) => species(a).num - species(b).num);
-  return (
-    <div className="col" style={{ gap: 12 }}>
-      <div className="spread">
-        <h1>알기술 해금</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
-      </div>
-      <p className="muted" style={{ fontSize: 12 }}>포켓몬을 골라 BP를 쓰면 그 포켓몬의 알기술이 모두 영구 해금돼요. 해금한 알기술은 스타팅을 고를 때 가르칠 수 있어요. BP는 등반한 스테이지 수와 도감 보상으로 얻어요.</p>
-      <input id="egg-search" type="text" placeholder="이름 검색" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 220 }} />
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-        {list.map(id => {
-          const owned = meta.eggMoves.includes(id);
-          const price = eggMovePrice(id);
-          return (
-            <div key={id} className={'card' + (open === id ? ' sel' : '')} onClick={() => setOpen(open === id ? null : id)}>
-              <Sprite species={id} size={56} />
-              <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(id)}</span>
-              <div className="row" style={{ justifyContent: 'center' }}>{species(id).types.map(t => <TypeBadge key={t} type={t} />)}</div>
-              <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>코스트 {starterCost(id)} · 알기술 {eggMoves(id).length}개</span>
-              {owned ? (
-                <span style={{ textAlign: 'center', color: 'var(--good)', fontSize: 12 }}>해금됨</span>
-              ) : (
-                <button className="btn small primary" disabled={meta.bp < price} onClick={e => {
-                  e.stopPropagation();
-                  updateSlot(s => { s.meta.bp -= price; s.meta.eggMoves.push(id); });
-                  sfx('catch');
-                  toast(`${koSpecies(id)}의 알기술을 해금했다!`);
-                }}>해금 (BP {price})</button>
-              )}
-              {open === id && <span className="muted" style={{ fontSize: 10 }}>{eggMoves(id).map(koMove).join(', ')}</span>}
-            </div>
-          );
-        })}
       </div>
     </div>
   );

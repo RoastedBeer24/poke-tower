@@ -10,3 +10,6 @@ export const STARTERS = [
   'grookey', 'scorbunny', 'sobble',
   'sprigatito', 'fuecoco', 'quaxly',
 ];
+
+/** Level a climb starter begins at (its moves are the ones it can relearn there). */
+export const STARTER_LEVEL = 5;

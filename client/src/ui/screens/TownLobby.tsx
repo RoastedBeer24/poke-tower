@@ -613,7 +613,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'mons', icon: '◓', label: '포켓몬', note: `외부 박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', icon: '🎒', label: '가방 · BP 상점', note: `BP ${meta.bp}`, run: () => go('bpshop') },
       { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
-      { id: 'egg', icon: '🥚', label: '알기술 해금', run: () => go('eggshop') },
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: slot.character.name, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },

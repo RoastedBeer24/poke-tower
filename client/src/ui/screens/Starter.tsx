@@ -9,7 +9,8 @@ import { DEFAULT_OPTIONS, newRun, PARTY_MAX, withRng } from '../../game/run';
 import { initAugments, startPicks, SOLO } from '../../game/augments/run';
 import type { RunOptions, Mon, StarterPref, Stats, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, eggMoves, Dex, NATURES, toID, moveTip, abilityTip } from '../../game/dex';
+import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, Dex, NATURES, toID, moveTip, abilityTip } from '../../game/dex';
+import { STARTER_LEVEL } from '../../game/starters';
 import { starterCost, ascensionDef } from '../../game/meta';
 import { createMon, autoEvs, MAX_EV_TOTAL, MAX_EV_STAT } from '../../game/mon';
 import { Sprite } from '../components/Sprite';
@@ -21,7 +22,6 @@ let pendingOptions: RunOptions = DEFAULT_OPTIONS;
 export const setPendingOptions = (o: RunOptions) => (pendingOptions = o);
 
 const GENS = [[1, 151], [152, 251], [252, 386], [387, 493], [494, 649], [650, 721], [722, 809], [810, 905], [906, 1025]];
-const STARTER_LEVEL = 5;
 const STAT_KO: Record<StatId, string> = { hp: 'HP', atk: '공격', def: '방어', spa: '특공', spd: '특방', spe: '스피드' };
 
 export function Starter() {
@@ -81,7 +81,8 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
   function start() {
     const rng = new Rng();
     const mons = team.map(({ id, pref }) => {
-      const m = createMon(id, { level: STARTER_LEVEL, rng, moves: pref.moves, nature: pref.nature, ability: pref.ability, evs: { ...pref.evs } });
+      const ok = new Set(relearnable(id, STARTER_LEVEL));
+      const m = createMon(id, { level: STARTER_LEVEL, rng, moves: pref.moves.filter(x => ok.has(x)), nature: pref.nature, ability: pref.ability, evs: { ...pref.evs } });
       m.teraType = pref.tera;
       return m;
     });
@@ -130,7 +131,7 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
             <button key={id} className={'card' + (inTeam ? ' sel' : '') + (off ? ' off' : '')} onClick={() => { sfx('select'); playCry(id); setOpen(id); }}>
               <Sprite species={id} size={72} />
               <span style={{ fontSize: 12, textAlign: 'center' }}>{koSpecies(id)}</span>
-              <span className="muted num" style={{ fontSize: 11, textAlign: 'center' }}>코스트 {cost}{meta.eggMoves.includes(id) ? ' · 알기술' : ''}{meta.starterPrefs?.[id] ? ' · 기록' : ''}</span>
+              <span className="muted num" style={{ fontSize: 11, textAlign: 'center' }}>코스트 {cost}{meta.starterPrefs?.[id] ? ' · 기록' : ''}</span>
             </button>
           );
         })}
@@ -140,7 +141,6 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
           key={open}
           id={open}
           pref={team.find(t => t.id === open)?.pref ?? prefFor(open, meta.starterPrefs)}
-          eggUnlocked={meta.eggMoves.includes(open)}
           inTeam={team.some(t => t.id === open)}
           canAdd={used + starterCost(open) <= budget && team.length < PARTY_MAX}
           onClose={() => setOpen(null)}
@@ -158,11 +158,10 @@ export function StarterPicker({ options, onPick, onBack }: { options: RunOptions
   );
 }
 
-function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave, onRemove }: { id: string; pref: StarterPref; eggUnlocked: boolean; inTeam: boolean; canAdd: boolean; onClose: () => void; onSave: (p: StarterPref) => void; onRemove: () => void }) {
+function StarterDetail({ id, pref, inTeam, canAdd, onClose, onSave, onRemove }: { id: string; pref: StarterPref; inTeam: boolean; canAdd: boolean; onClose: () => void; onSave: (p: StarterPref) => void; onRemove: () => void }) {
   const s = species(id);
   const abilities = Object.entries(s.abilities).filter(([k]) => k !== 'H').map(([, v]) => toID(v as string));
   const learnable = relearnable(id, STARTER_LEVEL);
-  const eggs = eggUnlocked ? eggMoves(id) : [];
   const [p, setP] = useState<StarterPref>(pref);
   const toggle = (m: string) => setP(x => ({ ...x, moves: x.moves.includes(m) ? x.moves.filter(y => y !== m) : x.moves.length < 4 ? [...x.moves, m] : x.moves }));
   const evTotal = STAT_IDS.reduce((a, k) => a + p.evs[k], 0);
@@ -209,13 +208,12 @@ function StarterDetail({ id, pref, eggUnlocked, inTeam, canAdd, onClose, onSave,
         <div className="col" style={{ gap: 6 }}>
           <span style={{ fontSize: 13 }}>기술 ({p.moves.length}/4)</span>
           <div className="row">
-            {[...new Set([...learnable, ...eggs])].map(m => {
+            {learnable.map(m => {
               const mv = Dex.moves.get(m);
               const on = p.moves.includes(m);
               return (
                 <button key={m} className={'btn small' + (on ? ' primary' : '')} data-tip={moveTip(m)} onClick={() => toggle(m)} aria-pressed={on}>
                   {koMove(m)} <TypeBadge type={mv.type} />
-                  {eggs.includes(m) && !learnable.includes(m) ? ' (알)' : ''}
                 </button>
               );
             })}

@@ -9,6 +9,7 @@ export function starterCost(id: string): number {
   return Math.max(1, Math.min(7, Math.round((b - 250) / 60)));
 }
 
+/** What the removed 알기술 해금 cost (save migration v4 refunds it). */
 export const eggMovePrice = (id: string) => starterCost(id) * 20;
 
 /**
@@ -101,7 +102,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'asc-10', name: '등반가', desc: '승천 10을 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 10 },
   { id: 'asc-15', name: '탑의 지배자', desc: '승천 15를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 15 },
   { id: 'asc-20', name: '천상의 트레이너', desc: '승천 20을 정복한다. (이로치 확률 2%)', check: m => (m.ascensionCleared ?? -1) >= 20 },
-  { id: 'egg-move', name: '유전의 힘', desc: '알기술을 처음으로 해금한다.', check: m => m.eggMoves.length >= 1 },
+  { id: 'egg-move', name: '유전의 힘', desc: '키우미집에서 알을 부화시킨다.', check: m => (m.storage?.mons ?? []).some(x => !!x.rec?.from?.includes('알')) },
   // Dex milestones (claimed on the dex screen).
   ...REGION_IDS.map(r => ({ id: `dex-${r}`, name: `${REGIONS[r].name} 박사`, desc: `${REGIONS[r].name} 도감 완성 보상을 받는다.`, check: (m: Meta) => (m.dexClaims ?? []).includes(`${r}:100`) })),
   { id: 'shiny-10', name: '빛의 수집가', desc: '이로치 도감 10종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:10') },

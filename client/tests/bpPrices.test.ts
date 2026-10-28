@@ -56,3 +56,15 @@ describe('BP prices', () => {
     expect(evTotal(old.evs)).toBeGreaterThan(0);
   });
 });
+
+describe('알기술 해금 removed (save v4)', () => {
+  it('refunds the BP spent and drops egg moves from saved starter sets', async () => {
+    const { migrate } = await import('../src/ui/save');
+    const { eggMovePrice } = await import('../src/game/meta');
+    const slot = { version: 3, character: {}, meta: { bp: 10, caught: [], eggMoves: ['bulbasaur'], starterPrefs: { bulbasaur: { moves: ['tackle', 'petaldance', 'growl'] } } } } as never;
+    const out = migrate(slot) as unknown as { meta: { bp: number; eggMoves: string[]; starterPrefs: Record<string, { moves: string[] }> } };
+    expect(out.meta.bp).toBe(10 + eggMovePrice('bulbasaur'));
+    expect(out.meta.eggMoves).toEqual([]);
+    expect(out.meta.starterPrefs.bulbasaur.moves).toEqual(['tackle', 'growl']);
+  });
+});

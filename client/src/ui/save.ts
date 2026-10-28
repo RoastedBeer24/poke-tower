@@ -3,12 +3,15 @@ import { getState, setState } from './store';
 import type { Meta, SaveSlot } from '../game/types';
 import { STARTERS } from '../game/starters';
 import { migratePresets } from '../game/presets';
+import { eggMovePrice } from '../game/meta';
+import { relearnable } from '../game/dex';
+import { STARTER_LEVEL } from '../game/starters';
 
 const LOCAL_KEY = (user: string) => `pt:slots:${user}`;
 const BACKUP_KEY = (user: string, slot: number) => `pt:bak:${user}:${slot}`;
 
 /** Save format version. Bump it with a step in `migrate` when the shape of a save changes. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const BACKUP_EVERY = 10 * 60_000; // a local backup at most every 10 minutes per slot
 const BACKUPS_KEPT = 3;
 
@@ -28,6 +31,15 @@ export function migrate(s: SaveSlot): SaveSlot {
   if (v < 3) {
     // 팀 프리셋: one shared list for every team picker (game/presets.ts), cleaned up.
     migratePresets(s.meta);
+  }
+  if (v < 4) {
+    // 알기술 해금 (climb) was removed: the BP spent on it comes back, and saved starter sets drop the egg moves.
+    s.meta.bp += (s.meta.eggMoves ?? []).reduce((n, id) => n + eggMovePrice(id), 0);
+    s.meta.eggMoves = [];
+    for (const [id, p] of Object.entries(s.meta.starterPrefs ?? {})) {
+      const ok = new Set(relearnable(id, STARTER_LEVEL));
+      p.moves = p.moves.filter(m => ok.has(m));
+    }
   }
   s.version = Math.max(v, SAVE_VERSION);
   return s;

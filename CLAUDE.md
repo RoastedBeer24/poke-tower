@@ -255,6 +255,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   ability 100 / hidden ability 750, box egg moves 250 (TM moves can't be bought; level-up moves free). Rare Candy can't be
   bought with BP (box Pokemon grow outside; experience candies come from raids). Box Pokemon arrive with 0 EVs: EVs are
   bought (2 BP per 4, up to 508, `storage.ts` `buyEvs`, `Mon.evBought`) and spread freely within what was bought.
+  Exception: elite wild Pokemon (강한 기운, `enc.alpha`) keep their EVs. The climb's 알기술 해금 was removed (save v4
+  refunded it); climb starters only use moves they relearn at `STARTER_LEVEL`.
 - The climb no longer sends Pokemon to the external box at the end: the box is filled by outside content only
   (아스달, raids, pyramid, safari...).
 - 완전 운빨 대전 random held items: battle items only (`sets.ts` `luckPools`: items with a sim effect + `LUCK_ITEMS_EXTRA`,

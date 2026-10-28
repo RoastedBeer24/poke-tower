@@ -12,7 +12,7 @@ import { music, battleTrack } from '../audio';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
 import { fieldWeather, type Weather } from '../../game/weather';
 import { BattleView, localFeed } from './BattleView';
-import { createMon, gainExp, evolve, learnMove, remember, expYield, healMon } from '../../game/mon';
+import { createMon, gainExp, evolve, learnMove, remember, expYield, healMon, evTotal } from '../../game/mon';
 import { koSpecies, koMove, specMeta, expForLevel } from '../../game/dex';
 import { deposit } from '../../game/storage';
 import { registerDex } from '../../game/run';
@@ -152,6 +152,8 @@ export function WildScreen() {
         const c = foes.current[0];
         registerDex(s.meta, c.species, true, c.shiny);
         if (enc.kind === 'wild') { const n = addCatch(s.meta, c.species); if (n >= 2) notes.push(`${koSpecies(c.species)} 연속 포획 ${n}회째!${n === 10 || n === 20 || n === 30 ? ' 이로치를 만날 확률이 올랐다.' : ''}`); }
+        // 강한 기운 (elite wild): keeps the effort values it was born with; other new box Pokemon start at zero.
+        if (enc.kind === 'wild' && enc.alpha) c.evBought = evTotal(c.evs);
         notes.push(deposit(s.meta, [c]) ? `${eun(koSpecies(c.species))} 외부 박스로 보내졌다.` : '외부 박스가 가득 차서 놓아주었다…');
       } else for (const f of foes.current) registerDex(s.meta, f.species, false);
       blackout = blackoutIfDown(s.meta, notes);
