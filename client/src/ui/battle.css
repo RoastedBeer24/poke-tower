@@ -131,10 +131,16 @@
 }
 /* Inside battle the bar is driven frame by frame (useDrain), so no CSS easing. */
 .battle .hp-wrap .hp > i { transition: background-color .3s; }
-.field-chips { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; justify-content: center; display: flex; flex-wrap: wrap; gap: 4px; max-width: 52%; z-index: 4; }
-.fchip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(10,14,26,.78); color: #f2f4f8; border: 1px solid #5a6a90; }
-.fchip.mine { border-color: #4f9a5c; }
-.fchip.theirs { border-color: #c0504d; }
+.field-chips { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; justify-content: center; align-items: center; display: flex; flex-wrap: wrap; gap: 3px; max-width: 46%; z-index: 4; }
+.field-chips.mine { top: auto; bottom: 6px; left: auto; right: 8px; transform: none; justify-content: flex-end; }
+.field-chips .fsep { width: 1px; height: 14px; background: rgba(255,255,255,.55); margin: 0 2px; }
+.fchip { position: relative; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; line-height: 1; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.7);
+  border: 2px solid #eef2fa; box-shadow: 0 1px 2px rgba(0,0,0,.45); cursor: help; user-select: none; -webkit-touch-callout: none; }
+.fchip.mine { border-color: #57c26a; }
+.fchip.theirs { border-color: #e0605a; }
+.fchip b { position: absolute; right: -5px; bottom: -5px; min-width: 12px; height: 12px; padding: 0 2px; border-radius: 6px; font-size: 9px; line-height: 12px;
+  background: rgba(10,14,26,.88); color: #fff; text-shadow: none; text-align: center; }
 .boosts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .boosts span { font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 4px; color: #fff; }
 .boosts .up { background: #c0503a; }

@@ -1,5 +1,7 @@
 import type { Mon } from '../../game/types';
-import { species, koSpecies, koType, koAbility, abilityTip, koItem } from '../../game/dex';
+import { Dex } from '@pkmn/sim';
+import { species, koSpecies, koType, koAbility, abilityTip, koItem, koMoveDesc, koAbilityDesc } from '../../game/dex';
+import { TYPE_COLOR } from '../battleAnim';
 import { envName } from '../../game/battle/text';
 import { calcStats } from '../../game/mon';
 import { TypeBadge, Modal } from './bits';
@@ -25,20 +27,44 @@ const DURATION: Record<string, number> = {
   Reflect: 5, 'Light Screen': 5, 'Aurora Veil': 5, Tailwind: 4, Safeguard: 5, Mist: 5, 'Lucky Chant': 5,
 };
 
-/** Small chips over the arena: weather, fields and side effects with turns left. */
+/** The move (or ability) behind a weather / field / side effect, for its colour and description. */
+const SOURCE: Record<string, string> = {
+  SunnyDay: 'sunnyday', RainDance: 'raindance', Sandstorm: 'sandstorm', Snow: 'snowscape', Snowscape: 'snowscape', Hail: 'hail',
+};
+const ABILITY_WEATHER: Record<string, [string, string]> = { DesolateLand: ['desolateland', 'Fire'], PrimordialSea: ['primordialsea', 'Water'], DeltaStream: ['deltastream', 'Flying'] };
+
+/** Small round icons over the arena (weather, fields, side effects; turns left as a number). Hover or hold one for its name
+ *  and what it does: a row of labelled chips covered the Pokemon once a few effects piled up. */
 export function FieldChips({ field, me, lastingWeather }: { field: FieldState; me: string; lastingWeather?: boolean }) {
-  const chip = (key: string, label: string, dur?: number, cls = '') => {
+  const chip = (key: string, effect: string, dur?: number, who?: 'mine' | 'theirs') => {
     const start = field.since[key];
     const left = dur && start !== undefined ? dur - (field.turn - start) : undefined;
-    return <span key={key} className={'fchip ' + cls}>{label}{left !== undefined && left > 0 ? ` ${left}턴` : ''}</span>;
+    const name = envName(effect);
+    const ab = ABILITY_WEATHER[effect];
+    const mv = Dex.moves.get(SOURCE[effect] ?? effect);
+    const type = ab?.[1] ?? (mv.exists ? mv.type : 'Normal');
+    const desc = ab ? koAbilityDesc(ab[0]) : mv.exists ? koMoveDesc(mv.id) : '';
+    const tip = `${who ? (who === 'mine' ? '자신 진영: ' : '상대 진영: ') : ''}${name}${left !== undefined && left > 0 ? ` (${left}턴 남음)` : ''}${desc ? '\n' + desc : ''}`;
+    return (
+      <span key={key} className={'fchip' + (who ? ' ' + who : '')} style={{ background: TYPE_COLOR[type] }} data-tip={tip} aria-label={tip}>
+        {name.slice(0, 1)}{left !== undefined && left > 0 && <b>{left}</b>}
+      </span>
+    );
   };
-  const out: React.ReactNode[] = [];
+  const field1: React.ReactNode[] = [];
   // A weather the battle opened with that lasts for good (field weather) has no count; one set later is timed.
-  if (field.weather) out.push(chip('weather', envName(field.weather), lastingWeather && !field.since.weather ? undefined : DURATION.weather));
-  for (const f of field.fields) out.push(chip(f, envName(f), DURATION[f]));
-  for (const [sd, list] of Object.entries(field.sides)) for (const c of list) out.push(chip(`${sd}:${c}`, `${sd === me ? '자신' : '상대'} ${envName(c)}`, DURATION[c], sd === me ? 'mine' : 'theirs'));
-  if (!out.length) return null;
-  return <div className="field-chips">{out}</div>;
+  if (field.weather) field1.push(chip('weather', field.weather, lastingWeather && !field.since.weather ? undefined : DURATION.weather));
+  for (const f of field.fields) field1.push(chip(f, f, DURATION[f]));
+  const side = (sd: string) => (field.sides[sd] ?? []).map(c => chip(`${sd}:${c}`, c, DURATION[c], sd === me ? 'mine' : 'theirs'));
+  const foe = Object.keys(field.sides).filter(sd => sd !== me).flatMap(side);
+  const mine = side(me);
+  if (!field1.length && !foe.length && !mine.length) return null;
+  return (
+    <>
+      {(field1.length > 0 || foe.length > 0) && <div className="field-chips">{field1}{field1.length > 0 && foe.length > 0 && <i className="fsep" />}{foe}</div>}
+      {mine.length > 0 && <div className="field-chips mine">{mine}</div>}
+    </>
+  );
 }
 
 const STAT_SHORT: Record<string, string> = { atk: '공', def: '방', spa: '특공', spd: '특방', spe: '스핏', accuracy: '명중', evasion: '회피' };
