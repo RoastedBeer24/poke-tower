@@ -236,6 +236,68 @@ class Map:
             self.sign(x, y, text)
 
     # --- painting ---
+    def solve(self, cells, tiles=None, wide=False, limit=400000):
+        """Redraw `cells` so that every pair of side-by-side metatiles (with each other and with the cells around
+        them) is one that sits side by side somewhere in Emerald: a constraint search (arc consistency, then
+        smallest domain first with backtracking). tiles: the metatiles allowed (default: all seen on this
+        tileset pair). Returns the cells left unsolved ([] = all solved); on failure nothing is changed."""
+        H, V, coll = neighbours(self.tilesets, wide)
+        cells = [(x, y) for x, y in dict.fromkeys(cells) if 0 <= x < self.w and 0 <= y < self.h]
+        free = set(cells)
+        g = lambda x, y: self.cells[y * self.w + x] & 0x3FF
+        pool_of = (lambda c: tiles.get(c, coll)) if isinstance(tiles, dict) else (lambda c: tiles if tiles is not None else coll)
+        DIRS = ((1, 0, H, False), (-1, 0, H, True), (0, 1, V, False), (0, -1, V, True))
+        ok = lambda t, u, P, rev: ((u, t) if rev else (t, u)) in P
+        inside = lambda x, y: 0 <= x < self.w and 0 <= y < self.h
+        D = {}
+        for c in cells:
+            D[c] = {t for t in pool_of(c) if all(ok(t, g(c[0] + dx, c[1] + dy), P, rev) for dx, dy, P, rev in DIRS
+                                         if inside(c[0] + dx, c[1] + dy) and (c[0] + dx, c[1] + dy) not in free)}
+        nbr = {c: [((c[0] + dx, c[1] + dy), P, rev) for dx, dy, P, rev in DIRS if (c[0] + dx, c[1] + dy) in free] for c in cells}
+
+        def consistent(D, queue):
+            while queue:
+                c = queue.pop()
+                for n, P, rev in nbr[c]:
+                    keep = {u for u in D[n] if any(ok(t, u, P, rev) for t in D[c])}
+                    if keep != D[n]:
+                        if not keep:
+                            return False
+                        D[n] = keep
+                        queue.append(n)
+            return True
+        empty = [c for c in cells if not D[c]]
+        if empty:
+            return empty
+        if not consistent(D, list(cells)):
+            return [c for c in cells if not D[c]] or cells
+        steps = [0]
+
+        def search(D):
+            open_ = [c for c in cells if len(D[c]) > 1]
+            if not open_:
+                return D
+            c = min(open_, key=lambda c: len(D[c]))
+            # Prefer the tile the cell already had, then the most common ones.
+            for t in sorted(D[c], key=lambda t: (t != g(*c), t)):
+                steps[0] += 1
+                if steps[0] > limit:
+                    return None
+                D2 = {k: set(v) for k, v in D.items()}
+                D2[c] = {t}
+                if consistent(D2, [c]):
+                    r = search(D2)
+                    if r:
+                        return r
+            return None
+        res = search(D)
+        if not res:
+            return cells
+        for c in cells:
+            t = next(iter(res[c]))
+            self.cells[c[1] * self.w + c[0]] = t | coll[t]
+        return []
+
     def mend(self, cells, rounds=3, loose=False, wide=False):
         """Redraw the given cells (where pieces were put together) with the metatiles that fit their neighbours
         best, judged by which metatiles sit next to each other in the original maps: no tree cut in half, no

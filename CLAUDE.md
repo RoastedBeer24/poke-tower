@@ -178,7 +178,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   join tonight's MUL.APIN constellation (`game/stars.ts`, `meta.asdal.starNight`) → its Pokemon; meteor nights: Jirachi once).
   하피 강 (`maps/river.py`, Route119's south half, west edge of 6번 도로): floods one week in two (`game/flood.ts`): the client
   loads `asdal/river_flood` for `asdal/river` (`seasonal` in `Town` mapUrl, index aliased in `TownLobby`); `paint()` there solves
-  shore pieces for new water (`neighbours(..., wide=True)`); 강지기 (`rv_keeper`) tells the season.
+  shore pieces for new water with `Map.solve` (a constraint search: every side-by-side metatile pair must occur in
+  Emerald; also closes cropped edges in `base()`); 강지기 (`rv_keeper`) tells the season.
   사막 대상단 (`game/caravan.ts`, `ui/components/Trade.tsx`): a caravan (merchant + mon:hippowdon/camerupt, injected by `regionWorld`
   `extraNpcs`) stands in one town a day (`CAMP`), sells goods (`meta.asdal.cargo`, 10 max); marts buy them (`clerk_ball`, `MARTS`),
   dear where wanted. Carrying goods, 사막 도적 trainers (`bandit<day>`, `AMBUSH`) wait on some roads; losing takes half the load.
