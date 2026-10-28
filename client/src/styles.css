@@ -448,3 +448,8 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .stars-sky .st { fill: #f4f1ff; }
 .stars-sky .st.on { fill: #ffd76a; filter: drop-shadow(0 0 1.5px #ffd76a); }
 .stars-sky.done line { stroke: #ffe39a; filter: drop-shadow(0 0 1.5px #ffd76a); transition: stroke 0.6s; }
+.race-canvas { width: 100%; image-rendering: pixelated; border-radius: 8px; background: #2a3b2a; touch-action: none; }
+.race-stamina { width: 140px; height: 10px; border-radius: 5px; background: rgba(0,0,0,0.25); overflow: hidden; }
+.race-stamina > div { height: 100%; background: #6fd18a; transition: width 0.1s; }
+.race-stamina > div.tired { background: #e0795c; }
+.race-pad .btn { flex: 1; touch-action: none; user-select: none; }

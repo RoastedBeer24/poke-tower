@@ -173,6 +173,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   사막 대상단 (`game/caravan.ts`, `ui/components/Trade.tsx`): a caravan (merchant + mon:hippowdon/camerupt, injected by `regionWorld`
   `extraNpcs`) stands in one town a day (`CAMP`), sells goods (`meta.asdal.cargo`, 10 max); marts buy them (`clerk_ball`, `MARTS`),
   dear where wanted. Carrying goods, 사막 도적 trainers (`bandit<day>`, `AMBUSH`) wait on some roads; losing takes half the load.
+  전차 경주 (`game/race.ts` sim, `ui/components/Race.tsx` canvas; 니네베 `nv_race`): 잔디=제브라이카/tall grass, 더트=만마드/boulders,
+  돌파=뿔카노/breakable rocks, 장애물=가라르 날쌩마/fences; art cut from Emerald maps by `tools/race.py` → `public/race`; records `meta.asdal.race`.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

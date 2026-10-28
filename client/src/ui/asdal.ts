@@ -22,6 +22,7 @@ import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
 import { roamersNow, indexWeather } from '../game/roamers';
 import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
 import { flooded, daysLeft } from '../game/flood';
+import { COURSES, FEE, PRIZE, type CourseId } from '../game/race';
 import { caravanTown, CAMP, MARTS, load as cargoLoad, robbed, AMBUSH, BANDITS, banditHere, today as tradeDay } from '../game/caravan';
 
 export interface RegionNpc {
@@ -115,6 +116,7 @@ export interface StoryCtx {
   museum?: () => void;                            // 청동 박물관 전시실
   stars?: (done: () => void) => void;             // 별의 신전: the star-joining tablet
   trade?: (town: string, caravan: boolean) => void; // 사막 대상단 / selling goods at a mart
+  race?: (id: CourseId, done: (place: number, time: number) => void) => void; // 전차 경주
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -544,6 +546,27 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ])
       : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
+    nv_race: n => {
+      const best = meta.asdal?.race ?? {};
+      const pick = (id: CourseId) => {
+        if (money(meta) < FEE) { ctx.notice({ name: n.name, text: `참가비 ${won(FEE)}이 필요하네.`, gfx: n.gfx }); return; }
+        updateSlot(s => addMoney(s.meta, -FEE));
+        ctx.race?.(id, (place, time) => {
+          const prize = PRIZE[place] ?? 0;
+          let record = false;
+          updateSlot(s => {
+            const r = ((s.meta.asdal ??= {}).race ??= {});
+            if (!r[id] || time < r[id]!) { r[id] = Math.round(time * 100) / 100; record = true; }
+            addMoney(s.meta, prize);
+          });
+          ctx.notice({ name: n.name, text: `${place + 1}위! ${prize ? `상금 ${won(prize)}을 받게.` : '다음엔 더 잘할 수 있을 걸세.'}${record ? `\n\n${COURSES.find(c => c.id === id)!.name} 새 기록이군. ${time.toFixed(2)}초!` : ''}`, gfx: n.gfx });
+        });
+      };
+      return talk(n.gfx, n.name, `니네베의 전차 경주장일세. 옛 왕들은 전차를 몰아 사자를 사냥했지. 지금은 포켓몬이 끄는 전차로 속도를 겨룬다네.\n\n참가비는 ${won(FEE)}, 1위 상금은 ${won(PRIZE[0]!)}. 코스마다 타는 포켓몬이 다르지.`, [
+        ...COURSES.map(c => ({ label: `${c.name}${best[c.id] ? ` (기록 ${best[c.id]!.toFixed(2)}초)` : ''}`, run: () => ctx.notice({ name: n.name, text: c.note, gfx: n.gfx, choices: [{ label: '출전한다', run: () => pick(c.id) }, { label: '다른 코스', run: () => undefined }] }) })),
+        { label: '그만두기', run: () => undefined },
+      ]);
+    },
     caravan: (n, key) => talk(n.gfx, n.name, `사막을 건너는 대상단일세. 하마돈과 폭타가 짐을 지고, 우리는 하루에 한 마을씩 옮겨 다니지.\n\n이 마을에서 나는 물건은 싸게 넘기겠네. 다른 마을에 가져가면 값이 달라져. 어디가 무엇을 원하는지는 발품을 팔아 알아내게.`, [
       { label: '거래하기', run: () => ctx.trade?.(key, true) },
       { label: '그만두기', run: () => undefined },

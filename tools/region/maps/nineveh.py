@@ -37,6 +37,7 @@ m.trainer('sekhmet', 3, 8, 'karen', '세크메트', '우제트', [('umbreon', 51
           '나는 세크메트. 우제트의 칼이다. 라 님께서는 너를 아비도스로 데려오라고 하셨지.\n\n…하지만 나는 다르게 생각해. 거울을 지닌 아이가 탑에 닿기 전에 여기서 멈춰 세우는 게 맞다고.\n\n강한 포켓몬, 약한 포켓몬. 그건 사람의 욕심이지. 정말 강한 트레이너라면 좋아하는 포켓몬으로 이길 수 있도록 힘을 다해야 해.',
           '…그래. 라 님께서 왜 너를 보고 싶어 하시는지 알겠어.',
           '서쪽 계곡으로 가. 아누비스가 길을 열어 줄 거야.', face='right', sight=3, reward=60, skill=3, boss=True, when='badge:garden', unless='t:sekhmet', story=True)
+m.npc('nv_race', 35, 10, 'man_4', '전차 경주 관리인', '…', face='left', story=True)   # 전차 경주 (asdal.ts: nv_race, game/race.ts)
 m.item('it_nv1', 37, 17, 'won', 8000, '나무 그늘에 떨어져 있던 지갑이다.')
 m.berry('br_nv1', 15, 14, 'sitrus')
 m.berry('br_nv2', 16, 14, 'lum')

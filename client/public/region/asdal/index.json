@@ -15271,6 +15271,16 @@
     "story": true
    },
    {
+    "id": "nv_race",
+    "x": 35,
+    "y": 10,
+    "gfx": "man_4",
+    "name": "전차 경주 관리인",
+    "text": "…",
+    "face": "left",
+    "story": true
+   },
+   {
     "id": "it_nv1",
     "x": 37,
     "y": 17,
