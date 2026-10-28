@@ -8,7 +8,7 @@ import { healMon } from '../../game/mon';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { PVP_LEVEL } from './versus';
-import { setCurrentRoom } from '../social';
+import { setCurrentRoom, myAvatar } from '../social';
 
 export type PvpFormat = 'singles' | 'doubles';
 export const PICKS: Record<PvpFormat, number> = { singles: 3, doubles: 4 };
@@ -19,6 +19,7 @@ export interface PvpState {
   gimmicks: Record<'mega' | 'z' | 'dmax' | 'tera', boolean>;
   players: string[]; // [host, guest]
   names: Record<string, string>;
+  avatars?: Record<string, string>;
   teams: Record<string, Mon[] | null>;
   picks: Record<string, number[] | null>;
   phase: 'team' | 'preview' | 'battle' | 'result';
@@ -71,7 +72,7 @@ class PvpHost {
   private localBuf: FeedEvent[] = [];
 
   constructor(private room: RoomClient, format: PvpFormat, name: string) {
-    this.state = { format, gimmicks: { mega: true, z: true, dmax: true, tera: true }, players: [room.me], names: { [room.me]: name }, teams: {}, picks: {}, phase: 'team', score: { [room.me]: 0 }, spectators: [], version: 0 };
+    this.state = { format, gimmicks: { mega: true, z: true, dmax: true, tera: true }, players: [room.me], names: { [room.me]: name }, avatars: { [room.me]: myAvatar() }, teams: {}, picks: {}, phase: 'team', score: { [room.me]: 0 }, spectators: [], version: 0 };
     room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
@@ -94,6 +95,7 @@ class PvpHost {
         st.score[from] ??= 0;
       } else if (!st.players.includes(from) && !st.spectators.includes(from)) st.spectators.push(from);
       if (typeof d.name === 'string') st.names[from] = d.name;
+      if (typeof d.avatar === 'string') (st.avatars ??= {})[from] = d.avatar;
       this.publish();
       return;
     }
@@ -237,7 +239,7 @@ export function enterPvp(code: string, me: string, name: string, format: PvpForm
   setLocal({ code: room.code, state: null, members: [] });
   room.onStatus(c => {
     setLocal({ connected: c });
-    if (c && !host) room.send({ t: 'pvp-hello', name: myName });
+    if (c && !host) room.send({ t: 'pvp-hello', name: myName, avatar: myAvatar() });
   });
   room.onMembers((members, h) => {
     setLocal({ members });

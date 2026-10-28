@@ -25,6 +25,10 @@ import { AugBar } from '../components/Augments';
 import { estimateDamage, gimmickPower, koLabel } from '../../game/battle/calc';
 
 /** What a battle screen needs: one side's event stream and a way to send choices. */
+/** Characters with their own bust (public/portraits/npc), by battle sprite: named people only, not trainer classes. */
+const OWN_BUST = new Set(['archer', 'ariana', 'blaine', 'blue', 'brock', 'bruno', 'chuck', 'clair', 'erika', 'giovanni', 'jasmine', 'karen', 'koga', 'lance', 'misty', 'morty', 'oak', 'petrel', 'proton', 'pryce', 'red', 'sabrina', 'surge', 'will']);
+export const uniqueBust = (sprite?: string): string | null => (!sprite ? null : sprite === 'rival_f' ? 'npc:lyra' : OWN_BUST.has(sprite) ? `npc:${sprite}` : null);
+
 export interface Feed {
   side: SideId;
   controls: (slot: number) => boolean;
@@ -32,6 +36,8 @@ export interface Feed {
   foeTeam: Mon[];
   wild: boolean;
   foeTrainer?: TrainerInfo;
+  /** Spectating: the profile of the player whose side is shown as yours. */
+  myAvatar?: string;
   biome: string;
   /** The field's weather lasts the whole battle (아스달 roads in rain / snow / sandstorm): no turn count on it. */
   lastingWeather?: boolean;
@@ -349,12 +355,15 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           // The trainer raises their Key Stone / Dynamax Band / Tera Orb / Z-Ring first.
           const ITEM: Record<string, string> = { mega: '키스톤', primal: '', dmax: '다이맥스밴드', tera: '테라스탈오브', zpower: 'Z링' };
           const mine = getState().slots[getState().slot ?? 0]?.character.avatar;
-          // Your own band shows your profile picture; the foe's, their trainer sprite.
-          const sprite = ev.side === me ? mine : feed.foeTrainer?.sprite;
+          // The band shows profile pictures: yours, the other player's, or an NPC's own bust (else their trainer sprite).
+          const foe = feed.foeTrainer;
+          const foePic = foe ? (foe.avatar !== undefined ? foe.avatar || null : uniqueBust(foe.sprite)) : null;
+          const myPic = feed.myAvatar ?? mine;
+          const sprite = ev.side === me ? myPic : foePic ?? foe?.sprite;
           if (settings.battleAnim && ITEM[ev.kind] && sprite && !(ev.side !== me && feed.wild)) {
-            setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, avatar: ev.side === me, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
+            setCutin({ side: ev.side === me ? 'me' : 'foe', sprite, avatar: ev.side === me || !!foePic, item: ITEM[ev.kind], kind: ev.kind, key: Date.now() });
             sfx('confirm');
-            await wait(900);
+            await wait(1900);   // long enough to see who it is (the band's own fade is 1.9 s too)
             setCutin(null);
           }
           if (ev.kind === 'mega' || ev.kind === 'dmax') { const sp = view[who(ev.side)][ev.slot]?.species; if (sp) playCry(sp); }
@@ -718,7 +727,7 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>
             <div className="cutin-band" />
-            <div className={'cutin-trainer' + (cutin.avatar ? ' avatar' : '')}>{cutin.avatar ? <AvatarImage avatar={cutin.sprite} size={120} /> : <TrainerSprite sprite={cutin.sprite} size={120} still />}</div>
+            <div className={'cutin-trainer' + (cutin.avatar ? ' avatar' : '')}>{!cutin.avatar ? <TrainerSprite sprite={cutin.sprite} size={120} still /> : cutin.sprite.startsWith('npc:') ? <img src={`${import.meta.env.BASE_URL}portraits/npc/${cutin.sprite.slice(4)}.png`} alt="" width={120} height={120} style={{ objectFit: 'contain' }} /> : <AvatarImage avatar={cutin.sprite} size={120} />}</div>
             <div className="cutin-item">✦ {cutin.item}</div>
           </div>
         )}

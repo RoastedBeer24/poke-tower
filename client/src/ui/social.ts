@@ -24,6 +24,11 @@ let current: { code: string; kind: RoomKind } | null = null;
 /** Rooms call this when joined / left so the friends screen can invite into them. */
 export const setCurrentRoom = (r: { code: string; kind: RoomKind } | null) => void (current = r);
 export const currentRoom = () => current;
+/** This save's profile picture (sent to rooms so the other player's gimmick band shows it). */
+export function myAvatar(): string {
+  const st = getState();
+  return (st.slot !== null ? st.slots[st.slot]?.character.avatar : undefined) ?? '';
+}
 
 /** Notices and admin event raids. */
 async function loadEvents() {

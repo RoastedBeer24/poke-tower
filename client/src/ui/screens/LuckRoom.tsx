@@ -222,7 +222,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const bracket = <Bracket st={st} me={myIdx} onWatch={setWatch} />;
   // Watching someone else's live match (your own match takes over when it starts).
   const watching = watch && st.matches.some(x => x.id === watch && x.winner === undefined) && !notice;
-  if (watching) return <WatchBattle id={watch!} onClose={() => setWatch(null)} />;
+  if (watching) return <WatchBattle id={watch!} st={st} onClose={() => setWatch(null)} />;
   if (st.phase === 'done') {
     const champ = st.bracket[st.champion ?? 0];
     return (
@@ -272,7 +272,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const opp = st.bracket[oppIdx];
   // 5a) against another player: send the team, then the host starts the battle.
   if (match.pvp) {
-    if (notice) return <PvpBattle n={notice} st={st} oppName={opp.name} />;
+    if (notice) return <PvpBattle n={notice} st={st} oppName={opp.name} oppUser={opp.user} />;
     return <ReadyWait matchId={match.id} started={!!match.started} version={st.version} oppName={opp.name} bracket={bracket} />;
   }
   // 5b) against an NPC: fought here.
@@ -342,7 +342,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
   );
 }
 
-function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppName: string }) {
+function PvpBattle({ n, st, oppName, oppUser }: { n: LuckNotice; st: LuckRoomState; oppName: string; oppUser?: string }) {
   const odd = useMemo(() => new OddTracker(n.side!), [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const feed = useMemo<Feed>(() => {
     music(battleTrack({ kind: 'trainer', region: 'hoenn', stage: 9, pvp: true }));
@@ -352,7 +352,7 @@ function PvpBattle({ n, st, oppName }: { n: LuckNotice; st: LuckRoomState; oppNa
       team: n.mine!,
       foeTeam: n.theirs!,
       wild: false,
-      foeTrainer: { name: oppName, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: n.foeAugs },
+      foeTrainer: { name: oppName, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: n.foeAugs, avatar: (oppUser && st.avatars?.[oppUser]) || '' },
       biome: 'temple',
       canForfeit: true,
       augs: (() => { const a = augSides(n.mine!, n.augs ?? [], n.theirs!, n.foeAugs ?? []); return { me: a.p1, foe: a.p2 }; })(),
@@ -414,14 +414,15 @@ function BoxPick({ level, onPick }: { level: 50 | 100; onPick: (team: Mon[]) => 
 export const PwtRoomScreen = () => <LuckRoomScreen kind="pwt" />;
 
 /** Spectating a live match between two other players (player 1's side). */
-function WatchBattle({ id, onClose }: { id: string; onClose: () => void }) {
+function WatchBattle({ id, st, onClose }: { id: string; st: LuckRoomState; onClose: () => void }) {
+  const avatarOf = (name: string) => { const u = Object.entries(st.names).find(([, x]) => x === name)?.[0]; return (u && st.avatars?.[u]) || ''; };
   const [info, setInfo] = useState<{ teams: [Mon[], Mon[]]; names: [string, string] } | null>(null);
   const buf = useRef<FeedEvent[]>([]);
   const sub = useRef<((evs: FeedEvent[]) => void) | null>(null);
   useEffect(() => luckWatch(id, (teams, names) => setInfo({ teams, names }), evs => { if (sub.current) sub.current(evs); else buf.current.push(...evs); }), [id]);
   const feed = useMemo<Feed | null>(() => (info ? {
     side: 'p1', controls: () => false, team: info.teams[0], foeTeam: info.teams[1], wild: false,
-    foeTrainer: { name: info.names[1], title: '플레이어', sprite: 'red' }, biome: 'temple',
+    foeTrainer: { name: info.names[1], title: '플레이어', sprite: 'red', avatar: avatarOf(info.names[1]) }, myAvatar: avatarOf(info.names[0]), biome: 'temple',
     subscribe: cb => { sub.current = cb; cb(buf.current.splice(0)); return () => { sub.current = null; }; },
     choose: () => undefined,
   } : null), [info]);

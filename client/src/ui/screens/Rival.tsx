@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Run, Mon } from '../../game/types';
-import { useMulti } from '../multi/store';
+import { useMulti, getMulti } from '../multi/store';
 import { vsSend, vsSubscribeBattle, vsChoose, wireVersus, vsWatch } from '../multi/versusClient';
 import { FINAL } from '../multi/versus';
 import { BattleView, type Feed } from './BattleView';
@@ -64,7 +64,7 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
       team: match.mine,
       foeTeam: match.theirs,
       wild: false,
-      foeTrainer: { name: match.opponent, title: '라이벌', sprite: 'red' },
+      foeTrainer: { name: match.opponent, title: '라이벌', sprite: 'red', avatar: getMulti().room?.roster[match.opponent]?.avatar ?? '' },
       biome: 'temple',
       subscribe: cb => vsSubscribeBattle(match.id, cb),
       choose: (slot, action) => vsChoose(match.id, slot, action),
@@ -122,7 +122,8 @@ function WatchMatch({ id, a, b, onClose }: { id: string; a: string; b: string; o
       team: mine,
       foeTeam: theirs,
       wild: false,
-      foeTrainer: { name: b, title: '라이벌', sprite: 'red' },
+      foeTrainer: { name: b, title: '라이벌', sprite: 'red', avatar: getMulti().room?.roster[b]?.avatar ?? '' },
+      myAvatar: getMulti().room?.roster[a]?.avatar ?? '',
       biome: 'temple',
       subscribe: cb => vsWatch(id, evs => {
         // Fill in display Pokemon from switch events so the info boxes have something to show.

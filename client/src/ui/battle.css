@@ -227,7 +227,7 @@
 @keyframes ab-in-l { 0% { transform: translateX(-110%); } 15%, 85% { transform: translateX(0); } 100% { transform: translateX(-110%); } }
 @keyframes ab-in-r { 0% { transform: translateX(110%); } 15%, 85% { transform: translateX(0); } 100% { transform: translateX(110%); } }
 /* Gimmick cut-in: the trainer raises their device */
-.cutin { position: absolute; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; animation: vs-fade .9s ease both; }
+.cutin { position: absolute; inset: 0; z-index: 25; pointer-events: none; overflow: hidden; animation: vs-fade 1.9s ease both; }
 .cutin-band { position: absolute; left: -10%; right: -10%; top: 32%; height: 36%; transform: skewY(-5deg); background: linear-gradient(90deg, rgba(20,20,40,.85), var(--cut, #c060ff) 50%, rgba(20,20,40,.85)); box-shadow: 0 0 24px var(--cut, #c060ff); animation: vs-band .3s ease-out both; }
 .cutin-mega { --cut: #ff7ad8; } .cutin-dmax { --cut: #ff3b5c; } .cutin-tera { --cut: #5ad7ff; } .cutin-zpower { --cut: #ffd84a; }
 .cutin-trainer { position: absolute; top: 16%; filter: drop-shadow(0 0 8px var(--cut, #fff)); }

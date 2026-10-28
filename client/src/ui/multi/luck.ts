@@ -8,7 +8,7 @@ import { BattleController, type Action, type FeedEvent } from '../../game/battle
 import { Rng } from '../../game/rng';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
-import { setCurrentRoom } from '../social';
+import { setCurrentRoom, myAvatar } from '../social';
 import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides } from '../../game/facility/luck';
 import { PWT_ROUNDS, PWT_SIZE } from '../../game/facility/pwt';
 import { healAll, type FacilityLevel } from '../../game/facility/rules';
@@ -22,6 +22,7 @@ export interface LuckRoomState {
   kind: TourKind; // 완전 운빨 대전 (32, rentals) or 포켓몬 월드 토너먼트 (8, own Pokemon)
   players: string[];
   names: Record<string, string>;
+  avatars?: Record<string, string>;
   phase: 'lobby' | 'draft' | 'play' | 'done';
   level: FacilityLevel;
   seed: number;
@@ -87,7 +88,7 @@ export class LuckHost {
 
   private off: () => void;
   constructor(private room: RoomClient, name: string, kind: TourKind = 'luck', init?: LuckRoomState) {
-    this.state = { kind, players: [room.me], names: { [room.me]: name }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
+    this.state = { kind, players: [room.me], names: { [room.me]: name }, avatars: { [room.me]: myAvatar() }, phase: 'lobby', level: 50, seed: Math.floor(Math.random() * 2 ** 30), bracket: [], round: 0, alive: [], history: [], matches: [], version: 0 };
     // The host reloaded the page: pick the bracket up again. Live battles that were cut off start over.
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY + room.code) ?? 'null') as LuckRoomState | null;
@@ -145,6 +146,7 @@ export class LuckHost {
       case 'lk-hello':
         if (!st.players.includes(from) && st.phase === 'lobby' && st.players.length < MAX_PLAYERS) st.players.push(from);
         if (typeof d.name === 'string') st.names[from] = d.name;
+        if (typeof d.avatar === 'string') (st.avatars ??= {})[from] = d.avatar;
         this.publish();
         return;
       case 'lk-level':
@@ -389,7 +391,7 @@ export function enterLuckRoom(code: string, me: string, name: string, kind: Tour
   set({ code: room.code, state: null, members: [] });
   room.onStatus(c => {
     set({ connected: c });
-    if (c && !host) room.send({ t: 'lk-hello', name });
+    if (c && !host) room.send({ t: 'lk-hello', name, avatar: myAvatar() });
   });
   room.onMembers((members, h) => {
     set({ members });

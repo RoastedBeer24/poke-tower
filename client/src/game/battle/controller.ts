@@ -41,6 +41,9 @@ export interface TrainerInfo {
   name: string;
   title: string;
   sprite: string;
+  /** Profile picture for the gimmick band: a player's avatar, or 'npc:<name>' for a character with their own bust.
+   *  '' = a player without one (the trainer sprite is used, never a look-alike bust). */
+  avatar?: string;
   augments?: string[]; // Augment Climb: shown as icons in battle
   boss?: boolean; // a VS splash before the battle
   intro?: string; // said when the battle starts / when they lose (else from game/battle/lines.ts)

@@ -24,7 +24,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (4 directions x stand/walk/run,
   64x64 frames drawn into 32x32: twice the pixel density of the map, palette + block-majority shrink, `Town.tsx`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
   dialogue). Battle art from the same tool in `public/trainers/` (PokeRogue atlas format, `assets.ts` `isHero`/`trainerAtlas`):
-  avatar `hero_m|f` (front, idle; profiles, the avatar picker, the card, the dialogue box and your own gimmick cut-in band show the bust `portraits/hero_<g>_bust.png` via `heroBust` / `AvatarImage`), `_ball` pose (unused now), `hero_<g>_back.png` throw strip played at battle start
+  avatar `hero_m|f` (front, idle; profiles, the avatar picker, the card, the dialogue box and the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust: `BattleView` `uniqueBust`) show the bust `portraits/hero_<g>_bust.png` via `heroBust` / `AvatarImage`), `_ball` pose (unused now), `hero_<g>_back.png` throw strip played at battle start
   (`BattleView` `heroBack`). New saves use the hero as `character.avatar`; the basic avatars are only the two heroes (other trainers are special avatars).
 - Field walk frames: the generated hero frames are each drawn afresh, so `hero.py` `legs_under` keeps one upper body per
   direction (stand / first run frame) and swaps only the legs; `Town.tsx` runs the run frames back and forth once per tile
