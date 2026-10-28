@@ -101,20 +101,23 @@ export interface BigHit { side: SideId; index: number; move: string; pct: number
 
 type Listener = (side: SideId, ev: FeedEvent[]) => void;
 
-/** Runs one battle: the simulator, AI sides, items and balls, and produces per-side event feeds. */
-/** Reorder the opening send-outs so the opponent's come first (with their trainer's line), then yours;
- * anything after a switch (entry abilities...) stays with the group it followed. */
+/** Reorder the opening send-outs so the opponent's come first (with their trainer's line), then yours. */
 function foeFirst(evs: FeedEvent[], foe: SideId): FeedEvent[] {
-  const pre: FeedEvent[] = [], theirs: FeedEvent[] = [], mine: FeedEvent[] = [];
-  let cur = pre;
-  for (const ev of evs) {
-    if (ev.t === 'trainer' && !ev.show && ev.side === foe) cur = theirs;
-    else if (ev.t === 'switch') cur = ev.side === foe ? theirs : mine;
-    cur.push(ev);
+  // Only the send-outs trade places (each run of switch events, the foe's first); what follows them (entry abilities,
+  // augments like 투지 and their boosts) stays after both, or your own send-out would come later and wipe those boosts.
+  const out = [...evs];
+  for (let i = 0; i < out.length;) {
+    if (out[i].t !== 'switch') { i++; continue; }
+    let j = i;
+    while (j < out.length && out[j].t === 'switch') j++;
+    const run = out.slice(i, j);
+    out.splice(i, j - i, ...run.filter(e => (e as { side: SideId }).side === foe), ...run.filter(e => (e as { side: SideId }).side !== foe));
+    i = j;
   }
-  return [...pre, ...theirs, ...mine];
+  return out;
 }
 
+/** Runs one battle: the simulator, AI sides, items and balls, and produces per-side event feeds. */
 export class BattleController {
   s: BattleSession;
   cfg: ControllerConfig;
@@ -318,7 +321,8 @@ export class BattleController {
     const opening = !this.sentOut && lines.some(l => l.startsWith('|switch|'));
     if (opening) this.sentOut = true;
     this.emitBoth(side => {
-      const evs: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
+      const parsed: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
+      const evs = opening ? foeFirst(parsed, side === 'p1' ? 'p2' : 'p1') : parsed;
       if (lastNow && lastNow !== side) { const t = this.cfg.trainers![lastNow]!; evs.push({ t: 'trainer', side: lastNow, show: true }, { t: 'msg', text: `${t.name}: 「${t.last}」` }, { t: 'trainer', side: lastNow, show: false }); }
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
@@ -329,7 +333,7 @@ export class BattleController {
         if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
         return [ev];
       });
-      return opening ? foeFirst(out, foe) : out;
+      return out;
     });
     if (this.s.ended) return this.finish();
     // AI sides choose immediately.

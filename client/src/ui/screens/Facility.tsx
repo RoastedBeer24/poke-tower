@@ -551,6 +551,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
       updateSlot(x => { if (x.facility) x.facility.save = snap; });
     });
     const f = localFeed(ctl, 'p1', 'battle', undefined);
+    if (st.id === 'luck') f.myAugments = st.augs;
     if (st.partner) {
       // Your own Pokemon only, unless you have none left.
       f.canUse = m => m.owner === 'me' || !p1.some(x => x.owner === 'me' && x.hp > 0);

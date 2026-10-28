@@ -26,4 +26,18 @@ describe('battle edge cases', () => {
     expect(() => ctl.start()).not.toThrow();
     expect(ctl.done).toBe(true);
   });
+  it('opening: the foe is sent out first, but switch-in augments (투지) come after both send-outs', () => {
+    const p1 = [createMon('duraludon', { level: 50, moves: ['flashcannon'] })];
+    const p2 = [createMon('cryogonal', { level: 50, moves: ['icebeam'] })];
+    const ctl = new BattleController({ p1, p2, kind: 'trainer', gimmicks: {}, ai: { p2: 1 }, augments: augSides(p1, ['s47:3'], p2, ['s47:3']), trainers: { p2: { name: '칠리', title: '사천왕', sprite: 'rika' } } } as never);
+    const evs: FeedEvent[] = [];
+    ctl.on((s, e) => { if (s === 'p1') evs.push(...e); });
+    ctl.start();
+    const at = (f: (e: FeedEvent) => boolean) => evs.findIndex(f);
+    const sw = (sd: string) => at(e => e.t === 'switch' && (e as { side: string }).side === sd);
+    const boost = (sd: string) => at(e => e.t === 'boost' && (e as { side: string }).side === sd);
+    expect(sw('p2')).toBeLessThan(sw('p1'));
+    expect(sw('p1')).toBeLessThan(boost('p1'));
+    expect(sw('p1')).toBeLessThan(boost('p2'));
+  });
 });

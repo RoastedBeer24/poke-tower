@@ -323,7 +323,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
       m.npcSave = { id: matchId, save: ctl.snapshot() };
       saveMine();
     });
-    return localFeed(ctl, 'p1', 'battle', undefined);
+    return { ...localFeed(ctl, 'p1', 'battle', undefined), myAugments: m.augs };
   }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps
   if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); if (o.winner === 'p1' && st.kind !== 'pwt') noteOdd(odd.current.finds(p1Ref.current)); onDone(o.winner === 'p1', op.team); }} />;
   return (
@@ -356,6 +356,7 @@ function PvpBattle({ n, st, oppName, oppUser }: { n: LuckNotice; st: LuckRoomSta
       biome: 'temple',
       canForfeit: true,
       augs: (() => { const a = augSides(n.mine!, n.augs ?? [], n.theirs!, n.foeAugs ?? []); return { me: a.p1, foe: a.p2 }; })(),
+      myAugments: n.augs,
       subscribe: cb => luckSubscribe(n.id, evs => { odd.see(evs); cb(evs); }),
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };

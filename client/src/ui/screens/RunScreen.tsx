@@ -300,7 +300,7 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
       }
     });
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
-    return localFeed(ctl, 'p1', biome, run.bag);
+    return { ...localFeed(ctl, 'p1', biome, run.bag), myAugments: run.aug?.owned[A.SOLO] };
   });
   return <BattleView feed={feed} onEnd={o => onEnd(toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team))} />;
 }

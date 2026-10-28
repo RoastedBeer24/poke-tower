@@ -54,6 +54,8 @@ export interface Feed {
   canForfeit?: boolean;
   /** Augments per team index, mine and the foe's (they are public), for the damage preview. */
   augs?: { me?: (AugSet | undefined)[]; foe?: (AugSet | undefined)[] };
+  /** Your own augments, shown under the arena like the foe trainer's (Augment Climb, 운빨 대전). */
+  myAugments?: string[];
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -230,16 +232,16 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           break;
         case 'switch': {
           const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
-          // Stat stages and volatile effects leave with the Pokemon that switched out.
-          setView(v => {
-            const old = v[who(ev.side)][ev.slot]?.index;
+          // Stat stages and volatile effects leave with the Pokemon that switched out. Queued right away (not from inside
+          // a setView updater, which runs later): boosts that come with the switch-in (투지, Intrepid Sword) must stay.
+          {
+            const old = viewRef.current[who(ev.side)][ev.slot]?.index;
             setField(f => {
               const b = { ...f.boosts }, vo = { ...f.vols };
               for (const i of [old, ev.index]) if (i !== undefined) { delete b[`${ev.side}:${i}`]; delete vo[`${ev.side}:${i}`]; }
               return { ...f, boosts: b, vols: vo };
             });
-            return v;
-          });
+          }
           // Balls like the games: the one going back is recalled with a red beam, the new one is sent out
           // in a burst of its ball's sparks (wild Pokemon just appear).
           const arena = arenaRef.current;
@@ -702,7 +704,8 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
         ))}
         <img className="plat foe" src={ar.enemy} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
         <img className="plat me" src={ar.player} alt="" onError={e => (e.currentTarget.style.display = 'none')} />
-        {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} /></div>}
+        {!!feed.foeTrainer?.augments?.length && <div className="foe-augs"><AugBar keys={feed.foeTrainer.augments} label="상대" /></div>}
+        {!!feed.myAugments?.length && <div className="my-augs"><AugBar keys={feed.myAugments} label="나" /></div>}
         {feed.foeTrainer && opened && <div className={'trainer-pic' + (trainerShown ? '' : ' gone') + (!feed.resumed && settings.battleAnim ? ' intro' : '')}><TrainerSprite sprite={feed.foeTrainer.sprite} size={Math.round(80 * px)} /></div>}
         {view.foe.map((v, i) => v && (
           <div key={'f' + i + ':' + v.index} className={`mon foe s${i}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">

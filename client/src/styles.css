@@ -186,7 +186,10 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .aug-c1 { border-color: #9aa3ad; }
 .aug-c2 { border-color: #c8901c; }
 .aug-c3 { border-color: #d07ad0; }
-.foe-augs { position: absolute; top: 22px; left: 4px; z-index: 5; display: flex; gap: 6px; padding: 4px 6px; background: rgba(10,14,26,.7); border-radius: 6px; }
+.foe-augs, .my-augs { position: absolute; top: 22px; left: 4px; z-index: 5; display: flex; gap: 6px; padding: 4px 6px; background: rgba(10,14,26,.7); border-radius: 6px; border: 1px solid #c0504d; max-width: 46%; }
+.my-augs { top: auto; bottom: 4px; border-color: #4f9a5c; }
+.foe-augs .aug-bar, .my-augs .aug-bar { gap: 4px; }
+.foe-augs .aug-bar > .muted, .my-augs .aug-bar > .muted { color: #e8ecf4; font-size: 10px !important; }
 .map-preview { border-width: 3px; }
 /* Phones: compact run header so the map / battle gets the screen. */
 @media (max-width: 600px) {
