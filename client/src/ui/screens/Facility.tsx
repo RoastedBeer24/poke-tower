@@ -1,4 +1,5 @@
 import { eul } from '../../game/battle/josa';
+import { BgmButton } from '../components/BgmPicker';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -116,7 +117,7 @@ function Entry({ id }: { id: FacilityId }) {
   };
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="spread"><h1>{def.name}</h1><div className="row"><button className="btn small" onClick={() => setHelp(true)} aria-label="안내">?</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div></div>
+      <div className="spread"><h1>{def.name}</h1><div className="row"><BgmButton /><button className="btn small" onClick={() => setHelp(true)} aria-label="안내">?</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div></div>
       {help && <FacilityHelp id={id} onClose={closeHelp} />}
       <p className="muted">{def.desc}</p>
       <div className="box col" style={{ gap: 10 }}>

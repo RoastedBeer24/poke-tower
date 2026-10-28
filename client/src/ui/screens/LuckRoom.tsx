@@ -1,5 +1,6 @@
 // 완전 운빨 대전 with friends: room lobby, then each player's own path through the shared bracket
 // (rentals, an augment each round, battles, swaps) and the bracket itself.
+import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
@@ -65,6 +66,7 @@ export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
       <div className="spread">
         <h1>{(st?.kind ?? kind) === 'pwt' ? '포켓몬 월드 토너먼트 · 함께' : '완전 운빨 대전 · 함께'}</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind={st.kind ?? 'luck'} />}
+          <BgmButton />
           <button className="btn" onClick={() => { if (code) { if (st?.phase === 'play' && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 // 배틀하우스 with a friend: lobby (2 Pokemon each from the external box), the streak hub, the battles.
+import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
@@ -49,6 +50,7 @@ export function HouseRoomScreen() {
       <div className="spread">
         <h1>배틀하우스 · 친구와 함께</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="house" />}
+          <BgmButton />
           <button className="btn" onClick={() => { if (code) { if (st && st.phase !== 'lobby' && st.phase !== 'done' && !confirm('나가면 도전이 멈춰요. 나갈까요?')) return; leaveHouseRoom(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>

@@ -216,7 +216,8 @@ export interface Settings {
   showEffectiveness?: boolean; // show ×2 / ×0.5 on move buttons
   showDamage?: boolean; // show estimated damage and hits to KO on move buttons
   battleSpeed?: BattleSpeed;
-  battleBgm?: string; // '' = automatic, '*fav' = a random favourite, else a track for every battle
+  battleBgm?: string; // old single choice for every battle: only the starting value of each content below
+  battleBgms?: Record<string, string>; // per content (audio.ts BGM_CONTENTS): '' = automatic, '*fav' = a random favourite, else a track
   bgmFavs?: string[]; // favourite tracks (battle music picker)
   allyWarn?: boolean; // doubles: ask before a damaging move hits the partner (default on) // multiplies every battle delay and animation
   hpSpeed?: 'slow' | 'normal' | 'fast' | 'instant'; // how fast HP bars drain

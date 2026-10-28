@@ -23,6 +23,8 @@ SRC_ROWS = {'down': 0, 'left': 1, 'right': 2, 'up': 3}
 OUT_ROWS = ['down', 'left', 'up', 'right']
 EDGE = (24, 20, 28)
 PEOPLE = ['office_f']
+# Light things walled in by dark hair that are part of the picture, not gaps (x0, y0, x1, y1 in the source).
+KEEP = {'office_f': [(368, 115, 412, 165)]}   # the hair clip
 
 
 def flood(bgmask):
@@ -119,38 +121,117 @@ def sheet(gfx):
     print('sheet', gfx, out.size)
 
 
-def bust(gfx):
-    """Head and shoulders, white background taken off with a soft edge, 256 px square."""
-    im = Image.open(os.path.join(SRC, gfx + '_portrait.webp')).convert('RGB')
-    a = np.asarray(im).astype(int)
-    white = a.min(2) > 238
-    bg = flood(white)
-    # White gaps between hair strands are background too, though the hair walls them in: small pure-white
-    # pockets in the upper part (above the collar, which is white as well).
-    pocket = white & ~bg
-    pocket[int(im.height * 0.38):] = False
-    lab = np.zeros(pocket.shape, int)
-    k = 0
-    for y, x in zip(*np.where(pocket)):
+def dilate(m, n=1):
+    for _ in range(n):
+        d = m.copy()
+        d[1:] |= m[:-1]; d[:-1] |= m[1:]; d[:, 1:] |= m[:, :-1]; d[:, :-1] |= m[:, 1:]
+        m = d
+    return m
+
+
+def components(mask):
+    """[(ys, xs)] of the 4-connected parts of a mask."""
+    lab = np.zeros(mask.shape, int)
+    out = []
+    for y, x in zip(*np.where(mask)):
         if lab[y, x]:
             continue
-        k += 1
+        lab[y, x] = len(out) + 1
         q, pts = deque([(y, x)]), []
-        lab[y, x] = k
         while q:
             cy, cx = q.popleft()
             pts.append((cy, cx))
             for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 yy, xx = cy + dy, cx + dx
-                if 0 <= yy < pocket.shape[0] and 0 <= xx < pocket.shape[1] and pocket[yy, xx] and not lab[yy, xx]:
-                    lab[yy, xx] = k
+                if 0 <= yy < mask.shape[0] and 0 <= xx < mask.shape[1] and mask[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = len(out) + 1
                     q.append((yy, xx))
-        if len(pts) < pocket.size * 0.01:
-            for cy, cx in pts:
-                bg[cy, cx] = True
-    alpha = Image.fromarray(np.where(bg, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
-    rgba = im.copy()
-    rgba.putalpha(alpha)
+        out.append((np.array([p[0] for p in pts]), np.array([p[1] for p in pts])))
+    return out
+
+
+def matte(im, band=3, keep=()):
+    """A picture on a plain light background -> RGBA without a light fringe.
+    The background is what is close to the background colour and touches the border, plus small closed-in gaps
+    whose surroundings are mostly dark (between strands of hair; light skin between the bangs is surrounded by
+    hair only in part, and stays). Along the edge each pixel is a mix of the figure's colour (taken from the nearest solid pixel inside)
+    and the background: its alpha is how far it is from the background towards that colour, and its colour is
+    un-mixed, so dark hair does not keep a pale rim."""
+    c = np.asarray(im.convert('RGB')).astype(float)
+    H, W = c.shape[:2]
+    border = np.concatenate([c[0], c[-1], c[:, 0], c[:, -1]])
+    bgc = np.median(border, 0)
+    dist = np.abs(c - bgc).max(2)
+    near = dist < 14
+    bg = flood(near)
+    lum = c.min(2)
+    def dark_round(ys, xs):
+        m = np.zeros((H, W), bool); m[ys, xs] = True
+        ring = dilate(m, 6) & ~dilate(m, 3)   # a little way out, past the gap's own soft edge
+        return (lum[ring] < 90).mean() > 0.6
+    kept = np.zeros((H, W), bool)
+    for x0, y0, x1, y1 in keep:
+        kept[y0:y1, x0:x1] = True
+    for ys, xs in components(near & ~bg & ~kept):
+        if len(ys) <= H * W * 0.01 and dark_round(ys, xs):
+            bg[ys, xs] = True
+    # Slivers of light grey between the last thin strands: small, right at the outside edge. (Not further in:
+    # a hair clip, the whites of the eyes and the ear are light and walled in by dark lines too.)
+    outside = dilate(bg, 4)
+    for ys, xs in components((dist < 40) & ~bg & ~kept):
+        if len(ys) <= 80 and outside[ys, xs].any() and dark_round(ys, xs):
+            bg[ys, xs] = True
+    edge = dilate(bg, band) & ~bg
+    solid = ~bg & ~edge
+    # The figure's own colour along the edge: grown outward from the solid inside.
+    fcol = np.where(solid[..., None], c, 0.0)
+    known = solid.copy()
+    for _ in range(band + 2):
+        acc = np.zeros_like(c); cnt = np.zeros((H, W))
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            sk = np.roll(np.roll(known, dy, 0), dx, 1)
+            sc = np.roll(np.roll(fcol, dy, 0), dx, 1)
+            acc += sc * sk[..., None]; cnt += sk
+        grow = ~known & (cnt > 0) & edge
+        fcol[grow] = acc[grow] / cnt[grow][:, None]
+        known |= grow
+    # Thin strands standing alone in the edge never meet the solid inside: their colour is the darkest figure
+    # pixel close by.
+    lost = edge & ~known
+    if lost.any():
+        best = np.full((H, W), 999.0); bcol = np.zeros_like(c)
+        figure = ~bg
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                sl = np.roll(np.roll(lum, dy, 0), dx, 1)
+                sf = np.roll(np.roll(figure, dy, 0), dx, 1)
+                sc = np.roll(np.roll(c, dy, 0), dx, 1)
+                better = sf & (sl < best)
+                best[better] = sl[better]; bcol[better] = sc[better]
+        fcol[lost] = bcol[lost]
+        known |= lost
+    alpha = np.where(bg, 0.0, 1.0)
+    reach = np.abs(fcol - bgc).max(2)
+    e = edge & known
+    a = np.clip(dist / np.maximum(reach, 1), 0, 1)
+    light = reach < 40   # a light figure colour next to the background: no un-mixing, keep it solid unless it is background
+    alpha[e] = np.where(light[e], (dist[e] >= 14).astype(float), a[e])
+    # A light figure (shirt, skin) next to the background: its outermost, still pale ring fades by how far it is
+    # from the background colour (no dark colour to un-mix with).
+    rim = e & light & dilate(bg, 1) & (dist < 60)
+    alpha[rim] = dist[rim] / 60
+    col = c.copy()
+    safe = e & (alpha > 0.05) & ~light
+    col[safe] = np.clip((c[safe] - (1 - alpha[safe, None]) * bgc) / alpha[safe, None], 0, 255)
+    col[e & ~safe & ~light] = fcol[e & ~safe & ~light]
+    out = np.dstack([col, alpha * 255]).round().astype(np.uint8)
+    return Image.fromarray(out, 'RGBA'), bg
+
+
+def bust(gfx):
+    """Head and shoulders, the background matted off (`matte`), 256 px square."""
+    im = Image.open(os.path.join(SRC, gfx + '_portrait.webp')).convert('RGB')
+    rgba, bg = matte(im, keep=KEEP.get(gfx, ()))
     ys, xs = np.where(~bg)
     top = ys.min()
     # The head is about the top quarter of a standing figure: take a square from the hair down to the chest.

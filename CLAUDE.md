@@ -31,6 +31,10 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   and keeps the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
   `office_f` (회사원, 포켓 증권 직원 in the corner).
+  Busts are cut out with `npcs.py` `matte` (edge pixels un-mixed from the background colour; closed-in gaps between hair strands
+  removed by their dark surroundings; `KEEP` boxes protect light details like a hair clip). Check them on dark and light backgrounds.
+- Battle music is chosen per content, never for the whole game: `settings.battleBgms[content]` (`audio.ts` `BGM_CONTENTS`,
+  `bgmContent()` from the screen / facility id); Settings and each content's ♪ button (`BgmButton`) edit one content at a time.
 - `tools/region/` 아스달 지방 maps (new region, in development): `mapkit.py` builds maps from pokeemerald metatiles
   (fill, paint, "stamps" cut from real maps on the same tileset pair, rooms copied whole) into `client/public/region/<region>/`
   (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all

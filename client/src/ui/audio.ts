@@ -269,12 +269,39 @@ const VILLAIN: Record<string, string> = {
 
 export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
 
-/** The player's own battle music (Settings), or null for the automatic choice. A random favourite stays put per battle. */
+/** Battle music is chosen per content (the climb, each battle facility, raids...), never for the whole game at once. */
+export const BGM_CONTENTS: [string, string][] = [
+  ['climb', '탑 등반'], ['coop', '협동 등반'], ['tower', '배틀타워'], ['house', '배틀하우스'], ['factory', '배틀팩토리'], ['roulette', '배틀룰렛'],
+  ['adversity', '하나의 난관'], ['pwt', '포켓몬 월드 토너먼트'], ['luck', '완전 운빨 대전'], ['raid', '테라 레이드'], ['pyramid', '피라미드 탐사'],
+  ['pvp', '대전 · 연습 대전'], ['asdal', '아스달 모험'],
+];
+/** Which content the current screen belongs to. */
+export function bgmContent(): string {
+  const st = getState();
+  const fac = st.slot !== null ? st.slots[st.slot]?.facility?.id : undefined;
+  switch (st.screen) {
+    case 'facility': return fac ?? 'tower';
+    case 'houseroom': return 'house';
+    case 'luckroom': return 'luck';
+    case 'pwtroom': return 'pwt';
+    case 'coop': return 'coop';
+    case 'raid': return 'raid';
+    case 'pyramid': return 'pyramid';
+    case 'pvp': case 'multi': case 'practice': return 'pvp';
+    case 'wild': case 'together': case 'lobby': return 'asdal';
+    default: return 'climb';
+  }
+}
+/** A content's choice ('' automatic, '*fav', or a track); the old single setting is every content's starting value. */
+export const battleBgmOf = (content: string) => { const st = getState().settings; return st.battleBgms?.[content] ?? st.battleBgm ?? ''; };
+
+/** The player's own battle music for this content, or null for the automatic choice. A random favourite stays put per battle. */
 const favPick = new Map<string, string>();
-export function chosenBattleTrack(key: string): string | null {
+export function chosenBattleTrack(key: string, content = bgmContent()): string | null {
   const st = getState().settings;
-  if (!st.battleBgm) return null;
-  if (st.battleBgm !== '*fav') return st.battleBgm;
+  const pick = battleBgmOf(content);
+  if (!pick) return null;
+  if (pick !== '*fav') return pick;
   const favs = st.bgmFavs ?? [];
   if (!favs.length) return null;
   if (!favPick.has(key)) { if (favPick.size > 20) favPick.clear(); favPick.set(key, favs[Math.floor(Math.random() * favs.length)]); }

@@ -1,30 +1,54 @@
-// Settings: pick your own battle music — search, favourites (★), preview (▶).
+// Settings: pick your own battle music for each content (the climb, each facility, raids...) — search, favourites (★), preview (▶).
 import { useEffect, useRef, useState } from 'react';
 import { useApp, setState, getState } from '../store';
-import { music, nowPlaying } from '../audio';
+import { music, nowPlaying, BGM_CONTENTS, bgmContent, battleBgmOf } from '../audio';
 import { BGM_TRACKS, bgmName } from '../bgmList';
 import { Modal } from './bits';
 
+/** A small button for a content's own screen: its battle music, in a window. */
+export function BgmButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn small" onClick={() => setOpen(true)} aria-label="전투 음악">♪</button>
+      {open && <Modal title="전투 음악" onClose={() => setOpen(false)}><BattleBgmSetting /></Modal>}
+    </>
+  );
+}
+
+/** Battle music for one content at a time (the picker starts on the content you are in). */
 export function BattleBgmSetting() {
   const s = useApp(st => st.settings);
   const [open, setOpen] = useState(false);
+  const [content, setContent] = useState(bgmContent);
   const set = (p: Partial<typeof s>) => setState({ settings: { ...getState().settings, ...p } });
-  const mode = !s.battleBgm ? 'auto' : s.battleBgm === '*fav' ? 'fav' : 'one';
+  // Choosing for one content: the old single choice stays as the others' value until they are changed too.
+  const choose = (v: string) => {
+    const st = getState().settings;
+    const all = st.battleBgms ?? Object.fromEntries(BGM_CONTENTS.map(([k]) => [k, st.battleBgm ?? '']));
+    set({ battleBgms: { ...all, [content]: v }, battleBgm: undefined });
+  };
+  const cur = battleBgmOf(content);
+  const mode = !cur ? 'auto' : cur === '*fav' ? 'fav' : 'one';
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span>전투 브금</span>
+      <label className="field">전투 브금 · 콘텐츠마다 따로
+        <select value={content} onChange={e => setContent(e.target.value)}>
+          {BGM_CONTENTS.map(([k, name]) => <option key={k} value={k}>{name}{battleBgmOf(k) ? ` (${battleBgmOf(k) === '*fav' ? '즐겨찾기' : bgmName(battleBgmOf(k))})` : ''}</option>)}
+        </select>
+      </label>
       <div className="tabs">
-        <button className={'tab' + (mode === 'auto' ? ' on' : '')} onClick={() => set({ battleBgm: '' })}>자동 (상대에 맞게)</button>
-        <button className={'tab' + (mode === 'fav' ? ' on' : '')} disabled={!s.bgmFavs?.length} onClick={() => set({ battleBgm: '*fav' })}>즐겨찾기 중 무작위</button>
-        <button className={'tab' + (mode === 'one' ? ' on' : '')} onClick={() => setOpen(true)}>직접 고르기{mode === 'one' ? `: ${bgmName(s.battleBgm!)}` : ''}</button>
+        <button className={'tab' + (mode === 'auto' ? ' on' : '')} onClick={() => choose('')}>자동 (상대에 맞게)</button>
+        <button className={'tab' + (mode === 'fav' ? ' on' : '')} disabled={!s.bgmFavs?.length} onClick={() => choose('*fav')}>즐겨찾기 중 무작위</button>
+        <button className={'tab' + (mode === 'one' ? ' on' : '')} onClick={() => setOpen(true)}>직접 고르기{mode === 'one' ? `: ${bgmName(cur)}` : ''}</button>
       </div>
       <div className="row"><button className="btn small" onClick={() => setOpen(true)}>곡 목록 · 즐겨찾기 ({s.bgmFavs?.length ?? 0})</button></div>
-      {open && <BgmPicker onClose={() => setOpen(false)} />}
+      {open && <BgmPicker current={cur} onPick={choose} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function BgmPicker({ onClose }: { onClose: () => void }) {
+function BgmPicker({ current, onPick, onClose }: { current: string; onPick: (v: string) => void; onClose: () => void }) {
   const s = useApp(st => st.settings);
   const [q, setQ] = useState('');
   const [onlyFav, setOnlyFav] = useState(false);
@@ -38,7 +62,8 @@ function BgmPicker({ onClose }: { onClose: () => void }) {
     .sort((a, b) => Number(favs.includes(b)) - Number(favs.includes(a)));
   const toggleFav = (t: string) => {
     const next = favs.includes(t) ? favs.filter(x => x !== t) : [...favs, t];
-    set({ bgmFavs: next, ...(getState().settings.battleBgm === '*fav' && !next.length ? { battleBgm: '' } : {}) });
+    set({ bgmFavs: next });
+    if (current === '*fav' && !next.length) onPick('');
   };
   return (
     <Modal title="전투 브금 고르기" onClose={onClose}>
@@ -50,15 +75,15 @@ function BgmPicker({ onClose }: { onClose: () => void }) {
         <div className="col" style={{ gap: 2, maxHeight: '55vh', overflowY: 'auto' }}>
           {!list.length && <span className="muted">맞는 곡이 없어요.</span>}
           {list.map(t => (
-            <div key={t} className="row" style={{ gap: 6, justifyContent: 'flex-start', padding: '2px 0', background: s.battleBgm === t ? 'rgba(255,210,74,.15)' : undefined }}>
+            <div key={t} className="row" style={{ gap: 6, justifyContent: 'flex-start', padding: '2px 0', background: current === t ? 'rgba(255,210,74,.15)' : undefined }}>
               <button className="btn small" aria-label="즐겨찾기" style={{ color: favs.includes(t) ? '#ffd24a' : undefined }} onClick={() => toggleFav(t)}>{favs.includes(t) ? '★' : '☆'}</button>
               <button className="btn small" aria-label="미리 듣기" onClick={() => { if (playing === t) { music(back.current); setPlaying(null); } else { music(t); setPlaying(t); } }}>{playing === t ? '■' : '▶'}</button>
               <span style={{ flex: 1, fontSize: 13 }}>{bgmName(t)} <span className="muted" style={{ fontSize: 10 }}>{t}</span></span>
-              <button className={'btn small' + (s.battleBgm === t ? ' primary' : '')} onClick={() => set({ battleBgm: s.battleBgm === t ? '' : t })}>{s.battleBgm === t ? '사용 중' : '이 곡으로'}</button>
+              <button className={'btn small' + (current === t ? ' primary' : '')} onClick={() => onPick(current === t ? '' : t)}>{current === t ? '사용 중' : '이 곡으로'}</button>
             </div>
           ))}
         </div>
-        <span className="muted" style={{ fontSize: 11 }}>고른 곡은 모든 전투(등반·시설·레이드·대전)에 나와요. "자동"으로 돌리면 상대에 맞는 곡이 나와요.</span>
+        <span className="muted" style={{ fontSize: 11 }}>고른 곡은 이 콘텐츠의 전투에만 나와요. 다른 콘텐츠는 따로 골라요. "자동"으로 돌리면 상대에 맞는 곡이 나와요.</span>
       </div>
     </Modal>
   );

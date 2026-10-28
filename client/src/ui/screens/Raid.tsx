@@ -1,4 +1,5 @@
 import { markOrigin } from '../../game/records';
+import { BgmButton } from '../components/BgmPicker';
 import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useRef, useState } from 'react';
@@ -88,7 +89,7 @@ export function RaidScreen() {
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
       <div className="spread">
         <h1>테라 레이드</h1>
-        <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="raid" />}<button className="btn" onClick={() => { if (inRoom) leaveRaid(); go('lobby'); }}>{inRoom ? '나가기' : '돌아가기'}</button></div>
+        <div className="row"><BgmButton />{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="raid" />}<button className="btn" onClick={() => { if (inRoom) leaveRaid(); go('lobby'); }}>{inRoom ? '나가기' : '돌아가기'}</button></div>
       </div>
       {body}
     </div>

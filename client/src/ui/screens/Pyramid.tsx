@@ -1,6 +1,7 @@
 // 피라미드 탐사 (B8): Max Adventure in a pyramid (rules in game/pyramid.ts). Solo with three helper bots: pick a
 // rental, choose a chamber at each fork, beat its Dynamax Pokemon (the raid screen, Dynamax rules), swap rentals,
 // meet the legendary at the bottom, then keep one Pokemon you beat.
+import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useRef, useState } from 'react';
 import { go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -54,7 +55,7 @@ export function PyramidScreen() {
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
       <div className="spread">
         <h1>피라미드 탐사</h1>
-        <div className="row">{adv && <span className="chip">무덤방 {Math.min(adv.depth, CHAMBERS)}/{CHAMBERS}{adv.depth >= CHAMBERS ? ' · 가장 깊은 방' : ''}</span>}<button className="btn" onClick={() => go('lobby')}>{adv && !adv.over ? '탐사 포기' : '돌아가기'}</button></div>
+        <div className="row"><BgmButton />{adv && <span className="chip">무덤방 {Math.min(adv.depth, CHAMBERS)}/{CHAMBERS}{adv.depth >= CHAMBERS ? ' · 가장 깊은 방' : ''}</span>}<button className="btn" onClick={() => go('lobby')}>{adv && !adv.over ? '탐사 포기' : '돌아가기'}</button></div>
       </div>
       {body}
     </div>
