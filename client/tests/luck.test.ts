@@ -68,7 +68,7 @@ describe('완전 운빨 대전', () => {
     for (let i = 0; i < 60; i++) luckTeam(new Rng(i), 3, 50).forEach(m => m.item && seen.add(m.item));
     for (const bad of ['powerlens', 'powerweight', 'machobrace', 'firestone', 'luckyegg', 'expshare', 'nugget', 'everstone', 'lightball', 'strawberrysweet', 'dubiousdisc'])
       expect(seen.has(bad), bad).toBe(false);
-    for (const good of ['leftovers', 'choicescarf', 'sitrusberry', 'lifeorb', 'heavydutyboots', 'lightclay']) expect(seen.has(good), good).toBe(true);
+    for (const good of ['leftovers', 'choicescarf', 'sitrusberry', 'lifeorb', 'heavydutyboots', 'lightclay', 'ironball', 'laggingtail', 'stickybarb']) expect(seen.has(good), good).toBe(true);
   });
   it('round reward: a move or a Pokemon, once per Pokemon', () => {
     const team = luckTeam(new Rng(4), 3, 50);

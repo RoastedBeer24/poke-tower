@@ -228,7 +228,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 - The climb no longer sends Pokemon to the external box at the end: the box is filled by outside content only
   (아스달, raids, pyramid, safari...).
 - 완전 운빨 대전 random held items: battle items only (`sets.ts` `luckPools`: items with a sim effect + `LUCK_ITEMS_EXTRA`,
-  minus EV training / harmful `LUCK_ITEMS_NO`, species-only, evolution items, sweets).
+  minus EV training `LUCK_ITEMS_NO`, species-only, evolution items, sweets; drawback items like Iron Ball stay).
 - 포켓 증권 (stocks) trade in 원 (story money), not BP. Online battles have turn timers (`ui/multi/turnTimer.ts`);
   a refused AI choice or a simulator error never stalls a battle (`controller.ts` `safely`, `engine.autoChoose`).
 - Raid board (`game/raid.ts`) is always 10 normal (★1-5, new board every 2h; a beaten one is replaced by a

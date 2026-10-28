@@ -90,15 +90,16 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
 
 /** 완전 운빨 대전: everything random — any Pokemon (not banned), any 4 moves, any ability, any held item. */
 let LUCK_CACHE: { mons: string[]; moves: string[]; abilities: string[]; items: string[] } | null = null;
-const LUCK_ITEMS_EXTRA = ['bindingband', 'blunderpolicy', 'damprock', 'heatrock', 'icyrock', 'smoothrock', 'gripclaw', 'heavydutyboots', 'lightclay', 'protectivepads', 'terrainextender'];
-const LUCK_ITEMS_NO = ['powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace', 'stickybarb'];
+const LUCK_ITEMS_EXTRA = ['bindingband', 'blunderpolicy', 'damprock', 'heatrock', 'icyrock', 'smoothrock', 'gripclaw', 'heavydutyboots', 'lightclay', 'protectivepads', 'terrainextender',
+  'ironball', 'laggingtail', 'ringtarget', 'fullincense', 'stickybarb'];   // the drawback items stay: they are battle items too (Trick, Trick Room)
+const LUCK_ITEMS_NO = ['powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace'];
 function luckPools() {
   if (LUCK_CACHE) return LUCK_CACHE;
   const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); });
   const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove).map(m => m.id);
   const abilities = Dex.abilities.all().filter(a => !a.isNonstandard && a.id !== 'noability' && a.num > 0 && !a.flags?.cantsuppress).map(a => a.id);
   // Held items that do something in a battle: the simulator gives them an effect handler (plus the few it handles
-  // elsewhere). Not evolution items, sweets, nuggets, EV training items (Power Lens...), species-only or harmful ones.
+  // elsewhere). Not evolution items, sweets, nuggets, EV training items (Power Lens...) or species-only ones.
   const acts = (i: object) => Object.entries(i).some(([k, v]) => /^on[A-Z]/.test(k) && typeof v === 'function');
   const items = Dex.items.all().filter(i => !i.isNonstandard && !i.megaStone && !i.zMove && !i.isPokeball && !i.isGem && !i.forcedForme && !i.itemUser
     && !/orb$/.test(i.id) && (acts(i) || LUCK_ITEMS_EXTRA.includes(i.id)) && !LUCK_ITEMS_NO.includes(i.id)).map(i => i.id as string).concat('lifeorb', 'flameorb', 'toxicorb');
