@@ -19,7 +19,7 @@ export function syncHistory(history?: RunRecord[]) {
   void api.putHistory(JSON.stringify(historySummary(history))).catch(() => undefined);
 }
 
-export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'raid' | 'luck' | 'house' | 'pwt';
+export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'raid' | 'luck' | 'house' | 'pwt' | 'pyramid';
 let current: { code: string; kind: RoomKind } | null = null;
 /** Rooms call this when joined / left so the friends screen can invite into them. */
 export const setCurrentRoom = (r: { code: string; kind: RoomKind } | null) => void (current = r);

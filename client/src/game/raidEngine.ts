@@ -269,6 +269,15 @@ export class RaidEngine {
     }
   }
 
+  /** A trainer who left: a bot plays their seat from now on. */
+  autopilot(id: string, now = Date.now()) {
+    const s = this.seats.find(s => s.id === id);
+    if (!s || s.bot) return;
+    s.bot = true;
+    s.nextBotAt = now + 1000;
+    this.version++;
+  }
+
   /** Clock: bots act, fainted Pokemon return, boss actions, time limit. Call a few times per second. */
   tick(now = Date.now()) {
     if (this.phase !== 'fight') return;

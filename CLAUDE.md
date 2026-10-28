@@ -197,6 +197,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (에테메난키: 네르갈 → 마르두크) and 12 (신들의 문: 세크메트 → 라); `lastStage(run)` replaces the fixed 10.
   피라미드 탐사 (`game/pyramid.ts`, `ui/screens/Pyramid.tsx`, screen 'pyramid' from the raid desk / lobby): Max Adventure, solo + 3 bots,
   rental Lv.65, 4 forked chambers + a legendary; `RaidEngine` with `{ max: true }` (boss Dynamaxed, gauge → Dynamax); `RaidBattle` exported with `send`.
+  With friends: `ui/multi/pyramidRoom.ts` (host-authoritative like the raid room; solo = the same host with no room): each
+  picks a rental, fork by vote (tie = host), the first to ask takes the beaten Pokemon, a trainer who leaves is played by a
+  bot (`RaidEngine.autopilot`); each keeps one beaten Pokemon at the end. Invites kind 'pyramid'. Test: `tests/pyramidRoom.test.ts`.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 
