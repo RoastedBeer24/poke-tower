@@ -164,6 +164,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   야생 성격 (`TownLobby` `temperOf`: shy ones keep away, bold ones chase, day creatures sleep at night and start the battle
   asleep), 발자국 추적 (`game/trail.ts`, one trail a day, Emerald's sand footprints `fx_footprints.png`, `Town` `prints`),
   field-move cut-in (`Town` `fieldMoveCutin`), boss AI (`aiPotions`, trainer `last=` line in maps).
+  박물관 전시 (`game/museum.ts`, `ui/components/Museum.tsx`: lend dug finds to the 청동 박물관 curator; full halls pay),
+  별의 신전 (`maps/startemple.py`: Mirage Tower floors off 6번 도로; roof altar `st_altar` at night opens `ui/components/Stars.tsx`,
+  join tonight's MUL.APIN constellation (`game/stars.ts`, `meta.asdal.starNight`) → its Pokemon; meteor nights: Jirachi once).
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

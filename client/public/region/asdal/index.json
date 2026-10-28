@@ -23417,13 +23417,7 @@
     ]
    }
   ],
-  "signs": [
-   {
-    "x": 11,
-    "y": 24,
-    "text": "모래에 반쯤 묻힌 탑이다. 입구가 모래로 꽉 막혀 있다.\n\n신기루처럼 보였다 사라진다는 이야기가 있다."
-   }
-  ],
+  "signs": [],
   "sec": "ROUTE_111",
   "arena": "desert",
   "wild": [
@@ -64835,6 +64829,193 @@
   "signs": [],
   "sec": "ROUTE_131",
   "arena": "temple"
+ },
+ "asdal/st_1f": {
+  "name": "별의 신전 1층",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "st_reader",
+    "x": 6,
+    "y": 13,
+    "gfx": "scientist_2",
+    "name": "별지기 학자",
+    "text": "이 탑은 모래 속의 신전이네. 옛사람들은 여기서 밤마다 별을 읽고 점토판에 적었지.\n\n하늘을 열둘로 나누고, 해와 달이 지나는 길에 별자리를 놓았다네. 사자, 황소, 전갈, 염소물고기…\n\n꼭대기의 제단에 밤에 올라가 보게. 그날 밤의 별자리를 이어 주면, 그 별의 포켓몬이 내려온다는 이야기가 있어.",
+    "face": "right",
+    "later": [
+     [
+      "ch4",
+      "탑의 문이 열린 뒤로 별똥별이 잦아졌네. 별비가 내리는 밤에는 꼭 꼭대기에 올라가 보게."
+     ]
+    ]
+   },
+   {
+    "id": "st_ruin1",
+    "x": 5,
+    "y": 5,
+    "gfx": "maniac",
+    "name": "탐구",
+    "text": "벽의 그림은 별이야. 점 사이를 이으면 동물이 돼.",
+    "face": "right",
+    "trainer": {
+     "title": "유적마니아",
+     "team": [
+      [
+       "baltoy",
+       36
+      ],
+      [
+       "sigilyph",
+       37
+      ]
+     ],
+     "sprite": "ruin_maniac",
+     "intro": "모래 속에서 신전을 찾았어! 비켜 줄 수 없어!",
+     "lose": "유적은 도망가지 않지…",
+     "sight": 4,
+     "reward": 8,
+     "skill": 2
+    }
+   }
+  ],
+  "signs": [],
+  "sec": "ROUTE_111",
+  "arena": "ruins"
+ },
+ "asdal/st_2f": {
+  "name": "별의 신전 2층",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "st_psy1",
+    "x": 17,
+    "y": 10,
+    "gfx": "psychic_f",
+    "name": "별님",
+    "text": "해와 달은 서로를 쫓아. 하나만 있으면 쓸쓸하대.",
+    "face": "left",
+    "trainer": {
+     "title": "초능력자",
+     "team": [
+      [
+       "solrock",
+       37
+      ],
+      [
+       "lunatone",
+       37
+      ],
+      [
+       "beheeyem",
+       38
+      ]
+     ],
+     "sprite": "psychic_f",
+     "intro": "별이 너를 데려왔구나.",
+     "lose": "별이 이번엔 네 편이네.",
+     "sight": 4,
+     "reward": 8,
+     "skill": 2
+    }
+   },
+   {
+    "id": "it_st2",
+    "x": 3,
+    "y": 12,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "모래에 묻힌 옛 동전 꾸러미다.",
+    "item": {
+     "id": "won",
+     "n": 5000
+    }
+   }
+  ],
+  "signs": [],
+  "sec": "ROUTE_111",
+  "arena": "ruins"
+ },
+ "asdal/st_3f": {
+  "name": "별의 신전 3층",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "st_rock1",
+    "x": 3,
+    "y": 7,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:st_rock1"
+   },
+   {
+    "id": "st_rock2",
+    "x": 4,
+    "y": 8,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:st_rock2"
+   },
+   {
+    "id": "it_st3",
+    "x": 16,
+    "y": 4,
+    "gfx": "item_ball",
+    "name": "",
+    "text": "",
+    "item": {
+     "id": "ultraball",
+     "n": 3
+    }
+   }
+  ],
+  "signs": [],
+  "sec": "ROUTE_111",
+  "arena": "ruins"
+ },
+ "asdal/st_4f": {
+  "name": "별의 신전 꼭대기",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "st_altar",
+    "x": 6,
+    "y": 4,
+    "gfx": "none",
+    "name": "",
+    "text": "…",
+    "fixture": true,
+    "story": true
+   },
+   {
+    "id": "st_rock3",
+    "x": 6,
+    "y": 7,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "obstacle": {
+     "need": "badge:rock",
+     "move": "바위깨기",
+     "kind": "rock"
+    },
+    "unless": "cleared:st_rock3"
+   }
+  ],
+  "signs": [],
+  "sec": "ROUTE_111",
+  "arena": "ruins"
  },
  "asdal/tomb": {
   "name": "쇠의 왕의 고분",

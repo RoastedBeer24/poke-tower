@@ -8,7 +8,7 @@ import { sfx } from './audio';
 import { healMon, createMon } from '../game/mon';
 import { bagOf, addMoney, money, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { SAFARI_FEE, SAFARI_BALLS, SAFARI_STEPS } from '../game/safari';
-import { eul, eun, gwa } from '../game/battle/josa';
+import { eul, eun, gwa, iga } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
@@ -20,6 +20,7 @@ import { weatherOf, type Weather } from '../game/weather';
 import { PIECES } from '../game/oldScript';
 import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
 import { roamersNow, indexWeather } from '../game/roamers';
+import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -110,6 +111,7 @@ export interface StoryCtx {
   daycare: () => void;                            // 해송 키우미집
   dex: () => void;                                // the 아스달 도감 (서식지)
   museum?: () => void;                            // 청동 박물관 전시실
+  stars?: (done: () => void) => void;             // 별의 신전: the star-joining tablet
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -538,6 +540,24 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ])
       : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
+    st_altar: () => {
+      const c = tonight();
+      const q = (j: (w: string) => string) => `「${c.name}」${j(c.name).slice(c.name.length)}`;
+      if (!isNight()) return talk(undefined, '', `점토판이 놓인 제단이다. 별 그림이 새겨져 있다.\n\n⟪밤하늘의 짐승을 이어라 별이 내려온다⟫\n\n…지금은 해가 떠 있어 별이 보이지 않는다.`);
+      if (readTonight(ctx.meta)) return talk(undefined, '', `오늘 밤의 별자리 ${q(eun)} 이미 이어졌다.\n\n별은 다음 밤에 다시 자리를 바꾼다.`);
+      const meteor = meteorNight();
+      const descend = () => {
+        updateSlot(s => { (s.meta.asdal ??= {}).starNight = nightKey(); });
+        const [sp, level] = meteor && !f.has('jirachi') ? METEOR : c.mon;
+        ctx.notice({ name: '', text: meteor && sp === METEOR[0] ? '별자리가 이어지자 하늘에서 별비가 쏟아진다.\n\n그 가운데 하나가 천천히 제단 위로 내려온다…!' : `별자리 ${q(iga)} 빛나며 하늘에서 무언가가 내려온다!`, then: () => startEncounter({ kind: 'wild', species: sp, level, map: 'asdal/st_4f', id: `stars:${sp}`, arena: index['asdal/st_4f']?.arena }, (_e, _won, caught) => {
+          if (caught && sp === METEOR[0]) setFlag('jirachi');
+        }) });
+      };
+      return talk(undefined, '', `점토판이 놓인 제단이다. 별 그림이 새겨져 있다.\n\n⟪밤하늘의 짐승을 이어라 별이 내려온다⟫${meteor ? '\n\n…오늘 밤은 별똥별이 유난히 많다.' : ''}`, [
+        { label: '별을 잇는다', run: () => ctx.stars?.(descend) },
+        { label: '그만두기', run: () => undefined },
+      ]);
+    },
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')

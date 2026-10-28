@@ -3,6 +3,7 @@ import { weatherOf, type Weather } from '../../game/weather';
 import { AsdalMap } from '../components/AsdalMap';
 import { AsdalParty } from '../components/AsdalParty';
 import { Museum } from '../components/Museum';
+import { Stars } from '../components/Stars';
 import { Safari } from '../components/Safari';
 import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
 import { isSafari } from '../../game/safari';
@@ -169,7 +170,7 @@ function temperOf(id: string, night: boolean): 'shy' | 'bold' | 'sleep' | undefi
 
 /** Names of the items that can be registered (I1). */
 const REG_NAME: Record<'bike' | 'rod' | 'kit', string> = { bike: '자전거', rod: '낚싯대', kit: '탐사 키트' };
-const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall)$/;
+const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall|st_1f)$/;
 function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme: string } | null {
   if (key === 'mauville') return { name: '송학시티', theme: 'marble' };
   const r = asdal?.[key];
@@ -185,7 +186,7 @@ const PLACE_BGM: Record<string, string> = {
   'asdal/ur': 'mountain', 'asdal/vr_1f': 'cave', 'asdal/vr_b1f': 'cave', 'asdal/vr_b2f': 'cave', 'asdal/lg_hall': 'mystery_encounter_gen_5_gts',
   'asdal/lg_1': 'dojo', 'asdal/lg_2': 'seabed', 'asdal/lg_3': 'power_plant', 'asdal/lg_4': 'badlands', 'asdal/lg_champ': 'end', 'asdal/lg_fame': 'end',
   // 3장 and the 사파리존
-  'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
+  'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/st_1f': 'ruins', 'asdal/st_2f': 'ruins', 'asdal/st_3f': 'ruins', 'asdal/st_4f': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
   'asdal/michuhol': 'rocky_coast', 'asdal/gym_ice': 'ice_cave', 'asdal/mc_harbor': 'sea', 'asdal/mc_museum': 'ruins', 'asdal/route7': 'sea',
   'asdal/icecave': 'ice_cave', 'asdal/sf_south': 'jungle', 'asdal/sf_sw': 'jungle', 'asdal/sf_north': 'jungle', 'asdal/sf_nw': 'jungle',
   'asdal/solmoe': 'meadow', 'asdal/route1': 'grass', 'asdal/route2': 'grass', 'asdal/route3': 'lake', 'asdal/forest': 'forest',
@@ -284,7 +285,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   } } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | null>(null);
+  const starsDone = useRef<(() => void) | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | null>(null);
   const [mapMarks, setMapMarks] = useState<{ keys: string[]; label: string } | null>(null);
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
@@ -452,7 +454,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
-      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
       together: (n, team, arena, weather) => {
         const p = tgPartner();
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
@@ -787,6 +789,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
       {corner === 'museum' && <Museum onClose={() => setCorner(null)} />}
+      {corner === 'stars' && <Stars onClose={() => setCorner(null)} onDone={() => { setCorner(null); starsDone.current?.(); }} />}
       {corner === 'log' && (
         <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
           <div className="talk-log">
