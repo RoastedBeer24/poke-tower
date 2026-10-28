@@ -61,7 +61,7 @@ mus = Map.copy('asdal/museum', 'RustboroCity_DevonCorp_1F', name='청동 박물�
 for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
 mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.', story=True)
 mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 계단 모양의 탑과 여덟 갈래 별이 새겨져 있다. 같은 문양이 먼 서쪽의 점토판에도 있다고 한다. 절반만 남아 있다.')
-mus.sign(3, 2, '쐐기문자 점토판\n하늘 거울과 같은 지층에서 나왔다. 먼 서쪽 바빌론의 글자와 같은 꼴이다. 「신들의 문」이라는 낱말만 읽혔다.')
+mus.sign(3, 2, '쐐기문자 점토판\n하늘 거울과 같은 지층에서 나왔다. 바다 건너 서쪽, 두 강 사이에 있던 옛 「두물 왕국」의 글자와 같은 꼴이다. 「신들의 문」이라는 낱말만 읽혔다.')
 mus.npc('fossil_sci', 3, 6, 'scientist_1', '화석 연구원', '…', story=True, face='right')   # restores 지하대동굴 fossils
 mus.warp(14, 1, 'asdal/museum2', 0, dir='down')   # stairs up
 mus.save()

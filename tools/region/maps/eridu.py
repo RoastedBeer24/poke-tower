@@ -58,7 +58,7 @@ for i, x in enumerate((50, 51, 52, 53)): m.warp(x, 39, 'asdal/route9', i, dir='u
 m.sign(25, 16, '에리두시\n「가장 먼저 별을 적은 도시」')
 m.sign(34, 9, '에리두시 포켓몬 체육관\n관장 니사바 — 「별은 이미 다 적혀 있다」')
 m.sign(66, 16, '에리두 별 관측소\n「하늘의 길을 적는 곳」')
-m.npc('er_man', 33, 21, 'man_3', '아저씨', '에리두는 아스달에서 가장 오래된 도시라네. 옛사람들은 여기서 별의 움직임을 점토판에 적었지.\n\n그 기록이 먼 서쪽 바빌론의 것과 똑같다는 게 이상하지 않나?', wander=2)
+m.npc('er_man', 33, 21, 'man_3', '아저씨', '에리두는 아스달에서 가장 오래된 도시라네. 옛사람들은 여기서 별의 움직임을 점토판에 적었지.\n\n그 기록이 바다 건너 두물 왕국의 점토판과 똑같다는 게 이상하지 않나?', wander=2)
 m.npc('er_girl', 45, 23, 'girl_2', '소녀', '니사바 관장님은 별을 읽고 내일 일을 맞히신대요. …그런데 요즘 관장님 얼굴이 어두워요.', wander=2)
 m.npc('er_old', 54, 30, 'old_man', '할아버지', '남쪽 바다 끝에 하늘까지 닿는 기둥이 있지. 하늘 거울을 만든 사람들이 마지막으로 쌓은 탑이라더군.\n\n그 꼭대기에는 하늘을 지키는 용이 잠들어 있다네.', face='left')
 m.npc('er_ujet', 62, 17, 'psychic_m', '하얀 옷의 남자', '…거울을 지닌 아이로군. 관측소에 가 봐라. 우리 쪽 사람이 기다리고 있다.', when='badge:psy', unless='t:thoth', face='down')
@@ -89,13 +89,23 @@ mart = room('er_mart', 'MossdeepCity_Mart', 'mart', '에리두 상점')
 mart.npc('clerk_ball', 1, 3, 'mart_employee', '점원', '…', story=True, face='right')
 mart.save()
 scr = room('er_scribe', 'MossdeepCity_StevensHouse', 'scribe', '서기관의 집', n=1)
-scr.npc('er_scribe', 7, 5, 'expert_m', '늙은 서기관', '우리 집안은 대대로 점토판을 베꼈지. 별의 길, 왕들의 이름, 그리고 문에 관한 기록을.\n\n「하늘의 문은 거울로 열리고, 눈으로 닫힌다.」 …옛 기록의 마지막 줄일세. 눈이 무엇인지는 아무도 몰라.', face='down')
+scr.npc('er_scribe', 7, 5, 'expert_m', '늙은 서기관', '우리 집안은 대대로 점토판을 베꼈지. 별의 길, 왕들의 이름, 그리고 문에 관한 기록을.\n\n「하늘의 문은 거울로 열리고, 눈으로 닫힌다.」 …옛 기록의 마지막 줄일세. 눈이 무엇인지는 아무도 몰라.', face='down',
+        later=[('ch4', '…저 아이는 나부. 내 아들이다. 스무 해 전 이 집 지하의 점토판을 들고 나가 기원단의 서기가 되었지.\n\n돌아온 건 나를 보러 온 게 아니야. 점토판 때문이지.'),
+               ('nabu', '…아들이 집에 남았다. 함께 점토판을 베끼고 있어. 스무 해 만이다.'),
+               ('giwon', '「하늘의 문은 거울로 열리고, 눈으로 닫힌다.」 그 아래에 아들이 한 줄을 더 적었다네. 「그리고 기다림으로 지켜진다.」')])
+# 4장 뒤: 기원단의 서기 나부가 아버지의 점토판을 찾으러 와 있다 (기원단의 남은 자들, game/asdal.ts afterStory 'nabu').
+scr.trainer('nabu', 5, 5, 'petrel', '나부', '기원단 간부', [('bronzong', 58), ('slowking', 58), ('porygonz', 59), ('alakazam', 60)], 'petrel',
+            '…아버지 집에 손님이 오셨군. 나는 나부. 기원단의 서기다. 이 집안이 대대로 베낀 점토판을 끝까지 읽은 사람이기도 하지.\n\n두목님이 문 너머로 가셨다. 남은 사람들은 문을 이쪽에서 다시 열 방법을 찾고 있고, 그 방법이 이 집 점토판 어딘가에 있다.\n\n…거울을 가진 너와 여기서 마주친 것도 어딘가에 적혀 있던 일일지 모르지.',
+            '…이 줄은 지울 수 없겠군.', '…', face='down', sight=0, reward=60, skill=3, boss=True, when='ch4', unless='nabu', story=True,
+            last='…기록은 끝까지 읽어야 하는 법이다.')
+scr.npc('nabu_home', 5, 5, 'petrel', '나부', '…아버지와 점토판을 정리하고 있다. 맨 처음 몇 장은 나도 아직 못 읽어.\n\n남은 사람들은 해송의 옛 아지트에 있다. 에레시키갈 님은 거울을 원할 거야.',
+        when='nabu', face='down', later=[('giwon', '…끝을 적었다고 들었다. 이 집 점토판에 네 이름도 적어 두지.\n\n기원단의 이야기는 여기까지다. 다음 줄은 문이 열리는 날에 적히겠지.')])
 scr.save()
 obs = room('er_obs', 'MossdeepCity_SpaceCenter_1F', 'obs', '에리두 별 관측소')
 obs.npc('er_o1', 4, 4, 'scientist_1', '관측원', '오늘 밤 하늘은 이상해. 송학시티 쪽 별들이 흐려 보여. 탑 위에 무언가 걸려 있는 것처럼.', wander=1)
 obs.npc('er_o2', 11, 6, 'scientist_2', '관측원', '이 관측소의 기록은 에리두가 생길 때부터 이어져 왔어. 처음 몇 장은 아무도 못 읽는 글자로 적혀 있지.', face='left')
 obs.trainer('thoth', 8, 3, 'will', '토트', '우제트', [('xatu', 46), ('slowking', 47), ('exeggutor', 47), ('jynx', 47), ('gallade', 48)], 'will',
-            '나는 토트. 우제트의 서기다. 우리는 나일 강가에서 별을 읽던 이들의 후예지.\n\n네가 지닌 거울은 문을 여는 열쇠. 우리 조상은 그 문을 닫기 위해 거울을 쪼갰다. 그런데 너는 그것을 다시 맞췄군.\n\n…그 손이 무엇을 할 수 있는지 보자.',
+            '나는 토트. 우제트의 서기다. 우리는 바다 건너 모래강 가에서 별을 읽던 이들의 후예지.\n\n네가 지닌 거울은 문을 여는 열쇠. 우리 조상은 그 문을 닫기 위해 거울을 쪼갰다. 그런데 너는 그것을 다시 맞췄군.\n\n…그 손이 무엇을 할 수 있는지 보자.',
             '…눈이 흐려졌던 것은 내 쪽이었나.',
             '…', face='down', sight=0, reward=50, skill=3, boss=True, when='badge:psy', unless='t:thoth', story=True)
 obs.arena = 'space'
@@ -118,7 +128,7 @@ gym.trainer('gp_4', 24, 13, 'hex_maniac', '별빛', '초능력자', [('chimecho'
 gym.trainer('nisaba', 14, 11, 'sabrina', '니사바', '에리두시 체육관 관장', [('xatu', 47), ('bronzong', 47), ('gardevoir', 48), ('alakazam', 50)], 'sabrina',
             '…오늘 네가 올 것을 알고 있었다. 별에 그렇게 적혀 있었으니까.\n\n하지만 별은 결과까지는 적어 주지 않더군. 그건 네가 직접 적어야 한다.',
             '…그래. 이 줄은 네 이름으로 적히는구나.',
-            '별 배지를 가져가라.\n\n…관측소에 하얀 옷의 사람이 와 있다. 나일 강가 말투를 쓰더군. 너를 기다리는 모양이야.', face='down', sight=0, reward=60, skill=3, boss=True, when='ch3', story=True, last='…이 줄은 아직 적히지 않았다.')
+            '별 배지를 가져가라.\n\n…관측소에 하얀 옷의 사람이 와 있다. 모래강 말투를 쓰더군. 너를 기다리는 모양이야.', face='down', sight=0, reward=60, skill=3, boss=True, when='ch3', story=True, last='…이 줄은 아직 적히지 않았다.')
 gym.npc('gp_away', 14, 11, 'psychic_m', '관장 대리', '니사바 관장님은 지금 별을 읽고 계십니다. 「검은 배가 북쪽으로 떠나는 날, 거울을 든 아이가 온다」고 하시더군요.\n\n…그날이 오면 다시 와 주십시오.', unless='ch3', face='down')
 gym.arena = 'space'
 gym.save()

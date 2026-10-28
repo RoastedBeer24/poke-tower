@@ -63,12 +63,15 @@ const STORY_PORTRAIT: Record<string, string> = {
   // 4장 and the league
   nisaba: 'npc:sabrina', thoth: 'npc:will', nergal: 'npc:proton', marduk1: 'npc:giovanni', hanui_sky: 'npc:lyra', aruru: 'npc:erika',
   sekhmet: 'npc:karen', anubis: 'npc:koga', ra: 'npc:lance', marduk2: 'npc:giovanni', anu_top: 'npc:archer', ishtar_top: 'npc:ariana',
-  ra_top: 'npc:lance', hanui_top: 'npc:lyra', gilgamesh: 'npc:bruno', artemisia: 'npc:misty', darius: 'npc:surge', khufu: 'npc:brock', nimrod: 'npc:blue',
+  ra_top: 'npc:lance', hanui_top: 'npc:lyra',
+  // 기원단의 남은 자들 (after 4장): 나부 (Petrel), 네르갈 2, 이슈타르 and 아누 afterwards; 에레시키갈 (a hex maniac) has no bust yet
+  nabu: 'npc:petrel', nabu_home: 'npc:petrel', nergal2: 'npc:proton', ishtar_rem: 'npc:ariana', anu_sea: 'npc:archer', gilgamesh: 'npc:bruno', artemisia: 'npc:misty', darius: 'npc:surge', khufu: 'npc:brock', nimrod: 'npc:blue',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
-// 기원단 is a Babylonian cult: its head and officers carry Babylonian gods' names (ids mago*/chiu stay: saved flags use them).
+// 기원단 takes its head's and officers' names from the old gods of the clay-tablet kingdom (ids mago*/chiu stay: saved flags use them).
+// Player-facing text never names real countries: 「두물 왕국」 (the clay-tablet kingdom) and 「모래강」 (the river kingdom) instead.
 const SPEAKER: Record<string, string> = {
-  하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni', 네르갈: 'npc:proton',
+  하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni', 네르갈: 'npc:proton', 나부: 'npc:petrel',
   // 우제트 (Egyptian): 라 (Lance), 토트 (Will), 아누비스 (Koga), 세크메트 (Karen)
   라: 'npc:lance', 토트: 'npc:will', 아누비스: 'npc:koga', 세크메트: 'npc:karen', 니사바: 'npc:sabrina', 아루루: 'npc:erika', 니므롯: 'npc:blue',
 };
@@ -302,7 +305,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { who: 'anu2', walk: ['left'] }, { who: 'anu2', face: 'right' },
       { who: 'chiu', walk: ['left'] }, { who: 'chiu', face: 'down' },
       { say: story(ctx.talk('giovanni', '마르두크', `네가 하늘 거울을 맞춘 아이로군.\n\n나는 마르두크. 기원단을 이끌고 있다.\n\n…물러설 것 없다. 오늘은 싸우러 온 게 아니야. 너를 보러 왔지, ${ctx.name}.`)) },
-      { say: story(ctx.talk('giovanni', '마르두크', '저 탑은 「하늘과 땅의 기초가 되는 집」, 옛 바빌론 사람들이 에테메난키라 부르던 계단이다. 아스달을 세운 이들도, 나일 강가의 왕들도 같은 하늘을 보며 같은 계단을 쌓았지.\n\n그들은 꼭대기의 「신들의 문」을 열었고, 하늘이 이름을 얻기 전의 바다를 보았고, 두려워서 다시 닫았다.\n\n나는 두렵지 않다. 바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
+      { say: story(ctx.talk('giovanni', '마르두크', '저 탑은 「하늘과 땅의 기초가 되는 집」, 옛사람들이 에테메난키라 부르던 계단이다. 아스달을 세운 이들도, 바다 건너 두물 왕국의 사제들도, 모래강의 왕들도 같은 하늘을 보며 같은 계단을 쌓았지.\n\n그들은 꼭대기의 「신들의 문」을 열었고, 하늘이 이름을 얻기 전의 바다를 보았고, 두려워서 다시 닫았다.\n\n나는 두렵지 않다. 바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
       { who: 'hanui_har', face: 'left' },
       { say: story(ctx.talk('lyra', '하늬', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n마르두크는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
       { say: story(ctx.talk('giovanni', '마르두크', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…송학시티에서 보자, 꿈꾸는 아이야.')) },
@@ -311,6 +314,28 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { who: 'anu2', walk: ['right', 'right', 'right', 'right'] }, { hide: 'anu2' },
       { say: { name: '', text: '검은 배가 미추홀항을 떠났다.\n\n배가 사라진 북쪽 하늘, 송학시티의 탑 위로 구름이 소용돌이친다…\n\n— 아스달 3장 「불과 얼음」 끝 —' } },
     ], 'ch3');
+  }
+  if (id === 'nabu') {
+    // 나부 tells where 기원단 came from and what 마르두크 lost; he stays home (nabu_home takes his place).
+    exitScene('nabu', [
+      { say: story(ctx.talk('petrel', '나부', '…기원단은 새로 생긴 무리가 아니다. 아주 옛날, 탑의 문 앞에는 두 무리의 별지기가 있었다. 문을 여는 자들과 닫는 자들.\n\n닫는 자들이 이겼고, 그 후예가 우제트다. 여는 자들은 쫓겨나 이름까지 잃었지.\n\n스무 해 전, 나는 이 집 지하에서 그들의 점토판을 찾았다. 그걸 함께 읽은 사람이 마르두크였다. 그가 그 무리를 되살리고 이름을 붙였다. 처음으로 돌아가는 무리, 「기원단」.')) },
+      { say: story(ctx.talk('petrel', '나부', '두목님이 왜 처음을 원했는지 아나?\n\n그분은 미추홀 바닷가 마을에서 자랐다. 어느 해 해일이 마을을 하룻밤에 삼켰고, 그분 혼자 살아남았지.\n\n바다와 땅이 갈라져 있어서, 산 자와 죽은 자가 갈라져 있어서 사람이 사람을 잃는다고 그분은 말했다. 모든 것이 하나였던 처음으로 돌아가면, 아무도 잃지 않는다고.')) },
+      { say: story(ctx.talk('petrel', '나부', '…두목님이 사라진 뒤, 에레시키갈 님이 남은 사람들을 해송의 옛 아지트로 모았다. 네르갈 님의 누이이고, 그동안 아지트와 검은 배를 맡아 온 분이다.\n\n그분은 문을 이쪽에서 다시 열어 두목님을 데려오려 한다. 그러려면 거울이 필요하겠지.\n\n나는 기록하는 사람이다. 이 이야기의 끝은 네가 적어라.')) },
+    ], 'nabu');
+  }
+  if (id === 'ereshkigal') {
+    // The remnants scatter: 이슈타르 stops her, 에레시키갈 and 네르갈 will wait below the tower instead.
+    exitScene(['ereshkigal', 'ishtar_rem'], [
+      { who: 'ishtar_rem', walk: ['right'] },
+      { say: story(ctx.talk('ariana', '이슈타르', '…그만해, 에레시키갈. 두목님이 따라오지 말라고 하셨잖아.\n\n그건 명령이 아니었어. 부탁이었지.')) },
+      { say: ctx.talk('mystic_f', '에레시키갈', '…알고 있다. 그래도 누군가는 문 앞에서 기다려야 한다. 그분이 혼자 계시니까.') },
+      { say: story(ctx.talk('ariana', '이슈타르', '그럼 기다리자. 문을 부수지 말고.\n\n거울에 새겨진 건 내 별이야. 그 별이 이 아이를 비췄어. …우리 별이 고른 거야.')) },
+      { say: ctx.talk('mystic_f', '에레시키갈', '…기원단은 오늘로 흩어진다. 남은 사람들은 각자 집으로 돌아가라.\n\n나와 네르갈은 탑 아래에서 문을 지켜보겠다. 언젠가 그분이 안에서 문을 두드리면, 누구보다 먼저 들을 수 있도록.') },
+      { say: ctx.talk('mystic_f', '에레시키갈', `…거울은 네가 지녀라, ${ctx.name}. 그분이 돌아오는 날, 그 문을 여는 손이 네 손이기를.`) },
+      { who: 'ereshkigal', walk: ['left', 'left', 'left'] }, { hide: 'ereshkigal' },
+      { who: 'ishtar_rem', walk: ['left', 'left'] }, { hide: 'ishtar_rem' },
+      { say: { name: '', text: '기원단의 남은 사람들이 하나둘 아지트를 떠났다.\n\n— 기원단의 남은 자들 끝 —' } },
+    ], 'giwon');
   }
   if (id === 'mago2') {
     exitScene('mago2', [
@@ -402,7 +427,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       ? talk('oak', '단목 박사', f.has('champion')
         ? `…챔피언이 되었다고? 허허, 하늬가 전화로 몇 번이나 이야기하더구나.\n\n니므롯이라는 이름은 처음 탑을 쌓은 왕의 것이지. 그 이름을 이긴 너라면… 언젠가 문 너머에서 누가 두드리더라도, 맞설 수 있겠지.\n\n${ctx.dexVerdict()}`
         : f.has('ch4')
-        ? `…돌아왔구나. 이야기는 하늬에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n나는 평생 저 문의 기록을 쫓았지만, 정말로 열리는 날이 올 줄은 몰랐다. …고맙다. 하늬를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.\n\n${ctx.dexVerdict()}`
+        ? `…돌아왔구나. 이야기는 하늬에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n나는 평생 저 문의 기록을 쫓았지만, 정말로 열리는 날이 올 줄은 몰랐다. …고맙다. 하늬를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.${f.has('nabu') ? '' : '\n\n…그리고 에리두의 늙은 서기관이 편지를 보냈더구나. 기원단에 아들이 있었다고. 그 아이가 집에 돌아왔다는구나. 한번 들러 보거라.'}\n\n${ctx.dexVerdict()}`
         : f.has('mirror1')
         ? `거울의 반쪽을 되찾았다고? …그래, 결국 이렇게 되는구나.\n\n나머지 반쪽의 행방을 쫓아 주게. 곰나루시 쪽이라고 들었네.\n\n${ctx.dexVerdict()}`
         : ctx.dexVerdict())

@@ -23,6 +23,8 @@ WANT = sys.argv[1:] or [
     'MANIAC', 'SCHOOL_KID_M', 'WALLY', 'POKEFAN_M', 'WATTSON', 'FAT_MAN', 'SCOTT', 'TWIN', 'LASS', 'HIKER', 'BLACK_BELT', 'GENTLEMAN',
     'BEAUTY', 'EXPERT_M', 'LITTLE_GIRL', 'YOUNGSTER', 'BUG_CATCHER', 'SAILOR', 'COOK', 'CAMPER', 'PICNICKER', 'REPORTER_F', 'TEALA',
     'GIRL_3', 'WOMAN_2', 'MAN_3', 'STEVEN',
+    # key=GFX: a second name for a sprite whose own key is taken by an HGSS model (hg/<key>.png)
+    'mystic_f=HEX_MANIAC',   # 에레시키갈: Emerald's hex maniac, the same design as her battle sprite
 ]
 
 
@@ -54,6 +56,7 @@ def main():
     cj = os.path.join(OUT, 'chars.json')
     meta = json.load(open(cj)) if os.path.exists(cj) else {}
     for name in WANT:
+        key, name = name.split('=') if '=' in name else (name.lower(), name)
         m = re.search(r'\[OBJ_EVENT_GFX_%s\]\s*=\s*&(\w+)' % name, pointers)
         if not m:
             print('skip', name)
@@ -96,7 +99,6 @@ def main():
                     if c:
                         r, g, b = pal[c]
                         out[slot * w + x, y] = (r, g, b, 255)
-        key = name.lower()
         strip.save(os.path.join(OUT, key + '.png'), optimize=True)
         meta[key] = {'w': w, 'h': h, 'frames': n}
         print(key, w, h, len(frames))

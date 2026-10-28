@@ -14,7 +14,7 @@ export const isAncient = (stage: number) => stage > LAST_STAGE;
 
 export const ANCIENT_FLOORS: Record<number, { name: string; note: string; bosses: BossDef[] }> = {
   11: {
-    name: '에테메난키 층', note: '하늘과 땅을 잇는 바빌론의 계단. 벽마다 쐐기 문자와 별자리가 새겨져 있다.',
+    name: '에테메난키 층', note: '하늘과 땅을 잇는 옛 계단. 벽마다 쐐기 문자와 별자리가 새겨져 있다.',
     bosses: [
       { name: '네르갈', title: '기원단 간부', type: 'Dark', sprite: 'proton', team: ['crobat', 'weezing', 'skuntank', 'honchkrow', 'drapion', 'kingambit'] },
       { name: '마르두크', title: '기원단 두목', type: 'Ground', sprite: 'giovanni', team: ['nidoking', 'rhyperior', 'garchomp', 'tyranitar', 'hippowdon', 'hydreigon'] },

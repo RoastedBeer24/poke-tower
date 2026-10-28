@@ -154,10 +154,16 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   PC keys can be rebound (`ui/keymap.ts`, 설정 → 키 바꾸기; read keys with `keyFor(action)`, never hard-code U/I/G/L/F).
   External box: boxes with names and Emerald wallpapers (`tools/town/wallpapers.py` → `public/box`, `Storage.boxes`,
   `Mon.box`), markings ●▲■♥ (`Mon.marks`).
+  기원단의 남은 자들 (after `ch4`): 단목 박사 points to 에리두; 기원단 서기 나부 (Petrel, `nabu`, 서기관의 집 = his father's) tells
+  the origin (the openers' star-priests; 마르두크 revived them 20 years ago; his village on the 미추홀 coast was lost to a tidal
+  wave) → flag `nabu` → 해송 아지트 again: 네르갈 2 (`nergal2`), 에레시키갈 (`ereshkigal`, Nergal's sister, Emerald hex maniac
+  `mystic_f` + PokeRogue `hex_maniac`) with 이슈타르 → the remnants scatter (`giwon`); 아누 waits at 미추홀항 (`anu_sea`).
+  Player-facing text NEVER names real countries (Babylon, Egypt, the Nile...): say 「두물 왕국」 (the clay-tablet kingdom across
+  the western sea) and 「모래강」 (the river kingdom); gods' names (마르두크, 티아마트...) are fine.
   Story direction (owner's call): ancient civilisations are the main axis, Korean myth only in old names. The tower =
   the sky stair that 아스달's founders, Babylon and Egypt all built (Etemenanki); its top = 「신들의 문」; 하늘 거울 = the
-  key (Ishtar's eight-pointed star). 기원단 = a Babylonian cult ONLY: head 마르두크 (Giovanni, id `chiu`), officers 아누
-  (Archer), 이슈타르 (Ariana, ids `mago1/2`); new officers also take Babylonian gods' names. Third faction 「우제트」 (the Eye of Horus; renamed by the owner)
+  key (Ishtar's eight-pointed star). 기원단 = a cult of the old gods of the clay-tablet kingdom (Babylonian names) ONLY: head 마르두크 (Giovanni, id `chiu`), officers 아누
+  (Archer), 이슈타르 (Ariana, ids `mago1/2`), 네르갈 (Proton), 나부 (Petrel), 에레시키갈; new officers also take those gods' names. Third faction 「우제트」 (the Eye of Horus; renamed by the owner)
   (Egyptian, from ch. 4): heirs of those who sealed the gate, will break the mirror to keep it shut; 라 = Lance, 토트 =
   Will, 아누비스 = Koga, 세크메트 = Karen (HGSS models + PMEX busts + PokeRogue sprites). New towns / people get names from
   ancient places and myths; existing names stay. Bear / 단군 lore is a later folk tale over older star altars.

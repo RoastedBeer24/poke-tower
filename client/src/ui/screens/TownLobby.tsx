@@ -83,7 +83,7 @@ const PORTRAIT: Record<string, string> = {
   office_f: 'npc:office_f', lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
   camper: 'npc:camper', swimmer_m: 'npc:swimmer_m', swimmer_f: 'npc:swimmer_f', jasmine: 'npc:jasmine', morty: 'npc:morty', clair: 'npc:clair',
   chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', blaine: 'npc:blaine', pryce: 'npc:pryce', giovanni: 'npc:giovanni', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
-  sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
+  sailor: 'sailor', mystic_f: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
   rocket_m: 'npc:rocket_m', rocket_f: 'npc:rocket_f',
   sabrina: 'npc:sabrina', erika: 'npc:erika', proton: 'npc:proton', petrel: 'npc:petrel', will: 'npc:will', koga: 'npc:koga', karen: 'npc:karen',

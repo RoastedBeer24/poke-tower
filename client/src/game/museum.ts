@@ -5,8 +5,8 @@ import { addMoney, bagOf } from './asdalBag';
 
 export interface Hall { id: string; name: string; note: string; finds: string[]; won: number; items?: [string, number][] }
 export const HALLS: Hall[] = [
-  { id: 'babylon', name: '바빌론관', note: '점토와 별, 쐐기를 새긴 돌. 하늘을 적던 사람들의 방.', finds: ['light_clay', 'star_piece', 'odd_keystone', 'hard_stone'], won: 20000, items: [['ultraball', 5]] },
-  { id: 'egypt', name: '이집트관', note: '태양의 돌과 무덤의 뼈. 나일 강가에서 바다를 건너온 것들.', finds: ['sun_stone', 'rare_bone', 'old_amber', 'oval_stone'], won: 20000, items: [['maxrevive', 2]] },
+  { id: 'babylon', name: '두물 왕국관', note: '점토와 별, 쐐기를 새긴 돌. 하늘을 적던 사람들의 방.', finds: ['light_clay', 'star_piece', 'odd_keystone', 'hard_stone'], won: 20000, items: [['ultraball', 5]] },
+  { id: 'egypt', name: '모래강 왕국관', note: '태양의 돌과 무덤의 뼈. 모래강 가에서 바다를 건너온 것들.', finds: ['sun_stone', 'rare_bone', 'old_amber', 'oval_stone'], won: 20000, items: [['maxrevive', 2]] },
   { id: 'asdal', name: '아스달관', note: '하늘의 판. 아스달을 세운 이들이 탑에 새긴 여섯 장.', finds: ['flame_plate', 'splash_plate', 'zap_plate', 'meadow_plate', 'icicle_plate', 'iron_plate'], won: 50000, items: [['fullrestore', 5]] },
   { id: 'fossil', name: '화석관', note: '돌 속에 잠든 옛 포켓몬들.', finds: ['helix_fossil', 'dome_fossil', 'claw_fossil', 'root_fossil', 'skull_fossil', 'armor_fossil'], won: 30000, items: [['ultraball', 10]] },
 ];

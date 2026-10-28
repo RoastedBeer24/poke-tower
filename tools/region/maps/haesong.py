@@ -113,6 +113,13 @@ h1.trainer('hd_grunt1', 13, 11, 'rocket_m', '단원', '기원단 단원', [('mig
            '여긴 어떻게 알고 왔지?!', '크윽… 간부님께 알려야 해!', '이슈타르 간부님은 아래층 부두에 계셔. 바닥의 발판을 밟으면 다른 곳으로 날아가.', face='down', sight=4)
 h1.trainer('hd_grunt2', 20, 4, 'rocket_f', '단원', '기원단 단원', [('mareanie', 27), ('sharpedo', 26)], 'rocket_grunt_f',
            '거울은 원래 하나였어. 우리는 그걸 되돌릴 뿐이야.', '…진짜 강하네.', '거울의 반쪽은 이미 옛 도읍으로 보냈어. 늦었다고!', face='left', sight=4)
+# 4장 뒤 (기원단의 남은 자들): 나부를 이기면 남은 단원들이 다시 모여 있다.
+h1.trainer('hd_rem1', 4, 18, 'rocket_m', '단원', '기원단 단원', [('honchkrow', 56), ('toxicroak', 56)], 'rocket_grunt_m',
+           '두목님이 없어도 기원단은 끝나지 않았다!', '…끝난 건가.', '네르갈 님은 진 단원을 이 동굴 물속 방에 가두셔. 하룻밤 내내. …그래서 다들 지는 게 무서워.', face='right', sight=4, when='nabu', unless='giwon')
+h1.trainer('nergal2', 21, 2, 'proton', '네르갈', '기원단 간부', [('crobat', 59), ('weezing', 59), ('scizor', 60), ('drapion', 60), ('kingambit', 61)], 'proton',
+           '또 너냐. 이번엔 웃을 기분이 아니야.\n\n누님이 두목님을 데려오겠다고 하셨어. 그 길이 저승 길이라도 난 따라가. …비켜 줄 생각 없지? 나도 없어.',
+           '…누님한테 혼나겠네.', '…아래 부두에 누님이 계셔. 거울을 지키고 싶으면 가 봐. 난 이제 안 막아.', face='right', sight=2, reward=60, skill=3, boss=True, when='nabu', unless='giwon',
+           last='…웃음이 안 나와. 진짜로.')
 h1.arena = 'cave'
 h1.save()
 h2 = Map.copy('asdal/hideout2', 'AquaHideout_B2F', name='기원단 아지트 지하 부두')
@@ -128,6 +135,13 @@ h2.trainer('hd_grunt3', 23, 10, 'rocket_m', '단원', '기원단 단원', [('gol
 h2.trainer('mago1', 2, 5, 'ariana', '이슈타르', '기원단 간부', [('sharpedo', 28), ('toxapex', 28), ('golisopod', 29)], 'ariana',
            '기원단 간부, 이슈타르다. 별과 싸움의 이름을 받았지. 아누를 이긴 꼬마가 너로구나. …거울의 반쪽은 이미 옛 도읍으로 떠났다. 그래도 싸우겠다면 상대해 주지.',
            '…흥, 시간은 충분히 벌었다.', '…', face='down', sight=3, reward=28, skill=3, boss=True, story=True)
+h2.trainer('hd_rem2', 17, 11, 'rocket_f', '단원', '기원단 단원', [('drapion', 56), ('crawdaunt', 57)], 'rocket_grunt_f',
+           '에레시키갈 님께 가려면 나부터 넘어!', '…으으.', '에레시키갈 님은 두목님이 떠난 날부터 한숨도 안 주무셨어.', face='down', sight=4, when='nabu', unless='giwon')
+h2.trainer('ereshkigal', 27, 19, 'mystic_f', '에레시키갈', '기원단 간부', [('spiritomb', 60), ('mismagius', 60), ('dusknoir', 61), ('chandelure', 61), ('gengar', 63)], 'hex_maniac',
+           '…네가 거울을 가진 아이로구나. 나는 에레시키갈. 저승의 여왕의 이름을 받았다. 이 아지트와 검은 배는 내가 맡아 왔지.\n\n두목님은 따라오지 말라 하셨다. 하지만 그분은 지금 그 바다에 혼자 계신다. 평생 혼자 남는 것을 가장 두려워하신 분이.\n\n거울을 내놓아라. 문은 내가 열겠다.',
+           '…거울이 나를 비추지 않는구나.', '…', face='left', sight=3, reward=90, skill=3, boss=True, when='nabu', unless='giwon', story=True,
+           last='…아직이다. 아직 끝나지 않았다!')
+h2.npc('ishtar_rem', 24, 18, 'ariana', '이슈타르', '…에레시키갈을 말리러 왔어. 두목님이 마지막에 한 말, 너도 들었잖아.', when='nabu', unless='giwon', story=True, face='right')
 h2.item('it_hd', 3, 13, 'superpotion', 3)
 h2.arena = 'cave'
 h2.save()

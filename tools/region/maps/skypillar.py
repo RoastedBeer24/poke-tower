@@ -85,7 +85,7 @@ f5.save()
 top = floor('asdal/sp_top', 'SkyPillar_Top', '하늘기둥 꼭대기')
 top.npc('rayquaza', 14, 6, 'mon:rayquaza', '', '…', unless='sky', story=True, face='down')
 top.trainer('marduk1', 13, 9, 'giovanni', '마르두크', '기원단 두목', [('honchkrow', 50), ('nidoking', 51), ('krookodile', 51), ('rhyperior', 52), ('garchomp', 53)], 'giovanni',
-            '왔구나, 꿈꾸는 아이야. 거울은 잘 챙겨 왔겠지.\n\n이 용은 하늘의 길을 지키는 짐승이다. 옛 바빌론 사람들은 이런 짐승을 무슈후슈라 불렀지. 내 이름의 신이 부리던 용이다.\n\n용이 깨어나면 탑의 문까지 길이 열린다. …막고 싶다면, 막아 봐라.',
+            '왔구나, 꿈꾸는 아이야. 거울은 잘 챙겨 왔겠지.\n\n이 용은 하늘의 길을 지키는 짐승이다. 두물 왕국의 옛 사제들은 이런 짐승을 무슈후슈라 불렀지. 내 이름의 신이 부리던 용이다.\n\n용이 깨어나면 탑의 문까지 길이 열린다. …막고 싶다면, 막아 봐라.',
             '…훌륭하다. 역시 거울이 너를 고른 이유가 있군.',
             '…', face='down', sight=0, reward=80, skill=3, boss=True, when='t:nergal', unless='sky', story=True, last='…용이 지켜보고 있다. 실망시키지 마라.')
 top.npc('hanui_sky', 10, 9, 'lyra', '하늬', '…', when='t:nergal', unless='sky', story=True, face='right')

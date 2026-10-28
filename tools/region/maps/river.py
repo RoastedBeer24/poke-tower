@@ -75,7 +75,7 @@ def people(m):
     m.warp(33, 33, 'asdal/rv_house', 0)                                                                     # 7: 강지기의 집
     m.npc('rv_farmer', 27, 44, 'man_3', '농부', '강물이 넘치는 주에는 저 들판이 다 바다가 돼. 물이 빠지면 검은 흙이 남지. 그 흙이 우리를 먹여 살려.\n\n넘치는 주와 마른 주가 한 주씩 번갈아 와. 강지기 할아버지가 날짜를 정확히 알지.', face='left')
     m.npc('rv_girl', 31, 26, 'girl_2', '소녀', '물이 불어나면 물가 포켓몬들이 들판까지 올라와. 마른 주에는 들판 흙 속에 옛날 물건이 묻혀 있대!', wander=1)
-    m.trainer('rv_fish1', 13, 31, 'fisherman', '나일', '낚시꾼', [('whiscash', 44), ('basculin', 44), ('barraskewda', 45)], 'fisherman',
+    m.trainer('rv_fish1', 13, 31, 'fisherman', '세누', '낚시꾼', [('whiscash', 44), ('basculin', 44), ('barraskewda', 45)], 'fisherman',
               '쉿, 고기가 놀라잖아!', '오늘은 입질이 없겠군…', '강물이 넘칠 때는 평소에 못 보던 녀석들이 걸려. 비늘이 고운 녀석도.', face='right', sight=3)
     m.trainer('rv_camper', 22, 47, 'camper', '세트', '캠핑보이', [('krokorok', 44), ('hippopotas', 44), ('rabsca', 45)], 'camper_m',
               '들판에서 쇠똥구리 포켓몬을 찾고 있어!', '굴러가 버렸다…', '해를 굴리는 쇠똥구리 이야기 알아? 옛사람들은 그게 해를 밀고 간다고 믿었대.', face='left', sight=4)
