@@ -24,7 +24,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: none; image-rendering: pixelated; overscroll-behavior: none; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: none; image-rendering: pixelated; overscroll-behavior: none; }
 button, input, select { font: inherit; color: inherit; }
 img.px { image-rendering: pixelated; }
 #root { display: flex; justify-content: center; }
@@ -98,7 +98,7 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 .scroll-x { overflow-x: auto; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-.item-blank { display: inline-block; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #f0c04c 0 30%, #b07a2a 31% 45%, transparent 46%); }
+.item-blank { display: inline-block; background: url('/items_unknown.png') center / contain no-repeat; image-rendering: pixelated; }
 .map-node { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; padding: 0; cursor: default; overflow: hidden; }
 .map-node.can { cursor: pointer; box-shadow: 0 0 0 4px rgba(255, 255, 255, .2); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .08); } }
@@ -318,7 +318,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .trade-mon.in { animation: trade-in .7s ease-out both; }
 @keyframes trade-out { 0%,55% { transform: scale(1); filter: brightness(1); } 100% { transform: scale(.1); filter: brightness(4); opacity: 0; } }
 @keyframes trade-in { 0% { transform: scale(.1); filter: brightness(4); opacity: 0; } 100% { transform: scale(1); filter: brightness(1); } }
-.trade-ball { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(#e33 0 46%, #222 46% 54%, #fff 54%); box-shadow: 0 0 18px #fff8; }
+.trade-ball { position: absolute; width: 48px; height: 48px; background: url('/balls/pokeball.png') 0 0 / 100% 300% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 0 10px #fff8); }
 .trade-ball.up { animation: trade-up 1.2s ease-in both; }
 .trade-ball.down { animation: trade-up 1.2s ease-out reverse both; }
 @keyframes trade-up { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(-70vh) rotate(720deg) scale(.4); opacity: .3; } }
@@ -375,9 +375,9 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 @media (prefers-reduced-motion: reduce) { .town-season { display: none; } }
 /* Pokémon Center heal machine */
 .center-heal { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0,0,0,.35); }
-.heal-machine { display: grid; grid-template-columns: repeat(2, 40px); gap: 8px 14px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(#e8e8f0, #a8b0c0); border: 3px solid #50586a; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
-.heal-machine i { width: 40px; height: 40px; border-radius: 50%; background: #6a7080 no-repeat 0 0 / 40px auto; image-rendering: pixelated; opacity: .25; box-shadow: inset 0 2px 4px rgba(0,0,0,.5); background-blend-mode: normal; }
-.heal-machine i.in { opacity: 1; background-color: transparent; box-shadow: none; animation: ball-in .25s ease-out; }
+.heal-machine { position: relative; width: 192px; height: 192px; background: url('/heal_machine.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated; filter: drop-shadow(0 6px 12px rgba(0,0,0,.5)); }
+.heal-machine i { position: absolute; width: 25%; height: 25%; background: url('/heal_ball.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated; opacity: 0; }
+.heal-machine i.in { opacity: 1; animation: ball-in .25s ease-out; }
 .heal-machine.glow i.in { animation: heal-blink .45s steps(2) infinite; }
 @keyframes ball-in { from { transform: translateY(-30px) scale(.6); } to { transform: none; } }
 @keyframes heal-blink { 50% { filter: brightness(1.8) drop-shadow(0 0 6px #ffe06a); } }
@@ -444,10 +444,10 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .field-cutin.still > * { transform: translateX(42vw); }
 .museum-case { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 6px; background: linear-gradient(#e9dcc0, #cdb98f); box-shadow: inset 0 0 0 2px #8a7148; color: #8a7148; font-weight: 700; }
 .museum-case img { max-width: 44px; max-height: 44px; image-rendering: pixelated; }
-.stars-tablet { width: 96px; height: 96px; flex: none; border-radius: 8px; background: linear-gradient(#d9c39a, #b89a68); box-shadow: inset 0 0 0 2px #7d6440; }
-.stars-tablet line { stroke: #6b5333; stroke-width: 2; stroke-linecap: round; }
-.stars-tablet circle { fill: #4e3b22; }
-.stars-sky { width: 100%; max-width: 560px; align-self: center; max-height: 52vh; border-radius: 8px; background: radial-gradient(ellipse at 50% 120%, #233a6b, #0b1230 60%, #05081a); touch-action: manipulation; }
+.stars-tablet { width: 96px; height: 96px; flex: none; border-radius: 8px; background: url('/fieldfx/bg/tablet.png') 0 0 / 48px repeat; image-rendering: pixelated; box-shadow: inset 0 0 0 2px #5e4630; }
+.stars-tablet line { stroke: #2e2014; stroke-width: 2.4; stroke-linecap: round; }
+.stars-tablet circle { fill: #f3e4bd; stroke: #2e2014; stroke-width: 1; }
+.stars-sky { width: 100%; max-width: 560px; align-self: center; max-height: 52vh; border-radius: 8px; background: linear-gradient(rgba(5,8,26,.72), rgba(5,8,26,.72)), #05081a url('/fieldfx/bg/space.jpg') center / cover no-repeat; touch-action: manipulation; }
 .stars-sky line { stroke: #9fc3ff; stroke-width: 0.45; stroke-linecap: round; opacity: 0.85; }
 .stars-sky .st { fill: #f4f1ff; }
 .stars-sky .st.on { fill: #ffd76a; filter: drop-shadow(0 0 1.5px #ffd76a); }
@@ -473,3 +473,7 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .fate-coin.tails img { filter: grayscale(.8) brightness(.8); }
 @keyframes fate-spin { 0% { transform: scaleX(1); } 50% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .fate-coin.spin img { animation: none; } }
+
+/* A checkbox and its text stay on one line; the text wraps beside the box. */
+label.row:has(> input[type=checkbox]) { flex-wrap: nowrap; align-items: flex-start; }
+label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }

@@ -418,7 +418,8 @@ function CardThemes({ meta }: { meta: Meta }) {
               <span style={{ fontSize: 12 }}>{t.name}</span>
               {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
               {have ? <button className="btn small" disabled={cur === t.id} onClick={() => updateSlot(s => { s.meta.card = { showcase: s.meta.card?.showcase ?? [], ...s.meta.card, theme: t.id }; })}>{cur === t.id ? '사용 중' : '사용'}</button>
-                : <button className="btn small primary" disabled={!!locked || meta.bp < t.price} onClick={() => act(m => { if (m.bp < t.price) return false; m.bp -= t.price; (m.cardThemes ??= []).push(t.id); }, `${t.name} 배경을 샀다!`)}>BP {t.price}</button>}
+                : locked ? <span className="muted" style={{ fontSize: 11 }}>🔒 조건을 달성하면 열려요</span>
+                : <button className="btn small primary" disabled={meta.bp < t.price} onClick={() => act(m => { if (m.bp < t.price) return false; m.bp -= t.price; (m.cardThemes ??= []).push(t.id); }, `${t.name} 배경을 샀다!`)}>BP {t.price}</button>}
             </div>
           );
         })}

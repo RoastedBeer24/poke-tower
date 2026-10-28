@@ -134,7 +134,7 @@ function Entry({ id }: { id: FacilityId }) {
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
             <TeamPresets picked={picked} size={def.size} onLoad={u => setPicked(u.filter(x => !banned(box.find(m => m.uid === x)?.species ?? '')))} />
-            {!box.length && <p>외부 박스에 포켓몬이 없어요. 등반이 끝난 뒤 포켓몬을 맡겨 주세요.</p>}
+            {!box.length && <p>외부 박스에 포켓몬이 없어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {
                 const on = picked.includes(m.uid);

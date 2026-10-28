@@ -26,7 +26,7 @@ export function Lobby() {
     <div className="col" style={{ gap: 14 }}>
       <div className="topbar">
         <AvatarImage avatar={slot.character.avatar} size={64} />
-        <div className="col grow" style={{ gap: 0 }}>
+        <div className="col grow" style={{ gap: 0, minWidth: 110 }}>
           <h2>{slot.character.name}</h2>
           <span className="muted" style={{ fontSize: 12 }}>{meta.title ? `「${TITLES[meta.title]}」` : '칭호 없음'}</span>
         </div>

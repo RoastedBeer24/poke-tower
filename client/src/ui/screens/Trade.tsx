@@ -9,6 +9,7 @@ import { koSpecies, koAbility, koNature, koMove } from '../../game/dex';
 import type { Mon } from '../../game/types';
 import { Sprite } from '../components/Sprite';
 import { sfx } from '../audio';
+import { ballSheet } from '../../game/balls';
 import { celebrateShiny } from '../shinyFx';
 import { useTrade, createTrade, enterTrade, leaveTrade, tradeSend } from '../multi/trade';
 
@@ -39,7 +40,7 @@ function TradeAnim({ give, get, onDone }: { give: Mon; get: Mon; onDone: () => v
     <div className="trade-anim" data-esc onClick={() => step >= 3 && onDone()}>
       <div className="trade-stars" />
       {step === 0 && <div className="trade-mon out"><Sprite species={give.species} size={140} shiny={give.shiny} /></div>}
-      {(step === 1 || step === 2) && <div className={'trade-ball ' + (step === 1 ? 'up' : 'down')} />}
+      {(step === 1 || step === 2) && <div className={'trade-ball ' + (step === 1 ? 'up' : 'down')} style={{ backgroundImage: `url(${ballSheet((step === 1 ? give : get).ball ?? 'pokeball')})` }} />}
       {step === 3 && <div className="trade-mon in"><Sprite species={get.species} size={140} shiny={get.shiny} /></div>}
       <div className="trade-msg">{msg}{step >= 3 && <div className="muted" style={{ fontSize: 12 }}>눌러서 닫기</div>}</div>
     </div>

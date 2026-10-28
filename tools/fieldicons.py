@@ -136,6 +136,11 @@ def main():
     for f in os.listdir(PS):
         if f.startswith('weather-') and f.endswith(('.png', '.jpg')):
             Image.open(os.path.join(PS, f)).convert('RGB').save(os.path.join(OUT, 'bg', f.rsplit('.', 1)[0][8:] + '.jpg'), quality=82)
+    # 별의 제단 (Stars.tsx): the night sky is Showdown's space backdrop; the clay tablet is the 고분's stone floor
+    # (Emerald's Desert Ruins render in public/region/asdal/tomb_below.png).
+    Image.open(os.path.join(PS, 'bg-space.jpg')).convert('RGB').save(os.path.join(OUT, 'bg', 'space.jpg'), quality=80)
+    tomb = Image.open(os.path.join(ROOT, '..', 'client', 'public', 'region', 'asdal', 'tomb_below.png')).convert('RGB')
+    tomb.crop((80, 360, 128, 408)).save(os.path.join(OUT, 'bg', 'tablet.png'))
     for f in ['rock1.png', 'rock2.png', 'rock3.png', 'caltrop.png', 'poisoncaltrop.png', 'web.png', 'greenmetal1.png', 'greenmetal2.png']:
         Image.open(os.path.join(PS, f)).save(os.path.join(OUT, 'bg', f), optimize=True)
     # contact sheet for checking

@@ -25,18 +25,20 @@ export function AsdalShop({ onClose }: { onClose: () => void }) {
         {SHOP.filter(it => !it.need || badges(meta).includes(it.need)).map(it => {
           const k = n[it.id] ?? 1;
           return (
-            <div key={it.id} className="row" style={{ gap: 8, justifyContent: 'flex-start' }}>
+            <div key={it.id} className="row" style={{ gap: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
               <ItemIcon id={it.id} size={28} />
-              <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <div className="col" style={{ gap: 0, minWidth: 0, flex: '1 1 180px' }}>
                 <span>{it.name} <span className="muted" style={{ fontSize: 12 }}>{won(it.price)} · 가방에 {bag[it.id] ?? 0}개</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{it.desc}</span>
               </div>
+              <div className="row" style={{ gap: 6, marginLeft: 'auto', flexWrap: 'nowrap' }}>
               <div className="tabs">{[1, 5, 10].map(c => <button key={c} className={'tab' + (k === c ? ' on' : '')} onClick={() => setN({ ...n, [it.id]: c })}>×{c}</button>)}</div>
               <button className="btn small primary" disabled={money(meta) < it.price * k} onClick={() => {
                 let ok = false;
                 updateSlot(s => { ok = buy(s.meta, it.id, k); });
                 if (ok) { sfx('buy'); toast(`${it.name} ${k}개를 샀다.`); } else toast('돈이 모자라요.');
               }}>{won(it.price * k)}</button>
+              </div>
             </div>
           );
         })}

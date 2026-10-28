@@ -174,7 +174,7 @@ function Lobby({ st, me, boss, now, stored, raids }: { st: RaidRoomState; me: st
       </div>
       <div className="box col" style={{ gap: 6 }}>
         <b>데려갈 포켓몬 (외부 박스, 지금 레벨 그대로)</b>
-        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 등반이 끝날 때 포켓몬을 맡겨 주세요.</p>}
+        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
           {stored.map(m => (
             <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); const c = structuredClone(m); healMon(c); applyPassives(currentSlot()?.meta, [c]); raidSend({ t: 'raid-mon', mon: c }); }}>

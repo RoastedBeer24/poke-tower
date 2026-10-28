@@ -1,7 +1,7 @@
 // Plays PokeRogue's move animations (converted from the original RPG Maker / Showdown anims)
 // on a canvas laid over the arena. Coordinates in the data put the user at (0,0) and the
 // target at (128,-64) on PokeRogue's 320x180 screen; we map that line onto the real sprites.
-import { ballDef, ballSheet } from '../game/balls';
+import { ballSheet } from '../game/balls';
 import { getState, battleSpeed } from './store';
 
 const BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta';
@@ -231,7 +231,6 @@ export async function playBallAnim(arena: HTMLElement, target: HTMLElement, key:
   }
 }
 
-const ballFx = (key: string) => ballDef(key).fx;
 /** Closed and open sprites: PokeRogue's for the balls it has, else the item icon (no open frame). */
 async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImageElement | null]> {
   if (BALL_SPRITE[key]) {
@@ -254,45 +253,33 @@ async function ballImgs(key: string): Promise<[HTMLImageElement | null, HTMLImag
   return [frame(0), frame(2) ?? frame(1)];
 }
 
-/** How each ball's sparks look: hearts from a Love Ball, stars from luxury balls, bubbles, leaves, smoke... */
+/** How each ball's sparks look, as frames of pokeemerald's ball-open particle sheet (public/balls/particles.png, 8x8 each:
+ *  0-2 bars, 3 star, 4 glow, 5 heart, 6 sparkle, 7 dot; tools/balls.py): hearts from a Love Ball, stars from luxury balls... */
 type Shape = 'square' | 'heart' | 'star' | 'bubble' | 'leaf' | 'smoke' | 'bolt' | 'ring';
 const SHAPE: Record<string, Shape> = {
   loveball: 'heart', friendball: 'leaf', healball: 'heart', cherishball: 'star', premierball: 'star', masterball: 'star', luxuryball: 'star', moonball: 'star', dreamball: 'star',
   diveball: 'bubble', netball: 'bubble', lureball: 'bubble', duskball: 'smoke', beastball: 'ring', quickball: 'bolt', fastball: 'bolt', levelball: 'ring', timerball: 'ring', repeatball: 'ring',
   safariball: 'leaf', sportball: 'leaf', parkball: 'leaf', nestball: 'leaf', heavyball: 'smoke',
 };
-function shape(g: CanvasRenderingContext2D, kind: Shape, x: number, y: number, sz: number) {
-  g.beginPath();
-  if (kind === 'heart') {
-    g.moveTo(x, y + sz * 0.9);
-    g.bezierCurveTo(x - sz * 1.4, y - sz * 0.2, x - sz * 0.4, y - sz * 1.2, x, y - sz * 0.3);
-    g.bezierCurveTo(x + sz * 0.4, y - sz * 1.2, x + sz * 1.4, y - sz * 0.2, x, y + sz * 0.9);
-    g.fill();
-  } else if (kind === 'star') {
-    for (let i = 0; i < 10; i++) { const r = i % 2 ? sz * 0.45 : sz * 1.1, a = (i / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    g.closePath(); g.fill();
-  } else if (kind === 'bubble' || kind === 'ring') {
-    g.lineWidth = Math.max(1, sz * 0.35); g.strokeStyle = g.fillStyle as string;
-    g.arc(x, y, sz * (kind === 'ring' ? 1.2 : 0.9), 0, Math.PI * 2); g.stroke();
-  } else if (kind === 'leaf') {
-    g.ellipse(x, y, sz * 1.1, sz * 0.5, (x + y) % 3, 0, Math.PI * 2); g.fill();
-  } else if (kind === 'smoke') {
-    g.globalAlpha *= 0.6; g.arc(x, y, sz * 1.6, 0, Math.PI * 2); g.fill();
-  } else if (kind === 'bolt') {
-    g.moveTo(x - sz * 0.3, y - sz); g.lineTo(x + sz * 0.5, y - sz * 0.1); g.lineTo(x, y); g.lineTo(x + sz * 0.3, y + sz); g.lineTo(x - sz * 0.5, y + sz * 0.1); g.lineTo(x, y); g.closePath(); g.fill();
-  } else g.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+const FRAMES: Record<Shape, number[]> = { square: [0, 1, 2], heart: [5], star: [3], bubble: [4], ring: [4, 7], leaf: [6, 7], smoke: [4], bolt: [3, 1] };
+let particles: HTMLImageElement | null = null;
+void loadImg(`${import.meta.env.BASE_URL}balls/particles.png`).then(im => { particles = im; });
+function shape(g: CanvasRenderingContext2D, kind: Shape, x: number, y: number, sz: number, i = 0) {
+  if (!particles) return;
+  const f = FRAMES[kind][i % FRAMES[kind].length], d = sz * 2.6;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(particles, 0, f * 8, 8, 8, x - d / 2, y - d / 2, d, d);
 }
 
 /** Sparks out of an opening ball. */
-function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, cols: string[], kind: Shape = 'square') {
+function burst(g: CanvasRenderingContext2D, x: number, y: number, k: number, px: number, kind: Shape = 'square') {
   const n = 14;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + k * 0.6;
     const r = (6 + 30 * k) * px;
     g.globalAlpha = Math.max(0, 1 - k);
-    g.fillStyle = cols[i % cols.length];
-    const sz = (kind === 'square' ? (i % 2 ? 2 : 3) : (i % 2 ? 2.5 : 3.5)) * px;
-    shape(g, kind, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7 - (kind === 'bubble' || kind === 'smoke' ? k * 12 * px : 0), sz);
+    const sz = (i % 2 ? 2.5 : 3.5) * px;
+    shape(g, kind, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7 - (kind === 'bubble' || kind === 'smoke' ? k * 12 * px : 0), sz, i);
   }
   g.globalAlpha = 1;
 }
@@ -311,7 +298,6 @@ export async function playShiny(arena: HTMLElement, target: HTMLElement) {
         const a = (i / 8) * Math.PI * 2 + k * 1.2;
         const r = (10 + 28 * Math.min(1, k * 1.6)) * px;
         g.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 1.6)) * (0.6 + 0.4 * Math.sin(k * 20 + i));
-        g.fillStyle = i % 2 ? '#fff6a0' : '#ffffff';
         shape(g, 'star', t.x + Math.cos(a) * r, t.y + Math.sin(a) * r * 0.8, (i % 2 ? 3 : 4.5) * px);
       }
       g.globalAlpha = 1;
@@ -329,7 +315,6 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
   const { c, g } = overlay(arena);
   const t = centre(arena, target);
   const start = foe ? { x: arena.clientWidth * 1.05, y: arena.clientHeight * 0.05 } : { x: -arena.clientWidth * 0.05, y: arena.clientHeight * 0.75 };
-  const cols = ballFx(key);
   const img = (im: HTMLImageElement | null, x: number, y: number, rot = 0) => {
     if (!im) return;
     g.save(); g.translate(x, y); g.rotate(rot);
@@ -357,7 +342,7 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
       gr.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`);
       gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
-      burst(g, t.x, t.y, k, px, cols, SHAPE[key]);
+      burst(g, t.x, t.y, k, px, SHAPE[key]);
       if (k < 0.5) img(open, t.x, t.y);
       target.style.transform = `scale(${0.15 + 0.85 * Math.min(1, k * 1.4)})`;
       target.style.filter = `brightness(${1 + 3 * (1 - k)})`;

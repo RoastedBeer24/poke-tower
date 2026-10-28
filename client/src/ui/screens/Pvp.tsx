@@ -144,7 +144,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
           <b>데려갈 포켓몬 ({team.length}/{TEAM_MAX})</b>
           <span className="muted" style={{ fontSize: 12 }}>{need}마리 이상 고르면 좋아요. 순서는 상관없어요.</span>
         </div>
-        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 등반이 끝날 때 포켓몬을 맡겨 주세요.</p>}
+        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {stored.map(m => (
             <button key={m.uid} disabled={locked} className={'card' + (team.includes(m.uid) ? ' sel' : '')} aria-pressed={team.includes(m.uid)} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); toggle(m.uid); }}>

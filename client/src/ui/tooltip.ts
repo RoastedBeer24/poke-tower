@@ -41,7 +41,8 @@ document.addEventListener('pointerdown', e => {
   clearTimeout(holdTimer);
   const el = (e.target as Element | null)?.closest?.('[data-tip]');
   touchTip = e.pointerType !== 'mouse';
-  if (e.pointerType === 'mouse') return void (el ? show(el) : hide());
+  // A click acts on the button: the tooltip gets out of the way (hovering again shows it).
+  if (e.pointerType === 'mouse') return void hide();
   hide();
   if (el) holdTimer = setTimeout(() => { show(el); swallowClick = true; if (getState().settings.vibration !== false) navigator.vibrate?.(15); }, 400);
 }, true);

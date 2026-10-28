@@ -1,7 +1,6 @@
 // Pokémon Center: the balls go into the healing machine one by one to the healing jingle. Tap / A / Esc skips.
 import { useEffect, useRef, useState } from 'react';
 import { jingle, endJingle } from '../audio';
-import { ballSheet } from '../../game/balls';
 
 export function CenterHeal({ balls, onDone }: { balls: string[]; onDone: () => void }) {
   const [shown, setShown] = useState(0);
@@ -20,8 +19,9 @@ export function CenterHeal({ balls, onDone }: { balls: string[]; onDone: () => v
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="center-heal" onPointerDown={finish}>
+      {/* Emerald's machine and healing balls (tools/balls.py), placed like field_effect.c: 6 px across, 4 px down. */}
       <div className={'heal-machine' + (glow ? ' glow' : '')}>
-        {balls.map((b, i) => <i key={i} className={i < shown ? 'in' : ''} style={{ backgroundImage: `url(${ballSheet(b)})` }} />)}
+        {balls.slice(0, 6).map((_b, i) => <i key={i} className={i < shown ? 'in' : ''} style={{ left: `${((10 + (i % 2) * 6) / 32) * 100}%`, top: `${((9 + Math.floor(i / 2) * 4) / 32) * 100}%` }} />)}
       </div>
       <span className="heal-skip">눌러서 건너뛰기</span>
     </div>

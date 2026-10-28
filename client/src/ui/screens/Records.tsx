@@ -11,8 +11,8 @@ const HAS_SYMBOL = new Set<FacilityId>(['tower', 'house', 'factory', 'roulette']
 
 function Symbol({ on, kind, name }: { on?: boolean; kind: 'silver' | 'gold'; name: string }) {
   return (
-    <span className="chip" title={`${name} ${kind === 'gold' ? '금' : '은'} 상징`} style={{ opacity: on ? 1 : 0.3, color: kind === 'gold' ? '#ffd24a' : '#d8dde8', fontWeight: 700 }}>
-      {kind === 'gold' ? '◆ 금' : '◇ 은'}
+    <span className="chip" title={`${name} ${kind === 'gold' ? '금' : '은'} 상징`} style={{ opacity: on ? 1 : 0.45, color: kind === 'gold' ? '#a86f00' : '#5d6878', fontWeight: 700 }}>
+      {kind === 'gold' ? '◆ 금' : '◇ 은'}{on ? '' : ' (미획득)'}
     </span>
   );
 }

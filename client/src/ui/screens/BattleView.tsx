@@ -745,8 +745,10 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
           </div>
         )}
         {flash && <div className={`flash on t-${flash}`} />}
+        <div className="arena-btns">
         <button className="speed-btn log-btn" aria-label="배틀 로그" onClick={() => setShowLog(true)}><Kbd k="L" />로그</button>
         <button className="speed-btn" aria-label="전투 배속" onClick={() => { const steps = [1, 1.25, 1.5, 2, 4] as const; const n = steps[(steps.indexOf(battleSpeed() as typeof steps[number]) + 1) % steps.length]; setState({ settings: { ...getState().settings, battleSpeed: n } }); setSpeedLabel(n); }}><Kbd k="F" />▶×{speedLabel}</button>
+        </div>
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}

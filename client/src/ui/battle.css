@@ -41,9 +41,9 @@
 .trainer-pic.gone { transform: translate(60%, -100%); opacity: 0; }
 .balls { position: absolute; display: flex; gap: 3px; }
 .balls.foe { left: 4%; top: 1.5%; }
-.balls i { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #fff 0 25%, #222 26% 35%, transparent 36%), linear-gradient(#e2483d 50%, #eee 50%); border: 1px solid #222; }
+.balls i { width: 12px; height: 12px; background: url('/balls/pokeball.png') 0 0 / 100% 300% no-repeat; image-rendering: pixelated; }
 .balls i.x { filter: grayscale(1); opacity: .5; }
-.pokeball-throw { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(#e2483d 48%, #222 48% 54%, #fff 54%); border: 2px solid #222; right: 22%; top: 30%; animation: shake .5s ease-in-out infinite; }
+.pokeball-throw { position: absolute; width: 26px; height: 26px; background: url('/balls/pokeball.png') 0 0 / 100% 300% no-repeat; image-rendering: pixelated; right: 22%; top: 30%; animation: shake .5s ease-in-out infinite; }
 @keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-20deg); } 75% { transform: rotate(20deg); } }
 
 .dock { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
@@ -88,8 +88,8 @@
 .eff.none { background: #555; color: #fff; }
 .eff.normal { color: #6b6455; }
 .anim-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; image-rendering: pixelated; }
-.speed-btn { position: absolute; right: 6px; top: 6px; z-index: 4; font: inherit; font-size: 11px; padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,.4); background: rgba(10,14,24,.6); color: #fff; cursor: pointer; }
-.log-btn { right: 62px !important; }
+.arena-btns { position: absolute; right: 6px; top: 6px; z-index: 4; display: flex; gap: 4px; }
+.speed-btn { position: relative; font: inherit; font-size: 11px; padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,.4); background: rgba(10,14,24,.6); color: #fff; cursor: pointer; }
 .infobox { cursor: pointer; }
 .battle-log span { padding: 2px 0; border-bottom: 1px solid rgba(127,127,127,.15); }
 /* Weather and terrain overlays */
@@ -170,7 +170,7 @@
 .fx.tera { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px var(--c, #9ff3ff)) saturate(1.25) contrast(1.08); position: relative; }
 .fx.tera { animation: tera-glint 2.4s ease-in-out infinite; }
 @keyframes tera-glint { 0%, 70%, 100% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 9px var(--c, #9ff3ff)) saturate(1.25) contrast(1.08); } 80% { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 14px var(--c, #9ff3ff)) saturate(1.4) brightness(1.35); } }
-.tera-crown { position: absolute; left: 50%; top: -6%; width: 22px; height: 22px; transform: translateX(-50%) rotate(45deg); background: linear-gradient(135deg, #fff, var(--c, #9ff3ff) 45%, rgba(0,0,0,.25)); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 0 10px var(--c, #9ff3ff); z-index: 2; animation: crown-bob 1.6s ease-in-out infinite; }
+.tera-crown { position: absolute; left: 50%; top: -8%; width: 28px; height: 28px; transform: translateX(-50%); background: url('/tera_symbol.png') center / contain no-repeat; image-rendering: pixelated; filter: drop-shadow(0 0 6px var(--c, #9ff3ff)); z-index: 2; animation: crown-bob 1.6s ease-in-out infinite; }
 @keyframes crown-bob { 50% { translate: 0 -4px; } }
 /* Dynamax: red energy, the Pokemon swells; while giant a red aura and clouds. */
 .gx.dmax-cloud { inset: 0; border-radius: 0; background: radial-gradient(ellipse at 50% 0%, rgba(255,40,80,.55), transparent 60%), linear-gradient(rgba(120,0,30,.35), transparent 70%); animation: gx-fadein .4s ease-out; }
