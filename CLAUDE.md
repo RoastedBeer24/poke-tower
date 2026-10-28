@@ -161,6 +161,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   `meta.asdal.riding`), 도구 등록 key (`keymap` action `item`, `meta.asdal.registered`), 최대어 기록 (`game/fishRecord.ts`, the
   3번 도로 fisherman pays for new records), 떠도는 세 마리 (`game/roamers.ts`: hourly maps, Suicune follows rain, `wildFlees`
   in the controller, caught = `roam:<species>`).
+  야생 성격 (`TownLobby` `temperOf`: shy ones keep away, bold ones chase, day creatures sleep at night and start the battle
+  asleep), 발자국 추적 (`game/trail.ts`, one trail a day, Emerald's sand footprints `fx_footprints.png`, `Town` `prints`),
+  field-move cut-in (`Town` `fieldMoveCutin`), boss AI (`aiPotions`, trainer `last=` line in maps).
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 

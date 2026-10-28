@@ -52,6 +52,7 @@ import { followerSprite, loadFollowers } from '../follow';
 import { keyFor, keyName } from '../keymap';
 import { measure, addRecord } from '../../game/fishRecord';
 import { roamersNow, indexWeather, ROAM_LEVEL } from '../../game/roamers';
+import { trailFor, today } from '../../game/trail';
 
 // Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
 // colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
@@ -155,6 +156,16 @@ function dexVerdict(caught: number, seen: number): string {
 let popupThemes: Record<string, string> = {};
 fetch(import.meta.env.BASE_URL + 'town/popup/popup.json').then(r => r.json()).then(t => { popupThemes = t; }, () => undefined);
 /** Indoor maps that are places of their own (caves, ruins, hideouts), so they get a pop-up too. */
+/** 야생 포켓몬의 성격 (N11): fast and frail ones are shy, strong-armed or fierce types are bold, and day creatures sleep at
+ * night (sneak up and the battle starts with them asleep). The strong ones (강한 기운) and the sea ones keep their own ways. */
+function temperOf(id: string, night: boolean): 'shy' | 'bold' | 'sleep' | undefined {
+  const sp = species(id), b = sp.baseStats, t = sp.types;
+  if (night && !t.some(x => ['Ghost', 'Dark', 'Psychic', 'Poison'].includes(x)) && (t.includes('Normal') || t.includes('Grass') || t.includes('Bug') || t.includes('Fairy'))) return 'sleep';
+  if (b.spe >= 85 && b.atk < 75) return 'shy';
+  if (b.atk >= 100 || t.some(x => ['Dragon', 'Dark', 'Fighting'].includes(x))) return 'bold';
+  return undefined;
+}
+
 /** Names of the items that can be registered (I1). */
 const REG_NAME: Record<'bike' | 'rod' | 'kit', string> = { bike: '자전거', rod: '낚싯대', kit: '탐사 키트' };
 const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall)$/;
@@ -454,18 +465,19 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       dexVerdict: () => dexVerdict(meta.caught.length, meta.seen.length),
     }) : {};
     // Wild Pokemon in the grass: touch one to battle (your first six box Pokemon fight).
+    const nightNow = new Date().getHours() >= 19 || new Date().getHours() < 6;
     for (const [key, m] of Object.entries(asdal ?? {})) {
       for (const w of wildsFor(key, m, sp => shinyOdds(meta, sp), meta.asdal?.flags ?? [])) {
         (region[key] ??= []).push({
           id: w.id, kind: 'mon', x: w.x, y: w.y, species: w.species, shiny: w.shiny, gfx: ICON(w.species, w.shiny), wander: 1,
-          habitat: w.sea ? 'sea' : 'grass', big: w.alpha,
-          talk: () => ({ name: koSpecies(w.species), text: w.alpha ? `강한 기운을 내뿜는 ${koSpecies(w.species)}다…! 보통 녀석이 아니다.` : `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
+          habitat: w.sea ? 'sea' : 'grass', big: w.alpha, temper: w.sea ? undefined : w.alpha ? 'bold' : temperOf(w.species, nightNow),
+          talk: () => ({ name: koSpecies(w.species), text: w.alpha ? `강한 기운을 내뿜는 ${koSpecies(w.species)}다…! 보통 녀석이 아니다.` : temperOf(w.species, nightNow) === 'sleep' ? `야생 ${iga(koSpecies(w.species))} 쿨쿨 자고 있다. 살금살금 다가가면 먼저 공격할 수 있을 것 같다.` : `야생 ${iga(koSpecies(w.species))} 이쪽을 경계하고 있다.` }),
           onTouch: () => {
             // 사파리존: no battle, the safari window (ball, bait, mud).
             if (isSafari(key)) { setSafariMon({ key, id: w.id, species: w.species, level: w.level, shiny: w.shiny }); return; }
             const party = (meta.storage?.mons ?? []).slice(0, 6);
             if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
-            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, arena: w.sea ? 'sea' : m.arena, weather: weatherOf(m.weather, key) }, (e, won) => {
+            startWild({ species: w.species, level: w.level, shiny: w.shiny, map: key, id: w.id, alpha: w.alpha, asleep: temperOf(w.species, nightNow) === 'sleep', arena: w.sea ? 'sea' : m.arena, weather: weatherOf(m.weather, key) }, (e, won) => {
               if (!won || e.kind !== 'wild') return;
               const c = wildCache[e.map];
               if (c) c.mons = c.mons.filter(x => x.id !== e.id);
@@ -490,6 +502,23 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…' }); return; }
           startWild({ species: r.species, level: ROAM_LEVEL, shiny, map: r.map, id: `roam:${r.species}`, roamer: true, arena: m.arena, weather: weatherOf(m.weather, r.map) }, (_e, _won, caught) => {
             if (caught) updateSlot(s => { const a = (s.meta.asdal ??= {}); a.flags = [...new Set([...(a.flags ?? []), `roam:${r.species}`])]; });
+          });
+        },
+      });
+    }
+    // 발자국 추적: today's rare one hides at the end of its footprints.
+    const trail = trailFor(today(), meta.asdal?.flags ?? [], k => asdal?.[k]?.grass);
+    if (trail) {
+      const m = asdal?.[trail.map];
+      const lv = 15 + 5 * (meta.asdal?.badges?.length ?? 0);
+      (region[trail.map] ??= []).push({
+        id: `trail:${today()}`, kind: 'mon', x: trail.den.x, y: trail.den.y, species: trail.species, gfx: ICON(trail.species), habitat: 'grass',
+        talk: () => ({ name: '', text: '발자국이 여기서 끊겼다. 풀숲 속에서 무언가 숨을 죽이고 있다…' }),
+        onTouch: () => {
+          const party = (meta.storage?.mons ?? []).slice(0, 6);
+          if (!party.some(p => p.hp > 0)) { setNotice({ name: '', text: '싸울 수 있는 포켓몬이 없다…' }); return; }
+          startWild({ species: trail.species, level: lv, shiny: Math.random() < shinyOdds(meta, trail.species) * 2, map: trail.map, id: `trail:${today()}`, arena: m?.arena, weather: weatherOf(m?.weather, trail.map) }, (_e, won, caught) => {
+            if (won || caught) updateSlot(s => { const a = (s.meta.asdal ??= {}); a.flags = [...new Set([...(a.flags ?? []), `trail:${today()}`])]; });
           });
         },
       });
@@ -749,7 +778,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} place={k => placeOf(asdal, k)} bike={k => !!meta.asdal?.riding && canBike(k)} onItem={onItem} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
+      <Town world={world} player={look} follower={follower} visitors={partnerNow ? visitors.map(v => (v.id === partnerNow.id ? { ...v, name: `${v.name} · 동행` } : v)) : visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} light={k => lightIn(asdal, k, meta)} weather={k => (asdal?.[k]?.outdoor ? weatherOf(asdal[k].weather, k) : null)} fish={fishAt} pc={pcAt} place={k => placeOf(asdal, k)} bike={k => !!meta.asdal?.riding && canBike(k)} onItem={onItem} prints={k => { const t = trailFor(today(), meta.asdal?.flags ?? [], m => asdal?.[m]?.grass); return t && t.map === k ? t.prints : []; }} canSurf={(meta.asdal?.flags ?? []).includes('surf') && (meta.asdal?.badges ?? []).includes('water')} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}

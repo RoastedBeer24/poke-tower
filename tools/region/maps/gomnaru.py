@@ -57,7 +57,7 @@ gw2 = gym.trainer('gw_2', 12, 14, 'swimmer_f', '이슬', '수영 선수', [('gol
 gym.trainer('naru', 7, 5, 'morty', '나루', '곰나루시 체육관 관장', [('frillish', 17), ('wooper', 17), ('marill', 18), ('milotic', 19)], 'morty',
             '강은 수천 년 동안 같은 자리를 흘렀지만, 같은 물은 한 번도 없었다.\n\n…네 안의 흐름을 보여 다오. 고여 있는지, 흐르고 있는지.',
             '…맑은 물이군. 거스르지도, 고이지도 않았다.',
-            '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True)
+            '나루 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따를 것이다.\n\n…나루터에 단목 박사가 와 있더군. 너를 찾던데.', face='down', sight=0, reward=40, skill=3, boss=True, story=True, last='…물은 막혀도 돌아서 흐르죠. 마지막 물줄기예요.')
 gym.arena = "lake"
 gym.save()
 house = Map.copy('asdal/gn_house', 'DewfordTown_House1', name='뱃사람의 집')

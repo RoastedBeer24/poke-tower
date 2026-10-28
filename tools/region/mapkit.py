@@ -335,8 +335,9 @@ class Map:
     def trainer(self, id, x, y, gfx, name, title, team, sprite, intro, lose, after, face='down', sight=4, reward=8, skill=2, boss=False, **extra):
         """A trainer who battles you once when they see you (or you talk to them). team: [(species, level), ...];
         sprite: battle trainer sprite; after: what they say once beaten."""
+        last = extra.pop('last', None)   # said when they send out their last Pokemon (gym leaders, bosses)
         self.npc(id, x, y, gfx, name, after, face=face, trainer={
-            'title': title, 'team': [list(t) for t in team], 'sprite': sprite, 'intro': intro, 'lose': lose,
+            'title': title, 'team': [list(t) for t in team], 'sprite': sprite, 'intro': intro, 'lose': lose, **({'last': last} if last else {}),
             'sight': sight, 'reward': reward, 'skill': skill, **({'boss': True} if boss else {})}, **extra)
 
     # --- output ---

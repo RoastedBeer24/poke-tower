@@ -33,3 +33,16 @@ for f in range(n):
                 out.putpixel((f * 16 + x, y), tuple(gpal[c]) + (255,))
 out.save(os.path.join(OUT, 'fx_tall_grass.png'), optimize=True)
 print('tall_grass', src.size)
+
+# Footprints (발자국 추적): sand_footprints.png, 16x16 frames (up/down, then left/right), palette general 0.
+fpal = read_pal(fetch('graphics/field_effects/palettes/general_0.pal'))
+src = Image.open(fetch('graphics/field_effects/pics/sand_footprints.png'))
+px = src.load()
+out = Image.new('RGBA', src.size)
+for y in range(src.height):
+    for x in range(src.width):
+        c = px[x, y] & 15
+        if c:
+            out.putpixel((x, y), tuple(fpal[c]) + (255,))
+out.save(os.path.join(OUT, 'fx_footprints.png'), optimize=True)
+print('footprints', src.size)

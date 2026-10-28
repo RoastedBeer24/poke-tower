@@ -88,7 +88,7 @@ gym.trainer('gi_3', 5, 8, 'lass', '눈꽃', '짧은 치마', [('vanillish', 41),
 gym.trainer('seori', 8, 6, 'pryce', '서리', '미추홀시 체육관 관장', [('dewgong', 42), ('piloswine', 42), ('froslass', 43), ('mamoswine', 44)], 'pryce',
             '…얼음은 차갑다고들 하지. 하지만 얼음 밑에서도 물은 흐른다네. 겉으로 멈춘 것처럼 보여도.\n\n늙은이도 마찬가지야. 자, 보여 주게. 네 안에서 무엇이 흐르고 있는지.',
             '…녹았군. 오랜만이야, 이렇게 따뜻한 건.',
-            '서리 배지다. 받아 두게.\n\n…항구에 검은 배가 들어와 있네. 저들의 두목이 직접 왔어. 자네를 기다리는 것 같더군.\n\n하늬라는 아이도 함께 있었네. 단목 박사의 손녀 말이야.', face='down', sight=0, reward=55, skill=3, boss=True, story=True)
+            '서리 배지다. 받아 두게.\n\n…항구에 검은 배가 들어와 있네. 저들의 두목이 직접 왔어. 자네를 기다리는 것 같더군.\n\n하늬라는 아이도 함께 있었네. 단목 박사의 손녀 말이야.', face='down', sight=0, reward=55, skill=3, boss=True, story=True, last='…얼음 밑의 물이 마지막으로 흐른다.')
 gym.arena = 'ice_cave'
 gym.save()
 

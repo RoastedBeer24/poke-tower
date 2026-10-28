@@ -79,7 +79,7 @@ gym.trainer('gr_2', 3, 8, 'black_belt', '강돌', '석공', [('nacli', 10), ('dw
             '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
 gym.trainer('dodam', 5, 2, 'jasmine', '돌담', '청동시 체육관 관장', [('geodude', 12), ('rockruff', 12), ('nosepass', 14)], 'jasmine',
             '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
-            '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True)
+            '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True, last='…돌은 마지막까지 버티는 법이에요. 저도요!')
 gym.arena = "mountain"
 gym.save()
 cen = Map.copy('asdal/cd_center', 'RustboroCity_PokemonCenter_1F', name='청동시 포켓몬센터')

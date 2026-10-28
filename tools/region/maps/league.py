@@ -131,7 +131,7 @@ ch.npc('lg_seal4', 6, 3, 'none', '', '…', fixture=True, unless='t:nimrod')
 ch.trainer('nimrod', 6, 5, 'blue', '니므롯', '아스달 리그 챔피언', [('pidgeot', 60), ('alakazam', 60), ('exeggutor', 60), ('arcanine', 61), ('gyarados', 61), ('blastoise', 62)], 'blue',
            '여어, 왔구나. 내가 챔피언 니므롯이다. 하늘에 닿는 탑을 처음 쌓았다는 왕의 이름이지. 거창하지?\n\n…탑 꼭대기 일은 들었어. 마르두크를 막은 게 너라며. 그래서 더 궁금했어. 그 손으로 어디까지 올라갈 수 있는지.\n\n이 방이 아스달에서 제일 높은 곳이야. 자, 시작하자!',
            '…하하. 졌다, 졌어. 탑은 결국 다음 사람이 더 높이 쌓는 법이지.',
-           '전당으로 가. 네 이름을 새길 차례야.', face='down', sight=4, reward=200, skill=3, boss=True, story=True)
+           '전당으로 가. 네 이름을 새길 차례야.', face='down', sight=4, reward=200, skill=3, boss=True, story=True, last='마지막 한 마리다. 탑 꼭대기까지 같이 올라온 녀석이지!')
 ch.arena = 'end'
 ch.save()
 

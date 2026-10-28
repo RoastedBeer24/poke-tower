@@ -430,3 +430,11 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .old-glyphs img { height: 20px; image-rendering: pixelated; }
 .old-syl small { font-size: 10px; color: #5a4630; line-height: 1.1; min-height: 1.1em; }
 .old-gap { width: 10px; color: #5a4630; }
+.field-cutin { position: absolute; left: 0; right: 0; top: 34%; height: 104px; display: flex; align-items: center; pointer-events: none; z-index: 6;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.85) 12%, rgba(255,255,255,.85) 88%, transparent); border-block: 2px solid rgba(40,40,60,.55);
+  animation: cutin-band 1.3s ease forwards; }
+.field-cutin > * { animation: cutin-mon 1.3s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes cutin-band { 0% { transform: scaleY(0); } 12% { transform: scaleY(1); } 85% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(0); opacity: 0; } }
+@keyframes cutin-mon { 0% { transform: translateX(-30vw); } 30%, 75% { transform: translateX(42vw); } 100% { transform: translateX(110vw); } }
+.field-cutin.still, .field-cutin.still > * { animation: none; }
+.field-cutin.still > * { transform: translateX(42vw); }

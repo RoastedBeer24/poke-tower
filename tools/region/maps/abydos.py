@@ -36,6 +36,6 @@ u.warp(*u.src_warps[0], 'asdal/abydos', 4)
 u.trainer('ra', 11, 4, 'lance', '라', '우제트의 수장', [('aerodactyl', 53), ('charizard', 54), ('gyarados', 54), ('salamence', 55), ('dragonite', 56)], 'lance',
           '…왔구나. 나는 라. 우제트를 이끌고 있다.\n\n우리의 조상은 나일 강가에서 별을 읽던 사제들이었다. 그들은 탑 꼭대기의 문 너머를 보았다. 하늘이 이름을 얻기 전의 바다, 모든 것이 아직 정해지지 않은 물을.\n\n그 물이 넘치면 세상은 처음으로 돌아간다. 그래서 그들은 거울을 쪼개고, 문 앞에 눈을 새겼다. 「우제트」, 지켜보는 눈을.\n\n…마르두크는 그 물을 원한다. 너는 무엇을 원하지? 말로는 알 수 없겠지. 보여 다오.',
           '…그래. 네 손이라면 거울을 맡겨도 되겠다.',
-          '…', face='down', sight=0, reward=80, skill=3, boss=True, when='t:anubis', unless='ujet', story=True)
+          '…', face='down', sight=0, reward=80, skill=3, boss=True, when='t:anubis', unless='ujet', story=True, last='…태양은 지기 전에 가장 붉다. 받아라!')
 u.arena = 'temple'
 u.save()

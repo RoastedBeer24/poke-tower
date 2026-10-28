@@ -28,8 +28,8 @@ import { ROAM_TURNS } from '../../game/roamers';
 const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
 
 export type Encounter =
-  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null; /** 떠도는 세 마리: runs after a few turns */ roamer?: boolean }
-  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
+  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null; /** 떠도는 세 마리: runs after a few turns */ roamer?: boolean; /** caught napping (N11) */ asleep?: boolean }
+  | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; /** said with their last Pokemon */ last?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean, caught: boolean) => void) | null = null;
 /** Start a battle from the town; `done` hears back once it is over. */
@@ -83,14 +83,16 @@ export function WildScreen() {
       ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha || Math.random() < hiddenOdds(meta, enc.species) ? { ability: hiddenAbility(enc.species) } : {}) })]
       : enc.team.map(([sp, lv, moves]) => createMon(sp, { level: lv, moves }));
     if (enc.kind === 'wild' && enc.alpha) p2[0].ribbons = ['강한 기운'];
+    if (enc.kind === 'wild' && enc.asleep) p2[0].status = 'slp';
     foes.current = p2;
     music(enc.kind === 'wild' ? battleTrack({ kind: 'wild', region: 'hoenn', stage: 1, species: enc.species }) : battleTrack({ kind: enc.boss ? 'boss' : 'trainer', region: 'hoenn', stage: enc.boss ? 3 : 1, sprite: enc.sprite }));
     const ctl = new BattleController({
       p1, p2, kind: enc.kind === 'wild' ? 'wild' : 'trainer', doubles: false,
       gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false,
       ai: { p2: enc.kind === 'wild' ? 1 : enc.skill ?? 2 },
-      trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose } } : undefined,
+      trainers: enc.kind === 'trainer' ? { p2: { name: enc.name, title: enc.title, sprite: enc.sprite, boss: enc.boss, intro: enc.intro, lose: enc.lose, last: enc.last } } : undefined,
       install: fieldWeather(enc.weather),
+      ...(enc.kind === 'trainer' && enc.boss ? { aiPotions: { p2: 2 } } : {}),
       ...(enc.kind === 'wild' && enc.roamer ? { wildFlees: ROAM_TURNS } : {}),
     });
     // Your adventure bag: balls (wild only) and medicine.

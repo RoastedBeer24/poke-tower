@@ -68,6 +68,8 @@ export interface ControllerConfig {
   install?: BattleConfig['install'];
   /** A wild Pokemon that runs away after this many turns (the roaming beasts). */
   wildFlees?: number;
+  /** Healing items an AI trainer may use (gym leaders, bosses: I4): how many 고급상처약 per side. */
+  aiPotions?: Partial<Record<SideId, number>>;
 }
 
 /** A battle in progress, saved at the start of a turn. */
@@ -328,6 +330,12 @@ export class BattleController {
       const skill = this.cfg.ai[side];
       if (skill && this.needs(side)) {
         const before = this.s.battle.log.length;
+        // Like a gym leader in the games: a hurt Pokemon gets a potion instead of an attack, now and then.
+        if (this.aiPotion(side)) {
+          this.s.submit(side, [{ kind: 'pass' }]);
+          if (this.s.ended || this.s.battle.log.length > before) return this.flush();
+          continue;
+        }
         // A choice the simulator refuses (a move Gravity, Taunt or a Choice item forbids...) must not stall the battle.
         if (this.s.submit(side, chooseAI(this.s, side, this.rng, skill, this.cfg.aiStyle?.[side]))) this.s.autoChoose(side);
         if (this.s.ended || this.s.battle.log.length > before) return this.flush();
@@ -335,6 +343,21 @@ export class BattleController {
     }
     if (this.cfg.allyAi && !this.cfg.ai.p1 && this.allyChoose()) return;
     for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
+  }
+
+  /** An AI trainer with potions left heals a badly hurt active Pokemon (not the turn it was just sent out). */
+  private aiPotion(side: SideId): boolean {
+    const left = this.cfg.aiPotions?.[side] ?? 0;
+    const req = this.s.request(side) as unknown as SideRequest | null;
+    if (!left || !req || req.forceSwitch || this.cfg.doubles) return false;
+    const act = this.s.side(side).active[0];
+    if (!act || act.fainted || act.hp / act.maxhp > 0.3 || this.rng.next() > 0.6) return false;
+    this.cfg.aiPotions![side] = left - 1;
+    const idx = this.s.monIndex(act);
+    this.s.heal(side, idx, 200);
+    const who = this.cfg.trainers?.[side]?.name ?? '상대';
+    this.emitBoth(p => [{ t: 'msg', text: `${eun(who)} 고급상처약을 사용했다!` }, { t: 'hp', side, slot: 0, index: idx, hp: act.hp, maxhp: act.maxhp }, { t: 'msg', text: `${this.name(p, side, idx)}의 체력이 회복되었다!` }]);
+    return true;
   }
 
   /** The AI partner picks for its own slots. Returns true when that finished the turn. */

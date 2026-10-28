@@ -78,6 +78,6 @@ gym.trainer('gg_4', 4, 23, 'man_5', '뿌리', '원예가', [('torterra', 50), ('
 gym.trainer('aruru', 15, 2, 'erika', '아루루', '니네베 체육관 관장', [('jumpluff', 50), ('victreebel', 50), ('lilligant', 51), ('venusaur', 53)], 'erika',
             '…어서 와요. 꽃들이 아침부터 수군거리더니, 당신이 올 거라서 그랬나 봐요.\n\n저는 아루루. 흙으로 처음 사람을 빚었다는 여신의 이름을 받았어요. 꽃은 다투지 않지만… 오늘은 조금 다퉈 볼까요.',
             '…졌네요. 그래도 꽃잎은 지는 게 아니라 다음 꽃을 위해 떨어지는 거예요.',
-            '정원 배지예요. 받아 주세요.\n\n…서쪽 문에 붉은 옷의 여자가 서 있어요. 아침부터 꼼짝도 않고요. 당신을 기다리는 것 같아요.', face='down', sight=0, reward=60, skill=3, boss=True, story=True)
+            '정원 배지예요. 받아 주세요.\n\n…서쪽 문에 붉은 옷의 여자가 서 있어요. 아침부터 꼼짝도 않고요. 당신을 기다리는 것 같아요.', face='down', sight=0, reward=60, skill=3, boss=True, story=True, last='마지막 꽃이 피어요. 지켜봐 주세요.')
 gym.arena = 'forest'
 gym.save()

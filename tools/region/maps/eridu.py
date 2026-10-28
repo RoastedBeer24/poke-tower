@@ -118,7 +118,7 @@ gym.trainer('gp_4', 24, 13, 'hex_maniac', '별빛', '초능력자', [('chimecho'
 gym.trainer('nisaba', 14, 11, 'sabrina', '니사바', '에리두시 체육관 관장', [('xatu', 47), ('bronzong', 47), ('gardevoir', 48), ('alakazam', 50)], 'sabrina',
             '…오늘 네가 올 것을 알고 있었다. 별에 그렇게 적혀 있었으니까.\n\n하지만 별은 결과까지는 적어 주지 않더군. 그건 네가 직접 적어야 한다.',
             '…그래. 이 줄은 네 이름으로 적히는구나.',
-            '별 배지를 가져가라.\n\n…관측소에 하얀 옷의 사람이 와 있다. 나일 강가 말투를 쓰더군. 너를 기다리는 모양이야.', face='down', sight=0, reward=60, skill=3, boss=True, when='ch3', story=True)
+            '별 배지를 가져가라.\n\n…관측소에 하얀 옷의 사람이 와 있다. 나일 강가 말투를 쓰더군. 너를 기다리는 모양이야.', face='down', sight=0, reward=60, skill=3, boss=True, when='ch3', story=True, last='…이 줄은 아직 적히지 않았다.')
 gym.npc('gp_away', 14, 11, 'psychic_m', '관장 대리', '니사바 관장님은 지금 별을 읽고 계십니다. 「검은 배가 북쪽으로 떠나는 날, 거울을 든 아이가 온다」고 하시더군요.\n\n…그날이 오면 다시 와 주십시오.', unless='ch3', face='down')
 gym.arena = 'space'
 gym.save()

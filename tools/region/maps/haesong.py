@@ -101,7 +101,7 @@ gym.trainer('gw_bird2', 10, 10, 'expert_f', '새사냥꾼', '새사냥꾼', [('a
             '날개를 펼쳐라!', '바람이 멎었어.', '마지막의 그 포켓몬은 날개가 강철처럼 단단해.', face='right', sight=3)
 gym.trainer('haram', 15, 2, 'clair', '하람', '관장', [('swanna', 24), ('skarmory', 25), ('flamigo', 25), ('altaria', 26)], 'clair',
             '해송시 체육관의 관장, 하람이에요. 바람은 거스르는 것이 아니라 타는 것. 당신은 어느 쪽인가요?', '…좋은 바람이었어요. 당신이라면 그들을 막을 수 있을지도.',
-            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True)
+            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True, last='바람이 멎기 직전이 가장 세게 부는 법이야!')
 gym.arena = 'mountain'
 gym.save()
 

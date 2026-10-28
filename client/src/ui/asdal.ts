@@ -15,7 +15,7 @@ import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
 import { deposit } from '../game/storage';
 import { koSpecies } from '../game/dex';
 import { startEncounter, adventureParty, LEVEL_CAPS } from './screens/Wild';
-import { playScene, fastTravel } from './screens/Town';
+import { fieldMoveCutin, playScene, fastTravel } from './screens/Town';
 import { weatherOf, type Weather } from '../game/weather';
 import { PIECES } from '../game/oldScript';
 import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
@@ -42,7 +42,7 @@ export interface RegionNpc {
   dig?: boolean;
   /** A rock / boulder cleared with a badge's field move (then gone: flag `cleared:<id>`). */
   obstacle?: { need: string; move: string; kind: 'rock' | 'boulder' };
-  trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean };
+  trainer?: { title: string; team: [string, number][]; sprite: string; intro: string; lose: string; sight: number; reward: number; skill: number; boss?: boolean; last?: string };
 }
 export interface WildRow { species: string; min: number; max: number; weight: number; time?: 'day' | 'night'; weather?: Weather; rod?: 'good'; /** a story flag the row waits for */ when?: string }
 export interface RegionMap { sec?: string; weather?: [Weather, number][]; fish?: WildRow[]; surfwild?: WildRow[]; sea?: [number, number][]; arena?: string; name: string; outdoor: boolean; dark?: { base: number; step: number; trainers: string[] }; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[]; wild?: WildRow[]; grass?: [number, number][] }
@@ -319,7 +319,7 @@ function battle(n: RegionNpc, ctx: StoryCtx, arena?: string, weather?: Weather |
   if (!party.some(p => p.hp > 0)) { ctx.notice({ name: '', text: '싸울 수 있는 포켓몬이 없다…\n\n집이나 포켓몬센터에서 쉬게 해 주자.' }); return; }
   const mine = ctx.meta.asdal?.starter ?? 'rowlet';
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? RIVAL[mine][lv >= 36 ? 2 : lv >= 16 ? 1 : 0] : sp, lv] as [string, number]);
-  const solo = () => startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
+  const solo = () => startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, last: t.last, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
     if (n.story) afterStory(n.id, won, ctx);
   });
@@ -626,7 +626,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         const what = ob.kind === 'rock' ? '금이 간 바위' : '커다란 바위';
         base.talk = () => f.has(ob.need)
           ? talk(undefined, '', `${what}다. 포켓몬의 ${eul(ob.move)} 쓸 수 있을 것 같다.`, [
-            { label: `${eul(ob.move)} 쓴다`, run: () => { setFlag(`cleared:${n.id}`); sfx('hit'); ctx.notice({ name: '', text: ob.kind === 'rock' ? '포켓몬이 바위를 깨뜨렸다!' : '포켓몬이 바위를 밀어냈다!' }); } },
+            { label: `${eul(ob.move)} 쓴다`, run: () => { const lead = (ctx.meta.storage?.mons ?? []).find(m => m.hp > 0); if (lead) fieldMoveCutin(lead.species); setFlag(`cleared:${n.id}`); sfx('hit'); ctx.notice({ name: '', text: ob.kind === 'rock' ? '포켓몬이 바위를 깨뜨렸다!' : '포켓몬이 바위를 밀어냈다!' }); } },
             { label: '그만둔다', run: () => undefined }])
           : { name: '', text: ob.kind === 'rock'
             ? `${what}다. 단단한 포켓몬이라면 깨뜨릴 수 있을 것 같은데…\n\n(고인돌 배지를 얻으면 바위깨기를 쓸 수 있다.)`

@@ -9,6 +9,7 @@ import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk
 import { followerSprite, type FollowerSprite } from '../follow';
 import type { Weather } from '../../game/weather';
 import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
+import { Sprite } from '../components/Sprite';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -30,6 +31,8 @@ export interface Spot {
   /** Where a wild one roams (grass cells, or deep water for ones you meet surfing); big = a strong one, drawn larger. */
   habitat?: 'grass' | 'sea';
   big?: boolean;
+  /** How a wild one behaves (N11): shy ones keep away, bold ones come at you, sleeping ones stay put. */
+  temper?: 'shy' | 'bold' | 'sleep';
   onTouch?: () => void;
   /** Trainers: they spot you within `sight` tiles in the way they face, walk up and call `onSight`. */
   sight?: number;
@@ -138,6 +141,10 @@ const sceneQueue: { steps: SceneStep[]; done: () => void }[] = [];
 let sceneKick: (() => void) | null = null;
 export const playScene = (steps: SceneStep[]) => new Promise<void>(done => { sceneQueue.push({ steps, done }); sceneKick?.(); });
 
+// Field moves (I5): the Pokemon that uses 바위깨기 / 괴력 / 파도타기 flashes across a band first, like Emerald's cut-in.
+let cutinSet: ((c: { species: string; n: number } | null) => void) | null = null;
+export const fieldMoveCutin = (species: string) => cutinSet?.({ species, n: Date.now() });
+
 // Fast travel (X menu): asks the mounted town to jump to a map.
 let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) | null = null;
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
@@ -233,7 +240,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -261,6 +268,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   bike?: (mapKey: string) => boolean;
   /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
   onItem?: (mapKey: string) => 'fish' | void;
+  /** Footprints on the ground (발자국 추적): drawn under everyone, nothing to bump into. */
+  prints?: (mapKey: string) => { x: number; y: number; dir: Dir }[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -278,6 +287,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const [padEdit, setPadEdit] = useEditPad();
   const [fade, setFade] = useState(false);
   const [popup, setPopup] = useState<{ name: string; theme: string; n: number } | null>(null);
+  const [cutin, setCutin] = useState<{ species: string; n: number } | null>(null);
+  useEffect(() => { cutinSet = setCutin; return () => { cutinSet = null; }; }, []);
+  useEffect(() => { if (!cutin) return; const t = setTimeout(() => setCutin(null), 1300); return () => clearTimeout(t); }, [cutin]);
   const lastPlace = useRef('');
   const ui = useRef<((b: Btn) => void) | null>(null);
   const busyUi = !!talk || !!menu;
@@ -509,7 +521,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (deep && canSurf) {
           sfx('select'); state.path = [];
           setTalk({ name: '', text: '물이 깊고 푸르다.\n\n파도타기를 쓸까?', choices: [
-            { label: '파도타기', run: () => { const me = state.me!; state.surfing = true; sfx('confirm'); tryStepRef.current?.(me, me.dir, false, true); } },
+            { label: '파도타기', run: () => { const me = state.me!; if (follower?.species) setCutin({ species: follower.species, n: Date.now() }); setTimeout(() => { state.surfing = true; sfx('confirm'); tryStepRef.current?.(me, me.dir, false, true); }, follower?.species ? 900 : 0); } },
             ...(water && fish ? [{ label: '낚시하기', run: () => setTalk(fish(mapKey)) }] : []),
             { label: '그만두기', run: () => undefined },
           ] });
@@ -903,15 +915,19 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       for (const o of state.others.values()) advance(o, dt);
       for (const n of state.npcs) {
         advance(n, dt);
-        if (n.spot?.wander && !n.moving && now > n.nextWander && !busyRef.current) {
-          n.nextWander = now + 1800 + Math.random() * 3500;
+        if (n.spot?.wander && !n.moving && now > n.nextWander && !busyRef.current && n.spot.temper !== 'sleep') {
+          const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
+          const reacts = (n.spot.temper === 'shy' && gap <= 3) || (n.spot.temper === 'bold' && gap <= 4);
+          n.nextWander = now + (reacts ? 450 : 1800 + Math.random() * 3500);
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
-          const d = ds[Math.floor(Math.random() * ds.length)];
-          if (d && Math.random() < 0.7) tryStep(n, d);
+          // Shy ones step to the tile farthest from you, bold ones to the nearest (running into you starts the battle).
+          const away = (d: Dir) => Math.abs(me!.x - (n.x + DIRS[d][0])) + Math.abs(me!.y - (n.y + DIRS[d][1]));
+          const d = reacts && ds.length ? [...ds].sort((a, b) => (n.spot!.temper === 'shy' ? away(b) - away(a) : away(a) - away(b)))[0] : ds[Math.floor(Math.random() * ds.length)];
+          if (d && (reacts || Math.random() < 0.7)) tryStep(n, d);
           else if (d) n.dir = d;
         }
       }
@@ -1017,6 +1033,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (pat) { g.fillStyle = pat; g.fillRect(state.cam.x - TILE, state.cam.y - TILE, viewW + TILE * 2, viewH + TILE * 2); }
       }
       if (below.complete) g.drawImage(below, 0, 0);
+      // Footprints (pokeemerald's sand footprints: frame 0 up/down, frame 1 left/right).
+      const fp = prints?.(mapKey);
+      if (fp?.length) {
+        const im = img(BASE + 'fx_footprints.png');
+        if (im.complete && im.naturalWidth) for (const p of fp) {
+          const px = (p.x + map.pad) * TILE, py = (p.y + map.pad) * TILE, horiz = p.dir === 'left' || p.dir === 'right';
+          g.save();
+          g.translate(px + 8, py + 8);
+          if (p.dir === 'down') g.scale(1, -1);
+          if (p.dir === 'right') g.scale(-1, 1);
+          g.drawImage(im, horiz ? 16 : 0, 0, 16, 16, -8, -8, 16, 16);
+          g.restore();
+        }
+      }
       // A door in motion: its frame over the map (pokeemerald's door animation, rendered for this map).
       if (state.door) {
         const dd = state.door, el = performance.now() - dd.t0;
@@ -1144,6 +1174,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
       {isOutdoor(mapKey, map) && <div className={'town-tint ' + dayPhase} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
+      {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}

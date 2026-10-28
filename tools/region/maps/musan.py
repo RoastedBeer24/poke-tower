@@ -75,7 +75,7 @@ gym.trainer('gf_2', 9, 6, 'expert_f', '수련생', '배틀걸', [('meditite', 27
             '마음을 비우고, 덤벼!', '훌륭한 집중력이야.', '사범님은 맞으면서 강해지는 포켓몬을 쓰셔. 오래 끌면 불리해.', face='left', sight=3, reward=10)
 gym.trainer('danya', 6, 4, 'chuck', '단야', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'chuck',
             '무학 도장의 사범, 단야다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.', '…졌다. 너의 주먹에는 망설임이 없구나.',
-            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True)
+            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True, last='마지막 한 수! 온 힘을 다하겠다!')
 gym.arena = 'dojo'
 gym.save()
 

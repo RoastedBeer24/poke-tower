@@ -84,7 +84,7 @@ gym.trainer('gf_2', 5, 3, 'girl_3', '불꽃', '불지기', [('litleo', 36), ('sa
 gym.trainer('bulmi', 13, 9, 'blaine', '불미', '가마골 체육관 관장', [('ninetales', 38), ('torkoal', 38), ('magmortar', 39), ('arcanine', 40)], 'blaine',
             '쇠는 불에 달궈지고, 망치에 맞고, 물에 식으며 단단해진다. 사람도 다르지 않지.\n\n…네가 지나온 길이 너를 얼마나 달궜는지 보자.',
             '…흠. 잘 벼린 칼날이군. 쉽게 부러지지 않겠어.',
-            '가마 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따른다.\n\n…남동쪽 모래길은 바위 그늘을 따라가면 안전하다. 길목의 산사람에게 내 배지를 보여 주게.\n\n그리고 미추홀에 가거든 조심해라. 검은 배가 들어왔다더군.', face='down', sight=0, reward=50, skill=3, boss=True, story=True)
+            '가마 배지를 받아라. 이제 네 포켓몬들은 더 높은 곳까지 너를 따른다.\n\n…남동쪽 모래길은 바위 그늘을 따라가면 안전하다. 길목의 산사람에게 내 배지를 보여 주게.\n\n그리고 미추홀에 가거든 조심해라. 검은 배가 들어왔다더군.', face='down', sight=0, reward=50, skill=3, boss=True, story=True, last='불꽃은 꺼지기 직전에 가장 밝게 타오르지!')
 gym.save()
 gym2 = gym_floor('asdal/gym_fire2', '가마골 체육관 지하')
 gym2.trainer('gf_3', 6, 17, 'hiker', '용암', '등산가', [('rolycoly', 36), ('coalossal', 37)], 'hiker',
