@@ -22,6 +22,7 @@ import { unpaid, RECORD_PRIZE } from '../game/fishRecord';
 import { roamersNow, indexWeather } from '../game/roamers';
 import { tonight, readTonight, meteorNight, nightKey, METEOR } from '../game/stars';
 import { flooded, daysLeft } from '../game/flood';
+import { caravanTown, CAMP, MARTS, load as cargoLoad, robbed, AMBUSH, BANDITS, banditHere, today as tradeDay } from '../game/caravan';
 
 export interface RegionNpc {
   id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face'];
@@ -113,6 +114,7 @@ export interface StoryCtx {
   dex: () => void;                                // the 아스달 도감 (서식지)
   museum?: () => void;                            // 청동 박물관 전시실
   stars?: (done: () => void) => void;             // 별의 신전: the star-joining tablet
+  trade?: (town: string, caravan: boolean) => void; // 사막 대상단 / selling goods at a mart
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
   trader: () => void;                             // 구슬 상인 (지하대동굴)
@@ -325,6 +327,7 @@ function battle(n: RegionNpc, ctx: StoryCtx, arena?: string, weather?: Weather |
   const team = t.team.map(([sp, lv]) => [sp === 'RIVAL' ? RIVAL[mine][lv >= 36 ? 2 : lv >= 16 ? 1 : 0] : sp, lv] as [string, number]);
   const solo = () => startEncounter({ kind: 'trainer', id: n.id, name: n.name, title: t.title, sprite: t.sprite, team, skill: t.skill, lose: t.lose, last: t.last, reward: t.reward, boss: t.boss, arena, weather }, (_e, won) => {
     if (won || n.id === 'hanui1') setFlag(`t:${n.id}`);
+    if (!won && n.id.startsWith('bandit')) { let k = 0; updateSlot(s => { k = robbed(s.meta); }); if (k) toast(`사막 도적이 교역품 ${k}개를 빼앗아 갔다…`); }
     if (n.story) afterStory(n.id, won, ctx);
   });
   // With a 함께 걷기 partner on this map, an ordinary trainer is fought as a team (story battles stay yours alone).
@@ -525,7 +528,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     contest_desk: n => talk(n.gfx, n.name, '해송 콘테스트 회장에 어서 오세요! 멋짐, 아름다움, 귀여움, 슬기로움, 강인함 — 다섯 부문이 있어요.\n\n포켓블럭으로 컨디션을 올려 두면 첫 심사에서 유리하답니다.', [{ label: '콘테스트에 나간다', run: ctx.contest }, { label: '그만두기', run: () => undefined }]),
     blender: n => talk(n.gfx, n.name, '열매를 블렌더에 넣고 돌리면 포켓블럭이 돼요! 포켓몬에게 먹이면 콘테스트 컨디션이 올라가고, 사이도 좋아진답니다.', [{ label: '포켓블럭 만들기 · 먹이기', run: ctx.blender }, { label: '그만두기', run: () => undefined }]),
     habitat: n => talk(n.gfx, n.name, (() => { const r = roamersNow([...f], indexWeather(index)); return r.length ? `오늘의 목격담이에요. ${r.map(x => `${x.name}: ${index[x.map]?.name ?? '?'}`).join(', ')}. 한 시간마다 자리를 옮기니 서두르세요.\n\n` : ''; })() + '포켓몬은 사는 곳이 저마다 달라요. 풀숲, 물 위, 낚싯대 끝, 그리고 밤에만 나오는 녀석들도 있죠.\n\n아스달 도감에서 만나 본 포켓몬을 누르면 어디에 사는지 알 수 있게 해 두었어요.', [{ label: '아스달 도감 보기', run: ctx.dex }, { label: '고마워요', run: () => undefined }]),
-    clerk_ball: n => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, { label: '괜찮아요', run: () => undefined }]),
+    clerk_ball: (n, key) => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, ...(cargoLoad(meta) && MARTS[key] ? [{ label: '교역품 팔기', run: () => ctx.trade?.(MARTS[key]!, false) }] : []), { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
       ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 곰나루 강에는 더 큰 녀석들이 있지.\n\n큰 놈을 낚으면 나한테 보여 주게. 처음 보는 기록이라면 값을 쳐 주지.', [
@@ -541,6 +544,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ])
       : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
+    caravan: (n, key) => talk(n.gfx, n.name, `사막을 건너는 대상단일세. 하마돈과 폭타가 짐을 지고, 우리는 하루에 한 마을씩 옮겨 다니지.\n\n이 마을에서 나는 물건은 싸게 넘기겠네. 다른 마을에 가져가면 값이 달라져. 어디가 무엇을 원하는지는 발품을 팔아 알아내게.`, [
+      { label: '거래하기', run: () => ctx.trade?.(key, true) },
+      { label: '그만두기', run: () => undefined },
+    ]),
     rv_keeper: () => {
       const fl = flooded(), d = daysLeft();
       return talk('old_man', '강지기', `${fl ? '지금은 범람의 주일세. 강이 들판을 덮었지. 물 위로 다니면 마른 주에는 못 가는 섬에도 닿을 수 있네.' : '지금은 마른 주일세. 물이 빠진 들판에는 강이 남기고 간 것들이 드러나 있지.'}\n\n저 눈금 기둥을 보게. 옛사람들은 기둥에 물이 차오르는 높이로 한 해 농사를 점쳤다네.\n\n${d === 1 ? '내일이면' : `${d}일 뒤면`} ${fl ? '물이 빠지기 시작할 걸세.' : '강이 다시 넘칠 걸세.'}`);
@@ -575,11 +582,28 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n나루 관장이 부두에서 무언가를 기다리고 있다…' }); } }]);
     },
   };
+  /** People who come and go by the day: the caravan where it stands, a bandit on a road when you carry goods. */
+  const extraNpcs = (key: string): RegionNpc[] => {
+    const out: RegionNpc[] = [];
+    if (caravanTown().key === key && CAMP[key] && f.has('badge:rock')) {
+      const [x, y] = CAMP[key]!;
+      out.push({ id: 'caravan', x, y, gfx: 'man_4', name: '대상단 우두머리', text: '', face: 'down', story: true },
+        { id: 'caravan_hippo', x: x + 1, y, gfx: 'mon:hippowdon', name: '', text: '하마돈이 짐을 잔뜩 지고 느긋하게 하품을 한다.' },
+        { id: 'caravan_camel', x: x + 1, y: y + 1, gfx: 'mon:camerupt', name: '', text: '폭타의 혹 위에 향신료 자루가 묶여 있다. 등이 따뜻하다.' });
+    }
+    const amb = AMBUSH[key];
+    if (amb && banditHere(key, meta)) {
+      const day = tradeDay(), team = BANDITS[day % BANDITS.length]!;
+      out.push({ id: `bandit${day}`, x: amb[0], y: amb[1], gfx: 'man_5', name: '사막 도적', text: '…오늘은 운이 좋았군. 다음엔 짐을 두고 가게 될 거다.', face: amb[2],
+        unless: `t:bandit${day}`, trainer: { title: '사막 도적', team, sprite: 'biker', intro: '거기, 짐 무거워 보이는데. 내려놓고 가지 그래?', lose: '…쳇, 털 게 없군.', sight: 4, reward: 40, skill: 2 } });
+    }
+    return out;
+  };
   const out: Record<string, Spot[]> = {};
   for (const [key, m] of Object.entries(index)) {
     const spots: Spot[] = [];
     const lit = sparkling(m.npcs.filter(x => x.dig).map(x => x.id), today());
-    for (const n of m.npcs) {
+    for (const n of [...m.npcs, ...extraNpcs(key)]) {
       if (n.when && !f.has(n.when)) continue;
       if (n.time && (n.time === 'night') !== isNight()) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;

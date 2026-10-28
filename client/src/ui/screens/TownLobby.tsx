@@ -4,6 +4,7 @@ import { AsdalMap } from '../components/AsdalMap';
 import { AsdalParty } from '../components/AsdalParty';
 import { Museum } from '../components/Museum';
 import { Stars } from '../components/Stars';
+import { Trade } from '../components/Trade';
 import { FLOOD_MAPS, seasonal } from '../../game/flood';
 import { Safari } from '../components/Safari';
 import { bindTogether, invite as tgInvite, accept as tgAccept, leave as tgLeave, partner as tgPartner, useTogether, tgTeam, callPartner } from '../multi/together';
@@ -287,7 +288,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
   const starsDone = useRef<(() => void) | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | null>(null);
+  useEffect(() => { void loadFollowers(); }, []);   // Pokemon standing on the maps (mon:<species>) draw with these too
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'shop' | 'bag' | 'dex' | 'forge' | 'daycare' | 'blender' | 'contest' | 'trader' | 'base' | 'map' | 'log' | 'party' | 'museum' | 'stars' | 'trade' | null>(null);
+  const [tradeAt, setTradeAt] = useState<{ town: string; caravan: boolean }>({ town: '', caravan: false });
   const [mapMarks, setMapMarks] = useState<{ keys: string[]; label: string } | null>(null);
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
@@ -455,7 +458,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
         if (near.length) room?.send({ t: 'digging', name: slot.character.name, map: p!.map });
         setDigSpot({ spot, first, helpers: near });
-      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
+      }, underground, daycare: () => setCorner('daycare'), museum: () => setCorner('museum'), stars: done => { starsDone.current = done; setCorner('stars'); }, trade: (town, caravan) => { setTradeAt({ town, caravan }); setCorner('trade'); }, dex: () => setCorner('dex'), blender: () => setCorner('blender'), contest: () => setCorner('contest'), trader: () => setCorner('trader'),
       together: (n, team, arena, weather) => {
         const p = tgPartner();
         if (!p || !account || account.offline || !visitorsRef.current.some(v => v.id === p.id && v.map === hereRef.current)) return Promise.resolve(false);
@@ -790,6 +793,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'bag' && <AsdalBag onClose={() => setCorner(null)} />}
       {corner === 'party' && <AsdalParty onClose={() => setCorner(null)} />}
       {corner === 'museum' && <Museum onClose={() => setCorner(null)} />}
+      {corner === 'trade' && <Trade town={tradeAt.town} caravan={tradeAt.caravan} onClose={() => setCorner(null)} />}
       {corner === 'stars' && <Stars onClose={() => setCorner(null)} onDone={() => { setCorner(null); starsDone.current?.(); }} />}
       {corner === 'log' && (
         <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
