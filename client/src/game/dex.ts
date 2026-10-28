@@ -85,11 +85,15 @@ export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?
 const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
 export const koMoveDesc = (id: string) => KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
 export const koAbilityDesc = (id: string) => KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+/** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
+ *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
+ *  Ball, -ate abilities, plates...) are worked out in battle/calc.ts `moveTypeOf`. */
+export const moveType = (id: string): string => (toID(id) === 'hiddenpower' ? 'Dark' : Dex.moves.get(id).type);
 /** One-line move summary + description for tooltips. */
 export function moveTip(id: string, power?: number): string {
   const m = Dex.moves.get(id);
   const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
-  const bits = [`${koType(m.type)} · ${cat}`];
+  const bits = [`${koType(moveType(m.id))} · ${cat}`];
   if (power ?? m.basePower) bits.push(`위력 ${power ?? m.basePower}`);
   bits.push(`명중 ${m.accuracy === true ? '—' : m.accuracy}`);
   if (m.priority) bits.push(`우선도 ${m.priority > 0 ? '+' : ''}${m.priority}`);

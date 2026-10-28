@@ -23,7 +23,8 @@ export type BEvent =
   | { t: 'gimmick'; kind: 'mega' | 'primal' | 'ultra' | 'tera' | 'dmax' | 'dmaxEnd' | 'zpower'; side: string; slot: number; index: number; type?: string; species?: string }
   | { t: 'turn'; n: number }
   | { t: 'shake'; strong: boolean } // a critical or super-effective hit
-  | { t: 'item'; side: string; index: number; item: string; gone?: boolean; use?: boolean }; // use: it went off (banner) // a held item seen in battle
+  | { t: 'item'; side: string; index: number; item: string; gone?: boolean; use?: boolean } // use: it went off (banner) // a held item seen in battle
+  | { t: 'escape'; side: string; slot: number; index: number; how: 'blown' | 'teleport' }; // wild battles: it left the field (Roar..., Teleport)
 
 interface Ident {
   side: string;
@@ -518,7 +519,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Uproar') msg(`${eun(nm)} 소란을 멈췄다!`);
         else if (e === 'Slow Start') msg(`${eun(nm)} 드디어 힘을 되찾았다!`);
         else if (e === 'Future Sight' || e === 'Doom Desire') msg(`${nm}에게 ${koMove(e)} 공격이 들어갔다!`);
-        else if (e === 'Bide') msg(`${eun(nm)} 참았던 힘을 풀어놓았다!`);
+        else if (e === 'Bide') {
+          msg(`${eun(nm)} 참았던 힘을 풀어놓았다!`);
+          // The stored energy strikes the one that hit it last (the next -damage line), with Bide's animation; nothing was stored: it fails.
+          const next = lines.slice(i + 1).find(l => !l.startsWith('|split|') && l !== '|' && !l.startsWith('|t:'));
+          const hit = /^\|-damage\|(p\d[a-c]: m\d+)/.exec(next ?? '');
+          if (hit) { const tg = parseIdent(hit[1])!; out.push({ t: 'move', side: id.side, slot: id.slot, index: id.index, move: 'bide', target: { side: tg.side, slot: tg.slot } }); }
+        }
         else if (e === 'Illusion') { ab(id, 'Illusion', false, true); msg(`${nm}의 일루전이 풀렸다!`); }
         else if (e === 'Neutralizing Gas') msg('화학변화가스의 효과가 사라졌다!');
         else if (e === 'Magnet Rise') msg(`${nm}의 전자부유 효과가 끝났다!`);
@@ -702,6 +709,13 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         msg(said[parts[2]] ?? `${eun(nm)} 힘을 모으고 있다!`);
         break;
       }
+      case '-escape':
+        // Wild battles: Roar / Whirlwind / Dragon Tail / Circle Throw blow the target away; Teleport gets the user away.
+        if (!id) break;
+        out.push({ t: 'escape', side: id.side, slot: id.slot, index: id.index, how: parts[2] === 'teleport' ? 'teleport' : 'blown' });
+        if (parts[2] === 'teleport') msg(id.side === perspective ? '무사히 도망쳤다!' : `${eun(nm)} 도망쳤다!`);
+        else msg(`${eun(nm)} 날려버려졌다!`);
+        break;
       case '-mustrecharge':
         break;
       case '-message':

@@ -191,6 +191,11 @@ export function tgChoose(slot: number, action: Action) {
 }
 export function tgDone() { set({ battle: null, final: null }); }
 
+/** What a won shared battle pays each player: this much exp for each of their Pokemon that fought, and the prize. */
+export function tgPay(b: TgBattle): { exp: number; money: number } {
+  return { exp: b.foe.reduce((n, x) => n + expYield(specMeta(x.species).baseExp, x.level, true), 0), money: prize(b.foe.map(x => x.level), false) };
+}
+
 /** Apply a finished shared battle to my save: my Pokemon's HP/status, experience for mine that fought, the prize. */
 export function tgApply(meta: Meta, me: string, b: TgBattle, f: TgFinal, giveExp: (meta: Meta, fought: Set<string | undefined>, amount: number, notes: string[]) => void, notes: string[]) {
   const box = meta.storage?.mons ?? [];
@@ -200,9 +205,8 @@ export function tgApply(meta: Meta, me: string, b: TgBattle, f: TgFinal, giveExp
     if (m) { m.hp = r.hp; m.status = r.status; }
   }
   if (!f.won) return;
-  const amount = b.foe.reduce((n, x) => n + expYield(specMeta(x.species).baseExp, x.level, true), 0);
+  const { exp: amount, money: p } = tgPay(b);
   giveExp(meta, new Set(f.mons.filter(r => r.owner === me && r.fought).map(r => r.uid)), amount, notes);
-  const p = prize(b.foe.map(x => x.level), false);
   addMoney(meta, p);
   notes.push(`상금으로 ${wonText(p)}을 받았다.`);
   (meta.asdal ??= {}).flags = [...new Set([...(meta.asdal.flags ?? []), `t:${b.trainer.id}`])];

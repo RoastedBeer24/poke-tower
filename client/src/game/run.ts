@@ -266,6 +266,20 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   return { growth, money, rewards, gameOver, stageClear, bonus, eliteBonus, augNotes: augNotes.length ? augNotes : undefined, recruit };
 }
 
+/**
+ * What a battle pays, for the victory summary shown before the battle screen hands over: afterBattle run on a copy
+ * of the run (the real one is paid right after, with the same rolls). exp: the most one Pokemon that fought gets.
+ * `fainted`: uids down at the end, when the copy's party HP is not synced yet (a co-op guest's view of the run).
+ */
+export function battlePay(run: Run, content: BattleContent, outcome: BattleOutcome, fainted: string[] = []): { exp: number; money: number } {
+  const copy = structuredClone(run);
+  for (const m of copy.party) if (fainted.includes(m.uid)) m.hp = 0;
+  const before = new Map(copy.party.map(m => [m.uid, m.exp]));
+  const res = afterBattle(copy, structuredClone(content), outcome);
+  const gained = copy.party.filter(m => outcome.participants.includes(m.uid) && before.has(m.uid)).map(m => m.exp - before.get(m.uid)!);
+  return { exp: Math.max(0, ...gained), money: res.money };
+}
+
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
   run.stats.caught++;
   A.recruitLevel(run, mon);

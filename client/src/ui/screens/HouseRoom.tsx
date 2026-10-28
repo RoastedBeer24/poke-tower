@@ -16,7 +16,7 @@ import { TeamPresets } from '../components/TeamPresets';
 import { banned } from '../../game/facility/rules';
 import { storageOf } from '../../game/storage';
 import { addRibbon } from '../../game/mon';
-import { FACILITIES, isBossBattle, recordKey } from '../../game/facility/facility';
+import { FACILITIES, isBossBattle, recordKey, winBp } from '../../game/facility/facility';
 import { useHouse, createHouseRoom, enterHouseRoom, leaveHouseRoom, houseSend, isHouseHost, houseProblem, houseSubscribe, houseChoose, type HouseState } from '../multi/house';
 
 export function HouseRoomScreen() {
@@ -179,5 +179,7 @@ function HouseBattle({ st, me }: { st: HouseState; me: string }) {
       choose: (slot, action) => houseChoose(id, slot, action),
     };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={id} feed={feed} onEnd={() => { if (!done.current) { done.current = true; music('town'); } }} />;
+  // The win's BP, as the host pays it to both (victory summary): the streak as this battle began, plus this win.
+  const bp = useMemo(() => winBp(FACILITIES.house, st.wins + 1), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <BattleView key={id} feed={feed} rewards={() => ({ bp })} onEnd={() => { if (!done.current) { done.current = true; music('town'); } }} />;
 }

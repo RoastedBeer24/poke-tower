@@ -425,9 +425,22 @@ export class CoopHost {
   private battleLog: FeedEvent[] = [];
   private guestReady: (() => void) | null = null;
 
+  /** The host's own battle screen: what the battle has shown so far first (it may open late, after the floor sign, or
+   *  again after a reconnect), then the live events in order. */
   subscribeBattle(cb: (evs: FeedEvent[]) => void) {
-    this.battleSubs.add(cb);
-    return () => this.battleSubs.delete(cb);
+    let live = true, caught = false;
+    const past = [...this.battleLog];
+    const held: FeedEvent[][] = [];
+    const sub = (evs: FeedEvent[]) => { if (caught) cb(evs); else held.push(evs); };
+    this.battleSubs.add(sub);
+    // Next tick: a screen that unsubscribes at once (React's dev double mount) gets nothing twice.
+    queueMicrotask(() => {
+      if (!live) return;
+      caught = true;
+      if (past.length) cb(past);
+      for (const evs of held) cb(evs);
+    });
+    return () => { live = false; this.battleSubs.delete(sub); };
   }
 
   battleChoose(from: string, slot: number, action: Action) {

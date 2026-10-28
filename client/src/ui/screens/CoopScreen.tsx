@@ -4,7 +4,7 @@ import { useMulti, getMulti } from '../multi/store';
 import { ownParty, ownBox, type CoopHost, type CoopIntent, type CoopState } from '../multi/coop';
 import type { Feed } from './BattleView';
 import { BattleView } from './BattleView';
-import type { FeedEvent, SideRequest } from '../../game/battle/controller';
+import type { FeedEvent, SideRequest, ControllerOutcome } from '../../game/battle/controller';
 import type { Mon, Run } from '../../game/types';
 import type { GrowthEvent } from '../../game/mon';
 import { getRoom } from '../../net/room';
@@ -16,7 +16,9 @@ import { NODE_LABEL } from '../../game/map';
 import { koSpecies } from '../../game/dex';
 import { itemName, itemDesc, shopPrice, sellPrice } from '../../game/items';
 import { eventDef } from '../../game/events';
-import { runEndRewards, registerDex } from '../../game/run';
+import { runEndRewards, registerDex, battlePay } from '../../game/run';
+import { toOutcome } from './RunScreen';
+import { FloorBanner, StageClearBanner } from '../components/ClimbBanner';
 import { checkAchievements } from '../../game/meta';
 import { Sprite } from '../components/Sprite';
 import { ItemIcon, Modal, won } from '../components/bits';
@@ -36,10 +38,50 @@ let hostRef: CoopHost | null = null;
 export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
 export const getCoopHost = () => hostRef;
 
+/** Short banners over the climb, as in the solo climb: the floor sign when the party moves up, the stage clear band. */
+type CoopFx =
+  | { k: 'floor'; floor: number; stage: number; biome: string; what: string }
+  | { k: 'clear'; stage: number; place: string; boss: string; sprite?: string; next: number | null };
+
 export function CoopScreen() {
   const st = useMulti(s => s.coop);
   const room = getRoom();
   const me = room?.me ?? '';
+  // The host moves the run on the moment a battle ends: the battle screen stays until it has played out here (the last
+  // lines, the victory summary), then the next view shows. Given up after a minute (a screen that missed its end).
+  const battleSt = useRef<CoopState | null>(null);
+  if (st?.view.k === 'battle') battleSt.current = st;
+  const [battleDone, setBattleDone] = useState<string | null>(null);
+  const heldId = battleSt.current ? (battleSt.current.view as Extract<CoopState['view'], { k: 'battle' }>).id : null;
+  const held = heldId && heldId !== battleDone && st?.view.k !== 'battle' ? battleSt.current : null;
+  useEffect(() => {
+    if (!held || !heldId) return;
+    const t = setTimeout(() => setBattleDone(heldId), 60_000);
+    return () => clearTimeout(t);
+  }, [heldId, !!held]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [fx, setFx] = useState<CoopFx | null>(null);
+  const seenPos = useRef<string | null | undefined>(undefined);
+  const seenView = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!st) return;
+    const pos = st.run.pos ?? null;
+    // The first state seen (joining, a reload) shows no sign: only moving up does.
+    if (seenPos.current !== undefined && pos && pos !== seenPos.current) {
+      const n = st.run.map.nodes[pos];
+      if (n) setFx({ k: 'floor', floor: n.row + 1, stage: st.run.stage, biome: n.biome, what: n.mid ? '중간 보스' : n.type === 'battle' ? (n.trainer ? '트레이너 전투' : '야생 포켓몬') : NODE_LABEL[n.type] });
+    }
+    seenPos.current = pos;
+    // A stage boss beaten: the clear band (the last stage's before the end screen).
+    const v = st.view;
+    const clear = v.k === 'stageclear' || (v.k === 'end' && st.run.status === 'won');
+    const viewKey = v.k === 'stageclear' ? `clear:${st.run.stage}` : v.k === 'end' ? `end:${st.run.status}` : v.k;
+    if (seenView.current !== undefined && clear && viewKey !== seenView.current) {
+      const last = battleSt.current?.view.k === 'battle' ? battleSt.current.view.battle.trainer : undefined;
+      const stage = v.k === 'stageclear' ? st.run.stage - 1 : st.run.stage;
+      setFx({ k: 'clear', stage, place: `${REGIONS[st.run.region].name} 지방`, boss: v.k === 'stageclear' ? String(v.name) : stage === 9 ? '사천왕' : last?.name ?? '', sprite: last?.sprite, next: v.k === 'stageclear' ? st.run.stage : null });
+    }
+    seenView.current = viewKey;
+  }, [st?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const [modal, setModal] = useState<'party' | 'bag' | 'settings' | null>(null);
   const [growth, setGrowth] = useState<GrowthEvent[] | null>(null);
   const [edit, setEdit] = useState<{ party: Mon[]; box: Mon[] } | null>(null);
@@ -93,7 +135,9 @@ export function CoopScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.version]);
 
-  const coopTrack = !st ? '' : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage, sprite: st.view.battle.trainer?.sprite })
+  const heldView = held?.view.k === 'battle' ? held.view : null;
+  const coopTrack = !st ? '' : heldView ? battleTrack({ kind: heldView.battle.kind, region: st.run.region, stage: held!.run.stage, sprite: heldView.battle.trainer?.sprite })
+    : st.view.k === 'battle' ? battleTrack({ kind: st.view.battle.kind, region: st.run.region, stage: st.run.stage, sprite: st.view.battle.trainer?.sprite })
     : st.view.k === 'node' && (st.view.content.type === 'center' || st.view.content.type === 'shop') ? 'town'
     : biomeTrack(st.run.pos ? st.run.map.nodes[st.run.pos].biome : 'plains');
   useEffect(() => {
@@ -120,7 +164,19 @@ export function CoopScreen() {
 
   let body: React.ReactNode = null;
   const v = st.view;
-  if (growth?.length) {
+  const bossSprite = run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite;
+  const banner = fx && (fx.k === 'floor'
+    ? <FloorBanner key="floor" floor={fx.floor} stage={fx.stage} place={BIOMES[fx.biome]?.name ?? ''} what={fx.what} biome={fx.biome} onDone={() => setFx(null)} />
+    : <StageClearBanner key="clear" stage={fx.stage} place={fx.place} boss={fx.boss} bossSprite={fx.sprite} party={ownParty(run, me)} next={fx.next} onDone={() => setFx(null)} />);
+  if (held) {
+    body = <CoopBattle key={heldId + ':' + epoch} st={held} me={me} biome={biome} onEnd={() => setBattleDone(heldId)} />;
+  } else if (fx?.k === 'floor') {
+    // As in the solo climb, the map stays while the floor sign drops in; the node (or the battle: the host waits for this
+    // screen to listen) opens after it.
+    body = <MapView run={run} onPick={() => undefined} disabled bossSprite={bossSprite} />;
+  } else if (fx?.k === 'clear') {
+    body = null; // the band first, then the stage clear screen
+  } else if (growth?.length) {
     const mons = hostRef ? hostRef.state.run.party : structuredClone(ownParty(run, me));
     body = (
       <GrowthQueue key={growth.length} events={growth} mons={mons} onDone={() => {
@@ -145,11 +201,11 @@ export function CoopScreen() {
           {st.players.map(p => <span key={p} className="chip">{p}: {st.votes[p] ? `${run.map.nodes[st.votes[p]].row + 1}층 ${NODE_LABEL[run.map.nodes[st.votes[p]].type]}` : '고르는 중'}</span>)}
           {st.notice && <span className="chip" style={{ color: 'var(--gold)' }}>{st.notice}</span>}
         </div>
-        <MapView run={run} onPick={id => send({ k: 'vote', node: id })} disabled={!!myVote} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite} />
+        <MapView run={run} onPick={id => send({ k: 'vote', node: id })} disabled={!!myVote} bossSprite={bossSprite} />
       </div>
     );
   } else if (v.k === 'battle') {
-    body = <CoopBattle key={v.id + ':' + epoch} st={st} me={me} biome={biome} />;
+    body = <CoopBattle key={v.id + ':' + epoch} st={st} me={me} biome={biome} onEnd={() => setBattleDone(v.id)} />;
   } else if (v.k === 'rewards') {
     const picked = st.picks[me] !== undefined;
     body = (
@@ -273,6 +329,7 @@ export function CoopScreen() {
         </div>
       </div>
       {body}
+      {!held && banner}
       {modal === 'party' && virtualRun && (
         <Modal title="내 포켓몬" onClose={() => { send({ k: 'set-own', party: edit!.party, box: edit!.box }); setModal(null); setEdit(null); }}>
           <PartyPanel run={virtualRun} onChange={() => setEdit({ party: [...virtualRun.party], box: [...virtualRun.box] })} allowRelearn={v.k === 'node' && v.content.type === 'center'}
@@ -324,7 +381,7 @@ function CoopEvent({ st, me, evId, intro, send, title }: { st: CoopState; me: st
   );
 }
 
-function CoopBattle({ st, me, biome }: { st: CoopState; me: string; biome: string }) {
+function CoopBattle({ st, me, biome, onEnd }: { st: CoopState; me: string; biome: string; onEnd: () => void }) {
   const v = st.view as Extract<CoopState['view'], { k: 'battle' }>;
   const room = getRoom()!;
   const feed = useMemo<Feed>(() => {
@@ -375,7 +432,16 @@ function CoopBattle({ st, me, biome }: { st: CoopState; me: string; biome: strin
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.id]);
-  return <BattleView feed={feed} onEnd={() => undefined} />;
+  // The exp and prize the win pays, as the host's afterBattle pays them (victory summary): worked out on this copy of the
+  // run as the battle began, with who is down at the end.
+  const rewards = (o: ControllerOutcome) => {
+    const run = st.run;
+    const enemy = v.battle.wild ? [v.battle.wild, ...(v.battle.wild2 ? [v.battle.wild2] : [])] : v.battle.trainer!.team;
+    const down = o.defeated.filter(d => d.side === 'p1').map(d => run.party[d.index]?.uid).filter((u): u is string => !!u);
+    const pay = battlePay(run, v.battle, toOutcome(o, run.party, enemy), down);
+    return { exp: pay.exp || undefined, money: pay.money || undefined };
+  };
+  return <BattleView feed={feed} rewards={rewards} onEnd={onEnd} />;
 }
 
 function CoopEnd({ st }: { st: CoopState }) {

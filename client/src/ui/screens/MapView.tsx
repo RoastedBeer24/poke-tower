@@ -52,6 +52,15 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   // Tap a node once to see what is there, tap again (or the button) to go.
   const [sel, setSel] = useState<string | null>(null);
   const info = sel;
+  // The node preview floats over the map (it used to sit above it and push the map down, so the node under the mouse
+  // changed): over the half of the visible map away from the chosen node.
+  const [previewAt, setPreviewAt] = useState<'top' | 'bottom'>('bottom');
+  const placePreview = (id: string | null) => {
+    const el = id ? btns.current.get(id) : null, fr = scroller.current;
+    if (!el || !fr) return;
+    const r = el.getBoundingClientRect(), f = fr.getBoundingClientRect();
+    setPreviewAt(r.top + r.height / 2 - f.top < f.height / 2 ? 'bottom' : 'top');
+  };
   const target = [pin, hover, focus, sel].find(id => id && reach.has(id)) ?? null;
   const ahead = useMemo(() => {
     if (!target) return new Set<string>();
@@ -121,9 +130,9 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
         <span className="muted" style={{ fontSize: 11 }}>{boss.team.length}마리를 데리고 나와요. 실루엣은 데리고 나올 포켓몬이에요.</span>
       </div>
     )}
-    {info && run.map.nodes[info] && <NodePreview node={run.map.nodes[info]} stage={run.stage} canGo={next.has(info) && !disabled} selected={sel === info} onGo={() => { sfx('confirm'); setSel(null); onPick(info); }} />}
     <div className="map-wrap">
-    <div ref={scroller} className="frame" style={{ height: 'min(68vh, 760px)', overflowY: 'auto', position: 'relative', padding: 0 }} onClick={e => { if (e.target === e.currentTarget || !(e.target as HTMLElement).closest('.map-node')) setPin(null); }}>
+    {info && run.map.nodes[info] && <NodePreview node={run.map.nodes[info]} stage={run.stage} at={previewAt} canGo={next.has(info) && !disabled} selected={sel === info} onGo={() => { sfx('confirm'); setSel(null); onPick(info); }} onClose={() => setSel(null)} />}
+    <div ref={scroller} className="frame" style={{ height: 'min(68vh, 760px)', overflowY: 'auto', position: 'relative', padding: 0 }} onScroll={() => { if (sel) placePreview(sel); }} onClick={e => { if (e.target === e.currentTarget || !(e.target as HTMLElement).closest('.map-node')) { setPin(null); setSel(null); } }}>
       <div style={{ position: 'relative', height: FLOORS * ROW_H, minWidth: 300 }}>
         {Array.from({ length: FLOORS }, (_, r) => (
           <div key={r} className="num" style={{ position: 'absolute', left: 0, width: GUTTER - 6, textAlign: 'right', top: y(r) - 9, fontSize: 11, color: curRow === r ? 'var(--gold)' : 'var(--muted)' }}>{r + 1}층</div>
@@ -175,7 +184,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
                 if (press.current?.id === n.id && press.current.long) { press.current = null; return; } // that was a long press
                 if (pin && pin !== n.id) setPin(null);
                 if (!can) { if (n.type === 'boss' && boss) { sfx('select'); setShowBoss(v => !v); } return; }
-                if (sel !== n.id) { sfx('select'); setSel(n.id); return; }
+                if (sel !== n.id) { sfx('select'); setSel(n.id); placePreview(n.id); return; }
                 sfx('confirm');
                 setSel(null);
                 setPin(null);
@@ -268,15 +277,18 @@ function biomeSample(biome: string): string[] {
   return out.slice(0, 10);
 }
 
-function NodePreview({ node, stage, canGo, selected, onGo }: { node: MapNode; stage: number; canGo: boolean; selected: boolean; onGo: () => void }) {
+function NodePreview({ node, stage, at, canGo, selected, onGo, onClose }: { node: MapNode; stage: number; at: 'top' | 'bottom'; canGo: boolean; selected: boolean; onGo: () => void; onClose: () => void }) {
   const fight = (node.type === 'battle' || node.type === 'elite') && !node.mid;
   const what = node.mid ? '중간 보스' : node.type === 'battle' ? (node.trainer ? '트레이너 전투' : '야생 포켓몬') : NODE_LABEL[node.type];
   const sample = fight ? biomeSample(node.biome) : [];
   return (
-    <div className="box col map-preview" style={{ gap: 6 }}>
+    <div className={'box col map-preview at-' + at} style={{ gap: 6 }}>
       <div className="spread">
         <b>{node.row + 1}층 · {what} · {BIOMES[node.biome]?.name ?? ''}</b>
-        {canGo && <button className="btn small primary" onClick={onGo}>{selected ? '여기로 이동' : '이동'}</button>}
+        <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          {canGo && <button className="btn small primary" onClick={onGo}>{selected ? '여기로 이동' : '이동'}</button>}
+          <button className="btn small dark" aria-label="닫기" onClick={onClose}>✕</button>
+        </span>
       </div>
       {(node.mid || NODE_DESC[node.type]) && <span style={{ fontSize: 12 }}>{node.mid ? '이 층은 어느 길로 가도 악의 조직 간부와 싸운다. 엘리트보다 강하고 상금이 많다.' : NODE_DESC[node.type]}</span>}
       {sample.length > 0 && (

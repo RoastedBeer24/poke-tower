@@ -6,6 +6,7 @@ import { koSpecies, koAbility, koNature, koType, species, Dex, koAbilityDesc, ko
 import { calcStats } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import { Sprite } from './Sprite';
+import { fieldKey } from '../assets';
 import { MoveInfo } from './MoveInfo';
 import { Modal, TypeBadge, ItemIcon } from './bits';
 
@@ -50,7 +51,7 @@ export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme,
     <Modal title={mon.nickname ?? koSpecies(mon.species)} onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-          <Sprite species={forme ?? mon.species} size={96} shiny={mon.shiny} />
+          <Sprite species={forme ?? mon.species} form={fieldKey(forme ?? mon.species, mon.species)} size={96} shiny={mon.shiny} />
           <div className="col" style={{ gap: 4, fontSize: 13, minWidth: 0 }}>
             <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{tera ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(tera)}</span> : !foe && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
             <span className="num">Lv.{mon.level}{hp ? ` · HP ${hp[0]}/${hp[1]}` : ''}</span>

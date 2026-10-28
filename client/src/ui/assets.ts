@@ -1,5 +1,5 @@
 import assets from '../data/gen/assets.json';
-import { species, toID, Dex } from '../game/dex';
+import { species, toID, Dex, moveType } from '../game/dex';
 
 // 2D sprites, item icons, trainers and battle arenas come from PokeRogue's public asset repository.
 export const PR = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/images';
@@ -25,9 +25,20 @@ export function monKey(id: string): string {
   return A.pokemon[s.id] ?? String(s.num);
 }
 
-/** Atlas base URLs (without extension) to try in order. */
-export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean } = {}): string[] {
-  const key = monKey(id);
+/**
+ * The PokeRogue sprite of a forme on the field when Showdown's id is not enough: Minior's shell (Minior-Meteor) is one
+ * forme for every core colour, but each colour has its own (774-orange-meteor), so the Pokemon's own colour picks it.
+ */
+export function fieldKey(fieldSpecies: string, own?: string): string | undefined {
+  if (toID(fieldSpecies) !== 'miniormeteor') return undefined;
+  const o = own ? species(own) : undefined;
+  const colour = o && o.baseSpecies === 'Minior' && o.forme && o.forme !== 'Meteor' ? o.forme.toLowerCase() : 'red';
+  return `774-${colour}-meteor`;
+}
+
+/** Atlas base URLs (without extension) to try in order. `key`: a PokeRogue file to use instead (fieldKey). */
+export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean; key?: string } = {}): string[] {
+  const key = opts.key ?? monKey(id);
   const base = String(species(id).num);
   const out: string[] = [];
   const dir = (back: boolean, shiny: boolean) => `${PR}/pokemon/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}`;
@@ -48,7 +59,7 @@ const EXTRA_FALLBACK: Record<string, string> = Object.fromEntries(Object.keys(EX
 export function itemSrcs(key: string): string[] {
   let id = key;
   if (key.startsWith('tm:')) {
-    const t = Dex.moves.get(key.slice(3)).type.toLowerCase();
+    const t = moveType(key.slice(3)).toLowerCase(); // Hidden Power: Dark (perfect IVs)
     return [`${PR}/items/tm_${t}.png`];
   }
   id = toID(id);

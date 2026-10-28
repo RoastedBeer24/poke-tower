@@ -9,7 +9,7 @@ import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import type { Meta, Mon, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, TYPES, moveTip, abilityTip } from '../../game/dex';
+import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, TYPES, moveTip, moveType, abilityTip } from '../../game/dex';
 import { calcStats, evTotal } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
@@ -376,10 +376,9 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
         {[0, 1, 2, 3].map(i => {
           const m = mon.moves[i];
-          const mv = m && Dex.moves.get(m.id);
           return (
             <button key={i} className={'btn small' + (slot === i ? ' primary' : '')} onClick={() => setSlot(i)} data-tip={m ? moveTip(m.id) : undefined}>
-              {m ? <>{koMove(m.id)} <TypeBadge type={mv!.type} /></> : '빈 칸'}
+              {m ? <>{koMove(m.id)} <TypeBadge type={moveType(m.id)} /></> : '빈 칸'}
             </button>
           );
         })}
@@ -400,7 +399,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
           const price = moveBpPrice(id, source);
           return (
             <div key={id} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
-              <TypeBadge type={mv.type} />
+              <TypeBadge type={moveType(id)} />
               <span className="grow tip-u" data-tip={moveTip(id)}>{koMove(id)}</span>
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>

@@ -9,7 +9,7 @@ import { DEFAULT_OPTIONS, newRun, PARTY_MAX, withRng } from '../../game/run';
 import { initAugments, startPicks, SOLO } from '../../game/augments/run';
 import type { RunOptions, Mon, StarterPref, Stats, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
-import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, Dex, NATURES, toID, moveTip, abilityTip } from '../../game/dex';
+import { species, koSpecies, koMove, koAbility, koNature, koType, relearnable, Dex, NATURES, toID, moveTip, moveType, abilityTip } from '../../game/dex';
 import { STARTER_LEVEL } from '../../game/starters';
 import { starterCost, ascensionDef } from '../../game/meta';
 import { createMon, autoEvs, MAX_EV_TOTAL, MAX_EV_STAT } from '../../game/mon';
@@ -209,11 +209,10 @@ function StarterDetail({ id, pref, inTeam, canAdd, onClose, onSave, onRemove }: 
           <span style={{ fontSize: 13 }}>기술 ({p.moves.length}/4)</span>
           <div className="row">
             {learnable.map(m => {
-              const mv = Dex.moves.get(m);
               const on = p.moves.includes(m);
               return (
                 <button key={m} className={'btn small' + (on ? ' primary' : '')} data-tip={moveTip(m)} onClick={() => toggle(m)} aria-pressed={on}>
-                  {koMove(m)} <TypeBadge type={mv.type} />
+                  {koMove(m)} <TypeBadge type={moveType(m)} />
                 </button>
               );
             })}

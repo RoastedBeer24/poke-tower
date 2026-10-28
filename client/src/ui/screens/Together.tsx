@@ -7,7 +7,7 @@ import { music, battleTrack } from '../audio';
 import { BattleView, type Feed } from './BattleView';
 import { giveExp, blackoutIfDown } from './Wild';
 import type { FeedEvent, SideRequest } from '../../game/battle/controller';
-import { useTogether, tgSubscribe, tgChoose, tgApply, tgDone } from '../multi/together';
+import { useTogether, tgSubscribe, tgChoose, tgApply, tgDone, tgPay } from '../multi/together';
 import { fieldWeather } from '../../game/weather';
 
 export function TogetherScreen() {
@@ -73,7 +73,7 @@ export function TogetherScreen() {
           <button className="btn small" onClick={() => { applied.current = true; tgDone(); music(''); go('lobby'); }}>마을로 돌아가기</button>
         </div>
       )}
-      <BattleView key={battle.id} feed={feed} onEnd={() => setEnded(true)} />
+      <BattleView key={battle.id} feed={feed} rewards={() => tgPay(battle)} onEnd={() => setEnded(true)} />
     </>
   );
 }

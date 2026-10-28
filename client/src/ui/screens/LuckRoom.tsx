@@ -64,6 +64,8 @@ function saveMine() {
 }
 const WIN_BP = 3;
 const CHAMP_BP = 40;
+/** What winning this round's battle pays (victory summary): the win's BP, and the champion's on top in the final. */
+const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 4 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
 
 export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
   const account = useApp(s => s.account);
@@ -384,7 +386,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
     });
     return { ...localFeed(ctl, 'p1', 'battle', undefined), myAugments: m.augs, randomAbilities: st.kind !== 'pwt' };
   }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} onEnd={o => { if (done.current) return; done.current = true; music('town'); if (o.winner === 'p1' && st.kind !== 'pwt') noteOdd(odd.current.finds(p1Ref.current)); onDone(o.winner === 'p1', op.team, op.augs); }} />;
+  if (feed) return <BattleView feed={{ ...feed, canForfeit: true }} rewards={() => winPay(st)} onEnd={o => { if (done.current) return; done.current = true; music('town'); if (o.winner === 'p1' && st.kind !== 'pwt') noteOdd(odd.current.finds(p1Ref.current)); onDone(o.winner === 'p1', op.team, op.augs); }} />;
   return (
     <div className="col" style={{ gap: 10 }}>
       {st.kind === 'pwt' && st.round === tourRounds(st.kind).length - 1 && <FinalCall me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
@@ -421,7 +423,7 @@ function PvpBattle({ n, st, oppName, oppUser, onEnded }: { n: LuckNotice; st: Lu
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };
   }, [n.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={n.id} feed={feed} onEnd={o => { music('town'); if (o.winner === n.side && st.kind !== 'pwt') noteOdd(odd.finds(n.mine!)); onEnded(); }} />;
+  return <BattleView key={n.id} feed={feed} rewards={() => winPay(st)} onEnd={o => { music('town'); if (o.winner === n.side && st.kind !== 'pwt') noteOdd(odd.finds(n.mine!)); onEnded(); }} />;
 }
 
 /** The current round's pairings, with players highlighted. */

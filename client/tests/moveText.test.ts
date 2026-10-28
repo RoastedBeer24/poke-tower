@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { BattleController, type FeedEvent } from '../src/game/battle/controller';
 import { createMon } from '../src/game/mon';
 import type { Mon } from '../src/game/types';
-import { Dex, koMoveDesc } from '../src/game/dex';
+import { Dex, koMoveDesc, koType, moveTip, moveType } from '../src/game/dex';
 
 type Spec = [string, string[], Partial<Mon>?];
 const mk = (s: Spec) => Object.assign(createMon(s[0], { level: 50, moves: s[1], nature: 'hardy' }), { item: undefined }, s[2] ?? {});
@@ -58,6 +58,25 @@ describe('special move messages', () => {
     const { msgs } = battle([['blissey', ['bide']]], [['machamp', ['flamethrower']]], [[0, 0], [0, 0], [0, 0]]);
     expect(msgs).toEqual(expect.arrayContaining(['해피너스는 참기 시작했다!', '해피너스는 공격을 참고 있다!', '해피너스는 참았던 힘을 풀어놓았다!']));
   });
+  it('Bide lets go with its animation on the one that hit it', () => {
+    const ctl = new BattleController({ p1: [mk(['blissey', ['bide']])], p2: [mk(['machamp', ['flamethrower']])], kind: 'trainer', gimmicks: {}, ai: {}, seed: 7 } as never);
+    const evs: FeedEvent[] = [];
+    ctl.on((s, e) => { if (s === 'p1') evs.push(...e); });
+    ctl.start();
+    for (let t = 0; t < 3; t++) { ctl.choose('p1', 0, { kind: 'move', slot: 0 }); ctl.choose('p2', 0, { kind: 'move', slot: 0 }); }
+    const at = evs.findIndex(e => e.t === 'msg' && e.text === '해피너스는 참았던 힘을 풀어놓았다!');
+    expect(at).toBeGreaterThan(0);
+    const anim = evs.slice(at).find(e => e.t === 'move' || e.t === 'hp');
+    expect(anim).toMatchObject({ t: 'move', side: 'p1', move: 'bide', target: { side: 'p2', slot: 0 } });
+    expect((anim as { still?: boolean }).still).toBeFalsy();
+  });
+  it('Copycat with no move used before it fails out loud', () => {
+    const { msgs, moves } = battle([['jolteon', ['copycat']]], [['slowbro', ['tackle']]], [[0, 0]]);
+    expect(msgs.slice(msgs.indexOf('쥬피썬더의 흉내쟁이!'), msgs.indexOf('쥬피썬더의 흉내쟁이!') + 2)).toEqual(['쥬피썬더의 흉내쟁이!', '하지만 실패했다!']);
+    expect(moves[0]).toBe('(still) copycat'); // no animation for a move that failed
+    // After a move it copies it as before.
+    expect(battle([['slowbro', ['copycat']]], [['jolteon', ['tackle']]], [[0, 0]]).msgs).toContain('야도란의 몸통박치기!');
+  });
   it('Magnitude says how strong it was; Fling says what was thrown', () => {
     expect(battle([['golem', ['magnitude']]], [['blissey', ['splash']]], [[0, 0]]).msgs.some(m => /^매그니튜드 \d+!$/.test(m))).toBe(true);
     expect(battle([['lopunny', ['fling'], { item: 'flameorb', ability: 'limber' }]], [['blissey', ['splash']]], [[0, 0]]).msgs).toContain('이어롭은 화염구슬을 내던졌다!');
@@ -91,5 +110,11 @@ describe('move descriptions', () => {
     expect(bad).toEqual([]);
     expect(koMoveDesc('hiddenpower')).toContain('타입');
     expect(koMoveDesc('assist')).toContain('같은 편');
+  });
+  it('Hidden Power shows the type it has here (Dark: every Pokemon has perfect IVs), not Normal', () => {
+    expect(moveType('hiddenpower')).toBe('Dark');
+    expect(moveTip('hiddenpower').split('\n')[0]).toContain(`(${koType('Dark')} · 특수`);
+    expect(moveType('hiddenpowerfire')).toBe('Fire');
+    expect(moveType('tackle')).toBe('Normal');
   });
 });

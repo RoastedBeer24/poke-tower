@@ -9,7 +9,7 @@ import { storageOf, deposit } from '../../game/storage';
 import { activeRaids, raidById, raidMon, raidCleared, sevenStarCaught, clearRaid, STAR_BP, RAID_HOURS, EVENT_HOURS, type RaidBoss } from '../../game/raid';
 import { eul } from '../../game/battle/josa';
 import { celebrateShiny } from '../shinyFx';
-import { koSpecies, koType, koMove, species, Dex, moveTip } from '../../game/dex';
+import { koSpecies, koType, koMove, species, Dex, moveTip, moveType } from '../../game/dex';
 import { healMon, addRibbon } from '../../game/mon';
 import { HELD, MEGA_STONES, itemName } from '../../game/items';
 import { Rng } from '../../game/rng';
@@ -213,8 +213,8 @@ export function RaidBattle({ v, me, send = a => raidSend({ t: 'raid-act', action
   const eff = (moveId: string) => {
     const mv = Dex.moves.get(moveId);
     if (mv.category === 'Status') return '';
-    if (!Dex.getImmunity(mv.type, [v.boss.teraType])) return '×0';
-    const e = Dex.getEffectiveness(mv.type, [v.boss.teraType]);
+    if (!Dex.getImmunity(moveType(moveId), [v.boss.teraType])) return '×0';
+    const e = Dex.getEffectiveness(moveType(moveId), [v.boss.teraType]);
     return e > 0 ? '×2' : e < 0 ? '×½' : '';
   };
   const mm = Math.floor(left / 60000), ss = Math.floor((left % 60000) / 1000);
@@ -258,7 +258,7 @@ export function RaidBattle({ v, me, send = a => raidSend({ t: 'raid-act', action
                 {mine.moves.map((m, i) => (
                   <button key={m.id + i} className="btn movebtn" data-tip={moveTip(m.id)} disabled={!ready || m.disabled || m.pp <= 0} onClick={() => act({ kind: 'move', slot: i, tera })}>
                     <span>{koMove(m.id)}</span>
-                    <span className="meta"><TypeBadge type={Dex.moves.get(m.id).type} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
+                    <span className="meta"><TypeBadge type={moveType(m.id)} />{eff(m.id) && <span className="eff">{eff(m.id)}</span>}<span className="num">PP {m.pp}</span></span>
                   </button>
                 ))}
               </div>

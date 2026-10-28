@@ -22,7 +22,10 @@ const pokemon = {};
 // Default forms PokeRogue files under a suffix, and form names that differ from Showdown's.
 const DEFAULT_FORM = { arceus: '493-normal', deerling: '585-spring', sawsbuck: '586-spring', flabebe: '669-red', floette: '670-red', florges: '671-red',
   vivillon: '666-meadow', xerneas: '716-neutral', mimikyu: '778-disguised', mimikyutotem: '778-disguised', palafin: '964-zero', ogerpon: '1017-teal-mask',
-  basculin: '550-red-striped', shellos: '422-west', gastrodon: '423-west', squawkabilly: '931-green-plumage', eiscuenoice: '875-no-ice', minior: '774-red-meteor',
+  basculin: '550-red-striped', shellos: '422-west', gastrodon: '423-west', squawkabilly: '931-green-plumage', eiscuenoice: '875-no-ice',
+  // Showdown's "Minior" is the red Core (how the box shows it); the shell is the battle-only Minior-Meteor, which PokeRogue
+  // draws per colour (774-<colour>-meteor: ui/assets.ts fieldKey picks the Pokemon's own colour on the field).
+  minior: '774-red', miniormeteor: '774-red-meteor',
   // Ogerpon's masks are files named "-mask" (Showdown's forme names lack it), the Tera ones "-mask-tera".
   ogerpontealtera: '1017-teal-mask-tera', ogerponwellspring: '1017-wellspring-mask', ogerponwellspringtera: '1017-wellspring-mask-tera',
   ogerponhearthflame: '1017-hearthflame-mask', ogerponhearthflametera: '1017-hearthflame-mask-tera', ogerponcornerstone: '1017-cornerstone-mask',

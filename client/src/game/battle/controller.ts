@@ -8,6 +8,8 @@ import { Rng } from '../rng';
 import { koSpecies, species } from '../dex';
 import { itemDef, itemName } from '../items';
 import { eun, eul, iga, gwa } from './josa';
+import { installWildEscape } from './wildEscape';
+import { emptySeen, noteSeen, type Seen, type KnownEvent } from './known';
 
 /** Extra events for things that happen outside the simulator. */
 export type FeedEvent =
@@ -15,7 +17,8 @@ export type FeedEvent =
   | { t: 'ball'; shakes: number; caught: boolean; key?: string; slot?: number }
   | { t: 'trainer'; side: SideId; show: boolean }
   | { t: 'request'; req: SideRequest | null }
-  | { t: 'end'; outcome: ControllerOutcome };
+  | { t: 'end'; outcome: ControllerOutcome }
+  | KnownEvent; // a resumed battle: what this side had seen before the save (known.ts)
 
 export interface SideRequest {
   forceSwitch?: boolean[];
@@ -87,6 +90,8 @@ export interface ControllerSave {
   dmg?: Record<string, number>;
   dmgHp?: Record<string, number>;
   bigHit?: BigHit | null;
+  /** What each side had seen (a foe's revealed ability, items, moves...), shown again after a resume. */
+  seen?: Partial<Record<SideId, Seen>>;
 }
 
 export interface ControllerOutcome {
@@ -137,6 +142,7 @@ export class BattleController {
   private dmg: Record<string, number> = {}; // "p1:0" -> % of max HP dealt
   private dmgHp: Record<string, number> = {}; // "p1:0" -> HP dealt
   private bigHit: BigHit | null = null;
+  private seen: Record<SideId, Seen> = { p1: emptySeen(), p2: emptySeen() };
   private hpFrac: Record<string, number> = {}; // "p2:1" -> last known HP fraction
   /** Who stands in each active slot as of the last log line read (to name Ally Switch's partner). */
   private pos: Record<SideId, number[]> = { p1: [], p2: [] };
@@ -147,6 +153,8 @@ export class BattleController {
   private caughtBall?: string;
   private fled = false;
   private allyRetry = false;
+  /** The partner's slot was refused more than once this turn: what it tries next. */
+  private allyQueue: SlotChoice[] | null = null;
   private turns = 0;
   done = false;
   outcome?: ControllerOutcome;
@@ -163,6 +171,7 @@ export class BattleController {
       this.dmg = { ...(save.dmg ?? {}) };
       this.dmgHp = { ...(save.dmgHp ?? {}) };
       this.bigHit = save.bigHit ?? null;
+      for (const sd of ['p1', 'p2'] as const) if (save.seen?.[sd]) this.seen[sd] = structuredClone(save.seen[sd]!);
       this.lastMover = { ...save.lastMover };
     }
     this.s = new BattleSession({
@@ -174,7 +183,8 @@ export class BattleController {
       kind: cfg.kind,
       doubles: cfg.doubles,
       augments: cfg.augments,
-      install: cfg.install,
+      // A lone wild Pokemon (no partner on either side): Roar, Dragon Tail and Teleport end the battle, as in the games.
+      install: cfg.kind === 'wild' && !cfg.doubles ? (b, idx) => { cfg.install?.(b, idx); installWildEscape(b); } : cfg.install,
     }, save?.sim);
     for (const sd of ['p1', 'p2'] as const) this.pos[sd] = this.s.side(sd).active.map(p => (p ? this.s.monIndex(p) : -1));
     // A battle saved while an Illusion holds: the disguise is still on.
@@ -213,7 +223,7 @@ export class BattleController {
 
   /** Save point for a reload: call when a side is asked for its next choice. */
   snapshot(): ControllerSave {
-    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, dmgHp: { ...this.dmgHp }, bigHit: this.bigHit };
+    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, dmgHp: { ...this.dmgHp }, bigHit: this.bigHit, seen: structuredClone(this.seen) };
   }
 
   /** After a resume, show the field as it is now (who is out, their HP, status, boosts, weather). */
@@ -240,6 +250,7 @@ export class BattleController {
     return () => this.listeners.delete(l);
   }
   private emit(side: SideId, ev: FeedEvent[]) {
+    noteSeen(this.seen[side], side, ev, i => this.team(side)[i]?.ability);
     for (const l of this.listeners) l(side, ev);
   }
   private emitBoth(fn: (side: SideId) => FeedEvent[]) {
@@ -283,6 +294,8 @@ export class BattleController {
             if (p.addedType) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', addType: p.addedType });
           }
         });
+        // What this side had seen before the save (revealed abilities, items, moves): the info boxes stay the same.
+        evs.push({ t: 'known', known: structuredClone(this.seen[side]) });
         evs.push({ t: 'msg', text: '중단된 곳부터 전투를 이어 간다!' });
         return evs;
       }
@@ -370,6 +383,8 @@ export class BattleController {
           if (!this.bigHit || pct > this.bigHit.pct) this.bigHit = { side: by, index: this.lastMover[by]!, move: this.lastMove[by] ?? '', pct, target: { side: hp[2] as SideId, index: +hp[3] } };
         }
       }
+      // Blown away by Roar, or gone with Teleport (wild battles): the battle ends like a flee.
+      if (l.startsWith('|-escape|')) this.fled = true;
       const f = /^\|faint\|(p[12])/.exec(l);
       if (f) {
         const by = f[1] === 'p1' ? 'p2' : 'p1';
@@ -478,6 +493,20 @@ export class BattleController {
     if (left && left.slots.length) return false;
     this.commit('p1');
     return true;
+  }
+
+  /** Choices the partner's slot falls back on when its own pick was refused twice: each of its moves the request still
+   *  offers, in order (a forced switch: its own bench first), then a pass. */
+  private allyFallbacks(slot: number): SlotChoice[] {
+    const req = this.requestFor('p1');
+    if (!req) return [];
+    if (req.forceSwitch) {
+      const side = this.s.side('p1');
+      const own = (p: (typeof side.pokemon)[number]) => this.cfg.p1[this.s.monIndex(p)]?.owner === this.cfg.allyAi?.owner;
+      const bench = side.pokemon.map((p, i) => ({ p, i })).filter(({ p }) => (req.revive ? p.fainted : !p.fainted) && !p.isActive);
+      return [...bench.filter(b => own(b.p)), ...bench.filter(b => !own(b.p))].map(b => ({ kind: 'switch' as const, to: b.i }));
+    }
+    return (req.active?.[slot]?.moves ?? []).flatMap((m, i) => (m.disabled || m.pp === 0 ? [] : [{ kind: 'move' as const, slot: i, target: 1 }]));
   }
 
   needs(side: SideId) {
@@ -612,20 +641,29 @@ export class BattleController {
       for (const [i, a] of acts) if (i !== failed && !auto.has(i)) this.pending[side].set(i, a.kind === 'item' || a.kind === 'ball' ? { kind: 'pass' } : a);
       if (!this.requestFor(side)?.slots.length) this.pending[side] = new Map(); // no telling which: ask for all of them
       // The partner AI's slot must not be left waiting on the player: it picks again from the corrected request
-      // (a move Imprison turned out to block...); refused twice, the simulator picks for the side.
+      // (a move Imprison turned out to block...); refused again, it tries its own moves one by one, then passes. Only its
+      // own slot changes (the player's choice stands), and the refusal is its own: the player is told nothing.
       const ally = this.cfg.allyAi;
       const active = this.s.side(side).active[failed];
       if (side === 'p1' && ally && !this.cfg.ai.p1 && active && this.cfg.p1[this.s.monIndex(active)]?.owner === ally.owner) {
-        if (this.allyRetry) { this.pending.p1 = new Map(); this.s.autoChoose('p1'); if (!this.needs('p1')) this.flush(); return err; }
+        if (this.allyRetry) {
+          this.allyQueue ??= this.allyFallbacks(failed);
+          this.pending.p1.set(failed, this.allyQueue.shift() ?? { kind: 'pass' });
+          if (this.requestFor('p1')?.slots.length) { this.emit(side, [{ t: 'request', req: this.requestFor(side) }]); return err; }
+          return this.commit('p1');
+        }
         let went = false;
         this.allyRetry = true;
-        try { went = this.allyChoose(); } finally { this.allyRetry = false; }
+        try { went = this.allyChoose(); } finally { this.allyRetry = false; this.allyQueue = null; }
         if (!went) this.emit(side, [{ t: 'request', req: this.requestFor(side) }]);
         return err;
       }
       this.emit(side, [{ t: 'msg', text: translateError(err) }, { t: 'request', req: this.requestFor(side) }]);
       return err;
     }
+    // Accepted: a partner retry (if any) is over before the next turn asks again.
+    this.allyRetry = false;
+    this.allyQueue = null;
     let resolved = this.s.battle.log.length > before || this.s.ended;
     // The AI side still owes a choice (it was refused earlier): let the simulator choose for it.
     const other = side === 'p1' ? 'p2' : 'p1';

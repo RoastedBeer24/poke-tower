@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import type { Mon, Run } from '../../game/types';
-import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, withRng } from '../../game/run';
+import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, battlePay, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, withRng } from '../../game/run';
 import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { koSpecies } from '../../game/dex';
@@ -321,7 +321,12 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
     return { ...localFeed(ctl, 'p1', biome, run.bag), myAugments: run.aug?.owned[A.SOLO] };
   });
-  return <BattleView feed={feed} onEnd={o => onEnd(toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team))} />;
+  // The exp and prize the win pays, as afterBattle will pay them (victory summary).
+  const rewards = (o: ControllerOutcome) => {
+    const pay = battlePay(run, battle, toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team));
+    return { exp: pay.exp || undefined, money: pay.money || undefined };
+  };
+  return <BattleView feed={feed} rewards={rewards} onEnd={o => onEnd(toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team))} />;
 }
 
 export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): BattleOutcome {

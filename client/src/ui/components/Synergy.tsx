@@ -1,5 +1,5 @@
 import type { Mon } from '../../game/types';
-import { Dex, species, TYPES, koType } from '../../game/dex';
+import { Dex, species, TYPES, koType, moveType } from '../../game/dex';
 import { useApp } from '../store';
 
 /** How hard each attacking type hits a Pokemon (ability immunities like Levitate included). */
@@ -19,7 +19,7 @@ export function Synergy({ mons }: { mons: Mon[] }) {
     const ms = mons.map(m => takes(m, t));
     return { t, weak: ms.filter(x => x > 1).length, resist: ms.filter(x => x < 1).length };
   });
-  const moveTypes = new Set(mons.flatMap(m => m.moves.map(x => Dex.moves.get(x.id)).filter(mv => mv.category !== 'Status').map(mv => mv.type)));
+  const moveTypes = new Set(mons.flatMap(m => m.moves.map(x => Dex.moves.get(x.id)).filter(mv => mv.category !== 'Status').map(mv => moveType(mv.id))));
   const covered = TYPES.filter(def => [...moveTypes].some(atk => Dex.getImmunity(atk, [def]) && Dex.getEffectiveness(atk, [def]) > 0));
   const danger = rows.filter(r => r.weak >= 2 && r.weak > r.resist);
   return (

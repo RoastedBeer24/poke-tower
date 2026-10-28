@@ -190,6 +190,15 @@
 .fx.hidden { opacity: 0; transition: none; }   /* waiting for its ball: never fades in or out */
 .fx.inside { opacity: 0; transform: scale(0.3) translateX(-40%); transition: opacity .4s, transform .4s; }   /* Commander: inside Dondozo */
 .fx.away { opacity: 0; transform: translateX(-18%); }
+/* Wild battles: blown away by Roar / Whirlwind (tumbling off the field, away from the one that did it) or gone by Teleport
+   (a flicker, then squeezed to a line of light). The battle ends right after: it stays gone. */
+.mon.foe .fx.blown { animation: blown-foe .6s ease-in forwards; }
+.mon.me .fx.blown { animation: blown-me .6s ease-in forwards; }
+@keyframes blown-foe { 18% { transform: translateX(-6%) rotate(-8deg); } to { transform: translate(170%, -25%) rotate(30deg); opacity: 0; } }
+@keyframes blown-me { 18% { transform: translateX(6%) rotate(8deg); } to { transform: translate(-170%, -25%) rotate(-30deg); opacity: 0; } }
+.fx.teleport { animation: teleport-out .6s linear forwards; }
+@keyframes teleport-out { 0%, 24%, 48% { opacity: 1; } 12%, 36% { opacity: .15; } 60% { opacity: 1; transform: none; filter: brightness(1); } to { opacity: 0; transform: scale(.06, 1.4); filter: brightness(3); } }
+.fx.gone { opacity: 0; transition: none; animation: none; }
 .arena.shake { animation: arena-shake .3s ease-out; }
 .arena.shake-strong { animation: arena-shake-strong .42s ease-out; }
 @keyframes arena-shake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-4px, 1px); } 50% { transform: translate(4px, -1px); } 75% { transform: translate(-2px, 0); } }
@@ -302,4 +311,21 @@
 @keyframes hero-in { from { transform: translateX(-170%); } }
 @media (prefers-reduced-motion: reduce) { .trainer-pic.intro, .hero-back.idle { animation: none; } }
 /* A foe's ability once it has shown itself (banner / log): kept on its info box. */
-.ib-ab { font-size: 10px; font-weight: 700; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #b84a6a; color: #fff; vertical-align: middle; white-space: nowrap; }
+.ib-ab { font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: #b84a6a; color: #fff; white-space: nowrap; }
+/* The info box's top line never spills: the level stays whole; the revealed-ability tag gives way first ("…"), then the
+   name (its first letters stay). A narrow box (doubles on a phone) has two lines: name and level, then types and tag. */
+.infobox { container-type: inline-size; }
+.infobox .ib-top { display: flex; align-items: center; column-gap: 4px; }
+.infobox .ib-top .nm { flex: 0 1 auto; min-width: 2.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.infobox .ib-top .types { flex-shrink: 0; margin: 0 auto 0 0; }
+.infobox .ib-top .ib-ab { flex: 0 4 auto; min-width: 2.6em; overflow: hidden; text-overflow: ellipsis; }
+.infobox .ib-top .lv { flex-shrink: 0; white-space: nowrap; }
+@container (max-width: 210px) {
+  .infobox .ib-top { flex-wrap: wrap; row-gap: 1px; }
+  .infobox .ib-top .nm { flex: 1 1 0; min-width: 0; }
+  .infobox .ib-top .lv { order: 1; }
+  .infobox .ib-top::after { content: ''; order: 2; flex-basis: 100%; height: 0; }
+  .infobox .ib-top .types { order: 3; margin: 0; }
+  .infobox .ib-top .ib-ab { order: 4; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+}
+

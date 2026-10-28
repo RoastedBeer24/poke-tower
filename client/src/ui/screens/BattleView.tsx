@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FeedEvent, SideRequest, Action, TrainerInfo, ControllerOutcome, BattleController } from '../../game/battle/controller';
 import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
-import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility, koItem } from '../../game/dex';
+import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility, koItem, moveType } from '../../game/dex';
+import { fieldLook, formeShows } from '../../game/battle/look';
 import { itemDef, itemName, itemDesc } from '../../game/items';
-import { arena, monAtlas, trainerAtlas } from '../assets';
+import { arena, monAtlas, trainerAtlas, fieldKey } from '../assets';
 import { eun } from '../../game/battle/josa';
 import { Sprite, TrainerSprite, AvatarImage } from '../components/Sprite';
 import { HpBar, StatusTag, TypeBadge, ItemIcon, ExpBar, Modal } from '../components/bits';
@@ -216,6 +217,7 @@ export function BattleView({ feed, onEnd, rewards }: {
     for (const [team, back] of [[feed.team, true], [feed.foeTeam, false]] as const) {
       for (const m of team) {
         preloadAtlas(monAtlas(m.species, { back, shiny: m.shiny })[0]);
+        if (species(m.species).baseSpecies === 'Minior') preloadAtlas(monAtlas('miniormeteor', { back, shiny: m.shiny, key: fieldKey('miniormeteor', m.species) })[0]);
         preloadCry(m.species);
         for (const mv of m.moves) preloadMoveAnim(Dex.moves.get(mv.id).name);
       }
@@ -308,6 +310,7 @@ export function BattleView({ feed, onEnd, rewards }: {
             break;
           }
           if (ev.side === foe) slotMoves.current[ev.slot] = [];
+          const look = fieldLook(ev.species, ev.hp, ev.maxhp, (ev.side === me ? feed.team : feed.foeTeam)[ev.index]?.ability);
           setAbNow(a => { const n = { ...a }; delete n[`${ev.side}:${ev.index}`]; const o = viewRef.current[who(ev.side)][ev.slot]?.index; if (o !== undefined) delete n[`${ev.side}:${o}`]; return n; });
           const mon = (ev.side === me ? feed.team : feed.foeTeam)[ev.index];
           // Stat stages and volatile effects leave with the Pokemon that switched out. Queued right away (not from inside
@@ -340,13 +343,13 @@ export function BattleView({ feed, onEnd, rewards }: {
           }
           if (balls) {
             // Hidden (class, so a re-rendered sprite stays hidden too) until the ball opens.
-            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'hidden', dmax: false, tera: null, types: null, addType: undefined });
+            patch(ev.side, ev.slot, { index: ev.index, species: look, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'hidden', dmax: false, tera: null, types: null, addType: undefined });
             await wait(40);
             const el2 = arena!.querySelector<HTMLElement>(sel);
             if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide, () => patch(ev.side, ev.slot, { fx: '' })).catch(() => undefined);
             patch(ev.side, ev.slot, { fx: '' });
           } else {
-            patch(ev.side, ev.slot, { index: ev.index, species: ev.species, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null, types: null, addType: undefined });
+            patch(ev.side, ev.slot, { index: ev.index, species: look, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null, types: null, addType: undefined });
             await wait(60);
             patch(ev.side, ev.slot, { fx: '' });
           }
@@ -407,6 +410,10 @@ export function BattleView({ feed, onEnd, rewards }: {
         }
         case 'move': {
           const mv = Dex.moves.get(ev.move);
+          // The type it really has (Hidden Power is Dark, Weather Ball, Tera Blast, -ate abilities...) colours the effects.
+          const userV = viewRef.current[who(ev.side)][ev.slot];
+          const calcType = userV ? moveTypeOf(mv.id, calcSide(userV, ev.side === me), calcOpts()).type : mv.type;
+          const mvType = calcType === '???' || calcType === 'Stellar' ? moveType(mv.id) : calcType;
           if (ev.side === foe) {
             (slotMoves.current[ev.slot] ??= []).includes(mv.id) || slotMoves.current[ev.slot].push(mv.id);
             setMemo(m => { const cur = m[ev.index] ?? { moves: [] }; return cur.moves.includes(mv.id) ? m : { ...m, [ev.index]: { ...cur, moves: [...cur.moves, mv.id] } }; });
@@ -418,12 +425,12 @@ export function BattleView({ feed, onEnd, rewards }: {
           if (settings.battleAnim && !ev.still && arena && user) {
             const tg = ev.target ? el(ev.target.side, ev.target.slot) : el(ev.side === me ? foe : me, 0);
             const big = mv.isMax ? 'max' : mv.isZ ? 'z' : null;
-            if (big) void playBigMove(arena, big, mv.type);
-            played = await playMoveAnim(arena, user, tg, mv.name, fallbackAnim(mv.type, mv.category)).catch(() => false);
+            if (big) void playBigMove(arena, big, mvType);
+            played = await playMoveAnim(arena, user, tg, mv.name, fallbackAnim(mvType, mv.category)).catch(() => false);
           }
           if (!played) {
             patch(ev.side, ev.slot, { fx: 'attack' });
-            if (settings.battleAnim && mv.category !== 'Status') setFlash(mv.type);
+            if (settings.battleAnim && mv.category !== 'Status') setFlash(mvType);
             await wait(300 * anim);
             setFlash(null);
             patch(ev.side, ev.slot, { fx: '' });
@@ -484,7 +491,8 @@ export function BattleView({ feed, onEnd, rewards }: {
             if (cur) setAbNow(a => ({ ...a, [`${ev.side}:${cur.index}`]: abilityShown(ev.copy!.side, src) ?? '' }));
           }
           // A new forme has its own types (Mega, Zen Mode...); changed types stay until it leaves the field.
-          if (ev.species) patch(ev.side, ev.slot, { species: ev.species, types: null, addType: undefined });
+          // (Not Palafin's Hero forme as it is recalled: that shows when it comes back in, look.ts.)
+          if (ev.species && formeShows(cur?.species, ev.species)) patch(ev.side, ev.slot, { species: ev.species, types: null, addType: undefined });
           if (ev.types !== undefined) patch(ev.side, ev.slot, { types: ev.types });
           if (ev.addType) patch(ev.side, ev.slot, { addType: ev.addType });
           if (ev.dynamax !== undefined) {
@@ -667,6 +675,29 @@ export function BattleView({ feed, onEnd, rewards }: {
         case 'turn':
           setField(f => ({ ...f, turn: ev.n }));
           break;
+        case 'escape': {
+          // Wild battles: blown away by Roar / Whirlwind (it tumbles off the field) or gone by Teleport (a flicker); the
+          // battle ends right after, so its box goes with it.
+          const k = who(ev.side);
+          if (viewRef.current[k][ev.slot]?.index === ev.index) {
+            if (ev.how === 'blown' || ev.side !== me) sfx('flee'); // (your own Teleport: "무사히 도망쳤다!" plays it)
+            patch(ev.side, ev.slot, { fx: settings.battleAnim ? (ev.how === 'blown' ? 'blown' : 'teleport') : 'out' });
+            await wait(settings.battleAnim ? 650 : 250);
+            patch(ev.side, ev.slot, { fx: 'gone' });
+          }
+          break;
+        }
+        case 'known': {
+          // A resumed battle: what was seen before the save (revealed abilities, items, moves, fainted foes).
+          const k = ev.known;
+          setKnown(x => ({ ...x, ...k.abilities }));
+          setMemo(m => ({ ...m, ...k.memo }));
+          setHeld(h => ({ ...h, ...k.held }));
+          setAbNow(a => ({ ...a, ...k.now }));
+          if (k.fainted.length) setFainted(f => new Set([...f, ...k.fainted]));
+          for (const [sl, mv] of Object.entries(k.slotMoves)) slotMoves.current[+sl] = [...mv];
+          break;
+        }
       }
     }
     running.current = false;
@@ -892,7 +923,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   return (
     <div className="battle">
       <div className="info-strip foe">
-        {view.foe.map((v, i) => v && v.fx !== 'away' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={abilityShown(foe, v)} revealed={revealedAbility(v)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.foe.map((v, i) => v && v.fx !== 'away' && v.fx !== 'gone' && !(v.hp <= 0 && v.fx === 'faint') && <InfoBox key={'sf' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={abilityShown(foe, v)} revealed={revealedAbility(v)} onInspect={i => setInspect({ side: foe, index: i })} />)}
       </div>
       <div ref={arenaRef} className={'arena ' + envClass + (doublesView ? ' doubles' : '')} style={{ backgroundImage: `url(${ar.bg})` }}>
         <BattleWeather weather={field.weather} fog={feed.fog} />
@@ -911,7 +942,7 @@ export function BattleView({ feed, onEnd, rewards }: {
           <div key={'f' + i + ':' + v.index} className={`mon foe s${i}${hl.includes(`foe:${i}`) ? ' hl' : ''}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}${field.vols[`${foe}:${v.index}`]?.includes('Commander') ? ' inside' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
-              <Sprite species={v.species} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
+              <Sprite species={v.species} form={fieldKey(v.species, feed.foeTeam[v.index]?.species)} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
             </div>
             <StatusFx status={v.status} vols={field.vols[`${foe}:${v.index}`]} />
           </div>
@@ -920,7 +951,7 @@ export function BattleView({ feed, onEnd, rewards }: {
           <div key={'m' + i + ':' + v.index} className={`mon me s${i}${hl.includes(`me:${i}`) ? ' hl' : ''}${doublesView && i === slot && ['command', 'fight', 'target', 'bag', 'bagTarget'].includes(phase) ? ' acting' : ''}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}${field.vols[`${me}:${v.index}`]?.includes('Commander') ? ' inside' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
-              <Sprite species={v.species} back shiny={feed.team[v.index]?.shiny} scale={px} />
+              <Sprite species={v.species} form={fieldKey(v.species, feed.team[v.index]?.species)} back shiny={feed.team[v.index]?.shiny} scale={px} />
             </div>
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
@@ -949,11 +980,11 @@ export function BattleView({ feed, onEnd, rewards }: {
         {!feed.wild && (
           <div className="balls foe">{feed.foeTeam.map((_m, i) => <i key={i} className={fainted.has(i) ? 'x' : ''} />)}</div>
         )}
-        {view.foe.map((v, i) => v && <InfoBox key={'fi' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={abilityShown(foe, v)} revealed={revealedAbility(v)} onInspect={i => setInspect({ side: foe, index: i })} />)}
-        {view.me.map((v, i) => v && <InfoBox key={'mi' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} ability={abilityShown(me, v)} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.foe.map((v, i) => v && v.fx !== 'gone' && <InfoBox key={'fi' + i + ':' + v.index} side="foe" slot={i} v={v} boosts={field.boosts[`${foe}:${v.index}`]} mon={feed.foeTeam[v.index]} showNumbers={false} ability={abilityShown(foe, v)} revealed={revealedAbility(v)} onInspect={i => setInspect({ side: foe, index: i })} />)}
+        {view.me.map((v, i) => v && v.fx !== 'gone' && <InfoBox key={'mi' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} ability={abilityShown(me, v)} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
       <div className="info-strip me">
-        {view.me.map((v, i) => v && <InfoBox key={'sm' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} ability={abilityShown(me, v)} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
+        {view.me.map((v, i) => v && v.fx !== 'gone' && <InfoBox key={'sm' + i + ':' + v.index} side="me" slot={i} v={v} boosts={field.boosts[`${me}:${v.index}`]} mon={feed.team[v.index]} ability={abilityShown(me, v)} showNumbers onInspect={i => setInspect({ side: me, index: i })} />)}
       </div>
 
       {showLog && (
@@ -1052,7 +1083,7 @@ export function BattleView({ feed, onEnd, rewards }: {
                   const e = o.who === 'foe' ? preview(pendingMove, o.v) : null;
                   return (
                     <button key={o.target} className={'target-card ' + o.who} onClick={() => aim(pendingMove, o.target)} onMouseEnter={() => hlTarget(o.target)} onMouseLeave={() => hlTarget(null)} onFocus={() => hlTarget(o.target)} onBlur={() => hlTarget(null)} onTouchStart={() => hlTarget(o.target)}>
-                      <Sprite species={o.v.species} size={48} shiny={mon?.shiny} />
+                      <Sprite species={o.v.species} form={fieldKey(o.v.species, mon?.species)} size={48} shiny={mon?.shiny} />
                       <span className="col" style={{ gap: 2, alignItems: 'flex-start' }}>
                         <b style={{ fontSize: 13 }}>{koSpecies(o.v.species)}</b>
                         <span style={{ fontSize: 11 }}>{o.who === 'foe' ? '상대' : o.who === 'ally' ? '같은 편' : '자신'} · HP {Math.round((o.v.hp / o.v.maxhp) * 100)}%</span>
@@ -1199,11 +1230,13 @@ function InfoBox({ side, slot, v, mon, showNumbers, ability, revealed, boosts, o
   const ab = ability ?? (side === 'me' ? mon.ability : undefined);
   return (
     <div className={`infobox ${side} s${slot}`} data-tip={ab ? `특성 ${abilityTip(ab)}` : undefined} role="button" tabIndex={0} onClick={() => onInspect?.(v.index)}>
-      <div className="spread" style={{ flexWrap: 'nowrap' }}>
-        <span className="nm">{mon.nickname ?? koSpecies(species(mon.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}
-          <span className="types">{(v.tera ? [v.tera] : typesNow(v)).map(t => <TypeIcon key={t} type={t} scale={1.25} />)}</span>
-        </span>
-        <span className="lv">{side === 'foe' && revealed && <span className="ib-ab" title="드러난 특성">{koAbility(revealed)}</span>}Lv.{mon.level}</span>
+      {/* The level never shrinks or wraps away: a revealed ability's tag, then the name, give way ("…", the whole in the tip);
+          a narrow box (doubles on a phone) puts the types and the tag on a second line (battle.css). */}
+      <div className="ib-top">
+        <span className="nm">{mon.nickname ?? koSpecies(species(mon.species).baseSpecies)}{mon.gender === 'M' ? ' ♂' : mon.gender === 'F' ? ' ♀' : ''}</span>
+        <span className="types">{(v.tera ? [v.tera] : typesNow(v)).map(t => <TypeIcon key={t} type={t} scale={1.25} />)}</span>
+        {side === 'foe' && revealed && <span className="ib-ab" title={`드러난 특성: ${koAbility(revealed)}`}>{koAbility(revealed)}</span>}
+        <span className="lv">Lv.{mon.level}</span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
         <span style={{ fontSize: 10, fontWeight: 700, color: '#d18c1d' }}>HP</span>

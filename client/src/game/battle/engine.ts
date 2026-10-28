@@ -14,6 +14,15 @@ Side.prototype.canDynamaxNow = function (this: Side) {
   return g.dmax && !this.dynamaxUsed;
 };
 
+// Copycat when no move has been used yet this battle fails, as in the games; the simulator does nothing and says nothing.
+// (Its own handler is replaced, no event handler added, so random rolls stay as they were.)
+const copycat = Dex.moves.get('copycat') as unknown as { onHit: (this: Battle, p: SimPokemon) => unknown; patched?: boolean };
+if (!copycat.patched) {
+  const hit = copycat.onHit;
+  copycat.onHit = function (this: Battle, p: SimPokemon) { return this.lastMove ? hit.call(this, p) : false; };
+  copycat.patched = true;
+}
+
 export type SideId = 'p1' | 'p2';
 
 export interface BattleConfig {

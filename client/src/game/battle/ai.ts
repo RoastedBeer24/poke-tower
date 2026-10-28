@@ -1,6 +1,41 @@
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { BattleSession, SlotChoice, SideId } from './engine';
 import { Rng } from '../rng';
+import { movePower, moveTypeOf, type CalcOpts, type Side } from './calc';
+
+/** A Pokemon on the field as the damage preview sees it (the AI knows both sides fully). */
+function calcSide(session: BattleSession, p: SimPokemon): Side | null {
+  const mon = (p.side.id === 'p1' ? session.cfg.player : session.cfg.enemy)[session.monIndex(p)];
+  if (!mon) return null;
+  const dex = session.battle.dex;
+  return {
+    mon, species: p.species.name, types: p.getTypes(), tera: p.terastallized || null, boosts: { ...p.boosts },
+    status: p.status || null, hpPct: p.hp / p.maxhp, ability: p.ability, item: p.item,
+    conds: Object.keys(p.side.sideConditions).map(id => dex.conditions.get(id).name),
+    team: p.side.pokemon.map(x => ({ species: x.species.id, fainted: x.fainted, status: x.status || null })),
+    faints: p.side.totalFainted, timesHit: p.timesAttacked, dmax: !!p.volatiles['dynamax'], vols: Object.keys(p.volatiles),
+  };
+}
+function calcOpts(session: BattleSession): CalcOpts {
+  const f = session.battle.field;
+  return { weather: f.effectiveWeather() || undefined, terrain: f.terrain || undefined, trickRoom: !!f.pseudoWeather['trickroom'], gravity: !!f.pseudoWeather['gravity'], doubles: session.battle.gameType === 'doubles' };
+}
+/** The type a move has when this Pokemon uses it (Weather Ball, Hidden Power, Pixilate...). */
+function typeOf(session: BattleSession, user: SimPokemon, moveId: string): string {
+  const a = calcSide(session, user);
+  const t = a ? moveTypeOf(moveId, a, calcOpts(session)).type : session.battle.dex.moves.get(moveId).type;
+  return t === '???' || t === 'Stellar' ? session.battle.dex.moves.get(moveId).type : t;
+}
+/** The power a damaging move really has on this target (weight, speed, HP, status, items, weather...), from calc.ts:
+ *  the simulator's own power callbacks write debug lines to the battle log. Two possible values: their mean. */
+function powerOf(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon): number {
+  const move = session.battle.dex.moves.get(moveId);
+  const a = calcSide(session, user), d = calcSide(session, target);
+  if (!a || !d) return move.basePower;
+  const p = movePower(moveId, a, d, calcOpts(session));
+  if (p.fails) return 0;
+  return p.bpHigh !== undefined ? (p.bp + p.bpHigh) / 2 : p.bp;
+}
 
 /** Rough damage estimate used to rank moves (not exact; the sim does the real math). */
 function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon | undefined): number {
@@ -19,17 +54,19 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
     const smart = fieldMoveScore(session, user, moveId, target);
     return smart ?? s;
   }
-  if (!dex.getImmunity(move.type, target.getTypes())) return 0;
+  const type = typeOf(session, user, moveId);
+  if (!dex.getImmunity(type, target.getTypes())) return 0;
   // Abilities and effects that take the hit (random sets give any Pokemon any of these).
   const breaks = user.hasAbility(['moldbreaker', 'teravolt', 'turboblaze']);
-  if (move.type === 'Ground' && !target.isGrounded() && move.id !== 'thousandarrows') return 0;
-  if (!breaks && (ABSORB[move.type] ?? []).some(a => target.hasAbility(a))) return 0;
+  if (type === 'Ground' && !target.isGrounded() && move.id !== 'thousandarrows') return 0;
+  if (!breaks && (ABSORB[type] ?? []).some(a => target.hasAbility(a))) return 0;
   if (!breaks && ((move.flags.sound && target.hasAbility('soundproof')) || (move.flags.bullet && target.hasAbility('bulletproof')) || (move.flags.wind && target.hasAbility('windrider')))) return 0;
-  if (!breaks && target.hasAbility('wonderguard') && dex.getEffectiveness(move.type, target.getTypes()) <= 0) return 0;
-  let bp = move.basePower || 60;
+  if (!breaks && target.hasAbility('wonderguard') && dex.getEffectiveness(type, target.getTypes()) <= 0) return 0;
+  // Fixed-damage and counter moves have no power of their own: a middling guess.
+  let bp = move.damage || FIXED.has(move.id) ? 60 : powerOf(session, user, moveId, target);
   if (move.ohko) bp = 0;
-  const eff = Math.pow(2, dex.getEffectiveness(move.type, target.getTypes()));
-  const stab = user.hasType(move.type) ? 1.5 : 1;
+  const eff = Math.pow(2, dex.getEffectiveness(type, target.getTypes()));
+  const stab = user.hasType(type) ? 1.5 : 1;
   const atk = move.category === 'Physical' ? user.getStat('atk', false, true) : user.getStat('spa', false, true);
   const def = move.category === 'Physical' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
   const acc = move.accuracy === true ? 1 : move.accuracy / 100;
@@ -65,6 +102,8 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   }
   return false;
 }
+/** Damage that does not come from a power (fixed, halving, countering...). */
+const FIXED = new Set(['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide', 'superfang', 'naturesmadness', 'ruination', 'endeavor', 'finalgambit', 'psywave', 'guardianofalola']);
 const toID = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Abilities that absorb or ignore a type of move. */
@@ -333,11 +372,12 @@ function threatAs(session: BattleSession, foe: SimPokemon, user: SimPokemon, typ
   const now = user.getTypes();
   return best(foe.moveSlots.map(m => {
     const mv = dex.moves.get(m.id);
-    if (mv.category === 'Status' || !dex.getImmunity(mv.type, types)) return 0;
+    const type = typeOf(session, foe, m.id);
+    if (mv.category === 'Status' || !dex.getImmunity(type, types)) return 0;
     // damageShare already includes the current typing; swap its effectiveness for the new one.
     const share = scoreMove(session, foe, m.id, user) ? damageShare(session, foe, m.id, user) : 0;
-    const before = dex.getImmunity(mv.type, now) ? Math.pow(2, dex.getEffectiveness(mv.type, now)) : 0;
-    const after = Math.pow(2, dex.getEffectiveness(mv.type, types));
+    const before = dex.getImmunity(type, now) ? Math.pow(2, dex.getEffectiveness(type, now)) : 0;
+    const after = Math.pow(2, dex.getEffectiveness(type, types));
     return before ? (share * after) / before : 0;
   }));
 }

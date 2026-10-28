@@ -263,6 +263,89 @@ const COUNTERS = new Set(['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 
 /** Moves that fail against a Dynamaxed target. */
 const NO_DMAX = new Set(['lowkick', 'grassknot', 'heavyslam', 'heatcrash']);
 
+/**
+ * The power a move really has here (weight, speed, HP, items, status, boosts, weather, terrain, Tera, fallen allies...),
+ * worked out like the simulator does from what is known of both Pokemon: `bpHigh` when the battle decides between two
+ * values (an unknown item, Present, a move that doubles if hit first...); `fails` when it cannot work (Poltergeist on a
+ * Pokemon with no item). The AI scores its moves with this too (the simulator's own callbacks write to the battle log).
+ */
+export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts = {}): { bp: number; bpHigh?: number; fails?: boolean } {
+  const mv = Dex.moves.get(moveId);
+  let bp = mv.basePower;
+  let bpHigh: number | undefined;
+  const abs = abilitiesOf(atk, true);
+  const has = (id: string) => abs.has(id);
+  const dAbs = BREAKERS.some(has) ? new Set<string>() : abilitiesOf(def, false);
+  const dHas = (id: string) => dAbs.has(id);
+  const item = itemOf(atk, true) ?? '';
+  const dItem = itemOf(def, false); // undefined: not known
+  const it = Dex.items.get(item);
+  const { type: moveType } = moveTypeOf(mv.id, atk, opts);
+  const userSpe = () => speedOf(atk, true, opts);
+  const foeSpe = () => speedOf(def, false, opts);
+  const faster = () => (opts.trickRoom ? userSpe() < foeSpe() : userSpe() > foeSpe());
+  switch (mv.id) {
+    case 'lowkick': case 'grassknot': {
+      const wt = weightOf(def, false);
+      bp = wt >= 2000 ? 120 : wt >= 1000 ? 100 : wt >= 500 ? 80 : wt >= 250 ? 60 : wt >= 100 ? 40 : 20;
+      break;
+    }
+    case 'heavyslam': case 'heatcrash': {
+      const r = weightOf(atk, true) / weightOf(def, false);
+      bp = r >= 5 ? 120 : r >= 4 ? 100 : r >= 3 ? 80 : r >= 2 ? 60 : 40;
+      break;
+    }
+    case 'gyroball': bp = Math.min(150, Math.floor((25 * foeSpe()) / Math.max(1, userSpe())) + 1); break;
+    case 'electroball': bp = [40, 60, 80, 120, 150][Math.min(4, Math.floor(userSpe() / Math.max(1, foeSpe())))]; break;
+    case 'eruption': case 'waterspout': case 'dragonenergy': bp = Math.floor(150 * atk.hpPct); break;
+    case 'flail': case 'reversal': {
+      const r = Math.max(1, Math.floor(atk.hpPct * 48));
+      bp = r < 2 ? 200 : r < 5 ? 150 : r < 10 ? 100 : r < 17 ? 80 : r < 33 ? 40 : 20;
+      break;
+    }
+    case 'crushgrip': case 'wringout': bp = Math.max(1, Math.floor(120 * def.hpPct)); break;
+    case 'hardpress': bp = Math.max(1, Math.floor(100 * def.hpPct)); break;
+    case 'return': bp = Math.max(1, Math.floor(((atk.mon.friendship ?? 255) * 10) / 25)); break;
+    case 'frustration': bp = Math.max(1, Math.floor(((255 - (atk.mon.friendship ?? 255)) * 10) / 25)); break;
+    case 'acrobatics': if (!item) bp *= 2; break;
+    case 'facade': if (atk.status && atk.status !== 'slp') bp *= 2; break;
+    case 'hex': case 'infernalparade': if (def.status || dHas('comatose')) bp *= 2; break;
+    case 'venoshock': case 'barbbarrage': if (def.status === 'psn' || def.status === 'tox') bp *= 2; break;
+    case 'smellingsalts': if (def.status === 'par') bp *= 2; break;
+    case 'wakeupslap': if (def.status === 'slp' || dHas('comatose')) bp *= 2; break;
+    case 'brine': if (def.hpPct <= 0.5) bp *= 2; break;
+    case 'storedpower': case 'powertrip': bp += 20 * positive(atk.boosts); break;
+    case 'punishment': bp = Math.min(200, 60 + 20 * positive(def.boosts)); break;
+    case 'lastrespects': bp = 50 + 50 * (atk.faints ?? atk.team?.filter(t => t.fainted).length ?? 0); break;
+    case 'knockoff':
+      // The foe's item: unknown means it may or may not hold one.
+      if (dItem === undefined) bpHigh = bp * 1.5;
+      else if (dItem && !(dItem.endsWith('z') && Dex.items.get(dItem).zMove) && !Dex.items.get(dItem).megaStone) bp *= 1.5;
+      break;
+    case 'poltergeist': if (dItem === '') return { bp: 0, fails: true }; break;
+    case 'payback': if (!faster()) bp *= 2; else bpHigh = bp * 2; break;
+    case 'fishiousrend': case 'boltbeak': if (faster()) bp *= 2; else bpHigh = bp * 2; break;
+    case 'weatherball': if (moveType !== 'Normal') bp *= 2; break;
+    case 'terrainpulse': if (typeof opts.terrain === 'string' && grounded(atk, abs, item, opts)) bp *= 2; break;
+    case 'terablast': if (atk.tera === 'Stellar') bp = 100; break;
+    case 'naturalgift': bp = it.naturalGift && !has('klutz') ? it.naturalGift.basePower : 0; break;
+    case 'fling': bp = !has('klutz') && it.fling ? it.fling.basePower : 0; break;
+    case 'present': bp = 40; bpHigh = 120; break;
+    case 'magnitude': bp = 10; bpHigh = 150; break;
+    case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
+    // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
+    case 'tripleaxel': case 'triplekick': if (has('skilllink') || item === 'loadeddice') bp *= 6; else bpHigh = bp * 6; break;
+    case 'beatup': {
+      // One hit per healthy team member, each with 5 + its base Attack / 10.
+      const team = atk.team?.filter(t => !t.fainted && !t.status).map(t => t.species) ?? [atk.species ?? atk.mon.species];
+      bp = team.reduce((s, sp) => s + 5 + Math.floor(species(sp).baseStats.atk / 10), 0);
+      break;
+    }
+  }
+  if (MAYBE_DOUBLE.has(mv.id)) bpHigh = bp * 2;
+  return { bp, bpHigh };
+}
+
 export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcOpts = {}): Estimate | null {
   const mv = Dex.moves.get(moveId);
   if (!mv.exists || mv.category === 'Status' || COUNTERS.has(mv.id) || mv.ohko) return null;
@@ -295,73 +378,14 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   const aTypes = baseTypes(atk);
 
   // Power: [low, high] where the battle decides (random power, conditions we cannot see yet).
-  let bp = opts.bp ?? mv.basePower;
-  let bpHigh: number | undefined;
+  const power = opts.bp !== undefined ? { bp: opts.bp } : movePower(mv.id, atk, def, opts);
+  if (power.fails) return none;
+  const bp = power.bp;
+  const bpHigh = power.bpHigh;
   let hitsLow = 1, hitsHigh = 1;
   const userSpe = () => speedOf(atk, true, opts);
   const foeSpe = () => speedOf(def, false, opts);
   const faster = () => (opts.trickRoom ? userSpe() < foeSpe() : userSpe() > foeSpe());
-  if (opts.bp === undefined) {
-    switch (mv.id) {
-      case 'lowkick': case 'grassknot': {
-        const wt = weightOf(def, false);
-        bp = wt >= 2000 ? 120 : wt >= 1000 ? 100 : wt >= 500 ? 80 : wt >= 250 ? 60 : wt >= 100 ? 40 : 20;
-        break;
-      }
-      case 'heavyslam': case 'heatcrash': {
-        const r = weightOf(atk, true) / weightOf(def, false);
-        bp = r >= 5 ? 120 : r >= 4 ? 100 : r >= 3 ? 80 : r >= 2 ? 60 : 40;
-        break;
-      }
-      case 'gyroball': bp = Math.min(150, Math.floor((25 * foeSpe()) / Math.max(1, userSpe())) + 1); break;
-      case 'electroball': bp = [40, 60, 80, 120, 150][Math.min(4, Math.floor(userSpe() / Math.max(1, foeSpe())))]; break;
-      case 'eruption': case 'waterspout': case 'dragonenergy': bp = Math.floor(150 * atk.hpPct); break;
-      case 'flail': case 'reversal': {
-        const r = Math.max(1, Math.floor(atk.hpPct * 48));
-        bp = r < 2 ? 200 : r < 5 ? 150 : r < 10 ? 100 : r < 17 ? 80 : r < 33 ? 40 : 20;
-        break;
-      }
-      case 'crushgrip': case 'wringout': bp = Math.max(1, Math.floor(120 * def.hpPct)); break;
-      case 'hardpress': bp = Math.max(1, Math.floor(100 * def.hpPct)); break;
-      case 'return': bp = Math.max(1, Math.floor(((atk.mon.friendship ?? 255) * 10) / 25)); break;
-      case 'frustration': bp = Math.max(1, Math.floor(((255 - (atk.mon.friendship ?? 255)) * 10) / 25)); break;
-      case 'acrobatics': if (!item) bp *= 2; break;
-      case 'facade': if (atk.status && atk.status !== 'slp') bp *= 2; break;
-      case 'hex': case 'infernalparade': if (def.status || dHas('comatose')) bp *= 2; break;
-      case 'venoshock': case 'barbbarrage': if (def.status === 'psn' || def.status === 'tox') bp *= 2; break;
-      case 'smellingsalts': if (def.status === 'par') bp *= 2; break;
-      case 'wakeupslap': if (def.status === 'slp' || dHas('comatose')) bp *= 2; break;
-      case 'brine': if (def.hpPct <= 0.5) bp *= 2; break;
-      case 'storedpower': case 'powertrip': bp += 20 * positive(atk.boosts); break;
-      case 'punishment': bp = Math.min(200, 60 + 20 * positive(def.boosts)); break;
-      case 'lastrespects': bp = 50 + 50 * (atk.faints ?? atk.team?.filter(t => t.fainted).length ?? 0); break;
-      case 'knockoff':
-        // The foe's item: unknown means it may or may not hold one.
-        if (dItem === undefined) bpHigh = bp * 1.5;
-        else if (dItem && !(dItem.endsWith('z') && Dex.items.get(dItem).zMove) && !Dex.items.get(dItem).megaStone) bp *= 1.5;
-        break;
-      case 'poltergeist': if (dItem === '') return none; break;
-      case 'payback': if (!faster()) bp *= 2; else bpHigh = bp * 2; break;
-      case 'fishiousrend': case 'boltbeak': if (faster()) bp *= 2; else bpHigh = bp * 2; break;
-      case 'weatherball': if (moveType !== 'Normal') bp *= 2; break;
-      case 'terrainpulse': if (typeof opts.terrain === 'string' && grounded(atk, abs, item, opts)) bp *= 2; break;
-      case 'terablast': if (atk.tera === 'Stellar') bp = 100; break;
-      case 'naturalgift': bp = it.naturalGift && !has('klutz') ? it.naturalGift.basePower : 0; break;
-      case 'fling': bp = !has('klutz') && it.fling ? it.fling.basePower : 0; break;
-      case 'present': bp = 40; bpHigh = 120; break;
-      case 'magnitude': bp = 10; bpHigh = 150; break;
-      case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
-      // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
-      case 'tripleaxel': case 'triplekick': if (has('skilllink') || item === 'loadeddice') bp *= 6; else bpHigh = bp * 6; break;
-      case 'beatup': {
-        // One hit per healthy team member, each with 5 + its base Attack / 10.
-        const team = atk.team?.filter(t => !t.fainted && !t.status).map(t => t.species) ?? [atk.species ?? atk.mon.species];
-        bp = team.reduce((s, sp) => s + 5 + Math.floor(species(sp).baseStats.atk / 10), 0);
-        break;
-      }
-    }
-    if (MAYBE_DOUBLE.has(mv.id)) bpHigh = bp * 2;
-  }
   if (!bp) return null;
 
   // Hits per use.

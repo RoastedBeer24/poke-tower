@@ -222,6 +222,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`game/todo.ts`), badges (`settings.badges`). Shared team presets `game/presets.ts` (`meta.teamPresets`, trimmed per
   picker with `allow`). Right click = Esc and wheel → sideways rows (`ui/keys.ts`). Invites join via `ui/multi/join.ts`;
   sockets reconnect with backoff + ping (`net/room.ts`), `LinkStatus` chip, rejoin offer after reload (`social.ts`).
+- Battle mechanics fixes (6차): wild battles end on phazing / Teleport like the games (`game/battle/wildEscape.ts`, `-escape` →
+  `escape` event + exit animation), foe knowledge survives a resume (`game/battle/known.ts`, `ControllerSave.seen`), field looks
+  (Minior shell / Palafin, `game/battle/look.ts`), locked turns auto-run (`controller.ts` `autoSlots`), AI and preview share
+  `calc.ts` `movePower` / `moveTypeOf`; Hidden Power is Dark everywhere (IVs are 31, `dex.ts` `moveType`).
 - `docs/` balance reports.
 
 ## Commands
