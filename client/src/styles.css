@@ -456,3 +456,4 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .ranch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .ranch-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; border: 2px solid transparent; background: rgba(0,0,0,0.06); font-size: 11px; cursor: pointer; }
 .ranch-cell.on { border-color: #6fbf5a; background: rgba(111,191,90,0.18); }
+.btn.primary .muted { color: inherit; opacity: 0.85; }

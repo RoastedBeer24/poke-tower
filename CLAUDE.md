@@ -181,6 +181,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   type ×4 in `wildsFor`, catch ×1.5 (`catchMult`), exp ×1.5, shiny ×3 (`shinyOdds`); X menu 샌드위치 when you have bread.
   포켓몬 목장 (`game/ranch.ts`, `ui/components/Ranch.tsx`): 2번 도로's old day-care pen; 목장지기 `r2_ranch` takes up to 8 box Pokemon
   (not the party), shown as `ranch:<uid>` mons (`extraNpcs`); talking: friendship 2/hour stayed, a found item once a day (35%).
+  아스달 라디오 (`game/radio.ts`, `ui/components/Radio.tsx`, X menu): 행진곡/자장가 change grass spawn counts (`density`), 박사 방송 =
+  today's 대량발생 (`outbreak`, species ×6 on one map), the night ??? 주파수 names where unfound 해독표 pieces wait.
   Type-check with `npx tsc -p tsconfig.app.json --noEmit` (the root tsconfig has no files).
 - `docs/` balance reports.
 
