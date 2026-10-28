@@ -18,7 +18,7 @@ GFX = 'graphics/pokenav/region_map/'
 # The picture: Emerald's tilemap from its top-left corner, 31x19 squares (the coast runs past the 28x15 grid of map
 # sections, which starts at square (1, 2)).
 X0, Y0, W, H = 0, 0, 31, 19
-# Places outside the region's own maps that sit on it: the lobby town is 송학시티 (the old Mauville).
+# Places outside the region's own maps that sit on it: the lobby town is 첨탑시티 (the old Mauville).
 EXTRA = {'MAUVILLE_CITY'}
 
 

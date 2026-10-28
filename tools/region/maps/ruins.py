@@ -1,4 +1,4 @@
-"""옛 도읍 유적: the ruined old capital east of 무학사, built from the fan-made Autumn Ruins tileset (TAAR).
+"""옛 도읍 유적: the ruined old capital east of 천둥봉, built from the fan-made Autumn Ruins tileset (TAAR).
 Four stone statues must be touched in the order the carved plaques tell (asdal.ts `rp_*`) before the shrine's door
 opens; inside is the 고분 (Emerald's Ancient Tomb), where 기원단 tries to wake the 쇠의 왕 (Registeel)."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -33,7 +33,7 @@ for x in range(20, 28):
     m.tile(573 + (x % 3), x, 13); m.tile(573 + ((x + 1) % 3), x, 14)
 m.block(533, 3, 3, 26, 20); m.block(531, 2, 2, 3, 20); m.block(555, 2, 1, 9, 21)    # rocks, rubble
 m.spawn = (3, 13)
-for i, y in enumerate((12, 13)): m.warp(0, y, 'asdal/musan', 6 + i, dir='right')   # 0, 1: back to 무학사
+for i, y in enumerate((12, 13)): m.warp(0, y, 'asdal/musan', 6 + i, dir='right')   # 0, 1: back to 천둥봉
 m.warp(16, 5, 'asdal/tomb', 0)                                                     # 2: the shrine door
 m.fixture('rp_door', 16, 6, unless='ruins_open')                                   # sealed until the puzzle is solved
 for i, x in enumerate((14, 15)): m.warp(x, 25, 'asdal/route6', i, dir='up')       # 3, 4: south road to 6번 도로

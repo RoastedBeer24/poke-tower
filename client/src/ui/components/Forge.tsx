@@ -1,4 +1,4 @@
-// 청동 대장간 (talk to 쇠돌 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
+// 청동 대장간 (talk to 투발 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
 import { useEffect, useRef, useState } from 'react';
 import { useApp, toast } from '../store';

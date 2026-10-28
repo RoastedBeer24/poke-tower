@@ -384,7 +384,7 @@ class Map:
         self.npc(id, x, y, {'boulder': 'pushable_boulder', 'rock': 'breakable_rock'}[kind], '', text)
 
     def ore(self, id, x, y, kinds):
-        """A mining spot (a Rock Smash rock): with the 곡괭이 from 쇠돌 장인, 1-3 ores of these kinds once a day."""
+        """A mining spot (a Rock Smash rock): with the 곡괭이 from 투발 장인, 1-3 ores of these kinds once a day."""
         self.npc(id, x, y, 'breakable_rock', '', '', ore=list(kinds))
 
     def dig(self, id, x, y):
@@ -402,7 +402,7 @@ class Map:
 
     def obstacle(self, id, x, y, kind, group=None):
         """A field obstacle the player clears once they hold the badge for it (then it is gone for good, flag
-        cleared:<id>): 'rock' = 바위깨기 (고인돌 배지), 'boulder' = 괴력 (나루 배지)."""
+        cleared:<id>): 'rock' = 바위깨기 (고인돌 배지), 'boulder' = 괴력 (물보라 배지)."""
         need, move, gfx = {'rock': ('badge:rock', '바위깨기', 'breakable_rock'), 'boulder': ('badge:water', '괴력', 'pushable_boulder')}[kind]
         self.npc(id, x, y, gfx, '', '', obstacle={'need': need, 'move': move, 'kind': kind}, unless=f'cleared:{id}', **({'group': group} if group else {}))
 
@@ -583,7 +583,7 @@ def check():
     for m in _built:
         for w in m.warps:
             if w['to'].startswith('MAP_'):
-                continue  # into the old town (송학시티); checked by hand
+                continue  # into the old town (첨탑시티); checked by hand
             t = keys.get(w['to'])
             if not t or w['id'] >= len(t.warps):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]} goes nowhere')
@@ -719,13 +719,13 @@ def check():
 
 FURNITURE = {
     'Bookshelf': '아스달의 옛이야기에 관한 책이 빽빽이 꽂혀 있다.',
-    'Book': '펼쳐진 책이다. 「하늘에서 내려온 이가 신단수 아래 도읍을 세우니…」',
+    'Book': '펼쳐진 책이다. 「하늘에 닿는 계단을 쌓은 이들이 별을 우러러 첫 도읍을 세우니…」',
     'Machine': '포켓몬을 조사하는 복잡한 기계다.',
     'PC': 'PC다. 외부 박스의 포켓몬은 X 메뉴의 "포켓몬"에서 볼 수 있다.',
     'Notebook': '공책이다. 탑에 대한 꿈 이야기가 적혀 있다.',
     'WallClock': '벽시계가 째깍째깍 가고 있다.',
     'GameCube': '게임기다! 오늘은 그만하자.',
-    'TV': 'TV에서 송학시티 배틀 시설 소식이 나오고 있다.',
+    'TV': 'TV에서 첨탑시티 배틀 시설 소식이 나오고 있다.',
 }
 
 

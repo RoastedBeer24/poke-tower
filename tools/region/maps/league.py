@@ -66,7 +66,7 @@ v1.wild = [('golbat', 50, 53, 20), ('graveler', 50, 53, 15), ('onix', 50, 53, 10
            ('medicham', 51, 53, 8), ('excadrill', 52, 54, 6), ('gabite', 52, 54, 3), ('carbink', 51, 53, 10)]
 v1.save()
 v2 = floor('asdal/vr_b1f', 'VictoryRoad_B1F', '챔피언로드 지하 1층')
-v2.trainer('vr_b1', 37, 12, 'man_3', '강철', '엘리트 트레이너', [('metagross', 55), ('magnezone', 55)], 'ace_trainer_m',
+v2.trainer('vr_b1', 37, 12, 'man_3', '승우', '엘리트 트레이너', [('metagross', 55), ('magnezone', 55)], 'ace_trainer_m',
            '강철은 꺾이지 않아!', '…휘었네.', '사천왕 중에 바위의 왕이 있대. 단단함으로는 아무도 못 당한다나.', face='left', sight=4)
 v2.trainer('vr_b2', 26, 16, 'woman_5', '수정', '엘리트 트레이너', [('milotic', 55), ('vaporeon', 55)], 'ace_trainer_f',
            '물의 여왕을 만나기 전에 나부터!', '…파도에 휩쓸렸어.', '…', face='down', sight=4)
@@ -74,7 +74,7 @@ v2.item('it_vr3', 42, 8, 'ultraball', 5)
 v2.wild = v1.wild
 v2.save()
 v3 = floor('asdal/vr_b2f', 'VictoryRoad_B2F', '챔피언로드 지하 2층')
-v3.trainer('vr_c1', 15, 6, 'man_3', '태풍', '엘리트 트레이너', [('salamence', 56), ('electivire', 55)], 'ace_trainer_m',
+v3.trainer('vr_c1', 15, 6, 'man_3', '형준', '엘리트 트레이너', [('salamence', 56), ('electivire', 55)], 'ace_trainer_m',
            '마지막 관문이다. 각오는 됐나?', '…됐군, 각오.', '나가면 바로 리그야. 센터에서 쉬고 가.', face='down', sight=4)
 v3.trainer('vr_c2', 35, 22, 'woman_5', '은하', '엘리트 트레이너', [('roserade', 55), ('froslass', 55), ('lopunny', 55)], 'ace_trainer_f',
            '여기까지 오는 동안 무엇을 봤어?', '…많은 걸 봤구나.', '…', face='left', sight=4)

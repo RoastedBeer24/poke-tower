@@ -107,7 +107,7 @@ export function dailyTodo(meta: Meta, index: RegionIndex | null, opts: { now?: D
   if (meta.storage?.mons.length) {
     out.push({ id: 'pet', icon: '💬', label: '함께 걷는 포켓몬과 이야기하기', done: meta.petDay === dayStr });
     const walked = meta.walk?.day === dayStr ? meta.walk.gained : 0;
-    out.push({ id: 'walk', icon: '👣', label: '송학시티 광장 산책', note: `${walked}/${WALK_PER_DAY}`, done: walked >= WALK_PER_DAY });
+    out.push({ id: 'walk', icon: '👣', label: '첨탑시티 광장 산책', note: `${walked}/${WALK_PER_DAY}`, done: walked >= WALK_PER_DAY });
   }
   if (opts.raids && opts.raids.total) out.push({ id: 'raid', icon: '★', label: '고난이도 레이드', note: `남은 레이드 ${opts.raids.left}/${opts.raids.total}`, done: opts.raids.left === 0 });
   // News of the day.

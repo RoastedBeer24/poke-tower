@@ -569,7 +569,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
             { label: '그만두기', run: () => undefined },
           ] });
         } else if (water && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
-        else if (deep) { sfx('select'); setTalk({ name: '', text: '물이 깊고 푸르다.\n\n포켓몬의 힘을 빌리면 건너갈 수 있을 것 같다. (나루 배지)' }); }
+        else if (deep) { sfx('select'); setTalk({ name: '', text: '물이 깊고 푸르다.\n\n포켓몬의 힘을 빌리면 건너갈 수 있을 것 같다. (물보라 배지)' }); }
       }
     }
     else if (b === 'X') { sfx('select'); setMenu('x'); }

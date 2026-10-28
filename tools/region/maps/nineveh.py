@@ -71,13 +71,13 @@ house.save()
 # --- 니네베 체육관 (Fortree Gym): the trainers stand where Emerald's did.
 gym = Map.copy('asdal/gym_garden', 'FortreeCity_Gym', name='니네베 체육관')
 for x, y in gym.src_warps: gym.warp(x, y, 'asdal/nineveh', door['gym'])
-gym.trainer('gg_1', 4, 14, 'picnicker', '새싹', '피크니커', [('sunflora', 49), ('bellossom', 49)], 'camper_f',
+gym.trainer('gg_1', 4, 14, 'picnicker', '유나', '피크니커', [('sunflora', 49), ('bellossom', 49)], 'camper_f',
             '정원 길은 미로 같지? 나도 아직 헷갈려!', '시들어 버렸어…', '관장님은 맨 위 정원에 계셔.', face='right', sight=3)
-gym.trainer('gg_2', 10, 10, 'camper', '덩굴', '캠프보이', [('tangrowth', 49), ('breloom', 50)], 'camper_m',
+gym.trainer('gg_2', 10, 10, 'camper', '민규', '캠프보이', [('tangrowth', 49), ('breloom', 50)], 'camper_m',
             '덩굴이 길을 막고 있다고? 내가 막고 있는 거야!', '…길을 비켜 줄게.', '덩굴 옆 좁은 길로 돌아가 봐.', face='down', sight=3)
-gym.trainer('gg_3', 9, 8, 'man_5', '이끼', '원예가', [('ludicolo', 50), ('roserade', 50)], 'worker_m',
+gym.trainer('gg_3', 9, 8, 'man_5', '성호', '원예가', [('ludicolo', 50), ('roserade', 50)], 'worker_m',
             '흙 냄새 좋지 않아?', '…흙이 묻었네.', '…', face='left', sight=3)
-gym.trainer('gg_4', 4, 23, 'man_5', '뿌리', '원예가', [('torterra', 50), ('cradily', 50)], 'worker_m',
+gym.trainer('gg_4', 4, 23, 'man_5', '기현', '원예가', [('torterra', 50), ('cradily', 50)], 'worker_m',
             '뿌리가 깊은 나무는 쓰러지지 않아!', '…뿌리째 뽑혔어.', '왼쪽 길로 돌아가면 위로 올라갈 수 있어.', face='right', sight=3)
 gym.trainer('aruru', 15, 2, 'erika', '아루루', '니네베 체육관 관장', [('jumpluff', 50), ('victreebel', 50), ('lilligant', 51), ('venusaur', 53)], 'erika',
             '…어서 와요. 꽃들이 아침부터 수군거리더니, 당신이 올 거라서 그랬나 봐요.\n\n저는 아루루. 흙으로 처음 사람을 빚었다는 여신의 이름을 받았어요. 꽃은 다투지 않지만… 오늘은 조금 다퉈 볼까요.',

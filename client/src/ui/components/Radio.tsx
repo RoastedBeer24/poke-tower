@@ -18,7 +18,7 @@ export function Radio({ index, onClose }: { index: RegionIndex; onClose: () => v
   const text = (() => {
     if (on === 'prof') {
       const o = outbreak(index);
-      return o ? `단목 박사입니다. 오늘의 소식부터 전하지요.\n\n${index[o.map]?.name ?? '어딘가'}에서 ${iga(koSpecies(o.species))} 무리 지어 나타났다는 제보가 들어왔습니다. 평소보다 훨씬 많이 보일 겁니다.\n\n포켓몬은 사는 곳의 날씨와 시간을 탑니다. 같은 길이라도 밤과 낮, 비 오는 날이 다르지요.` : '단목 박사입니다. 오늘은 조용한 하루로군요.';
+      return o ? `시더 박사입니다. 오늘의 소식부터 전하지요.\n\n${index[o.map]?.name ?? '어딘가'}에서 ${iga(koSpecies(o.species))} 무리 지어 나타났다는 제보가 들어왔습니다. 평소보다 훨씬 많이 보일 겁니다.\n\n포켓몬은 사는 곳의 날씨와 시간을 탑니다. 같은 길이라도 밤과 낮, 비 오는 날이 다르지요.` : '시더 박사입니다. 오늘은 조용한 하루로군요.';
     }
     if (on === 'strange') {
       if (!isNight()) return '…지지직… 아무것도 잡히지 않는다.';

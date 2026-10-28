@@ -71,13 +71,13 @@ const STORY_PORTRAIT: Record<string, string> = {
 // 기원단 takes its head's and officers' names from the old gods of the clay-tablet kingdom (ids mago*/chiu stay: saved flags use them).
 // Player-facing text never names real countries: 「두물 왕국」 (the clay-tablet kingdom) and 「모래강」 (the river kingdom) instead.
 const SPEAKER: Record<string, string> = {
-  하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni', 네르갈: 'npc:proton', 나부: 'npc:petrel',
+  리라: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni', 네르갈: 'npc:proton', 나부: 'npc:petrel',
   // 우제트 (Egyptian): 라 (Lance), 토트 (Will), 아누비스 (Koga), 세크메트 (Karen)
   라: 'npc:lance', 토트: 'npc:will', 아누비스: 'npc:koga', 세크메트: 'npc:karen', 니사바: 'npc:sabrina', 아루루: 'npc:erika', 니므롯: 'npc:blue',
 };
 const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
-/** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
+/** 리라 takes the starter strong against yours, and evolves it by 3번 도로. */
 const RIVAL: Record<string, [string, string, string]> = { rowlet: ['cyndaquil', 'quilava', 'typhlosion'], oshawott: ['rowlet', 'dartrix', 'decidueye'], cyndaquil: ['oshawott', 'dewott', 'samurott'] };
 
 export const flags = (meta: Meta) => {
@@ -122,7 +122,7 @@ export interface StoryCtx {
   stars?: (done: () => void) => void;             // 별의 신전: the star-joining tablet
   trade?: (town: string, caravan: boolean) => void; // 사막 대상단 / selling goods at a mart
   race?: (id: CourseId, done: (place: number, time: number) => void) => void; // 전차 경주
-  sandwich?: (market: boolean) => void;          // 미추홀 장터 / making a sandwich
+  sandwich?: (market: boolean) => void;          // 등대시티 장터 / making a sandwich
   ranch?: () => void;                             // 포켓몬 목장: who stays there
   blender: () => void;                            // 포켓블럭 (berry blender, feeding)
   contest: () => void;                            // 해송 콘테스트
@@ -150,7 +150,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   // Story scenes after a battle: the person says their piece and walks off (the flag that removes them is set after).
   if (id === 'hanui1') {
     exitScene('hanui1', [
-      { say: story(ctx.talk('lyra', '하늬', won ? '…할아버지가 왜 너를 골랐는지, 조금은 알 것 같아.\n\n그래도 탑의 비밀은 내가 먼저 찾을 거야.' : '…생각보다 별거 아니네. 다음엔 실망시키지 마.')) },
+      { say: story(ctx.talk('lyra', '리라', won ? '…할아버지가 왜 너를 골랐는지, 조금은 알 것 같아.\n\n그래도 탑의 비밀은 내가 먼저 찾을 거야.' : '…생각보다 별거 아니네. 다음엔 실망시키지 마.')) },
       { who: 'hanui1', walk: ['down', 'down'] }, { hide: 'hanui1' },
     ], 'rival1');
     return;
@@ -171,55 +171,55 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'hanui2') {
     exitScene('hanui2', [
-      { say: story(ctx.talk('lyra', '하늬', '…곰나루에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.')) },
+      { say: story(ctx.talk('lyra', '리라', '…물보라에 기원단이 있대. 난 먼저 가 볼게.\n\n따라오든 말든, 네 마음대로 해.')) },
       { who: 'hanui2', walk: ['up', 'up', 'up', 'up', 'up'] }, { hide: 'hanui2' },
     ], 'rival2');
   }
   if (id === 'naru') {
     addBadge('water');
     sfx('level');
-    ctx.notice({ name: '', text: `나루 배지를 받았다!\n\n(배지 2개: 포켓몬이 레벨 ${LEVEL_CAPS[2]}까지 자란다.)` });
+    ctx.notice({ name: '', text: `물보라 배지를 받았다!\n\n(배지 2개: 포켓몬이 레벨 ${LEVEL_CAPS[2]}까지 자란다.)` });
   }
   // --- 2장 「바다 건너」
   if (id === 'hanui3') {
     exitScene('hanui3', [
-      { say: story(ctx.talk('lyra', '하늬', '…좋아, 인정할게. 넌 강해.\n\n난 기원단을 쫓다가 알았어. 그들이 말하는 「탑의 문」 너머에… 할아버지가 계실지도 몰라.\n\n아지트는 북동쪽 바다 동굴이야. 파도타기로 갈 수 있어. 먼저 가서 기다릴게.')) },
+      { say: story(ctx.talk('lyra', '리라', '…좋아, 인정할게. 넌 강해.\n\n난 기원단을 쫓다가 알았어. 그들이 말하는 「탑의 문」 너머에… 할아버지가 계실지도 몰라.\n\n아지트는 북동쪽 바다 동굴이야. 파도타기로 갈 수 있어. 먼저 가서 기다릴게.')) },
       { who: 'hanui3', walk: ['up', 'up', 'up'] }, { hide: 'hanui3' },
     ], 'rival3');
   }
   if (id === 'haram') {
     addBadge('wind');
     sfx('level');
-    ctx.notice({ name: '', text: `하람에게서 갈매기 배지를 받았다!\n\n(배지 3개: 포켓몬이 레벨 ${LEVEL_CAPS[3]}까지 자란다. 아스달 지도에서 공중날기로 가 본 마을에 날아갈 수 있다.)\n\n「기원단의 아지트는 북동쪽 바다 동굴이에요. …조심하세요. 바람이 이상하게 무거워요.」` });
+    ctx.notice({ name: '', text: `에타나에게서 갈매기 배지를 받았다!\n\n(배지 3개: 포켓몬이 레벨 ${LEVEL_CAPS[3]}까지 자란다. 아스달 지도에서 공중날기로 가 본 마을에 날아갈 수 있다.)\n\n「기원단의 아지트는 북동쪽 바다 동굴이에요. …조심하세요. 바람이 이상하게 무거워요.」` });
   }
   if (id === 'mago1') {
     exitScene('mago1', [
       { say: story(ctx.talk('ariana', '이슈타르', '…거울의 반쪽은 옛 도읍으로 갔다. 쇠의 왕이 잠든 곳으로.\n\n두 쪽이 모이면 문이 열린다. 그리고 그 문을 여는 건 우리다.')) },
       { who: 'mago1', walk: ['right', 'right', 'right'] }, { hide: 'mago1' },
-      { say: { name: '', text: '이슈타르는 발판을 밟고 사라졌다.\n\n옛 도읍… 무학사 동쪽에 있다는 폐허다. 5번 도로를 지나 무학사로 가 보자.' } },
+      { say: { name: '', text: '이슈타르는 발판을 밟고 사라졌다.\n\n옛 도읍… 천둥봉 동쪽에 있다는 폐허다. 5번 도로를 지나 천둥봉으로 가 보자.' } },
     ], 'hideout');
   }
   if (id === 'danya') {
     addBadge('fist');
     sfx('level');
-    ctx.notice({ name: '', text: `단야에게서 무학 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「동쪽 유적의 문은 내가 지키고 있었다. 이제 네가 가라. 검은 옷의 무리가 이미 들어갔다.」` });
+    ctx.notice({ name: '', text: `엔키두에게서 천둥 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「동쪽 유적의 문은 내가 지키고 있었다. 이제 네가 가라. 검은 옷의 무리가 이미 들어갔다.」` });
   }
   // --- 3장 「불과 얼음」
   if (id === 'bulmi') {
     addBadge('fire');
     sfx('level');
-    ctx.notice({ name: '', text: `불미에게서 가마 배지를 받았다!\n\n(배지 5개: 포켓몬이 레벨 ${LEVEL_CAPS[5]}까지 자란다.)` });
+    ctx.notice({ name: '', text: `사르곤에게서 가마 배지를 받았다!\n\n(배지 5개: 포켓몬이 레벨 ${LEVEL_CAPS[5]}까지 자란다.)` });
   }
   if (id === 'hanui4') {
     exitScene('hanui4', [
-      { say: story(ctx.talk('lyra', '하늬', '…난 먼저 미추홀로 갈게. 기원단 두목이 어떤 사람인지, 내 눈으로 봐야겠어.\n\n말리지 마. 할아버지도, 너도.')) },
+      { say: story(ctx.talk('lyra', '리라', '…난 먼저 등대시티로 갈게. 기원단 두목이 어떤 사람인지, 내 눈으로 봐야겠어.\n\n말리지 마. 할아버지도, 너도.')) },
       { who: 'hanui4', walk: ['down', 'down', 'down', 'down'] }, { hide: 'hanui4' },
     ], 'rival4');
   }
   if (id === 'seori') {
     addBadge('ice');
     sfx('level');
-    ctx.notice({ name: '', text: `서리에게서 서리 배지를 받았다!\n\n(배지 6개: 포켓몬이 레벨 ${LEVEL_CAPS[6]}까지 자란다.)` });
+    ctx.notice({ name: '', text: `아다파에게서 서리 배지를 받았다!\n\n(배지 6개: 포켓몬이 레벨 ${LEVEL_CAPS[6]}까지 자란다.)` });
   }
   // --- 4장 「탑의 문」
   if (id === 'nisaba') {
@@ -239,13 +239,13 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { who: 'rayquaza', face: 'down' },
       { say: { name: '', text: '…크오오오오!\n\n하늘의 용이 눈을 떴다! 거울이 품 안에서 뜨겁게 달아오른다.' } },
       { who: 'rayquaza', walk: ['up', 'up', 'up'] }, { hide: 'rayquaza' },
-      { say: { name: '', text: '용은 하늘로 솟구쳐, 북쪽 — 송학시티의 탑을 향해 날아갔다.' } },
+      { say: { name: '', text: '용은 하늘로 솟구쳐, 북쪽 — 첨탑시티의 탑을 향해 날아갔다.' } },
       { say: story(ctx.talk('giovanni', '마르두크', '길이 열렸다. 이제 탑의 문 앞에서 보자, 꿈꾸는 아이야. 거울을 잊지 말고.')) },
       { who: 'marduk1', walk: ['down', 'down', 'down', 'down'] }, { hide: 'marduk1' },
       { who: 'hanui_sky', face: 'right' },
-      { say: story(ctx.talk('lyra', '하늬', '…나, 마르두크를 따라가면 할아버지가 찾던 답을 알 수 있을 거라고 생각했어.\n\n그런데 저 용의 눈을 봤어. 화가 나 있었어. 깨우지 말았어야 했던 거야.\n\n…미안해. 이제부터는 네 옆에서 볼게. 문 앞까지.')) },
+      { say: story(ctx.talk('lyra', '리라', '…나, 마르두크를 따라가면 할아버지가 찾던 답을 알 수 있을 거라고 생각했어.\n\n그런데 저 용의 눈을 봤어. 화가 나 있었어. 깨우지 말았어야 했던 거야.\n\n…미안해. 이제부터는 네 옆에서 볼게. 문 앞까지.')) },
       { who: 'hanui_sky', walk: ['down', 'down', 'down'] }, { hide: 'hanui_sky' },
-      { say: { name: '', text: '하늬가 돌아왔다.\n\n…니네베로 가는 숲길이 열렸다는 소식이 들려온다. 5번 도로 북쪽 끝이다.' } },
+      { say: { name: '', text: '리라가 돌아왔다.\n\n…니네베로 가는 숲길이 열렸다는 소식이 들려온다. 5번 도로 북쪽 끝이다.' } },
     ], 'sky');
   }
   if (id === 'aruru') {
@@ -267,7 +267,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'ra') {
     exitScene('ra', [
-      { say: story(ctx.talk('lance', '라', '…거울은 네가 지녀라. 우리는 그것을 부수려 했지만, 너라면 다른 길을 찾을지도 모르지.\n\n탑의 꼭대기로 가라. 송학시티 탑의 승강기가 이제 너를 꼭대기로 데려다줄 것이다. 용이 길을 열었으니까.\n\n마르두크는 거기서 문을 열려 할 것이다. 우리도 곧 뒤따르겠다. 문은 거울로 열리고, 눈으로 닫힌다. …그 눈이 우리다.')) },
+      { say: story(ctx.talk('lance', '라', '…거울은 네가 지녀라. 우리는 그것을 부수려 했지만, 너라면 다른 길을 찾을지도 모르지.\n\n탑의 꼭대기로 가라. 첨탑시티 탑의 승강기가 이제 너를 꼭대기로 데려다줄 것이다. 용이 길을 열었으니까.\n\n마르두크는 거기서 문을 열려 할 것이다. 우리도 곧 뒤따르겠다. 문은 거울로 열리고, 눈으로 닫힌다. …그 눈이 우리다.')) },
       { who: 'ra', walk: ['up', 'up'] }, { hide: 'ra' },
     ], 'ujet');
   }
@@ -285,7 +285,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { who: 'anu_top', walk: ['left', 'left'] }, { hide: 'anu_top' },
       { who: 'ishtar_top', walk: ['left', 'left'] }, { hide: 'ishtar_top' },
       { who: 'ra_top', walk: ['right', 'right'] }, { hide: 'ra_top' },
-      { say: story(ctx.talk('lyra', '하늬', '…할아버지가 평생 찾던 게 저 문이었구나.\n\n나도 갈게, 우르로. 이번엔 네 옆에서.')) },
+      { say: story(ctx.talk('lyra', '리라', '…할아버지가 평생 찾던 게 저 문이었구나.\n\n나도 갈게, 우르로. 이번엔 네 옆에서.')) },
       { who: 'hanui_top', walk: ['right', 'right'] }, { hide: 'hanui_top' },
       { say: { name: '', text: '— 아스달 4장 「탑의 문」 끝 —\n\n우르의 아스달 리그로 가는 길이 열렸다. (9번 수로 동쪽 바다)' } },
     ], 'ch4');
@@ -303,19 +303,19 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { say: story(ctx.talk('giovanni', '마르두크', `네가 하늘 거울을 맞춘 아이로군.\n\n나는 마르두크. 기원단을 이끌고 있다.\n\n…물러설 것 없다. 오늘은 싸우러 온 게 아니야. 너를 보러 왔지, ${ctx.name}.`)) },
       { say: story(ctx.talk('giovanni', '마르두크', '저 탑은 「하늘과 땅의 기초가 되는 집」, 옛사람들이 에테메난키라 부르던 계단이다. 아스달을 세운 이들도, 바다 건너 두물 왕국의 사제들도, 모래강의 왕들도 같은 하늘을 보며 같은 계단을 쌓았지.\n\n그들은 꼭대기의 「신들의 문」을 열었고, 하늘이 이름을 얻기 전의 바다를 보았고, 두려워서 다시 닫았다.\n\n나는 두렵지 않다. 바위와 얼음과 쇠의 왕도, 하늘 거울도, 결국 그 문을 위해 있는 것이다.')) },
       { who: 'hanui_har', face: 'left' },
-      { say: story(ctx.talk('lyra', '하늬', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n마르두크는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
-      { say: story(ctx.talk('giovanni', '마르두크', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…송학시티에서 보자, 꿈꾸는 아이야.')) },
+      { say: story(ctx.talk('lyra', '리라', '…미안. 나는 답을 알아야 해. 할아버지가 평생 쫓던 것, 그 끝에 무엇이 있는지.\n\n마르두크는 그 문을 열 수 있다고 했어. 그러니까… 지금은 이쪽에 설게.')) },
+      { say: story(ctx.talk('giovanni', '마르두크', '거울은 네가 가지고 있어라. 어차피 탑 꼭대기까지 가져오게 될 테니.\n\n…첨탑시티에서 보자, 꿈꾸는 아이야.')) },
       { who: 'chiu', walk: ['right', 'right', 'right'] }, { hide: 'chiu' },
       { who: 'hanui_har', walk: ['right', 'right'] }, { hide: 'hanui_har' },
       { who: 'anu2', walk: ['right', 'right', 'right', 'right'] }, { hide: 'anu2' },
-      { say: { name: '', text: '검은 배가 미추홀항을 떠났다.\n\n배가 사라진 북쪽 하늘, 송학시티의 탑 위로 구름이 소용돌이친다…\n\n— 아스달 3장 「불과 얼음」 끝 —' } },
+      { say: { name: '', text: '검은 배가 등대항을 떠났다.\n\n배가 사라진 북쪽 하늘, 첨탑시티의 탑 위로 구름이 소용돌이친다…\n\n— 아스달 3장 「불과 얼음」 끝 —' } },
     ], 'ch3');
   }
   if (id === 'nabu') {
     // 나부 tells where 기원단 came from and what 마르두크 lost; he stays home (nabu_home takes his place).
     exitScene('nabu', [
       { say: story(ctx.talk('petrel', '나부', '…기원단은 새로 생긴 무리가 아니다. 아주 옛날, 탑의 문 앞에는 두 무리의 별지기가 있었다. 문을 여는 자들과 닫는 자들.\n\n닫는 자들이 이겼고, 그 후예가 우제트다. 여는 자들은 쫓겨나 이름까지 잃었지.\n\n스무 해 전, 나는 이 집 지하에서 그들의 점토판을 찾았다. 그걸 함께 읽은 사람이 마르두크였다. 그가 그 무리를 되살리고 이름을 붙였다. 처음으로 돌아가는 무리, 「기원단」.')) },
-      { say: story(ctx.talk('petrel', '나부', '두목님이 왜 처음을 원했는지 아나?\n\n그분은 미추홀 바닷가 마을에서 자랐다. 어느 해 해일이 마을을 하룻밤에 삼켰고, 그분 혼자 살아남았지.\n\n바다와 땅이 갈라져 있어서, 산 자와 죽은 자가 갈라져 있어서 사람이 사람을 잃는다고 그분은 말했다. 모든 것이 하나였던 처음으로 돌아가면, 아무도 잃지 않는다고.')) },
+      { say: story(ctx.talk('petrel', '나부', '두목님이 왜 처음을 원했는지 아나?\n\n그분은 등대시티 바닷가 마을에서 자랐다. 어느 해 해일이 마을을 하룻밤에 삼켰고, 그분 혼자 살아남았지.\n\n바다와 땅이 갈라져 있어서, 산 자와 죽은 자가 갈라져 있어서 사람이 사람을 잃는다고 그분은 말했다. 모든 것이 하나였던 처음으로 돌아가면, 아무도 잃지 않는다고.')) },
       { say: story(ctx.talk('petrel', '나부', '…두목님이 사라진 뒤, 에레시키갈 님이 남은 사람들을 해송의 옛 아지트로 모았다. 네르갈 님의 누이이고, 그동안 아지트와 검은 배를 맡아 온 분이다.\n\n그분은 문을 이쪽에서 다시 열어 두목님을 데려오려 한다. 그러려면 거울이 필요하겠지.\n\n나는 기록하는 사람이다. 이 이야기의 끝은 네가 적어라.')) },
     ], 'nabu');
   }
@@ -393,7 +393,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   const special: Record<string, (n: RegionNpc, key: string) => Talk> = {
     mom: () => talk('woman_2', '엄마', story.starter
       ? (heal(), `${ctx.name}, 어서 와. 많이 지쳤구나.\n\n…포켓몬들도 푹 쉬게 해 줬단다. 무리하지는 말렴.`)
-      : '잘 잤니? 또 탑 꿈을 꿨구나.\n\n단목 박사님이 너를 찾으시던데, 연구소에 가 보렴.'),
+      : '잘 잤니? 또 탑 꿈을 꿨구나.\n\n시더 박사님이 너를 찾으시던데, 연구소에 가 보렴.'),
     prof: (n, key) => {
       // 아스달 도감 milestones first: everything newly earned at once.
       const caught = caughtIn(asdalDex(index), ctx.meta);
@@ -402,7 +402,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (story.starter && caught >= asdalDex(index).length && !f.has('charm')) {
         setFlag('charm');
         sfx('level');
-        return talk('oak', '단목 박사', `…아스달 도감이 전부 채워졌구나! 이 땅의 포켓몬을 모두 만난 트레이너는 네가 처음일 게다.\n\n이걸 받거라. 빛나는 부적이다. 이걸 지니고 있으면, 빛깔이 다른 포켓몬을 더 자주 만나게 된다고들 하지.\n\n(빛나는 부적을 받았다! 이로치를 만날 확률이 크게 올랐다.)`);
+        return talk('oak', '시더 박사', `…아스달 도감이 전부 채워졌구나! 이 땅의 포켓몬을 모두 만난 트레이너는 네가 처음일 게다.\n\n이걸 받거라. 빛나는 부적이다. 이걸 지니고 있으면, 빛깔이 다른 포켓몬을 더 자주 만나게 된다고들 하지.\n\n(빛나는 부적을 받았다! 이로치를 만날 확률이 크게 올랐다.)`);
       }
       if (due.length) {
         const got: string[] = [];
@@ -415,19 +415,19 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         });
         setFlag(...due.map(r => `dexr:${r.n}`));
         sfx('buy');
-        return talk('oak', '단목 박사', `오, 아스달 도감에 ${caught}종이나 모였구나! 이 땅의 포켓몬을 이만큼 만난 트레이너는 드물지.\n\n연구에 큰 도움이 됐네. 이건 내 고마움일세.\n\n(받은 것: ${got.join(', ')})`);
+        return talk('oak', '시더 박사', `오, 아스달 도감에 ${caught}종이나 모였구나! 이 땅의 포켓몬을 이만큼 만난 트레이너는 드물지.\n\n연구에 큰 도움이 됐네. 이건 내 고마움일세.\n\n(받은 것: ${got.join(', ')})`);
       }
       return special.prof_base(n, key);
     },
     prof_base: () => (story.starter
-      ? talk('oak', '단목 박사', f.has('champion')
-        ? `…챔피언이 되었다고? 허허, 하늬가 전화로 몇 번이나 이야기하더구나.\n\n니므롯이라는 이름은 처음 탑을 쌓은 왕의 것이지. 그 이름을 이긴 너라면… 언젠가 문 너머에서 누가 두드리더라도, 맞설 수 있겠지.\n\n${ctx.dexVerdict()}`
+      ? talk('oak', '시더 박사', f.has('champion')
+        ? `…챔피언이 되었다고? 허허, 리라가 전화로 몇 번이나 이야기하더구나.\n\n니므롯이라는 이름은 처음 탑을 쌓은 왕의 것이지. 그 이름을 이긴 너라면… 언젠가 문 너머에서 누가 두드리더라도, 맞설 수 있겠지.\n\n${ctx.dexVerdict()}`
         : f.has('ch4')
-        ? `…돌아왔구나. 이야기는 하늬에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n나는 평생 저 문의 기록을 쫓았지만, 정말로 열리는 날이 올 줄은 몰랐다. …고맙다. 하늬를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.${f.has('nabu') ? '' : '\n\n…그리고 에리두의 늙은 서기관이 편지를 보냈더구나. 기원단에 아들이 있었다고. 그 아이가 집에 돌아왔다는구나. 한번 들러 보거라.'}\n\n${ctx.dexVerdict()}`
+        ? `…돌아왔구나. 이야기는 리라에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n나는 평생 저 문의 기록을 쫓았지만, 정말로 열리는 날이 올 줄은 몰랐다. …고맙다. 리라를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.${f.has('nabu') ? '' : '\n\n…그리고 에리두의 늙은 서기관이 편지를 보냈더구나. 기원단에 아들이 있었다고. 그 아이가 집에 돌아왔다는구나. 한번 들러 보거라.'}\n\n${ctx.dexVerdict()}`
         : f.has('mirror1')
-        ? `거울의 반쪽을 되찾았다고? …그래, 결국 이렇게 되는구나.\n\n나머지 반쪽의 행방을 쫓아 주게. 곰나루시 쪽이라고 들었네.\n\n${ctx.dexVerdict()}`
+        ? `거울의 반쪽을 되찾았다고? …그래, 결국 이렇게 되는구나.\n\n나머지 반쪽의 행방을 쫓아 주게. 물보라시티 쪽이라고 들었네.\n\n${ctx.dexVerdict()}`
         : ctx.dexVerdict())
-      : talk('oak', '단목 박사', `오, ${ctx.name}. 기다리고 있었다. 나는 아스달의 옛이야기를 연구하는 단목이다.\n\n…탑의 꿈을 꾼다고? 옛 기록에는 탑이 깨어날 때, 그 꿈을 꾸는 아이가 나타난다고 적혀 있지.\n\n우연이 아닐지도 모르겠구나. 자, 이 아이들 중 하나를 데려가거라. 앞으로 너와 함께 걸을 동료다.`,
+      : talk('oak', '시더 박사', `오, ${ctx.name}. 기다리고 있었다. 나는 아스달의 옛이야기를 연구하는 시더다.\n\n…탑의 꿈을 꾼다고? 옛 기록에는 탑이 깨어날 때, 그 꿈을 꾸는 아이가 나타난다고 적혀 있지.\n\n우연이 아닐지도 모르겠구나. 자, 이 아이들 중 하나를 데려가거라. 앞으로 너와 함께 걸을 동료다.`,
         STARTERS.map(([id, ko]) => ({ label: ko, run: () => ctx.takeStarter(id, ko) })))),
     aide: () => talk('scientist_1', '연구소 조수', '포켓몬 퀴즈 한 판 어때요? 실루엣, 울음소리, 타입 문제가 나와요.\n\n한 문제 맞힐 때마다 100원, 하루 1,000원까지 드려요.', [{ label: '퀴즈 풀기', run: ctx.quiz }, { label: '다음에', run: () => undefined }]),
     nurse: (_n, key) => {
@@ -437,7 +437,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       sfx('heal');
       return talk('nurse', '간호순', '맡기신 포켓몬은 모두 건강해졌어요.\n\n쓰러지면 이곳으로 모셔 올게요. 또 오세요.');
     },
-    // 쇠돌 장인 (청동 대장간): the first visit gives the 곡괭이 and a little ore; then the smithy (ui/components/Forge.tsx).
+    // 투발 장인 (청동 대장간): the first visit gives the 곡괭이 and a little ore; then the smithy (ui/components/Forge.tsx).
     smith: n => {
       if (!f.has('pickaxe')) {
         setFlag('pickaxe');
@@ -448,13 +448,13 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       }
       return talk(n.gfx, n.name, '불은 꺼지지 않았네. 무엇을 하겠나?', [{ label: '대장일 하기', run: ctx.forge }, { label: '그만두기', run: () => undefined }]);
     },
-    // 지하 탐험가 (청동시 석공의 집): the 탐사 키트 once you can dig, and he buys what you bring up.
+    // 지하 탐험가 (청동시티 석공의 집): the 탐사 키트 once you can dig, and he buys what you bring up.
     ug_man: n => {
-      if (!f.has('pickaxe')) return talk(n.gfx, n.name, '이 땅 밑에는 끝없는 굴이 있다네. 옛사람들이 거울의 재료를 캐던 곳이지.\n\n하지만 곡괭이 한 자루 없이 들어갈 곳은 아니야. 대장간의 쇠돌 영감부터 만나 보게.');
+      if (!f.has('pickaxe')) return talk(n.gfx, n.name, '이 땅 밑에는 끝없는 굴이 있다네. 옛사람들이 거울의 재료를 캐던 곳이지.\n\n하지만 곡괭이 한 자루 없이 들어갈 곳은 아니야. 대장간의 투발 영감부터 만나 보게.');
       if (!f.has('kit')) {
         setFlag('kit');
         sfx('buy');
-        return talk(n.gfx, n.name, '오, 쇠돌 영감의 곡괭이로군. 그렇다면 자격은 충분해.\n\n이걸 가져가게. 탐사 키트일세. 바깥이라면 어디서든 X 메뉴에서 꺼내 땅을 파고 지하대동굴로 내려갈 수 있지.\n\n(탐사 키트를 받았다!)\n\n굴 벽이 반짝이는 곳을 파 보게. 구슬이며 돌이며, 운이 좋으면 아주 오래된 화석도 나와. 구슬은 대장간에서 녹여 광석으로 쓰고, 화석은 박물관에서 되살려 준다네.');
+        return talk(n.gfx, n.name, '오, 투발 영감의 곡괭이로군. 그렇다면 자격은 충분해.\n\n이걸 가져가게. 탐사 키트일세. 바깥이라면 어디서든 X 메뉴에서 꺼내 땅을 파고 지하대동굴로 내려갈 수 있지.\n\n(탐사 키트를 받았다!)\n\n굴 벽이 반짝이는 곳을 파 보게. 구슬이며 돌이며, 운이 좋으면 아주 오래된 화석도 나와. 구슬은 대장간에서 녹여 광석으로 쓰고, 화석은 박물관에서 되살려 준다네.');
       }
       return ugTrade(n, '지하는 어떤가? 반짝이는 벽은 날마다 자리를 옮기니, 매일 내려가 보게.');
     },
@@ -490,11 +490,11 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         { label: '그만두기', run: () => undefined },
       ]);
     },
-    // 2장: 나루 at the 곰나루 pier teaches 파도타기 once 1장 is over.
+    // 2장: 우트나 at the 물보라 pier teaches 파도타기 once 1장 is over.
     naru_pier: n => (f.has('surf')
-      ? talk(n.gfx, n.name, '물가에서 물을 바라보고 A를 누르면 파도타기를 쓸 수 있어요. 동쪽 바다 건너가 해송시예요.')
-      : (setFlag('surf'), sfx('level'), talk(n.gfx, n.name, '기원단의 배는 동쪽 바다 건너, 해송시로 향했어요.\n\n당신의 포켓몬이라면 그 바다를 건널 수 있을 거예요. 나루 배지를 가진 사람에게 이 기술을 전하는 게 제 일이죠.\n\n(파도타기를 쓸 수 있게 되었다!)\n\n물가에서 깊은 물을 바라보고 A를 누르세요. 바다 위에도 포켓몬이 살고 있답니다.'))),
-    // 무학사 주지 스님: rest (like a Pokémon Center).
+      ? talk(n.gfx, n.name, '물가에서 물을 바라보고 A를 누르면 파도타기를 쓸 수 있어요. 동쪽 바다 건너가 해송시티예요.')
+      : (setFlag('surf'), sfx('level'), talk(n.gfx, n.name, '기원단의 배는 동쪽 바다 건너, 해송시티로 향했어요.\n\n당신의 포켓몬이라면 그 바다를 건널 수 있을 거예요. 물보라 배지를 가진 사람에게 이 기술을 전하는 게 제 일이죠.\n\n(파도타기를 쓸 수 있게 되었다!)\n\n물가에서 깊은 물을 바라보고 A를 누르세요. 바다 위에도 포켓몬이 살고 있답니다.'))),
+    // 천둥봉 주지 스님: rest (like a Pokémon Center).
     monk: (_n, key) => {
       heal();
       updateSlot(s => { (s.meta.asdal ??= {}).center = { map: key, x: 4, y: 5, dir: 'up' } as NonNullable<Meta['asdal']>['center']; });
@@ -509,7 +509,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       setFlag('registeel', 'mirror2', 'ch2');
       updateSlot(s => { addMoney(s.meta, 10000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 10; });
       sfx('level');
-      ctx.notice({ name: '', text: '쇠의 왕이 잠잠해졌다.\n\n받침돌 위에 하늘 거울의 나머지 반쪽이 놓여 있다. 두 쪽을 맞대자, 거울이 하나가 되어 빛을 뿜었다.\n\n빛줄기가 하늘을 가르고, 멀리 송학시티의 포켓몬 타워를 가리킨다…\n\n(하늘 거울을 완성했다! 연구 지원금 10,000원과 슈퍼볼 10개를 받았다.)\n\n— 아스달 2장 「바다 건너」 끝 —\n\n…고분을 울리던 쇳소리가 그치자, 옛 도읍 유적 남쪽 길을 막고 있던 돌무더기가 무너져 내렸다.' });
+      ctx.notice({ name: '', text: '쇠의 왕이 잠잠해졌다.\n\n받침돌 위에 하늘 거울의 나머지 반쪽이 놓여 있다. 두 쪽을 맞대자, 거울이 하나가 되어 빛을 뿜었다.\n\n빛줄기가 하늘을 가르고, 멀리 첨탑시티의 포켓몬 타워를 가리킨다…\n\n(하늘 거울을 완성했다! 연구 지원금 10,000원과 슈퍼볼 10개를 받았다.)\n\n— 아스달 2장 「바다 건너」 끝 —\n\n…고분을 울리던 쇳소리가 그치자, 옛 도읍 유적 남쪽 길을 막고 있던 돌무더기가 무너져 내렸다.' });
     }),
     regirock: () => king('regirock', 40, 'asdal/rockruins', '…그그그긍.\n\n바위 덩어리가 몸을 일으켰다. 일곱 개의 점이 붉게 빛난다!'),
     regice: () => king('regice', 42, 'asdal/icecave', '…끼이이잉.\n\n얼음 덩어리가 깨어났다. 차가운 공기가 동굴을 가득 채운다!'),
@@ -533,10 +533,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       { label: '그만둔다', run: () => undefined },
     ]),
     chiu: n => talk(n.gfx, '마르두크', '…', [{ label: '…', run: () => undefined }]),
-    hanui_har: n => talk(n.gfx, '하늬', '…지금은 말 걸지 마.'),
+    hanui_har: n => talk(n.gfx, '리라', '…지금은 말 걸지 마.'),
     rayquaza: n => talk(n.gfx, '', '하늘의 용이 잠들어 있다. 거대한 몸이 기둥 꼭대기를 감고 있다.\n\n…곁에 서 있는 남자가 무언가를 중얼거리고 있다.'),
-    hanui_sky: n => talk(n.gfx, '하늬', '…저 사람을 막아 줘. 난 아직… 모르겠어.'),
-    hanui_top: n => talk(n.gfx, '하늬', '…끝까지 같이 있을게.'),
+    hanui_sky: n => talk(n.gfx, '리라', '…저 사람을 막아 줘. 난 아직… 모르겠어.'),
+    hanui_top: n => talk(n.gfx, '리라', '…끝까지 같이 있을게.'),
     anu_top: n => talk(n.gfx, '아누', '…두목님의 뜻은 우리도 다 알지 못한다.'),
     ishtar_top: n => talk(n.gfx, '이슈타르', '…거울의 별이 이렇게 밝게 빛나는 건 처음 봐.'),
     ra_top: n => talk(n.gfx, '라', '…'),
@@ -558,7 +558,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     clerk_ball: (n, key) => talk('mart_employee', n.name, '어서 오세요. 모험에 필요한 물건이라면 여기 다 있어요.', [{ label: '물건 사기', run: ctx.shop }, ...(cargoLoad(meta) && MARTS[key] ? [{ label: '교역품 팔기', run: () => ctx.trade?.(MARTS[key]!, false) }] : []), { label: '괜찮아요', run: () => undefined }]),
     // Beaten on 3번 도로, the fisherman hands over his old rod (fishing in any water you face).
     r3_fisher: n => (f.has('rod')
-      ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 곰나루 강에는 더 큰 녀석들이 있지.\n\n큰 놈을 낚으면 나한테 보여 주게. 처음 보는 기록이라면 값을 쳐 주지.', [
+      ? talk(n.gfx, n.name, '물가에 서서 A로 낚싯대를 드리워 봐. 물보라시티 앞 강에는 더 큰 녀석들이 있지.\n\n큰 놈을 낚으면 나한테 보여 주게. 처음 보는 기록이라면 값을 쳐 주지.', [
         { label: '최대어 기록 보여 주기', run: () => {
           const due = unpaid(ctx.meta);
           if (!due.length) { ctx.notice({ name: n.name, text: '…이건 전에 본 기록이군. 더 큰 놈을 낚아 오게.', gfx: n.gfx }); return; }
@@ -570,7 +570,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         } },
         { label: '그만두기', run: () => undefined },
       ])
-      : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 곰나루 강에는 더 큰 녀석들이 있지.'))),
+      : (setFlag('rod'), sfx('buy'), talk(n.gfx, n.name, '자네, 물을 대하는 자세가 좋더군. 이걸 받게.\n\n(낡은낚싯대를 받았다!)\n\n물가에서 물을 바라보고 A를 누르면 낚시를 할 수 있네. 물보라시티 앞 강에는 더 큰 녀석들이 있지.'))),
     nv_race: n => {
       const best = meta.asdal?.race ?? {};
       const pick = (id: CourseId) => {
@@ -596,7 +596,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       { label: '포켓몬 맡기기·데려가기', run: () => ctx.ranch?.() },
       { label: '그만두기', run: () => undefined },
     ]),
-    mc_market: n => talk(n.gfx, n.name, '어서 와요, 미추홀 장터예요! 배에서 갓 내린 재료들이죠.\n\n빵에 속재료랑 열매를 끼워 먹으면 기운이 난다니까요. 뭘 넣느냐에 따라 기운이 다르게 나요. 햄이랑 치즈는 같이 넣어야 제맛이고… 아, 이건 비밀인데.', [
+    mc_market: n => talk(n.gfx, n.name, '어서 와요, 등대시티 장터예요! 배에서 갓 내린 재료들이죠.\n\n빵에 속재료랑 열매를 끼워 먹으면 기운이 난다니까요. 뭘 넣느냐에 따라 기운이 다르게 나요. 햄이랑 치즈는 같이 넣어야 제맛이고… 아, 이건 비밀인데.', [
       { label: '재료 사기', run: () => ctx.sandwich?.(true) },
       ...(meta.asdal?.bag?.bread ? [{ label: '샌드위치 만들기', run: () => ctx.sandwich?.(false) }] : []),
       { label: '그만두기', run: () => undefined },
@@ -637,13 +637,13 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이, 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼.'
       : f.has('theft')
-        ? '하늘 거울을… 도둑맞았습니다. 검은 옷을 입은 자들이었어요. 북쪽, 쑥마늘 숲으로 달아났습니다.\n\n그들은 거울을 「열쇠」라고 불렀어요.'
-        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 송학시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.',
+        ? '하늘 거울을… 도둑맞았습니다. 검은 옷을 입은 자들이었어요. 북쪽, 별빛숲으로 달아났습니다.\n\n그들은 거울을 「열쇠」라고 불렀어요.'
+        : '청동 박물관에 오신 걸 환영합니다. 가장 안쪽의 「하늘 거울」은 첨탑시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양은 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.',
       [{ label: '전시실 보기', run: () => ctx.museum?.() }, { label: '그만두기', run: () => undefined }]),
     prof_dock: () => {
-      const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('단목 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
-      return talk('oak', '단목 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…하늬가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
-        [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n나루 관장이 부두에서 무언가를 기다리고 있다…' }); } }]);
+      const done = () => { setFlag('ch1'); updateSlot(s => { addMoney(s.meta, 5000); const bag = bagOf(s.meta); bag.greatball = (bag.greatball ?? 0) + 5; }); toast('시더 박사에게서 연구 지원금 5,000원과 슈퍼볼 5개를 받았다.'); };
+      return talk('oak', '시더 박사', `${ctx.name}, 여기 있었구나.\n\n…저 배를 보거라. 기원단이 나머지 반쪽을 가지고 바다를 건너고 있다.\n\n이제 숨길 수 없겠지. 하늘 거울은 탑의 문을 여는 열쇠다. 두 쪽이 모두 모이면, 탑 꼭대기의 문이 열린다.\n\n그 너머에 무엇이 있는지는 아무도 모른다. 아스달을 세운 이들조차 그 문을 다시 닫았지.\n\n…리라가 그들과 함께 있다는 소문도 있다. 부탁한다. 그 아이를, 그리고 이 땅을.`,
+        [{ label: '(고개를 끄덕인다)', run: () => { done(); ctx.notice({ name: '', text: '— 아스달 1장 「하늘 거울」 끝 —\n\n멀어지는 배 위에서, 거울 반쪽이 탑을 향해 희미하게 빛났다.\n\n우트나 관장이 부두에서 무언가를 기다리고 있다…' }); } }]);
     },
   };
   /** 공중정원 텃밭 (game/garden.ts): plant, water, pick. Rain in 니네베 waters every plot. */
@@ -737,10 +737,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
         };
       }
       if (/^dr_b\d$/.test(n.id)) {
-        // 바위의 왕의 무덤: the inscription says which boulder to push (남쪽 줄 동쪽 끝 = dr_b3), with 괴력 (나루 배지).
+        // 바위의 왕의 무덤: the inscription says which boulder to push (남쪽 줄 동쪽 끝 = dr_b3), with 괴력 (물보라 배지).
         base.talk = () => {
           if (f.has('dr_open')) return { name: '', text: '커다란 바위다. 이제는 움직일 필요가 없다.' };
-          if (!f.has('badge:water')) return { name: '', text: '커다란 바위다. 꿈쩍도 하지 않는다.\n\n(나루 배지를 얻으면 괴력을 쓸 수 있다.)' };
+          if (!f.has('badge:water')) return { name: '', text: '커다란 바위다. 꿈쩍도 하지 않는다.\n\n(물보라 배지를 얻으면 괴력을 쓸 수 있다.)' };
           if (n.id !== 'dr_b3') { sfx('weak'); return { name: '', text: '괴력으로 바위를 밀어 보았다…\n\n아무 일도 일어나지 않았다. 벽의 글자를 다시 읽어 보자.' }; }
           setFlag('dr_open');
           sfx('level');
@@ -768,7 +768,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       } else if (n.ore) {
         const kinds = n.ore as Ore[];
         base.talk = () => {
-          if (!f.has('pickaxe')) return { name: '', text: '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.\n\n곡괭이가 있으면 캘 수 있을 것 같다. (청동시 대장간)' };
+          if (!f.has('pickaxe')) return { name: '', text: '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.\n\n곡괭이가 있으면 캘 수 있을 것 같다. (청동시티 대장간)' };
           let got: ReturnType<typeof mine> = null;
           updateSlot(s => { got = mine(s.meta, n.id, kinds); });
           if (!got) return { name: '', text: '오늘은 더 캘 만한 광석이 없다.\n\n내일 다시 와 보자.' };
@@ -801,7 +801,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
             { label: '그만둔다', run: () => undefined }])
           : { name: '', text: ob.kind === 'rock'
             ? `${what}다. 단단한 포켓몬이라면 깨뜨릴 수 있을 것 같은데…\n\n(고인돌 배지를 얻으면 바위깨기를 쓸 수 있다.)`
-            : `${what}다. 꿈쩍도 하지 않는다.\n\n(나루 배지를 얻으면 괴력을 쓸 수 있다.)` };
+            : `${what}다. 꿈쩍도 하지 않는다.\n\n(물보라 배지를 얻으면 괴력을 쓸 수 있다.)` };
       } else if (n.item) {
         const it = n.item;
         if (f.has(`item:${n.id}`)) continue;
@@ -838,7 +838,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
   }
   // No partner yet: the village children stop you at the edge of the grass.
   if (!story.starter && out['asdal/solmoe']) {
-    const stop = '잠깐. 포켓몬 없이 풀숲에 들어가면 위험해.\n\n단목 박사님 연구소에 먼저 들러 봐.';
+    const stop = '잠깐. 포켓몬 없이 풀숲에 들어가면 위험해.\n\n시더 박사님 연구소에 먼저 들러 봐.';
     out['asdal/solmoe'].push(
       { id: 'guard', kind: 'npc', x: 10, y: 1, gfx: 'boy_1', face: 'down', talk: () => talk('boy_1', '동네 아이', stop) },
       { id: 'guard2', kind: 'npc', x: 11, y: 1, gfx: 'twin', face: 'down', talk: () => talk('twin', '동네 아이', stop) },

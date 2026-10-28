@@ -1,4 +1,4 @@
-// 샌드위치 파워 (B4): the 미추홀 장터 stall (buy bread and fillings) and making a sandwich from the bag.
+// 샌드위치 파워 (B4): the 등대시티 장터 stall (buy bread and fillings) and making a sandwich from the bag.
 // Rules in game/sandwich.ts.
 import { useState } from 'react';
 import { useApp, toast } from '../store';
@@ -21,7 +21,7 @@ export function Sandwich({ market, onClose }: { market: boolean; onClose: () => 
   };
   const now = meal(meta);
   if (market) return (
-    <Modal title="미추홀 장터" onClose={onClose}>
+    <Modal title="등대시티 장터" onClose={onClose}>
       <div className="col" style={{ gap: 8 }}>
         <b>가진 돈 {won(money(meta))}</b>
         <span className="muted" style={{ fontSize: 12 }}>빵에 속재료와 열매를 끼워 샌드위치를 만든다. 무엇을 넣느냐에 따라 30분 동안 다른 힘이 난다. 조합은 직접 찾아보자.</span>
@@ -54,7 +54,7 @@ export function Sandwich({ market, onClose }: { market: boolean; onClose: () => 
           {FILLINGS.filter(f => bag[f.id]).map(f => (
             <button key={f.id} className="btn" disabled={left(f.id, fill) <= 0 || fill.length >= MAX_FILLINGS} onClick={() => setFill([...fill, f.id])}>{f.name} ×{left(f.id, fill)}</button>
           ))}
-          {!FILLINGS.some(f => bag[f.id]) && <span className="muted">속재료가 없다. 미추홀 장터에서 살 수 있다.</span>}
+          {!FILLINGS.some(f => bag[f.id]) && <span className="muted">속재료가 없다. 등대시티 장터에서 살 수 있다.</span>}
         </div>
         <b>열매</b>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

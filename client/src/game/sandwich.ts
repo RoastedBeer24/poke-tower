@@ -1,4 +1,4 @@
-// 샌드위치 파워 (B4): bread, fillings from the 미추홀 장터 and berries make a sandwich whose power lasts 30 minutes.
+// 샌드위치 파워 (B4): bread, fillings from the 등대시티 장터 and berries make a sandwich whose power lasts 30 minutes.
 // What it does depends on what went in (find the combinations): more Pokemon of one type in the grass, an easier
 // catch, more experience, or (a rare one) shinies.
 import type { Meta } from './types';

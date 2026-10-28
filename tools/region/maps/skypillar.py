@@ -1,6 +1,6 @@
 """4장 「탑의 문」 (2): 9번 수로 (Emerald's Route131) south of 에리두시, and 하늘기둥 (Sky Pillar, whole: entrance cave,
 outside, five floors, the top). The last stair the sky builders raised before the tower; the sky dragon sleeps on top.
-우제트 keep the way shut until 토트 is beaten; inside, 기원단 grunts and 네르갈 (Proton); on top 마르두크 and 하늬."""
+우제트 keep the way shut until 토트 is beaten; inside, 기원단 grunts and 네르갈 (Proton); on top 마르두크 and 리라."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map, map_meta
 
@@ -15,13 +15,13 @@ for x, y in ((31, 17), (32, 17), (31, 18), (32, 18)):
 for i, x in enumerate((30, 31, 32, 33)): r.warp(x, 0, 'asdal/eridu', 9 + i, dir='down')    # 0..3: 에리두시
 r.warp(*r.src_warps[0], 'asdal/sp_entrance', 0, dir='down')                              # 4: 하늘기둥 (a cave mouth over the water)
 for i, y in enumerate((22, 23, 24, 25)): r.warp(59, y, 'asdal/ur', 4 + i, dir='left')      # 5..8: 우르 (아스달 리그)
-r.trainer('r9_swim1', 41, 32, 'swimmer_m', '해구', '수영팬티소년', [('golduck', 46), ('kingler', 46)], 'swimmer_m',
+r.trainer('r9_swim1', 41, 32, 'swimmer_m', '도현', '수영팬티소년', [('golduck', 46), ('kingler', 46)], 'swimmer_m',
           '하늘기둥까지 가려고? 그 전에 나부터!', '물살이 반대였어…', '기둥 근처는 늘 바람이 거세. 새들도 안 다가가.', face='left', sight=4)
-r.trainer('r9_swim2', 18, 19, 'swimmer_m', '수평', '수영팬티소년', [('floatzel', 46), ('starmie', 47)], 'swimmer_m',
+r.trainer('r9_swim2', 18, 19, 'swimmer_m', '경민', '수영팬티소년', [('floatzel', 46), ('starmie', 47)], 'swimmer_m',
           '여기서 수평선 끝까지 헤엄쳐 봤어!', '오늘은 여기까지…', '밤에 기둥 꼭대기가 빛나는 걸 봤어. 무언가 움직였어.', face='right', sight=4)
-r.trainer('r9_swim3', 31, 25, 'swimmer_f', '물빛', '비키니 아가씨', [('lumineon', 46), ('milotic', 47)], 'swimmer_f',
+r.trainer('r9_swim3', 31, 25, 'swimmer_f', '예린', '비키니 아가씨', [('lumineon', 46), ('milotic', 47)], 'swimmer_f',
           '검은 배가 이 바다를 지나갔어. 너도 그쪽이야?', '…강하네.', '기둥 앞에는 하얀 옷 입은 사람들이 서 있었어.', face='down', sight=4)
-r.trainer('r9_swim4', 52, 20, 'swimmer_f', '노을', '비키니 아가씨', [('pelipper', 46), ('dewgong', 46), ('lapras', 47)], 'swimmer_f',
+r.trainer('r9_swim4', 52, 20, 'swimmer_f', '가은', '비키니 아가씨', [('pelipper', 46), ('dewgong', 46), ('lapras', 47)], 'swimmer_f',
           '노을 질 때 헤엄치는 게 제일 좋아!', '해가 졌네…', '…', face='left', sight=4)
 r.item('it_r9a', 15, 7, 'ultraball', 3)
 r.surfwild = [('tentacruel', 45, 48, 30), ('pelipper', 45, 48, 20), ('wailmer', 45, 47, 15), ('mantine', 46, 48, 10), ('sharpedo', 46, 48, 10),
@@ -88,5 +88,5 @@ top.trainer('marduk1', 13, 9, 'giovanni', '마르두크', '기원단 두목', [(
             '왔구나, 꿈꾸는 아이야. 거울은 잘 챙겨 왔겠지.\n\n이 용은 하늘의 길을 지키는 짐승이다. 두물 왕국의 옛 사제들은 이런 짐승을 무슈후슈라 불렀지. 내 이름의 신이 부리던 용이다.\n\n용이 깨어나면 탑의 문까지 길이 열린다. …막고 싶다면, 막아 봐라.',
             '…훌륭하다. 역시 거울이 너를 고른 이유가 있군.',
             '…', face='down', sight=0, reward=80, skill=3, boss=True, when='t:nergal', unless='sky', story=True, last='…용이 지켜보고 있다. 실망시키지 마라.')
-top.npc('hanui_sky', 10, 9, 'lyra', '하늬', '…', when='t:nergal', unless='sky', story=True, face='right')
+top.npc('hanui_sky', 10, 9, 'lyra', '리라', '…', when='t:nergal', unless='sky', story=True, face='right')
 top.save()

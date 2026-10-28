@@ -86,7 +86,7 @@ export function sell(meta: Meta, i: number): number {
 }
 
 /** Today's three orders and two repair jobs from the townsfolk (the same for everyone on a day; better pay than the counter). */
-const CLIENTS = ['석공 강돌', '박물관 관장', '곰나루 뱃사람', '청동시 아주머니', '나루 회관 어르신', '송학시티 상인', '쑥마늘 숲 약초꾼'];
+const CLIENTS = ['석공 재혁', '박물관 관장', '물보라 뱃사람', '청동시티 아주머니', '우트나 회관 어르신', '첨탑시티 상인', '별빛숲 약초꾼'];
 /** repair: bring-your-own-blade jobs (수리 의뢰) done at the grindstone, no goods needed. */
 export interface Order { recipe: string; min: number; reward: number; client: string; repair?: boolean }
 const REPAIRABLE = ['nails', 'sickle', 'bell', 'mirror', 'silverbell'];

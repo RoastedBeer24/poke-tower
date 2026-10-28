@@ -9,7 +9,7 @@ export const GOODS: Good[] = [
   { id: 'dates', name: '대추야자', base: 400, note: '사막 오아시스에서 딴 달콤한 열매.' },
   { id: 'papyrus', name: '파피루스', base: 700, note: '강가 갈대로 만든 종이. 서기들이 찾는다.' },
   { id: 'spice', name: '향신료', base: 900, note: '먼 남쪽에서 온 붉은 가루.' },
-  { id: 'glass', name: '유리구슬', base: 1100, note: '가마골 불가마에서 구운 푸른 구슬.' },
+  { id: 'glass', name: '유리구슬', base: 1100, note: '잿빛마을 불가마에서 구운 푸른 구슬.' },
   { id: 'silk', name: '비단', base: 1600, note: '해송의 배가 실어 온 고운 천.' },
   { id: 'lapis', name: '청금석', base: 2600, note: '밤하늘처럼 푸른 돌. 신전과 왕들이 탐낸다.' },
 ];
@@ -17,11 +17,11 @@ export const good = (id: string) => GOODS.find(g => g.id === id)!;
 
 /** The caravan's round, and what each town makes (cheap at the caravan there) and wants (dear at its mart). */
 export const TOWNS: { key: string; name: string; makes: string[]; wants: string[] }[] = [
-  { key: 'asdal/cheongdong', name: '청동시', makes: ['lapis'], wants: ['dates', 'spice'] },
-  { key: 'asdal/gomnaru', name: '곰나루시', makes: ['papyrus', 'dates'], wants: ['glass'] },
-  { key: 'asdal/haesong', name: '해송시', makes: ['silk'], wants: ['papyrus', 'lapis'] },
-  { key: 'asdal/gamagol', name: '가마골', makes: ['glass'], wants: ['silk', 'dates'] },
-  { key: 'asdal/michuhol', name: '미추홀시', makes: ['spice'], wants: ['glass', 'silk'] },
+  { key: 'asdal/cheongdong', name: '청동시티', makes: ['lapis'], wants: ['dates', 'spice'] },
+  { key: 'asdal/gomnaru', name: '물보라시티', makes: ['papyrus', 'dates'], wants: ['glass'] },
+  { key: 'asdal/haesong', name: '해송시티', makes: ['silk'], wants: ['papyrus', 'lapis'] },
+  { key: 'asdal/gamagol', name: '잿빛마을', makes: ['glass'], wants: ['silk', 'dates'] },
+  { key: 'asdal/michuhol', name: '등대시티', makes: ['spice'], wants: ['glass', 'silk'] },
   { key: 'asdal/eridu', name: '에리두시', makes: ['dates', 'spice'], wants: ['lapis', 'papyrus'] },
 ];
 /** Where the caravan stands, and the tile it stands on (the hippo behind its merchant). */

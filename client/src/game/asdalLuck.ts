@@ -1,4 +1,4 @@
-// Luck in the 아스달 field: the 빛나는 부적 (from 단목 박사 once the 아스달 도감 is complete) and the catch chain
+// Luck in the 아스달 field: the 빛나는 부적 (from 시더 박사 once the 아스달 도감 is complete) and the catch chain
 // (catching the same species again and again, Let's Go style) raise the odds of shinies and hidden abilities.
 import type { Meta } from './types';
 import { meal } from './sandwich';

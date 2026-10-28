@@ -1,5 +1,5 @@
-"""무학사: a temple dojo on the mountain past 5번 도로, built from the fan-made Dojo tilesets (TAAR, assets/taar).
-The dojo is the 격투 체육관 (관장 단야); the monks' quarters (요사채) heal you and sell supplies. East: 옛 도읍 유적."""
+"""천둥봉: a temple dojo on the mountain past 5번 도로, built from the fan-made Dojo tilesets (TAAR, assets/taar).
+The dojo is the 격투 체육관 (관장 엔키두); the monks' quarters (요사채) heal you and sell supplies. East: 옛 도읍 유적."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
 
@@ -7,7 +7,7 @@ SAND = 527
 RAKED = [648 + r * 8 + c for r in range(4) for c in range(4)]      # raked-sand circles
 WALK = [SAND, 519, 512] + RAKED
 
-m = Map.taar('asdal/musan', 32, 26, 'dojo_exterior', SAND, name='무학사', walkable=WALK)
+m = Map.taar('asdal/musan', 32, 26, 'dojo_exterior', SAND, name='천둥봉', walkable=WALK)
 m.sec = 'FORTREE_CITY'   # region map: Fortree's square (a fan tileset, no Emerald map of its own)
 def hall(x, y):
     """The dojo building (7 wide, 9 tall): roof, then the front wall with its sliding door at (x + 3, y + 7)."""
@@ -40,17 +40,17 @@ for x, y in ((2, 19), (3, 20), (2, 21), (28, 3), (29, 4)):  # bamboo
     m.block(591, 1, 2, x, y)
 m.block(609, 3, 2, 26, 21)                  # stacked logs
 m.block(653, 2, 2, 8, 20)                   # mossy rock
-m.stamp('LittlerootTown', 7, 8, 1, 1, 16, 12); m.sign(16, 12, '무학사\n「몸을 닦는 자, 마음도 닦는다」\n북쪽: 무학 도장 (포켓몬 체육관) · 동쪽: 옛 도읍 유적')
+m.stamp('LittlerootTown', 7, 8, 1, 1, 16, 12); m.sign(16, 12, '천둥봉\n「몸을 닦는 자, 마음도 닦는다」\n북쪽: 천둥봉 도장 (포켓몬 체육관) · 동쪽: 옛 도읍 유적')
 m.spawn = (15, 22)
 m.warp(*gym_door, 'asdal/gym_fist', 0)      # 0
 m.warp(*yosa_door, 'asdal/ms_yosa', 0)      # 1
 for i, x in enumerate(range(14, 18)): m.warp(x, 25, 'asdal/route5', 4 + i // 2, dir='up')   # 2..5 south gate
 for i, y in enumerate((12, 13)): m.warp(31, y, 'asdal/ruins', i, dir='left')          # 6, 7 east path
-m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '이곳 무학사는 천 년 동안 무예를 닦아 온 절이네. 도장의 단야 사범은 젊지만, 그 주먹은 바위도 가른다네.', wander=2, later=[('ch2', '단야 사범이 너를 칭찬하더군. 그 아이가 남을 칭찬하는 건 처음 봤네.'), ('ch4', '탑의 문 이야기는 들었네. 무예든 무엇이든, 결국 지키려는 마음이 이기는 법이지.')])
+m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '이곳 천둥봉은 천 년 동안 무예를 닦는 이들이 머물러 온 산이네. 도장의 엔키두 사범은 젊지만, 그 주먹은 바위도 가른다네.', wander=2, later=[('ch2', '엔키두 사범이 너를 칭찬하더군. 그 아이가 남을 칭찬하는 건 처음 봤네.'), ('ch4', '탑의 문 이야기는 들었네. 무예든 무엇이든, 결국 지키려는 마음이 이기는 법이지.')])
 m.npc('ms_monk2', 20, 9, 'black_belt', '수련생', '하나! 둘! …사범님께 도전하려면 우리부터 넘어야 할걸!', face='left')
 m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 숲 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나.', wander=1, later=[('ch2', '폐허에서 돌 우는 소리가 그쳤대요. 쇠의 왕이 잠잠해졌나 봐요.')])
 m.npc('ms_ghost', 7, 13, 'hex_maniac', '흐릿한 그림자', '…돌아가라… 쇠의 왕이 잠든 곳에… 손대지 마라…', time='night', story=True, face='down')
-for i, y in enumerate((12, 13)):              # the east path is closed until 단야 lets you through
+for i, y in enumerate((12, 13)):              # the east path is closed until 엔키두 lets you through
     m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')
 m.item('it_ms1', 29, 21, 'superpotion', 2)
 m.berry('br_ms1', 3, 11, 'lum')
@@ -58,9 +58,9 @@ m.berry('br_ms1', 3, 11, 'lum')
 m.weather = [('snow', 30), ('fog', 10)]
 m.save()
 
-# --- 무학 도장 (the 격투 gym): plank floor, shoji walls, the master's dais at the far end.
+# --- 천둥봉 도장 (the 격투 gym): plank floor, shoji walls, the master's dais at the far end.
 FLOOR = 556
-gym = Map.taar('asdal/gym_fist', 13, 14, 'dojo_interior', FLOOR, outdoor=False, name='무학 도장',
+gym = Map.taar('asdal/gym_fist', 13, 14, 'dojo_interior', FLOOR, outdoor=False, name='천둥봉 도장',
                walkable=[FLOOR, 555, 557, 563, 564, 565, 520, 521, 528, 529, 539, 540, 541, 547, 548, 549])
 for x in range(0, 13, 3):
     gym.block(536, 3, 3, x, 0)              # shoji wall
@@ -73,14 +73,14 @@ gym.trainer('gf_1', 3, 8, 'black_belt', '수련생', '태권왕', [('timburr', 2
             '주먹으로 대화하자!', '…졌다. 수련이 부족했어.', '사범님의 포켓몬은 한 방 한 방이 무겁다. 상성을 잘 생각해.', face='right', sight=3, reward=10)
 gym.trainer('gf_2', 9, 6, 'expert_f', '수련생', '배틀걸', [('meditite', 27), ('crabrawler', 27), ('riolu', 28)], 'black_belt_f',
             '마음을 비우고, 덤벼!', '훌륭한 집중력이야.', '사범님은 맞으면서 강해지는 포켓몬을 쓰셔. 오래 끌면 불리해.', face='left', sight=3, reward=10)
-gym.trainer('danya', 6, 4, 'chuck', '단야', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'chuck',
-            '무학 도장의 사범, 단야다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.', '…졌다. 너의 주먹에는 망설임이 없구나.',
+gym.trainer('danya', 6, 4, 'chuck', '엔키두', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'chuck',
+            '천둥봉 도장의 사범, 엔키두다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.', '…졌다. 너의 주먹에는 망설임이 없구나.',
             '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True, last='마지막 한 수! 온 힘을 다하겠다!')
 gym.arena = 'dojo'
 gym.save()
 
 # --- 요사채: the monks' quarters (a monk heals your Pokémon, another sells supplies).
-yosa = Map.taar('asdal/ms_yosa', 11, 9, 'dojo_interior', 520, outdoor=False, name='무학사 요사채',
+yosa = Map.taar('asdal/ms_yosa', 11, 9, 'dojo_interior', 520, outdoor=False, name='도장 숙소',
                 walkable=[520, 521, 528, 529, 514, 516, 524, 517, 518, 519, 525, 526, 527, 533, 534, 535])
 for x in range(0, 11, 3):
     yosa.block(536, 3, 3, x, 0)

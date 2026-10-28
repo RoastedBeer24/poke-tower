@@ -30,7 +30,7 @@ export function AsdalDex({ index, onClose, onMap }: { index: RegionIndex | null;
             {onMap && hab.some(h => h.key) && <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => onMap([...new Set(hab.flatMap(h => (h.key ? [h.key] : [])))], `${koSpecies(pick)}의 서식지`)}>🧭 지도에서 보기</button>}
           </div>
         )}
-        <span><b>{caught}</b> / {dex.length}종 포획{next ? <span className="muted"> · {next.n}종을 잡으면 단목 박사에게 보여 주자</span> : null}</span>
+        <span><b>{caught}</b> / {dex.length}종 포획{next ? <span className="muted"> · {next.n}종을 잡으면 시더 박사에게 보여 주자</span> : null}</span>
         {(meta.asdal?.chain?.n ?? 0) >= 2 || hasCharm(meta) ? (
           <span className="muted" style={{ fontSize: 12 }}>
             {(meta.asdal?.chain?.n ?? 0) >= 2 && `연속 포획: ${koSpecies(meta.asdal!.chain!.species)} ${meta.asdal!.chain!.n}회`}

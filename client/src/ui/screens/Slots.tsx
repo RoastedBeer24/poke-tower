@@ -12,7 +12,7 @@ function placeOf(s: SaveSlot): string {
   const k = s.meta.townPos?.map;
   if (!k) return '';
   if (k.startsWith('asdal/')) return placeNames?.[k]?.name ?? '';
-  return '송학시티';
+  return '첨탑시티';
 }
 import { Modal } from '../components/bits';
 

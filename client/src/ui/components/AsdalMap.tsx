@@ -1,5 +1,5 @@
 // 아스달 지도 (X menu): Emerald's region map with where you are (the blinking square) and the places you have been;
-// with 하람's 갈매기 배지, 공중날기 to a town you have reached. Each map sits where its source Emerald map sits
+// with 에타나's 갈매기 배지, 공중날기 to a town you have reached. Each map sits where its source Emerald map sits
 // (tools/region/regionmap.py writes the picture, the sections and every map's `sec`).
 import { useEffect, useState } from 'react';
 import { useApp } from '../store';
@@ -12,11 +12,11 @@ import { weatherOf, WEATHER_KO } from '../../game/weather';
 const BASE = import.meta.env.BASE_URL + 'region/asdal/';
 // The picture is 31x19 squares; map sections count from square (1, 2) (tools/region/regionmap.py).
 const SQ = 8, W = 31, H = 19, OX = 1, OY = 2;
-/** Where 공중날기 lands: the towns (the lobby town is 송학시티). */
+/** Where 공중날기 lands: the towns (the lobby town is 첨탑시티). */
 export const FLY: [string, string, string][] = [
-  ['asdal/solmoe', '솔뫼마을', 'LITTLEROOT_TOWN'], ['mauville', '송학시티', 'MAUVILLE_CITY'], ['asdal/cheongdong', '청동시', 'RUSTBORO_CITY'],
-  ['asdal/gomnaru', '곰나루시', 'DEWFORD_TOWN'], ['asdal/haesong', '해송시', 'LILYCOVE_CITY'], ['asdal/musan', '무학사', 'FORTREE_CITY'],
-  ['asdal/gamagol', '가마골', 'LAVARIDGE_TOWN'], ['asdal/michuhol', '미추홀시', 'SLATEPORT_CITY'],
+  ['asdal/solmoe', '여명마을', 'LITTLEROOT_TOWN'], ['mauville', '첨탑시티', 'MAUVILLE_CITY'], ['asdal/cheongdong', '청동시티', 'RUSTBORO_CITY'],
+  ['asdal/gomnaru', '물보라시티', 'DEWFORD_TOWN'], ['asdal/haesong', '해송시티', 'LILYCOVE_CITY'], ['asdal/musan', '천둥봉', 'FORTREE_CITY'],
+  ['asdal/gamagol', '잿빛마을', 'LAVARIDGE_TOWN'], ['asdal/michuhol', '등대시티', 'SLATEPORT_CITY'],
   ['asdal/eridu', '에리두시', 'MOSSDEEP_CITY'], ['asdal/nineveh', '니네베', 'FORTREE_CITY'], ['asdal/ur', '우르', 'EVER_GRANDE_CITY'],
 ];
 type Sections = Record<string, [number, number, number, number]>;
@@ -24,7 +24,7 @@ let cached: Sections | null = null;
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
-/** The map section of a map key: the region's own maps from the index; the lobby town and its buildings are 송학시티. */
+/** The map section of a map key: the region's own maps from the index; the lobby town and its buildings are 첨탑시티. */
 export const secOf = (index: RegionIndex | null, key: string) => (key.startsWith('asdal/') ? index?.[key]?.sec : 'MAUVILLE_CITY');
 
 export function AsdalMap({ index, here, pos, onFly, onClose, marks, players = [] }: {
@@ -52,7 +52,7 @@ export function AsdalMap({ index, here, pos, onFly, onClose, marks, players = []
   // Places you have been (outdoor maps), by section, for the names on the map.
   const seen = new Map<string, string[]>();
   for (const [k, m] of Object.entries(index ?? {})) if (m.outdoor && m.sec && visited(k)) seen.set(m.sec, [...(seen.get(m.sec) ?? []), m.name]);
-  seen.set('MAUVILLE_CITY', ['송학시티']);
+  seen.set('MAUVILLE_CITY', ['첨탑시티']);
   // You: within a long route the square follows how far along it you are, as in the games.
   let me: { x: number; y: number } | null = null;
   const s = mySec && secs?.[mySec];
@@ -64,7 +64,7 @@ export function AsdalMap({ index, here, pos, onFly, onClose, marks, players = []
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   const towns = FLY.filter(([map]) => visited(map));
   const name = (sec: string) => seen.get(sec)?.join(' · ');
-  const hereName = here.startsWith('asdal/') ? index?.[here]?.name : '송학시티';
+  const hereName = here.startsWith('asdal/') ? index?.[here]?.name : '첨탑시티';
   const wxNow = index?.[here]?.outdoor ? weatherOf(index[here].weather, here) : null;
   const markSecs = [...new Set((marks?.keys ?? []).map(k => secOf(index, k)).filter((x): x is string => !!x))];
   // Other players, grouped by section (the middle square of it).

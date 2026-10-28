@@ -95,9 +95,9 @@ const PORTRAIT: Record<string, string> = {
   lance: 'npc:lance', bruno: 'npc:bruno', misty: 'npc:misty', surge: 'npc:surge', brock: 'npc:brock', blue: 'npc:blue', red: 'npc:red',
 };
 const TRAVEL: [string, string, string][] = [
-  ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
+  ['mauville', '첨탑시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
   ['center', '포켓몬센터', '회복'], ['center2', '센터 2층 통신 클럽', '대전, 친구, 교환'], ['mart', '프렌들리숍', ''], ['gym', '체육관', 'PvP 이야기'], ['bikeshop', '교환소', ''],
-  ['house1', '송학시티 민가', ''], ['house2', '송학시티 학자의 집', ''],
+  ['house1', '첨탑시티 민가', ''], ['house2', '첨탑시티 학자의 집', ''],
 ];
 
 interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
@@ -187,7 +187,7 @@ function temperOf(id: string, night: boolean): 'shy' | 'bold' | 'sleep' | undefi
 const REG_NAME: Record<'bike' | 'rod' | 'kit', string> = { bike: '자전거', rod: '낚싯대', kit: '탐사 키트' };
 const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall|st_1f)$/;
 function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme: string } | null {
-  if (key === 'mauville') return { name: '송학시티', theme: 'marble' };
+  if (key === 'mauville') return { name: '첨탑시티', theme: 'marble' };
   const r = asdal?.[key];
   if (!r || !(r.outdoor || DUNGEON.test(key))) return null;
   return { name: r.name, theme: popupThemes[r.sec ?? ''] ?? (r.outdoor ? 'wood' : 'stone') };
@@ -348,7 +348,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '단목 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${eun(ko)} 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n송학시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
+    setNotice({ name: '시더 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${eun(ko)} 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n첨탑시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
@@ -376,7 +376,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const base: Record<string, Spot[]> = {
       mauville: ([
         npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
-        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '송학시티 게시판\n\n새로운 공지는 없다.' }) },
+        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '첨탑시티 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
           npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
@@ -451,11 +451,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
       house1: [
-        npc('h0', 4, 4, 'woman_2', '아주머니', '송학시티에 온 걸 환영해! 저 탑이 바로 아스달의 자랑, 포켓몬 타워란다.'),
+        npc('h0', 4, 4, 'woman_2', '아주머니', '첨탑시티에 온 걸 환영해! 저 탑이 바로 아스달의 자랑, 포켓몬 타워란다.'),
         npc('h1', 8, 3, 'little_girl', '꼬마', () => `언니, 오빠! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
       ],
       house2: [
-        npc('scholar', 4, 5, 'expert_m', '학자', '송학시티는 옛날 학이 소나무에 앉아 쉬던 곳이라 붙은 이름이라네.\n\n남쪽 1번 도로를 따라가면 솔뫼마을이 나오지.'),
+        npc('scholar', 4, 5, 'expert_m', '학자', '첨탑시티라는 이름은 저 탑에서 왔다네. 옛사람들은 그 끝이 하늘에 닿는다고 믿었지.\n\n남쪽 1번 도로를 따라가면 여명마을이 나오지.'),
       ],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
@@ -620,7 +620,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ...(meta.asdal?.flags?.includes('bike') && canBike(here) ? [{ id: 'bikeride', icon: '🚲', label: meta.asdal?.riding ? '자전거에서 내리기' : '자전거 타기', run: () => toggleBike() }] : []),
       ...(registrable().length > 1 ? [{ id: 'register', icon: '★', label: '도구 등록', note: `${REG_NAME[meta.asdal?.registered ?? registrable()[0]]} (${keyName(keyFor('item'))})`, run: () => cycleRegistered() }] : []),
       ...(meta.asdal?.flags?.includes('kit') && (here === UNDERGROUND || asdal?.[here]?.outdoor) ? [{ id: 'kit', icon: '⛏', label: '탐사 키트', note: here === UNDERGROUND ? '지상으로 돌아가기' : '지하대동굴로', run: () => underground(here !== UNDERGROUND) }] : []),
-      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', note: asdalDexDue ? '단목 박사에게 보상을 받을 수 있다' : undefined, badge: badgesOn ? asdalDexDue : undefined, run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }, { id: 'radio', icon: '📻', label: '라디오', note: meta.asdal.radio ? CHANNELS.find(c => c.id === meta.asdal!.radio)?.name : undefined, run: () => setCorner('radio') }, ...(meta.asdal.bag?.bread ? [{ id: 'sandwich', icon: '🥪', label: '샌드위치', note: meal(meta) ? `${Math.ceil((meal(meta)!.until - Date.now()) / 60000)}분 남음` : undefined, run: () => { setMarket(false); setCorner('sandwich'); } }] : [])] : []),
+      ...(meta.asdal?.starter ? [{ id: 'abag', icon: '👜', label: '모험 가방', note: `${(meta.asdal.money ?? 0).toLocaleString()}원`, run: () => setCorner('bag') }, { id: 'amap', icon: '🧭', label: '아스달 지도', note: (meta.asdal.badges ?? []).includes('wind') ? '공중날기' : undefined, run: () => { setMapMarks(null); setCorner('map'); } }, { id: 'adex', icon: '📖', label: '아스달 도감', note: asdalDexDue ? '시더 박사에게 보상을 받을 수 있다' : undefined, badge: badgesOn ? asdalDexDue : undefined, run: () => setCorner('dex') }, { id: 'aparty', icon: '◓', label: '모험 파티', note: `${Math.min(6, meta.storage?.mons.length ?? 0)}마리`, run: () => setCorner('party') }, { id: 'radio', icon: '📻', label: '라디오', note: meta.asdal.radio ? CHANNELS.find(c => c.id === meta.asdal!.radio)?.name : undefined, run: () => setCorner('radio') }, ...(meta.asdal.bag?.bread ? [{ id: 'sandwich', icon: '🥪', label: '샌드위치', note: meal(meta) ? `${Math.ceil((meal(meta)!.until - Date.now()) / 60000)}분 남음` : undefined, run: () => { setMarket(false); setCorner('sandwich'); } }] : [])] : []),
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
@@ -789,7 +789,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
   };
   const [start] = useState(() => meta.townPos ?? NEW_START);
-  // A new adventure: wake up in your room in 솔뫼마을 after the dream of the tower.
+  // A new adventure: wake up in your room in 여명마을 after the dream of the tower.
   useEffect(() => {
     if (meta.asdal?.woke) return;
     updateSlot(s => { s.meta.asdal = { ...s.meta.asdal, woke: true }; });

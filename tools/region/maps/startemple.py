@@ -9,7 +9,7 @@ f1.warp(10, 14, 'asdal/route6', 10)                       # 0
 f1.warp(15, 2, 'asdal/st_2f', 1, dir='down')              # 1
 f1.npc('st_reader', 6, 13, 'scientist_2', '별지기 학자', '이 탑은 모래 속의 신전이네. 옛사람들은 여기서 밤마다 별을 읽고 점토판에 적었지.\n\n하늘을 열둘로 나누고, 해와 달이 지나는 길에 별자리를 놓았다네. 사자, 황소, 전갈, 염소물고기…\n\n꼭대기의 제단에 밤에 올라가 보게. 그날 밤의 별자리를 이어 주면, 그 별의 포켓몬이 내려온다는 이야기가 있어.',
        face='right', later=[('ch4', '탑의 문이 열린 뒤로 별똥별이 잦아졌네. 별비가 내리는 밤에는 꼭 꼭대기에 올라가 보게.')])
-f1.trainer('st_ruin1', 5, 5, 'maniac', '탐구', '유적마니아', [('baltoy', 36), ('sigilyph', 37)], 'ruin_maniac',
+f1.trainer('st_ruin1', 5, 5, 'maniac', '영철', '유적마니아', [('baltoy', 36), ('sigilyph', 37)], 'ruin_maniac',
            '모래 속에서 신전을 찾았어! 비켜 줄 수 없어!', '유적은 도망가지 않지…', '벽의 그림은 별이야. 점 사이를 이으면 동물이 돼.', face='right', sight=4)
 f1.arena = 'ruins'
 f1.save()
@@ -17,7 +17,7 @@ f1.save()
 f2 = Map.copy('asdal/st_2f', 'MirageTower_2F', name='별의 신전 2층')
 f2.warp(18, 12, 'asdal/st_3f', 0, dir='left')             # 0
 f2.warp(15, 2, 'asdal/st_1f', 1, dir='down')              # 1
-f2.trainer('st_psy1', 17, 10, 'psychic_f', '별님', '초능력자', [('solrock', 37), ('lunatone', 37), ('beheeyem', 38)], 'psychic_f',
+f2.trainer('st_psy1', 17, 10, 'psychic_f', '채원', '초능력자', [('solrock', 37), ('lunatone', 37), ('beheeyem', 38)], 'psychic_f',
            '별이 너를 데려왔구나.', '별이 이번엔 네 편이네.', '해와 달은 서로를 쫓아. 하나만 있으면 쓸쓸하대.', face='left', sight=4)
 f2.item('it_st2', 3, 12, 'won', 5000, '모래에 묻힌 옛 동전 꾸러미다.')
 f2.arena = 'ruins'

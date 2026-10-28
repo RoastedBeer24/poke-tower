@@ -334,7 +334,7 @@ if __name__ == '__main__':
             continue
         render(k, m, p, pat)
     door_warp = bake_tower(town, tower_piece())
-    # 송학시티's south road leads down 1번 도로 to 솔뫼마을 (아스달). Arrive walking up into town.
+    # 첨탑시티's south road leads down 1번 도로 to 여명마을 (아스달). Arrive walking up into town.
     for x in SOUTH_EXIT:
         town[2]['warps'].append({'x': x, 'y': SOUTH_Y, 'to': 'asdal/route1', 'id': SOUTH_EXIT.index(x), 'dir': 'up'})
     # West road -> 2번 도로 (its east edge warps 0..3). Arrive walking right into town.

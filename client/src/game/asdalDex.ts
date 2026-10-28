@@ -1,5 +1,5 @@
 // 아스달 도감: the Pokemon of the region, in the order you meet them (starter lines, then each map's grass and
-// water), each with its evolutions. Caught = in the save's dex. 단목 박사 rewards milestones (원 and items, never BP).
+// water), each with its evolutions. Caught = in the save's dex. 시더 박사 rewards milestones (원 and items, never BP).
 import type { Meta } from './types';
 import { species, evolutions } from './dex';
 import { WEATHER_WHEN, type Weather } from './weather';
@@ -61,7 +61,7 @@ export function habitats(index: IndexLike | null, id: string): Habitat[] {
 
 export const caughtIn = (dex: DexEntry[], meta: Meta) => dex.filter(e => meta.caught.includes(e.id)).length;
 
-/** 단목 박사's thanks, by species caught. */
+/** 시더 박사's thanks, by species caught. */
 export const DEX_REWARDS: { n: number; won?: number; items?: [string, number][] }[] = [
   { n: 5, won: 2000 },
   { n: 10, items: [['greatball', 5]] },

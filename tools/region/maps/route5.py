@@ -1,5 +1,5 @@
-"""5번 도로: the misty forest between 해송시 and 무학사 (Emerald's Route 120, upper half): tall grass, a lake under the
-old bridge, ponds, and the 그을린 바위굴 (Scorched Slab) by the water. West: 해송시. East: 무학사."""
+"""5번 도로: the misty forest between 해송시티 and 천둥봉 (Emerald's Route 120, upper half): tall grass, a lake under the
+old bridge, ponds, and the 그을린 바위굴 (Scorched Slab) by the water. West: 해송시티. East: 천둥봉."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map, border_of
 
@@ -17,8 +17,8 @@ for y in range(36, 44, 2):
 for x in (20, 21): m.cells[35 * m.w + x] = m.cells[35 * m.w + 23]   # a pond the wood would cut in half
 m.mend([(x, y) for y in range(34, 39) for x in range(10, 25)] + [(x, y) for y in range(42, 46) for x in range(20, 40)])
 m.spawn = (3, 7)
-for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2), dir='right')   # 0..3: 해송시
-for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사
+for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2), dir='right')   # 0..3: 해송시티
+for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 천둥봉
 m.warp(19, 23, 'asdal/slab', 0)                                                           # 6: 그을린 바위굴
 for i, y in enumerate((26, 27, 28)): m.warp(0, y, 'asdal/sf_gate', 2 + min(i, 1), dir='right')   # 7..9: 사파리존 입구
 # 4장: a forest path through the north treeline up to 니네베 (its east gate).
@@ -31,7 +31,7 @@ m.mend([(x, 3) for x in range(15, 21)])
 for i, x in enumerate((17, 18)): m.warp(x, 0, 'asdal/nineveh', 4 + i, dir='down')            # 10, 11: 니네베
 for i, x in enumerate((17, 18)):
     m.npc(f'r5_road{i}', x, 1, 'man_4', '숲길 관리인', '이 숲길은 니네베로 가는 길이오. 하늘이 갈라지던 날부터 나무가 쓰러져 막혀 있소.\n\n…하늘기둥에서 무슨 일이 끝나기 전까지는 치울 수가 없겠구먼.', unless='sky', face='down')
-m.sign(27, 3, '5번 도로\n서쪽: 해송시 · 동쪽: 무학사')
+m.sign(27, 3, '5번 도로\n서쪽: 해송시티 · 동쪽: 천둥봉')
 m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12), ('kecleon', 27, 30, 6), ('tropius', 28, 31, 5),
           ('absol', 29, 31, 3), ('marill', 26, 29, 8), ('bramblin', 27, 30, 8), ('smoliv', 26, 29, 10), ('deerling', 27, 30, 8, 'day'),
           ('skiddo', 27, 30, 8, 'day'), ('cottonee', 26, 29, 8, 'day'), ('petilil', 26, 29, 8, 'day'), ('hoothoot', 26, 29, 10, 'night'),
@@ -41,9 +41,9 @@ m.surfwild = [('marill', 27, 30, 25), ('azumarill', 29, 31, 6), ('surskit', 26, 
 m.fish = [('goldeen', 26, 29, 35), ('magikarp', 23, 28, 35), ('basculin', 27, 30, 15), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 15, 'good'),
           ('whiscash', 29, 31, 6, 'good')]
 m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('ninjask', 27), ('frogadier', 28), ('koffing', 28)], 'ninja_boy',
-          '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '무학사의 단야 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
+          '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '천둥봉의 엔키두 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
 m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('unfezant', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',
-          '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '해송시의 하람 관장도 새를 다루지. 그 사람은 바람을 읽어.', face='up', sight=4)
+          '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '해송시티의 에타나 관장도 새를 다루지. 그 사람은 바람을 읽어.', face='up', sight=4)
 m.trainer('r5_parasol', 6, 29, 'beauty', '파라솔누나', '파라솔누나', [('lombre', 28), ('castform', 29)], 'parasol_lady',
           '이 숲은 늘 안개가 끼어 있지. 날씨가 승부를 가른단다.', '어머, 맑게 개었네.', '안개 낀 날엔 기술이 잘 빗나가. 맑은 날엔 불꽃이 세지고.', face='right', sight=4)
 m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 27), ('bramblin', 27), ('grovyle', 29)], 'camper',

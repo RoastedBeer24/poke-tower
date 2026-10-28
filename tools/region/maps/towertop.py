@@ -1,4 +1,4 @@
-"""4장 「탑의 문」 (5): 송학시티 포켓몬 타워의 꼭대기 (FireRed's Trainer Tower roof). Reached from the tower lobby's
+"""4장 「탑의 문」 (5): 첨탑시티 포켓몬 타워의 꼭대기 (FireRed's Trainer Tower roof). Reached from the tower lobby's
 elevator once 라 has given you his trust (`ujet`). 마르두크 and his officers wait at the gate; the chapter ends here."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
@@ -14,7 +14,7 @@ m.trainer('marduk2', 8, 7, 'giovanni', '마르두크', '기원단 두목', [('ho
 m.npc('anu_top', 6, 7, 'archer', '아누', '…', when='ujet', unless='ch4', story=True, face='right')
 m.npc('ishtar_top', 7, 8, 'ariana', '이슈타르', '…', when='ujet', unless='ch4', story=True, face='right')
 m.npc('ra_top', 14, 7, 'lance', '라', '…', when='t:marduk2', unless='ch4', story=True, face='left')
-m.npc('hanui_top', 12, 8, 'lyra', '하늬', '…', when='ujet', unless='ch4', story=True, face='left')
+m.npc('hanui_top', 12, 8, 'lyra', '리라', '…', when='ujet', unless='ch4', story=True, face='left')
 m.sign(14, 5, '탑 꼭대기에 커다란 문이 서 있다. 문틀에는 계단 모양의 탑과 여덟 갈래 별, 그리고 하나의 눈이 새겨져 있다.\n\n⟪하늘의 문은 거울로 열리고 눈으로 닫힌다⟫')
 m.arena = 'end'
 m.save()

@@ -7,24 +7,24 @@ const meta = (flags: string[], badges: string[] = [], starter = true, caught: st
 
 // The main story as the game sets its flags (ui/asdal.ts afterStory, the maps' when/unless), one step at a time.
 const SEQUENCE: { flags?: string[]; badge?: string; goal: RegExp }[] = [
-  { goal: /하늬와 겨루기/ },
-  { flags: ['rival1', 't:hanui1'], goal: /돌담/ },
+  { goal: /리라와 겨루기/ },
+  { flags: ['rival1', 't:hanui1'], goal: /세미라/ },
   { badge: 'rock', flags: ['theft', 't:dodam'], goal: /기원단 쫓기/ },
   { flags: ['t:anu', 'anu', 'mirror1'], goal: /3번 도로/ },
-  { flags: ['t:hanui2', 'rival2'], goal: /나루에게 도전/ },
-  { badge: 'water', goal: /부두의 단목 박사/ },
-  { flags: ['ch1'], goal: /나루에게 말 걸기/ },
-  { flags: ['surf'], goal: /해송시로/ },
-  { flags: ['t:hanui3', 'rival3'], goal: /하람/ },
+  { flags: ['t:hanui2', 'rival2'], goal: /우트나에게 도전/ },
+  { badge: 'water', goal: /부두의 시더 박사/ },
+  { flags: ['ch1'], goal: /우트나에게 말 걸기/ },
+  { flags: ['surf'], goal: /해송시티로/ },
+  { flags: ['t:hanui3', 'rival3'], goal: /에타나/ },
   { badge: 'wind', goal: /아지트/ },
-  { flags: ['t:mago1', 'hideout'], goal: /단야/ },
+  { flags: ['t:mago1', 'hideout'], goal: /엔키두/ },
   { badge: 'fist', goal: /석상/ },
   { flags: ['ruins_open'], goal: /이슈타르/ },
   { flags: ['t:mago2', 'mago2'], goal: /쇠의 왕/ },
-  { flags: ['registeel', 'mirror2', 'ch2'], goal: /불미/ },
-  { badge: 'fire', goal: /하늬/ },
-  { flags: ['t:hanui4', 'rival4'], goal: /서리/ },
-  { badge: 'ice', goal: /미추홀항/ },
+  { flags: ['registeel', 'mirror2', 'ch2'], goal: /사르곤/ },
+  { badge: 'fire', goal: /리라/ },
+  { flags: ['t:hanui4', 'rival4'], goal: /아다파/ },
+  { badge: 'ice', goal: /등대항/ },
   { flags: ['t:anu2', 'ch3'], goal: /니사바/ },
   { badge: 'psy', goal: /토트/ },
   { flags: ['t:thoth'], goal: /하늘기둥에 오르기/ },
@@ -49,7 +49,7 @@ const SEQUENCE: { flags?: string[]; badge?: string; goal: RegExp }[] = [
 
 describe('다음 목표', () => {
   it('starts at the lab before the starter', () => {
-    expect(nextGoal(meta([], [], false))?.text).toMatch(/단목 박사/);
+    expect(nextGoal(meta([], [], false))?.text).toMatch(/시더 박사/);
     expect(nextGoal(meta([], [], false))?.map).toBe('asdal/lab');
   });
 

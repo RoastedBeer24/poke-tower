@@ -1,4 +1,4 @@
-"""지하대동굴: the tunnels under 아스달, reached anywhere outdoors with the 탐사 키트 (from the 지하 탐험가 in 청동시).
+"""지하대동굴: the tunnels under 아스달, reached anywhere outdoors with the 탐사 키트 (from the 지하 탐험가 in 청동시티).
 Pokémon Platinum's Underground, walked on Emerald's Granite Cave B2F. Sparkling walls (m.dig) open the Platinum
 digging minigame (ui/components/Dig.tsx); a few of them sparkle each day. The two halves of the cave are joined by
 their ladders; the other ladders are buried."""

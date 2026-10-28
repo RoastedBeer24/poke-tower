@@ -34,7 +34,7 @@ const fail = msg => { throw new Error(msg); };
       await page.locator('input').first().fill('테스트');
       await page.getByText('모험 시작').click();
       await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
-      // The opening dream (솔뫼마을): advance until the dialogue box is gone (slow machines need more presses).
+      // The opening dream (여명마을): advance until the dialogue box is gone (slow machines need more presses).
       await page.waitForTimeout(1500);
       for (let i = 0; i < 20 && await page.locator('.town-talk-box').count(); i++) { await page.keyboard.press('u'); await page.waitForTimeout(400); }
     });

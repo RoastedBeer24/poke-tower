@@ -86,13 +86,13 @@ export const COMPANIES: Company[] = [
   { id: 'aether', name: '에테르재단', desc: '포켓몬 보호와 연구… 라고 한다', base: 3000, swing: 0.45, sector: 'lab', yield: 0 },
   { id: 'stars', name: '에리두 별 관측소', desc: '로켓을 쏘고 별을 본다. 유성우가 오는 밤이면 손님이 몰린다', base: 2500, swing: 0.35, sector: 'lab', yield: 0 },
   { id: 'friendly', name: '프렌들리숍', desc: '어느 마을에나 있는 그 가게', base: 2000, swing: 0.15, sector: 'retail', yield: 0.0025 },
-  { id: 'dept', name: '해송 백화점', desc: '해송시의 큰 백화점. 옥상에서 경품 추첨도 한다', base: 3500, swing: 0.2, sector: 'retail', yield: 0.002 },
+  { id: 'dept', name: '해송 백화점', desc: '해송시티의 큰 백화점. 옥상에서 경품 추첨도 한다', base: 3500, swing: 0.2, sector: 'retail', yield: 0.002 },
   { id: 'caravan', name: '사막 대상단', desc: '하마돈과 폭타를 거느리고 마을을 도는 교역단', base: 1800, swing: 0.3, sector: 'retail', yield: 0 },
-  { id: 'forge', name: '청동 대장간', desc: '청동시의 이름난 대장간. 광석과 연장을 다룬다', base: 2200, swing: 0.2, sector: 'industry', yield: 0.002 },
-  { id: 'glass', name: '가마골 유리공방', desc: '가마골 불가마에서 푸른 유리구슬을 굽는다', base: 1500, swing: 0.3, sector: 'industry', yield: 0 },
-  { id: 'port', name: '미추홀항 해운', desc: '미추홀항에서 아스달 바다 곳곳으로 배를 띄운다', base: 4000, swing: 0.25, sector: 'industry', yield: 0.003 },
+  { id: 'forge', name: '청동 대장간', desc: '청동시티의 이름난 대장간. 광석과 연장을 다룬다', base: 2200, swing: 0.2, sector: 'industry', yield: 0.002 },
+  { id: 'glass', name: '잿빛 유리공방', desc: '잿빛마을 불가마에서 푸른 유리구슬을 굽는다', base: 1500, swing: 0.3, sector: 'industry', yield: 0 },
+  { id: 'port', name: '등대항 해운', desc: '등대항에서 아스달 바다 곳곳으로 배를 띄운다', base: 4000, swing: 0.25, sector: 'industry', yield: 0.003 },
   { id: 'garden', name: '공중정원 농원', desc: '니네베 공중정원의 텃밭에서 나무열매를 기른다', base: 1200, swing: 0.3, sector: 'food', yield: 0 },
-  { id: 'fish', name: '곰나루 수산', desc: '곰나루 포구의 고깃배들. 비가 오면 고기가 잘 문다', base: 1600, swing: 0.25, sector: 'food', yield: 0.0025 },
+  { id: 'fish', name: '물보라 수산', desc: '물보라 포구의 고깃배들. 비가 오면 고기가 잘 문다', base: 1600, swing: 0.25, sector: 'food', yield: 0.0025 },
   { id: 'river', name: '하피 강 농업조합', desc: '강이 넘친 뒤 남는 기름진 땅에 농사를 짓는다', base: 1000, swing: 0.2, sector: 'food', yield: 0.003 },
   { id: 'race', name: '니네베 전차 경주', desc: '제브라이카와 만마드가 달리는 경주장. 토요일은 대상경주', base: 2800, swing: 0.35, sector: 'leisure', yield: 0 },
   { id: 'contest', name: '해송 콘테스트 협회', desc: '포켓몬 콘테스트를 여는 협회. 일요일은 마스터랭크 대회', base: 2400, swing: 0.3, sector: 'leisure', yield: 0 },
@@ -119,11 +119,11 @@ const EVENTS: Record<string, [string[], string[]]> = {
   friendly: [['프렌들리숍, 아스달 전역 동시 할인 행사!', '프렌들리숍 신상품 상처약 맛 사탕 대박'], ['프렌들리숍 점원 파업 예고', '프렌들리숍 재고 부족 사태']],
   dept: [['해송 백화점 옥상 경품 추첨 대성황', '해송 백화점 바겐세일에 손님 인산인해'], ['해송 백화점 승강기 고장으로 손님 뚝', '해송 백화점 납품 비리 의혹']],
   caravan: [['사막 대상단, 남쪽 향신료 길을 새로 열었다', '대상단 하마돈 새끼 출산, 행렬이 길어진다'], ['사막 도적 기승, 대상단 짐 털려', '대상단 폭타 열병으로 행렬 멈춰']],
-  forge: [['청동 대장간의 칼, 무학사 납품 결정', '청동 대장간 새 합금 개발 성공'], ['청동 대장간 화덕 무너지는 사고', '광석 값 급등에 대장간 시름']],
-  glass: [['가마골 유리구슬, 해송 백화점 입점', '유리공방 새 가마 완공, 생산량 두 배'], ['가마골 불가마 꺼져 생산 중단', '가짜 유리구슬 대량 유통']],
-  port: [['미추홀항, 새 항로 개설 발표', '미추홀항 화물량 역대 최고'], ['미추홀항 태풍 경보로 출항 금지', '화물선 좌초 사고 발생']],
+  forge: [['청동 대장간의 칼, 천둥봉 납품 결정', '청동 대장간 새 합금 개발 성공'], ['청동 대장간 화덕 무너지는 사고', '광석 값 급등에 대장간 시름']],
+  glass: [['잿빛마을 유리구슬, 해송 백화점 입점', '유리공방 새 가마 완공, 생산량 두 배'], ['잿빛마을 불가마 꺼져 생산 중단', '가짜 유리구슬 대량 유통']],
+  port: [['등대항, 새 항로 개설 발표', '등대항 화물량 역대 최고'], ['등대항 태풍 경보로 출항 금지', '화물선 좌초 사고 발생']],
   garden: [['공중정원 농원, 희귀 나무열매 수확', '니네베 공중정원 관광객 급증'], ['공중정원 텃밭에 벌레 떼 습격', '공중정원 물길이 막혀 열매가 시든다']],
-  fish: [['곰나루 포구에 대어 풍년!', '곰나루 수산, 신선 직송 시작'], ['곰나루 앞바다에 독파리 떼 출몰', '곰나루 고깃배 엔진 고장 줄줄이']],
+  fish: [['물보라 포구에 대어 풍년!', '물보라 수산, 신선 직송 시작'], ['물보라 앞바다에 독파리 떼 출몰', '물보라 고깃배 엔진 고장 줄줄이']],
   river: [['하피 강 농업조합, 풍년 예고', '농업조합 새 물레방아 완공'], ['하피 강 둑 일부가 무너졌다', '농업조합 창고에 꼬렛 떼 습격']],
   race: [['전차 경주에 새 스타 기수 등장!', '니네베 경주장 관중석 증축 확정'], ['전차 경주 승부 조작 의혹!', '경주용 제브라이카 부상 속출']],
   contest: [['해송 콘테스트 협회, 순회 공연 확정', '콘테스트 스타 탄생, 표가 매진'], ['콘테스트 심사 공정성 논란', '콘테스트 홀 보수 공사로 휴관']],
@@ -178,7 +178,7 @@ export const FIELD_WEATHER: Record<string, [Weather, number][]> = {
 /** Maps the radio can name for a 대량발생 (radio.ts `outbreak`'s filter over index.json; tests check it), and the
  *  company the visiting trainers spend their money at. */
 export const OUTBREAK_MAPS: Record<string, [string, string]> = {
-  'asdal/abydos': ['아비도스 계곡', 'caravan'], 'asdal/forest': ['쑥마늘 숲', 'forge'], 'asdal/river': ['하피 강', 'river'],
+  'asdal/abydos': ['아비도스 계곡', 'caravan'], 'asdal/forest': ['별빛숲', 'forge'], 'asdal/river': ['하피 강', 'river'],
   'asdal/river_flood': ['하피 강', 'river'], 'asdal/route1': ['1번 도로', 'friendly'], 'asdal/route2': ['2번 도로', 'friendly'],
   'asdal/route3': ['3번 도로', 'fish'], 'asdal/route5': ['5번 도로', 'dept'], 'asdal/route6': ['6번 도로', 'glass'],
   'asdal/ruins': ['옛 도읍 유적', 'stars'], 'asdal/sf_north': ['사파리존', 'aether'], 'asdal/sf_nw': ['사파리존', 'aether'],
@@ -195,7 +195,7 @@ export function giwonRaid(win: number): { sector: SectorId; size: number } | nul
   return { sector: GIWON_SECTORS[Math.floor(h(`giwonS${win}`) * GIWON_SECTORS.length)]!, size: 0.08 + h(`giwonZ${win}`) * 0.08 };
 }
 const GIWON_TEXT: Record<string, (who: string) => string> = {
-  industry: who => `${iga(who)} 미추홀항 창고를 털었다! 산업 업종 일제히 하락`,
+  industry: who => `${iga(who)} 등대항 창고를 털었다! 산업 업종 일제히 하락`,
   lab: who => `${iga(who)} 별 관측소와 에테르재단 연구실에 침입! 연구 업종 하락`,
   retail: who => `${iga(who)} 마을 상점가에 나타났다! 손님 발길이 끊겨 유통 업종 하락`,
   food: who => `${iga(who)} 밤새 공중정원 텃밭과 강가 밭을 짓밟았다! 식품 업종 하락`,
@@ -221,7 +221,7 @@ export function worldEvents(tick: number, who = '기원단'): WorldEvent[] {
   // Today's 대량발생 on the radio draws trainers (and their money) to one place.
   const ob = outbreak(OUTBREAK_INDEX, at);
   const obc = ob && OUTBREAK_MAPS[ob.map];
-  if (obc) out.push({ id: 'outbreak', icon: '📻', text: `단목 박사의 방송: 오늘 ${obc[0]}에 대량발생! 트레이너가 몰려 ${coName(obc[1])} 손님이 는다`, moves: { [obc[1]]: 0.04, silph: 0.01 } });
+  if (obc) out.push({ id: 'outbreak', icon: '📻', text: `시더 박사의 방송: 오늘 ${obc[0]}에 대량발생! 트레이너가 몰려 ${coName(obc[1])} 손님이 는다`, moves: { [obc[1]]: 0.04, silph: 0.01 } });
   // Meteor nights (19:00 → 06:00): told from noon.
   if ((hour >= 12 || hour < 6) && meteorNight(at)) out.push({ id: 'meteor', icon: '🌠', text: hour >= 19 || hour < 6 ? '유성우가 쏟아지는 밤! 별 관측소 망원경 앞에 긴 줄' : '오늘 밤 유성우 예보! 별 관측소 예약이 꽉 찼다', moves: { stars: hour >= 19 || hour < 6 ? 0.08 : 0.04 } });
   // The weekly races and contests: bought on the rumour, sold on the news.

@@ -44,7 +44,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (+ `index.json` with each map's name/NPCs/signs). One file per area in `maps/`; `python3 tools/region/build.py` builds all
   and checks warps / NPC tiles. The game walks them with the town engine (`Town.tsx`, keys like `asdal/solmoe`): they are part of the
   lobby world (`TownLobby.tsx` merges `index.json`; story roles by NPC id, `meta.asdal`). New saves wake up in
-  솔뫼마을 (home 2F), get a starter (나몰빼미/수댕이/브케인) from 단목 박사, and walk 1번 도로 north to 송학시티 (the
+  여명마을 (home 2F), get a starter (나몰빼미/수댕이/브케인) from 시더 박사, and walk 1번 도로 north to 첨탑시티 (the
   old Mauville town; its south road warps to `asdal/route1`, set in `tools/town/render.py`). Edge warps carry `dir`
   (which way you walk in). Plan: the 아스달 plan artifact (story A, chapter 1). Wild Pokemon are visible in the
   grass (symbol encounters: map `wild` tables in `maps/*.py` → index; `TownLobby` spawns a few per map every
@@ -54,54 +54,54 @@ right away (then reported). Ask only real design decisions with no clear answer.
   NEVER give or charge BP for story things). Buildings are real pokeemerald buildings stamped with `m.place(name, x, y)`
   (`BUILDINGS` in `mapkit.py`: Littleroot/Oldale/Rustboro/Dewford houses, labs, gyms, centers...); rooms are whole pokeemerald
   rooms (`Map.copy`); checkable field objects (boulder / Rock Smash rock) via `m.thing()`. Tone: serious, not childish.
-  Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
-  쑥마늘 숲 (기원단 간부 아누 at the star altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
+  Chapter 1 「하늘 거울」 (done): 여명 → 1번 도로 → 첨탑시티 (west road) → 2번 도로 → 청동시티 (세미라, rock gym; museum) →
+  별빛숲 (기원단 간부 아누 at the star altar) → 3번 도로 (rival 리라 2) → 물보라시티 (우트나, water gym) → ending at the pier.
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
   `meta.asdal.flags`, badges `meta.asdal.badges`, last center `meta.asdal.center`); battles in `ui/screens/Wild.tsx`
   (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`; item balls `m.item(id, x, y, item, n)` (bag id or "won", picked up once, flag `item:<id>`).
-  Field systems: `m.obstacle(id, x, y, 'rock'|'boulder')` (바위깨기 with 고인돌 배지 / 괴력 with 나루 배지, flag `cleared:<id>`),
+  Field systems: `m.obstacle(id, x, y, 'rock'|'boulder')` (바위깨기 with 고인돌 배지 / 괴력 with 물보라 배지, flag `cleared:<id>`),
   `m.berry(id, x, y, kind)` (sprites by `tools/town/berries.py`; a few berries a day, `meta.asdal.berryDay`; berries heal from the
   bag, `asdalBag.ts` `BERRIES`), fishing (`m.fish` table; water tiles in the map JSON; rod = flag `rod` from 수철; `TownLobby`
   `fishAt`), dark rooms (`gym.dark`, `asdal.ts` `lightIn`), story scenes (`Town.tsx` `playScene`: walk/say/hide; use
-  `exitScene` in `asdal.ts`, which sets the flag first), 아스달 도감 (`game/asdalDex.ts`, X menu; 단목 박사 rewards `dexr:<n>`).
+  `exitScene` in `asdal.ts`, which sets the flag first), 아스달 도감 (`game/asdalDex.ts`, X menu; 시더 박사 rewards `dexr:<n>`).
   청동 대장간 (`asdal/smithy`): a room from the fan-made smithy sheet (`tools/region/sheetroom.py`, `Map.sheet_room` + `m.obj`,
-  sheet in `tools/region/assets/forge_tiles.png`); 쇠돌 장인 (`smith`) gives the 곡괭이 and opens `ui/components/Forge.tsx`
+  sheet in `tools/region/assets/forge_tiles.png`); 투발 장인 (`smith`) gives the 곡괭이 and opens `ui/components/Forge.tsx`
   (heat / hammer / quench minigame, grades, selling, daily orders; rules in `game/forge.ts`, state `meta.asdal.forge`);
   mining spots `m.ore(id, x, y, kinds)` once a day; 좋은낚싯대 (flag `goodrod`) unlocks fish rows marked 'good'.
-  지하대동굴 (`asdal/underground`, Platinum's Underground on Emerald's Granite Cave B2F): the 지하 탐험가 (`ug_man`, 청동시
+  지하대동굴 (`asdal/underground`, Platinum's Underground on Emerald's Granite Cave B2F): the 지하 탐험가 (`ug_man`, 청동시티
   석공의 집) gives the 탐사 키트 (flag `kit`, needs `pickaxe`); X menu → 탐사 키트 digs down from any outdoor 아스달 map and
   back up to the same spot (`meta.asdal.ugReturn`, `fastTravel(map, at)`). Sparkling walls `m.dig(id, x, y)` (on wall
   tiles; 5 of them sparkle a day, `asdal.ts` `sparkling`) open the Platinum mining minigame `ui/components/Dig.tsx`
   (rules ported from pokeplatinum `src/underground/mining.c` in `game/dig.ts`; graphics by `tools/dig.py` → `public/dig`).
   Finds: spheres / stones / shards → smithy ores (incl. 은광석, 보석 원석, only from digging), fossils → 화석 연구원
   (`fossil_sci`, 청동 박물관) revives them into the box, other treasures sell for 원 to the explorers. State `meta.asdal.dig`.
-  Outdoor maps are whole Emerald maps (`Map.copy`, `.crop(x, y, w, h)` for a stretch of a long route): 솔뫼=Littleroot,
-  1번=Route101, 2번=Route117, 청동=Rustboro, 쑥마늘 숲=Petalburg Woods, 3번=Route104 north, 곰나루=Dewford, 4번=Route106,
-  해송=Lilycove, 5번=Route120 north, 6번=Route111 desert, 가마골=Lavaridge, 미추홀=Slateport, 7번=Route105. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
+  Outdoor maps are whole Emerald maps (`Map.copy`, `.crop(x, y, w, h)` for a stretch of a long route): 여명=Littleroot,
+  1번=Route101, 2번=Route117, 청동=Rustboro, 별빛숲=Petalburg Woods, 3번=Route104 north, 물보라=Dewford, 4번=Route106,
+  해송=Lilycove, 5번=Route120 north, 6번=Route111 desert, 잿빛마을=Lavaridge, 등대시티=Slateport, 7번=Route105. Where pieces are joined (an exit closed with trees, a gap opened), `m.mend(cells)` redraws
   them with metatiles that sit side by side in the original maps (the town renderer mends its forest padding the same way).
   Copied maps also save the layout's 2x2 border blocks (`<key>_border.png`, `border` in the JSON); `Town.tsx` repeats them
-  round a map smaller than the screen. 무학사 is walled with the dojo set's own palisade.
+  round a map smaller than the screen. 천둥봉 is walled with the dojo set's own palisade.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
   Gates (ids with gate/guard/road/seal, obstacles) must really cut the way: the check fails if you can walk around them.
   Tile behaviours (`tools/town/doors.py`, used by both renderers): animated doors (`doors` + `<key>_doors.png`, pokeemerald
   door_anims), ledges (`ledges`, hop down one way), PCs (`pcs`, open the box), escalators (`escalators`) in each map JSON.
-  Chapter 2 「바다 건너」 (done): 곰나루 pier 나루 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles
-  are `surf` in the map JSON, `m.surfwild` tables) → 4번 수로 (Route106 sea) → 해송시 (Lilycove: rival 하늬 3, 비행 gym 하람
+  Chapter 2 「바다 건너」 (done): 물보라 pier 우트나 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles
+  are `surf` in the map JSON, `m.surfwild` tables) → 4번 수로 (Route106 sea) → 해송시티 (Lilycove: rival 리라 3, 비행 gym 에타나
   badge `wind`, contest hall, 키우미집, hideout cave guarded until `badge:wind`) → 기원단 아지트 (Aqua Hideout, 이슈타르 (id `mago1`) → flag
-  `hideout`, which opens the west road) → 5번 도로 (Route120) → 무학사 (TAAR fan tileset dojo, 격투 gym 단야 badge `fist`, 주지
+  `hideout`, which opens the west road) → 5번 도로 (Route120) → 천둥봉 (TAAR fan tileset dojo, 격투 gym 엔키두 badge `fist`, 주지
   스님 heals) → 옛 도읍 유적 (statues `rp_*` in order ne→se→sw→nw → `ruins_open`) → 고분 (이슈타르 2, then 레지스틸 → flags
   `registeel`, `mirror2`, `ch2`). Fan tilesets: `Map.taar(...)` (TAAR triple-layer sheets in `tools/region/assets/taar/`).
   Chapter 3 「불과 얼음」 (done): 옛 도읍 유적 south road (rubble until `ch2`) → 6번 도로 (Route111 desert crop, `m.roam = 'sand'`:
-  wild Pokemon roam the sand) → 가마골 (Lavaridge; 불꽃 gym 불미=Blaine badge `fire`, Lavaridge gym's two floors, holes and
-  ladders with `dir`; 온천 할머니 heals) → rival 하늬 4 at the south-east road (guards until `badge:fire`) → 미추홀시 (Slateport;
-  얼음 gym 서리=Pryce badge `ice` in the battle tent = Sootopolis gym B1F) → 미추홀항: 아누 2, then 기원단 두목 마르두크 (Giovanni, id `chiu`)
-  and 하늬 leave on the black ship (`ch3`). 7번 수로 (Route105) east of 미추홀 by surf.
+  wild Pokemon roam the sand) → 잿빛마을 (Lavaridge; 불꽃 gym 사르곤=Blaine badge `fire`, Lavaridge gym's two floors, holes and
+  ladders with `dir`; 온천 할머니 heals) → rival 리라 4 at the south-east road (guards until `badge:fire`) → 등대시티 (Slateport;
+  얼음 gym 아다파=Pryce badge `ice` in the battle tent = Sootopolis gym B1F) → 등대항: 아누 2, then 기원단 두목 마르두크 (Giovanni, id `chiu`)
+  and 리라 leave on the black ship (`ch3`). 7번 수로 (Route105) east of 등대시티 by surf.
   Chapter 4 「탑의 문」 (done): 해송 east sea → 8번 수로 (Route124) → 에리두시 (Mossdeep; 에스퍼 gym 니사바=Sabrina in FireRed's
   Saffron Gym with its pads, badge `psy`, leader `when='ch3'`; 별 관측소 = Space Center: 우제트 토트=Will) → 9번 수로 (Route131, the
   pillar's pool opened to the sea) → 하늘기둥 (Sky Pillar, all floors; 기원단 간부 네르갈=Proton on 5F; on top 마르두크 1 + Rayquaza +
-  하늬 who comes back, flag `sky`) → 5번 도로's north forest path (guards until `sky`) → 니네베 (Fortree; 풀 gym 아루루=Erika badge
+  리라 who comes back, flag `sky`) → 5번 도로's north forest path (guards until `sky`) → 니네베 (Fortree; 풀 gym 아루루=Erika badge
   `garden`; 세크메트=Karen at the west gate) → 아비도스 계곡 (FireRed Ruin Valley; 아누비스=Koga) → 우제트의 성소 (Tanoby chamber; 라=Lance,
-  flag `ujet`) → 송학 tower lobby elevator → 포켓몬 타워 꼭대기 (FireRed Trainer Tower roof): 마르두크 2, the gate opens a crack and he
+  flag `ujet`) → 첨탑 tower lobby elevator → 포켓몬 타워 꼭대기 (FireRed Trainer Tower roof): 마르두크 2, the gate opens a crack and he
   walks through; 라 seals it (`ch4`). 아스달 리그 (A2): 9번 수로 east → 우르 (Ever Grande) → 챔피언로드 (Victory Road, obstacles from
   its boulders/rocks, guard until `ch4`) → 리그 본관 → 사천왕 길가메시=Bruno, 아르테미시아=Misty, 다리우스=Surge, 쿠푸=Brock (each room's
   back door sealed until beaten) → 챔피언 니므롯=Blue (`champion`) → 전당 (`fame`). `m.autodir = True` on copied floors picks the
@@ -136,8 +136,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   the town screen. A partner who can't answer in 4 s = a solo battle. Test: `tests/together.test.ts`.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
-  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 불미=Blaine, 서리=Pryce, 니사바=Sabrina, 아루루=Erika, 아누=Archer, 이슈타르=Ariana, 마르두크=Giovanni, 네르갈=Proton,
-  하늬=Lyra (battle: `rival_f`, no Lyra art exists), 단목 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
+  (세미라=Jasmine, 우트나=Morty, 에타나=Clair, 엔키두=Chuck, 사르곤=Blaine, 아다파=Pryce, 니사바=Sabrina, 아루루=Erika, 아누=Archer, 이슈타르=Ariana, 마르두크=Giovanni, 네르갈=Proton,
+  리라=Lyra (battle: `rival_f`, no Lyra art exists), 시더 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
   Presentation: a trainer who spots you shows pokeemerald's "!" emote (`tools/town/emotes.py` → `public/town/emote_*.png`);
@@ -158,10 +158,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   PC keys can be rebound (`ui/keymap.ts`, 설정 → 키 바꾸기; read keys with `keyFor(action)`, never hard-code U/I/G/L/F).
   External box: boxes with names and Emerald wallpapers (`tools/town/wallpapers.py` → `public/box`, `Storage.boxes`,
   `Mon.box`), markings ●▲■♥ (`Mon.marks`).
-  기원단의 남은 자들 (after `ch4`): 단목 박사 points to 에리두; 기원단 서기 나부 (Petrel, `nabu`, 서기관의 집 = his father's) tells
-  the origin (the openers' star-priests; 마르두크 revived them 20 years ago; his village on the 미추홀 coast was lost to a tidal
+  기원단의 남은 자들 (after `ch4`): 시더 박사 points to 에리두; 기원단 서기 나부 (Petrel, `nabu`, 서기관의 집 = his father's) tells
+  the origin (the openers' star-priests; 마르두크 revived them 20 years ago; his village on the 등대시티 coast was lost to a tidal
   wave) → flag `nabu` → 해송 아지트 again: 네르갈 2 (`nergal2`), 에레시키갈 (`ereshkigal`, Nergal's sister, Emerald hex maniac
-  `mystic_f` + PokeRogue `hex_maniac`) with 이슈타르 → the remnants scatter (`giwon`); 아누 waits at 미추홀항 (`anu_sea`).
+  `mystic_f` + PokeRogue `hex_maniac`) with 이슈타르 → the remnants scatter (`giwon`); 아누 waits at 등대항 (`anu_sea`).
   Player-facing text NEVER names real countries (Babylon, Egypt, the Nile...): say 「두물 왕국」 (the clay-tablet kingdom across
   the western sea) and 「모래강」 (the river kingdom); gods' names (마르두크, 티아마트...) are fine.
   Story direction (owner's call): ancient civilisations are the main axis, Korean myth only in old names. The tower =
@@ -170,12 +170,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (Archer), 이슈타르 (Ariana, ids `mago1/2`), 네르갈 (Proton), 나부 (Petrel), 에레시키갈; new officers also take those gods' names. Third faction 「우제트」 (the Eye of Horus; renamed by the owner)
   (Egyptian, from ch. 4): heirs of those who sealed the gate, will break the mirror to keep it shut; 라 = Lance, 토트 =
   Will, 아누비스 = Koga, 세크메트 = Karen (HGSS models + PMEX busts + PokeRogue sprites). New towns / people get names from
-  ancient places and myths; existing names stay. Bear / 단군 lore is a later folk tale over older star altars.
+  ancient places and myths (not gods' names: those belong to 기원단 / 우제트) or Pokémon-localization-style plain names; never
+  names straight from Korean history or myth, and no object-words as personal names (renamed by the owner: 솔뫼→여명,
+  송학→첨탑, 곰나루→물보라, 무학사→천둥봉, 가마골→잿빛마을, 미추홀→등대시티, 단목→시더, 하늬→리라...; ids, map keys and flags keep
+  the old romanised names: `solmoe`, `hanui1`, `dodam`...). The 곰 제단 is only a local folk tale over older star altars.
   FireRed maps: `Map.copy(key, 'fr:<MapName>')` reads pokefirered (Tanoby chambers, Ruin Valley, Dotted Hole, Sevault
   Canyon...; `render.py` `fr:` paths, 32-bit attributes and behaviours translated by name, 640-tile primaries); set
   `m.sec` to an Emerald section for the region map. There is no Pokémon fan-made Egyptian tileset worth using; ancient
   places use these real ruins (+ Emerald's Desert Ruins, Sky Pillar, Mirage Tower, Sealed Chamber).
-  Field extras (4차): 연속 포획 + 빛나는 부적 (`game/asdalLuck.ts`, `meta.asdal.chain`, flag `charm` from 단목 박사 when the 아스달 도감 is full),
+  Field extras (4차): 연속 포획 + 빛나는 부적 (`game/asdalLuck.ts`, `meta.asdal.chain`, flag `charm` from 시더 박사 when the 아스달 도감 is full),
   패러독스 rows wait for `ch4` (wild row 5th item = a flag → `when`), 자전거 (flag `bike` from the lobby bike-shop owner, `Town` `bike`,
   `meta.asdal.riding`), 도구 등록 key (`keymap` action `item`, `meta.asdal.registered`), 최대어 기록 (`game/fishRecord.ts`, the
   3번 도로 fisherman pays for new records), 떠도는 세 마리 (`game/roamers.ts`: hourly maps, Suicune follows rain, `wildFlees`
@@ -197,7 +200,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   돌파=뿔카노/breakable rocks, 장애물=가라르 날쌩마/fences; art cut from Emerald maps by `tools/race.py` → `public/race`; records `meta.asdal.race`.
   공중정원 텃밭 (`game/garden.ts`): six plots `gd_1..6` in 니네베 (one row, neighbours cross into rarer berries `MUTATIONS`), 2 h stages,
   water once a stage (물뿌리개 = flag `pail` from 정원사 `nv_man`; rain in 니네베 waters all), stage sprites from `tools/town/berries.py`.
-  샌드위치 파워 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`): bread + fillings (미추홀 장터 `mc_market`) + berries → 30 min `meta.asdal.meal`:
+  샌드위치 파워 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`): bread + fillings (등대시티 장터 `mc_market`) + berries → 30 min `meta.asdal.meal`:
   type ×4 in `wildsFor`, catch ×1.5 (`catchMult`), exp ×1.5, shiny ×3 (`shinyOdds`); X menu 샌드위치 when you have bread.
   포켓몬 목장 (`game/ranch.ts`, `ui/components/Ranch.tsx`): 2번 도로's old day-care pen; 목장지기 `r2_ranch` takes up to 8 box Pokemon
   (not the party), shown as `ranch:<uid>` mons (`extraNpcs`); talking: friendship 2/hour stayed, a found item once a day (35%).
