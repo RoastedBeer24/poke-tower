@@ -8,6 +8,7 @@ import { calcStats, maxPP } from '../mon';
 import { luckTeam, luckSet, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs } from './sets';
 import { AUG_WINRATE } from './augValue';
 import type { FacilityLevel } from './rules';
+import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from './luckUpgrade';
 
 // ---- How good a random set is (points; only comparisons matter) ----
 
@@ -86,8 +87,9 @@ function abilityValue(m: Mon, ability = m.ability): number {
   return ABILITY_VALUE[id] ?? 0;
 }
 function itemValue(m: Mon, item = m.item ?? ''): number {
-  const id = Dex.items.get(item).id;
+  const it = Dex.items.get(item), id = it.id;
   if (!id) return 0;
+  if (it.itemUser?.some(u => u === species(m.species).name || u === species(m.species).baseSpecies)) return 30; // its Mega Stone, orb, mask...
   if ((id === 'flameorb' && ['guts', 'marvelscale', 'flareboost'].includes(m.ability)) || (id === 'toxicorb' && ['poisonheal', 'guts', 'toxicboost', 'marvelscale'].includes(m.ability))) return 15;
   if (id === 'blacksludge' && !species(m.species).types.includes('Poison')) return -10;
   if (id.startsWith('choice') || id === 'assaultvest') {
@@ -109,11 +111,18 @@ export function setValue(m: Mon): number {
 
 // ---- Choosing like a player ----
 
-type Upgrade = { gain: number; apply: (team: Mon[]) => void };
+type Change = { gain: number; apply: (team: Mon[]) => void; upgrade?: boolean };
 /** The best single change to team[i] among this round's reward options (or none if nothing helps). */
-function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel): Upgrade | null {
+function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canUpgrade = false): Change | null {
   const m = team[i]!, base = setValue(m);
-  const opts: Upgrade[] = [];
+  const opts: Change[] = [];
+  // 랜덤 강화 (once a tournament): worth its average result after the misses; the roll itself happens when taken.
+  const ups = canUpgrade ? upgradeOptions(m) : [];
+  if (ups.length) {
+    const worth = (u: (typeof ups)[number]) => setValue({ ...applyUpgrade(m, u), species: u.form }) + (u.gmax ? 15 : 0) - base;
+    const gain = (1 - UPGRADE_MISS) * ups.reduce((a, u) => a + worth(u), 0) / ups.length;
+    opts.push({ gain, upgrade: true, apply: t => { if (!rng.chance(UPGRADE_MISS)) t[i] = applyUpgrade(t[i]!, rng.pick(ups)); } });
+  }
   // a move in place of the least useful one
   for (const id of luckMoveOffer(rng, m)) {
     let bestSlot = -1, bestV = -Infinity;
@@ -139,8 +148,8 @@ function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel): Upg
   return best && best.gain > 0 ? best : null;
 }
 /** After a won round: the best thing to take from the beaten team (a Pokemon, or a move / ability / item for one of ours). */
-function bestSwap(team: Mon[], beaten: Mon[]): Upgrade | null {
-  const opts: Upgrade[] = [];
+function bestSwap(team: Mon[], beaten: Mon[]): Change | null {
+  const opts: Change[] = [];
   const base2 = (sp: string) => species(sp).baseSpecies;
   team.forEach((m, i) => {
     const v = setValue(m);
@@ -169,15 +178,38 @@ export function augWorth(key: string, team: Mon[]): number {
 }
 
 /** A tournament NPC's team after `rounds` rounds: drafted and grown like a player's. */
-export function botTeam(rng: Rng, rounds: number, level: FacilityLevel): Mon[] {
-  // Draft: the best three of six rentals, a little noise so bots differ.
-  const team = luckTeam(rng, 6, level).map(m => ({ m, v: setValue(m) * (0.9 + rng.next() * 0.2) })).sort((a, b) => b.v - a.v).slice(0, 3).map(x => x.m);
+export function botTeam(rng: Rng, rounds: number, level: FacilityLevel, size = 3, upgrade = true): Mon[] {
+  // Draft: the best `size` of twice as many rentals, a little noise so bots differ.
+  const team = luckTeam(rng, size * 2, level).map(m => ({ m, v: setValue(m) * (0.9 + rng.next() * 0.2) })).sort((a, b) => b.v - a.v).slice(0, size).map(x => x.m);
+  let upgraded = !upgrade;
   for (let r = 0; r < rounds; r++) {
-    // Take the best part of the team it beat, then one reward per Pokemon.
-    bestSwap(team, luckTeam(rng, 3, level))?.apply(team);
-    for (let i = 0; i < team.length; i++) bestReward(rng, team, i, level)?.apply(team);
+    // Take the best part of the team it beat, then one reward per Pokemon (랜덤 강화 among them, once).
+    bestSwap(team, luckTeam(rng, size, level))?.apply(team);
+    for (let i = 0; i < team.length; i++) {
+      const c = bestReward(rng, team, i, level, !upgraded);
+      if (c?.upgrade) upgraded = true;
+      c?.apply(team);
+    }
   }
   return team;
+}
+/** 증강 교체 (once a tournament): one of its augments for a better one of the same tier from a beaten team, if any. */
+export function botAugSwap(mine: string[], theirs: string[], team: Mon[]): string[] | null {
+  let best: { i: number; k: string; gain: number } | null = null;
+  for (const [i, a] of mine.entries()) for (const k of augSwapChoices(a, theirs, mine)) {
+    const gain = augWorth(k, team) - augWorth(a, team);
+    if (gain > 1 && (!best || gain > best.gain)) best = { i, k, gain };
+  }
+  if (!best) return null;
+  const out = [...mine];
+  out[best.i] = best.k;
+  return out;
+}
+/** The foe's augments that one of mine may be swapped for: the same tier, and not one I already have. */
+export function augSwapChoices(mine: string, theirs: string[], owned: string[]): string[] {
+  const tier = mine.split(':')[1];
+  const have = new Set(owned.map(k => k.split(':')[0]));
+  return theirs.filter(k => k.split(':')[1] === tier && !have.has(k.split(':')[0]!));
 }
 /** The augment a bot takes from an offer. */
 export function botAugment(offer: string[], team: Mon[], rng: Rng): string {

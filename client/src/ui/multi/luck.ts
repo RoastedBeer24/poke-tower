@@ -9,7 +9,7 @@ import { Rng } from '../../game/rng';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom, myAvatar } from '../social';
-import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides } from '../../game/facility/luck';
+import { LUCK_ROUNDS, LUCK_SIZE, namedTrainer, augSides, luckRules, luckSize, cleanRules, type LuckRules } from '../../game/facility/luck';
 import { PWT_ROUNDS, PWT_SIZE } from '../../game/facility/pwt';
 import { healAll, type FacilityLevel } from '../../game/facility/rules';
 import { luckTeam } from '../../game/facility/sets';
@@ -33,6 +33,7 @@ export interface LuckRoomState {
   matches: LuckMatch[]; // this round
   champion?: number;
   version: number;
+  rules?: Partial<LuckRules>; // 완전 운빨 대전 room rules (doubles, augment tier, golden rate, coins...)
   gone?: string[]; // players who left after their match was decided: they lose their next match (unless they come back first)
   // 드래프트 (완전 운빨 대전, a room setting): a shared pool, picked one at a time in a fresh random order each lap.
   draft?: boolean;
@@ -43,7 +44,9 @@ export interface LuckRoomState {
   lap?: number;
   deadline?: number; // ms timestamp: past it, a random pick is made for the player whose turn it is
 }
-export const DRAFT_PICKS = 3, DRAFT_POOL = 6, DRAFT_MS = 60_000;
+export const DRAFT_MS = 60_000;
+/** Draft: everyone picks a team's worth (3, or 4 in doubles) from twice that many per player. */
+export const draftPicks = (st: Pick<LuckRoomState, 'rules'>) => luckSize(st.rules);
 const MAX_PLAYERS = 8;
 const SAVE_KEY = 'luck-host:';
 
@@ -160,6 +163,9 @@ export class LuckHost {
       case 'lk-draft':
         if (from === this.room.me && st.phase === 'lobby' && st.kind === 'luck') { st.draft = !!d.on; this.publish(); }
         return;
+      case 'lk-rules':
+        if (from === this.room.me && st.phase === 'lobby' && st.kind === 'luck') { st.rules = { ...st.rules, ...cleanRules(d.rules) }; this.publish(); }
+        return;
       case 'lk-pick':
         if (st.phase === 'draft' && st.order?.[st.turn ?? 0] === from) this.pick(from, Number(d.i));
         return;
@@ -209,8 +215,8 @@ export class LuckHost {
   private start() {
     const st = this.state;
     if (st.draft && st.kind === 'luck') {
-      // Six per player, golden draws included; then everyone picks three, one at a time.
-      st.pool = luckTeam(new Rng(st.seed + 5), st.players.length * DRAFT_POOL, st.level, true);
+      // Two teams' worth per player, golden draws included; then everyone picks a team, one at a time.
+      st.pool = luckTeam(new Rng(st.seed + 5), st.players.length * draftPicks(st) * 2, st.level, luckRules(st.rules).golden);
       st.picks = Object.fromEntries(st.players.map(p => [p, []]));
       st.lap = 0;
       st.phase = 'draft';
@@ -253,7 +259,7 @@ export class LuckHost {
       return;
     }
     st.lap = (st.lap ?? 0) + 1;
-    if (st.lap < DRAFT_PICKS) { this.newLap(); return; }
+    if (st.lap < draftPicks(st)) { this.newLap(); return; }
     clearTimeout(this.pickTimer);
     this.beginBracket();
   }
@@ -305,7 +311,7 @@ export class LuckHost {
       const ta = structuredClone(ra.team), tb = structuredClone(rb.team);
       healAll(ta); healAll(tb);
       const ctl = new BattleController({
-        p1: ta, p2: tb, kind: 'pvp', gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
+        p1: ta, p2: tb, kind: 'pvp', doubles: st.kind === 'luck' && !!st.rules?.doubles, gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
         augments: augSides(ta, ra.augs, tb, rb.augs),
         trainers: { p1: { name: st.names[ua] ?? ua, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: ra.augs }, p2: { name: st.names[ub] ?? ub, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: rb.augs } },
       });
@@ -338,7 +344,7 @@ export class LuckHost {
       this.sendTo(ua, { t: 'lk-match', id: m.id, side: 'p1', mine: ta, theirs: tb, augs: ra.augs, foeAugs: rb.augs, opp: m.b });
       this.sendTo(ub, { t: 'lk-match', id: m.id, side: 'p2', mine: tb, theirs: ta, augs: rb.augs, foeAugs: ra.augs, opp: m.a });
       setTimeout(() => ctl.start(), 1500);
-      turnTimer(ctl, 120_000);
+      turnTimer(ctl, (st.kind === 'luck' ? luckRules(st.rules).turnSec : 120) * 1000);
     }
   }
 

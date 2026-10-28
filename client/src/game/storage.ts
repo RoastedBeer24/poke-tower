@@ -1,7 +1,7 @@
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with BP.
 import type { Meta, Mon, Storage } from './types';
-import { Dex, species, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
+import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
 import { healMon, maxPP, setLevel, evolve, gainExp } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 import { marketBp } from './corner';
@@ -61,6 +61,7 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     healMon(c);
     keepLegalMoves(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
+    c.rec = { ...c.rec, at: c.rec?.at ?? Date.now() }; // when it joined the box (잡은 순서 sorting)
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);
     n++;
@@ -224,4 +225,62 @@ export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
   evolve(m, to);
   healMon(m);
   return true;
+}
+
+// ---------------- box search, markings and order ----------------
+/** Filters for the box view (the text search lives in the screen). Unset fields let everything through. */
+export interface BoxFilter { type?: string; marks?: number; shiny?: boolean; minLv?: number; maxLv?: number }
+export const boxFilterOn = (f: BoxFilter) => !!(f.type || f.marks || f.shiny || (f.minLv ?? 1) > 1 || (f.maxLv ?? 100) < 100);
+export function boxFilterMatch(m: Mon, f: BoxFilter): boolean {
+  if (f.type && !species(m.species).types.includes(f.type)) return false;
+  if (f.marks && ((m.marks ?? 0) & f.marks) !== f.marks) return false; // every chosen marking
+  if (f.shiny && !m.shiny) return false;
+  return m.level >= (f.minLv ?? 1) && m.level <= (f.maxLv ?? 100);
+}
+/** Put a marking (bit 0-3: ●▲■♥) on these Pokemon, or take it off. */
+export function markMany(mons: Mon[], uids: string[], bit: number, on: boolean) {
+  for (const m of mons) if (uids.includes(m.uid)) m.marks = (on ? (m.marks ?? 0) | (1 << bit) : (m.marks ?? 0) & ~(1 << bit)) || undefined;
+}
+export type BoxOrder = 'dex' | 'level' | 'caught' | 'name';
+/** When each Pokemon joined (`rec.at`, ms); one with no time gets the time of the one before it in the box list
+ * (-Infinity before any), so its place among the others is kept. */
+export function caughtKeys(mons: Mon[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let last = -Infinity;
+  for (const m of mons) { if (m.rec?.at != null) last = m.rec.at; out.set(m.uid, m.rec?.at ?? last); }
+  return out;
+}
+/** Older Pokemon with no join time get one from their place in the box list (before the first known time, or just
+ * after the one before), so sorting by something else never loses the order they came in. Shown nowhere: the
+ * detail screen shows the date only with `rec.from`. */
+export function stampCaught(mons: Mon[]) {
+  const first = mons.find(m => m.rec?.at != null)?.rec?.at ?? Date.now();
+  let last = first - 1;
+  for (const m of mons) {
+    if (m.rec?.at != null) { last = m.rec.at; continue; }
+    last += 0.001; // a hair after the one before (never past a real time that follows)
+    m.rec = { ...m.rec, at: last };
+  }
+}
+/** The box order rewritten: the Pokemon of one box (or of every box when `box` is null, each box on its own)
+ * are sorted among the places they already hold, so other boxes keep theirs. 잡은 순서 uses the time it joined
+ * (`rec.at`); one with no time stays right after the one before it in the box. Returns a new array. */
+export function sortBox(mons: Mon[], box: number | null, by: BoxOrder): Mon[] {
+  stampCaught(mons);
+  const caught = caughtKeys(mons);
+  const name = (m: Mon) => m.nickname ?? koSpecies(m.species);
+  const dex = (m: Mon) => species(m.species).num;
+  const cmp = (a: Mon, b: Mon) =>
+    by === 'dex' ? dex(a) - dex(b) || b.level - a.level
+    : by === 'level' ? b.level - a.level || dex(a) - dex(b)
+    : by === 'caught' ? (caught.get(a.uid)! - caught.get(b.uid)! || 0)
+    : name(a).localeCompare(name(b), 'ko') || b.level - a.level;
+  const out = [...mons];
+  const boxIds = box === null ? [...new Set(mons.map(m => m.box ?? 0))] : [box];
+  for (const id of boxIds) {
+    const at = out.flatMap((m, i) => ((m.box ?? 0) === id ? [i] : []));
+    const sorted = at.map(i => out[i]).sort(cmp); // stable: ties keep their order
+    at.forEach((p, k) => { out[p] = sorted[k]; });
+  }
+  return out;
 }

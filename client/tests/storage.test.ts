@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves } from '../src/game/storage';
+import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves, sortBox, markMany, boxFilterMatch, boxFilterOn } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
@@ -68,5 +68,35 @@ describe('box keeps only learnable moves', () => {
     keepLegalMoves(m);
     expect(m.moves.length).toBeGreaterThan(0);
     expect(m.moves.some(x => x.id === 'spore')).toBe(false);
+  });
+});
+
+describe('box tools', () => {
+  const make = (sp: string, level: number, box?: number, at?: number) => { const m = createMon(sp, { level, rng: new Rng(level) }); m.box = box; if (at) m.rec = { at }; return m; };
+  it('sorts one box among its own places and leaves the others alone', () => {
+    const mons = [make('charizard', 50, 0, 3), make('pikachu', 20, 1), make('bulbasaur', 70, 0, 1), make('mew', 5, 1), make('squirtle', 30, 0)];
+    const ids = (l: typeof mons) => l.map(m => m.species);
+    expect(ids(sortBox(mons, 0, 'dex'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
+    expect(ids(sortBox(mons, 0, 'level'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
+    // squirtle has no time: it stays right after bulbasaur (the one before it)
+    expect(ids(sortBox(mons, 0, 'caught'))).toEqual(['bulbasaur', 'pikachu', 'squirtle', 'mew', 'charizard']);
+    expect(ids(sortBox(mons, null, 'level'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
+    expect(ids(sortBox(mons, 1, 'level'))).toEqual(ids(mons));
+    expect(ids(mons)).toEqual(['charizard', 'pikachu', 'bulbasaur', 'mew', 'squirtle']); // a new array
+    const named = [make('pikachu', 10), make('bulbasaur', 10)];
+    named[1].nickname = '가람';
+    expect(sortBox(named, 0, 'name').map(m => m.species)).toEqual(['bulbasaur', 'pikachu']); // 가람 < 피카츄
+  });
+  it('marks many and filters', () => {
+    const mons = [make('charizard', 50), make('pikachu', 20)];
+    markMany(mons, [mons[0].uid, mons[1].uid], 3, true);
+    markMany(mons, [mons[1].uid], 3, false);
+    expect(mons.map(m => m.marks)).toEqual([8, undefined]);
+    expect(boxFilterOn({})).toBe(false);
+    expect(boxFilterOn({ minLv: 1, maxLv: 100 })).toBe(false);
+    expect(mons.filter(m => boxFilterMatch(m, { type: 'Flying' })).length).toBe(1);
+    expect(mons.filter(m => boxFilterMatch(m, { marks: 8 })).length).toBe(1);
+    expect(mons.filter(m => boxFilterMatch(m, { minLv: 30 })).length).toBe(1);
+    expect(mons.filter(m => boxFilterMatch(m, { maxLv: 19 })).length).toBe(0);
   });
 });

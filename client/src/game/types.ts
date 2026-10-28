@@ -21,6 +21,8 @@ export interface Mon {
   hp: number; // current HP; 0 = fainted
   status?: string; // brn | par | slp | frz | psn | tox
   golden?: boolean; // 완전 운빨 대전: a 황금 뽑기 (a restricted legendary drawn by luck)
+  gmax?: boolean; // can Gigantamax (완전 운빨 대전 랜덤 강화)
+  upgraded?: boolean; // 완전 운빨 대전: changed form by 랜덤 강화
   teraType: string;
   gender: 'M' | 'F' | 'N';
   shiny: boolean;
@@ -190,6 +192,7 @@ export interface Meta {
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (원), 7-7-7s, slot spins // 포켓 증권: shares held and 원 paid for them
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
+  luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (BP only)
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town

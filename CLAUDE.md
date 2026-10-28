@@ -272,6 +272,12 @@ the player's rentals and 포켓몬 뽑기 offers only, a restricted legendary wi
 NPC entrants play like players (`game/facility/luckBot.ts`: draft the best 3 of 6 by `setValue`, every won round take the best part of
 a beaten team and the best reward per Pokemon, augments ranked by the measured win rates in `augValue.ts` = `docs/augment-balance.md`'s table);
 in 운빨 battles a foe's ability is never guessed from its species (`Feed.randomAbilities`), only shown once it activates (info box tag).
+Once a tournament (players and bots alike): 랜덤 강화 (`luckUpgrade.ts`: a reward kind; Mega / Primal / Gigantamax (`Mon.gmax`) / Rotom /
+Origin / Bloodmoon / Crowned... forms, the needed item replaces the held one, ability unchanged, 25% miss) and 증강 교체 (after a win,
+instead of that round's swap: one of your augments for a same-tier one of the beaten trainer's, `swapAugs`). Doubles 4v4
+(`FacilityState.rules.doubles`, 8 rentals; records `recordKey(id, level, true)` = `luck:50:d`). Room rules `LuckRules` (`luck.ts`:
+doubles, augment tier, golden rate, coins, fate coin, upgrade, aug swap, turn timer; host message `lk-rules`, `cleanRules`).
+운빨 업적 (`luckAch.ts`, `meta.luckAch`): BP only, never titles/backgrounds; `noteLuck` in Facility.tsx counts events.
 기묘한 조합 도감 (`game/facility/oddities.ts`: funny pokemon+ability / pokemon+move pairs from won battles, moves only when used,
 `meta.oddDex`, `ODD_BP` per new entry, shown in Records); 드래프트 방 (room setting `draft`: pool = players × 6, a fresh random
 order each lap, 60 s per pick then random, 3 each; then the usual bracket).

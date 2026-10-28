@@ -3,6 +3,7 @@ import { useApp, go } from '../store';
 import { Kbd } from '../components/Kbd';
 import { FACILITIES, recordKey, type FacilityId } from '../../game/facility/facility';
 import { ODD_BP } from '../../game/facility/oddities';
+import { LUCK_ACH } from '../../game/facility/luckAch';
 import { Sprite } from '../components/Sprite';
 import type { Meta } from '../../game/types';
 
@@ -35,11 +36,11 @@ export function RecordsScreen() {
           return (
             <div key={id} className="box col" style={{ gap: 6 }}>
               <b style={{ fontSize: 16 }}>{def.name}</b>
-              {([50, 100] as const).map(l => {
-                const r = rec[recordKey(id, l)];
+              {([50, 100] as const).flatMap(l => (id === 'luck' ? [false, true] : [false]).map(d => [l, d] as const)).map(([l, d]) => {
+                const r = rec[recordKey(id, l, d)];
                 return (
-                  <div key={l} className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
-                    <span className="muted" style={{ width: 52 }}>Lv.{l}</span>
+                  <div key={l + String(d)} className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                    <span className="muted" style={{ width: id === 'luck' ? 84 : 52 }}>Lv.{l}{id === 'luck' ? (d ? ' 더블' : ' 싱글') : ''}</span>
                     <span className="grow">
                       {id === 'adversity' ? `최고 ${r?.floor ?? 0}층 · ${r?.total ?? 0}승`
                         : id === 'pwt' || id === 'luck' ? `우승 ${r?.titles ?? 0}회 · 최고 ${r?.best ?? 0}연승`
@@ -53,6 +54,7 @@ export function RecordsScreen() {
           );
         })}
       </div>
+      <LuckAchList meta={slot.meta} />
       <OddBook meta={slot.meta} />
     </div>
   );
@@ -77,6 +79,28 @@ function OddBook({ meta }: { meta: Meta }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** 완전 운빨 대전 업적 (BP only). */
+function LuckAchList({ meta }: { meta: Meta }) {
+  const got = new Set(meta.luckAch?.got ?? []);
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <div className="spread"><h2 style={{ margin: 0 }}>🏅 완전 운빨 대전 업적</h2><span className="chip">{got.size}/{LUCK_ACH.length}</span></div>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>혼자 할 때와 친구와 함께 할 때 모두 세요. 처음 달성하면 BP를 받아요.</p>
+      <details>
+      <summary style={{ cursor: 'pointer', fontSize: 13 }}>업적 목록 보기</summary>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6, marginTop: 6 }}>
+        {LUCK_ACH.map(a => (
+          <div key={a.id} className="card" style={{ padding: 8, gap: 2, color: 'var(--ink)', opacity: got.has(a.id) ? 1 : 0.55 }}>
+            <div className="spread" style={{ flexWrap: 'nowrap' }}><b style={{ fontSize: 13 }}>{got.has(a.id) ? '✔ ' : ''}{a.name}</b><span className="chip" style={{ fontSize: 11 }}>BP {a.bp}</span></div>
+            <span className="muted" style={{ fontSize: 11 }}>{a.desc}</span>
+          </div>
+        ))}
+      </div>
+      </details>
     </div>
   );
 }

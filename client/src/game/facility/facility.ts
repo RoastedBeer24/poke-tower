@@ -8,7 +8,7 @@ import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { checkAchievements } from '../meta';
 import { storageOf } from '../storage';
 import { addRibbon } from '../mon';
-import { LUCK_ROUNDS, LUCK_COINS, npcOpponent, namedTrainer, augOffer, roundTier, rollFlip } from './luck';
+import { LUCK_ROUNDS, npcOpponent, namedTrainer, augOffer, tierOf, rollFlip, luckRules, luckSize, type LuckRules } from './luck';
 import { atLevel, healAll, type FacilityLevel } from './rules';
 import type { AiStyle } from '../battle/ai';
 
@@ -66,13 +66,19 @@ export interface FacilityState {
   luckReward?: import('./luck').LuckReward; // new move / new Pokemon after a won round
   coins?: number; // 완전 운빨 대전: 행운 코인 left this tournament
   flip?: import('./luck').Flip; // 운명의 동전 waiting to be thrown (or not) before the next round
+  rules?: Partial<LuckRules>; // 완전 운빨 대전: singles or doubles (solo runs keep the other rules at their defaults)
+  upgradeUsed?: boolean; // 랜덤 강화 tried this tournament
+  augSwapUsed?: boolean; // 증강 교체 done this tournament
+  swapAugs?: string[]; // the beaten trainer's augments, offered with the swap after a win
   save?: ControllerSave; // battle in progress
   lost?: boolean; // the challenge ended in a loss (a reload shows the result, never the battle again)
   startedAt: number;
 }
 
 export interface FacilityRecord { best: number; silver?: boolean; gold?: boolean; total?: number; titles?: number; floor?: number }
-export const recordKey = (id: FacilityId, level: FacilityLevel) => `${id}:${level}`;
+export const recordKey = (id: FacilityId, level: FacilityLevel, doubles = false) => `${id}:${level}${doubles ? ':d' : ''}`;
+/** The record of this run (완전 운빨 대전 keeps doubles apart). */
+const recOf = (s: Pick<FacilityState, 'id' | 'level' | 'rules'>) => recordKey(s.id, s.level, !!s.rules?.doubles);
 
 export const CLASSES: [string, string][] = [
   ['엘리트 트레이너', 'ace_trainer_m'], ['엘리트 트레이너', 'ace_trainer_f'], ['베테랑', 'veteran_m'], ['베테랑', 'veteran_f'], ['드래곤 조련사', 'dragon_tamer'],
@@ -110,11 +116,11 @@ export const isRematch = (def: FacilityDef, wins: number) => { const g = def.bos
 export const isBossBattle = (def: FacilityDef, wins: number) => def.bosses.includes(wins + 1) || isRematch(def, wins);
 
 export { LUCK_ROUNDS };
-export const isDoubles = (s: Pick<FacilityState, 'id'>) => FACILITIES[s.id].doubles;
-export const teamSize = (s: Pick<FacilityState, 'id'>) => FACILITIES[s.id].size;
+export const isDoubles = (s: Pick<FacilityState, 'id' | 'rules'>) => s.rules?.doubles ?? FACILITIES[s.id].doubles;
+export const teamSize = (s: Pick<FacilityState, 'id' | 'rules'>) => (s.id === 'luck' ? luckSize(s.rules) : FACILITIES[s.id].size);
 
 /** The trainer you meet in battle number wins + 1. */
-export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner'>): Opponent {
+export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'wins' | 'team' | 'partner' | 'rules'>): Opponent {
   const def = FACILITIES[s.id];
   const rng = new Rng(s.seed * 7919 + s.wins * 104729 + 17);
   if (s.id === 'pwt') {
@@ -125,7 +131,7 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
     // A fresh 32-entrant bracket each tournament; you meet one NPC per round.
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
     const round = s.wins % LUCK_ROUNDS.length;
-    return npcOpponent(s.seed + t * 7, round, namedTrainer(s.seed + t * 7, round), s.level);
+    return npcOpponent(s.seed + t * 7, round, namedTrainer(s.seed + t * 7, round), s.level, 0, s.rules);
   }
   const gold = def.bosses[1] === s.wins + 1;
   const size = def.doubles ? 4 : 3;
@@ -168,16 +174,17 @@ export function winBp(def: FacilityDef, wins: number): number {
   return base + (boss === 0 ? 20 : boss === 1 || isRematch(def, wins - 1) ? 50 : 0);
 }
 
-export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), mode: AdvMode = 'black'): FacilityState {
+export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), mode: AdvMode = 'black', doubles = false): FacilityState {
   const def = FACILITIES[id];
   const rng = new Rng(seed);
   const s: FacilityState = { id, level, seed, team: own.map(m => atLevel(m, level)), wins: 0, opponent: null as unknown as Opponent, startedAt: Date.now() };
+  if (id === 'luck' && doubles) s.rules = { doubles: true };
   if (def.rental) {
     s.team = [];
-    s.rentalOffer = id === 'luck' ? luckTeam(rng, 6, level, true) : makeTeam(rng, 6, 0, level);
+    s.rentalOffer = id === 'luck' ? luckTeam(rng, teamSize(s) * 2, level, true) : makeTeam(rng, 6, 0, level);
   }
   if (id === 'adversity') s.adv = { mode, floor: 0, doors: makeDoors(seed, 0) };
-  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], roundTier(seed, 0)); s.coins = LUCK_COINS; }
+  if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], tierOf(seed, 0, s.rules)); s.coins = luckRules(s.rules).coins; }
   if (id === 'house') {
     const p = NPC_PARTNERS[partnerIdx % NPC_PARTNERS.length];
     s.partner = { ...p, team: makeTeam(rng, 2, 1, level, own.map(m => m.species), true) };
@@ -193,7 +200,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   s.save = undefined;
   const bp = s.adv ? advBp(s.adv.floor, s.adv.current ?? 'battle') : winBp(def, s.wins);
   meta.bp += bp;
-  const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
+  const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   rec.total = (rec.total ?? 0) + 1;
   const bi = def.bosses.indexOf(s.wins);
@@ -210,6 +217,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   if (ribbon && !def.rental) for (const u of s.entry?.uids ?? []) { const m = storageOf(meta).mons.find(x => x.uid === u); if (m) addRibbon(m, ribbon); }
   checkAchievements(meta);
   if (FACILITIES[s.id].rental) s.swapOffer = s.opponent.team.map(m => atLevel(m, s.level));
+  if (s.id === 'luck') s.swapAugs = s.opponent.augs ?? [];
   if (s.adv) {
     // HP carries over; the next floor's doors, and a reward after a strong trainer.
     const a = s.adv;
@@ -228,12 +236,15 @@ export function winBattle(s: FacilityState, meta: Meta): number {
       s.augs = [];
       s.team = [];
       s.swapOffer = undefined;
-      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), 6, s.level, true);
-      s.coins = LUCK_COINS;
+      s.swapAugs = undefined;
+      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), teamSize(s) * 2, s.level, true);
+      s.coins = luckRules(s.rules).coins;
+      s.upgradeUsed = false;
+      s.augSwapUsed = false;
     }
     // Same tier as the NPCs of this round (npcOpponent uses seed + tournament * 7).
     const t = Math.floor(s.wins / LUCK_ROUNDS.length);
-    s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? [], roundTier(s.seed + t * 7, s.wins % LUCK_ROUNDS.length));
+    s.augOffer = augOffer(new Rng(s.seed + s.wins * 61), s.augs ?? [], tierOf(s.seed + t * 7, s.wins % LUCK_ROUNDS.length, s.rules));
     s.luckReward = s.wins % LUCK_ROUNDS.length === 0 ? undefined : { i: 0 };
     s.flip = s.wins % LUCK_ROUNDS.length === 0 ? undefined : rollFlip(s.seed + s.wins * 733, s.augs ?? []);
     s.augRerolled = [];
@@ -248,6 +259,7 @@ export function swapRental(s: FacilityState, mine: number, theirs: number) {
   if (!s.swapOffer?.[theirs] || !s.team[mine]) return;
   s.team[mine] = s.swapOffer[theirs];
   s.swapOffer = undefined;
+  s.swapAugs = undefined;
 }
 export function pickRentals(s: FacilityState, idx: number[]) {
   if (!s.rentalOffer) return;
@@ -256,7 +268,7 @@ export function pickRentals(s: FacilityState, idx: number[]) {
 }
 
 export function loseFacility(s: FacilityState, meta: Meta) {
-  const rec = ((meta.facilities ??= {})[recordKey(s.id, s.level)] ??= { best: 0 });
+  const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   // The lost battle's save goes with it: reloading must not replay the last turn.
   s.save = undefined;

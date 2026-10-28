@@ -15,6 +15,7 @@ import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
   NATURE_BP, TERA_BP, CANDY_BP, EXP_CANDIES, useExpCandy, buyCandies, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
+  boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon } from '../components/bits';
@@ -41,15 +42,26 @@ const act = (fn: (meta: Meta) => boolean | void, ok?: string) => {
   if (ok) toast(ok);
 };
 
+type ViewSort = 'box' | 'new' | 'level' | 'bst' | 'dex';
+/** 정렬: the one-shot sorts that rewrite a box's order in the save (`sortBox`). */
+const ORDERS: [BoxOrder, string, string][] = [['dex', '도감 번호', '도감 번호 순으로'], ['level', '레벨', '레벨이 높은 순으로'], ['caught', '잡은 순서', '잡은 순서대로'], ['name', '이름', '이름 순으로']];
+
 export function StorageScreen() {
   const meta = useMeta();
   const [sel, setSel] = useState<string | null>(null);
-  const [sort, setSortRaw] = useState<'new' | 'old' | 'level' | 'bst' | 'dex'>(() => { try { const v = localStorage.getItem('pt-box-sort'); return v === 'old' || v === 'level' || v === 'bst' || v === 'dex' ? v : 'new'; } catch { return 'new'; } });
-  const setSort = (v: typeof sort) => { setSortRaw(v); try { localStorage.setItem('pt-box-sort', v); } catch { /* private mode */ } };
+  // How the box is shown ('box' = the saved order, which 정렬 rewrites). 'old' was the saved order's old name.
+  const [sort, setSortRaw] = useState<ViewSort>(() => { try { const v = localStorage.getItem('pt-box-sort'); return v === 'old' || v === 'box' ? 'box' : v === 'level' || v === 'bst' || v === 'dex' ? v : 'new'; } catch { return 'new'; } });
+  const setSort = (v: ViewSort) => { setSortRaw(v); try { localStorage.setItem('pt-box-sort', v); } catch { /* private mode */ } };
   const [q, setQ] = useState('');
-  const [bulk, setBulk] = useState<string[] | null>(null); // release mode: picked uids
+  const [bulk, setBulk] = useState<string[] | null>(null); // 여러 마리 선택: picked uids
   const [box, setBox] = useState(-1); // -1 = every box
   const [markF, setMarkF] = useState(0); // only those with these marks
+  const [typeF, setTypeF] = useState('');
+  const [shinyF, setShinyF] = useState(false);
+  const [lvMin, setLvMin] = useState(1);
+  const [lvMax, setLvMax] = useState(100);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortPick, setSortPick] = useState(false);
   const [wallPick, setWallPick] = useState(false);
   if (!meta) return null;
   const boxes = boxesOf(meta);
@@ -57,21 +69,46 @@ export function StorageScreen() {
   const moveTo = (uids: string[], to: number) => updateSlot(s => { for (const m of storageOf(s.meta).mons) if (uids.includes(m.uid)) m.box = to || undefined; });
   const st = storageOf(meta);
   const mon = st.mons.find(m => m.uid === sel) ?? null;
-  // Sorting and searching only change what is shown; the box keeps its order.
+  // The view sorts only change what is shown; 정렬 (below) rewrites the box's order.
+  const caught = caughtKeys(st.mons);
   const order = st.mons.map((m, i) => ({ m, i }));
-  const key = ({ m, i }: { m: Mon; i: number }) => sort === 'new' ? -i : sort === 'old' ? i : sort === 'level' ? -m.level : sort === 'bst' ? -species(m.species).bst : species(m.species).num;
+  // 최근: newest first by when it joined (one with no time counts as joined right after the one before it), then by place.
+  const key = ({ m, i }: { m: Mon; i: number }) => sort === 'new' ? -caught.get(m.uid)! : sort === 'box' ? i : sort === 'level' ? -m.level : sort === 'bst' ? -species(m.species).bst : species(m.species).num;
+  const cmp = (a: { m: Mon; i: number }, b: { m: Mon; i: number }) => { const d = key(a) - key(b); return d || 0; };
   // Space-separated words must all match: name, type, ability, move, item, nature, or 이로치 / 즐겨찾기.
   const words = q.trim().split(/\s+/).filter(Boolean);
   const hay = (m: Mon) => [m.nickname ?? '', koSpecies(m.species), ...species(m.species).types.map(koType), koAbility(m.ability), ...m.moves.map(x => koMove(x.id)), m.item ? itemName(m.item) : '', koNature(m.nature), m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', ...MARKS.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|');
-  const shown = order.filter(({ m }) => (box < 0 || (m.box ?? 0) === box) && ((m.marks ?? 0) & markF) === markF)
+  const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax };
+  const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
+  // While searching or filtering, matches come from every box (each card says which box).
+  const filtering = words.length > 0 || boxFilterOn(filter);
+  const clearFilters = () => { setQ(''); setTypeF(''); setMarkF(0); setShinyF(false); setLvMin(1); setLvMax(100); };
+  const shown = order.filter(({ m }) => filtering ? boxFilterMatch(m, filter) : box < 0 || (m.box ?? 0) === box)
     .filter(({ m }) => { if (!words.length) return true; const h = hay(m); return words.every(w => h.includes(w)); })
-    .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || key(a) - key(b)).map(x => x.m);
+    .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || cmp(a, b) || (sort === 'new' ? b.i - a.i : a.i - b.i)).map(x => x.m);
+  const inBox = !filtering && box >= 0 && !!boxes[box];
+  const picked = (bulk ?? []).filter(u => st.mons.some(m => m.uid === u));
+  const pickedMons = st.mons.filter(m => picked.includes(m.uid));
+  const allShownPicked = shown.length > 0 && shown.every(m => picked.includes(m.uid));
   const releaseMany = () => {
-    const out = (bulk ?? []).filter(u => !st.mons.find(m => m.uid === u)?.fav);
-    if (!out.length || !confirm(`${out.length}마리를 놓아줄까요? 지닌 도구는 가방으로 돌아가요. 되돌릴 수 없어요.${out.length < bulk!.length ? '\n(즐겨찾기한 포켓몬은 빼고)' : ''}`)) return;
+    const out = picked.filter(u => !st.mons.find(m => m.uid === u)?.fav);
+    if (!out.length || !confirm(`${out.length}마리를 놓아줄까요? 지닌 도구는 가방으로 돌아가요. 되돌릴 수 없어요.${out.length < picked.length ? '\n(즐겨찾기한 포켓몬은 빼고)' : ''}`)) return;
     act(m => { for (const u of out) release(m, u); }, `${out.length}마리를 놓아주었다.`);
     setBulk(null);
     setSel(null);
+  };
+  const markPicked = (i: number) => {
+    const on = !pickedMons.every(m => (m.marks ?? 0) & (1 << i));
+    updateSlot(s => markMany(storageOf(s.meta).mons, picked, i, on));
+    sfx('confirm');
+    toast(`${picked.length}마리에 ${MARKS[i]} 표시를 ${on ? '붙였다' : '뗐다'}.`);
+  };
+  const sortNow = (by: BoxOrder, how: string) => {
+    updateSlot(s => { const t = storageOf(s.meta); t.mons = sortBox(t.mons, box < 0 ? null : box, by); });
+    setSort('box');
+    setSortPick(false);
+    sfx('confirm');
+    toast(`${box < 0 ? '모든 박스를' : eul(boxes[box].name)} ${how} 정렬했다.`);
   };
   return (
     <div className="col" style={{ gap: 12 }}>
@@ -85,36 +122,63 @@ export function StorageScreen() {
         </div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>아스달 모험, 레이드, 피라미드 탐사, 사파리 같은 바깥 콘텐츠에서 얻은 포켓몬이 모여요. 박스의 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 무료로 다시 분배할 수 있어요.</p>
+      <div className="row box-tools" style={{ gap: 6 }}>
+        <input id="box-search" type="text" placeholder="이름·타입·특성·기술·도구" title="띄어쓰기로 여러 조건 (예: 불꽃 화염방사)" value={q} onChange={e => setQ(e.target.value)} />
+        <button className={'btn small' + (filterOpen || filterCount ? ' primary' : '')} aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>필터{filterCount ? ` ${filterCount}` : ''}</button>
+        {!bulk && <button className="btn small" onClick={() => { setBulk([]); setSel(null); setSortPick(false); }}>여러 마리 선택</button>}
+        {!bulk && !filtering && <button className={'btn small' + (sortPick ? ' primary' : '')} aria-expanded={sortPick} onClick={() => setSortPick(!sortPick)}>정렬</button>}
+      </div>
+      {filterOpen && (
+        <div className="col box-filter" style={{ gap: 6 }}>
+          <div className="row box-type-chips" style={{ gap: 4 }}>
+            {TYPES.map(t => <button key={t} className={`type t-${t} box-type-chip` + (typeF === t ? ' on' : '')} aria-pressed={typeF === t} onClick={() => setTypeF(typeF === t ? '' : t)}>{koType(t)}</button>)}
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <div className="row box-marks" style={{ gap: 2 }} title="이 표시가 모두 있는 포켓몬">
+              {MARKS.map((k, i) => <button key={k} className={'btn small' + (markF & (1 << i) ? ' primary' : '')} aria-pressed={!!(markF & (1 << i))} onClick={() => setMarkF(markF ^ (1 << i))}>{k}</button>)}
+            </div>
+            <button className={'btn small' + (shinyF ? ' primary' : '')} aria-pressed={shinyF} onClick={() => setShinyF(!shinyF)}>✦ 이로치만</button>
+            <label className="row" style={{ gap: 4, fontSize: 12, flexWrap: 'nowrap' }}>Lv.
+              <input id="box-lv-min" type="number" inputMode="numeric" min={1} max={100} value={lvMin} onChange={e => setLvMin(Math.max(1, Math.min(100, Math.round(+e.target.value) || 1)))} style={{ width: 56 }} />
+              ~
+              <input id="box-lv-max" type="number" inputMode="numeric" min={1} max={100} value={lvMax} onChange={e => setLvMax(Math.max(1, Math.min(100, Math.round(+e.target.value) || 100)))} style={{ width: 56 }} />
+            </label>
+          </div>
+        </div>
+      )}
+      {filtering && (
+        <div className="spread">
+          <span className="muted" style={{ fontSize: 12 }}>모든 박스에서 찾은 포켓몬 {shown.length}마리</span>
+          <button className="btn small" onClick={clearFilters}>검색·필터 지우기</button>
+        </div>
+      )}
       <div className="row" style={{ gap: 6 }}>
+        <span className="muted" style={{ fontSize: 12 }}>보기</span>
         <div className="tabs">
-          {([['new', '최근'], ['old', '오래된'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}
+          {([['box', '박스 순서'], ['new', '최근'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}
         </div>
-        <input id="box-search" type="text" placeholder="이름·타입·특성·기술·도구" title="띄어쓰기로 여러 조건 (예: 불꽃 화염방사)" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 200 }} />
-        <div className="row box-marks" style={{ gap: 2 }} title="표시로 거르기">
-          {MARKS.map((k, i) => <button key={k} className={'btn small' + (markF & (1 << i) ? ' primary' : '')} onClick={() => setMarkF(markF ^ (1 << i))}>{k}</button>)}
-        </div>
-        {bulk ? <>
-          <button className="btn small dark" disabled={!bulk.length} onClick={releaseMany}>{bulk.length}마리 놓아주기</button>
-          {boxes.length > 1 && <select id="bulk-move" value="" disabled={!bulk.length} onChange={e => { moveTo(bulk, +e.target.value); toast(`${bulk.length}마리를 ${boxes[+e.target.value].name}에 옮겼다.`); setBulk(null); }}>
-            <option value="" disabled>박스로 옮기기</option>
-            {boxes.map((b, i) => <option key={i} value={i}>{b.name}</option>)}
-          </select>}
-          <button className="btn small" onClick={() => setBulk(null)}>취소</button>
-        </> : <button className="btn small" onClick={() => { setBulk([]); setSel(null); }}>여러 마리 고르기</button>}
       </div>
+      {sortPick && !bulk && !filtering && (
+        <div className="row box-sort-pick" style={{ gap: 6 }}>
+          <span style={{ fontSize: 12 }}>{box < 0 ? '모든 박스를 각각' : eul(boxes[box].name)} 정렬:</span>
+          {ORDERS.map(([k, l, how]) => <button key={k} className="btn small" onClick={() => sortNow(k, how)}>{l}</button>)}
+          <span className="muted" style={{ fontSize: 11 }}>박스에 놓인 순서 자체가 바뀌어요.</span>
+        </div>
+      )}
       <div className="tabs box-tabs">
-        <button className={'tab' + (box < 0 ? ' on' : '')} onClick={() => setBox(-1)}>전체</button>
-        {boxes.map((b, i) => <button key={i} className={'tab' + (box === i ? ' on' : '')} onClick={() => setBox(i)}>{b.name} <span className="muted">{st.mons.filter(m => (m.box ?? 0) === i).length}</span></button>)}
-        {boxes.length < MAX_BOXES && <button className="tab" title="박스 추가" onClick={() => { editBoxes(b => { b.push({ name: `박스 ${b.length + 1}`, wall: WALLS[b.length % WALLS.length][0] }); }); setBox(boxes.length); }}>＋</button>}
+        {/* Picking a box while searching leaves the search for that box. */}
+        <button className={'tab' + (!filtering && box < 0 ? ' on' : '')} onClick={() => { clearFilters(); setBox(-1); }}>전체</button>
+        {boxes.map((b, i) => <button key={i} className={'tab' + (!filtering && box === i ? ' on' : '')} onClick={() => { clearFilters(); setBox(i); }}>{b.name} <span className="muted">{st.mons.filter(m => (m.box ?? 0) === i).length}</span></button>)}
+        {boxes.length < MAX_BOXES && <button className="tab" title="박스 추가" onClick={() => { editBoxes(b => { b.push({ name: `박스 ${b.length + 1}`, wall: WALLS[b.length % WALLS.length][0] }); }); clearFilters(); setBox(boxes.length); }}>＋</button>}
       </div>
-      {box >= 0 && boxes[box] && (
+      {inBox && !bulk && (
         <div className="row" style={{ gap: 6 }}>
           <button className="btn small" onClick={() => { const n = prompt('박스 이름', boxes[box].name)?.trim(); if (n) editBoxes(b => { b[box].name = n.slice(0, 12); }); }}>이름 바꾸기</button>
           <button className="btn small" onClick={() => setWallPick(!wallPick)}>배경 바꾸기</button>
           {box > 0 && box === boxes.length - 1 && !st.mons.some(m => m.box === box) && <button className="btn small dark" onClick={() => { editBoxes(b => { b.pop(); }); setBox(box - 1); }}>빈 박스 지우기</button>}
         </div>
       )}
-      {wallPick && box >= 0 && (
+      {wallPick && inBox && !bulk && (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
           {WALLS.map(([w, ko]) => (
             <button key={w} className={'card' + (boxes[box]?.wall === w ? ' sel' : '')} style={{ padding: 4, gap: 2, alignItems: 'center' }} onClick={() => { editBoxes(b => { b[box].wall = w; }); setWallPick(false); }}>
@@ -123,26 +187,55 @@ export function StorageScreen() {
           ))}
         </div>
       )}
-      {bulk && <span className="muted" style={{ fontSize: 12 }}>포켓몬을 눌러 고른 뒤 놓아주거나 다른 박스로 옮기세요. ★ 즐겨찾기한 포켓몬은 놓아줄 수 없어요.</span>}
-      <div className={'grid' + (box >= 0 ? ' box-wall' : '')} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', ...(box >= 0 && boxes[box] ? { backgroundImage: `url(${WALL_URL(boxes[box].wall)})` } : {}) }}>
-        {box >= 0 && boxes[box] && <div className="box-wall-name">{boxes[box].name}</div>}
-        {shown.map(m => (
-          <button key={m.uid} className={'card' + (m.uid === sel || bulk?.includes(m.uid) ? ' sel' : '')} onClick={() => {
-            sfx('select');
-            if (bulk) setBulk(bulk.includes(m.uid) ? bulk.filter(u => u !== m.uid) : [...bulk, m.uid]);
-            else setSel(m.uid);
-          }} style={{ color: 'var(--ink)', alignItems: 'center', position: 'relative' }}>
-            <span role="button" title="즐겨찾기" style={{ position: 'absolute', left: 6, top: 4, color: m.fav ? '#ffd24a' : 'var(--muted)', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); updateSlot(s => { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) t.fav = !t.fav || undefined; }); }}>{m.fav ? '★' : '☆'}</span>
-            <span className="num" style={{ fontSize: 11, alignSelf: 'flex-end' }}>Lv.{m.level}</span>
-            <Sprite species={m.species} size={56} shiny={m.shiny} />
-            <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
-            {m.item && <ItemIcon id={m.item} size={16} />}
-            {!!m.marks && <span className="box-mark-row">{MARKS.filter((_, i) => m.marks! & (1 << i)).join('')}</span>}
-          </button>
-        ))}
-        {box < 0 && Array.from({ length: st.capacity - st.mons.length }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 96 }} />)}
+      {bulk && (
+        <div className="box col box-bulk" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6 }}>
+            <b className="grow">{picked.length}마리 선택</b>
+            <button className="btn small" disabled={!shown.length} onClick={() => setBulk(allShownPicked ? picked.filter(u => !shown.some(m => m.uid === u)) : [...new Set([...picked, ...shown.map(m => m.uid)])])}>{allShownPicked ? '선택 해제' : '보이는 포켓몬 모두 선택'}</button>
+            <button className="btn small" onClick={() => setBulk(null)}><Kbd k="Esc" />취소</button>
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <span style={{ fontSize: 12 }}>표시</span>
+            <div className="row" style={{ gap: 2 }}>
+              {MARKS.map((k, i) => {
+                const all = picked.length > 0 && pickedMons.every(m => (m.marks ?? 0) & (1 << i));
+                return <button key={k} className={'btn small' + (all ? ' primary' : '')} disabled={!picked.length} title={all ? `${k} 표시 떼기` : `${k} 표시 붙이기`} onClick={() => markPicked(i)}>{k}</button>;
+              })}
+            </div>
+            {boxes.length > 1 && <select id="bulk-move" value="" disabled={!picked.length} onChange={e => { const to = +e.target.value; moveTo(picked, to); sfx('confirm'); toast(`${picked.length}마리를 ${boxes[to].name}에 옮겼다.`); setBulk(null); }}>
+              <option value="" disabled>박스로 옮기기</option>
+              {boxes.map((b, i) => <option key={i} value={i} disabled={pickedMons.every(m => (m.box ?? 0) === i)}>{b.name}</option>)}
+            </select>}
+            <button className="btn small dark" disabled={!picked.length} onClick={releaseMany}>놓아주기</button>
+          </div>
+          <span className="muted" style={{ fontSize: 11 }}>포켓몬을 눌러 고르세요. 표시는 고른 포켓몬 모두에 붙이고, 모두 붙어 있으면 떼요. ★ 즐겨찾기한 포켓몬은 놓아줄 수 없어요.</span>
+        </div>
+      )}
+      <div className={'grid' + (inBox ? ' box-wall' : '')} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', ...(inBox ? { backgroundImage: `url(${WALL_URL(boxes[box].wall)})` } : {}) }}>
+        {inBox && <div className="box-wall-name">{boxes[box].name}</div>}
+        {filtering && !shown.length && <p className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>조건에 맞는 포켓몬이 없어요.</p>}
+        {shown.map(m => {
+          const on = picked.includes(m.uid);
+          return (
+            <button key={m.uid} className={'card' + (m.uid === sel || on ? ' sel' : '')} aria-pressed={bulk ? on : undefined} onClick={() => {
+              sfx('select');
+              if (bulk) setBulk(on ? picked.filter(u => u !== m.uid) : [...picked, m.uid]);
+              else setSel(m.uid);
+            }} style={{ color: 'var(--ink)', alignItems: 'center', position: 'relative' }}>
+              <span role="button" title="즐겨찾기" style={{ position: 'absolute', left: 6, top: 4, color: m.fav ? '#ffd24a' : 'var(--muted)', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); updateSlot(s => { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) t.fav = !t.fav || undefined; }); }}>{m.fav ? '★' : '☆'}</span>
+              {bulk && <span className={'box-pick' + (on ? '' : ' off')} aria-hidden="true">✓</span>}
+              <span className="num" style={{ fontSize: 11, alignSelf: 'flex-end' }}>Lv.{m.level}</span>
+              <Sprite species={m.species} size={56} shiny={m.shiny} />
+              <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
+              {m.item && <ItemIcon id={m.item} size={16} />}
+              {!!m.marks && <span className="box-mark-row">{MARKS.filter((_, i) => m.marks! & (1 << i)).join('')}</span>}
+              {filtering && boxes.length > 1 && <span className="box-where">{boxes[m.box ?? 0]?.name ?? boxes[0].name}</span>}
+            </button>
+          );
+        })}
+        {box < 0 && !filtering && Array.from({ length: st.capacity - st.mons.length }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 96 }} />)}
       </div>
-      {mon && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
+      {mon && !bulk && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
     </div>
   );
 }

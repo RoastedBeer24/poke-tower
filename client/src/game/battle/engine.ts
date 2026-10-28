@@ -167,6 +167,7 @@ export class BattleSession {
       level: m.level,
       shiny: m.shiny,
       teraType: m.teraType,
+      gigantamax: !!m.gmax,
       happiness: m.friendship ?? 255,
     }));
   }

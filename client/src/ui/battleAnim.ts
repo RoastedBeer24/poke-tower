@@ -14,7 +14,36 @@ interface AnimData { graphic: string; frames: AnimFrame[][]; frameTimedEvents?: 
 const jsonCache = new Map<string, Promise<AnimData | null>>();
 const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
 
-const ALIAS: Record<string, string> = { snowscape: 'hail', 'tera-blast': 'hyper-beam' };
+// Moves with no PokeRogue anim of their own borrow the closest one by meaning (every other usable move has a file).
+const ALIAS: Record<string, string> = {
+  snowscape: 'hail', 'tera-blast': 'hyper-beam',
+  // PokeRogue's files for these have no frames: Rest falls asleep, Secret Power is Body Slam off-terrain (as in Gen 4+ buildings)
+  rest: 'common-sleep', 'secret-power': 'body-slam',
+  // Hidden Power of each type, and the CAP moves
+  ...Object.fromEntries(['bug', 'dark', 'dragon', 'electric', 'fighting', 'fire', 'flying', 'ghost', 'grass', 'ground', 'ice', 'poison', 'psychic', 'rock', 'steel', 'water'].map(t => [`hidden-power-${t}`, 'hidden-power'])),
+  'paleo-wave': 'ancient-power', 'shadow-strike': 'shadow-claw', 'polar-flare': 'ice-burn',
+  // Max moves: the type's most spectacular strike, matched to what the move looks like
+  'max-strike': 'hyper-beam', 'max-flare': 'blast-burn', 'max-geyser': 'water-spout', 'max-lightning': 'thunder', 'max-overgrowth': 'frenzy-plant',
+  'max-hailstorm': 'blizzard', 'max-knuckle': 'dynamic-punch', 'max-ooze': 'sludge-bomb', 'max-quake': 'lands-wrath', 'max-airstream': 'bleakwind-storm',
+  'max-mindstorm': 'psycho-boost', 'max-flutterby': 'bug-buzz', 'max-rockfall': 'rock-slide', 'max-phantasm': 'astral-barrage', 'max-wyrmwind': 'dragon-energy',
+  'max-darkness': 'night-daze', 'max-steelspike': 'steel-beam', 'max-starfall': 'moonblast', 'max-guard': 'protect',
+  // G-Max moves: the Pokemon's own signature move, else the move with the same effect
+  'g-max-vine-lash': 'power-whip', 'g-max-wildfire': 'heat-wave', 'g-max-cannonade': 'hydro-cannon', 'g-max-befuddle': 'silver-wind', 'g-max-volt-crash': 'pika-papow',
+  'g-max-gold-rush': 'make-it-rain', 'g-max-chi-strike': 'cross-chop', 'g-max-terror': 'spirit-shackle', 'g-max-foam-burst': 'bubble-beam', 'g-max-resonance': 'aurora-beam',
+  'g-max-cuddle': 'veevee-volley', 'g-max-replenish': 'body-slam', 'g-max-malodor': 'gunk-shot', 'g-max-meltdown': 'double-iron-bash', 'g-max-drum-solo': 'drum-beating',
+  'g-max-fireball': 'pyro-ball', 'g-max-hydrosnipe': 'snipe-shot', 'g-max-wind-rage': 'hurricane', 'g-max-gravitas': 'gravity', 'g-max-stonesurge': 'stone-axe',
+  'g-max-volcalith': 'diamond-storm', 'g-max-tartness': 'apple-acid', 'g-max-sweetness': 'grav-apple', 'g-max-sandblast': 'sand-tomb', 'g-max-stun-shock': 'overdrive',
+  'g-max-centiferno': 'fire-spin', 'g-max-smite': 'strange-steam', 'g-max-snooze': 'yawn', 'g-max-finale': 'decorate', 'g-max-steelsurge': 'heavy-slam',
+  'g-max-depletion': 'dragon-pulse', 'g-max-one-blow': 'wicked-blow', 'g-max-rapid-flow': 'surging-strikes',
+  // Z-moves: type Z-moves by look, exclusive ones from their base move
+  'breakneck-blitz': 'giga-impact', 'all-out-pummeling': 'close-combat', 'supersonic-skystrike': 'sky-attack', 'acid-downpour': 'sludge-wave',
+  'tectonic-rage': 'precipice-blades', 'continental-crush': 'rock-wrecker', 'savage-spin-out': 'string-shot', 'never-ending-nightmare': 'shadow-force',
+  'corkscrew-crash': 'gyro-ball', 'inferno-overdrive': 'overheat', 'hydro-vortex': 'whirlpool', 'bloom-doom': 'seed-flare', 'gigavolt-havoc': 'zap-cannon',
+  'shattered-psyche': 'psychic', 'subzero-slammer': 'sheer-cold', 'devastating-drake': 'dragon-rush', 'black-hole-eclipse': 'dark-void', 'twinkle-tackle': 'spirit-break',
+  '10-000-000-volt-thunderbolt': 'thunderbolt', 'stoked-sparksurfer': 'electro-drift', 'genesis-supernova': 'expanding-force', 'guardian-of-alola': 'natures-madness',
+  'lets-snuggle-forever': 'play-rough', 'malicious-moonsault': 'darkest-lariat', 'menacing-moonraze-maelstrom': 'moongeist-beam', 'searing-sunraze-smash': 'sunsteel-strike',
+  'soul-stealing-7-star-strike': 'spectral-thief', 'splintered-stormshards': 'stone-edge', 'clangorous-soulblaze': 'clanging-scales',
+};
 export const animFile = (move: string) => { const f = move.toLowerCase().replace(/['.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return ALIAS[f] ?? f; };
 
 function loadAnim(name: string): Promise<AnimData | null> {
@@ -80,11 +109,15 @@ export function preloadMoveAnim(moveName: string) {
   void loadAnim(animFile(moveName)).then(d => { if (d?.graphic) void loadImg(`${BASE}/images/battle_anims/${encodeURIComponent(d.graphic)}.png`); });
 }
 
+/** Moves that only call another move: nothing of their own (and no fallback). */
+const NO_ANIM = new Set(['nature-power']);
+
 /**
  * Play a move's animation. Resolves false when there is no animation for it
  * (the caller then falls back to a simple flash).
  */
 export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target: HTMLElement | null, moveName: string, fallback?: string): Promise<boolean> {
+  if (NO_ANIM.has(animFile(moveName))) return true; // the move it calls animates instead
   let data = await timeout(loadAnim(animFile(moveName)), 1500, null);
   if (!data?.frames?.length && fallback) data = await timeout(loadAnim(fallback), 1500, null);
   if (!data?.frames?.length) return false;
@@ -99,30 +132,44 @@ export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target
   const den = sx * sx + sy * sy;
   const a = (dx * sx + dy * sy) / den, b = (dy * sx - dx * sy) / den;
   const map = (x: number, y: number) => ({ x: u.x + a * x - b * y, y: u.y + b * x + a * y });
-  const flip = dx < 0; // foe attacking the player: mirror sprite offsets
+  // Where a frame point lands, by its focus (PokeRogue's getGraphicFrameData): 1 = offset from the target,
+  // 2 = offset from the user (both unrotated; x mirrored when the foe is the user, y never, so rising things rise),
+  // 3 = along the user->target line, 4 = a fixed spot on PokeRogue's 320x180 screen (the arena is 16:9 too).
+  const foeUser = user.classList.contains('foe') || (!user.classList.contains('me') && dx < 0);
+  const mx = foeUser ? -1 : 1;
+  const tf = tgt ? t : u; // a move on itself: PokeRogue's target is the user (the line stays a virtual one for focus 3)
+  const at = (focus: number | undefined, x: number, y: number) =>
+    focus === 1 ? { x: tf.x + (x - sx) * px * mx, y: tf.y + (y - sy) * px }
+      : focus === 2 ? { x: u.x + x * px * mx, y: u.y + y * px }
+        : focus === 4 ? { x: ((x + 106) / 320) * arena.clientWidth, y: ((y + 116) / 180) * arena.clientHeight }
+          : map(x, y);
+  // Graphics are mirrored when their positions are: focus 1/2 with the foe as user, focus 3 when the line runs right to left.
+  const mirrored = (focus: number | undefined) => (focus === 1 || focus === 2 ? foeUser : focus === 4 ? false : dx < 0);
   const { c, g } = overlay(arena);
   const cols = sheet ? Math.max(1, Math.floor(sheet.width / CELL)) : 1;
-  const els: [HTMLElement | null, number, number][] = [[user, 0, 0], [tgt, sx, sy]];
+  const els: [HTMLElement | null, { x: number; y: number }][] = [[user, u], [tgt, t]];
   try {
     for (let i = 0; i < data.frames.length; i++) {
       for (const ev of data.frameTimedEvents?.[i] ?? []) if (ev.eventType === 'AnimTimedSoundEvent' && ev.resourceName) playSe(ev.resourceName, ev.volume, ev.pitch);
       g.clearRect(0, 0, c.width, c.height);
       for (const f of data.frames[i]) {
         if (f.target === 0 || f.target === 1) {
-          const [el, bx, by] = els[f.target];
+          // The Pokemon themselves: moved by the same focus rules, relative to where they stand.
+          const [el, home] = els[f.target];
           if (!el) continue;
-          const ox = (f.x - bx) * px * (flip ? -1 : 1), oy = (f.y - by) * px * (flip ? -1 : 1);
-          el.style.translate = `${ox}px ${oy}px`;
+          const p = at(f.focus ?? (f.target === 0 ? 2 : 1), f.x, f.y);
+          el.style.translate = `${p.x - home.x}px ${p.y - home.y}px`;
           el.style.opacity = f.visible ? String(f.opacity / 255) : '0';
           continue;
         }
         if (!sheet || !f.visible) continue;
-        const p = map(f.x, f.y);
+        const p = at(f.focus, f.x, f.y);
         const w = CELL * px * (f.zoomX / 100), h = CELL * px * (f.zoomY / 100);
         g.save();
         g.globalAlpha = Math.max(0, Math.min(1, f.opacity / 255));
         g.globalCompositeOperation = f.blendType === 1 ? 'lighter' : f.blendType === 2 ? 'difference' : 'source-over';
         g.translate(p.x, p.y);
+        if (mirrored(f.focus)) g.scale(-1, 1);
         if (f.angle) g.rotate((-f.angle * Math.PI) / 180);
         if (f.mirror) g.scale(-1, 1);
         const n = f.graphicFrame;

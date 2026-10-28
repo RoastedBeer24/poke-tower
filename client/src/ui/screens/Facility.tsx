@@ -20,7 +20,10 @@ import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
-import { augReroll, augSides, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
+import { augReroll, augSides, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { GOLDEN_RATE } from '../../game/facility/sets';
+import { luckNote, winStats, type LuckStats } from '../../game/facility/luckAch';
 import { MoveInfo } from '../components/MoveInfo';
 import { OddTracker, recordOdd, ODD_BP, type OddFind } from '../../game/facility/oddities';
 import { maxPP, calcStats } from '../../game/mon';
@@ -75,6 +78,7 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
       <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
       <span className="tip-u" style={{ fontSize: 10 }} data-tip={abilityTip(m.ability)}>특성 {koAbility(m.ability)}</span>
       <span className="muted" style={{ fontSize: 10 }}>{m.item ? koItem(m.item) : '도구 없음'}{limited(m.species) ? ' · 제한' : ''}</span>
+      {(m.upgraded || m.gmax) && <span style={{ fontSize: 10, color: 'var(--gold)', fontWeight: 700 }}>🌟 {m.gmax ? '거다이맥스 가능' : '강화됨'}</span>}
       {note && <span style={{ fontSize: 10, color: 'var(--bad)' }}>{note}</span>}
     </button>
   );
@@ -88,7 +92,7 @@ const HELP: Record<FacilityId, string[]> = {
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
-  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '토너먼트마다 한 번: 라운드 보상에서 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝), 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 BP를 받아요.'],
 };
 function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
   return (
@@ -108,12 +112,13 @@ function Entry({ id }: { id: FacilityId }) {
   const [help, setHelp] = useState(!(slot.meta.seenHelp ?? []).includes(id));
   const closeHelp = () => { setHelp(false); updateSlot(x => { if (!(x.meta.seenHelp ??= []).includes(id)) x.meta.seenHelp.push(id); }); };
   const [mode, setMode] = useState<'black' | 'white'>('black');
+  const [doubles, setDoubles] = useState(false); // 완전 운빨 대전: 4 against 4 in doubles
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
   const problem = def.rental ? null : teamProblem(team, def.size);
-  const rec = slot.meta.facilities?.[recordKey(id, level)];
+  const rec = slot.meta.facilities?.[recordKey(id, level, id === 'luck' && doubles)];
   const start = () => {
-    const s = startFacility(id, level, team, partner, undefined, mode);
+    const s = startFacility(id, level, team, partner, undefined, mode, id === 'luck' && doubles);
     s.entry = { uids: picked, partner };
     updateSlot(x => { x.facility = s; });
     sfx('confirm');
@@ -155,6 +160,16 @@ function Entry({ id }: { id: FacilityId }) {
               <button className={'tab' + (mode === 'white' ? ' on' : '')} onClick={() => setMode('white')}>⚪ 화이트</button>
             </div>
             <span className="muted" style={{ fontSize: 12 }}>{mode === 'black' ? '메가진화·Z기술·다이맥스·테라스탈 모두 사용 (상대도)' : '배틀 기믹과 패시브 없이 순수한 실력으로'}</span>
+          </div>
+        )}
+        {id === 'luck' && (
+          <div className="row">
+            <span>방식</span>
+            <div className="tabs">
+              <button className={'tab' + (!doubles ? ' on' : '')} onClick={() => setDoubles(false)}>싱글 3대3</button>
+              <button className={'tab' + (doubles ? ' on' : '')} onClick={() => setDoubles(true)}>더블 4대4</button>
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>{doubles ? '대여 8마리 중 4마리를 골라 더블배틀로 싸워요. 기록은 따로 남아요.' : '대여 6마리 중 3마리를 골라 싱글배틀로 싸워요.'}</span>
           </div>
         )}
         {id === 'luck' && (
@@ -228,11 +243,12 @@ function Hub({ st }: { st: FacilityState }) {
     return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
-    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })} />);
+    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
+      canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }} />);
   }
   if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
     return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []}
-      onThrow={() => save(s => { if (s.flip && !s.flip.thrown) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; s.flip.thrown = true; } })}
+      onThrow={() => { if (st.flip && !st.flip.thrown) noteLuck(st.flip.heads ? { heads: 1 } : { tails: 1 }); save(s => { if (s.flip && !s.flip.thrown) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; s.flip.thrown = true; } }); }}
       onDone={() => save(s => { s.flip = undefined; })} />);
   }
   if (st.augOffer && !st.swapOffer && view === 'hub') {
@@ -243,17 +259,22 @@ function Hub({ st }: { st: FacilityState }) {
       onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })}
       coins={st.coins} onRerollAll={() => save(s => { if (!s.coins || !s.augOffer) return; s.coins--; s.augOffer = rerollAllAugs(s.seed + s.wins * 61 + 5, s.augOffer, s.augs ?? []); s.augRerolled = []; })} />);
   }
-  if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; })} />);
+  if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; s.swapAugs = undefined; })}
+    augs={st.augs} foeAugs={st.augSwapUsed ? undefined : st.swapAugs}
+    onAugSwap={(a, b) => { save(s => { s.augs = applyAugSwap(s.augs ?? [], a, b); s.augSwapUsed = true; s.swapOffer = undefined; s.swapAugs = undefined; }); noteLuck({ augSwaps: 1 }); }} />);
   if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
 
   if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after, odd) => {
     if (odd.length) noteOdd(odd);
     if (o.winner === 'p1') {
       let got = 0;
+      // 운빨 업적: the team and augments as they won (a won tournament resets them).
+      const luck = st.id === 'luck' ? winStats(st.team, st.augs ?? [], (st.wins + 1) % LUCK_ROUNDS.length === 0, { doubles: !!st.rules?.doubles }) : null;
       updateSlot(x => { if (x.facility) {
         // 하나의 난관: HP, status and PP stay as the battle left them.
         if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winBattle(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
       setBp(got);
+      if (luck) noteLuck(luck);
       setView('won');
     } else {
       updateSlot(x => { if (x.facility) loseFacility(x.facility, x.meta); });
@@ -284,7 +305,7 @@ function Hub({ st }: { st: FacilityState }) {
       const box = x.meta.storage?.mons ?? [];
       const team = def.rental ? [] : (st.entry?.uids ?? []).map(u => box.find(m => m.uid === u)).filter(Boolean) as Mon[];
       if (!def.rental && team.length !== def.size) { ok = false; return; }
-      const n = startFacility(st.id, st.level, team, st.entry?.partner ?? 0, undefined, st.adv?.mode);
+      const n = startFacility(st.id, st.level, team, st.entry?.partner ?? 0, undefined, st.adv?.mode, !!st.rules?.doubles);
       n.entry = st.entry;
       x.facility = n;
     });
@@ -370,7 +391,7 @@ export function RentalPick({ st, onPick, coins, onReroll }: { st: FacilityState;
         ))}
       </div>
       {onReroll && !!coins && sel.length < st.rentalOffer!.length && (
-        <button className="btn coin-btn" onClick={() => { sfx('confirm'); onReroll(sel); }}>🪙 행운 코인으로 {sel.length ? '고르지 않은 포켓몬만' : '6마리 모두'} 다시 뽑기 <span className="muted">(코인 {coins}개{sel.length ? ` · 고른 ${sel.length}마리는 그대로` : ''})</span></button>
+        <button className="btn coin-btn" onClick={() => { sfx('confirm'); onReroll(sel); }}>🪙 행운 코인으로 {sel.length ? '고르지 않은 포켓몬만' : `${st.rentalOffer!.length}마리 모두`} 다시 뽑기 <span className="muted">(코인 {coins}개{sel.length ? ` · 고른 ${sel.length}마리는 그대로` : ''})</span></button>
       )}
       <button className="btn primary" disabled={sel.length !== n} onClick={() => onPick(sel)}>이 {n}마리로 시작</button>
     </div>
@@ -384,6 +405,15 @@ export function noteOdd(finds: OddFind[]) {
   if (!fresh.length) return;
   sfx('level');
   toast(`📜 기묘한 조합 도감에 올랐다: ${fresh.map(f => f.label).join(', ')} (+${fresh.length * ODD_BP} BP)`);
+  noteLuck({});
+}
+
+/** 완전 운빨 대전 업적: count what happened; each newly reached one pays its BP. */
+export function noteLuck(add: Partial<LuckStats>) {
+  let got: ReturnType<typeof luckNote> = [];
+  updateSlot(x => { got = luckNote(x.meta, add); });
+  for (const a of got) toast(`🏅 운빨 업적 「${a.name}」 달성! (+${a.bp} BP)`);
+  if (got.length) sfx('level');
 }
 
 /** 운명의 동전: throw it (heads: a random augment; tails: one of yours is lost) or walk past. */
@@ -447,7 +477,8 @@ export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number,
 /** 완전 운빨 대전 win reward: take one of the beaten opponent's Pokémon, or only one of its moves, its ability or its
  * held item for one of yours. */
 type Take = { kind: 'mon' } | { kind: 'move'; id: string } | { kind: 'ability' } | { kind: 'item' };
-export function LuckSwap({ team, foe, onDone }: { team: Mon[]; foe: Mon[]; onDone: (team: Mon[] | null) => void }) {
+export function LuckSwap({ team, foe, onDone, augs = [], foeAugs, onAugSwap }: { team: Mon[]; foe: Mon[]; onDone: (team: Mon[] | null) => void; augs?: string[]; foeAugs?: string[]; onAugSwap?: (mine: string, theirs: string) => void }) {
+  const [augFrom, setAugFrom] = useState<string | null>(null);
   const [pick, setPick] = useState<{ f: number; take: Take } | null>(null);
   const [mineIdx, setMineIdx] = useState<number | null>(null);
   const give = (i: number, slot?: number) => {
@@ -511,7 +542,38 @@ export function LuckSwap({ team, foe, onDone }: { team: Mon[]; foe: Mon[]; onDon
           </div>
         ))}
       </div>
+      {onAugSwap && !!foeAugs?.length && !!augs.length && <AugSwap augs={augs} foeAugs={foeAugs} from={augFrom} setFrom={setAugFrom} onSwap={(a, b) => { sfx('confirm'); onAugSwap(a, b); }} />}
       <button className="btn dark" onClick={() => onDone(null)}>아무것도 가져가지 않는다</button>
+    </div>
+  );
+}
+
+/** 증강 교체: once a tournament, instead of taking something from the beaten team, one of your augments for one of
+ * theirs of the same tier. */
+function AugSwap({ augs, foeAugs, from, setFrom, onSwap }: { augs: string[]; foeAugs: string[]; from: string | null; setFrom: (k: string | null) => void; onSwap: (mine: string, theirs: string) => void }) {
+  const any = augs.some(a => augSwapChoices(a, foeAugs, augs).length);
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <b>🔁 증강 교체 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>(토너먼트에 한 번 · 위의 보상 대신)</span></b>
+      <AugBar keys={foeAugs} label="상대 증강" />
+      {!any && <span className="muted" style={{ fontSize: 12 }}>나와 같은 등급인 상대 증강이 없어서 바꿀 수 없어요.</span>}
+      {any && !from && (
+        <>
+          <span className="muted" style={{ fontSize: 12 }}>내놓을 내 증강을 고르세요. 같은 등급인 상대 증강과 바꿀 수 있어요.</span>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+            {augs.filter(a => augSwapChoices(a, foeAugs, augs).length).map(a => <AugCard key={a} k={a} onClick={() => { sfx('select'); setFrom(a); }} />)}
+          </div>
+        </>
+      )}
+      {from && (
+        <>
+          <span className="muted" style={{ fontSize: 12 }}>대신 받을 상대 증강을 고르세요.</span>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
+            {augSwapChoices(from, foeAugs, augs).map(k => <AugCard key={k} k={k} onClick={() => onSwap(from, k)} />)}
+          </div>
+          <button className="btn small dark" data-esc onClick={() => setFrom(null)}><Kbd k="Esc" />다른 증강 고르기</button>
+        </>
+      )}
     </div>
   );
 }
@@ -586,13 +648,41 @@ function EvSpread({ m, evs, label }: { m: Mon; evs: Mon['evs']; label?: string }
 }
 
 /** 완전 운빨 대전: after a won round, once per Pokemon a new move, ability, held item, effort values or Pokemon (one of three each). */
-export function LuckRewardView({ reward, team, seed, level, onChange }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void }) {
+/** 랜덤 강화: what it could become, the try, then the result (a slot of the possible forms spins first). */
+function UpgradeTry({ reward, cur, onTry, onDone }: { reward: LuckReward; cur: Mon; onTry: () => void; onDone: () => void }) {
+  const [spin, setSpin] = useState<number | null>(null);
+  const opts = reward.upgradeOpts ?? [];
+  useEffect(() => {
+    if (spin === null) return;
+    if (spin >= 14) { setSpin(null); sfx(reward.upgrade ? 'level' : 'faint'); if (reward.upgrade) celebrateShiny('강화 성공!'); return; }
+    const t = setTimeout(() => setSpin(spin + 1), 70 + spin * 12);
+    return () => clearTimeout(t);
+  }, [spin]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!reward.tried) return (
+    <div className="col" style={{ gap: 8 }}>
+      <span>될 수 있는 모습</span>
+      <div className="row" style={{ gap: 6 }}>{opts.map(o => <span key={o} className="chip">{o}</span>)}</div>
+      <span className="muted" style={{ fontSize: 12 }}>무작위로 하나가 되고 {Math.round(UPGRADE_MISS * 100)}%는 꽝이에요. 도구가 필요한 모습이면 지금 도구({cur.item ? koItem(cur.item) : '없음'})가 그 도구로 바뀌고, 특성은 그대로예요. 한 번 시도하면 이번 토너먼트에서는 다시 할 수 없어요.</span>
+      <div className="row"><button className="btn primary" onClick={() => { sfx('confirm'); onTry(); setSpin(0); }}>강화 시도!</button><button className="btn dark" onClick={onDone}>그만둔다</button></div>
+    </div>
+  );
+  if (spin !== null) return <div className="box upgrade-slot"><b>{opts.length ? opts[spin % opts.length] : '...'}</b></div>;
+  return (
+    <div className="col" style={{ gap: 8, alignItems: 'center' }}>
+      <b style={{ fontSize: 20, color: reward.upgrade ? 'var(--gold)' : 'var(--bad)' }}>{reward.upgrade ? reward.upgrade.label : '꽝…'}</b>
+      <span className="muted">{reward.upgrade ? `${koSpecies(cur.species)}의 모습이 바뀌었다!` : '아무 일도 일어나지 않았다.'}</span>
+      <button className="btn primary" onClick={onDone}>계속</button>
+    </div>
+  );
+}
+
+export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade, onUpgradeUsed, golden = GOLDEN_RATE }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void; canUpgrade?: boolean; onUpgradeUsed?: (hit: boolean) => void; golden?: number }) {
   const [learn, setLearn] = useState<string | null>(null);
   const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
   const cur = team[reward.i];
   if (!cur) return null;
   if (!reward.kind) {
-    const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level), team); };
+    const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level, golden), team); };
     const opt = (kind: LuckRewardKind, title: string, desc: string) => (
       <button className="card" style={{ color: 'var(--ink)', padding: 14 }} onClick={() => pick(kind)}><b style={{ fontSize: 17 }}>{title}</b><span className="muted" style={{ fontSize: 12 }}>{desc}</span></button>
     );
@@ -610,6 +700,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
           {opt('item', '🎒 도구 뽑기', `무작위 지닌 도구 3개 중 하나로 바꾼다. (지금: ${cur.item ? koItem(cur.item) : '없음'})`)}
           {opt('evs', '💪 노력치 뽑기', '무작위 노력치 배분 3개 중 하나로 바꾼다.')}
           {opt('mon', '🎲 포켓몬 뽑기', '무작위 포켓몬 3마리 중 하나로 바꾼다.')}
+          {canUpgrade && upgradeOptions(cur).length > 0 && opt('upgrade', '🌟 랜덤 강화 (토너먼트에 한 번)', `메가진화·거다이맥스 같은 더 강한 모습 중 하나가 된다. ${Math.round(UPGRADE_MISS * 100)}%는 꽝.`)}
         </div>
         <button className="btn dark" onClick={() => next(team)}>이 포켓몬은 건너뛴다</button>
       </div>
@@ -618,7 +709,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : reward.kind === 'item' ? '도구 뽑기' : reward.kind === 'evs' ? '노력치 뽑기' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
+      <h1>{reward.kind === 'move' ? '기술 뽑기' : reward.kind === 'ability' ? '특성 뽑기' : reward.kind === 'item' ? '도구 뽑기' : reward.kind === 'evs' ? '노력치 뽑기' : reward.kind === 'upgrade' ? '랜덤 강화' : '포켓몬 뽑기'} · {reward.i + 1}/{team.length}</h1>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div style={{ width: 130 }}><MonCard m={cur} /></div>
         <div className="col" style={{ gap: 2, fontSize: 12 }}>{cur.moves.map(x => <MoveInfo key={x.id} id={x.id} pp={x.pp} />)}</div>
@@ -696,7 +787,14 @@ export function LuckRewardView({ reward, team, seed, level, onChange }: { reward
           ))}
         </div>
       )}
-      <button className="btn dark" onClick={() => next(team)}>{reward.kind === 'move' ? '배우지 않는다' : '바꾸지 않는다'}</button>
+      {reward.kind === 'upgrade' && <UpgradeTry reward={reward} cur={cur} onTry={() => {
+        // Applied and saved the moment it is tried: reloading can't dodge a miss.
+        const t = [...team];
+        if (reward.upgrade) t[reward.i] = applyUpgrade(cur, reward.upgrade);
+        onUpgradeUsed?.(!!reward.upgrade);
+        onChange({ ...reward, tried: true }, t);
+      }} onDone={() => (reward.tried ? next(team) : onChange({ i: reward.i }, team))} />}
+      {!(reward.kind === 'upgrade') && <button className="btn dark" onClick={() => next(team)}>{reward.kind === 'move' ? '배우지 않는다' : '바꾸지 않는다'}</button>}
     </div>
   );
 }

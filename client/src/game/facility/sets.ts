@@ -118,9 +118,12 @@ export function luckSet(rng: Rng, level: FacilityLevel, golden = false): Mon {
   if (golden) m.golden = true;
   return m;
 }
-/** golden: the player's own draws (rentals, rewards) roll for 황금 뽑기; NPC teams never do. */
-export const luckDraw = (rng: Rng, level: FacilityLevel, golden: boolean) => luckSet(rng, level, golden && rng.chance(GOLDEN_RATE));
-export function luckTeam(rng: Rng, size: number, level: FacilityLevel, golden = false, avoid: Mon[] = []): Mon[] {
+/** golden: the player's own draws (rentals, rewards) roll for 황금 뽑기 (true = the usual rate, or a room's rate); NPC teams never do. */
+export const luckDraw = (rng: Rng, level: FacilityLevel, golden: boolean | number) => {
+  const rate = golden === true ? GOLDEN_RATE : golden || 0;
+  return luckSet(rng, level, rate > 0 && rng.chance(rate));
+};
+export function luckTeam(rng: Rng, size: number, level: FacilityLevel, golden: boolean | number = false, avoid: Mon[] = []): Mon[] {
   const out: Mon[] = [];
   const used = new Set<string>(avoid.map(m => species(m.species).baseSpecies));
   while (out.length < size) {

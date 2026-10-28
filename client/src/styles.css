@@ -479,3 +479,18 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 /* A checkbox and its text stay on one line; the text wraps beside the box. */
 label.row:has(> input[type=checkbox]) { flex-wrap: nowrap; align-items: flex-start; }
 label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
+
+/* 랜덤 강화: the possible forms flick by before the result. */
+.upgrade-slot { text-align: center; padding: 18px; font-size: 18px; border: 2px solid var(--gold); animation: none; }
+
+/* ---- 외부 박스: search / filter row, 여러 마리 선택, 정렬 (ui/screens/Storage.tsx) ---- */
+.box-tools { flex-wrap: nowrap; }
+.box-tools > input { flex: 1 1 120px; min-width: 0; width: auto; padding: 6px 10px; }
+.box-tools > .btn { flex: none; white-space: nowrap; }
+.box-filter input[type=number] { background: #fffdf6; color: var(--panel-ink); border: 2px solid var(--panel-line); border-radius: 6px; padding: 4px 6px; }
+.box-type-chip { cursor: pointer; min-width: 40px; padding: 3px 6px; opacity: .55; }
+.box-type-chip.on { opacity: 1; outline: 2px solid var(--gold); outline-offset: 1px; }
+.box-pick { position: absolute; left: 4px; top: 26px; z-index: 1; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--gold); color: #1a1406; border: 2px solid #0b0f18; pointer-events: none; }
+.box-pick.off { background: rgba(13, 18, 32, .55); color: transparent; border-color: var(--muted); }
+.box-bulk select { width: auto; flex: 1 1 140px; padding: 4px 8px; }
+.box-where { font-size: 10px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

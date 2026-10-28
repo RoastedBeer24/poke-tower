@@ -425,6 +425,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Telekinesis') msg(`${eun(nm)} 염동력에서 풀려났다!`);
         else if (e === 'Leech Seed') msg(`${eun(nm)} 씨뿌리기에서 벗어났다!`);
         else if (e === 'Salt Cure') msg(`${nm}의 소금절이 상태가 풀렸다!`);
+        else if (/^(protosynthesis|quarkdrive)/i.test(e.replace(/\s/g, ''))) msg(`[${nm}의 ${koAbility(e.replace(/\s/g, '').replace(/(atk|def|spa|spd|spe)$/i, ''))}] 효과가 사라졌다!`);
         else if (kw.partiallytrapped !== undefined || parts.includes('[partiallytrapped]')) msg(`${eun(nm)} ${koMove(e)}에서 풀려났다!`);
         break;
       }
