@@ -4,6 +4,8 @@ Korean Pokémon fan game: a roguelike tower climb (10 stages × 20 floors) with 
 co-op/versus, PvP, Tera raids and an Augment Climb mode. Played locally / small scale.
 The owner plans and reviews; Claude implements, tests, commits, pushes and checks the deploy.
 **Every reply to the owner is in Korean (한국어), always — no exceptions.** Code, comments and commit bodies may stay as they are.
+**Don't ask the owner about obvious things:** game mechanics follow the original games, and any known bug or loose end gets fixed
+right away (then reported). Ask only real design decisions with no clear answer.
 
 ## Layout
 - `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.
