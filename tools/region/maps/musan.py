@@ -46,9 +46,9 @@ m.warp(*gym_door, 'asdal/gym_fist', 0)      # 0
 m.warp(*yosa_door, 'asdal/ms_yosa', 0)      # 1
 for i, x in enumerate(range(14, 18)): m.warp(x, 25, 'asdal/route5', 4 + i // 2, dir='up')   # 2..5 south gate
 for i, y in enumerate((12, 13)): m.warp(31, y, 'asdal/ruins', i, dir='left')          # 6, 7 east path
-m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '이곳 무학사는 천 년 동안 무예를 닦아 온 절이네. 도장의 단야 사범은 젊지만, 그 주먹은 바위도 가른다네.', wander=2)
+m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '이곳 무학사는 천 년 동안 무예를 닦아 온 절이네. 도장의 단야 사범은 젊지만, 그 주먹은 바위도 가른다네.', wander=2, later=[('ch2', '단야 사범이 너를 칭찬하더군. 그 아이가 남을 칭찬하는 건 처음 봤네.'), ('ch4', '탑의 문 이야기는 들었네. 무예든 무엇이든, 결국 지키려는 마음이 이기는 법이지.')])
 m.npc('ms_monk2', 20, 9, 'black_belt', '수련생', '하나! 둘! …사범님께 도전하려면 우리부터 넘어야 할걸!', face='left')
-m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 숲 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나.', wander=1)
+m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 숲 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나.', wander=1, later=[('ch2', '폐허에서 돌 우는 소리가 그쳤대요. 쇠의 왕이 잠잠해졌나 봐요.')])
 m.npc('ms_ghost', 7, 13, 'hex_maniac', '흐릿한 그림자', '…돌아가라… 쇠의 왕이 잠든 곳에… 손대지 마라…', time='night', story=True, face='down')
 for i, y in enumerate((12, 13)):              # the east path is closed until 단야 lets you through
     m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')

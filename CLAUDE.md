@@ -42,7 +42,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   (`BUILDINGS` in `mapkit.py`: Littleroot/Oldale/Rustboro/Dewford houses, labs, gyms, centers...); rooms are whole pokeemerald
   rooms (`Map.copy`); checkable field objects (boulder / Rock Smash rock) via `m.thing()`. Tone: serious, not childish.
   Chapter 1 「하늘 거울」 (done): 솔뫼 → 1번 도로 → 송학시티 (west road) → 2번 도로 → 청동시 (돌담, rock gym; museum) →
-  쑥마늘 숲 (기원단 간부 아누 at the bear altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
+  쑥마늘 숲 (기원단 간부 아누 at the star altar) → 3번 도로 (rival 하늬 2) → 곰나루시 (나루, water gym) → ending at the pier.
   Story code: `ui/asdal.ts` (`regionWorld`: NPC `when`/`unless` flags, trainers with sight, story roles by id, flags in
   `meta.asdal.flags`, badges `meta.asdal.badges`, last center `meta.asdal.center`); battles in `ui/screens/Wild.tsx`
   (`startEncounter`, level caps by badges `LEVEL_CAPS`). Trainers in maps: `m.trainer(...)` in `tools/region/maps/*.py`; item balls `m.item(id, x, y, item, n)` (bag id or "won", picked up once, flag `item:<id>`).
@@ -74,15 +74,25 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   door_anims), ledges (`ledges`, hop down one way), PCs (`pcs`, open the box), escalators (`escalators`) in each map JSON.
   Chapter 2 「바다 건너」 (done): 곰나루 pier 나루 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles
   are `surf` in the map JSON, `m.surfwild` tables) → 4번 수로 (Route106 sea) → 해송시 (Lilycove: rival 하늬 3, 비행 gym 하람
-  badge `wind`, contest hall, 키우미집, hideout cave guarded until `badge:wind`) → 기원단 아지트 (Aqua Hideout, 마고 → flag
+  badge `wind`, contest hall, 키우미집, hideout cave guarded until `badge:wind`) → 기원단 아지트 (Aqua Hideout, 이슈타르 (id `mago1`) → flag
   `hideout`, which opens the west road) → 5번 도로 (Route120) → 무학사 (TAAR fan tileset dojo, 격투 gym 단야 badge `fist`, 주지
-  스님 heals) → 옛 도읍 유적 (statues `rp_*` in order ne→se→sw→nw → `ruins_open`) → 고분 (마고 2, then 레지스틸 → flags
+  스님 heals) → 옛 도읍 유적 (statues `rp_*` in order ne→se→sw→nw → `ruins_open`) → 고분 (이슈타르 2, then 레지스틸 → flags
   `registeel`, `mirror2`, `ch2`). Fan tilesets: `Map.taar(...)` (TAAR triple-layer sheets in `tools/region/assets/taar/`).
   Chapter 3 「불과 얼음」 (done): 옛 도읍 유적 south road (rubble until `ch2`) → 6번 도로 (Route111 desert crop, `m.roam = 'sand'`:
   wild Pokemon roam the sand) → 가마골 (Lavaridge; 불꽃 gym 불미=Blaine badge `fire`, Lavaridge gym's two floors, holes and
   ladders with `dir`; 온천 할머니 heals) → rival 하늬 4 at the south-east road (guards until `badge:fire`) → 미추홀시 (Slateport;
-  얼음 gym 서리=Pryce badge `ice` in the battle tent = Sootopolis gym B1F) → 미추홀항: 아누 2, then 기원단 두목 치우 (Giovanni)
+  얼음 gym 서리=Pryce badge `ice` in the battle tent = Sootopolis gym B1F) → 미추홀항: 아누 2, then 기원단 두목 마르두크 (Giovanni, id `chiu`)
   and 하늬 leave on the black ship (`ch3`). 7번 수로 (Route105) east of 미추홀 by surf.
+  Chapter 4 「탑의 문」 (done): 해송 east sea → 8번 수로 (Route124) → 에리두시 (Mossdeep; 에스퍼 gym 니사바=Sabrina in FireRed's
+  Saffron Gym with its pads, badge `psy`, leader `when='ch3'`; 별 관측소 = Space Center: 우제트 토트=Will) → 9번 수로 (Route131, the
+  pillar's pool opened to the sea) → 하늘기둥 (Sky Pillar, all floors; 기원단 간부 네르갈=Proton on 5F; on top 마르두크 1 + Rayquaza +
+  하늬 who comes back, flag `sky`) → 5번 도로's north forest path (guards until `sky`) → 니네베 (Fortree; 풀 gym 아루루=Erika badge
+  `garden`; 세크메트=Karen at the west gate) → 아비도스 계곡 (FireRed Ruin Valley; 아누비스=Koga) → 우제트의 성소 (Tanoby chamber; 라=Lance,
+  flag `ujet`) → 송학 tower lobby elevator → 포켓몬 타워 꼭대기 (FireRed Trainer Tower roof): 마르두크 2, the gate opens a crack and he
+  walks through; 라 seals it (`ch4`). 아스달 리그 (A2): 9번 수로 east → 우르 (Ever Grande) → 챔피언로드 (Victory Road, obstacles from
+  its boulders/rocks, guard until `ch4`) → 리그 본관 → 사천왕 길가메시=Bruno, 아르테미시아=Misty, 다리우스=Surge, 쿠푸=Brock (each room's
+  back door sealed until beaten) → 챔피언 니므롯=Blue (`champion`) → 전당 (`fame`). `m.autodir = True` on copied floors picks the
+  arrival side of ladders. 세상이 반응하는 마을 (A3): NPC `later=[(flag, text), ...]` (last that holds wins).
   Three kings (optional): 바위의 왕의 무덤 (Desert Ruins on 6번 도로: push the boulder the inscription names, `dr_open`),
   얼음의 왕의 동굴 (Island Cave on 7번 수로: read the inscription, keep still a minute, `ic_open`, TownLobby), 쇠의 왕 (고분).
   Inscriptions are 아스달 옛글 (`game/oldScript.ts`): in map text ⟪...⟫ is carved letter by letter in Unown glyphs
@@ -113,7 +123,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   the town screen. A partner who can't answer in 4 s = a solo battle. Test: `tests/together.test.ts`.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
-  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 불미=Blaine, 서리=Pryce, 아누=Archer, 마고=Ariana, 치우=Giovanni,
+  (돌담=Jasmine, 나루=Morty, 하람=Clair, 단야=Chuck, 불미=Blaine, 서리=Pryce, 니사바=Sabrina, 아루루=Erika, 아누=Archer, 이슈타르=Ariana, 마르두크=Giovanni, 네르갈=Proton,
   하늬=Lyra (battle: `rival_f`, no Lyra art exists), 단목 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
@@ -138,7 +148,7 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
   Story direction (owner's call): ancient civilisations are the main axis, Korean myth only in old names. The tower =
   the sky stair that 아스달's founders, Babylon and Egypt all built (Etemenanki); its top = 「신들의 문」; 하늘 거울 = the
   key (Ishtar's eight-pointed star). 기원단 = a Babylonian cult ONLY: head 마르두크 (Giovanni, id `chiu`), officers 아누
-  (Archer), 이슈타르 (Ariana, ids `mago1/2`); new officers also take Babylonian gods' names. Third faction 「호루스의 눈」
+  (Archer), 이슈타르 (Ariana, ids `mago1/2`); new officers also take Babylonian gods' names. Third faction 「우제트」 (the Eye of Horus; renamed by the owner)
   (Egyptian, from ch. 4): heirs of those who sealed the gate, will break the mirror to keep it shut; 라 = Lance, 토트 =
   Will, 아누비스 = Koga, 세크메트 = Karen (HGSS models + PMEX busts + PokeRogue sprites). New towns / people get names from
   ancient places and myths; existing names stay. Bear / 단군 lore is a later folk tale over older star altars.

@@ -8,7 +8,7 @@ import { sfx } from './audio';
 import { healMon, createMon } from '../game/mon';
 import { bagOf, addMoney, money, won, BERRIES, itemName, today } from '../game/asdalBag';
 import { SAFARI_FEE, SAFARI_BALLS, SAFARI_STEPS } from '../game/safari';
-import { eul, eun } from '../game/battle/josa';
+import { eul, eun, gwa } from '../game/battle/josa';
 import { asdalDex, caughtIn, DEX_REWARDS } from '../game/asdalDex';
 import { mine, forgeOf, ORES, type Ore } from '../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures } from '../game/dig';
@@ -24,6 +24,8 @@ export interface RegionNpc {
   when?: string; unless?: string; story?: boolean;
   /** Gives a piece of the 해독표 (game/oldScript.ts) the first time you talk (flag `glyph:<n>`). */
   glyph?: number;
+  /** 세상이 반응하는 마을: what they say instead once a flag is set ([flag, text], the last one that holds wins). */
+  later?: [string, string][];
   /** An item ball lying on the map: picked up once (flag `item:<id>`). id 'won' = money. */
   item?: { id: string; n: number };
   /** A berry tree: a few berries once a day. */
@@ -50,10 +52,18 @@ const STORY_PORTRAIT: Record<string, string> = {
   dodam: 'npc:jasmine', naru: 'npc:morty', naru_pier: 'npc:morty', haram: 'npc:clair', danya: 'npc:chuck',
   anu: 'npc:archer', mago1: 'npc:ariana', mago2: 'npc:ariana', hanui1: 'npc:lyra', hanui2: 'npc:lyra', hanui3: 'npc:lyra',
   bulmi: 'npc:blaine', seori: 'npc:pryce', anu2: 'npc:archer', hanui4: 'npc:lyra', hanui_har: 'npc:lyra', chiu: 'npc:giovanni',
+  // 4장 and the league
+  nisaba: 'npc:sabrina', thoth: 'npc:will', nergal: 'npc:proton', marduk1: 'npc:giovanni', hanui_sky: 'npc:lyra', aruru: 'npc:erika',
+  sekhmet: 'npc:karen', anubis: 'npc:koga', ra: 'npc:lance', marduk2: 'npc:giovanni', anu_top: 'npc:archer', ishtar_top: 'npc:ariana',
+  ra_top: 'npc:lance', hanui_top: 'npc:lyra', gilgamesh: 'npc:bruno', artemisia: 'npc:misty', darius: 'npc:surge', khufu: 'npc:brock', nimrod: 'npc:blue',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
 // 기원단 is a Babylonian cult: its head and officers carry Babylonian gods' names (ids mago*/chiu stay: saved flags use them).
-const SPEAKER: Record<string, string> = { 하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni' };
+const SPEAKER: Record<string, string> = {
+  하늬: 'npc:lyra', 아누: 'npc:archer', 이슈타르: 'npc:ariana', 마르두크: 'npc:giovanni', 네르갈: 'npc:proton',
+  // 우제트 (Egyptian): 라 (Lance), 토트 (Will), 아누비스 (Koga), 세크메트 (Karen)
+  라: 'npc:lance', 토트: 'npc:will', 아누비스: 'npc:koga', 세크메트: 'npc:karen', 니사바: 'npc:sabrina', 아루루: 'npc:erika', 니므롯: 'npc:blue',
+};
 const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 하늬 takes the starter strong against yours, and evolves it by 3번 도로. */
@@ -198,6 +208,81 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
     sfx('level');
     ctx.notice({ name: '', text: `서리에게서 서리 배지를 받았다!\n\n(배지 6개: 포켓몬이 레벨 ${LEVEL_CAPS[6]}까지 자란다.)` });
   }
+  // --- 4장 「탑의 문」
+  if (id === 'nisaba') {
+    addBadge('psy');
+    sfx('level');
+    ctx.notice({ name: '', text: `니사바에게서 별 배지를 받았다!\n\n(배지 7개: 포켓몬이 레벨 ${LEVEL_CAPS[7]}까지 자란다.)` });
+  }
+  if (id === 'thoth') {
+    exitScene('thoth', [
+      { say: story(ctx.talk('will', '토트', '…좋다. 그 거울을 너에게서 빼앗지는 않겠다. 대신 알아 두어라.\n\n마르두크는 남쪽 바다의 하늘기둥으로 갔다. 그 꼭대기에는 하늘의 길을 지키는 용이 잠들어 있다. 용이 깨어나면, 탑의 문까지 길이 열린다.\n\n하늘기둥 앞의 수호자들에게는 내가 일러 두겠다. 가라. 남쪽, 9번 수로다.')) },
+      { who: 'thoth', walk: ['left', 'left', 'down', 'down', 'down'] }, { hide: 'thoth' },
+    ]);
+  }
+  if (id === 'marduk1') {
+    exitScene(['marduk1', 'rayquaza', 'hanui_sky'], [
+      { say: story(ctx.talk('giovanni', '마르두크', '…훌륭하다. 하지만 늦었다. 거울이 가까이 오는 것만으로도 충분했으니까.')) },
+      { who: 'rayquaza', face: 'down' },
+      { say: { name: '', text: '…크오오오오!\n\n하늘의 용이 눈을 떴다! 거울이 품 안에서 뜨겁게 달아오른다.' } },
+      { who: 'rayquaza', walk: ['up', 'up', 'up'] }, { hide: 'rayquaza' },
+      { say: { name: '', text: '용은 하늘로 솟구쳐, 북쪽 — 송학시티의 탑을 향해 날아갔다.' } },
+      { say: story(ctx.talk('giovanni', '마르두크', '길이 열렸다. 이제 탑의 문 앞에서 보자, 꿈꾸는 아이야. 거울을 잊지 말고.')) },
+      { who: 'marduk1', walk: ['down', 'down', 'down', 'down'] }, { hide: 'marduk1' },
+      { who: 'hanui_sky', face: 'right' },
+      { say: story(ctx.talk('lyra', '하늬', '…나, 마르두크를 따라가면 할아버지가 찾던 답을 알 수 있을 거라고 생각했어.\n\n그런데 저 용의 눈을 봤어. 화가 나 있었어. 깨우지 말았어야 했던 거야.\n\n…미안해. 이제부터는 네 옆에서 볼게. 문 앞까지.')) },
+      { who: 'hanui_sky', walk: ['down', 'down', 'down'] }, { hide: 'hanui_sky' },
+      { say: { name: '', text: '하늬가 돌아왔다.\n\n…니네베로 가는 숲길이 열렸다는 소식이 들려온다. 5번 도로 북쪽 끝이다.' } },
+    ], 'sky');
+  }
+  if (id === 'aruru') {
+    addBadge('garden');
+    sfx('level');
+    ctx.notice({ name: '', text: `아루루에게서 정원 배지를 받았다!\n\n(배지 8개: 포켓몬이 레벨 ${LEVEL_CAPS[8]}까지 자란다.)` });
+  }
+  if (id === 'sekhmet') {
+    exitScene('sekhmet', [
+      { say: story(ctx.talk('karen', '세크메트', '…네 포켓몬들, 너를 믿고 있구나. 그런 눈은 속일 수 없지.\n\n아비도스 계곡으로 와. 서쪽 문 너머야. 라 님께서 직접 이야기하실 거야.')) },
+      { who: 'sekhmet', walk: ['left', 'left', 'left'] }, { hide: 'sekhmet' },
+    ]);
+  }
+  if (id === 'anubis') {
+    exitScene('anubis', [
+      { say: story(ctx.talk('koga', '아누비스', '…저 아래 구멍이 성소로 이어진다. 내려가라.')) },
+      { who: 'anubis', walk: ['left', 'left'] }, { hide: 'anubis' },
+    ]);
+  }
+  if (id === 'ra') {
+    exitScene('ra', [
+      { say: story(ctx.talk('lance', '라', '…거울은 네가 지녀라. 우리는 그것을 부수려 했지만, 너라면 다른 길을 찾을지도 모르지.\n\n탑의 꼭대기로 가라. 송학시티 탑의 승강기가 이제 너를 꼭대기로 데려다줄 것이다. 용이 길을 열었으니까.\n\n마르두크는 거기서 문을 열려 할 것이다. 우리도 곧 뒤따르겠다. 문은 거울로 열리고, 눈으로 닫힌다. …그 눈이 우리다.')) },
+      { who: 'ra', walk: ['up', 'up'] }, { hide: 'ra' },
+    ], 'ujet');
+  }
+  if (id === 'marduk2') {
+    exitScene(['marduk2', 'anu_top', 'ishtar_top', 'ra_top', 'hanui_top'], [
+      { say: story(ctx.talk('giovanni', '마르두크', '…그래. 이 손으로는 열 수 없다는 건가. 그렇다면—')) },
+      { say: { name: '', text: '품 안의 하늘 거울이 저절로 떠올랐다! 거울에서 쏟아진 빛이 탑 꼭대기의 문을 비춘다.\n\n…쿠구구궁. 문이 아주 조금, 손가락 하나만큼 열렸다. 틈 너머에서 짠 바람이 불어온다.' } },
+      { say: story(ctx.talk('giovanni', '마르두크', '보아라. 하늘이 이름을 얻기 전의 바다다. 나는 간다. 아누, 이슈타르, 따라올 필요는 없다.')) },
+      { who: 'marduk2', walk: ['up', 'up'] }, { hide: 'marduk2' },
+      { say: { name: '', text: '마르두크는 문틈의 빛 속으로 걸어 들어가 사라졌다.' } },
+      { who: 'ra_top', walk: ['left', 'left'] },
+      { say: story(ctx.talk('lance', '라', '…늦지 않았다. 우제트여, 눈을 떠라.\n\n(라가 문 앞에 손을 얹자, 문틀에 새겨진 눈이 빛나기 시작했다.)')) },
+      { say: { name: '', text: '…쿠웅.\n\n문이 다시 닫혔다. 하지만 거울의 빛은 꺼지지 않았다. 문틈에서 새어 나온 바람이 아직도 짠 냄새를 남긴다.' } },
+      { say: story(ctx.talk('lance', '라', '봉인은 했다. 하지만 마르두크는 문 너머에 있다. 언젠가 안에서 문을 두드리겠지.\n\n그날을 위해 강해져라. 우르의 리그로 가라. 이 땅에서 가장 높은 계단을 오른 자만이, 다음에 이 문 앞에 설 자격이 있다.')) },
+      { who: 'anu_top', walk: ['left', 'left'] }, { hide: 'anu_top' },
+      { who: 'ishtar_top', walk: ['left', 'left'] }, { hide: 'ishtar_top' },
+      { who: 'ra_top', walk: ['right', 'right'] }, { hide: 'ra_top' },
+      { say: story(ctx.talk('lyra', '하늬', '…할아버지가 평생 찾던 게 저 문이었구나.\n\n나도 갈게, 우르로. 이번엔 네 옆에서.')) },
+      { who: 'hanui_top', walk: ['right', 'right'] }, { hide: 'hanui_top' },
+      { say: { name: '', text: '— 아스달 4장 「탑의 문」 끝 —\n\n우르의 아스달 리그로 가는 길이 열렸다. (9번 수로 동쪽 바다)' } },
+    ], 'ch4');
+  }
+  // --- 아스달 리그
+  if (id === 'nimrod') {
+    sfx('level');
+    setFlag('champion');
+    ctx.notice({ name: '', text: '아스달 리그 챔피언 니므롯을 이겼다!\n\n전당으로 가서 이름을 새기자.' });
+  }
   if (id === 'anu2') {
     exitScene(['anu2', 'chiu', 'hanui_har'], [
       { who: 'anu2', walk: ['left'] }, { who: 'anu2', face: 'right' },
@@ -293,7 +378,11 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       return special.prof_base(n, key);
     },
     prof_base: () => (story.starter
-      ? talk('oak', '단목 박사', f.has('mirror1')
+      ? talk('oak', '단목 박사', f.has('champion')
+        ? `…챔피언이 되었다고? 허허, 하늬가 전화로 몇 번이나 이야기하더구나.\n\n니므롯이라는 이름은 처음 탑을 쌓은 왕의 것이지. 그 이름을 이긴 너라면… 언젠가 문 너머에서 누가 두드리더라도, 맞설 수 있겠지.\n\n${ctx.dexVerdict()}`
+        : f.has('ch4')
+        ? `…돌아왔구나. 이야기는 하늬에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n나는 평생 저 문의 기록을 쫓았지만, 정말로 열리는 날이 올 줄은 몰랐다. …고맙다. 하늬를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.\n\n${ctx.dexVerdict()}`
+        : f.has('mirror1')
         ? `거울의 반쪽을 되찾았다고? …그래, 결국 이렇게 되는구나.\n\n나머지 반쪽의 행방을 쫓아 주게. 곰나루시 쪽이라고 들었네.\n\n${ctx.dexVerdict()}`
         : ctx.dexVerdict())
       : talk('oak', '단목 박사', `오, ${ctx.name}. 기다리고 있었다. 나는 아스달의 옛이야기를 연구하는 단목이다.\n\n…탑의 꿈을 꾼다고? 옛 기록에는 탑이 깨어날 때, 그 꿈을 꾸는 아이가 나타난다고 적혀 있지.\n\n우연이 아닐지도 모르겠구나. 자, 이 아이들 중 하나를 데려가거라. 앞으로 너와 함께 걸을 동료다.`,
@@ -403,6 +492,17 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     ]),
     chiu: n => talk(n.gfx, '마르두크', '…', [{ label: '…', run: () => undefined }]),
     hanui_har: n => talk(n.gfx, '하늬', '…지금은 말 걸지 마.'),
+    rayquaza: n => talk(n.gfx, '', '하늘의 용이 잠들어 있다. 거대한 몸이 기둥 꼭대기를 감고 있다.\n\n…곁에 서 있는 남자가 무언가를 중얼거리고 있다.'),
+    hanui_sky: n => talk(n.gfx, '하늬', '…저 사람을 막아 줘. 난 아직… 모르겠어.'),
+    hanui_top: n => talk(n.gfx, '하늬', '…끝까지 같이 있을게.'),
+    anu_top: n => talk(n.gfx, '아누', '…두목님의 뜻은 우리도 다 알지 못한다.'),
+    ishtar_top: n => talk(n.gfx, '이슈타르', '…거울의 별이 이렇게 밝게 빛나는 건 처음 봐.'),
+    ra_top: n => talk(n.gfx, '라', '…'),
+    fame: () => {
+      const party = (ctx.meta.storage?.mons ?? []).slice(0, 6).map(m => m.nickname ?? koSpecies(m.species));
+      if (!f.has('fame')) { setFlag('fame'); sfx('level'); }
+      return { name: '', text: `아스달 리그 전당.\n\n${gwa(ctx.name)} 함께 정상에 오른 포켓몬: ${party.join(', ') || '없음'}\n\n이름이 전당의 석판에 새겨졌다. — 축하합니다! —` };
+    },
     daycare: n => {
       const d = ctx.meta.asdal?.daycare;
       return talk(n.gfx, n.name, d?.egg ? '어머, 왔구나! 네가 맡긴 아이들을 돌보다 보니, 글쎄 알이 하나 있지 뭐니.\n\n어디서 왔는지는 나도 모르겠구나. 가져가겠니?'
@@ -437,13 +537,14 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       if (n.when && !f.has(n.when)) continue;
       if (n.time && (n.time === 'night') !== isNight()) continue;
       if (n.unless && f.has(n.unless) && !sceneHold.has(n.id)) continue;
-      const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, n.text) };
+      const said = () => [...(n.later ?? [])].reverse().find(([fl]) => f.has(fl))?.[1] ?? n.text;
+      const base: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => talk(n.gfx, n.name, said()) };
       // A Pokemon with no Emerald overworld sprite of its own (gfx 'mon:<species>'): drawn with its follower sprite.
       if (n.gfx?.startsWith('mon:')) Object.assign(base, { kind: 'mon', species: n.gfx.slice(4), gfx: undefined });
       if (n.glyph) {
         const g = n.glyph;
         base.talk = () => {
-          if (f.has(`glyph:${g}`)) return talk(n.gfx, n.name, n.text);
+          if (f.has(`glyph:${g}`)) return talk(n.gfx, n.name, said());
           setFlag(`glyph:${g}`);
           sfx('level');
           const have = PIECES.filter((_, i) => i + 1 === g || f.has(`glyph:${i + 1}`)).length;

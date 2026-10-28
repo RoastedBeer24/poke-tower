@@ -294,6 +294,8 @@ class Map:
     def npc(self, id, x, y, gfx, name, text, **extra):
         """A person. extra: wander, face, when='flag' (only once set), unless='flag' (gone once set), story=True
         (the game gives them a scripted role by id)."""
+        if 'later' in extra:   # [(flag, text), ...] -> lists for the JSON
+            extra['later'] = [list(t) for t in extra['later']]
         self.npcs.append({'id': id, 'x': x, 'y': y, 'gfx': gfx, 'name': name, 'text': text, **extra})
 
     def item(self, id, x, y, item, n=1, text='', **extra):
@@ -441,6 +443,20 @@ class Map:
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
         surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
+        # Ladders and side doors in copied rooms: where the usual landing (above an indoor warp, below an outdoor one) is
+        # blocked, arrive on the open tile next to the warp instead (m.autodir = True).
+        if getattr(self, 'autodir', False):
+            free = lambda x, y: 0 <= x < W and 0 <= y < H and (walk[y][x] == '1' or surf[y][x] == '1') and (x, y) not in {(w['x'], w['y']) for w in self.warps}
+            for w in self.warps:
+                if w.get('dir'):
+                    continue
+                dx, dy = 0, (1 if self.outdoor else -1)
+                if free(w['x'] + dx, w['y'] + dy):
+                    continue
+                for d, (ex, ey) in (('down', (0, 1)), ('up', (0, -1)), ('left', (-1, 0)), ('right', (1, 0))):
+                    if free(w['x'] + ex, w['y'] + ey):
+                        w['dir'] = d
+                        break
         data = {'w': W, 'h': H, 'pad': 0, 'outdoor': self.outdoor, 'name': self.name, 'walk': walk, 'grass': grass, **({'border': True} if border else {}),
                 **({'roam': roam} if sand else {}),
                 **({'water': water} if any('1' in r for r in water) else {}),
@@ -568,7 +584,7 @@ def check():
                 bad += 1
     # Things the player sees but can't use: signs on bare ground, doors / stairs without a warp,
     # warps on tiles that aren't doors, people standing in walls.
-    WARP_MB = set(range(0x60, 0x70))
+    WARP_MB = set(range(0x60, 0x70)) | {0x0D, 0x0E, 0x0F}   # + Battle Pyramid / Mossdeep gym warp pads, Mt Pyre holes
     for m in _built:
         ws = {(w['x'], w['y']) for w in m.warps}
         for s in m.signs:
@@ -581,7 +597,7 @@ def check():
                     print(f'  ! {m.key}: door at ({x}, {y}) leads nowhere (add a warp or m.close())')
                     bad += 1
         for w in m.warps:
-            if not w.get('dir') and m.behav[w['y']][w['x']] not in WARP_MB:
+            if not w.get('dir') and m.behav[w['y']][w['x']] not in WARP_MB and not m.tilesets[0].startswith('fr:'):   # FireRed pads: trust the source
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) is not on a door tile')
                 bad += 1
         for n in m.npcs:
@@ -602,11 +618,12 @@ def check():
         for n in m.npcs:
             if n.get('obstacle') or _re.search(r'gate|guard|road\d|cave_grunt|seal|rp_door', n['id']):
                 groups.setdefault(n.get('group') or n.get('unless') or n['id'], []).append((n['x'], n['y']))
+        wtiles = {(w['x'], w['y']) for w in m.warps}   # a door the gate stands in front of is a side of its own
         ledge = set()   # ledges only lead out (you can't climb back up them), so they never get you past a gate
         for key, cells in groups.items():
             cut = set(cells)
             def ok(x, y):
-                return 0 <= x < W and 0 <= y < H and (x, y) not in cut and (x, y) not in (stand - cut) and (m.walk_grid[y][x] == '1' or (x, y) in ledge or m.surf_grid[y][x] == '1')
+                return 0 <= x < W and 0 <= y < H and (x, y) not in cut and (x, y) not in (stand - cut) and (m.walk_grid[y][x] == '1' or (x, y) in ledge or m.surf_grid[y][x] == '1' or (x, y) in wtiles)
             near = [(x + dx, y + dy) for x, y in cells for dx, dy in d4 if ok(x + dx, y + dy)]
             if len(near) < 2:
                 continue

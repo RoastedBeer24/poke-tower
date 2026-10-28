@@ -21,6 +21,16 @@ for i, y in enumerate((5, 6, 7, 8)): m.warp(0, y, 'asdal/haesong', 14 + min(i, 2
 for i, y in enumerate((8, 9)): m.warp(39, y, 'asdal/musan', 2 + i * 2, dir='left')            # 4, 5: 무학사
 m.warp(19, 23, 'asdal/slab', 0)                                                           # 6: 그을린 바위굴
 for i, y in enumerate((26, 27, 28)): m.warp(0, y, 'asdal/sf_gate', 2 + min(i, 1), dir='right')   # 7..9: 사파리존 입구
+# 4장: a forest path through the north treeline up to 니네베 (its east gate).
+for x in (17, 18):
+    m.cells[0 * m.w + x] = m.cells[1 * m.w + x]
+m.mend([(x, 0) for x in (15, 16, 19, 20)])
+for x in (15, 16, 19, 20): m.solid(x, 0)
+for x in range(16, 20): m.cells[2 * m.w + x] = m.cells[2 * m.w + 15]   # the path past the gate keeps the west nook in reach
+m.mend([(x, 3) for x in range(15, 21)])
+for i, x in enumerate((17, 18)): m.warp(x, 0, 'asdal/nineveh', 4 + i, dir='down')            # 10, 11: 니네베
+for i, x in enumerate((17, 18)):
+    m.npc(f'r5_road{i}', x, 1, 'man_4', '숲길 관리인', '이 숲길은 니네베로 가는 길이오. 하늘이 갈라지던 날부터 나무가 쓰러져 막혀 있소.\n\n…하늘기둥에서 무슨 일이 끝나기 전까지는 치울 수가 없겠구먼.', unless='sky', face='down')
 m.sign(27, 3, '5번 도로\n서쪽: 해송시 · 동쪽: 무학사')
 m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12), ('kecleon', 27, 30, 6), ('tropius', 28, 31, 5),
           ('absol', 29, 31, 3), ('marill', 26, 29, 8), ('bramblin', 27, 30, 8), ('smoliv', 26, 29, 10), ('deerling', 27, 30, 8, 'day'),

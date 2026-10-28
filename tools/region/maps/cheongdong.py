@@ -35,7 +35,7 @@ m.sign(19, 49, '청동시\n「쇠와 돌의 고을」')
 m.sign(30, 8, '↑ 쑥마늘 숲   → 2번 도로 · 송학시티')
 m.sign(25, 35, '청동 서당\n「돌을 다루기 전에 마음을 다듬어라」')
 m.sign(12, 38, '나무꾼의 집')
-m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 검은 옷 입은 사람들이 자꾸 기웃거려.', wander=2)
+m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 검은 옷 입은 사람들이 자꾸 기웃거려.', wander=2, later=[('anu', '거울 반쪽이 돌아왔다지 뭐야! 다들 네 덕분이라고 하더라.'), ('ch2', '거울이 하나가 됐대. 박물관 관장님이 밤새 우셨다지 뭐니.'), ('ch4', '검은 옷 입은 사람들이 요즘 통 안 보여. 두목이 사라졌다는 소문이 있던데… 정말이니?')])
 # North gate: closed until you hold the first badge. The north road is five tiles wide: the watch stands across all of it.
 m.npc('cd_gate', 21, 1, 'man_4', '성문지기', '이 너머는 쑥마늘 숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 돌담 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
 m.npc('cd_gate2', 22, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')

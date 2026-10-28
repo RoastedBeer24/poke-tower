@@ -13,6 +13,7 @@ for i, (x, y) in enumerate(m.src_warps):
     m.warp(x, y, 'asdal/' + DOORS[i], 1 if i == 13 else 0)
 for i, y in enumerate((15, 16, 17)): m.warp(0, y, 'asdal/route5', i, dir='right')      # 14..16: 5번 도로
 for i, y in enumerate((27, 28, 29)): m.warp(0, y, 'asdal/route4', 2 + i, dir='right')  # 17..19: 4번 수로
+for i, y in enumerate((13, 14, 15, 16)): m.warp(79, y, 'asdal/route8', i, dir='left')  # 20..23: 8번 수로 (4장)
 m.spawn = (24, 16)
 m.sign(6, 15, '해송시\n「바다와 소나무가 만나는 항구 도시」')
 m.sign(25, 14, '포켓몬센터'); m.sign(26, 14, '포켓몬센터')

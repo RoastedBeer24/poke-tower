@@ -69,6 +69,8 @@ const PORTRAIT: Record<string, string> = {
   sailor: 'sailor', hex_maniac: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
   rocket_m: 'npc:rocket_m', rocket_f: 'npc:rocket_f',
+  sabrina: 'npc:sabrina', erika: 'npc:erika', proton: 'npc:proton', petrel: 'npc:petrel', will: 'npc:will', koga: 'npc:koga', karen: 'npc:karen',
+  lance: 'npc:lance', bruno: 'npc:bruno', misty: 'npc:misty', surge: 'npc:surge', brock: 'npc:brock', blue: 'npc:blue', red: 'npc:red',
 };
 const TRAVEL: [string, string, string][] = [
   ['mauville', '송학시티 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '레이드 굴 · 게임코너', '레이드, 슬롯, 주식'],
@@ -149,7 +151,7 @@ function dexVerdict(caught: number, seen: number): string {
 let popupThemes: Record<string, string> = {};
 fetch(import.meta.env.BASE_URL + 'town/popup/popup.json').then(r => r.json()).then(t => { popupThemes = t; }, () => undefined);
 /** Indoor maps that are places of their own (caves, ruins, hideouts), so they get a pop-up too. */
-const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground)$/;
+const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall)$/;
 function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme: string } | null {
   if (key === 'mauville') return { name: '송학시티', theme: 'marble' };
   const r = asdal?.[key];
@@ -158,6 +160,12 @@ function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme:
 }
 
 const PLACE_BGM: Record<string, string> = {
+  // 4장 and the league
+  'asdal/route8': 'sea', 'asdal/route9': 'sea', 'asdal/eridu': 'island', 'asdal/gym_psy': 'space', 'asdal/er_obs': 'space', 'asdal/sp_entrance': 'cave',
+  'asdal/sp_outside': 'mountain', 'asdal/sp_1f': 'temple', 'asdal/sp_2f': 'temple', 'asdal/sp_3f': 'temple', 'asdal/sp_4f': 'temple', 'asdal/sp_5f': 'temple', 'asdal/sp_top': 'end',
+  'asdal/nineveh': 'forest', 'asdal/gym_garden': 'meadow', 'asdal/abydos': 'desert', 'asdal/ujet': 'temple', 'asdal/towertop': 'end',
+  'asdal/ur': 'mountain', 'asdal/vr_1f': 'cave', 'asdal/vr_b1f': 'cave', 'asdal/vr_b2f': 'cave', 'asdal/lg_hall': 'mystery_encounter_gen_5_gts',
+  'asdal/lg_1': 'dojo', 'asdal/lg_2': 'seabed', 'asdal/lg_3': 'power_plant', 'asdal/lg_4': 'badlands', 'asdal/lg_champ': 'end', 'asdal/lg_fame': 'end',
   // 3장 and the 사파리존
   'asdal/route6': 'desert', 'asdal/rockruins': 'ruins', 'asdal/gamagol': 'mountain', 'asdal/gym_fire': 'volcano', 'asdal/gym_fire2': 'volcano',
   'asdal/michuhol': 'rocky_coast', 'asdal/gym_ice': 'ice_cave', 'asdal/mc_harbor': 'sea', 'asdal/mc_museum': 'ruins', 'asdal/route7': 'sea',
@@ -337,7 +345,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           : night ? null : npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
         npc('w3', 14, 10, 'maniac', '마니아', night ? '밤에만 나타나는 포켓몬이 있다는 소문, 들어 봤어? 그래서 이 시간에 나와 있지. 후후후…' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
         night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
-        npc('w8', 37, 8, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
+        npc('w8', 37, 8, 'old_man', '할아버지', meta.asdal?.flags?.includes('ch4') ? '탑 꼭대기에서 빛이 쏟아지던 밤 말이야. 문 너머에서 바닷바람이 불어왔지. 이 늙은이도 평생 처음 맡는 냄새였어.\n\n…자네가 거기 있었다는 소문이 돌더군.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
         ...(night ? [npc('n1', 24, 16, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
         // The raid boss of the moment wanders near the raid cave.
         { id: 'raidmon', kind: 'mon', x: 4, y: 15, gfx: ICON(raid.species), wander: 2, talk: () => ({ name: koSpecies(raid.species), text: `${iga(koSpecies(raid.species))} 레이드 굴 쪽을 바라보고 있다...` }) },
@@ -358,7 +366,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
-        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => ({ name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' }) },
+        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => (meta.asdal?.flags?.includes('ujet')
+          ? { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n…맨 위에 처음 보는 버튼이 하나 생겼다. 「꼭대기」.', choices: [{ label: '꼭대기로 올라간다', run: () => fastTravel('asdal/towertop') }, { label: '그만둔다', run: () => undefined }] }
+          : { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' }) },
         npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, slot.character.name), undefined, { face: 'up' }),
       ],
       center: [

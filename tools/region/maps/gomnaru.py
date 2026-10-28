@@ -21,8 +21,8 @@ for i, y in enumerate((13, 8, 9, 10)): m.warp(0, y, 'asdal/route3', 2 + min(i, 3
 m.sign(10, 10, '곰나루\n큰 강의 나루터. 강물이 크게 불어나는 해에는 강바닥의 옛 돌기둥이 드러난다고 한다.')
 m.sign(11, 16, '곰나루시 포켓몬 체육관\n관장 나루 — 「흐름을 거스르지 않는 자」')
 m.sign(2, 4, '나루 회관\n「뱃사람과 나루터 사람들의 모임터」')
-m.npc('gn_boatman', 10, 11, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 검은 옷 입은 사람들이 배를 빌려 가거든.', wander=1)
-m.npc('gn_girl', 12, 12, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2)
+m.npc('gn_boatman', 10, 11, 'man_3', '뱃사공', '강 건너 섬으로 가는 배는 요즘 뜸해. 검은 옷 입은 사람들이 배를 빌려 가거든.', wander=1, later=[('ch2', '검은 옷 녀석들이 떠나고 나서 배가 다시 다니기 시작했어. 고맙다, 꼬마 트레이너.'), ('ch4', '요즘 강물이 이상하게 짜. 바다가 거꾸로 올라오는 것 같아. 탑에서 무슨 일이 있었다던데…')])
+m.npc('gn_girl', 12, 12, 'girl_3', '소녀', '나루 관장님은 매일 새벽 강에 나가 물소리를 들으셔.', wander=2, later=[('ch3', '나루 관장님이 너 얘기를 하셨어. 「흐름을 바꾸는 사람」이라고.')])
 m.npc('naru_pier', 13, 9, 'morty', '나루', '…', when='ch1', story=True, face='right')
 m.npc('prof_dock', 13, 9, 'oak', '단목 박사', '…', when='badge:water', unless='ch1', story=True, face='down')
 # Item balls off the beaten path.
