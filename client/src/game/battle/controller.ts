@@ -26,7 +26,7 @@ export interface SideRequest {
     canMegaEvo?: boolean;
     canZMove?: ({ move: string } | null)[];
     canDynamax?: boolean;
-    maxMoves?: { maxMoves: { move: string }[] };
+    maxMoves?: { maxMoves: { move: string; disabled?: boolean }[] };
     canTerastallize?: string;
     trapped?: boolean;
   }[];
@@ -223,6 +223,10 @@ export class BattleController {
         // Mid-battle: the trainer already sent their Pokemon out, so they are not standing on the field.
         if (t) evs.push({ t: 'trainer', side: foe, show: false });
         evs.push(...parseLog(this.resumeLines(), (sd, i) => this.name(side, sd, i), side));
+        // Still Dynamaxed: big on the field and Max Moves in the menu (quietly, no second cut-in).
+        for (const sd of this.s.battle.sides) sd.active.forEach((p, slot) => {
+          if (p && !p.fainted && p.volatiles['dynamax']) evs.push({ t: 'forme', side: sd.id, slot, index: Number(p.name.slice(1)), species: '', dynamax: true });
+        });
         evs.push({ t: 'msg', text: '중단된 곳부터 전투를 이어 간다!' });
         return evs;
       }

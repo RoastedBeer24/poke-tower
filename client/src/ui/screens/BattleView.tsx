@@ -788,8 +788,11 @@ export function BattleView({ feed, onEnd }: { feed: Feed; onEnd: (o: ControllerO
             <div className="col" style={{ gap: 6 }}>
               <div className="cmds" data-numkeys>
                 {act.moves.map((m, i) => {
-                  const { mv, zName } = shownMove(i);
-                  const disabled = !!m.disabled || m.pp <= 0 || (gimmick === 'zmove' && !zName);
+                  const { mv, zName, maxName } = shownMove(i);
+                  // Dynamaxing turns every move into a Max Move, so "not twice in a row" (Gigaton Hammer) and the like
+                  // no longer apply: the Max Move's own flag decides, as the simulator does once Dynamaxed.
+                  const maxOff = maxName && gimmick === 'dynamax' ? act.maxMoves?.maxMoves[i] : undefined;
+                  const disabled = (maxOff ? !!maxOff.disabled : !!m.disabled) || m.pp <= 0 || (gimmick === 'zmove' && !zName);
                   const eff = settings.showEffectiveness !== false && mv.category !== 'Status' ? effectiveness(mv, foesAlive.map(([v]) => v!), known, myActive?.ability ?? '') : null;
                   const dmg = settings.showDamage !== false && mv.category !== 'Status' ? foesAlive.map(([v]) => {
                     const e = preview(i, v!);
