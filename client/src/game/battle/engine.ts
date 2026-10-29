@@ -1,4 +1,4 @@
-import { Battle, Teams, Side, State } from '@pkmn/sim';
+import { Battle, Teams, Side, State, Pokemon } from '@pkmn/sim';
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { Gimmick, Mon } from '../types';
 import { maxHp } from '../mon';
@@ -13,6 +13,63 @@ Side.prototype.canDynamaxNow = function (this: Side) {
   if (!g) return origCanDynamaxNow.call(this);
   return g.dmax && !this.dynamaxUsed;
 };
+
+// The type a move has when this Pokemon uses it now, worked out by the simulator's own ModifyType handlers the way
+// useMoveInner does before it picks a Z-Move / Max Move: the move's own change (Weather Ball, Revelation Dance, Terrain
+// Pulse, plates, memories, drives, Raging Bull, Ivy Cudgel, Tera Blast...) and, for a Max Move, the user's -ate ability,
+// Normalize or Liquid Voice (whose "not Weather Ball and the like" rule gives way to an active Max Move). Nothing in the
+// battle changes: the active move is put back, and the random state too (handlers of equal priority are put in order with
+// a random roll), so asking never shifts a later roll.
+type SimBattle = Battle & { activeMove: unknown; prng: { getSeed(): string; setSeed(s: string): void } };
+const typedMove = (p: SimPokemon, id: string, asMax: boolean) => {
+  const b = p.battle as SimBattle;
+  const move = b.dex.getActiveMove(id);
+  const active = b.activeMove;
+  const seed = b.prng.getSeed();
+  try {
+    if (asMax) b.activeMove = b.dex.getActiveMove('maxstrike'); // (only its isMax is read)
+    b.singleEvent('ModifyType', move, null, p, null, move, move);
+    if (asMax) b.runEvent('ModifyType', p, null, move, move);
+  } finally {
+    b.activeMove = active;
+    b.prng.setSeed(seed);
+  }
+  return move;
+};
+// The menu's Max Moves follow that type, like the games (Revelation Dance by Lunala = Max Mindstorm, Weather Ball in sun =
+// Max Flare, Hyper Voice with Pixilate = Max Starfall): the simulator works the request out from the move's base type and
+// would offer Max Strike, while the move it really uses changes type first (useMoveInner).
+type MaxReq = { maxMoves: { move: string; target: string; disabled?: boolean }[]; gigantamax?: string };
+const origDynamaxRequest = Pokemon.prototype.getDynamaxRequest;
+Pokemon.prototype.getDynamaxRequest = function (this: SimPokemon, skipChecks?: boolean) {
+  const r = origDynamaxRequest.call(this, skipChecks) as MaxReq | undefined;
+  if (!r || !skipChecks) return r as never;
+  const actions = this.battle.actions;
+  let k = 0;
+  for (const slot of this.moveSlots) {
+    const base = this.battle.dex.moves.get(slot.id);
+    if (!actions.getMaxMove(base, this)) continue; // (the request skips these too)
+    const entry = r.maxMoves[k++];
+    if (!entry || base.category === 'Status' || base.id === 'struggle') continue;
+    const max = actions.getMaxMove(typedMove(this, base.id, true) as never, this);
+    if (max && max.id !== entry.move) Object.assign(entry, { move: max.id, target: max.target });
+  }
+  return r as never;
+};
+/** Z-Weather Ball takes the weather's type when used (the simulator's useMoveInner; other moves keep their base type for
+ *  Z-Moves, -ate abilities included): the request would still name Breakneck Blitz. */
+function typedZMoves(p: SimPokemon, zs: ({ move: string; target: string } | null)[] | undefined) {
+  if (!zs) return zs;
+  const actions = p.battle.actions as unknown as { Z_MOVES: Record<string, string> };
+  p.moveSlots.forEach((slot, i) => {
+    const z = zs[i];
+    if (!z || slot.id !== 'weatherball') return;
+    const type = typedMove(p, slot.id, false).type;
+    const name = actions.Z_MOVES[type];
+    if (type !== 'Normal' && name) zs[i] = { move: name, target: p.battle.dex.moves.get(name).target };
+  });
+  return zs;
+}
 
 // Copycat when no move has been used yet this battle fails, as in the games; the simulator does nothing and says nothing.
 // (Its own handler is replaced, no event handler added, so random rolls stay as they were.)
@@ -152,7 +209,7 @@ export class BattleSession {
     const origTera = actions.canTerastallize.bind(actions);
     const origUltra = actions.canUltraBurst.bind(actions);
     actions.canMegaEvo = (p: SimPokemon) => (this.allowed(p, 'mega') ? origMega(p) : null);
-    actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? origZ(p) : undefined);
+    actions.canZMove = (p: SimPokemon) => (this.allowed(p, 'z') ? typedZMoves(p, origZ(p) as never) : undefined) as never;
     actions.canTerastallize = (p: SimPokemon) => (this.allowed(p, 'tera') ? origTera(p) : null);
     // Ultra Burst needs Ultranecrozium Z: it comes and goes with Z-Moves.
     actions.canUltraBurst = (p: SimPokemon) => (this.allowed(p, 'z') ? origUltra(p) : null);

@@ -51,6 +51,8 @@ export interface CalcOpts {
   gimmick?: boolean;
   mult?: number;
   bp?: number; // Z-Move / Max Move power
+  /** The move a Z-Move / Max Move is built on: it gives the category (Max Mindstorm from a special move is special). */
+  baseMove?: string;
   spread?: boolean; // doubles: the move hits more than one target (x0.75)
   doubles?: boolean; // screens are weaker in doubles
   trickRoom?: boolean;
@@ -65,10 +67,19 @@ const SUN = ['sunnyday', 'desolateland'];
 const RAIN = ['raindance', 'primordialsea'];
 const SNOW = ['snowscape', 'snow', 'hail'];
 
-/** Base power of a move used as a Z-Move or Max Move (from the move it is built on). */
-export function gimmickPower(baseMoveId: string, kind: 'zmove' | 'dynamax'): number | undefined {
+/** G-Max moves that keep their own power whatever move they come from (the simulator's getActiveMaxMove). */
+const FIXED_GMAX = ['gmaxdrumsolo', 'gmaxfireball', 'gmaxhydrosnipe'];
+/**
+ * Base power of a move used as a Z-Move or Max Move: the power the move it is built on gives it (Gen 7 / Gen 8 tables,
+ * the data's `zMove` / `maxMove`; a multi-hit move's Max Move is one hit of that power). `shownId` is the Z-Move / Max Move
+ * itself: a signature Z-Move (Catastropika...) and G-Max Drum Solo / Fireball / Hydrosnipe have a power of their own.
+ */
+export function gimmickPower(baseMoveId: string, kind: 'zmove' | 'dynamax', shownId?: string): number | undefined {
   const b = Dex.moves.get(baseMoveId);
   if (!b.exists || b.category === 'Status') return undefined;
+  const shown = shownId ? Dex.moves.get(shownId) : undefined;
+  if (kind === 'zmove' && shown?.exists && shown.isZ && shown.category !== 'Status' && shown.basePower > 1) return shown.basePower;
+  if (kind === 'dynamax' && shown && FIXED_GMAX.includes(shown.id)) return shown.basePower;
   return kind === 'zmove' ? b.zMove?.basePower : b.maxMove?.basePower;
 }
 
@@ -400,7 +411,9 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   // Category: some moves pick the better of the user's attacking stats.
   const boost = (s: Side, st: Stat) => s.boosts?.[st] ?? 0;
   const atkB = a.atk * stage(boost(atk, 'atk')), spaB = a.spa * stage(boost(atk, 'spa'));
-  let physical = mv.category === 'Physical';
+  // A Z-Move / Max Move takes its category from the move it is built on (the data has them all physical).
+  const baseCat = opts.baseMove ? Dex.moves.get(opts.baseMove) : undefined;
+  let physical = (baseCat?.exists && baseCat.category !== 'Status' ? baseCat.category : mv.category) === 'Physical';
   if (mv.id === 'photongeyser' || mv.id === 'lightthatburnsthesky' || (mv.id === 'terablast' && atk.tera) || (mv.id === 'terastarstorm' && atk.tera)) physical = atkB > spaB;
   if (mv.id === 'shellsidearm') {
     const lv = Math.floor((2 * atk.mon.level) / 5 + 2);
