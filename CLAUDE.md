@@ -29,15 +29,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
   `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls` (+ ball-open particles, the unknown-item icon, the Tera symbol and the Pokémon Center heal machine / healing balls). `tools/fieldicons.py`: battle field-effect icons (Masters EX weather / side icons, ally blue `_L` / foe tan `_R`) and Showdown's
   weather / terrain / room textures and hazard sprites → `client/public/fieldfx` (`BattleState` `FieldChips`, `battle.css` overlays). Downloads go to `tools/town/cache`.
-- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): `tools/town/hero.py` cleans
-  the generated sheets in `tools/town/hero_src/` into `public/town/chars/hero_<m|f>.png` (4 directions x stand/walk/run,
-  64x64 frames drawn into 32x32: twice the pixel density of the map, palette + block-majority shrink, `Town.tsx`) and card portraits `public/portraits/hero_<m|f>.png` (trainer card,
-  dialogue). Battle art from the same tool in `public/trainers/` (PokeRogue atlas format, `assets.ts` `isHero`/`trainerAtlas`):
-  avatar `hero_m|f` (front, idle; profiles, the avatar picker, the card, the dialogue box and the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust: `BattleView` `uniqueBust`) show the bust `portraits/hero_<g>_bust.png` via `heroBust` / `AvatarImage`), `_ball` pose (unused now), `hero_<g>_back.png` throw strip played at battle start
-  (`BattleView` `heroBack`). New saves use the hero as `character.avatar`; the basic avatars are only the two heroes (other trainers are special avatars).
-- Field walk frames: the generated hero frames are each drawn afresh, so `hero.py` `legs_under` keeps one upper body per
-  direction (stand / first run frame) and swaps only the legs; `Town.tsx` runs the run frames back and forth once per tile
-  and keeps the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
+- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): the owner's GPT pixel art
+  (the grunt standard) in `tools/town/hero_src/` (`<g>_<walk|run>_<dir>.png` 3 frames on black, `<g>_battle.png` and `<g>_throw.png`
+  5 frames on green, `<g>_portrait.webp` the illustrated card portrait); `tools/town/hero.py` (shrinks like `npcs.pixel_shrink`,
+  each direction scaled on its standing frame, loose pieces join the nearest figure) → `public/town/chars/hero_<m|f>.png`
+  (4 directions x stand/walk 1-2/run 1-3, 128 px cells drawn into 32x32, `Town.tsx`), battle front `public/trainers/hero_<g>`
+  (one-frame PokeRogue atlas, 200 px, `assets.ts` `isHero`), the throw strip `hero_<g>_back.png` (5 cells 136:96) played at battle
+  start (`BattleView` `heroBack`), portraits `public/portraits/hero_<g>.png` + `_bust.png` (profiles, the avatar picker, the card,
+  the dialogue box and the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust:
+  `BattleView` `uniqueBust`) via `heroBust` / `AvatarImage`). New saves use the hero as `character.avatar`; the basic avatars are
+  only the two heroes (other trainers are special avatars).
+- Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
+  the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
   `office_f` (회사원, 포켓 증권 직원 in the corner). 기원단 grunts `giwon_m/f` (field gfx, bust, battle sprite; light
   brown clothes with bronze jewellery, so story text says 「청동 목걸이를 건 사람들」, never 「검은 옷」): bust from the owner's

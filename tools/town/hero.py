@@ -1,38 +1,32 @@
-"""The two protagonists (남/여): clean the generated 8-direction sprite sheets in hero_src/ into game sheets.
+"""The two protagonists (남/여): the owner's pixel art in hero_src/ (made like every original sprite, after the 기원단
+grunts' look; docs/sprite-prompts.md) into game assets.
 
-Sources (green background, 8 rows x 3 frames): <g>_walk.webp, <g>_run.webp, and <g>_portrait.webp (white background).
-Each frame is keyed out and trimmed; then, like hand-made pixel art rather than a blurred thumbnail: colours a little
-brighter, the whole character reduced to one 16-colour palette (median cut over every frame), and each game pixel
-takes the colour most of its source block has (no blended in-between colours; a mode filter that also smoothed thin
-details away blurred the faces). Then a dark edge, and a 32x32 cell (27 px tall, a little over the HGSS people in
-town), feet on the bottom row, head centred.
-Only the 4 straight directions are used (like every other person in town).
+Sources: <g>_<walk|run>_<down|left|right|up>.png (3 frames each on black: walk = stand, step, other step; run = 3 run
+frames), <g>_battle.png (front, on chroma green), <g>_throw.png (5 frames from behind, on green), <g>_portrait.webp
+(the illustrated card portrait, white background).
 
-Output client/public/town/chars/hero_<g>.png: 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3), 32x32 each;
-and client/public/portraits/hero_<g>.png (the trainer card portrait).
+Field: client/public/town/chars/hero_<g>.png, 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3) of 128 px cells
+(the town draws any cell size into 32x32), shrunk like the grunts (`npcs.pixel_shrink`: block average, one palette,
+dark outline), every frame lined up on its head. Battle: client/public/trainers/hero_<g>.png/.json (a one-frame
+PokeRogue atlas, `npcs.BATTLE_H` tall) and hero_<g>_back.png (the throw, 5 cells of 136:96, `battle.css` .hero-back).
+Portraits: client/public/portraits/hero_<g>.png + _bust.png.
 Run: python3 tools/town/hero.py
 """
+import json
 import os
 from collections import deque
 import numpy as np
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'hero_src')
 OUT = os.path.join(HERE, '..', '..', 'client', 'public', 'town', 'chars')
 PORTRAITS = os.path.join(HERE, '..', '..', 'client', 'public', 'portraits')
+TRAINERS = os.path.join(HERE, '..', '..', 'client', 'public', 'trainers')
 DIRS = ['down', 'left', 'up', 'right']
-RES = 2          # the field sheet is drawn at twice the pixel density of the map (64x64 frames shown in 32x32)
-CELL, BODY = 32 * RES, 27 * RES
-COLOURS = 24
 OUTLINE = (34, 28, 40)
-# Which source row shows which direction (None = mirror the opposite side). The sheets don't all agree.
-ROWS = {   # source rows: down, down-left, left, up-left, up, up-right, right, down-right (m_run lacks a straight up: 3)
-    'm_walk': [0, 2, 4, 6],
-    'm_run': [0, 2, 3, 5],
-    'f_walk': [0, 2, 4, 6],
-    'f_run': [0, 2, 4, 6],
-}
+COLOURS = 24
+BACK = (136 * 3, 96 * 3)   # one throw cell (the page sizes the strip by this aspect ratio)
 
 
 def key_green(a):
@@ -40,23 +34,6 @@ def key_green(a):
     # Only the chroma green: the art itself has greenish shading (a glove in shadow) that must stay.
     bg = (g > 150) & (g - np.maximum(r, b) > 90)
     return ~bg
-
-
-def bands(v, min_gap=6):
-    out, s, gap = [], None, 0
-    for i, x in enumerate(v):
-        if x:
-            if s is None:
-                s = i
-            gap = 0
-        elif s is not None:
-            gap += 1
-            if gap >= min_gap:
-                out.append((s, i - gap + 1))
-                s, gap = None, 0
-    if s is not None:
-        out.append((s, len(v)))
-    return [b for b in out if b[1] - b[0] > 40]
 
 
 def biggest(mask):
@@ -84,80 +61,11 @@ def biggest(mask):
     return np.isin(lab, keep)
 
 
-def frames(name):
-    """[[frame RGBA image, ...] per source row]."""
-    im = Image.open(os.path.join(SRC, name + '.webp')).convert('RGB')
-    a = np.asarray(im)
-    fg = key_green(a)
-    rows = bands(fg.sum(1) > 3, min_gap=2)
-    out = []
-    for y0, y1 in rows:
-        cols = bands(fg[y0:y1].sum(0) > 2)
-        row = []
-        for x0, x1 in cols:
-            m = biggest(fg[y0:y1, x0:x1])
-            ys, xs = np.where(m)
-            m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-            rgb = a[y0 + ys.min():y0 + ys.max() + 1, x0 + xs.min():x0 + xs.max() + 1].astype(int)
-            # Green spill on the edges -> neutral.
-            r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-            spill = g > np.maximum(r, b) + 20
-            rgb[..., 1] = np.where(spill, np.maximum(r, b), g)
-            rgb[~m] = OUTLINE
-            rgba = np.dstack([rgb, m * 255]).astype(np.uint8)
-            row.append(Image.fromarray(rgba, 'RGBA'))
-        out.append(row)
-    assert len(out) == 8 and all(len(r) == 3 for r in out), (name, [len(r) for r in out])
-    return out
-
-
-def shrink(fr, scale):
-    w, h = max(1, round(fr.width * scale)), max(1, round(fr.height * scale))
-    sm = fr.resize((w, h), Image.LANCZOS)
-    a = np.asarray(sm).copy()
-    a[..., 3] = np.where(a[..., 3] >= 110, 255, 0)
-    return Image.fromarray(a, 'RGBA')
-
-
-def brighten(f):
-    rgb, a = f.convert('RGB'), f.getchannel('A')
-    rgb = ImageEnhance.Contrast(ImageEnhance.Color(rgb).enhance(1.12)).enhance(1.05)   # gently: brighter blew the white hat out
-    rgb.putalpha(a)
-    return rgb
-
-
 def palette_of(frames, n=COLOURS, method=Image.Quantize.MEDIANCUT):
     """One palette for a character: median cut over (a sample of) every opaque pixel of every frame."""
     px = np.concatenate([np.asarray(f)[np.asarray(f)[..., 3] > 0][:, :3][::7] for row in frames for f in row])
     q = Image.fromarray(px.reshape(1, -1, 3).astype(np.uint8), 'RGB').quantize(colors=n, method=method, dither=Image.Dither.NONE)
     return np.array(q.getpalette()[:n * 3], float).reshape(n, 3)
-
-
-def pixelate(fr, scale, pal, smooth=1):
-    """Shrink a big frame to game pixels: palette indices (optionally a mode filter of size `smooth`), then the
-    commonest index of each block (a block counts as drawn when 45% of it is)."""
-    a = np.asarray(fr)
-    idx = (((a[..., :3].astype(float)[:, :, None, :] - pal[None, None]) ** 2).sum(-1)).argmin(-1).astype(np.uint8)
-    idx[a[..., 3] == 0] = 255
-    if smooth > 1:
-        idx = np.asarray(Image.fromarray(idx, 'L').filter(ImageFilter.ModeFilter(smooth)))
-    H, W = idx.shape
-    w, h = max(1, round(W * scale)), max(1, round(H * scale))
-    out = np.full((h, w), 255, np.uint8)
-    for y in range(h):
-        y0 = int(y / scale); y1 = max(y0 + 1, int((y + 1) / scale))
-        for x in range(w):
-            x0 = int(x / scale); x1 = max(x0 + 1, int((x + 1) / scale))
-            blk = idx[y0:y1, x0:x1].ravel()
-            if (blk != 255).mean() < 0.45:
-                continue
-            vals, cnt = np.unique(blk[blk != 255], return_counts=True)
-            out[y, x] = vals[cnt.argmax()]
-    res = np.zeros((h, w, 4), np.uint8)
-    m = out != 255
-    res[m, :3] = pal[out[m]]
-    res[m, 3] = 255
-    return Image.fromarray(res, 'RGBA')
 
 
 def outline(img):
@@ -169,71 +77,6 @@ def outline(img):
     ring &= ~op
     a[ring] = OUTLINE + (255,)
     return Image.fromarray(a, 'RGBA')
-
-
-def place(fr):
-    """Into a CELL x CELL cell: feet on the bottom row, the head (top 40%) centred."""
-    a = np.asarray(fr)
-    top = a[: max(1, int(fr.height * 0.4)), :, 3] > 0
-    cx = np.where(top)[1].mean() if top.any() else fr.width / 2
-    cell = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
-    x = int(round(CELL / 2 - cx))
-    cell.alpha_composite(fr, (max(0, min(CELL - fr.width, x)) if fr.width <= CELL else 0, CELL - 1 - fr.height))
-    return cell
-
-
-def legs_under(top, step, hip=0.70):
-    """`top`'s figure above the hip line (a share of its height from the head down), `step`'s legs below it,
-    lined up on the hip: the step's lower part is moved so its hips sit under the top's."""
-    a, b = np.asarray(top).copy(), np.asarray(step)
-    ys = np.where(a[..., 3].any(1))[0]
-    if not len(ys):
-        return step
-    y0, y1 = ys.min(), ys.max()
-    cut = int(y0 + (y1 - y0) * hip)
-    def mid(m, row):
-        xs = np.where(m[row, :, 3] > 0)[0]
-        return xs.mean() if len(xs) else m.shape[1] / 2
-    dx = int(round(mid(a, cut) - mid(b, cut)))
-    low = np.zeros_like(a)
-    low[cut:] = np.roll(b[cut:], dx, axis=1)
-    out = a.copy()
-    out[cut:] = 0
-    m = low[..., 3] > 0
-    out[m] = low[m]
-    return Image.fromarray(out, 'RGBA')
-
-
-def build(g):
-    walk, run = frames(f'{g}_walk'), frames(f'{g}_run')
-    walk, run = [[brighten(f) for f in r] for r in walk], [[brighten(f) for f in r] for r in run]
-    pal = palette_of(walk + run)
-    sheet = Image.new('RGBA', (CELL * 6, CELL * len(DIRS)), (0, 0, 0, 0))
-    for src, cols, rows in ((walk, (0, 1, 2), ROWS[f'{g}_walk']), (run, (3, 4, 5), ROWS[f'{g}_run'])):
-        # One scale per sheet, from its median frame height, so walk and run match.
-        hs = sorted(f.height for r in src for f in r)
-        scale = (BODY - 1) / hs[len(hs) // 2]
-        for di, r in enumerate(rows):
-            for k, col in enumerate(cols):
-                fr = pixelate(src[r][k], scale, pal)
-                padded = Image.new('RGBA', (fr.width + 2 * RES, fr.height + 2 * RES))
-                padded.paste(fr, (RES, RES))
-                fr = padded   # room for the edge (it was clipped at the frame's bounding box)
-                for _ in range(RES):   # the dark edge is one map pixel wide
-                    fr = outline(fr)
-                sheet.alpha_composite(place(fr), (col * CELL, di * CELL))
-    # The generated frames are each drawn afresh, so hat, face and arms change from frame to frame and the
-    # whole figure seemed to jump at every step. Keep one upper body per direction (the standing frame for
-    # walking, the first run frame for running) and take only the legs from each step.
-    for di in range(len(DIRS)):
-        for base, cols in ((0, (1, 2)), (3, (4, 5))):
-            top = sheet.crop((base * CELL, di * CELL, (base + 1) * CELL, (di + 1) * CELL))
-            for col in cols:
-                step = sheet.crop((col * CELL, di * CELL, (col + 1) * CELL, (di + 1) * CELL))
-                sheet.paste(legs_under(top, step), (col * CELL, di * CELL))
-    os.makedirs(OUT, exist_ok=True)
-    sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
-    print('hero', g, sheet.size)
 
 
 def portrait(g):
@@ -273,98 +116,94 @@ def portrait(g):
     print('portrait', g, full.size)
 
 
-def strip(name, n):
-    """The n frames of a one-row sheet, left to right (each trimmed, RGBA). Frames may touch (an arm reaching into
-    the next one), so each blob goes to the frame its centre falls in."""
-    a = np.asarray(Image.open(os.path.join(SRC, name + '.webp')).convert('RGB'))
-    fg = key_green(a)
+def cells(path, n, green=False):
+    """The n equal cells of a one-row source, each trimmed to its figure (RGBA). Black or chroma-green background.
+    A figure may reach into the next cell (a thrown arm, a run stride) or have a loose piece (a shoe cut off from its leg,
+    the ball in the air), so the n biggest blobs are the figures and every other piece joins the nearest figure."""
+    a = np.asarray(Image.open(path).convert('RGB')).astype(int)
+    fg = key_green(a) if green else a.max(2) > 24
     H, W = fg.shape
     lab = np.zeros((H, W), int)
-    blobs = []
-    for y in range(0, H):
+    blobs = []   # [label, size, x0, x1, y0, y1]
+    for y in range(H):
         for x in np.where(fg[y] & (lab[y] == 0))[0]:
             if lab[y, x]:
                 continue
             k = len(blobs) + 1
-            q = deque([(y, x)]); lab[y, x] = k; pts = []
+            q = deque([(y, x)]); lab[y, x] = k; n_px = 0; bx = [x, x, y, y]
             while q:
-                cy, cx = q.popleft(); pts.append((cy, cx))
+                cy, cx = q.popleft(); n_px += 1
+                bx = [min(bx[0], cx), max(bx[1], cx), min(bx[2], cy), max(bx[3], cy)]
                 for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     yy, xx = cy + dy, cx + dx
                     if 0 <= yy < H and 0 <= xx < W and fg[yy, xx] and not lab[yy, xx]:
                         lab[yy, xx] = k; q.append((yy, xx))
-            ys = np.array([p[0] for p in pts]); xs = np.array([p[1] for p in pts])
-            blobs.append((k, len(pts), xs.mean()))
-    big = max(b[1] for b in blobs)
+            blobs.append([k, n_px] + bx)
+    figs = sorted(sorted(blobs, key=lambda b: -b[1])[:n], key=lambda b: b[2])   # left to right
+    groups = [[f[0]] for f in figs]
+    gap = lambda b, f: max(0, f[2] - b[3], b[2] - f[3]) + max(0, f[4] - b[5], b[4] - f[5])
+    for b in blobs:
+        if b in figs or b[1] < max(200, min(f[1] for f in figs) * 0.02):
+            continue
+        groups[min(range(n), key=lambda i: gap(b, figs[i]))].append(b[0])
     out = []
-    for i in range(n):
-        keep = [k for k, size, cx in blobs if size >= big * 0.01 and i * W / n <= cx < (i + 1) * W / n]
+    for keep in groups:
         m = np.isin(lab, keep)
         ys, xs = np.where(m)
-        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        m = m[y0:y1, x0:x1]
-        rgb = a[y0:y1, x0:x1].astype(int)
-        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-        rgb[..., 1] = np.where(g > np.maximum(r, b) + 20, np.maximum(r, b), g)
-        rgb[~m] = OUTLINE
-        out.append(Image.fromarray(np.dstack([rgb, m * 255]).astype(np.uint8), 'RGBA'))
+        sl = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+        rgb = a[sl].copy()
+        if green:
+            r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+            rgb[..., 1] = np.where(g > np.maximum(r, b) + 20, np.maximum(r, b), g)   # green spill on the edges
+        out.append(Image.fromarray(np.dstack([rgb, m[sl] * 255]).astype(np.uint8), 'RGBA'))
     return out
 
 
+def head_x(im):
+    al = np.asarray(im)[: max(1, int(im.height * 0.4)), :, 3] > 0
+    return np.where(al)[1].mean() if al.any() else im.width / 2
+
+
+def build(g):
+    from npcs import pixel_shrink, place, CELL, BODY, PIXEL_RES
+    src = {d: cells(os.path.join(SRC, f'{g}_walk_{d}.png'), 3) + cells(os.path.join(SRC, f'{g}_run_{d}.png'), 3) for d in DIRS}
+    C = CELL * PIXEL_RES
+    # Each source file was drawn at its own size: every direction's standing frame comes out the same height (its run
+    # frames take the same scale, so running keeps its crouch).
+    scales = [(BODY * PIXEL_RES - 2) / src[d][0].height for d in DIRS]
+    done = dict(zip(DIRS, pixel_shrink([src[d] for d in DIRS], scales)))
+    sheet = Image.new('RGBA', (C * 6, C * len(DIRS)))
+    for row, d in enumerate(DIRS):
+        for col, im in enumerate(done[d]):
+            sheet.alpha_composite(place(im, head_x(im), C), (col * C, row * C))
+    sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
+    print('hero', g, sheet.size)
+
+
 def battle(g):
-    """Battle art, in the PokeRogue atlas format the game already draws trainers with (client/public/trainers/):
-    hero_<g> (front, idle loop), hero_<g>_ball / hero_<g>_point (single poses, for cut-ins), and
-    hero_<g>_back.png: the 5-frame Poke Ball throw seen from behind (a strip, played at the start of a battle)."""
-    out = os.path.join(HERE, '..', '..', 'client', 'public', 'trainers')
-    os.makedirs(out, exist_ok=True)
-
-    def head_x(f):
-        a = np.asarray(f)
-        top = a[: max(1, int(f.height * 0.3)), :, 3] > 0
-        return np.where(top)[1].mean() if top.any() else f.width / 2
-
-    def fit(frames):
-        """A cell wide enough that every frame fits with its head on the centre line (no clamping, no sliding)."""
-        return int(max(2 * max(head_x(f), f.width - head_x(f)) for f in frames)) + 4
-
-    def cell(f, w, h):
-        c = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-        c.alpha_composite(f, (int(round(w / 2 - head_x(f))), h - f.height))
-        return c
-
-    front = strip(f'{g}_front', 4)
-    back = strip(f'{g}_back', 5)
-    # Same treatment as the field sheets: one palette for the character, block-majority shrink (no blended pixels).
-    pal = palette_of([front, back], 64, Image.Quantize.FASTOCTREE)   # octree keeps small colours (the hat's duck, skin)
-    scale = 79 / max(f.height for f in front)
-    front = [outline(pixelate(f, scale, pal)) for f in front]
-    W, H = fit(front), 80
-
-    def atlas(name, cells, seq):
-        sheet = Image.new('RGBA', (W * len(cells), H), (0, 0, 0, 0))
-        for i, c in enumerate(cells):
-            sheet.alpha_composite(c, (i * W, 0))
-        sheet.save(os.path.join(out, name + '.png'), optimize=True)
-        frames = [{'filename': f'{k:04d}', 'frame': {'x': i * W, 'y': 0, 'w': W, 'h': H},
-                   'spriteSourceSize': {'x': 0, 'y': 0, 'w': W, 'h': H}, 'sourceSize': {'w': W, 'h': H}} for k, i in enumerate(seq)]
-        json.dump({'frames': frames}, open(os.path.join(out, name + '.json'), 'w'))
-
-    cells = [cell(f, W, H) for f in front]
-    atlas(f'hero_{g}', cells[:2], [0] * 36 + [1] * 12)   # standing, now and then the second pose (12 fps)
-    atlas(f'hero_{g}_ball', [cells[2]], [0])
-    atlas(f'hero_{g}_point', [cells[3]], [0])
-    bs = 92 / max(f.height for f in back)
-    back = [outline(pixelate(f, bs, pal)) for f in back]
-    bw = max(fit(back), 136)   # one width for both heroes (the page sizes it by aspect ratio)
-    sheet = Image.new('RGBA', (bw * 5, 96), (0, 0, 0, 0))
-    for i, f in enumerate(back):
-        sheet.alpha_composite(cell(f, bw, 96), (i * bw, 0))
-    sheet.save(os.path.join(out, f'hero_{g}_back.png'), optimize=True)
-    print('battle', g, (W, H), 'back', (bw, 96))
+    from npcs import pixel_shrink, BATTLE_H
+    front = cells(os.path.join(SRC, f'{g}_battle.png'), 1, green=True)[0]
+    back = cells(os.path.join(SRC, f'{g}_throw.png'), 5, green=True)
+    H = BATTLE_H
+    spr = pixel_shrink([[front]], (H - 4) / front.height)[0][0]
+    W = spr.width + 4
+    cell = Image.new('RGBA', (W, H))
+    cell.alpha_composite(spr, ((W - spr.width) // 2, H - 1 - spr.height))
+    cell.save(os.path.join(TRAINERS, f'hero_{g}.png'), optimize=True)
+    fr = {'filename': '0000', 'frame': {'x': 0, 'y': 0, 'w': W, 'h': H},
+          'spriteSourceSize': {'x': 0, 'y': 0, 'w': W, 'h': H}, 'sourceSize': {'w': W, 'h': H}}
+    json.dump({'frames': [fr]}, open(os.path.join(TRAINERS, f'hero_{g}.json'), 'w'))
+    # The throw: one scale for the five frames (the tallest fills the cell), each lined up on its head, feet down.
+    bw, bh = BACK
+    small = pixel_shrink([back], (bh - 4) / max(f.height for f in back))[0]
+    strip = Image.new('RGBA', (bw * 5, bh))
+    for i, f in enumerate(small):
+        strip.alpha_composite(f, (i * bw + int(round(bw / 2 - head_x(f))), bh - 1 - f.height))
+    strip.save(os.path.join(TRAINERS, f'hero_{g}_back.png'), optimize=True)
+    print('battle', g, (W, H), 'back', strip.size)
 
 
 if __name__ == '__main__':
-    import json
     for g in ('m', 'f'):
         build(g)
         portrait(g)

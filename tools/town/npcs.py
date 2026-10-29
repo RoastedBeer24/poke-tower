@@ -102,12 +102,17 @@ def strips(gfx):
 
 
 def pixel_shrink(frames, scale):
+    """`scale`: one for every frame, or one per row of `frames`."""
+    return _pixel_shrink(frames, scale)
+
+
+def _pixel_shrink(frames, scale):
     """Pixel-art sources: average each block (the generated art is noisy, a majority vote speckles it), then snap to one
     palette for the character with a dark outline, like the protagonists' (`hero.py`)."""
     from hero import palette_of, outline
     pal = palette_of(frames, 32, Image.Quantize.FASTOCTREE)
 
-    def one(f):
+    def one(f, scale):
         w, h = max(1, round(f.width * scale)), max(1, round(f.height * scale))
         a = np.asarray(f).astype(float)
         rgb = Image.fromarray((a[..., :3] * a[..., 3:] / 255).astype(np.uint8)).resize((w, h), Image.BOX)
@@ -120,7 +125,8 @@ def pixel_shrink(frames, scale):
         out[m, 3] = 255
         out = np.pad(out, ((1, 1), (1, 1), (0, 0)))   # room for the outline (the hair touched the edge: a flat, cut-looking top)
         return outline(Image.fromarray(out, 'RGBA'))
-    return [[one(f) for f in row] for row in frames]
+    scales = scale if isinstance(scale, (list, tuple)) else [scale] * len(frames)
+    return [[one(f, sc) for f in row] for row, sc in zip(frames, scales)]
 
 
 def shrink(fr, scale):
