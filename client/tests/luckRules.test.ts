@@ -191,3 +191,18 @@ describe('운빨 업적', () => {
 
 // keep imports used
 void augSides; void species;
+
+describe('완전 운빨 테라스탈 타입', () => {
+  it('is any of the 18 types, not mostly the Pokemon\'s own', () => {
+    const rng = new Rng(77);
+    let own = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const m = luckTeam(rng, 1, 50)[0]!;
+      seen.add(m.teraType!);
+      if ((species(m.species).types as string[]).includes(m.teraType!)) own++;
+    }
+    expect(seen.size).toBe(18);
+    expect(own / 400).toBeLessThan(0.25);   // ~1.5/18 by chance; it was ~80%
+  });
+});

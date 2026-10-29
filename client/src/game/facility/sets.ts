@@ -2,7 +2,7 @@
 // coverage, a useful status move, fitting EVs, nature and item.
 import type { Mon } from '../types';
 import type { Rng } from '../rng';
-import { ALL_SPECIES, species, Dex, levelMoves, tmMoves, eggMoves, toID } from '../dex';
+import { ALL_SPECIES, species, Dex, levelMoves, tmMoves, eggMoves, toID, TYPES } from '../dex';
 import { createMon, zeroStats } from '../mon';
 import { banned, limited, type FacilityLevel } from './rules';
 
@@ -115,6 +115,9 @@ export function luckSet(rng: Rng, level: FacilityLevel, golden = false): Mon {
   const moves = rng.shuffle([...p.moves]).slice(0, 4);
   const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items), evs: randomEvs(rng) });
   m.passive = undefined;
+  // Tera type: any of the 18 at random, like everything else here (createMon leans to the Pokemon's own types).
+  // Ogerpon and Terapagos keep the one they must have.
+  if (!(species(id) as unknown as { requiredTeraType?: string }).requiredTeraType) m.teraType = rng.pick(TYPES);
   if (golden) m.golden = true;
   return m;
 }
