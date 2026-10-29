@@ -197,6 +197,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `meta.asdal.riding`), 도구 등록 key (`keymap` action `item`, `meta.asdal.registered`), 최대어 기록 (`game/fishRecord.ts`, the
   3번 도로 fisherman pays for new records), 떠도는 세 마리 (`game/roamers.ts`: hourly maps, Suicune follows rain, `wildFlees`
   in the controller, caught = `roam:<species>`).
+  동행 포켓몬과 대화 (HGSS walks, `game/followerTalk.ts`): A on the follower (`Town` pet spot → `Follower.talk`, glue in
+  `TownLobby` `petTalkRef`) picks a line by place (`placeKind`: center/gym/cave/ruins/forest/desert/shore/sea...), field
+  weather, hour, season, HP/status, friendship, its types and story maps (`SPECIAL`), with an HGSS emote balloon over it
+  (`emote_follow.png`: pokeemerald-expansion's HGSS rip, `emotes.py`; `EMOTIONS` order), sometimes on its own while walking
+  (`Follower.idle`). Talks give +1 friendship up to `TALK_GAIN_MAX` a day; in 아스달 it may hand over a bag item once a day
+  (`petTalk`, deterministic by uid/day/talk; `meta.pet`). A fainted Pokemon doesn't follow (first one that can walk). Test: `tests/followerTalk.test.ts`.
   야생 성격 (`TownLobby` `temperOf`: shy ones keep away, bold ones chase, day creatures sleep at night and start the battle
   asleep), 발자국 추적 (`game/trail.ts`, one trail a day, Emerald's sand footprints `fx_footprints.png`, `Town` `prints`),
   field-move cut-in (`Town` `fieldMoveCutin`), boss AI (`aiPotions`, trainer `last=` line in maps).

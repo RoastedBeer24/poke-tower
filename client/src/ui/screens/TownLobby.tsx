@@ -38,7 +38,8 @@ import { go, useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { calcStats, healMon, createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
-import { bagOf, addMoney } from '../../game/asdalBag';
+import { bagOf, addMoney, itemName } from '../../game/asdalBag';
+import { petLine, petTalk, idleEmotion, placeKind, emotionIndex, foundText, type PetCtx } from '../../game/followerTalk';
 import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
 import { startWild } from './Wild';
@@ -47,7 +48,7 @@ import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
 import { AsdalShop, AsdalBag } from '../components/AsdalShop';
 import { setSetupAug } from './Setup';
-import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, dialogueLog, useDayPhase, phaseNow, seasonNow, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { regularRaid, STAR_LEVEL } from '../../game/raid';   // board helpers for 오늘 할 일 below
 import { getRoom, getPresence } from '../../net/room';
@@ -289,7 +290,8 @@ const TIPS = [
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
-  const leadMon = run?.party[0] ?? meta.storage?.mons[0];
+  // The follower: the first Pokemon that can still walk (a fainted one can't follow, like HGSS).
+  const leadMon = run ? run.party.find(m => m.hp > 0) : (meta.storage?.mons ?? []).slice(0, 6).find(m => m.hp > 0);
   const lead = leadMon?.species;
   const raid = regularRaid();
   const look = `hero_${heroOf(meta)}`;
@@ -297,12 +299,42 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // Follower: a walking overworld sprite when we have one, otherwise the party icon.
   const petName = leadMon ? leadMon.nickname ?? koSpecies(leadMon.species) : '';
-  // Talking to it once a day makes it a little fonder of you (HGSS walks).
-  const mood = leadMon ? { friendship: leadMon.friendship ?? 70, hp: leadMon.hp / Math.max(1, calcStats(leadMon).hp), status: leadMon.status, onTalk: () => {
-    const day = new Date().toDateString();
-    if (meta.petDay === day) return;
-    updateSlot(s => { s.meta.petDay = day; const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + 2); });
-  } } : {};
+  // Talking to it (HGSS walks, game/followerTalk.ts): a line for the place, weather, hour and how it is doing, a mood
+  // balloon, a little friendship (capped a day) and now and then something it picked up in 아스달 (once a day).
+  const petCtx = (at: { map: string; surfing: boolean }): PetCtx | null => {
+    if (!leadMon) return null;
+    const r = asdal?.[at.map];
+    const outdoor = at.map === 'mauville' || !!r?.outdoor;
+    return {
+      name: petName, types: species(leadMon.species).types.map(t => t.toLowerCase()), friendship: leadMon.friendship ?? 70,
+      hp: leadMon.hp / Math.max(1, calcStats(leadMon).hp), status: leadMon.status, map: at.map,
+      place: placeKind(at.map, { name: r?.name, outdoor, sea: !!r?.sea?.length }, at.surfing), outdoor,
+      weather: r?.outdoor ? weatherOf(r.weather, at.map) : null, phase: phaseNow(), season: seasonNow(),
+    };
+  };
+  const petTalkRef = useRef<(at: { map: string; surfing: boolean }) => { text: string; emotion: number }>(() => ({ text: '', emotion: 1 }));
+  petTalkRef.current = at => {
+    const c = petCtx(at);
+    if (!c || !leadMon) return { text: '', emotion: 1 };
+    const line = petLine(c);
+    let res: ReturnType<typeof petTalk> | null = null;
+    updateSlot(s => {
+      res = petTalk(s.meta.pet, today(), leadMon.uid, leadMon.friendship ?? 70, at.map.startsWith('asdal/'));
+      s.meta.pet = res.save;
+      const m = s.run?.party.find(x => x.uid === leadMon.uid) ?? s.meta.storage?.mons.find(x => x.uid === leadMon.uid);
+      if (m && res.gain) m.friendship = Math.min(255, (m.friendship ?? 70) + res.gain);
+      if (res.item) { const bag = bagOf(s.meta); bag[res.item] = (bag[res.item] ?? 0) + 1; }
+    });
+    const item = (res as ReturnType<typeof petTalk> | null)?.item;
+    if (item) { sfx('level'); return { text: `${line.text}\n\n${foundText(petName, itemName(item), slot.character.name)}`, emotion: emotionIndex('happy') }; }
+    return { text: line.text, emotion: emotionIndex(line.emotion) };
+  };
+  const petIdleRef = useRef<(at: { map: string; surfing: boolean }) => number | null>(() => null);
+  petIdleRef.current = at => { const c = petCtx(at); return c ? emotionIndex(idleEmotion(c)) : null; };
+  const mood = leadMon ? {
+    talk: (at: { map: string; surfing: boolean }) => petTalkRef.current(at),
+    idle: (at: { map: string; surfing: boolean }) => petIdleRef.current(at),
+  } : {};
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
   const starsDone = useRef<(() => void) | null>(null);

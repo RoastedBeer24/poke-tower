@@ -4,7 +4,7 @@
 import { seasonal } from '../../game/flood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
-import { eun, iga } from '../../game/battle/josa';
+import { iga } from '../../game/battle/josa';
 import { getState, setState, toast } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
@@ -46,7 +46,13 @@ export interface Spot {
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
-export interface Follower { icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string; friendship?: number; hp?: number; status?: string; onTalk?: () => void }
+export interface Follower {
+  icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string;
+  /** Talking to it (HGSS, game/followerTalk.ts): its line and the emote balloon (EMOTIONS index) shown over it. */
+  talk?: (at: { map: string; surfing: boolean }) => { text: string; emotion: number };
+  /** A balloon it shows on its own now and then while you walk (EMOTIONS index), or null. */
+  idle?: (at: { map: string; surfing: boolean }) => number | null;
+}
 
 interface MapData {
   w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; walk: string[];
@@ -64,31 +70,6 @@ const RUN_MS = 110;
 const BIKE_MS = 70;   // 자전거
 const TURN_MS = 110; // a tap shorter than this only turns the player
 
-/** What the follower says when you talk to it: HGSS-style, from how it is doing, how close you are, the hour and season. */
-function petLine(f: Follower, n: number): string {
-  const nm = f.name ?? '';
-  const pick = (l: string[]) => l[n % l.length];
-  if (f.status === 'slp') return `${iga(nm)} 꾸벅꾸벅 졸고 있다…`;
-  if (f.status === 'brn') return `${iga(nm)} 화상 때문에 괴로워 보인다…`;
-  if (f.status === 'par') return `${iga(nm)} 몸이 저려서 떨고 있다.`;
-  if (f.status === 'psn' || f.status === 'tox') return `${iga(nm)} 독 때문에 몸을 떨고 있다…`;
-  if (f.status === 'frz') return `${iga(nm)} 얼어붙어서 덜덜 떨고 있다.`;
-  if (f.hp !== undefined && f.hp < 0.3) return `${iga(nm)} 많이 지쳐 보인다… 쉬게 해 주자.`;
-  const ph = phaseNow(), se = seasonNow();
-  if (n % 4 === 3) {
-    if (ph === 'night') return pick([`${iga(nm)} 하품을 했다. 졸린 모양이다.`, `${iga(nm)} 밤하늘의 별을 올려다보고 있다.`]);
-    if (ph === 'dawn') return `${iga(nm)} 아침 공기를 마시며 기지개를 켰다!`;
-    if (se === 'spring') return `${iga(nm)} 흩날리는 꽃잎을 쫓아다니고 있다!`;
-    if (se === 'autumn') return `${iga(nm)} 낙엽을 밟으며 즐거워하고 있다.`;
-    if (se === 'winter') return `${iga(nm)} 내리는 눈을 신기한 듯 바라보고 있다!`;
-    if (se === 'summer') return `${iga(nm)} 더운지 그늘을 찾고 있다.`;
-  }
-  const fr = f.friendship ?? 70;
-  if (fr >= 220) return pick([`${iga(nm)} 너에게 몸을 꼭 붙이며 행복해하고 있다!`, `${iga(nm)} 너를 정말 좋아하는 것 같다! 하트가 보이는 듯하다.`, `${eun(nm)} 언제까지나 함께하고 싶다는 눈빛이다.`]);
-  if (fr >= 150) return pick([`${iga(nm)} 기분 좋은 듯 몸을 흔들고 있다!`, `${iga(nm)} 신이 나서 폴짝 뛰었다!`, `${eun(nm)} 탑을 올려다보며 의욕이 넘친다!`]);
-  if (fr >= 70) return pick([`${iga(nm)} 이쪽을 빤히 바라보고 있다.`, `${iga(nm)} 기쁜 듯이 다가왔다.`, `${iga(nm)} 주위를 두리번거리고 있다.`]);
-  return pick([`${iga(nm)} 아직 조금 낯을 가리는 것 같다.`, `${iga(nm)} 슬쩍 시선을 피했다.`]);
-}
 const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
@@ -177,7 +158,7 @@ function img(src: string): HTMLImageElement {
   }
   return i;
 }
-if (typeof Image !== 'undefined') for (const f of ['emote_exclamation', 'emote_question', 'emote_heart', 'fx_arrow']) img(BASE + f + '.png');   // ready before the first trainer spots you / the first hint
+if (typeof Image !== 'undefined') for (const f of ['emote_exclamation', 'emote_question', 'emote_heart', 'emote_follow', 'fx_arrow']) img(BASE + f + '.png');   // ready before the first trainer spots you / the first hint
 const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
@@ -341,6 +322,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[] },
     held: [] as Dir[],
     emote: null as null | { a: Actor; until: number },
+    /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
+    petEmote: null as null | { e: number; t0: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
     surfing: false,
     /** Scene camera: who the camera follows during a story scene (null = you), and where it looks now (px). */
@@ -497,7 +480,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const pet = state.pet;
     if (pet && follower && pet.x === me.x + dx && pet.y === me.y + dy && !pet.moving) {
       const nm = follower.name ?? '';
-      return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => { if (follower.species) playCry(follower.species); follower.onTalk?.(); return { name: nm, text: petLine(follower, pet.step) }; } }, actor: pet };
+      return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => {
+        if (follower.species) playCry(follower.species);
+        const r = follower.talk?.({ map: mapKey, surfing: state.surfing }) ?? { text: `${iga(nm)} 이쪽을 바라보고 있다.`, emotion: 1 };
+        state.petEmote = { e: r.emotion, t0: performance.now() };
+        return { name: nm, text: r.text };
+      } }, actor: pet };
     }
     for (const k of [1, 2]) {
       const x = me.x + dx * k, y = me.y + dy * k;
@@ -759,6 +747,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       pet.dir = ddx > 0 ? 'right' : ddx < 0 ? 'left' : ddy > 0 ? 'down' : 'up';
       pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
       pet.x = x; pet.y = y; pet.moving = true; pet.t = 0; pet.dur = pet.jump ? WALK_MS * 1.8 : dur; pet.step++;
+      // Now and then it shows how it feels on its own (HGSS).
+      if (follower?.idle && !busyRef.current && !state.focus && !state.petEmote && Math.random() < 1 / 120) {
+        const e = follower.idle({ map: mapKey, surfing: state.surfing });
+        if (e !== null) state.petEmote = { e, t0: performance.now() };
+      }
     };
     const tryStep = (a: Actor, d: Dir, run = false, force = false): boolean => {
       a.dir = d;
@@ -1200,6 +1193,18 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 4) : 0;
         const ei = img(BASE + 'emote_exclamation.png');
         if (ei.complete && ei.naturalWidth) g.drawImage(ei, Math.round(e.fx * TILE), Math.round(e.fy * TILE) - 30 - hop);
+      }
+      // The follower's mood: HGSS's balloon (two frames: 30, 25, 30 GBA frames as in pokeemerald-expansion's trainer_see.c).
+      if (state.petEmote && state.pet) {
+        const t = performance.now() - state.petEmote.t0;
+        if (t > 1500) state.petEmote = null;
+        else {
+          const ei = img(BASE + 'emote_follow.png'), p = state.pet;
+          const f = state.petEmote.e * 2 + (t >= 500 && t < 917 ? 1 : 0);
+          const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
+          const tall = follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;
+          if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Math.round(p.fx * TILE), Math.round(p.fy * TILE) - 30 - tall - hop, 16, 16);
+        }
       }
       // What you face and can use A on: "?" over things to check, a heart over your partner, the A button over people,
       // Emerald's warp arrow on a way out. Only while standing free (no window, no scene).

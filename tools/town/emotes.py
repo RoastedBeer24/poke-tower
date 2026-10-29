@@ -3,10 +3,25 @@ the "!" a trainer shows when they spot you, the "?" and heart over what you can 
 The warp arrow (graphics/field_effects/pics/arrow.png, 8 frames of 16x16: N W E S, then their second frames; drawn with OBJ
 palette 0 like the emotes, field_effect_helpers.c ShowWarpArrowSprite) -> client/public/town/fx_arrow.png.
 The tall grass a walker parts (graphics/field_effects/pics/tall_grass.png, 5 frames of 16x16, field effect palette
-general 1) -> client/public/town/fx_tall_grass.png (frames side by side)."""
+general 1) -> client/public/town/fx_tall_grass.png (frames side by side).
+Follower moods: pokeemerald-expansion's HGSS emote balloons (graphics/misc/emotes.png + emotes.pal, ripped from HGSS; 2 frames
+each in FOLLOWER_EMOTION order: happy, neutral, sad, upset, angry, pensive, love, surprise, curious, music, poisoned)
+-> client/public/town/emote_follow.png (22 frames of 16x16 side by side; `game/followerTalk.ts` EMOTIONS)."""
 import os
 from PIL import Image
-from render import fetch, read_pal
+import urllib.request
+from render import fetch, read_pal, CACHE
+
+EXP_RAW = 'https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/master/'
+
+
+def fetch_exp(path):
+    local = os.path.join(CACHE, 'expansion', path)
+    if not os.path.exists(local):
+        os.makedirs(os.path.dirname(local), exist_ok=True)
+        urllib.request.urlretrieve(EXP_RAW + path, local)
+    return local
+
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'client', 'public', 'town')
 pal = read_pal(fetch('graphics/object_events/palettes/brendan.pal'))   # OBJ palette 0 (the player's), as in trainer_see.c
@@ -60,3 +75,16 @@ for y in range(src.height):
             out.putpixel((x, y), tuple(fpal[c]) + (255,))
 out.save(os.path.join(OUT, 'fx_footprints.png'), optimize=True)
 print('footprints', src.size)
+
+# Follower emotes (HGSS balloons from pokeemerald-expansion; trainer_see.c sSpriteImageTable_Emotes, 11 emotions x 2 frames).
+epal = read_pal(fetch_exp('graphics/misc/emotes.pal'))
+src = Image.open(fetch_exp('graphics/misc/emotes.png'))
+px = src.load()
+out = Image.new('RGBA', (22 * 16, 16))
+for y in range(16):
+    for x in range(22 * 16):
+        c = px[x, y] & 15
+        if c:
+            out.putpixel((x, y), tuple(epal[c]) + (255,))
+out.save(os.path.join(OUT, 'emote_follow.png'), optimize=True)
+print('follower emotes', src.size)
