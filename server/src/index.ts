@@ -89,18 +89,44 @@ const BACKUPS_KEPT = 12;
 const ONLINE_MS = 2 * 60_000;
 const INVITE_MS = 10 * 60_000;
 
-/** Before overwriting a slot, keep the current version as a backup (throttled, pruned). */
-async function backupSlot(env: Env, userId: number, slot: number) {
-  const now = Date.now();
-  const last = await env.DB.prepare('SELECT MAX(saved_at) AS t FROM slot_backups WHERE user_id = ? AND slot = ?').bind(userId, slot).first<{ t: number | null }>();
-  if (last?.t && now - last.t < BACKUP_EVERY) return;
-  const cur = await env.DB.prepare('SELECT data, updated_at FROM slots WHERE user_id = ? AND slot = ?').bind(userId, slot).first<{ data: string; updated_at: number }>();
-  if (!cur) return;
-  await env.DB.prepare('INSERT OR REPLACE INTO slot_backups (user_id, slot, data, updated_at, saved_at) VALUES (?, ?, ?, ?, ?)').bind(userId, slot, cur.data, cur.updated_at, now).run();
+const NOTED_KEPT = 8; // backups kept on purpose (conflicts, merges, deletes), apart from the 10-minute ones
+
+/** Keep only the newest backups of a slot: BACKUPS_KEPT ordinary ones and NOTED_KEPT noted ones. */
+async function pruneBackups(env: Env, userId: number, slot: number) {
   await env.DB.prepare(
-    'DELETE FROM slot_backups WHERE user_id = ? AND slot = ? AND saved_at NOT IN (SELECT saved_at FROM slot_backups WHERE user_id = ? AND slot = ? ORDER BY saved_at DESC LIMIT ?)',
+    'DELETE FROM slot_backups WHERE user_id = ? AND slot = ? AND note IS NULL AND saved_at NOT IN (SELECT saved_at FROM slot_backups WHERE user_id = ? AND slot = ? AND note IS NULL ORDER BY saved_at DESC LIMIT ?)',
   ).bind(userId, slot, userId, slot, BACKUPS_KEPT).run();
+  await env.DB.prepare(
+    'DELETE FROM slot_backups WHERE user_id = ? AND slot = ? AND note IS NOT NULL AND saved_at NOT IN (SELECT saved_at FROM slot_backups WHERE user_id = ? AND slot = ? AND note IS NOT NULL ORDER BY saved_at DESC LIMIT ?)',
+  ).bind(userId, slot, userId, slot, NOTED_KEPT).run();
 }
+/** Store one backup now (saved_at is unique per slot, so a clash moves it a millisecond on). */
+async function addBackup(env: Env, userId: number, slot: number, data: string, updatedAt: number, note: string | null, deviceName: string | null) {
+  let at = Date.now();
+  for (let i = 0; i < 5; i++, at++) {
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO slot_backups (user_id, slot, data, updated_at, saved_at, note, device_name) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(userId, slot, data, updatedAt, at, note, deviceName).run();
+    if (r.meta.changes) break;
+  }
+  await pruneBackups(env, userId, slot);
+}
+
+/** Before overwriting a slot, keep the current version as a backup (throttled unless `note` is given, pruned). */
+async function backupSlot(env: Env, userId: number, slot: number, note: string | null = null) {
+  const now = Date.now();
+  if (!note) {
+    const last = await env.DB.prepare('SELECT MAX(saved_at) AS t FROM slot_backups WHERE user_id = ? AND slot = ? AND note IS NULL').bind(userId, slot).first<{ t: number | null }>();
+    if (last?.t && now - last.t < BACKUP_EVERY) return;
+  }
+  const cur = await env.DB.prepare('SELECT data, updated_at, device_name FROM slots WHERE user_id = ? AND slot = ?').bind(userId, slot).first<{ data: string; updated_at: number; device_name: string | null }>();
+  if (!cur) return;
+  await addBackup(env, userId, slot, cur.data, cur.updated_at, note, cur.device_name);
+}
+
+/** A slot's sync header: revision, last save time, last writer. */
+interface SlotRow { data: string; updated_at: number; rev: number; device: string | null; device_name: string | null }
+const slotInfo = (r: Pick<SlotRow, 'updated_at' | 'rev' | 'device' | 'device_name'>) => ({ rev: r.rev, updatedAt: r.updated_at, device: r.device, deviceName: r.device_name });
+const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
 
 /** Friends, invites and save backups. Returns null when the path is not one of these. */
 async function handleSocial(req: Request, env: Env, user: { id: number; username: string }, path: string, method: string): Promise<Response | null> {
@@ -156,18 +182,29 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
   }
   const bk = /^\/slots\/([0-2])\/backups$/.exec(path);
   if (bk && method === 'GET') {
-    const rows = await env.DB.prepare('SELECT saved_at, updated_at, LENGTH(data) AS size FROM slot_backups WHERE user_id = ? AND slot = ? ORDER BY saved_at DESC').bind(user.id, +bk[1]).all();
+    const rows = await env.DB.prepare('SELECT saved_at, updated_at, LENGTH(data) AS size, note, device_name FROM slot_backups WHERE user_id = ? AND slot = ? ORDER BY saved_at DESC').bind(user.id, +bk[1]).all();
     return json({ backups: rows.results });
+  }
+  if (bk && method === 'POST') {
+    // A client keeps a copy on purpose (the side not chosen in a save conflict, the copy before a merge).
+    const b = await body<{ data?: string; updatedAt?: number; note?: string; deviceName?: string }>(req);
+    if (!b?.data || typeof b.data !== 'string') return fail(400, '저장할 데이터가 없어요.');
+    if (b.data.length > MAX_SLOT_BYTES) return fail(413, '세이브 데이터가 너무 커요.');
+    await addBackup(env, user.id, +bk[1], b.data, Number(b.updatedAt) || now, str(b.note, 40) ?? '보관', str(b.deviceName, 40));
+    return json({ ok: true });
   }
   const rs = /^\/slots\/([0-2])\/restore$/.exec(path);
   if (rs && method === 'POST') {
-    const b = await body<{ savedAt?: number }>(req);
+    const b = await body<{ savedAt?: number; device?: string; deviceName?: string }>(req);
     const slot = +rs[1];
     const row = await env.DB.prepare('SELECT data FROM slot_backups WHERE user_id = ? AND slot = ? AND saved_at = ?').bind(user.id, slot, Number(b?.savedAt)).first<{ data: string }>();
     if (!row) return fail(404, '백업을 찾을 수 없어요.');
-    await backupSlot(env, user.id, slot);
-    await env.DB.prepare('INSERT INTO slots (user_id, slot, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').bind(user.id, slot, row.data, now).run();
-    return json({ data: row.data, updatedAt: now });
+    await backupSlot(env, user.id, slot, '되돌리기 전');
+    await env.DB.prepare(
+      'INSERT INTO slots (user_id, slot, data, updated_at, rev, device, device_name) VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, rev = slots.rev + 1, device = excluded.device, device_name = excluded.device_name',
+    ).bind(user.id, slot, row.data, now, str(b?.device, 40), str(b?.deviceName, 40)).run();
+    const cur = await env.DB.prepare('SELECT rev FROM slots WHERE user_id = ? AND slot = ?').bind(user.id, slot).first<{ rev: number }>();
+    return json({ data: row.data, updatedAt: now, rev: cur?.rev ?? 1 });
   }
   if (path === '/profile' && method === 'PUT') {
     const b = await body<{ data?: string }>(req);
@@ -289,27 +326,59 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true });
   }
   if (path === '/slots' && method === 'GET') {
-    const rows = await env.DB.prepare('SELECT slot, data FROM slots WHERE user_id = ?').bind(user.id).all<{ slot: number; data: string }>();
+    // `slots` (the data) is all old clients read; `info` carries each slot's revision for sync.
+    const rows = await env.DB.prepare('SELECT slot, data, updated_at, rev, device, device_name FROM slots WHERE user_id = ?').bind(user.id).all<SlotRow & { slot: number }>();
     const slots: (string | null)[] = [null, null, null];
-    for (const r of rows.results) if (r.slot >= 0 && r.slot < 3) slots[r.slot] = r.data;
-    return json({ slots });
+    const info: (ReturnType<typeof slotInfo> | null)[] = [null, null, null];
+    for (const r of rows.results) if (r.slot >= 0 && r.slot < 3) { slots[r.slot] = r.data; info[r.slot] = slotInfo(r); }
+    return json({ slots, info });
+  }
+  if (path === '/slots/info' && method === 'GET') {
+    // A cheap look for saves made on other devices (no save data).
+    const rows = await env.DB.prepare('SELECT slot, updated_at, rev, device, device_name FROM slots WHERE user_id = ?').bind(user.id).all<SlotRow & { slot: number }>();
+    const info: (ReturnType<typeof slotInfo> | null)[] = [null, null, null];
+    for (const r of rows.results) if (r.slot >= 0 && r.slot < 3) info[r.slot] = slotInfo(r);
+    return json({ info });
   }
   const slotMatch = /^\/slots\/([0-2])$/.exec(path);
   if (slotMatch) {
     const slot = +slotMatch[1];
     if (method === 'PUT') {
-      const b = await body<{ data?: string; updatedAt?: number }>(req);
+      const b = await body<{ data?: string; updatedAt?: number; baseRev?: number; device?: string; deviceName?: string }>(req);
       if (!b?.data || typeof b.data !== 'string') return fail(400, '저장할 데이터가 없어요.');
       if (b.data.length > MAX_SLOT_BYTES) return fail(413, '세이브 데이터가 너무 커요.');
       const updatedAt = Number(b.updatedAt) || Date.now();
-      await backupSlot(env, user.id, slot);
-      // Ignore stale writes from another device.
-      await env.DB.prepare(
-        'INSERT INTO slots (user_id, slot, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at WHERE excluded.updated_at >= slots.updated_at',
-      ).bind(user.id, slot, b.data, updatedAt).run();
-      return json({ ok: true });
+      if (typeof b.baseRev !== 'number') {
+        // Old clients (no revision): the later save time wins, stale writes from another device are ignored.
+        await backupSlot(env, user.id, slot);
+        await env.DB.prepare(
+          'INSERT INTO slots (user_id, slot, data, updated_at, rev) VALUES (?, ?, ?, ?, 1) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, rev = slots.rev + 1, device = NULL, device_name = NULL WHERE excluded.updated_at >= slots.updated_at',
+        ).bind(user.id, slot, b.data, updatedAt).run();
+        return json({ ok: true });
+      }
+      // Sync clients: a write lands only on top of the revision it was made from; otherwise 409 with the newer save.
+      const device = str(b.device, 40), deviceName = str(b.deviceName, 40);
+      const conflict = async () => {
+        const cur = await env.DB.prepare('SELECT data, updated_at, rev, device, device_name FROM slots WHERE user_id = ? AND slot = ?').bind(user.id, slot).first<SlotRow>();
+        return cur ? json({ error: '다른 기기에서 저장한 기록이 있어요.', conflict: true, data: cur.data, ...slotInfo(cur) }, 409) : fail(409, '다시 시도해 주세요.');
+      };
+      const cur = await env.DB.prepare('SELECT rev FROM slots WHERE user_id = ? AND slot = ?').bind(user.id, slot).first<{ rev: number }>();
+      if (cur && cur.rev !== b.baseRev) return conflict();
+      if (cur) {
+        await backupSlot(env, user.id, slot);
+        const r = await env.DB.prepare('UPDATE slots SET data = ?, updated_at = ?, rev = rev + 1, device = ?, device_name = ? WHERE user_id = ? AND slot = ? AND rev = ?')
+          .bind(b.data, updatedAt, device, deviceName, user.id, slot, cur.rev).run();
+        if (!r.meta.changes) return conflict();
+        return json({ ok: true, rev: cur.rev + 1 });
+      }
+      // Nothing on the server (a new slot, or deleted elsewhere): this copy starts it.
+      const r = await env.DB.prepare('INSERT INTO slots (user_id, slot, data, updated_at, rev, device, device_name) VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(user_id, slot) DO NOTHING')
+        .bind(user.id, slot, b.data, updatedAt, device, deviceName).run();
+      if (!r.meta.changes) return conflict();
+      return json({ ok: true, rev: 1 });
     }
     if (method === 'DELETE') {
+      await backupSlot(env, user.id, slot, '삭제 전');
       await env.DB.prepare('DELETE FROM slots WHERE user_id = ? AND slot = ?').bind(user.id, slot).run();
       return json({ ok: true });
     }

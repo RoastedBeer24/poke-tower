@@ -22,6 +22,18 @@ export interface AppState {
   modal: string | null; // 'party' | 'bag' | 'settings'
   invites?: Invite[]; // room invites from friends
   notices?: { id: number; title: string; body: string }[]; // announcements from the admin page
+  saveConflict?: SaveConflict | null; // cloud save: two copies that could not be merged (ui/save.ts, SaveSync.tsx)
+  saveLocked?: number | null; // this slot is open in another tab: this one stopped saving it
+}
+
+/** A slot changed both here and on another device in ways that cannot be merged: the player picks one. */
+export interface SaveConflict {
+  slot: number;
+  remote: SaveSlot; // the server's copy
+  remoteData: string;
+  remoteRev: number;
+  remoteDevice: string | null;
+  hidden?: boolean; // the dialog was put off (a chip reopens it); nothing of this slot uploads meanwhile
 }
 
 export const DEFAULT_SETTINGS: Settings = { master: 0.8, bgm: 0.6, sfx: 0.8, scale: 1, textSpeed: 'normal', battleAnim: true, showEffectiveness: true, damageNumbers: true, battleSpeed: 1 };
@@ -49,6 +61,11 @@ export const battleSpeed = () => state.settings.battleSpeed ?? 1;
 
 export function getState() {
   return state;
+}
+/** Called after every state change (outside React). */
+export function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
 }
 export function setState(patch: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   const p = typeof patch === 'function' ? patch(state) : patch;

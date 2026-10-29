@@ -6,7 +6,7 @@ import { BIOMES } from '../game/biomes';
 import { REGIONS, REGION_IDS } from '../game/regions';
 import { HELD, STONES } from '../game/items';
 import { storageOf } from '../game/storage';
-import { loadSlots } from './save';
+import { syncAll } from './save';
 
 const CACHE = 'pokeapi-assets'; // runtime cache name in vite.config.ts
 
@@ -66,7 +66,7 @@ export async function downloadOffline(meta: Meta, onProgress: (done: number, tot
 
 /** When the connection comes back, push saves made offline. */
 export function watchConnection(onChange: (online: boolean) => void) {
-  const up = () => { onChange(true); void loadSlots(); };
+  const up = () => { onChange(true); void syncAll(); };
   const down = () => onChange(false);
   window.addEventListener('online', up);
   window.addEventListener('offline', down);

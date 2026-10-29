@@ -15,7 +15,7 @@ if (new URLSearchParams(location.search).has('e2e')) {
     const edit = (f: (s: import('./game/types').SaveSlot) => void) => save.updateSlot(f);
     // encounter(): start a wild or trainer battle the way the town does.
     const encounter = (e: import('./ui/screens/Wild').Encounter) => wild.startEncounter(e);
-    (window as unknown as { __pt: unknown }).__pt = { go: store.go, getState: store.getState, openFacility: fac.openFacility, place, edit, encounter };
+    (window as unknown as { __pt: unknown }).__pt = { go: store.go, getState: store.getState, setState: store.setState, openFacility: fac.openFacility, place, edit, encounter };
   });
 }
 
