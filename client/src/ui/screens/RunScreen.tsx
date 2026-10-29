@@ -76,6 +76,9 @@ export function RunScreen() {
   useEffect(() => {
     music(trackKey); // '' on result screens: the battle music stops
   }, [trackKey]);
+  // No climb in this save (it ended or was given up elsewhere, another device's save came in): back to the town,
+  // never a blank screen.
+  useEffect(() => { if (slot && !run) go('lobby'); }, [slot, run]);
   if (!slot || !run) return null;
   const banner = fx && (fx.k === 'floor'
     ? <FloorBanner key="floor" floor={fx.floor} stage={fx.stage} place={BIOMES[fx.biome]?.name ?? ''} what={fx.what} biome={fx.biome} onDone={() => { setFx(null); fx.then(); }} />
@@ -147,17 +150,24 @@ export function RunScreen() {
       go('end');
       return;
     }
+    // Paid now: from here a reload goes on with the steps after the battle (not the battle again, paid twice).
+    if (run!.pending) { run!.pending.after = { battle, res, outcome, step: 'growth' }; commit(); }
     setView({ k: 'after', battle, res, outcome, step: 'growth' });
+  }
+  /** The next step after a battle, saved too. */
+  function afterStep(v: Extract<View, { k: 'after' }>, step: 'catch' | 'rewards') {
+    if (run!.pending?.after) { run!.pending.after.step = step; commit(); }
+    setView({ ...v, step });
   }
 
   function afterNext(v: Extract<View, { k: 'after' }>) {
-    if (v.step === 'growth') return setView({ ...v, step: v.outcome.caught ? 'catch' : 'rewards' });
-    if (v.step === 'catch') return setView({ ...v, step: 'rewards' });
+    if (v.step === 'growth') return afterStep(v, v.outcome.caught ? 'catch' : 'rewards');
+    if (v.step === 'catch') return afterStep(v, 'rewards');
     // Done with rewards: next E4 member, stage clear, or back to map.
     if (v.battle.queue?.length) {
       const nextBattle = { ...v.battle, trainer: v.battle.queue[0], queue: v.battle.queue.slice(1) };
       // A reload now resumes at this opponent, not the first one.
-      if (run!.pending) run!.pending = { ...run!.pending, data: { type: 'battle', battle: nextBattle } };
+      if (run!.pending) run!.pending = { nodeId: run!.pending.nodeId, kind: run!.pending.kind, data: { type: 'battle', battle: nextBattle } };
       commit();
       seeEnemies(nextBattle);
       setView({ k: 'battle', battle: nextBattle, nodeType: 'boss' });
@@ -345,6 +355,7 @@ export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): Bat
 }
 
 function initialView(run?: Run): View {
+  if (run?.pending?.after) return { k: 'after', ...run.pending.after };
   if (!run?.pending?.data) return { k: 'map' };
   const content = run.pending.data as NodeContent;
   if (content.type === 'battle') return { k: 'battle', battle: content.battle, nodeType: run.pending.kind };
@@ -372,7 +383,8 @@ function AfterView({ v, run, commit, onNext }: { v: Extract<View, { k: 'after' }
 
 function CatchPlace({ mon, run, commit, onDone }: { mon: Mon; run: Run; commit: () => void; onDone: () => void }) {
   const [placed, setPlaced] = useState<string | null>(null);
-  const where = run.party.length < PARTY_MAX ? 'party' : run.box.length < boxMax(run) ? 'box' : 'full';
+  // (Already placed before a reload: addCaught says where it is.)
+  const where = run.party.some(m => m.uid === mon.uid) ? 'party' : run.box.some(m => m.uid === mon.uid) ? 'box' : run.party.length < PARTY_MAX ? 'party' : run.box.length < boxMax(run) ? 'box' : 'full';
   const done = useRef(false);
   markOrigin(mon, runPlace(run));
   useEffect(() => {

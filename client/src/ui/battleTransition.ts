@@ -20,7 +20,7 @@ export function battleTransition(kind: 'wild' | 'trainer' | 'boss', then: () => 
   const covered = kind === 'boss' ? 1150 : 900;
   setTimeout(() => {
     running = false;
-    then();
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 150);
+    // The cover always lifts, even if starting the battle fails (else a black screen stays over everything).
+    try { then(); } finally { setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 150); }
   }, covered);
 }

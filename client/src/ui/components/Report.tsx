@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { api } from '../../net/api';
 import { getState, toast } from '../store';
 import { recentErrors, onCrash } from '../errlog';
-import type { BattleController } from '../../game/battle/controller';
+import { onBattleRecover, type BattleController } from '../../game/battle/controller';
 import { Modal } from './bits';
 
 type Live = { __battle?: BattleController };
 /** The battle on screen, if any: a save point to rebuild it plus the last log lines. */
-function battleContext() {
-  const ctl = (window as unknown as Live).__battle;
-  if (!ctl || ctl.done) return null;
+function battleContext(of?: BattleController) {
+  const ctl = of ?? (window as unknown as Live).__battle;
+  if (!ctl || (!of && ctl.done)) return null;
   try {
     return { snapshot: ctl.snapshot(), cfg: { kind: ctl.cfg.kind, doubles: ctl.cfg.doubles, gimmicks: ctl.cfg.gimmicks, ai: ctl.cfg.ai, augments: ctl.cfg.augments, p1: ctl.cfg.p1, p2: ctl.cfg.p2 }, log: ctl.s.battle.log.slice(-80) };
   } catch (e) {
@@ -18,7 +18,7 @@ function battleContext() {
 }
 
 /** Everything attached to a report: save, settings, recent errors and the live battle. */
-export function reportContext() {
+export function reportContext(ctl?: BattleController) {
   const st = getState();
   const ctx = {
     version: import.meta.env.VITE_VERSION ?? 'web',
@@ -28,7 +28,7 @@ export function reportContext() {
     viewport: `${window.innerWidth}x${window.innerHeight}`,
     settings: st.settings,
     errors: recentErrors(),
-    battle: battleContext(),
+    battle: battleContext(ctl),
     slot: st.slot !== null ? st.slots[st.slot] : null as unknown,
   };
   // The server keeps about 1.2 MB per report; past that, keep only the run from the save.
@@ -43,11 +43,22 @@ onCrash(msg => {
   const key = msg.slice(0, 160);
   if (sent.has(key) || sent.size >= 10) return;
   // Noise from the browser itself, not the game.
-  if (/ResizeObserver loop|Script error\.?$|Failed to fetch|NetworkError|Load failed/.test(msg)) return;
+  if (/ResizeObserver loop|Script error\.?$|Failed to fetch|NetworkError|Load failed|서버가 응답하지 않아요/.test(msg)) return;
   sent.add(key);
   const ctl = (window as unknown as Live).__battle;
   const where = ctl && !ctl.done ? '전투 중' : getState().screen;
   void api.report(`[자동] ${where} 오류: ${msg}`.slice(0, 500), reportContext()).catch(() => undefined);
+});
+
+// Automatic report when a battle had to recover from a simulator error (controller `safely`): the battle
+// goes on (or ends by HP), so nothing crashed, but the broken effect should still reach the admin page.
+onBattleRecover(({ stage, error, ctl }) => {
+  const msg = error instanceof Error ? error.message : String(error);
+  const key = `recover:${stage}:${msg.slice(0, 160)}`;
+  if (sent.has(key) || sent.size >= 10) return;
+  sent.add(key);
+  const how = stage === 'auto' ? '자동 선택으로 복구' : '남은 체력으로 판정 종료';
+  void api.report(`[자동] 전투 복구 (${how}, ${ctl.cfg.kind}): ${msg}`.slice(0, 500), reportContext(ctl)).catch(() => undefined);
 });
 
 /** "오류 신고": sends a description with the current save, settings and recent errors. */

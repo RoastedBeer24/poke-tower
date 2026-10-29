@@ -12,6 +12,13 @@ import { installWildEscape } from './wildEscape';
 import { emptySeen, noteSeen, type Seen, type KnownEvent } from './known';
 
 /** Extra events for things that happen outside the simulator. */
+/** Told when `BattleController.safely` had to recover from a simulator error: 'auto' = legal choices were
+ * picked and the battle went on, 'judged' = it was ended by the HP left. The UI sends a bug report from it
+ * (`ui/components/Report.tsx`); game code stays free of UI imports. */
+export type RecoverHook = (info: { stage: 'auto' | 'judged'; error: unknown; ctl: BattleController }) => void;
+let recoverHook: RecoverHook | null = null;
+export const onBattleRecover = (f: RecoverHook | null) => { recoverHook = f; };
+
 export type FeedEvent =
   | BEvent
   | { t: 'ball'; shakes: number; caught: boolean; key?: string; slot?: number }
@@ -332,6 +339,7 @@ export class BattleController {
   private safely<T>(f: () => T): T | null {
     try { return f(); } catch (e) {
       console.error('battle error', e);
+      this.recovered('auto', e);
       try {
         for (const sd of ['p1', 'p2'] as const) if (this.needs(sd)) this.s.autoChoose(sd);
         this.pending = { p1: new Map(), p2: new Map() };
@@ -339,12 +347,17 @@ export class BattleController {
         return null;
       } catch (e2) {
         console.error('battle error (recovery)', e2);
+        this.recovered('judged', e2);
         const left = (sd: SideId) => this.s.side(sd).pokemon.reduce((n, p) => n + (p.fainted ? 0 : p.hp / p.maxhp), 0);
         this.judged = left('p1') >= left('p2') ? 'p1' : 'p2';
         this.emitBoth(() => [{ t: 'msg', text: '전투를 더 이어 갈 수 없어, 남은 체력으로 승부를 가렸다.' }]);
         return this.finish() as T | null;
       }
     }
+  }
+
+  private recovered(stage: 'auto' | 'judged', error: unknown) {
+    try { recoverHook?.({ stage, error, ctl: this }); } catch { /* reporting must never break the battle */ }
   }
 
   /** Parse new simulator log lines, send them to each human side, then ask for the next choices. */

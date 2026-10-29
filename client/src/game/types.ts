@@ -140,6 +140,8 @@ export interface PendingNode {
   nodeId: string;
   kind: NodeType;
   data?: unknown;
+  /** Its battle is over and paid (exp, prize): a reload goes on with the steps after it, not the battle again. */
+  after?: import('./run').AfterSteps;
 }
 
 export interface Character {

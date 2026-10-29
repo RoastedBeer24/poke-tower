@@ -264,7 +264,16 @@ right away (then reported). Ask only real design decisions with no clear answer.
   reach it at once. Shell changes need a release: bump `desktop/package.json` version, then `gh workflow run
   desktop.yml` (tag pushes are blocked from Claude sessions); installed apps auto-update from GitHub Releases.
 - `client/e2e/smoke.cjs`: browser smoke test of the built game (`npx vite preview` then `node e2e/smoke.cjs
-  http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`.
+  http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`
+  (+ `createMon`; `window.__ptCorner` opens town corners / dig / safari from `TownLobby`).
+  `client/e2e/flows.cjs` (same usage, ~15 min, NOT in the deploy workflow; sections as extra args, `E2E_ANIM=1` = default
+  settings with animations, `E2E_OUT` = screenshot dir): flow audit of every screen, X/Y menu row, town corner, facility,
+  the climb, raid/pyramid, 아스달 battles, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow
+  server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes.
+  Flow rules it found: a climb battle's paid steps are kept in `run.pending.after` (a reload goes on with them, never the
+  battle again); `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;
+  the ErrorBoundary always offers a way out; `restoreSession` never switches the account under a player; API calls time
+  out (45 s). `BattleController` recoveries (`safely`) are reported through `onBattleRecover` (wired in `Report.tsx`).
 - Bundle: `tools/build-learnsets.mjs` makes `src/data/gen/learnsets.json`; unused @pkmn/sim data is stubbed in
   `vite.config.ts` (`simStubs`). Re-run the script after updating @pkmn/sim.
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".

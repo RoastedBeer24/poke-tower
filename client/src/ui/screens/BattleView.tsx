@@ -239,6 +239,9 @@ export function BattleView({ feed, onEnd, rewards }: {
   const patch = (side: string, slot: number, p: Partial<SlotView>) =>
     setView(v => {
       const k = who(side);
+      // Only a switch-in (index + species) puts a Pokemon in an empty slot: a late effect (a send-out's last frame,
+      // a status glow) after the slot was emptied must not leave a half entry with no species (a crash on drawing).
+      if (!v[k][slot] && (p.species === undefined || p.index === undefined)) return v;
       const arr = [...v[k]];
       arr[slot] = { ...(arr[slot] as SlotView), ...p };
       return { ...v, [k]: arr };
@@ -732,6 +735,9 @@ export function BattleView({ feed, onEnd, rewards }: {
     feed.start?.();
     return () => {
       unsub();
+      // Leaving the screen mid-animation: the queued events of this battle are not played any more (no sounds or
+      // updates from a battle that is gone).
+      queue.current.length = 0;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
