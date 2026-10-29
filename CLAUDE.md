@@ -266,6 +266,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   your strongest Pokemon, an all-in Tera trainer) must change how a battle or climb plays, not add flat stats. Each tier of
   each scope keeps at least 25 of these (`tests/augTwists.test.ts`). Team-building enemy augments that do nothing in a
   battle alone go in 운빨 대전's `TEAM_ONLY` (`facility/luck.ts`).
+- Cloud saves (several devices): each server slot has a `rev` (migration 0005); `ui/save.ts` uploads only on top of
+  the revision it built on (`PUT /slots/:n` with `baseRev`, 409 + the newer save otherwise; old clients without
+  `baseRev` keep last-save-time-wins). On 409: no local changes = take the server copy; else a three-way merge in
+  `game/saveSync.ts` (base = server copy at our rev, kept in `pt:base:*`) with a rule per field (`RULES`: currencies /
+  bag counts add both deltas, never max; flags/dex/badges union; box Pokemon by uid; climbs, forge, stocks...
+  conflict when both changed). Unmergeable → `SaveSync.tsx` asks which copy to keep; the other goes to the server
+  backups with a note. A NEW meta field needs a rule there if both devices can change it (default: objects merge
+  key by key, other values conflict). Lost upload answers: `SaveSlot.writes` ids + `pt:pend:*`. Two tabs: the tab that
+  opens a slot owns it (BroadcastChannel `pt:saves`), the other stops saving it. Tests: `tests/saveSync.test.ts`.
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - BP prices (owner's call, fixed, no market factor): Mega Stone 1000, Z-Crystal 750, any other BP item 100, box expansion 250,
   ability 100 / hidden ability 750, box egg moves 250 (TM moves can't be bought; level-up moves free). Rare Candy can't be

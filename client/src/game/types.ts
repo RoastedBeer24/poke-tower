@@ -200,6 +200,7 @@ export interface Meta {
   boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
+  playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 
 export interface SaveSlot {
@@ -211,6 +212,7 @@ export interface SaveSlot {
   luckRoom?: { code: string; mine: unknown; kind?: 'luck' | 'pwt' }; // 완전 운빨 대전 room: this player's rentals, augments, swaps
   updatedAt: number;
   version?: number; // save format version (see SAVE_VERSION in ui/save.ts)
+  writes?: string[]; // cloud sync: ids of the uploads this copy descends from, newest first (ui/save.ts push)
 }
 
 export type BattleSpeed = 1 | 1.25 | 1.5 | 2 | 4;

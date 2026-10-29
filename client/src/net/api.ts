@@ -4,11 +4,18 @@ const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  body: unknown; // the response's JSON (a save conflict carries the newer save)
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
+
+/** A slot's sync header from the server: revision, save time, last writer. */
+export interface SlotInfo { rev: number; updatedAt: number; device: string | null; deviceName: string | null }
+/** 409 body of a slot write made on top of an old revision. */
+export interface SlotConflict extends SlotInfo { conflict: true; data: string }
 
 let token: string | null = null;
 try {
@@ -34,7 +41,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? '서버 오류가 발생했어요.');
+  if (!res.ok) throw new ApiError(res.status, data.error ?? '서버 오류가 발생했어요.', data);
   return data as T;
 }
 
@@ -43,8 +50,13 @@ export const api = {
   login: (username: string, password: string) => call<{ token: string; username: string }>('POST', '/login', { username, password }),
   me: () => call<{ username: string; admin?: boolean }>('GET', '/me'),
   logout: () => call<{ ok: true }>('POST', '/logout'),
-  slots: () => call<{ slots: (string | null)[] }>('GET', '/slots'),
-  putSlot: (slot: number, data: string, updatedAt: number) => call<{ ok: true }>('PUT', `/slots/${slot}`, { data, updatedAt }),
+  slots: () => call<{ slots: (string | null)[]; info?: (SlotInfo | null)[] }>('GET', '/slots'),
+  slotInfo: () => call<{ info: (SlotInfo | null)[] }>('GET', '/slots/info'),
+  /** Write a slot on top of revision `baseRev` (ApiError 409 with a SlotConflict body if the server has moved on). */
+  putSlot: (slot: number, data: string, updatedAt: number, baseRev: number, device: string, deviceName: string) =>
+    call<{ ok: true; rev: number }>('PUT', `/slots/${slot}`, { data, updatedAt, baseRev, device, deviceName }),
+  keepBackup: (slot: number, data: string, updatedAt: number, note: string, deviceName: string) =>
+    call<{ ok: true }>('POST', `/slots/${slot}/backups`, { data, updatedAt, note, deviceName }),
   deleteSlot: (slot: number) => call<{ ok: true }>('DELETE', `/slots/${slot}`),
   wsUrl: (room: string) => {
     const u = new URL(BASE || location.origin);
@@ -82,8 +94,8 @@ export const api = {
   invite: (to: string, room: string, mode: string) => call<{ ok: true }>('POST', '/invites', { to, room, mode }),
   invites: () => call<{ invites: Invite[] }>('GET', '/invites'),
   dismissInvite: (id: number) => call<{ ok: true }>('DELETE', `/invites/${id}`),
-  backups: (slot: number) => call<{ backups: { saved_at: number; updated_at: number; size: number }[] }>('GET', `/slots/${slot}/backups`),
-  restore: (slot: number, savedAt: number) => call<{ data: string; updatedAt: number }>('POST', `/slots/${slot}/restore`, { savedAt }),
+  backups: (slot: number) => call<{ backups: { saved_at: number; updated_at: number; size: number; note?: string | null; device_name?: string | null }[] }>('GET', `/slots/${slot}/backups`),
+  restore: (slot: number, savedAt: number, device?: string, deviceName?: string) => call<{ data: string; updatedAt: number; rev?: number }>('POST', `/slots/${slot}/restore`, { savedAt, device, deviceName }),
 };
 
 export interface Friend {

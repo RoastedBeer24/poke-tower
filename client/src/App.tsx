@@ -2,7 +2,8 @@ import { watchConnection } from './ui/offline';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { installGlobalKeys } from './ui/keys';
 import { useApp, go } from './ui/store';
-import { restoreSession } from './ui/save';
+import { restoreSession, startSync } from './ui/save';
+import { SaveSync } from './ui/components/SaveSync';
 import { Title } from './ui/screens/Title';
 import { Auth } from './ui/screens/Auth';
 import { Slots } from './ui/screens/Slots';
@@ -66,6 +67,7 @@ export default function App() {
   useEffect(() => {
     void restoreSession().then(ok => ok && go('slots'));
     startSocial();
+    startSync();
     return watchConnection(setOnline);
   }, []);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -117,6 +119,7 @@ export default function App() {
       </ErrorBoundary>
       <InviteBar />
       <LinkStatus />
+      <SaveSync />
       {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       {updateComing() && screen !== 'map' && screen !== 'coop' && (

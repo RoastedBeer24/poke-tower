@@ -24,7 +24,7 @@ export function Slots() {
   const [code, setCode] = useState('');
   const [, setNames] = useState(placeNames);
   useEffect(() => { if (!placeNames) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then(j => { placeNames = j; setNames(j); }, () => undefined); }, []);
-  const [backups, setBackups] = useState<{ slot: number; list: { saved_at: number; updated_at: number; size: number }[] | null } | null>(null);
+  const [backups, setBackups] = useState<{ slot: number; list: { saved_at: number; updated_at: number; size: number; note?: string | null; device_name?: string | null }[] | null } | null>(null);
   const openBackups = (i: number) => {
     setBackups({ slot: i, list: account?.offline ? [] : null });
     if (!account?.offline) api.backups(i).then(r => setBackups({ slot: i, list: r.backups }), () => setBackups({ slot: i, list: [] }));
@@ -110,12 +110,15 @@ export function Slots() {
               </div>
             ))}
             {!account?.offline && <b style={{ fontSize: 13, marginTop: 8 }}>서버 백업</b>}
-            {!account?.offline && <p className="muted" style={{ fontSize: 12 }}>서버가 플레이 중 10분마다 이전 기록을 보관해요 (최근 12개). 되돌리면 지금 기록도 백업으로 남아요.</p>}
+            {!account?.offline && <p className="muted" style={{ fontSize: 12 }}>서버가 플레이 중 10분마다 이전 기록을 보관해요 (최근 12개). 기기끼리 기록이 엇갈렸을 때 고르지 않은 쪽과 합치기 전 기록도 따로 남아요. 되돌리면 지금 기록도 백업으로 남아요.</p>}
             {backups.list === null && <span className="muted">불러오는 중...</span>}
             {!account?.offline && backups.list?.length === 0 && <span className="muted">아직 백업이 없어요.</span>}
             {backups.list?.map(b => (
               <div key={b.saved_at} className="row" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
-                <span className="grow">{new Date(b.updated_at).toLocaleString('ko-KR')}</span>
+                <span className="grow">
+                  {new Date(b.updated_at).toLocaleString('ko-KR')}
+                  {(b.note || b.device_name) && <span className="muted" style={{ fontSize: 11, display: 'block' }}>{[b.note, b.device_name].filter(Boolean).join(' · ')}</span>}
+                </span>
                 <span className="muted" style={{ fontSize: 11 }}>{Math.ceil(b.size / 1024)}KB</span>
                 <button className="btn small primary" onClick={async () => {
                   if (!window.confirm('이 시점으로 되돌릴까요?')) return;
