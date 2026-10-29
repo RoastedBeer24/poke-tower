@@ -74147,7 +74147,6 @@
     "name": "라",
     "text": "…",
     "when": "ch5_gate",
-    "unless": "ch5",
     "story": true,
     "face": "left"
    },
@@ -74172,17 +74171,6 @@
     "when": "ch5",
     "story": true,
     "face": "right"
-   },
-   {
-    "id": "ra_after",
-    "x": 14,
-    "y": 7,
-    "gfx": "lance",
-    "name": "라",
-    "text": "문은 닫혔다. 이번엔 부수지도, 억지로 열지도 않았다.\n\n우제트는 여기 남아 문을 지킨다. 기원단의 남은 자들과 함께. …천 년 만에 처음으로, 문 앞에 두 무리가 나란히 섰구나.",
-    "when": "ch5",
-    "story": true,
-    "face": "left"
    }
   ],
   "signs": [

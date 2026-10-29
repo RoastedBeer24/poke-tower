@@ -90,6 +90,10 @@ const STORY: Step[] = [
   // 기원단의 남은 자들
   { goal: /서기관의 집/, see: ['nabu'], sets: ['nabu'] },
   { goal: /아지트로 다시/, see: ['nergal2', 'ereshkigal'], sets: ['giwon'] },
+  // 5장 「문 너머」
+  { goal: /타워 꼭대기의 문/, see: ['elevator', 'eresh5'], sets: ['ch5_gate'], choose: { elevator: /꼭대기/ } },
+  { goal: /서쪽 바다의 불빛/, see: ['marduk3'], sets: ['ch5_marduk'] },
+  { goal: /섬 동굴 가장 깊은 곳/, see: ['kyogre'], sets: ['ch5'], choose: { kyogre: /맞선다/ } },
 ];
 /** Optional after the story (reported, not required): the three kings and the giant. */
 const OPTIONAL: { name: string; see: string[]; sets: string[]; still?: boolean }[] = [
@@ -100,7 +104,11 @@ const OPTIONAL: { name: string; see: string[]; sets: string[]; still?: boolean }
 ];
 /** Maps reached through a menu or an item, not by walking (TownLobby: 탐사 키트, 비밀기지; the tower lobby elevator). */
 const BY_MENU = ['asdal/base', 'asdal/underground', 'asdal/towertop'];
-const ENDINGS = ['ch1', 'ch2', 'ch3', 'ch4', 'champion', 'fame', 'giwon'];
+/** Maps a person takes you to (a choice that fast-travels): from the map they stand on, while they are there. */
+const BY_TALK: { from: string; id: string; to: string; at: { x: number; y: number } }[] = [
+  { from: 'asdal/towertop', id: 'ra_door', to: 'asdal/bd_harbor', at: { x: 8, y: 3 } },   // 5장: 라 holds the gate open
+];
+const ENDINGS = ['ch1', 'ch2', 'ch3', 'ch4', 'champion', 'fame', 'giwon', 'ch5'];
 const BADGES = ['rock', 'water', 'wind', 'fist', 'fire', 'ice', 'psy', 'garden'];
 
 const newMeta = (): Meta => ({ seen: [], caught: [], starters: [], eggMoves: [], bp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, asdal: {} }) as unknown as Meta;
@@ -198,7 +206,15 @@ class Play {
   /** Every map you can get to from here right now. */
   reachable(): Set<string> {
     const seen = new Set<string>();
-    W.walk(this.pos, this.field(this.world()), p => { seen.add(p.map); return false; });
+    const world = this.world(), field = this.field(world);
+    W.walk(this.pos, field, p => { seen.add(p.map); return false; });
+    // Also by elevator: 포켓몬 타워 꼭대기 is a menu away from the tower lobby (BY_MENU), so count it once the story opened it.
+    if (seen.has('towerlobby') && towerElevator(this.meta).choices) seen.add('asdal/towertop');
+    for (const l of BY_TALK) {
+      if (!seen.has(l.from) || !world[l.from]?.some(sp => sp.id === l.id)) continue;
+      const start = W.travel(l.to, l.at);
+      if (start) W.walk(start, field, p => { seen.add(p.map); return false; });
+    }
     return seen;
   }
 }

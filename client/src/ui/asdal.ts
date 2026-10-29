@@ -68,7 +68,7 @@ const STORY_PORTRAIT: Record<string, string> = {
   nabu: 'npc:petrel', nabu_home: 'npc:petrel', nergal2: 'npc:proton', ishtar_rem: 'npc:ariana', anu_sea: 'npc:archer', gilgamesh: 'npc:bruno', artemisia: 'npc:misty', darius: 'npc:surge', khufu: 'npc:brock', nimrod: 'npc:blue',
   // 5장 「문 너머」
   nergal5: 'npc:proton', ra5: 'npc:lance', lyra5: 'npc:lyra', ra_door: 'npc:lance', thoth_bd: 'npc:will', lyra_seal: 'npc:lyra', marduk3: 'npc:giovanni',
-  marduk_bt: 'npc:giovanni', lyra_bt: 'npc:lyra', nergal_after: 'npc:proton', ra_after: 'npc:lance', marduk_sea: 'npc:giovanni',
+  marduk_bt: 'npc:giovanni', lyra_bt: 'npc:lyra', nergal_after: 'npc:proton', marduk_sea: 'npc:giovanni',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
 // 기원단 takes its head's and officers' names from the old gods of the clay-tablet kingdom (ids mago*/chiu stay: saved flags use them).
@@ -318,7 +318,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { say: story(ctx.talk('lance', '라', '거울을 들어라. 우리는 눈으로 문을 붙잡고 있겠다. 문이 열려 있는 동안, 너희가 돌아올 길은 우리가 지킨다.\n\n토트가 먼저 들어가 기다리고 있다.')) },
       { say: { name: '', text: '하늘 거울을 들어 올리자, 문틀의 여덟 갈래 별과 하나의 눈이 함께 빛났다.\n\n…쿠구구궁. 문이 열렸다. 이번에는 사람이 지나갈 만큼.\n\n문 너머에서 짠 바람이 불어온다. 파도 소리가 들린다.' } },
       { say: story(ctx.talk('lyra', '리라', '가자! …손, 잡아도 돼?\n\n아, 아니! 무서워서 그러는 거 아니야! 길 잃을까 봐 그러지!')) },
-    ], 'ch5_gate').then(() => fastTravel('asdal/bd_harbor'));
+    ], 'ch5_gate').then(() => fastTravel('asdal/bd_harbor', { x: 8, y: 3, dir: 'down' }));
   }
   if (id === 'marduk3' && won) {
     void exitScene(['marduk3', 'vg_boy'], [
@@ -607,8 +607,10 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     chiu: n => talk(n.gfx, '마르두크', '…아누를 넘어서 와라. 이야기는 그다음이다.'),
     hanui_har: n => talk(n.gfx, '리라', '…놀랐어? 나도 내가 여기 서 있는 게 이상해.\n\n지금은 말 걸지 마. 이 사람 이야기, 끝까지 들어 볼 거야.'),
     // 5장 「문 너머」: 라 holds the gate; 토트 takes you back; the deep's heart at the bottom of the island.
-    ra_door: () => talk('lance', '라', '…문은 우리가 붙잡고 있다. 갈 테냐?', [
-      { label: '문 너머로 간다', run: () => fastTravel('asdal/bd_harbor') }, { label: '그만둔다', run: () => undefined },
+    ra_door: () => talk('lance', '라', f.has('ch5')
+      ? '문은 닫혔다. 이번엔 부수지도, 억지로 열지도 않았다.\n\n우제트는 여기 남아 문을 지킨다. 기원단의 남은 자들과 함께. …천 년 만에 처음으로, 문 앞에 두 무리가 나란히 섰구나.\n\n처음의 바다를 다시 보고 싶다면 말해라. 우리가 열어 주겠다.'
+      : '…문은 우리가 붙잡고 있다. 갈 테냐?', [
+      { label: '문 너머로 간다', run: () => fastTravel('asdal/bd_harbor', { x: 8, y: 3, dir: 'down' }) }, { label: '그만둔다', run: () => undefined },
     ]),
     thoth_bd: () => talk('will', '토트', f.has('ch5_marduk')
       ? '…바다가 울고 있다. 섬의 동굴 아래, 가장 깊은 곳이다.\n\n돌아가려면 말해라. 문은 아직 열려 있다.'

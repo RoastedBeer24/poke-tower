@@ -26,10 +26,9 @@ m.trainer('eresh5', 8, 7, 'mystic_f', '에레시키갈', '기원단', [('spirito
 m.npc('nergal5', 6, 7, 'proton', '네르갈', '…누님은 사흘 동안 저 문 앞을 안 떠났어. 나도 마찬가지고. 뭐, 딱히 할 일도 없으니까.', when='ch5ready', unless='ch5_gate', story=True, face='right')
 m.npc('ra5', 14, 7, 'lance', '라', '…문이 두드려지고 있다. 안에서.\n\n우제트의 눈은 문을 닫을 수는 있어도 열 수는 없다. 거울을 가진 자만이 연다.', when='ch5ready', unless='ch5_gate', story=True, face='left')
 m.npc('lyra5', 12, 8, 'lyra', '리라', '왔구나! 할아버지가 그러는데, 밤마다 탑 꼭대기에서 소리가 난대.\n\n…나도 갈 거야. 이번엔 처음부터 끝까지 내 눈으로 볼 거야.', when='ch5ready', unless='ch5_gate', story=True, face='left')
-m.npc('ra_door', 14, 7, 'lance', '라', '…', when='ch5_gate', unless='ch5', story=True, face='left')
+m.npc('ra_door', 14, 7, 'lance', '라', '…', when='ch5_gate', story=True, face='left')
 # After 5장: the gate shut by both, the mirror and the eye; those who waited stay on.
 m.npc('eresh_after', 8, 7, 'mystic_f', '에레시키갈', '…그분은 등대항으로 가셨다. 아누가 기다리는 곳으로. 나는 뒤따라가지 않겠다. 이번엔 그분이 스스로 걸어가셨으니까.\n\n…고맙다. 네 손이라서 다행이었다.', when='ch5', story=True, face='right')
 m.npc('nergal_after', 6, 7, 'proton', '네르갈', '누님이 웃었어. 몇 년 만인지 몰라.\n\n…다음에 배틀이나 한 판 하자. 이번엔 진심으로.', when='ch5', story=True, face='right')
-m.npc('ra_after', 14, 7, 'lance', '라', '문은 닫혔다. 이번엔 부수지도, 억지로 열지도 않았다.\n\n우제트는 여기 남아 문을 지킨다. 기원단의 남은 자들과 함께. …천 년 만에 처음으로, 문 앞에 두 무리가 나란히 섰구나.', when='ch5', story=True, face='left')
 m.arena = 'end'
 m.save()
