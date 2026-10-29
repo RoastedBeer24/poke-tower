@@ -1,11 +1,11 @@
 """The two protagonists (남/여): the owner's pixel art in hero_src/ (made like every original sprite, after the 기원단
 grunts' look; docs/sprite-prompts.md) into game assets.
 
-Sources: <g>_<walk|run>_<down|left|right|up>.png (3 frames each on black: walk = stand, step, other step; run = 3 run
-frames), <g>_battle.png (front, on chroma green), <g>_throw.png (5 frames from behind, on green), <g>_portrait.webp
+Sources: <g>_walk_<down|left|right|up>.png (3 frames each on black: stand, step, other step; no run frames, owner's call:
+the town runs the walk cycle faster), <g>_battle.png (front, on chroma green), <g>_throw.png (5 frames from behind, on green), <g>_portrait.webp
 (the illustrated card portrait, white background).
 
-Field: client/public/town/chars/hero_<g>.png, 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, run 1-3) of 128 px cells
+Field: client/public/town/chars/hero_<g>.png, 4 rows (DIRS) x 6 columns (stand, walk 1, walk 2, and again walk 1, stand, walk 2 where other sheets have run frames) of 128 px cells
 (the town draws any cell size into 32x32), shrunk like the grunts (`npcs.pixel_shrink`: block average, one palette,
 dark outline), every frame lined up on its head. Battle: client/public/trainers/hero_<g>.png/.json (a one-frame
 PokeRogue atlas, `npcs.BATTLE_H` tall) and hero_<g>_back.png (the throw, 5 cells of 136:96, `battle.css` .hero-back).
@@ -166,10 +166,9 @@ def head_x(im):
 
 def build(g):
     from npcs import pixel_shrink, place, CELL, BODY, PIXEL_RES
-    src = {d: cells(os.path.join(SRC, f'{g}_walk_{d}.png'), 3) + cells(os.path.join(SRC, f'{g}_run_{d}.png'), 3) for d in DIRS}
+    src = {d: (lambda w: w + [w[1], w[0], w[2]])(cells(os.path.join(SRC, f'{g}_walk_{d}.png'), 3)) for d in DIRS}
     C = CELL * PIXEL_RES
-    # Each source file was drawn at its own size: every direction's standing frame comes out the same height (its run
-    # frames take the same scale, so running keeps its crouch).
+    # Each source file was drawn at its own size: every direction's standing frame comes out the same height.
     scales = [(BODY * PIXEL_RES - 2) / src[d][0].height for d in DIRS]
     done = dict(zip(DIRS, pixel_shrink([src[d] for d in DIRS], scales)))
     sheet = Image.new('RGBA', (C * 6, C * len(DIRS)))

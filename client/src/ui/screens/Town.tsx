@@ -994,7 +994,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
         // Walking: step, stand, other step, stand (half a tile each, 100 ms). Running: the run frames back and
         // forth one per tile (110 ms), not every half tile, which made the legs flicker.
-        const col = between ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
+        // The protagonists have no run frames (owner's call): running plays the walk cycle, faster with the shorter steps.
+        const walkRun = sprite.startsWith('hero_');
+        const col = between && !walkRun ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running && !walkRun ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
         const fs = im.naturalWidth / 6;   // 32, or 64 for the protagonists (drawn at twice the pixel density)
         g.drawImage(im, col * fs, HERO_ROW[a.dir] * fs, fs, fs, x - 8, y - 16, 32, 32);
         return;
