@@ -7,7 +7,7 @@ import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack, encounterTrack, cheer } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType } from '../../game/dex';
+import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType, setLuckText } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
@@ -203,6 +203,9 @@ function Entry({ id }: { id: FacilityId }) {
 
 function Hub({ st }: { st: FacilityState }) {
   const def = FACILITIES[st.id];
+  // 운빨 대전: move and ability texts show its own versions while here.
+  setLuckText(st.id === 'luck');
+  useEffect(() => () => setLuckText(false), []);
   // Tournament facilities: the rounds of one bracket.
   const TOUR = st.id === 'luck' ? LUCK_ROUNDS : st.id === 'pwt' ? PWT_ROUNDS : null;
   const [view, setView] = useState<'hub' | 'battle' | 'won' | 'lost' | 'roulette'>(st.lost ? 'lost' : st.save ? 'battle' : 'hub');
@@ -240,12 +243,12 @@ function Hub({ st }: { st: FacilityState }) {
 
   // Factory / roulette: choose rentals first.
   if (st.rentalOffer) return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
-    onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level); }) : undefined} />);
+    onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level, undefined, !!s.rules?.doubles); }) : undefined} />);
   if (st.adv && view === 'hub') {
     return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
-    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
+    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} doubles={!!st.rules?.doubles} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
       canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }} />);
   }
   if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
@@ -656,13 +659,13 @@ function UpgradeTry({ reward, cur, onTry, onDone }: { reward: LuckReward; cur: M
   );
 }
 
-export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade, onUpgradeUsed, golden = GOLDEN_RATE }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void; canUpgrade?: boolean; onUpgradeUsed?: (hit: boolean) => void; golden?: number }) {
+export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade, onUpgradeUsed, golden = GOLDEN_RATE, doubles = false }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void; canUpgrade?: boolean; onUpgradeUsed?: (hit: boolean) => void; golden?: number; doubles?: boolean }) {
   const [learn, setLearn] = useState<string | null>(null);
   const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
   const cur = team[reward.i];
   if (!cur) return null;
   if (!reward.kind) {
-    const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level, golden), team); };
+    const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level, golden, doubles), team); };
     const opt = (kind: LuckRewardKind, title: string, desc: string) => (
       <button className="card" style={{ color: 'var(--ink)', padding: 14 }} onClick={() => pick(kind)}><b style={{ fontSize: 17 }}>{title}</b><span className="muted" style={{ fontSize: 12 }}>{desc}</span></button>
     );

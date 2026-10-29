@@ -4,6 +4,7 @@ import type { Gimmick, Mon } from '../types';
 import { maxHp } from '../mon';
 import { specMeta, Dex, toID } from '../dex';
 import { installAugments, type AugmentSides } from '../augments/battle';
+import { LUCK_FORMAT, LUCK_DOUBLES_FORMAT } from './luckFormat';
 
 // Allow dynamax outside gen 8 when the battle enables it.
 type GimmickSet = Record<Gimmick, boolean>;
@@ -51,6 +52,8 @@ export interface BattleConfig {
   passives?: { p1?: (string | undefined)[]; p2?: (string | undefined)[] };
   /** Augment Climb: augment sets by side and team index. */
   augments?: AugmentSides;
+  /** 완전 운빨 대전: its own versions of moves and abilities that only work on one Pokemon (luckFormat.ts). */
+  luck?: boolean;
   /** Extra rules for this battle (e.g. Battle Roulette effects); also re-run after a resume. */
   install?: (battle: Battle, monIndex: (p: SimPokemon) => number) => void;
 }
@@ -113,7 +116,7 @@ export class BattleSession {
       }
     }
     const seedParts = [cfg.seed & 0xffff, (cfg.seed >>> 16) & 0xffff, 0x1234, 0x5678] as [number, number, number, number];
-    this.battle = new Battle({ formatid: (cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts as never });
+    this.battle = new Battle({ formatid: (cfg.luck ? (cfg.doubles ? LUCK_DOUBLES_FORMAT : LUCK_FORMAT) : cfg.doubles ? 'gen9doublescustomgame' : 'gen9customgame') as never, seed: seedParts as never });
 
     // Delay start() so stored HP/status apply before the leads switch in.
     this.installGimmicks();

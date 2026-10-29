@@ -83,8 +83,48 @@ export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
 export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
-export const koMoveDesc = (id: string) => KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
-export const koAbilityDesc = (id: string) => KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+// 완전 운빨 대전's own versions (battle/luckFormat.ts): its screens switch these on with setLuckText.
+const LUCK_MOVE_DESC: Record<string, string> = {
+  aurawheel: '누구나 쓸 수 있다. 사용자의 첫 번째 타입의 공격이 되고, 사용 후 자신의 스피드가 1랭크 오른다. (모르페코는 원작대로)',
+  hyperspacefury: '누구나 쓸 수 있다. 방어 같은 기술을 무시하고 없앤다. 사용 후 자신의 방어가 1랭크 내려간다.',
+  doubleshock: '전기 타입이 쓰면 자신의 전기 타입이 사라진다. 전기 타입이 아니면 실패하지 않고 대신 자신의 공격이 3랭크 떨어진다.',
+};
+const LUCK_ABILITY_DESC: Record<string, string> = {
+  forecast: '날씨에 맞게 자신의 타입이 바뀐다(맑음 불꽃, 비 물, 눈 얼음, 모래바람 바위). 날씨가 없으면 원래 타입. (캐스퐁은 원작대로)',
+  flowergift: '맑음일 때 자신과 같은 편의 공격·특수방어가 1.5배.',
+  hungerswitch: '매 턴 끝에 배부른 모양(공격·특수공격 1.1배)과 배고픈 모양(스피드 1.25배)이 번갈아 바뀐다. (모르페코는 원작대로)',
+  poisonpuppeteer: '자신이 독·맹독으로 만든 상대는 혼란에도 빠진다.',
+  teraformzero: '처음 등장할 때와 테라스탈할 때 날씨와 필드를 모두 없앤다.',
+  embodyaspectteal: '처음 등장할 때 스피드가 1랭크, 테라스탈하면 1랭크 더 오른다. (오거폰은 원작대로)',
+  embodyaspecthearthflame: '처음 등장할 때 공격이 1랭크, 테라스탈하면 1랭크 더 오른다. (오거폰은 원작대로)',
+  embodyaspectwellspring: '처음 등장할 때 특수방어가 1랭크, 테라스탈하면 1랭크 더 오른다. (오거폰은 원작대로)',
+  embodyaspectcornerstone: '처음 등장할 때 방어가 1랭크, 테라스탈하면 1랭크 더 오른다. (오거폰은 원작대로)',
+  battlebond: '상대를 쓰러뜨리면 공격·특수공격·스피드가 1랭크씩 오른다(한 번).',
+  disguise: '처음 받는 공격 기술의 피해를 막는다. 대신 최대 HP의 1/8을 잃는다(한 번). (따라큐는 원작대로)',
+  iceface: '처음 받는 물리 공격의 피해를 막는다. 눈이 내리면 다시 막을 수 있게 된다. (빙큐보는 원작대로)',
+  multitype: '등장할 때 자신의 타입이 플레이트의 타입, 없으면 첫 번째 기술의 타입이 된다. (아르세우스는 원작대로)',
+  rkssystem: '등장할 때 자신의 타입이 지금 상대에게 가장 효과가 좋은 자신의 공격 기술 타입이 된다. (실버디는 원작대로)',
+  powerconstruct: '처음으로 HP가 절반 이하가 되면 턴 끝에 최대 HP의 절반을 회복한다(한 번). (지가르데는 원작대로)',
+  schooling: 'HP가 최대 HP의 1/4보다 많은 동안 공격·방어·특수공격·특수방어가 1.1배. (약어리는 원작대로)',
+  shieldsdown: 'HP가 절반보다 많은 동안 상태이상에 걸리지 않고 방어·특수방어가 1.1배. 처음으로 절반 이하가 되면 스피드가 1랭크 오른다. (메테노는 원작대로)',
+  stancechange: '실드 상태(방어·특수방어 1.1배, 공격·특수공격 0.9배)로 시작해 공격 기술을 쓰면 블레이드 상태(그 반대), 변화 기술을 쓰면 다시 실드 상태가 된다. (킬가르도는 원작대로)',
+  terashift: '처음 등장할 때 방어와 특수방어가 각각 50% 확률로 1랭크 오른다. (테라파고스는 원작대로)',
+  zenmode: 'HP가 절반 이하인 동안 특수공격·특수방어가 1.2배, 스피드가 0.8배. (불비달마는 원작대로)',
+  zerotohero: '한 번 교체되어 물러났다가 다시 나오면 그 대전 동안 공격·특수공격이 1.2배. (돌핀맨은 원작대로)',
+  telepathy: '상대가 자신에게 쓰는 변화 기술이 30% 확률로 빗나간다. 편의 공격도 받지 않는다.',
+  healer: '매 턴 끝에 30% 확률로 자신의 상태이상을 고친다. 옆에 있는 편의 상태이상도 30% 확률로 고친다.',
+  receiver: '기절한 자신의 포켓몬 대신 나오면 그 포켓몬의 특성을 물려받는다. 더블에서는 옆의 편이 기절해도 물려받는다.',
+  powerofalchemy: '자신이 쓰러뜨린 상대의 특성을 얻는다. 더블에서는 옆의 편이 기절해도 물려받는다.',
+  powerspot: '자신의 물리 기술 위력이 1.2배. 더블에서는 편의 기술 위력도 1.3배.',
+  costar: '나왔을 때 편이 없으면 상대의, 있으면 편의 능력 변화를 그대로 베낀다.',
+  flowerveil: '자신은 상대에 의해 능력이 떨어지지 않고 잠들지 않는다. 풀 타입인 편도 원작대로 지킨다.',
+  runaway: '교체를 막는 특성·기술에 걸리지 않는다. 교체되어 물러날 때 HP를 1/8 회복한다.',
+};
+let LUCK_TEXT = false;
+export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
+const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
+export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
+export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
  *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
  *  Ball, -ate abilities, plates...) are worked out in battle/calc.ts `moveTypeOf`. */

@@ -94,7 +94,7 @@ export function npcOpponent(seed: number, round: number, who: LuckNpc, level: Fa
   const rule = luckRules(rules);
   const rng = new Rng(seed * 7919 + round * 104729 + key * 31 + 17);
   // Played like a player (luckBot.ts): a drafted team that grew every round it won, augments chosen by their worth.
-  const team = botTeam(rng, round, level, luckSize(rule), rule.upgrade);
+  const team = botTeam(rng, round, level, luckSize(rule), rule.upgrade, rule.doubles);
   let augs: string[] = [];
   let swapped = !rule.augSwap;
   for (let r = 0; r <= round; r++) {
@@ -115,11 +115,11 @@ export type LuckRewardKind = 'move' | 'mon' | 'ability' | 'item' | 'evs' | 'upgr
 export interface LuckReward { kind?: LuckRewardKind; i: number; moves?: string[]; mons?: Mon[]; abilities?: string[]; items?: string[]; evs?: Mon['evs'][]; upgrade?: Upgrade | null; upgradeOpts?: string[]; tried?: boolean }
 export const newReward = (): LuckReward => ({ i: 0 });
 /** Fill the offer for the Pokemon at reward.i. */
-export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE): LuckReward {
+export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE, doubles = false): LuckReward {
   const rng = new Rng(seed + r.i * 7717);
-  if (r.kind === 'move') return { ...r, moves: luckMoveOffer(rng, team[r.i]), mons: undefined };
-  if (r.kind === 'ability') return { ...r, abilities: luckAbilityOffer(rng, team[r.i]) };
-  if (r.kind === 'item') return { ...r, items: luckItemOffer(rng, team[r.i]) };
+  if (r.kind === 'move') return { ...r, moves: luckMoveOffer(rng, team[r.i], doubles), mons: undefined };
+  if (r.kind === 'ability') return { ...r, abilities: luckAbilityOffer(rng, team[r.i], doubles) };
+  if (r.kind === 'item') return { ...r, items: luckItemOffer(rng, team[r.i], doubles) };
   if (r.kind === 'evs') return { ...r, evs: [0, 1, 2].map(() => randomEvs(rng)) };
   // 랜덤 강화: rolled now (seeded), shown when the player tries it.
   if (r.kind === 'upgrade') return { ...r, upgradeOpts: upgradeOptions(team[r.i]!).map(u => u.label), upgrade: rollUpgrade(team[r.i]!, seed + r.i * 7717) };
@@ -127,7 +127,7 @@ export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: Fac
   const base = (sp: string) => species(sp).baseSpecies;
   const have = new Set(team.map(m => base(m.species)));
   const mons: Mon[] = [];
-  while (mons.length < 3) { const m = luckDraw(rng, level, golden); if (!have.has(base(m.species))) { have.add(base(m.species)); mons.push(m); } }
+  while (mons.length < 3) { const m = luckDraw(rng, level, golden, doubles); if (!have.has(base(m.species))) { have.add(base(m.species)); mons.push(m); } }
   return { ...r, mons, moves: undefined };
 }
 /** Move on to the next Pokemon; null when everyone had their turn. */
@@ -139,9 +139,9 @@ export function nextReward(r: LuckReward, team: Mon[]): LuckReward | null {
 // ---- 행운 코인: one per tournament, spent on one of two rerolls; unused, it is gone when the tournament ends.
 export const LUCK_COINS = 1;
 /** The opening rentals again, except the ones already chosen (they stay where they are). */
-export function rerollRentals(offer: Mon[], keep: number[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE): Mon[] {
+export function rerollRentals(offer: Mon[], keep: number[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE, doubles = false): Mon[] {
   const kept = keep.map(i => offer[i]!);
-  const fresh = luckTeam(new Rng(seed), offer.length - kept.length, level, golden, kept);
+  const fresh = luckTeam(new Rng(seed), offer.length - kept.length, level, golden, kept, doubles);
   return offer.map((m, i) => (keep.includes(i) ? m : fresh.shift()!));
 }
 /** All three augment options again (same tier, none of the ones on offer or owned). */

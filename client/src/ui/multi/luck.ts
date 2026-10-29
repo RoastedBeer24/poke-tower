@@ -216,7 +216,7 @@ export class LuckHost {
     const st = this.state;
     if (st.draft && st.kind === 'luck') {
       // Two teams' worth per player, golden draws included; then everyone picks a team, one at a time.
-      st.pool = luckTeam(new Rng(st.seed + 5), st.players.length * draftPicks(st) * 2, st.level, luckRules(st.rules).golden);
+      st.pool = luckTeam(new Rng(st.seed + 5), st.players.length * draftPicks(st) * 2, st.level, luckRules(st.rules).golden, [], luckRules(st.rules).doubles);
       st.picks = Object.fromEntries(st.players.map(p => [p, []]));
       st.lap = 0;
       st.phase = 'draft';
@@ -311,7 +311,7 @@ export class LuckHost {
       const ta = structuredClone(ra.team), tb = structuredClone(rb.team);
       healAll(ta); healAll(tb);
       const ctl = new BattleController({
-        p1: ta, p2: tb, kind: 'pvp', doubles: st.kind === 'luck' && !!st.rules?.doubles, gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
+        p1: ta, p2: tb, kind: 'pvp', luck: st.kind === 'luck', doubles: st.kind === 'luck' && !!st.rules?.doubles, gimmicks: { mega: true, z: true, dmax: true, tera: true }, ai: {}, canForfeit: true,
         augments: augSides(ta, ra.augs, tb, rb.augs),
         trainers: { p1: { name: st.names[ua] ?? ua, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: ra.augs }, p2: { name: st.names[ub] ?? ub, title: tourRounds(st.kind)[st.round], sprite: 'red', augments: rb.augs } },
       });

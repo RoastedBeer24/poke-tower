@@ -2,6 +2,7 @@
 // (rentals, an augment each round, battles, swaps) and the bracket itself.
 import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { setLuckText } from '../../game/dex';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack } from '../audio';
@@ -68,6 +69,8 @@ const CHAMP_BP = 40;
 const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 4 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
 
 export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
+  setLuckText(kind === 'luck');
+  useEffect(() => () => setLuckText(false), []);
   const account = useApp(s => s.account);
   const code = useLuck(s => s.code);
   const st = useLuck(s => s.state);
@@ -291,9 +294,9 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   // Drafted: the three you picked.
   if (!m.team.length && st.draft && st.picks?.[me]?.length) { m.team = st.picks[me]!.map(i => structuredClone(st.pool![i]!)); queueMicrotask(saveMine); }
   if (!m.team.length) {
-    m.rentals ??= luckTeam(new Rng(st.seed + myIdx * 101), luckSize(rules) * 2, st.level, rules.golden);
+    m.rentals ??= luckTeam(new Rng(st.seed + myIdx * 101), luckSize(rules) * 2, st.level, rules.golden, [], rules.doubles);
     return <RentalPick st={{ id: 'luck', rentalOffer: m.rentals, rules: st.rules } as FacilityState} onPick={idx => { m.team = idx.map(i => m.rentals![i]); m.rentals = undefined; refresh(); }}
-      coins={m.coins} onReroll={keep => { if (!m.coins) return; m.coins--; m.rentals = rerollRentals(m.rentals!, keep, st.seed + myIdx * 101 + 77, st.level, rules.golden); refresh(); }} />;
+      coins={m.coins} onReroll={keep => { if (!m.coins) return; m.coins--; m.rentals = rerollRentals(m.rentals!, keep, st.seed + myIdx * 101 + 77, st.level, rules.golden, rules.doubles); refresh(); }} />;
   }
   // 2) swap after a win
   if (pwt) { m.swap = undefined; m.reward = undefined; }
@@ -302,7 +305,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     augs={m.augs} foeAugs={rules.augSwap && !m.augSwapUsed ? m.swapAugs : undefined}
     onAugSwap={(a, b) => { m.augs = applyAugSwap(m.augs, a, b); m.augSwapUsed = true; m.swap = undefined; m.swapAugs = undefined; refresh(); noteLuck({ augSwaps: 1 }); }} />;
   // 2b) new move or new Pokemon (not after the final)
-  if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }}
+  if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} doubles={rules.doubles} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }}
     golden={rules.golden} canUpgrade={rules.upgrade && !m.upgradeUsed} onUpgradeUsed={hit => { m.upgradeUsed = true; saveMine(); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }} />;
   // 2c) 운명의 동전
   if (m.flip && !pwt) return <CoinFlip flip={m.flip} augs={m.augs}
@@ -373,7 +376,7 @@ function NpcMatch({ st, matchId, oppIdx, bracket, onDone }: { st: LuckRoomState;
     const p1 = m.team.map(x => ({ ...x })), p2 = op.team.map(x => ({ ...x }));
     p1Ref.current = p1;
     const ctl = new BattleController({
-      p1, p2, kind: 'trainer', canForfeit: true, doubles: st.kind === 'luck' && !!st.rules?.doubles, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
+      p1, p2, kind: 'trainer', canForfeit: true, luck: st.kind === 'luck', doubles: st.kind === 'luck' && !!st.rules?.doubles, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true,
       ai: { p2: op.skill }, aiStyle: { p2: op.style }, augments: augSides(p1, m.augs, p2, op.augs),
       trainers: { p2: { name: op.name, title: op.title, sprite: op.sprite, augments: op.augs } },
       resume: m.npcSave?.id === matchId ? m.npcSave.save : undefined,

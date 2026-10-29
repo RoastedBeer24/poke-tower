@@ -75,6 +75,8 @@ export interface ControllerConfig {
   trainers?: { p1?: TrainerInfo; p2?: TrainerInfo }; // shown as the opponent of the other side
   seed?: number;
   augments?: AugmentSides;
+  /** 완전 운빨 대전 rules for one-Pokemon moves and abilities (battle/luckFormat.ts). */
+  luck?: boolean;
   catchMult?: number; // p04: ball bonus multiplier
   canForfeit?: boolean; // battle facilities: the player may give up a trainer battle (counts as a loss)
   resume?: ControllerSave; // continue a battle saved mid-way
@@ -203,6 +205,7 @@ export class BattleController {
       kind: cfg.kind,
       doubles: cfg.doubles,
       augments: cfg.augments,
+      luck: cfg.luck,
       // A lone wild Pokemon (no partner on either side): Roar, Dragon Tail and Teleport end the battle, as in the games.
       install: cfg.kind === 'wild' && !cfg.doubles ? (b, idx) => { cfg.install?.(b, idx); installWildEscape(b); } : cfg.install,
     }, save?.sim);

@@ -113,7 +113,7 @@ export function setValue(m: Mon): number {
 
 type Change = { gain: number; apply: (team: Mon[]) => void; upgrade?: boolean };
 /** The best single change to team[i] among this round's reward options (or none if nothing helps). */
-function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canUpgrade = false): Change | null {
+function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canUpgrade = false, doubles = false): Change | null {
   const m = team[i]!, base = setValue(m);
   const opts: Change[] = [];
   // 랜덤 강화 (once a tournament): worth its average result after the misses; the roll itself happens when taken.
@@ -124,14 +124,14 @@ function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canU
     opts.push({ gain, upgrade: true, apply: t => { if (!rng.chance(UPGRADE_MISS)) t[i] = applyUpgrade(t[i]!, rng.pick(ups)); } });
   }
   // a move in place of the least useful one
-  for (const id of luckMoveOffer(rng, m)) {
+  for (const id of luckMoveOffer(rng, m, doubles)) {
     let bestSlot = -1, bestV = -Infinity;
     m.moves.forEach((_x, s) => { const ids = m.moves.map(x => x.id); ids[s] = id; const v = movesetValue(m, ids); if (v > bestV) { bestV = v; bestSlot = s; } });
     const gain = bestV - movesetValue(m);
     if (bestSlot >= 0) opts.push({ gain, apply: t => { t[i]!.moves[bestSlot] = { id, pp: maxPP(id) }; } });
   }
-  for (const a of luckAbilityOffer(rng, m)) opts.push({ gain: abilityValue(m, a) - abilityValue(m), apply: t => { t[i]!.ability = a; } });
-  for (const it of luckItemOffer(rng, m)) {
+  for (const a of luckAbilityOffer(rng, m, doubles)) opts.push({ gain: abilityValue(m, a) - abilityValue(m), apply: t => { t[i]!.ability = a; } });
+  for (const it of luckItemOffer(rng, m, doubles)) {
     if (team.some((x, j) => j !== i && x.item === it)) continue; // no two of an item
     opts.push({ gain: itemValue(m, it) - itemValue(m), apply: t => { t[i]!.item = it; } });
   }
@@ -140,7 +140,7 @@ function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canU
     opts.push({ gain: v, apply: t => { t[i]!.evs = evs; } });
   }
   const base2 = (sp: string) => species(sp).baseSpecies;
-  for (const n of [0, 1, 2].map(() => luckSet(rng, level))) {
+  for (const n of [0, 1, 2].map(() => luckSet(rng, level, false, doubles))) {
     if (team.some((x, j) => j !== i && base2(x.species) === base2(n.species))) continue;
     opts.push({ gain: setValue(n) - base, apply: t => { t[i] = n; } });
   }
@@ -178,15 +178,15 @@ export function augWorth(key: string, team: Mon[]): number {
 }
 
 /** A tournament NPC's team after `rounds` rounds: drafted and grown like a player's. */
-export function botTeam(rng: Rng, rounds: number, level: FacilityLevel, size = 3, upgrade = true): Mon[] {
+export function botTeam(rng: Rng, rounds: number, level: FacilityLevel, size = 3, upgrade = true, doubles = false): Mon[] {
   // Draft: the best `size` of twice as many rentals, a little noise so bots differ.
-  const team = luckTeam(rng, size * 2, level).map(m => ({ m, v: setValue(m) * (0.9 + rng.next() * 0.2) })).sort((a, b) => b.v - a.v).slice(0, size).map(x => x.m);
+  const team = luckTeam(rng, size * 2, level, false, [], doubles).map(m => ({ m, v: setValue(m) * (0.9 + rng.next() * 0.2) })).sort((a, b) => b.v - a.v).slice(0, size).map(x => x.m);
   let upgraded = !upgrade;
   for (let r = 0; r < rounds; r++) {
     // Take the best part of the team it beat, then one reward per Pokemon (랜덤 강화 among them, once).
-    bestSwap(team, luckTeam(rng, size, level))?.apply(team);
+    bestSwap(team, luckTeam(rng, size, level, false, [], doubles))?.apply(team);
     for (let i = 0; i < team.length; i++) {
-      const c = bestReward(rng, team, i, level, !upgraded);
+      const c = bestReward(rng, team, i, level, !upgraded, doubles);
       if (c?.upgrade) upgraded = true;
       c?.apply(team);
     }

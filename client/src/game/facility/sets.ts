@@ -88,29 +88,40 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
   });
 }
 
-/** 완전 운빨 대전: everything random — any Pokemon (not banned), any 4 moves, any ability, any held item. */
-let LUCK_CACHE: { mons: string[]; moves: string[]; abilities: string[]; items: string[] } | null = null;
+/** 완전 운빨 대전: everything random — any Pokemon (not banned), any 4 moves, any ability, any held item.
+ *  Moves and abilities that only work on one Pokemon have their own 운빨 versions (battle/luckFormat.ts); the owner left
+ *  some out altogether and some for doubles only (they do nothing without a partner). */
+const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks', 'snore', 'dreameater', 'celebrate', 'happyhour', 'magneticflux'];
+const LUCK_NEVER_ABILITIES = ['commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard'];
+const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate'];
+const LUCK_DOUBLES_ABILITIES = ['battery', 'symbiosis'];
+type LuckPools = { mons: string[]; moves: string[]; abilities: string[]; items: string[] };
+const LUCK_CACHE: { s?: LuckPools; d?: LuckPools } = {};
 const LUCK_ITEMS_EXTRA = ['bindingband', 'blunderpolicy', 'damprock', 'heatrock', 'icyrock', 'smoothrock', 'gripclaw', 'heavydutyboots', 'lightclay', 'protectivepads', 'terrainextender',
   'ironball', 'laggingtail', 'ringtarget', 'fullincense', 'stickybarb'];   // the drawback items stay: they are battle items too (Trick, Trick Room)
 const LUCK_ITEMS_NO = ['powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace'];
-function luckPools() {
-  if (LUCK_CACHE) return LUCK_CACHE;
+export function luckPools(doubles = false): LuckPools {
+  const key = doubles ? 'd' : 's';
+  if (LUCK_CACHE[key]) return LUCK_CACHE[key]!;
   const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); });
-  const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove).map(m => m.id);
-  const abilities = Dex.abilities.all().filter(a => !a.isNonstandard && a.id !== 'noability' && a.num > 0 && !a.flags?.cantsuppress).map(a => a.id);
+  const noMove = new Set([...LUCK_NEVER_MOVES, ...(doubles ? [] : LUCK_DOUBLES_MOVES)]);
+  const noAbility = new Set([...LUCK_NEVER_ABILITIES, ...(doubles ? [] : LUCK_DOUBLES_ABILITIES)]);
+  const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove && !noMove.has(m.id)).map(m => m.id);
+  // The form-change abilities (cantsuppress) are in too: any Pokemon gets their 운빨 version.
+  const abilities = Dex.abilities.all().filter(a => !a.isNonstandard && a.id !== 'noability' && a.num > 0 && !noAbility.has(a.id)).map(a => a.id);
   // Held items that do something in a battle: the simulator gives them an effect handler (plus the few it handles
   // elsewhere). Not evolution items, sweets, nuggets, EV training items (Power Lens...) or species-only ones.
   const acts = (i: object) => Object.entries(i).some(([k, v]) => /^on[A-Z]/.test(k) && typeof v === 'function');
   const items = Dex.items.all().filter(i => !i.isNonstandard && !i.megaStone && !i.zMove && !i.isPokeball && !i.isGem && !i.forcedForme && !i.itemUser
     && !/orb$/.test(i.id) && (acts(i) || LUCK_ITEMS_EXTRA.includes(i.id)) && !LUCK_ITEMS_NO.includes(i.id)).map(i => i.id as string).concat('lifeorb', 'flameorb', 'toxicorb');
-  return (LUCK_CACHE = { mons, moves, abilities, items });
+  return (LUCK_CACHE[key] = { mons, moves, abilities, items });
 }
 /** 황금 뽑기: one in fifty of the player's rentals and reward Pokemon is a restricted legendary (the rest stays random). */
 export const GOLDEN_RATE = 0.02;
 let GOLDEN: string[] | null = null;
 const goldenPool = () => (GOLDEN ??= ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && s.tags.includes('Restricted Legendary') && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length; }));
-export function luckSet(rng: Rng, level: FacilityLevel, golden = false): Mon {
-  const p = luckPools();
+export function luckSet(rng: Rng, level: FacilityLevel, golden = false, doubles = false): Mon {
+  const p = luckPools(doubles);
   const id = rng.pick(golden ? goldenPool() : p.mons);
   const moves = rng.shuffle([...p.moves]).slice(0, 4);
   const m = createMon(id, { level, rng, moves, ability: rng.pick(p.abilities), item: rng.pick(p.items), evs: randomEvs(rng) });
@@ -122,15 +133,15 @@ export function luckSet(rng: Rng, level: FacilityLevel, golden = false): Mon {
   return m;
 }
 /** golden: the player's own draws (rentals, rewards) roll for 황금 뽑기 (true = the usual rate, or a room's rate); NPC teams never do. */
-export const luckDraw = (rng: Rng, level: FacilityLevel, golden: boolean | number) => {
+export const luckDraw = (rng: Rng, level: FacilityLevel, golden: boolean | number, doubles = false) => {
   const rate = golden === true ? GOLDEN_RATE : golden || 0;
-  return luckSet(rng, level, rate > 0 && rng.chance(rate));
+  return luckSet(rng, level, rate > 0 && rng.chance(rate), doubles);
 };
-export function luckTeam(rng: Rng, size: number, level: FacilityLevel, golden: boolean | number = false, avoid: Mon[] = []): Mon[] {
+export function luckTeam(rng: Rng, size: number, level: FacilityLevel, golden: boolean | number = false, avoid: Mon[] = [], doubles = false): Mon[] {
   const out: Mon[] = [];
   const used = new Set<string>(avoid.map(m => species(m.species).baseSpecies));
   while (out.length < size) {
-    const m = luckDraw(rng, level, golden);
+    const m = luckDraw(rng, level, golden, doubles);
     if (used.has(species(m.species).baseSpecies)) continue;
     used.add(species(m.species).baseSpecies);
     out.push(m);
@@ -153,17 +164,17 @@ export function randomEvs(rng: Rng): Mon['evs'] {
 }
 
 /** 완전 운빨 대전 round reward: three random moves the Pokemon does not know yet. */
-export function luckMoveOffer(rng: Rng, m: Mon): string[] {
+export function luckMoveOffer(rng: Rng, m: Mon, doubles = false): string[] {
   const known = new Set(m.moves.map(x => x.id));
-  return rng.shuffle(luckPools().moves.filter(id => !known.has(id))).slice(0, 3);
+  return rng.shuffle(luckPools(doubles).moves.filter(id => !known.has(id))).slice(0, 3);
 }
 
 /** ...or three random held items. */
-export function luckItemOffer(rng: Rng, m: Mon): string[] {
-  return rng.shuffle(luckPools().items.filter(id => id !== m.item)).slice(0, 3);
+export function luckItemOffer(rng: Rng, m: Mon, doubles = false): string[] {
+  return rng.shuffle(luckPools(doubles).items.filter(id => id !== m.item)).slice(0, 3);
 }
 
 /** ...or three random abilities (any ability, not just its own). */
-export function luckAbilityOffer(rng: Rng, m: Mon): string[] {
-  return rng.shuffle(luckPools().abilities.filter(id => id !== m.ability)).slice(0, 3);
+export function luckAbilityOffer(rng: Rng, m: Mon, doubles = false): string[] {
+  return rng.shuffle(luckPools(doubles).abilities.filter(id => id !== m.ability)).slice(0, 3);
 }

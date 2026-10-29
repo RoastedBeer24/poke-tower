@@ -181,7 +181,7 @@ export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], 
   if (id === 'luck' && doubles) s.rules = { doubles: true };
   if (def.rental) {
     s.team = [];
-    s.rentalOffer = id === 'luck' ? luckTeam(rng, teamSize(s) * 2, level, true) : makeTeam(rng, 6, 0, level);
+    s.rentalOffer = id === 'luck' ? luckTeam(rng, teamSize(s) * 2, level, true, [], !!s.rules?.doubles) : makeTeam(rng, 6, 0, level);
   }
   if (id === 'adversity') s.adv = { mode, floor: 0, doors: makeDoors(seed, 0) };
   if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], tierOf(seed, 0, s.rules)); s.coins = luckRules(s.rules).coins; }
@@ -237,7 +237,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
       s.team = [];
       s.swapOffer = undefined;
       s.swapAugs = undefined;
-      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), teamSize(s) * 2, s.level, true);
+      s.rentalOffer = luckTeam(new Rng(s.seed + s.wins * 1013), teamSize(s) * 2, s.level, true, [], !!s.rules?.doubles);
       s.coins = luckRules(s.rules).coins;
       s.upgradeUsed = false;
       s.augSwapUsed = false;
