@@ -169,6 +169,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   the origin (the openers' star-priests; 마르두크 revived them 20 years ago; his village on the 등대시티 coast was lost to a tidal
   wave) → flag `nabu` → 해송 아지트 again: 네르갈 2 (`nergal2`), 에레시키갈 (`ereshkigal`, Nergal's sister, Emerald hex maniac
   `mystic_f` + PokeRogue `hex_maniac`) with 이슈타르 → the remnants scatter (`giwon`); 아누 waits at 등대항 (`anu_sea`).
+  Chapter 5 「문 너머」 (`maps/beyond.py`, after `fame` + `giwon` = derived `ch5ready`): someone knocks inside the gate; at the
+  tower top 에레시키갈 2 (`eresh5`) tests you, 라 and the mirror open it (`ch5_gate`, 라 `ra_door` lets you back in) → 문 너머
+  (Emerald's Navel Rock: harbor `bd_harbor` with 토트 to go back, island 「처음의 바다」 `bd_shore`, its sea made surfable) → west
+  over the sea 「잠긴 마을」 (Pacifidlog `bd_village`, 마르두크's village on the evening before the tidal wave, people are memories
+  but the boy = young 마르두크) → 마르두크 3 (`marduk3`, `ch5_marduk`) → the island cave down to 「바다의 심장」 (`bd_bottom`):
+  가이오가 Lv.70 with the 쪽빛구슬 (`tiamat`, `ch5`; caught = `kyo:caught`, otherwise it stays) → back at the tower; 마르두크 at
+  등대항 with 아누 (`marduk_sea`). Level cap: 70 after `champion`, none after `ch5` (`Wild.tsx` `levelCap`).
   Player-facing text NEVER names real countries (Babylon, Egypt, the Nile...): say 「두물 왕국」 (the clay-tablet kingdom across
   the western sea) and 「모래강」 (the river kingdom); gods' names (마르두크, 티아마트...) are fine.
   Story direction (owner's call): ancient civilisations are the main axis, Korean myth only in old names. The tower =

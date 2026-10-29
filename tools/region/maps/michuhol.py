@@ -110,7 +110,9 @@ har.trainer('anu2', 12, 11, 'archer', '아누', '기원단 간부', [('honchkrow
             '…', face='down', sight=3, reward=40, skill=3, boss=True, when='badge:ice', unless='t:anu2', story=True)
 har.npc('chiu', 14, 11, 'giovanni', '마르두크', '…', when='badge:ice', unless='ch3', story=True, face='down')
 har.npc('hanui_har', 15, 11, 'lyra', '리라', '…', when='badge:ice', unless='ch3', story=True, face='down')
-har.npc('anu_sea', 12, 11, 'archer', '아누', '…기원단은 흩어졌다고 들었다. 나는 그보다 먼저 떠났지. 명령을 내릴 분이 안 계시니까.\n\n두목님이 무엇을 잃었는지 나는 알고 있었다. 저 곶 너머에 그분의 마을이 있었다. 해일이 하룻밤에 삼켰지.\n\n알면서 말리지 않았다. 그게 충성이라 믿었다. …지금은 가끔 여기 와서 바다를 본다. 그분이 보던 바다를.', when='giwon', story=True, face='down')
+har.npc('anu_sea', 12, 11, 'archer', '아누', '…기원단은 흩어졌다고 들었다. 나는 그보다 먼저 떠났지. 명령을 내릴 분이 안 계시니까.\n\n두목님이 무엇을 잃었는지 나는 알고 있었다. 저 곶 너머에 그분의 마을이 있었다. 해일이 하룻밤에 삼켰지.\n\n알면서 말리지 않았다. 그게 충성이라 믿었다. …지금은 가끔 여기 와서 바다를 본다. 그분이 보던 바다를.', when='giwon', story=True, face='down',
+        later=[('ch5', '…두목님이 돌아오셨다. 아무 말 없이 내 옆에 서서 한참 바다를 보시더군. 그러고는 한마디 하셨다.\n\n「배를 고쳐야겠다. 고기잡이배로.」\n\n…명령이 생겼다.')])
+har.npc('marduk_sea', 13, 11, 'giovanni', '마르두크', '…이 바다는 내 마을을 삼켰다. 그래도 나는 이 바다를 보며 자랐다.\n\n기억하는 사람으로 살겠다. 그 마을도, 그 저녁도.\n\n…꿈꾸는 아이야. 아니, 이제는 꿈에서 깬 아이로군. 고맙다.', when='ch5', story=True, face='down')
 har.npc('mc_dock', 8, 11, 'sailor', '항구 관리인', '저 검은 배가 들어온 뒤로 다른 배들은 다 먼바다에 닻을 내려. 저 배 근처엔 갈매기도 안 앉아.', face='right',
         later=[('ch3', '검은 배가 떠나고 항구가 다시 시끄러워졌어. 그래, 이게 항구지.')])
 har.save()

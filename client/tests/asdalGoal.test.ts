@@ -42,7 +42,10 @@ const SEQUENCE: { flags?: string[]; badge?: string; goal: RegExp }[] = [
   { flags: ['t:nimrod', 'champion'], goal: /전당/ },
   { flags: ['fame'], goal: /서기관/ },
   { flags: ['nabu'], goal: /아지트로 다시/ },
-  { flags: ['t:nergal2', 't:ereshkigal', 'giwon'], goal: /세 왕 찾기 \(0\/3\)/ },
+  { flags: ['t:nergal2', 't:ereshkigal', 'giwon'], goal: /타워 꼭대기의 문/ },
+  { flags: ['t:eresh5', 'ch5_gate'], goal: /서쪽 바다의 불빛/ },
+  { flags: ['t:marduk3', 'ch5_marduk'], goal: /섬 동굴 가장 깊은 곳/ },
+  { flags: ['tiamat', 'ch5'], goal: /세 왕 찾기 \(0\/3\)/ },
   { flags: ['regi:regirock'], goal: /\(1\/3\)/ },
   { flags: ['regi:regice', 'regi:registeel'], goal: /거인/ },
 ];

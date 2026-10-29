@@ -29,7 +29,7 @@ import { ROAM_TURNS } from '../../game/roamers';
 const hiddenAbility = (id: string) => { const a = speciesOf(id).abilities as unknown as Record<string, string>; return toID(a.H ?? a[0]); };
 
 export type Encounter =
-  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null; /** 떠도는 세 마리: runs after a few turns */ roamer?: boolean; /** caught napping (N11) */ asleep?: boolean }
+  | { kind: 'wild'; species: string; level: number; shiny?: boolean; map: string; id: string; alpha?: boolean; arena?: string; weather?: Weather | null; /** 떠도는 세 마리: runs after a few turns */ roamer?: boolean; /** caught napping (N11) */ asleep?: boolean; /** held item (가이오가's 쪽빛구슬: it reverts at once) */ item?: string }
   | { kind: 'trainer'; id: string; name: string; title: string; sprite: string; team: [string, number, string[]?][]; skill?: number; intro?: string; lose?: string; /** said with their last Pokemon */ last?: string; reward?: number; boss?: boolean; arena?: string; weather?: Weather | null };
 let pending: Encounter | null = null;
 let after: ((e: Encounter, won: boolean, caught: boolean) => void) | null = null;
@@ -67,7 +67,13 @@ export function blackoutIfDown(meta: Meta, notes: string[]): boolean {
 }
 /** Levels your Pokemon can reach by battling, by badges held (0, 1, 2...). */
 export const LEVEL_CAPS = [15, 20, 25, 30, 35, 40, 45, 50, 60];
-export const levelCap = (meta: Meta) => LEVEL_CAPS[Math.min(LEVEL_CAPS.length - 1, meta.asdal?.badges?.length ?? 0)];
+/** After the league the cap rises to 70 (the post-game: 기원단의 남은 자들, 5장); after 5장 there is none. */
+export const levelCap = (meta: Meta) => {
+  const f = meta.asdal?.flags ?? [];
+  if (f.includes('ch5')) return 100;
+  if (f.includes('champion')) return 70;
+  return LEVEL_CAPS[Math.min(LEVEL_CAPS.length - 1, meta.asdal?.badges?.length ?? 0)];
+};
 
 export function WildScreen() {
   const enc = useRef(pending).current;
@@ -81,7 +87,7 @@ export function WildScreen() {
     p1.sort((a, b) => Number(b.hp > 0) - Number(a.hp > 0));
     team.current = p1;
     const p2 = enc.kind === 'wild'
-      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha || Math.random() < hiddenOdds(meta, enc.species) ? { ability: hiddenAbility(enc.species) } : {}) })]
+      ? [createMon(enc.species, { level: enc.level, shinyChance: enc.shiny ? 1 : 0, ...(enc.item ? { item: enc.item } : {}), evs: enc.alpha ? { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 } : { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }, ...(enc.alpha || Math.random() < hiddenOdds(meta, enc.species) ? { ability: hiddenAbility(enc.species) } : {}) })]
       : enc.team.map(([sp, lv, moves]) => createMon(sp, { level: lv, moves }));
     if (enc.kind === 'wild' && enc.alpha) p2[0].ribbons = ['강한 기운'];
     if (enc.kind === 'wild' && enc.asleep) p2[0].status = 'slp';

@@ -66,6 +66,9 @@ const STORY_PORTRAIT: Record<string, string> = {
   ra_top: 'npc:lance', hanui_top: 'npc:lyra',
   // 기원단의 남은 자들 (after 4장): 나부 (Petrel), 네르갈 2, 이슈타르 and 아누 afterwards; 에레시키갈 (a hex maniac) has no bust yet
   nabu: 'npc:petrel', nabu_home: 'npc:petrel', nergal2: 'npc:proton', ishtar_rem: 'npc:ariana', anu_sea: 'npc:archer', gilgamesh: 'npc:bruno', artemisia: 'npc:misty', darius: 'npc:surge', khufu: 'npc:brock', nimrod: 'npc:blue',
+  // 5장 「문 너머」
+  nergal5: 'npc:proton', ra5: 'npc:lance', lyra5: 'npc:lyra', ra_door: 'npc:lance', thoth_bd: 'npc:will', lyra_seal: 'npc:lyra', marduk3: 'npc:giovanni',
+  marduk_bt: 'npc:giovanni', lyra_bt: 'npc:lyra', nergal_after: 'npc:proton', ra_after: 'npc:lance', marduk_sea: 'npc:giovanni',
 };
 /** A story scene line with the speaker's own bust (the HGSS character they are). */
 // 기원단 takes its head's and officers' names from the old gods of the clay-tablet kingdom (ids mago*/chiu stay: saved flags use them).
@@ -76,6 +79,7 @@ const SPEAKER: Record<string, string> = {
   라: 'npc:lance', 토트: 'npc:will', 아누비스: 'npc:koga', 세크메트: 'npc:karen', 니사바: 'npc:sabrina', 아루루: 'npc:erika', 니므롯: 'npc:blue',
 };
 const story = (t: Talk): Talk => (SPEAKER[t.name] ? { ...t, portrait: SPEAKER[t.name], gfx: undefined } : t);
+const asStory = story;   // inside regionWorld `story` is the save's story state
 export const STARTERS: [string, string][] = [['rowlet', '나몰빼미'], ['oshawott', '수댕이'], ['cyndaquil', '브케인']];
 /** 리라 takes the starter strong against yours, and evolves it by 3번 도로. */
 const RIVAL: Record<string, [string, string, string]> = { rowlet: ['cyndaquil', 'quilava', 'typhlosion'], oshawott: ['rowlet', 'dartrix', 'decidueye'], cyndaquil: ['oshawott', 'dewott', 'samurott'] };
@@ -85,6 +89,8 @@ export const flags = (meta: Meta) => {
   // Saves from before the kings were tracked: a 쇠의 왕 beaten there and in the dex counts as caught.
   if (f.has('registeel') && meta.caught.includes('registeel')) f.add('regi:registeel');
   if (KINGS.every(k => f.has(`regi:${k}`))) f.add('regi3');
+  // 5장 opens once the league and the remnants' arc are both behind you.
+  if (f.has('fame') && f.has('giwon')) f.add('ch5ready');
   return f;
 };
 /** The three kings (바위·얼음·쇠의 왕): caught all, and the giant who made them wakes in the 고분 (regi3). */
@@ -142,7 +148,7 @@ function exitScene(id: string | string[], steps: Parameters<typeof playScene>[0]
   const ids = typeof id === 'string' ? [id] : id;
   for (const i of ids) sceneHold.add(i);
   setFlag(...fs);
-  void playScene(steps).then(() => { for (const i of ids) sceneHold.delete(i); setFlag(`scene:${ids[0]}`); });
+  return playScene(steps).then(() => { for (const i of ids) sceneHold.delete(i); setFlag(`scene:${ids[0]}`); });
 }
 
 /** What happens after a story trainer battle (won or not). */
@@ -303,11 +309,34 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
       { say: { name: '', text: '— 아스달 4장 「탑의 문」 끝 —\n\n우르의 아스달 리그로 가는 길이 열렸다. (9번 수로 동쪽 바다)' } },
     ], 'ch4');
   }
+  // --- 5장 「문 너머」
+  if (id === 'eresh5' && won) {
+    void exitScene(['eresh5', 'nergal5', 'ra5', 'lyra5'], [
+      { say: ctx.talk('mystic_f', '에레시키갈', '…그분을 데려와 다오. 억지로 끌고 오지 않아도 된다.\n\n다만… 혼자 두지는 마라.') },
+      { say: story(ctx.talk('proton', '네르갈', '누님 부탁이야. 나도 부탁할게.\n\n…잘 다녀와. 진심이야.')) },
+      { who: 'ra5', walk: ['up'] }, { who: 'ra5', face: 'left' },
+      { say: story(ctx.talk('lance', '라', '거울을 들어라. 우리는 눈으로 문을 붙잡고 있겠다. 문이 열려 있는 동안, 너희가 돌아올 길은 우리가 지킨다.\n\n토트가 먼저 들어가 기다리고 있다.')) },
+      { say: { name: '', text: '하늘 거울을 들어 올리자, 문틀의 여덟 갈래 별과 하나의 눈이 함께 빛났다.\n\n…쿠구구궁. 문이 열렸다. 이번에는 사람이 지나갈 만큼.\n\n문 너머에서 짠 바람이 불어온다. 파도 소리가 들린다.' } },
+      { say: story(ctx.talk('lyra', '리라', '가자! …손, 잡아도 돼?\n\n아, 아니! 무서워서 그러는 거 아니야! 길 잃을까 봐 그러지!')) },
+    ], 'ch5_gate').then(() => fastTravel('asdal/bd_harbor'));
+  }
+  if (id === 'marduk3' && won) {
+    void exitScene(['marduk3', 'vg_boy'], [
+      { say: story(ctx.talk('giovanni', '마르두크', '…알고 있었다. 이 사람들은 나를 보지 못한다. 어머니도, 아버지도.\n\n스무 해를 건너왔는데, 아무도 내 이름을 부르지 않는다.')) },
+      { who: 'vg_boy', face: 'up' },
+      { say: story(ctx.talk('giovanni', '마르두크', '나를 알아본 건 저 아이뿐이었다. 바다만 보던 아이. …나다.\n\n처음으로 돌아가면, 나는 저 아이가 된다. 그리고 내일 아침, 또 바다가 온다. 영원히.')) },
+      { say: story(ctx.talk('lyra', '리라', '…그럼 돌아가요. 같이.\n\n에레시키갈 씨도, 네르갈 씨도, 아누 씨도 다 기다리고 있어요. 기다리는 사람이 있는 쪽으로 가요.')) },
+      { say: { name: '', text: '…그때였다. 발밑의 뗏목이 크게 흔들렸다.\n\n먼바다에서 물이 벽처럼 일어선다. 마을의 불빛이 하나둘 꺼지고, 사람들의 모습이 물안개처럼 흩어진다.' } },
+      { say: story(ctx.talk('giovanni', '마르두크', '…티아마트. 처음의 바다가 깨어났다. 문이 두 번 열리는 동안, 바다가 바깥 냄새를 맡은 거다.\n\n이대로면 물이 문을 넘어 바깥까지 흘러간다. 그날 밤처럼.')) },
+      { say: story(ctx.talk('giovanni', '마르두크', '섬의 동굴, 그 가장 깊은 곳이 바다의 심장이다.\n\n…가자. 이번에는 도망치지 않겠다.')) },
+      { who: 'marduk3', walk: ['right', 'right'] }, { hide: 'marduk3' }, { hide: 'vg_boy' },
+    ], 'ch5_marduk');
+  }
   // --- 아스달 리그
   if (id === 'nimrod') {
     sfx('level');
     setFlag('champion');
-    ctx.notice({ name: '', text: '아스달 리그 챔피언 니므롯을 이겼다!\n\n전당으로 가서 이름을 새기자.' });
+    ctx.notice({ name: '', text: '아스달 리그 챔피언 니므롯을 이겼다!\n\n(포켓몬이 레벨 70까지 자란다.)\n\n전당으로 가서 이름을 새기자.' });
   }
   if (id === 'anu2') {
     exitScene(['anu2', 'chiu', 'hanui_har'], [
@@ -436,7 +465,9 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
       return special.prof_base(n, key);
     },
     prof_base: () => (story.starter
-      ? talk('oak', '시더 박사', f.has('champion')
+      ? talk('oak', '시더 박사', f.has('ch5')
+        ? `리라가 하루 종일 이야기를 하는구나. 문 너머의 바다, 물 위의 마을, 그리고 아침.\n\n…녹음해 둘 걸 그랬다. 기록은 내가 하마. 너희는 계속 걸어가거라.\n\n${ctx.dexVerdict()}`
+        : f.has('champion')
         ? `…챔피언이라. 리라가 전화로 벌써 세 번째 이야기하는구나. 네 번째 전화는 내가 먼저 끊었다.\n\n니므롯은 처음 탑을 쌓은 왕의 이름이지. 그 이름을 넘은 너라면, 언젠가 문 너머에서 누가 두드려도 맞설 수 있겠지.\n\n${ctx.dexVerdict()}`
         : f.has('ch4')
         ? `…왔구나. 리라에게 다 들었다. 문이 열렸고, 마르두크가 그 너머로 갔다고.\n\n그 아이가 묻더구나. 왜 자기한테는 아무것도 말하지 않았느냐고. …지키고 싶었다고 했더니, 한참을 울다가 웃더군. 고맙다. 그 아이를 데려와 줘서.\n\n우르의 리그로 가거라. 9번 수로 동쪽 바다 끝이다. 문 앞에 다시 설 날을 위해서.${f.has('nabu') ? '' : '\n\n…그리고 에리두의 늙은 서기관이 편지를 보냈더구나. 기원단에 아들이 있었다고. 그 아이가 집에 돌아왔다는구나. 한번 들러 보거라.'}\n\n${ctx.dexVerdict()}`
@@ -562,6 +593,33 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     ]),
     chiu: n => talk(n.gfx, '마르두크', '…아누를 넘어서 와라. 이야기는 그다음이다.'),
     hanui_har: n => talk(n.gfx, '리라', '…놀랐어? 나도 내가 여기 서 있는 게 이상해.\n\n지금은 말 걸지 마. 이 사람 이야기, 끝까지 들어 볼 거야.'),
+    // 5장 「문 너머」: 라 holds the gate; 토트 takes you back; the deep's heart at the bottom of the island.
+    ra_door: () => talk('lance', '라', '…문은 우리가 붙잡고 있다. 갈 테냐?', [
+      { label: '문 너머로 간다', run: () => fastTravel('asdal/bd_harbor') }, { label: '그만둔다', run: () => undefined },
+    ]),
+    thoth_bd: () => talk('will', '토트', f.has('ch5_marduk')
+      ? '…바다가 울고 있다. 섬의 동굴 아래, 가장 깊은 곳이다.\n\n돌아가려면 말해라. 문은 아직 열려 있다.'
+      : '…여기가 문 너머다. 기록에는 「처음의 바다」라고 적혀 있지. 하늘과 땅이 갈라지기 전, 모든 것이 물이었던 곳.\n\n돌아가려면 말해라. 문은 라가 붙잡고 있다.', [
+      { label: '탑으로 돌아간다', run: () => fastTravel('asdal/towertop') }, { label: '더 둘러본다', run: () => undefined },
+    ]),
+    kyogre: () => talk(undefined, '', f.has('tiamat')
+      ? '깊은 물속에서 거대한 그림자가 잠들어 있다. 숨을 쉴 때마다 물결이 인다…'
+      : '…쿠오오오오.\n\n물속에서 거대한 그림자가 떠올랐다! 처음의 바다, 그 심장이 눈을 떴다!', [
+      { label: '맞선다', run: () => startEncounter({ kind: 'wild', species: 'kyogre', level: 70, item: 'blueorb', map: 'asdal/bd_bottom', id: 'kyogre', arena: index['asdal/bd_bottom']?.arena }, (_e, won, caught) => {
+        if (!won) return;
+        if (caught) setFlag('kyo:caught');
+        if (f.has('tiamat')) { if (!caught) toast('가이오가는 다시 깊은 잠에 들었다…'); return; }
+        void exitScene(['marduk_bt', 'lyra_bt'], [
+          { say: { name: '', text: `바다의 울음이 잦아들었다. 차오르던 물이 천천히 가라앉는다.${caught ? '' : '\n\n거대한 그림자는 다시 깊은 물속으로 가라앉았다.'}\n\n하늘 거울이 저절로 빛났다. 거울 속에 잔잔해진 바다와… 떠오르는 해가 비친다.` } },
+          { say: asStory(ctx.talk('giovanni', '마르두크', '…아침이다. 저 마을에는 오지 않던 아침.\n\n(마르두크는 오래도록 거울을 바라보았다.)')) },
+          { say: asStory(ctx.talk('giovanni', '마르두크', '처음으로 돌아가면 아무도 잃지 않는다고 믿었다. 틀렸다.\n\n처음으로 돌아가면, 잃은 것을 기억하는 사람조차 남지 않는다. …기억하는 사람이 있어야 한다. 그 마을을. 그 저녁을.')) },
+          { say: asStory(ctx.talk('lyra', '리라', '그럼 같이 기억해요. 할아버지는 기록하는 사람이고, 나는… 이야기하는 사람이니까.\n\n리라는 왕들 앞에서 옛이야기를 노래하던 하프래요. 이번 이야기는 내가 노래할게요.')) },
+          { say: asStory(ctx.talk('giovanni', '마르두크', '…돌아가자. 기다리는 자들에게.')) },
+          { say: { name: '', text: '거울의 빛이 모두를 감쌌다.\n\n…탑 꼭대기. 셋이 문을 나서자, 라와 에레시키갈이 함께 문에 손을 얹었다. 별과 눈이 나란히 빛나고, 문이 조용히 닫혔다.\n\n— 아스달 5장 「문 너머」 끝 —\n\n(이제 포켓몬이 레벨 제한 없이 자란다.)' } },
+        ], 'tiamat', 'ch5').then(() => fastTravel('asdal/towertop'));
+      }) },
+      { label: '물러선다', run: () => undefined },
+    ]),
     rayquaza: n => talk(n.gfx, '', '하늘의 용이 잠들어 있다. 거대한 몸이 기둥 꼭대기를 감고 있다.\n\n…곁에 서 있는 남자가 무언가를 중얼거리고 있다.'),
     hanui_sky: n => talk(n.gfx, '리라', '…왔구나. 난 아직 모르겠어. 이 사람이 맞는 건지.\n\n막고 싶으면 막아. 이번엔 안 말릴게.'),
     hanui_top: n => talk(n.gfx, '리라', '…괜찮아. 이번엔 내가 네 뒤에 있어. 끝까지.'),

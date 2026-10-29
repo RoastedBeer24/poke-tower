@@ -185,7 +185,7 @@ function temperOf(id: string, night: boolean): 'shy' | 'bold' | 'sleep' | undefi
 
 /** Names of the items that can be registered (I1). */
 const REG_NAME: Record<'bike' | 'rod' | 'kit', string> = { bike: '자전거', rod: '낚싯대', kit: '탐사 키트' };
-const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall|st_1f)$/;
+const DUNGEON = /^asdal\/(hideout1|icecave|rockruins|tomb|slab|underground|sp_entrance|sp_top|ujet|vr_1f|towertop|lg_hall|st_1f|bd_entrance|bd_bottom)$/;
 function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme: string } | null {
   if (key === 'mauville') return { name: '첨탑시티', theme: 'marble' };
   const r = asdal?.[key];
@@ -194,6 +194,9 @@ function placeOf(asdal: RegionIndex | null, key: string): { name: string; theme:
 }
 
 const PLACE_BGM: Record<string, string> = {
+  // 5장 「문 너머」
+  'asdal/bd_harbor': 'end', 'asdal/bd_shore': 'island', 'asdal/bd_village': 'seabed', 'asdal/bd_house': 'seabed', 'asdal/bd_entrance': 'abyss',
+  'asdal/bd_b1f': 'abyss', 'asdal/bd_fork': 'abyss', 'asdal/bd_down1': 'abyss', 'asdal/bd_down2': 'abyss', 'asdal/bd_bottom': 'abyss',
   // 4장 and the league
   'asdal/route8': 'sea', 'asdal/route9': 'sea', 'asdal/eridu': 'island', 'asdal/gym_psy': 'space', 'asdal/er_obs': 'space', 'asdal/sp_entrance': 'cave',
   'asdal/sp_outside': 'mountain', 'asdal/sp_1f': 'temple', 'asdal/sp_2f': 'temple', 'asdal/sp_3f': 'temple', 'asdal/sp_4f': 'temple', 'asdal/sp_5f': 'temple', 'asdal/sp_top': 'end',

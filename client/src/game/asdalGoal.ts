@@ -16,6 +16,7 @@ export function storyFlags(meta: Meta): Set<string> {
   const f = new Set([...(a.flags ?? []), ...(a.starter ? ['starter'] : []), ...(a.badges ?? []).map(b => `badge:${b}`)]);
   if (f.has('registeel') && meta.caught.includes('registeel')) f.add('regi:registeel');
   if (KINGS.every(k => f.has(`regi:${k}`))) f.add('regi3');
+  if (f.has('fame') && f.has('giwon')) f.add('ch5ready');
   return f;
 }
 const KINGS = ['regirock', 'regice', 'registeel'];
@@ -74,6 +75,11 @@ export function nextGoal(meta: Meta): Goal | null {
   const REM = '기원단의 남은 자들';
   if (!f.has('nabu')) return { chapter: REM, text: '에리두 서기관의 집 찾아가기', hint: '시더 박사가 에리두의 늙은 서기관 이야기를 했다.', map: 'asdal/eridu' };
   if (!f.has('giwon')) return { chapter: REM, text: '해송 기원단 아지트로 다시 가기', hint: '에레시키갈이 남은 사람들을 해송의 옛 아지트로 모았다.', map: 'asdal/hideout1' };
+  // 5장 「문 너머」.
+  const C5 = '5장 「문 너머」';
+  if (!f.has('ch5_gate')) return { chapter: C5, text: '포켓몬 타워 꼭대기의 문 앞으로 가기', hint: '문 안쪽에서 누군가 두드린다고 한다. 첨탑시티 탑 로비의 엘리베이터로 올라가자.', map: 'asdal/towertop' };
+  if (!f.has('ch5_marduk')) return { chapter: C5, text: '서쪽 바다의 불빛 찾아가기', hint: '문 너머 「처음의 바다」. 섬 서쪽 바다를 파도타기로 건너면 불빛이 보인다.', map: 'asdal/bd_village' };
+  if (!f.has('ch5')) return { chapter: C5, text: '섬 동굴 가장 깊은 곳으로 가기', hint: '「처음의 바다」 섬 한가운데 동굴을 끝까지 내려가면 바다의 심장이다.', map: 'asdal/bd_bottom' };
   // The three kings (optional), then the giant they woke.
   const kings = KINGS.filter(k => f.has(`regi:${k}`)).length;
   if (kings < KINGS.length) return { chapter: '세 왕', text: `잠든 세 왕 찾기 (${kings}/3)`, hint: '바위의 왕은 6번 도로의 무덤, 얼음의 왕은 7번 수로의 동굴, 쇠의 왕은 옛 도읍의 고분에 잠들어 있다.', map: !f.has('regi:regirock') ? 'asdal/rockruins' : !f.has('regi:regice') ? 'asdal/icecave' : 'asdal/tomb' };
