@@ -90,6 +90,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   round a map smaller than the screen. 천둥봉 is walled with the dojo set's own palisade.
   `build.py`'s check also fails on signs on bare ground, doors/stairs with no warp (use `m.close()`), warps off door tiles.
   Gates (ids with gate/guard/road/seal, obstacles) must really cut the way: the check fails if you can walk around them.
+  Story auto-play: `client/tests/storyPlaythrough.test.ts` (+ `tests/storyWalk.ts`, Town.tsx's movement rules) walks a new save
+  through 1장-4장, the league and 기원단의 남은 자들 on the real maps (warps, ledges, surf, guards/rocks by flag, regionWorld's talk
+  spots, battles won) step by step as `asdalGoal` names them, and checks no `when`/`later` flag is dead and every gate opens;
+  the kings are reported, not required. New chapters add their steps to its `STORY` (and to asdalGoal).
   Tile behaviours (`tools/town/doors.py`, used by both renderers): animated doors (`doors` + `<key>_doors.png`, pokeemerald
   door_anims), ledges (`ledges`, hop down one way), PCs (`pcs`, open the box), escalators (`escalators`) in each map JSON.
   Chapter 2 「바다 건너」 (done): 물보라 pier 우트나 (`naru_pier`) teaches 파도타기 (flag `surf`; `Town.tsx` surfing, water tiles

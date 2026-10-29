@@ -386,6 +386,19 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
 }
 
+/** The tower lobby elevator (첨탑시티): once 라 has spoken (ujet), it goes up to the 포켓몬 타워 꼭대기. */
+export function towerElevator(meta: Meta): Talk {
+  return flags(meta).has('ujet')
+    ? { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n…맨 위에 처음 보는 버튼이 하나 생겼다. 「꼭대기」.', choices: [{ label: '꼭대기로 올라간다', run: () => fastTravel('asdal/towertop') }, { label: '그만둔다', run: () => undefined }] }
+    : { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' };
+}
+
+/** 얼음의 왕의 동굴: with its inscription read (ic_read), keeping still this long (ms) in the cave opens the seal. */
+export function iceSealOpens(meta: Meta, stillMs: number): boolean {
+  const f = flags(meta);
+  return f.has('ic_read') && !f.has('ic_open') && stillMs >= 60_000;
+}
+
 /** The ruins puzzle (옛 도읍 유적): the statues woken in the order the plaques tell. */
 const PUZZLE = ['ne', 'se', 'sw', 'nw'];
 const puzzle = { step: 0 };
@@ -838,7 +851,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
           if (f.has('ruins_open')) return { name: '', text: '석상의 눈이 은은하게 빛나고 있다.' };
           if (PUZZLE[puzzle.step] === k) {
             puzzle.step++;
-            if (puzzle.step === PUZZLE.length) { setFlag('ruins_open'); sfx('level'); return { name: '', text: '네 번째 석상의 눈이 빛났다!\n\n…쿠구구궁. 사원 쪽에서 돌문이 열리는 소리가 울렸다.' }; }
+            if (puzzle.step === PUZZLE.length) { puzzle.step = 0; setFlag('ruins_open'); sfx('level'); return { name: '', text: '네 번째 석상의 눈이 빛났다!\n\n…쿠구구궁. 사원 쪽에서 돌문이 열리는 소리가 울렸다.' }; }
             sfx('confirm');
             return { name: '', text: `석상에 손을 대자, 돌로 된 눈이 희미하게 빛나기 시작했다. (${puzzle.step}/${PUZZLE.length})` };
           }

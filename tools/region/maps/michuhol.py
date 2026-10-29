@@ -25,7 +25,9 @@ warp('house', 5, 19, 'asdal/mc_house')                 # 4
 warp('museum2', 31, 26, 'asdal/mc_museum', 1)          # 5: the museum's second door
 warp('harbor', 28, 12, 'asdal/mc_harbor')              # 6
 warp('house2', 21, 44, 'asdal/mc_house2')              # 7
-for i, y in enumerate((20, 21)): m.warp(39, y, 'asdal/route7', i, dir='left')       # 8, 9: 7번 수로
+# 8, 9: 7번 수로, off the water north of the harbour (you surf out from the quay there); the sea further south is
+# shut in by the reef and cliffs (tests/storyPlaythrough.test.ts).
+for i, y in enumerate((10, 11)): m.warp(39, y, 'asdal/route7', i, dir='left')
 for i, x in enumerate((17, 18)): m.warp(x, 0, 'asdal/route6', 7 + i, dir='down')      # 10, 11: 6번 도로
 for x in (15, 16, 19): m.warp(x, 0, 'asdal/route6', 7 if x < 17 else 8, dir='down')   # 12..14
 m.sign(16, 22, '등대시티\n「바다가 처음 열린 곳 — 아스달의 옛 항구」')
@@ -87,7 +89,7 @@ house2.save()
 
 # --- 등대시티 체육관: in the old battle tent; inside, Sootopolis gym's snowy lower floor (three rooms joined by ice).
 gym = Map.copy('asdal/gym_ice', 'SootopolisCity_Gym_B1F', name='등대시티 체육관')
-gym.warp(11, 22, 'asdal/michuhol', door['gym'])
+gym.warp(11, 22, 'asdal/michuhol', door['gym'], dir='left')   # the tile above the stairs is a dead end: come in beside them
 gym.trainer('gi_1', 7, 17, 'beauty', '서윤', '스키어', [('snorunt', 40), ('cetoddle', 41)], 'beauty',
             '눈 위에서는 내가 더 빨라!', '…넘어졌어.', '관장님은 맨 위 방에 계셔. 얼음 다리를 건너야 해.', face='right', sight=3)
 gym.trainer('gi_2', 12, 13, 'black_belt', '진혁', '태권왕', [('crabominable', 41), ('beartic', 41)], 'black_belt_m',

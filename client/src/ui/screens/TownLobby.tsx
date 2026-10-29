@@ -43,7 +43,7 @@ import { petLine, petTalk, idleEmotion, placeKind, emotionIndex, foundText, type
 import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
 import { startWild } from './Wild';
-import { regionWorld, setFlag, lightIn, type RegionIndex, type WildRow } from '../asdal';
+import { regionWorld, setFlag, lightIn, towerElevator, iceSealOpens, type RegionIndex, type WildRow } from '../asdal';
 import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
 import { AsdalShop, AsdalBag } from '../components/AsdalShop';
@@ -443,9 +443,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
-        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => (meta.asdal?.flags?.includes('ujet')
-          ? { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n…맨 위에 처음 보는 버튼이 하나 생겼다. 「꼭대기」.', choices: [{ label: '꼭대기로 올라간다', run: () => fastTravel('asdal/towertop') }, { label: '그만둔다', run: () => undefined }] }
-          : { name: '엘리베이터', text: '배틀 시설로 올라가는 엘리베이터다.\n\n도전은 아래 접수처에서 신청할 수 있다.' }) },
+        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => towerElevator(meta) },
         npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, slot.character.name), undefined, { face: 'up' }),
       ],
       center: [
@@ -768,8 +766,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (here !== 'asdal/icecave') return;
     stillSince.current = Date.now();   // the minute counts from reading the inscription (a flag change)
     const t = setInterval(() => {
-      const f = meta.asdal?.flags ?? [];
-      if (!f.includes('ic_read') || f.includes('ic_open') || Date.now() - stillSince.current < 60_000) return;
+      if (!iceSealOpens(meta, Date.now() - stillSince.current)) return;
       setFlag('ic_open');
       sfx('level');
       setNotice({ name: '', text: '…고요하다. 숨소리마저 얼어붙은 것 같다.\n\n…쩌저적. 동굴 안쪽에서 얼음벽이 갈라지는 소리가 울렸다!' });
