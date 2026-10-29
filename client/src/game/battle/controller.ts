@@ -251,7 +251,9 @@ export class BattleController {
   }
   private emit(side: SideId, ev: FeedEvent[]) {
     noteSeen(this.seen[side], side, ev, i => this.team(side)[i]?.ability);
-    for (const l of this.listeners) l(side, ev);
+    // A listener is the screen (saving, drawing): its failure must never stop the battle (the safety net in
+    // `safely` would end it judged by HP).
+    for (const l of this.listeners) { try { l(side, ev); } catch (e) { console.error('battle listener error', e); } }
   }
   private emitBoth(fn: (side: SideId) => FeedEvent[]) {
     for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, fn(side));

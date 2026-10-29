@@ -158,6 +158,25 @@ export class BattleSession {
     const b = this.battle as unknown as { events: unknown };
     const events = b.events;
     b.events = null;
+    // Effects added from our format handlers (augments, roulette...) carry the format as their source, which the
+    // simulator cannot serialize ("Unsupported type Format"): leave those references out of the save.
+    const fmt = this.battle.format as unknown;
+    const cut: [Record<string, unknown>, string][] = [];
+    const scrub = (st: unknown) => {
+      if (!st || typeof st !== 'object') return;
+      for (const [k, v] of Object.entries(st as Record<string, unknown>)) if (v === fmt) { cut.push([st as Record<string, unknown>, k]); (st as Record<string, unknown>)[k] = undefined; }
+    };
+    const states = (m: Record<string, unknown> | undefined) => Object.values(m ?? {}).forEach(scrub);
+    for (const side of this.battle.sides) {
+      states(side.sideConditions as never);
+      for (const sc of side.slotConditions) states(sc as never);
+      for (const p of side.pokemon) {
+        states(p.volatiles as never);
+        scrub(p.statusState); scrub(p.abilityState); scrub(p.itemState);
+      }
+    }
+    states(this.battle.field.pseudoWeather as never);
+    scrub(this.battle.field.weatherState); scrub(this.battle.field.terrainState);
     try {
       const json = JSON.parse(JSON.stringify(this.battle.toJSON()));
       // The text log is only for display and grows every turn; a resumed battle starts a fresh one.
@@ -166,6 +185,7 @@ export class BattleSession {
       return json;
     } finally {
       b.events = events;
+      for (const [o, k] of cut) o[k] = fmt;
     }
   }
 

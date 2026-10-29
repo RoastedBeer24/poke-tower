@@ -14,8 +14,9 @@ import { LuckHost } from '../src/ui/multi/luck';
 import type { Meta, Mon } from '../src/game/types';
 
 const G = { mega: true, z: true, dmax: true, tera: true };
-function fight(p1: Mon[], p2: Mon[], doubles = false) {
-  const ctl = new BattleController({ p1, p2, kind: 'trainer', doubles, gimmicks: G, enemyGimmicks: true, ai: { p1: 3, p2: 3 } } as never);
+function fight(p1: Mon[], p2: Mon[], doubles = false, seed = 7) {
+  // A fixed seed: without one, a battle that ends before a Pokemon comes out made the forme checks fail now and then.
+  const ctl = new BattleController({ p1, p2, kind: 'trainer', doubles, gimmicks: G, enemyGimmicks: true, ai: { p1: 3, p2: 3 }, seed } as never);
   const evs: FeedEvent[] = [];
   ctl.on((_s, e) => { evs.push(...e); });
   ctl.start();
