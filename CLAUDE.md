@@ -290,6 +290,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
   Dialogue portraits: real busts (Pokémon Masters EX icons, `tools/town/portraits.py` → `public/portraits/npc`, `'npc:<name>'`
   in `TownLobby` `PORTRAIT` / `asdal.ts` `STORY_PORTRAIT`); classes with no bust still use a trainer-sprite crop.
+- Sprite standard (owner's call): every original sprite follows the 기원단 grunts' look (GPT pixel art the owner makes:
+  HGSS-style chibi field strips, B/W-style full-body battle art; `docs/sprite-prompts.md`). Claude writes prompts and wires
+  results in, never draws.
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.
