@@ -1,4 +1,4 @@
-import { Battle, Teams, Side } from '@pkmn/sim';
+import { Battle, Teams, Side, State } from '@pkmn/sim';
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { Gimmick, Mon } from '../types';
 import { maxHp } from '../mon';
@@ -21,6 +21,20 @@ if (!copycat.patched) {
   const hit = copycat.onHit;
   copycat.onHit = function (this: Battle, p: SimPokemon) { return this.lastMove ? hit.call(this, p) : false; };
   copycat.patched = true;
+}
+
+// Effects added from format handlers (augments, roulette, field weather...) keep the format as their source; the
+// simulator's save cannot write a Format ("Unsupported type Format") and the save point every screen takes would throw.
+// Save it as a reference like the simulator's own ("[Format]"), read back as the battle's format: the same effect
+// with the same source after a resume. (Patched once, on the shared serializer.)
+const S = State as unknown as { isReferable(o: object): boolean; toRef(o: object): string; fromRef(ref: string, b: Battle): unknown; ptFormatRef?: boolean };
+if (!S.ptFormatRef) {
+  S.ptFormatRef = true;
+  const FormatClass = Dex.formats.get('gen9customgame').constructor;
+  const isReferable = S.isReferable.bind(S), toRef = S.toRef.bind(S), fromRef = S.fromRef.bind(S);
+  S.isReferable = o => o.constructor === FormatClass || isReferable(o);
+  S.toRef = o => (o.constructor === FormatClass ? '[Format]' : toRef(o));
+  S.fromRef = (ref, b) => (ref === '[Format]' ? b.format : fromRef(ref, b));
 }
 
 export type SideId = 'p1' | 'p2';
@@ -80,7 +94,15 @@ export class BattleSession {
       // Resume a battle saved mid-way: the simulator state comes back as it was; our hooks are added again.
       // A save that can't be read (e.g. made by an older build) starts the battle over instead.
       try {
-        this.battle = Battle.fromJSON(saved as never);
+        const { ptRequests, ...state } = saved as { ptRequests?: (object | null)[] };
+        this.battle = Battle.fromJSON(state as never);
+        // (Saves made before the log positions were cleared with the log.)
+        const lb = this.battle as unknown as { lastMoveLine: number; sentLogPos: number };
+        if (lb.lastMoveLine >= this.battle.log.length) lb.lastMoveLine = -1;
+        if (lb.sentLogPos > this.battle.log.length) lb.sentLogPos = 0;
+        // The requests as they were asked, with what a refused choice revealed (a hidden Shadow Tag trap, a move
+        // Imprison blocks): the simulator would work them out afresh and forget that.
+        this.battle.sides.forEach((sd, i) => { const r = ptRequests?.[i]; if (r && sd.activeRequest) sd.activeRequest = r as never; });
         this.installGimmicks();
         this.installHooks();
         this.logIndex = this.battle.log.length;
@@ -158,34 +180,19 @@ export class BattleSession {
     const b = this.battle as unknown as { events: unknown };
     const events = b.events;
     b.events = null;
-    // Effects added from our format handlers (augments, roulette...) carry the format as their source, which the
-    // simulator cannot serialize ("Unsupported type Format"): leave those references out of the save.
-    const fmt = this.battle.format as unknown;
-    const cut: [Record<string, unknown>, string][] = [];
-    const scrub = (st: unknown) => {
-      if (!st || typeof st !== 'object') return;
-      for (const [k, v] of Object.entries(st as Record<string, unknown>)) if (v === fmt) { cut.push([st as Record<string, unknown>, k]); (st as Record<string, unknown>)[k] = undefined; }
-    };
-    const states = (m: Record<string, unknown> | undefined) => Object.values(m ?? {}).forEach(scrub);
-    for (const side of this.battle.sides) {
-      states(side.sideConditions as never);
-      for (const sc of side.slotConditions) states(sc as never);
-      for (const p of side.pokemon) {
-        states(p.volatiles as never);
-        scrub(p.statusState); scrub(p.abilityState); scrub(p.itemState);
-      }
-    }
-    states(this.battle.field.pseudoWeather as never);
-    scrub(this.battle.field.weatherState); scrub(this.battle.field.terrainState);
     try {
       const json = JSON.parse(JSON.stringify(this.battle.toJSON()));
       // The text log is only for display and grows every turn; a resumed battle starts a fresh one.
       json.log = [];
       json.inputLog = [];
-      return json;
+      // Positions in that log go with it: the simulator would annotate (or check for runaway loops against) a line
+      // that is no longer there ("Cannot read properties of undefined (reading 'startsWith')" in attrLastMove).
+      json.lastMoveLine = -1;
+      json.sentLogPos = 0;
+      json.ptRequests = this.battle.sides.map(sd => sd.activeRequest ?? null);
+      return JSON.parse(JSON.stringify(json));
     } finally {
       b.events = events;
-      for (const [o, k] of cut) o[k] = fmt;
     }
   }
 

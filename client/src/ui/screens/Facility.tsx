@@ -17,11 +17,11 @@ import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
-import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, isDoubles, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
+import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
 import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
-import { augReroll, augSides, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { augReroll, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
 import { GOLDEN_RATE } from '../../game/facility/sets';
 import { luckNote, winStats, type LuckStats } from '../../game/facility/luckAch';
 import { MoveInfo } from '../components/MoveInfo';
@@ -32,7 +32,8 @@ import { AdversityHub } from './Adversity';
 import { advBp } from '../../game/facility/adversity';
 import { celebrateShiny } from '../shinyFx';
 import { PWT_ROUNDS } from '../../game/facility/pwt';
-import { RouletteView, rouletteBattle, rouletteAfterWin } from './Roulette';
+import { RouletteView, rouletteAfterWin } from './Roulette';
+import { facilityBattle } from '../../game/facility/battle';
 
 let entry: FacilityId = 'tower';
 /** Which facility the lobby desk opened. */
@@ -585,33 +586,9 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
   const odd = useRef(new OddTracker('p1'));
   const feed = useMemo(() => {
     music(battleTrack({ kind: st.opponent.boss ? 'boss' : 'trainer', region: 'hoenn', stage: st.opponent.boss && st.opponent.skill >= 4 ? 10 : 9, sprite: st.opponent.sprite }));
-    // Multi battles: slot A is yours, slot B the partner's.
-    const mine = st.team.map(m => ({ ...m, owner: 'me' as string | undefined }));
-    // 하나의 난관: fainted Pokemon stay fainted; the first one still standing leads.
-    if (st.adv) mine.sort((x, y) => Number(y.hp > 0) - Number(x.hp > 0));
-    const p1 = st.partner ? [mine[0], { ...st.partner.team[0], owner: 'npc' }, ...mine.slice(1), ...st.partner.team.slice(1).map(m => ({ ...m, owner: 'npc' }))] : mine;
-    const p2 = st.opponent.team.map(m => ({ ...m }));
+    const { p1, cfg } = facilityBattle(st);
     side.current = p1;
-    const extra = st.id === 'roulette' ? rouletteBattle(st, p1, p2) : undefined;
-    // 하나의 난관 (White): no gimmicks and no passives on either side.
-    const white = st.adv?.mode === 'white';
-    if (white) for (const m of [...p1, ...p2]) m.passive = undefined;
-    const ctl = new BattleController({
-      canForfeit: true,
-      p1,
-      p2,
-      kind: 'trainer',
-      doubles: isDoubles(st),
-      gimmicks: white ? { mega: false, z: false, dmax: false, tera: false } : { mega: true, z: true, dmax: true, tera: true },
-      enemyGimmicks: !white,
-      ai: { p2: st.opponent.skill },
-      aiStyle: { p2: st.opponent.style },
-      allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,
-      trainers: { p2: { name: st.opponent.name, title: st.opponent.title, sprite: st.opponent.sprite, augments: st.opponent.augs, boss: st.opponent.boss } },
-      augments: st.id === 'luck' ? augSides(p1, st.augs ?? [], p2, st.opponent.augs ?? []) : undefined,
-      resume: st.save,
-      ...extra,
-    });
+    const ctl = new BattleController(cfg);
     ctl.on((side, evs) => {
       if (side === 'p1' && st.id === 'luck') odd.current.see(evs);
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;

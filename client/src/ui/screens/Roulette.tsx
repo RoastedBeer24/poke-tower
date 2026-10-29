@@ -1,18 +1,14 @@
 // Battle Roulette: the spinning board before each battle, and how a result changes the battle.
 import { useEffect, useRef, useState } from 'react';
-import type { Mon, Meta } from '../../game/types';
-import type { Battle } from '@pkmn/sim';
+import type { Meta } from '../../game/types';
 import { Rng } from '../../game/rng';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
-import { EFFECTS, effect, makeBoard, type RouletteEffect } from '../../game/facility/roulette';
-import { FACILITIES, winBp, tierFor, isBossBattle, type FacilityState } from '../../game/facility/facility';
-import type { ControllerConfig } from '../../game/battle/controller';
+import { EFFECTS, effect, makeBoard, activeEffects as active, type RouletteEffect } from '../../game/facility/roulette';
+import { FACILITIES, winBp, isBossBattle, type FacilityState } from '../../game/facility/facility';
 
 const COLOR: Record<RouletteEffect['who'], string> = { self: '#3b78d8', foe: '#d8453b', both: '#8a4fd0', gold: '#c8901c' };
 
-/** The effects in play this battle (the Arcade Star adds a second one). */
-const active = (st: FacilityState) => [st.roulette?.result, st.roulette?.result2].map(id => (id ? effect(id) : undefined)).filter(Boolean) as RouletteEffect[];
 
 export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walkover?: boolean) => void }) {
   const board = st.roulette?.board ?? [];
@@ -78,20 +74,6 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
       </details>
     </div>
   );
-}
-
-/** Apply the roulette result to this battle's team copies; returns extra controller config. */
-export function rouletteBattle(st: FacilityState, mine: Mon[], foe: Mon[]): Partial<ControllerConfig> {
-  const res = active(st);
-  const rng = new Rng(st.seed + st.wins * 977);
-  for (const e of res) e.teams?.(mine, foe, rng, st.level, tierFor(st.wins));
-  const out: Partial<ControllerConfig> = {};
-  const g = res.find(e => e.gimmick)?.gimmick;
-  if (g) out.gimmicks = { mega: g === 'mega', z: g === 'z', dmax: g === 'dmax', tera: g === 'tera' };
-  else out.gimmicks = { mega: false, z: false, dmax: false, tera: false };
-  const hooks = res.filter(e => e.battle);
-  if (hooks.length) out.install = (b: Battle) => { for (const e of hooks) e.battle!(b as never, 'p1'); };
-  return out;
 }
 
 /** After a win: BP multipliers, then a fresh board for the next battle. */

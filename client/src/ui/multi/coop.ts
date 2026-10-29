@@ -1,5 +1,6 @@
 // Co-op mode: the host runs the shared run and every battle; the guest sends intents.
 import { turnTimer } from './turnTimer';
+import { climbBattle } from '../../game/climbBattle';
 import type { Mon, Run, RunOptions } from '../../game/types';
 import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
 import { reachable } from '../../game/map';
@@ -354,21 +355,7 @@ export class CoopHost {
     }
     // A resumed battle keeps the saved team order (team indexes must match the saved battle).
     if (!resume) run.party = this.battleTeam();
-    const enemy = battle.wild ? [battle.wild, ...(battle.wild2 ? [battle.wild2] : [])] : battle.trainer!.team;
-    this.ctl = new BattleController({
-      p1: run.party,
-      p2: enemy,
-      kind: battle.wild ? 'wild' : 'trainer',
-      doubles: true,
-      gimmicks: run.options.gimmicks,
-      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!battle.trainer?.augments?.some(k => k.startsWith('e21')),
-      ai: { p2: battle.trainer?.skill ?? 1 },
-      aiStyle: { p2: battle.trainer?.style },
-      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments } } : undefined,
-      augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
-      catchMult: A.catchMult(run),
-      resume,
-    });
+    this.ctl = new BattleController(climbBattle(run, battle, { coop: true, resume }));
     this.ctl.bag.p1 = run.bag;
     (globalThis as unknown as { __battle?: BattleController }).__battle = this.ctl; // for error reports
     const id = Math.random().toString(36).slice(2);

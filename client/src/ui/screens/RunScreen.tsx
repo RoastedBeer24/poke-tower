@@ -1,4 +1,4 @@
-import { lastLine } from '../../game/battle/lines';
+import { climbBattle } from '../../game/climbBattle';
 import { ANCIENT_FLOORS, lastStage } from '../../game/ancient';
 import { markOrigin, runPlace } from '../../game/records';
 import { applyPassives } from '../../game/passives';
@@ -295,21 +295,7 @@ export function RunScreen() {
 function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleContent; biome: string; onEnd: (o: BattleOutcome) => void }) {
   const [feed] = useState(() => {
     applyPassives(currentSlot()?.meta, run.party);
-    const enemy = battle.wild ? [battle.wild] : battle.trainer!.team;
-    const ctl = new BattleController({
-      p1: run.party,
-      p2: enemy,
-      kind: battle.wild ? 'wild' : 'trainer',
-      doubles: battle.doubles,
-      gimmicks: run.options.gimmicks,
-      enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!battle.trainer?.augments?.some(k => k.startsWith('e21')),
-      ai: { p2: battle.trainer?.skill ?? 1 },
-      aiStyle: { p2: battle.trainer?.style },
-      trainers: battle.trainer ? { p2: { name: battle.trainer.name, title: battle.trainer.title, sprite: battle.trainer.sprite, augments: battle.trainer.augments, boss: battle.kind === 'boss', last: battle.kind === 'boss' && run.stage >= 10 && /챔피언/.test(battle.trainer.title) ? lastLine(battle.trainer.name) : undefined } } : undefined,
-      augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(battle.trainer?.augments, enemy) } : undefined,
-      catchMult: A.catchMult(run),
-      resume: (run.pending?.data as { save?: ControllerSave } | undefined)?.save,
-    });
+    const ctl = new BattleController(climbBattle(run, battle, { resume: (run.pending?.data as { save?: ControllerSave } | undefined)?.save }));
     // Save the battle at the start of every turn so closing the app resumes from there.
     ctl.on((side, evs) => {
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;

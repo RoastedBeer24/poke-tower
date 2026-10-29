@@ -7,6 +7,9 @@ import { calcStats } from '../mon';
 import { passiveOf } from '../passives';
 import { makeSet, poolFor } from './sets';
 import type { FacilityLevel } from './rules';
+import { tierFor, type FacilityState } from './facility';
+import type { ControllerConfig } from '../battle/controller';
+import { once } from '../battle/once';
 
 export type Who = 'self' | 'foe' | 'both' | 'gold';
 export interface RouletteEffect {
@@ -31,23 +34,21 @@ const side = (who: 'self' | 'foe', mine: Mon[], foe: Mon[]) => (who === 'self' ?
 /** Permanent weather / terrain / room set when the first Pokemon comes in. */
 function field(kind: 'weather' | 'terrain' | 'pseudo', id: string): RouletteEffect['battle'] {
   return b => {
-    let done = false;
     b.onEvent('SwitchIn', b.format, -20, function (this: Battle, p: P) {
-      if (done) return;
-      done = true;
+      if (!once(this, 'field:' + id)) return;
       if (kind === 'weather') { this.field.setWeather(id, p); if (this.field.weatherState) this.field.weatherState.duration = 0; }
       else if (kind === 'terrain') { this.field.setTerrain(id, p); if (this.field.terrainState) this.field.terrainState.duration = 0; }
       else { this.field.addPseudoWeather(id, p); const st = this.field.pseudoWeather[id] as { duration?: number } | undefined; if (st) st.duration = 0; }
     });
   };
 }
-/** Stat stages each Pokemon of one side gets when it first comes in. */
+/** Stat stages each Pokemon of one side gets when it first comes in (marked on the Pokemon, which is saved). */
 function boostsOnEntry(who: 'p1' | 'p2' | 'both', boosts: Record<string, number>): RouletteEffect['battle'] {
+  const key = 'rouletteBoost:' + who + ':' + Object.entries(boosts).join();
   return b => {
-    const seen = new Set<P>();
     b.onEvent('SwitchIn', b.format, -15, function (this: Battle, p: P) {
-      if (seen.has(p) || (who !== 'both' && p.side.id !== who)) return;
-      seen.add(p);
+      if (p.m[key] || (who !== 'both' && p.side.id !== who)) return;
+      p.m[key] = true;
       this.boost(boosts as never, p, p);
     });
   };
@@ -61,10 +62,8 @@ const status = (who: 'self' | 'foe', st: string, ko: string): RouletteEffect => 
 /** A side condition (hazard, screen, wind) put on one side when the first Pokemon comes in. */
 function sideCond(who: 'p1' | 'p2' | 'both', ids: string[], turns?: number): RouletteEffect['battle'] {
   return b => {
-    let done = false;
     b.onEvent('SwitchIn', b.format, -21, function (this: Battle) {
-      if (done) return;
-      done = true;
+      if (!once(this, 'side:' + who + ':' + ids.join())) return;
       for (const sd of this.sides) {
         if (who !== 'both' && sd.id !== who) continue;
         for (const id of ids) { sd.addSideCondition(id); const st = sd.sideConditions[id] as { duration?: number } | undefined; if (st && turns) st.duration = turns; }
@@ -188,6 +187,24 @@ export const EFFECTS: RouletteEffect[] = [
   { id: 'gold:none', name: '아무 일 없음', desc: '아무 일도 일어나지 않았다.', who: 'gold', good: 0 },
 ];
 export const effect = (id: string) => EFFECTS.find(e => e.id === id);
+
+/** The effects in play this battle (the Arcade Star adds a second one). */
+export const activeEffects = (st: Pick<FacilityState, 'roulette'>) => [st.roulette?.result, st.roulette?.result2].map(id => (id ? effect(id) : undefined)).filter(Boolean) as RouletteEffect[];
+
+/** Apply the roulette result to this battle's team copies; returns extra controller config. The same state gives the
+ *  same teams and rules again (a resumed battle rebuilds them). */
+export function rouletteBattle(st: Pick<FacilityState, 'roulette' | 'seed' | 'wins' | 'level'>, mine: Mon[], foe: Mon[]): Partial<ControllerConfig> {
+  const res = activeEffects(st);
+  const rng = new Rng(st.seed + st.wins * 977);
+  for (const e of res) e.teams?.(mine, foe, rng, st.level, tierFor(st.wins));
+  const out: Partial<ControllerConfig> = {};
+  const g = res.find(e => e.gimmick)?.gimmick;
+  if (g) out.gimmicks = { mega: g === 'mega', z: g === 'z', dmax: g === 'dmax', tera: g === 'tera' };
+  else out.gimmicks = { mega: false, z: false, dmax: false, tera: false };
+  const hooks = res.filter(e => e.battle);
+  if (hooks.length) out.install = (b: Battle) => { for (const e of hooks) e.battle!(b as never, 'p1'); };
+  return out;
+}
 
 /** A wheel of 12 cells. Longer streaks put more bad cells on the board, and walkovers get rare. */
 export function makeBoard(rng: Rng, wins: number): string[] {

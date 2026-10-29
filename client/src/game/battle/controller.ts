@@ -92,6 +92,13 @@ export interface ControllerSave {
   bigHit?: BigHit | null;
   /** What each side had seen (a foe's revealed ability, items, moves...), shown again after a resume. */
   seen?: Partial<Record<SideId, Seen>>;
+  /** Last known HP fractions (the damage tally goes on from them), potions the AI has left, trainers who already said
+   *  their last-Pokemon line, turns played (a roaming beast bolts after a few). */
+  hpFrac?: Record<string, number>;
+  aiPotions?: Partial<Record<SideId, number>>;
+  lastSaid?: SideId[];
+  turns?: number;
+  lastMove?: Partial<Record<SideId, string>>;
 }
 
 export interface ControllerOutcome {
@@ -173,13 +180,19 @@ export class BattleController {
       this.bigHit = save.bigHit ?? null;
       for (const sd of ['p1', 'p2'] as const) if (save.seen?.[sd]) this.seen[sd] = structuredClone(save.seen[sd]!);
       this.lastMover = { ...save.lastMover };
+      this.hpFrac = { ...(save.hpFrac ?? {}) };
+      if (save.aiPotions) this.cfg.aiPotions = { ...save.aiPotions };
+      for (const sd of save.lastSaid ?? []) this.lastSaid.add(sd);
+      this.turns = save.turns ?? 0;
+      this.lastMove = { ...(save.lastMove ?? {}) };
     }
     this.s = new BattleSession({
       player: cfg.p1,
       enemy: cfg.p2,
       gimmicks: cfg.gimmicks,
       enemyGimmicks: cfg.enemyGimmicks,
-      seed: this.rng.int(1, 2 ** 30),
+      // (A resumed battle has its simulator seed in the save: drawing one would shift every AI roll after a reload.)
+      seed: save ? 0 : this.rng.int(1, 2 ** 30),
       kind: cfg.kind,
       doubles: cfg.doubles,
       augments: cfg.augments,
@@ -223,7 +236,8 @@ export class BattleController {
 
   /** Save point for a reload: call when a side is asked for its next choice. */
   snapshot(): ControllerSave {
-    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, dmgHp: { ...this.dmgHp }, bigHit: this.bigHit, seen: structuredClone(this.seen) };
+    return { sim: this.s.snapshot(), rng: this.rng.state, participants: [...this.participants], kos: [...this.kos], lastMover: { ...this.lastMover }, dmg: { ...this.dmg }, dmgHp: { ...this.dmgHp }, bigHit: this.bigHit, seen: structuredClone(this.seen),
+      hpFrac: { ...this.hpFrac }, ...(this.cfg.aiPotions ? { aiPotions: { ...this.cfg.aiPotions } } : {}), lastSaid: [...this.lastSaid], turns: this.turns, lastMove: { ...this.lastMove } };
   }
 
   /** After a resume, show the field as it is now (who is out, their HP, status, boosts, weather). */
@@ -336,6 +350,8 @@ export class BattleController {
         for (const sd of ['p1', 'p2'] as const) if (this.needs(sd)) this.s.autoChoose(sd);
         this.pending = { p1: new Map(), p2: new Map() };
         this.flush();
+        // A turn broken half-way can leave the simulator asking nobody anything: the battle would wait forever.
+        if (!this.done && !this.s.ended && !this.needs('p1') && !this.needs('p2')) throw new Error('no side is asked for a choice');
         return null;
       } catch (e2) {
         console.error('battle error (recovery)', e2);
