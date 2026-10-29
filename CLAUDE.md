@@ -40,6 +40,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `npc_src/<gfx>_<down|left|right|up>.webp` (stand, step, other step on black) → 128 px cells (`PIXEL_RES`, the town draws
   any cell size into 32x32) and `<gfx>_battle.webp` (chroma green) → a local 200 px atlas (`BATTLE_H`; `assets.ts`
   `isLocalTrainer`; the battle fits any atlas into the trainer box). Prompts: one direction per request, 3 frames.
+  Owner's call: EVERY new sprite follows this grunt look; the prompt kit is `docs/sprite-prompts.md` (character block +
+  action block; walk, run, battle front 2 frames, back throw 5 frames).
   Busts are cut out with `npcs.py` `matte` (edge pixels un-mixed from the background colour; closed-in gaps between hair strands
   removed by their dark surroundings; `KEEP` boxes protect light details like a hair clip). Check them on dark and light backgrounds.
 - Battle music is chosen per content, never for the whole game: `settings.battleBgms[content]` (`audio.ts` `BGM_CONTENTS`,
