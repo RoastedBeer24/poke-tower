@@ -34,7 +34,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   direction (stand / first run frame) and swaps only the legs; `Town.tsx` runs the run frames back and forth once per tile
   and keeps the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
-  `office_f` (회사원, 포켓 증권 직원 in the corner).
+  `office_f` (회사원, 포켓 증권 직원 in the corner). 기원단 grunts' busts `giwon_m/f` come from the owner's pictures
+  (bust only so far, shown for the `rocket_m/f` field gfx via `PORTRAIT`; light hair: `PALE`, hand fixes `CUT`). The owner
+  makes battle / walk sprites with GPT; Claude only prepares busts and wires finished sheets in.
   Busts are cut out with `npcs.py` `matte` (edge pixels un-mixed from the background colour; closed-in gaps between hair strands
   removed by their dark surroundings; `KEEP` boxes protect light details like a hair clip). Check them on dark and light backgrounds.
 - Battle music is chosen per content, never for the whole game: `settings.battleBgms[content]` (`audio.ts` `BGM_CONTENTS`,

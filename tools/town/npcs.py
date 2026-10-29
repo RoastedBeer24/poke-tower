@@ -22,9 +22,13 @@ CELL, BODY = 64, 54          # cell and figure height (27 map pixels, like the p
 SRC_ROWS = {'down': 0, 'left': 1, 'right': 2, 'up': 3}
 OUT_ROWS = ['down', 'left', 'up', 'right']
 EDGE = (24, 20, 28)
-PEOPLE = ['office_f']
+PEOPLE = ['office_f', 'giwon_m', 'giwon_f']
+PALE = {'giwon_m', 'giwon_f'}   # light hair (see `matte`)
 # Light things walled in by dark hair that are part of the picture, not gaps (x0, y0, x1, y1 in the source).
-KEEP = {'office_f': [(368, 115, 412, 165)]}   # the hair clip
+KEEP = {'office_f': [(368, 115, 412, 165)],   # the hair clip
+        'giwon_f': [(180, 380, 320, 510)]}   # the Poke Ball
+# Background left walled in where neither rule finds it (x0, y0, x1, y1 in the source).
+CUT = {'giwon_f': [(400, 375, 500, 440)]}   # between the hair ends and the shoulder
 
 
 def flood(bgmask):
@@ -150,7 +154,7 @@ def components(mask):
     return out
 
 
-def matte(im, band=3, keep=()):
+def matte(im, band=3, keep=(), pale=False, cut=()):
     """A picture on a plain light background -> RGBA without a light fringe.
     The background is what is close to the background colour and touches the border, plus small closed-in gaps
     whose surroundings are mostly dark (between strands of hair; light skin between the bangs is surrounded by
@@ -165,9 +169,18 @@ def matte(im, band=3, keep=()):
     near = dist < 14
     bg = flood(near)
     lum = c.min(2)
+    if pale:   # light hair: gaps between its strands are walled in by hair of its own colour (the top of the figure)
+        rows = np.where((~bg).any(1))[0]
+        top = c[rows[0]: rows[0] + H // 12][~bg[rows[0]: rows[0] + H // 12]]
+        hair = np.median(top, 0)
+        hairy = np.abs(c - hair).max(2) < 40
+        rim = dilate(bg, 40)   # near the outline: gaps between the outer strands
     def dark_round(ys, xs):
         m = np.zeros((H, W), bool); m[ys, xs] = True
         ring = dilate(m, 6) & ~dilate(m, 3)   # a little way out, past the gap's own soft edge
+        if pale:
+            ring &= ~bg
+            return rim[ys, xs].any() or (ring.any() and hairy[ring].mean() > 0.6)
         return (lum[ring] < 90).mean() > 0.6
     kept = np.zeros((H, W), bool)
     for x0, y0, x1, y1 in keep:
@@ -181,6 +194,8 @@ def matte(im, band=3, keep=()):
     for ys, xs in components((dist < 40) & ~bg & ~kept):
         if len(ys) <= 80 and outside[ys, xs].any() and dark_round(ys, xs):
             bg[ys, xs] = True
+    for x0, y0, x1, y1 in cut:   # a white gap walled in by hair and shoulder (by hand: it touches neither rule)
+        bg[y0:y1, x0:x1] |= c[y0:y1, x0:x1].min(2) > 232
     edge = dilate(bg, band) & ~bg
     solid = ~bg & ~edge
     # The figure's own colour along the edge: grown outward from the solid inside.
@@ -231,7 +246,7 @@ def matte(im, band=3, keep=()):
 def bust(gfx):
     """Head and shoulders, the background matted off (`matte`), 256 px square."""
     im = Image.open(os.path.join(SRC, gfx + '_portrait.webp')).convert('RGB')
-    rgba, bg = matte(im, keep=KEEP.get(gfx, ()))
+    rgba, bg = matte(im, keep=KEEP.get(gfx, ()), pale=gfx in PALE, cut=CUT.get(gfx, ()))
     ys, xs = np.where(~bg)
     top = ys.min()
     # The head is about the top quarter of a standing figure: take a square from the hair down to the chest.
@@ -250,5 +265,6 @@ def bust(gfx):
 
 if __name__ == '__main__':
     for g in PEOPLE:
-        sheet(g)
+        if os.path.exists(os.path.join(SRC, g + '_walk.webp')):
+            sheet(g)
         bust(g)
