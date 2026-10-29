@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go } from '../store';
+import { Kbd } from '../components/Kbd';
 import { updateSlot } from '../save';
 import { runEndRewards, recordRun } from '../../game/run';
 import { checkAchievements, TITLES } from '../../game/meta';
@@ -32,6 +33,7 @@ export function End() {
       syncHistory(s.meta.history);
     });
   }, [run]);
+  useEffect(() => { if (slot && !run) go('lobby'); }, [slot, run]);   // nothing to show: never a blank screen
   if (!slot || !run) return null;
   const wonRun = run.status === 'won';
   const minutes = Math.round((Date.now() - run.stats.startedAt) / 60000);
@@ -74,7 +76,7 @@ export function End() {
         </div>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn" onClick={() => void saveSummaryImage(run, sum, slot.character.name, wonRun, minutes)}>요약 이미지 저장</button>
-          <button className="btn" onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}>로비로</button>
+          <button className="btn" data-esc onClick={() => { updateSlot(s => { s.run = undefined; }); go('lobby'); }}><Kbd k="Esc" />로비로</button>
         </div>
       </div>
     </div>

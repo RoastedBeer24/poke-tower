@@ -504,11 +504,14 @@ export async function restoreSession(): Promise<boolean> {
   if (!getToken()) return false;
   try {
     const me = await api.me();
+    // A slow answer: the player went in another way meanwhile (offline, a login): never switch the account under them.
+    if (getState().account) return false;
     setState({ account: { username: me.username, offline: false, admin: me.admin } });
     await loadSlots();
     return true;
-  } catch {
-    setToken(null);
+  } catch (e) {
+    // Only a refused session ends it: no network at start (or a server hiccup) keeps the login for the next try.
+    if ((e as ApiError | undefined)?.status === 401) setToken(null);
     return false;
   }
 }

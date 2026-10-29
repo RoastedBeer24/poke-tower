@@ -280,7 +280,18 @@ export function battlePay(run: Run, content: BattleContent, outcome: BattleOutco
   return { exp: Math.max(0, ...gained), money: res.money };
 }
 
+/** The steps after a battle that was paid (growth, a catch to place, the reward pick), kept in `run.pending.after`. */
+export interface AfterSteps {
+  battle: BattleContent;
+  res: AfterBattle;
+  outcome: BattleOutcome;
+  step: 'growth' | 'catch' | 'rewards';
+}
+
 export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
+  // Already placed (the catch step shown again after a reload): never twice.
+  if (run.party.some(m => m.uid === mon.uid)) return 'party';
+  if (run.box.some(m => m.uid === mon.uid)) return 'box';
   run.stats.caught++;
   A.recruitLevel(run, mon);
   markOrigin(mon, runPlace(run));

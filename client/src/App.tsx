@@ -16,7 +16,7 @@ import { startSocial } from './ui/social';
 import { usePwa, hasUpdate, applyUpdate, updateComing } from './ui/pwa';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
-import { setState } from './ui/store';
+import { setState, getState } from './ui/store';
 
 // Screens past the lobby load when first opened, so the first visit downloads less.
 const lazyOf = <M, K extends keyof M>(load: () => Promise<M>, key: K) => lazy(() => load().then(m => ({ default: m[key] as unknown as React.ComponentType })));
@@ -65,7 +65,8 @@ export default function App() {
   }, [screen]);
 
   useEffect(() => {
-    void restoreSession().then(ok => ok && go('slots'));
+    // Only from the title: a slow answer must not pull a player out of what they opened meanwhile.
+    void restoreSession().then(ok => ok && ['title', 'auth'].includes(getState().screen) && go('slots'));
     startSocial();
     startSync();
     return watchConnection(setOnline);
@@ -78,7 +79,9 @@ export default function App() {
 
   return (
     <div className={'app' + (settings.colorblind ? ' cb' : '') + (settings.highContrast ? ' hc' : '') + (settings.reduceMotion ? ' rm' : '') + (settings.leftHanded ? ' lh' : '')} style={{ ['--scale' as string]: scale, ['--font-scale' as string]: settings.fontScale ?? 1 }}>
-      <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}>
+      <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}
+        onLeave={slotScreens.includes(current) ? () => setState({ screen: current === 'lobby' ? 'slots' : 'lobby', modal: null }) : undefined}
+        leaveLabel={current === 'lobby' ? '기록 선택으로' : undefined}>
       <Suspense fallback={<div className="box" style={{ alignSelf: 'center' }}>불러오는 중...</div>}>
       {current === 'title' && <Title />}
       {current === 'auth' && <Auth />}

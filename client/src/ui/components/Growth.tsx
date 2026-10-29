@@ -28,7 +28,8 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
       onDone();
     }
   };
-  const skip = !ev || !mon || (ev.kind === 'learn' && mon.moves.some(m => m.id === ev.move));
+  // Done already (the same events shown again after a reload): a known move, an evolution that happened.
+  const skip = !ev || !mon || (ev.kind === 'learn' && mon.moves.some(m => m.id === ev.move)) || (ev.kind === 'evolve' && ev.options.includes(mon.species));
   useEffect(() => {
     if (skip && !finished.current) {
       if (queue.length) next();

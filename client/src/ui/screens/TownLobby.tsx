@@ -348,6 +348,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Someone else's 비밀기지 you are visiting (their decorations replace yours while you are inside).
   const [visitBase, setVisitBase] = useState<{ name: string; items: { id: string; x: number; y: number }[] } | null>(null);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
+  // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('e2e')) return;
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, safari: setSafariMon };
+  }, []);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...mood } : undefined);
   useEffect(() => {
     let live = true;

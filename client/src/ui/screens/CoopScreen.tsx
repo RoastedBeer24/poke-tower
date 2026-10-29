@@ -143,7 +143,7 @@ export function CoopScreen() {
   useEffect(() => {
     if (coopTrack) music(coopTrack);
   }, [coopTrack]);
-  if (!st || !room) return <div className="box"><p>방장의 게임 정보를 기다리는 중...</p><button className="btn" onClick={() => go('multi')}>대기실로</button></div>;
+  if (!st || !room) return <div className="box"><p>방장의 게임 정보를 기다리는 중...</p><button className="btn" data-esc onClick={() => go('multi')}>대기실로</button></div>;
 
   const send = (intent: CoopIntent) => {
     sfx('select');

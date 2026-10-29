@@ -34,15 +34,28 @@ export function setToken(t: string | null) {
   }
 }
 
+/** A request that hangs (a stalled mobile connection) fails after this long, so no screen waits on it forever. */
+const TIMEOUT_MS = 45_000;
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(BASE + '/api' + path, {
-    method,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? '서버 오류가 발생했어요.', data);
-  return data as T;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(BASE + '/api' + path, {
+      method,
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: abort.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new ApiError(res.status, data.error ?? '서버 오류가 발생했어요.', data);
+    return data as T;
+  } catch (e) {
+    if (abort.signal.aborted) throw new Error('서버가 응답하지 않아요. 연결을 확인해 주세요.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const api = {
