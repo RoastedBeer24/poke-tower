@@ -30,7 +30,7 @@ for x in range(16, 20): m.cells[2 * m.w + x] = m.cells[2 * m.w + 15]   # the pat
 m.mend([(x, 3) for x in range(15, 21)])
 for i, x in enumerate((17, 18)): m.warp(x, 0, 'asdal/nineveh', 4 + i, dir='down')            # 10, 11: 니네베
 for i, x in enumerate((17, 18)):
-    m.npc(f'r5_road{i}', x, 1, 'man_4', '숲길 관리인', '이 숲길은 니네베로 가는 길이오. 하늘이 갈라지던 날부터 나무가 쓰러져 막혀 있소.\n\n…하늘기둥에서 무슨 일이 끝나기 전까지는 치울 수가 없겠구먼.', unless='sky', face='down')
+    m.npc(f'r5_road{i}', x, 1, 'man_4', '숲길 관리인', '이 숲길은 니네베로 가는 길이오. 하늘이 갈라지던 날부터 쓰러진 나무에 막혀 있소.\n\n…하늘기둥 쪽 일이 끝나기 전엔 치울 엄두가 안 나는구먼.', unless='sky', face='down')
 m.sign(27, 3, '5번 도로\n서쪽: 해송시티 · 동쪽: 천둥봉')
 m.wild = [('oddish', 26, 29, 12), ('seedot', 26, 29, 10), ('linoone', 27, 30, 12), ('kecleon', 27, 30, 6), ('tropius', 28, 31, 5),
           ('absol', 29, 31, 3), ('marill', 26, 29, 8), ('bramblin', 27, 30, 8), ('smoliv', 26, 29, 10), ('deerling', 27, 30, 8, 'day'),
@@ -41,13 +41,13 @@ m.surfwild = [('marill', 27, 30, 25), ('azumarill', 29, 31, 6), ('surskit', 26, 
 m.fish = [('goldeen', 26, 29, 35), ('magikarp', 23, 28, 35), ('basculin', 27, 30, 15), ('seaking', 29, 31, 10, 'good'), ('barboach', 27, 30, 15, 'good'),
           ('whiscash', 29, 31, 6, 'good')]
 m.trainer('r5_ninja', 31, 12, 'ninja_boy', '닌자보이', '닌자보이', [('ninjask', 27), ('frogadier', 28), ('koffing', 28)], 'ninja_boy',
-          '풀숲에 숨어 있었지! 들켰다면 승부다!', '…으앗, 수행이 부족했다!', '천둥봉의 엔키두 사범님은 소리 없이 다가와 한 방에 끝내셔.', face='left', sight=3)
+          '풀숲에 숨어 있었지! 들켰으니 승부다!', '…으앗, 수행이 부족했다!', '천둥봉 엔키두 사범님 웃음소리는 산 아래까지 들려. 격투 포켓몬엔 비행이나 에스퍼 기술이 잘 통해.', face='left', sight=3)
 m.trainer('r5_bird', 28, 30, 'expert_m', '새사냥꾼', '새사냥꾼', [('unfezant', 28), ('pelipper', 28), ('noctowl', 29)], 'bird_keeper',
-          '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '해송시티의 에타나 관장도 새를 다루지. 그 사람은 바람을 읽어.', face='up', sight=4)
+          '하늘을 나는 포켓몬의 아름다움을 보여 주지!', '날개가 꺾였군…', '에타나 관장을 이겼다고? 그 콧대 높은 사람이? …한번 보고 싶었는데.', face='up', sight=4)
 m.trainer('r5_parasol', 6, 29, 'beauty', '파라솔누나', '파라솔누나', [('lombre', 28), ('castform', 29)], 'parasol_lady',
-          '이 숲은 늘 안개가 끼어 있지. 날씨가 승부를 가른단다.', '어머, 맑게 개었네.', '안개 낀 날엔 기술이 잘 빗나가. 맑은 날엔 불꽃이 세지고.', face='right', sight=4)
+          '이 숲은 안개가 잦지. 날씨가 승부를 가른단다.', '어머, 맑게 개었네.', '안개 낀 날엔 숲에 유령 포켓몬이 늘어. 비 오는 날 승부에선 물 기술이 세지고.', face='right', sight=4)
 m.trainer('r5_camper', 30, 41, 'camper', '캠프보이', '캠프보이', [('nuzleaf', 27), ('bramblin', 27), ('grovyle', 29)], 'camper',
-          '이 숲에서 사흘째 야영 중이야. 심심하던 참이었어!', '졌다, 졌어.', '밤이 되면 숲에서 울음소리가 들려. 부엉이 포켓몬들이야.', face='up', sight=3)
+          '이 숲에서 사흘째 야영 중이야. 심심하던 참이었어!', '졌다, 졌어.', '밤이 되면 숲에서 울음소리가 들려. 처음엔 무서웠는데, 부엉이 포켓몬들이더라.', face='up', sight=3)
 m.item('it_r5a', 9, 1, 'superpotion', 2, '안개 속에 반쯤 묻혀 있었다.')
 m.item('it_r5b', 31, 11, 'greatball', 3)
 m.item('it_r5c', 24, 40, 'won', 3000, '누군가 떨어뜨린 지갑이다…')

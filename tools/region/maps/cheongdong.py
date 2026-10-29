@@ -35,14 +35,14 @@ m.sign(19, 49, '청동시티\n「쇠와 돌의 고을」')
 m.sign(30, 8, '↑ 별빛숲   → 2번 도로 · 첨탑시티')
 m.sign(25, 35, '청동 서당\n「돌을 다루기 전에 마음을 다듬어라」')
 m.sign(12, 38, '나무꾼의 집')
-m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로, 검은 옷 입은 사람들이 자꾸 기웃거려.', wander=2, later=[('anu', '거울 반쪽이 돌아왔다지 뭐야! 다들 네 덕분이라고 하더라.'), ('ch2', '거울이 하나가 됐대. 박물관 관장님이 밤새 우셨다지 뭐니.'), ('ch4', '검은 옷 입은 사람들이 요즘 통 안 보여. 두목이 사라졌다는 소문이 있던데… 정말이니?')])
+m.npc('cd_woman', 20, 24, 'woman_4', '아주머니', '박물관에 청동거울이 들어온 뒤로 검은 옷 입은 사람들이 자꾸 기웃거려. 아무리 봐도 구경꾼은 아니야.', wander=2, later=[('anu', '거울 반쪽이 돌아왔다며? 다들 네 덕분이라더라!'), ('ch2', '거울이 하나가 됐대. 박물관 관장님이 밤새 우셨다지 뭐니.'), ('ch4', '검은 옷 입은 사람들이 요즘 통 안 보여. 두목이 사라졌다는 소문이 있던데… 정말이니?')])
 # North gate: closed until you hold the first badge. The north road is five tiles wide: the watch stands across all of it.
-m.npc('cd_gate', 21, 1, 'man_4', '성문지기', '이 너머는 별빛숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 세미라 관장에게 인정을 받으시오.', unless='badge:rock', face='down')
-m.npc('cd_gate2', 22, 1, 'man_4', '성문지기', '배지 없이는 지나갈 수 없소.', unless='badge:rock', face='down')
-m.npc('cd_gate3', 19, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지를 얻고 오시오.', unless='badge:rock', face='down')
-m.npc('cd_gate4', 20, 1, 'black_belt', '파수꾼', '성문은 세미라 관장의 허락이 있어야 열리오.', unless='badge:rock', face='down')
-m.npc('cd_gate5', 23, 1, 'man_4', '성문지기', '세미라 관장의 배지를 보여 주시오.', unless='badge:rock', face='down')
-m.npc('cd_grunt', 14, 17, 'rocket_m', '검은 옷의 사내', '…거울은 우리 것이다. 원래 있어야 할 곳으로 돌려보낼 뿐.', when='theft', unless='anu', face='left')
+m.npc('cd_gate', 21, 1, 'man_4', '성문지기', '이 너머는 별빛숲이오. 배지 하나 없는 트레이너는 들일 수 없소.\n\n먼저 세미라 관장에게 인정받고 오시오.', unless='badge:rock', face='down')
+m.npc('cd_gate2', 22, 1, 'man_4', '성문지기', '배지가 없으면 못 지나가오. 규칙이오.', unless='badge:rock', face='down')
+m.npc('cd_gate3', 19, 1, 'black_belt', '파수꾼', '숲에는 사나운 포켓몬이 많소. 배지 하나쯤은 있어야 버틸 거요.', unless='badge:rock', face='down')
+m.npc('cd_gate4', 20, 1, 'black_belt', '파수꾼', '세미라 관장의 체육관은 이 길을 따라 내려가면 보이오.', unless='badge:rock', face='down')
+m.npc('cd_gate5', 23, 1, 'man_4', '성문지기', '…배지를 보여 주시오. 없다고? 그럼 돌아가시오.', unless='badge:rock', face='down')
+m.npc('cd_grunt', 14, 17, 'rocket_m', '검은 옷의 사내', '…거울은 처음부터 우리 것이었다. 원래 자리로 돌려보내는 것뿐이다.\n\n…어, 이건 말하면 안 되는 거였나?', when='theft', unless='anu', face='left')
 # Item balls off the beaten path.
 m.item('it_cd1', 37, 7, 'won', 1500, '돌 틈에 끼어 있던 엽전 꾸러미다. 지금도 쓸 수 있을까?')
 m.item('it_cd2', 3, 52, 'potion', 1)
@@ -59,7 +59,7 @@ m.save()
 # Rooms.
 mus = Map.copy('asdal/museum', 'RustboroCity_DevonCorp_1F', name='청동 박물관')
 for x, y in mus.src_warps[:2]: mus.warp(x, y, 'asdal/cheongdong', 0)
-mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 걸 환영합니다. 가장 안쪽에 있는 것이 「하늘 거울」, 첨탑시티 탑 아래 가장 오래된 지층에서 나온 청동거울입니다.', story=True)
+mus.npc('curator', 8, 4, 'scientist_1', '관장', '청동 박물관에 오신 것을 환영합니다.', story=True)
 mus.sign(8, 2, '하늘 거울 (청동거울)\n뒷면에 계단 모양의 탑과 여덟 갈래 별이 새겨져 있다. 같은 문양이 먼 서쪽의 점토판에도 있다고 한다. 절반만 남아 있다.')
 mus.sign(3, 2, '쐐기문자 점토판\n하늘 거울과 같은 지층에서 나왔다. 바다 건너 서쪽, 두 강 사이에 있던 옛 「두물 왕국」의 글자와 같은 꼴이다. 「신들의 문」이라는 낱말만 읽혔다.')
 mus.npc('fossil_sci', 3, 6, 'scientist_1', '화석 연구원', '…', story=True, face='right')   # restores 지하대동굴 fossils
@@ -69,17 +69,17 @@ mus.save()
 mus2 = Map.copy('asdal/museum2', 'RustboroCity_DevonCorp_2F', name='청동 박물관 2층 기록실')
 mus2.warp(14, 1, 'asdal/museum', 2, dir='down')
 mus2.close(2, 1, '수장고\n관계자 외 출입 금지')
-mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 기록은 모두 하늘 거울 이야기예요. 거울은 원래 두 쪽이 아니라 한 덩어리였대요.\n\n누군가 일부러 쪼개 두었다는 설도 있어요. 둘이 모이면 안 되는 이유가 있었던 거죠.\n\n아, 이것도 보세요. 거울 상자 바닥에 붙어 있던 글자표 사본이에요. 옛 글자는 한 글자가 한 소리래요. 하나 드릴게요.', glyph=2, wander=1)
+mus2.npc('cd_archivist', 9, 6, 'scientist_1', '기록 연구원', '이 방의 기록은 전부 하늘 거울 이야기예요. 거울은 원래 한 덩어리였대요.\n\n누군가 일부러 쪼개 놓았다는 설도 있어요. 둘이 모이면 안 될 이유가 있었던 거죠.\n\n아, 이것 좀 보세요. 거울 상자 바닥에 붙어 있던 글자표 사본이에요. 옛 글자는 한 글자가 한 소리래요. 하나 드릴게요.', glyph=2, wander=1)
 mus2.save()
 gym = Map.copy('asdal/gym_rock', 'RustboroCity_Gym', name='청동시티 체육관')
 for x, y in gym.src_warps[:2]: gym.warp(x, y, 'asdal/cheongdong', 2)
 gym.trainer('gr_1', 5, 13, 'hiker', '동수', '석공', [('roggenrola', 9), ('rolycoly', 10)], 'hiker',
-            '세미라 관장님께 가려면 나를 넘어서라!', '내 돌이 깨지다니…', '관장님은 돌 하나를 다듬는 데 몇 달을 쓰시지.', face='down', sight=4)
+            '세미라 관장님께 가려면 나부터 넘어라!', '내 돌이 깨지다니…!', '관장님은 돌 하나 다듬는 데 몇 달을 쓰시지. 승부도 그만큼 끈질기셔.', face='down', sight=4)
 gym.trainer('gr_2', 3, 8, 'black_belt', '재혁', '석공', [('nacli', 10), ('dwebble', 11)], 'black_belt_m',
-            '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않아.', '훌륭하다. 들어가라.', '관장님 앞에서는 서두르지 마라.', face='right', sight=3)
+            '여기까지 왔군. 하지만 바위는 쉽게 길을 내주지 않는다.', '…훌륭하다. 들어가라.', '관장님 앞에서 서두르지 마라. 돌은 조급한 자를 싫어한다.', face='right', sight=3)
 gym.trainer('dodam', 5, 2, 'jasmine', '세미라', '청동시티 체육관 관장', [('geodude', 12), ('rockruff', 12), ('nosepass', 14)], 'jasmine',
-            '…석공은 말이 적다. 돌이 대신 말하니까.\n\n네 포켓몬이 얼마나 단단한지, 직접 보여 줘라.', '…좋다. 네 안에 꺾이지 않는 것이 있군.',
-            '고인돌 배지는 네 것이다. 그 배지가 있으면 북쪽 성문을 지날 수 있다.\n\n…박물관의 거울을 지켜봐 다오. 요즘 숲 쪽이 소란스럽다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True, last='…돌은 마지막까지 버티는 법이에요. 저도요!')
+            '…청동시티 체육관 관장, 세미라입니다.\n\n석공은 말이 적습니다. 돌이 대신 말하니까요. 당신의 포켓몬이 얼마나 단단한지 보여 주십시오.', '…좋습니다. 당신 안에는 꺾이지 않는 것이 있군요.',
+            '고인돌 배지는 당신 것입니다. 이제 북쪽 성문도 지날 수 있습니다.\n\n…거울을 가져간 자들은 별빛숲으로 갔습니다. 저는 도시를 지켜야 합니다. 부탁드립니다.', face='down', sight=0, reward=30, skill=3, boss=True, story=True, last='…돌은 마지막까지 버팁니다. 저 역시.')
 gym.arena = "mountain"
 gym.save()
 cen = Map.copy('asdal/cd_center', 'RustboroCity_PokemonCenter_1F', name='청동시티 포켓몬센터')
@@ -92,7 +92,7 @@ mart.npc('clerk_ball', 1, 3, 'mart_employee', '점원', '어서 오세요.', sto
 mart.save()
 house = Map.copy('asdal/cd_house', 'RustboroCity_House1', name='석공의 집')
 for x, y in house.src_warps[:2]: house.warp(x, y, 'asdal/cheongdong', 5)
-house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적 숲 속 제단을 고친 적이 있지. 사람들이 곰 제단이라 부르는 곳 말이야. 돌을 다듬은 솜씨가 이 땅의 것이 아니었어.\n\n그 제단 아래에도 거울을 끼워 넣는 홈이 있었어. 이상하지?')
+house.npc('cd_old', 7, 4, 'old_man', '늙은 석공', '젊을 적에 숲 속 제단을 고친 적이 있지. 다들 곰 제단이라 부르는 곳 말이야. 돌 다듬은 솜씨가 이 땅의 것이 아니었어.\n\n제단 한가운데엔 거울을 끼우는 둥근 홈이 있더군. 곰을 모시는 제단에 거울이라니, 이상하지 않나?')
 house.npc('ug_man', 10, 4, 'hiker', '지하 탐험가', '…', story=True, face='left')   # 탐사 키트, buys treasures
 house.save()
 
@@ -108,5 +108,5 @@ smithy.obj('workbench', 1, 8, '작업대 위에 주문서가 쌓여 있다. 투�
 smithy.obj('grind_bench', 8, 8, '숫돌이 달린 작업대다. 날을 세우는 곳이다.')
 smithy.obj('coal', 1, 9); smithy.obj('copper_ore', 3, 9); smithy.obj('barrel', 11, 9)
 smithy.npc('smith', 6, 6, 'man_5', '투발 장인', '…', story=True, face='down')
-smithy.npc('cd_smithwife', 4, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 검은 옷 입은 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달라고 한대. 무슨 문을 열려는 건지.', wander=1)
+smithy.npc('cd_smithwife', 4, 6, 'woman_4', '대장장이 아내', '우리 집 양반은 하루 종일 망치질이야. 요즘은 검은 옷 손님들 주문이 많다나.\n\n…청동 열쇠 같은 걸 자꾸 만들어 달래. 대체 무슨 문을 열려는 건지.', wander=1)
 smithy.save()

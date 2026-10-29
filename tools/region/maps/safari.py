@@ -44,13 +44,13 @@ link_v(A['nw'], A['sw'])
 gate.warp(2, 5, 'asdal/sf_south', 0); gate.warp(3, 5, 'asdal/sf_south', 0)
 for x in (14, 15): gate.warp(x, 13, 'asdal/route5', 7)
 gate.npc('sf_desk', 12, 4, 'mart_employee', '사파리존 안내원', '…', story=True, face='down')
-gate.npc('sf_g1', 12, 9, 'gentleman', '신사', '사파리존에서는 포켓몬을 싸워서 약하게 할 수 없다네. 먹이를 던지면 잘 도망가지 않고, 진흙을 던지면 잡기 쉬워지지만 화가 나서 도망가기 쉬워.\n\n…그 사이에서 줄타기를 하는 게 이곳의 재미지.', wander=1)
+gate.npc('sf_g1', 12, 9, 'gentleman', '신사', '사파리존에서는 싸워서 포켓몬을 약하게 만들 수 없다네. 먹이를 던지면 덜 도망가고, 진흙을 던지면 잡기는 쉬워지지만 화가 나서 달아나기 쉽지.\n\n…그 사이에서 줄타기를 하는 게 이곳의 재미라네.', wander=1)
 gate.save()
 
 rest = Map.copy('asdal/sf_rest', 'SafariZone_RestHouse', name='사파리존 쉼터')
 for x, y in rest.src_warps[:2]: rest.warp(x, y, 'asdal/sf_sw', 0)
-rest.npc('sf_r1', 1, 5, 'woman_1', '관람객', '여기 포켓몬들은 사람을 잘 안 봐서 그런지 겁이 많아. 빠른 녀석일수록 금방 도망가더라.', wander=1)
-rest.npc('sf_r2', 7, 4, 'man_4', '사육사', '사파리존의 포켓몬은 아스달 다른 곳에서는 볼 수 없는 녀석들이야. 먼 지방에서 데려와 기르기 시작했지.', face='left')
+rest.npc('sf_r1', 1, 5, 'woman_1', '관람객', '여기 포켓몬들은 사람을 잘 못 봐서 그런지 겁이 많아. 빠른 녀석일수록 금방 도망가더라. 사파리볼만 세 개 날렸어…', wander=1)
+rest.npc('sf_r2', 7, 4, 'man_4', '사육사', '사파리존 포켓몬은 아스달 다른 데서는 못 보는 녀석들이야. 먼 지방에서 데려와 기르기 시작했지. 다들 여기가 고향인 줄 알아.', face='left')
 rest.save()
 
 S, SW, N, NW = A['south'], A['sw'], A['north'], A['nw']

@@ -22,7 +22,7 @@ r.trainer('r9_swim2', 18, 19, 'swimmer_m', '경민', '수영팬티소년', [('fl
 r.trainer('r9_swim3', 31, 25, 'swimmer_f', '예린', '비키니 아가씨', [('lumineon', 46), ('milotic', 47)], 'swimmer_f',
           '검은 배가 이 바다를 지나갔어. 너도 그쪽이야?', '…강하네.', '기둥 앞에는 하얀 옷 입은 사람들이 서 있었어.', face='down', sight=4)
 r.trainer('r9_swim4', 52, 20, 'swimmer_f', '가은', '비키니 아가씨', [('pelipper', 46), ('dewgong', 46), ('lapras', 47)], 'swimmer_f',
-          '노을 질 때 헤엄치는 게 제일 좋아!', '해가 졌네…', '…', face='left', sight=4)
+          '노을 질 때 헤엄치는 게 제일 좋아!', '해가 졌네…', '기둥 쪽 하늘이 가끔 초록빛으로 번쩍여. 번개는 아닌 것 같아.', face='left', sight=4)
 r.item('it_r9a', 15, 7, 'ultraball', 3)
 r.surfwild = [('tentacruel', 45, 48, 30), ('pelipper', 45, 48, 20), ('wailmer', 45, 47, 15), ('mantine', 46, 48, 10), ('sharpedo', 46, 48, 10),
               ('lapras', 48, 49, 3)]
@@ -60,7 +60,7 @@ ent.save()
 out = floor('asdal/sp_outside', 'SkyPillar_Outside', '하늘기둥 바깥')
 out.close(15, 20, '바위에 막힌 옛 문이다.')
 out.trainer('sp_grunt1', 13, 7, 'rocket_m', '단원', '기원단 단원', [('mightyena', 47), ('crobat', 47)], 'rocket_grunt_m',
-            '여기까지 쫓아왔나! 두목님은 이미 꼭대기다!', '…크윽.', '용이 깨어나면 하늘의 길이 열린다고 하셨어.', face='down', sight=4)
+            '「거울은 하나로, 하늘은 처음으로!」 …여, 여기까지 쫓아왔어? 두목님은 벌써 꼭대기셔!', '…교리를 세 번이나 외웠는데.', '용이 깨어나면 하늘의 길이 열린대.\n\n…근데 용한테 물어보긴 한 걸까.', face='down', sight=4)
 out.save()
 f1 = floor('asdal/sp_1f', 'SkyPillar_1F', '하늘기둥 1층')
 f1.trainer('sp_grunt2', 9, 4, 'rocket_f', '단원', '기원단 단원', [('golbat', 47), ('weezing', 47), ('skuntank', 48)], 'rocket_grunt_f',
@@ -68,7 +68,7 @@ f1.trainer('sp_grunt2', 9, 4, 'rocket_f', '단원', '기원단 단원', [('golba
 f1.save()
 f2 = floor('asdal/sp_2f', 'SkyPillar_2F', '하늘기둥 2층')
 f2.trainer('sp_grunt3', 4, 3, 'rocket_m', '단원', '기원단 단원', [('houndoom', 48), ('sandslash', 48)], 'rocket_grunt_m',
-           '바닥이 무너지기 전에 돌아가!', '…바닥보다 내가 먼저 무너졌군.', '이 기둥은 하늘 거울을 만든 사람들이 쌓았대.', face='right', sight=4)
+           '바닥이 무너지기 전에 돌아가!', '…바닥보다 내가 먼저 무너졌군.', '이 기둥은 하늘 거울을 만든 사람들이 쌓았대. 금 간 바닥은 밟지 마. 진짜로 무너지니까.', face='right', sight=4)
 f2.save()
 f3 = floor('asdal/sp_3f', 'SkyPillar_3F', '하늘기둥 3층')
 f3.save()
@@ -78,15 +78,15 @@ f4.trainer('sp_grunt4', 6, 4, 'rocket_f', '단원', '기원단 단원', [('drapi
 f4.save()
 f5 = floor('asdal/sp_5f', 'SkyPillar_5F', '하늘기둥 5층')
 f5.trainer('nergal', 9, 3, 'proton', '네르갈', '기원단 간부', [('golbat', 48), ('weezing', 48), ('scizor', 49), ('drapion', 50)], 'proton',
-           '난 네르갈. 기원단에서 가장 잔인한 사람이라고들 하지. 이름도 저승의 신에게서 받았어.\n\n아누와 이슈타르를 이긴 꼬마라고? 재미있겠는데. 위로는 못 지나가.',
+           '아, 네가 그 꼬마구나. 아누를 이기고, 이슈타르를 두 번이나 울린.\n\n난 네르갈. 역병과 저승의 신 이름이지. 무너지는 걸 구경하는 게 취미야. 탑이든, 사람이든.\n\n…위로는 못 가. 네가 무너지는 걸 먼저 봐야겠거든.',
            '…하, 웃음이 안 나오네.',
-           '두목님은 위에서 용을 깨우고 계셔. …가 봐. 이제 내가 막아 봤자야.', face='down', sight=4, reward=50, skill=3, boss=True, story=True)
+           '두목님은 위에서 용을 깨우고 계셔. …가 봐. 어차피 무너질 거면, 제일 높은 데서 무너지는 게 볼만하잖아.', face='down', sight=4, reward=50, skill=3, boss=True, story=True)
 f5.save()
 top = floor('asdal/sp_top', 'SkyPillar_Top', '하늘기둥 꼭대기')
 top.npc('rayquaza', 14, 6, 'mon:rayquaza', '', '…', unless='sky', story=True, face='down')
 top.trainer('marduk1', 13, 9, 'giovanni', '마르두크', '기원단 두목', [('honchkrow', 50), ('nidoking', 51), ('krookodile', 51), ('rhyperior', 52), ('garchomp', 53)], 'giovanni',
-            '왔구나, 꿈꾸는 아이야. 거울은 잘 챙겨 왔겠지.\n\n이 용은 하늘의 길을 지키는 짐승이다. 두물 왕국의 옛 사제들은 이런 짐승을 무슈후슈라 불렀지. 내 이름의 신이 부리던 용이다.\n\n용이 깨어나면 탑의 문까지 길이 열린다. …막고 싶다면, 막아 봐라.',
-            '…훌륭하다. 역시 거울이 너를 고른 이유가 있군.',
+            '왔구나, 꿈꾸는 아이야.\n\n이 용은 하늘의 길을 지킨다. 두물 왕국의 옛 사제들은 무슈후슈라 불렀지. 내 이름의 신이 부리던 짐승이다.\n\n용이 깨어나면 문까지 길이 열린다. …막겠다면, 막아 봐라.',
+            '…훌륭하다. 거울이 너를 고른 이유를 알겠군.',
             '…', face='down', sight=0, reward=80, skill=3, boss=True, when='t:nergal', unless='sky', story=True, last='…용이 지켜보고 있다. 실망시키지 마라.')
 top.npc('hanui_sky', 10, 9, 'lyra', '리라', '…', when='t:nergal', unless='sky', story=True, face='right')
 top.save()

@@ -8,8 +8,8 @@ m.sec = 'MAUVILLE_CITY'
 for x, y in m.src_warps: m.warp(x, y, 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY', 0)
 m.spawn = (13, 6)
 m.trainer('marduk2', 8, 7, 'giovanni', '마르두크', '기원단 두목', [('honchkrow', 55), ('nidoking', 56), ('krookodile', 56), ('tyranitar', 57), ('rhyperior', 57), ('garchomp', 58)], 'giovanni',
-          '…왔구나. 거울을 들고.\n\n들리느냐. 문 너머에서 물이 차오르는 소리가. 하늘이 이름을 얻기 전의 바다, 티아마트의 물이다. 옛 마르두크는 그 바다를 갈라 하늘과 땅을 만들었다고 하지.\n\n나는 반대로 하겠다. 갈라진 것을 다시 하나로. 모든 것이 처음으로 돌아가면, 아무도 잃을 것이 없다.\n\n…그 거울을 넘겨라. 아니면, 끝까지 막아 보아라.',
-          '…그래. 이 손으로는 문을 열 수 없다는 건가.',
+          '…왔구나. 거울을 들고.\n\n들리느냐. 문 너머에서 물이 차오르는 소리가. 하늘이 이름을 얻기 전의 바다, 티아마트의 물이다.\n\n옛 마르두크는 그 바다를 갈라 하늘과 땅을 만들었다. 그때부터 모든 것이 갈라졌지. 바다와 뭍, 산 자와 죽은 자.\n\n나는 그것을 다시 하나로 되돌린다. 처음으로 돌아가면, 아무도 무엇을 잃지 않는다.\n\n…거울을 넘겨라. 아니면 끝까지 막아 보아라, 꿈꾸는 아이야.',
+          '…그런가. 끝까지 막는구나.',
           '…', face='right', sight=0, reward=120, skill=3, boss=True, when='ujet', unless='ch4', story=True, last='…처음으로 돌아가는 것을 두려워하지 마라. 이것이 마지막이다!')
 m.npc('anu_top', 6, 7, 'archer', '아누', '…', when='ujet', unless='ch4', story=True, face='right')
 m.npc('ishtar_top', 7, 8, 'ariana', '이슈타르', '…', when='ujet', unless='ch4', story=True, face='right')

@@ -17,13 +17,13 @@ m.sign(17, 23, '3번 도로\n↑ 물보라시티   ↓ 별빛숲')
 m.sign(23, 5, '↑ 물보라시티\n「나루터까지 조금만 더」')
 m.thing('r3_rock', 5, 24, 'rock', '강가의 바위. 물에 떠내려간 이들을 기리며 쌓아 둔 것이라 한다.')
 m.trainer('r3_fisher', 24, 12, 'fisherman', '수철', '낚시꾼', [('magikarp', 12), ('arrokuda', 13), ('marill', 13)], 'fisherman',
-          '쉿, 고기가 놀라잖아… 아니, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '우트나 관장은 강물 읽는 데는 따라올 사람이 없지.', face='down', sight=4)
+          '쉿, 고기 놀란다… 에잇, 이왕 이렇게 된 거 한판 붙자!', '오늘은 영 꽝이군.', '우트나 관장은 강물 읽는 데는 따라올 사람이 없지.', face='down', sight=4)
 m.trainer('r3_lass', 30, 24, 'lass', '수아', '짧은치마', [('azurill', 12), ('smoliv', 13)], 'lass',
-          '강바람 맞으며 산책 중이었는데, 승부하자!', '으앙, 졌어.', '물보라시티는 강 바로 건너편이야.', face='left', sight=4)
+          '강바람 맞으면서 산책하던 참이야. 승부하자!', '아앗, 졌다!', '물보라시티는 이 길로 쭉 올라가면 나와. 벌써 나루터 냄새 나지?', face='left', sight=4)
 m.trainer('hanui2', 25, 9, 'lyra', '리라', '라이벌', [('fletchling', 14), ('RIVAL', 16)], 'rival_f',
-          '…또 만났네. 숲에서 무슨 일이 있었는지 들었어.\n\n아누라는 사람… 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이라고.\n…어느 쪽이 맞는지 확인하고 싶어. 네 실력으로.',
-          '…강해졌구나. 나보다 훨씬.',
-          '할아버지는 왜 나한테는 아무것도 말해 주지 않는 걸까.\n\n…물보라시티 체육관에 가 봐. 나는 조금 더 생각해 볼게.', face='down', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
+          '앗, 또 만났네! 숲 얘기 들었어. 기원단 간부를 이겼다며?\n\n…그 아누라는 사람, 나한테도 말을 걸었었어. 「거울은 네 할아버지가 평생 찾던 답」이래.\n\n누구 말이 맞는지 모르겠어. 그러니까 일단 너부터 이겨 볼래!',
+          '으, 또 졌어! 너 진짜 강해졌구나.',
+          '할아버지는 왜 나한테만 아무 말도 안 해 주실까.\n\n…물보라시티 체육관에 가 봐. 난 조금만 더 생각해 볼게.', face='down', sight=5, reward=20, skill=3, when='anu', unless='rival2', story=True)
 m.wild = [('marill', 12, 14, 15), ('lotad', 11, 13, 15), ('psyduck', 12, 14, 12), ('wooper', 11, 14, 15), ('surskit', 11, 13, 10),
           ('ducklett', 11, 13, 10, 'day'), ('chewtle', 12, 14, 10), ('wattrel', 12, 14, 8, 'day'), ('tympole', 11, 13, 12, 'night'),
           ('wooper', 12, 14, 15, 'night'), ('mudbray', 13, 14, 6), ('azurill', 11, 13, 6), ('goomy', 13, 14, 2)]
@@ -40,7 +40,7 @@ m.fish = [('magikarp', 8, 14, 45), ('goldeen', 10, 14, 20), ('poliwag', 10, 14, 
 m.ore('ore_r3a', 36, 7, ['iron', 'copper', 'gold'])
 # Night: the river at night.
 m.trainer('r3_night', 31, 16, 'fisherman', '만석', '밤낚시꾼', [('barboach', 14), ('wooper', 14), ('chewtle', 15)], 'fisherman',
-          '쉿! 물고기 다 도망간다… 아니, 네가 승부를 하자고? 좋지!', '허허, 오늘 밤엔 내가 낚였구먼.', '밤에는 우파랑 고라파덕이 강가로 올라온다네. 낚싯대를 드리워 봐.', time='night', face='left', sight=2)
+          '쉿! 물고기 다 도망간다… 뭐, 승부? 좋지. 어차피 입질도 없는데!', '허허, 오늘 밤엔 내가 낚였구먼.', '밤에는 우파랑 동챙이가 강가로 올라온다네. 낚싯대도 한번 드리워 봐.', time='night', face='left', sight=2)
 m.item('it_r3_night', 21, 25, 'greatball', 2, '강물에 떠내려 온 볼이다.', time='night')
 # Field weather (a daily roll) and who comes out only then.
 m.weather = [('rain', 25)]
