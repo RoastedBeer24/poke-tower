@@ -266,6 +266,32 @@ export class BattleController {
     return lines;
   }
 
+  /** Pokemon switched in during these log lines that came in behind a substitute nobody announced: Baton Pass copies
+   *  the volatile without a `-start` line (Shed Tail does announce it). Read off the lines that follow the switch, and for
+   *  the rest from the simulator, so it holds whatever happens later in the same chunk. */
+  private passedSubs(lines: string[]): Set<string> {
+    const out = new Set<string>();
+    for (let k = 0; k < lines.length; k++) {
+      const sw = /^\|switch\|(p[12])([a-c]): m(\d+)\|/.exec(lines[k]);
+      if (!sw) continue;
+      const [, side, letter, index] = sw, pos = `${side}${letter}: m${index}`;
+      let found: boolean | undefined;
+      let left = false;
+      for (const l of lines.slice(k + 1)) {
+        if (l.startsWith(`|-start|${pos}|Substitute`)) { found = false; break; }
+        if (l.startsWith(`|-end|${pos}|Substitute`)) { found = true; break; }
+        if (l.startsWith(`|switch|${side}${letter}: `) || l.startsWith(`|drag|${side}${letter}: `) || l.startsWith(`|faint|${pos}`)) { left = true; break; }
+      }
+      if (found === undefined && !left) {
+        const p = this.s.side(side as SideId).active[letter.charCodeAt(0) - 97];
+        const shown = p && ((p as unknown as { illusion?: typeof p | null }).illusion ?? p);
+        found = !!p && !p.fainted && !!shown && this.s.monIndex(shown) === +index && !!p.volatiles['substitute'];
+      }
+      if (found) out.add(`${side}:${index}`); else out.delete(`${side}:${index}`);
+    }
+    return out;
+  }
+
   on(l: Listener) {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -307,6 +333,7 @@ export class BattleController {
           const index = this.s.monIndex((p as unknown as { illusion?: typeof p | null }).illusion ?? p);
           if (p.volatiles['dynamax']) evs.push({ t: 'forme', side: sd.id, slot, index, species: '', dynamax: true, ...(p.gigantamax ? { gmax: true } : {}) });
           if (p.volatiles['commanding']) evs.push({ t: 'vol', side: sd.id, index, name: 'Commander', on: true }); // inside Dondozo
+          if (p.volatiles['substitute']) evs.push({ t: 'vol', side: sd.id, index, name: 'Substitute', on: true }); // behind its doll
           // Transformed: your own one has its target's ability for now.
           if ((p as unknown as { transformed?: boolean }).transformed && sd.id === side) evs.push({ t: 'ability', side: sd.id, index, ability: p.ability, temp: true, quiet: true });
           // Terastallized (no second Tera effect) or with changed types (Soak, Protean, Transform...).
@@ -432,6 +459,7 @@ export class BattleController {
     // The very first send-outs: like the games, the opponent's Pokemon come out before yours.
     const opening = !this.sentOut && lines.some(l => l.startsWith('|switch|'));
     if (opening) this.sentOut = true;
+    const subIn = this.passedSubs(lines);
     this.emitBoth(side => {
       const parsed: FeedEvent[] = parseLog(lines, (sd, i) => this.name(side, sd, i), side);
       const evs = opening ? foeFirst(parsed, side === 'p1' ? 'p2' : 'p1') : parsed;
@@ -442,6 +470,12 @@ export class BattleController {
       const out = evs.flatMap(ev => {
         // Dragged in (Roar, Dragon Tail, Red Card): nobody sent it out; "끌려나왔다" says it all.
         if (ev.t === 'switch' && (ev.drag || ev.replace)) return [ev];
+        // Baton Pass: the substitute comes along silently (no -start line), so the doll is drawn from here.
+        if (ev.t === 'switch' && subIn.has(`${ev.side}:${ev.index}`)) {
+          const sub = { t: 'vol', side: ev.side, index: ev.index, name: 'Substitute', on: true } as FeedEvent;
+          if (ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, sub, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
+          return [ev, sub, ...(ev.side === side ? [{ t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent] : [])];
+        }
         if (ev.t === 'switch' && ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === foe && this.cfg.kind === 'wild') return [ev, { t: 'msg', text: `앗! ${iga(this.name(side, foe, ev.index))} 나타났다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];

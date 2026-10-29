@@ -128,6 +128,14 @@ const DELAY = { slow: 1500, normal: 950, fast: 480, instant: 180 };
 const QUIET_ITEMS = new Set(['leftovers', 'blacksludge', 'lifeorb', 'shellbell', 'rockyhelmet', 'choiceband', 'choicespecs', 'choicescarf']);
 
 /** Looping marks over a Pokemon's head: Zzz while asleep, stars while confused, sparks while paralysed... */
+const HIDE = { display: 'none' } as const;   // the Pokemon behind its doll: kept mounted (its atlas stays loaded), not drawn
+/** 대타출동: while the substitute stands, its doll (PokeRogue's sprites) stands where the Pokemon was. PokeRogue draws the
+ *  back doll at half size (it is twice the pixels of the front one). */
+function SubDoll({ back, px }: { back: boolean; px: number }) {
+  const w = back ? 63 * 0.5 : 32;
+  return <img className="sub-doll" src={`${import.meta.env.BASE_URL}substitute/${back ? 'sub_back' : 'sub'}.png`} alt="대타" draggable={false} style={{ width: Math.round(w * px), height: 'auto' }} />;
+}
+
 function StatusFx({ status, vols }: { status: string | null; vols?: string[] }) {
   const marks = [status && ['slp', 'par', 'brn', 'frz', 'psn', 'tox'].includes(status) ? status : '', vols?.some(v => /confusion/i.test(v)) ? 'cnf' : '', vols?.some(v => /attract/i.test(v)) ? 'att' : ''].filter(Boolean);
   if (!marks.length) return null;
@@ -401,10 +409,12 @@ export function BattleView({ feed, onEnd, rewards }: {
           sfx('faint');
           counts.current.faints[ev.side] = (counts.current.faints[ev.side] ?? 0) + 1;
           if (ev.side === foe) setFainted(f => new Set(f).add(ev.index));
-          // Commander: a Tatsugiri inside the Dondozo that fainted comes back out.
+          // Commander: a Tatsugiri inside the Dondozo that fainted comes back out. A substitute goes with the Pokemon behind it.
           setField(f => {
             const vo = { ...f.vols };
             for (const k of Object.keys(vo)) if (k.startsWith(ev.side + ':') && vo[k].includes('Commander')) vo[k] = vo[k].filter(x => x !== 'Commander');
+            const own = `${ev.side}:${ev.index}`;
+            if (vo[own]?.includes('Substitute')) vo[own] = vo[own].filter(x => x !== 'Substitute');
             return { ...f, vols: vo };
           });
           patch(ev.side, ev.slot, { fx: 'faint', hp: 0 });
@@ -948,7 +958,8 @@ export function BattleView({ feed, onEnd, rewards }: {
           <div key={'f' + i + ':' + v.index} className={`mon foe s${i}${hl.includes(`foe:${i}`) ? ' hl' : ''}`} onClick={() => setInspect({ side: foe, index: v.index })} style={{ cursor: 'pointer' }} title="상대 정보">
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}${field.vols[`${foe}:${v.index}`]?.includes('Commander') ? ' inside' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
-              <Sprite species={v.species} form={fieldKey(v.species, feed.foeTeam[v.index]?.species)} shiny={feed.foeTeam[v.index]?.shiny} scale={px} />
+              {field.vols[`${foe}:${v.index}`]?.includes('Substitute') && <SubDoll back={false} px={px} />}
+              <Sprite species={v.species} form={fieldKey(v.species, feed.foeTeam[v.index]?.species)} shiny={feed.foeTeam[v.index]?.shiny} scale={px} style={field.vols[`${foe}:${v.index}`]?.includes('Substitute') ? HIDE : undefined} />
             </div>
             <StatusFx status={v.status} vols={field.vols[`${foe}:${v.index}`]} />
           </div>
@@ -957,7 +968,8 @@ export function BattleView({ feed, onEnd, rewards }: {
           <div key={'m' + i + ':' + v.index} className={`mon me s${i}${hl.includes(`me:${i}`) ? ' hl' : ''}${doublesView && i === slot && ['command', 'fight', 'target', 'bag', 'bagTarget'].includes(phase) ? ' acting' : ''}`} onClick={() => setInspect({ side: me, index: v.index })} style={{ cursor: 'pointer' }}>
             <div className={`fx ${v.fx}${v.dmax ? ' dmax' : ''}${v.tera ? ' tera' : ''}${field.vols[`${me}:${v.index}`]?.includes('Commander') ? ' inside' : ''}`} style={v.tera ? { ['--c' as string]: TYPE_COLOR[v.tera] } : undefined}>
               {v.tera && <i className="tera-crown" />}
-              <Sprite species={v.species} form={fieldKey(v.species, feed.team[v.index]?.species)} back shiny={feed.team[v.index]?.shiny} scale={px} />
+              {field.vols[`${me}:${v.index}`]?.includes('Substitute') && <SubDoll back={true} px={px} />}
+              <Sprite species={v.species} form={fieldKey(v.species, feed.team[v.index]?.species)} back shiny={feed.team[v.index]?.shiny} scale={px} style={field.vols[`${me}:${v.index}`]?.includes('Substitute') ? HIDE : undefined} />
             </div>
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
