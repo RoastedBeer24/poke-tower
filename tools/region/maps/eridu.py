@@ -54,7 +54,10 @@ warp('scribe', 19, 10, 'asdal/er_scribe')                 # 7: 서기관의 집 
 m.close(18, 16, '문이 잠겨 있다.')
 warp('obs', 64, 15, 'asdal/er_obs')                       # 8: 별 관측소 (Space Center)
 m.close(36, 24, '문이 잠겨 있다. 「놀이방 — 오늘은 쉽니다」')
-for i, x in enumerate((50, 51, 52, 53)): m.warp(x, 39, 'asdal/route9', i, dir='up')       # 9..12: 9번 수로 (to 하늘기둥)
+# 9..12: 9번 수로 (to 하늘기둥), off the south-west shoal: the town's way out to sea (tests/storyPlaythrough.test.ts).
+for i, x in enumerate((28, 29, 30, 31)): m.warp(x, 39, 'asdal/route9', i, dir='up')
+# 13..16: the south-east sea, walled off from the town by trees and cliffs, is reached from 9번 수로 only.
+for i, x in enumerate((50, 51, 52, 53)): m.warp(x, 39, 'asdal/route9', 9 + i, dir='up')
 m.sign(25, 16, '에리두시\n「가장 먼저 별을 적은 도시」')
 m.sign(34, 9, '에리두시 포켓몬 체육관\n관장 니사바 — 「별은 이미 다 적혀 있다」')
 m.sign(66, 16, '에리두 별 관측소\n「하늘의 길을 적는 곳」')

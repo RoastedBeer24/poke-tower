@@ -7,9 +7,11 @@ m = Map.copy('asdal/route4', 'Route106', name='4번 수로')   # whole: the isla
 m.outdoor = True
 m.border = [m.cells[8 * m.w + 20]] * 4   # open sea all round (the game shows the next routes here)
 # The reef cuts the west water off from the rest (Dewford's side in the game): open water where it meets the north edge.
+# It runs on round the inner sea and meets the north edge again at x 29-30: open that too, or the east edge (해송시티)
+# can't be reached by surf from 물보라시티 (tests/storyPlaythrough.test.ts).
 for y in (0, 1):
-    for x in (8, 9): m.cells[y * m.w + x] = m.cells[y * m.w + 4]
-m.mend([(x, y) for y in range(0, 3) for x in range(7, 11)])
+    for x in (8, 9, 29, 30): m.cells[y * m.w + x] = m.cells[y * m.w + 4]
+m.mend([(x, y) for y in range(0, 3) for x in [*range(7, 11), *range(28, 32)]])
 m.close(48, 16, '동굴 입구가 무너진 바위로 막혀 있다.')
 m.spawn = (36, 14)
 for i, y in enumerate((8, 9)): m.warp(0, y, 'asdal/gomnaru', 9 + i, dir='right')      # 0, 1: 물보라시티

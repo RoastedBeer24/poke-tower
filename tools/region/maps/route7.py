@@ -7,6 +7,11 @@ m = Map.copy('asdal/route7', 'Route105', name='7번 수로')
 m.outdoor = True
 m.border = [m.cells[30 * m.w + 22]] * 4   # open sea all round
 m.spawn = (2, 31)
+# Emerald's reef walls off the strip along the west edge where 등대시티's sea comes in: take out the rock beside it, or
+# nothing past the reef (the island cave, the swimmers) can be reached (tests/storyPlaythrough.test.ts).
+gap = [(x, y) for y in (29, 30) for x in (2, 3)]
+for x, y in gap: m.cells[y * m.w + x] = m.cells[30 * m.w + 22]
+m.mend(gap)
 for i, y in enumerate((30, 31)): m.warp(0, y, 'asdal/michuhol', 8 + i, dir='right')   # 0, 1: 등대시티
 m.warp(*m.src_warps[0], 'asdal/icecave', 0)                                            # 2: 얼음의 왕의 동굴
 m.trainer('r7_swim1', 10, 22, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('floatzel', 38), ('tentacruel', 39)], 'swimmer_m',

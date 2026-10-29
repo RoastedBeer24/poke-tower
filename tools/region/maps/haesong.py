@@ -15,6 +15,11 @@ for i, y in enumerate((15, 16, 17)): m.warp(0, y, 'asdal/route5', i, dir='right'
 for i, y in enumerate((27, 28, 29)): m.warp(0, y, 'asdal/route4', 2 + i, dir='right')  # 17..19: 4번 수로
 for i, y in enumerate((13, 14, 15, 16)): m.warp(79, y, 'asdal/route8', i, dir='left')  # 20..23: 8번 수로 (4장)
 m.spawn = (24, 16)
+# Lilycove's reef shuts the south sea (where 4번 수로 comes in) off from the shoal by the town: a gap in it, or the town
+# can't be reached from 물보라 by surf (tests/storyPlaythrough.test.ts).
+gap = [(x, y) for y in (33, 34) for x in (72, 73)]   # one reef rock, taken out whole
+for x, y in gap: m.cells[y * m.w + x] = m.cells[34 * m.w + 75]
+m.mend(gap)
 m.sign(6, 15, '해송시티\n「바다와 소나무가 만나는 항구 도시」')
 m.sign(25, 14, '포켓몬센터'); m.sign(26, 14, '포켓몬센터')
 m.sign(19, 7, '해송시티 포켓몬 체육관\n관장 에타나 — 「바람을 읽는 사람」')
@@ -124,7 +129,9 @@ h1.arena = 'cave'
 h1.save()
 h2 = Map.copy('asdal/hideout2', 'AquaHideout_B2F', name='기원단 아지트 지하 부두')
 h2.warp(18, 1, 'asdal/hideout1', 2, dir='down')                    # 0
-PADS = {(31, 8): (5, 8), (8, 8): (31, 17), (5, 8): (31, 8), (18, 13): (12, 13), (12, 13): (18, 13), (31, 17): (8, 8)}
+# Emerald reaches two of these rooms from B1F, which isn't here: the pads run one way round instead, so every room
+# (the 기원단 dock with 에레시키갈 too) can be reached and left: hall -> south-west room -> north room -> dock -> hall.
+PADS = {(31, 8): (5, 8), (5, 8): (31, 8), (18, 13): (12, 13), (12, 13): (8, 8), (8, 8): (31, 17), (31, 17): (18, 13)}
 ARRIVE = {(5, 8): 'down', (31, 8): 'down', (8, 8): 'down', (31, 17): 'left', (12, 13): 'down', (18, 13): 'down'}   # step off the pad
 order = list(PADS)
 for (x, y) in order:                                               # 1..6: the warp pads (as in the game)

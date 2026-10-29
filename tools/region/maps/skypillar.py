@@ -15,6 +15,7 @@ for x, y in ((31, 17), (32, 17), (31, 18), (32, 18)):
 for i, x in enumerate((30, 31, 32, 33)): r.warp(x, 0, 'asdal/eridu', 9 + i, dir='down')    # 0..3: 에리두시
 r.warp(*r.src_warps[0], 'asdal/sp_entrance', 0, dir='down')                              # 4: 하늘기둥 (a cave mouth over the water)
 for i, y in enumerate((22, 23, 24, 25)): r.warp(59, y, 'asdal/ur', 4 + i, dir='left')      # 5..8: 우르 (아스달 리그)
+for i, x in enumerate((50, 51, 52, 53)): r.warp(x, 0, 'asdal/eridu', 13 + i, dir='down')   # 9..12: 에리두 south-east sea
 r.trainer('r9_swim1', 41, 32, 'swimmer_m', '도현', '수영팬티소년', [('golduck', 46), ('kingler', 46)], 'swimmer_m',
           '하늘기둥까지 가려고? 그 전에 나부터!', '물살이 반대였어…', '기둥 근처는 늘 바람이 거세. 새들도 안 다가가.', face='left', sight=4)
 r.trainer('r9_swim2', 18, 19, 'swimmer_m', '경민', '수영팬티소년', [('floatzel', 46), ('starmie', 47)], 'swimmer_m',
@@ -63,8 +64,9 @@ out.trainer('sp_grunt1', 13, 7, 'giwon_m', '단원', '기원단 단원', [('migh
             '「거울은 하나로, 하늘은 처음으로!」 …여, 여기까지 쫓아왔어? 두목님은 벌써 꼭대기셔!', '…교리를 세 번이나 외웠는데.', '용이 깨어나면 하늘의 길이 열린대.\n\n…근데 용한테 물어보긴 한 걸까.', face='down', sight=4)
 out.save()
 f1 = floor('asdal/sp_1f', 'SkyPillar_1F', '하늘기둥 1층')
-f1.trainer('sp_grunt2', 9, 4, 'giwon_f', '단원', '기원단 단원', [('golbat', 47), ('weezing', 47), ('skuntank', 48)], 'giwon_f',
-           '계단마다 우리가 지키고 있어!', '…이럴 수가.', '네르갈 님은 위층에 계셔. 그분은 웃으면서 싸워.', face='down', sight=4)
+f1.trainer('sp_grunt2', 12, 4, 'giwon_f',   # beside the way up, not in it (9, 4 is the only way through)
+           '단원', '기원단 단원', [('golbat', 47), ('weezing', 47), ('skuntank', 48)], 'giwon_f',
+           '계단마다 우리가 지키고 있어!', '…이럴 수가.', '네르갈 님은 위층에 계셔. 그분은 웃으면서 싸워.', face='left', sight=4)
 f1.save()
 f2 = floor('asdal/sp_2f', 'SkyPillar_2F', '하늘기둥 2층')
 f2.trainer('sp_grunt3', 4, 3, 'giwon_m', '단원', '기원단 단원', [('houndoom', 48), ('sandslash', 48)], 'giwon_m',
@@ -73,8 +75,13 @@ f2.save()
 f3 = floor('asdal/sp_3f', 'SkyPillar_3F', '하늘기둥 3층')
 f3.save()
 f4 = floor('asdal/sp_4f', 'SkyPillar_4F', '하늘기둥 4층')
-f4.trainer('sp_grunt4', 6, 4, 'giwon_f', '단원', '기원단 단원', [('drapion', 48), ('honchkrow', 48)], 'giwon_f',
-           '두목님의 의식을 방해하지 마!', '…두목님, 죄송합니다.', '마르두크 님은 옛날 신의 이름을 받으셨어. 혼돈의 바다를 가른 신.', face='down', sight=4)
+# The cracked floor over 3F's middle room gives way (as in Emerald, where you fall through it): that room's stairs are the
+# only way up to the 4F corner with the stairs to 5F. You land below those stairs.
+f4.warp(7, 4, 'asdal/sp_3f', 2, dir='down')
+# Coming back down: the cracked floor in that corner drops you to 3F's main floor, below its east stairs (else the corner is a dead end).
+f4.warp(1, 3, 'asdal/sp_3f', 1, dir='down')
+f4.trainer('sp_grunt4', 3, 6, 'giwon_f', '단원', '기원단 단원', [('drapion', 48), ('honchkrow', 48)], 'giwon_f',   # not in the one-tile way to the hole
+           '두목님의 의식을 방해하지 마!', '…두목님, 죄송합니다.', '마르두크 님은 옛날 신의 이름을 받으셨어. 혼돈의 바다를 가른 신.', face='up', sight=2)
 f4.save()
 f5 = floor('asdal/sp_5f', 'SkyPillar_5F', '하늘기둥 5층')
 f5.trainer('nergal', 9, 3, 'proton', '네르갈', '기원단 간부', [('golbat', 48), ('weezing', 48), ('scizor', 49), ('drapion', 50)], 'proton',
