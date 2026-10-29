@@ -118,6 +118,7 @@ def pixel_shrink(frames, scale):
         m = al >= 110
         out[m, :3] = pal[idx[m]]
         out[m, 3] = 255
+        out = np.pad(out, ((1, 1), (1, 1), (0, 0)))   # room for the outline (the hair touched the edge: a flat, cut-looking top)
         return outline(Image.fromarray(out, 'RGBA'))
     return [[one(f) for f in row] for row in frames]
 
@@ -329,10 +330,10 @@ def battle(gfx):
     rgb[..., 1] = np.where(g > np.maximum(r, b) + 20, np.maximum(r, b), g)   # green spill on the edges
     fig = Image.fromarray(np.dstack([rgb, m * 255]).astype(np.uint8), 'RGBA')
     H = BATTLE_H
-    spr = pixel_shrink([[fig]], (H - 1) / fig.height)[0][0]
+    spr = pixel_shrink([[fig]], (H - 4) / fig.height)[0][0]
     W = spr.width + 4
     cell = Image.new('RGBA', (W, H))
-    cell.alpha_composite(spr, ((W - spr.width) // 2, H - spr.height))
+    cell.alpha_composite(spr, ((W - spr.width) // 2, H - 1 - spr.height))
     cell.save(os.path.join(TRAINERS, gfx + '.png'), optimize=True)
     fr = {'filename': '0000', 'frame': {'x': 0, 'y': 0, 'w': W, 'h': H},
           'spriteSourceSize': {'x': 0, 'y': 0, 'w': W, 'h': H}, 'sourceSize': {'w': W, 'h': H}}
