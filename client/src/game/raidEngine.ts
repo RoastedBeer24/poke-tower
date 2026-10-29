@@ -206,10 +206,13 @@ export class RaidEngine {
     if (!act?.moves[slot] || act.moves[slot].disabled || act.moves[slot].pp <= 0) slot = Math.max(0, act?.moves.findIndex(m => !m.disabled && m.pp > 0) ?? 0);
     const tera = !!action.tera && s.orb >= ORB && !s.tera && (this.max ? !!act?.canDynamax : !!act?.canTerastallize);
     const mine: SlotChoice = { kind: 'move', slot, gimmick: tera ? (this.max ? 'dynamax' : 'terastallize') : undefined };
+    const turn = s.sim.battle.turn;
     if (s.sim.submit('p1', [mine])) s.sim.submit('p1', [{ kind: 'move', slot: 0 }]);
     // The boss answers this trainer's move (it is already terastallized, so no gimmicks).
     const bc = chooseAI(s.sim, 'p2', this.rng, 3).map(c => (c.kind === 'move' ? { ...c, gimmick: undefined } : c));
     if (s.sim.submit('p2', bc)) s.sim.submit('p2', [{ kind: 'move', slot: 0 }]);
+    // Both refused (a move Taunt, Encore or Imprison forbids...): the simulator picks, so this seat's turn never hangs.
+    if (s.sim.battle.turn === turn) for (const sd of ['p1', 'p2'] as const) if (!s.sim.ended && s.sim.request(sd) && !s.sim.side(sd).isChoiceDone()) s.sim.autoChoose(sd);
     if (tera) {
       s.tera = true;
       s.orb = 0;

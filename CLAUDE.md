@@ -19,6 +19,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   - `src/ui/multi/` co-op (host-authoritative `coop.ts`), versus, raid rooms.
   - `public/town/` generated town assets (maps, characters, follower sprites).
   - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
+    Battle fuzz (`tests/fuzzHarness.ts`; `fuzzBattles` / `fuzzFacilities` / `fuzzRaids`): every battle entry point (configs
+    built by `game/climbBattle.ts`, `game/facility/battle.ts`, roulette's `rouletteBattle`) played with random choices,
+    gimmicks, switches and items, once never reloaded and once saved + reloaded at every request: no `battle error`, no
+    stuck turn, an end, and both plays identical. `FUZZ=1` = many more seeds. A new battle mode or install hook gets a case
+    there. Hook state that must survive a reload lives in the battle (`p.m`, side fields, `battle/once.ts`), never closures.
 - `server/` Cloudflare Worker + D1 (`migrations/`) + Durable Object rooms (`room.ts`).
 - `tools/town/` Python scripts that render pokeemerald maps/sprites into `client/public/town`
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,

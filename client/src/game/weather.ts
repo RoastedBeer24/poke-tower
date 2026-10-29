@@ -1,5 +1,6 @@
 import type { Battle } from '@pkmn/sim';
 import type { ControllerConfig } from './battle/controller';
+import { once } from './battle/once';
 
 // Field weather in 아스달: each road rolls its weather every six hours from its table (index.json `weather`, set in
 // tools/region/maps/*.py). Some wild Pokemon come out only in one weather, and a battle there starts in it.
@@ -26,10 +27,8 @@ export function fieldWeather(w: Weather | null | undefined): ControllerConfig['i
   const id = w && BATTLE_WEATHER[w];
   if (!id) return undefined;
   return battle => {
-    let done = false;
     (battle as unknown as { onEvent: (ev: string, t: unknown, p: number, f: (this: Battle, p: unknown) => void) => void }).onEvent('SwitchIn', battle.format, -20, function (this: Battle, p) {
-      if (done) return;
-      done = true;
+      if (!once(this, 'fieldWeather')) return; // (marked in the battle: a resumed one does not set it again)
       this.field.setWeather(id, p as never);
       if (this.field.weatherState) this.field.weatherState.duration = 0;
     });
