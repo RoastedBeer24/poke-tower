@@ -13,9 +13,9 @@ m.warp(8, 5, 'asdal/underground', 3)      # 2: the upper west gallery <-> the so
 m.warp(28, 21, 'asdal/underground', 2)    # 3
 m.warp(29, 2, 'asdal/base', 0)            # 4: the old ladder down to your 비밀기지
 m.npc('ug_guide', 17, 14, 'hiker', '지하 탐험가 조수', '…', story=True, face='down')
-m.npc('ug_digger', 24, 18, 'man_5', '광부', '반짝이는 벽은 날마다 자리를 옮겨. 어제 판 곳을 또 찾지 말고, 반짝임을 따라가라고.\n\n망치는 시원하게 파이지만 벽이 금방 무너져. 보물이 보이면 곡괭이로 바꿔.', wander=2)
+m.npc('ug_digger', 24, 18, 'man_5', '광부', '반짝이는 벽은 날마다 자리를 옮겨. 어제 판 곳에 미련 두지 말고, 반짝임을 따라가.\n\n망치는 시원하게 파이지만 벽이 금방 무너져. 보물 끄트머리가 보이면 곡괭이로 바꿔. 오래 판 사람 말이니 믿어.', wander=2)
 m.npc('ug_trader', 13, 15, 'pokefan_m', '구슬 상인', '…', story=True, face='down')
-m.npc('ug_girl', 4, 3, 'picnicker', '탐험가 소녀', '구슬을 대장간에 가져가면 녹여서 광석으로 써 준대. 빨강구슬은 구리, 파랑구슬은 쇠, 펄구슬은 은!', wander=1)
+m.npc('ug_girl', 4, 3, 'picnicker', '탐험가 소녀', '구슬을 대장간에 가져가면 녹여서 광석으로 써 준대. 빨강구슬은 구리, 파랑구슬은 쇠, 펄구슬은 은!\n\n난 프리즘구슬을 찾을 때까지 안 올라갈 거야. …저녁 전까지는.', wander=1)
 for i, (x, y) in enumerate([(9, 2), (25, 2), (10, 5), (14, 10), (20, 10), (8, 11), (26, 11), (5, 13), (17, 13),
                             (25, 15), (16, 16), (10, 17), (6, 19), (11, 21)]):
     m.dig(f'dig_{i}', x, y)

@@ -10,9 +10,9 @@ m.spawn = (2, 31)
 for i, y in enumerate((30, 31)): m.warp(0, y, 'asdal/michuhol', 8 + i, dir='right')   # 0, 1: 등대시티
 m.warp(*m.src_warps[0], 'asdal/icecave', 0)                                            # 2: 얼음의 왕의 동굴
 m.trainer('r7_swim1', 10, 22, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('floatzel', 38), ('tentacruel', 39)], 'swimmer_m',
-          '등대시티 앞바다는 내 앞마당이야!', '파도에 밀렸어…', '북쪽 작은 섬에 동굴이 있어. 들어가면 이상하게 조용해져.', face='left', sight=4)
+          '등대시티 앞바다는 내 앞마당이야!', '파도에 밀렸어…', '북쪽 작은 섬에 동굴이 있어. 들어가면 이상하게 조용해져. 숨소리까지 크게 들릴 만큼.', face='left', sight=4)
 m.trainer('r7_swim2', 22, 48, 'swimmer_f', '비키니 아가씨', '비키니 아가씨', [('lumineon', 38), ('golisopod', 39)], 'swimmer_f',
-          '여기까지 헤엄쳐 오다니!', '숨이 차…', '모래톱에서 쉬어 가. 가끔 반짝이는 게 떠밀려 와.', face='up', sight=4)
+          '여기까지 헤엄쳐 오다니, 체력 좋네!', '숨이 차…', '모래톱에서 쉬어 가. 가끔 반짝이는 게 떠밀려 오거든.', face='up', sight=4)
 m.trainer('r7_swim3', 14, 60, 'swimmer_m', '수영팬티소년', '수영팬티소년', [('wailmer', 39), ('pelipper', 39), ('barraskewda', 40)], 'swimmer_m',
           '남쪽 바다는 물살이 세. 조심해!', '오늘은 물살이 내 편이 아니었어.', '비 오는 날엔 랜턴처럼 빛나는 포켓몬이 올라와.', face='right', sight=4)
 m.item('it_r7a', 14, 52, 'ppup', 1)

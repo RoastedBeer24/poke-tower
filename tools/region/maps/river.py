@@ -73,10 +73,10 @@ def people(m):
     m.spawn = (37, 48)
     for i, y in enumerate(range(45, 52)): m.warp(39, y, 'asdal/route6', 11 + min(i * 6 // 7, 5), dir='left')   # 0..6: 6번 도로
     m.warp(33, 33, 'asdal/rv_house', 0)                                                                     # 7: 강지기의 집
-    m.npc('rv_farmer', 27, 44, 'man_3', '농부', '강물이 넘치는 주에는 저 들판이 다 바다가 돼. 물이 빠지면 검은 흙이 남지. 그 흙이 우리를 먹여 살려.\n\n넘치는 주와 마른 주가 한 주씩 번갈아 와. 강지기 할아버지가 날짜를 정확히 알지.', face='left')
-    m.npc('rv_girl', 31, 26, 'girl_2', '소녀', '물이 불어나면 물가 포켓몬들이 들판까지 올라와. 마른 주에는 들판 흙 속에 옛날 물건이 묻혀 있대!', wander=1)
+    m.npc('rv_farmer', 27, 44, 'man_3', '농부', '강물이 넘치는 주에는 저 들판이 다 바다가 돼. 물이 빠지면 검은 흙이 남지. 그 흙이 우리를 먹여 살려.\n\n넘치는 주와 마른 주가 한 주씩 번갈아 와. 날짜는 강지기 할아버지한테 물어봐. 한 번도 틀린 적이 없어.', face='left')
+    m.npc('rv_girl', 31, 26, 'girl_2', '소녀', '물이 불어나면 물가 포켓몬들이 들판까지 올라와. 마른 주에는 들판 흙 속에서 옛날 물건이 나온대!\n\n우리 오빠는 동전 단지를 찾았다고 자랑했는데, 아무도 안 믿어.', wander=1)
     m.trainer('rv_fish1', 13, 31, 'fisherman', '세누', '낚시꾼', [('whiscash', 44), ('basculin', 44), ('barraskewda', 45)], 'fisherman',
-              '쉿, 고기가 놀라잖아!', '오늘은 입질이 없겠군…', '강물이 넘칠 때는 평소에 못 보던 녀석들이 걸려. 비늘이 고운 녀석도.', face='right', sight=3)
+              '강 낚시는 처음인가? 물살 읽는 법부터 가르쳐 주지!', '…물살이 나보다 빨랐군.', '강물이 넘칠 때는 평소에 못 보던 녀석들이 걸려. 비늘이 아주 고운 녀석도.', face='right', sight=3)
     m.trainer('rv_camper', 22, 47, 'camper', '세트', '캠핑보이', [('krokorok', 44), ('hippopotas', 44), ('rabsca', 45)], 'camper_m',
               '들판에서 쇠똥구리 포켓몬을 찾고 있어!', '굴러가 버렸다…', '해를 굴리는 쇠똥구리 이야기 알아? 옛사람들은 그게 해를 밀고 간다고 믿었대.', face='left', sight=4)
     m.trainer('rv_lady', 8, 45, 'picnicker', '네페르', '피크닉걸', [('purrloin', 43), ('liepard', 44), ('sigilyph', 45)], 'picnicker',

@@ -46,12 +46,12 @@ m.warp(*gym_door, 'asdal/gym_fist', 0)      # 0
 m.warp(*yosa_door, 'asdal/ms_yosa', 0)      # 1
 for i, x in enumerate(range(14, 18)): m.warp(x, 25, 'asdal/route5', 4 + i // 2, dir='up')   # 2..5 south gate
 for i, y in enumerate((12, 13)): m.warp(31, y, 'asdal/ruins', i, dir='left')          # 6, 7 east path
-m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '이곳 천둥봉은 천 년 동안 무예를 닦는 이들이 머물러 온 산이네. 도장의 엔키두 사범은 젊지만, 그 주먹은 바위도 가른다네.', wander=2, later=[('ch2', '엔키두 사범이 너를 칭찬하더군. 그 아이가 남을 칭찬하는 건 처음 봤네.'), ('ch4', '탑의 문 이야기는 들었네. 무예든 무엇이든, 결국 지키려는 마음이 이기는 법이지.')])
-m.npc('ms_monk2', 20, 9, 'black_belt', '수련생', '하나! 둘! …사범님께 도전하려면 우리부터 넘어야 할걸!', face='left')
-m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 숲 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나.', wander=1, later=[('ch2', '폐허에서 돌 우는 소리가 그쳤대요. 쇠의 왕이 잠잠해졌나 봐요.')])
+m.npc('ms_monk1', 9, 15, 'expert_m', '스님', '천둥봉은 천 년 동안 무예 닦는 이들이 머물러 온 산이네. 도장의 엔키두 사범은 젊지만, 그 주먹은 바위도 가르지. 목소리는 더 크고.', wander=2, later=[('ch2', '엔키두 사범이 자네 칭찬을 하더군. 그 녀석이 남을 칭찬하는 건 처음 봤네.'), ('ch4', '탑의 문 이야기는 들었네. 무예든 무엇이든, 결국 지키려는 마음이 이기는 법이지.')])
+m.npc('ms_monk2', 20, 9, 'black_belt', '수련생', '하나! 둘! …사범님께 도전하려면 도장 안의 선배님들부터 넘어야 할걸!', face='left')
+m.npc('ms_girl', 24, 22, 'girl_1', '참배객', '동쪽 너머에 옛 도읍의 폐허가 있대요. 밤이면 돌이 우는 소리가 들린다나 봐요.', wander=1, later=[('ch2', '폐허에서 돌 우는 소리가 그쳤대요. 쇠의 왕이 잠잠해졌나 봐요.')])
 m.npc('ms_ghost', 7, 13, 'hex_maniac', '흐릿한 그림자', '…돌아가라… 쇠의 왕이 잠든 곳에… 손대지 마라…', time='night', story=True, face='down')
 for i, y in enumerate((12, 13)):              # the east path is closed until 엔키두 lets you through
-    m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님의 허락이 있어야 지나갈 수 있다. 도장에서 사범님을 이기고 와라.', unless='badge:fist', face='left')
+    m.npc(f'ms_gate{i}', 30, y, 'black_belt', '문지기 수련생', '동쪽 유적은 사범님 허락 없이는 못 지나간다. 도장에서 사범님을 이기고 와라!', unless='badge:fist', face='left')
 m.item('it_ms1', 29, 21, 'superpotion', 2)
 m.berry('br_ms1', 3, 11, 'lum')
 # Field weather (a daily roll) and who comes out only then.
@@ -70,12 +70,12 @@ for y in range(6, 12):                     # tatami lanes along both sides
 gym.block(573, 2, 2, 6, 12, walk=['11', '11'])   # the sliding door
 for x in (6, 7): gym.warp(x, 13, 'asdal/musan', 0)
 gym.trainer('gf_1', 3, 8, 'black_belt', '수련생', '태권왕', [('timburr', 26), ('pancham', 26), ('mienfoo', 27)], 'black_belt_m',
-            '주먹으로 대화하자!', '…졌다. 수련이 부족했어.', '사범님의 포켓몬은 한 방 한 방이 무겁다. 상성을 잘 생각해.', face='right', sight=3, reward=10)
+            '주먹으로 대화하자!', '…졌다. 수련이 부족했어.', '사범님 포켓몬은 한 방 한 방이 무겁다. 상성을 잘 생각해.', face='right', sight=3, reward=10)
 gym.trainer('gf_2', 9, 6, 'expert_f', '수련생', '배틀걸', [('meditite', 27), ('crabrawler', 27), ('riolu', 28)], 'black_belt_f',
-            '마음을 비우고, 덤벼!', '훌륭한 집중력이야.', '사범님은 맞으면서 강해지는 포켓몬을 쓰셔. 오래 끌면 불리해.', face='left', sight=3, reward=10)
+            '마음을 비우고, 덤벼!', '훌륭한 집중력이야.', '사범님은 맞을수록 강해지는 포켓몬을 쓰셔. 오래 끌면 불리해.', face='left', sight=3, reward=10)
 gym.trainer('danya', 6, 4, 'chuck', '엔키두', '관장', [('hitmontop', 29), ('hawlucha', 29), ('lucario', 30), ('hariyama', 31)], 'chuck',
-            '천둥봉 도장의 사범, 엔키두다. 말은 필요 없지. 주먹이 전부를 말해 줄 테니.', '…졌다. 너의 주먹에는 망설임이 없구나.',
-            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True, last='마지막 한 수! 온 힘을 다하겠다!')
+            '하하하! 왔구나! 천둥봉 도장 사범, 엔키두다!\n\n말은 필요 없다. 주먹이 다 말해 줄 테니까. 덤벼라!', '하하하! 졌다, 졌어! 네 주먹엔 망설임이 없구나!',
+            '…', face='down', sight=0, reward=24, skill=3, boss=True, story=True, last='좋다, 마지막 한 수다! 온 힘으로 간다!')
 gym.arena = 'dojo'
 gym.save()
 
@@ -93,5 +93,5 @@ yosa.block(573, 2, 2, 5, 7, walk=['11', '11'])
 for x in (5, 6): yosa.warp(x, 8, 'asdal/musan', 1)
 yosa.npc('monk', 4, 4, 'old_man', '주지 스님', '…', story=True, face='down')
 yosa.npc('clerk_ball', 8, 5, 'old_woman', '보살', '…', story=True, face='left')
-yosa.npc('ms_novice', 2, 6, 'boy_2', '동자승', '스님 말씀이, 마음이 흐린 사람은 유적의 문을 열 수 없대요. 거울처럼 맑아야 한대요.\n\n…이건 비밀인데요, 법당 기둥 뒤에서 이런 걸 찾았어요. 옛 글자 같아요. 이거 드릴게요.', wander=1, glyph=4)
+yosa.npc('ms_novice', 2, 6, 'boy_2', '동자승', '스님 말씀이, 마음이 흐린 사람은 유적의 문을 못 연대요. 거울처럼 맑아야 한대요.\n\n…이건 비밀인데요, 법당 기둥 뒤에서 이런 걸 주웠어요. 옛 글자 같아요. 드릴게요.', wander=1, glyph=4)
 yosa.save()

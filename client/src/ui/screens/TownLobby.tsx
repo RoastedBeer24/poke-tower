@@ -157,15 +157,15 @@ function interview(meta: import('../../game/types').Meta, me: string): string {
 
 /** 오박사's verdict on the Pokedex, like the games' professors. */
 function dexVerdict(caught: number, seen: number): string {
-  const head = `도감은 ${caught}종 포획, ${seen}종 발견이구나.\n\n`;
-  const v = caught >= 1000 ? '이, 이건…! 도감 완성이 눈앞이로구나! 자네는 나의 연구를 완성시켜 줄 트레이너야. 정말 고맙네!'
-    : caught >= 600 ? '대단하구나! 이 정도면 어느 박사에게 보여 줘도 부끄럽지 않은 도감이야.'
-    : caught >= 300 ? '훌륭해! 각 지방의 포켓몬을 골고루 만나고 있구나. 이 조사를 계속 부탁하네.'
-    : caught >= 150 ? '오오, 꽤 모였군! 관동 도감 하나쯤은 거뜬히 채울 수 있는 수야.'
-    : caught >= 50 ? '좋아, 순조롭구나! 탑을 오르며 만나는 포켓몬을 놓치지 말게.'
-    : caught >= 10 ? '이제 막 시작이로구나. 여러 포켓몬을 만나다 보면 도감은 금방 채워질 걸세.'
-    : '아직 도감이 거의 비어 있구나! 탑에서 포켓몬을 잡아 보게나.';
-  return head + v + '\n\n도감은 X 메뉴에서 볼 수 있단다.';
+  const head = `전체 도감은 ${caught}종 포획, ${seen}종 발견이로구나.\n\n`;
+  const v = caught >= 1000 ? '…거의 다 채운 도감이다. 평생 기록만 들여다본 늙은이가 이런 걸 살아서 보는구나. 고맙다.'
+    : caught >= 600 ? '대단하구나. 어느 지방 박사에게 내밀어도 부끄럽지 않은 도감이다.'
+    : caught >= 300 ? '훌륭하다. 여러 지방의 포켓몬을 고루 만나고 있구나. 그 조사, 계속 부탁한다.'
+    : caught >= 150 ? '꽤 모였구나. 관동 도감 하나쯤은 거뜬히 채울 수다.'
+    : caught >= 50 ? '순조롭다. 탑을 오르며 만나는 포켓몬도 놓치지 말거라.'
+    : caught >= 10 ? '이제 막 시작이로구나. 만나는 포켓몬이 늘면 도감은 금방 찬다.'
+    : '도감이 아직 거의 비어 있구나. 풀숲이든 탑이든, 일단 만나 보는 게 먼저다.';
+  return head + v + '\n\n도감은 X 메뉴에서 볼 수 있다.';
 }
 
 /** Music inside buildings (the plaza uses the town / night track). */
@@ -267,20 +267,20 @@ function wildsFor(key: string, m: RegionIndex[string], odds: (species: string) =
 
 // Things the townspeople say.
 const TIPS = [
-  '지도의 칸을 한 번 누르면 무엇이 있는지 미리 볼 수 있어.\n한 번 더 누르면 이동하고.',
-  '엘리트 트레이너를 이기면 상금을 더 많이 주고, 지닐 수 있는 도구를 잘 줘.',
-  '11층에는 어느 길로 가도 악의 조직 간부가 기다리고 있대.',
-  '포켓몬센터에서는 회복 말고도 레벨을 올려 주거나 알기술을 가르쳐 준다더라.',
-  '기술 버튼에 확정 몇 타인지 나와. 설정에서 끌 수도 있어.',
-  '테라 레이드 보스는 몇 시간마다 바뀌어. 오늘은 누가 나왔을까?',
-  '증강 등반에서는 선택지마다 한 번씩 다시 뽑을 수 있어.',
-  '외부 박스의 포켓몬은 BP 사탕으로 레벨을 올릴 수 있어.',
-  '스테이지를 클리어하면 다음 스테이지 준비 화면에서 파티를 정리할 수 있어.',
-  '전투 중에 앱을 꺼도 그 턴부터 다시 이어진대.',
-  '도감을 지방별로 채우면 BP와 칭호를 받을 수 있어.',
-  '포켓몬마다 쓰러뜨린 수와 함께 정복한 기록이 남는다더라.',
-  'X 버튼을 누르면 메뉴, Y 버튼을 누르면 통신 메뉴가 열려.',
-  'B 버튼을 누르고 있으면 달릴 수 있어. 조이스틱을 끝까지 밀어도 되고!',
+  '탑 지도에서 칸을 한 번 누르면 뭐가 있는지 미리 볼 수 있어. 한 번 더 누르면 그리로 가고.\n\n우리 애는 그걸 몰라서 매번 엉뚱한 데로 가더라니까.',
+  '엘리트 트레이너는 이기면 상금을 많이 주고, 지닐 도구도 잘 줘. 대신 진짜 세!',
+  '탑 11층에는 어느 길로 가도 악의 조직 간부가 기다리고 있대… 후후, 피할 수 없는 운명이지.',
+  '탑 안의 포켓몬센터에서는 회복 말고도 레벨을 올려 주거나 알기술을 가르쳐 준대.',
+  '기술 버튼에 확정 몇 타인지 나와. 학원에서 배운 계산보다 정확해. 설정에서 끌 수도 있어.',
+  '테라 레이드 보스는 몇 시간마다 바뀐다네. 오늘은 누가 나왔을지 보러 오는 게 이 늙은이의 낙이지.',
+  '증강 등반에서는 선택지마다 한 번씩 다시 뽑을 수 있어. 좋은 게 나왔으면 욕심내지 말고!',
+  '외부 박스 포켓몬은 레이드에서 받은 경험사탕으로 레벨을 올릴 수 있다네. 나 때는 그런 것도 없었지.',
+  '스테이지를 깨면 다음 스테이지 준비 화면에서 파티를 정리할 수 있지. 준비가 승부의 반일세.',
+  '전투 중에 앱을 꺼도 그 턴부터 다시 이어진대. 배터리가 나가도 걱정 없지.',
+  '도감을 지방별로 채우면 BP랑 칭호를 받을 수 있어요! 저는 관동부터 채우는 중이에요.',
+  '포켓몬마다 쓰러뜨린 수랑 같이 탑을 정복한 기록이 남는대. 내 포켓몬은 아직 0이야…',
+  'X 버튼은 메뉴, Y 버튼은 통신 메뉴래! 우리 둘처럼 헷갈리면 안 돼!',
+  'B 버튼을 누르고 있으면 달릴 수 있어. 설정에서 누를 때마다 걷기·달리기가 바뀌게 할 수도 있고!',
 ];
 
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
@@ -348,7 +348,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     });
     if (!ok) { toast('외부 박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
     sfx('level');
-    setNotice({ name: '시더 박사', text: `${eul(ko)} 골랐구나! 좋은 눈을 가졌어.\n\n${eun(ko)} 외부 박스에 들어갔단다. 박스의 앞쪽 여섯 마리가 너와 함께 다니는 모험 파티야.\n\n몬스터볼 5개와 상처약 2개, 그리고 여비 3,000원도 챙겨 가렴. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 포켓몬은 잡을 수 있단다.\n\n첨탑시티는 북쪽 1번 도로 너머에 있어. 그곳의 포켓몬 타워가 바로 네 꿈에 나온 탑이란다.`, portrait: PORTRAIT.oak });
+    setNotice({ name: '시더 박사', text: `${eul(ko)} 골랐구나. 좋은 눈이다.\n\n${eun(ko)} 외부 박스에 넣어 두었다. 박스 맨 앞의 여섯 마리가 너와 함께 다니는 모험 파티지.\n\n몬스터볼 5개와 상처약 2개, 여비 3,000원도 챙겨 가거라. 풀숲의 포켓몬에게 다가가면 싸울 수 있고, 약해진 녀석은 잡을 수 있다.\n\n첨탑시티는 북쪽 1번 도로 너머에 있다. 그곳의 포켓몬 타워가… 네 꿈에 나온 바로 그 탑이다.`, portrait: PORTRAIT.oak });
   };
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
@@ -375,7 +375,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       : opts.map(([id, label]) => ({ label, run: () => openFacility(id) })));
     const base: Record<string, Spot[]> = {
       mauville: ([
-        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워야. 안에 있는 접수원에게 말을 걸면 도전할 수 있어.\n\n탑 로비에는 배틀타워, 배틀팩토리 같은 배틀시설 창구도 있다더군.', undefined, { face: 'down' }),
+        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀타워, 배틀팩토리 같은 배틀 시설 창구도 있다네.', undefined, { face: 'down' }),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '첨탑시티 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
@@ -403,7 +403,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') },
           { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
         ]), { label: '난관 · 토너먼트' }),
-        npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 실력만으로 승부하는 거야.'),
+        npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
         npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
@@ -442,7 +442,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       corner: [
         npc('raid', 11, 2, 'beauty', '레이드 접수원', () => `지금 굴에서 ★${raid.stars} ${koSpecies(raid.species)}(Lv.${STAR_LEVEL[raid.stars]})의 기운이 느껴져요!`, () => [{ label: '테라 레이드', run: () => go('raid') }, { label: '피라미드 탐사', run: () => go('pyramid') }], { label: '레이드' }),
         npc('r1', 16, 5, 'gentleman', '신사', tip(5), undefined, { face: 'left' }),
-        npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험 사탕도 준다고!'),
+        npc('r2', 6, 8, 'cook', '요리사', '레이드 보스를 잡으면 경험사탕도 준다고! 사탕이라고 먹으면 안 돼.'),
         npc('stockclerk', 5, 9, 'office_f', '포켓 증권 직원', '포켓 증권 출장 창구입니다. 단말기에서 포켓몬 회사들의 주식을 원으로 사고팔 수 있어요.\n\n시세는 계속 바뀌니까, 싸게 사서 비싸게 파는 게 기본이죠. …저도 아직 잘은 못 하지만요.', () => [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '괜찮아요', run: () => undefined }], { face: 'up' }),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '★7 레이드는 종마다 딱 한 번만 잡을 수 있대.', undefined, { face: 'left' }),
         // The machines: slots on the right, the old roulette tables are now 포켓 증권 terminals.
@@ -451,11 +451,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r4', 3, 10, 'hiker', '등산가', () => `지금까지 레이드를 ${(meta.raids ?? []).filter(r => !r.startsWith('7star:')).length}번 이겼다고? 대단해!\n\n일반 레이드는 쓰러뜨리면 1분 안에 새로 생기고, 고난이도는 10분 뒤 다시 나타나.`, undefined, { face: 'right' }),
       ],
       house1: [
-        npc('h0', 4, 4, 'woman_2', '아주머니', '첨탑시티에 온 걸 환영해! 저 탑이 바로 아스달의 자랑, 포켓몬 타워란다.'),
-        npc('h1', 8, 3, 'little_girl', '꼬마', () => `언니, 오빠! 탑을 ${meta.clears}번 정복했다며? 나도 커서 트레이너가 될 거야!`, undefined, { face: 'left' }),
+        npc('h0', 4, 4, 'woman_2', '아주머니', '첨탑시티에 온 걸 환영해! 저 탑이 바로 아스달의 자랑, 포켓몬 타워란다.\n\n밤마다 꼭대기가 반짝이는 건… 글쎄, 다들 조명이라고는 하더라.'),
+        npc('h1', 8, 3, 'little_girl', '꼬마', () => (meta.clears ? `우와, 탑을 ${meta.clears}번이나 정복했다며? 나도 커서 꼭 트레이너가 될 거야!` : '트레이너다! 탑 꼭대기까지 가 봤어? 나도 커서 트레이너가 될 거야!'), undefined, { face: 'left' }),
       ],
       house2: [
-        npc('scholar', 4, 5, 'expert_m', '학자', '첨탑시티라는 이름은 저 탑에서 왔다네. 옛사람들은 그 끝이 하늘에 닿는다고 믿었지.\n\n남쪽 1번 도로를 따라가면 여명마을이 나오지.'),
+        npc('scholar', 4, 5, 'expert_m', '학자', '첨탑시티라는 이름은 저 탑에서 왔다네. 옛사람들은 저것을 하늘로 오르는 계단이라 믿었지.\n\n누가 처음 쌓았는지는 아무도 몰라. 시더 박사라면 짐작이라도 할 텐데. 남쪽 1번 도로 끝, 여명마을에 산다네.'),
       ],
       bikeshop: [
         npc('trade', 2, 5, 'man_2', '교환소 직원', '포켓몬 교환은 Y 버튼 통신 메뉴에서 할 수 있어요.', undefined, { face: 'right' }),
