@@ -1121,7 +1121,11 @@ export function BattleView({ feed, onEnd, rewards }: {
             <div className="col" data-numkeys style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
               {team.map(t => {
                 const m = feed.team[t.index];
-                if (!m || (feed.canUse && !feed.canUse(m))) return null;
+                // canUse judges by the Mon objects, whose HP is only written back after the battle: when the live request
+                // has none of your own left to send in, your partner's are yours to send.
+                // (A forced send-out with none of yours left to send would otherwise offer nothing and stall the battle.)
+                const mineLeft = !req?.forceSwitch || team.some(x => !x.fainted && !x.active && !!feed.team[x.index] && (!feed.canUse || feed.canUse(feed.team[x.index]!)));
+                if (!m || (feed.canUse && !feed.canUse(m) && mineLeft)) return null;
                 const def = pendingItem ? itemDef(pendingItem) : null;
                 let disabled: boolean;
                 if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted : t.fainted;
