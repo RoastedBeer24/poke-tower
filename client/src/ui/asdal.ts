@@ -171,7 +171,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   }
   if (id === 'hanui2') {
     exitScene('hanui2', [
-      { say: story(ctx.talk('lyra', '리라', '물보라시티에도 검은 옷 사람들이 있대. 난 먼저 가 볼게!\n\n…따라와도 돼. 대신 이번엔 내가 먼저 도착할 거야.')) },
+      { say: story(ctx.talk('lyra', '리라', '물보라시티에도 청동 목걸이 사람들이 있대. 난 먼저 가 볼게!\n\n…따라와도 돼. 대신 이번엔 내가 먼저 도착할 거야.')) },
       { who: 'hanui2', walk: ['up', 'up', 'up', 'up', 'up'] }, { hide: 'hanui2' },
     ], 'rival2');
   }
@@ -205,7 +205,7 @@ function afterStory(id: string, won: boolean, ctx: StoryCtx) {
   if (id === 'danya') {
     addBadge('fist');
     sfx('level');
-    ctx.notice({ name: '', text: `엔키두에게서 천둥 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「하하! 동쪽 유적 길은 내가 지키고 있었다. 이제 네가 가라! 검은 옷 녀석들이 벌써 들어갔다. 한 방 먹여 주고 와!」` });
+    ctx.notice({ name: '', text: `엔키두에게서 천둥 배지를 받았다!\n\n(배지 4개: 포켓몬이 레벨 ${LEVEL_CAPS[4]}까지 자란다.)\n\n「하하! 동쪽 유적 길은 내가 지키고 있었다. 이제 네가 가라! 청동 목걸이 녀석들이 벌써 들어갔다. 한 방 먹여 주고 와!」` });
   }
   // --- 3장 「불과 얼음」
   if (id === 'bulmi') {
@@ -665,7 +665,7 @@ export function regionWorld(index: RegionIndex, ctx: StoryCtx): Record<string, S
     curator: () => talk('scientist_1', '박물관 관장', f.has('mirror1')
       ? '하늘 거울의 반쪽이 돌아왔군요…! 정말 고맙습니다.\n\n그런데 이상합니다. 돌아온 반쪽이 처음 들여왔을 때보다 따뜻해요. 마치 살아 있는 것처럼요.'
       : f.has('theft')
-        ? '하늘 거울을… 도둑맞았습니다. 검은 옷을 입은 자들이었어요. 북쪽 성문 너머, 별빛숲으로 달아났습니다.\n\n그자들은 거울을 「열쇠」라고 불렀어요. 무엇을 여는 열쇠인지는… 생각하고 싶지 않군요.'
+        ? '하늘 거울을… 도둑맞았습니다. 청동 목걸이를 건 자들이었어요. 북쪽 성문 너머, 별빛숲으로 달아났습니다.\n\n그자들은 거울을 「열쇠」라고 불렀어요. 무엇을 여는 열쇠인지는… 생각하고 싶지 않군요.'
         : '청동 박물관에 오신 것을 환영합니다. 가장 안쪽의 「하늘 거울」은 첨탑시티 탑 아래, 가장 오래된 지층에서 나온 청동거울입니다.\n\n뒷면의 문양이 탑의 단면도라는 설이 있지요. 반쪽만 남아 있는 것이 아쉽습니다.',
       [{ label: '전시실 보기', run: () => ctx.museum?.() }, { label: '그만두기', run: () => undefined }]),
     prof_dock: () => {

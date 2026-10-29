@@ -152,7 +152,7 @@ describe('포켓 증권 news', () => {
     expect(ASSETS.map(c => price(c, t))).toEqual(before);
     const raid = worldEvents(t + 5, giwonName(['giwon'])).find(e => e.id === 'giwon')!;
     expect(raid.text.startsWith('기원단의 남은 자들이')).toBe(true);
-    expect(worldEvents(t + 5, giwonName([])).find(e => e.id === 'giwon')!.text.startsWith('검은 옷의 무리가')).toBe(true);
+    expect(worldEvents(t + 5, giwonName([])).find(e => e.id === 'giwon')!.text.startsWith('청동 목걸이의 무리가')).toBe(true);
     expect(Object.values(raid.moves).every(v => v < 0)).toBe(true);
   });
 

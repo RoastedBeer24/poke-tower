@@ -90,7 +90,7 @@ const PORTRAIT: Record<string, string> = {
   chuck: 'npc:chuck', lyra: 'npc:lyra', archer: 'npc:archer', ariana: 'npc:ariana', oak: 'npc:oak', blaine: 'npc:blaine', pryce: 'npc:pryce', giovanni: 'npc:giovanni', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
   sailor: 'sailor', mystic_f: 'hex_maniac', psychic_m: 'psychic_m', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
-  rocket_m: 'npc:giwon_m', rocket_f: 'npc:giwon_f',
+  giwon_m: 'npc:giwon_m', giwon_f: 'npc:giwon_f',
   sabrina: 'npc:sabrina', erika: 'npc:erika', proton: 'npc:proton', petrel: 'npc:petrel', will: 'npc:will', koga: 'npc:koga', karen: 'npc:karen',
   lance: 'npc:lance', bruno: 'npc:bruno', misty: 'npc:misty', surge: 'npc:surge', brock: 'npc:brock', blue: 'npc:blue', red: 'npc:red',
 };

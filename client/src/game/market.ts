@@ -316,7 +316,7 @@ export const marketBp = (bp: number, id: 'silph' | 'friendly') => (effectOn(id) 
 export type Tone = 'up' | 'down' | 'info';
 export interface NewsItem { key: string; icon: string; text: string; tone: Tone; ids: string[]; tag: string }
 /** How this player's story names the cult (story flags change words, never prices). */
-export const giwonName = (flags: string[]) => (flags.includes('giwon') ? '기원단의 남은 자들' : flags.includes('ch1') ? '기원단' : '검은 옷의 무리');
+export const giwonName = (flags: string[]) => (flags.includes('giwon') ? '기원단의 남은 자들' : flags.includes('ch1') ? '기원단' : '청동 목걸이의 무리');
 const toneOf = (moves: Record<string, number>): Tone => { const s = Object.values(moves).reduce((a, b) => a + b, 0); return s > 0.001 ? 'up' : s < -0.001 ? 'down' : 'info'; };
 /** Everything worth reading right now: 특보, 소문, the world, and (for those who met 나부) a tip about the next raid. */
 export function newsFeed(tick: number, flags: string[] = []): NewsItem[] {

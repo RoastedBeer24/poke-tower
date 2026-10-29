@@ -59,21 +59,21 @@ for i, x in enumerate((6,)):
 ent.save()
 out = floor('asdal/sp_outside', 'SkyPillar_Outside', '하늘기둥 바깥')
 out.close(15, 20, '바위에 막힌 옛 문이다.')
-out.trainer('sp_grunt1', 13, 7, 'rocket_m', '단원', '기원단 단원', [('mightyena', 47), ('crobat', 47)], 'rocket_grunt_m',
+out.trainer('sp_grunt1', 13, 7, 'giwon_m', '단원', '기원단 단원', [('mightyena', 47), ('crobat', 47)], 'giwon_m',
             '「거울은 하나로, 하늘은 처음으로!」 …여, 여기까지 쫓아왔어? 두목님은 벌써 꼭대기셔!', '…교리를 세 번이나 외웠는데.', '용이 깨어나면 하늘의 길이 열린대.\n\n…근데 용한테 물어보긴 한 걸까.', face='down', sight=4)
 out.save()
 f1 = floor('asdal/sp_1f', 'SkyPillar_1F', '하늘기둥 1층')
-f1.trainer('sp_grunt2', 9, 4, 'rocket_f', '단원', '기원단 단원', [('golbat', 47), ('weezing', 47), ('skuntank', 48)], 'rocket_grunt_f',
+f1.trainer('sp_grunt2', 9, 4, 'giwon_f', '단원', '기원단 단원', [('golbat', 47), ('weezing', 47), ('skuntank', 48)], 'giwon_f',
            '계단마다 우리가 지키고 있어!', '…이럴 수가.', '네르갈 님은 위층에 계셔. 그분은 웃으면서 싸워.', face='down', sight=4)
 f1.save()
 f2 = floor('asdal/sp_2f', 'SkyPillar_2F', '하늘기둥 2층')
-f2.trainer('sp_grunt3', 4, 3, 'rocket_m', '단원', '기원단 단원', [('houndoom', 48), ('sandslash', 48)], 'rocket_grunt_m',
+f2.trainer('sp_grunt3', 4, 3, 'giwon_m', '단원', '기원단 단원', [('houndoom', 48), ('sandslash', 48)], 'giwon_m',
            '바닥이 무너지기 전에 돌아가!', '…바닥보다 내가 먼저 무너졌군.', '이 기둥은 하늘 거울을 만든 사람들이 쌓았대. 금 간 바닥은 밟지 마. 진짜로 무너지니까.', face='right', sight=4)
 f2.save()
 f3 = floor('asdal/sp_3f', 'SkyPillar_3F', '하늘기둥 3층')
 f3.save()
 f4 = floor('asdal/sp_4f', 'SkyPillar_4F', '하늘기둥 4층')
-f4.trainer('sp_grunt4', 6, 4, 'rocket_f', '단원', '기원단 단원', [('drapion', 48), ('honchkrow', 48)], 'rocket_grunt_f',
+f4.trainer('sp_grunt4', 6, 4, 'giwon_f', '단원', '기원단 단원', [('drapion', 48), ('honchkrow', 48)], 'giwon_f',
            '두목님의 의식을 방해하지 마!', '…두목님, 죄송합니다.', '마르두크 님은 옛날 신의 이름을 받으셨어. 혼돈의 바다를 가른 신.', face='down', sight=4)
 f4.save()
 f5 = floor('asdal/sp_5f', 'SkyPillar_5F', '하늘기둥 5층')

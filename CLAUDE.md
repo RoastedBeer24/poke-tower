@@ -34,9 +34,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   direction (stand / first run frame) and swaps only the legs; `Town.tsx` runs the run frames back and forth once per tile
   and keeps the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
-  `office_f` (회사원, 포켓 증권 직원 in the corner). 기원단 grunts' busts `giwon_m/f` come from the owner's pictures
-  (bust only so far, shown for the `rocket_m/f` field gfx via `PORTRAIT`; light hair: `PALE`, hand fixes `CUT`). The owner
-  makes battle / walk sprites with GPT; Claude only prepares busts and wires finished sheets in.
+  `office_f` (회사원, 포켓 증권 직원 in the corner). 기원단 grunts `giwon_m/f` (field gfx, bust, battle sprite; light
+  brown clothes with bronze jewellery, so story text says 「청동 목걸이를 건 사람들」, never 「검은 옷」): bust from the owner's
+  picture (light hair: `PALE`, hand fixes `CUT`); `PIXEL` people come as GPT pixel art the owner makes (Claude never draws):
+  `npc_src/<gfx>_<down|left|right|up>.webp` (stand, step, other step on black) → 128 px cells (`PIXEL_RES`, the town draws
+  any cell size into 32x32) and `<gfx>_battle.webp` (chroma green) → a local 200 px atlas (`BATTLE_H`; `assets.ts`
+  `isLocalTrainer`; the battle fits any atlas into the trainer box). Prompts: one direction per request, 3 frames.
   Busts are cut out with `npcs.py` `matte` (edge pixels un-mixed from the background colour; closed-in gaps between hair strands
   removed by their dark surroundings; `KEEP` boxes protect light details like a hair clip). Check them on dark and light backgrounds.
 - Battle music is chosen per content, never for the whole game: `settings.battleBgms[content]` (`audio.ts` `BGM_CONTENTS`,
@@ -139,7 +142,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Online, everyone on the same build sees each other in the world (`/presence/<build>/ws` room, `getPresence`).
   Cast: each story character is an HGSS character, the same on the field (`hgss.py` CAST), in the dialogue bust and in battle
   (세미라=Jasmine, 우트나=Morty, 에타나=Clair, 엔키두=Chuck, 사르곤=Blaine, 아다파=Pryce, 니사바=Sabrina, 아루루=Erika, 아누=Archer, 이슈타르=Ariana, 마르두크=Giovanni, 네르갈=Proton,
-  리라=Lyra (battle: `rival_f`, no Lyra art exists), 시더 박사=Oak; 기원단 = Team Rocket grunts in black, `rocket_m/f`). Generic NPCs show a bust only
+  리라=Lyra (battle: `rival_f`, no Lyra art exists), 시더 박사=Oak; 기원단 grunts = the owner's own `giwon_m/f`). Generic NPCs show a bust only
   when it is the same class (`TownLobby` `PORTRAIT`), otherwise their own overworld sprite. Trainers say their intro on the
   field (Talk `then` starts the battle), like the games; trainer teams draw on all generations by class.
   Presentation: a trainer who spots you shows pokeemerald's "!" emote (`tools/town/emotes.py` → `public/town/emote_*.png`);

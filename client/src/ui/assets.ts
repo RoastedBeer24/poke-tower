@@ -94,7 +94,9 @@ export function trainerKey(sprite: string): string {
 }
 /** The protagonists' own battle art (tools/town/hero.py): hero_m / hero_f, plus _ball and _point poses. */
 export const isHero = (sprite: string) => /^hero_[mf](_ball|_point)?$/.test(sprite);
-export const trainerAtlas = (sprite: string) => (isHero(sprite) ? `${import.meta.env.BASE_URL}trainers/${sprite}` : `${PR}/trainer/${trainerKey(sprite)}`);
+/** Battle art made from the owner's own pictures (tools/town/npcs.py `battle`), served locally like the heroes'. */
+export const isLocalTrainer = (sprite: string) => isHero(sprite) || /^giwon_[mf]$/.test(sprite);
+export const trainerAtlas = (sprite: string) => (isLocalTrainer(sprite) ? `${import.meta.env.BASE_URL}trainers/${sprite}` : `${PR}/trainer/${trainerKey(sprite)}`);
 
 export function arena(biome: string) {
   const k = biome.replace(/-/g, '_');

@@ -16,10 +16,10 @@ m.thing('fo_altar2', 35, 4, 'boulder', '제단석 옆에 받침돌이 놓여 있
 m.sign(11, 8, '↑ 3번 도로   → 별 제단\n「길을 잃으면 물소리를 따라가시오」')
 m.sign(14, 32, '별빛숲\n숲 깊은 곳에 아스달보다 오래된 별 제단이 있다.')
 m.trainer('fo_bug', 6, 9, 'bug_catcher', '영재', '곤충채집 소년', [('sewaddle', 10), ('nymble', 11)], 'bug_catcher',
-          '숲 깊은 데까지 들어오다니, 겁이 없구나!', '으… 내 숲에서 지다니!', '요즘 숲에 검은 옷 입은 어른들이 드나들어. 다들 동쪽 제단 쪽으로 가더라.', face='right', sight=4)
-m.trainer('fo_grunt1', 25, 9, 'rocket_m', '단원', '기원단 단원', [('poochyena', 11), ('carvanha', 11)], 'rocket_grunt_m',
+          '숲 깊은 데까지 들어오다니, 겁이 없구나!', '으… 내 숲에서 지다니!', '요즘 숲에 청동 목걸이를 건 어른들이 드나들어. 다들 동쪽 제단 쪽으로 가더라.', face='right', sight=4)
+m.trainer('fo_grunt1', 25, 9, 'giwon_m', '단원', '기원단 단원', [('poochyena', 11), ('carvanha', 11)], 'giwon_m',
           '멈춰라! 여기서부터는 기원단의 성역이다.\n\n…성역 맞지? 아무튼 돌아가라!', '크윽… 하지만 의식은 이미 시작됐다!', '문이 열리면 너도 알게 될 거다. 이 세상이 처음부터 얼마나 뒤틀려 있었는지… 라고 간부님이 그러셨다.', face='left', sight=4, when='theft', unless='anu')
-m.trainer('fo_grunt2', 36, 9, 'rocket_f', '단원', '기원단 단원', [('zubat', 12), ('mareanie', 12)], 'rocket_grunt_f',
+m.trainer('fo_grunt2', 36, 9, 'giwon_f', '단원', '기원단 단원', [('zubat', 12), ('mareanie', 12)], 'giwon_f',
           '아누 님의 의식은 방해 못 해! 「처음으로 돌아가라, 하나였던 때로」… 어, 그다음이 뭐였더라. 아무튼 승부야!', '아누 님… 죄송합니다!', '아누 님은 우리를 「처음」으로 데려가실 분이야. 그게 무슨 뜻인지는… 나도 아직 공부 중이야.', face='down', sight=4, when='theft', unless='anu')
 m.trainer('anu', 34, 5, 'archer', '아누', '기원단 간부', [('sableye', 15), ('mareanie', 15), ('mightyena', 16)], 'archer',
           '…멈춰라. 기원단 간부, 아누다.\n\n이 제단은 문의 첫 번째 열쇠고, 탑은 문 그 자체다. 오늘 내 임무는 거울을 이 제단에 맞춰 보는 것.\n\n물러서라, 꼬마. 물러서지 않는다면 처리한다. 그것도 임무다.',
