@@ -569,6 +569,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);
         else if (e === 'Focus Sash' || e === 'Sturdy') msg(`${eun(nm)} 공격을 버텼다!`);
         else if (e === 'Substitute') msg(`대타가 ${nm} 대신 공격을 받았다!`);
+        // Feint, Hyperspace Hole / Fury, Shadow Force...: "|-activate|TARGET|move: Feint|[broken]" (its protection is gone).
+        else if (parts.includes('[broken]')) msg(`${nm}의 방어가 풀렸다!`);
         else if (e === 'Disguise') msg(`탈이 대타가 되었다!`);
         // Ice Face: taking a hit, or (with the change back to Eiscue right after) the face coming back in snow.
         else if (e === 'Ice Face') msg(parts.includes('[restored]') || /^\|detailschange\|[^|]*\|Eiscue,/.test(lines[i + 1] ?? '') ? `${nm}의 얼음 머리가 다시 생겼다!` : `${nm}의 얼음 머리가 대신 맞았다!`);
