@@ -137,7 +137,8 @@ function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canU
   }
   for (const evs of [0, 1, 2].map(() => randomEvs(rng))) {
     const v = statsValue({ ...m, evs }) - statsValue(m);
-    opts.push({ gain: v, apply: t => { t[i]!.evs = evs; } });
+    // (new HP effort values mean a new max HP: the Pokemon stays at full HP, never a little under it)
+    opts.push({ gain: v, apply: t => { t[i]!.evs = evs; t[i]!.hp = calcStats(t[i]!).hp; } });
   }
   const base2 = (sp: string) => species(sp).baseSpecies;
   for (const n of [0, 1, 2].map(() => luckSet(rng, level, false, doubles))) {
@@ -191,6 +192,8 @@ export function botTeam(rng: Rng, rounds: number, level: FacilityLevel, size = 3
       c?.apply(team);
     }
   }
+  // It meets you rested, like a player's team after each win (rules.ts healAll).
+  for (const m of team) { m.hp = calcStats(m).hp; m.status = undefined; for (const mv of m.moves) mv.pp = maxPP(mv.id); }
   return team;
 }
 /** 증강 교체 (once a tournament): one of its augments for a better one of the same tier from a beaten team, if any. */

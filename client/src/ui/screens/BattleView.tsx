@@ -855,7 +855,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   /** Real base power of a Z-Move / Max Move (the data only has a placeholder). */
   const shownPower = (i: number) => {
     const { base, zName, maxName } = shownMove(i);
-    return zName ? gimmickPower(base, 'zmove') : maxName ? gimmickPower(base, 'dynamax') : undefined;
+    return zName ? gimmickPower(base, 'zmove', zName) : maxName ? gimmickPower(base, 'dynamax', maxName) : undefined;
   };
   /** What the damage preview and the effectiveness label know of a Pokemon on the field: the forme and types on the field
    *  (Mega, Zen Mode, Soak, Transform...), a Dynamaxed one's doubled HP, its ability and item as far as this player can tell. */
@@ -884,10 +884,10 @@ export function BattleView({ feed, onEnd, rewards }: {
     const meV = slot !== undefined ? view.me[slot] : undefined;
     if (!myActive || !meV || !feed.foeTeam[target.index]) return null;
     const { mv, base, zName, maxName } = shownMove(i);
-    const bp = zName ? gimmickPower(base, 'zmove') ?? undefined : maxName ? gimmickPower(base, 'dynamax') : undefined;
+    const bp = shownPower(i);
     // Spread moves lose a quarter of their power when they hit more than one Pokemon.
     const spread = (mv.target === 'allAdjacentFoes' && foesAlive.length > 1) || (mv.target === 'allAdjacent' && foesAlive.length + (allyAlive ? 1 : 0) > 1);
-    return estimateDamage(mv.id, calcSide(meV, true, teraNow(meV)), calcSide(target, false), { ...calcOpts(), gimmick: !!gimmick || !!meV.dmax, bp, spread });
+    return estimateDamage(mv.id, calcSide(meV, true, teraNow(meV)), calcSide(target, false), { ...calcOpts(), gimmick: !!gimmick || !!meV.dmax, bp, spread, baseMove: zName || maxName ? base : undefined });
   };
 
   // Keyboard (PC): number keys press the numbered buttons on screen (commands, moves, targets, party, bag),
