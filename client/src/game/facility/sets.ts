@@ -119,7 +119,10 @@ export function luckPools(doubles = false): LuckPools {
 /** 황금 뽑기: one in fifty of the player's rentals and reward Pokemon is a restricted legendary (the rest stays random). */
 export const GOLDEN_RATE = 0.02;
 let GOLDEN: string[] | null = null;
-const goldenPool = () => (GOLDEN ??= ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && s.tags.includes('Restricted Legendary') && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length; }));
+export const goldenSpecies = () => goldenPool();
+const goldenPool = () => (GOLDEN ??= ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && s.tags.includes('Restricted Legendary') && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length
+  // Fully evolved only, like every other draw (Cosmog and Cosmoem are restricted legendaries that still evolve).
+  && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); }));
 export function luckSet(rng: Rng, level: FacilityLevel, golden = false, doubles = false): Mon {
   const p = luckPools(doubles);
   const id = rng.pick(golden ? goldenPool() : p.mons);

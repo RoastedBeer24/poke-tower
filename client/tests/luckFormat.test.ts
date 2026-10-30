@@ -4,7 +4,8 @@ import { BattleSession } from '../src/game/battle/engine';
 import { BattleController, type SideRequest } from '../src/game/battle/controller';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { luckPools, luckTeam } from '../src/game/facility/sets';
+import { luckPools, luckTeam, goldenSpecies } from '../src/game/facility/sets';
+import { species } from '../src/game/dex';
 import type { Mon } from '../src/game/types';
 import { moveTypeOf, estimateDamage, type Side } from '../src/game/battle/calc';
 
@@ -137,4 +138,12 @@ describe('운빨 damage preview / AI', () => {
     expect(full.max).toBeGreaterThan(plain.max);
     expect(hungry.max).toBe(plain.max);
   });
+});
+
+it('황금 뽑기 draws only fully evolved legendaries (no Cosmog / Cosmoem)', () => {
+  const pool = goldenSpecies();
+  expect(pool).not.toContain('cosmoem');
+  expect(pool).not.toContain('cosmog');
+  expect(pool).toContain('solgaleo');
+  for (const id of pool) expect(species(id).evos?.filter(e => species(e).exists && !species(e).isNonstandard) ?? []).toEqual([]);
 });
