@@ -1118,7 +1118,7 @@ export function BattleView({ feed, onEnd, rewards }: {
             </div>
           )}
           {phase === 'bag' && (
-            <div className="col" data-numkeys style={{ gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+            <div className="col pick-list bag-list" data-numkeys style={{ gap: 6 }}>
               {bagItems.length === 0 && <p className="muted">쓸 수 있는 도구가 없어요.</p>}
               {bagItems.map(([k, n]) => (
                 <button key={k} className="btn small" style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'space-between' }} onClick={() => {
@@ -1133,7 +1133,7 @@ export function BattleView({ feed, onEnd, rewards }: {
             </div>
           )}
           {(phase === 'party' || phase === 'bagTarget') && (
-            <div className="col" data-numkeys style={{ gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+            <div className="col pick-list" data-numkeys style={{ gap: 4 }}>
               {team.map(t => {
                 const m = feed.team[t.index];
                 // canUse judges by the Mon objects, whose HP is only written back after the battle: when the live request

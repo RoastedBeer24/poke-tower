@@ -134,6 +134,25 @@
   .info-strip .infobox { padding: 4px 8px; }
   .target-card { padding: 4px 6px; }
 }
+/* Party / bag lists in the dock (scroll when long). */
+.pick-list { max-height: 260px; overflow-y: auto; }
+.pick-list.bag-list { max-height: 220px; }
+/* Touch screens: roomy targets (a finger needs ~48 px), using the empty space under the dock. */
+@media (pointer: coarse) {
+  .cmds { gap: 8px; }
+  .cmds .btn { min-height: 64px; font-size: 16px; }
+  .movebtn { min-height: 76px; padding: 8px 10px; justify-content: center; }
+  .movebtn > span:first-child { font-size: 15px; }
+  .gimmicks { gap: 8px; margin-top: 8px; }
+  .gimmick, .gimmicks .btn { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+  .undo-btn { min-height: 44px; }
+  .dock .row > .btn { min-height: 52px; }
+  .pick-list { max-height: 52vh; gap: 6px !important; }
+  .pick-list.bag-list { max-height: 48vh; }
+  .pick-list > .btn { min-height: 52px; }
+  .target-card { min-height: 64px; padding: 8px 10px; }
+  .msg { min-height: 64px; }
+}
 /* Inside battle the bar is driven frame by frame (useDrain), so no CSS easing. */
 .battle .hp-wrap .hp > i { transition: background-color .3s; }
 .field-chips { position: absolute; left: 50%; transform: translateX(-50%); top: 6px; justify-content: center; align-items: center; display: flex; flex-wrap: wrap; gap: 3px; max-width: 46%; z-index: 4; }
