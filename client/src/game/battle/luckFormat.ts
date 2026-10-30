@@ -17,6 +17,8 @@ const typeChange = (b: any, p: any, types: string[], from: string) => {
   if (p.getTypes().join() === types.join() || !p.setType(types)) return;
   b.add('-start', p, 'typechange', types.join('/'), `[from] ability: ${from}`);
 };
+/** 「[X의 특성]」 then 「X는 <text>」 in the battle log (text.ts `kw.luck`): what a 운빨 version just did. */
+const tell = (b: any, p: any, ability: string, text: string) => b.add('-activate', p, `ability: ${ability}`, `[luck] ${text}`);
 const mod = (x: number) => [Math.round(x * 4096), 4096];
 /** Stat modifiers for a non-original holder: `when(pokemon, effectState)` → multiplier or 1. */
 const stats = (only: string, by: Partial<Record<'Atk' | 'Def' | 'SpA' | 'SpD' | 'Spe', (p: any, st: any) => number>>) => {
@@ -50,6 +52,14 @@ const Abilities: Record<string, any> = {
   // 플라워기프트: sun boosts its side whoever holds it.
   flowergift: {
     inherit: true,
+    onWeatherChange(this: any, p: any) {
+      if (base(p) === 'Cherrim') return O.flowergift.onWeatherChange.call(this, p);
+      if (!p.isActive || !p.hp) return;
+      const sun = SUN.includes(p.effectiveWeather());
+      if (sun === !!this.effectState.sun) return;
+      this.effectState.sun = sun;
+      tell(this, p, 'Flower Gift', sun ? '햇살을 받았다! 같은 편의 공격과 특수방어가 1.5배가 된다.' : '햇살이 사라져 원래대로 돌아왔다.');
+    },
     onAllyModifyAtk(this: any, _a: number, p: any) { if (SUN.includes(p.effectiveWeather())) return this.chainModify(1.5); },
     onAllyModifySpD(this: any, _a: number, p: any) { if (SUN.includes(p.effectiveWeather())) return this.chainModify(1.5); },
   },
@@ -60,7 +70,10 @@ const Abilities: Record<string, any> = {
       if (base(p) === 'Morpeko') return O.hungerswitch.onResidual.call(this, p);
       if (p.terastallized || !p.hp) return;
       this.effectState.hangry = !this.effectState.hangry;
-      this.add('-activate', p, 'ability: Hunger Switch');
+      tell(this, p, 'Hunger Switch', this.effectState.hangry ? '배고픈 모양이 되었다! 스피드가 1.25배가 된다.' : '배부른 모양이 되었다! 공격과 특수공격이 1.1배가 된다.');
+    },
+    onStart(this: any, p: any) {
+      if (base(p) !== 'Morpeko' && !this.effectState.hangry) tell(this, p, 'Hunger Switch', '배부른 모양이다! 공격과 특수공격이 1.1배가 된다.');
     },
     ...stats('Morpeko', { Atk: (_p, st) => (st.hangry ? 1 : 1.1), SpA: (_p, st) => (st.hangry ? 1 : 1.1), Spe: (_p, st) => (st.hangry ? 1.25 : 1) }),
   },
@@ -68,7 +81,10 @@ const Abilities: Record<string, any> = {
     inherit: true,
     onAnyAfterSetStatus(this: any, status: any, target: any, source: any, effect: any) {
       if (source !== this.effectState.target || target === source || effect.effectType !== 'Move') return;
-      if (status.id === 'psn' || status.id === 'tox') target.addVolatile('confusion');
+      if ((status.id === 'psn' || status.id === 'tox') && !target.volatiles['confusion']) {
+        tell(this, source, 'Poison Puppeteer', '독으로 상대를 조종한다!');
+        target.addVolatile('confusion');
+      }
     },
   },
   // 제로포밍: clears weather and terrain on the first entry and again on Terastallizing.
@@ -197,12 +213,22 @@ const Abilities: Record<string, any> = {
       if (base(p) === 'Zygarde') return O.powerconstruct.onResidual.call(this, p);
       if (p.m.luckConstruct || !p.hp || p.hp > p.maxhp / 2) return;
       p.m.luckConstruct = 1;
-      this.add('-activate', p, 'ability: Power Construct');
+      tell(this, p, 'Power Construct', '힘을 모아 HP를 크게 회복한다!');
       this.heal(p.maxhp / 2, p, p);
     },
   },
   // 어군: Atk·Def·SpA·SpD x1.1 while above a quarter of its HP.
-  schooling: { inherit: true, ...stats('Wishiwashi', Object.fromEntries((['Atk', 'Def', 'SpA', 'SpD'] as const).map(k => [k, (p: any) => (p.hp > p.maxhp / 4 ? 1.1 : 1)]))) },
+  schooling: {
+    inherit: true,
+    onUpdate(this: any, p: any) {
+      if (base(p) === 'Wishiwashi' || !p.hp) return;
+      const on = p.hp > p.maxhp / 4;
+      if (on === !!this.effectState.school) return;
+      this.effectState.school = on;
+      tell(this, p, 'Schooling', on ? '무리를 지었다! 공격·방어·특수공격·특수방어가 1.1배가 된다.' : '무리가 흩어졌다! 능력이 원래대로 돌아왔다.');
+    },
+    ...stats('Wishiwashi', Object.fromEntries((['Atk', 'Def', 'SpA', 'SpD'] as const).map(k => [k, (p: any) => (p.hp > p.maxhp / 4 ? 1.1 : 1)]))),
+  },
   // 리밋실드: above half HP no status and Def·SpD x1.1; the first time at half or less, Speed +1.
   shieldsdown: {
     inherit: true,
@@ -211,6 +237,10 @@ const Abilities: Record<string, any> = {
       if (target.hp <= target.maxhp / 2) return;
       if (effect?.status) this.add('-immune', target, '[from] ability: Shields Down');
       return false;
+    },
+    onStart(this: any, p: any) {
+      if (base(p) === 'Minior') return O.shieldsdown.onStart.call(this, p);
+      if (p.hp > p.maxhp / 2) tell(this, p, 'Shields Down', '껍질에 싸여 있다! 방어·특수방어가 1.1배가 되고 상태이상에 걸리지 않는다.');
     },
     onTryAddVolatile(this: any, status: any, target: any) {
       if (base(target) === 'Minior') return O.shieldsdown.onTryAddVolatile.call(this, status, target);
@@ -221,7 +251,7 @@ const Abilities: Record<string, any> = {
     onUpdate(this: any, p: any) {
       if (base(p) === 'Minior' || p.m.luckShield || !p.hp || p.hp > p.maxhp / 2) return;
       p.m.luckShield = 1;
-      this.add('-activate', p, 'ability: Shields Down');
+      tell(this, p, 'Shields Down', '껍질이 깨졌다! 방어·특수방어 강화가 풀리고 스피드가 오른다.');
       this.boost({ spe: 1 }, p, p);
     },
     ...stats('Minior', { Def: p => (p.hp > p.maxhp / 2 ? 1.1 : 1), SpD: p => (p.hp > p.maxhp / 2 ? 1.1 : 1) }),
@@ -234,7 +264,10 @@ const Abilities: Record<string, any> = {
       const blade = move.category !== 'Status';
       if (blade === !!this.effectState.blade) return;
       this.effectState.blade = blade;
-      this.add('-activate', attacker, 'ability: Stance Change');
+      tell(this, attacker, 'Stance Change', blade ? '블레이드폼이 되었다! 공격·특수공격 1.1배, 방어·특수방어 0.9배.' : '실드폼이 되었다! 방어·특수방어 1.1배, 공격·특수공격 0.9배.');
+    },
+    onStart(this: any, p: any) {
+      if (base(p) !== 'Aegislash') tell(this, p, 'Stance Change', '실드폼이다! 방어·특수방어 1.1배, 공격·특수공격 0.9배.');
     },
     ...stats('Aegislash', { Atk: (_p, st) => (st.blade ? 1.1 : 0.9), SpA: (_p, st) => (st.blade ? 1.1 : 0.9), Def: (_p, st) => (st.blade ? 0.9 : 1.1), SpD: (_p, st) => (st.blade ? 0.9 : 1.1) }),
   },
@@ -249,10 +282,21 @@ const Abilities: Record<string, any> = {
       if (this.randomChance(1, 2)) b.def = 1;
       if (this.randomChance(1, 2)) b.spd = 1;
       if (Object.keys(b).length) this.boost(b, p, p);
+      else tell(this, p, 'Tera Shift', '힘을 끌어내지 못했다… 능력이 오르지 않았다.');
     },
   },
   // 달마모드: at half HP or less, SpA·SpD x1.2 and Spe x0.8.
-  zenmode: { inherit: true, ...stats('Darmanitan', { SpA: p => (p.hp <= p.maxhp / 2 ? 1.2 : 1), SpD: p => (p.hp <= p.maxhp / 2 ? 1.2 : 1), Spe: p => (p.hp <= p.maxhp / 2 ? 0.8 : 1) }) },
+  zenmode: {
+    inherit: true,
+    onUpdate(this: any, p: any) {
+      if (base(p) === 'Darmanitan' || !p.hp) return;
+      const on = p.hp <= p.maxhp / 2;
+      if (on === !!this.effectState.zen) return;
+      this.effectState.zen = on;
+      tell(this, p, 'Zen Mode', on ? '달마모드가 되었다! 특수공격·특수방어 1.2배, 스피드 0.8배.' : '달마모드가 풀렸다.');
+    },
+    ...stats('Darmanitan', { SpA: p => (p.hp <= p.maxhp / 2 ? 1.2 : 1), SpD: p => (p.hp <= p.maxhp / 2 ? 1.2 : 1), Spe: p => (p.hp <= p.maxhp / 2 ? 0.8 : 1) }),
+  },
   // 마이티체인지: once it has been switched out, Atk·SpA x1.2 for the rest of the battle.
   zerotohero: {
     inherit: true,
@@ -264,7 +308,7 @@ const Abilities: Record<string, any> = {
       if (base(p) === 'Palafin') return O.zerotohero.onSwitchIn.call(this, p);
       if (!p.m.luckHero || p.m.luckHeroShown) return;
       p.m.luckHeroShown = 1;
-      this.add('-activate', p, 'ability: Zero to Hero');
+      tell(this, p, 'Zero to Hero', '마이티폼이 되었다! 공격과 특수공격이 1.2배가 된다.');
     },
     ...stats('Palafin', { Atk: p => (p.m.luckHero ? 1.2 : 1), SpA: p => (p.m.luckHero ? 1.2 : 1) }),
   },
@@ -275,7 +319,7 @@ const Abilities: Record<string, any> = {
       if (target === source) return;
       if (target.isAlly(source)) return O.telepathy.onTryHit.call(this, target, source, move);
       if (move.category === 'Status' && this.randomChance(3, 10)) {
-        this.add('-activate', target, 'ability: Telepathy');
+        tell(this, target, 'Telepathy', '상대의 변화 기술을 미리 읽고 피했다!');
         return null;
       }
     },
@@ -285,7 +329,7 @@ const Abilities: Record<string, any> = {
     onResidual(this: any, p: any) {
       O.healer.onResidual.call(this, p);
       if (p.hp && p.status && this.randomChance(3, 10)) {
-        this.add('-activate', p, 'ability: Healer');
+        tell(this, p, 'Healer', '스스로 상태이상을 치유했다!');
         p.cureStatus();
       }
     },
@@ -319,6 +363,7 @@ const Abilities: Record<string, any> = {
   },
   powerspot: {
     inherit: true,
+    onStart(this: any, p: any) { tell(this, p, 'Power Spot', '물리 기술의 위력이 1.2배가 된다!'); },
     onBasePowerPriority: 22,
     onBasePower(this: any, _bp: number, _a: any, _d: any, move: any) { if (move.category === 'Physical') return this.chainModify([4915, 4096]); },
   },
@@ -362,7 +407,12 @@ const Abilities: Record<string, any> = {
     onTrapPokemon(p: any) { p.trapped = false; },
     onMaybeTrapPokemonPriority: -10,
     onMaybeTrapPokemon(p: any) { p.maybeTrapped = false; },
-    onSwitchOut(p: any) { if (p.hp && p.hp < p.maxhp) p.heal(p.baseMaxhp / 8); },
+    onStart(this: any, p: any) { tell(this, p, 'Run Away', '무엇에도 붙잡히지 않는다! 교체로 물러날 때 HP를 조금 회복한다.'); },
+    onSwitchOut(this: any, p: any) {
+      if (!p.hp || p.hp >= p.maxhp) return;
+      tell(this, p, 'Run Away', '물러나며 HP를 조금 회복했다.');
+      p.heal(p.baseMaxhp / 8);
+    },
   },
 };
 for (const [id, stat] of EMBODY) {

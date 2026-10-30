@@ -565,6 +565,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         // An augment may add what happened ("앞면!", "공격과 방어를 맞바꿨다!").
         if ((parts[2] ?? '').startsWith('augment: ')) { lastAug = parts[2].slice(9); msg(`[${nm}의 증강: ${lastAug}]` + (parts[3] && !parts[3].startsWith('[') ? ' ' + parts[3] : '')); break; }
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
+        // 완전 운빨 대전's own ability versions say what they did (battle/luckFormat.ts `tell`): banner, then the effect.
+        if (kw.luck !== undefined) { msg(`[${nm}의 ${koAbility(e)}]`); msg(`${eun(nm)} ${kw.luck}`); break; }
         if (e === 'Protect' || e === 'Detect') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);
         else if (e === 'Focus Sash' || e === 'Sturdy') msg(`${eun(nm)} 공격을 버텼다!`);
