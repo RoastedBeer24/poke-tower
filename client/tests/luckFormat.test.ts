@@ -6,6 +6,7 @@ import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import { luckPools, luckTeam } from '../src/game/facility/sets';
 import type { Mon } from '../src/game/types';
+import { moveTypeOf, estimateDamage, type Side } from '../src/game/battle/calc';
 
 const G = { mega: false, z: false, dmax: false, tera: false };
 const mon = (sp: string, ability: string, moves: string[]) => createMon(sp, { level: 50, ability, moves, rng: new Rng(1), shinyChance: 0 });
@@ -117,5 +118,23 @@ describe('운빨 format', () => {
       expect(msgs.some(m => m.includes('이어 갈 수 없어')), `seed ${seed}`).toBe(false);
       expect(ctl.done, `seed ${seed}`).toBe(true);
     }
+  });
+});
+
+describe('운빨 damage preview / AI', () => {
+  const side = (m: Mon, extra: Partial<Side> = {}): Side => ({ mon: m, species: m.species, types: [...createMonTypes(m)], tera: null, boosts: {}, status: null, hpPct: 1, ability: m.ability, item: m.item, ...extra });
+  const createMonTypes = (m: Mon) => (m.species === 'arcanine' ? ['Fire'] : m.species === 'machamp' ? ['Fighting'] : ['Normal']);
+  it('Aura Wheel takes the user\'s first type only in 운빨', () => {
+    const a = side(mon('arcanine', 'intimidate', ['aurawheel']));
+    expect(moveTypeOf('aurawheel', a, { luck: true }).type).toBe('Fire');
+    expect(moveTypeOf('aurawheel', a, {}).type).toBe('Electric');
+  });
+  it('Hunger Switch: full belly hits harder, hungry does not', () => {
+    const a = mon('machamp', 'hungerswitch', ['closecombat']), d = mon('snorlax', 'thickfat', ['splash']);
+    const full = estimateDamage('closecombat', side(a), side(d), { luck: true })!;
+    const hungry = estimateDamage('closecombat', side(a, { vols: ['luck:hangry'] }), side(d), { luck: true })!;
+    const plain = estimateDamage('closecombat', side(a), side(d), {})!;
+    expect(full.max).toBeGreaterThan(plain.max);
+    expect(hungry.max).toBe(plain.max);
   });
 });

@@ -68,6 +68,8 @@ export interface Feed {
   myAugments?: string[];
   /** Random sets (운빨 대전): a foe's ability is never guessed from its species, only learnt when it shows. */
   randomAbilities?: boolean;
+  /** 완전 운빨 대전: its own move/ability versions (the damage preview counts them). */
+  luck?: boolean;
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -80,6 +82,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     team: ctl.team(side),
     foeTeam: ctl.team(foe),
     wild: ctl.cfg.kind === 'wild',
+    luck: !!ctl.cfg.luck,
     foeTrainer: ctl.cfg.trainers?.[foe],
     resumed: !!ctl.cfg.resume,
     biome,
@@ -874,7 +877,7 @@ export function BattleView({ feed, onEnd, rewards }: {
     const terrain = field.fields.find(f => /Terrain/.test(f));
     return {
       weather: (feed.weatherNow?.() || field.weather || '').toLowerCase().replace(/[^a-z]/g, '') || undefined, terrain: terrain ? terrain.toLowerCase().replace(/[^a-z]/g, '') : undefined,
-      trickRoom: field.fields.includes('Trick Room'), gravity: field.fields.includes('Gravity'), doubles,
+      trickRoom: field.fields.includes('Trick Room'), gravity: field.fields.includes('Gravity'), doubles, luck: !!feed.luck,
     };
   };
   /** The Tera type this Pokemon fights with: the one chosen for this turn, or the one it has. */

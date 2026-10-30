@@ -422,6 +422,7 @@ function PvpBattle({ n, st, oppName, oppUser, onEnded }: { n: LuckNotice; st: Lu
       augs: (() => { const a = augSides(n.mine!, n.augs ?? [], n.theirs!, n.foeAugs ?? []); return { me: a.p1, foe: a.p2 }; })(),
       myAugments: n.augs,
       randomAbilities: st.kind !== 'pwt',
+      luck: st.kind === 'luck',
       subscribe: cb => luckSubscribe(n.id, evs => { odd.see(evs); cb(evs); }),
       choose: (slot, action) => luckChoose(n.id, slot, action),
     };

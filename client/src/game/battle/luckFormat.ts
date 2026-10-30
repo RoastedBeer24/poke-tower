@@ -306,8 +306,7 @@ const Abilities: Record<string, any> = {
     },
     onSwitchIn(this: any, p: any) {
       if (base(p) === 'Palafin') return O.zerotohero.onSwitchIn.call(this, p);
-      if (!p.m.luckHero || p.m.luckHeroShown) return;
-      p.m.luckHeroShown = 1;
+      if (!p.m.luckHero) return;
       tell(this, p, 'Zero to Hero', '마이티폼이 되었다! 공격과 특수공격이 1.2배가 된다.');
     },
     ...stats('Palafin', { Atk: p => (p.m.luckHero ? 1.2 : 1), SpA: p => (p.m.luckHero ? 1.2 : 1) }),

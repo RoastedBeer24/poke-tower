@@ -566,7 +566,14 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if ((parts[2] ?? '').startsWith('augment: ')) { lastAug = parts[2].slice(9); msg(`[${nm}의 증강: ${lastAug}]` + (parts[3] && !parts[3].startsWith('[') ? ' ' + parts[3] : '')); break; }
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
         // 완전 운빨 대전's own ability versions say what they did (battle/luckFormat.ts `tell`): banner, then the effect.
-        if (kw.luck !== undefined) { msg(`[${nm}의 ${koAbility(e)}]`); msg(`${eun(nm)} ${kw.luck}`); break; }
+        if (kw.luck !== undefined) {
+          msg(`[${nm}의 ${koAbility(e)}]`);
+          msg(`${eun(nm)} ${kw.luck}`);
+          // States the damage preview needs (calc.ts luckStat).
+          const st = e === 'Hunger Switch' ? ['luck:hangry', kw.luck.startsWith('배고픈')] : e === 'Stance Change' ? ['luck:blade', kw.luck.startsWith('블레이드')] : e === 'Zero to Hero' ? ['luck:hero', true] : null;
+          if (st) out.push({ t: 'vol', side: id.side, index: id.index, name: st[0] as string, on: st[1] as boolean });
+          break;
+        }
         if (e === 'Protect' || e === 'Detect') msg(`${eun(nm)} 공격으로부터 몸을 지켰다!`);
         else if (e === 'confusion') msg(`${eun(nm)} 혼란에 빠져 있다!`);
         else if (e === 'Focus Sash' || e === 'Sturdy') msg(`${eun(nm)} 공격을 버텼다!`);

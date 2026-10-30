@@ -57,6 +57,8 @@ export interface CalcOpts {
   doubles?: boolean; // screens are weaker in doubles
   trickRoom?: boolean;
   gravity?: boolean;
+  /** 완전 운빨 대전: its own move/ability versions (battle/luckFormat.ts). */
+  luck?: boolean;
 }
 
 const positive = (b?: Partial<Record<string, number>>) => Object.values(b ?? {}).reduce<number>((t, n) => t + Math.max(0, n ?? 0), 0);
@@ -99,6 +101,22 @@ function baseTypes(s: Side): string[] {
   return sp.types;
 }
 const hasVol = (s: Side, v: string) => !!s.vols?.some(x => toID(x) === v);
+/** 완전 운빨 대전's stat multipliers for an ability on a Pokemon that is not its original owner (battle/luckFormat.ts).
+ *  `attacking`: the holder is using a damaging move now (배틀스위치 has turned to blade by then). States the field can't
+ *  show come as vols from the log ('luck:hangry', 'luck:blade', 'luck:hero'). */
+function luckStat(s: Side, has: (id: string) => boolean, st: 'atk' | 'spa' | 'def' | 'spd', attacking: boolean, weather: string): number {
+  const base = speciesOf(s).baseSpecies;
+  const off = st === 'atk' || st === 'spa';
+  let m = 1;
+  if (has('hungerswitch') && base !== 'Morpeko' && off && !hasVol(s, 'luckhangry')) m *= 1.1;
+  if (has('schooling') && base !== 'Wishiwashi' && s.hpPct > 0.25) m *= 1.1;
+  if (has('shieldsdown') && base !== 'Minior' && !off && s.hpPct > 0.5) m *= 1.1;
+  if (has('stancechange') && base !== 'Aegislash') m *= (attacking || hasVol(s, 'luckblade')) === off ? 1.1 : 0.9;
+  if (has('zenmode') && base !== 'Darmanitan' && (st === 'spa' || st === 'spd') && s.hpPct <= 0.5) m *= 1.2;
+  if (has('zerotohero') && base !== 'Palafin' && off && hasVol(s, 'luckhero')) m *= 1.2;
+  if (has('flowergift') && base !== 'Cherrim' && (st === 'atk' || st === 'spd') && SUN.includes(weather)) m *= 1.5;
+  return m;
+}
 /** Types on the field (Tera replaces them, Stellar keeps the old ones). */
 export const typesOf = (s: Side) => (s.tera && s.tera !== 'Stellar' ? [s.tera] : baseTypes(s));
 const statsOf = (s: Side): Stats => calcStats({ ...s.mon, species: s.species ?? s.mon.species });
@@ -173,6 +191,7 @@ export function moveTypeOf(moveId: string, atk: Side, o: CalcOpts = {}): { type:
       break;
     case 'aurawheel':
       if (sp.name === 'Morpeko-Hangry') type = 'Dark';
+      else if (o.luck && sp.baseSpecies !== 'Morpeko' && typesOf(atk)[0] && typesOf(atk)[0] !== '???') type = typesOf(atk)[0];   // 운빨: the user's first type
       break;
     // A plain Hidden Power is Dark: every Pokemon here has perfect IVs ("Hidden Power Fire" and the like keep their type).
     case 'hiddenpower':
@@ -459,6 +478,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if ((mv.id === 'solarbeam' || mv.id === 'solarblade') && w && !SUN.includes(w) && w !== 'deltastream') bpMod *= 0.5;
   if ((mv.id === 'collisioncourse' || mv.id === 'electrodrift') && eff > 1) bpMod *= 5461 / 4096;
   if (dHas('dryskin') && moveType === 'Fire') bpMod *= 1.25;
+  if (opts.luck && physical && has('powerspot')) bpMod *= 4915 / 4096;   // 운빨 파워스폿: its own physical moves
 
   // Tera: a move of the Tera type hits at least 60 base power (not priority, multi-hit or variable power moves).
   const teraMatch = atk.tera && (atk.tera === 'Stellar' || typesOf(atk).includes(moveType));
@@ -495,6 +515,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (dHas('heatproof') && moveType === 'Fire') atkMod *= 0.5;
   if (dHas('waterbubble') && moveType === 'Fire') atkMod *= 0.5;
   if (dHas('purifyingsalt') && moveType === 'Ghost') atkMod *= 0.5;
+  if (opts.luck) atkMod *= luckStat(attacker, has, physical ? 'atk' : 'spa', true, w);
   atkStat = pokeRound(atkStat, atkMod);
 
   const defenseStat: Stat = mv.overrideDefensiveStat === 'def' ? 'def' : physical ? 'def' : 'spd';
@@ -510,6 +531,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (dItem === 'eviolite' && speciesOf(def).nfe) defMod *= 1.5;
   if (dHas('furcoat') && defenseStat === 'def') defMod *= 2;
   if (dHas('marvelscale') && def.status && defenseStat === 'def') defMod *= 1.5;
+  if (opts.luck) defMod *= luckStat(def, dHas, defenseStat === 'def' ? 'def' : 'spd', false, w);
   defStat = pokeRound(defStat, defMod);
 
   const lv = Math.floor((2 * atk.mon.level) / 5 + 2);

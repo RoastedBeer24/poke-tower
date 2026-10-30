@@ -13,12 +13,14 @@ function calcSide(session: BattleSession, p: SimPokemon): Side | null {
     status: p.status || null, hpPct: p.hp / p.maxhp, ability: p.ability, item: p.item,
     conds: Object.keys(p.side.sideConditions).map(id => dex.conditions.get(id).name),
     team: p.side.pokemon.map(x => ({ species: x.species.id, fainted: x.fainted, status: x.status || null })),
-    faints: p.side.totalFainted, timesHit: p.timesAttacked, dmax: !!p.volatiles['dynamax'], vols: Object.keys(p.volatiles),
+    faints: p.side.totalFainted, timesHit: p.timesAttacked, dmax: !!p.volatiles['dynamax'],
+    // 운빨 versions keep their state in the ability / the Pokemon (calc.ts luckStat reads these).
+    vols: [...Object.keys(p.volatiles), ...(p.abilityState?.hangry ? ['luck:hangry'] : []), ...(p.abilityState?.blade ? ['luck:blade'] : []), ...((p as unknown as { m: Record<string, unknown> }).m?.luckHero ? ['luck:hero'] : [])],
   };
 }
 function calcOpts(session: BattleSession): CalcOpts {
   const f = session.battle.field;
-  return { weather: f.effectiveWeather() || undefined, terrain: f.terrain || undefined, trickRoom: !!f.pseudoWeather['trickroom'], gravity: !!f.pseudoWeather['gravity'], doubles: session.battle.gameType === 'doubles' };
+  return { weather: f.effectiveWeather() || undefined, terrain: f.terrain || undefined, trickRoom: !!f.pseudoWeather['trickroom'], gravity: !!f.pseudoWeather['gravity'], doubles: session.battle.gameType === 'doubles', luck: !!session.cfg.luck };
 }
 /** The type a move has when this Pokemon uses it (Weather Ball, Hidden Power, Pixilate...). */
 function typeOf(session: BattleSession, user: SimPokemon, moveId: string): string {
@@ -90,12 +92,12 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
     case 'poltergeist': return !target.item;
     case 'steelroller': return !session.battle.field.terrain;
     case 'burnup': return !user.hasType('Fire');
-    case 'doubleshock': return !user.hasType('Electric');
+    case 'doubleshock': return !session.cfg.luck && !user.hasType('Electric');
     case 'spitup': case 'swallow': return !user.volatiles['stockpile'];
     case 'naturalgift': return !user.getItem().naturalGift;
     case 'fling': return !user.getItem().fling;
     case 'synchronoise': return !target.getTypes().some(t => user.hasType(t));
-    case 'aurawheel': return user.baseSpecies.baseSpecies !== 'Morpeko';
+    case 'aurawheel': return !session.cfg.luck && user.baseSpecies.baseSpecies !== 'Morpeko';
     case 'futuresight': case 'doomdesire': return !!target.side.slotConditions[target.position]?.['futuremove'];
     case 'lowkick': case 'grassknot': case 'heavyslam': case 'heatcrash': return !!target.volatiles['dynamax'];
     case 'endeavor': return target.hp <= user.hp;
