@@ -16,11 +16,26 @@ export function banned(id: string): boolean {
 /** 600-BST lines, sub-legendaries, Ultra Beasts / Paradox and rare forms: at most one per team. */
 export const limited = (id: string) => !banned(id) && isRare(id);
 
+/** Restricted legendaries / mythicals by mode: none (the original facilities), one per team, or any number. */
+export type LegendRule = 'none' | 'one' | 'free';
+export const LEGEND_KO: Record<LegendRule, string> = { none: '초전설·환상 불가', one: '초전설·환상 1마리까지', free: '초전설·환상 제한 없음' };
+/** The facilities: Tower / House / PWT follow the original games (none); 하나의 난관's Black mode allows one. */
+export const facilityLegends = (id: string, mode?: 'black' | 'white'): LegendRule => (id === 'adversity' && mode === 'black' ? 'one' : 'none');
+/** Whether a Pokemon may be picked at all under a rule. */
+export const legendOk = (id: string, rule: LegendRule) => rule !== 'none' || !banned(id);
+/** A rule's problem with a team, or null. */
+export function legendProblem(mons: Mon[], rule: LegendRule): string | null {
+  const bad = mons.filter(m => banned(m.species));
+  if (rule === 'none' && bad.length) return `${eun(koSpecies(bad[0].species))} 데려갈 수 없어요 (초전설·환상).`;
+  if (rule === 'one' && bad.length > 1) return '초전설·환상은 한 마리만 데려갈 수 있어요.';
+  return null;
+}
+
 /** Why a team can't enter, or null when it can. */
-export function teamProblem(mons: Mon[], size: number): string | null {
+export function teamProblem(mons: Mon[], size: number, legends: LegendRule = 'none'): string | null {
   if (mons.length !== size) return `포켓몬을 ${size}마리 골라 주세요.`;
-  const bad = mons.find(m => banned(m.species));
-  if (bad) return `${eun(koSpecies(bad.species))} 이 시설에 데려갈 수 없어요 (초전설·환상).`;
+  const lp = legendProblem(mons, legends);
+  if (lp) return lp;
   if (mons.filter(m => limited(m.species)).length > 1) return '600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요.';
   const base = mons.map(m => species(m.species).baseSpecies);
   if (new Set(base).size !== base.length) return '같은 포켓몬은 한 마리만 데려갈 수 있어요.';

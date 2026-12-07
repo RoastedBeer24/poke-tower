@@ -218,7 +218,9 @@ Lobby desks: desk2 = Tower/House, desk3 = Factory/Roulette, desk4 = 하나의 �
 Sim note: register augment effects inside the existing format handlers (`augments/battle.ts`); an extra handler on
 the same event changes the simulator's tie-breaking and so every random roll.
 Reached from the Battle Tower lobby desks. Common rules: level 50 or 100 (chosen on entry, auto-scaled);
-no restricted legendaries or mythicals; at most ONE of 600-BST line / sub-legendary / rare (same classes as
+restricted legendaries / mythicals by mode (owner's call, `rules.ts` `LegendRule`, `facilityLegends`): none in Tower / House /
+PWT (the original games), one in 하나의 난관 Black (none in White), PvP rooms let the host choose (`PvpState.legends`:
+none / one (default) / free, checked on the team of six), ranked = one (`RANKED_LEGENDS`); at most ONE of 600-BST line / sub-legendary / rare (same classes as
 passive pricing in `game/passives.ts`) per team; no duplicate species or items; win streaks, TP rewards,
 resume mid-streak; multi battles may use a friend or an NPC partner.
 - 배틀타워: own Pokémon, singles, 3 mons, 7-win sets, boss = Tower Tycoon.

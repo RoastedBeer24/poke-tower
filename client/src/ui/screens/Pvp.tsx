@@ -7,6 +7,7 @@ import { updateSlot } from '../save';
 import type { Gimmick, Mon } from '../../game/types';
 import { storageOf } from '../../game/storage';
 import { noteBattle } from '../../game/growth';
+import { legendProblem, LEGEND_KO } from '../../game/facility/rules';
 import { koSpecies, species, moveTip, abilityTip, koAbility, koMove } from '../../game/dex';
 import { itemName } from '../../game/items';
 import { Sprite } from '../components/Sprite';
@@ -81,6 +82,7 @@ export function PvpScreen() {
       <div className="row">
         <b>{FORMAT_KO[st.format]}</b>
         {Object.entries(st.gimmicks).filter(([, on]) => on).map(([g]) => <span key={g} className="chip">{GIMMICK_KO[g as Gimmick]}</span>)}
+        <span className="chip">{LEGEND_KO[st.legends ?? 'one']}</span>
       </div>
       <div className="row" style={{ fontSize: 13 }}>
         <span>{st.names[me] ?? me} <b className="num">{st.score[me] ?? 0}</b></span> : <span><b className="num">{opp ? st.score[opp] ?? 0 : 0}</b> {oppName ?? '상대를 기다리는 중'}</span>
@@ -122,6 +124,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
   const locked = !!st.teams[me];
   const need = PICKS[st.format];
   const toggle = (uid: string) => setTeam(t => (t.includes(uid) ? t.filter(x => x !== uid) : t.length < TEAM_MAX ? [...t, uid] : t));
+  const legendErr = legendProblem(stored.filter(m => team.includes(m.uid)), st.legends ?? 'one');
   return (
     <div className="col" style={{ gap: 10 }}>
       {isHost && (
@@ -136,6 +139,9 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
                 <input id={`pvp-g-${g}`} type="checkbox" checked={st.gimmicks[g]} onChange={e => pvpSend({ t: 'pvp-settings', gimmicks: { ...st.gimmicks, [g]: e.target.checked } })} /> {GIMMICK_KO[g]}
               </label>
             ))}
+          </div>
+          <div className="row">
+            {(['none', 'one', 'free'] as const).map(r => <button key={r} className={'btn small' + ((st.legends ?? 'one') === r ? ' primary' : '')} onClick={() => pvpSend({ t: 'pvp-settings', legends: r })}>{LEGEND_KO[r]}</button>)}
           </div>
         </div>
       )}
@@ -159,7 +165,10 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
         {locked ? (
           <div className="row"><span>팀 등록 완료! 상대를 기다리는 중...</span><button className="btn small dark" onClick={() => pvpSend({ t: 'pvp-unteam' })}>다시 고르기</button></div>
         ) : (
-          <button className="btn primary" disabled={!team.length} onClick={() => pvpSend({ t: 'pvp-team', team: withPassives(stored.filter(m => team.includes(m.uid))) })}>이 팀으로 등록</button>
+          <div className="row">
+            <button className="btn primary" disabled={!team.length || !!legendErr} onClick={() => pvpSend({ t: 'pvp-team', team: withPassives(stored.filter(m => team.includes(m.uid))) })}>이 팀으로 등록</button>
+            {legendErr && <span style={{ color: 'var(--bad)', fontSize: 12 }}>{legendErr}</span>}
+          </div>
         )}
       </div>
     </div>

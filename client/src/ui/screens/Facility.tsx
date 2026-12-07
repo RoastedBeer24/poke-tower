@@ -18,7 +18,7 @@ import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
 import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
-import { teamProblem, banned, limited, type FacilityLevel } from '../../game/facility/rules';
+import { teamProblem, limited, facilityLegends, legendOk, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
 import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
 import { augReroll, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
@@ -92,7 +92,7 @@ const HELP: Record<FacilityId, string[]> = {
   house: ['내 포켓몬 2마리와 파트너 2마리로 멀티배틀(2:2)을 해요.', 'NPC 파트너 또는 친구와 함께 할 수 있어요.', '21·49번째에 샤틀레느 자매 두 명이 나와요.'],
   factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.', '세트가 지날수록 대여 포켓몬도 상대도 강해져요.'],
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
-  adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
+  adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 초전설·환상도 한 마리까지 데려갈 수 있어요. 화이트는 기믹·패시브·초전설·환상 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
   luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '토너먼트마다 한 번: 라운드 보상에서 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝), 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 TP를 받아요.'],
 };
@@ -117,7 +117,8 @@ function Entry({ id }: { id: FacilityId }) {
   const [doubles, setDoubles] = useState(false); // 완전 운빨 대전: 4 against 4 in doubles
   const box = slot.meta.storage?.mons ?? [];
   const team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean);
-  const problem = def.rental ? null : teamProblem(team, def.size);
+  const legends = facilityLegends(id, mode);
+  const problem = def.rental ? null : teamProblem(team, def.size, legends);
   const rec = slot.meta.facilities?.[recordKey(id, level, id === 'luck' && doubles)];
   const start = () => {
     const s = startFacility(id, level, team, partner, undefined, mode, id === 'luck' && doubles);
@@ -136,16 +137,16 @@ function Entry({ id }: { id: FacilityId }) {
           <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (level === l ? ' on' : '')} onClick={() => setLevel(l)}>Lv.{l}</button>)}</div>
           <span className="muted" style={{ fontSize: 12 }}>최고 기록 {rec?.best ?? 0}연승{rec?.silver ? ' · 은 상징' : ''}{rec?.gold ? ' · 금 상징' : ''}</span>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>초전설·환상은 참가할 수 없고, 600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요. 같은 포켓몬과 같은 도구는 겹칠 수 없어요. 레벨은 {ro(`Lv.${level}`)} 맞춰져요.</span>
+        <span className="muted" style={{ fontSize: 12 }}>{legends === 'one' ? '초전설·환상은 한 마리까지 데려갈 수 있고 (블랙 모드)' : '초전설·환상은 참가할 수 없고'}, 600족·준전설·희귀 포켓몬은 합쳐서 한 마리만 데려갈 수 있어요. 같은 포켓몬과 같은 도구는 겹칠 수 없어요. 레벨은 {ro(`Lv.${level}`)} 맞춰져요.</span>
         {!def.rental && (
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
-            <TeamPresets picked={picked} size={def.size} onLoad={setPicked} allow={m => !banned(m.species)} />
+            <TeamPresets picked={picked} size={def.size} onLoad={setPicked} allow={m => legendOk(m.species, legends)} />
             {!box.length && <p>포켓몬 박스에 포켓몬이 없어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {
                 const on = picked.includes(m.uid);
-                const note = banned(m.species) ? '참가 불가' : undefined;
+                const note = legendOk(m.species, legends) ? undefined : '참가 불가';
                 return <MonCard key={m.uid} m={m} on={on} off={!!note} note={note} onClick={note ? undefined : () => { sfx('select'); setPicked(on ? picked.filter(u => u !== m.uid) : picked.length < def.size ? [...picked, m.uid] : picked); }} />;
               })}
             </div>

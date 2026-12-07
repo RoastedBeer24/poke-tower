@@ -2,6 +2,8 @@
 // rules, matching stays locked until a later update (it needs server matchmaking, see docs/future-work.md).
 // Ladder: 몬스터볼급 → 슈퍼볼급 → 하이퍼볼급 (4 ranks each, 100 points a rank) → 마스터볼급 (rating).
 export const RANKED_OPEN = false;
+/** Restricted legendaries / mythicals in a ranked team (Champions-style regulation): one. */
+export const RANKED_LEGENDS: import('./facility/rules').LegendRule = 'one';
 
 export interface RankTier { id: 'poke' | 'great' | 'ultra' | 'master'; name: string; ranks: number; ball: string }
 export const RANK_TIERS: RankTier[] = [

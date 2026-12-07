@@ -8,6 +8,7 @@ import type { Mon } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koType, species, TYPES } from '../../game/dex';
 import { candidates, scoutOf, tryOut, sign, reroll, rerollPrice, signPrice, freeLeft, featuredGen, TYPE_TP, SCOUT_FREE, type ScoutCand, type ScoutResult } from '../../game/scout';
 import { storageOf } from '../../game/storage';
+import { banned } from '../../game/facility/rules';
 import { tpText, today } from '../../game/tp';
 import { eul } from '../../game/battle/josa';
 import { Modal, TypeBadge } from './bits';
@@ -61,7 +62,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
               <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                 <span>
                   <b>{koSpecies(m.species)}{m.shiny ? ' ✦' : ''}</b> <span className="muted num" style={{ fontSize: 11 }}>종족값 {sp.bst}</span>
-                  {c.special && <span className="chip" style={{ marginLeft: 4, fontSize: 10, color: '#c08a10' }}>특별 개체</span>}
+                  {c.special && <span className="chip" title={banned(m.species) ? '초전설·환상: PvP(방 설정에 따라)와 하나의 난관 블랙 모드에서 한 마리까지 쓸 수 있어요. 배틀타워·하우스·월드 토너먼트에는 못 나가요.' : undefined} style={{ marginLeft: 4, fontSize: 10, color: '#c08a10' }}>특별 개체{banned(m.species) ? ' · 출전 제한' : ''}</span>}
                   {c.shiny && <span className="chip" style={{ marginLeft: 4, fontSize: 10, color: '#2a8fd0' }}>이로치</span>}
                   {c.hidden && <span className="chip" style={{ marginLeft: 4, fontSize: 10 }}>숨겨진 특성</span>}
                 </span>

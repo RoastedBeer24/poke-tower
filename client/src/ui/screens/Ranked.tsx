@@ -31,7 +31,7 @@ export function RankedScreen() {
       </div>
       <div className="box col" style={{ gap: 4, fontSize: 12 }}>
         <b>규칙</b>
-        <span>· 포켓몬 박스의 포켓몬으로 싸워요. 레벨 50, 싱글배틀 (6마리 중 3마리).</span>
+        <span>· 포켓몬 박스의 포켓몬으로 싸워요. 레벨 50, 싱글배틀 (6마리 중 3마리). 초전설·환상은 팀에 한 마리까지예요.</span>
         <span>· 이기면 +{WIN_POINTS}포인트, 연승하면 한 판에 {STREAK_BONUS}포인트씩 더 받아요 (최대 +{STREAK_BONUS * STREAK_MAX}).</span>
         <span>· 지면 -{LOSS_POINTS}포인트. 몬스터볼급에서는 잃지 않고, 한 번 오른 등급 아래로는 떨어지지 않아요.</span>
         <span>· 마스터볼급은 상대와의 레이팅 차이로 점수가 바뀌어요.</span>

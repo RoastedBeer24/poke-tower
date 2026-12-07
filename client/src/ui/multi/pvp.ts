@@ -2,6 +2,7 @@
 // singles (bring 6, pick 3) or doubles (bring 6, pick 4), with team preview like the games.
 // The room host runs the simulator; the guest sends choices and receives its side's events.
 import { useSyncExternalStore } from 'react';
+import { legendProblem, type LegendRule } from '../../game/facility/rules';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
 import { healMon } from '../../game/mon';
@@ -17,6 +18,7 @@ export const TEAM_MAX = 6;
 export interface PvpState {
   format: PvpFormat;
   gimmicks: Record<'mega' | 'z' | 'dmax' | 'tera', boolean>;
+  legends?: LegendRule; // restricted legendaries / mythicals in the team of six (default: one)
   players: string[]; // [host, guest]
   names: Record<string, string>;
   avatars?: Record<string, string>;
@@ -105,12 +107,13 @@ class PvpHost {
         if (from !== st.players[0] || st.phase !== 'team') return;
         if (d.format === 'singles' || d.format === 'doubles') st.format = d.format;
         if (d.gimmicks) st.gimmicks = d.gimmicks as PvpState['gimmicks'];
+        if (d.legends === 'none' || d.legends === 'one' || d.legends === 'free') st.legends = d.legends;
         st.teams = {};
         break;
       case 'pvp-team': {
         if (st.phase !== 'team') return;
         const team = (d.team as Mon[]).slice(0, TEAM_MAX).map(battleCopy);
-        if (!team.length) return;
+        if (!team.length || legendProblem(team, st.legends ?? 'one')) return;
         st.teams[from] = team;
         if (st.players.length === 2 && st.players.every(p => st.teams[p])) {
           st.phase = 'preview';
