@@ -1,4 +1,4 @@
-// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. 100원 (story money, never BP) per right answer, 10 answers a day.
+// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. 10 TP per right answer, 10 answers a day.
 import { useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { updateSlot } from '../save';
@@ -6,10 +6,10 @@ import { sfx, playCry } from '../audio';
 import { ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
 import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
-import { addMoney } from '../../game/asdalBag';
+import { addTp } from '../../game/tp';
 
 export const QUIZ_PER_DAY = 10;
-export const QUIZ_WON = 100;
+export const QUIZ_WON = 10;
 type Kind = 'silhouette' | 'cry' | 'type';
 interface Q { kind: Kind; answer: string; choices: string[]; mon: string }
 
@@ -43,7 +43,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
     if (c === q.answer) {
       sfx('level');
       setStreak(streak + 1);
-      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addMoney(s.meta, QUIZ_WON); });
+      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON); });
     } else { sfx('error'); setStreak(0); }
   };
   const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));
@@ -63,9 +63,9 @@ export function Quiz({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        {chosen && <b>{chosen === q.answer ? `정답! ${earned < QUIZ_PER_DAY ? `+${QUIZ_WON}원` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
+        {chosen && <b>{chosen === q.answer ? `정답! ${earned < QUIZ_PER_DAY ? `+${QUIZ_WON} TP` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
         {chosen && <button className="btn primary" onClick={() => { setChosen(null); setN(n + 1); }}>다음 문제</button>}
-        <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {earned * QUIZ_WON}/{QUIZ_PER_DAY * QUIZ_WON}원</span>
+        <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {earned * QUIZ_WON}/{QUIZ_PER_DAY * QUIZ_WON} TP</span>
       </div>
     </Modal>
   );

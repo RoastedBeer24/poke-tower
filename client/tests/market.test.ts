@@ -1,13 +1,10 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
-import { readFileSync } from 'node:fs';
 import {
   COMPANIES, FUNDS, ASSETS, SECTORS, price, buyPrice, sellPrice, eventOf, newsEventOf, rumorOf, worldEvents, newsFeed, schedule,
-  tickNow, kstDate, kstDay, dayStart, TICKS_PER_DAY, EVENT_TICKS, GIWON_WINDOW, giwonRaid, FIELD_WEATHER, OUTBREAK_MAPS,
+  tickNow, kstDate, kstDay, dayStart, TICKS_PER_DAY, EVENT_TICKS, GIWON_WINDOW, giwonRaid,
   clearMarketCache, buy, sell, short, cover, placeOrder, cancelOrder, settle, invested, investCap, coverValue, portfolioValue,
-  MAX_SHARES, MARKET_ACH, marketEffects, giwonName, type Company,
+  MAX_SHARES, MARKET_ACH, marketEffects, type Company,
 } from '../src/game/market';
-import { caravanTown } from '../src/game/caravan';
-import { flooded } from '../src/game/flood';
 import type { Meta, SaveSlot } from '../src/game/types';
 
 vi.mock('../src/net/api', () => ({ api: {}, getToken: () => null, setToken: () => undefined }));
@@ -16,7 +13,9 @@ vi.mock('../src/ui/store', () => ({ getState: () => ({}), setState: () => undefi
 const T0 = tickNow(Date.parse('2026-10-05T03:00:00Z')); // a Monday, noon in Korea
 const DAYS = 21;
 const co = (id: string) => ASSETS.find(c => c.id === id)!;
-const metaWith = (money: number, badges = 8): Meta => ({ seen: [], caught: [], starters: [], eggMoves: [], bp: 123, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, asdal: { money, badges: Array.from({ length: badges }, (_, i) => `b${i}`), flags: [] } } as Meta);
+const metaWith = (tp: number, climbed = true): Meta => ({ seen: [], caught: [], starters: [], eggMoves: [], tp, achievements: [], clears: climbed ? 5 : 0, bestStage: climbed ? 10 : 0, dexRewards: 0 } as Meta);
+/** TP paid out by the 증권 업적 a save has earned so far. */
+const achPaid = (m: Meta) => MARKET_ACH.filter(a => m.market?.ach?.includes(a.id)).reduce((n, a) => n + a.won, 0);
 const ORIG_TZ = process.env.TZ;
 afterAll(() => { process.env.TZ = ORIG_TZ; clearMarketCache(); });
 
@@ -79,7 +78,7 @@ describe('포켓 증권 prices', () => {
   it('funds follow the average of their sector', () => {
     const f = FUNDS.find(x => x.id === 'fund:food')!, members = COMPANIES.filter(c => c.sector === 'food');
     const t = T0 + 500;
-    expect(price(f, t)).toBe(Math.round(1000 * members.reduce((n, c) => n + price(c, t) / c.base, 0) / members.length));
+    expect(price(f, t)).toBe(Math.round(100 * members.reduce((n, c) => n + price(c, t) / c.base, 0) / members.length));
     expect(SECTORS.every(s => COMPANIES.some(c => c.sector === s.id))).toBe(true);
     expect(new Set(ASSETS.map(a => a.id)).size).toBe(ASSETS.length);
   });
@@ -116,22 +115,18 @@ describe('포켓 증권 news', () => {
     expect(seen).toBeGreaterThan(5);
   });
 
-  it('reads the 아스달 world in Korean time: the caravan, the river, weather tables and the radio match the field', () => {
+  it('reads the plaza world in Korean time: the same events in every time zone', () => {
+    const days = () => { clearMarketCache(); return Array.from({ length: 14 }, (_, d) => worldEvents(T0 + d * TICKS_PER_DAY).map(e => e.id).join(',')).join('|'); };
     process.env.TZ = 'Asia/Seoul';
-    clearMarketCache();
-    for (let d = 0; d < 14; d++) {
-      const t = T0 + d * TICKS_PER_DAY, now = new Date(t * 600_000);
-      const ev = worldEvents(t);
-      expect(ev.find(e => e.id === 'caravan')!.text).toContain(caravanTown(now).name);
-      expect(!!ev.find(e => e.id === 'flood')).toBe(flooded(now));
-      expect(!!ev.find(e => e.id === 'dry')).toBe(!flooded(now));
-    }
+    const seoul = days();
+    process.env.TZ = 'America/New_York';
+    expect(days()).toBe(seoul);
     process.env.TZ = ORIG_TZ;
     clearMarketCache();
-    const index = JSON.parse(readFileSync(new URL('../public/region/asdal/index.json', import.meta.url), 'utf8')) as Record<string, { outdoor?: boolean; weather?: unknown; grass?: unknown[]; wild?: { time?: string; weather?: string; when?: string }[] }>;
-    for (const [k, table] of Object.entries(FIELD_WEATHER)) expect(index[k]?.weather).toEqual(table);
-    const eligible = Object.keys(index).filter(k => index[k]!.outdoor && index[k]!.wild?.some(w => !w.time && !w.weather && !w.when) && (index[k]!.grass?.length ?? 0) > 10).sort();
-    expect(Object.keys(OUTBREAK_MAPS).sort()).toEqual(eligible);
+    // Saturday is the facility festival, Sunday the tournament final.
+    const ids = Array.from({ length: 7 }, (_, d) => worldEvents(dayStart(kstDay(T0) + d) + 60).map(e => e.id));
+    expect(ids.filter(x => x.includes('race')).length).toBeGreaterThan(2);
+    expect(ids.filter(x => x.includes('contest')).length).toBeGreaterThan(2);
   });
 
   it('kstDate reads Korean local time wherever the player is', () => {
@@ -142,50 +137,45 @@ describe('포켓 증권 news', () => {
     expect(dayStart(kstDay(T0)) <= T0 && T0 < dayStart(kstDay(T0) + 1)).toBe(true);
   });
 
-  it('story flags change the words, never the prices; 나부 tips off the next raid', () => {
+  it('the police tip off the next 괴도단 raid; news never changes the prices', () => {
     let w = Math.floor(T0 / GIWON_WINDOW);
     while (!giwonRaid(w + 1)) w++;
     const t = w * GIWON_WINDOW + GIWON_WINDOW - 3;
-    const before = ASSETS.map(c => price(c, t));
-    expect(newsFeed(t, []).some(n => n.tag === '제보')).toBe(false);
-    expect(newsFeed(t, ['ch1', 'nabu']).some(n => n.tag === '제보' && n.text.includes('기원단이'))).toBe(true);
-    expect(ASSETS.map(c => price(c, t))).toEqual(before);
-    const raid = worldEvents(t + 5, giwonName(['giwon'])).find(e => e.id === 'giwon')!;
-    expect(raid.text.startsWith('기원단의 남은 자들이')).toBe(true);
-    expect(worldEvents(t + 5, giwonName([])).find(e => e.id === 'giwon')!.text.startsWith('청동 목걸이의 무리가')).toBe(true);
+    expect(newsFeed(t).some(n => n.tag === '제보' && n.text.includes('괴도단이'))).toBe(true);
+    expect(newsFeed(t - 20).some(n => n.tag === '제보')).toBe(false);
+    const raid = worldEvents(t + 5).find(e => e.id === 'giwon')!;
     expect(Object.values(raid.moves).every(v => v < 0)).toBe(true);
   });
 
   it('never names a real country', () => {
-    const text = JSON.stringify([COMPANIES, FUNDS, schedule(T0), ...Array.from({ length: 300 }, (_, i) => newsFeed(T0 + i * 11, ['nabu']))]);
+    const text = JSON.stringify([COMPANIES, FUNDS, schedule(T0), ...Array.from({ length: 300 }, (_, i) => newsFeed(T0 + i * 11))]);
     for (const bad of ['이집트', '바빌론', '나일', '메소포타미아', '한국', '일본', '중국', '미국']) expect(text).not.toContain(bad);
   });
 });
 
 describe('포켓 증권 accounts', () => {
-  it('buys and sells in 원 with fees, caps, the 99-share limit; BP is never touched', () => {
+  it('buys and sells in TP with fees, caps and the 99-share limit', () => {
     const m = metaWith(1_000_000);
     const silph = co('silph');
     const r = buy(m, 'silph', 5, T0);
     expect(r.ok).toBe(true);
-    expect(m.asdal!.money).toBe(1_000_000 - buyPrice(silph, T0) * 5 + 3 * 0); // 첫 주문 pays items, not 원
-    expect(m.asdal!.bag?.potion).toBe(3);
+    expect(m.tp).toBe(1_000_000 - buyPrice(silph, T0) * 5 + achPaid(m)); // 첫 주문 pays a little TP
     expect(m.stocks!.silph).toMatchObject({ qty: 5, at: T0 });
     const s = sell(m, 'silph', 5, T0);
     expect(s.ok).toBe(true);
-    expect(m.asdal!.money).toBeLessThan(1_000_000);
+    expect(m.tp - achPaid(m)).toBeLessThan(1_000_000);
     expect(m.stocks!.silph).toBeUndefined();
     expect(m.corner!.profit).toBeLessThan(0);
     // 99 shares at most.
     buy(m, 'river', 200, T0);
     expect(m.stocks!.river!.qty).toBe(MAX_SHARES);
     expect(buy(m, 'river', 1, T0).ok).toBe(false);
-    // The cap grows with badges.
-    const poor = metaWith(1_000_000, 0);
-    expect(investCap(poor)).toBe(50_000);
+    // The cap grows with the climb.
+    const poor = metaWith(1_000_000, false);
+    expect(investCap(poor)).toBe(5_000);
+    expect(investCap(m)).toBe(25_000);
     expect(buy(poor, 'macro', 20, T0).ok).toBe(false);
     expect(invested(poor)).toBe(0);
-    expect(m.bp).toBe(123);
   });
 
   it('short selling wins when the price falls and can lose at most its collateral', () => {
@@ -196,14 +186,13 @@ describe('포켓 증권 accounts', () => {
     const m = metaWith(500_000);
     expect(short(m, 'aether', 10, a).ok).toBe(true);
     expect(short(m, 'fund:tech', 1, a).ok).toBe(false);
-    const before = m.asdal!.money!;
+    const before = m.tp;
     expect(cover(m, 'aether', 10, bt).ok).toBe(true);
-    expect(m.asdal!.money!).toBeGreaterThan(before);
+    expect(m.tp).toBeGreaterThan(before);
     expect(m.market!.shorts!.aether).toBeUndefined();
     const pos = { qty: 10, entry: 30_000, paid: 30_600, borrow: 0, at: T0 };
     expect(coverValue(pos, 10_000, 10, T0)).toBe(0);
     expect(coverValue(pos, 1, 10, T0)).toBeLessThanOrEqual(60_000);
-    expect(m.bp).toBe(123);
   });
 
   it('reserved orders fill at the first tick that meets them (even while away) and refund the rest', () => {
@@ -215,7 +204,7 @@ describe('포켓 증권 accounts', () => {
     expect(low).toBeLessThan(buyPrice(c, T0));
     const limit = Math.round((buyPrice(c, T0) + low) / 2); // between now and the coming low: fills later, not at once
     expect(placeOrder(m, 'glass', 'buy', limit, 10, T0).ok).toBe(true);
-    expect(m.asdal!.money).toBe(500_000 - limit * 10);
+    expect(m.tp).toBe(500_000 - limit * 10);
     expect(placeOrder(m, 'glass', 'buy', limit, 1, T0).ok).toBe(false); // one per stock
     let fill = -1;
     for (let t = T0 + 1; t <= T0 + 3 * TICKS_PER_DAY; t++) if (buyPrice(c, t) <= limit) { fill = t; break; }
@@ -224,19 +213,19 @@ describe('포켓 증권 accounts', () => {
     expect(msgs.some(x => x.startsWith('예약 체결'))).toBe(true);
     expect(m.stocks!.glass!.qty).toBe(10);
     expect(m.stocks!.glass!.cost).toBe(buyPrice(c, fill) * 10);
-    expect(m.asdal!.money).toBe(500_000 - buyPrice(c, fill) * 10 + 0);
+    expect(m.tp).toBe(500_000 - buyPrice(c, fill) * 10 + achPaid(m));
     expect(m.market!.ach).toContain('order');
-    // Cancelling gives the money back.
+    // Cancelling gives the TP back.
     const m2 = metaWith(100_000);
     placeOrder(m2, 'port', 'buy', 1, 5, T0);
     expect(cancelOrder(m2, 'port').ok).toBe(true);
-    expect(m2.asdal!.money).toBe(100_000);
+    expect(m2.tp).toBe(100_000);
     // Orders run out after three days.
     const m3 = metaWith(100_000);
     placeOrder(m3, 'port', 'buy', 1, 5, T0);
     const out = settle(m3, T0 + 4 * TICKS_PER_DAY);
     expect(out.some(x => x.includes('기한'))).toBe(true);
-    expect(m3.asdal!.money).toBe(100_000);
+    expect(m3.tp).toBe(100_000);
     expect(m3.market!.orders).toHaveLength(0);
   });
 
@@ -246,25 +235,23 @@ describe('포켓 증권 accounts', () => {
     buy(m, 'port', 20, T0);
     expect(m.market.div ?? 0).toBe(0);
     const next = dayStart(kstDay(T0) + 1), after = next + 2 * TICKS_PER_DAY + 1;
-    const money0 = m.asdal!.money!;
+    const money0 = m.tp, ach0 = achPaid(m);
     settle(m, after);
     const expected = [0, 1, 2].reduce((n, d) => n + Math.round(price(co('port'), next + d * TICKS_PER_DAY) * co('port').yield * 20), 0);
     expect(m.market.div).toBe(expected);
-    expect(m.asdal!.money).toBe(money0 + expected);
+    expect(m.tp).toBe(money0 + expected + achPaid(m) - ach0);
     expect(settle(m, after)).toEqual([]);
     expect(m.market.div).toBe(expected);
-    expect(m.bp).toBe(123);
   });
 
-  it('증권 업적 pay 원 or items once, never BP', () => {
-    for (const a of MARKET_ACH) expect(!!a.won !== !!a.item).toBe(true);
+  it('증권 업적 pay TP once', () => {
+    for (const a of MARKET_ACH) expect(a.won).toBeGreaterThan(0);
     const m = metaWith(2_000_000);
     for (const s of SECTORS) buy(m, COMPANIES.find(c => c.sector === s.id)!.id, 1, T0);
     expect(m.market!.ach).toEqual(expect.arrayContaining(['first', 'spread']));
-    const money = m.asdal!.money!;
+    const money = m.tp, ach0 = achPaid(m);
     buy(m, 'silph', 1, T0);
-    expect(m.asdal!.money).toBe(money - buyPrice(co('silph'), T0));
-    expect(m.bp).toBe(123);
+    expect(m.tp).toBe(money - buyPrice(co('silph'), T0) + achPaid(m) - ach0);
     expect(portfolioValue(m, T0)).toBeGreaterThan(0);
   });
 });

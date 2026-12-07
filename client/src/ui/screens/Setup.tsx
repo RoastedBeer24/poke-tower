@@ -28,7 +28,7 @@ export function Setup() {
             {ASCENSIONS.filter(a => a.level <= unlocked).map(a => <option key={a.level} value={a.level}>{a.level ? `승천 ${a.level}` : '기본'} · {a.desc}</option>)}
           </select>
           <span className="muted" style={{ fontSize: 11 }}>
-            {unlocked < MAX_ASCENSION ? `승천 ${unlocked}까지 열려 있어요. 가장 높은 단계를 정복하면 다음 단계가 열려요.` : '모든 승천 단계가 열려 있어요.'} BP ×{ascensionBp(o.ascension).toFixed(1)}
+            {unlocked < MAX_ASCENSION ? `승천 ${unlocked}까지 열려 있어요. 가장 높은 단계를 정복하면 다음 단계가 열려요.` : '모든 승천 단계가 열려 있어요.'} TP ×{ascensionBp(o.ascension).toFixed(1)}
           </span>
         </label>
         {o.ascension > 0 && (

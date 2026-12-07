@@ -149,7 +149,7 @@ function StatusFx({ status, vols }: { status: string | null; vols?: string[] }) 
 export function BattleView({ feed, onEnd, rewards }: {
   feed: Feed;
   onEnd: (o: ControllerOutcome) => void;
-  /** What a win pays (exp / BP / money), when the caller knows it before the battle hands over: shown in the victory summary. */
+  /** What a win pays (exp / TP / money), when the caller knows it before the battle hands over: shown in the victory summary. */
   rewards?: (o: ControllerOutcome) => BattleRewards | undefined;
 }) {
   const me = feed.side;

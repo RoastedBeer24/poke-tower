@@ -2,7 +2,7 @@ import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { api, setToken, ApiError } from '../../net/api';
 import { go, setState } from '../store';
-import { loadSlots } from '../save';
+import { loadSlots, enterGame } from '../save';
 import { sfx } from '../audio';
 
 export function Auth() {
@@ -27,7 +27,7 @@ export function Auth() {
       void api.me().then(me => setState({ account: { username: res.username, offline: false, admin: me.admin } }), () => undefined);
       await loadSlots();
       sfx('confirm');
-      go('slots');
+      enterGame();
     } catch (err) {
       sfx('error');
       if (err instanceof ApiError) setError(err.message);
@@ -40,7 +40,7 @@ export function Auth() {
   async function offline() {
     setState({ account: { username: 'offline', offline: true } });
     await loadSlots();
-    go('slots');
+    enterGame();
   }
 
   return (

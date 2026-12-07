@@ -1,4 +1,4 @@
-// Game Corner: a slot machine paid in BP. 포켓 증권 (stocks in 원) is in game/market.ts and re-exported below.
+// Game Corner: a slot machine paid in TP. 포켓 증권 (stocks in TP) is in game/market.ts and re-exported below.
 import { effectOn } from './market';
 
 // ---- Slots ----
@@ -7,7 +7,7 @@ export const REEL: Reel[] = ['seven', 'bar', 'pikachu', 'marill', 'oddish', 'che
 const WEIGHT: Record<Reel, number> = { seven: 1, bar: 2, pikachu: 3, marill: 4, oddish: 5, cherry: 5 };
 const TRIPLE: Record<Reel, number> = { seven: 100, bar: 30, pikachu: 15, marill: 8, oddish: 5, cherry: 4 };
 export const SPINS_PER_DAY = 30;
-export const BETS = [1, 3, 5] as const;
+export const BETS = [10, 30, 50] as const;
 
 function weighted(r: () => number): Reel {
   let x = r() * 20;
@@ -23,7 +23,7 @@ export function payout(reels: Reel[]): number {
   if (reels[0] === 'cherry') return 2;
   return 0;
 }
-/** Expected return per BP bet (for the tests: the house keeps a little). */
+/** Expected return per TP bet (for the tests: the house keeps a little). */
 export function slotReturn(): number {
   let ev = 0;
   for (const a of REEL) for (const b of REEL) for (const c of REEL) ev += (WEIGHT[a] / 20) * (WEIGHT[b] / 20) * (WEIGHT[c] / 20) * payout([a, b, c]);

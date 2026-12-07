@@ -1,19 +1,10 @@
-import { eul } from '../../game/battle/josa';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useApp, go, setState, toast } from '../store';
+import { Kbd } from '../components/Kbd';
 import { deleteSlot, exportSlot, importSlot, restoreBackup, localBackups, restoreLocalBackup } from '../save';
 import { setToken, api } from '../../net/api';
 import { AvatarImage, Sprite } from '../components/Sprite';
-import type { SaveSlot } from '../../game/types';
 
-/** Map names for the preview (아스달 index), fetched once. */
-let placeNames: Record<string, { name: string }> | null = null;
-function placeOf(s: SaveSlot): string {
-  const k = s.meta.townPos?.map;
-  if (!k) return '';
-  if (k.startsWith('asdal/')) return placeNames?.[k]?.name ?? '';
-  return '첨탑시티';
-}
 import { Modal } from '../components/bits';
 
 export function Slots() {
@@ -22,8 +13,6 @@ export function Slots() {
   const [confirm, setConfirm] = useState<number | null>(null);
   const [io, setIo] = useState<{ slot: number; mode: 'export' | 'import' } | null>(null);
   const [code, setCode] = useState('');
-  const [, setNames] = useState(placeNames);
-  useEffect(() => { if (!placeNames) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then(j => { placeNames = j; setNames(j); }, () => undefined); }, []);
   const [backups, setBackups] = useState<{ slot: number; list: { saved_at: number; updated_at: number; size: number; note?: string | null; device_name?: string | null }[] | null } | null>(null);
   const openBackups = (i: number) => {
     setBackups({ slot: i, list: account?.offline ? [] : null });
@@ -34,20 +23,22 @@ export function Slots() {
     setState({ slot: i });
     go(slots[i] ? 'lobby' : 'create');
   };
+  const hasSave = !!slots[0];
 
   async function logout() {
     if (!account?.offline) await api.logout().catch(() => undefined);
     setToken(null);
-    setState({ account: null, slots: [null, null, null], slot: null });
+    setState({ account: null, slots: [null], slot: null });
     go('title');
   }
 
   return (
     <div className="col" style={{ gap: 16, maxWidth: 640, width: '100%', alignSelf: 'center', paddingBlock: 20 }}>
       <div className="spread">
-        <h1>모험 기록</h1>
+        <h1>기록 관리</h1>
         <div className="row">
           <span className="chip">{account?.offline ? '오프라인' : account?.username}</span>
+          {hasSave && <button className="btn small" onClick={() => open(0)}><Kbd k="Esc" />돌아가기</button>}
           <button className="btn small dark" onClick={logout}>{account?.offline ? '나가기' : '로그아웃'}</button>
         </div>
       </div>
@@ -56,11 +47,11 @@ export function Slots() {
           <div className="row" style={{ gap: 12 }}>
             {s ? <AvatarImage avatar={s.character.avatar} size={64} /> : <div style={{ width: 64, height: 64 }} />}
             <div className="col" style={{ gap: 2 }}>
-              <h3>기록 {i + 1}{s ? ` · ${s.character.name}` : ''}</h3>
+              <h3>{s ? s.character.name : '기록 없음'}</h3>
               {s ? (
                 <>
                   <p className="muted" style={{ fontSize: 12 }}>
-                    {placeOf(s) && `${placeOf(s)} · `}배지 {s.meta.asdal?.badges?.length ?? 0}개 · 도감 {s.meta.caught.length}종 · 정복 {s.meta.clears}회 · {s.run?.status === 'active' ? `등반 중 (스테이지 ${s.run.stage})` : '대기 중'}
+                    도감 {s.meta.caught.length}종 · 정복 {s.meta.clears}회 · {s.run?.status === 'active' ? `등반 중 (스테이지 ${s.run.stage})` : '대기 중'}
                   </p>
                   {!!s.meta.storage?.mons?.length && (
                     <div className="row slot-party" style={{ gap: 0 }}>
@@ -74,27 +65,27 @@ export function Slots() {
             </div>
           </div>
           <div className="row">
-            <button className="btn primary" onClick={() => open(i)}>{s ? '이어하기' : '새로 시작'}</button>
+            <button className="btn primary" onClick={() => open(i)}>{s ? '계속하기' : '새로 시작'}</button>
             {s && <button className="btn small" onClick={() => { setIo({ slot: i, mode: 'export' }); setCode(exportSlot(i)); }}>내보내기</button>}
             <button className="btn small" onClick={() => { setIo({ slot: i, mode: 'import' }); setCode(''); }}>가져오기</button>
             <button className="btn small" onClick={() => openBackups(i)}>백업</button>
-            {s && <button className="btn small dark" onClick={() => setConfirm(i)}>삭제</button>}
+            {s && <button className="btn small dark" onClick={() => setConfirm(i)}>초기화</button>}
           </div>
         </div>
       ))}
       {confirm !== null && (
-        <Modal title="기록 삭제" onClose={() => setConfirm(null)}>
+        <Modal title="기록 초기화" onClose={() => setConfirm(null)}>
           <div className="col">
-            <p>기록 {eul(String(confirm + 1))} 삭제할까요? 되돌릴 수 없어요.</p>
+            <p>기록을 지우고 처음부터 시작할까요? 지운 기록은 백업에서만 되돌릴 수 있어요.</p>
             <div className="row">
-              <button className="btn primary" onClick={async () => { await deleteSlot(confirm); setConfirm(null); toast('삭제했어요.'); }}>삭제</button>
+              <button className="btn primary" onClick={async () => { await deleteSlot(confirm); setConfirm(null); setState({ slot: 0 }); toast('초기화했어요.'); }}>삭제</button>
               <button className="btn" onClick={() => setConfirm(null)}>취소</button>
             </div>
           </div>
         </Modal>
       )}
       {backups && (
-        <Modal title={`기록 ${backups.slot + 1} 백업`} onClose={() => setBackups(null)}>
+        <Modal title="기록 백업" onClose={() => setBackups(null)}>
           <div className="col" style={{ gap: 6 }}>
             <b style={{ fontSize: 13 }}>이 기기의 백업</b>
             <p className="muted" style={{ fontSize: 12 }}>플레이 중 10분마다 최근 3개를 이 기기에 보관해요. 기록이 손상되면 자동으로 가장 최근 백업을 불러와요.</p>
@@ -132,7 +123,7 @@ export function Slots() {
       {io && (
         <Modal title={io.mode === 'export' ? '기록 내보내기' : '기록 가져오기'} onClose={() => setIo(null)}>
           <div className="col">
-            <p className="muted" style={{ fontSize: 12 }}>{io.mode === 'export' ? '아래 코드를 복사해 두면 나중에 다시 가져올 수 있어요.' : `코드를 붙여넣으면 기록 ${io.slot + 1}에 덮어써요.`}</p>
+            <p className="muted" style={{ fontSize: 12 }}>{io.mode === 'export' ? '아래 코드를 복사해 두면 나중에 다시 가져올 수 있어요.' : '코드를 붙여넣으면 지금 기록에 덮어써요.'}</p>
             <textarea id="slot-code" rows={6} value={code} onChange={e => setCode(e.target.value)} readOnly={io.mode === 'export'} style={{ fontSize: 10, wordBreak: 'break-all' }} />
             <div className="row">
               {io.mode === 'export' ? (

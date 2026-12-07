@@ -1,9 +1,9 @@
-// 지하대동굴 발굴 (Pokémon Platinum's Underground mining, src/underground/mining.c): a 13x10 wall of dirt layers
+// 지하 발굴장 (Pokémon Platinum's Underground mining, src/underground/mining.c): a 13x10 wall of dirt layers
 // hiding 2-4 treasures and some rocks. The hammer clears more but cracks the wall twice as fast; the dig ends when every
-// treasure is out or the wall collapses (integrity 196). Finds feed the smithy (ores), the museum (fossils) or the
-// explorer's counter (treasures, sold for 원). Never BP. State: meta.asdal.dig.
+// treasure is out or the wall collapses (integrity 196). Finds feed the smithy (ores), the fossil researcher (fossils,
+// revived into the box) or the explorer's counter (treasures, sold for TP). State: meta.works.dig.
 import type { Meta } from './types';
-import { addMoney, today } from './asdalBag';
+import { addTp, today } from './tp';
 import { forgeOf, ORES, type Ore } from './forge';
 
 export const DIG_W = 13, DIG_H = 10, WALL = 196;
@@ -46,25 +46,25 @@ export const FINDS: Find[] = [
   { id: 'yellow_shard', name: '노랑조각', weight: 18, imgs: ['yellow_shard'], reward: ore(['gem', 1]) },
   { id: 'green_shard', name: '초록조각', weight: 18, imgs: ['green_shard'], reward: ore(['gem', 1]) },
   { id: 'star_piece', name: '별의조각', weight: 10, imgs: ['star_piece'], reward: ore(['gem', 2]) },
-  { id: 'heart_scale', name: '하트비늘', weight: 20, imgs: ['heart_scale'], reward: { sell: 600 } },
-  { id: 'everstone', name: '변함없는돌', weight: 10, imgs: ['everstone'], reward: { sell: 1500 } },
-  { id: 'oval_stone', name: '동글동글돌', weight: 8, imgs: ['oval_stone'], reward: { sell: 1500 } },
-  { id: 'revive', name: '기력의조각', weight: 10, imgs: ['revive'], reward: { sell: 1500 } },
-  { id: 'max_revive', name: '기력의덩어리', weight: 3, imgs: ['max_revive'], reward: { sell: 4000 } },
-  { id: 'fire_stone', name: '불꽃의돌', weight: 6, imgs: ['fire_stone'], reward: { sell: 2500 } },
-  { id: 'water_stone', name: '물의돌', weight: 6, imgs: ['water_stone'], reward: { sell: 2500 } },
-  { id: 'thunderstone', name: '천둥의돌', weight: 6, imgs: ['thunderstone'], reward: { sell: 2500 } },
-  { id: 'leaf_stone', name: '리프의돌', weight: 6, imgs: ['leaf_stone', 'leaf_stone_90'], reward: { sell: 2500 } },
-  { id: 'moon_stone', name: '달의돌', weight: 4, imgs: ['moon_stone', 'moon_stone_90'], reward: { sell: 3500 } },
-  { id: 'sun_stone', name: '태양의돌', weight: 4, imgs: ['sun_stone'], reward: { sell: 3500 } },
-  { id: 'rare_bone', name: '귀중한뼈', weight: 4, imgs: ['rare_bone', 'rare_bone_90'], reward: { sell: 5000 } },
-  { id: 'odd_keystone', name: '쐐기돌', weight: 2, imgs: ['odd_keystone'], reward: { sell: 6000 } },
-  { id: 'flame_plate', name: '불구슬플레이트', weight: 1, imgs: ['flame_plate'], reward: { sell: 10000 } },
-  { id: 'splash_plate', name: '물방울플레이트', weight: 1, imgs: ['splash_plate'], reward: { sell: 10000 } },
-  { id: 'zap_plate', name: '우뢰플레이트', weight: 1, imgs: ['zap_plate'], reward: { sell: 10000 } },
-  { id: 'meadow_plate', name: '초록플레이트', weight: 1, imgs: ['meadow_plate'], reward: { sell: 10000 } },
-  { id: 'icicle_plate', name: '고드름플레이트', weight: 1, imgs: ['icicle_plate'], reward: { sell: 10000 } },
-  { id: 'iron_plate', name: '강철플레이트', weight: 1, imgs: ['iron_plate'], reward: { sell: 10000 } },
+  { id: 'heart_scale', name: '하트비늘', weight: 20, imgs: ['heart_scale'], reward: { sell: 60 } },
+  { id: 'everstone', name: '변함없는돌', weight: 10, imgs: ['everstone'], reward: { sell: 150 } },
+  { id: 'oval_stone', name: '동글동글돌', weight: 8, imgs: ['oval_stone'], reward: { sell: 150 } },
+  { id: 'revive', name: '기력의조각', weight: 10, imgs: ['revive'], reward: { sell: 150 } },
+  { id: 'max_revive', name: '기력의덩어리', weight: 3, imgs: ['max_revive'], reward: { sell: 400 } },
+  { id: 'fire_stone', name: '불꽃의돌', weight: 6, imgs: ['fire_stone'], reward: { sell: 250 } },
+  { id: 'water_stone', name: '물의돌', weight: 6, imgs: ['water_stone'], reward: { sell: 250 } },
+  { id: 'thunderstone', name: '천둥의돌', weight: 6, imgs: ['thunderstone'], reward: { sell: 250 } },
+  { id: 'leaf_stone', name: '리프의돌', weight: 6, imgs: ['leaf_stone', 'leaf_stone_90'], reward: { sell: 250 } },
+  { id: 'moon_stone', name: '달의돌', weight: 4, imgs: ['moon_stone', 'moon_stone_90'], reward: { sell: 350 } },
+  { id: 'sun_stone', name: '태양의돌', weight: 4, imgs: ['sun_stone'], reward: { sell: 350 } },
+  { id: 'rare_bone', name: '귀중한뼈', weight: 4, imgs: ['rare_bone', 'rare_bone_90'], reward: { sell: 500 } },
+  { id: 'odd_keystone', name: '쐐기돌', weight: 2, imgs: ['odd_keystone'], reward: { sell: 600 } },
+  { id: 'flame_plate', name: '불구슬플레이트', weight: 1, imgs: ['flame_plate'], reward: { sell: 1000 } },
+  { id: 'splash_plate', name: '물방울플레이트', weight: 1, imgs: ['splash_plate'], reward: { sell: 1000 } },
+  { id: 'zap_plate', name: '우뢰플레이트', weight: 1, imgs: ['zap_plate'], reward: { sell: 1000 } },
+  { id: 'meadow_plate', name: '초록플레이트', weight: 1, imgs: ['meadow_plate'], reward: { sell: 1000 } },
+  { id: 'icicle_plate', name: '고드름플레이트', weight: 1, imgs: ['icicle_plate'], reward: { sell: 1000 } },
+  { id: 'iron_plate', name: '강철플레이트', weight: 1, imgs: ['iron_plate'], reward: { sell: 1000 } },
   { id: 'helix_fossil', name: '조개화석', weight: 4, imgs: ['helix_fossil', 'helix_fossil_90', 'helix_fossil_180', 'helix_fossil_270'], reward: { fossil: 'omanyte' } },
   { id: 'dome_fossil', name: '껍질화석', weight: 4, imgs: ['dome_fossil'], reward: { fossil: 'kabuto' } },
   { id: 'claw_fossil', name: '발톱화석', weight: 4, imgs: ['claw_fossil', 'claw_fossil_90', 'claw_fossil_180', 'claw_fossil_270'], reward: { fossil: 'anorith' } },
@@ -164,15 +164,15 @@ export const finished = (w: DigWall) => w.wall === 0 || done(w).length === treas
 export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - (Math.floor(wall / 4) * 4 + 8)) / 8));
 
 export interface DigSave { spheres?: Partial<Record<Sphere, number>>; day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
-export function digOf(meta: Meta): DigSave { const a = (meta.asdal ??= {}); return (a.dig ??= {}); }
+export function digOf(meta: Meta): DigSave { const a = (meta.works ??= {}); return (a.dig ??= {}); }
 /** A sparkling wall can be dug once a day. */
-/** Which of 지하대동굴's walls sparkle today: the same few for everyone on a day. */
+/** Which of the 발굴장's walls sparkle today: the same few for everyone on a day. */
 export const SPARKLES_A_DAY = 5;
 export function sparkling(ids: string[], day: number): Set<string> {
   const h = (id: string) => [...`${day}:${id}`].reduce((a, c) => (Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
   return new Set([...ids].sort((a, b) => h(a) - h(b)).slice(0, SPARKLES_A_DAY));
 }
-export const dugToday = (meta: Meta, spot: string) => meta.asdal?.dig?.day?.[spot] === today();
+export const dugToday = (meta: Meta, spot: string) => meta.works?.dig?.day?.[spot] === today();
 export function markDug(meta: Meta, spot: string) { const d = digOf(meta); (d.day ??= {})[spot] = today(); d.count = (d.count ?? 0) + 1; }
 
 /** Bank the treasures dug out: ores straight to the smithy, fossils and treasures to the dig bag. */
@@ -185,16 +185,16 @@ export function collect(meta: Meta, ids: string[]): string[] {
     if ('sphere' in r) {
       const [c, n] = r.sphere;
       (d.spheres ??= {})[c] = (d.spheres[c] ?? 0) + n;
-      lines.push(`${it.name} → ${SPHERES[c].name} ${n}개 (대장간에서 녹이거나 구슬 상인과 바꿀 수 있다)`);
+      lines.push(`${it.name} → ${SPHERES[c].name} ${n}개 (대장간에서 녹여 광석으로 쓸 수 있다)`);
     } else if ('ore' in r) {
       for (const [o, n] of r.ore) f.ore[o] = (f.ore[o] ?? 0) + n;
       lines.push(`${it.name} → ${r.ore.map(([o, n]) => `${ORES[o].name} ${n}개`).join(', ')}`);
     } else if ('fossil' in r) {
       (d.fossils ??= {})[id] = (d.fossils[id] ?? 0) + 1;
-      lines.push(`${it.name} (청동 박물관에서 되살릴 수 있다)`);
+      lines.push(`${it.name} (발굴장의 화석 연구원이 되살려 준다)`);
     } else {
       (d.treasure ??= {})[id] = (d.treasure[id] ?? 0) + 1;
-      lines.push(`${it.name} (지하 탐험가에게 팔 수 있다)`);
+      lines.push(`${it.name} (발굴장의 탐험가에게 TP를 받고 팔 수 있다)`);
     }
   }
   return lines;
@@ -208,7 +208,7 @@ export function sellTreasures(meta: Meta): number {
     if ('sell' in r) sum += r.sell * n;
   }
   d.treasure = {};
-  addMoney(meta, sum);
+  addTp(meta, sum);
   return sum;
 }
 

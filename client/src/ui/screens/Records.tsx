@@ -27,7 +27,7 @@ export function RecordsScreen() {
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
       <div className="spread">
         <h1>배틀 시설 기록</h1>
-        <div className="row"><span className="chip">상징 {symbols}/16</span><span className="chip">BP {slot.meta.bp}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+        <div className="row"><span className="chip">상징 {symbols}/16</span><span className="chip">{(slot.meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>배틀타워·하우스·팩토리·룰렛은 보스를 이기면 은·금 상징을 받아요 (레벨마다 따로). 토너먼트는 우승 횟수가, 하나의 난관은 도달한 층이 남아요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
@@ -66,7 +66,7 @@ function OddBook({ meta }: { meta: Meta }) {
   return (
     <div className="box col" style={{ gap: 8 }}>
       <div className="spread"><h2 style={{ margin: 0 }}>📜 기묘한 조합 도감</h2><span className="chip">{list.length}종</span></div>
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>완전 운빨 대전에서 이긴 경기에 나온 이상한 조합이 모여요. 천하장사 잉어킹, 불꽃몸 배바닐라처럼 원래는 있을 수 없는 특성이나, 약한 포켓몬의 필살기 같은 것들이에요. 기술은 실제로 써야 올라가요. 새로 오를 때마다 BP {ODD_BP}.</p>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>완전 운빨 대전에서 이긴 경기에 나온 이상한 조합이 모여요. 천하장사 잉어킹, 불꽃몸 배바닐라처럼 원래는 있을 수 없는 특성이나, 약한 포켓몬의 필살기 같은 것들이에요. 기술은 실제로 써야 올라가요. 새로 오를 때마다 {(ODD_BP).toLocaleString()} TP.</p>
       {!list.length && <span className="muted">아직 한 칸도 없어요.</span>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6 }}>
         {list.map(([k, e]) => (
@@ -83,19 +83,19 @@ function OddBook({ meta }: { meta: Meta }) {
   );
 }
 
-/** 완전 운빨 대전 업적 (BP only). */
+/** 완전 운빨 대전 업적 (TP only). */
 function LuckAchList({ meta }: { meta: Meta }) {
   const got = new Set(meta.luckAch?.got ?? []);
   return (
     <div className="box col" style={{ gap: 8 }}>
       <div className="spread"><h2 style={{ margin: 0 }}>🏅 완전 운빨 대전 업적</h2><span className="chip">{got.size}/{LUCK_ACH.length}</span></div>
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>혼자 할 때와 친구와 함께 할 때 모두 세요. 처음 달성하면 BP를 받아요.</p>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>혼자 할 때와 친구와 함께 할 때 모두 세요. 처음 달성하면 TP를 받아요.</p>
       <details>
       <summary style={{ cursor: 'pointer', fontSize: 13 }}>업적 목록 보기</summary>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6, marginTop: 6 }}>
         {LUCK_ACH.map(a => (
           <div key={a.id} className="card" style={{ padding: 8, gap: 2, color: 'var(--ink)', opacity: got.has(a.id) ? 1 : 0.55 }}>
-            <div className="spread" style={{ flexWrap: 'nowrap' }}><b style={{ fontSize: 13 }}>{got.has(a.id) ? '✔ ' : ''}{a.name}</b><span className="chip" style={{ fontSize: 11 }}>BP {a.bp}</span></div>
+            <div className="spread" style={{ flexWrap: 'nowrap' }}><b style={{ fontSize: 13 }}>{got.has(a.id) ? '✔ ' : ''}{a.name}</b><span className="chip" style={{ fontSize: 11 }}>{(a.bp).toLocaleString()} TP</span></div>
             <span className="muted" style={{ fontSize: 11 }}>{a.desc}</span>
           </div>
         ))}

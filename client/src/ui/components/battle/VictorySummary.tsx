@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import type { Mon } from '../../../game/types';
 import type { BattleSummary } from '../../../game/battle/tally';
 import { koSpecies, species } from '../../../game/dex';
-import { won } from '../../../game/asdalBag';
 import { Sprite } from '../Sprite';
 import { Kbd } from '../Kbd';
 import { getState } from '../../store';
@@ -30,8 +29,8 @@ export function VictorySummary({ summary, team, rewards, onContinue }: { summary
   const anyHp = summary.mons.some(m => m.hp !== undefined);
   const pay = [
     rewards?.exp ? `경험치 +${rewards.exp.toLocaleString()}` : '',
-    rewards?.money ? `상금 ${won(rewards.money)}` : '',
-    rewards?.bp ? `BP +${rewards.bp}` : '',
+    rewards?.money ? `상금 ${rewards.money.toLocaleString()}원` : '',
+    rewards?.bp ? `TP +${rewards.bp.toLocaleString()}` : '',
   ].filter(Boolean);
   return createPortal(
     <div className="vsum-back" onClick={go}>

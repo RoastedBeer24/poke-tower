@@ -18,8 +18,6 @@ vi.mock('../src/net/api', () => ({ api: { wsUrl: () => 'ws://x' } }));
 vi.mock('../src/ui/multi/lobby', () => ({ enterRoom: (code: string, me: string, _p: unknown, mode?: string) => calls.push(`room ${code} ${me} ${mode}`) }));
 vi.mock('../src/ui/multi/pvp', () => ({ enterPvp: rec('pvp') }));
 vi.mock('../src/ui/multi/trade', () => ({ enterTrade: rec('trade') }));
-vi.mock('../src/ui/multi/raidRoom', () => ({ enterRaidRoom: rec('raid') }));
-vi.mock('../src/ui/multi/pyramidRoom', () => ({ enterPyramidRoom: rec('pyramid') }));
 vi.mock('../src/ui/multi/luck', () => ({ enterLuckRoom: rec('luck') }));
 vi.mock('../src/ui/multi/house', () => ({ enterHouseRoom: rec('house') }));
 
@@ -35,8 +33,6 @@ describe('one tap into a room', () => {
     ['luck', 'luck ABCDE kim 김', 'luckroom'],
     ['pwt', 'luck ABCDE kim 김 pwt', 'pwtroom'],
     ['house', 'house ABCDE kim 김', 'houseroom'],
-    ['raid', 'raid ABCDE kim 김', 'raid'],
-    ['pyramid', 'pyramid ABCDE kim 김', 'pyramid'],
     ['pvp', 'pvp ABCDE kim 김', 'pvp'],
     ['trade', 'trade ABCDE kim 김', 'trade'],
     ['coop', 'room ABCDE kim coop', 'multi'],
@@ -75,7 +71,7 @@ describe('the room you were in', () => {
     const { joinRoom, leaveRoom } = await import('../src/net/room');
     vi.stubGlobal('WebSocket', class { readyState = 0; close() { /* */ } send() { /* */ } });
     joinRoom('QWERT', 'kim');
-    setCurrentRoom({ code: 'QWERT', kind: 'raid' });
+    setCurrentRoom({ code: 'QWERT', kind: 'luck' });
     expect(rememberedRoom()?.code).toBe('QWERT');
     leaveRoom();
     expect(currentRoom()).toBeNull();

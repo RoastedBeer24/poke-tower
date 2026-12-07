@@ -104,7 +104,7 @@ describe('증강 교체', () => {
     pickRentals(st, [0, 1, 2]);
     st.augs = [st.augOffer![0]!];
     const foeAugs = st.opponent.augs;
-    winBattle(st, { bp: 0 } as Meta);
+    winBattle(st, { tp: 0 } as Meta);
     expect(st.swapAugs).toEqual(foeAugs);
   });
 });
@@ -117,7 +117,7 @@ describe('더블 4대4', () => {
     expect(st.rentalOffer!.length).toBe(8);
     pickRentals(st, [0, 1, 2, 3]);
     expect(st.opponent.team.length).toBe(4);
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     winBattle(st, meta);
     expect(meta.facilities![recordKey('luck', 50, true)]!.best).toBe(1);
     expect(meta.facilities![recordKey('luck', 50)]).toBeUndefined();
@@ -172,15 +172,15 @@ describe('방 규칙', () => {
 
 describe('운빨 업적', () => {
   it('counts and pays BP once', () => {
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     const team = luckTeam(new Rng(1), 3, 50);
     expect(luckNote(meta, winStats(team, [], false)).map(a => a.id)).toEqual([]);
     const got = luckNote(meta, winStats(team, ['a:3', 'b:3', 'c:3'], true, { doubles: true }));
     expect(got.map(a => a.id).sort()).toEqual(['double', 'prism', 'title1']);
-    const bp = meta.bp;
+    const bp = meta.tp;
     expect(bp).toBe(got.reduce((a, b) => a + b.bp, 0));
     expect(luckNote(meta, {})).toEqual([]);
-    expect(meta.bp).toBe(bp);
+    expect(meta.tp).toBe(bp);
     expect(meta.luckAch!.stats.wins).toBe(2);
     for (let i = 0; i < 2; i++) luckNote(meta, { upgradeMisses: 1 });
     expect(meta.luckAch!.got).not.toContain('miss3');

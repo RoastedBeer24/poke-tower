@@ -31,14 +31,13 @@ export interface Mon {
   fav?: boolean; // external box: favourite (kept out of bulk release, sorted first)
   ball?: string; // the ball it was caught in (send-out effects); Poke Ball if unset
   owner?: string; // co-op: which player owns it
-  learned?: string[]; // external box: moves bought with BP, free to swap in later
+  learned?: string[]; // external box: moves bought with TP, free to swap in later
   passive?: string; // unlocked passive ability (works alongside the normal one)
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
   rec?: MonRecord; // lifetime record (kept in the external box)
-  evBought?: number; // external box: effort values bought with BP (spread freely up to this total)
-  cond?: import('./contest').Cond; // 콘테스트 conditions from Pokéblocks
-  ribbons?: string[]; // keepsakes: badges won together, champion, raid... // this run: never offer level-up evolution (PokeRogue style)
+  evBought?: number; // external box: effort values bought with TP (spread freely up to this total)
+  ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
 
 /** Lifetime record of one Pokemon. */
@@ -59,7 +58,6 @@ export interface RunOptions {
   exp: 'all' | 'participants';
   shinyRate?: number; // base shiny chance for this run (1%, 2% after clearing ascension 20)
   augments?: boolean; // Augment Climb mode
-  ancient?: boolean; // 탑의 고대 층: two more stages after the champion (game/ancient.ts; 아스달 chapter 4 done)
 }
 
 export type RegionId = 'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unova' | 'kalos' | 'alola' | 'galar' | 'paldea';
@@ -164,7 +162,7 @@ export interface Meta {
   starters: string[]; // unlocked starter species ids (base forms)
   starterPrefs?: Record<string, StarterPref>;
   eggMoves: string[]; // species ids with all egg moves unlocked
-  bp: number; // meta currency
+  tp: number; // TP (타워 포인트), the one currency (game/tp.ts)
   achievements: string[];
   title?: string;
   clears: number;
@@ -177,30 +175,24 @@ export interface Meta {
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
   cardThemes?: string[];
   seenHelp?: string[];
-  teamPresets?: import('./presets').TeamPreset[]; // 팀 프리셋: saved external box teams, shared by every team picker (game/presets.ts) // facility guides already shown // backgrounds bought in the BP shop
+  teamPresets?: import('./presets').TeamPreset[]; // 팀 프리셋: saved external box teams, shared by every team picker (game/presets.ts) // facility guides already shown // backgrounds bought in the TP shop
   passives?: string[]; // base species whose passive ability is unlocked
-  raids?: string[]; // raid boss ids already beaten (newest first)
-  raidGen?: Record<string, { gen: number; at: number }>; // raid board slot -> next generation and when it appears
   trades?: string[]; // completed trade ids (applied once)
-  itemBag?: Record<string, number>; // held items bought with BP, waiting to be given
+  itemBag?: Record<string, number>; // held items bought with TP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
-  townLook?: 'm' | 'f' | 'brendan' | 'may'; // the protagonist (ui/avatars.ts heroOf); brendan/may = old saves
-  quiz?: { day: string; bp: number; best?: number }; // 아스달 Pokemon quiz: paid answers today (`bp` = count; pays 원), best streak
-  walk?: { day: string; gained: number }; // plaza walks with the follower: friendship gained today
-  petDay?: string; // last day the follower was talked to (friendship +2 once a day)
-  pet?: import('./followerTalk').PetSave; // talking to the follower: talks today (friendship cap), day of the last found item
-  asdal?: { woke?: boolean; starter?: string; balls?: number; money?: number; bag?: Record<string, number>; flags?: string[]; badges?: string[]; berryDay?: Record<string, number>; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; daycare?: import('./daycare').DayCare; eggs?: import('./daycare').Egg[]; blocks?: import('./contest').Block[]; base?: import('./base').BaseSave; contest?: Partial<Record<import('./contest').Cat, number>>; ugReturn?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }; center?: { map: string; x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }; safari?: { balls: number; steps: number }; chain?: { species: string; n: number }; riding?: boolean; registered?: 'bike' | 'rod' | 'kit'; fishRec?: Record<string, import('./fishRecord').FishRec>; museum?: string[]; starNight?: number; cargo?: Record<string, number>; race?: Partial<Record<import('./race').CourseId, number>>; garden?: Record<string, import('./garden').Plot>; meal?: import('./sandwich').Meal; ranch?: import('./ranch').Ranch; radio?: import('./radio').Channel }; // 아스달 story: woke up after the dream, partner from 시더 박사
+  townLook?: 'm' | 'f'; // the protagonist (ui/avatars.ts heroOf)
+  quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: paid answers today (`bp` = count; pays TP), best streak
+  /** The tower's side jobs: the smithy (game/forge.ts), digging (game/dig.ts), what you have been given (`flags`: pickaxe). */
+  works?: { flags?: string[]; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave };
   slots?: { day: string; spins: number }; // game corner: slot spins today
-  stocks?: Record<string, import('./market').Holding>; // 포켓 증권: shares held, 원 paid for them, tick of the last buy
+  stocks?: Record<string, import('./market').Holding>; // 포켓 증권: shares held, TP paid for them, tick of the last buy
   market?: import('./market').MarketSave; // 포켓 증권: shorts, reserved orders, dividends, daily profit, 증권 업적
-  corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (원), 7-7-7s, slot spins // 포켓 증권: shares held and 원 paid for them
+  corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (TP), 7-7-7s, slot spins
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
-  luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (BP only)
+  luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (TP only)
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
-  boxEv?: number; // box Pokemon given evBought from the effort values they had (once)
-  boxLegal?: number; // box moves checked against the learnsets (storage.ts keepLegalMoves)
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)

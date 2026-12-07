@@ -22,7 +22,7 @@ it('records origin, knockouts and clears, and keeps them in the external box', (
   nextStage(run);
   expect(run.status).toBe('won');
   expect(p.rec?.clears).toBe(1);
-  const meta = { seen: [], caught: [], starters: [], eggMoves: [], bp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, storage: { mons: [], capacity: 6 } } as Meta;
+  const meta = { seen: [], caught: [], starters: [], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, storage: { mons: [], capacity: 6 } } as Meta;
   deposit(meta, [p]);
   expect(meta.storage!.mons[0].rec).toEqual(p.rec);
   expect(recordLines(p).join(' ')).toContain('함께 정복 1회');

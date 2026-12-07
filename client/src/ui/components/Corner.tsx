@@ -19,18 +19,18 @@ function Symbol({ s }: { s: Reel }) {
 export function SlotMachine({ onClose }: { onClose: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
   const used = meta.slots?.day === today() ? meta.slots.spins : 0;
-  const [bet, setBet] = useState<number>(1);
+  const [bet, setBet] = useState<number>(BETS[0]);
   const [reels, setReels] = useState<Reel[]>(['seven', 'seven', 'seven']);
   const [rolling, setRolling] = useState<boolean[]>([false, false, false]);
-  const [msg, setMsg] = useState('BP를 걸고 레버를 당기자!');
+  const [msg, setMsg] = useState('TP를 걸고 레버를 당기자!');
   const timer = useRef<ReturnType<typeof setInterval>>();
   useEffect(() => () => clearInterval(timer.current), []);
   const go = () => {
     if (rolling.some(Boolean)) return;
     if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
-    if (meta.bp < bet) return setMsg('BP가 모자라요.');
+    if (meta.tp < bet) return setMsg('TP가 모자라요.');
     const result = spin();
-    updateSlot(s => { s.meta.bp -= bet; (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
+    updateSlot(s => { s.meta.tp -= bet; (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
     sfx('select');
     setRolling([true, true, true]);
     setMsg('...');
@@ -46,9 +46,9 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
         clearInterval(timer.current);
         const win = payout(result) * bet;
         if (win) {
-          updateSlot(s => { s.meta.bp += win; if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
+          updateSlot(s => { s.meta.tp += win; if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
           sfx(payout(result) >= 15 ? 'shiny' : 'buy');
-          setMsg(payout(result) >= 30 ? `대박! ${win} BP를 얻었다!` : `${win} BP를 얻었다!`);
+          setMsg(payout(result) >= 30 ? `대박! ${win.toLocaleString()} TP를 얻었다!` : `${win.toLocaleString()} TP를 얻었다!`);
         } else setMsg('꽝… 다시 도전!');
       }
     }, 70);
@@ -59,11 +59,11 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
         <div className="slot-reels">{reels.map((r, i) => <div key={i} className={'slot-reel' + (rolling[i] ? ' spin' : '')}><Symbol s={r} /></div>)}</div>
         <b>{msg}</b>
         <div className="row">
-          <span>건 BP</span>
+          <span>건 TP</span>
           <div className="tabs">{BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
           <button className="btn primary" data-numkeys onClick={go} disabled={rolling.some(Boolean)}>레버 당기기</button>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>BP {meta.bp} · 오늘 남은 횟수 {spinsToday() - used}/{spinsToday()}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{(meta.tp ?? 0).toLocaleString()} TP · 오늘 남은 횟수 {spinsToday() - used}/{spinsToday()}</span>
         <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>배당: 7 7 7 ×100 · BAR ×30 · 피카츄 ×15 · 마릴 ×8 · 뚜벅쵸 ×5 · 버치열매 ×4<br />왼쪽부터 버치열매 2개 ×5 · 1개 ×2</span>
       </div>
     </Modal>

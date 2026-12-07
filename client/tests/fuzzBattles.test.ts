@@ -1,7 +1,7 @@
-// Battle fuzz regression suite (harness: tests/fuzzHarness.ts), part 1: augments, the climb, 아스달 and online battles.
+// Battle fuzz regression suite (harness: tests/fuzzHarness.ts), part 1: augments, the climb, wild / practice and online battles.
 // Every battle entry point that saves battles is played with random legal choices, gimmicks, switches and items, twice:
 // never reloaded, and saved + reloaded at every request. Both must end cleanly and play out the same. Part 2:
-// tests/fuzzFacilities.test.ts, raids: tests/fuzzRaids.test.ts. FUZZ=1 runs many more seeds (slow).
+// tests/fuzzFacilities.test.ts. FUZZ=1 runs many more seeds (slow).
 import { describe, it, expect } from 'vitest';
 import { check, seeds, ALL_ON, clone, facility } from './fuzzHarness';
 import type { ControllerConfig } from '../src/game/battle/controller';
@@ -15,10 +15,7 @@ import { makeTeam } from '../src/game/facility/sets';
 import { newRun, DEFAULT_OPTIONS, type BattleContent } from '../src/game/run';
 import { climbBattle } from '../src/game/climbBattle';
 import { makeTrainer, makeWild, makeGymLeader, makeEliteFour, makeChampion, makeFinalBoss, makeRegionNpc, makeMidBoss } from '../src/game/trainers';
-import { ancientBosses } from '../src/game/ancient';
 import { createMon, maxHp } from '../src/game/mon';
-import { fieldWeather } from '../src/game/weather';
-import { ROAM_TURNS } from '../src/game/roamers';
 
 describe('battle fuzz: augments', () => {
   // Every augment key of every tier, both sides (the 운빨 대전 path: any augment on any side).
@@ -79,8 +76,7 @@ function climbBattleOf(seed: number, kind: string, stage: number, aug: boolean, 
     case 'gym': b = { kind: 'boss', trainer: makeGymLeader(rng, region, seed % 8, stage, opts) }; break;
     case 'e4': b = { kind: 'boss', trainer: makeEliteFour(rng, region, seed % 4, opts) }; break;
     case 'champion': b = { kind: 'boss', trainer: makeChampion(rng, region, opts) }; break;
-    case 'final': b = { kind: 'boss', trainer: makeFinalBoss(rng, region, opts) }; break;
-    default: b = { kind: 'boss', trainer: ancientBosses(rng, 11 + (seed % 2), opts)[seed % 2] };
+    default: b = { kind: 'boss', trainer: makeFinalBoss(rng, region, opts) };
   }
   if (aug && b.trainer) {
     const t = b.trainer;
@@ -94,12 +90,12 @@ function climbBattleOf(seed: number, kind: string, stage: number, aug: boolean, 
 
 describe('battle fuzz: climb', () => {
   it('normal and Augment Climb battles (wild, trainers, doubles, bosses, co-op) save and resume', () => {
-    const kinds = ['wild', 'trainer', 'doubles', 'elite', 'npc', 'gym', 'e4', 'champion', 'final', 'ancient'];
+    const kinds = ['wild', 'trainer', 'doubles', 'elite', 'npc', 'gym', 'e4', 'champion', 'final'];
     const problems: string[] = [];
     const rounds = seeds(2, 8);
     for (let r = 0; r < rounds; r++) kinds.forEach((kind, k) => {
       const seed = 2000 + r * 31 + k;
-      const stage = kind === 'e4' ? 9 : kind === 'champion' || kind === 'final' || kind === 'ancient' ? 10 : 1 + ((seed * 3) % 8);
+      const stage = kind === 'e4' ? 9 : kind === 'champion' || kind === 'final' ? 10 : 1 + ((seed * 3) % 8);
       const aug = (r + k) % 4 !== 3;
       const coop = kind !== 'doubles' && (r + k) % 5 === 4;
       const { run, rng, opts } = climbRun(seed, stage, aug, coop ? ['a', 'b'] : [A.SOLO]);
@@ -113,19 +109,19 @@ describe('battle fuzz: climb', () => {
   }, 120_000);
 });
 
-describe('battle fuzz: 아스달 and online', () => {
+describe('battle fuzz: wild, practice and online', () => {
   /** The adventure party: six box Pokemon. */
   const party = (seed: number, level: number) => { const rng = new Rng(seed); return makeTeam(rng, 6, 2, 50).map(m => { const x = { ...m, level }; x.hp = maxHp(x); return x; }); };
   const WILD_BAG = { pokeball: 5, greatball: 3, ultraball: 2, potion: 3, superpotion: 2, revive: 1, fullheal: 2 };
 
-  it('wild and trainer battles (field weather, roamers, strong ones, asleep, Kyogre with its orb)', () => {
+  it('wild and trainer battles (strong ones, asleep, Kyogre with its orb)', () => {
     const problems: string[] = [];
     const rounds = seeds(1, 6);
-    const wilds: { species: string; level: number; item?: string; alpha?: boolean; asleep?: boolean; roamer?: boolean; weather?: 'rain' | 'snow' | 'sand' | 'fog' }[] = [
-      { species: 'kyogre', level: 45, item: 'blueorb' }, { species: 'groudon', level: 45, item: 'redorb', weather: 'rain' },
-      { species: 'raikou', level: 40, roamer: true }, { species: 'suicune', level: 40, roamer: true, weather: 'rain' },
-      { species: 'garchomp', level: 38, alpha: true, weather: 'sand' }, { species: 'snorlax', level: 30, asleep: true, weather: 'snow' },
-      { species: 'abra', level: 12, weather: 'fog' }, { species: 'wobbuffet', level: 25 }, { species: 'regigigas', level: 50 }, { species: 'ditto', level: 30 },
+    const wilds: { species: string; level: number; item?: string; alpha?: boolean; asleep?: boolean }[] = [
+      { species: 'kyogre', level: 45, item: 'blueorb' }, { species: 'groudon', level: 45, item: 'redorb' },
+      { species: 'raikou', level: 40 }, { species: 'suicune', level: 40 },
+      { species: 'garchomp', level: 38, alpha: true }, { species: 'snorlax', level: 30, asleep: true },
+      { species: 'abra', level: 12 }, { species: 'wobbuffet', level: 25 }, { species: 'regigigas', level: 50 }, { species: 'ditto', level: 30 },
     ];
     for (let r = 0; r < rounds; r++) wilds.forEach((w, i) => {
       const seed = 4000 + i * 7 + r * 97;
@@ -134,9 +130,9 @@ describe('battle fuzz: 아스달 and online', () => {
       const p1 = party(seed, 40);
       const make = (): ControllerConfig => ({
         p1: clone(p1), p2: [clone(foe)], kind: 'wild', doubles: false, seed, gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false,
-        ai: { p2: 1 }, install: fieldWeather(w.weather), ...(w.roamer ? { wildFlees: ROAM_TURNS } : {}),
+        ai: { p2: 1 },
       });
-      check(`asdal wild ${w.species}`, { make, bag: WILD_BAG, flee: true }, seed, problems);
+      check(`wild ${w.species}`, { make, bag: WILD_BAG, flee: true }, seed, problems);
     });
     for (let r = 0; r < rounds; r++) for (const boss of [false, true]) {
       const seed = 4100 + r * 3 + Number(boss);
@@ -145,23 +141,23 @@ describe('battle fuzz: 아스달 and online', () => {
       const p1 = party(seed, 40);
       const make = (): ControllerConfig => ({
         p1: clone(p1), p2: clone(foes), kind: 'trainer', doubles: false, seed, gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false,
-        ai: { p2: boss ? 4 : 2 }, trainers: { p2: { name: '세미라', title: '관장', sprite: 'jasmine', boss } }, install: fieldWeather(boss ? 'sand' : null), ...(boss ? { aiPotions: { p2: 2 } } : {}),
+        ai: { p2: boss ? 4 : 2 }, trainers: { p2: { name: '세미라', title: '관장', sprite: 'jasmine', boss } }, ...(boss ? { aiPotions: { p2: 2 } } : {}),
       });
-      check(`asdal trainer${boss ? ' boss' : ''}`, { make, bag: WILD_BAG }, seed, problems);
+      check(`trainer${boss ? ' boss' : ''}`, { make, bag: WILD_BAG }, seed, problems);
     }
     expect(problems).toEqual([]);
   }, 120_000);
 
-  it('함께 걷기 doubles, PvP rooms (both sides human) and the house with a friend', () => {
+  it('doubles with a partner, PvP rooms (both sides human) and the house with a friend', () => {
     const problems: string[] = [];
     const rounds = seeds(2, 8);
     for (let r = 0; r < rounds; r++) {
       const seed = 4200 + r * 13;
-      // 함께 걷기: three of each player's party, doubles, field weather.
+      // A doubles team of two players: three of each player's party.
       const a = party(seed, 35).slice(0, 3).map(m => ({ ...m, owner: 'a' })), b = party(seed + 1, 35).slice(0, 3).map(m => ({ ...m, owner: 'b' }));
       const team = [a[0], b[0], a[1], b[1], a[2], b[2]];
       const foes = [createMon('houndoom', { level: 36, rng: new Rng(seed) }), createMon('mightyena', { level: 35, rng: new Rng(seed + 1) }), createMon('crobat', { level: 37, rng: new Rng(seed + 2) })];
-      check('together', { make: () => ({ p1: clone(team), p2: clone(foes), kind: 'trainer', doubles: true, seed, gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false, ai: { p2: 2 }, install: fieldWeather(r % 2 ? 'rain' : 'snow') }) }, seed, problems);
+      check('together', { make: () => ({ p1: clone(team), p2: clone(foes), kind: 'trainer', doubles: true, seed, gimmicks: { mega: false, z: false, dmax: false, tera: false }, enemyGimmicks: false, ai: { p2: 2 } }) }, seed, problems);
       // 운빨 대전 / PWT rooms: player against player, augments on both sides, singles and doubles.
       const doubles = r % 2 === 1;
       const o1 = npcOpponent(seed, 3, namedTrainer(seed, 1), 50, 0, { doubles }), o2 = npcOpponent(seed + 5, 4, namedTrainer(seed, 2), 50, 0, { doubles });

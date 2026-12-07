@@ -2,7 +2,6 @@ import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from '
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS, REGIONS } from './regions';
-import { ANCIENT_FLOORS, ancientBosses, isAncient, lastStage } from './ancient';
 import { makeWild, makeTrainer, makeGymLeader, makeEliteFour, makeChampion, makeRegionNpc, makeFinalBoss, makeMidBoss, type TrainerData } from './trainers';
 import { rollRewards, shopStock } from './items';
 import { gainExp, healMon, expYield, isFainted, maxHp, type GrowthEvent } from './mon';
@@ -34,6 +33,10 @@ export const DEFAULT_OPTIONS: RunOptions = {
   faint: 'revive',
   exp: 'all',
 };
+
+/** The tower's stages: 8 gym leaders, the Elite Four, the champion. */
+export const LAST_STAGE = 10;
+export const lastStage = (_run?: Run) => LAST_STAGE;
 
 export function newRun(options: RunOptions, starters: Mon | Mon[], mode: Run['mode'] = 'solo', seed?: number): Run {
   const rng = new Rng(seed);
@@ -104,10 +107,6 @@ export function enterNode(run: Run, nodeId: string): NodeContent {
         if (rng.chance(0.3)) return { type: 'battle', battle: { kind: 'npc', trainer: makeRegionNpc(rng, run.region, run.stage, floor, run.options) } };
         return { type: 'battle', battle: { kind: 'elite', trainer: makeTrainer(rng, node.biome, run.stage, floor, run.options, run.region, true) } };
       case 'boss':
-        if (isAncient(run.stage)) {
-          const [first, ...rest] = ancientBosses(rng, run.stage, run.options);
-          return { type: 'battle', battle: { kind: 'boss', trainer: first!, queue: rest } };
-        }
         if (run.stage === 9) {
           const four = [0, 1, 2, 3].map(i => makeEliteFour(rng, run.region, i, run.options));
           return { type: 'battle', battle: { kind: 'boss', trainer: four[0], queue: four.slice(1) } };
@@ -309,7 +308,7 @@ export function addCaught(run: Run, mon: Mon): 'party' | 'box' | 'full' {
 export function nextStage(run: Run): boolean {
   // Everyone in the party keeps a memento of the boss they beat together.
   const region = REGIONS[run.region];
-  const memento = isAncient(run.stage) ? `${ANCIENT_FLOORS[run.stage]!.name} 돌파` : run.stage <= 8 ? `${region.leaders[run.leaderOrder[run.stage - 1]].name}의 배지` : run.stage === 9 ? `${region.name} 사천왕 돌파` : `${region.name} 챔피언 리본`;
+  const memento = run.stage <= 8 ? `${region.leaders[run.leaderOrder[run.stage - 1]].name}의 배지` : run.stage === 9 ? `${region.name} 사천왕 돌파` : `${region.name} 챔피언 리본`;
   for (const m of [...run.party, ...run.box]) addRibbon(m, memento);
   if (run.stage >= lastStage(run)) {
     run.status = 'won';
@@ -357,8 +356,8 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 /** Meta rewards when a run ends. */
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
-  const bp = Math.round((stagesCleared * 10 + (run.status === 'won' ? 50 : 0)) * ascensionBp(run.options.ascension));
-  meta.bp += bp;
+  const bp = Math.round((stagesCleared * 100 + (run.status === 'won' ? 500 : 0)) * ascensionBp(run.options.ascension));
+  meta.tp += bp;
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);
   if (run.status === 'won') {
     meta.clears++;
@@ -386,13 +385,13 @@ export function registerDex(meta: Meta, speciesId: string, caught: boolean, shin
 }
 
 export const DEX_MILESTONE = 10; // every 10 caught species -> reward
-export const DEX_REWARD_BP = 15;
+export const DEX_REWARD_BP = 150;
 export function claimDexRewards(meta: Meta): number {
   const earned = Math.floor(meta.caught.length / DEX_MILESTONE);
   const n = earned - meta.dexRewards;
   if (n <= 0) return 0;
   meta.dexRewards = earned;
-  meta.bp += n * DEX_REWARD_BP;
+  meta.tp += n * DEX_REWARD_BP;
   return n * DEX_REWARD_BP;
 }
 

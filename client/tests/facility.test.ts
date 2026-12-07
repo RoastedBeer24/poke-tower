@@ -30,13 +30,13 @@ describe('facility rules', () => {
     expect(st.team.every(m => m.level === 50)).toBe(true);
     expect(own.every(m => m.level === 30)).toBe(true);
     expect(st.opponent.team.length).toBe(3);
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     for (let i = 0; i < 20; i++) winBattle(st, meta);
     expect(st.opponent.boss).toBe(true);
     expect(st.opponent.title).toBe('타워 타이쿤');
     winBattle(st, meta);
     expect(meta.facilities!['tower:50'].silver).toBe(true);
-    expect(meta.bp).toBeGreaterThan(60);
+    expect(meta.tp).toBeGreaterThan(60);
   });
   it('house: 4 opponents, 2 chatelaines as the boss; factory rentals', () => {
     const rng = new Rng(3);
@@ -51,7 +51,7 @@ describe('facility rules', () => {
     expect(f.rentalOffer!.length).toBe(6);
     pickRentals(f, [0, 2, 4]);
     expect(f.team.length).toBe(3);
-    winBattle(f, { bp: 0 } as Meta);
+    winBattle(f, { tp: 0 } as Meta);
     expect(f.swapOffer!.length).toBe(3);
   });
 });
@@ -86,7 +86,7 @@ describe('완전 운빨 대전 after a won tournament', () => {
   it('starts the next tournament with a fresh draw of rentals, and offers held items as a round reward', async () => {
     const { startFacility, winBattle, pickRentals } = await import('../src/game/facility/facility');
     const { rewardOffer } = await import('../src/game/facility/luck');
-    const meta = { bp: 0, caught: [], seen: [] } as unknown as import('../src/game/types').Meta;
+    const meta = { tp: 0, caught: [], seen: [] } as unknown as import('../src/game/types').Meta;
     const s = startFacility('luck', 50, [], 0, 1234);
     pickRentals(s, [0, 1, 2]);
     const first = s.team.map(m => m.uid);

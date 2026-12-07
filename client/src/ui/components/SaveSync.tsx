@@ -25,9 +25,9 @@ function Side({ title, device, s, best, onPick }: { title: string; device: strin
       <span className="muted" style={{ fontSize: 12 }}>{device} · {when(s.updatedAt)}</span>
       <ul style={{ margin: '4px 0', paddingLeft: 18, fontSize: 13, lineHeight: 1.6 }}>
         <li>플레이 시간 {playtime(s.playMs)}</li>
-        <li>배지 {s.badges}개 · 도감 {s.caught}종</li>
+        <li>도감 {s.caught}종</li>
         <li>상자 포켓몬 {s.boxMons}마리 · 정복 {s.clears}회</li>
-        <li>BP {s.bp.toLocaleString()} · {s.money.toLocaleString()}원</li>
+        <li>{s.tp.toLocaleString()} TP</li>
         {s.climbing && <li>탑 등반 중</li>}
       </ul>
       <button className="btn primary" onClick={onPick}>이 기록으로 계속하기</button>

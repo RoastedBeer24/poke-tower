@@ -128,6 +128,13 @@ interface SlotRow { data: string; updated_at: number; rev: number; device: strin
 const slotInfo = (r: Pick<SlotRow, 'updated_at' | 'rev' | 'device' | 'device_name'>) => ({ rev: r.rev, updatedAt: r.updated_at, device: r.device, deviceName: r.device_name });
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : null);
 
+/** The tower overhaul reset every save: only saves of format version 5 or later are taken (old open tabs must not
+ *  bring the old ones back). */
+const SAVE_MIN_VERSION = 5;
+function currentSave(data: string): boolean {
+  try { return Number((JSON.parse(data) as { version?: number }).version ?? 0) >= SAVE_MIN_VERSION; } catch { return false; }
+}
+
 /** Friends, invites and save backups. Returns null when the path is not one of these. */
 async function handleSocial(req: Request, env: Env, user: { id: number; username: string }, path: string, method: string): Promise<Response | null> {
   const now = Date.now();
@@ -190,6 +197,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     const b = await body<{ data?: string; updatedAt?: number; note?: string; deviceName?: string }>(req);
     if (!b?.data || typeof b.data !== 'string') return fail(400, '저장할 데이터가 없어요.');
     if (b.data.length > MAX_SLOT_BYTES) return fail(413, '세이브 데이터가 너무 커요.');
+    if (!currentSave(b.data)) return fail(426, '예전 버전의 기록은 저장할 수 없어요. 새로고침해 주세요.');
     await addBackup(env, user.id, +bk[1], b.data, Number(b.updatedAt) || now, str(b.note, 40) ?? '보관', str(b.deviceName, 40));
     return json({ ok: true });
   }
@@ -237,7 +245,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
   return null;
 }
 
-/** Admin: bug reports, event raids and notices. */
+/** Admin: bug reports and notices. */
 async function handleAdmin(req: Request, env: Env, path: string, method: string): Promise<Response> {
   if (path === '/reports' && method === 'GET') {
     const rows = await env.DB.prepare('SELECT r.id, u.username, r.text, r.status, r.created_at, LENGTH(r.context) AS size FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 200').all();
@@ -259,7 +267,7 @@ async function handleAdmin(req: Request, env: Env, path: string, method: string)
   }
   if (path === '/events' && method === 'POST') {
     const b = await body<{ kind?: string; data?: unknown; startsAt?: number; endsAt?: number }>(req);
-    if (!b || !['raid', 'notice'].includes(b.kind ?? '') || !b.startsAt || !b.endsAt || b.endsAt <= b.startsAt) return fail(400, '이벤트 정보가 올바르지 않아요.');
+    if (!b || b.kind !== 'notice' || !b.startsAt || !b.endsAt || b.endsAt <= b.startsAt) return fail(400, '이벤트 정보가 올바르지 않아요.');
     await env.DB.prepare('INSERT INTO events (kind, data, starts_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?)').bind(b.kind, JSON.stringify(b.data ?? {}), b.startsAt, b.endsAt, Date.now()).run();
     return json({ ok: true });
   }
@@ -347,6 +355,8 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       const b = await body<{ data?: string; updatedAt?: number; baseRev?: number; device?: string; deviceName?: string }>(req);
       if (!b?.data || typeof b.data !== 'string') return fail(400, '저장할 데이터가 없어요.');
       if (b.data.length > MAX_SLOT_BYTES) return fail(413, '세이브 데이터가 너무 커요.');
+      if (slot !== 0) return fail(400, '기록은 하나만 저장할 수 있어요.');
+      if (!currentSave(b.data)) return fail(426, '예전 버전의 기록은 저장할 수 없어요. 새로고침해 주세요.');
       const updatedAt = Number(b.updatedAt) || Date.now();
       if (typeof b.baseRev !== 'number') {
         // Old clients (no revision): the later save time wins, stale writes from another device are ignored.

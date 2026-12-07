@@ -1,4 +1,3 @@
-import { setServerRaids, type EventRaid } from '../game/raid';
 // Presence ping, friend invites and "which room am I in" for inviting friends.
 import { api, type Invite } from '../net/api';
 import { onRoomChange } from '../net/room';
@@ -20,7 +19,7 @@ export function syncHistory(history?: RunRecord[]) {
   void api.putHistory(JSON.stringify(historySummary(history))).catch(() => undefined);
 }
 
-export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'raid' | 'luck' | 'house' | 'pwt' | 'pyramid';
+export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'luck' | 'house' | 'pwt';
 let current: { code: string; kind: RoomKind } | null = null;
 /** Rooms call this when joined / left so the friends screen can invite into them. The room is also kept on
  *  this device, so after a reload (or a crash) one tap takes you back in (InviteBar); leaving forgets it. */
@@ -46,7 +45,7 @@ export function rememberedRoom(now = Date.now()): RememberedRoom | null {
   }
 }
 export const forgetRoom = () => rememberRoom(null);
-// Any way out of a room (leaveRoom, a solo raid that closes the socket) also ends "the room you are in".
+// Any way out of a room (leaveRoom, a screen that closes the socket) also ends "the room you are in".
 onRoomChange(r => { if (!r && current) setCurrentRoom(null); });
 // Still in a room when the page goes away: keep it fresh for the way back.
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { if (current) rememberRoom(current); });
@@ -56,14 +55,10 @@ export function myAvatar(): string {
   return (st.slot !== null ? st.slots[st.slot]?.character.avatar : undefined) ?? '';
 }
 
-/** Notices and admin event raids. */
+/** Notices from the admin. */
 async function loadEvents() {
   try {
     const { events } = await api.events();
-    setServerRaids(events.filter(e => e.kind === 'raid').map(e => ({
-      species: String(e.data.species), teraType: String(e.data.teraType), stars: Number(e.data.stars) as EventRaid['stars'],
-      title: String(e.data.title ?? '이벤트 테라 레이드'), from: new Date(e.starts_at).toISOString(), to: new Date(e.ends_at).toISOString(),
-    })));
     const now = Date.now();
     setState({ notices: events.filter(e => e.kind === 'notice' && e.starts_at <= now).map(e => ({ id: e.id, title: String(e.data.title ?? '공지'), body: String(e.data.body ?? '') })) });
   } catch {

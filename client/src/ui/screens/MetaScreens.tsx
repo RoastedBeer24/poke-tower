@@ -38,7 +38,7 @@ function DexRewardsPanel({ meta }: { meta: Meta }) {
       const bp = claimDexReward(s.meta, st.id);
       if (!bp) return;
       const got = checkAchievements(s.meta);
-      toast(`도감 보상으로 ${eul(`BP ${bp}`)} 받았다!` + (got.length ? ` 칭호 「${TITLES[got[0]]}」 획득!` : ''));
+      toast(`도감 보상으로 ${eul(`${(bp).toLocaleString()} TP`)} 받았다!` + (got.length ? ` 칭호 「${TITLES[got[0]]}」 획득!` : ''));
     });
     sfx('catch');
   };
@@ -46,7 +46,7 @@ function DexRewardsPanel({ meta }: { meta: Meta }) {
     <div className="row" style={{ gap: 4 }}>
       {list.map(st => (
         <button key={st.id} className={'btn small' + (st.reached && !st.claimed ? ' primary' : '')} disabled={!st.reached || st.claimed} onClick={() => claim(st)}>
-          {st.claimed ? '✓ ' : ''}{st.label} · BP {st.bp}
+          {st.claimed ? '✓ ' : ''}{st.label} · {(st.bp).toLocaleString()} TP
         </button>
       ))}
     </div>
@@ -59,7 +59,7 @@ function DexRewardsPanel({ meta }: { meta: Meta }) {
       </div>
       {open && (
         <>
-          <span className="muted" style={{ fontSize: 12 }}>지방 도감을 25/50/75/100% 채우면 BP를 받아요. 100%는 칭호도 함께 받아요. 이로치 도감은 1/10/30/100종마다 보상이 있어요.</span>
+          <span className="muted" style={{ fontSize: 12 }}>지방 도감을 25/50/75/100% 채우면 TP를 받아요. 100%는 칭호도 함께 받아요. 이로치 도감은 1/10/30/100종마다 보상이 있어요.</span>
           {all.regions.map(r => (
             <div key={r.region} className="col" style={{ gap: 4 }}>
               <div className="spread" style={{ fontSize: 13 }}><span>{REGIONS[r.region].name}</span><span className="num">{r.have} / {r.total}</span></div>
@@ -96,7 +96,7 @@ export function Dex() {
         <h1>도감</h1>
         <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 BP {DEX_REWARD_BP}를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 {(DEX_REWARD_BP).toLocaleString()} TP를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
       <DexRewardsPanel meta={meta} />
       <div className="tabs">
         {(['all', 'caught', 'seen'] as const).map(k => <button key={k} className={'tab' + (only === k ? ' on' : '')} onClick={() => { setOnly(k); setPage(0); }}>{{ all: '전체', caught: '잡음', seen: '발견' }[k]}</button>)}
@@ -213,7 +213,7 @@ function RecordRow({ r, open, toggle }: { r: RunRecord; open: boolean; toggle: (
       </div>
       {open && (
         <div className="col" style={{ gap: 4, fontSize: 13 }}>
-          <span>약 {r.minutes}분 · 배틀 {r.battles}회 · 트레이너 {r.trainers}명 · 포획 {r.caught}마리 · BP {r.bp}</span>
+          <span>약 {r.minutes}분 · 배틀 {r.battles}회 · 트레이너 {r.trainers}명 · 포획 {r.caught}마리 · {(r.bp).toLocaleString()} TP</span>
           {r.lostTo && <span>패배: {r.lostTo}</span>}
           {mvp && <span>MVP: {mvp.nickname ?? koSpecies(mvp.species)} ({mvp.kos}마리 쓰러뜨림)</span>}
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 4 }}>
@@ -271,7 +271,7 @@ function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Met
       )}
       <div className="col" style={{ gap: 3 }}>
         <b>출현 장소</b>
-        <span style={{ fontSize: 12 }}>{where.length ? where.join(', ') : '야생에서는 나오지 않음 (이벤트, 미라클교환, 레이드 등)'}</span>
+        <span style={{ fontSize: 12 }}>{where.length ? where.join(', ') : '야생에서는 나오지 않음 (이벤트, 미라클교환 등)'}</span>
         {regions.length > 0 && <span className="muted" style={{ fontSize: 12 }}>지방 도감: {regions.join(', ')} (해당 지방에서 더 자주 나와요)</span>}
       </div>
       {stored.length > 0 && <span style={{ fontSize: 12 }}>외부 박스에 {stored.length}마리 있음 (최고 Lv.{Math.max(...stored.map(m => m.level))})</span>}
@@ -295,7 +295,7 @@ export function PassiveShop() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>패시브 해금</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+        <div className="row"><span className="chip">{(meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>해금한 패시브는 그 진화 계열 포켓몬이 원래 특성과 함께 항상 가지고 있어요 (등반, 협동, PvP, 레이드 모두). 코스트가 높은 포켓몬일수록 싸요.</p>
       <div className="row">
@@ -314,7 +314,7 @@ export function PassiveShop() {
               <span style={{ fontSize: 12 }}>{koSpecies(id)}</span>
               <span className="tip-u" data-tip={abilityTip(ab)} style={{ fontSize: 12, color: 'var(--gold)' }}>{koAbility(ab)}</span>
               {owned ? <span style={{ fontSize: 12, color: 'var(--good)' }}>해금됨</span> : (
-                <button className="btn small primary" disabled={meta.bp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${eul(koAbility(ab))} 해금했다!`); }}>BP {price}{off ? ` (도감 -${Math.round(off * 100)}%)` : ''}</button>
+                <button className="btn small primary" disabled={meta.tp < price} onClick={() => { updateSlot(s => { unlockPassive(s.meta, id); }); sfx('catch'); toast(`${koSpecies(id)}의 패시브 ${eul(koAbility(ab))} 해금했다!`); }}>{(price).toLocaleString()} TP{off ? ` (도감 -${Math.round(off * 100)}%)` : ''}</button>
               )}
             </div>
           );

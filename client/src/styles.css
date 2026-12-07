@@ -441,8 +441,6 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 @keyframes cutin-mon { 0% { transform: translateX(-30vw); } 30%, 75% { transform: translateX(42vw); } 100% { transform: translateX(110vw); } }
 .field-cutin.still, .field-cutin.still > * { animation: none; }
 .field-cutin.still > * { transform: translateX(42vw); }
-.museum-case { width: 48px; height: 81px; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; box-sizing: border-box; background: url('/museum_case.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated; color: #2a3a70; font-weight: 700; }
-.museum-case img { max-width: 32px; max-height: 30px; image-rendering: pixelated; }
 .stars-tablet { width: 96px; height: 96px; flex: none; border-radius: 8px; background: url('/fieldfx/bg/tablet.png') 0 0 / 48px repeat; image-rendering: pixelated; box-shadow: inset 0 0 0 2px #5e4630; }
 .stars-tablet line { stroke: #2e2014; stroke-width: 2.4; stroke-linecap: round; }
 .stars-tablet circle { fill: #f3e4bd; stroke: #2e2014; stroke-width: 1; }

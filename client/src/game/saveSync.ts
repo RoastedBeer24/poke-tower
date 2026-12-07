@@ -15,7 +15,7 @@
 //  or      flags that only ever turn on.
 //  count   event counters (clears, wins, play time): three-way = base + both deltas (both devices'
 //          events happened); two-way = max (we cannot tell what was shared).
-//  spend   spendable amounts (BP, 원, bag counts, cargo): three-way = base + both deltas, so nothing is
+//  spend   spendable amounts (TP, 원, bag counts, cargo): three-way = base + both deltas, so nothing is
 //          duplicated or lost; if that would go below zero (both spent the same coins) -> conflict.
 //          Two-way: different values -> conflict (we cannot tell what was spent where).
 //  set     sets that only grow (dex seen/caught, achievements, story flags, badges): union.
@@ -36,7 +36,7 @@ interface Tree { [key: string]: Rule | Tree }
 /** Box Pokemon (Mon) fields. */
 const MON: Tree = {
   level: 'max', exp: 'max', friendship: 'max', // grows on either device
-  evBought: 'count', // effort values bought with BP on each device (each paid)
+  evBought: 'count', // effort values bought with TP on each device (each paid)
   learned: 'set', ribbons: 'set',
   rec: { kos: 'count', clears: 'count' },
   hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', // the player's latest arrangement
@@ -55,37 +55,28 @@ export const RULES: Tree = {
   luckRoom: 'newer',
   meta: {
     seen: 'set', caught: 'set', starters: 'set', eggMoves: 'set', achievements: 'set', shinyDex: 'set',
-    cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set', raids: 'set',
+    cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set',
     starterPrefs: { '*': 'newer' },
-    bp: 'spend',
+    tp: 'spend',
     itemBag: { '*': 'spend' },
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
-    clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max', boxEv: 'max', boxLegal: 'max',
+    clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
     playMs: 'count',
     history: 'history',
     storage: { capacity: 'count', mons: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count' },
-    raidGen: { '*': 'maxBy:gen' },
-    quiz: 'newer', walk: 'newer', petDay: 'newer', slots: 'newer', // daily caps: the newer day wins
-    stocks: 'atomic', market: 'atomic', // shares bought with 원: both traded -> conflict
+    quiz: 'newer', slots: 'newer', // daily caps: the newer day wins
+    stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },
     houseSeen: { '*': 'max' },
     oddDex: { '*': 'newer' },
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     facilities: { '*': { best: 'max', silver: 'or', gold: 'or', total: 'count', titles: 'count', floor: 'max' } },
     augStats: { '*': { picked: 'count', cleared: 'count' } },
-    asdal: {
-      woke: 'or', starter: 'newer',
-      money: 'spend', balls: 'spend', bag: { '*': 'spend' }, cargo: { '*': 'spend' },
-      flags: 'set', badges: 'set',
-      berryDay: { '*': 'max' }, oreDay: { '*': 'max' }, starNight: 'max',
-      contest: { '*': 'max' }, race: { '*': 'min' }, fishRec: { '*': 'maxBy:cm' },
-      museum: 'set3',
-      ugReturn: 'newer', center: 'newer', safari: 'newer', chain: 'newer', riding: 'newer', registered: 'newer',
-      meal: 'newer', radio: 'newer',
-      // inventories and machines with their own internal bookkeeping: both changed -> conflict
-      forge: 'atomic', dig: 'atomic', daycare: 'atomic', eggs: 'atomic', blocks: 'atomic', base: 'atomic',
-      garden: 'atomic', ranch: 'atomic',
+    works: {
+      flags: 'set', oreDay: { '*': 'max' },
+      // inventories with their own internal bookkeeping: both changed -> conflict
+      forge: 'atomic', dig: 'atomic',
     },
   },
 };
@@ -95,7 +86,7 @@ export interface MergeResult {
   slot: SaveSlot;
   /** True when every field merged safely; false = ask the player (see `conflicts`). */
   clean: boolean;
-  /** Paths that could not be merged, e.g. "meta.bp", "run". */
+  /** Paths that could not be merged, e.g. "meta.tp", "run". */
   conflicts: string[];
 }
 
@@ -119,7 +110,7 @@ interface Ctx { three: boolean; aNewer: boolean; conflicts: string[] }
 
 function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: unknown, b: unknown, c: Ctx): unknown {
   if (rule === 'local') return a;
-  // Equal on both sides: one value, unless both moved an amount away from the base (each device spent 100 BP,
+  // Equal on both sides: one value, unless both moved an amount away from the base (each device spent 100 TP,
   // each cleared the tower once): then both deltas count, so records and amounts recurse / add up.
   const additive = rule === 'spend' || rule === 'count' || typeof rule === 'object' || (rule === undefined && isObj(a));
   if (same(a, b) && !(c.three && additive && !same(a, base))) return a;
@@ -232,13 +223,10 @@ export interface SaveSummary {
   name: string;
   updatedAt: number;
   playMs: number;
-  badges: number;
   caught: number;
   boxMons: number;
   clears: number;
-  bp: number;
-  money: number;
-  flags: number;
+  tp: number;
   climbing: boolean;
 }
 export function summarize(s: SaveSlot): SaveSummary {
@@ -247,18 +235,15 @@ export function summarize(s: SaveSlot): SaveSummary {
     name: s.character?.name ?? '',
     updatedAt: s.updatedAt ?? 0,
     playMs: m.playMs ?? 0,
-    badges: m.asdal?.badges?.length ?? 0,
     caught: m.caught?.length ?? 0,
     boxMons: m.storage?.mons?.length ?? 0,
     clears: m.clears ?? 0,
-    bp: m.bp ?? 0,
-    money: m.asdal?.money ?? 0,
-    flags: m.asdal?.flags?.length ?? 0,
+    tp: m.tp ?? 0,
     climbing: s.run?.status === 'active',
   };
 }
 /** A rough amount of progress, to recommend one copy over the other. */
 export function progressScore(s: SaveSlot): number {
   const x = summarize(s);
-  return x.badges * 1000 + x.flags * 20 + x.caught * 10 + x.boxMons * 5 + x.clears * 50 + x.playMs / 60_000;
+  return x.caught * 10 + x.boxMons * 5 + x.clears * 50 + x.playMs / 60_000;
 }

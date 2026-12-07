@@ -1,4 +1,4 @@
-"""Build every Asdal map (tools/region/maps/*.py) into client/public/region, then check the warps.
+"""Build the tower's extra maps (smithy, 지하 발굴장) (tools/region/maps/*.py) into client/public/region, then check the warps.
 Run: python3 tools/region/build.py"""
 import glob
 import os
@@ -12,5 +12,3 @@ import mapkit  # noqa: E402
 for f in sorted(glob.glob(os.path.join(HERE, 'maps', '*.py'))):
     runpy.run_path(f, run_name='__build__')
 mapkit.check()
-import regionmap  # noqa: E402
-regionmap.build()

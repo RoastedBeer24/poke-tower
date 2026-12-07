@@ -4,7 +4,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'raid' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'coop' | 'augdex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice' | 'wild' | 'together' | 'pyramid';
+  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'coop' | 'augdex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice';
 
 export interface Account {
   username: string;
@@ -49,7 +49,7 @@ function loadSettings(): Settings {
 let state: AppState = {
   screen: 'title',
   account: null,
-  slots: [null, null, null],
+  slots: [null],
   slot: null,
   settings: loadSettings(),
   toast: null,

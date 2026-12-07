@@ -53,7 +53,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
         if (r === 'heal') fullHeal(s.team);
         s.adv!.reward = undefined;
       });
-      if (r === 'bp') { updateSlot(x => { x.meta.bp += 10; }); toast('BP 10을 받았다!'); }
+      if (r === 'bp') { updateSlot(x => { x.meta.tp += 100; }); toast('100 TP를 받았다!'); }
     };
     return (
       <div className="col" style={{ gap: 12 }}>
@@ -64,7 +64,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
               <button key={r} className="card" style={{ color: 'var(--ink)', padding: 14, alignItems: 'flex-start', textAlign: 'left' }} onClick={() => take(r)}>
                 {r.startsWith('item:') ? <><div className="row"><ItemIcon id={r.slice(5)} /><b>{koItem(r.slice(5))}</b></div><span className="muted" style={{ fontSize: 12 }}>{itemDesc(r.slice(5))}</span></>
                   : r === 'heal' ? <><b>💊 전체 회복</b><span className="muted" style={{ fontSize: 12 }}>모든 포켓몬의 HP·PP·상태이상을 회복한다 (기절한 포켓몬도).</span></>
-                  : <><b>🪙 BP 10</b><span className="muted" style={{ fontSize: 12 }}>BP를 10 받는다.</span></>}
+                  : <><b>🪙 100 TP</b><span className="muted" style={{ fontSize: 12 }}>100 TP를 받는다.</span></>}
               </button>
             ))}
           </div>

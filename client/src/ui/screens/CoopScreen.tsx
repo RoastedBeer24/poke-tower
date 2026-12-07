@@ -460,7 +460,7 @@ function CoopEnd({ st }: { st: CoopState }) {
     <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 12 }}>
       <h1>{wonRun ? '함께 탑을 정복했다!' : '등반 종료'}</h1>
       <p>{wonRun ? '두 트레이너가 챔피언이 되었다!' : `스테이지 ${st.run.stage}에서 여정이 끝났다.`}</p>
-      {bp > 0 && <b>BP {bp} 획득!</b>}
+      {bp > 0 && <b>{(bp).toLocaleString()} TP 획득!</b>}
       <button className="btn primary" onClick={() => { toast('수고했어요!'); go('multi'); }}>대기실로</button>
     </div>
   );

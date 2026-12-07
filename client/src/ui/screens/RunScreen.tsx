@@ -1,5 +1,5 @@
 import { climbBattle } from '../../game/climbBattle';
-import { ANCIENT_FLOORS, lastStage } from '../../game/ancient';
+import { lastStage } from '../../game/run';
 import { markOrigin, runPlace } from '../../game/records';
 import { applyPassives } from '../../game/passives';
 import { currentSlot } from '../store';
@@ -137,7 +137,7 @@ export function RunScreen() {
         const unlocked = registerDex(s.meta, outcome.caught!.species, true, outcome.caught!.shiny);
         if (unlocked.length) toast(`${iga(koSpecies(unlocked[0]))} 스타팅으로 해금되었다!`);
         const bp = claimDexRewards(s.meta);
-        if (bp) toast(`도감 달성 보상으로 ${eul(`BP ${bp}`)} 받았다!`);
+        if (bp) toast(`도감 달성 보상으로 ${eul(`${(bp).toLocaleString()} TP`)} 받았다!`);
       });
     }
     commit();
@@ -191,7 +191,7 @@ export function RunScreen() {
     {
       const stage = run!.stage;
       const shown = stage === 9 ? '사천왕' : name;
-      const place = ANCIENT_FLOORS[stage]?.name ?? `${REGIONS[run!.region].name} 지방`;
+      const place = `${REGIONS[run!.region].name} 지방`;
       resolveNode(run!);
       const more = nextStage(run!);
       // Set before saving: the last stage ends the run, and the band must still play before the end screen.
@@ -203,7 +203,6 @@ export function RunScreen() {
         if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
       });
       if (!more) return; // the band's end opens the end screen
-      if (ANCIENT_FLOORS[run!.stage] && stage === 10) toast('챔피언 너머, 봉인되어 있던 위층의 문이 열렸다… 하늘의 계단이 이어진다.');
       setView({ k: 'stageclear', name: shown });
       report();
     }
@@ -213,7 +212,7 @@ export function RunScreen() {
     <div className="topbar run">
       <div className="chips">
         <span className="chip">{region.name} 지방</span>
-        <span className="chip">스테이지 {run.stage}/{lastStage(run)}{ANCIENT_FLOORS[run.stage] ? ` · ${ANCIENT_FLOORS[run.stage]!.name}` : ''}</span>
+        <span className="chip">스테이지 {run.stage}/{lastStage(run)}</span>
         <span className="chip">{floor ? `${floor}층` : '입구'} · {BIOMES[biome]?.name}</span>
         <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
       </div>
@@ -236,15 +235,14 @@ export function RunScreen() {
       onReroll={i => { withRng(run, rng => A.rerollSlot(rng, run, A.SOLO, i)); commit(); sfx('select'); }}
       onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
   } else if (view.k === 'map') {
-    const ancient = ANCIENT_FLOORS[run.stage];
-    const bossName = ancient ? `${ancient.name} · ${ancient.bosses.map(b => b.name).join(', ')}` : run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
+    const bossName = run.stage === 9 ? '사천왕' : run.stage === 10 ? `챔피언 ${region.champion.name}` : `${region.leaders[run.leaderOrder[run.stage - 1]].title} ${region.leaders[run.leaderOrder[run.stage - 1]].name}`;
     body = (
       <div className="col">
         <div className="spread">
           <h2>스테이지 {run.stage} · 보스: {bossName}</h2>
           <MapLegend />
         </div>
-        <MapView run={run} onPick={pick} disabled={!!fx} bossSprite={ancient ? ancient.bosses[ancient.bosses.length - 1]!.sprite : run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
+        <MapView run={run} onPick={pick} disabled={!!fx} bossSprite={run.stage === 9 ? region.elite4[0].sprite : run.stage === 10 ? region.champion.sprite : region.leaders[run.leaderOrder[run.stage - 1]].sprite}
           boss={bossPreview(run)}
           strokes={run.drawing?.stage === run.stage ? run.drawing.strokes : []}
           onStrokes={st => { run.drawing = { stage: run.stage, strokes: st }; commit(); }} />
@@ -632,8 +630,6 @@ function EventResultView({ result, run, commit, onDone }: { result: EventResult;
 function bossPreview(run: Run): BossPreview {
   const region = REGIONS[run.region];
   const asc = ascensionDef(run.options.ascension);
-  const ancient = ANCIENT_FLOORS[run.stage];
-  if (ancient) return { name: ancient.bosses.map(b => `${b.title} ${b.name}`).join(' → '), type: ancient.bosses[ancient.bosses.length - 1]!.type, team: ancient.bosses.flatMap(b => b.team.slice(-3)) };
   if (run.stage === 9) return { name: '사천왕', type: region.elite4[0].type, team: region.elite4.map(e => e.team[e.team.length - 1]) };
   const def = run.stage === 10 ? region.champion : region.leaders[run.leaderOrder[run.stage - 1]];
   const size = run.stage === 10 ? 6 : Math.min(6, (GYM_SIZES[run.stage - 1] ?? 6) + asc.gymExtraMon);

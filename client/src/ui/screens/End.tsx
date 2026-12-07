@@ -71,7 +71,7 @@ export function End() {
         {!wonRun && run.stats.lostTo && <p className="muted" style={{ fontSize: 12 }}>패배: {run.stats.lostTo}</p>}
         <div className="col" style={{ gap: 2, fontSize: 13 }}>
           <span>배틀 {run.stats.battles}회 · 트레이너 {run.stats.trainers}명 · 포획 {run.stats.caught}마리 · 약 {minutes}분</span>
-          {bp > 0 && <b>BP {bp} 획득!</b>}
+          {bp > 0 && <b>{(bp).toLocaleString()} TP 획득!</b>}
           {ach.map(a => <span key={a}>업적 달성: {TITLES[a]}</span>)}
         </div>
         <div className="row" style={{ justifyContent: 'center' }}>

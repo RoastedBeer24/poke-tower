@@ -10,7 +10,6 @@ export function starterCost(id: string): number {
 }
 
 /** What the removed 알기술 해금 cost (save migration v4 refunds it). */
-export const eggMovePrice = (id: string) => starterCost(id) * 20;
 
 /**
  * Ascension: each level adds one rule on top of all lower levels (Slay the Spire style).
@@ -72,7 +71,7 @@ export const MAX_ASCENSION = STEPS.length;
 export const ASCENSIONS: AscensionDef[] = [BASE];
 for (let i = 0; i < STEPS.length; i++) ASCENSIONS.push({ ...ASCENSIONS[i], ...STEPS[i][1], level: i + 1, desc: STEPS[i][0] });
 export const ascensionDef = (lv: number) => ASCENSIONS[Math.max(0, Math.min(MAX_ASCENSION, lv | 0))];
-/** BP multiplier for a run at this ascension (+10% per level). */
+/** TP multiplier for a run at this ascension (+10% per level). */
 export const ascensionBp = (lv: number) => 1 + lv * 0.1;
 /** Shiny rate once ascension 20 has been cleared. */
 export const SHINY_AFTER_A20 = 0.02;

@@ -449,7 +449,7 @@ const REGIONAL: EventDef[] = [
   // Unova
   {
     id: 'subway', title: '배틀서브웨이', regions: ['unova'],
-    text: () => '"배틀서브웨이에 오신 것을 환영합니다! 연승하면 BP 대신 좋은 도구를 드려요!"',
+    text: () => '"배틀서브웨이에 오신 것을 환영합니다! 연승하면 TP 대신 좋은 도구를 드려요!"',
     choices: [
       {
         label: '승차한다 (강한 트레이너와 승부)',

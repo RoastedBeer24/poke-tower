@@ -33,8 +33,6 @@ export function Starter() {
         const run = newRun(pendingOptions, mons);
         if (effectOn('devon')) { run.money += 500; toast('[데봉코퍼레이션 호황] 등반 자금 +500원!'); }
         updateSlot(slot => {
-          // 탑의 고대 층: with 아스달's gate sealed (chapter 4), a plain solo climb goes on past the champion.
-          if (!run.options.augments && slot.meta.asdal?.flags?.includes('ch4')) run.options.ancient = true;
           if (run.options.augments) {
             initAugments(run, [SOLO]);
             withRng(run, rng => startPicks(rng, run));

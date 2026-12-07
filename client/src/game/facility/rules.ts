@@ -2,7 +2,7 @@ import { eun } from '../battle/josa';
 // Team rules shared by every battle facility.
 import type { Mon } from '../types';
 import { species, isLegendary, koSpecies } from '../dex';
-import { passivePrice } from '../passives';
+import { isRare } from '../passives';
 import { calcStats, maxPP } from '../mon';
 
 export type FacilityLevel = 50 | 100;
@@ -14,7 +14,7 @@ export function banned(id: string): boolean {
   return tags.includes('Restricted Legendary') || tags.includes('Mythical') || (isLegendary(id) && !tags.includes('Sub-Legendary'));
 }
 /** 600-BST lines, sub-legendaries, Ultra Beasts / Paradox and rare forms: at most one per team. */
-export const limited = (id: string) => !banned(id) && passivePrice(id) >= 100;
+export const limited = (id: string) => !banned(id) && isRare(id);
 
 /** Why a team can't enter, or null when it can. */
 export function teamProblem(mons: Mon[], size: number): string | null {

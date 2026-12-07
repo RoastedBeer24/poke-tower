@@ -51,7 +51,7 @@ describe('완전 운빨 대전', () => {
     expect(st.opponent.augs!.length).toBe(1);
     // You and the NPC get augments of the same tier each round.
     expect(st.opponent.augs![0].split(':')[1]).toBe(st.augOffer![0].split(':')[1]);
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     for (let i = 0; i < 4; i++) {
       st.augs!.push(st.augOffer![0]);
       winBattle(st, meta);
@@ -61,7 +61,7 @@ describe('완전 운빨 대전', () => {
     expect(st.opponent.augs!.length).toBe(5);
     winBattle(st, meta);
     expect(st.augs!.length).toBe(0); // a new tournament
-    expect(meta.bp).toBeGreaterThanOrEqual(30);
+    expect(meta.tp).toBeGreaterThanOrEqual(30);
     expect(st.swapOffer).toBeUndefined(); // after the final: a fresh draw of rentals instead
     expect(st.rentalOffer!.length).toBe(6);
   });
@@ -97,7 +97,7 @@ describe('완전 운빨 대전', () => {
     expect(steps).toBe(3);
     const st = startFacility('luck', 50, [], 0, 3);
     pickRentals(st, [0, 1, 2]);
-    winBattle(st, { bp: 0 } as Meta);
+    winBattle(st, { tp: 0 } as Meta);
     expect(st.luckReward).toEqual({ i: 0 });
   });
   it('room host: players and NPCs, results, forfeits, a champion', () => {
@@ -219,9 +219,9 @@ describe('운빨 대전 extras', () => {
     t.see([{ t: 'switch', side: 'p1', slot: 0, index: 0, species: 'magikarp', hp: 1, maxhp: 1 }, { t: 'move', side: 'p1', slot: 0, index: 0, move: 'vcreate' }] as never);
     const finds = t.finds(team);
     expect(finds.map(f => f.label)).toEqual(['천하장사 잉어킹', 'V제너레이트를 쓰는 잉어킹']);
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     expect(recordOdd(meta, finds)).toHaveLength(2);
-    expect(meta.bp).toBe(2 * ODD_BP);
+    expect(meta.tp).toBe(2 * ODD_BP);
     expect(recordOdd(meta, finds)).toHaveLength(0);
   });
   it('드래프트 방: random order every lap, three each, then the bracket with the picked teams', () => {

@@ -26,13 +26,13 @@ export function HouseRoomScreen() {
   const [join, setJoin] = useState('');
   const me = account?.username ?? '';
   useEffect(() => { if (st?.phase !== 'battle') music('town'); }, [st?.phase]);
-  // BP for every win, once per win on this save.
+  // TP for every win, once per win on this save.
   useEffect(() => {
     if (!st || !code || !st.wins || !st.lastBp) return;
     const seen = currentSlot().meta.houseSeen?.[code] ?? 0;
     if (st.wins <= seen) return;
     updateSlot(s => {
-      s.meta.bp += st.lastBp!;
+      s.meta.tp += st.lastBp!;
       (s.meta.houseSeen ??= {})[code] = st.wins;
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });
       rec.best = Math.max(rec.best, st.wins);
@@ -43,7 +43,7 @@ export function HouseRoomScreen() {
       // Ribbons for my own two (the stored ones).
       if (bi >= 0) for (const m of st.teams[me] ?? []) { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) addRibbon(t, `배틀하우스 ${bi ? '금' : '은'} 상징`); }
     });
-    toast(`${eul(`BP ${st.lastBp}`)} 받았다!`);
+    toast(`${eul(`${(st.lastBp).toLocaleString()} TP`)} 받았다!`);
   }, [st?.wins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
@@ -179,7 +179,7 @@ function HouseBattle({ st, me }: { st: HouseState; me: string }) {
       choose: (slot, action) => houseChoose(id, slot, action),
     };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The win's BP, as the host pays it to both (victory summary): the streak as this battle began, plus this win.
+  // The win's TP, as the host pays it to both (victory summary): the streak as this battle began, plus this win.
   const bp = useMemo(() => winBp(FACILITIES.house, st.wins + 1), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <BattleView key={id} feed={feed} rewards={() => ({ bp })} onEnd={() => { if (!done.current) { done.current = true; music('town'); } }} />;
 }

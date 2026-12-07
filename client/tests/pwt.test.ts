@@ -10,7 +10,7 @@ describe('포켓몬 월드 토너먼트', () => {
   it('solo: named trainers with their own fully evolved Pokemon, 3 rounds a tournament', () => {
     const rng = new Rng(2);
     const st = startFacility('pwt', 50, ['garchomp', 'snorlax', 'starmie'].map(s => createMon(s, { level: 40, rng })), 0, 11);
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     expect(st.opponent.title).toMatch(/^8강/);
     for (let i = 0; i < 9; i++) {
       expect(st.opponent.team.length).toBeGreaterThanOrEqual(2);
@@ -18,7 +18,7 @@ describe('포켓몬 월드 토너먼트', () => {
       winBattle(st, meta);
     }
     expect(st.opponent.title).toMatch(/^8강/); // the fourth tournament starts
-    expect(meta.bp).toBeGreaterThan(60);
+    expect(meta.tp).toBeGreaterThan(60);
   });
   it('room: 8 entrants, 3 rounds', () => {
     const room = { me: 'a', code: 'PWT00', on: () => () => undefined, send: () => undefined } as never;

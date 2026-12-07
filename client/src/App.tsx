@@ -1,8 +1,8 @@
 import { watchConnection } from './ui/offline';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { installGlobalKeys } from './ui/keys';
-import { useApp, go } from './ui/store';
-import { restoreSession, startSync } from './ui/save';
+import { useApp } from './ui/store';
+import { restoreSession, startSync, enterGame } from './ui/save';
 import { SaveSync } from './ui/components/SaveSync';
 import { Title } from './ui/screens/Title';
 import { Auth } from './ui/screens/Auth';
@@ -27,16 +27,12 @@ const End = lazyOf(() => import('./ui/screens/End'), 'End');
 const AugDex = lazyOf(() => import('./ui/screens/AugDex'), 'AugDex');
 const FacilityScreen = lazyOf(() => import('./ui/screens/Facility'), 'FacilityScreen');
 const PvpScreen = lazyOf(() => import('./ui/screens/Pvp'), 'PvpScreen');
-const RaidScreen = lazyOf(() => import('./ui/screens/Raid'), 'RaidScreen');
-const PyramidScreen = lazyOf(() => import('./ui/screens/Pyramid'), 'PyramidScreen');
 const FriendsScreen = lazyOf(() => import('./ui/screens/Friends'), 'FriendsScreen');
 const AdminScreen = lazyOf(() => import('./ui/screens/Admin'), 'AdminScreen');
 const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
 const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomScreen');
 const RecordsScreen = lazyOf(() => import('./ui/screens/Records'), 'RecordsScreen');
 const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeScreen');
-const WildScreen = lazyOf(() => import('./ui/screens/Wild'), 'WildScreen');
-const TogetherScreen = lazyOf(() => import('./ui/screens/Together'), 'TogetherScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
 const HouseRoomScreen = lazyOf(() => import('./ui/screens/HouseRoom'), 'HouseRoomScreen');
 const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
@@ -66,7 +62,7 @@ export default function App() {
 
   useEffect(() => {
     // Only from the title: a slow answer must not pull a player out of what they opened meanwhile.
-    void restoreSession().then(ok => ok && ['title', 'auth'].includes(getState().screen) && go('slots'));
+    void restoreSession().then(ok => ok && ['title', 'auth'].includes(getState().screen) && enterGame());
     startSocial();
     startSync();
     return watchConnection(setOnline);
@@ -74,14 +70,14 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'wild', 'together', 'pyramid'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
     <div className={'app' + (settings.colorblind ? ' cb' : '') + (settings.highContrast ? ' hc' : '') + (settings.reduceMotion ? ' rm' : '') + (settings.leftHanded ? ' lh' : '')} style={{ ['--scale' as string]: scale, ['--font-scale' as string]: settings.fontScale ?? 1 }}>
       <ErrorBoundary key={current} onReset={() => setState({ screen: current === 'map' ? 'lobby' : current })}
         onLeave={slotScreens.includes(current) ? () => setState({ screen: current === 'lobby' ? 'slots' : 'lobby', modal: null }) : undefined}
-        leaveLabel={current === 'lobby' ? '기록 선택으로' : undefined}>
+        leaveLabel={current === 'lobby' ? '기록 관리로' : undefined}>
       <Suspense fallback={<div className="box" style={{ alignSelf: 'center' }}>불러오는 중...</div>}>
       {current === 'title' && <Title />}
       {current === 'auth' && <Auth />}
@@ -99,8 +95,6 @@ export default function App() {
       {current === 'storage' && <StorageScreen />}
       {current === 'bpshop' && <BpShop />}
       {current === 'pvp' && <PvpScreen />}
-      {current === 'raid' && <RaidScreen />}
-      {current === 'pyramid' && <PyramidScreen />}
       {current === 'friends' && <FriendsScreen />}
       {current === 'passives' && <PassiveShop />}
       {current === 'augdex' && <AugDex />}
@@ -113,8 +107,6 @@ export default function App() {
       {current === 'pwtroom' && <PwtRoomScreen />}
       {current === 'records' && <RecordsScreen />}
       {current === 'practice' && <PracticeScreen />}
-      {current === 'wild' && <WildScreen />}
-      {current === 'together' && <TogetherScreen />}
       {current === 'houseroom' && <HouseRoomScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}

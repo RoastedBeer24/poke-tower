@@ -63,11 +63,11 @@ it('adds the final boss after the champion at ascension 20 and heals half betwee
   expect(r2.party[0].hp).toBe(Math.ceil(maxHp(r2.party[0]) * 0.5));
 });
 
-it('unlocks the next level and scales BP on a clear', () => {
-  const meta = { bp: 0, bestStage: 0, clears: 0, ascensionCleared: 2 } as Meta;
+it('unlocks the next level and scales TP on a clear', () => {
+  const meta = { tp: 0, bestStage: 0, clears: 0, ascensionCleared: 2 } as Meta;
   const run = newRun({ ...DEFAULT_OPTIONS, ascension: 3 }, createMon('pikachu', { level: 5 }), 'solo', 1);
   run.status = 'won';
   const bp = runEndRewards(run, meta);
   expect(meta.ascensionCleared).toBe(3);
-  expect(bp).toBe(Math.round(150 * 1.3));
+  expect(bp).toBe(Math.round(1500 * 1.3));
 });

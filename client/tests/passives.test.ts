@@ -14,7 +14,7 @@ it('passives come from PokeRogue data and work next to the normal ability', () =
   const foe = createMon('eevee', { level: 40, rng });
   const s = new BattleSession({ player: [me, createMon('pidgey', { level: 40, rng })], enemy: [foe], gimmicks: { mega: false, z: false, dmax: false, tera: false }, seed: 3, kind: 'wild' });
   expect(s.side('p2').active[0]!.boosts.atk).toBe(-1);
-  const meta = { bp: 500, passives: [] } as unknown as Meta;
+  const meta = { tp: 5000, passives: [] } as unknown as Meta;
   expect(unlockPassive(meta, 'charmeleon')).toBe(true);
   expect(passiveUnlocked(meta, 'charizard')).toBe(true);
 });

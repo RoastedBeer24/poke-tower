@@ -1,6 +1,6 @@
 import { it, expect, describe, vi } from 'vitest';
 import { trimPreset, savePreset, normalizePresets, presetsOf, PRESET_MAX } from '../src/game/presets';
-import type { Meta, Mon, SaveSlot } from '../src/game/types';
+import type { Meta, Mon } from '../src/game/types';
 
 // ui/save.ts talks to the server and the app store; the migration itself needs neither.
 vi.mock('../src/net/api', () => ({ api: {}, getToken: () => null, setToken: () => undefined }));
@@ -61,25 +61,5 @@ describe('migration', () => {
       { name: '숫자', uids: ['e'] },
     ]);
   });
-  it('runs once as the v3 save step, for facility teams and adventure parties alike', async () => {
-    const { migrate, SAVE_VERSION } = await import('../src/ui/save');
-    const meta = { caught: [], bp: 0, teamPresets: [
-      { name: '배틀타워', uids: ['a', 'b', 'c'] },
-      { name: '모험 파티', uids: ['a', 'c', 'd', 'e', 'f', 'g'] },
-      { name: '모험 파티', uids: ['a', 'c', 'd', 'e', 'f', 'g'] },
-    ] } as unknown as Meta;
-    const slot = { slot: 0, character: { name: '나' }, meta, updatedAt: 0, version: 2 } as unknown as SaveSlot;
-    const s = migrate(slot);
-    expect(s.version).toBe(SAVE_VERSION);
-    expect(s.meta.teamPresets).toEqual([
-      { name: '배틀타워', uids: ['a', 'b', 'c'] },
-      { name: '모험 파티', uids: ['a', 'c', 'd', 'e', 'f', 'g'] },
-    ]);
-    // Already current: left alone.
-    s.meta.teamPresets!.push({ name: '모험 파티', uids: ['a', 'c', 'd', 'e', 'f', 'g'] });
-    expect(migrate(s).meta.teamPresets).toHaveLength(3);
-    // A save with no presets gets none.
-    const bare = migrate({ slot: 1, character: {}, meta: { caught: [], bp: 0 }, updatedAt: 0, version: 2 } as unknown as SaveSlot);
-    expect(bare.meta.teamPresets).toBeUndefined();
-  });
+
 });

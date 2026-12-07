@@ -165,8 +165,11 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
   return { name: rng.pick(NAMES), title, sprite, team: makeTeam(rng, size, tierFor(s.wins), s.level, avoid), skill, style: rng.pick(STYLES) };
 }
 
-/** BP for a win: grows with the streak; Frontier Brains pay a big bonus. */
+/** TP for a win: grows with the streak; Frontier Brains pay a big bonus. */
 export function winBp(def: FacilityDef, wins: number): number {
+  return 10 * winPoints(def, wins);
+}
+function winPoints(def: FacilityDef, wins: number): number {
   if (def.id === 'pwt') return 4 + (wins % PWT_ROUNDS.length === 0 ? 20 + Math.min(20, (wins / PWT_ROUNDS.length) * 4) : 0);
   if (def.id === 'luck') return 3 + (wins % LUCK_ROUNDS.length === 0 ? 15 + Math.min(15, (wins / LUCK_ROUNDS.length) * 3) : 0);
   const base = 2 + Math.min(8, setIndex(wins - 1));
@@ -199,7 +202,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   s.wins++;
   s.save = undefined;
   const bp = s.adv ? advBp(s.adv.floor, s.adv.current ?? 'battle') : winBp(def, s.wins);
-  meta.bp += bp;
+  meta.tp += bp;
   const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   rec.total = (rec.total ?? 0) + 1;

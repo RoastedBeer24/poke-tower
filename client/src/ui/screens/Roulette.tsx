@@ -76,10 +76,10 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
   );
 }
 
-/** After a win: BP multipliers, then a fresh board for the next battle. */
+/** After a win: TP multipliers, then a fresh board for the next battle. */
 export function rouletteAfterWin(st: FacilityState, meta: Meta) {
   const mult = Math.max(1, ...active(st).map(e => e.bpMult ?? 1));
-  if (mult > 1) meta.bp += winBp(FACILITIES.roulette, st.wins) * (mult - 1);
+  if (mult > 1) meta.tp += winBp(FACILITIES.roulette, st.wins) * (mult - 1);
   st.roulette = { board: makeBoard(new Rng(st.seed + st.wins * 31), st.wins) };
 }
 

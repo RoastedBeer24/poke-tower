@@ -26,8 +26,7 @@ export interface CardData {
   theme?: string;
   facility?: { symbols: number; tower: number; pwt: number; floor: number; luck: number };
   showcase: { species: string; level: number; shiny: boolean; nickname?: string; ribbons: number }[];
-  stats: { clears: number; bestStage: number; ascension: number; caught: number; shiny: number; pvpW: number; pvpL: number; raids: number; marks: number };
-  base?: { id: string; x: number; y: number }[]; // 비밀기지 decorations (visitors walk through it)
+  stats: { clears: number; bestStage: number; ascension: number; caught: number; shiny: number; pvpW: number; pvpL: number };
 }
 
 /** What other players see on your trainer card. */
@@ -49,11 +48,10 @@ export function buildCard(slot: SaveSlot): CardData {
       luck: [50, 100].reduce((n, l) => n + (m.facilities?.[`luck:${l}`]?.titles ?? 0), 0),
       floor: Math.max(0, ...[50, 100].map(l => m.facilities?.[`adversity:${l}`]?.floor ?? 0)),
     },
-    base: m.asdal?.base?.items,
     showcase: show.map(x => ({ species: x!.species, level: x!.level, shiny: x!.shiny, nickname: x!.nickname, ribbons: x!.ribbons?.length ?? 0 })),
     stats: {
       clears: m.clears, bestStage: m.bestStage, ascension: (m.ascensionCleared ?? -1) + 1, caught: m.caught.length, shiny: m.shinyDex?.length ?? 0,
-      pvpW: m.pvp?.wins ?? 0, pvpL: m.pvp?.losses ?? 0, raids: (m.raids ?? []).filter(r => !r.startsWith('7star:')).length, marks: (m.raids ?? []).filter(r => r.startsWith('7star:')).length,
+      pvpW: m.pvp?.wins ?? 0, pvpL: m.pvp?.losses ?? 0,
     },
   };
 }
@@ -81,7 +79,6 @@ export function CardView({ card }: { card: CardData }) {
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 4, fontSize: 12 }}>
         <span>탑 정복 <b>{s.clears}</b></span><span>최고 스테이지 <b>{s.bestStage}</b></span><span>승천 <b>{s.ascension}</b></span>
         <span>도감 <b>{s.caught}</b></span><span>이로치 <b>{s.shiny}</b></span><span>PvP <b>{s.pvpW}승 {s.pvpL}패</b></span>
-        <span>레이드 <b>{s.raids}</b></span><span>최강의 증표 <b>{s.marks}</b></span>
         {card.facility && <>
           <span>상징 <b>{card.facility.symbols}/16</b></span><span>타워 최고 <b>{card.facility.tower}연승</b></span><span>난관 <b>{card.facility.floor}층</b></span>
           <span>월드 토너먼트 우승 <b>{card.facility.pwt}</b></span><span>운빨 대전 우승 <b>{card.facility.luck}</b></span>
@@ -131,7 +128,7 @@ export function CardScreen() {
   );
 }
 
-/** Your collections: shiny Pokedex and raid marks / ribbons. */
+/** Your collections: shiny Pokedex and ribbons. */
 export function CollectionScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const [tab, setTab] = useState<'shiny' | 'marks'>('shiny');
@@ -139,7 +136,6 @@ export function CollectionScreen() {
   const m = slot.meta;
   const shiny = new Set((m.shinyDex ?? []).map(id => species(id).num));
   const all = ALL_SPECIES.filter(id => !species(id).forme);
-  const marks = (m.raids ?? []).filter(r => r.startsWith('7star:')).map(r => r.slice(6));
   const ribbons = new Map<string, number>();
   for (const x of storageOf(m).mons) for (const r of x.ribbons ?? []) ribbons.set(r, (ribbons.get(r) ?? 0) + 1);
   return (
@@ -147,7 +143,7 @@ export function CollectionScreen() {
       <div className="spread"><h1>컬렉션</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="tabs">
         <button className={'tab' + (tab === 'shiny' ? ' on' : '')} onClick={() => setTab('shiny')}>이로치 도감 {shiny.size}/{all.length}</button>
-        <button className={'tab' + (tab === 'marks' ? ' on' : '')} onClick={() => setTab('marks')}>증표 · 리본</button>
+        <button className={'tab' + (tab === 'marks' ? ' on' : '')} onClick={() => setTab('marks')}>리본</button>
       </div>
       {tab === 'shiny' ? (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 4 }}>
@@ -160,10 +156,6 @@ export function CollectionScreen() {
         </div>
       ) : (
         <div className="col" style={{ gap: 8 }}>
-          <div className="box col" style={{ gap: 6 }}>
-            <b>최강의 증표 (★7 레이드)</b>
-            {marks.length ? <div className="row">{marks.map(sp => <div key={sp} className="col" style={{ alignItems: 'center' }}><Sprite species={sp} size={56} /><span style={{ fontSize: 11 }}>{koSpecies(sp)}</span></div>)}</div> : <span className="muted">아직 없어요.</span>}
-          </div>
           <div className="box col" style={{ gap: 6 }}>
             <b>외부 박스 포켓몬들의 리본</b>
             {ribbons.size ? <div className="row">{[...ribbons].map(([r, n]) => <span key={r} className="chip ribbon">🎀 {r} ×{n}</span>)}</div> : <span className="muted">아직 없어요.</span>}

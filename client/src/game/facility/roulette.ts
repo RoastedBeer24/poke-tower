@@ -179,10 +179,10 @@ export const EFFECTS: RouletteEffect[] = [
   { id: 'both:quarter', name: '벼랑 끝 승부', desc: '모든 포켓몬이 체력 1/4로 시작한다.', who: 'both', good: 0, teams: (mine, foe) => each([...mine, ...foe], m => { m.hp = Math.ceil(calcStats(m).hp / 4); }) },
   { id: 'both:lv-', name: '꼬마 대결', desc: '이번 전투만 양쪽 포켓몬 레벨이 절반이 된다.', who: 'both', good: 0, teams: (mine, foe) => each([...mine, ...foe], m => { m.level = Math.max(5, Math.floor(m.level / 2)); fullHp(m); }) },
   { id: 'foe:onemon', name: '상대 1마리', desc: '상대는 선두 포켓몬 1마리로만 싸운다. 대신 레벨이 10 오른다.', who: 'foe', good: 1, teams: (_m, foe) => { foe.splice(1); each(foe, m => { m.level = Math.min(100, m.level + 10); fullHp(m); }); } },
-  { id: 'self:shiny', name: '반짝반짝', desc: '자신의 포켓몬이 모두 색이 다른 모습이 된다. 이기면 BP 1.5배.', who: 'self', good: 1, bpMult: 1.5, teams: mine => each(mine, m => { m.shiny = true; }) },
+  { id: 'self:shiny', name: '반짝반짝', desc: '자신의 포켓몬이 모두 색이 다른 모습이 된다. 이기면 TP 1.5배.', who: 'self', good: 1, bpMult: 1.5, teams: mine => each(mine, m => { m.shiny = true; }) },
   // ---- rewards ----
-  { id: 'gold:bp2', name: 'BP 2배', desc: '이번 전투에서 이기면 BP를 2배로 받는다.', who: 'gold', good: 1, bpMult: 2 },
-  { id: 'gold:gamble', name: '도박', desc: '이번 전투에서 이기면 BP를 3배로 받는다. 대신 상대의 레벨이 3 오른다.', who: 'gold', good: 0, bpMult: 3, teams: (_m, foe) => each(foe, m => { m.level = Math.min(100, m.level + 3); fullHp(m); }) },
+  { id: 'gold:bp2', name: 'TP 2배', desc: '이번 전투에서 이기면 TP를 2배로 받는다.', who: 'gold', good: 1, bpMult: 2 },
+  { id: 'gold:gamble', name: '도박', desc: '이번 전투에서 이기면 TP를 3배로 받는다. 대신 상대의 레벨이 3 오른다.', who: 'gold', good: 0, bpMult: 3, teams: (_m, foe) => each(foe, m => { m.level = Math.min(100, m.level + 3); fullHp(m); }) },
   { id: 'gold:walkover', name: '부전승', desc: '상대가 기권했다! 싸우지 않고 승리한다.', who: 'gold', good: 2, walkover: true },
   { id: 'gold:none', name: '아무 일 없음', desc: '아무 일도 일어나지 않았다.', who: 'gold', good: 0 },
 ];

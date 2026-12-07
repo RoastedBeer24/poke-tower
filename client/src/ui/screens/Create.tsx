@@ -1,7 +1,7 @@
 import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { getState, go, setState } from '../store';
-import { emptyMeta, persistSlot } from '../save';
+import { emptyMeta, persistSlot, SAVE_VERSION } from '../save';
 import { sfx } from '../audio';
 import { heroPortrait, HERO_NAME, type Hero } from '../avatars';
 
@@ -14,7 +14,7 @@ export function Create() {
     const st = getState();
     if (st.slot === null) return;
     const slots = [...st.slots];
-    slots[st.slot] = { slot: st.slot, character: { name: name.trim(), avatar: `hero_${hero}` }, meta: { ...emptyMeta(), townLook: hero }, updatedAt: Date.now() };
+    slots[st.slot] = { slot: st.slot, version: SAVE_VERSION, character: { name: name.trim(), avatar: `hero_${hero}` }, meta: { ...emptyMeta(), townLook: hero }, updatedAt: Date.now() };
     setState({ slots });
     persistSlot(st.slot);
     sfx('confirm');
@@ -39,7 +39,7 @@ export function Create() {
         </div>
         <div className="row">
           <button className="btn primary" disabled={!valid} onClick={create}>모험 시작</button>
-          <button className="btn" onClick={() => go('slots')}><Kbd k="Esc" />돌아가기</button>
+          <button className="btn" onClick={() => go('slots')}><Kbd k="Esc" />기록 관리</button>
         </div>
       </div>
     </div>

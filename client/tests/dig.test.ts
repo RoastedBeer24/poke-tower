@@ -35,9 +35,9 @@ describe('지하대동굴 digging (Platinum rules)', () => {
 
   it('melting spheres gives ores; the trader takes spheres', async () => {
     const { melt, paySpheres } = await import('../src/game/dig');
-    const meta = { asdal: { dig: { spheres: { red: 3, green: 2 } } } } as unknown as Meta;
+    const meta = { works: { dig: { spheres: { red: 3, green: 2 } } } } as unknown as Meta;
     expect(melt(meta, 'red', 2)).toBe(2);
-    expect(meta.asdal!.forge!.ore.copper).toBe(2);
+    expect(meta.works!.forge!.ore.copper).toBe(2);
     expect(melt(meta, 'green', 5)).toBe(4);
     expect(paySpheres(meta, { red: 2 })).toBe(false);
     expect(paySpheres(meta, { red: 1 })).toBe(true);
@@ -49,16 +49,16 @@ describe('지하대동굴 digging (Platinum rules)', () => {
       // Pick at every treasure cell until it is bare (rocks left alone).
       for (const o of treasures(w)) o.shape.forEach((row, yy) => [...row].forEach((c, xx) => { while (c === '1' && w.dirt[o.y + yy][o.x + xx] > 0 && w.wall > 0) strike(w, o.x + xx, o.y + yy, 'pick'); }));
       expect(finished(w)).toBe(true);
-      const meta = { asdal: {} } as Meta;
+      const meta = { works: {}, tp: 0 } as unknown as Meta;
       const lines = collect(meta, done(w).map(o => o.id));
       expect(lines.length).toBe(done(w).length);
       got += done(w).length;
-      const ores = Object.values(meta.asdal!.forge?.ore ?? {}).reduce((x, y) => x + (y ?? 0), 0);
-      const kept = Object.values(meta.asdal!.dig?.fossils ?? {}).length + Object.values(meta.asdal!.dig?.treasure ?? {}).length + Object.values(meta.asdal!.dig?.spheres ?? {}).reduce((x, y) => x + (y ?? 0), 0);
+      const ores = Object.values(meta.works!.forge?.ore ?? {}).reduce((x, y) => x + (y ?? 0), 0);
+      const kept = Object.values(meta.works!.dig?.fossils ?? {}).length + Object.values(meta.works!.dig?.treasure ?? {}).length + Object.values(meta.works!.dig?.spheres ?? {}).reduce((x, y) => x + (y ?? 0), 0);
       expect(ores + kept).toBeGreaterThan(0);
-      const before = meta.asdal!.money ?? 0;
+      const before = meta.tp ?? 0;
       const paid = sellTreasures(meta);
-      expect(meta.asdal!.money).toBe(before + paid);
+      expect(meta.tp).toBe(before + paid);
     }
     expect(got).toBeGreaterThan(300);   // careful picking gets most treasures out
   });

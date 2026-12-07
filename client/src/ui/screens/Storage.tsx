@@ -117,13 +117,13 @@ export function StorageScreen() {
       <div className="spread">
         <h1>외부 박스</h1>
         <div className="row">
-          <span className="chip">BP {meta.bp}</span>
+          <span className="chip">{(meta.tp).toLocaleString()} TP</span>
           <span className="chip">{boxCount(st)} / {st.capacity}</span>
-          <button className="btn" onClick={() => go('bpshop')}>BP 상점</button>
+          <button className="btn" onClick={() => go('bpshop')}>TP 상점</button>
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>아스달 모험, 레이드, 피라미드 탐사, 사파리 같은 바깥 콘텐츠에서 얻은 포켓몬이 모여요. 박스의 포켓몬은 BP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 BP로 사서 자유롭게 나눌 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>스카우트로 데려온 포켓몬과 지하 발굴장에서 되살린 화석 포켓몬이 모여요. 박스의 포켓몬은 TP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 TP로 사서 자유롭게 나눌 수 있어요.</p>
       {nParty > 0 && (
         <div className="box col box-party" style={{ gap: 4 }}>
           <span style={{ fontSize: 12 }}><b>모험 파티</b> <span className="muted">· 함께 다니는 {nParty}마리 (박스 칸을 차지하지 않아요. 순서는 X 메뉴의 모험 파티에서)</span></span>
@@ -292,8 +292,8 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           {evolveOptions(mon).length > 0 && (
             <div className="row">
               {evolveOptions(mon).map(o => (
-                <button key={o.to} className="btn small primary" disabled={meta.bp < o.price} onClick={() => act(m => evolveStored(m, find(m), o.to), `${ro(koSpecies(o.to))} 진화했다!`)}>
-                  {ro(String(koSpecies(o.to)))} 진화 ({o.why}{o.price ? ` · BP ${o.price}` : ' · 무료'})
+                <button key={o.to} className="btn small primary" disabled={meta.tp < o.price} onClick={() => act(m => evolveStored(m, find(m), o.to), `${ro(koSpecies(o.to))} 진화했다!`)}>
+                  {ro(String(koSpecies(o.to)))} 진화 ({o.why}{o.price ? ` · ${(o.price).toLocaleString()} TP` : ' · 무료'})
                 </button>
               ))}
             </div>
@@ -314,20 +314,20 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <label className="field">특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>
             <div className="row">
               {abilityOptions(mon).filter(a => a.id !== mon.ability).map(a => (
-                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.bp < a.price} onClick={() => act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`)}>
-                  {koAbility(a.id)}{a.hidden ? ' (숨겨진)' : ''} · BP {a.price}
+                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.tp < a.price} onClick={() => act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`)}>
+                  {koAbility(a.id)}{a.hidden ? ' (숨겨진)' : ''} · {(a.price).toLocaleString()} TP
                 </button>
               ))}
             </div>
           </label>
-          <label className="field">성격 (BP {NATURE_BP})
-            <select id="st-nature" value={mon.nature} disabled={meta.bp < NATURE_BP} onChange={e => act(m => changeNature(m, find(m), e.target.value), `성격을 ${ro(koNature(e.target.value))} 바꿨다!`)}>
+          <label className="field">성격 ({(NATURE_BP).toLocaleString()} TP)
+            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => act(m => changeNature(m, find(m), e.target.value), `성격을 ${ro(koNature(e.target.value))} 바꿨다!`)}>
               {NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}
             </select>
           </label>
           <BallPicker mon={mon} meta={meta} onPick={b => act(m => changeBall(m, find(m), b.id), `${ro(b.ko)} 옮겼다!`)} />
-          <label className="field">테라스탈 타입 (BP {TERA_BP})
-            <select id="st-tera" value={mon.teraType} disabled={meta.bp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${ro(koType(e.target.value))} 바꿨다!`)}>
+          <label className="field">테라스탈 타입 ({(TERA_BP).toLocaleString()} TP)
+            <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${ro(koType(e.target.value))} 바꿨다!`)}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
@@ -337,11 +337,11 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       {tab === 'ev' && (
         <div className="col" style={{ gap: 6 }}>
           <span className="num" style={{ fontSize: 12 }}>나눌 수 있는 노력치 {evBudget(mon) - evTotal(mon.evs)} · 산 노력치 {evBudget(mon)} / {EV_MAX_BUY}</span>
-          <span className="muted" style={{ fontSize: 11 }}>노력치는 BP로 사요 ({EV_STEP}마다 BP {EV_BP}). 산 만큼은 언제든 자유롭게 다시 나눌 수 있어요.</span>
+          <span className="muted" style={{ fontSize: 11 }}>노력치는 TP로 사요 ({EV_STEP}마다 {(EV_BP).toLocaleString()} TP). 산 만큼은 언제든 자유롭게 다시 나눌 수 있어요.</span>
           {evBudget(mon) < EV_MAX_BUY && (
             <div className="row" style={{ gap: 4 }}>
-              {[4, 32, 128].map(n => <button key={n} className="btn small" disabled={meta.bp < evPrice(Math.min(n, EV_MAX_BUY - evBudget(mon)))} onClick={() => act(m => buyEvs(m, find(m), n) > 0, `노력치를 샀다!`)}>+{n} (BP {evPrice(n)})</button>)}
-              <button className="btn small primary" disabled={meta.bp < EV_BP} onClick={() => act(m => buyEvs(m, find(m), EV_MAX_BUY) > 0, `노력치를 샀다!`)}>최대로 (BP {evPrice(EV_MAX_BUY - evBudget(mon))})</button>
+              {[4, 32, 128].map(n => <button key={n} className="btn small" disabled={meta.tp < evPrice(Math.min(n, EV_MAX_BUY - evBudget(mon)))} onClick={() => act(m => buyEvs(m, find(m), n) > 0, `노력치를 샀다!`)}>+{n} ({(evPrice(n)).toLocaleString()} TP)</button>)}
+              <button className="btn small primary" disabled={meta.tp < EV_BP} onClick={() => act(m => buyEvs(m, find(m), EV_MAX_BUY) > 0, `노력치를 샀다!`)}>최대로 ({(evPrice(EV_MAX_BUY - evBudget(mon))).toLocaleString()} TP)</button>
             </div>
           )}
           {STAT_IDS.map(st => (
@@ -372,7 +372,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
     .sort((a, b) => Number(knows(mon, b.id)) - Number(knows(mon, a.id)) || koMove(a.id).localeCompare(koMove(b.id)));
   return (
     <div className="col" style={{ gap: 8 }}>
-      <span className="muted" style={{ fontSize: 12 }}>바꿀 칸을 고른 뒤 아래 목록에서 기술을 고르세요. 레벨업 기술은 무료, 알 기술은 BP로 사요. 한 번 산 기술은 언제든 무료로 다시 배울 수 있어요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>바꿀 칸을 고른 뒤 아래 목록에서 기술을 고르세요. 레벨업 기술은 무료, 알 기술은 TP로 사요. 한 번 산 기술은 언제든 무료로 다시 배울 수 있어요.</span>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
         {[0, 1, 2, 3].map(i => {
           const m = mon.moves[i];
@@ -404,7 +404,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>
                 : owned ? <button className="btn small" style={{ width: 92 }} onClick={() => { updateSlot(s => setMove(find(s.meta), slot, id)); sfx('level'); }}>배우기</button>
-                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.bp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`)}>{price ? `BP ${price}` : '무료'}</button>}
+                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.tp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`)}>{price ? `${(price).toLocaleString()} TP` : '무료'}</button>}
             </div>
           );
         })}
@@ -421,7 +421,7 @@ function ItemEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
         지닌 도구: {mon.item ? <span className="row tip" data-tip={itemDesc(mon.item)} style={{ gap: 4 }}><ItemIcon id={mon.item} />{itemName(mon.item)}</span> : '없음'}
         {mon.item && <button className="btn small dark" onClick={() => updateSlot(s => equip(s.meta, find(s.meta), null))}>빼기</button>}
       </div>
-      {!bag.length && <p className="muted" style={{ fontSize: 12 }}>가방이 비어 있어요. BP 상점에서 도구를 살 수 있어요. <button className="btn small" onClick={() => go('bpshop')}>BP 상점</button></p>}
+      {!bag.length && <p className="muted" style={{ fontSize: 12 }}>가방이 비어 있어요. TP 상점에서 도구를 살 수 있어요. <button className="btn small" onClick={() => go('bpshop')}>TP 상점</button></p>}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 6 }}>
         {bag.map(([k, n]) => (
           <button key={k} className="card tip" data-tip={itemDesc(k)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onClick={() => { updateSlot(s => equip(s.meta, find(s.meta), k)); sfx('confirm'); }}>
@@ -448,18 +448,18 @@ export function BpShop() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
-        <h1>BP 상점</h1>
-        <div className="row"><span className="chip">BP {meta.bp}</span><button className="btn" onClick={() => go('storage')}>외부 박스</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+        <h1>TP 상점</h1>
+        <div className="row"><span className="chip">{(meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('storage')}>외부 박스</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>
           <b>외부 박스 확장 (+1칸)</b>
           <span className="muted" style={{ fontSize: 12 }}>지금 {st.capacity}칸 · 최대 {STORAGE_MAX}칸</span>
         </div>
-        <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.bp < ePrice} onClick={() => act(m => expand(m), '외부 박스가 넓어졌다!')}>BP {ePrice}</button>
+        <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '외부 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
-        <span className="grow">BP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
+        <span className="grow">TP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
         <button className="btn small" onClick={() => go('records')}>🏅 시설 기록</button>
       </div>
       <CardThemes meta={meta} />
@@ -480,7 +480,7 @@ export function BpShop() {
                 <span style={{ fontSize: 12 }}>{itemName(k)}</span>
                 <span className="muted" style={{ fontSize: 10 }}>보유 {meta.itemBag?.[k] ?? 0}</span>
               </div>
-              <button className="btn small primary" disabled={meta.bp < price} onClick={() => act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`)}>BP {price}</button>
+              <button className="btn small primary" disabled={meta.tp < price} onClick={() => act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`)}>{(price).toLocaleString()} TP</button>
             </div>
           );
         })}
@@ -491,7 +491,7 @@ export function BpShop() {
   );
 }
 
-/** Move the Pokemon into another ball (BP). */
+/** Move the Pokemon into another ball (TP). */
 function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: BallDef) => void }) {
   const cur = mon.ball ?? 'pokeball';
   return (
@@ -499,8 +499,8 @@ function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: B
       <span>볼 · 지금 <b>{ballDef(cur).ko}</b> <span className="muted" style={{ fontSize: 11 }}>(전투에서 꺼낼 때의 볼과 이펙트)</span></span>
       <div className="row" style={{ gap: 4 }}>
         {BALLS.map(b => (
-          <button key={b.id} className={'btn small' + (b.id === cur ? ' primary' : '')} title={`${b.ko} · BP ${b.price}`} disabled={b.id === cur || meta.bp < b.price}
-            onClick={() => { if (confirm(`${ro(b.ko)} 옮길까요? (BP ${b.price})`)) onPick(b); }} style={{ padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
+          <button key={b.id} className={'btn small' + (b.id === cur ? ' primary' : '')} title={`${b.ko} · ${(b.price).toLocaleString()} TP`} disabled={b.id === cur || meta.tp < b.price}
+            onClick={() => { if (confirm(`${ro(b.ko)} 옮길까요? (${(b.price).toLocaleString()} TP)`)) onPick(b); }} style={{ padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
             <img src={ballIcon(b.id)} alt={b.ko} width={24} height={24} style={{ imageRendering: 'pixelated' }} /><span style={{ fontSize: 10 }}>{b.price}</span>
           </button>
         ))}
@@ -509,7 +509,7 @@ function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: B
   );
 }
 
-/** Trainer card backgrounds: buy with BP, then use one (friends see it on your card). */
+/** Trainer card backgrounds: buy with TP, then use one (friends see it on your card). */
 function CardThemes({ meta }: { meta: Meta }) {
   const owned = new Set(['default', ...(meta.cardThemes ?? [])]);
   const cur = meta.card?.theme ?? 'default';
@@ -530,7 +530,7 @@ function CardThemes({ meta }: { meta: Meta }) {
               {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
               {have ? <button className="btn small" disabled={cur === t.id} onClick={() => updateSlot(s => { s.meta.card = { showcase: s.meta.card?.showcase ?? [], ...s.meta.card, theme: t.id }; })}>{cur === t.id ? '사용 중' : '사용'}</button>
                 : locked ? <span className="muted" style={{ fontSize: 11 }}>🔒 조건을 달성하면 열려요</span>
-                : <button className="btn small primary" disabled={meta.bp < t.price} onClick={() => act(m => { if (m.bp < t.price) return false; m.bp -= t.price; (m.cardThemes ??= []).push(t.id); }, `${t.name} 배경을 샀다!`)}>BP {t.price}</button>}
+                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={() => act(m => { if (m.tp < t.price) return false; m.tp -= t.price; (m.cardThemes ??= []).push(t.id); }, `${t.name} 배경을 샀다!`)}>{t.price.toLocaleString()} TP</button>}
             </div>
           );
         })}

@@ -4,21 +4,21 @@ import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
 
-const newMeta = () => ({ bp: 1000, itemBag: {} } as unknown as Meta);
+const newMeta = () => ({ tp: 10000, itemBag: {} } as unknown as Meta);
 
-it('stores up to capacity, expands with BP, keeps items when released', () => {
+it('stores up to capacity, expands with TP, keeps items when released', () => {
   const meta = newMeta();
   const rng = new Rng(1);
   const mons = Array.from({ length: 10 }, () => createMon('pikachu', { level: 30, rng }));
   mons[0].hp = 0;
-  // The first six are the adventure party and take no box place.
-  expect(deposit(meta, mons)).toBe(6 + STORAGE_BASE);
+  // Every Pokemon takes a box place.
+  expect(deposit(meta, mons)).toBe(STORAGE_BASE);
   expect(storageOf(meta).mons[0].hp).toBeGreaterThan(0);
   expect(deposit(meta, mons)).toBe(0);
   const p = expandPrice(storageOf(meta));
-  expect(p).toBe(250);
+  expect(p).toBe(2500);
   expect(expand(meta)).toBe(true);
-  expect(meta.bp).toBe(1000 - p);
+  expect(meta.tp).toBe(10000 - p);
   expect(storageOf(meta).capacity).toBe(STORAGE_BASE + 1);
   expect(deposit(meta, mons.slice(2))).toBe(1);
   expect(boxCount(storageOf(meta))).toBe(STORAGE_BASE + 1);
@@ -36,27 +36,27 @@ it('buys a learnable move once, then swaps it for free', () => {
   const meta = newMeta();
   deposit(meta, [createMon('charizard', { level: 50, rng: new Rng(2) })]);
   const m = storageOf(meta).mons[0];
-  // TM moves can't be bought; egg moves can (250 BP).
+  // TM moves can't be bought; egg moves can (2,500 TP).
   const tmOnly = learnableMoves(m).find(x => x.source === 'tm' && !knows(m, x.id))!;
   expect(buyMove(meta, m, tmOnly.id, tmOnly.source)).toBe(false);
   const tm = learnableMoves(m).find(x => x.source === 'egg' && !knows(m, x.id))!;
-  meta.bp = 1000;
-  const bp = meta.bp;
+  meta.tp = 10000;
+  const bp = meta.tp;
   const price = moveBpPrice(tm.id, tm.source);
-  expect(price).toBe(250);
+  expect(price).toBe(2500);
   expect(buyMove(meta, m, tm.id, tm.source)).toBe(true);
-  expect(meta.bp).toBe(bp - price);
+  expect(meta.tp).toBe(bp - price);
   const lv = learnableMoves(m).find(x => x.source === 'level' && !knows(m, x.id));
-  if (lv) { expect(buyMove(meta, m, lv.id, 'level')).toBe(true); expect(meta.bp).toBe(bp - price); }
+  if (lv) { expect(buyMove(meta, m, lv.id, 'level')).toBe(true); expect(meta.tp).toBe(bp - price); }
   expect(buyMove(meta, m, 'spore', 'egg')).toBe(false);
   setMove(m, 0, tm.id);
   expect(m.moves[0].id).toBe(tm.id);
   expect(buyMove(meta, m, tm.id, tm.source)).toBe(false);
   const other = abilityOptions(m).find(a => a.id !== m.ability)!;
-  meta.bp = 1000;
-  const before = meta.bp;
+  meta.tp = 10000;
+  const before = meta.tp;
   expect(changeAbility(meta, m, other.id)).toBe(true);
-  expect(before - meta.bp).toBe(other.hidden ? 750 : 100);
+  expect(before - meta.tp).toBe(other.hidden ? 7500 : 1000);
   expect(m.ability).toBe(other.id);
 });
 
@@ -82,11 +82,8 @@ describe('box keeps only learnable moves', () => {
 describe('box tools', () => {
   const make = (sp: string, level: number, box?: number, at?: number) => { const m = createMon(sp, { level, rng: new Rng(level) }); m.box = box; if (at) m.rec = { at }; return m; };
   it('sorts one box among its own places and leaves the others alone', () => {
-    // Six in front are the adventure party: never sorted.
-    const party = Array.from({ length: 6 }, (_, i) => make(i % 2 ? 'zubat' : 'ekans', 90 - i, 0, 100 + i));
-    const mons = [...party, make('charizard', 50, 0, 3), make('pikachu', 20, 1), make('bulbasaur', 70, 0, 1), make('mew', 5, 1), make('squirtle', 30, 0)];
-    const ids = (l: typeof mons) => l.slice(6).map(m => m.species);
-    expect(sortBox(mons, null, 'level').slice(0, 6)).toEqual(party);
+    const mons = [make('charizard', 50, 0, 3), make('pikachu', 20, 1), make('bulbasaur', 70, 0, 1), make('mew', 5, 1), make('squirtle', 30, 0)];
+    const ids = (l: typeof mons) => l.map(m => m.species);
     expect(ids(sortBox(mons, 0, 'dex'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
     expect(ids(sortBox(mons, 0, 'level'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
     // squirtle has no time: it stays right after bulbasaur (the one before it)
@@ -94,9 +91,9 @@ describe('box tools', () => {
     expect(ids(sortBox(mons, null, 'level'))).toEqual(['bulbasaur', 'pikachu', 'charizard', 'mew', 'squirtle']);
     expect(ids(sortBox(mons, 1, 'level'))).toEqual(ids(mons));
     expect(ids(mons)).toEqual(['charizard', 'pikachu', 'bulbasaur', 'mew', 'squirtle']); // a new array
-    const named = [...party, make('pikachu', 10), make('bulbasaur', 10)];
-    named[7].nickname = '가람';
-    expect(sortBox(named, 0, 'name').slice(6).map(m => m.species)).toEqual(['bulbasaur', 'pikachu']); // 가람 < 피카츄
+    const named = [make('pikachu', 10), make('bulbasaur', 10)];
+    named[1].nickname = '가람';
+    expect(sortBox(named, 0, 'name').map(m => m.species)).toEqual(['bulbasaur', 'pikachu']); // 가람 < 피카츄
   });
   it('marks many and filters', () => {
     const mons = [make('charizard', 50), make('pikachu', 20)];

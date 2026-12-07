@@ -18,7 +18,8 @@ const fail = msg => { throw new Error(msg); };
   const login = async () => {
     await page.getByText('시작하기').click();
     await page.getByText('오프라인으로 플레이').click();
-    await page.waitForSelector('text=모험 기록');
+    // One save per account: no save yet = the character screen, otherwise straight into the town.
+    await page.getByText('캐릭터 만들기').or(page.locator('canvas.town-canvas')).first().waitFor({ timeout: 30000 });
   };
   try {
     await step('title and offline login', async () => {
@@ -30,11 +31,10 @@ const fail = msg => { throw new Error(msg); };
       await login();
     });
     await step('new save opens the town', async () => {
-      await page.getByText('새로 시작').first().click();
       await page.locator('input').first().fill('테스트');
       await page.getByText('모험 시작').click();
       await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
-      // The opening dream (여명마을): advance until the dialogue box is gone (slow machines need more presses).
+      // Advance any dialogue until the box is gone (slow machines need more presses).
       await page.waitForTimeout(1500);
       for (let i = 0; i < 20 && await page.locator('.town-talk-box').count(); i++) { await page.keyboard.press('u'); await page.waitForTimeout(400); }
     });
@@ -89,11 +89,12 @@ const fail = msg => { throw new Error(msg); };
       if (!/연승|이겼다|졌다|교환|도전 종료|기록/.test(t)) fail('no result screen after the battle: ' + t.slice(0, 200));
     });
     await step('a damaged save is restored from its local backup', async () => {
-      await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pt:slots:')); const a = JSON.parse(localStorage.getItem(k)); a[0] = { broken: true }; localStorage.setItem(k, JSON.stringify(a)); });
+      await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith('pt5:save:')); const a = JSON.parse(localStorage.getItem(k)); a[0] = { broken: true }; localStorage.setItem(k, JSON.stringify(a)); });
       await page.reload();
       await page.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
       await login();
-      if (!(await text()).includes('기록 1 · 테스트')) fail('slot 1 was not restored');
+      const st = await page.evaluate(() => { const s = window.__pt.getState(); return { screen: s.screen, name: s.slots[0]?.character?.name }; });
+      if (st.name !== '테스트' || st.screen === 'create') fail('the save was not restored: ' + JSON.stringify(st));
     });
     if (errors.length) fail('page errors:\n' + errors.join('\n'));
     console.log(`\nall ${steps.length} steps passed`);

@@ -582,8 +582,8 @@ def check():
     bad = 0
     for m in _built:
         for w in m.warps:
-            if w['to'].startswith('MAP_'):
-                continue  # into the old town (첨탑시티); checked by hand
+            if w['to'].startswith('MAP_') or '/' not in w['to']:
+                continue  # into the tower town (타워 광장); checked by hand
             t = keys.get(w['to'])
             if not t or w['id'] >= len(t.warps):
                 print(f'  ! {m.key}: warp at ({w["x"]}, {w["y"]}) -> {w["to"]}#{w["id"]} goes nowhere')

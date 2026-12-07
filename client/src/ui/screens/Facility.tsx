@@ -88,13 +88,13 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
 
 /** First visit: the core of each facility in a few lines (skippable, reopened with the ? button). */
 const HELP: Record<FacilityId, string[]> = {
-  tower: ['외부 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 BP를 받고, 보스를 이기면 상징을 받아요.'],
+  tower: ['외부 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 TP를 받고, 보스를 이기면 상징을 받아요.'],
   house: ['내 포켓몬 2마리와 파트너 2마리로 멀티배틀(2:2)을 해요.', 'NPC 파트너 또는 친구와 함께 할 수 있어요.', '21·49번째에 샤틀레느 자매 두 명이 나와요.'],
   factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.', '세트가 지날수록 대여 포켓몬도 상대도 강해져요.'],
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 화이트는 기믹·패시브 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
-  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '토너먼트마다 한 번: 라운드 보상에서 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝), 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 BP를 받아요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '토너먼트마다 한 번: 라운드 보상에서 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝), 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 TP를 받아요.'],
 };
 function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
   return (
@@ -141,7 +141,7 @@ function Entry({ id }: { id: FacilityId }) {
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
             <TeamPresets picked={picked} size={def.size} onLoad={setPicked} allow={m => !banned(m.species)} />
-            {!box.length && <p>외부 박스에 포켓몬이 없어요. 아스달 모험, 레이드, 피라미드, 사파리존에서 잡은 포켓몬이 박스에 들어와요.</p>}
+            {!box.length && <p>외부 박스에 포켓몬이 없어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {
                 const on = picked.includes(m.uid);
@@ -298,7 +298,7 @@ function Hub({ st }: { st: FacilityState }) {
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
         {!!TOUR && st.wins % TOUR!.length === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / TOUR!.length}번째)</p>}
-        <p>BP {eul(String(bp))} 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
+        <p>{(eul(String(bp))).toLocaleString()} TP 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
     );
@@ -403,21 +403,21 @@ export function RentalPick({ st, onPick, coins, onReroll }: { st: FacilityState;
   );
 }
 
-/** 기묘한 조합 도감: new funny pairings from a won battle go into the book (and pay BP). */
+/** 기묘한 조합 도감: new funny pairings from a won battle go into the book (and pay TP). */
 export function noteOdd(finds: OddFind[]) {
   let fresh: OddFind[] = [];
   updateSlot(x => { fresh = recordOdd(x.meta, finds); });
   if (!fresh.length) return;
   sfx('level');
-  toast(`📜 기묘한 조합 도감에 올랐다: ${fresh.map(f => f.label).join(', ')} (+${fresh.length * ODD_BP} BP)`);
+  toast(`📜 기묘한 조합 도감에 올랐다: ${fresh.map(f => f.label).join(', ')} (+${(fresh.length * ODD_BP).toLocaleString()} TP)`);
   noteLuck({});
 }
 
-/** 완전 운빨 대전 업적: count what happened; each newly reached one pays its BP. */
+/** 완전 운빨 대전 업적: count what happened; each newly reached one pays its TP. */
 export function noteLuck(add: Partial<LuckStats>) {
   let got: ReturnType<typeof luckNote> = [];
   updateSlot(x => { got = luckNote(x.meta, add); });
-  for (const a of got) toast(`🏅 운빨 업적 「${a.name}」 달성! (+${a.bp} BP)`);
+  for (const a of got) toast(`🏅 운빨 업적 「${a.name}」 달성! (+${(a.bp).toLocaleString()} TP)`);
   if (got.length) sfx('level');
 }
 
@@ -608,7 +608,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // The win's BP, as winBattle will pay it (shown in the victory summary).
+  // The win's TP, as winBattle will pay it (shown in the victory summary).
   const rewards = () => ({ bp: st.adv ? advBp(st.adv.floor, st.adv.current ?? 'battle') : winBp(FACILITIES[st.id], st.wins + 1) });
   return <BattleView feed={feed} rewards={rewards} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current, st.id === 'luck' && o.winner === 'p1' ? odd.current.finds(side.current) : []); }} />;
 }

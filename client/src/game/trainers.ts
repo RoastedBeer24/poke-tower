@@ -17,7 +17,7 @@ export function wildLevel(stage: number, floor: number, _ascension = 0): number 
   return Math.min(100, Math.round(3 + g * 0.45));
 }
 /** Early bosses sit closer to the player's level; later ones pull ahead. */
-const BOSS_BONUS = [0, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8];   // stages 11-12: the ancient floors (game/ancient.ts)
+const BOSS_BONUS = [0, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8];
 export function bossLevel(stage: number, ascension: number): number {
   return Math.min(100, wildLevel(stage, 20, ascension) + BOSS_BONUS[stage - 1]);
 }

@@ -70,9 +70,6 @@ export function SettingsPanel() {
         <input id="set-talkauto" type="checkbox" checked={!!s.talkAuto} onChange={e => set({ talkAuto: e.target.checked })} /> 마을 대화 자동으로 넘기기 (글이 길수록 오래 보여 줌)
       </label>
       <label className="row" style={{ fontSize: 13 }}>
-        <input id="set-goal" type="checkbox" checked={s.showGoal !== false} onChange={e => set({ showGoal: e.target.checked })} /> 다음 목표 표시 (아스달 이야기)
-      </label>
-      <label className="row" style={{ fontSize: 13 }}>
         <input id="set-hint" type="checkbox" checked={s.interactHint !== false} onChange={e => set({ interactHint: e.target.checked })} /> 바라보는 사람·물건 위에 상호작용 표시
       </label>
       <label className="row" style={{ fontSize: 13 }}>

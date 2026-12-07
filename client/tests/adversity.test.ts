@@ -14,12 +14,12 @@ describe('하나의 난관', () => {
     expect(st.adv!.doors.length).toBe(3);
     st.team[0].hp = 10;
     st.adv!.current = 'elite';
-    const meta = { bp: 0 } as Meta;
+    const meta = { tp: 0 } as Meta;
     winBattle(st, meta);
     expect(st.team[0].hp).toBe(10); // no heal between battles
     expect(st.adv!.reward!.length).toBe(3);
     expect(st.adv!.floor).toBe(1);
-    expect(meta.bp).toBeGreaterThan(0);
+    expect(meta.tp).toBeGreaterThan(0);
     rest(st.team);
     expect(st.team[0].hp).toBeGreaterThan(10);
     expect(st.team[1].hp).toBe(maxHp(st.team[1]));

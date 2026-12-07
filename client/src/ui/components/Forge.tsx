@@ -7,7 +7,7 @@ import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { eul } from '../../game/battle/josa';
-import { won, money } from '../../game/asdalBag';
+import { tpText, tpOf } from '../../game/tp';
 import {
   RECIPES, ORES, GRADES, LEVEL_NAME, HELD_COUNT, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
   type Ore, type Recipe,
@@ -37,7 +37,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt'>('make');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const [repair, setRepair] = useState<number | null>(null);
-  const f = meta.asdal?.forge ?? { ore: {}, xp: 0, goods: [] };
+  const f = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
   if (repair !== null) {
     const o = ordersToday(structuredClone(meta)).list[repair];
@@ -45,7 +45,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
       let res = { pay: 0, ok: false };
       updateSlot(s => { res = finishRepair(s.meta, repair, q); });
       sfx(res.ok ? 'buy' : 'weak');
-      toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${won(res.pay)}을 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${won(res.pay)}을 받았다.`);
+      toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
       setRepair(null);
     }} onCancel={() => setRepair(null)} />;
   }
@@ -59,13 +59,13 @@ export function Forge({ onClose }: { onClose: () => void }) {
     if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}!`);
     setCrafting(null);
   }} onCancel={() => setCrafting(null)} />;
-  const has = (flag: string) => (meta.asdal?.flags ?? []).includes(flag);
+  const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
     <Modal title="청동 대장간" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv]} 대장장이</b>
-          <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 가진 돈 {won(money(meta))}</span>
+          <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 가진 돈 {tpText(tpOf(meta))}</span>
         </div>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
@@ -80,7 +80,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${HELD_COUNT[0]}~${HELD_COUNT[3]}개` : `${won(r.price)}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${HELD_COUNT[0]}~${HELD_COUNT[3]}개` : `${tpText(r.price)}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
@@ -93,13 +93,13 @@ export function Forge({ onClose }: { onClose: () => void }) {
         {tab === 'ore' && (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => (
           <div key={o} className="row" style={{ gap: 8 }}>
             <Pic k={ORE_PIC[o]} scale={1} />
-            <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{won(ORES[o].price!)}</span></span>
+            <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(ORES[o].price!)}</span></span>
             {[1, 5].map(n => (
-              <button key={n} className="btn small" disabled={money(meta) < ORES[o].price! * n} onClick={() => {
+              <button key={n} className="btn small" disabled={tpOf(meta) < ORES[o].price! * n} onClick={() => {
                 let ok = false;
                 updateSlot(s => { ok = buyOre(s.meta, o, n); });
                 if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
-              }}>×{n} {won(ORES[o].price! * n)}</button>
+              }}>×{n} {tpText(ORES[o].price! * n)}</button>
             ))}
           </div>
         ))}
@@ -110,8 +110,8 @@ export function Forge({ onClose }: { onClose: () => void }) {
             <button className="btn small" onClick={() => {
               let p = 0;
               updateSlot(s => { p = sell(s.meta, i); });
-              sfx('buy'); toast(`${eul(recipe(g.id).name)} ${won(p)}에 팔았다.`);
-            }}>{won(salePrice(recipe(g.id), g.g))}에 팔기</button>
+              sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`);
+            }}>{tpText(salePrice(recipe(g.id), g.g))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
         {tab === 'order' && <Orders meta={meta} onRepair={setRepair} />}
@@ -119,7 +119,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           <>
             <span className="muted" style={{ fontSize: 12 }}>지하대동굴에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
             {(Object.keys(SPHERES) as Sphere[]).map(c => {
-              const have = meta.asdal?.dig?.spheres?.[c] ?? 0;
+              const have = meta.works?.dig?.spheres?.[c] ?? 0;
               return (
                 <div key={c} className="row" style={{ gap: 8, alignItems: 'center' }}>
                   <Pic k={`dig:small_${c}_sphere`} scale={1} />
@@ -143,7 +143,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
 
 function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void }) {
   const { list, done } = ordersToday(structuredClone(meta));
-  const goods = meta.asdal?.forge?.goods ?? [];
+  const goods = meta.works?.forge?.goods ?? [];
   return (
     <div className="col" style={{ gap: 8 }}>
       {list.map((o, i) => {
@@ -152,7 +152,7 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {won(o.reward)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {tpText(o.reward)}</span>
             </div>
             <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
           </div>
@@ -161,12 +161,12 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: {r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {won(o.reward)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {tpText(o.reward)}</span>
             </div>
             <button className="btn small primary" disabled={fin || !have} onClick={() => {
               let p = 0;
               updateSlot(s => { p = deliver(s.meta, i); });
-              if (p) { sfx('buy'); toast(`${o.client}에게 ${eul(r.name)} 건넸다. 사례로 ${won(p)}을 받았다.`); }
+              if (p) { sfx('buy'); toast(`${o.client}에게 ${eul(r.name)} 건넸다. 사례로 ${tpText(p)}를 받았다.`); }
             }}>{fin ? '완료' : have ? '건네기' : '물건 없음'}</button>
           </div>
         );

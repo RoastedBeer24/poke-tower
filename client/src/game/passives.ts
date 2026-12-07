@@ -1,4 +1,4 @@
-// PokeRogue-style passive abilities: every species line has one, unlocked permanently with BP.
+// PokeRogue-style passive abilities: every species line has one, unlocked permanently with TP.
 // An unlocked passive works together with the Pokemon's normal ability.
 import data from '../data/gen/passives.json';
 import type { Meta, Mon } from './types';
@@ -14,21 +14,23 @@ export function passiveOf(id: string): string | undefined {
   return PASSIVES[s.id] ?? PASSIVES[toID(s.baseSpecies)] ?? PASSIVES[baseForm(id)];
 }
 /**
- * BP to unlock (fixed by rarity): 200 for restricted legendaries and Arceus; 100 for mythicals,
+ * TP to unlock (fixed by rarity): 2,000 for restricted legendaries and Arceus; 1,000 for mythicals,
  * sub-legendaries, Ultra Beasts, Paradox Pokemon, pseudo-legendary lines (600 total) and rare forms
- * such as Bloodmoon Ursaluna; 50 for everything else.
+ * such as Bloodmoon Ursaluna; 500 for everything else.
  */
+/** The rare classes (restricted, mythical, sub-legendary, pseudo-legendary line...): facility limits use them too. */
+export const isRare = (id: string) => passivePrice(id) >= 1000;
 export function passivePrice(id: string): number {
   const s = species(id);
   const tags = (s.tags ?? []) as string[];
-  if (tags.includes('Restricted Legendary') || toID(s.baseSpecies) === 'arceus') return 200;
-  if (tags.some(t => ['Mythical', 'Sub-Legendary', 'Ultra Beast', 'Paradox'].includes(t))) return 100;
-  if (/bloodmoon/.test(s.id)) return 100;
+  if (tags.includes('Restricted Legendary') || toID(s.baseSpecies) === 'arceus') return 2000;
+  if (tags.some(t => ['Mythical', 'Sub-Legendary', 'Ultra Beast', 'Paradox'].includes(t))) return 1000;
+  if (/bloodmoon/.test(s.id)) return 1000;
   // Pseudo-legendary: any final form of the line has exactly 600 base stats.
   const line = [baseForm(id)];
   for (let i = 0; i < line.length && i < 12; i++) for (const e of species(line[i]).evos ?? []) line.push(toID(e));
-  if (line.some(x => species(x).bst === 600 && !(species(x).evos ?? []).length)) return 100;
-  return 50;
+  if (line.some(x => species(x).bst === 600 && !(species(x).evos ?? []).length)) return 1000;
+  return 500;
 }
 /** Dex reward: a region's dex at 50% takes 10% off its Pokemon's passives, at 100% 25% (best region counts). */
 export function passiveDiscount(meta: Meta | undefined, id: string): number {
@@ -49,8 +51,8 @@ export const passiveUnlocked = (meta: Meta | undefined, id: string) => !!meta?.p
 export function unlockPassive(meta: Meta, id: string): boolean {
   const base = baseForm(id);
   const price = passiveCost(meta, base);
-  if (!passiveOf(base) || meta.bp < price || meta.passives?.includes(base)) return false;
-  meta.bp -= price;
+  if (!passiveOf(base) || meta.tp < price || meta.passives?.includes(base)) return false;
+  meta.tp -= price;
   meta.passives = [...(meta.passives ?? []), base];
   return true;
 }

@@ -97,7 +97,7 @@ export const api = {
     report: (id: number) => call<{ context: unknown }>('GET', `/admin/reports/${id}`),
     setReport: (id: number, status: 'open' | 'done') => call<{ ok: true }>('POST', `/admin/reports/${id}`, { status }),
     events: () => call<{ events: ServerEvent[] }>('GET', '/admin/events'),
-    addEvent: (kind: 'raid' | 'notice', data: unknown, startsAt: number, endsAt: number) => call<{ ok: true }>('POST', '/admin/events', { kind, data, startsAt, endsAt }),
+    addEvent: (kind: 'notice', data: unknown, startsAt: number, endsAt: number) => call<{ ok: true }>('POST', '/admin/events', { kind, data, startsAt, endsAt }),
     deleteEvent: (id: number) => call<{ ok: true }>('DELETE', `/admin/events/${id}`),
   },
   ping: () => call<{ ok: true }>('POST', '/ping'),

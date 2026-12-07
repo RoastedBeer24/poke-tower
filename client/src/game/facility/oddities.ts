@@ -1,12 +1,12 @@
 // 기묘한 조합 도감 (완전 운빨 대전): funny Pokemon + ability / Pokemon + move pairings that only random sets make, recorded
-// when the Pokemon was part of a won battle (a move only once it was actually used). Each new entry pays a little BP.
+// when the Pokemon was part of a won battle (a move only once it was actually used). Each new entry pays a little TP.
 import type { Meta, Mon } from '../types';
 import { Dex, species, koSpecies, koAbility, koMove, moveLearners } from '../dex';
 import { learnableMoves } from '../storage';
 import { eul } from '../battle/josa';
 import type { FeedEvent } from '../battle/controller';
 
-export const ODD_BP = 2;
+export const ODD_BP = 20;
 export interface OddFind { key: string; label: string; why: string; species: string }
 export interface OddEntry { label: string; why: string; species: string; at: number }
 
@@ -89,11 +89,11 @@ export class OddTracker {
   }
 }
 
-/** New entries go into the book and pay BP; returns the new ones. */
+/** New entries go into the book and pay TP; returns the new ones. */
 export function recordOdd(meta: Meta, finds: OddFind[]): OddFind[] {
   const book = (meta.oddDex ??= {});
   const fresh = finds.filter((f, i) => !book[f.key] && finds.findIndex(g => g.key === f.key) === i);
   for (const f of fresh) book[f.key] = { label: f.label, why: f.why, species: f.species, at: Date.now() };
-  meta.bp += fresh.length * ODD_BP;
+  meta.tp += fresh.length * ODD_BP;
   return fresh;
 }

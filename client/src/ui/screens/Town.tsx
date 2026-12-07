@@ -1,14 +1,14 @@
 // The lobby as a small town (Mauville City from Emerald) with its buildings. One canvas draws the
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
-import { seasonal } from '../../game/flood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { iga } from '../../game/battle/josa';
 import { getState, setState, toast } from '../store';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
-import type { Weather } from '../../game/weather';
+/** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
+export type Weather = 'rain' | 'fog' | 'snow' | 'sand';
 import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
@@ -79,13 +79,13 @@ const HERO_ROW: Record<Dir, number> = { down: 0, left: 1, up: 2, right: 3 };
 /** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
 export const MAP_KEY: Record<string, string> = {
   MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_POKEMON_CENTER_2F: 'center2', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
-  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_HOUSE2: 'house2', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
+  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
 /** Region maps (아스달) have keys like "asdal/solmoe" and live in public/region; their warps name the key itself. */
 const isRegionKey = (k: string) => k.includes('/');
-const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + seasonal(key) : BASE + key);   // 하피 강 floods (game/flood.ts)
+const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + key : BASE + key);
 const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) ? to : undefined);
 const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
 export const OUTSIDE = 'mauville';

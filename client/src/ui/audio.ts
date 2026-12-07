@@ -269,11 +269,11 @@ const VILLAIN: Record<string, string> = {
 
 export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
 
-/** Battle music is chosen per content (the climb, each battle facility, raids...), never for the whole game at once. */
+/** Battle music is chosen per content (the climb, each battle facility, PvP...), never for the whole game at once. */
 export const BGM_CONTENTS: [string, string][] = [
   ['climb', '탑 등반'], ['coop', '협동 등반'], ['tower', '배틀타워'], ['house', '배틀하우스'], ['factory', '배틀팩토리'], ['roulette', '배틀룰렛'],
-  ['adversity', '하나의 난관'], ['pwt', '포켓몬 월드 토너먼트'], ['luck', '완전 운빨 대전'], ['raid', '테라 레이드'], ['pyramid', '피라미드 탐사'],
-  ['pvp', '대전 · 연습 대전'], ['asdal', '아스달 모험'],
+  ['adversity', '하나의 난관'], ['pwt', '포켓몬 월드 토너먼트'], ['luck', '완전 운빨 대전'], 
+  ['pvp', '대전 · 연습 대전'],
 ];
 /** Which content the current screen belongs to. */
 export function bgmContent(): string {
@@ -285,10 +285,7 @@ export function bgmContent(): string {
     case 'luckroom': return 'luck';
     case 'pwtroom': return 'pwt';
     case 'coop': return 'coop';
-    case 'raid': return 'raid';
-    case 'pyramid': return 'pyramid';
     case 'pvp': case 'multi': case 'practice': return 'pvp';
-    case 'wild': case 'together': case 'lobby': return 'asdal';
     default: return 'climb';
   }
 }

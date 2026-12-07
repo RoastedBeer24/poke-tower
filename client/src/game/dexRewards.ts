@@ -5,9 +5,9 @@ import { REGION_DEX, species } from './dex';
 import { REGION_IDS, REGIONS } from './regions';
 
 export const REGION_STEPS = [25, 50, 75, 100] as const;
-export const REGION_BP: Record<number, number> = { 25: 20, 50: 40, 75: 80, 100: 150 };
+export const REGION_BP: Record<number, number> = { 25: 200, 50: 400, 75: 800, 100: 1500 };
 export const SHINY_STEPS = [1, 10, 30, 100] as const;
-export const SHINY_BP: Record<number, number> = { 1: 10, 10: 30, 30: 80, 100: 200 };
+export const SHINY_BP: Record<number, number> = { 1: 100, 10: 300, 30: 800, 100: 2000 };
 
 const caughtNums = (meta: Meta) => new Set(meta.caught.map(id => species(id).num));
 
@@ -35,12 +35,12 @@ export function dexRewards(meta: Meta): { regions: { region: RegionId; have: num
   return { regions, shiny: { have, steps } };
 }
 
-/** Claim one reached reward; returns the BP given (0 if not claimable). */
+/** Claim one reached reward; returns the TP given (0 if not claimable). */
 export function claimDexReward(meta: Meta, id: string): number {
   const all = dexRewards(meta);
   const r = [...all.regions.flatMap(x => x.steps), ...all.shiny.steps].find(x => x.id === id);
   if (!r || !r.reached || r.claimed) return 0;
   meta.dexClaims = [...(meta.dexClaims ?? []), id];
-  meta.bp += r.bp;
+  meta.tp += r.bp;
   return r.bp;
 }

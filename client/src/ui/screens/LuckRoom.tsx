@@ -63,10 +63,10 @@ function saveMine() {
   const m = mine;
   updateSlot(s => { s.luckRoom = m ? { code: m.code, mine: structuredClone(m), kind: m.kind } : undefined; });
 }
-const WIN_BP = 3;
-const CHAMP_BP = 40;
-/** What winning this round's battle pays (victory summary): the win's BP, and the champion's on top in the final. */
-const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 4 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
+const WIN_BP = 30;
+const CHAMP_BP = 400;
+/** What winning this round's battle pays (victory summary): the win's TP, and the champion's on top in the final. */
+const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 40 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
 
 export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
   setLuckText(kind === 'luck');
@@ -235,7 +235,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     if (st.kind !== 'pwt' && rules.flip && st.round < tourRounds(st.kind).length - 1) m.flip = rollFlip(st.seed + myIdx * 389 + m.wins * 733, m.augs);
   };
 
-  // Settle finished PvP matches (BP, swap offer).
+  // Settle finished PvP matches (TP, swap offer).
   useEffect(() => {
     for (const n of inbox.filter(x => x.t === 'lk-end')) {
       takeNotice(n.id, 'lk-end');
@@ -244,7 +244,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       m.done[n.id] = true;
       const foeAugs = m.live?.id === n.id ? m.live.foeAugs : undefined;
       if (m.live?.id === n.id) m.live = undefined;
-      if (n.won) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
+      if (n.won) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
       if (n.won) { m.reward = { i: 0 }; won(true); }
       healAll(m.team);
       refresh();
@@ -254,14 +254,14 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   useEffect(() => {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
-    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
     m.live = undefined;
     healAll(m.team);
     refresh();
   }, [st.version]); // eslint-disable-line react-hooks/exhaustive-deps
   // Champion bonus, once.
   useEffect(() => {
-    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.bp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
+    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.tp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (notice && showing?.id !== notice.id) setShowing(notice); }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -280,7 +280,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       <div className="col" style={{ gap: 10 }}>
         <div className="box col" style={{ alignItems: 'center', gap: 6, textAlign: 'center' }}>
           <h2>🏆 우승: {champ?.name}</h2>
-          {st.champion === myIdx ? <p style={{ color: 'var(--gold)' }}>축하합니다! {eul(`BP ${CHAMP_BP}`)} 추가로 받았다!</p> : <p>{m.wins}승으로 토너먼트를 마쳤다.</p>}
+          {st.champion === myIdx ? <p style={{ color: 'var(--gold)' }}>축하합니다! {eul(`${(CHAMP_BP).toLocaleString()} TP`)} 추가로 받았다!</p> : <p>{m.wins}승으로 토너먼트를 마쳤다.</p>}
         </div>
         {bracket}
       </div>
@@ -332,7 +332,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     m.done[match.id] = true;
     (m.results ??= {})[match.id] = didWin;
     m.npcSave = undefined;
-    if (didWin) { m.wins++; updateSlot(s => { s.meta.bp += st.kind === 'pwt' ? 4 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
+    if (didWin) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won: didWin });
     refresh();

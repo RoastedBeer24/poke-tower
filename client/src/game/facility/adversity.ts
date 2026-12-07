@@ -46,13 +46,13 @@ export function advOpponent(seed: number, floor: number, kind: DoorKind, level: 
   return { name: rng.pick(NAMES), title: elite ? `강한 ${title}` : title, sprite, team: makeTeam(rng, 3, tier, level, avoid), skill: Math.min(4, 2 + Math.floor(floor / 10) + (elite ? 1 : 0)), style: rng.pick(STYLES) };
 }
 
-/** After a strong trainer: three rewards to choose from (an item to hold, a full heal, BP). */
+/** After a strong trainer: three rewards to choose from (an item to hold, a full heal, TP). */
 export function rewardChoices(seed: number, floor: number): string[] {
   const rng = new Rng(seed * 17 + floor * 31);
   return [...rng.shuffle([...ADV_ITEMS]).slice(0, 2).map(i => `item:${i}`), rng.pick(['heal', 'bp'])];
 }
 
-export const advBp = (floor: number, kind: DoorKind) => 2 + Math.floor(floor / 5) + (kind === 'elite' ? 3 : 0) + (kind === 'boss' ? 15 + floor : 0);
+export const advBp = (floor: number, kind: DoorKind) => 10 * (2 + Math.floor(floor / 5) + (kind === 'elite' ? 3 : 0) + (kind === 'boss' ? 15 + floor : 0));
 
 /** Rest: everyone gets back half their max HP and is cured of status. */
 export function rest(team: Mon[]) {

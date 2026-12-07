@@ -3,7 +3,7 @@ import { itemDef, itemName } from './items';
 import { maxHp, maxPP, setLevel, healMon, isFainted, type GrowthEvent } from './mon';
 import { evolutions, tmMoves, levelMoves, species, toID, koSpecies, koMove, bst, baseForm } from './dex';
 import { starterCost } from './meta';
-import { passivePrice } from './passives';
+import { isRare } from './passives';
 import { eun, eul } from './battle/josa';
 
 export interface UseResult {
@@ -32,12 +32,12 @@ function finalBst(id: string): number {
  * Money a TM costs to use on this Pokemon: 0 if it can learn the move normally; for a move outside
  * its learnset, the final evolution's base stat total x10 + the line's starter cost x800 (rounded to 100).
  * null if it never can: restricted / mythical / sub-legendary / rare and 600-BST lines (the same
- * classes as passive pricing, passivePrice >= 100).
+ * classes as passive pricing, isRare).
  */
 export function tmCost(mon: Mon, move: string): number | null {
   const learnable = new Set([...tmMoves(mon.species), ...levelMoves(mon.species).map(([, m]) => m)]);
   if (learnable.has(move)) return 0;
-  if (passivePrice(mon.species) >= 100) return null;
+  if (isRare(mon.species)) return null;
   return Math.round((finalBst(mon.species) * 10 + starterCost(baseForm(mon.species)) * 800) / 100) * 100;
 }
 

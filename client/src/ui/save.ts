@@ -3,50 +3,42 @@ import { getState, setState, subscribe, toast } from './store';
 import { mergeSaves, same } from '../game/saveSync';
 import type { Meta, SaveSlot } from '../game/types';
 import { STARTERS } from '../game/starters';
-import { migratePresets } from '../game/presets';
-import { eggMovePrice } from '../game/meta';
-import { relearnable } from '../game/dex';
-import { STARTER_LEVEL } from '../game/starters';
 
-const LOCAL_KEY = (user: string) => `pt:slots:${user}`;
-const BACKUP_KEY = (user: string, slot: number) => `pt:bak:${user}:${slot}`;
+// One save per account (the story is gone; the tower is all there is). Keys carry the `pt5` prefix: the
+// overhaul reset every save, and older keys (`pt:slots:*`, ...) are cleared once (`purgeOld`).
+const LOCAL_KEY = (user: string) => `pt5:save:${user}`;
+const BACKUP_KEY = (user: string, slot: number) => `pt5:bak:${user}:${slot}`;
+/** The only save index. Arrays indexed by slot keep length 1. */
+export const SLOTS = [0];
+/** Saves from before the overhaul (version < WIPE_VERSION) are not loaded anywhere. */
+export const WIPE_VERSION = 5;
+const OLD_KEYS = /^pt:(slots|bak|sync|base|pend):/;
+let purged = false;
+function purgeOld() {
+  if (purged) return;
+  purged = true;
+  try {
+    const old: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && OLD_KEYS.test(k)) old.push(k); }
+    for (const k of old) localStorage.removeItem(k);
+  } catch { /* storage blocked */ }
+}
 
 /** Save format version. Bump it with a step in `migrate` when the shape of a save changes. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const BACKUP_EVERY = 10 * 60_000; // a local backup at most every 10 minutes per slot
 const BACKUPS_KEPT = 3;
 
 /** Bring an older save up to the current format (and fill fields older builds never wrote). */
 export function migrate(s: SaveSlot): SaveSlot {
   const v = s.version ?? 0;
-  if (v < 1) {
-    s.meta = { ...emptyMeta(), ...s.meta };
-  }
-  if (v < 2) {
-    // 포켓 증권 now trades in 원: shares bought with BP are refunded at what was paid, profit is counted in 원.
-    const st = s.meta.stocks ?? {};
-    s.meta.bp += Object.values(st).reduce((n, h) => n + h.cost, 0);
-    s.meta.stocks = {};
-    if (s.meta.corner?.profit) s.meta.corner.profit *= 100;
-  }
-  if (v < 3) {
-    // 팀 프리셋: one shared list for every team picker (game/presets.ts), cleaned up.
-    migratePresets(s.meta);
-  }
-  if (v < 4) {
-    // 알기술 해금 (climb) was removed: the BP spent on it comes back, and saved starter sets drop the egg moves.
-    s.meta.bp += (s.meta.eggMoves ?? []).reduce((n, id) => n + eggMovePrice(id), 0);
-    s.meta.eggMoves = [];
-    for (const [id, p] of Object.entries(s.meta.starterPrefs ?? {})) {
-      const ok = new Set(relearnable(id, STARTER_LEVEL));
-      p.moves = p.moves.filter(m => ok.has(m));
-    }
-  }
+  s.meta = { ...emptyMeta(), ...s.meta };
+  s.slot = 0;
   s.version = Math.max(v, SAVE_VERSION);
   return s;
 }
 /** A slot that is safe to load. */
-const valid = (s: unknown): s is SaveSlot => !!s && typeof s === 'object' && !!(s as SaveSlot).character && !!(s as SaveSlot).meta && Array.isArray((s as SaveSlot).meta.caught);
+const valid = (s: unknown): s is SaveSlot => !!s && typeof s === 'object' && !!(s as SaveSlot).character && !!(s as SaveSlot).meta && Array.isArray((s as SaveSlot).meta.caught) && ((s as SaveSlot).version ?? 0) >= WIPE_VERSION;
 
 // ---------------------------------------------------------------------------------------------------
 // Cloud sync (several devices, several tabs).
@@ -68,9 +60,9 @@ const valid = (s: unknown): s is SaveSlot => !!s && typeof s === 'object' && !!(
 // server; pending: the write id of an upload whose answer never came (it may or may not have landed; its data
 // is kept under PEND_KEY until the server's copy tells: every upload adds its id to `SaveSlot.writes`).
 interface SyncRec { rev: number; dirty: boolean; known: boolean; deleted?: boolean; pending?: string }
-const SYNC_KEY = (user: string, slot: number) => `pt:sync:${user}:${slot}`;
-const BASE_KEY = (user: string, slot: number) => `pt:base:${user}:${slot}`;
-const PEND_KEY = (user: string, slot: number) => `pt:pend:${user}:${slot}`;
+const SYNC_KEY = (user: string, slot: number) => `pt5:sync:${user}:${slot}`;
+const BASE_KEY = (user: string, slot: number) => `pt5:base:${user}:${slot}`;
+const PEND_KEY = (user: string, slot: number) => `pt5:pend:${user}:${slot}`;
 const WRITES_KEPT = 32;
 function readSync(user: string, slot: number): SyncRec {
   try {
@@ -156,16 +148,16 @@ export function restoreLocalBackup(index: number, at: number): boolean {
 }
 
 export function emptyMeta(): Meta {
-  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], bp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0 };
+  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0 };
 }
 
 function readLocal(user: string): (SaveSlot | null)[] {
   try {
     const arr = JSON.parse(localStorage.getItem(LOCAL_KEY(user)) ?? '[]') as (SaveSlot | null)[];
-    return [0, 1, 2].map(i => fromLocal(user, i, arr[i] ?? null));
+    return SLOTS.map(i => fromLocal(user, i, arr[i] ?? null));
   } catch {
     // The whole store is unreadable: rebuild each slot from its newest local backup.
-    return [0, 1, 2].map(i => fromLocal(user, i, null, true));
+    return SLOTS.map(i => fromLocal(user, i, null, true));
   }
 }
 /** A slot as stored, or its newest good backup if the stored copy is damaged. */
@@ -193,7 +185,7 @@ function writeLocalSlot(user: string, i: number, slot: SaveSlot | null) {
     let arr: (SaveSlot | null)[] = [];
     try { arr = JSON.parse(localStorage.getItem(LOCAL_KEY(user)) ?? '[]') as (SaveSlot | null)[]; } catch { arr = []; }
     if (!Array.isArray(arr)) arr = [];
-    while (arr.length < 3) arr.push(null);
+    while (arr.length < SLOTS.length) arr.push(null);
     arr[i] = slot;
     localStorage.setItem(LOCAL_KEY(user), JSON.stringify(arr));
   } catch {
@@ -205,6 +197,7 @@ function writeLocalSlot(user: string, i: number, slot: SaveSlot | null) {
 export async function loadSlots() {
   const acc = getState().account;
   if (!acc) return;
+  purgeOld();
   setState({ slots: readLocal(acc.username), saveConflict: null, saveLocked: null });
   if (acc.offline) return;
   await syncAll();
@@ -220,7 +213,7 @@ function apply(user: string, i: number, slot: SaveSlot | null) {
   slots[i] = slot;
   writeLocalSlot(user, i, slot);
   announce({ t: 'saved', slot: i });
-  if (st.slot === i && !slot) { setState({ slots, slot: null, screen: 'slots' }); return; }
+  if (st.slot === i && !slot) { setState({ slots, screen: 'create', modal: null }); return; }
   const moved = st.slot === i && !CALM.includes(st.screen) && !!prev && !!slot && (!same(prev.run, slot.run) || !same(prev.facility, slot.facility));
   setState(moved ? { slots, screen: 'lobby', modal: null } : { slots });
   if (moved) toast('다른 기기에서 진행한 기록을 받아와서 로비로 돌아왔어요.');
@@ -376,7 +369,7 @@ async function doSyncAll() {
   try { res = await api.slots(); } catch { return; }
   if (getState().account?.username !== u) return;
   if (!res.info) { legacySync(u, res.slots); return; }
-  for (const i of [0, 1, 2]) await syncOne(u, i, res.slots[i] ?? null, res.info[i] ?? null);
+  for (const i of SLOTS) await syncOne(u, i, res.slots[i] ?? null, res.info[i] ?? null);
 }
 async function syncOne(u: string, i: number, data: string | null, info: SlotInfo | null) {
   if (heldElsewhere(i)) return; // another tab plays this slot and syncs it
@@ -413,7 +406,7 @@ async function syncOne(u: string, i: number, data: string | null, info: SlotInfo
 }
 /** A server that does not know revisions yet (only during a deploy): the newer save time wins, as before. */
 function legacySync(u: string, remoteData: (string | null)[]) {
-  const slots = [0, 1, 2].map(i => {
+  const slots = SLOTS.map(i => {
     const r = parseSlot(remoteData[i], i);
     const l = freshest(u, i);
     if (l && (!r || l.updatedAt > r.updatedAt)) {
@@ -433,7 +426,7 @@ export async function checkRemote() {
   let info: (SlotInfo | null)[];
   try { ({ info } = await api.slotInfo()); } catch { return; }
   const u = acc.username;
-  const stale = [0, 1, 2].some(i => {
+  const stale = SLOTS.some(i => {
     if (heldElsewhere(i)) return false;
     const s = readSync(u, i);
     const x = info[i] ?? null;
@@ -500,6 +493,12 @@ export async function deleteSlot(index: number) {
   }
 }
 
+/** After logging in: the one save opens (or a new one is made). */
+export function enterGame() {
+  const st = getState();
+  setState({ slot: 0, screen: st.slots[0] ? 'lobby' : 'create', modal: null });
+}
+
 export async function restoreSession(): Promise<boolean> {
   if (!getToken()) return false;
   try {
@@ -523,7 +522,7 @@ export function exportSlot(index: number): string {
 export function importSlot(index: number, code: string): boolean {
   try {
     const s = JSON.parse(decodeURIComponent(escape(atob(code.trim())))) as SaveSlot;
-    if (!s.character || !s.meta) return false;
+    if (!valid(s)) return false;
     s.slot = index;
     const slots = [...getState().slots];
     slots[index] = s;
