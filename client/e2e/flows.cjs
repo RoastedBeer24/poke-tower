@@ -1,7 +1,7 @@
 // Flow audit of the built game: node e2e/flows.cjs http://localhost:4173 [section ...]
 // Walks every screen / menu / desk reachable offline and checks that play never gets stuck: no page errors,
 // no ErrorBoundary screen, Esc and the 닫기/돌아가기 buttons always lead out, reloads restore a sane screen.
-// Sections (default all): screens rooms corners xmenu ymenu facilities climb raid asdal interrupts offline network mobile
+// Sections (default all): screens rooms corners xmenu ymenu facilities climb interrupts offline network mobile
 // Slow (several minutes): not part of the deploy workflow; smoke.cjs is the fast one.
 const { chromium } = require('playwright');
 const BASE = (process.argv[2] || 'http://localhost:4173').replace(/\/$/, '') + '/?e2e';
@@ -14,9 +14,10 @@ const results = [];
 const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
-const CORNERS = ['slots', 'stocks', 'quiz', 'shop', 'bag', 'party', 'museum', 'race', 'radio', 'ranch', 'sandwich', 'trade', 'stars', 'log', 'todo', 'dex', 'map', 'forge', 'daycare', 'blender', 'contest', 'trader', 'base', 'dig', 'safari'];
+// TownLobby's corners (`setCorner`) + the dig spot.
+const CORNERS = ['slots', 'stocks', 'quiz', 'forge', 'scout', 'log', 'dig'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
-const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else if (c === 'safari') h.safari({ key: 'e2e', id: 'e2e', species: 'kangaskhan', level: 25, shiny: false }); else h.corner(c); }, c);
+const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else h.corner(c); }, c);
 
 (async () => {
   const browser = await chromium.launch();
@@ -39,14 +40,21 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
   const boundary = async () => (await page.getByText('화면을 그리다 문제가 생겼어요').count()) > 0;
   const wait = ms => page.waitForTimeout(ms);
   const ready = () => page.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
-  const login = async () => {
-    await page.getByText('시작하기').click();
-    await page.getByText('오프라인으로 플레이').click();
-    await page.waitForSelector('text=모험 기록');
+  /** Offline login. One save per account: no save yet = the character screen, otherwise straight into the town. */
+  const loginOn = async p => {
+    await p.getByText('시작하기').click();
+    await p.getByText('오프라인으로 플레이').click();
+    await p.getByText('캐릭터 만들기').or(p.locator('canvas.town-canvas')).first().waitFor({ timeout: 30000 });
   };
+  /** A new save from the character screen, into the town (opening dialogue tapped/pressed through). */
+  const newSaveOn = async (p, name) => {
+    await p.locator('input').first().fill(name);
+    await p.getByText('모험 시작').click();
+    await p.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+  };
+  const login = () => loginOn(page);
   const continueSlot = async () => {
     await login();
-    await page.getByRole('button', { name: '이어하기' }).first().click();
     await wait(800);
   };
   /** Errors since the last check, then clear. */
@@ -91,16 +99,13 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     await page.reload();
     await ready();
     await login();
-    await page.getByText('새로 시작').first().click();
-    await page.locator('input').first().fill('테스트');
-    await page.getByText('모험 시작').click();
-    await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+    await newSaveOn(page, '테스트');
     await wait(1500);
     for (let i = 0; i < 30 && await page.locator('.town-talk-box').count(); i++) { await page.keyboard.press('u'); await wait(350); }
     takeErrors();
 
     if (want('screens')) {
-      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'raid', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'records', 'practice', 'pyramid', 'setup']) {
+      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'records', 'practice', 'setup', 'slots']) {
         await check(`screen ${s}: opens, Esc leaves, reload is sane`, async () => {
           await go(s);
           await wait(1200);
@@ -116,15 +121,10 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       }
     }
 
-    // Give the save the 아스달 things so the X menu shows all its rows and the corners have something to show.
+    // TP to spend and own Pokemon in the box, so the corners / shops / facilities have something to show.
     await page.evaluate(() => window.__pt.edit(s => {
-      const a = s.meta.asdal ?? (s.meta.asdal = {});
-      a.starter = a.starter ?? 'rowlet';
-      a.flags = [...new Set([...(a.flags ?? []), 'bike', 'kit', 'pickaxe', 'rod', 'pail'])];
-      a.badges = [...new Set([...(a.badges ?? []), 'rock', 'water'])];
-      a.bag = { ...(a.bag ?? {}), bread: 2, ham: 2, oran: 3, pokeball: 10, potion: 5 };
-      a.money = 50000;
-      // Own Pokemon in the box (Tower / House / raids / the adventure party).
+      s.meta.tp = 50000;
+      // Own Pokemon in the box (Tower / House).
       const st = s.meta.storage ?? (s.meta.storage = { capacity: 60, mons: [] });
       if (st.mons.length < 6) for (const sp of ['gyarados', 'scizor', 'rotomwash', 'clefable', 'azumarill', 'ferrothorn']) st.mons.push(window.__pt.createMon(sp, { level: 50 }));
     }));
@@ -335,117 +335,6 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       });
     }
 
-    if (want('raid')) {
-      /** Raid / pyramid: moves when it is our turn, else the obvious button; returns what it did. */
-      const raidStep = async (order) => {
-        const mv = page.locator('.movebtn:visible:enabled');
-        if (await mv.count()) { await mv.first().click(); return 'move'; }
-        for (const re of order) {
-          const b = page.locator('button:visible:enabled', { hasText: re });
-          if (await b.count()) { await b.first().click(); return String(re); }
-        }
-        const card = page.locator('button.card:visible:enabled:not(.sel)');
-        if (await card.count()) { await card.first().click(); return 'card'; }
-        return null;
-      };
-      for (const [name, screen, order, ms] of [
-        ['raid', 'raid', [/^도전 준비$/, /^레이드 시작/], 120000],
-        ['pyramid', 'pyramid', [/^탐사 시작$/, /^맞선다$/, /계속 간다$/, /^탐사를 마친다$/, /^아무도 데려가지 않는다$|^돌아간다$/], 240000],
-      ]) {
-        await check(`${name} solo: start, fight, finish or leave, reload`, async () => {
-          await home();
-          await go(screen);
-          await wait(1000);
-          const t0 = Date.now();
-          const did = new Set();
-          let idle = 0;
-          while (Date.now() - t0 < ms) {
-            const d = await raidStep(order);
-            if (d) { did.add(d); idle = 0; } else if (++idle > 120) break; // the bots / the boss acting
-            if (name === 'raid' && /성공|못했다/.test(await text())) break;
-            if (name === 'pyramid' && await page.locator('button:visible', { hasText: /^돌아가기$/ }).count() && did.has('move') && !(await page.locator('.movebtn').count()) && /BP|데려갈|탐사를 마쳤다|쓰러졌다/.test(await text())) break;
-            await wait(d === 'move' ? 300 : 500);
-          }
-          console.log(`     ${name} did:`, [...did].join(', '));
-          if (!did.has('move')) throw new Error('never got to fight: ' + (await text()).slice(0, 200));
-          // A reload mid-way must land somewhere sane (the town), never a blank or stuck screen.
-          await reloadKeep();
-          if ((await S()) !== 'lobby') throw new Error('after reload: ' + (await S()));
-          await go(screen);
-          await wait(800);
-          const out = page.locator('button:visible', { hasText: /^(Esc)?(돌아가기|나가기|탐사 포기)$/ });
-          await out.first().click();
-          await wait(500);
-          if ((await S()) !== 'lobby') throw new Error('could not leave ' + screen);
-        });
-      }
-    }
-
-    if (want('asdal')) {
-      const wildAt = (extra) => page.evaluate(e => window.__pt.encounter({ kind: 'wild', species: 'caterpie', level: 3, map: 'asdal/route1', id: 'e2e-wild-' + Date.now(), ...e }), extra ?? {});
-      await check('asdal: quick battle prompt (U) for a weak wild one', async () => {
-        await home();
-        await page.evaluate(() => window.__pt.place('asdal/route1', 10, 10));
-        await wait(1500);
-        await wildAt({ id: 'wild-e2e' });
-        await page.waitForFunction(() => window.__pt.getState().screen === 'wild', null, { timeout: 10000 });
-        await wait(500);
-        await page.keyboard.press('u');
-        await page.waitForFunction(() => window.__pt.getState().screen === 'lobby', null, { timeout: 10000 });
-      });
-      await check('asdal: wild battle, throw a ball until caught or gone, back in town', async () => {
-        await home();
-        await wildAt({ species: 'pidgey', level: 4, id: 'e2e-ball' });
-        await page.waitForSelector('.arena', { timeout: 15000 });
-        const t0 = Date.now();
-        while (Date.now() - t0 < 90000 && (await S()) === 'wild') {
-          const bag = page.locator('.cmds button', { hasText: /^가방$/ });
-          if (await bag.count() && await bag.first().isEnabled()) {
-            await bag.first().click();
-            await wait(200);
-            const ball = page.locator('button', { hasText: /볼/ }).first();
-            if (await ball.count()) await ball.click(); else await page.keyboard.press('Escape');
-          }
-          await page.keyboard.press('Space');
-          await wait(300);
-        }
-        if ((await S()) !== 'lobby') throw new Error('wild battle did not end: ' + (await text()).slice(0, 200));
-      });
-      await check('asdal: trainer battle, reload mid-battle lands in the town', async () => {
-        await home();
-        await page.evaluate(() => window.__pt.encounter({ kind: 'trainer', id: 'e2e-tr', name: '민수', title: '반바지 꼬마', sprite: 'youngster', team: [['rattata', 5], ['pidgey', 6]] }));
-        await page.waitForSelector('.arena', { timeout: 15000 });
-        await turns(2);
-        await reloadKeep();
-        if ((await S()) !== 'lobby') throw new Error('after reload: ' + (await S()));
-        if (!(await page.locator('canvas.town-canvas').count())) throw new Error('no town');
-      });
-      await check('asdal: reload during the battle transition', async () => {
-        await home();
-        await wildAt({ id: 'e2e-trans' });
-        await wait(150);
-        await reloadKeep();
-        if ((await S()) !== 'lobby') throw new Error('after reload: ' + (await S()));
-        // and the town still takes input: the X menu opens and closes.
-        await page.keyboard.press('o');
-        await page.waitForSelector('.town-menu', { timeout: 5000 });
-        await page.keyboard.press('Escape');
-      });
-      await check('asdal: a battle transition right after another (double start) never strands the player', async () => {
-        await home();
-        await wildAt({ id: 'e2e-d1' });
-        await wildAt({ id: 'e2e-d2' });
-        await page.waitForFunction(() => window.__pt.getState().screen === 'wild', null, { timeout: 10000 });
-        await wait(500);
-        for (let i = 0; i < 3 && (await S()) === 'wild'; i++) { await page.keyboard.press('u'); await wait(600); }
-        const t0 = Date.now();
-        while ((await S()) === 'wild' && Date.now() - t0 < 60000) { await battleTurn(); }
-        await wait(1500);
-        if ((await S()) !== 'lobby') throw new Error('stuck on ' + (await S()));
-        if (await page.locator('.battle-transition, .bt-overlay').count()) throw new Error('transition overlay left on screen');
-      });
-    }
-
     if (want('interrupts')) {
       await check('interrupt: reload in the middle of a dialogue', async () => {
         await home();
@@ -463,9 +352,10 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await page.waitForSelector('.town-menu', { timeout: 5000 });
         await page.keyboard.press('Escape');
       });
+      // Old saves may stand on a removed 아스달 map (the story region is gone).
       await check('interrupt: a save standing on a map that no longer exists', async () => {
         await home();
-        await page.evaluate(() => window.__pt.place('asdal/no_such_map', 3, 3));
+        await page.evaluate(() => window.__pt.place('asdal/route1', 3, 3));
         await wait(3000);
         await page.screenshot({ path: `${OUT}/e2e-flow-nomap.png` });
         const pos = await page.evaluate(() => { const st = window.__pt.getState(); return st.slots[st.slot].meta.townPos; });
@@ -476,7 +366,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await page.keyboard.press('1');
         await wait(2500);
         const pos2 = await page.evaluate(() => { const st = window.__pt.getState(); return st.slots[st.slot].meta.townPos; });
-        if (pos2?.map === 'asdal/no_such_map') throw new Error('still on the missing map: ' + JSON.stringify(pos) + ' -> ' + JSON.stringify(pos2));
+        if (pos2?.map === 'asdal/route1') throw new Error('still on the missing map: ' + JSON.stringify(pos) + ' -> ' + JSON.stringify(pos2));
       });
       await check('interrupt: a screen that breaks every time still lets the player out', async () => {
         await home();
@@ -496,32 +386,32 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         console.log('     broken facility state ' + (shown ? 'showed the error screen' : 'was handled by the screen'));
       });
       await check('interrupt: reload during the opening scene of a new save', async () => {
-        // Slot 2: a fresh save; reload while the opening talks.
-        await go('slots');
-        await wait(600);
-        await page.getByRole('button', { name: '새로 시작' }).first().click();
-        await page.locator('input').first().fill('둘째');
-        await page.getByText('모험 시작').click();
-        await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
-        await wait(1200);
-        await page.keyboard.press('u');
-        await wait(300);
-        await page.reload();
-        await ready();
-        await login();
-        await page.getByRole('button', { name: '이어하기' }).nth(1).click();
-        await page.waitForSelector('canvas.town-canvas', { timeout: 30000 });
-        await wait(1500);
-        for (let i = 0; i < 40 && await page.locator('.town-talk-box').count(); i++) { await page.keyboard.press('u'); await wait(350); }
-        if (await page.locator('.town-talk-box').count()) throw new Error('opening dialogue never closes');
-        await page.keyboard.press('o');
-        await page.waitForSelector('.town-menu', { timeout: 5000 });
-        await page.keyboard.press('Escape');
-        // Back to slot 1 for the rest.
-        await go('slots');
-        await wait(500);
-        await page.getByRole('button', { name: '이어하기' }).first().click();
-        await wait(1500);
+        // One save per account: a fresh browser context for the new save, so the main one stays.
+        const ictx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+        const ip = await ictx.newPage();
+        const ierr = [];
+        ip.on('pageerror', e => ierr.push(e.message));
+        await ip.goto(BASE);
+        await ip.evaluate(() => localStorage.setItem('pt:settings', JSON.stringify({ battleSpeed: 4, battleAnim: false, hpSpeed: 'instant', textSpeed: 'fast' })));
+        await ip.reload();
+        await ip.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
+        await loginOn(ip);
+        await newSaveOn(ip, '둘째');
+        await ip.waitForTimeout(1200);
+        await ip.keyboard.press('u');
+        await ip.waitForTimeout(300);
+        await ip.reload();
+        await ip.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
+        await loginOn(ip);
+        await ip.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+        await ip.waitForTimeout(1500);
+        for (let i = 0; i < 40 && await ip.locator('.town-talk-box').count(); i++) { await ip.keyboard.press('u'); await ip.waitForTimeout(350); }
+        if (await ip.locator('.town-talk-box').count()) throw new Error('opening dialogue never closes');
+        await ip.keyboard.press('o');
+        await ip.waitForSelector('.town-menu', { timeout: 5000 });
+        await ip.keyboard.press('Escape');
+        await ictx.close();
+        if (ierr.length) throw new Error(ierr.join(' | '));
       });
     }
 
@@ -533,9 +423,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         p2.on('pageerror', e => e2.push(e.message));
         await p2.goto(BASE);
         await p2.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
-        await p2.getByText('시작하기').click();
-        await p2.getByText('오프라인으로 플레이').click();
-        await p2.getByRole('button', { name: '이어하기' }).first().click();
+        await loginOn(p2);
         await p2.waitForSelector('canvas.town-canvas', { timeout: 30000 });
         await wait(1500);
         // This tab stops saving and says so, with a way to take the save back.
@@ -563,7 +451,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await turns(3);
         await forfeit();
         await toLobby();
-        for (const s of ['raid', 'friends', 'pvp', 'trade', 'multi', 'storage']) {
+        for (const s of ['ranked', 'friends', 'pvp', 'trade', 'multi', 'storage']) {
           await go(s); await wait(700);
           if ((await text()).length < 10) throw new Error('blank ' + s);
           await escOut();
@@ -575,7 +463,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
 
     if (want('rooms')) {
       // Room screens offline (no server): they must say so and let you leave, never spin forever.
-      for (const s of ['luckroom', 'houseroom', 'pwtroom', 'coop', 'together', 'wild', 'end', 'map', 'starter']) {
+      for (const s of ['luckroom', 'houseroom', 'pwtroom', 'coop', 'end', 'map', 'starter']) {
         await check(`room/state screen ${s} with nothing to show: leaves by Esc`, async () => {
           await home();
           // (A climb in progress would be ended by its end screen: none here.)
@@ -597,7 +485,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await page.keyboard.press('Escape');
         await wait(300);
         for (const lab of labels) {
-          if (/관리자|조작 버튼|주인공:|자전거|도구 등록|탐사 키트/.test(lab)) continue;
+          if (/관리자|조작 버튼|주인공:/.test(lab)) continue;
           await check(`${which === 'o' ? 'X' : 'Y'} menu "${lab}": opens and Esc/닫기 leads out`, async () => {
             await home();
             await page.keyboard.press(which);
@@ -632,12 +520,8 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await np.evaluate(() => { localStorage.setItem('pt:token', 'tok'); localStorage.setItem('pt:settings', JSON.stringify({ battleSpeed: 4, battleAnim: false, textSpeed: 'fast' })); });
         await np.reload();
         await np.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
-        await np.getByText('시작하기').click();
-        await np.getByText('오프라인으로 플레이').click();
-        await np.getByText('새로 시작').first().click();
-        await np.locator('input').first().fill('느림');
-        await np.getByText('모험 시작').click();
-        await np.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+        await loginOn(np);
+        await newSaveOn(np, '느림');
         await np.waitForTimeout(6000);
         const st = await np.evaluate(() => { const s = window.__pt.getState(); return { screen: s.screen, offline: s.account?.offline }; });
         if (st.screen !== 'lobby' || !st.offline) throw new Error('pulled out of the game: ' + JSON.stringify(st));
@@ -664,17 +548,12 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       await mp.evaluate(() => localStorage.setItem('pt:settings', JSON.stringify({ battleSpeed: 4, battleAnim: false, hpSpeed: 'instant', textSpeed: 'fast' })));
       await mp.reload();
       await mp.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
-      await mp.getByText('시작하기').click();
-      await mp.getByText('오프라인으로 플레이').click();
-      await mp.getByText('새로 시작').first().click();
-      await mp.locator('input').first().fill('폰');
-      await mp.getByText('모험 시작').click();
-      await mp.waitForSelector('canvas.town-canvas', { timeout: 30000 });
+      await loginOn(mp);
+      await newSaveOn(mp, '폰');
       await mp.waitForTimeout(1500);
       for (let i = 0; i < 30 && await mp.locator('.town-talk-box').count(); i++) { await mp.locator('.town-talk-box').click(); await mp.waitForTimeout(300); }
       await mp.evaluate(() => window.__pt.edit(s => {
-        const a = s.meta.asdal ?? (s.meta.asdal = {});
-        a.starter = 'rowlet'; a.bag = { bread: 2, ham: 2, oran: 3, pokeball: 10 }; a.money = 50000;
+        s.meta.tp = 50000;
         const st = s.meta.storage ?? (s.meta.storage = { capacity: 60, mons: [] });
         for (const sp of ['gyarados', 'scizor', 'clefable']) st.mons.push(window.__pt.createMon(sp, { level: 50 }));
       }));
@@ -687,7 +566,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           await mp.waitForTimeout(900);
           if (!(await vis())) throw new Error('nothing opened');
           for (let i = 0; i < 8 && await vis(); i++) {
-            // A town dialogue that follows (the safari's "out of balls" call): tap through it.
+            // A town dialogue that follows a corner: tap through it.
             if (await mp.locator('.town-talk-box:visible').count()) { await mp.locator('.town-talk-box').tap(); await mp.waitForTimeout(400); continue; }
             const b = mp.locator('.overlay button:visible, [role=dialog] button:visible', { hasText: CLOSE });
             const x = mp.locator('.overlay button[aria-label="닫기"]:visible');
@@ -701,7 +580,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           if (merr.length) throw new Error(merr.join(' | '));
         });
       }
-      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'trade', 'raid', 'pyramid', 'setup', 'practice']) {
+      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'ranked', 'trade', 'setup', 'practice']) {
         await check(`mobile: screen ${s} has a way back on screen`, async () => {
           merr.length = 0;
           await mp.evaluate(x => window.__pt.go(x), s);
