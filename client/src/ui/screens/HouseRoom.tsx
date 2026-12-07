@@ -5,6 +5,7 @@ import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
+import { noteBattle } from '../../game/growth';
 import { sfx, music, battleTrack } from '../audio';
 import type { Mon } from '../../game/types';
 import type { FeedEvent, SideRequest } from '../../game/battle/controller';
@@ -35,6 +36,7 @@ export function HouseRoomScreen() {
     updateSlot(s => {
       addTp(s.meta, st.lastBp!, 'facility');
       (s.meta.houseSeen ??= {})[code] = st.wins;
+      noteBattle(s.meta, 'house', st.teams[me] ?? [], true, st.wins);
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });
       rec.best = Math.max(rec.best, st.wins);
       rec.total = (rec.total ?? 0) + 1;
@@ -46,6 +48,14 @@ export function HouseRoomScreen() {
     });
     toast(`${eul(`${(st.lastBp).toLocaleString()} TP`)} 받았다!`);
   }, [st?.wins]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A lost streak counts once in 모드별 통계.
+  useEffect(() => {
+    if (!st || !code || st.phase !== 'done') return;
+    const key = `${code}:lost`;
+    if ((currentSlot().meta.houseSeen?.[key] ?? -1) === st.wins) return;
+    updateSlot(s => { (s.meta.houseSeen ??= {})[key] = st.wins; noteBattle(s.meta, 'house', st.teams[me] ?? [], false, st.wins); });
+  }, [st?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>

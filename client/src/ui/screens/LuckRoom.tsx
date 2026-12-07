@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { setLuckText } from '../../game/dex';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
+import { noteBattle } from '../../game/growth';
 import { sfx, music, battleTrack } from '../audio';
 import type { Mon } from '../../game/types';
 import { Rng } from '../../game/rng';
@@ -231,6 +232,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   const notice = fresh ?? (m.live?.id === match?.id ? m.live : undefined);
   // 운명의 동전 after a won round that is not the final (rentals only).
   const rules = luckRules(st.rules);
+  // 모드별 통계 / 성장 기록 (box Pokemon in PWT).
+  const stat = (didWin: boolean) => updateSlot(s => { noteBattle(s.meta, st.kind === 'pwt' ? 'pwt' : 'luck', m.team, didWin, m.wins + (didWin ? 1 : 0)); });
   const won = (pvp = false) => {
     if (st.kind !== 'pwt') noteLuck(winStats(m.team, m.augs, st.round >= tourRounds(st.kind).length - 1, { doubles: rules.doubles, room: true, pvp }));
     if (st.kind !== 'pwt' && rules.flip && st.round < tourRounds(st.kind).length - 1) m.flip = rollFlip(st.seed + myIdx * 389 + m.wins * 733, m.augs);
@@ -245,6 +248,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       m.done[n.id] = true;
       const foeAugs = m.live?.id === n.id ? m.live.foeAugs : undefined;
       if (m.live?.id === n.id) m.live = undefined;
+      stat(!!n.won);
       if (n.won) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
       if (n.won) { m.reward = { i: 0 }; won(true); }
       healAll(m.team);
@@ -255,6 +259,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   useEffect(() => {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
+    stat(match.winner === myIdx);
     if (match.winner === myIdx) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
     m.live = undefined;
     healAll(m.team);
@@ -333,6 +338,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     m.done[match.id] = true;
     (m.results ??= {})[match.id] = didWin;
     m.npcSave = undefined;
+    stat(didWin);
     if (didWin) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won: didWin });

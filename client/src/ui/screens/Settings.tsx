@@ -73,7 +73,7 @@ export function SettingsPanel() {
         <input id="set-hint" type="checkbox" checked={s.interactHint !== false} onChange={e => set({ interactHint: e.target.checked })} /> 바라보는 사람·물건 위에 상호작용 표시
       </label>
       <label className="row" style={{ fontSize: 13 }}>
-        <input id="set-badges" type="checkbox" checked={s.badges !== false} onChange={e => set({ badges: e.target.checked })} /> 메뉴 알림 배지 (받을 보상, 초대, 오늘 할 일)
+        <input id="set-badges" type="checkbox" checked={s.badges !== false} onChange={e => set({ badges: e.target.checked })} /> 메뉴 알림 배지 (받을 보상, 초대)
       </label>
       {touchPad() && (
         <label className="row" style={{ fontSize: 13 }}>

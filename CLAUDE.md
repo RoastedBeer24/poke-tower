@@ -99,8 +99,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Move anims (`ui/battleAnim.ts`): PokeRogue `focus` 1/2/3/4 placement; `ALIAS` maps moves without a file.
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
-  (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`), 오늘 할 일
-  (`game/todo.ts`), badges (`settings.badges`). Shared team presets `game/presets.ts` (`meta.teamPresets`, trimmed per
+  (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
+  badges (`settings.badges`). Shared team presets `game/presets.ts` (`meta.teamPresets`, trimmed per
   picker with `allow`). Right click = Esc and wheel → sideways rows (`ui/keys.ts`). Invites join via `ui/multi/join.ts`;
   sockets reconnect with backoff + ping (`net/room.ts`), `LinkStatus` chip, rejoin offer after reload (`social.ts`).
 - Battle mechanics fixes (6차): wild battles end on phazing / Teleport like the games (`game/battle/wildEscape.ts`, `-escape` →
@@ -119,7 +119,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   desktop.yml` (tag pushes are blocked from Claude sessions); installed apps auto-update from GitHub Releases.
 - `client/e2e/smoke.cjs`: browser smoke test of the built game (`npx vite preview` then `node e2e/smoke.cjs
   http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`
-  (+ `createMon`; `window.__ptCorner` opens town corners / dig / safari from `TownLobby`).
+  (+ `createMon`; `window.__ptCorner` opens town corners / dig from `TownLobby`).
   `client/e2e/flows.cjs` (same usage, ~15 min, NOT in the deploy workflow; sections as extra args, `E2E_ANIM=1` = default
   settings with animations, `E2E_OUT` = screenshot dir): flow audit of every screen, X/Y menu row, town corner, facility,
   the climb, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow

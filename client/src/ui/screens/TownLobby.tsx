@@ -176,7 +176,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [notice, setNotice] = useState<Talk | null>(null);
   // Scout trials go back at midnight: say so once late in the evening.
   useEffect(() => {
-    const n = (meta.storage?.mons ?? []).filter(m => m.trialDay !== undefined).length;
+    const n = (meta.storage?.mons ?? []).filter(m => m.trialDay === today()).length;
     if (n && new Date().getHours() >= 22) toast(`체험 중인 포켓몬 ${n}마리는 자정이 지나면 돌아가요. 마음에 들면 박스에서 영입하세요.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | null>(null);
