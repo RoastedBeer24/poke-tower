@@ -109,7 +109,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (+ `createMon`; `window.__ptCorner` opens town corners / dig / safari from `TownLobby`).
   `client/e2e/flows.cjs` (same usage, ~15 min, NOT in the deploy workflow; sections as extra args, `E2E_ANIM=1` = default
   settings with animations, `E2E_OUT` = screenshot dir): flow audit of every screen, X/Y menu row, town corner, facility,
-  the climb, raid/pyramid, 아스달 battles, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow
+  the climb, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow
   server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes.
   Flow rules it found: a climb battle's paid steps are kept in `run.pending.after` (a reload goes on with them, never the
   battle again); `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;

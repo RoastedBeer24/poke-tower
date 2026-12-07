@@ -440,7 +440,15 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     if (want('offline')) {
       await check('offline: the connection drops mid-play (town, a battle, menus)', async () => {
         await home();
+        // The installed app (service worker) is what plays offline: wait for it to install, and reload once so it
+        // serves this page (lazy screen chunks come from its cache).
+        for (let i = 0; i < 60; i++) {
+          const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker?.getRegistration(); return { ctrl: !!navigator.serviceWorker?.controller, ready: r?.active?.state === 'activated' && !r.installing && !r.waiting }; });
+          if (sw.ctrl) break;
+          if (sw.ready) { await reloadKeep(); await home(); } else await wait(2000);
+        }
         await context.setOffline(true);
+        try {
         await wait(800);
         await page.keyboard.press('o');
         await page.waitForSelector('.town-menu', { timeout: 5000 });
@@ -456,7 +464,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           if ((await text()).length < 10) throw new Error('blank ' + s);
           await escOut();
         }
-        await context.setOffline(false);
+        } finally { await context.setOffline(false); }
         await wait(800);
       });
     }
