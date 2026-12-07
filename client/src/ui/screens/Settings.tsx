@@ -202,7 +202,7 @@ function OfflinePanel() {
   return (
     <>
       <h3>오프라인 플레이</h3>
-      <span className="muted" style={{ fontSize: 12 }}>해금한 스타팅·외부 박스 포켓몬, 도구, 배경, 보스 그림을 기기에 받아 두면 인터넷 없이도 등반할 수 있어요. 기록은 기기에 먼저 저장되고, 다시 연결되면 서버로 올라가요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>해금한 스타팅·포켓몬 박스 포켓몬, 도구, 배경, 보스 그림을 기기에 받아 두면 인터넷 없이도 등반할 수 있어요. 기록은 기기에 먼저 저장되고, 다시 연결되면 서버로 올라가요.</span>
       <div className="row">
         <button className="btn small" disabled={!!prog && prog[0] < prog[1]} onClick={async () => {
           setMsg('');

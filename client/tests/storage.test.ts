@@ -36,9 +36,11 @@ it('buys a learnable move once, then swaps it for free', () => {
   const meta = newMeta();
   deposit(meta, [createMon('charizard', { level: 50, rng: new Rng(2) })]);
   const m = storageOf(meta).mons[0];
-  // TM moves can't be bought; egg moves can (2,500 TP).
+  // TM and egg moves cost 2,500 TP (nothing without TP).
   const tmOnly = learnableMoves(m).find(x => x.source === 'tm' && !knows(m, x.id))!;
+  meta.tp = 0;
   expect(buyMove(meta, m, tmOnly.id, tmOnly.source)).toBe(false);
+  expect(moveBpPrice(tmOnly.id, tmOnly.source)).toBe(2500);
   const tm = learnableMoves(m).find(x => x.source === 'egg' && !knows(m, x.id))!;
   meta.tp = 10000;
   const bp = meta.tp;

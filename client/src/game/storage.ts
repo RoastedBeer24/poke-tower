@@ -1,8 +1,10 @@
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with TP.
-import type { Meta, Mon, Storage } from './types';
+import type { Meta, Mon, Storage, StatId } from './types';
+import { STAT_IDS } from './types';
+import { today } from './tp';
 import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
-import { healMon, maxPP, setLevel, evolve, gainExp, evTotal, maxHp, zeroStats, MAX_EV_STAT } from './mon';
+import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
 export const STORAGE_BASE = 8;
@@ -18,6 +20,8 @@ export const boxCount = (st: Pick<Storage, 'mons'>) => st.mons.length - partyCou
 export const boxFull = (st: Storage) => boxCount(st) >= st.capacity;
 export function storageOf(meta: Meta): Storage {
   const st = (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
+  // Scout trials (`game/scout.ts`) go back at the end of their day.
+  if (st.mons.some(m => m.trialDay !== undefined && m.trialDay !== today())) st.mons = st.mons.filter(m => m.trialDay === undefined || m.trialDay === today());
   st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, boxCount(st)));
   return st;
 }
@@ -65,9 +69,8 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     keepLegalMoves(c);
     c.learned = [...new Set([...(c.learned ?? []), ...c.moves.map(x => x.id)])];
     c.rec = { ...c.rec, at: c.rec?.at ?? Date.now() };
-    // A Pokemon new to the box starts with no effort values (bought with TP, then spread freely). One coming back
-    // (from the day-care) keeps what it had.
-    if (c.evBought === undefined) { c.evs = zeroStats(); c.evBought = 0; healMon(c); } // when it joined the box (잡은 순서 sorting)
+    // A Pokemon new to the box starts with no stat points (bought with TP, then spread freely).
+    if (c.spBought === undefined) { c.evs = zeroStats(); c.sp = {}; c.spBought = 0; healMon(c); } // when it joined the box (잡은 순서 sorting)
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);
     n++;
@@ -93,12 +96,12 @@ export function learnableMoves(m: Mon): { id: string; source: MoveSource }[] {
     .filter(([id]) => Dex.moves.get(id).exists && !Dex.moves.get(id).isNonstandard && !Dex.moves.get(id).isZ && !Dex.moves.get(id).isMax)
     .map(([id, source]) => ({ id, source }));
 }
-/** Moves from level-up are free; egg moves are bought with TP; TM moves can't be bought (only ones learnt before). */
+/** Moves from level-up are free; any other move it can learn (egg, TM) costs 2,500 TP (Champions-style move change). */
 export const EGG_MOVE_BP = 2500;
 export function moveBpPrice(_id: string, source: MoveSource): number {
-  return source === 'level' ? 0 : source === 'egg' ? EGG_MOVE_BP : Infinity;
+  return source === 'level' ? 0 : EGG_MOVE_BP;
 }
-export const canBuyMove = (source: MoveSource) => source !== 'tm';
+export const canBuyMove = (_source: MoveSource) => true;
 export const knows = (m: Mon, id: string) => (m.learned ?? []).includes(id) || m.moves.some(x => x.id === id);
 export function buyMove(meta: Meta, m: Mon, id: string, source: MoveSource): boolean {
   const price = moveBpPrice(id, source);
@@ -297,26 +300,30 @@ export function sortBox(mons: Mon[], box: number | null, by: BoxOrder): Mon[] {
   return out;
 }
 
-// ---------------- effort values (bought with TP, spread freely) ----------------
-/** 20 TP for every 4 effort values; at most 508 (127 × 4) per Pokemon. */
-export const EV_BP = 20, EV_STEP = 4, EV_MAX_BUY = 508;
-/** Effort values this Pokemon may spread (bought, or what it had before buying existed). */
-export const evBudget = (m: Mon) => m.evBought ?? evTotal(m.evs);
-export const evPrice = (n: number) => Math.ceil(n / EV_STEP) * EV_BP;
-/** Buy `n` more effort values (rounded down to steps of 4, as many as TP and the cap allow). Returns how many. */
-export function buyEvs(meta: Meta, m: Mon, n: number): number {
-  const room = EV_MAX_BUY - evBudget(m);
-  const k = Math.max(0, Math.min(Math.floor(n / EV_STEP), Math.floor(room / EV_STEP), Math.floor(meta.tp / EV_BP))) * EV_STEP;
+// ---------------- stat points (Champions style: bought with TP, spread freely) ----------------
+/** 66 points in all, 32 at most in one stat, 50 TP each. A point is worth one stat point at level 50. */
+export const SP_TOTAL = 66, SP_MAX = 32, SP_TP = 50;
+/** Effort values that give the same stats: one point = 8 EVs, the first one 4 (32 points = 252). */
+export const spToEv = (sp: number) => sp > 0 ? Math.min(252, sp * 8 - 4) : 0;
+export const spOf = (m: Mon, stat: StatId) => m.sp?.[stat] ?? 0;
+export const spUsed = (m: Mon) => STAT_IDS.reduce((a, k) => a + spOf(m, k), 0);
+/** Stat points this Pokemon may spread. */
+export const spBudget = (m: Mon) => m.spBought ?? spUsed(m);
+export const spPrice = (n: number) => n * SP_TP;
+/** Buy `n` more stat points (as many as TP and the cap allow). Returns how many. */
+export function buySp(meta: Meta, m: Mon, n: number): number {
+  const k = Math.max(0, Math.min(n, SP_TOTAL - spBudget(m), Math.floor(meta.tp / SP_TP)));
   if (!k) return 0;
-  meta.tp -= evPrice(k);
-  m.evBought = evBudget(m) + k;
+  meta.tp -= spPrice(k);
+  m.spBought = spBudget(m) + k;
   return k;
 }
-/** Set one stat's effort values within what was bought (free to move around). */
-export function setBoxEv(m: Mon, stat: keyof Mon['evs'], value: number) {
-  const others = evTotal(m.evs) - m.evs[stat];
-  const v = Math.max(0, Math.min(MAX_EV_STAT, Math.floor(value / EV_STEP) * EV_STEP, evBudget(m) - others));
+/** Set one stat's points within what was bought (free to move around). */
+export function setSp(m: Mon, stat: StatId, value: number) {
+  const others = spUsed(m) - spOf(m, stat);
+  const v = Math.max(0, Math.min(SP_MAX, Math.floor(value), spBudget(m) - others));
   const max0 = maxHp(m);
-  m.evs[stat] = v;
+  m.sp = { ...m.sp, [stat]: v };
+  m.evs[stat] = spToEv(v);
   if (stat === 'hp' && m.hp > 0) m.hp = Math.max(1, m.hp + maxHp(m) - max0);
 }

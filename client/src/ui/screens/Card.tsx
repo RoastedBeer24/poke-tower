@@ -111,7 +111,7 @@ export function CardScreen() {
       <div className="box"><CardView card={card} /></div>
       <div className="box col" style={{ gap: 8 }}>
         <label className="field">한마디<input id="card-comment" type="text" maxLength={40} defaultValue={slot.meta.card?.comment ?? ''} onBlur={e => save(m => { m.card!.comment = e.target.value.trim() || undefined; })} /></label>
-        <b>대표 포켓몬 ({showcase.length}/6) · 외부 박스에서 골라요</b>
+        <b>대표 포켓몬 ({showcase.length}/6) · 포켓몬 박스에서 골라요</b>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))' }}>
           {box.map(m => {
             const on = showcase.includes(m.uid);
@@ -157,7 +157,7 @@ export function CollectionScreen() {
       ) : (
         <div className="col" style={{ gap: 8 }}>
           <div className="box col" style={{ gap: 6 }}>
-            <b>외부 박스 포켓몬들의 리본</b>
+            <b>포켓몬 박스 포켓몬들의 리본</b>
             {ribbons.size ? <div className="row">{[...ribbons].map(([r, n]) => <span key={r} className="chip ribbon">🎀 {r} ×{n}</span>)}</div> : <span className="muted">아직 없어요.</span>}
           </div>
         </div>

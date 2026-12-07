@@ -88,7 +88,7 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
 
 /** First visit: the core of each facility in a few lines (skippable, reopened with the ? button). */
 const HELP: Record<FacilityId, string[]> = {
-  tower: ['외부 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 TP를 받고, 보스를 이기면 상징을 받아요.'],
+  tower: ['포켓몬 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 TP를 받고, 보스를 이기면 상징을 받아요.'],
   house: ['내 포켓몬 2마리와 파트너 2마리로 멀티배틀(2:2)을 해요.', 'NPC 파트너 또는 친구와 함께 할 수 있어요.', '21·49번째에 샤틀레느 자매 두 명이 나와요.'],
   factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.', '세트가 지날수록 대여 포켓몬도 상대도 강해져요.'],
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
@@ -141,7 +141,7 @@ function Entry({ id }: { id: FacilityId }) {
           <>
             <h3>데려갈 포켓몬 {picked.length}/{def.size}</h3>
             <TeamPresets picked={picked} size={def.size} onLoad={setPicked} allow={m => !banned(m.species)} />
-            {!box.length && <p>외부 박스에 포켓몬이 없어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
+            {!box.length && <p>포켓몬 박스에 포켓몬이 없어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
               {box.map(m => {
                 const on = picked.includes(m.uid);

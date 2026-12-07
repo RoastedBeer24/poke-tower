@@ -274,7 +274,7 @@ function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Met
         <span style={{ fontSize: 12 }}>{where.length ? where.join(', ') : '야생에서는 나오지 않음 (이벤트, 미라클교환 등)'}</span>
         {regions.length > 0 && <span className="muted" style={{ fontSize: 12 }}>지방 도감: {regions.join(', ')} (해당 지방에서 더 자주 나와요)</span>}
       </div>
-      {stored.length > 0 && <span style={{ fontSize: 12 }}>외부 박스에 {stored.length}마리 있음 (최고 Lv.{Math.max(...stored.map(m => m.level))})</span>}
+      {stored.length > 0 && <span style={{ fontSize: 12 }}>포켓몬 박스에 {stored.length}마리 있음 (최고 Lv.{Math.max(...stored.map(m => m.level))})</span>}
     </div>
   );
 }

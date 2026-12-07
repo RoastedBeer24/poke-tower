@@ -1,6 +1,6 @@
-// TP (타워 포인트): the one currency since the tower overhaul (TP and the story's 원 are gone). Earned in the climb, the
+// TP (타워 포인트): the one currency since the tower overhaul (BP and the story's 원 are gone). Earned in the climb, the
 // battle facilities and the tower's side jobs (smithy, digging, slots, quiz, stocks); spent on training, scouting,
-// held items and the box. Amounts are about ten times the old TP ones.
+// held items and the box. Amounts are about ten times the old BP ones.
 import type { Meta } from './types';
 
 export const tpOf = (meta: Meta) => meta.tp ?? 0;

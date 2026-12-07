@@ -72,7 +72,7 @@ export function TradeScreen() {
       s.meta.trades = [d.id, ...(s.meta.trades ?? [])].slice(0, 50);
     });
     setAnim({ give, get });
-    toast(`교환 완료! ${iga(koSpecies(get.species))} 외부 박스에 왔다!`);
+    toast(`교환 완료! ${iga(koSpecies(get.species))} 포켓몬 박스에 왔다!`);
   }, [st?.done?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
@@ -99,7 +99,7 @@ export function TradeScreen() {
   const opp = st.players.find(p => p !== me);
   const mine = st.offers[me];
   const theirs = opp ? st.offers[opp] : null;
-  const stored = slot ? storageOf(slot.meta).mons : [];
+  const stored = slot ? storageOf(slot.meta).mons.filter(m => !m.trialDay) : []; // scout trials can't be traded
   return frame(
     <>
       <div className="grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -118,7 +118,7 @@ export function TradeScreen() {
         <button className="btn primary" disabled={!mine || !theirs} onClick={() => tradeSend({ t: 'trade-confirm', on: !st.confirmed[me] })}>{st.confirmed[me] ? '확정 취소' : '이대로 교환'}</button>
       </div>
       <div className="box col" style={{ gap: 6 }}>
-        <b>외부 박스</b>
+        <b>포켓몬 박스</b>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
           {stored.map(m => (
             <button key={m.uid} className={'card' + (mine?.uid === m.uid ? ' sel' : '')} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); tradeSend({ t: 'trade-offer', mon: mine?.uid === m.uid ? null : m }); }}>

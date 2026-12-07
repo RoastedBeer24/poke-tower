@@ -78,7 +78,7 @@ export function itemName(key: string): string {
   return koItem(key);
 }
 export function itemDesc(key: string): string {
-  if (key.startsWith('expcandy')) return '외부 박스의 포켓몬에게 먹이면 경험치를 얻는다.';
+  if (key.startsWith('expcandy')) return '포켓몬 박스의 포켓몬에게 먹이면 경험치를 얻는다.';
   const d = itemDef(key);
   switch (d.kind) {
     case 'ball': return d.ball! >= 255 ? '반드시 잡을 수 있는 볼.' : `포획률 ${d.ball}배.`;

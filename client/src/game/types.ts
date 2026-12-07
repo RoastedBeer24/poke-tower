@@ -36,7 +36,9 @@ export interface Mon {
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
   rec?: MonRecord; // lifetime record (kept in the external box)
-  evBought?: number; // external box: effort values bought with TP (spread freely up to this total)
+  spBought?: number; // external box: stat points bought with TP (Champions style, 66 at most, spread freely)
+  sp?: Partial<Record<StatId, number>>; // external box: stat points per stat (0-32); evs follow them (`storage.ts` spToEv)
+  trialDay?: number; // scout trial: a day's loan from the scout desk, gone the next day unless signed
   ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
 
@@ -170,7 +172,10 @@ export interface Meta {
   dexRewards: number; // number of dex milestone rewards claimed
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
+  scout?: { day: number; signed: string[]; tried: string[] }; // 스카우트 today (`game/scout.ts`)
+  scoutSalt?: number; // seeds this save's daily scout candidates
   pvp?: { wins: number; losses: number };
+  ranked?: import('./rank').RankState; // 랭크 배틀 ladder (locked for now, `game/rank.ts`)
   shinyDex?: string[]; // species caught shiny
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
   cardThemes?: string[];

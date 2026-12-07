@@ -36,10 +36,10 @@ interface Tree { [key: string]: Rule | Tree }
 /** Box Pokemon (Mon) fields. */
 const MON: Tree = {
   level: 'max', exp: 'max', friendship: 'max', // grows on either device
-  evBought: 'count', // effort values bought with TP on each device (each paid)
+  spBought: 'count', // stat points bought with TP on each device (each paid)
   learned: 'set', ribbons: 'set',
   rec: { kos: 'count', clears: 'count' },
-  hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', // the player's latest arrangement
+  hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', sp: 'newer', // the player's latest arrangement
   nickname: 'newer', box: 'newer', marks: 'newer', fav: 'newer', cond: 'newer', noEvolve: 'newer',
   // species (evolution), ability, item, passive, nature, teraType...: atomic (both changed -> conflict)
 };
@@ -58,6 +58,8 @@ export const RULES: Tree = {
     cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set',
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
+    scout: { day: 'max', signed: 'set', tried: 'set' },
+    ranked: 'newer',
     itemBag: { '*': 'spend' },
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',

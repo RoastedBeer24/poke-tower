@@ -11,6 +11,7 @@ import { CenterHeal } from '../components/CenterHeal';
 import { startPractice, type PracticeFoe } from './Practice';
 import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
+import { Scout } from '../components/Scout';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
 import { setSetupAug } from './Setup';
@@ -174,7 +175,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const petName = leadMon ? leadMon.nickname ?? koSpecies(leadMon.species) : '';
   const [healing, setHealing] = useState(false);
   const [notice, setNotice] = useState<Talk | null>(null);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'forge' | 'log' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'forge' | 'scout' | 'log' | null>(null);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
@@ -259,7 +260,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ]), { label: '난관 · 토너먼트' }),
         npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
-        npc('t3', 15, 9, 'boy_1', '소년', tip(6), undefined, { face: 'up' }),
+        npc('scout', 15, 9, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { face: 'up', label: '스카우트' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
         { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => ({ name: '엘리베이터', text: '배틀 시설과 지하 발굴장으로 가는 엘리베이터다.\n\n어디로 갈까?', choices: [
@@ -286,11 +287,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('clerk', 1, 3, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'right' }),
         npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
-        npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 능력 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
+        npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
       ],
       gym: [
         npc('wattson', 5, 12, 'wattson', '관장 테츠', () => `우하하! 대전은 Y 버튼 통신 메뉴에서 할 수 있다네.\n\n지금까지 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패로군!`),
-        npc('g1', 7, 18, 'man_5', '가이드', '전기 바리케이드 너머는 아직 들어갈 수 없어. 랭크 배틀이 열리면 저쪽이 경기장이 된다나.', undefined, { face: 'left' }),
+        npc('g1', 7, 18, 'man_5', '가이드', '전기 바리케이드 너머는 아직 들어갈 수 없어. 랭크 배틀이 열리면 저쪽이 경기장이 된다나.', () => [{ label: '랭크 배틀 안내 보기', run: () => go('ranked') }, no], { face: 'left' }),
         npc('g2', 2, 15, 'girl_3', '대전 팬', () => `PvP 기록은 ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패구나!\n\n심심하면 나랑 연습 대전 할래?`, spar({ name: '하은', title: '대전 팬', sprite: 'pokefan_f', tier: 1, win: '앗싸! 체육관에서 매일 연습한 보람이 있네!', lose: '역시 강하구나! 또 붙어 줘!' }), { face: 'right' }),
       ],
       // The Game Corner: slots on the right, 포켓 증권 terminals on the left.
@@ -422,7 +423,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) },
       ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
       { id: 'dex', icon: '📕', label: '도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
-      { id: 'mons', icon: '◓', label: '포켓몬', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
+      { id: 'mons', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
@@ -439,6 +440,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const y: MenuItem[] = [
       { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
       { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
+      { id: 'ranked', icon: '🏆', label: '랭크 배틀', note: '추후 업데이트', run: () => go('ranked') },
       { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
       { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
     ];
@@ -521,6 +523,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
+      {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'log' && (
         <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>

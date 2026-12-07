@@ -92,9 +92,9 @@ export function Lobby() {
         <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="패시브 해금" desc={`${meta.passives?.length ?? 0}종 해금 · 원래 특성과 함께 발동`} onClick={() => go('passives')} />
-        <LobbyCard title="외부 박스" desc={`${meta.storage ? boxCount(meta.storage) : 0} / ${meta.storage?.capacity ?? 8}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
-        <LobbyCard title="PvP 배틀" desc={`외부 박스 포켓몬으로 싱글·더블 · ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`} onClick={() => go('pvp')} />
-        <LobbyCard title="포켓몬 교환" desc="외부 박스의 포켓몬을 1:1로 교환한다." onClick={() => go('trade')} />
+        <LobbyCard title="포켓몬 박스" desc={`${meta.storage ? boxCount(meta.storage) : 0} / ${meta.storage?.capacity ?? 8}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
+        <LobbyCard title="PvP 배틀" desc={`포켓몬 박스 포켓몬으로 싱글·더블 · ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`} onClick={() => go('pvp')} />
+        <LobbyCard title="포켓몬 교환" desc="포켓몬 박스의 포켓몬을 1:1로 교환한다." onClick={() => go('trade')} />
         <LobbyCard title="친구" desc="친구 추가, 접속 확인, 방 초대" onClick={() => go('friends')} />
         <LobbyCard title="TP 상점" desc={`${(meta.tp ?? 0).toLocaleString()} TP · 도구 구매, 박스 확장`} onClick={() => go('bpshop')} />
         <LobbyCard title="트레이너 카드" desc="대표 포켓몬 6마리와 기록을 친구에게 보여 준다." onClick={() => go('card')} />

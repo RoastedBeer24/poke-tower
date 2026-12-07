@@ -101,11 +101,11 @@ function Lobby({ st, me }: { st: HouseState; me: string }) {
           <div className="tabs">{([50, 100] as const).map(l => <button key={l} className={'tab' + (st.level === l ? ' on' : '')} disabled={!host} onClick={() => houseSend({ t: 'hs-level', level: l })}>Lv.{l}</button>)}</div>
           <span className="muted" style={{ fontSize: 12 }}>{partner ? `파트너: ${st.names[partner] ?? partner}` : '파트너를 기다리는 중... (친구 초대)'}</span>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>각자 외부 박스에서 2마리씩. 4마리 합쳐서 같은 포켓몬·같은 도구는 안 되고, 600족·준전설·희귀는 한 마리만 돼요.</span>
+        <span className="muted" style={{ fontSize: 12 }}>각자 포켓몬 박스에서 2마리씩. 4마리 합쳐서 같은 포켓몬·같은 도구는 안 되고, 600족·준전설·희귀는 한 마리만 돼요.</span>
       </div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>내 포켓몬 {mine ? '(확정)' : `${picked.length}/2`}</h3>
-        {!box.length && <p>외부 박스에 포켓몬이 없어요.</p>}
+        {!box.length && <p>포켓몬 박스에 포켓몬이 없어요.</p>}
         {!mine && <TeamPresets picked={picked} size={2} onLoad={setPicked} allow={m => !banned(m.species)} />}
         {!mine && (
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>

@@ -34,12 +34,12 @@ export function PracticeScreen() {
         <TrainerSprite sprite={foe.sprite} size={72} />
         <div className="col" style={{ gap: 2 }}>
           <b>{foe.title} {foe.name}</b>
-          <span style={{ fontSize: 13 }}>{result === null ? '외부 박스 포켓몬 3마리로 가볍게 겨뤄 보자! (Lv.50, 보상 없음)' : result ? `「${foe.lose}」` : `「${foe.win}」`}</span>
+          <span style={{ fontSize: 13 }}>{result === null ? '포켓몬 박스 포켓몬 3마리로 가볍게 겨뤄 보자! (Lv.50, 보상 없음)' : result ? `「${foe.lose}」` : `「${foe.win}」`}</span>
         </div>
       </div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>내 포켓몬 {picked.length}/3</h3>
-        {!box.length && <p>외부 박스에 포켓몬이 없어요.</p>}
+        {!box.length && <p>포켓몬 박스에 포켓몬이 없어요.</p>}
         <TeamPresets picked={picked} size={3} onLoad={setPicked} />
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {box.map(m => { const on = picked.includes(m.uid); return <MonCard key={m.uid} m={m} on={on} onClick={() => { sfx('select'); setPicked(on ? picked.filter(u => u !== m.uid) : picked.length < 3 ? [...picked, m.uid] : picked); }} />; })}

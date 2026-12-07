@@ -61,7 +61,7 @@ export function PvpScreen() {
             setBusy(true);
             try { await createPvp(me, name, format); } catch { toast('방을 만들 수 없어요.'); } finally { setBusy(false); }
           }}>방 만들기</button>
-          <p className="muted" style={{ fontSize: 12 }}>외부 박스의 포켓몬으로 싸워요. 모든 포켓몬은 레벨 50으로 맞춰지고 완전히 회복된 상태로 시작해요.</p>
+          <p className="muted" style={{ fontSize: 12 }}>포켓몬 박스의 포켓몬으로 싸워요. 모든 포켓몬은 레벨 50으로 맞춰지고 완전히 회복된 상태로 시작해요.</p>
         </div>
         <div className="box col" style={{ gap: 10 }}>
           <h2>방 참가</h2>
@@ -144,7 +144,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
           <span className="muted" style={{ fontSize: 12 }}>{need}마리 이상 고르면 좋아요. 순서는 상관없어요.</span>
         </div>
         {!locked && <TeamPresets picked={team} size={TEAM_MAX} onLoad={setTeam} />}
-        {!stored.length && <p className="muted">외부 박스가 비어 있어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
+        {!stored.length && <p className="muted">포켓몬 박스가 비어 있어요. 타워 로비의 스카우트에서 포켓몬을 데려오세요.</p>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {stored.map(m => (
             <button key={m.uid} disabled={locked} className={'card' + (team.includes(m.uid) ? ' sel' : '')} aria-pressed={team.includes(m.uid)} style={{ alignItems: 'center', color: 'var(--ink)' }} onClick={() => { sfx('select'); toggle(m.uid); }}>

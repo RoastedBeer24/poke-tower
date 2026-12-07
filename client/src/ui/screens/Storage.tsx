@@ -4,17 +4,18 @@ import { CARD_THEMES } from '../../game/cardThemes';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
+import { signTrial, SCOUT_TP } from '../../game/scout';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import type { Meta, Mon, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, TYPES, moveTip, moveType, abilityTip } from '../../game/dex';
-import { calcStats, evTotal } from '../../game/mon';
+import { calcStats } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, partyCount, boxCount, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
-  NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, evBudget, evPrice, buyEvs, setBoxEv, EV_MAX_BUY, EV_BP, EV_STEP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
+  NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
@@ -115,7 +116,7 @@ export function StorageScreen() {
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
-        <h1>외부 박스</h1>
+        <h1>포켓몬 박스 · 트레이닝</h1>
         <div className="row">
           <span className="chip">{(meta.tp).toLocaleString()} TP</span>
           <span className="chip">{boxCount(st)} / {st.capacity}</span>
@@ -123,7 +124,7 @@ export function StorageScreen() {
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>스카우트로 데려온 포켓몬과 지하 발굴장에서 되살린 화석 포켓몬이 모여요. 박스의 포켓몬은 TP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 노력치는 TP로 사서 자유롭게 나눌 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>스카우트로 데려온 포켓몬과 지하 발굴장에서 되살린 화석 포켓몬이 모여요. 박스의 포켓몬은 TP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 스탯 포인트(모두 66, 한 능력치에 32까지)는 TP로 사서 자유롭게 나눌 수 있어요.</p>
       {nParty > 0 && (
         <div className="box col box-party" style={{ gap: 4 }}>
           <span style={{ fontSize: 12 }}><b>모험 파티</b> <span className="muted">· 함께 다니는 {nParty}마리 (박스 칸을 차지하지 않아요. 순서는 X 메뉴의 모험 파티에서)</span></span>
@@ -242,6 +243,7 @@ export function StorageScreen() {
               <span className="num" style={{ fontSize: 10, alignSelf: 'flex-end' }}>Lv.{m.level}</span>
               <Sprite species={m.species} size={44} shiny={m.shiny} />
               <span className="box-name" style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)}</span>
+              {m.trialDay !== undefined && <span className="box-where" style={{ color: 'var(--accent)' }}>체험</span>}
               {m.item && <ItemIcon id={m.item} size={16} />}
               {!!m.marks && <span className="box-mark-row">{MARKS.filter((_, i) => m.marks! & (1 << i)).join('')}</span>}
               {filtering && boxes.length > 1 && <span className="box-where">{boxes[m.box ?? 0]?.name ?? boxes[0].name}</span>}
@@ -259,6 +261,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item'>('info');
   const stats = calcStats(mon);
   const find = (m: Meta) => storageOf(m).mons.find(x => x.uid === mon.uid)!;
+  const trial = mon.trialDay !== undefined;
   return (
     <div className="box col" style={{ gap: 10 }}>
       <div className="spread">
@@ -274,9 +277,16 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
       </div>
+      {trial && (
+        <div className="box row" style={{ gap: 8, justifyContent: 'space-between' }}>
+          <span style={{ fontSize: 12 }}>스카우트에서 오늘 하루 체험 중인 포켓몬이에요. 내일이 되면 돌아가요. 영입하면 스탯 포인트·기술·도구를 정할 수 있어요.</span>
+          <button className="btn small primary" disabled={(meta.tp ?? 0) < SCOUT_TP} onClick={() => act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)}>영입 {SCOUT_TP.toLocaleString()} TP</button>
+        </div>
+      )}
       <div className="tabs">
-        {([['info', '정보'], ['ev', '노력치'], ['moves', '기술'], ['item', '도구']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+        {([['info', '정보'], ['ev', '스탯 포인트'], ['moves', '기술'], ['item', '도구']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
+      <fieldset disabled={trial} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'contents' }}>
       {tab === 'info' && (
         <div className="col" style={{ gap: 8, fontSize: 13 }}>
           {Object.keys(EXP_CANDIES).some(k => (meta.itemBag?.[k] ?? 0) > 0) && (
@@ -336,26 +346,27 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       )}
       {tab === 'ev' && (
         <div className="col" style={{ gap: 6 }}>
-          <span className="num" style={{ fontSize: 12 }}>나눌 수 있는 노력치 {evBudget(mon) - evTotal(mon.evs)} · 산 노력치 {evBudget(mon)} / {EV_MAX_BUY}</span>
-          <span className="muted" style={{ fontSize: 11 }}>노력치는 TP로 사요 ({EV_STEP}마다 {(EV_BP).toLocaleString()} TP). 산 만큼은 언제든 자유롭게 다시 나눌 수 있어요.</span>
-          {evBudget(mon) < EV_MAX_BUY && (
+          <span className="num" style={{ fontSize: 12 }}>남은 포인트 {spBudget(mon) - spUsed(mon)} · 산 포인트 {spBudget(mon)} / {SP_TOTAL}</span>
+          <span className="muted" style={{ fontSize: 11 }}>스탯 포인트는 1포인트에 {SP_TP} TP예요. 모두 {SP_TOTAL}포인트, 한 능력치에 {SP_MAX}포인트까지 넣을 수 있고, 산 만큼은 언제든 다시 나눌 수 있어요. 개체값은 모두 최고로 고정이에요.</span>
+          {spBudget(mon) < SP_TOTAL && (
             <div className="row" style={{ gap: 4 }}>
-              {[4, 32, 128].map(n => <button key={n} className="btn small" disabled={meta.tp < evPrice(Math.min(n, EV_MAX_BUY - evBudget(mon)))} onClick={() => act(m => buyEvs(m, find(m), n) > 0, `노력치를 샀다!`)}>+{n} ({(evPrice(n)).toLocaleString()} TP)</button>)}
-              <button className="btn small primary" disabled={meta.tp < EV_BP} onClick={() => act(m => buyEvs(m, find(m), EV_MAX_BUY) > 0, `노력치를 샀다!`)}>최대로 ({(evPrice(EV_MAX_BUY - evBudget(mon))).toLocaleString()} TP)</button>
+              {[1, 8, 32].map(n => <button key={n} className="btn small" disabled={meta.tp < spPrice(Math.min(n, SP_TOTAL - spBudget(mon)))} onClick={() => act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`)}>+{n} ({spPrice(n).toLocaleString()} TP)</button>)}
+              <button className="btn small primary" disabled={meta.tp < SP_TP} onClick={() => act(m => buySp(m, find(m), SP_TOTAL) > 0, `스탯 포인트를 샀다!`)}>최대로 ({spPrice(SP_TOTAL - spBudget(mon)).toLocaleString()} TP)</button>
             </div>
           )}
           {STAT_IDS.map(st => (
             <label key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
               <span style={{ width: 70 }}>{STAT_KO[st]}</span>
-              <input id={`sev-${st}`} type="range" min={0} max={252} step={4} value={mon.evs[st]} onChange={e => updateSlot(s => setBoxEv(find(s.meta), st, +e.target.value))} />
-              <span className="num" style={{ width: 32, textAlign: 'right' }}>{mon.evs[st]}</span>
+              <input id={`sev-${st}`} type="range" min={0} max={SP_MAX} step={1} value={spOf(mon, st)} onChange={e => updateSlot(s => setSp(find(s.meta), st, +e.target.value))} />
+              <span className="num" style={{ width: 32, textAlign: 'right' }}>{spOf(mon, st)}</span>
             </label>
           ))}
-          <button className="btn small" onClick={() => updateSlot(s => STAT_IDS.forEach(st => setBoxEv(find(s.meta), st, 0)))}>다시 나누기 (모두 0으로)</button>
+          <button className="btn small" onClick={() => updateSlot(s => STAT_IDS.forEach(st => setSp(find(s.meta), st, 0)))}>다시 나누기 (모두 0으로)</button>
         </div>
       )}
       {tab === 'moves' && <MoveEditor mon={mon} meta={meta} find={find} />}
       {tab === 'item' && <ItemEditor mon={mon} meta={meta} find={find} />}
+      </fieldset>
     </div>
   );
 }
@@ -372,7 +383,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
     .sort((a, b) => Number(knows(mon, b.id)) - Number(knows(mon, a.id)) || koMove(a.id).localeCompare(koMove(b.id)));
   return (
     <div className="col" style={{ gap: 8 }}>
-      <span className="muted" style={{ fontSize: 12 }}>바꿀 칸을 고른 뒤 아래 목록에서 기술을 고르세요. 레벨업 기술은 무료, 알 기술은 TP로 사요. 한 번 산 기술은 언제든 무료로 다시 배울 수 있어요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>바꿀 칸을 고른 뒤 아래 목록에서 기술을 고르세요. 레벨업 기술은 무료, 그 밖의 기술(알 기술·기술머신)은 하나에 2,500 TP예요. 한 번 산 기술은 언제든 무료로 다시 배울 수 있어요.</span>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
         {[0, 1, 2, 3].map(i => {
           const m = mon.moves[i];
@@ -449,21 +460,21 @@ export function BpShop() {
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>TP 상점</h1>
-        <div className="row"><span className="chip">{(meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('storage')}>외부 박스</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+        <div className="row"><span className="chip">{(meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('storage')}>포켓몬 박스</button><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>
-          <b>외부 박스 확장 (+1칸)</b>
+          <b>포켓몬 박스 확장 (+1칸)</b>
           <span className="muted" style={{ fontSize: 12 }}>지금 {st.capacity}칸 · 최대 {STORAGE_MAX}칸</span>
         </div>
-        <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '외부 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
+        <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '포켓몬 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
         <span className="grow">TP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
         <button className="btn small" onClick={() => go('records')}>🏅 시설 기록</button>
       </div>
       <CardThemes meta={meta} />
-      <p className="muted" style={{ fontSize: 12 }}>산 도구는 가방에 들어가고, 외부 박스에서 포켓몬에게 줄 수 있어요. 알 기술은 외부 박스의 기술 탭에서 살 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>산 도구는 가방에 들어가고, 포켓몬 박스에서 포켓몬에게 줄 수 있어요. 알 기술은 포켓몬 박스의 기술 탭에서 살 수 있어요.</p>
       <div className="row">
         <div className="tabs">
           {([['held', '지닌 도구'], ['mega', '메가스톤'], ['z', 'Z크리스탈']] as const).map(([k, l]) => <button key={k} className={'tab' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{l}</button>)}

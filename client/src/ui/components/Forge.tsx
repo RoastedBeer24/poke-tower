@@ -1,4 +1,4 @@
-// 청동 대장간 (talk to 투발 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
+// 타워 대장간 (talk to 투발 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
 import { useEffect, useRef, useState } from 'react';
 import { useApp, toast } from '../store';
@@ -61,11 +61,11 @@ export function Forge({ onClose }: { onClose: () => void }) {
   }} onCancel={() => setCrafting(null)} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
-    <Modal title="청동 대장간" onClose={onClose}>
+    <Modal title="타워 대장간" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv]} 대장장이</b>
-          <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 가진 돈 {tpText(tpOf(meta))}</span>
+          <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 보유 {tpText(tpOf(meta))}</span>
         </div>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
