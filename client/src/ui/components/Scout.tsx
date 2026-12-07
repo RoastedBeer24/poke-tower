@@ -1,11 +1,12 @@
-// 스카우트 desk (tower lobby): today's candidates; try one for free for the day, or sign it for good (`game/scout.ts`).
+// 스카우트 desk (tower lobby): today's candidates; try one for free for the day or sign it for good, reroll the rest
+// for TP (pins stay), or designate a type (`game/scout.ts`).
 import { useEffect, useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import type { Mon } from '../../game/types';
-import { koSpecies, koMove, koAbility, koNature, species } from '../../game/dex';
-import { candidates, scoutOf, tryOut, sign, SCOUT_TP, type ScoutResult } from '../../game/scout';
+import { koSpecies, koMove, koAbility, koNature, koType, species, TYPES } from '../../game/dex';
+import { candidates, scoutOf, tryOut, sign, reroll, rerollPrice, signPrice, freeLeft, featuredGen, TYPE_TP, SCOUT_FREE, type ScoutCand, type ScoutResult } from '../../game/scout';
 import { storageOf } from '../../game/storage';
 import { tpText, today } from '../../game/tp';
 import { eul } from '../../game/battle/josa';
@@ -13,49 +14,84 @@ import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { MonSheet } from './MonSheet';
 
+const GEN_KO = ['', '1세대 (관동)', '2세대 (성도)', '3세대 (호연)', '4세대 (신오)', '5세대 (하나)', '6세대 (칼로스)', '7세대 (알로라)', '8세대 (가라르·히스이)', '9세대 (팔데아)'];
+
 export function Scout({ onClose }: { onClose: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
   const [sheet, setSheet] = useState<Mon | null>(null);
+  const [pins, setPins] = useState<string[]>([]);
+  const [type, setType] = useState('');
   useEffect(() => { if (meta.scoutSalt === undefined) updateSlot(s => { s.meta.scoutSalt ??= Math.floor(Math.random() * 2 ** 31); }); }, [meta.scoutSalt]);
   const day = today();
   const list = candidates(meta, day);
-  const s = meta.scout?.day === day ? meta.scout : { signed: [] as string[], tried: [] as string[] };
+  const s = meta.scout?.day === day ? meta.scout : { rolls: 0, signed: [] as string[], tried: [] as string[] };
   const box = storageOf(meta).mons;
+  const tp = meta.tp ?? 0;
   const act = (f: (m: typeof meta) => ScoutResult, ok: string) => {
     let res: ScoutResult = { ok: false, why: '' };
     updateSlot(x => { scoutOf(x.meta, day); res = f(x.meta); });
-    if (res.ok) { sfx('level'); toast(ok); } else toast(res.why);
+    if (res.ok) { sfx('level'); toast(ok); } else { sfx('error'); toast(res.why); }
+    return res.ok;
   };
+  const busy = (c: ScoutCand) => s.signed.includes(c.mon.uid) || s.tried.includes(c.mon.uid);
+  const price = rerollPrice(s.rolls);
+  const free = freeLeft(meta);
   return (
     <Modal title="스카우트" onClose={onClose}>
-      <div className="col" style={{ gap: 8, maxWidth: 560 }}>
+      <div className="col" style={{ gap: 8, maxWidth: 600 }}>
         <span className="muted" style={{ fontSize: 12 }}>
-          오늘의 후보 {list.length}마리예요. 마음에 드는 포켓몬은 오늘 하루 무료로 써 볼 수 있고(체험), {tpText(SCOUT_TP)}로 정식 영입하면 계속 함께해요.
-          체험 포켓몬은 내일이 되면 돌아가요. 후보는 매일 바뀌어요. · 보유 {tpText(meta.tp ?? 0)}
+          오늘의 후보예요. 하루 동안 무료로 체험해 보거나, TP를 내고 정식으로 영입할 수 있어요. 체험 포켓몬은 다음 날 돌아가요.
         </span>
-        {list.map(m => {
+        <div className="row" style={{ gap: 6, fontSize: 12 }}>
+          <span className="chip">보유 {tpText(tp)}</span>
+          {free > 0 && <span className="chip" style={{ color: 'var(--good)' }}>무료 영입 {free}/{SCOUT_FREE}회 남음</span>}
+          <span className="chip" title="이번 주에는 이 세대 포켓몬이 더 자주 나오고, 이로치·특별 개체 확률도 조금 올라가요.">이번 주 주목: {GEN_KO[featuredGen(day)]}</span>
+        </div>
+        {list.map(c => {
+          const m = c.mon;
           const sp = species(m.species);
-          const signed = s.signed.includes(m.species);
-          const tried = s.tried.includes(m.species) && box.some(x => x.uid === `${m.uid}-t` && x.trialDay !== undefined);
+          const signed = s.signed.includes(m.uid);
+          const tried = s.tried.includes(m.uid);
+          const onTrial = tried && box.some(x => x.uid === `${m.uid}-t` && x.trialDay !== undefined);
+          const pinned = pins.includes(m.uid) || busy(c);
+          const cost = signPrice(meta, c);
           return (
-            <div key={m.uid} className="box row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'center' }}>
-              <button className="btn ghost" style={{ padding: 0 }} onClick={() => setSheet(m)} title="자세히"><Sprite species={m.species} size={64} /></button>
+            <div key={m.uid} className="box row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'center', outline: c.special ? '2px solid #e0b84a' : c.shiny ? '2px solid #7fd0ff' : undefined }}>
+              <button className="btn ghost" style={{ padding: 0 }} onClick={() => setSheet(m)} title="자세히"><Sprite species={m.species} size={64} shiny={m.shiny} /></button>
               <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-                <span><b>{koSpecies(m.species)}</b> <span className="muted num" style={{ fontSize: 11 }}>종족값 {sp.bst}</span></span>
+                <span>
+                  <b>{koSpecies(m.species)}{m.shiny ? ' ✦' : ''}</b> <span className="muted num" style={{ fontSize: 11 }}>종족값 {sp.bst}</span>
+                  {c.special && <span className="chip" style={{ marginLeft: 4, fontSize: 10, color: '#c08a10' }}>특별 개체</span>}
+                  {c.shiny && <span className="chip" style={{ marginLeft: 4, fontSize: 10, color: '#2a8fd0' }}>이로치</span>}
+                  {c.hidden && <span className="chip" style={{ marginLeft: 4, fontSize: 10 }}>숨겨진 특성</span>}
+                </span>
                 <span className="row" style={{ gap: 3 }}>{sp.types.map(t => <TypeBadge key={t} type={t} />)}</span>
                 <span className="muted" style={{ fontSize: 11 }}>{koAbility(m.ability)} · {koNature(m.nature)} · {m.moves.map(x => koMove(x.id)).join(', ')}</span>
               </div>
-              <div className="col" style={{ gap: 4 }}>
-                {signed ? <span style={{ color: 'var(--good)', fontSize: 12 }}>영입함</span> : (
+              <div className="col" style={{ gap: 4, alignItems: 'stretch' }}>
+                {signed ? <span style={{ color: 'var(--good)', fontSize: 12, textAlign: 'center' }}>영입함</span> : (
                   <>
-                    <button className="btn small" disabled={s.tried.includes(m.species)} onClick={() => act(x => tryOut(x, m), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{tried ? '체험 중' : s.tried.includes(m.species) ? '체험함' : '무료 체험'}</button>
-                    <button className="btn small primary" disabled={(meta.tp ?? 0) < SCOUT_TP} onClick={() => act(x => sign(x, m), `${eul(koSpecies(m.species))} 영입했다!`)}>영입 {tpText(SCOUT_TP)}</button>
+                    <button className="btn small" disabled={tried} onClick={() => act(x => tryOut(x, c), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{onTrial ? '체험 중' : tried ? '체험함' : '무료 체험'}</button>
+                    <button className="btn small primary" disabled={tp < cost} onClick={() => act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`)}>영입 {cost ? tpText(cost) : '(무료)'}</button>
                   </>
                 )}
+                {!busy(c) && <button className={'btn small' + (pins.includes(m.uid) ? ' dark' : '')} title="다시 뽑을 때 이 후보는 남겨 둬요" onClick={() => setPins(p => p.includes(m.uid) ? p.filter(u => u !== m.uid) : [...p, m.uid])}>{pins.includes(m.uid) ? '📌 고정됨' : '고정'}</button>}
+                {busy(c) && !signed && pinned && <span className="muted" style={{ fontSize: 10, textAlign: 'center' }}>다시 뽑아도 남아요</span>}
               </div>
             </div>
           );
         })}
+        <div className="box col" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn primary" disabled={tp < price} onClick={() => act(x => reroll(x, pins), '새 후보들이 찾아왔다!')}>다시 뽑기 {tpText(price)}</button>
+            <select id="scout-type" value={type} onChange={e => setType(e.target.value)}>
+              <option value="">타입 지명…</option>
+              {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
+            </select>
+            <button className="btn" disabled={!type || tp < price + TYPE_TP} onClick={() => act(x => reroll(x, pins, type), `${koType(type)} 타입 후보들이 찾아왔다!`)}>지명해서 뽑기 {tpText(price + TYPE_TP)}</button>
+          </div>
+          <span className="muted" style={{ fontSize: 11 }}>고정한 후보와 체험·영입한 후보는 남고 나머지가 바뀌어요. 다시 뽑을수록 값이 오르다가 {tpText(rerollPrice(99))}에서 멈춰요. 지명하면 그 타입 포켓몬만 나와요. 값은 매일 처음으로 돌아가요.</span>
+        </div>
       </div>
       {sheet && <MonSheet mon={sheet} onClose={() => setSheet(null)} />}
     </Modal>

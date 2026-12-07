@@ -1,6 +1,7 @@
 // Dex milestone rewards: per-region completion (25/50/75/100%) and shiny dex tiers. Claimed by hand on
 // the dex screen; claimed ids are kept in meta.dexClaims ("kanto:50", "shiny:10").
 import type { Meta, RegionId } from './types';
+import { addTp } from './tp';
 import { REGION_DEX, species } from './dex';
 import { REGION_IDS, REGIONS } from './regions';
 
@@ -41,6 +42,6 @@ export function claimDexReward(meta: Meta, id: string): number {
   const r = [...all.regions.flatMap(x => x.steps), ...all.shiny.steps].find(x => x.id === id);
   if (!r || !r.reached || r.claimed) return 0;
   meta.dexClaims = [...(meta.dexClaims ?? []), id];
-  meta.tp += r.bp;
+  addTp(meta, r.bp, 'dex');
   return r.bp;
 }

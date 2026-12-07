@@ -48,6 +48,9 @@ export interface MonRecord {
   at?: number; // when it joined (ms)
   kos?: number; // Pokemon knocked out, all runs
   clears?: number; // tower clears together
+  battles?: number; // facility / PvP battles fought (box Pokemon, `game/growth.ts`)
+  wins?: number; // ... and won
+  streak?: number; // best win streak it was part of
 }
 
 export type Gimmick = 'mega' | 'z' | 'dmax' | 'tera';
@@ -172,9 +175,12 @@ export interface Meta {
   dexRewards: number; // number of dex milestone rewards claimed
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
-  scout?: { day: number; signed: string[]; tried: string[] }; // 스카우트 today (`game/scout.ts`)
+  scout?: import('./scout').ScoutState; // 스카우트 today (`game/scout.ts`)
+  tpLog?: { day: number; by: Partial<Record<import('./tp').TpSource, number>> }[]; // TP 수첩: net TP by source, last 14 days
+  usage?: Partial<Record<import('./growth').StatMode, Record<string, import('./growth').Usage>>>; // species used per mode
+  scoutFree?: number; // free signings used (the first SCOUT_FREE are free)
   scoutSalt?: number; // seeds this save's daily scout candidates
-  pvp?: { wins: number; losses: number };
+  pvp?: { wins: number; losses: number; streak?: number };
   ranked?: import('./rank').RankState; // 랭크 배틀 ladder (locked for now, `game/rank.ts`)
   shinyDex?: string[]; // species caught shiny
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background

@@ -24,5 +24,6 @@ export function recordLines(m: Mon): string[] {
   const out: string[] = [];
   if (r?.from) out.push(`만난 곳: ${r.from}${r.at ? ` (${new Date(r.at).toLocaleDateString('ko-KR')})` : ''}`);
   out.push(`쓰러뜨린 포켓몬 ${r?.kos ?? 0}마리 · 함께 정복 ${r?.clears ?? 0}회`);
+  if (r?.battles) out.push(`시설·대전 ${r.battles}전 ${r.wins ?? 0}승 (승률 ${Math.round(100 * (r.wins ?? 0) / r.battles)}%) · 최고 ${r.streak ?? 0}연승`);
   return out;
 }

@@ -243,12 +243,14 @@ export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
 
 // ---------------- box search, markings and order ----------------
 /** Filters for the box view (the text search lives in the screen). Unset fields let everything through. */
-export interface BoxFilter { type?: string; marks?: number; shiny?: boolean; minLv?: number; maxLv?: number }
-export const boxFilterOn = (f: BoxFilter) => !!(f.type || f.marks || f.shiny || (f.minLv ?? 1) > 1 || (f.maxLv ?? 100) < 100);
+export interface BoxFilter { type?: string; marks?: number; shiny?: boolean; minLv?: number; maxLv?: number; train?: boolean; trial?: boolean }
+export const boxFilterOn = (f: BoxFilter) => !!(f.type || f.marks || f.shiny || f.train || f.trial || (f.minLv ?? 1) > 1 || (f.maxLv ?? 100) < 100);
 export function boxFilterMatch(m: Mon, f: BoxFilter): boolean {
   if (f.type && !species(m.species).types.includes(f.type)) return false;
   if (f.marks && ((m.marks ?? 0) & f.marks) !== f.marks) return false; // every chosen marking
   if (f.shiny && !m.shiny) return false;
+  if (f.train && (m.trialDay !== undefined || (spBudget(m) >= SP_TOTAL && spUsed(m) >= spBudget(m)))) return false; // stat points left to buy or spread
+  if (f.trial && m.trialDay === undefined) return false;
   return m.level >= (f.minLv ?? 1) && m.level <= (f.maxLv ?? 100);
 }
 /** Put a marking (bit 0-3: ●▲■♥) on these Pokemon, or take it off. */
@@ -317,6 +319,20 @@ export function buySp(meta: Meta, m: Mon, n: number): number {
   meta.tp -= spPrice(k);
   m.spBought = spBudget(m) + k;
   return k;
+}
+/** One-click spreads (Champions style): stats filled in order, 32 each, the rest into the last one. */
+export const SP_PRESETS: { id: string; name: string; order: StatId[] }[] = [
+  { id: 'atk', name: '물리 공격형', order: ['atk', 'spe', 'hp'] },
+  { id: 'spa', name: '특수 공격형', order: ['spa', 'spe', 'hp'] },
+  { id: 'bulk', name: '물리 내구형', order: ['hp', 'def', 'spd'] },
+  { id: 'spbulk', name: '특수 내구형', order: ['hp', 'spd', 'def'] },
+  { id: 'tank', name: '공격 + 내구', order: ['hp', 'atk', 'def'] },
+  { id: 'stank', name: '특공 + 내구', order: ['hp', 'spa', 'spd'] },
+];
+/** Spread what was bought by a preset (nothing bought = nothing to spread). */
+export function applySpPreset(m: Mon, order: StatId[]) {
+  for (const k of STAT_IDS) setSp(m, k, 0);
+  for (const k of order) setSp(m, k, SP_MAX);
 }
 /** Set one stat's points within what was bought (free to move around). */
 export function setSp(m: Mon, stat: StatId, value: number) {

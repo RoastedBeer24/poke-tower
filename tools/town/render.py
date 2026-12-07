@@ -29,13 +29,9 @@ NUM_PRIMARY_PALS = 6
 # key -> (map folder, padding blocks, 2x2 block pattern used for the padding or None for black)
 MAPS = {
     'mauville': ('MauvilleCity', 18, (0, 16)),  # 18: room above the north road for the Battle Tower
-    'center': ('MauvilleCity_PokemonCenter_1F', 0, None),
-    'center2': ('MauvilleCity_PokemonCenter_2F', 0, None),
     'mart': ('MauvilleCity_Mart', 0, None),
-    'gym': ('MauvilleCity_Gym', 0, None),
     'corner': ('MauvilleCity_GameCorner', 0, None),
     'house1': ('MauvilleCity_House1', 0, None),
-    'bikeshop': ('MauvilleCity_BikeShop', 0, None),
     'towerlobby': ('BattleFrontier_BattleTowerLobby', 0, None),
 }
 
@@ -340,6 +336,14 @@ if __name__ == '__main__':
     for y in WEST_EXIT:
         walk[y][WEST_X] = '0'
     town[2]['walk'] = [''.join(r) for r in walk]
+    # The gym, the Pokemon Center and the bike shop are closed: their warps stay as inert placeholders (warp ids are
+    # list positions that other maps point at) and their doors no longer open.
+    CLOSED = {'MAP_MAUVILLE_CITY_GYM', 'MAP_MAUVILLE_CITY_POKEMON_CENTER_1F', 'MAP_MAUVILLE_CITY_BIKE_SHOP'}
+    shut = {(w['x'], w['y']) for w in town[2]['warps'] if w['to'] in CLOSED}
+    for w in town[2]['warps']:
+        if w['to'] in CLOSED:
+            w.update(x=-1, y=-1, to='', id=0)
+    town[2]['doors'] = [o for o in town[2].get('doors', []) if (o['x'], o['y']) not in shut]
     # The second house is the tower's smithy (tools/region/maps/smithy.py).
     for w in town[2]['warps']:
         if w['to'] == 'MAP_MAUVILLE_CITY_HOUSE2':

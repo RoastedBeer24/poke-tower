@@ -43,7 +43,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
     if (c === q.answer) {
       sfx('level');
       setStreak(streak + 1);
-      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON); });
+      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON, 'quiz'); });
     } else { sfx('error'); setStreak(0); }
   };
   const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));

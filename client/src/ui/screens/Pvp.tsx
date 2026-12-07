@@ -6,6 +6,7 @@ import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import type { Gimmick, Mon } from '../../game/types';
 import { storageOf } from '../../game/storage';
+import { noteBattle } from '../../game/growth';
 import { koSpecies, species, moveTip, abilityTip, koAbility, koMove } from '../../game/dex';
 import { itemName } from '../../game/items';
 import { Sprite } from '../components/Sprite';
@@ -218,7 +219,7 @@ function PvpBattle({ st, me }: { st: PvpState; me: string }) {
     subscribe: cb => pvpSubscribe(id, cb),
     choose: (slot, action) => pvpChoose(id, slot, action),
   }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); if ((o.winner === side)) r.wins++; else r.losses++; }); }} />;
+  return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); const won = o.winner === side; if (won) r.wins++; else r.losses++; r.streak = won ? (r.streak ?? 0) + 1 : 0; noteBattle(s.meta, 'pvp', feed.team, won, r.streak); }); }} />;
 }
 
 /** Spectator view of the current PvP battle (player 1's side). */

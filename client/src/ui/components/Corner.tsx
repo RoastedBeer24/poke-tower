@@ -1,5 +1,6 @@
 // Game Corner: the slot machine (rules in game/corner.ts). The 포켓 증권 board is in ./Market.tsx.
 import { useEffect, useRef, useState } from 'react';
+import { addTp } from '../../game/tp';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { checkAchievements, TITLES } from '../../game/meta';
@@ -30,7 +31,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
     if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
     if (meta.tp < bet) return setMsg('TP가 모자라요.');
     const result = spin();
-    updateSlot(s => { s.meta.tp -= bet; (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
+    updateSlot(s => { addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
     sfx('select');
     setRolling([true, true, true]);
     setMsg('...');
@@ -46,7 +47,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
         clearInterval(timer.current);
         const win = payout(result) * bet;
         if (win) {
-          updateSlot(s => { s.meta.tp += win; if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
+          updateSlot(s => { addTp(s.meta, win, 'slots'); if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
           sfx(payout(result) >= 15 ? 'shiny' : 'buy');
           setMsg(payout(result) >= 30 ? `대박! ${win.toLocaleString()} TP를 얻었다!` : `${win.toLocaleString()} TP를 얻었다!`);
         } else setMsg('꽝… 다시 도전!');

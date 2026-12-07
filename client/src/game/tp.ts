@@ -4,8 +4,30 @@
 import type { Meta } from './types';
 
 export const tpOf = (meta: Meta) => meta.tp ?? 0;
-/** Add (or with a negative n, take) TP; never below 0. */
-export function addTp(meta: Meta, n: number) { meta.tp = Math.max(0, (meta.tp ?? 0) + Math.round(n)); }
+/** Where TP comes from (the TP 수첩 shows each one's net by day). */
+export const TP_SOURCES = { climb: '탑 등반', facility: '배틀 시설', room: '토너먼트 방', quiz: '퀴즈', slots: '슬롯', stocks: '포켓 증권', forge: '대장간', dig: '발굴', dex: '도감 보상', ach: '업적' } as const;
+export type TpSource = keyof typeof TP_SOURCES;
+export const TP_LOG_DAYS = 14;
+/** Add (or with a negative n, take) TP; never below 0. With a source, the change goes in the TP 수첩 (`meta.tpLog`). */
+export function addTp(meta: Meta, n: number, src?: TpSource) {
+  const before = meta.tp ?? 0;
+  meta.tp = Math.max(0, before + Math.round(n));
+  if (src) logTp(meta, src, meta.tp - before);
+}
+export function logTp(meta: Meta, src: TpSource, n: number, day = today()) {
+  if (!n) return;
+  const log = (meta.tpLog ??= []);
+  let row = log.find(r => r.day === day);
+  if (!row) { row = { day, by: {} }; log.push(row); log.sort((a, b) => a.day - b.day); }
+  row.by[src] = (row.by[src] ?? 0) + n;
+  while (log.length > TP_LOG_DAYS) log.shift();
+}
+/** Net TP by source over the last `days` days (today included). */
+export function tpSummary(meta: Meta, days = 1, day = today()): Partial<Record<TpSource, number>> {
+  const out: Partial<Record<TpSource, number>> = {};
+  for (const r of meta.tpLog ?? []) if (r.day > day - days && r.day <= day) for (const [k, v] of Object.entries(r.by)) out[k as TpSource] = (out[k as TpSource] ?? 0) + (v ?? 0);
+  return out;
+}
 /** Pay `n` TP if there is enough. */
 export function payTp(meta: Meta, n: number): boolean {
   if ((meta.tp ?? 0) < n) return false;

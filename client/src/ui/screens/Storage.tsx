@@ -4,7 +4,7 @@ import { CARD_THEMES } from '../../game/cardThemes';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
-import { signTrial, SCOUT_TP } from '../../game/scout';
+import { signTrial, signPrice, candidates } from '../../game/scout';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -15,7 +15,7 @@ import { calcStats } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, partyCount, boxCount, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
-  NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
+  NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, applySpPreset, SP_PRESETS, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
@@ -59,6 +59,8 @@ export function StorageScreen() {
   const [markF, setMarkF] = useState(0); // only those with these marks
   const [typeF, setTypeF] = useState('');
   const [shinyF, setShinyF] = useState(false);
+  const [trainF, setTrainF] = useState(false);
+  const [trialF, setTrialF] = useState(false);
   const [lvMin, setLvMin] = useState(1);
   const [lvMax, setLvMax] = useState(100);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -81,11 +83,11 @@ export function StorageScreen() {
   // Space-separated words must all match: name, type, ability, move, item, nature, or 이로치 / 즐겨찾기.
   const words = q.trim().split(/\s+/).filter(Boolean);
   const hay = (m: Mon) => [m.nickname ?? '', koSpecies(m.species), ...species(m.species).types.map(koType), koAbility(m.ability), ...m.moves.map(x => koMove(x.id)), m.item ? itemName(m.item) : '', koNature(m.nature), m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', ...MARKS.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|');
-  const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax };
-  const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
+  const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax, train: trainF, trial: trialF };
+  const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (trainF ? 1 : 0) + (trialF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
   // While searching or filtering, matches come from every box (each card says which box).
   const filtering = words.length > 0 || boxFilterOn(filter);
-  const clearFilters = () => { setQ(''); setTypeF(''); setMarkF(0); setShinyF(false); setLvMin(1); setLvMax(100); };
+  const clearFilters = () => { setQ(''); setTypeF(''); setMarkF(0); setShinyF(false); setTrainF(false); setTrialF(false); setLvMin(1); setLvMax(100); };
   const shown = order.filter(({ m }) => filtering ? boxFilterMatch(m, filter) : box < 0 || (m.box ?? 0) === box)
     .filter(({ m }) => { if (!words.length) return true; const h = hay(m); return words.every(w => h.includes(w)); })
     .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || cmp(a, b) || (sort === 'new' ? b.i - a.i : a.i - b.i)).map(x => x.m);
@@ -154,6 +156,8 @@ export function StorageScreen() {
               {MARKS.map((k, i) => <button key={k} className={'btn small' + (markF & (1 << i) ? ' primary' : '')} aria-pressed={!!(markF & (1 << i))} onClick={() => setMarkF(markF ^ (1 << i))}>{k}</button>)}
             </div>
             <button className={'btn small' + (shinyF ? ' primary' : '')} aria-pressed={shinyF} onClick={() => setShinyF(!shinyF)}>✦ 이로치만</button>
+            <button className={'btn small' + (trainF ? ' primary' : '')} aria-pressed={trainF} title="스탯 포인트를 덜 샀거나 덜 나눈 포켓몬" onClick={() => setTrainF(!trainF)}>육성 덜 됨</button>
+            <button className={'btn small' + (trialF ? ' primary' : '')} aria-pressed={trialF} onClick={() => setTrialF(!trialF)}>체험 중</button>
             <label className="row" style={{ gap: 4, fontSize: 12, flexWrap: 'nowrap' }}>Lv.
               <input id="box-lv-min" type="number" inputMode="numeric" min={1} max={100} value={lvMin} onChange={e => setLvMin(Math.max(1, Math.min(100, Math.round(+e.target.value) || 1)))} style={{ width: 56 }} />
               ~
@@ -262,6 +266,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
   const stats = calcStats(mon);
   const find = (m: Meta) => storageOf(m).mons.find(x => x.uid === mon.uid)!;
   const trial = mon.trialDay !== undefined;
+  const trialCand = trial ? candidates(meta).find(c => `${c.mon.uid}-t` === mon.uid) : undefined;
   return (
     <div className="box col" style={{ gap: 10 }}>
       <div className="spread">
@@ -280,7 +285,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       {trial && (
         <div className="box row" style={{ gap: 8, justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12 }}>스카우트에서 오늘 하루 체험 중인 포켓몬이에요. 내일이 되면 돌아가요. 영입하면 스탯 포인트·기술·도구를 정할 수 있어요.</span>
-          <button className="btn small primary" disabled={(meta.tp ?? 0) < SCOUT_TP} onClick={() => act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)}>영입 {SCOUT_TP.toLocaleString()} TP</button>
+          {trialCand && <button className="btn small primary" disabled={(meta.tp ?? 0) < signPrice(meta, trialCand)} onClick={() => act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)}>영입 {signPrice(meta, trialCand) ? `${signPrice(meta, trialCand).toLocaleString()} TP` : '(무료)'}</button>}
         </div>
       )}
       <div className="tabs">
@@ -324,20 +329,20 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <label className="field">특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>
             <div className="row">
               {abilityOptions(mon).filter(a => a.id !== mon.ability).map(a => (
-                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.tp < a.price} onClick={() => act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`)}>
+                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.tp < a.price} onClick={() => { if (confirm(`특성을 ${ro(koAbility(a.id))} 바꿀까요? (${a.price.toLocaleString()} TP)`)) act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`); }}>
                   {koAbility(a.id)}{a.hidden ? ' (숨겨진)' : ''} · {(a.price).toLocaleString()} TP
                 </button>
               ))}
             </div>
           </label>
           <label className="field">성격 ({(NATURE_BP).toLocaleString()} TP)
-            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => act(m => changeNature(m, find(m), e.target.value), `성격을 ${ro(koNature(e.target.value))} 바꿨다!`)}>
-              {NATURES.map(n => <option key={n} value={n}>{koNature(n)}</option>)}
+            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => { const n = e.target.value; if (confirm(`성격을 ${ro(koNature(n))} 바꿀까요? (${NATURE_BP.toLocaleString()} TP)`)) act(m => changeNature(m, find(m), n), `성격을 ${ro(koNature(n))} 바꿨다!`); }}>
+              {NATURES.map(n => { const d = Dex.natures.get(n); return <option key={n} value={n}>{koNature(n)}{d.plus ? ` (${STAT_KO[d.plus as StatId]}↑ ${STAT_KO[d.minus as StatId]}↓)` : ' (보정 없음)'}</option>; })}
             </select>
           </label>
           <BallPicker mon={mon} meta={meta} onPick={b => act(m => changeBall(m, find(m), b.id), `${ro(b.ko)} 옮겼다!`)} />
           <label className="field">테라스탈 타입 ({(TERA_BP).toLocaleString()} TP)
-            <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={e => act(m => changeTera(m, find(m), e.target.value), `테라스탈 타입을 ${ro(koType(e.target.value))} 바꿨다!`)}>
+            <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={e => { const t = e.target.value; if (confirm(`테라스탈 타입을 ${ro(koType(t))} 바꿀까요? (${TERA_BP.toLocaleString()} TP)`)) act(m => changeTera(m, find(m), t), `테라스탈 타입을 ${ro(koType(t))} 바꿨다!`); }}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
@@ -354,13 +359,25 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
               <button className="btn small primary" disabled={meta.tp < SP_TP} onClick={() => act(m => buySp(m, find(m), SP_TOTAL) > 0, `스탯 포인트를 샀다!`)}>최대로 ({spPrice(SP_TOTAL - spBudget(mon)).toLocaleString()} TP)</button>
             </div>
           )}
-          {STAT_IDS.map(st => (
-            <label key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
-              <span style={{ width: 70 }}>{STAT_KO[st]}</span>
-              <input id={`sev-${st}`} type="range" min={0} max={SP_MAX} step={1} value={spOf(mon, st)} onChange={e => updateSlot(s => setSp(find(s.meta), st, +e.target.value))} />
-              <span className="num" style={{ width: 32, textAlign: 'right' }}>{spOf(mon, st)}</span>
-            </label>
-          ))}
+          {spBudget(mon) > 0 && (
+            <div className="row" style={{ gap: 4 }}>
+              <span className="muted" style={{ fontSize: 11 }}>한 번에 나누기</span>
+              {SP_PRESETS.map(p => <button key={p.id} className="btn small" title={p.order.map(k => STAT_KO[k]).join(' → ')} onClick={() => updateSlot(s => applySpPreset(find(s.meta), p.order))}>{p.name}</button>)}
+            </div>
+          )}
+          {STAT_IDS.map(st => {
+            const nat = Dex.natures.get(mon.nature);
+            const arrow = nat.plus === st ? '↑' : nat.minus === st ? '↓' : '';
+            return (
+              <label key={st} className="row" style={{ flexWrap: 'nowrap', fontSize: 12 }}>
+                <span style={{ width: 84, whiteSpace: 'nowrap', color: arrow === '↑' ? 'var(--bad)' : arrow === '↓' ? '#3a7bd5' : undefined }}>{STAT_KO[st]}{arrow}</span>
+                <input id={`sev-${st}`} type="range" min={0} max={SP_MAX} step={1} value={spOf(mon, st)} onChange={e => updateSlot(s => setSp(find(s.meta), st, +e.target.value))} />
+                <span className="num" style={{ width: 32, textAlign: 'right' }}>{spOf(mon, st)}</span>
+                <span className="num muted" style={{ width: 44, textAlign: 'right' }} title="실제 능력치">{stats[st]}</span>
+              </label>
+            );
+          })}
+          <span className="muted" style={{ fontSize: 11 }}>오른쪽 숫자는 실제 능력치예요 (빨강↑ 성격으로 오르는 능력치, 파랑↓ 내리는 능력치).</span>
           <button className="btn small" onClick={() => updateSlot(s => STAT_IDS.forEach(st => setSp(find(s.meta), st, 0)))}>다시 나누기 (모두 0으로)</button>
         </div>
       )}
@@ -415,7 +432,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>
                 : owned ? <button className="btn small" style={{ width: 92 }} onClick={() => { updateSlot(s => setMove(find(s.meta), slot, id)); sfx('level'); }}>배우기</button>
-                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.tp < price} onClick={() => act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`)}>{price ? `${(price).toLocaleString()} TP` : '무료'}</button>}
+                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.tp < price} onClick={() => { if (price && !confirm(`${eul(koMove(id))} ${price.toLocaleString()} TP에 배울까요? 한 번 배우면 언제든 무료로 바꿔 넣을 수 있어요.`)) return; act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`); }}>{price ? `${(price).toLocaleString()} TP` : '무료'}</button>}
             </div>
           );
         })}

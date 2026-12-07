@@ -1,5 +1,6 @@
 // 배틀하우스 with a friend: lobby (2 Pokemon each from the external box), the streak hub, the battles.
 import { eul } from '../../game/battle/josa';
+import { addTp } from '../../game/tp';
 import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -32,7 +33,7 @@ export function HouseRoomScreen() {
     const seen = currentSlot().meta.houseSeen?.[code] ?? 0;
     if (st.wins <= seen) return;
     updateSlot(s => {
-      s.meta.tp += st.lastBp!;
+      addTp(s.meta, st.lastBp!, 'facility');
       (s.meta.houseSeen ??= {})[code] = st.wins;
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });
       rec.best = Math.max(rec.best, st.wins);

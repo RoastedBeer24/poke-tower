@@ -1,5 +1,6 @@
 // Battle Roulette: the spinning board before each battle, and how a result changes the battle.
 import { useEffect, useRef, useState } from 'react';
+import { addTp } from '../../game/tp';
 import type { Meta } from '../../game/types';
 import { Rng } from '../../game/rng';
 import { updateSlot } from '../save';
@@ -79,7 +80,7 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
 /** After a win: TP multipliers, then a fresh board for the next battle. */
 export function rouletteAfterWin(st: FacilityState, meta: Meta) {
   const mult = Math.max(1, ...active(st).map(e => e.bpMult ?? 1));
-  if (mult > 1) meta.tp += winBp(FACILITIES.roulette, st.wins) * (mult - 1);
+  if (mult > 1) addTp(meta, winBp(FACILITIES.roulette, st.wins) * (mult - 1), 'facility');
   st.roulette = { board: makeBoard(new Rng(st.seed + st.wins * 31), st.wins) };
 }
 

@@ -1,4 +1,6 @@
 import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from './types';
+import { addTp } from './tp';
+import { noteBattle } from './growth';
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
 import { REGION_IDS, REGIONS } from './regions';
@@ -357,7 +359,8 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
   const bp = Math.round((stagesCleared * 100 + (run.status === 'won' ? 500 : 0)) * ascensionBp(run.options.ascension));
-  meta.tp += bp;
+  addTp(meta, bp, 'climb');
+  noteBattle(meta, 'climb', run.party, run.status === 'won');
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);
   if (run.status === 'won') {
     meta.clears++;
@@ -391,7 +394,7 @@ export function claimDexRewards(meta: Meta): number {
   const n = earned - meta.dexRewards;
   if (n <= 0) return 0;
   meta.dexRewards = earned;
-  meta.tp += n * DEX_REWARD_BP;
+  addTp(meta, n * DEX_REWARD_BP, 'dex');
   return n * DEX_REWARD_BP;
 }
 

@@ -1,6 +1,7 @@
 // 완전 운빨 대전 업적: TP only (the trainer-card achievements in meta.ts give titles and backgrounds; these do not).
 // Counters live in meta.luckAch.stats; each achievement pays once.
 import type { Meta, Mon } from '../types';
+import { addTp } from '../tp';
 import { recordKey } from './facility';
 
 export interface LuckStats {
@@ -56,7 +57,7 @@ export function luckNote(meta: Meta, add: Partial<LuckStats>): LuckAch[] {
   for (const a of LUCK_ACH) {
     if (box.got.includes(a.id) || !a.done(box.stats, meta)) continue;
     box.got.push(a.id);
-    meta.tp += a.bp;
+    addTp(meta, a.bp, 'ach');
     got.push(a);
   }
   return got;

@@ -1,5 +1,6 @@
 // 하나의 난관: the floor screen (doors), rewards after strong trainers, and the team with its HP.
 import { useState } from 'react';
+import { addTp } from '../../game/tp';
 import { go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -53,7 +54,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
         if (r === 'heal') fullHeal(s.team);
         s.adv!.reward = undefined;
       });
-      if (r === 'bp') { updateSlot(x => { x.meta.tp += 100; }); toast('100 TP를 받았다!'); }
+      if (r === 'bp') { updateSlot(x => { addTp(x.meta, 100, 'facility'); }); toast('100 TP를 받았다!'); }
     };
     return (
       <div className="col" style={{ gap: 12 }}>

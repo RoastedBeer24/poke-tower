@@ -401,7 +401,7 @@ export function grant(meta: Meta, id: string): string | null {
   const m = marketOf(meta), a = MARKET_ACH.find(x => x.id === id);
   if (!a || (m.ach ??= []).includes(id)) return null;
   m.ach.push(id);
-  addTp(meta, a.won);
+  addTp(meta, a.won, 'stocks');
   return `증권 업적 「${a.name}」 달성! 보상: ${rewardText(a)}`;
 }
 function checkAch(meta: Meta, tick: number, out: string[]) {
@@ -435,7 +435,7 @@ function buyCore(meta: Meta, id: string, n: number, tick: number): TradeResult {
   if (invested(meta) + pay > investCap(meta)) return fail(`투자 한도(${investCap(meta).toLocaleString()} TP)를 넘어요. 탑을 높이 오를수록 한도가 늘어요.`);
   if (pay > tpOf(meta)) return fail('TP가 모자라요.');
   const x = ((meta.stocks ??= {})[id] ??= { qty: 0, cost: 0 });
-  addTp(meta, -pay);
+  addTp(meta, -pay, 'stocks');
   x.qty += n; x.cost += pay; x.at = tick;
   const m = marketOf(meta);
   m.trades = (m.trades ?? 0) + 1;
@@ -454,7 +454,7 @@ function sellCore(meta: Meta, id: string, n: number, tick: number): TradeResult 
   const k = Math.min(n, x.qty);
   const get = sellPrice(a, tick) * k;
   const paid = Math.round(x.cost * (k / x.qty));
-  addTp(meta, get);
+  addTp(meta, get, 'stocks');
   const profit = get - paid;
   book(meta, profit, tick);
   const m = marketOf(meta);
@@ -483,7 +483,7 @@ function shortCore(meta: Meta, id: string, n: number, tick: number): TradeResult
   if (pay > tpOf(meta)) return fail('담보로 낼 돈이 모자라요.');
   const s = ((m.shorts ??= {})[id] ??= { qty: 0, entry: 0, paid: 0, borrow: 0, at: tick });
   accrue(s, tick);
-  addTp(meta, -pay);
+  addTp(meta, -pay, 'stocks');
   s.qty += n; s.entry += entry; s.paid += pay;
   m.trades = (m.trades ?? 0) + 1;
   m.fees = (m.fees ?? 0) + fee;
@@ -499,7 +499,7 @@ function coverCore(meta: Meta, id: string, n: number, tick: number): TradeResult
   accrue(s, tick);
   const back = coverValue(s, price(a, tick), k, tick);
   const share = k / s.qty, paid = Math.round(s.paid * share);
-  addTp(meta, back);
+  addTp(meta, back, 'stocks');
   const profit = back - paid;
   book(meta, profit, tick);
   m.trades = (m.trades ?? 0) + 1;
@@ -534,7 +534,7 @@ function placeCore(meta: Meta, id: string, side: 'buy' | 'sell', limit: number, 
     escrow = limit * qty;
     if (invested(meta) + escrow > investCap(meta)) return fail(`투자 한도(${investCap(meta).toLocaleString()} TP)를 넘어요.`);
     if (escrow > tpOf(meta)) return fail('TP가 모자라요.');
-    addTp(meta, -escrow);
+    addTp(meta, -escrow, 'stocks');
   } else {
     const x = holdings(meta)[id];
     if (!x) return fail('팔 주식이 없어요.');
@@ -547,7 +547,7 @@ export function cancelOrder(meta: Meta, id: string): TradeResult {
   const m = marketOf(meta), i = (m.orders ?? []).findIndex(o => o.id === id);
   if (i < 0) return fail('예약 주문이 없어요.');
   const [o] = m.orders!.splice(i, 1);
-  if (o!.escrow) addTp(meta, o!.escrow);
+  if (o!.escrow) addTp(meta, o!.escrow, 'stocks');
   return { ok: true, msg: `${coName(id)} 예약 주문을 취소했다.`, notes: [] };
 }
 
@@ -565,12 +565,12 @@ export function settle(meta: Meta, tick: number): string[] {
     for (const o of [...(mm.orders ?? [])]) {
       const a = assetOf(o.id);
       const drop = () => mm.orders!.splice(mm.orders!.indexOf(o), 1);
-      if (!a) { if (o.escrow) addTp(meta, o.escrow); drop(); continue; }
-      if (t > o.placed + ORDER_TICKS) { if (o.escrow) addTp(meta, o.escrow); drop(); msgs.push(`${a.name} 예약 주문이 기한이 지나 취소되었다.`); continue; }
+      if (!a) { if (o.escrow) addTp(meta, o.escrow, 'stocks'); drop(); continue; }
+      if (t > o.placed + ORDER_TICKS) { if (o.escrow) addTp(meta, o.escrow, 'stocks'); drop(); msgs.push(`${a.name} 예약 주문이 기한이 지나 취소되었다.`); continue; }
       if (t <= o.placed) continue;
       if (o.side === 'buy' && buyPrice(a, t) <= o.limit) {
         const unit = buyPrice(a, t), pay = unit * o.qty;
-        addTp(meta, o.escrow - pay);
+        addTp(meta, o.escrow - pay, 'stocks');
         const x = ((meta.stocks ??= {})[o.id] ??= { qty: 0, cost: 0 });
         x.qty += o.qty; x.cost += pay; x.at = t;
         mm.fees = (mm.fees ?? 0) + (pay - price(a, t) * o.qty);
@@ -593,7 +593,7 @@ export function settle(meta: Meta, tick: number): string[] {
         if (!a?.yield) continue;
         const pay = Math.round(price(a, t) * a.yield * x.qty);
         if (pay <= 0) continue;
-        addTp(meta, pay);
+        addTp(meta, pay, 'stocks');
         book(meta, pay, t);
         mm.div = (mm.div ?? 0) + pay;
         divGot += pay;

@@ -1,6 +1,7 @@
 // 완전 운빨 대전 with friends: room lobby, then each player's own path through the shared bracket
 // (rentals, an augment each round, battles, swaps) and the bracket itself.
 import { BgmButton } from '../components/BgmPicker';
+import { addTp } from '../../game/tp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { setLuckText } from '../../game/dex';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -244,7 +245,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       m.done[n.id] = true;
       const foeAugs = m.live?.id === n.id ? m.live.foeAugs : undefined;
       if (m.live?.id === n.id) m.live = undefined;
-      if (n.won) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
+      if (n.won) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
       if (n.won) { m.reward = { i: 0 }; won(true); }
       healAll(m.team);
       refresh();
@@ -254,14 +255,14 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
   useEffect(() => {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
-    if (match.winner === myIdx) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
     m.live = undefined;
     healAll(m.team);
     refresh();
   }, [st.version]); // eslint-disable-line react-hooks/exhaustive-deps
   // Champion bonus, once.
   useEffect(() => {
-    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { s.meta.tp += CHAMP_BP; }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
+    if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { addTp(s.meta, CHAMP_BP, 'room'); }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (notice && showing?.id !== notice.id) setShowing(notice); }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -332,7 +333,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     m.done[match.id] = true;
     (m.results ??= {})[match.id] = didWin;
     m.npcSave = undefined;
-    if (didWin) { m.wins++; updateSlot(s => { s.meta.tp += st.kind === 'pwt' ? 40 : WIN_BP; }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
+    if (didWin) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won: didWin });
     refresh();

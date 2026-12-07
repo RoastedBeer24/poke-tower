@@ -38,7 +38,7 @@ const MON: Tree = {
   level: 'max', exp: 'max', friendship: 'max', // grows on either device
   spBought: 'count', // stat points bought with TP on each device (each paid)
   learned: 'set', ribbons: 'set',
-  rec: { kos: 'count', clears: 'count' },
+  rec: { kos: 'count', clears: 'count', battles: 'count', wins: 'count', streak: 'max' },
   hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', sp: 'newer', // the player's latest arrangement
   nickname: 'newer', box: 'newer', marks: 'newer', fav: 'newer', cond: 'newer', noEvolve: 'newer',
   // species (evolution), ability, item, passive, nature, teraType...: atomic (both changed -> conflict)
@@ -58,7 +58,10 @@ export const RULES: Tree = {
     cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set',
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
-    scout: { day: 'max', signed: 'set', tried: 'set' },
+    scout: 'newer', // today's list, rerolls, signed / tried
+    scoutFree: 'max',
+    tpLog: 'newer', // TP 수첩 (a record only)
+    usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
     itemBag: { '*': 'spend' },
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
@@ -66,7 +69,7 @@ export const RULES: Tree = {
     playMs: 'count',
     history: 'history',
     storage: { capacity: 'count', mons: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
-    pvp: { wins: 'count', losses: 'count' },
+    pvp: { wins: 'count', losses: 'count', streak: 'newer' },
     quiz: 'newer', slots: 'newer', // daily caps: the newer day wins
     stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },

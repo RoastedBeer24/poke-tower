@@ -56,10 +56,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `bgmContent()` from the screen / facility id); Settings and each content's ♪ button (`BgmButton`) edit one content at a time.
 - Tower-only game (overhaul, owner's call): the 아스달 story region, raids, the pyramid, safari, the day-care, contests,
   the radio, the ranch... were all removed, with every old save (save version 5, key `pt5:save:*`; one save per account,
-  no slots). The lobby town = 타워 광장 (Mauville: `mauville`, `towerlobby`, `center`/`center2`, `mart`, `gym`, `corner`,
-  `house1`, `bikeshop`; south/west exits closed in `tools/town/render.py`), wired in `ui/screens/TownLobby.tsx`.
-  Currency: TP only (`game/tp.ts`: `addTp`, `payTp`, `tpText`, `today()` = local day number for daily caps); prices are
-  about ten times the old BP ones. Side jobs that pay TP, each with a daily cap: slots (`corner.ts` `spinsToday`), quiz
+  no slots). The lobby town = 타워 광장 (Mauville: `mauville`, `towerlobby`, `mart`, `corner`, `house1`; south/west exits
+  closed; the gym, Pokemon Center and bike shop are closed too (their warps stay as inert placeholders: warp ids are list
+  positions) in `tools/town/render.py`), wired in `ui/screens/TownLobby.tsx`. No healing anywhere (facilities heal).
+  Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
+  caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
+  `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap: slots (`corner.ts` `spinsToday`), quiz
   (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, ore spots and digging.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
@@ -70,11 +72,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.
   `mapkit.py` still has the map tools (`Map.copy`, `place`, `mend`, `solve`, `sheet_room`) and `check()` (warps, NPC tiles).
   스카우트 (Pokémon Champions style, `game/scout.ts`, `ui/components/Scout.tsx`, NPC `scout` in `towerlobby`): 6 candidates
-  a day (sets from `facility/sets.ts` `makeSet`, at most one 600족/준전설/희귀, seeded by the day + `meta.scoutSalt`, the
-  same on every device); each can be tried free for the day (`Mon.trialDay`: a box Pokemon that `storageOf` drops the
-  next day; TP can't be spent on it (the box locks its tabs), can't be traded) or signed for `SCOUT_TP` 2,500.
-  The box screen is 포켓몬 박스 · 트레이닝 (`ui/screens/Storage.tsx`).
-  랭크 배틀 (`game/rank.ts`, `ui/screens/Ranked.tsx`, X menu + the gym guide): built but locked (`RANKED_OPEN = false`):
+  a day (`meta.scout` = today's list; sets from `facility/sets.ts` `makeSet`, at most one 600족/준전설/희귀, drawn from
+  day + `meta.scoutSalt` + reroll count + type, so devices agree). Rerolls cost TP with no limit (`REROLL_TP` climbs to
+  2,500 and stays; pinned, signed and tried ones stay); a type-designated reroll (+`TYPE_TP`) brings only that type.
+  Champions-style rarities per candidate: shiny 1/200, hidden ability 1/10, special individual 1/150 (legendary /
+  mythical / `SPECIAL_FORMS` like Bloodmoon Ursaluna), dearer to sign (`candPrice`). Weekly featured generation
+  (`featuredGen`, weeks from Monday): 35% of slots draw from it, its shiny / special odds ×1.5; nothing guaranteed.
+  The first `SCOUT_FREE` (10) signings are free (`meta.scoutFree`). Each can be tried free for the day (`Mon.trialDay`:
+  a box Pokemon that `storageOf` drops the next day; TP can't be spent on it (the box locks its tabs), can't be traded;
+  a reminder after 22:00) or signed.
+  The box screen is 포켓몬 박스 · 트레이닝 (`ui/screens/Storage.tsx`): stat-point presets (`SP_PRESETS`,
+  `applySpPreset`), real stats next to each slider with the nature's ↑↓, nature names with their effect, a confirm before
+  every paid change, filters 「육성 덜 됨」 / 「체험 중」.
+  성장 기록 / 모드별 통계 (`game/growth.ts` `noteBattle`, called from `facility.ts` win/lose, `run.ts` run end, PvP):
+  box Pokemon keep battles / wins / best streak (`MonRecord`) with ribbons at `WIN_RIBBONS` / `STREAK_RIBBONS`; every mode
+  keeps species usage (`meta.usage[mode][species] = { n, w }`); both shown on the Records screen (기록 · 통계).
+  랭크 배틀 (`game/rank.ts`, `ui/screens/Ranked.tsx`, X menu): built but locked (`RANKED_OPEN = false`):
   몬스터볼급 → 슈퍼볼급 → 하이퍼볼급 (4 ranks of 100 points each, +25 a win with a streak bonus, -20 a loss, never below
   a reached tier) → 마스터볼급 (Elo rating); monthly seasons start one tier lower. Matching needs server matchmaking
   (`docs/future-work.md`).

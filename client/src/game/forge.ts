@@ -80,7 +80,7 @@ export function sell(meta: Meta, i: number): number {
   if (!it) return 0;
   const p = salePrice(recipe(it.id), it.g);
   f.goods.splice(i, 1);
-  addTp(meta, p);
+  addTp(meta, p, 'forge');
   return p;
 }
 
@@ -115,7 +115,7 @@ export function finishRepair(meta: Meta, i: number, q: number): { pay: number; o
   const pay = ok ? o.reward : Math.round(o.reward * 0.4);
   f.orders!.done.push(i);
   f.xp += ok ? 1 : 0;
-  addTp(meta, pay);
+  addTp(meta, pay, 'forge');
   return { pay, ok };
 }
 export function ordersToday(meta: Meta) {
@@ -133,13 +133,13 @@ export function deliver(meta: Meta, i: number): number {
   if (!k) return 0;
   f.goods.splice(k.j, 1);
   f.orders!.done.push(i);
-  addTp(meta, o.reward);
+  addTp(meta, o.reward, 'forge');
   return o.reward;
 }
 export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   const price = ORES[o].price;
   if (!price || (meta.tp ?? 0) < price * n) return false;
-  addTp(meta, -price * n);
+  addTp(meta, -price * n, 'forge');
   const f = forgeOf(meta);
   f.ore[o] = (f.ore[o] ?? 0) + n;
   return true;

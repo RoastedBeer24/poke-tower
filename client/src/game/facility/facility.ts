@@ -1,5 +1,7 @@
 // Battle facilities: streak state, opponents per battle, bosses and rewards.
 import type { Mon, Meta } from '../types';
+import { addTp } from '../tp';
+import { noteBattle } from '../growth';
 import { Rng } from '../rng';
 import type { ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
@@ -202,7 +204,8 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   s.wins++;
   s.save = undefined;
   const bp = s.adv ? advBp(s.adv.floor, s.adv.current ?? 'battle') : winBp(def, s.wins);
-  meta.tp += bp;
+  addTp(meta, bp, 'facility');
+  noteBattle(meta, s.id, s.team, true, s.wins);
   const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   rec.total = (rec.total ?? 0) + 1;
@@ -271,6 +274,7 @@ export function pickRentals(s: FacilityState, idx: number[]) {
 }
 
 export function loseFacility(s: FacilityState, meta: Meta) {
+  noteBattle(meta, s.id, s.team, false, s.wins);
   const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   // The lost battle's save goes with it: reloading must not replay the last turn.

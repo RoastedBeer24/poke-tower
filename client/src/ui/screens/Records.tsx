@@ -6,6 +6,10 @@ import { ODD_BP } from '../../game/facility/oddities';
 import { LUCK_ACH } from '../../game/facility/luckAch';
 import { Sprite } from '../components/Sprite';
 import type { Meta } from '../../game/types';
+import { useState } from 'react';
+import { MODE_KO, topUsage, type StatMode } from '../../game/growth';
+import { storageOf } from '../../game/storage';
+import { koSpecies } from '../../game/dex';
 
 const ORDER: FacilityId[] = ['tower', 'house', 'factory', 'roulette', 'adversity', 'pwt', 'luck'];
 const HAS_SYMBOL = new Set<FacilityId>(['tower', 'house', 'factory', 'roulette']);
@@ -26,7 +30,7 @@ export function RecordsScreen() {
   return (
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
       <div className="spread">
-        <h1>배틀 시설 기록</h1>
+        <h1>기록 · 통계</h1>
         <div className="row"><span className="chip">상징 {symbols}/16</span><span className="chip">{(slot.meta.tp).toLocaleString()} TP</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>배틀타워·하우스·팩토리·룰렛은 보스를 이기면 은·금 상징을 받아요 (레벨마다 따로). 토너먼트는 우승 횟수가, 하나의 난관은 도달한 층이 남아요.</p>
@@ -54,6 +58,8 @@ export function RecordsScreen() {
           );
         })}
       </div>
+      <UsageStats meta={slot.meta} />
+      <BoxGrowth meta={slot.meta} />
       <LuckAchList meta={slot.meta} />
       <OddBook meta={slot.meta} />
     </div>
@@ -101,6 +107,53 @@ function LuckAchList({ meta }: { meta: Meta }) {
         ))}
       </div>
       </details>
+    </div>
+  );
+}
+
+/** 모드별 통계: the species used most in each mode, with their win rate. */
+function UsageStats({ meta }: { meta: Meta }) {
+  const modes = (Object.keys(MODE_KO) as StatMode[]).filter(m => Object.keys(meta.usage?.[m] ?? {}).length);
+  const [mode, setMode] = useState<StatMode | null>(null);
+  const cur = mode && modes.includes(mode) ? mode : modes[0];
+  return (
+    <div className="box col" style={{ gap: 6 }}>
+      <b>모드별 사용 통계</b>
+      {!cur ? <span className="muted" style={{ fontSize: 12 }}>아직 기록이 없어요. 등반·시설·PvP에서 싸우면 많이 쓴 포켓몬과 승률이 쌓여요.</span> : (
+        <>
+          <div className="tabs">{modes.map(m => <button key={m} className={'tab' + (cur === m ? ' on' : '')} onClick={() => setMode(m)}>{MODE_KO[m]}</button>)}</div>
+          <span className="muted" style={{ fontSize: 11 }}>{cur === 'climb' ? '등반이 끝날 때의 파티 기준 (판 수 / 정복 수)' : '배틀마다 낸 포켓몬 기준 (출전 / 승리)'}</span>
+          <div className="col" style={{ gap: 2, fontSize: 13 }}>
+            {topUsage(meta, cur).map(([sp, n, w], i) => (
+              <div key={sp} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                <span className="num muted" style={{ width: 18 }}>{i + 1}</span>
+                <Sprite species={sp} size={28} />
+                <span className="grow">{koSpecies(sp)}</span>
+                <span className="num">{n}{cur === 'climb' ? '판' : '전'} · {w}{cur === 'climb' ? '정복' : '승'} ({Math.round((100 * w) / n)}%)</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 성장 기록: box Pokemon with the most facility / PvP wins. */
+function BoxGrowth({ meta }: { meta: Meta }) {
+  const mons = storageOf(meta).mons.filter(m => m.rec?.battles).sort((a, b) => (b.rec!.wins ?? 0) - (a.rec!.wins ?? 0)).slice(0, 10);
+  if (!mons.length) return null;
+  return (
+    <div className="box col" style={{ gap: 6 }}>
+      <b>성장 기록 (박스 포켓몬)</b>
+      <span className="muted" style={{ fontSize: 11 }}>시설과 PvP에서 함께 이긴 횟수예요. 10·50·100·300·1000승과 7·21·50·100연승마다 리본을 받아요.</span>
+      {mons.map(m => (
+        <div key={m.uid} className="row" style={{ gap: 6, flexWrap: 'nowrap', fontSize: 13 }}>
+          <Sprite species={m.species} size={28} shiny={m.shiny} />
+          <span className="grow">{m.nickname ?? koSpecies(m.species)}</span>
+          <span className="num">{m.rec!.battles}전 {m.rec!.wins ?? 0}승 · 최고 {m.rec!.streak ?? 0}연승 · 리본 {m.ribbons?.length ?? 0}</span>
+        </div>
+      ))}
     </div>
   );
 }

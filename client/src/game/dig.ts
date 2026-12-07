@@ -208,7 +208,7 @@ export function sellTreasures(meta: Meta): number {
     if ('sell' in r) sum += r.sell * n;
   }
   d.treasure = {};
-  addTp(meta, sum);
+  addTp(meta, sum, 'dig');
   return sum;
 }
 

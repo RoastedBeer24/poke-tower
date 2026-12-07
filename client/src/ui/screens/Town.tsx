@@ -78,8 +78,8 @@ const WALK: Record<Dir, [number, number]> = { down: [3, 4], up: [5, 6], left: [7
 const HERO_ROW: Record<Dir, number> = { down: 0, left: 1, up: 2, right: 3 };
 /** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
 export const MAP_KEY: Record<string, string> = {
-  MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_POKEMON_CENTER_1F: 'center', MAP_MAUVILLE_CITY_POKEMON_CENTER_2F: 'center2', MAP_MAUVILLE_CITY_MART: 'mart', MAP_MAUVILLE_CITY_GYM: 'gym',
-  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
+  MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_MART: 'mart',
+  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1',
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
