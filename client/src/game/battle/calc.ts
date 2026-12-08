@@ -574,6 +574,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if ((dHas('filter') || dHas('solidrock') || dAbs.has('prismarmor')) && se) m *= 0.75;
   if (dHas('icescales') && !physical) m *= 0.5;
   if (dHas('blazingfur') && mv.flags.contact && moveType !== 'Water' && !has('longreach')) m *= 0.5; // 작열모피
+  if (dHas('blazingfur') && moveType === 'Water') m *= 2;
   if (dHas('auraguard') && mv.flags.contact && !has('longreach')) m *= 0.5; // 파동의방호 (Lucario-Mega-Z)
   if (opts.luck && dHas('magmaarmor') && moveType === 'Ice') m *= 0.5;                  // 운빨 마그마의무장
   if (opts.luck && moveType === 'Fire' && !SUN.includes(w) && (has('damp') || dHas('damp'))) m *= 0.5; // 운빨 습기 (the two it can see)

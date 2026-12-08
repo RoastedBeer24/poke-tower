@@ -725,9 +725,8 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (!src || eff?.effectType !== 'Move' || !src.hp || src.side === tgt?.side) return;
     const t = lv(src, 's49');
     if (!t) return;
-    const firstKo = !src.m.augFirstKo;
-    src.m.augFirstKo = true;
-    this.boost(t === 1 ? { [higher(src)]: 1 } : t === 2 ? (firstKo && rnd() < 0.5 ? { [higher(src)]: 1, spe: 1 } : { [higher(src)]: 1 }) : { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, src, src);
+    // Owner's call: back to the original tiers (the reviewed version was far too strong).
+    this.boost(t === 1 ? { spe: 1 } : t === 2 ? { [higher(src)]: 1 } : { atk: 1, spa: 1, spe: 1 }, src, src);
   });
   // e31 테라 군단: Terastallization stays open for the rest of the party.
   on('AfterTerastallization', function (p: P) {

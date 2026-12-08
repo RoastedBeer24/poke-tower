@@ -87,12 +87,16 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
     num: 10008, name: 'Flame Rush', rating: 4, flags: {},
     onModifyPriority(priority: number, user: any, _t: any, move: any) { if (move?.type === 'Fire' && user.hp === user.maxhp) return priority + 1; },
   },
-  // 작열모피 (Flareon): its and its partners' Fire moves x1.3 (Steely Spirit style); contact moves other than Water ones do half.
+  // 작열모피 (Flareon): its and its partners' Fire moves x1.3 (Steely Spirit style); contact moves other than Water ones do half,
+  // Water moves double (like Fluffy's Fire weakness).
   blazingfur: {
     num: 10009, name: 'Blazing Fur', rating: 3.5, flags: { breakable: 1 },
     onAllyBasePowerPriority: 22,
     onAllyBasePower(this: any, _bp: number, _a: any, _d: any, move: any) { if (move.type === 'Fire') return this.chainModify([5325, 4096]); },
-    onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move.flags['contact'] && move.type !== 'Water') return this.chainModify(0.5); },
+    onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) {
+      if (move.type === 'Water') return this.chainModify(2); // its weakness: Water moves do double (owner's call)
+      if (move.flags['contact']) return this.chainModify(0.5);
+    },
   },
   // 맹독비늘 (Dustox): Flame Body with bad poison.
   toxicscales: {
@@ -143,7 +147,7 @@ export const CUSTOM_KO = {
     sandspirit: '땅타입 기술을 받지 않는다(부유와 같다). 등장했을 때 모래바람을 일으킨다.',
     savagefang: '상대보다 먼저 공격하면 물기 기술의 위력이 2배가 된다.',
     flamerush: 'HP가 가득할 때 불꽃타입 기술을 먼저 쓸 수 있다.',
-    blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 된다.',
+    blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
     eelevate: '땅타입 기술과 바닥에 깔린 함정의 영향을 받지 않는다. 상대를 쓰러뜨리면 가장 높은 능력이 1랭크 오른다.',
     firemane: '불꽃타입 기술의 위력이 1.5배가 된다.',

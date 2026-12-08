@@ -2,7 +2,7 @@ import { watchConnection } from './ui/offline';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { installGlobalKeys } from './ui/keys';
 import { useApp } from './ui/store';
-import { restoreSession, startSync, enterGame } from './ui/save';
+import { startRestore, startSync } from './ui/save';
 import { SaveSync } from './ui/components/SaveSync';
 import { Title } from './ui/screens/Title';
 import { Auth } from './ui/screens/Auth';
@@ -16,7 +16,7 @@ import { startSocial } from './ui/social';
 import { usePwa, hasUpdate, applyUpdate, updateComing } from './ui/pwa';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
-import { setState, getState } from './ui/store';
+import { setState } from './ui/store';
 
 // Screens past the lobby load when first opened, so the first visit downloads less.
 const lazyOf = <M, K extends keyof M>(load: () => Promise<M>, key: K) => lazy(() => load().then(m => ({ default: m[key] as unknown as React.ComponentType })));
@@ -62,8 +62,8 @@ export default function App() {
   }, [screen]);
 
   useEffect(() => {
-    // Only from the title: a slow answer must not pull a player out of what they opened meanwhile.
-    void restoreSession().then(ok => ok && ['title', 'auth'].includes(getState().screen) && enterGame());
+    // A kept login is checked in the background; the game opens only when the player presses 시작하기 (Title.tsx).
+    startRestore();
     startSocial();
     startSync();
     return watchConnection(setOnline);

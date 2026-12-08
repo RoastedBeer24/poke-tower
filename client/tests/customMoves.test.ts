@@ -184,6 +184,10 @@ describe('this game\'s own moves and abilities', () => {
     const h = play(mon('flareon', 'blazingfur', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
     const n = play(mon('flareon', 'flashfire', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
     expect(lostHp(h, 'p1')).toBeLessThan(lostHp(n, 'p1') * 0.65);
+    // Water moves do double.
+    const w = play(mon('flareon', 'blazingfur', ['calmmind']), mon('blastoise', 'torrent', ['watergun']), 2);
+    const v = play(mon('flareon', 'flashfire', ['calmmind']), mon('blastoise', 'torrent', ['watergun']), 2);
+    expect(lostHp(w, 'p1') / lostHp(v, 'p1')).toBeGreaterThan(1.8);
   });
 
   it('곡예춤: +1 Attack and Speed', () => {

@@ -518,6 +518,11 @@ export function enterGame() {
   setState({ slot: 0, screen: st.slots[0] ? 'lobby' : 'create', modal: null });
 }
 
+/** The startup login check: the title waits for it when 시작하기 is pressed (it never opens the game by itself). */
+let restoring: Promise<boolean> = Promise.resolve(false);
+export function startRestore() { restoring = restoreSession(); }
+export const sessionRestored = () => restoring;
+
 export async function restoreSession(): Promise<boolean> {
   if (!getToken()) return false;
   try {

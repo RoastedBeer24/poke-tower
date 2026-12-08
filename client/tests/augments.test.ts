@@ -255,10 +255,9 @@ describe('augments after the owner review', () => {
       const s = fight([createMon('mewtwo', { level: 100, rng, moves: ['psystrike'] })], [createMon('caterpie', { level: 5, rng, moves: ['tackle'] }), createMon('caterpie', { level: 5, rng, moves: ['tackle'] })], { p1: [toSet([`s49:${t}`])] });
       return { ...s.battle.p1.active[0].boosts };
     });
-    expect(boosts[0]).toMatchObject({ spa: 1, spe: 0, def: 0 });
-    expect(boosts[1]).toMatchObject({ spa: 1, def: 0 }); // speed too on the first knock-out, half the time
-    expect([0, 1]).toContain(boosts[1].spe);
-    expect(boosts[2]).toMatchObject({ atk: 1, def: 1, spa: 1, spd: 1, spe: 1 });
+    expect(boosts[0]).toMatchObject({ spe: 1, spa: 0, atk: 0 });
+    expect(boosts[1]).toMatchObject({ spa: 1, spe: 0, def: 0 });
+    expect(boosts[2]).toMatchObject({ atk: 1, spa: 1, spe: 1, def: 0, spd: 0 });
   });
   it('날렵한 발놀림 and 기습: fractional priority above +1 moves', () => {
     // Slow Snorlax with the augment against a Quick Attack: on a +1.5 roll Snorlax goes first.

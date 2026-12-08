@@ -119,7 +119,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `gorgeouswings` (Bug/Flying special moves raise Speed); Dustox 맹독 비늘 `toxicscales` (Flame Body with bad poison).
   Flygon 모래정령 `sandspirit` (new hidden: Levitate via a `Pokemon#isGrounded` patch + sandstorm on entry); Mightyena
   난폭한엄니 `savagefang` (bites x2 when moving first, Fishious Rend's rule); Rapidash 불꽃질주 `flamerush` (Gale Wings for
-  Fire); Flareon 작열모피 `blazingfur` (own + partners' Fire x1.3, non-Water contact damage halved); Dewgong 곡예춤
+  Fire); Flareon 작열모피 `blazingfur` (own + partners' Fire x1.3, non-Water contact damage halved, Water damage x2); Dewgong 곡예춤
   `acrobaticdance` Lv.40 (Water Dragon Dance). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
@@ -153,7 +153,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes.
   Flow rules it found: a climb battle's paid steps are kept in `run.pending.after` (a reload goes on with them, never the
   battle again); `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;
-  the ErrorBoundary always offers a way out; `restoreSession` never switches the account under a player; API calls time
+  the ErrorBoundary always offers a way out; `restoreSession` never switches the account under a player; the title never
+  opens the game by itself (a kept login is checked at start, `startRestore`, and used when 시작하기 is pressed, waiting 3 s at most); API calls time
   out (45 s). `BattleController` recoveries (`safely`) are reported through `onBattleRecover` (wired in `Report.tsx`).
 - Bundle: `tools/build-learnsets.mjs` makes `src/data/gen/learnsets.json`; unused @pkmn/sim data is stubbed in
   `vite.config.ts` (`simStubs`). Re-run the script after updating @pkmn/sim.
