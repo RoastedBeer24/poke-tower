@@ -235,6 +235,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (r === 'flinch') msg(`${eun(nm)} 풀이 죽어 기술을 쓸 수 없다!`);
         else if (r === 'recharge') msg(`${eun(nm)} 공격의 반동으로 움직일 수 없다!`);
         else if (r === 'Truant' || r === 'ability: Truant') msg(`${eun(nm)} 게으름을 피우고 있다.`);
+        else if (r === 'Focus Punch' || r === 'Dempsey Roll') msg(`${eun(nm)} 집중이 흐트러져서 기술을 쓸 수 없다!`);
         else msg(`${eun(nm)} 움직일 수 없다!`);
         break;
       }
@@ -513,6 +514,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Substitute') msg(`${nm}의 대타는 사라져 버렸다...`);
         else if (parts.includes('[silent]')) break;
         else if (e === 'Taunt') msg(`${eun(nm)} 도발의 효과가 풀렸다!`);
+        else if (e === 'Power Shift' || e === 'Power Trick') msg(`${nm}의 공격과 방어가 원래대로 돌아왔다!`);
         else if (e === 'Attract') msg(`${eun(nm)} 헤롱헤롱 상태에서 풀려났다!`);
         else if (e === 'Encore') msg(`${nm}의 앵콜 상태가 풀렸다!`);
         else if (e === 'Disable') msg(`${nm}의 사슬묶기가 풀렸다!`);
@@ -678,6 +680,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         if (e === 'Protect' || e === 'Detect' || e === 'Max Guard' || e === "King's Shield" || e === 'Spiky Shield' || e === 'Baneful Bunker' || e === 'Silk Trap' || e === 'Burning Bulwark' || e === 'Obstruct') msg(`${eun(nm)} 방어 태세에 들어갔다!`);
         else if (e === 'Endure') msg(`${eun(nm)} 버티기 태세에 들어갔다!`);
         else if (e === 'Focus Punch') msg(`${eun(nm)} 집중력을 높이고 있다!`);
+        else if (e === 'Dempsey Roll') msg(`${eun(nm)} 몸을 좌우로 흔들며 파고들 틈을 노린다!`);
         else if (e === 'Beak Blast') msg(`${eun(nm)} 부리를 달구기 시작했다!`);
         else if (e === 'Shell Trap') msg(`${eun(nm)} 트랩셸을 설치했다!`);
         else if (e === 'Quick Guard' || e === 'Wide Guard') msg(`${eun(nm)} ${eul(koMove(e))} 펼쳤다!`);

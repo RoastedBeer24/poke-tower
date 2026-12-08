@@ -120,7 +120,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Flygon 모래정령 `sandspirit` (new hidden: Levitate via a `Pokemon#isGrounded` patch + sandstorm on entry); Mightyena
   난폭한엄니 `savagefang` (bites x2 when moving first, Fishious Rend's rule); Rapidash 불꽃질주 `flamerush` (Gale Wings for
   Fire); Flareon 작열모피 `blazingfur` (own + partners' Fire x1.3, non-Water contact damage halved, Water damage x2); Dewgong 곡예춤
-  `acrobaticdance` Lv.40 (Water Dragon Dance). Naming (owner's rule): official Korean names, no spaces in move / ability names.
+  `acrobaticdance` Lv.40 (Water Dragon Dance). Third round: Simisage / Simisear / Simipour 삼불원 `simianmastery`
+  (Adaptability's rule at 1.8 / 2.2, own-type moves never miss); Ariados 협각 `keenpincer` (contact on a slower foe always
+  crits); Vespiquen 여왕의명령 `queenscommand` (hazard-proof via a `Pokemon#hasItem('heavydutyboots')` patch, Def / SpD x1.3
+  at full HP); Probopass hidden Steelworker + 트리플유닛 `tripleunit` Lv.1 (non-contact Steel Triple Axel), Atk +20;
+  Luxray 투시안광 `xrayvision` (ignores evasion, Substitute, screens; contact hits +1 Spe), Atk +10; Hitmonchan 위빙
+  `weaving` (+1 evasion after each foe contact move aimed at it, Protect-stopped ones excepted; +1 Atk / Spe per dodge, read
+  from the move's `-miss` log) + 뎀프시롤 `dempseyroll` Lv.1 (Focus Punch rule: +1 evasion at turn start, 125 at -3, fails if
+  hit first); Gumshoos Atk +5. Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

@@ -76,20 +76,20 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   let bp = move.damage || FIXED.has(move.id) ? 60 : powerOf(session, user, moveId, target);
   if (move.ohko) bp = 0;
   const eff = shifting ? 1 : Math.pow(2, dex.getEffectiveness(type, target.getTypes()));
-  const stab = user.hasType(type) ? 1.5 : 1;
+  const stab = user.hasType(type) ? (user.hasAbility('adaptability') ? 2 : user.hasAbility('simianmastery') ? 1.8 : 1.5) : 1;
   // The stat it attacks with: Body Press its Defense, 유성권 punches its Sp. Def (battle/custom.ts).
   const atkStat = move.overrideOffensiveStat === 'def' ? 'def' : move.flags.punch && user.hasAbility('meteorfist') ? 'spd' : move.category === 'Physical' ? 'atk' : 'spa';
   const atk = user.getStat(atkStat, false, true);
   const def = move.category === 'Physical' || move.overrideDefensiveStat === 'def' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
   // Several hits (2-5 average a little over 3; Skill Link / Loaded Dice more) and sure critical hits.
   let hits = typeof move.multihit === 'number' ? move.multihit : Array.isArray(move.multihit) ? (user.hasAbility('skilllink') ? move.multihit[1] : holds(user, 'loadeddice') ? 4.5 : 3.1) : 1;
-  if (move.id === 'tripleaxel' || move.id === 'triplekick') hits = 1; // powerOf already counts them
+  if (move.id === 'tripleaxel' || move.id === 'triplekick' || move.id === 'tripleunit') hits = 1; // powerOf already counts them
   if (move.id === 'populationbomb' && !user.hasAbility('skilllink') && !holds(user, 'loadeddice')) hits = 6; // each hit can miss and end it
   const song = !!move.flags.sound && user.hasAbility('sharpmelody'); // 예리한 선율 (battle/custom.ts)
   if (song) bp *= 1.3;
   if ((move.willCrit || song) && !target.hasAbility(['battlearmor', 'shellarmor'])) bp *= 1.5;
   bp *= hits;
-  let acc = move.accuracy === true ? 1 : move.accuracy / 100;
+  let acc = move.accuracy === true || (user.hasAbility('simianmastery') && user.hasType(type)) ? 1 : move.accuracy / 100; // 삼불원: never misses
   let mod = 1;
   if (luck) {
     const field = session.battle.getAllActive();
@@ -195,7 +195,7 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   if (move.target === 'foeSide' && move.flags.reflectable && target.side.active.some(p => p && !p.fainted && ab(p, 'magicbounce'))) return true;
   if (!AIMED.has(move.target) || target.isAlly(user)) return false;
   // What stops any status move aimed at it.
-  if (target.volatiles['substitute'] && !move.flags.bypasssub && !move.flags.sound && !user.hasAbility('infiltrator')) return true;
+  if (target.volatiles['substitute'] && !move.flags.bypasssub && !move.flags.sound && !user.hasAbility(['infiltrator', 'xrayvision'])) return true;
   if (move.flags.reflectable && ab(target, 'magicbounce')) return true;
   if (ab(target, 'goodasgold')) return true;
   if (move.flags.sound && ab(target, 'soundproof')) return true;

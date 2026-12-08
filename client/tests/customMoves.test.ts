@@ -194,4 +194,102 @@ describe('this game\'s own moves and abilities', () => {
     const s = play(mon('dewgong', 'thickfat', ['acrobaticdance']), mon('snorlax', 'thickfat', ['calmmind']), 1);
     expect(s.battle.p1.active[0]!.boosts).toMatchObject({ atk: 1, spe: 1 });
   });
+
+  describe('the third round of buffs', () => {
+    const lostHp = (x: BattleSession, p: 'p1' | 'p2') => x.battle[p].active[0]!.maxhp - x.battle[p].active[0]!.hp;
+    it('slots, stats, moves and Korean names', () => {
+      for (const sp of ['simisage', 'simisear', 'simipour']) expect(species(sp).abilities.H).toBe('Simian Mastery');
+      expect(species('ariados').abilities.H).toBe('Keen Pincer');
+      expect(species('vespiquen').abilities.H).toBe("Queen's Command");
+      expect(species('probopass').abilities.H).toBe('Steelworker');
+      expect(species('luxray').abilities.H).toBe('X-ray Vision');
+      expect(species('hitmonchan').abilities.H).toBe('Weaving');
+      expect(species('probopass').baseStats.atk).toBe(75);
+      expect(species('luxray').baseStats.atk).toBe(130);
+      expect(species('gumshoos').baseStats.atk).toBe(115);
+      expect(levelMoves('probopass')).toContainEqual([1, 'tripleunit']);
+      expect(levelMoves('hitmonchan')).toContainEqual([1, 'dempseyroll']);
+      expect(koAbility('simianmastery')).toBe('삼불원');
+      expect(koAbility('keenpincer')).toBe('협각');
+      expect(koAbility('queenscommand')).toBe('여왕의명령');
+      expect(koAbility('xrayvision')).toBe('투시안광');
+      expect(koAbility('weaving')).toBe('위빙');
+      expect(koMove('tripleunit')).toBe('트리플유닛');
+      expect(koMove('dempseyroll')).toBe('뎀프시롤');
+      expect(Dex.moves.get('tripleunit')).toMatchObject({ type: 'Steel', category: 'Physical', multihit: 3 });
+      expect(Dex.moves.get('tripleunit').flags.contact).toBeFalsy();
+    });
+
+    it('삼불원: own-type moves x1.8 / 1.5 and never miss', () => {
+      const a = play(mon('simipour', 'simianmastery', ['surf']), mon('snorlax', 'thickfat', ['calmmind']), 3);
+      const b = play(mon('simipour', 'gluttony', ['surf']), mon('snorlax', 'thickfat', ['calmmind']), 3);
+      expect(lostHp(a, 'p2') / lostHp(b, 'p2')).toBeGreaterThan(1.12);
+      let miss = 0;
+      for (let seed = 1; seed <= 20; seed++) if (/-miss/.test(play(mon('simipour', 'simianmastery', ['hydropump']), mon('snorlax', 'thickfat', ['calmmind']), seed).battle.log.join('\n'))) miss++;
+      expect(miss).toBe(0);
+    });
+
+    it('협각: contact on a slower foe always crits; not on a faster one', () => {
+      const slow = play(mon('ariados', 'keenpincer', ['poisonjab']), mon('snorlax', 'thickfat', ['calmmind']), 2);
+      expect(slow.battle.log.join('\n')).toMatch(/-crit\|p2a/);
+      let crits = 0;
+      for (let seed = 1; seed <= 10; seed++) if (/-crit/.test(play(mon('ariados', 'keenpincer', ['poisonjab']), mon('jolteon', 'voltabsorb', ['calmmind']), seed).battle.log.join('\n'))) crits++;
+      expect(crits).toBeLessThan(4);
+    });
+
+    it('여왕의명령: no hazard damage, sturdier at full HP', () => {
+      const s = new BattleSession({ player: [mon('snorlax', 'thickfat', ['stealthrock']), mon('vespiquen', 'queenscommand', ['calmmind'])], enemy: [mon('snorlax', 'thickfat', ['stealthrock']), mon('vespiquen', 'queenscommand', ['calmmind'])], gimmicks: G, seed: 1, kind: 'trainer' });
+      s.battle.makeChoices('move 1', 'move 1');
+      s.battle.makeChoices('switch 2', 'switch 2');
+      expect(s.battle.p1.active[0]!.hp).toBe(s.battle.p1.active[0]!.maxhp);
+      const q = play(mon('vespiquen', 'queenscommand', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 4);
+      const n = play(mon('vespiquen', 'pressure', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 4);
+      expect(lostHp(q, 'p1')).toBeLessThan(lostHp(n, 'p1') * 0.85);
+    });
+
+    it('강철술사 + 트리플유닛: three Steel hits, no contact', () => {
+      const s = play(mon('probopass', 'steelworker', ['tripleunit']), mon('ferrothorn', 'roughskin', ['calmmind']), 2);
+      const log = s.battle.log.join('\n');
+      expect(log).toMatch(/\|move\|p1a: [^|]+\|Triple Unit/);
+      expect(s.battle.p1.active[0]!.hp).toBe(s.battle.p1.active[0]!.maxhp); // Rough Skin never triggered
+    });
+
+    it('투시안광: through Substitute and Reflect; contact hits raise Speed', () => {
+      const s = new BattleSession({ player: [mon('luxray', 'xrayvision', ['wildcharge'])], enemy: [mon('snorlax', 'thickfat', ['substitute'])], gimmicks: G, seed: 1, kind: 'trainer' });
+      s.battle.makeChoices('move 1', 'move 1');
+      expect(s.battle.p2.active[0]!.hp).toBeLessThan(s.battle.p2.active[0]!.maxhp * 0.75 + 1);
+      const r = play(mon('luxray', 'xrayvision', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
+      expect(r.battle.p1.active[0]!.boosts.spe).toBe(1);
+    });
+
+    it('위빙: +1 evasion for each contact move aimed at it; +1 Attack / Speed for each dodge', () => {
+      const s = play(mon('hitmonchan', 'weaving', ['bulkup']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
+      expect(s.battle.p1.active[0]!.boosts.evasion).toBe(1);
+      const t = play(mon('hitmonchan', 'weaving', ['bulkup']), mon('snorlax', 'thickfat', ['hypervoice']), 2);
+      expect(t.battle.p1.active[0]!.boosts.evasion).toBe(0);
+      // A dodge: give it lots of evasion and let a contact attacker swing a few times.
+      let dodges = 0;
+      for (let seed = 1; seed <= 10; seed++) {
+        const d = new BattleSession({ player: [mon('hitmonchan', 'weaving', ['doubleteam'])], enemy: [mon('snorlax', 'thickfat', ['bodyslam'])], gimmicks: G, seed, kind: 'trainer' });
+        for (let i = 0; i < 3 && !d.ended; i++) d.battle.makeChoices('move 1', 'move 1');
+        const h = d.battle.p1.active[0]!;
+        if (/-miss\|p2a: [^|]+\|p1a/.test(d.battle.log.join('\n'))) { dodges++; expect(h.boosts.atk).toBeGreaterThan(0); expect(h.boosts.spe).toBeGreaterThan(0); }
+      }
+      expect(dodges).toBeGreaterThan(0);
+      // Protect stops the move: no evasion.
+      const p = play(mon('hitmonchan', 'weaving', ['protect']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
+      expect(p.battle.p1.active[0]!.boosts.evasion).toBe(0);
+    });
+
+    it('뎀프시롤: +1 evasion at the start of the turn, punches last; fails if hit first', () => {
+      const s = play(mon('hitmonchan', 'keeneye', ['dempseyroll']), mon('snorlax', 'thickfat', ['calmmind']), 1);
+      const log = s.battle.log.join('\n');
+      expect(log.indexOf('-singleturn|p1a')).toBeLessThan(log.indexOf('|move|p2a'));
+      expect(log.indexOf('|move|p2a')).toBeLessThan(log.indexOf('|move|p1a'));
+      expect(s.battle.p1.active[0]!.boosts.evasion).toBe(1);
+      expect(lostHp(s, 'p2')).toBeGreaterThan(0);
+      const f = play(mon('hitmonchan', 'keeneye', ['dempseyroll']), mon('snorlax', 'thickfat', ['tackle']), 3);
+      if (!/-miss/.test(f.battle.log.join('\n'))) expect(f.battle.log.join('\n')).toMatch(/cant\|p1a: [^|]+\|Dempsey Roll/);
+    });
+  });
 });

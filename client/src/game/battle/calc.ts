@@ -368,7 +368,7 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
     case 'magnitude': bp = 10; bpHigh = 150; break;
     case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
     // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
-    case 'tripleaxel': case 'triplekick': if (has('skilllink') || item === 'loadeddice') bp *= 6; else bpHigh = bp * 6; break;
+    case 'tripleaxel': case 'triplekick': case 'tripleunit': if (has('skilllink') || item === 'loadeddice') bp *= 6; else bpHigh = bp * 6; break;
     case 'beatup': {
       // One hit per healthy team member, each with 5 + its base Attack / 10.
       const team = atk.team?.filter(t => !t.fainted && !t.status).map(t => t.species) ?? [atk.species ?? atk.mon.species];
@@ -429,7 +429,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
     [hitsLow, hitsHigh] = mv.multihit;
     if (has('skilllink')) hitsLow = hitsHigh;
     else if (item === 'loadeddice' && hitsHigh === 5) hitsLow = 4;
-  } else if (typeof mv.multihit === 'number' && !['tripleaxel', 'triplekick'].includes(mv.id)) hitsLow = hitsHigh = mv.multihit;
+  } else if (typeof mv.multihit === 'number' && !['tripleaxel', 'triplekick', 'tripleunit'].includes(mv.id)) hitsLow = hitsHigh = mv.multihit;
   // Population Bomb: each hit after the first can miss and end it (Loaded Dice: 4-10 hits that never miss; Skill Link: always 10).
   if (mv.id === 'populationbomb' && !has('skilllink')) hitsLow = item === 'loadeddice' ? 4 : 1;
 
@@ -494,7 +494,8 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   const raise = (p: number) => (teraMatch && p < 60 && mv.priority <= 0 && !mv.multihit && fixedBp && !opts.bp ? 60 : p);
 
   // Attack and defence.
-  const willCrit = !!mv.willCrit || (has('sharpmelody') && !!mv.flags.sound); // 예리한 선율 (battle/custom.ts)
+  const willCrit = !!mv.willCrit || (has('sharpmelody') && !!mv.flags.sound) // 예리한선율 (battle/custom.ts)
+    || (has('keenpincer') && !!mv.flags.contact && userSpe() > foeSpe()); // 협각: contact on a slower foe
   let attackStat: Stat = physical ? 'atk' : 'spa';
   let attacker = atk;
   let atkStats = a;
@@ -538,6 +539,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (w === 'sandstorm' && defenseStat === 'spd' && dTypes.includes('Rock')) defMod *= 1.5;
   if (SNOW.includes(w) && w !== 'hail' && defenseStat === 'def' && dTypes.includes('Ice')) defMod *= 1.5;
   if (dItem === 'assaultvest' && defenseStat === 'spd') defMod *= 1.5;
+  if (dHas('queenscommand') && def.hpPct >= 1) defMod *= 1.3; // 여왕의명령 (battle/custom.ts)
   if (dItem === 'eviolite' && speciesOf(def).nfe) defMod *= 1.5;
   if (dHas('furcoat') && defenseStat === 'def') defMod *= 2;
   if (dHas('marvelscale') && def.status && defenseStat === 'def') defMod *= 1.5;
@@ -559,14 +561,14 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   let stab = 1;
   if (moveType !== '???') {
     if (tera === 'Stellar') stab = orig ? 2 : 4915 / 4096;
-    else if (orig || tera === moveType || mv.forceSTAB) stab = orig && tera === moveType ? (has('adaptability') ? 2.25 : 2) : has('adaptability') ? 2 : 1.5;
+    else if (orig || tera === moveType || mv.forceSTAB) stab = orig && tera === moveType ? (has('adaptability') ? 2.25 : has('simianmastery') ? 2.2 : 2) : has('adaptability') ? 2 : has('simianmastery') ? 1.8 : 1.5; // 삼불원 (battle/custom.ts)
   }
   const burn = physical && atk.status === 'brn' && !has('guts') && mv.id !== 'facade';
   // Final modifiers (screens, abilities, items, augments).
   let m = 1;
   const se = eff > 1;
   const conds = def.conds ?? [];
-  if (!willCrit && !mv.infiltrates && !has('infiltrator') && !['brickbreak', 'psychicfangs', 'ragingbull'].includes(mv.id)) {
+  if (!willCrit && !mv.infiltrates && !has('infiltrator') && !has('xrayvision') && !['brickbreak', 'psychicfangs', 'ragingbull'].includes(mv.id)) {
     const screen = conds.includes('Aurora Veil') || conds.includes(physical ? 'Reflect' : 'Light Screen');
     if (screen) m *= opts.doubles ? 2732 / 4096 : 0.5;
   }

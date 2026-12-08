@@ -25,6 +25,31 @@ export const CUSTOM_MOVES: Record<string, any> = {
     num: 10003, accuracy: true, basePower: 0, category: 'Status', name: 'Acrobatic Dance', pp: 20, priority: 0,
     flags: { snatch: 1, dance: 1, metronome: 1 }, boosts: { atk: 1, spe: 1 }, secondary: null, target: 'self', type: 'Water', zMove: { effect: 'clearnegativeboost' }, contestType: 'Cool',
   },
+  // 트리플유닛 (Probopass): Triple Axel in Steel, fired by its Mini-Noses, so it never touches (owner's call).
+  tripleunit: { ...M.tripleaxel, num: 10004, name: 'Triple Unit', type: 'Steel', flags: { protect: 1, mirror: 1, metronome: 1 }, contestType: 'Cool' },
+  // 뎀프시롤 (Hitmonchan): at the start of the turn (priority +5, like Focus Punch's focusing) it weaves for +1 evasion,
+  // then punches last (priority -3, power 125); hit before it punches and it fails, as Focus Punch does.
+  dempseyroll: {
+    num: 10005, accuracy: 100, basePower: 125, category: 'Physical', name: 'Dempsey Roll', pp: 10, priority: -3,
+    flags: { ...M.focuspunch.flags },
+    priorityChargeCallback(pokemon: any) { pokemon.addVolatile('dempseyroll'); },
+    beforeMoveCallback(this: any, pokemon: any) {
+      if (pokemon.volatiles['dempseyroll']?.lostFocus) {
+        this.add('cant', pokemon, 'Dempsey Roll', 'Dempsey Roll');
+        return true;
+      }
+    },
+    condition: {
+      duration: 1,
+      onStart(this: any, pokemon: any) {
+        this.add('-singleturn', pokemon, 'move: Dempsey Roll');
+        this.boost({ evasion: 1 }, pokemon, pokemon);
+      },
+      onHit(this: any, _p: any, _s: any, move: any) { if (move.category !== 'Status') this.effectState.lostFocus = true; },
+      onTryAddVolatile(status: any) { if (status.id === 'flinch') return null; },
+    },
+    target: 'normal', type: 'Fighting', contestType: 'Tough',
+  },
   // 프레젠트: never misses; 산타의 자루 makes it always 120 power on a foe and always a heal on a partner.
   present: {
     ...M.present, accuracy: true,
@@ -98,6 +123,62 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       if (move.flags['contact']) return this.chainModify(0.5);
     },
   },
+  // 삼불원 (Simisage / Simisear / Simipour): Adaptability's rule at 1.8x (2.2x for a Tera into its own type), and
+  // moves of its own types never miss.
+  simianmastery: {
+    num: 10010, name: 'Simian Mastery', rating: 4, flags: {},
+    onModifySTAB(stab: number, source: any, _t: any, move: any) {
+      if (move.forceSTAB || source.hasType(move.type)) return stab === 2 ? 2.2 : 1.8;
+    },
+    onModifyMove(move: any, pokemon: any) { if (move.forceSTAB || pokemon.hasType(move.type)) move.accuracy = true; },
+  },
+  // 협각 (Ariados): contact moves on a slower foe always land a critical hit.
+  keenpincer: {
+    num: 10011, name: 'Keen Pincer', rating: 3, flags: {},
+    onModifyCritRatio(critRatio: number, source: any, target: any, move: any) {
+      if (target && move?.flags['contact'] && target.getStat('spe') < source.getStat('spe')) return 5;
+      return critRatio;
+    },
+  },
+  // 여왕의명령 (Vespiquen): hazards do nothing to it (as with Heavy-Duty Boots: Pokemon#hasItem below); at full HP its
+  // Defense and Sp. Def are x1.3.
+  queenscommand: {
+    num: 10012, name: "Queen's Command", rating: 3.5, flags: { breakable: 1 },
+    onModifyDefPriority: 6,
+    onModifyDef(this: any, _d: number, pokemon: any) { if (pokemon.hp >= pokemon.maxhp) return this.chainModify([5325, 4096]); },
+    onModifySpDPriority: 6,
+    onModifySpD(this: any, _d: number, pokemon: any) { if (pokemon.hp >= pokemon.maxhp) return this.chainModify([5325, 4096]); },
+  },
+  // 투시안광 (Luxray): its moves ignore evasion, Substitute and screens (Infiltrator's rule); contact hits raise its Speed.
+  xrayvision: {
+    num: 10013, name: 'X-ray Vision', rating: 3, flags: {},
+    onModifyMove(move: any) { move.infiltrates = true; move.ignoreEvasion = true; },
+    onDamagingHit(this: any, _d: number, target: any, source: any, move: any) {
+      if (this.checkMoveMakesContact(move, source, target)) this.boost({ spe: 1 }, target, target);
+    },
+  },
+  // 위빙 (Hitmonchan): each contact move a foe uses on it (missed or useless included, not one Protect-like moves
+  // stopped) gives +1 evasion after that move; each move of a foe it dodges gives +1 Attack and Speed.
+  // State: abilityState (survives a reload); a dodge is read from the log of that move.
+  weaving: {
+    num: 10014, name: 'Weaving', rating: 3.5, flags: {},
+    onFoeBeforeMove(this: any) { this.effectState.mark = this.log.length; this.effectState.tried = false; },
+    onTryHitPriority: -10, // after Protect / Wide Guard / Quick Guard (3-4): what they stop does not count
+    onTryHit(this: any, target: any, source: any, move: any) {
+      if (source !== target && !target.isAlly(source) && move.flags['contact']) this.effectState.tried = true;
+    },
+    onFoeAfterMove(this: any, source: any) {
+      const me = this.effectState.target;
+      const mark = this.effectState.mark;
+      const tried = this.effectState.tried;
+      this.effectState.mark = undefined;
+      this.effectState.tried = false;
+      if (!me?.hp || !me.isActive || typeof mark !== 'number') return;
+      const dodged = this.log.slice(mark).some((l: string) => { const x = l.split('|'); return x[1] === '-miss' && x[2] === String(source) && x[3] === String(me); });
+      if (tried) this.boost({ evasion: 1 }, me, me);
+      if (dodged && me.hp) this.boost({ atk: 1, spe: 1 }, me, me);
+    },
+  },
   // 맹독비늘 (Dustox): Flame Body with bad poison.
   toxicscales: {
     num: 10005, name: 'Toxic Scales', rating: 2, flags: {},
@@ -117,18 +198,29 @@ const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   mightyena: { H: 'Savage Fang' },
   rapidash: { H: 'Flame Rush' },
   flareon: { H: 'Blazing Fur' },
+  simisage: { H: 'Simian Mastery' }, simisear: { H: 'Simian Mastery' }, simipour: { H: 'Simian Mastery' },
+  ariados: { H: 'Keen Pincer' },
+  vespiquen: { H: "Queen's Command" },
+  probopass: { H: 'Steelworker' },
+  luxray: { H: 'X-ray Vision' },
+  hitmonchan: { H: 'Weaving' },
 };
 /** Base stat changes (added to the original). */
-const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = { kricketune: { spa: 20, spe: 16 } };
+const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
+  kricketune: { spa: 20, spe: 16 }, probopass: { atk: 20 }, luxray: { atk: 10 }, gumshoos: { atk: 5 },
+};
 /** Level-up moves added to the learnsets (dex.ts merges them into the compact table). */
-export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']], dewgong: [[40, 'acrobaticdance']] };
+export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']], dewgong: [[40, 'acrobaticdance']],
+  probopass: [[1, 'tripleunit']], hitmonchan: [[1, 'dempseyroll']],
+};
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저' } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤' } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -136,6 +228,8 @@ export const CUSTOM_KO = {
     meteorbarrage: '별똥별처럼 3번 연속으로 주먹을 날린다. 반드시 급소에 맞는다.',
     lovewave: '사랑이 담긴 물결로 공격한다. 30% 확률로 성별과 관계없이 상대를 헤롱헤롱 상태로 만든다.',
     acrobaticdance: '물살을 타며 곡예처럼 춤을 춰서 자신의 공격과 스피드를 올린다.',
+    tripleunit: '꼬마코 3개가 차례로 강철 빔을 쏜다. 맞을 때마다 위력이 올라간다. 3번 연속으로 공격하며 매번 명중 판정을 한다.',
+    dempseyroll: '턴이 시작되자마자 몸을 흔들어 회피율을 올린 뒤, 마지막에 연타를 퍼붓는다. 그 전에 공격을 받으면 실패한다.',
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
   abilityDesc: {
@@ -147,6 +241,11 @@ export const CUSTOM_KO = {
     sandspirit: '땅타입 기술을 받지 않는다(부유와 같다). 등장했을 때 모래바람을 일으킨다.',
     savagefang: '상대보다 먼저 공격하면 물기 기술의 위력이 2배가 된다.',
     flamerush: 'HP가 가득할 때 불꽃타입 기술을 먼저 쓸 수 있다.',
+    simianmastery: '자신과 같은 타입의 기술 위력이 더욱 올라가고(1.5배 대신 1.8배), 반드시 맞는다.',
+    keenpincer: '자신보다 느린 상대에게 쓰는 접촉 기술이 반드시 급소에 맞는다.',
+    queenscommand: '바닥에 깔린 함정의 영향을 받지 않는다. HP가 가득할 때 방어와 특수방어가 1.3배가 된다.',
+    xrayvision: '자신의 기술이 상대의 회피율 변화, 대타출동, 리플렉터·빛의장막·오로라베일을 무시한다. 접촉 기술에 맞으면 스피드가 오른다.',
+    weaving: '상대가 자신에게 접촉 기술을 쓰면 회피율이 오른다. 상대의 기술을 피하면 공격과 스피드가 오른다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
     eelevate: '땅타입 기술과 바닥에 깔린 함정의 영향을 받지 않는다. 상대를 쓰러뜨리면 가장 높은 능력이 1랭크 오른다.',
@@ -194,6 +293,13 @@ const grounded = (Pokemon.prototype as any).isGrounded;
   if (!g || !this.hasAbility('sandspirit') || this.battle.suppressingAbility(this)) return g;
   if ('gravity' in this.battle.field.pseudoWeather || this.volatiles['ingrain'] || this.volatiles['smackdown'] || (!this.ignoringItem() && this.item === 'ironball')) return g;
   return null;
+};
+
+// 여왕의명령 counts as Heavy-Duty Boots: the simulator's hazards ask Pokemon#hasItem('heavydutyboots') and nothing else does.
+const hasItem = (Pokemon.prototype as any).hasItem;
+(Pokemon.prototype as any).hasItem = function (this: any, item: string | string[]) {
+  if (item === 'heavydutyboots' && this.hasAbility('queenscommand')) return true;
+  return hasItem.call(this, item);
 };
 
 // Forget anything read before the data changed (here and in champions.ts).
