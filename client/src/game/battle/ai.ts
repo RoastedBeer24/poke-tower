@@ -47,6 +47,7 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   if (!target) return 1;
   if (sureToFail(session, user, moveId, target)) return 0;
   if (move.category === 'Status') {
+    if (statusUseless(session, user, move, target)) return 0;
     // Prefer setup / status early when healthy, otherwise low.
     let s = 15;
     if (move.status && target.status) s = 0;
@@ -58,22 +59,38 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
     return smart ?? s;
   }
   const type = typeOf(session, user, moveId);
-  if (!dex.getImmunity(type, target.getTypes())) return 0;
+  const luck = !!session.cfg.luck;
+  // 운빨 변색: the target's types change at random before anyone moves, so the types seen now say nothing.
+  const shifting = luck && target.hasAbility('colorchange');
+  // Type immunities: 운빨 과녁 (the user's) and the original Ring Target (the target's) switch them off.
+  const ring = luck ? holds(user, 'ringtarget') : holds(target, 'ringtarget');
+  if (!ring && !shifting && !dex.getImmunity(type, target.getTypes())) return 0;
   // Abilities and effects that take the hit (random sets give any Pokemon any of these).
   const breaks = user.hasAbility(['moldbreaker', 'teravolt', 'turboblaze']);
-  if (type === 'Ground' && !target.isGrounded() && move.id !== 'thousandarrows') return 0;
+  if (!(luck && ring) && type === 'Ground' && !target.isGrounded() && move.id !== 'thousandarrows') return 0;
   if (!breaks && (ABSORB[type] ?? []).some(a => target.hasAbility(a))) return 0;
+  if (luck && type === 'Water' && target.hasAbility('propellertail')) return 0; // 운빨 스크루지느러미 (not breakable: it is an onTryHit)
   if (!breaks && ((move.flags.sound && target.hasAbility('soundproof')) || (move.flags.bullet && target.hasAbility('bulletproof')) || (move.flags.wind && target.hasAbility('windrider')))) return 0;
   if (!breaks && target.hasAbility('wonderguard') && dex.getEffectiveness(type, target.getTypes()) <= 0) return 0;
   // Fixed-damage and counter moves have no power of their own: a middling guess.
   let bp = move.damage || FIXED.has(move.id) ? 60 : powerOf(session, user, moveId, target);
   if (move.ohko) bp = 0;
-  const eff = Math.pow(2, dex.getEffectiveness(type, target.getTypes()));
+  const eff = shifting ? 1 : Math.pow(2, dex.getEffectiveness(type, target.getTypes()));
   const stab = user.hasType(type) ? 1.5 : 1;
   const atk = move.category === 'Physical' ? user.getStat('atk', false, true) : user.getStat('spa', false, true);
   const def = move.category === 'Physical' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
-  const acc = move.accuracy === true ? 1 : move.accuracy / 100;
-  return bp * eff * stab * (atk / Math.max(1, def)) * acc;
+  let acc = move.accuracy === true ? 1 : move.accuracy / 100;
+  let mod = 1;
+  if (luck) {
+    const field = session.battle.getAllActive();
+    const sun = SUN.includes(session.battle.field.effectiveWeather());
+    if (type === 'Fire' && !sun && field.some(p => p.hasAbility('damp'))) mod *= 0.5; // 운빨 습기
+    if (type === 'Ice' && !breaks && target.hasAbility('magmaarmor')) mod *= 0.5;   // 운빨 마그마의무장
+    if (target.hasAbility('truant') && target.volatiles['truant']) mod *= 0.5;      // 운빨 게으름: it loafs this turn
+    if (move.accuracy !== true && !move.ohko && field.some(p => p.hasAbility('illuminate'))) acc = 1; // 운빨 발광
+    else if (move.accuracy !== true && user.hasAbility('keeneye')) acc = Math.min(1, acc + 0.15);
+  }
+  return bp * eff * stab * (atk / Math.max(1, def)) * acc * mod;
 }
 
 /** Moves that cannot work right now: Dream Eater on a Pokemon that is awake, Fake Out after the first turn out, Sucker Punch
@@ -84,6 +101,20 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   const asleep = (p: SimPokemon) => p.status === 'slp' || p.hasAbility('comatose');
   // 운빨: a move 위험예지 / 예지몽 sensed does nothing to that side (it was announced, so the AI knows).
   if (session.cfg.luck && luckGuarded(target, toID(moveId))) return true;
+  const move = dex.moves.get(moveId);
+  const breaks = user.hasAbility(['moldbreaker', 'teravolt', 'turboblaze']);
+  const foe = !target.isAlly(user);
+  const aims = AIMED.has(move.target);
+  // Priority moves at a foe: blocked by 비비드바디 / 여왕의위엄 / 테일아머 on its side, and by Psychic Terrain on a grounded target.
+  const prio = move.priority + (move.category === 'Status' && user.hasAbility('prankster') ? 1 : 0) + (move.flags.heal && user.hasAbility('triage') ? 3 : 0);
+  if (prio > 0 && foe && aims) {
+    if (!breaks && target.side.active.some(p => p && !p.fainted && p.hasAbility(['dazzling', 'queenlymajesty', 'armortail']))) return true;
+    if (session.battle.field.isTerrain('psychicterrain') && target.isGrounded()) return true;
+  }
+  // Prankster status moves do nothing to Dark types.
+  if (move.category === 'Status' && foe && aims && user.hasAbility('prankster') && target.hasType('Dark')) return true;
+  // 습기: no explosions (운빨: except in sun).
+  if (BOOM.has(move.id) && !breaks && session.battle.getAllActive().some(p => p.hasAbility('damp')) && !(session.cfg.luck && SUN.includes(session.battle.field.effectiveWeather()))) return true;
   switch (toID(moveId)) {
     case 'fakeout': case 'firstimpression': case 'matblock': return user.activeMoveActions > 0;
     case 'dreameater': case 'nightmare': return !asleep(target);
@@ -110,6 +141,77 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
 /** Damage that does not come from a power (fixed, halving, countering...). */
 const FIXED = new Set(['counter', 'mirrorcoat', 'metalburst', 'comeuppance', 'bide', 'superfang', 'naturesmadness', 'ruination', 'endeavor', 'finalgambit', 'psywave', 'guardianofalola']);
 const toID = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const SUN = ['sunnyday', 'desolateland'];
+const BOOM = new Set(['explosion', 'selfdestruct', 'mistyexplosion', 'mindblown']);
+/** Move targets that aim at one Pokemon (or every foe next to the user), so the target's own defences apply. */
+const AIMED = new Set(['normal', 'any', 'adjacentFoe', 'allAdjacentFoes', 'allAdjacent', 'randomNormal']);
+/** It holds this item and the item works (Klutz, Embargo, Magic Room, 운빨 긴장감 / 서투름 switch items off). */
+const holds = (p: SimPokemon, id: string) => p.item === id && !p.ignoringItem();
+type Move = ReturnType<BattleSession['battle']['dex']['moves']['get']>;
+
+/**
+ * A status move that would do nothing (or only help the foe) right now, from what the AI can see: it failed last turn,
+ * a Substitute, Magic Bounce, Good as Gold, Soundproof, Overcoat, a confusion / Taunt / Encore that is already there,
+ * stat drops a Clear Body or Mist stops (or Defiant / Contrary / Mirror Armor turn around), boosts already at +6,
+ * Roar on a Pokemon that cannot be moved, and the 운빨 versions (정신력, 부풀린가슴, 플라워베일, 굳건한신념...).
+ */
+export function statusUseless(session: BattleSession, user: SimPokemon, move: Move, target: SimPokemon): boolean {
+  const luck = !!session.cfg.luck;
+  const field = session.battle.field;
+  const breaks = user.hasAbility(['moldbreaker', 'teravolt', 'turboblaze']);
+  const ab = (p: SimPokemon, ids: string | string[]) => !breaks && p.hasAbility(ids);
+  const last = user as unknown as { lastMove?: { id: string } | null; moveLastTurnResult?: unknown };
+  if (last.lastMove?.id === move.id && last.moveLastTurnResult === false) return true; // it just failed: do not repeat it
+  // The user's own moves.
+  if (move.target === 'self' || move.target === 'adjacentAllyOrSelf') {
+    if (move.boosts && Object.entries(move.boosts).every(([k, n]) => (n ?? 0) <= 0 || (user.boosts[k as keyof typeof user.boosts] ?? 0) >= 6)) return true;
+    if (move.id === 'substitute') return !!user.volatiles['substitute'] || user.hp <= user.maxhp / 4;
+    if (move.id === 'rest') return user.hp >= user.maxhp || user.status === 'slp' || user.hasAbility(['insomnia', 'vitalspirit', 'comatose', 'purifyingsalt']) || (luck && user.hasAbility('flowerveil'));
+    if (move.heal && user.hp >= user.maxhp) return true;
+    if (move.volatileStatus && user.volatiles[move.volatileStatus]) return true; // Focus Energy, Aqua Ring, Ingrain... twice
+    return false;
+  }
+  // Hazards bounced straight back.
+  if (move.target === 'foeSide' && move.flags.reflectable && target.side.active.some(p => p && !p.fainted && ab(p, 'magicbounce'))) return true;
+  if (!AIMED.has(move.target) || target.isAlly(user)) return false;
+  // What stops any status move aimed at it.
+  if (target.volatiles['substitute'] && !move.flags.bypasssub && !move.flags.sound && !user.hasAbility('infiltrator')) return true;
+  if (move.flags.reflectable && ab(target, 'magicbounce')) return true;
+  if (ab(target, 'goodasgold')) return true;
+  if (move.flags.sound && ab(target, 'soundproof')) return true;
+  if (move.flags.powder && (target.hasType('Grass') || ab(target, 'overcoat') || holds(target, 'safetygoggles'))) return true;
+  if (target.volatiles['dynamax'] && ['roar', 'whirlwind', 'encore', 'disable', 'torment'].includes(move.id)) return true;
+  // Volatile conditions it already has (Taunt, Torment, Leech Seed, Yawn, Embargo, Heal Block...).
+  if (move.volatileStatus && target.volatiles[move.volatileStatus]) return true;
+  const grounded = target.isGrounded();
+  const misty = field.isTerrain('mistyterrain') && grounded;
+  if (move.volatileStatus === 'confusion' && (ab(target, 'owntempo') || (luck && ab(target, 'innerfocus')) || misty || target.side.sideConditions['safeguard'])) return true;
+  const aroma = target.side.active.some(p => p && !p.fainted && ab(p, 'aromaveil'));
+  if (['taunt', 'encore', 'torment', 'disable', 'healblock', 'attract'].includes(move.id) && aroma) return true;
+  if ((move.id === 'taunt' || move.id === 'attract' || move.id === 'captivate') && ab(target, 'oblivious')) return true;
+  if (move.id === 'attract' && (!user.gender || !target.gender || user.gender === target.gender)) return true;
+  if ((move.id === 'encore' || move.id === 'disable') && !(target as unknown as { lastMove?: unknown }).lastMove) return true;
+  if (move.id === 'leechseed' && target.hasType('Grass')) return true;
+  if (move.id === 'yawn' && (target.status || ab(target, ['insomnia', 'vitalspirit', 'sweetveil', 'comatose', 'purifyingsalt']) || (luck && ab(target, 'flowerveil')) || misty || (field.isTerrain('electricterrain') && grounded) || target.side.sideConditions['safeguard'])) return true;
+  // Forcing it out: 흡반, 뿌리박기, 굳건한신념 (운빨), 파수견, or nobody left to come in.
+  if (move.forceSwitch) {
+    if (ab(target, ['suctioncups', 'guarddog']) || target.volatiles['ingrain'] || (luck && ab(target, 'stalwart'))) return true;
+    if (!target.side.pokemon.some(p => !p.fainted && !p.isActive)) return true;
+  }
+  // Stat drops.
+  const drops = move.boosts ? Object.entries(move.boosts).filter(([, n]) => (n ?? 0) < 0).map(([k]) => k) : [];
+  if (drops.length && drops.length === Object.keys(move.boosts!).length) {
+    if (target.side.sideConditions['mist'] || ab(target, ['clearbody', 'whitesmoke', 'mirrorarmor', 'contrary', 'defiant', 'competitive']) || target.hasAbility('fullmetalbody')) return true;
+    if (luck && ab(target, 'flowerveil')) return true;
+    const blocked = (k: string) =>
+      (target.boosts[k as keyof typeof target.boosts] ?? 0) <= -6 ||
+      (k === 'atk' && ab(target, 'hypercutter')) ||
+      (k === 'def' && ab(target, 'bigpecks')) || (luck && k === 'spd' && ab(target, 'bigpecks')) ||
+      (k === 'accuracy' && ab(target, ['keeneye', 'illuminate', 'mindseye']));
+    if (drops.every(blocked)) return true;
+  }
+  return false;
+}
 
 /** Abilities that absorb or ignore a type of move. */
 const ABSORB: Record<string, string[]> = {
@@ -194,7 +296,9 @@ function fieldMoveScore(session: BattleSession, user: SimPokemon, moveId: string
     const left = theirs.pokemon.filter(p => !p.fainted && !p.isActive).length;
     if (!left) return 0;
     if (move.id === 'toxicspikes' && theirs.pokemon.every(p => p.fainted || p.getTypes().some(t => t === 'Poison' || t === 'Steel'))) return 0;
-    return (cur ? 18 : 28) + 9 * left;
+    // 운빨 오라브레이크: it clears its side's hazards whenever it comes in (and never takes them).
+    const breaker = session.cfg.luck && theirs.pokemon.some(p => !p.fainted && p.hasAbility('aurabreak'));
+    return ((cur ? 18 : 28) + 9 * left) * (breaker ? 0.3 : 1);
   }
   return undefined;
 }
@@ -215,7 +319,8 @@ export type AiStyle = 'balanced' | 'aggro' | 'stall' | 'setup';
 export const AI_STYLE_KO: Record<AiStyle, string> = { balanced: '균형형', aggro: '공격형', stall: '견제형', setup: '설치기형' };
 
 function styleBonus(session: BattleSession, user: SimPokemon, moveId: string, style: AiStyle, base: number): number {
-  if (style === 'balanced') return base;
+  // A move that does nothing stays at nothing, whatever the trainer likes (a stall trainer's Confuse Ray on Own Tempo...).
+  if (style === 'balanced' || base <= 0) return base;
   const mv = session.battle.dex.moves.get(moveId);
   const hp = user.hp / user.maxhp;
   if (mv.category !== 'Status') return style === 'aggro' ? base * 1.15 : base;

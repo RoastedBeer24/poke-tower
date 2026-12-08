@@ -106,7 +106,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - Battle mechanics fixes (6차): wild battles end on phazing / Teleport like the games (`game/battle/wildEscape.ts`, `-escape` →
   `escape` event + exit animation), foe knowledge survives a resume (`game/battle/known.ts`, `ControllerSave.seen`), field looks
   (Minior shell / Palafin, `game/battle/look.ts`), locked turns auto-run (`controller.ts` `autoSlots`), AI and preview share
-  `calc.ts` `movePower` / `moveTypeOf`; Hidden Power is Dark everywhere (IVs are 31, `dex.ts` `moveType`).
+  `calc.ts` `movePower` / `moveTypeOf`; the AI never picks a visibly useless move (`ai.ts` `sureToFail` / `statusUseless`:
+  abilities, items, field, Substitute, the 운빨 versions; a style bonus never lifts a 0 score; `tests/aiUseless.test.ts`); Hidden Power is Dark everywhere (IVs are 31, `dex.ts` `moveType`).
 - `docs/` balance reports.
 
 ## Commands

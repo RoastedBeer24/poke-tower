@@ -248,10 +248,13 @@ function matchup(moveId: string, atk: Side, def: Side, o: CalcOpts): { type: num
   const arrows = mv.id === 'thousandarrows' && type === 'Ground';
   const item = itemOf(def, false);
   const pinned = o.gravity || item === 'ironball';
-  const immuneTypes = types.filter(t => !(scrappy && t === 'Ghost') && !((arrows || pinned) && type === 'Ground' && t === 'Flying'));
+  // Ring Target: the holder loses its type immunities; 운빨 과녁 instead lets the holder's attacks ignore them (and Levitate, Air Balloon).
+  const ring = o.luck ? itemOf(atk, true) === 'ringtarget' : item === 'ringtarget';
+  const immuneTypes = ring ? [] : types.filter(t => !(scrappy && t === 'Ghost') && !((arrows || pinned) && type === 'Ground' && t === 'Flying'));
   const none = { type: 0, abs: dAbs };
   if (!Dex.getImmunity(type, immuneTypes)) return none;
-  if (type === 'Ground' && !arrows && !pinned && item === 'airballoon') return none;
+  if (o.luck && type === 'Water' && dAbs.has('propellertail')) return none; // 운빨 스크루지느러미
+  if (!(o.luck && ring) && type === 'Ground' && !arrows && !pinned && item === 'airballoon') return none;
   let e = 0;
   for (const t of types) {
     let m = Dex.getEffectiveness(type, t);
@@ -262,7 +265,7 @@ function matchup(moveId: string, atk: Side, def: Side, o: CalcOpts): { type: num
   if (arrows && !pinned && types.includes('Flying')) e = 0;
   if (mv.id === 'flyingpress') e += Dex.getEffectiveness('Flying', types);
   for (const a of dAbs) {
-    if (ABILITY_IMMUNE[a] === type && !(arrows && a === 'levitate') && !(pinned && a === 'levitate')) return none;
+    if (ABILITY_IMMUNE[a] === type && !(arrows && a === 'levitate') && !(pinned && a === 'levitate') && !(o.luck && ring && a === 'levitate')) return none;
     if (a === 'wonderguard' && e <= 0) return none;
     if ((a === 'bulletproof' && mv.flags.bullet) || (a === 'soundproof' && mv.flags.sound) || (a === 'windrider' && mv.flags.wind)) return none;
   }
@@ -563,6 +566,8 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (dHas('multiscale') || dAbs.has('shadowshield')) { if (def.hpPct >= 1) m *= 0.5; }
   if ((dHas('filter') || dHas('solidrock') || dAbs.has('prismarmor')) && se) m *= 0.75;
   if (dHas('icescales') && !physical) m *= 0.5;
+  if (opts.luck && dHas('magmaarmor') && moveType === 'Ice') m *= 0.5;                  // 운빨 마그마의무장
+  if (opts.luck && moveType === 'Fire' && !SUN.includes(w) && (has('damp') || dHas('damp'))) m *= 0.5; // 운빨 습기 (the two it can see)
   if (dHas('fluffy') && mv.flags.contact && !has('longreach')) m *= 0.5;
   if (dHas('fluffy') && moveType === 'Fire') m *= 2;
   if (dHas('punkrock') && mv.flags.sound) m *= 0.5;
