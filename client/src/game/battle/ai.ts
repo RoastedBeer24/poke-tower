@@ -85,7 +85,9 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   let hits = typeof move.multihit === 'number' ? move.multihit : Array.isArray(move.multihit) ? (user.hasAbility('skilllink') ? move.multihit[1] : holds(user, 'loadeddice') ? 4.5 : 3.1) : 1;
   if (move.id === 'tripleaxel' || move.id === 'triplekick') hits = 1; // powerOf already counts them
   if (move.id === 'populationbomb' && !user.hasAbility('skilllink') && !holds(user, 'loadeddice')) hits = 6; // each hit can miss and end it
-  if (move.willCrit && !target.hasAbility(['battlearmor', 'shellarmor'])) bp *= 1.5;
+  const song = !!move.flags.sound && user.hasAbility('sharpmelody'); // 예리한 선율 (battle/custom.ts)
+  if (song) bp *= 1.3;
+  if ((move.willCrit || song) && !target.hasAbility(['battlearmor', 'shellarmor'])) bp *= 1.5;
   bp *= hits;
   let acc = move.accuracy === true ? 1 : move.accuracy / 100;
   let mod = 1;

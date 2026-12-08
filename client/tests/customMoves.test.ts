@@ -59,4 +59,73 @@ describe('this game\'s own moves and abilities', () => {
     const a = estimateDamage('icepunch', side('meteorfist'), foe)!, b = estimateDamage('icepunch', side('swarm'), foe)!;
     expect(a.max).toBeGreaterThan(b.max * 2);
   });
+
+  it('Delibird, Luvdisc, Kricketune, Beautifly and Dustox: ability slots, stats, level-up moves', () => {
+    expect(species('delibird').abilities.H).toBe('Santa Sack');
+    expect(species('kricketune').abilities).toMatchObject({ 0: 'Swarm', 1: 'Technician', H: 'Sharp Melody' });
+    expect(species('kricketune').baseStats).toMatchObject({ spa: 75, spe: 81, atk: 85 });
+    expect(species('beautifly').abilities.H).toBe('Gorgeous Wings');
+    expect(species('dustox').abilities.H).toBe('Toxic Scales');
+    expect(levelMoves('luvdisc')).toContainEqual([1, 'lovewave']);
+    expect(Dex.moves.get('present').accuracy).toBe(true);
+    for (const id of ['santasack', 'sharpmelody', 'gorgeouswings', 'toxicscales']) expect(koAbilityDesc(id)).not.toBe('');
+    expect(koMove('lovewave')).toBe('러브웨이브');
+    expect(koMoveDesc('present')).toMatch(/반드시 맞는다/);
+  });
+
+  const play = (a: ReturnType<typeof mon>, b: ReturnType<typeof mon>, seed: number, turns = 1, luck = false) => {
+    const s = new BattleSession({ player: [a], enemy: [b], gimmicks: G, seed, kind: 'trainer', luck });
+    for (let i = 0; i < turns && !s.ended; i++) s.battle.makeChoices('move 1', 'move 1');
+    return s;
+  };
+
+  it('산타의 자루: Present always hits a foe for 120; without it the power is random and it may heal', () => {
+    const dmg = new Set<number>();
+    let healed = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = play(mon('delibird', 'santasack', ['present']), mon('snorlax', 'thickfat', ['calmmind']), seed);
+      const t = s.battle.p2.active[0]!;
+      expect(t.hp).toBeLessThan(t.maxhp);
+      dmg.add(Math.round(((t.maxhp - t.hp) / t.maxhp) * 10));
+      const o = play(mon('delibird', 'hustle', ['present']), mon('snorlax', 'thickfat', ['calmmind']), seed);
+      if (/-heal\|p2a/.test(o.battle.log.join('\n')) || o.battle.p2.active[0]!.hp === o.battle.p2.active[0]!.maxhp) healed++;
+      expect(o.battle.log.join('\n')).not.toMatch(/-miss/);
+    }
+    expect(healed).toBeGreaterThan(0);
+    expect(dmg.size).toBeLessThanOrEqual(2); // one power, only the damage roll varies
+  });
+
+  it('예리한 선율: sound attacks always land a critical hit and hit harder', () => {
+    const s = play(mon('kricketune', 'sharpmelody', ['hypervoice']), mon('snorlax', 'thickfat', ['calmmind']), 3);
+    expect(s.battle.log.join('\n')).toMatch(/-crit\|p2a/);
+    const o = play(mon('kricketune', 'swarm', ['hypervoice']), mon('snorlax', 'thickfat', ['calmmind']), 3);
+    const lost = (x: BattleSession) => x.battle.p2.active[0]!.maxhp - x.battle.p2.active[0]!.hp;
+    expect(lost(s)).toBeGreaterThan(lost(o) * 1.6);
+  });
+
+  it('러브웨이브: infatuates even a genderless foe now and then', () => {
+    let hits = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = play(mon('luvdisc', 'swiftswim', ['lovewave']), mon('magnezone', 'sturdy', ['calmmind']), seed);
+      if (s.battle.p2.active[0]!.volatiles['attract']) hits++;
+    }
+    expect(hits).toBeGreaterThan(2);
+    expect(hits).toBeLessThan(20);
+  });
+
+  it('화려한 날갯짓: Bug / Flying special moves raise Speed, others do not', () => {
+    expect(play(mon('beautifly', 'gorgeouswings', ['bugbuzz']), mon('snorlax', 'thickfat', ['calmmind']), 2).battle.p1.active[0]!.boosts.spe).toBe(1);
+    expect(play(mon('beautifly', 'gorgeouswings', ['airslash']), mon('snorlax', 'thickfat', ['calmmind']), 2, 2).battle.p1.active[0]!.boosts.spe).toBe(2);
+    expect(play(mon('beautifly', 'gorgeouswings', ['psychic']), mon('snorlax', 'thickfat', ['calmmind']), 2).battle.p1.active[0]!.boosts.spe).toBe(0);
+  });
+
+  it('맹독 비늘: contact attackers are sometimes badly poisoned', () => {
+    let tox = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = play(mon('dustox', 'toxicscales', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), seed);
+      if (s.battle.p2.active[0]!.status === 'tox') tox++;
+    }
+    expect(tox).toBeGreaterThan(1);
+    expect(tox).toBeLessThan(15);
+  });
 });

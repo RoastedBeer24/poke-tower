@@ -363,7 +363,7 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
     case 'terablast': if (atk.tera === 'Stellar') bp = 100; break;
     case 'naturalgift': bp = it.naturalGift && !has('klutz') ? it.naturalGift.basePower : 0; break;
     case 'fling': bp = !has('klutz') && it.fling ? it.fling.basePower : 0; break;
-    case 'present': bp = 40; bpHigh = 120; break;
+    case 'present': if (has('santasack')) bp = 120; else { bp = 40; bpHigh = 120; } break; // 산타의 자루 (battle/custom.ts)
     case 'magnitude': bp = 10; bpHigh = 150; break;
     case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
     // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
@@ -481,6 +481,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if ((mv.id === 'solarbeam' || mv.id === 'solarblade') && w && !SUN.includes(w) && w !== 'deltastream') bpMod *= 0.5;
   if ((mv.id === 'collisioncourse' || mv.id === 'electrodrift') && eff > 1) bpMod *= 5461 / 4096;
   if (dHas('dryskin') && moveType === 'Fire') bpMod *= 1.25;
+  if (has('sharpmelody') && mv.flags.sound) bpMod *= 5325 / 4096;
   if (opts.luck && physical && has('powerspot')) bpMod *= 4915 / 4096;   // 운빨 파워스폿: its own physical moves
 
   // Tera: a move of the Tera type hits at least 60 base power (not priority, multi-hit or variable power moves).
@@ -489,7 +490,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   const raise = (p: number) => (teraMatch && p < 60 && mv.priority <= 0 && !mv.multihit && fixedBp && !opts.bp ? 60 : p);
 
   // Attack and defence.
-  const willCrit = !!mv.willCrit;
+  const willCrit = !!mv.willCrit || (has('sharpmelody') && !!mv.flags.sound); // 예리한 선율 (battle/custom.ts)
   let attackStat: Stat = physical ? 'atk' : 'spa';
   let attacker = atk;
   let atkStats = a;

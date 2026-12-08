@@ -1,4 +1,4 @@
-import { CUSTOM_KO, CUSTOM_LEVEL_MOVES } from './battle/custom'; // first: this game's own moves / abilities go into the data
+import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MOVE_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -164,7 +164,7 @@ const LUCK_ITEM_DESC: Record<string, string> = {
 let LUCK_TEXT = false;
 export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
-export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
+export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
 export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
 export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has

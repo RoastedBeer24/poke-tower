@@ -111,8 +111,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - This game's own moves / abilities (owner's designs): `game/battle/custom.ts` adds them to the simulator data for every
   battle (dex.ts imports it first; the 운빨 mod copies the data, and its pools draw them like any other), with Korean
   names / texts (`CUSTOM_KO`), species ability slots and extra level-up moves (`CUSTOM_LEVEL_MOVES`, merged into the
-  learnset table). So far Ledian: hidden ability 유성권 `meteorfist` (punches use the user's Sp. Def) and 유성연타
-  `meteorbarrage` at Lv.45 (Flying Surging Strikes). calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
+  learnset table), base stat buffs (`STAT_BUFFS`) and changed originals. Owner's buffs so far (hidden abilities replaced):
+  Ledian 유성권 `meteorfist` (punches use the user's Sp. Def) + 유성연타 `meteorbarrage` Lv.45 (Flying Surging Strikes);
+  Delibird 산타의 자루 `santasack` (Present always 120 on a foe, always a heal on a partner; Present never misses for anyone);
+  Luvdisc 러브웨이브 `lovewave` Lv.1 (Water special 70, 30% infatuation whatever the genders); Kricketune 예리한 선율
+  `sharpmelody` (sound attacks always crit, x1.3; Technician moved to slot 1; SpA +20, Spe +16); Beautifly 화려한 날갯짓
+  `gorgeouswings` (Bug/Flying special moves raise Speed); Dustox 맹독 비늘 `toxicscales` (Flame Body with bad poison).
+  Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
 - `docs/` balance reports.
 
