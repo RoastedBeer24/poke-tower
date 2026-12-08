@@ -91,22 +91,32 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
 /** 완전 운빨 대전: everything random — any Pokemon (not banned), any 4 moves, any ability, any held item.
  *  Moves and abilities that only work on one Pokemon have their own 운빨 versions (battle/luckFormat.ts); the owner left
  *  some out altogether and some for doubles only (they do nothing without a partner). */
-const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks', 'snore', 'dreameater', 'celebrate', 'happyhour', 'magneticflux'];
-const LUCK_NEVER_ABILITIES = ['commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard'];
+const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks', 'snore', 'dreameater', 'celebrate', 'happyhour', 'magneticflux',
+  // the owner's 밸런스 약체 목록: too weak to be worth a slot
+  'absorb', 'acid', 'astonish', 'attract', 'branchpoke', 'conversion', 'conversion2', 'disarmingvoice', 'ember', 'fairylock', 'fairywind', 'falseswipe',
+  'gust', 'harden', 'imprison', 'leafage', 'lick', 'megadrain', 'mimic', 'payday', 'peck', 'poisongas', 'poisonpowder', 'poisonsting', 'pound', 'powdersnow',
+  'recycle', 'rocksmash', 'scratch', 'sketch', 'smog', 'spite', 'splash', 'stockpile', 'supersonic', 'sweetkiss', 'sweetscent', 'tackle', 'thundershock',
+  'twister', 'vinewhip', 'watergun', 'withdraw'];
+const LUCK_NEVER_ABILITIES = ['commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard',
+  'ballfetch', 'emergencyexit', 'grasspelt', 'icebody', 'leafguard', 'rattled', 'steadfast', 'wimpout'];
 const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate',
-  'healpulse', 'floralhealing'];   // in singles their only target is the foe
-// (hospitality .. curiousmedicine: only touch the partner or redirection, so nothing happens in singles)
-const LUCK_DOUBLES_ABILITIES = ['battery', 'symbiosis', 'hospitality', 'propellertail', 'stalwart', 'curiousmedicine'];
+  'healpulse', 'floralhealing',   // in singles their only target is the foe
+  'growl', 'leer', 'tailwhip', 'playnice', 'confide'];   // spread stat drops: only worth it against two
+// (hospitality, curiousmedicine: only touch the partner, so nothing happens in singles; stall: its 운빨 version helps the partner)
+const LUCK_DOUBLES_ABILITIES = ['battery', 'symbiosis', 'hospitality', 'curiousmedicine', 'stall'];
+/** Pokemon never drawn (whole lines: forms count too). */
+const LUCK_NEVER_MONS = ['Delibird', 'Ditto', 'Illumise', 'Volbeat', 'Luvdisc', 'Minun', 'Plusle', 'Smeargle', 'Squawkabilly'];
 type LuckPools = { mons: string[]; moves: string[]; abilities: string[]; items: string[] };
 const LUCK_CACHE: { s?: LuckPools; d?: LuckPools } = {};
-const LUCK_ITEMS_EXTRA = ['bindingband', 'blunderpolicy', 'damprock', 'heatrock', 'icyrock', 'smoothrock', 'gripclaw', 'heavydutyboots', 'lightclay', 'protectivepads', 'terrainextender',
-  'ironball', 'laggingtail', 'ringtarget', 'fullincense', 'stickybarb'];   // the drawback items stay: they are battle items too (Trick, Trick Room)
-// eviolite: every 운빨 Pokemon is fully evolved, so it never works
-const LUCK_ITEMS_NO = ['eviolite', 'powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace'];
+const LUCK_ITEMS_EXTRA = ['blunderpolicy', 'heavydutyboots', 'protectivepads', 'ringtarget', 'fullincense'];
+// eviolite: every 운빨 Pokemon is fully evolved, so it never works; the rest of the second row: the owner's 밸런스 약체 목록
+const LUCK_ITEMS_NO = ['eviolite', 'powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace',
+  'aspearberry', 'bindingband', 'blacksludge', 'boosterenergy', 'damprock', 'destinyknot', 'floatstone', 'gripclaw', 'heatrock', 'icyrock', 'ironball',
+  'laggingtail', 'leppaberry', 'lightclay', 'oranberry', 'persimberry', 'roomservice', 'smoothrock', 'stickybarb', 'terrainextender'];
 export function luckPools(doubles = false): LuckPools {
   const key = doubles ? 'd' : 's';
   if (LUCK_CACHE[key]) return LUCK_CACHE[key]!;
-  const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); });
+  const mons = ALL_SPECIES.filter(id => { const s = species(id); return !s.isNonstandard && !banned(id) && !LUCK_NEVER_MONS.includes(s.baseSpecies) && !/gmax|totem/.test(id) && !s.battleOnly && !s.requiredItem && !s.requiredItems?.length && !s.evos?.some(e => species(e).exists && !species(e).isNonstandard); });
   const noMove = new Set([...LUCK_NEVER_MOVES, ...(doubles ? [] : LUCK_DOUBLES_MOVES)]);
   const noAbility = new Set([...LUCK_NEVER_ABILITIES, ...(doubles ? [] : LUCK_DOUBLES_ABILITIES)]);
   const moves = Dex.moves.all().filter(m => !m.isNonstandard && !m.isZ && !m.isMax && m.id !== 'struggle' && !m.realMove && !noMove.has(m.id)).map(m => m.id);

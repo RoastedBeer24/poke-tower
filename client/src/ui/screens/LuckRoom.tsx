@@ -312,7 +312,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     onAugSwap={(a, b) => { m.augs = applyAugSwap(m.augs, a, b); m.augSwapUsed = true; m.swap = undefined; m.swapAugs = undefined; refresh(); noteLuck({ augSwaps: 1 }); }} />;
   // 2b) new move or new Pokemon (not after the final)
   if (m.reward && st.phase === 'play') return <LuckRewardView reward={m.reward} team={m.team} seed={st.seed + myIdx * 53 + m.wins * 389} level={st.level} doubles={rules.doubles} onChange={(r, t) => { m.reward = r ?? undefined; m.team = t; refresh(); }}
-    golden={rules.golden} canUpgrade={rules.upgrade && !m.upgradeUsed} onUpgradeUsed={hit => { m.upgradeUsed = true; saveMine(); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }} />;
+    golden={rules.golden} canUpgrade={rules.upgrade && !m.upgradeUsed} onUpgradeUsed={hit => { if (hit) m.upgradeUsed = true; saveMine(); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }}
+    coins={m.coins ?? 0} onSpendCoin={() => { if (m.coins) m.coins--; saveMine(); }} />;
   // 2c) 운명의 동전
   if (m.flip && !pwt) return <CoinFlip flip={m.flip} augs={m.augs}
     onThrow={() => { if (m.flip!.thrown) return; noteLuck(m.flip!.heads ? { heads: 1 } : { tails: 1 }); m.augPicks ??= m.augs.length; const r = applyFlip(m.flip!, m.augs, m.offer); m.augs = r.augs; m.offer = r.offer; m.flip = { ...m.flip!, thrown: true }; saveMine(); }}

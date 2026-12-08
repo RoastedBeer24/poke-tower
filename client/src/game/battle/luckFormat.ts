@@ -4,7 +4,9 @@
 // Which of these can be drawn at all (some are left out, some only in doubles) is in facility/sets.ts `luckPools`.
 // State that must outlive a switch lives on the Pokemon (`p.m`, saved with the battle); per-stay state in effectState.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Dex } from '@pkmn/sim';
+import { Dex, toID } from '@pkmn/sim';
+import { koMove } from '../dex';
+import { eul } from './josa';
 
 export const LUCK_FORMAT = 'gen9luckcustomgame';
 export const LUCK_DOUBLES_FORMAT = 'gen9luckdoublescustomgame';
@@ -442,6 +444,357 @@ function iceBack(b: any, p: any) {
   p.m.luckIce = 0;
 }
 
+// --- the owner's 밸런스 약체 목록: weak abilities, items and moves get a 운빨 version (no species keeps an original here) ---
+const HAZARDS = ['spikes', 'toxicspikes', 'stealthrock', 'stickyweb', 'gmaxsteelsurge'];
+/** The higher of two stats (as built, before stages). */
+const higher = (p: any, a: string, b: string) => (p.storedStats[a] >= p.storedStats[b] ? a : b);
+const highest = (p: any) => ['atk', 'def', 'spa', 'spd', 'spe'].reduce((x, k) => (p.storedStats[k] > p.storedStats[x] ? k : x), 'atk');
+const sunny = (b: any) => SUN.includes(b.field.effectiveWeather());
+/** 위험예지 / 예지몽: the sensed move can't touch its side while it stays in. */
+function senseGuard(name: string, pick: (b: any, p: any) => [any, any] | null) {
+  return {
+    inherit: true,
+    onStart(this: any, p: any) {
+      const got = pick(this, p);
+      this.effectState.guard = got?.[0].id;
+      if (got) tell(this, p, name, `${eul(koMove(got[0].id))} 감지했다! 이 포켓몬이 있는 동안 같은 편은 그 기술을 받지 않는다.`);
+    },
+    onAnyTryHit(this: any, target: any, source: any, move: any) {
+      const me = this.effectState.target;
+      if (!this.effectState.guard || move.id !== this.effectState.guard || !source || !target || source.isAlly(me) || !target.isAlly(me)) return;
+      this.add('-immune', target, `[from] ability: ${name}`, `[of] ${me}`);
+      return null;
+    },
+  };
+}
+/** 전투무장 / 조가비갑옷: a blocked critical hit also does half damage and raises a stat. */
+function armor(name: string, stats: [string, string]) {
+  return {
+    inherit: true,
+    onCriticalHit(this: any, target: any, _s: any, move: any) {
+      if (target && move?.category !== 'Status') this.effectState.blocked = true;
+      return false;
+    },
+    onSourceModifyDamage(this: any) {
+      if (!this.effectState.blocked) return;
+      this.effectState.blocked = false;
+      this.effectState.raise = true;
+      return this.chainModify(0.5);
+    },
+    onDamagingHit(this: any, _d: number, target: any) {
+      if (!this.effectState.raise) return;
+      this.effectState.raise = false;
+      tell(this, target, name, '급소를 막아내고 피해를 절반으로 줄였다!');
+      this.boost({ [higher(target, ...stats)]: 1 }, target, target);
+    },
+  };
+}
+const LUCK_TYPES = Dex.types.names().filter(t => t !== 'Stellar' && t !== '???');
+function randomType(b: any, p: any) {
+  if (!p.hp || p.terastallized || p.transformed) return;
+  const one = b.sample(LUCK_TYPES);
+  const types = b.randomChance(1, 2) ? [one] : [one, b.sample(LUCK_TYPES.filter(t => t !== one))];
+  typeChange(b, p, types, 'Color Change');
+}
+const focusBoost = (b: any, p: any) => { tell(b, p, 'Inner Focus', '흔들리지 않고 힘을 끌어올렸다!'); b.boost({ [higher(p, 'atk', 'spa')]: 1 }, p, p); };
+/** 라이트메탈: Speed +5% (light) .. +25% (heavy), by the Pokemon's own weight on a log scale (1 kg .. 1000 kg). */
+const metalSpeed = (p: any) => 1 + (5 + 20 * Math.min(1, Math.max(0, Math.log10(Math.max(0.1, p.species.weightkg)) / 3))) / 100;
+const phazedBy = (move: any) => move?.luckStalwart;
+
+Object.assign(Abilities, {
+  anticipation: senseGuard('Anticipation', (b, p) => {
+    let best: [any, any][] = [], bp = -1;
+    for (const foe of p.foes()) for (const ms of foe.moveSlots) {
+      const m = b.dex.moves.get(ms.move);
+      if (m.category === 'Status') continue;
+      const t = m.id === 'hiddenpower' ? foe.hpType : m.type;
+      if (!(m.ohko || (b.dex.getImmunity(t, p) && b.dex.getEffectiveness(t, p) > 0))) continue;
+      const v = m.ohko ? 150 : m.basePower || 80;
+      if (v > bp) { best = [[m, foe]]; bp = v; } else if (v === bp) best.push([m, foe]);
+    }
+    return best.length ? b.sample(best) : null;
+  }),
+  forewarn: senseGuard('Forewarn', (b, p) => {
+    let best: [any, any][] = [], bp = 0;
+    for (const foe of p.foes()) for (const ms of foe.moveSlots) {
+      const m = b.dex.moves.get(ms.move);
+      let v = m.ohko ? 150 : ['counter', 'metalburst', 'mirrorcoat'].includes(m.id) ? 120 : m.basePower;
+      if (v === 1 || (!v && m.category !== 'Status')) v = 80;
+      if (v > bp) { best = [[m, foe]]; bp = v; } else if (v === bp && v) best.push([m, foe]);
+    }
+    return best.length ? b.sample(best) : null;
+  }),
+  // 오라브레이크: also clears the field (terrain, rooms, hazards on its side) on entry (+1 to its best stat if it did) and ignores hazards.
+  aurabreak: {
+    inherit: true,
+    onStart(this: any, p: any) {
+      O.aurabreak.onStart.call(this, p);
+      let any = false;
+      if (this.field.terrain) { this.field.clearTerrain(); any = true; }
+      for (const id of Object.keys(this.field.pseudoWeather)) { this.field.removePseudoWeather(id); any = true; }
+      for (const id of HAZARDS) if (p.side.removeSideCondition(id)) any = true;
+      if (!any) return;
+      tell(this, p, 'Aura Break', '필드의 효과를 모두 걷어냈다!');
+      this.boost({ [highest(p)]: 1 }, p, p);
+    },
+    onDamage(this: any, _d: number, _t: any, _s: any, effect: any) { if (effect && HAZARDS.includes(effect.id)) return false; },
+    onSetStatus(this: any, _st: any, _t: any, _s: any, effect: any) { if (effect?.id === 'toxicspikes') return false; },
+    onTryBoost(this: any, boost: any, _t: any, _s: any, effect: any) { if (effect?.id === 'stickyweb') delete boost.spe; },
+  },
+  battlearmor: armor('Battle Armor', ['def', 'spd']),
+  shellarmor: armor('Shell Armor', ['atk', 'spa']),
+  // 부풀린가슴: no Defense or Sp. Def drops from others; Def·SpD x1.2.
+  bigpecks: {
+    inherit: true,
+    onTryBoost(this: any, boost: any, target: any, source: any, effect: any) {
+      if (source && target === source) return;
+      for (const [k, n] of [['def', 'Defense'], ['spd', 'Sp. Def']]) {
+        if (!boost[k] || boost[k] >= 0) continue;
+        delete boost[k];
+        if (!effect.secondaries && effect.id !== 'octolock') this.add('-fail', target, 'unboost', n, '[from] ability: Big Pecks', `[of] ${target}`);
+      }
+    },
+    ...stats('', { Def: () => 1.2, SpD: () => 1.2 }),
+  },
+  // 변색: a random type (one or two) on entry and at the start and end of every turn.
+  colorchange: {
+    inherit: true,
+    onAfterMoveSecondary() {},
+    onStart(this: any, p: any) { randomType(this, p); },
+    onBeforeTurn(this: any, p: any) { randomType(this, p); },
+    onResidual(this: any, p: any) { randomType(this, p); },
+  },
+  // 습기: Fire moves do half damage to everyone, Water moves +15 accuracy; switched off (explosions too) in sun.
+  damp: {
+    inherit: true,
+    onAnyTryMove(this: any, target: any, source: any, effect: any) { if (!sunny(this)) return O.damp.onAnyTryMove.call(this, target, source, effect); },
+    onAnyDamage(this: any, damage: number, target: any, source: any, effect: any) { if (!sunny(this)) return O.damp.onAnyDamage.call(this, damage, target, source, effect); },
+    onAnyModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move?.type === 'Fire' && !sunny(this)) return this.chainModify(0.5); },
+    onAnyModifyAccuracy(this: any, acc: any, _t: any, _s: any, move: any) { if (typeof acc === 'number' && move?.type === 'Water' && !sunny(this)) return acc + 15; },
+  },
+  // 무기력: Atk·SpA x1.3 above half HP, x0.85 at half or less.
+  defeatist: { inherit: true, ...stats('', { Atk: p => (p.hp > p.maxhp / 2 ? 1.3 : 0.85), SpA: p => (p.hp > p.maxhp / 2 ? 1.3 : 0.85) }) },
+  // 헤비메탈: contact moves x1.15, Heavy Slam / Heat Crash x2 (and still twice as heavy).
+  heavymetal: {
+    inherit: true,
+    onBasePowerPriority: 21,
+    onBasePower(this: any, _bp: number, _a: any, _d: any, move: any) {
+      if (move.id === 'heavyslam' || move.id === 'heatcrash') return this.chainModify(2);
+      if (move.flags['contact']) return this.chainModify([4710, 4096]);
+    },
+  },
+  // 발광: while it is in, every attack (not one-hit KO moves) counts as 100 accuracy.
+  illuminate: {
+    inherit: true,
+    onAnyModifyAccuracyPriority: 10,
+    onAnyModifyAccuracy(this: any, acc: any, _t: any, _s: any, move: any) { if (typeof acc === 'number' && move && move.category !== 'Status' && !move.ohko) return 100; },
+  },
+  // 정신력: no flinching or confusion; blocking one (or Intimidate) raises its better attacking stat.
+  innerfocus: {
+    inherit: true,
+    onTryAddVolatile(this: any, status: any, p: any) {
+      if (status.id !== 'flinch' && status.id !== 'confusion') return;
+      if (status.id === 'confusion') this.add('-immune', p, 'confusion', '[from] ability: Inner Focus');
+      focusBoost(this, p);
+      return null;
+    },
+    onTryBoost(this: any, boost: any, target: any, _s: any, effect: any) {
+      if (effect.name !== 'Intimidate' || !boost.atk) return;
+      delete boost.atk;
+      this.add('-fail', target, 'unboost', 'Attack', '[from] ability: Inner Focus', `[of] ${target}`);
+      focusBoost(this, target);
+    },
+  },
+  // 날카로운눈: +15 accuracy on all its moves.
+  keeneye: {
+    inherit: true,
+    onSourceModifyAccuracyPriority: -1,
+    onSourceModifyAccuracy(acc: any) { if (typeof acc === 'number') return acc + 15; },
+  },
+  // 서투름 / 긴장감 on foes' items: Scripts.pokemon.ignoringItem below.
+  lightmetal: { inherit: true, ...stats('', { Spe: metalSpeed }) },
+  // 원격: moves that make no contact anyway do 15% more.
+  longreach: {
+    inherit: true,
+    onBasePowerPriority: 21,
+    onBasePower(this: any, _bp: number, _a: any, _d: any, move: any) {
+      if (move.category !== 'Status' && !this.dex.moves.get(move.id).flags['contact']) return this.chainModify([4710, 4096]);
+    },
+  },
+  // 마그마의무장: Ice does half; a contact attacker is burned by magma half the time (Stealth Rock style, Fire effectiveness).
+  magmaarmor: {
+    inherit: true,
+    onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move.type === 'Ice') return this.chainModify(0.5); },
+    onDamagingHit(this: any, _d: number, target: any, source: any, move: any) {
+      if (!source?.hp || !this.checkMoveMakesContact(move, source, target) || !this.randomChance(1, 2)) return;
+      const t = this.clampIntRange(source.runEffectiveness(this.dex.getActiveMove('flamethrower')), -6, 6);
+      this.damage(source.maxhp * (2 ** t) / 8, source, target);
+    },
+  },
+  // 스크루지느러미: Water moves can't hurt it; taking or using one raises Speed.
+  propellertail: {
+    inherit: true,
+    onTryHit(this: any, target: any, source: any, move: any) {
+      if (target === source || move.type !== 'Water') return;
+      if (!this.boost({ spe: 1 })) this.add('-immune', target, '[from] ability: Propeller Tail');
+      return null;
+    },
+    onAfterMove(this: any, source: any, _t: any, move: any) { if (move.type === 'Water' && source.hp) this.boost({ spe: 1 }, source, source); },
+  },
+  // 투쟁심: 30% more damage against a Pokemon with a higher base stat total.
+  rivalry: {
+    inherit: true,
+    onBasePowerPriority: 24,
+    onBasePower(this: any, _bp: number, a: any, d: any) { if (d && d.species.bst > a.species.bst) return this.chainModify(1.3); },
+  },
+  // 슬로스타트: 3 turns, then every stat to the maximum.
+  slowstart: {
+    inherit: true,
+    onStart(this: any, p: any) { this.add('-start', p, 'ability: Slow Start'); this.effectState.counter = 3; },
+    onResidual(this: any, p: any) {
+      if (!p.activeTurns || !this.effectState.counter || --this.effectState.counter) return;
+      this.add('-end', p, 'Slow Start');
+      delete this.effectState.counter;
+      tell(this, p, 'Slow Start', '본래의 힘을 되찾았다! 모든 능력이 최대로 올랐다!');
+      this.boost({ atk: 12, def: 12, spa: 12, spd: 12, spe: 12 }, p, p);
+    },
+  },
+  // 시간벌기 (doubles only): partners are harder to hit (x0.8 accuracy against them).
+  stall: {
+    inherit: true,
+    onAnyModifyAccuracy(this: any, acc: any, target: any, source: any) {
+      const me = this.effectState.target;
+      if (typeof acc !== 'number' || !target || target === me || !target.isAlly(me) || source?.isAlly(me)) return;
+      return this.chainModify([3277, 4096]);
+    },
+  },
+  // 굳건한신념: can't be forced out; after a forcing move its next attack never misses and does 30% more.
+  stalwart: {
+    inherit: true,
+    onDragOutPriority: 1,
+    onDragOut(this: any, p: any) {
+      tell(this, p, 'Stalwart', '물러나지 않았다! 다음 공격은 반드시 맞고 위력이 오른다.');
+      this.effectState.charged = true;
+      return null;
+    },
+    onModifyMove(this: any, move: any, p: any) {
+      O.stalwart.onModifyMove.call(this, move, p);
+      if (!this.effectState.charged || move.category === 'Status') return;
+      move.accuracy = true;
+      move.luckStalwart = true;
+    },
+    onBasePowerPriority: 21,
+    onBasePower(this: any, _bp: number, _a: any, _d: any, move: any) { if (phazedBy(move)) return this.chainModify(1.3); },
+    onAfterMove(this: any, _s: any, _t: any, move: any) { if (phazedBy(move)) this.effectState.charged = false; },
+  },
+  // 흡반: blocking a forced switch raises its better defence; heals 1/16 every turn.
+  suctioncups: {
+    inherit: true,
+    onDragOut(this: any, p: any) {
+      this.add('-activate', p, 'ability: Suction Cups');
+      this.boost({ [higher(p, 'def', 'spd')]: 1 }, p, p);
+      return null;
+    },
+    onResidualOrder: 7,
+    onResidual(this: any, p: any) { if (p.hp < p.maxhp) this.heal(p.baseMaxhp / 16, p, p); },
+  },
+  // 갈지자걸음: always harder to hit (x0.9 accuracy against it, like Bright Powder).
+  tangledfeet: {
+    inherit: true,
+    onModifyAccuracy(this: any, acc: any) { if (typeof acc === 'number') return this.chainModify([3686, 4096]); },
+  },
+  // 게으름: on the turn it loafs it takes half damage and heals 1/8.
+  truant: {
+    inherit: true,
+    onBeforeTurn(this: any, p: any) { this.effectState.rest = p.volatiles['truant'] ? this.turn : 0; },
+    onBeforeMove(this: any, p: any) {
+      if (p.removeVolatile('truant')) {
+        this.add('cant', p, 'ability: Truant');
+        this.effectState.rest = this.turn;
+        this.heal(p.baseMaxhp / 8, p, p);
+        return false;
+      }
+      p.addVolatile('truant');
+    },
+    onSourceModifyDamage(this: any) { if (this.effectState.rest === this.turn) return this.chainModify(0.5); },
+  },
+});
+
+/** An item that also goes off when its holder uses or is hit by a move of one type (even one it is immune to). */
+function typeItem(type: string) {
+  return {
+    inherit: true,
+    onAnyAfterMove(this: any, user: any, target: any, move: any) {
+      const me = this.effectState.target;
+      if (move?.type !== type || !me.hp || !me.isActive) return;
+      const spread = user !== me && ((move.target === 'allAdjacentFoes' && !user.isAlly(me)) || move.target === 'allAdjacent');
+      if (user === me || target === me || spread) me.useItem();
+    },
+  };
+}
+const tellItem = (b: any, p: any, item: string, text: string) => b.add('-activate', p, `item: ${item}`, `[luck] ${text}`);
+const Items: Record<string, any> = {
+  absorbbulb: typeItem('Water'),
+  cellbattery: typeItem('Electric'),
+  electricseed: typeItem('Electric'),
+  grassyseed: typeItem('Grass'),
+  mistyseed: typeItem('Fairy'),
+  psychicseed: typeItem('Psychic'),
+  luminousmoss: typeItem('Water'),
+  snowball: typeItem('Ice'),
+  // 겨냥표적: the holder's attacks ignore the target's type immunities (instead of the holder losing its own).
+  ringtarget: {
+    inherit: true,
+    onNegateImmunity() {},
+    onModifyMove(move: any) { if (move.category !== 'Status') move.ignoreImmunity = true; },
+  },
+  // 아름다운허물: heals 1/8 when it is switched out.
+  shedshell: {
+    inherit: true,
+    onSwitchOut(this: any, p: any) {
+      if (!p.hp || p.hp >= p.maxhp) return;
+      tellItem(this, p, 'Shed Shell', '허물을 벗으며 HP를 조금 회복했다.');
+      p.heal(p.baseMaxhp / 8);
+    },
+  },
+};
+/** 화염구슬 / 맹독구슬: the Pokemon that brought it into battle shrugs off burn / bad poison (it keeps the status for Guts and the like). */
+const orbHolder = (p: any, item: string) => toID(p.set?.item ?? '') === item;
+const OC = Dex.data.Conditions as any;
+const Conditions: Record<string, any> = {
+  brn: {
+    inherit: true,
+    onResidual(this: any, p: any) { if (!orbHolder(p, 'flameorb')) return OC.brn.onResidual.call(this, p); },
+    onModifyDamage(this: any, _d: number, source: any, _t: any, move: any) {
+      if (orbHolder(source, 'flameorb') && move.category === 'Physical' && !source.hasAbility('guts') && move.id !== 'facade') return this.chainModify(2);
+    },
+  },
+  tox: {
+    inherit: true,
+    onResidual(this: any, p: any) { if (!orbHolder(p, 'toxicorb')) return OC.tox.onResidual.call(this, p); },
+  },
+};
+/** 서투름: foes' held items do nothing while it is in (berries still work; Fling still works). 긴장감: foes' items do nothing at all.
+ *  Raw ability checks (no hasAbility): hasAbility asks hasItem('abilityshield'), which would ask this again. */
+function sealedByFoe(p: any, fling: boolean) {
+  if (!p.item) return false;
+  for (const foe of p.side.foe.active) {
+    if (!foe?.hp || foe.volatiles['gastroacid']) continue;
+    if (foe.ability === 'unnerve') return true;
+    if (foe.ability === 'klutz' && !fling && !p.getItem().isBerry) return true;
+  }
+  return false;
+}
+const ScriptsPokemon = {
+  ignoringItem(this: any, isFling = false) {
+    if (this.getItem().isPrimalOrb) return false;
+    if (!this.isActive) return true;
+    if (this.volatiles['embargo'] || this.battle.field.pseudoWeather['magicroom']) return true;
+    if (isFling ? this.hasAbility('klutz') : !this.getItem().ignoreKlutz && this.hasAbility('klutz')) return true;
+    return sealedByFoe(this, isFling);
+  },
+};
+
 const Moves: Record<string, any> = {
   // 오라휠: anyone; the user's first type (Morpeko: original).
   aurawheel: {
@@ -471,8 +824,13 @@ const Moves: Record<string, any> = {
   },
 };
 
+Object.assign(Moves, {
+  // 록온: lasts until either Pokemon leaves the field.
+  lockon: { inherit: true, condition: { ...OM.lockon.condition, duration: undefined } },
+});
+
 const RULES = ['Team Preview', 'Cancel Mod', 'Max Team Size = 24', 'Max Move Count = 24', 'Max Level = 9999', 'Default Level = 100'];
-Dex.mod('gen9luck', { Scripts: { inherit: 'gen9', gen: 9 }, Abilities, Moves } as never);
+Dex.mod('gen9luck', { Scripts: { inherit: 'gen9', gen: 9, pokemon: ScriptsPokemon }, Abilities, Moves, Items, Conditions } as never);
 if (!Dex.formats.get(LUCK_FORMAT).exists) {
   Dex.formats.extend([
     { name: '[Gen 9] Luck Custom Game', mod: 'gen9luck', debug: true, battle: { trunc: Math.trunc }, ruleset: RULES },

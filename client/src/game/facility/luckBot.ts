@@ -111,17 +111,17 @@ export function setValue(m: Mon): number {
 
 // ---- Choosing like a player ----
 
-type Change = { gain: number; apply: (team: Mon[]) => void; upgrade?: boolean };
+type Change = { gain: number; apply: (team: Mon[]) => boolean | void; upgrade?: boolean };
 /** The best single change to team[i] among this round's reward options (or none if nothing helps). */
 function bestReward(rng: Rng, team: Mon[], i: number, level: FacilityLevel, canUpgrade = false, doubles = false): Change | null {
   const m = team[i]!, base = setValue(m);
   const opts: Change[] = [];
-  // 랜덤 강화 (once a tournament): worth its average result after the misses; the roll itself happens when taken.
+  // 랜덤 강화 (until it hits, once a tournament): worth its average result after the misses; the roll happens when taken.
   const ups = canUpgrade ? upgradeOptions(m) : [];
   if (ups.length) {
     const worth = (u: (typeof ups)[number]) => setValue({ ...applyUpgrade(m, u), species: u.form }) + (u.gmax ? 15 : 0) - base;
     const gain = (1 - UPGRADE_MISS) * ups.reduce((a, u) => a + worth(u), 0) / ups.length;
-    opts.push({ gain, upgrade: true, apply: t => { if (!rng.chance(UPGRADE_MISS)) t[i] = applyUpgrade(t[i]!, rng.pick(ups)); } });
+    opts.push({ gain, upgrade: true, apply: t => { if (rng.chance(UPGRADE_MISS)) return false; t[i] = applyUpgrade(t[i]!, rng.pick(ups)); return true; } });
   }
   // a move in place of the least useful one
   for (const id of luckMoveOffer(rng, m, doubles)) {
@@ -188,8 +188,8 @@ export function botTeam(rng: Rng, rounds: number, level: FacilityLevel, size = 3
     bestSwap(team, luckTeam(rng, size, level, false, [], doubles))?.apply(team);
     for (let i = 0; i < team.length; i++) {
       const c = bestReward(rng, team, i, level, !upgraded, doubles);
-      if (c?.upgrade) upgraded = true;
-      c?.apply(team);
+      // A miss leaves the upgrade for a later round, like a player's.
+      if (c?.apply(team) && c.upgrade) upgraded = true;
     }
   }
   // It meets you rested, like a player's team after each win (rules.ts healAll).

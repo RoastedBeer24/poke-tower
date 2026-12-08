@@ -122,8 +122,13 @@ export function npcOpponent(seed: number, round: number, who: LuckNpc, level: Fa
 
 /** After each won round: once per Pokemon, a new move, ability, held item, effort values OR Pokemon (one of three each). */
 export type LuckRewardKind = 'move' | 'mon' | 'ability' | 'item' | 'evs' | 'upgrade';
-export interface LuckReward { kind?: LuckRewardKind; i: number; moves?: string[]; mons?: Mon[]; abilities?: string[]; items?: string[]; evs?: Mon['evs'][]; upgrade?: Upgrade | null; upgradeOpts?: string[]; tried?: boolean }
+export interface LuckReward { kind?: LuckRewardKind; i: number; moves?: string[]; mons?: Mon[]; abilities?: string[]; items?: string[]; evs?: Mon['evs'][]; upgrade?: Upgrade | null; upgradeOpts?: string[]; tried?: boolean; retries?: number }
 export const newReward = (): LuckReward => ({ i: 0 });
+/** 랜덤 강화 again after a miss, paid with a 행운 코인: a fresh (seeded) roll for the same Pokemon. */
+export const retryUpgrade = (r: LuckReward, cur: Mon, seed: number): LuckReward => {
+  const n = (r.retries ?? 0) + 1;
+  return { ...r, retries: n, tried: false, upgrade: rollUpgrade(cur, seed + r.i * 7717 + n * 104729) };
+};
 /** Fill the offer for the Pokemon at reward.i. */
 export function rewardOffer(r: LuckReward, team: Mon[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE, doubles = false): LuckReward {
   const rng = new Rng(seed + r.i * 7717);
@@ -146,7 +151,7 @@ export function nextReward(r: LuckReward, team: Mon[]): LuckReward | null {
   return r.i + 1 >= team.length ? null : { i: r.i + 1 };
 }
 
-// ---- 행운 코인: one per tournament, spent on one of two rerolls; unused, it is gone when the tournament ends.
+// ---- 행운 코인: one per tournament, spent on a reroll (rentals, augments) or a retry of a missed 랜덤 강화; gone when the tournament ends.
 export const LUCK_COINS = 1;
 /** The opening rentals again, except the ones already chosen (they stay where they are). */
 export function rerollRentals(offer: Mon[], keep: number[], seed: number, level: FacilityLevel, golden: number = GOLDEN_RATE, doubles = false): Mon[] {

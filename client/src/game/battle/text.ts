@@ -568,7 +568,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         const e = (parts[2] ?? '').replace(/^(move|ability|item): /, '');
         // 완전 운빨 대전's own ability versions say what they did (battle/luckFormat.ts `tell`): banner, then the effect.
         if (kw.luck !== undefined) {
-          msg(`[${nm}의 ${koAbility(e)}]`);
+          msg(`[${nm}의 ${(parts[2] ?? '').startsWith('item: ') ? koItem(e) : koAbility(e)}]`);
           msg(`${eun(nm)} ${kw.luck}`);
           // States the damage preview needs (calc.ts luckStat).
           const st = e === 'Hunger Switch' ? ['luck:hangry', kw.luck.startsWith('배고픈')] : e === 'Stance Change' ? ['luck:blade', kw.luck.startsWith('블레이드')] : e === 'Zero to Hero' ? ['luck:hero', true] : null;

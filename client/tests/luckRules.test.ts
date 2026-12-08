@@ -8,6 +8,8 @@ import { luckTeam } from '../src/game/facility/sets';
 import { startFacility, winBattle, pickRentals, loseFacility, recordKey, teamSize, isDoubles } from '../src/game/facility/facility';
 import { npcOpponent, namedTrainer, augSwapChoices, applyAugSwap, cleanRules, augSides } from '../src/game/facility/luck';
 import { upgradeOptions, rollUpgrade, applyUpgrade } from '../src/game/facility/luckUpgrade';
+import { retryUpgrade, type LuckReward } from '../src/game/facility/luck';
+import { botTeam } from '../src/game/facility/luckBot';
 import { botAugSwap } from '../src/game/facility/luckBot';
 import { luckNote, winStats, LUCK_ACH } from '../src/game/facility/luckAch';
 import { LuckHost } from '../src/ui/multi/luck';
@@ -51,6 +53,20 @@ describe('랜덤 강화', () => {
     }
     expect(miss / 400).toBeGreaterThan(0.17);
     expect(miss / 400).toBeLessThan(0.33);
+  });
+  it('a miss can be retried with a 행운 코인: a fresh roll each time; bots keep trying until one hits', () => {
+    const m = createMon('charizard', { level: 50, rng: new Rng(2) });
+    // find a reward whose first roll missed
+    let seed = 0;
+    while (rollUpgrade(m, seed)) seed++;
+    let r: LuckReward = { kind: 'upgrade', i: 0, upgrade: null, tried: true };
+    let hits = 0;
+    for (let k = 0; k < 40; k++) { r = retryUpgrade(r, m, seed); expect(r.tried).toBe(false); expect(r.retries).toBe(k + 1); if (r.upgrade) hits++; }
+    expect(hits).toBeGreaterThan(20);
+    // Bots: over a long tournament a Pokemon that can upgrade nearly always ends upgraded (a miss is not the end).
+    let up = 0;
+    for (let i = 0; i < 30; i++) if (botTeam(new Rng(i), 5, 50).some(x => x.upgraded)) up++;
+    expect(up).toBeGreaterThan(10);
   });
   it('upgraded Pokemon battle: Mega Evolution, Primal Reversion, Gigantamax, new formes', () => {
     const mk = (id: string, u: (us: ReturnType<typeof upgradeOptions>) => ReturnType<typeof upgradeOptions>[number]) => {

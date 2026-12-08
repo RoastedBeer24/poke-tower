@@ -21,7 +21,7 @@ import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals,
 import { teamProblem, limited, facilityLegends, legendOk, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
 import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
-import { augReroll, rewardOffer, nextReward, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { augReroll, rewardOffer, nextReward, retryUpgrade, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
 import { GOLDEN_RATE } from '../../game/facility/sets';
 import { luckNote, winStats, type LuckStats } from '../../game/facility/luckAch';
 import { MoveInfo } from '../components/MoveInfo';
@@ -94,7 +94,7 @@ const HELP: Record<FacilityId, string[]> = {
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 초전설·환상도 한 마리까지 데려갈 수 있어요. 화이트는 기믹·패시브·초전설·환상 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
-  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로) 또는 증강 세 개를 한 번 다시 뽑아요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '토너먼트마다 한 번: 라운드 보상에서 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝), 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 TP를 받아요.'],
+  luck: ['포켓몬·기술·특성·도구·노력치까지 전부 무작위인 대여 포켓몬으로 32강 토너먼트에 나가요.', '라운드마다 증강을 하나 골라요 (상대도 같은 등급).', '이기면 상대에게서 포켓몬 1마리, 또는 기술·특성·도구 하나를 가져오고, 포켓몬마다 기술·특성·도구·노력치·포켓몬 중 하나를 새로 뽑아요.', '토너먼트마다 행운 코인 1개: 처음 대여(고른 포켓몬은 그대로)나 증강 세 개를 다시 뽑거나, 꽝이 난 랜덤 강화를 바로 다시 시도해요.', '대여 후보와 포켓몬 뽑기에서 드물게(2%) 금지급 전설이 나오는 황금 뽑기, 라운드 사이 가끔(20%) 나타나는 운명의 동전도 있어요.', '라운드 보상의 랜덤 강화(메가진화·거다이맥스·원시회귀·로토무 폼 같은 더 강한 모습, 25%는 꽝): 성공하면 토너먼트에 한 번, 꽝이면 다음 보상 때 다시 시도해요. 토너먼트마다 한 번: 승리 보상 대신 증강 교체(내 증강 하나를 상대의 같은 등급 증강과 바꾸기). NPC도 똑같이 해요.', '싱글 3대3 또는 더블 4대4(대여 8마리 중 4마리)로 나갈 수 있어요.', '이상한 조합으로 이기면 기묘한 조합 도감(기록 화면)에 올라요. 운빨 업적을 달성하면 TP를 받아요.'],
 };
 function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) {
   return (
@@ -250,7 +250,8 @@ function Hub({ st }: { st: FacilityState }) {
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
     return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} doubles={!!st.rules?.doubles} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
-      canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }} />);
+      canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { if (hit) save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }}
+      coins={st.coins ?? 0} onSpendCoin={() => save(s => { if (s.coins) s.coins--; })} />);
   }
   if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
     return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []}
@@ -339,7 +340,7 @@ function Hub({ st }: { st: FacilityState }) {
     <div className={'col streak ' + heat} style={{ gap: 12 }}>
       {heat && <div className="streak-banner">{heat === 'blaze' ? `🔥 ${st.wins}연승! 관중석이 들끓고 있다!` : `✨ ${st.wins}연승! 관중이 술렁이기 시작했다…`}</div>}
       {st.id === 'pwt' && st.wins % PWT_ROUNDS.length === PWT_ROUNDS.length - 1 && <FinalCall key={st.wins} me={currentSlot().character.name} foe={`${op.title} ${op.name}`} />}
-      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1>{st.id === 'luck' && <span className="chip" title="대여 포켓몬 또는 증강을 한 번 다시 뽑을 수 있어요. 토너먼트가 끝나면 사라져요.">🪙 행운 코인 {st.coins ?? 0}</span>}<span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
+      <div className="spread"><h1>{def.name} · Lv.{st.level}</h1>{st.id === 'luck' && <span className="chip" title="대여 포켓몬이나 증강 선택지를 다시 뽑거나, 꽝이 난 랜덤 강화를 바로 다시 시도할 수 있어요. 토너먼트가 끝나면 사라져요.">🪙 행운 코인 {st.coins ?? 0}</span>}<span className="chip">{TOUR ? `${Math.floor(st.wins / TOUR!.length) + 1}번째 토너먼트 · ${TOUR![st.wins % TOUR!.length]} · ${st.wins}연승 중` : `${st.wins}연승 중 · ${setIndex(st.wins) + 1}번째 세트`}</span></div>
       <div className="box col" style={{ gap: 8 }}>
         <h3>다음 상대 ({st.wins + 1}번째)</h3>
         {!!TOUR && (
@@ -633,7 +634,7 @@ function EvSpread({ m, evs, label }: { m: Mon; evs: Mon['evs']; label?: string }
 
 /** 완전 운빨 대전: after a won round, once per Pokemon a new move, ability, held item, effort values or Pokemon (one of three each). */
 /** 랜덤 강화: what it could become, the try, then the result (a slot of the possible forms spins first). */
-function UpgradeTry({ reward, cur, onTry, onDone }: { reward: LuckReward; cur: Mon; onTry: () => void; onDone: () => void }) {
+function UpgradeTry({ reward, cur, coins = 0, onTry, onRetry, onDone }: { reward: LuckReward; cur: Mon; coins?: number; onTry: () => void; onRetry?: () => void; onDone: () => void }) {
   const [spin, setSpin] = useState<number | null>(null);
   const opts = reward.upgradeOpts ?? [];
   useEffect(() => {
@@ -646,7 +647,7 @@ function UpgradeTry({ reward, cur, onTry, onDone }: { reward: LuckReward; cur: M
     <div className="col" style={{ gap: 8 }}>
       <span>될 수 있는 모습</span>
       <div className="row" style={{ gap: 6 }}>{opts.map(o => <span key={o} className="chip">{o}</span>)}</div>
-      <span className="muted" style={{ fontSize: 12 }}>무작위로 하나가 되고 {Math.round(UPGRADE_MISS * 100)}%는 꽝이에요. 도구가 필요한 모습이면 지금 도구({cur.item ? koItem(cur.item) : '없음'})가 그 도구로 바뀌고, 특성은 그대로예요. 한 번 시도하면 이번 토너먼트에서는 다시 할 수 없어요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>무작위로 하나가 되고 {Math.round(UPGRADE_MISS * 100)}%는 꽝이에요. 도구가 필요한 모습이면 지금 도구({cur.item ? koItem(cur.item) : '없음'})가 그 도구로 바뀌고, 특성은 그대로예요. 성공하면 이번 토너먼트에서는 다시 할 수 없고, 꽝이면 다음 보상 때 다시 시도할 수 있어요{coins > 0 ? ' (행운 코인이 있으면 바로 다시 시도)' : ''}.</span>
       <div className="row"><button className="btn primary" onClick={() => { sfx('confirm'); onTry(); setSpin(0); }}>강화 시도!</button><button className="btn dark" onClick={onDone}>그만둔다</button></div>
     </div>
   );
@@ -654,17 +655,25 @@ function UpgradeTry({ reward, cur, onTry, onDone }: { reward: LuckReward; cur: M
   return (
     <div className="col" style={{ gap: 8, alignItems: 'center' }}>
       <b style={{ fontSize: 20, color: reward.upgrade ? 'var(--gold)' : 'var(--bad)' }}>{reward.upgrade ? reward.upgrade.label : '꽝…'}</b>
-      <span className="muted">{reward.upgrade ? `${koSpecies(cur.species)}의 모습이 바뀌었다!` : '아무 일도 일어나지 않았다.'}</span>
+      <span className="muted">{reward.upgrade ? `${koSpecies(cur.species)}의 모습이 바뀌었다!` : '아무 일도 일어나지 않았다. 다음 보상 때 다시 시도할 수 있어요.'}</span>
+      {!reward.upgrade && onRetry && coins > 0 && <button className="btn coin-btn" onClick={() => { sfx('confirm'); onRetry(); setSpin(0); }}>🪙 행운 코인으로 바로 다시 시도 <span className="muted">(코인 {coins}개)</span></button>}
       <button className="btn primary" onClick={onDone}>계속</button>
     </div>
   );
 }
 
-export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade, onUpgradeUsed, golden = GOLDEN_RATE, doubles = false }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void; canUpgrade?: boolean; onUpgradeUsed?: (hit: boolean) => void; golden?: number; doubles?: boolean }) {
+export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade, onUpgradeUsed, coins = 0, onSpendCoin, golden = GOLDEN_RATE, doubles = false }: { reward: LuckReward; team: Mon[]; seed: number; level: FacilityLevel; onChange: (r: LuckReward | null, team: Mon[]) => void; canUpgrade?: boolean; onUpgradeUsed?: (hit: boolean) => void; coins?: number; onSpendCoin?: () => void; golden?: number; doubles?: boolean }) {
   const [learn, setLearn] = useState<string | null>(null);
   const next = (t: Mon[]) => { setLearn(null); onChange(nextReward(reward, t), t); };
   const cur = team[reward.i];
   if (!cur) return null;
+  // Applied and saved the moment it is tried: reloading can't dodge a miss.
+  const tryUpgrade = (r: LuckReward) => {
+    const t = [...team];
+    if (r.upgrade) t[r.i] = applyUpgrade(cur, r.upgrade);
+    onUpgradeUsed?.(!!r.upgrade);
+    onChange({ ...r, tried: true }, t);
+  };
   if (!reward.kind) {
     const pick = (kind: LuckRewardKind) => { sfx('confirm'); onChange(rewardOffer({ kind, i: reward.i }, team, seed, level, golden, doubles), team); };
     const opt = (kind: LuckRewardKind, title: string, desc: string) => (
@@ -684,7 +693,7 @@ export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade
           {opt('item', '🎒 도구 뽑기', `무작위 지닌 도구 3개 중 하나로 바꾼다. (지금: ${cur.item ? koItem(cur.item) : '없음'})`)}
           {opt('evs', '💪 노력치 뽑기', '무작위 노력치 배분 3개 중 하나로 바꾼다.')}
           {opt('mon', '🎲 포켓몬 뽑기', '무작위 포켓몬 3마리 중 하나로 바꾼다.')}
-          {canUpgrade && upgradeOptions(cur).length > 0 && opt('upgrade', '🌟 랜덤 강화 (토너먼트에 한 번)', `메가진화·거다이맥스 같은 더 강한 모습 중 하나가 된다. ${Math.round(UPGRADE_MISS * 100)}%는 꽝.`)}
+          {canUpgrade && upgradeOptions(cur).length > 0 && opt('upgrade', '🌟 랜덤 강화 (성공하면 토너먼트에 한 번)', `메가진화·거다이맥스 같은 더 강한 모습 중 하나가 된다. ${Math.round(UPGRADE_MISS * 100)}%는 꽝이고, 꽝이면 다음 보상 때 다시 시도할 수 있다.`)}
         </div>
         <button className="btn dark" onClick={() => next(team)}>이 포켓몬은 건너뛴다</button>
       </div>
@@ -771,13 +780,9 @@ export function LuckRewardView({ reward, team, seed, level, onChange, canUpgrade
           ))}
         </div>
       )}
-      {reward.kind === 'upgrade' && <UpgradeTry reward={reward} cur={cur} onTry={() => {
-        // Applied and saved the moment it is tried: reloading can't dodge a miss.
-        const t = [...team];
-        if (reward.upgrade) t[reward.i] = applyUpgrade(cur, reward.upgrade);
-        onUpgradeUsed?.(!!reward.upgrade);
-        onChange({ ...reward, tried: true }, t);
-      }} onDone={() => (reward.tried ? next(team) : onChange({ i: reward.i }, team))} />}
+      {reward.kind === 'upgrade' && <UpgradeTry reward={reward} cur={cur} coins={onSpendCoin ? coins : 0} onTry={() => tryUpgrade(reward)}
+        onRetry={onSpendCoin && (() => { onSpendCoin(); tryUpgrade(retryUpgrade(reward, cur, seed)); })}
+        onDone={() => (reward.tried ? next(team) : onChange({ i: reward.i }, team))} />}
       {!(reward.kind === 'upgrade') && <button className="btn dark" onClick={() => next(team)}>{reward.kind === 'move' ? '배우지 않는다' : '바꾸지 않는다'}</button>}
     </div>
   );

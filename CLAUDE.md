@@ -206,8 +206,14 @@ simulator mod `gen9luck` with its own formats (`BattleConfig.luck` / `Controller
 the format): species-only moves/abilities work for anyone (the original Pokemon keep the original), form-change abilities
 get 운빨 versions too; `sets.ts` `luckPools(doubles)` leaves some out (`LUCK_NEVER_*`) and draws partner-only ones in doubles only
 (`LUCK_DOUBLES_*`: Heal Pulse / Floral Healing, Hospitality / Stalwart...; Eviolite is never drawn: all fully evolved); texts `dex.ts` `LUCK_*_DESC`, shown with 「[운빨]」 while a 운빨 screen calls `setLuckText`. Test: `tests/luckFormat.test.ts`.
-Once a tournament (players and bots alike): 랜덤 강화 (`luckUpgrade.ts`: a reward kind; Mega / Primal / Gigantamax (`Mon.gmax`) / Rotom /
-Origin / Bloodmoon / Crowned... forms, the needed item replaces the held one, ability unchanged, 25% miss) and 증강 교체 (after a win,
+The owner's 밸런스 약체 목록 (artifact) did the same for weak ones: removals in `sets.ts` (`LUCK_NEVER_*`, `LUCK_ITEMS_NO`,
+`LUCK_NEVER_MONS`), more doubles-only moves, and 운빨 versions of ~25 abilities (Forewarn, Slow Start, Truant, Unnerve / Klutz sealing foes'
+items via `Scripts.pokemon.ignoringItem`...), 12 items (`Items`: type items that also go off on use, orbs that spare their first holder
+via `Conditions`, Ring Target, Shed Shell) and Lock-On; no memo = unchanged. Tests `tests/luckWeak.test.ts`; strength sim
+`LUCKBAL=1 npx vitest run tests/luckWeakBal.test.ts`.
+Players and bots alike: 랜덤 강화 (`luckUpgrade.ts`: a reward kind; Mega / Primal / Gigantamax (`Mon.gmax`) / Rotom /
+Origin / Bloodmoon / Crowned... forms, the needed item replaces the held one, ability unchanged, 25% miss; a hit uses it up for the
+tournament, a miss can be tried again at a later reward or at once for a 행운 코인: `luck.ts` `retryUpgrade`) and, once a tournament, 증강 교체 (after a win,
 instead of that round's swap: one of your augments for a same-tier one of the beaten trainer's, `swapAugs`). Doubles 4v4
 (`FacilityState.rules.doubles`, 8 rentals; records `recordKey(id, level, true)` = `luck:50:d`). Room rules `LuckRules` (`luck.ts`:
 doubles, augment tier, golden rate, coins, fate coin, upgrade, aug swap, turn timer; host message `lk-rules`, `cleanRules`).

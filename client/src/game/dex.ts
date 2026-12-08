@@ -81,13 +81,13 @@ const MOVE_KO_EXTRA: Record<string, string> = {
 };
 export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
-export const koItemDesc = (id: string): string | undefined => (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
 // 완전 운빨 대전's own versions (battle/luckFormat.ts): its screens switch these on with setLuckText.
 const LUCK_MOVE_DESC: Record<string, string> = {
   aurawheel: '누구나 쓸 수 있다. 사용자의 첫 번째 타입의 공격이 되고, 사용 후 자신의 스피드가 1랭크 오른다. (모르페코는 원작대로)',
   hyperspacefury: '누구나 쓸 수 있다. 방어 같은 기술을 무시하고 없앤다. 사용 후 자신의 방어가 1랭크 내려간다.',
   doubleshock: '전기 타입이 쓰면 자신의 전기 타입이 사라진다. 전기 타입이 아니면 실패하지 않고 대신 자신의 공격이 3랭크 떨어진다.',
+  lockon: '상대를 노린다. 자신이나 상대가 교체될 때까지 자신의 기술이 그 상대에게 반드시 맞는다.',
 };
 const LUCK_ABILITY_DESC: Record<string, string> = {
   forecast: '날씨에 맞게 자신의 타입이 바뀐다(맑음 불꽃, 비 물, 눈 얼음, 모래바람 바위). 날씨가 없으면 원래 타입. (캐스퐁은 원작대로)',
@@ -119,12 +119,53 @@ const LUCK_ABILITY_DESC: Record<string, string> = {
   costar: '나왔을 때 편이 없으면 상대의, 있으면 편의 능력 변화를 그대로 베낀다.',
   flowerveil: '자신은 상대에 의해 능력이 떨어지지 않고 잠들지 않는다. 풀 타입인 편도 원작대로 지킨다.',
   runaway: '교체를 막는 특성·기술에 걸리지 않는다. 교체되어 물러날 때 HP를 1/8 회복한다.',
+  anticipation: '나왔을 때 상대가 가진 효과가 굉장한 기술이나 일격기 중 가장 강한 것을 감지한다. 자신이 필드에 있는 동안 같은 편은 그 기술을 받지 않는다(효과가 없다).',
+  forewarn: '나왔을 때 상대가 가진 가장 위력이 높은 기술을 감지한다. 자신이 필드에 있는 동안 같은 편은 그 기술을 받지 않는다(효과가 없다).',
+  aurabreak: '페어리오라·다크오라의 효과를 반대로 만든다. 나왔을 때 필드·룸 효과와 자신의 진영의 함정을 모두 없애고, 없앤 것이 있으면 자신의 가장 높은 능력이 1랭크 오른다. 함정의 영향을 받지 않는다.',
+  battlearmor: '급소에 맞지 않는다. 급소를 막아내면 그 공격의 피해가 절반이 되고, 방어·특수방어 중 높은 쪽이 1랭크 오른다.',
+  shellarmor: '급소에 맞지 않는다. 급소를 막아내면 그 공격의 피해가 절반이 되고, 공격·특수공격 중 높은 쪽이 1랭크 오른다.',
+  bigpecks: '상대에 의해 방어·특수방어가 떨어지지 않는다. 방어와 특수방어가 1.2배.',
+  colorchange: '나왔을 때와 매 턴의 시작과 끝에 자신의 타입이 무작위 타입(하나 또는 둘)으로 바뀐다.',
+  damp: '자신이 필드에 있는 동안 모든 포켓몬이 받는 불꽃 기술의 피해가 절반, 물 기술의 명중률이 15 오르고, 자폭·대폭발 같은 기술을 쓸 수 없다. 맑음(끝의대지 포함) 동안에는 효과가 없다.',
+  defeatist: 'HP가 절반보다 많으면 공격·특수공격이 1.3배, 절반 이하면 0.85배.',
+  heavymetal: '자신의 무게가 2배가 된다. 접촉 기술의 위력이 1.15배, 헤비봄버·히트스탬프의 위력이 2배.',
+  illuminate: '명중률이 떨어지지 않고 상대의 회피율을 무시한다. 자신이 필드에 있는 동안 모든 포켓몬의 공격 기술(일격기 제외)은 명중률 100으로 다뤄진다.',
+  innerfocus: '풀죽음·혼란에 걸리지 않고 위협에 공격이 떨어지지 않는다. 이것을 막아낼 때마다 공격·특수공격 중 높은 쪽이 1랭크 오른다.',
+  keeneye: '명중률이 떨어지지 않고 상대의 회피율을 무시한다. 자신의 모든 기술의 명중률이 15 오른다.',
+  klutz: '자신은 지닌 도구를 쓸 수 없다. 자신이 필드에 있는 동안 상대 포켓몬이 지닌 도구도 효과가 없다(나무열매와 내던지기는 그대로).',
+  lightmetal: '자신의 무게가 절반이 된다. 원래 무게가 무거울수록 스피드가 많이 오른다(5~25%).',
+  longreach: '접촉하지 않고 공격한다. 원래 접촉하지 않는 기술의 피해가 1.15배.',
+  magmaarmor: '얼음 상태가 되지 않는다. 얼음 기술의 피해가 절반. 접촉 공격을 한 상대는 50% 확률로 마그마에 데어 피해를 입는다(스텔스록처럼 불꽃 상성에 따라).',
+  propellertail: '상대의 기술을 끌어당기는 효과를 무시한다. 물 기술을 받으면 피해 없이 스피드가 1랭크 오르고, 물 기술을 써도 스피드가 1랭크 오른다.',
+  rivalry: '종족값 합계가 자신보다 높은 상대에게 주는 피해가 1.3배.',
+  slowstart: '나온 뒤 3턴 동안 공격과 스피드가 절반. 3턴이 지나면 공격·방어·특수공격·특수방어·스피드가 모두 최대(6랭크)로 오른다.',
+  stall: '자신의 기술이 늦게 나온다. 자신이 필드에 있는 동안 같은 편 포켓몬이 상대 기술에 잘 맞지 않는다(명중률 0.8배).',
+  stalwart: '상대의 기술을 끌어당기는 효과를 무시하고 강제로 교체되지 않는다. 강제 교체 기술을 받으면 다음 공격 기술이 반드시 맞고 피해가 1.3배.',
+  suctioncups: '강제로 교체되지 않는다. 강제 교체를 막아내면 방어·특수방어 중 높은 쪽이 1랭크 오른다. 매 턴 끝에 최대 HP의 1/16을 회복한다.',
+  tangledfeet: '상대 기술에 잘 맞지 않는다(명중률 0.9배).',
+  truant: '기술을 쓴 다음 턴은 쉰다. 쉬는 턴에는 받는 피해가 절반이 되고 최대 HP의 1/8을 회복한다.',
+  unnerve: '자신이 필드에 있는 동안 상대 포켓몬이 지닌 도구는 효과가 없다(나무열매도 먹을 수 없다).',
+};
+const LUCK_ITEM_DESC: Record<string, string> = {
+  absorbbulb: '물 기술을 받거나 쓰면(효과가 없어도) 특수공격이 1랭크 오른다. 한 번 쓰면 없어진다.',
+  cellbattery: '전기 기술을 받거나 쓰면(효과가 없어도) 공격이 1랭크 오른다. 한 번 쓰면 없어진다.',
+  luminousmoss: '물 기술을 받거나 쓰면(효과가 없어도) 특수방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
+  snowball: '얼음 기술을 받거나 쓰면(효과가 없어도) 공격이 1랭크 오른다. 한 번 쓰면 없어진다.',
+  electricseed: '일렉트릭필드가 되거나 전기 기술을 받거나 쓰면(효과가 없어도) 방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
+  grassyseed: '그래스필드가 되거나 풀 기술을 받거나 쓰면(효과가 없어도) 방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
+  mistyseed: '미스트필드가 되거나 페어리 기술을 받거나 쓰면(효과가 없어도) 특수방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
+  psychicseed: '사이코필드가 되거나 에스퍼 기술을 받거나 쓰면(효과가 없어도) 특수방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
+  flameorb: '턴 끝에 지닌 포켓몬을 화상으로 만든다. 처음부터 지니고 나온 포켓몬은 화상의 피해와 공격 감소를 받지 않는다(빼앗은 포켓몬은 그대로 받는다).',
+  toxicorb: '턴 끝에 지닌 포켓몬을 맹독으로 만든다. 처음부터 지니고 나온 포켓몬은 맹독의 피해를 받지 않는다(빼앗은 포켓몬은 그대로 받는다).',
+  ringtarget: '지닌 포켓몬의 공격 기술이 상대의 타입 상성 무효(효과가 없음)를 무시하고 맞는다.',
+  shedshell: '교체를 막는 특성·기술에 걸리지 않는다. 교체되어 물러날 때 최대 HP의 1/8을 회복한다.',
 };
 let LUCK_TEXT = false;
 export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
 export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
 export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
  *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
  *  Ball, -ate abilities, plates...) are worked out in battle/calc.ts `moveTypeOf`. */
