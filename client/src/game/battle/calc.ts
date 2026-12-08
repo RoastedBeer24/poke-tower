@@ -575,7 +575,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (atk.augs || def.augs) {
     m *= augDamageMult({
       atk: atk.augs, def: def.augs, moveType, physical, secondaries: !!(mv.secondary || mv.secondaries?.length), stab: orig || tera === moveType,
-      eff: Math.round(Math.log2(Math.max(eff, 1 / 64))), atkHpPct: atk.hpPct, defHpPct: def.hpPct, weather: !!opts.weather, terrain: !!opts.terrain, gimmick: !!opts.gimmick || !!atk.tera, tera: !!atk.tera,
+      eff: Math.round(Math.log2(Math.max(eff, 1 / 64))), atkHpPct: atk.hpPct, defHpPct: def.hpPct, weather: !!opts.weather, terrain: !!opts.terrain, gimmicks: Number(!!opts.gimmick) + Number(!!atk.tera),
     });
   }
   const damage = (power: number, roll: number) => {

@@ -20,21 +20,21 @@ function duel(aug: AugmentSides | undefined, seed = 5) {
 }
 
 describe('augments', () => {
-  it('has 531 augments (+ 완전 운빨 대전 only) with unique keys and Korean text', () => {
-    expect(CONCEPTS.length).toBe(187);
-    expect(ALL_AUGMENTS.length).toBe(549);
-    expect(new Set(ALL_AUGMENTS.map(a => a.key)).size).toBe(549);
-    expect(CONCEPTS.filter(c => c.scope === 'luck').length).toBe(6);
-    expect(CONCEPTS.filter(c => c.scope === 'shared').length).toBe(77);
-    expect(CONCEPTS.filter(c => c.scope === 'player').length).toBe(52);
-    expect(CONCEPTS.filter(c => c.scope === 'enemy').length).toBe(52);
+  it('has 299 augments (+ 완전 운빨 대전 only) with unique keys and Korean text', () => {
+    expect(CONCEPTS.length).toBe(104);
+    expect(ALL_AUGMENTS.length).toBe(299);
+    expect(new Set(ALL_AUGMENTS.map(a => a.key)).size).toBe(299);
+    expect(CONCEPTS.filter(c => c.scope === 'luck').length).toBe(4);
+    expect(CONCEPTS.filter(c => c.scope === 'shared').length).toBe(58);
+    expect(CONCEPTS.filter(c => c.scope === 'player').length).toBe(2);
+    expect(CONCEPTS.filter(c => c.scope === 'enemy').length).toBe(40);
     for (const a of ALL_AUGMENTS) {
       expect(a.desc).not.toContain('우리 편');
       expect(a.desc).not.toMatch(/undefined|NaN|\(이\)|\(가\)|을\(를\)/);
     }
     // Tier-only ideas: no other tier exists.
     expect(augment('s77:1')).toBeUndefined();
-    expect(augment('s76:2')).toBeUndefined();
+    expect(augment('s76:3')).toBeUndefined();
     expect(augment('s77:3')?.tier).toBe(3);
   });
   it('회복약: potions count for the whole party, not per Pokemon', () => {
@@ -61,15 +61,23 @@ describe('augments', () => {
     expect(d[1]).toBeGreaterThan(d[0]);
     expect(d[2]).toBeGreaterThan(d[1]);
   });
-  it('fighting mastery and enemy damage reduction', () => {
+  it('enemy damage reduction: 견고한 진형, 중압감 (every tier)', () => {
     const base = duel(undefined).dealt;
-    expect(duel({ p1: [toSet(['s07:2'])] }).dealt).toBeGreaterThan(base);
     expect(duel({ p2: [toSet(['e22:3']), toSet(['e22:3'])] }).dealt).toBeLessThan(base);
+    const e25 = [1, 2, 3].map(t => duel({ p2: [toSet([`e25:${t}`]), toSet([`e25:${t}`])] }).dealt);
+    expect(e25[0]).toBeLessThan(base);
+    expect(e25[2]).toBeLessThan(e25[0]);
   });
   it('enemy opening hazards and screens', () => {
     const { s } = duel({ p2: [toSet(['e10:3', 'e11:2', 'e12:1'])] });
     expect(Object.keys(s.battle.p1.sideConditions)).toEqual(expect.arrayContaining(['stealthrock', 'spikes']));
+    expect((s.battle.p1.sideConditions.spikes as unknown as { layers: number }).layers).toBe(3);
     expect(Object.keys(s.battle.p2.sideConditions)).toEqual(expect.arrayContaining(['reflect', 'lightscreen', 'tailwind']));
+    for (const t of [1, 2]) {
+      const { s: x } = duel({ p2: [toSet([`e10:${t}`])] });
+      expect((x.battle.p1.sideConditions.spikes as unknown as { layers: number }).layers).toBe(t);
+      expect(x.battle.p1.sideConditions.stealthrock).toBeUndefined();
+    }
   });
   it('luck: 기적의 버팀 can keep a Pokemon at 1 HP', () => {
     let saved = 0;
@@ -99,12 +107,14 @@ describe('augments', () => {
     expect(s.battle.p2.pokemon[0].hp).toBe(1);
   });
   it('parses keys', () => {
-    expect(augment('s05:2')?.tier).toBe(2);
+    expect(augment('s19:2')?.tier).toBe(2);
+    // Removed by the owner's review: gone for good.
+    for (const k of ['s05:2', 's58:1', 'p01:2', 'p45:1', 'e01:3', 'e39:2', 'l03:1', 's52:1', 's53:2', 's62:2', 's76:3']) expect(augment(k)).toBeUndefined();
     expect(augment('zz:1')).toBeUndefined();
   });
 });
 
-import { newRun, DEFAULT_OPTIONS, enterNode, withRng, nextStage, afterBattle, addCaught } from '../src/game/run';
+import { newRun, DEFAULT_OPTIONS, enterNode, withRng, afterBattle } from '../src/game/run';
 import * as A from '../src/game/augments/run';
 
 describe('augment climb run', () => {
@@ -117,10 +127,10 @@ describe('augment climb run', () => {
     expect(offer.length).toBe(3);
     expect(new Set(offer.map(k => k.split(':')[1])).size).toBe(1);
     expect(offer.every(k => !k.startsWith('e'))).toBe(true);
-    withRng(run, r => A.chooseAugment(r, run, A.SOLO, offer[0]));
+    A.chooseAugment(run, A.SOLO, offer[0]);
     expect(run.aug!.owned[A.SOLO]).toEqual([offer[0]]);
     expect(A.pendingPick(run, A.SOLO)).toBeNull();
-    // Each option rerolls once; a second reroll of the same option needs p20.
+    // Each option rerolls once (extra rerolls are only left over in old saves).
     withRng(run, r => A.startPicks(r, run));
     const before = [...A.pendingPick(run, A.SOLO)!];
     expect(withRng(run, r => A.rerollSlot(r, run, A.SOLO, 1))).toBe(true);
@@ -139,17 +149,22 @@ describe('augment climb run', () => {
     expect(c.type === 'battle' && c.battle.trainer!.augments!.length).toBeGreaterThanOrEqual(1);
     expect(c.type === 'battle' && c.battle.trainer!.augments!.every(k => k.endsWith(':2'))).toBe(true);
   });
-  it('base unlocks exist and economy augments apply', () => {
+  it('an old save loses its removed augments; removed options on offer are replaced', () => {
     const rng = new Rng(3);
     const run = newRun({ ...DEFAULT_OPTIONS, augments: true }, [createMon('pikachu', { level: 5, rng })], 'solo', 4);
     A.initAugments(run, [A.SOLO]);
-    run.aug!.owned[A.SOLO] = ['p01:2', 'p13:2'];
+    run.aug!.tier = 2;
+    run.aug!.owned[A.SOLO] = ['p01:2', 's19:2', 's05:3'];
+    run.aug!.offers[A.SOLO] = ['p13:2', 's20:2', 'e01:2'];
+    A.cleanAugments(run);
+    expect(run.aug!.owned[A.SOLO]).toEqual(['s19:2']);
+    const offer = run.aug!.offers[A.SOLO];
+    expect(offer.length).toBe(3);
+    expect(offer[1]).toBe('s20:2');
+    expect(offer.every(k => augment(k)?.tier === 2)).toBe(true);
+    // Money is the trainer's own prize: no augment changes it any more.
     const t = { name: 'a', title: 'b', sprite: 'c', team: [createMon('rattata', { level: 3, rng })], money: 1000, skill: 1 };
-    const res = afterBattle(run, { kind: 'trainer', trainer: t }, { won: true, defeated: [], participants: [] });
-    expect(res.money).toBe(1300);
-    const candies = run.bag.rarecandy ?? 0;
-    nextStage(run);
-    expect(run.bag.rarecandy).toBe(candies + 2);
+    expect(afterBattle(run, { kind: 'trainer', trainer: t }, { won: true, defeated: [], participants: [] }).money).toBe(1000);
   });
 });
 
@@ -167,7 +182,7 @@ describe('augment twists in battle', () => {
   };
   const rng = new Rng(4);
   it('변환자재 changes the type to the move used; 연타 hits twice', () => {
-    const s = one([createMon('snorlax', { level: 25, rng, moves: ['earthquake'] })], [createMon('blissey', { level: 50, rng, moves: ['splash'] })], { p1: [toSet(['s52:2', 's63:2'])] });
+    const s = one([createMon('snorlax', { level: 25, rng, moves: ['earthquake'] })], [createMon('blissey', { level: 50, rng, moves: ['splash'] })], { p1: [toSet(['s52:3', 's63:2'])] });
     expect(s.battle.log.some(l => /-start\|p1a: m0\|typechange\|Ground/.test(l))).toBe(true);
     expect(s.battle.log.some(l => /-hitcount\|p2a?: m0\|2/.test(l))).toBe(true);
   });
@@ -205,6 +220,84 @@ describe('augment twists in battle', () => {
   });
 });
 
+describe('augments after the owner review', () => {
+  const rng = new Rng(6);
+  const fight = (player: ReturnType<typeof createMon>[], enemy: ReturnType<typeof createMon>[], aug: AugmentSides, seed = 3, turns = 1) => {
+    const s = new BattleSession({ player, enemy, gimmicks: G, seed, kind: 'trainer', augments: aug });
+    for (let i = 0; i < turns && !s.battle.ended; i++) {
+      s.submit('p1', [{ kind: 'move', slot: 0 }]);
+      if ((s.battle.p2.activeRequest as { forceSwitch?: boolean[] } | null)?.forceSwitch) s.submit('p2', [{ kind: 'switch', to: s.battle.p2.pokemon.findIndex(p => !p.fainted && !p.isActive) }]);
+      else s.submit('p2', [{ kind: 'move', slot: 0 }]);
+    }
+    return s;
+  };
+  it('마무리 finishes off a foe left at a sliver, past Sturdy', () => {
+    // Magnezone (Sturdy) at full HP: a hit that would leave it under 1/4 knocks it out on Prism.
+    const mk = () => [createMon('magnezone', { level: 50, rng, ability: 'sturdy', moves: ['splash'] }), createMon('snorlax', { level: 50, rng, moves: ['splash'] })];
+    const plain = fight([createMon('garchomp', { level: 62, rng, moves: ['earthquake'] })], mk(), {});
+    expect(plain.battle.p2.pokemon[0].hp).toBe(1);
+    const fin = fight([createMon('garchomp', { level: 62, rng, moves: ['earthquake'] })], mk(), { p1: [toSet(['s42:3'])] });
+    expect(fin.battle.p2.pokemon[0].fainted || fin.battle.p2.pokemon[0].hp === 0).toBe(true);
+    expect(fin.battle.log.some(l => l.includes('augment: 마무리'))).toBe(true);
+  });
+  it('적응 turns into a type that resists the hit before it lands', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = fight([createMon('raichu', { level: 50, rng, moves: ['thunderbolt'] })], [createMon('gyarados', { level: 50, rng, moves: ['splash'] })], { p2: [toSet(['s53:3'])] }, seed);
+      const g = s.battle.p2.active[0];
+      const types = g.getTypes();
+      expect(types.length).toBe(1);
+      expect(['Electric', 'Grass', 'Dragon', 'Ground']).toContain(types[0]);
+      if (types[0] === 'Ground') expect(g.hp).toBe(g.maxhp);
+    }
+  });
+  it('승기 raises the stats by tier after a knock-out', () => {
+    const boosts = [1, 2, 3].map(t => {
+      const s = fight([createMon('mewtwo', { level: 100, rng, moves: ['psystrike'] })], [createMon('caterpie', { level: 5, rng, moves: ['tackle'] }), createMon('caterpie', { level: 5, rng, moves: ['tackle'] })], { p1: [toSet([`s49:${t}`])] });
+      return { ...s.battle.p1.active[0].boosts };
+    });
+    expect(boosts[0]).toMatchObject({ spa: 1, spe: 0, def: 0 });
+    expect(boosts[1]).toMatchObject({ spa: 1, def: 0 }); // speed too on the first knock-out, half the time
+    expect([0, 1]).toContain(boosts[1].spe);
+    expect(boosts[2]).toMatchObject({ atk: 1, def: 1, spa: 1, spd: 1, spe: 1 });
+  });
+  it('날렵한 발놀림 and 기습: fractional priority above +1 moves', () => {
+    // Slow Snorlax with the augment against a Quick Attack: on a +1.5 roll Snorlax goes first.
+    let first = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = fight([createMon('snorlax', { level: 50, rng, moves: ['tackle'] })], [createMon('rattata', { level: 50, rng, moves: ['quickattack'] })], { p1: [toSet(['s76:1'])] }, seed);
+      const moves = s.battle.log.filter(l => l.startsWith('|move|'));
+      if (moves[0]?.startsWith('|move|p1a')) first++;
+    }
+    expect(first).toBeGreaterThan(3);
+    expect(first).toBeLessThan(18);
+    // 기습 Silver (+1.5): the lead's first move beats Quick Attack.
+    const s = fight([createMon('rattata', { level: 50, rng, moves: ['quickattack'] })], [createMon('snorlax', { level: 50, rng, moves: ['tackle'] })], { p2: [toSet(['e16:1'])] });
+    expect(s.battle.log.filter(l => l.startsWith('|move|'))[0]).toMatch(/^\|move\|p2a/);
+  });
+  it('기믹 공명 counts each gimmick on at once', async () => {
+    const { gimmicks } = await import('../src/game/augments/battle');
+    expect(gimmicks({ volatiles: {}, species: {} })).toBe(0);
+    expect(gimmicks({ volatiles: { dynamax: {} }, terastallized: 'Fire', species: { isMega: false } })).toBe(2);
+    expect(gimmicks({ volatiles: { dynamax: {} }, terastallized: 'Fire', species: { isMega: true } })).toBe(3);
+  });
+  it('지휘관: the ace itself is a quarter weaker while out', () => {
+    const team = () => [createMon('snorlax', { level: 50, rng, moves: ['splash'] })];
+    const base = fight([createMon('machamp', { level: 30, rng, moves: ['closecombat'] })], team(), {}).battle.p2.active[0];
+    const ace = fight([createMon('machamp', { level: 30, rng, moves: ['closecombat'] })], team(), { p2: [toSet(['e46:3'])] }).battle.p2.active[0];
+    expect(ace.maxhp - ace.hp).toBeGreaterThan(base.maxhp - base.hp);
+  });
+  it('리듬 is weaker off the beat on every tier', () => {
+    const base = duel(undefined).dealt;
+    for (const t of [1, 2, 3]) expect(duel({ p1: [toSet([`s56:${t}`])] }).dealt).toBeLessThan(base); // turn 1 is off the beat
+  });
+  it('날씨 활용 Prism calls the weather a move does better in', () => {
+    const s = fight([createMon('charizard', { level: 50, rng, moves: ['flamethrower'] })], [createMon('snorlax', { level: 50, rng, moves: ['splash'] })], { p1: [toSet(['s43:3'])] });
+    expect(s.battle.field.weather).toBe('sunnyday');
+    const t = fight([createMon('charizard', { level: 50, rng, moves: ['flamethrower'] })], [createMon('snorlax', { level: 50, rng, moves: ['splash'] })], { p1: [toSet(['s43:2'])] });
+    expect(t.battle.log.some(l => l.includes('-weather|SunnyDay'))).toBe(true);
+  });
+});
+
 describe('augment twists in the climb', () => {
   const start = (keys: string[], seed = 4) => {
     const rng = new Rng(seed);
@@ -214,40 +307,6 @@ describe('augment twists in the climb', () => {
     return { run, rng };
   };
   const trainer = (rng: Rng) => ({ name: 'a', title: 'b', sprite: 'c', team: [createMon('rattata', { level: 3, rng })], money: 1000, skill: 1 });
-  it('도약 reaches two floors up; spending it uses one leap', () => {
-    const { run } = start(['p29:1']);
-    run.aug!.leaps = 1;
-    const first = run.map.rows[0][0];
-    enterNode(run, first);
-    const up2 = A.shortcutTargets(run).filter(id => run.map.nodes[id].row === 2);
-    expect(up2.length).toBeGreaterThan(0);
-    run.pending = undefined;
-    enterNode(run, up2[0]);
-    expect(run.aug!.leaps).toBe(0);
-    expect(A.shortcutTargets(run)).toEqual([]);
-  });
-  it('도박사 and 연승 행진 change the prize; a faint ends the streak', () => {
-    const { run, rng } = start(['p43:3']);
-    const party = run.party;
-    afterBattle(run, { kind: 'trainer', trainer: trainer(rng) }, { won: true, defeated: [], participants: [party[0].uid] });
-    const res = afterBattle(run, { kind: 'trainer', trainer: trainer(rng) }, { won: true, defeated: [], participants: [party[0].uid] });
-    expect(res.money).toBe(Math.round(1000 * 1.24));
-    party[0].hp = 0;
-    afterBattle(run, { kind: 'trainer', trainer: trainer(rng) }, { won: true, defeated: [], participants: [party[0].uid, party[1].uid] });
-    expect(run.aug!.streak).toBe(0);
-    const g = start(['p26:3']);
-    const moneys = new Set([0, 1, 2, 3, 4, 5, 6, 7].map(() => afterBattle(g.run, { kind: 'trainer', trainer: trainer(g.rng) }, { won: true, defeated: [], participants: [] }).money));
-    expect([...moneys].every(x => x === 3000 || x === 300)).toBe(true);
-  });
-  it('즉전력 levels a catch up; 야전 의무병 gets a fainted one back up', () => {
-    const { run, rng } = start(['p27:2', 'p52:1']);
-    const caught = createMon('rattata', { level: 3, rng });
-    addCaught(run, caught);
-    expect(caught.level).toBe(15);
-    run.party[0].hp = 0;
-    afterBattle(run, { kind: 'wild', wild: createMon('rattata', { level: 3, rng }) }, { won: true, defeated: [], participants: [run.party[1].uid] });
-    expect(run.party[0].hp).toBeGreaterThan(0);
-  });
   it('원한의 저주 lingers into the next battle', () => {
     const { run, rng } = start([]);
     const res = afterBattle(run, { kind: 'trainer', trainer: { ...trainer(rng), augments: ['e30:3'] } }, { won: true, defeated: [], participants: [] });
@@ -256,62 +315,6 @@ describe('augment twists in the climb', () => {
     afterBattle(run, { kind: 'wild', wild: createMon('rattata', { level: 3, rng }) }, { won: true, defeated: [], participants: [] });
     afterBattle(run, { kind: 'wild', wild: createMon('rattata', { level: 3, rng }) }, { won: true, defeated: [], participants: [] });
     expect(A.partySets(run, run.party)![0]!.e30c).toBeUndefined();
-  });
-  it('암시장 and 떨이 시장 change the shop; 마스터의 손길 Prism sells no balls', () => {
-    const { run, rng } = start(['p32:3', 'p31:2', 'p28:3']);
-    const shop = { stock: ['pokeball', 'potion', 'revive', 'ether'], sale: undefined as string[] | undefined };
-    A.shopTwist(rng, run, shop);
-    expect(shop.stock).not.toContain('pokeball');
-    expect(shop.stock.length).toBe(3 + 4);
-    expect(shop.sale!.length).toBe(3);
-    expect(A.shopMult(run)).toBeCloseTo(1.15);
-  });
-  it('변이 증강 turns into a Gold or Prism augment at the next stage; 악마의 계약 pays at once', () => {
-    const { run, rng } = start([]);
-    run.aug!.offers[A.SOLO] = ['p45:1'];
-    A.chooseAugment(rng, run, A.SOLO, 'p45:1');
-    nextStage(run);
-    const k = run.aug!.owned[A.SOLO][0];
-    expect(k.startsWith('p45')).toBe(false);
-    expect(['2', '3']).toContain(k.split(':')[1]);
-    run.aug!.offers[A.SOLO] = ['p46:3'];
-    const money = run.money;
-    A.chooseAugment(rng, run, A.SOLO, 'p46:3');
-    expect(run.money).toBe(money + 10000);
-    expect(run.bag.masterball).toBeGreaterThanOrEqual(1);
-  });
-  it('포획 경험치 gives exp for a catch', () => {
-    const { run, rng } = start(['p35:3']);
-    const caught = createMon('snorlax', { level: 30, rng });
-    const before = run.party[0].exp;
-    const res = afterBattle(run, { kind: 'wild', wild: caught }, { won: true, caught, defeated: [], participants: [run.party[0].uid] });
-    expect(run.party[0].exp + res.growth.length).toBeGreaterThan(before);
-  });
-  it('노력의 결실, 약자 우대, 홀로서기, 무결점: growth and prize for how the battle went', () => {
-    const { run, rng } = start(['p33:3', 'p34:2', 'p41:1', 'p42:1']);
-    const [a, b] = run.party;
-    const evs = Object.values(a.evs).reduce((x, y) => x + y, 0);
-    expect(A.expMult(run, b, run.party)).toBe(2); // eevee is the lowest level
-    const res = afterBattle(run, { kind: 'trainer', trainer: trainer(rng) }, { won: true, defeated: [], participants: [a.uid] });
-    expect(Object.values(a.evs).reduce((x, y) => x + y, 0)).toBe(Math.min(510, evs + 48));
-    expect(res.money).toBe(Math.round(1000 * 1.3 * 1.2));
-  });
-  it('스카우트, 보물 사냥꾼, 모험담, 복권, 투사의 길', () => {
-    const { run, rng } = start(['p47:3', 'p50:2', 'p51:1', 'p44:3', 'p30:3']);
-    let joined = 0;
-    for (let i = 0; i < 20; i++) {
-      const res = afterBattle(run, { kind: 'trainer', trainer: trainer(rng) }, { won: true, defeated: [], participants: [] });
-      if (res.recruit) { joined++; expect(run.party.concat(run.box)).toContain(res.recruit); }
-    }
-    expect(joined).toBeGreaterThan(0);
-    expect(A.wildReward(run)).toEqual({ chance: 1, count: 3 });
-    const before = run.money;
-    expect(A.eventFind(run, rng)).toContain('모험담');
-    expect(run.money).toBe(before + run.stage * 300);
-    const money = run.money;
-    A.lottery(rng, run);
-    expect(run.money).toBe(money - 2000);
-    expect(A.mapWeights(run)).toMatchObject({ elite: 3, center: 0.5 });
   });
 });
 

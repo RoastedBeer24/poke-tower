@@ -15,7 +15,7 @@ describe('battle text and preview', () => {
     const a = createMon('charizard', { level: 50, rng, moves: ['flamethrower'] });
     const d = createMon('snorlax', { level: 50, rng });
     const base = estimateDamage('flamethrower', { mon: a, hpPct: 1 }, { mon: d, hpPct: 1 })!;
-    const up = estimateDamage('flamethrower', { mon: a, hpPct: 1, augs: { s02: 3 } }, { mon: d, hpPct: 1 })!;
+    const up = estimateDamage('flamethrower', { mon: a, hpPct: 1, augs: { s20: 3 } }, { mon: d, hpPct: 1 })!;
     const guard = estimateDamage('flamethrower', { mon: a, hpPct: 1 }, { mon: d, hpPct: 1, augs: { s22: 3 } })!;
     expect(up.max).toBeGreaterThan(base.max);
     expect(guard.max).toBeLessThan(base.max);

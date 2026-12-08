@@ -4,7 +4,6 @@ import { climbBattle } from '../../game/climbBattle';
 import type { Mon, Run, RunOptions } from '../../game/types';
 import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
 import { reachable } from '../../game/map';
-import { shortcutTargets } from '../../game/augments/run';
 import * as A from '../../game/augments/run';
 import { markOrigin, runPlace } from '../../game/records';
 import { centerLevelUp, centerTeachEgg, type CenterBonus } from '../../game/center';
@@ -76,7 +75,9 @@ export function saveCoop(code: string, snap: CoopSnapshot | null) {
 }
 export function loadCoop(code: string): CoopSnapshot | null {
   try {
-    return JSON.parse(localStorage.getItem(saveKey(code)) ?? 'null');
+    const snap = JSON.parse(localStorage.getItem(saveKey(code)) ?? 'null') as CoopSnapshot | null;
+    A.cleanAugments(snap?.state?.run ?? undefined);
+    return snap;
   } catch {
     return null;
   }
@@ -174,7 +175,7 @@ export class CoopHost {
     switch (it.k) {
       case 'aug-pick': {
         if (!A.pendingPick(run, from)) return;
-        if (it.key) withRng(run, rng => A.chooseAugment(rng, run, from, it.key!));
+        if (it.key) A.chooseAugment(run, from, it.key!);
         else A.skipPick(run, from);
         break;
       }
@@ -183,7 +184,7 @@ export class CoopHost {
         break;
       case 'vote': {
         if (this.augPending()) return;
-        if (st.view.k !== 'map' || ![...reachable(run.map, run.pos), ...shortcutTargets(run)].includes(it.node)) return;
+        if (st.view.k !== 'map' || ![...reachable(run.map, run.pos)].includes(it.node)) return;
         st.votes[from] = it.node;
         if (this.both(st.votes)) {
           const choices = st.players.map(p => st.votes[p]);
@@ -227,7 +228,7 @@ export class CoopHost {
       }
       case 'buy': {
         if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !st.view.content.stock.includes(it.key)) return;
-        const price = Math.round(shopPrice(it.key, run.options.ascension) * A.shopMult(run));
+        const price = Math.round(shopPrice(it.key, run.options.ascension));
         if (run.money < price) return;
         run.money -= price;
         run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
@@ -243,8 +244,6 @@ export class CoopHost {
       case 'heal':
         if (st.view.k === 'node' && st.view.content.type === 'center' && !st.ready.healed) {
           healParty(run);
-          const g = A.centerGifts(run);
-          if (g.length) st.notice = `[증강: 센터 단골] ${g.length}개의 도구를 받았다!`;
           st.ready.healed = true;
         }
         break;
@@ -457,7 +456,6 @@ export class CoopHost {
     if (outcome.caught) {
       const owner = this.thrower ?? this.host;
       const mon = { ...outcome.caught, owner };
-      A.recruitLevel(run, mon);
       this.place(mon);
       this.state.notice = `${iga(owner)} ${eul(koSpecies(outcome.caught.species))} 잡았다!`;
     }

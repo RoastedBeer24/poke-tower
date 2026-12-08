@@ -141,7 +141,6 @@ export function RunScreen() {
       });
     }
     commit();
-    if (res.bonus) toast(`[증강: 도구 수집가] ${eul(itemName(res.bonus))} 하나 더 얻었다!`);
     for (const n of res.augNotes ?? []) toast(n);
     if (!res.gameOver && outcome.won && !outcome.caught && battle.kind !== 'wild') jingle(battle.kind === 'boss' ? (run!.stage >= 10 ? 'bw/victory_champion' : 'bw/victory_gym') : 'bw/victory_trainer');
     if (res.gameOver) {
@@ -231,7 +230,7 @@ export function RunScreen() {
   const offers = view.k === 'map' && A.augMode(run) ? A.pendingPick(run, A.SOLO) : null;
   if (offers) {
     body = <AugPick offers={offers} canReroll={i => A.canReroll(run, A.SOLO, i)} extra={run.aug!.rerolls[A.SOLO] ?? 0} title={run.stage === 1 && !run.pos && !(run.aug!.owned[A.SOLO] ?? []).length ? '첫 증강 선택' : `스테이지 ${run.stage} 증강 선택`}
-      onPick={k => { withRng(run, rng => A.chooseAugment(rng, run, A.SOLO, k)); updateSlot(s => recordAugments(s.meta, [k], 'picked')); sfx('confirm'); toast(`증강 ${eul(augment(k)!.name)} 얻었다!`); }}
+      onPick={k => { A.chooseAugment(run, A.SOLO, k); updateSlot(s => recordAugments(s.meta, [k], 'picked')); sfx('confirm'); toast(`증강 ${eul(augment(k)?.name ?? '')} 얻었다!`); }}
       onReroll={i => { withRng(run, rng => A.rerollSlot(rng, run, A.SOLO, i)); commit(); sfx('select'); }}
       onSkip={() => { A.skipPick(run, A.SOLO); commit(); }} />;
   } else if (view.k === 'map') {
@@ -472,7 +471,7 @@ function Center({ content, run, commit, onDone, onGrowth }: { content: Extract<N
       <h2>포켓몬센터</h2>
       <p>{healed ? '맡겨 두신 포켓몬은 모두 건강해졌습니다! 또 오세요!' : '포켓몬센터에 어서 오세요! 포켓몬을 회복시켜 드릴게요.'}</p>
       <div className="row">
-        {!healed && <button className="btn primary" onClick={() => { healParty(run); const g = A.centerGifts(run); commit(); jingle('bw/heal', true); setHealed(true); if (g.length) toast(`[증강: 센터 단골] ${eul(g.map(itemName).join(', '))} 받았다!`); }}>회복한다</button>}
+        {!healed && <button className="btn primary" onClick={() => { healParty(run); commit(); jingle('bw/heal', true); setHealed(true); }}>회복한다</button>}
         <button className="btn" onClick={() => setParty(!party)}>기술 떠올리기 · 파티 정리</button>
         <button className="btn dark" onClick={onDone}>떠난다</button>
       </div>
@@ -500,7 +499,7 @@ function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, 
       <div className="col" style={{ gap: 6 }}>
         {(tab === 'buy' ? stock : sellable).map(k => {
           const onSale = tab === 'buy' && sale.has(k);
-          const price = tab === 'buy' ? Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1) * A.shopMult(run)) : sellPrice(k);
+          const price = tab === 'buy' ? Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1)) : sellPrice(k);
           return (
             <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
               <ItemIcon id={k} />
@@ -519,7 +518,7 @@ function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, 
         })}
       </div>
       <div className="row">
-        {tab === 'buy' && <button className="btn" disabled={run.money < A.shopRerollPrice(run, content.rerolls ?? 0, rerollPrice)} onClick={() => { if (rerollShop(run, content)) { sfx('buy'); refresh(); } }}>진열 바꾸기 ({won(A.shopRerollPrice(run, content.rerolls ?? 0, rerollPrice))})</button>}
+        {tab === 'buy' && <button className="btn" disabled={run.money < rerollPrice(content.rerolls ?? 0)} onClick={() => { if (rerollShop(run, content)) { sfx('buy'); refresh(); } }}>진열 바꾸기 ({won(rerollPrice(content.rerolls ?? 0))})</button>}
         <button className="btn dark" onClick={onDone}>가게를 나간다</button>
       </div>
     </div>

@@ -512,6 +512,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Substitute') msg(`${nm}의 대타는 사라져 버렸다...`);
         else if (parts.includes('[silent]')) break;
         else if (e === 'Taunt') msg(`${eun(nm)} 도발의 효과가 풀렸다!`);
+        else if (e === 'Attract') msg(`${eun(nm)} 헤롱헤롱 상태에서 풀려났다!`);
         else if (e === 'Encore') msg(`${nm}의 앵콜 상태가 풀렸다!`);
         else if (e === 'Disable') msg(`${nm}의 사슬묶기가 풀렸다!`);
         else if (e === 'Heal Block') msg(`${nm}의 회복봉인이 풀렸다!`);

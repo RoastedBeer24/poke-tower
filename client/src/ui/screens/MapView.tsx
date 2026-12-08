@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Run, NodeType, MapStroke, StageMap } from '../../game/types';
 import { reachable, COLS, FLOORS, NODE_LABEL } from '../../game/map';
 import { routeNodes, routeStats, reachableFrom, bossOf, type RouteKind, type RouteStats } from '../../game/route';
-import { shortcutTargets } from '../../game/augments/run';
 import { BIOMES, BIOME_POOLS } from '../../game/biomes';
 import type { MapNode } from '../../game/types';
 import { species as speciesOf, koSpecies } from '../../game/dex';
@@ -39,7 +38,7 @@ export function MapView({ run, onPick, disabled, bossSprite, boss, strokes, onSt
   run: Run; onPick: (id: string) => void; disabled?: boolean; bossSprite?: string;
   boss?: BossPreview; strokes?: MapStroke[]; onStrokes?: (s: MapStroke[]) => void;
 }) {
-  const next = new Set([...reachable(run.map, run.pos), ...shortcutTargets(run)]);
+  const next = new Set([...reachable(run.map, run.pos)]);
   const starts = [...next];
   const startKey = starts.join(',');
   // Route preview (경로 미리 보기): every path from where you stand to the node under the pointer, the node held

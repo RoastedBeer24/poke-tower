@@ -9,7 +9,6 @@ import type { RunOptions } from '../src/game/types';
 import { Rng } from '../src/game/rng';
 import { CONCEPTS, hasTier, type Tier } from '../src/game/augments/defs';
 import * as A from '../src/game/augments/run';
-import { applyTeamAugments } from '../src/game/augments/team';
 import { augSides, npcOpponent, namedTrainer } from '../src/game/facility/luck';
 import { makeTeam } from '../src/game/facility/sets';
 import { newRun, DEFAULT_OPTIONS, type BattleContent } from '../src/game/run';
@@ -83,7 +82,6 @@ function climbBattleOf(seed: number, kind: string, stage: number, aug: boolean, 
     const tier = run.aug!.tier;
     const pool = CONCEPTS.filter(c => (c.scope === 'enemy' || c.scope === 'shared') && hasTier(c, tier)).map(c => `${c.id}:${tier}`);
     t.augments = rng.shuffle(pool).slice(0, kind === 'trainer' ? 2 : 5);
-    applyTeamAugments(rng, t, opts, run.party);
   }
   return b;
 }

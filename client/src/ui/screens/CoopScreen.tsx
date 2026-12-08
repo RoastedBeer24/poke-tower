@@ -263,7 +263,7 @@ export function CoopScreen() {
         <div className="box col" style={{ gap: 10 }}>
           <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>공동 자금 {won(run.money)}</span></div>
           {c.stock.map(k => {
-            const price = Math.round(shopPrice(k, run.options.ascension) * A.shopMult(run));
+            const price = Math.round(shopPrice(k, run.options.ascension));
             return (
               <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
                 <ItemIcon id={k} />

@@ -7,7 +7,6 @@ import { koSpecies, koMove as koMoveName, koNature, eggMoves, evolveForLevel, sp
 import { eul, eun, gwa, iga, ro } from './battle/josa';
 import type { BattleContent } from './run';
 import { ascensionDef } from './meta';
-import { eventLuck } from './augments/run';
 
 export interface EventResult {
   text: string;
@@ -42,8 +41,7 @@ const give = (run: Run, items: string[]) => {
 };
 /** Chance of a good outcome, lowered at high ascension. */
 const luck = (r: Run, p: number) => {
-  const q = p * ascensionDef(r.options.ascension).badLuck;
-  return q + (1 - q) * eventLuck(r);
+  return p * ascensionDef(r.options.ascension).badLuck;
 };
 const leave: EventChoice = { label: '그냥 지나간다', run: () => ({ text: '아무 일도 일어나지 않았다.' }) };
 const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 : 1);

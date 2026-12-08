@@ -77,7 +77,6 @@ export interface ControllerConfig {
   augments?: AugmentSides;
   /** 완전 운빨 대전 rules for one-Pokemon moves and abilities (battle/luckFormat.ts). */
   luck?: boolean;
-  catchMult?: number; // p04: ball bonus multiplier
   canForfeit?: boolean; // battle facilities: the player may give up a trainer battle (counts as a loss)
   resume?: ControllerSave; // continue a battle saved mid-way
   /** Multi battles: an AI partner on the human side controls the Pokemon with this owner. */
@@ -801,7 +800,7 @@ export class BattleController {
     const tgt = actives.find(p => this.s.monIndex(p) === target) ?? actives[0];
     if (!tgt) return { caught: false, events: [] };
     const idx = this.s.monIndex(tgt);
-    const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball! * (this.cfg.catchMult ?? 1));
+    const chance = d.ball! >= 255 ? 1 : this.s.catchChance(idx, d.ball!);
     const ok = this.rng.next() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(this.rng.next() * 3 * Math.min(1, chance * 3)));
     const events: FeedEvent[] = [{ t: 'msg', text: `${eul(itemName(key))} 던졌다!` }, { t: 'ball', shakes, caught: ok, key, slot: Math.max(0, this.s.side(foe).active.indexOf(tgt)) }];

@@ -3,7 +3,7 @@
 // rooms with friends use the same pieces (ui/multi/luck.ts).
 import type { Mon } from '../types';
 import { Rng } from '../rng';
-import { CONCEPTS, CONCEPT, toSet, hasTier, type Tier } from '../augments/defs';
+import { CONCEPTS, CONCEPT, augment, toSet, hasTier, type Tier } from '../augments/defs';
 import type { AugmentSides } from '../augments/battle';
 import { luckTeam, luckDraw, luckMoveOffer, luckAbilityOffer, luckItemOffer, randomEvs, GOLDEN_RATE } from './sets';
 import type { FacilityLevel } from './rules';
@@ -16,11 +16,8 @@ import { upgradeOptions, rollUpgrade, type Upgrade } from './luckUpgrade';
 export const LUCK_ROUNDS = ['32강', '16강', '8강', '4강', '결승'];
 export const LUCK_SIZE = 32;
 
-/** Every augment that does something in a battle (economy / map ones are left out). */
-// Left out too: trainer augments that only rebuild a climb trainer's team before the battle (items, levels,
-// EVs, an extra Pokemon, passives) and so would do nothing here.
-export const TEAM_ONLY = new Set(['e05', 'e06', 'e07', 'e20', 'e24', 'e39']);
-const POOL = CONCEPTS.filter(c => c.scope !== 'player' && !TEAM_ONLY.has(c.id)).map(c => c.id);
+/** Every shared, enemy and luck-only augment (the climb's own player ones are left out). */
+const POOL = CONCEPTS.filter(c => c.scope !== 'player').map(c => c.id);
 /** The pool for one tier (a few ideas exist in one tier only). */
 const poolOf = (tier: Tier) => POOL.filter(id => hasTier(CONCEPT[id], tier));
 
@@ -62,6 +59,19 @@ export function cleanRules(x: unknown): Partial<LuckRules> {
 export function augOffer(rng: Rng, owned: string[], tier: Tier = rng.pick([1, 2, 3] as Tier[])): string[] {
   const have = new Set(owned.map(k => k.split(':')[0]));
   return rng.shuffle(poolOf(tier).filter(id => !have.has(id))).slice(0, 3).map(id => `${id}:${tier}`);
+}
+/** A save from before augments were removed: drop the gone ones held, and refill gone options on offer. */
+export function cleanLuckAugs(s: { seed: number; augs?: string[]; augOffer?: string[]; opponent?: { augs?: string[] } | null; swapAugs?: string[] }) {
+  const ok = (k: string) => !!augment(k);
+  if (s.augs) s.augs = s.augs.filter(ok);
+  if (s.opponent?.augs) s.opponent.augs = s.opponent.augs.filter(ok);
+  if (s.swapAugs) s.swapAugs = s.swapAugs.filter(ok);
+  const offer = s.augOffer;
+  if (offer?.length && !offer.every(ok)) {
+    const tier = Number(offer[0]!.split(':')[1]) as Tier;
+    const more = augOffer(new Rng(s.seed + 4099), [...(s.augs ?? []), ...offer.filter(ok)], [1, 2, 3].includes(tier) ? tier : 1);
+    s.augOffer = offer.map(k => (ok(k) ? k : more.shift())).filter((k): k is string => !!k);
+  }
 }
 /** Replace one option with another of the same tier. */
 export function augReroll(rng: Rng, offer: string[], slot: number, owned: string[]): string[] {

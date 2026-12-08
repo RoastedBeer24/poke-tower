@@ -15,7 +15,7 @@ export function climbBattle(run: Run, battle: BattleContent, opts: { coop?: bool
     kind: battle.wild ? 'wild' : 'trainer',
     doubles: opts.coop ? true : battle.doubles,
     gimmicks: run.options.gimmicks,
-    enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc' || !!t?.augments?.some(k => k.startsWith('e21')),
+    enemyGimmicks: battle.kind === 'boss' || battle.kind === 'npc',
     ai: { p2: t?.skill ?? 1 },
     aiStyle: { p2: t?.style },
     trainers: t
@@ -24,7 +24,6 @@ export function climbBattle(run: Run, battle: BattleContent, opts: { coop?: bool
         : { name: t.name, title: t.title, sprite: t.sprite, augments: t.augments, boss: battle.kind === 'boss', last: battle.kind === 'boss' && run.stage >= 10 && /챔피언/.test(t.title) ? lastLine(t.name) : undefined } }
       : undefined,
     augments: A.augMode(run) ? { p1: A.partySets(run, run.party), p2: A.enemySets(t?.augments, enemy) } : undefined,
-    catchMult: A.catchMult(run),
     resume: opts.resume,
   };
 }

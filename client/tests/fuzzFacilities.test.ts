@@ -61,7 +61,7 @@ describe('battle fuzz: facilities', () => {
       const t1 = luckTeam(rng, size, 50, 1).map(m => { const u = upgradeOptions(m); return u.length ? applyUpgrade(m, rng.pick(u)) : m; });
       const t2 = luckTeam(rng, size, 50, 0.5).map(m => { const u = upgradeOptions(m); return u.length && rng.chance(0.7) ? applyUpgrade(m, rng.pick(u)) : m; });
       t2[0] = makeSet(rng, rng.pick(['charizard', 'mewtwo', 'groudon', 'kyogre', 'rayquaza', 'necrozma', 'zacian']), 50, doubles);
-      const luck = ['l01', 'l02', 'l03', 'l04', 'l05', 'l06'].map(id => `${id}:${tier}`);
+      const luck = ['l01', 'l02', 's53', 'l04', 's42', 'l06'].map(id => `${id}:${tier}`);
       const make = (): ControllerConfig => {
         const p1 = clone(t1), p2 = clone(t2);
         return { p1, p2, kind: 'trainer', doubles, seed, canForfeit: true, gimmicks: ALL_ON, enemyGimmicks: true, ai: { p2: 4 }, augments: augSides(p1, luck.slice(0, 3), p2, luck.slice(3)) };

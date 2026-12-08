@@ -9,7 +9,7 @@ it('battlePay tells the exp and prize afterBattle then pays, without paying them
   const rng = new Rng(7);
   const run = newRun({ ...DEFAULT_OPTIONS, augments: true }, [createMon('pikachu', { level: 12, rng }), createMon('eevee', { level: 10, rng })], 'solo', 7);
   A.initAugments(run, [A.SOLO]);
-  run.aug!.owned[A.SOLO] = ['p26:2']; // 도박사: a coin flip on the prize (a roll that must come out the same)
+  run.aug!.owned[A.SOLO] = ['s19:2']; // the reward pick is a roll that must come out the same
   const team = [createMon('rattata', { level: 9, rng }), createMon('pidgey', { level: 10, rng })];
   const content = { kind: 'trainer' as const, trainer: { name: 'a', title: 'b', sprite: 'c', team, money: 900, skill: 1 } };
   const outcome = { won: true, defeated: team.map(m => ({ species: m.species, level: m.level })), participants: [run.party[0].uid] };

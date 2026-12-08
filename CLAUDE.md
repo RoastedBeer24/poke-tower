@@ -10,8 +10,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
 ## Layout
 - `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.
   - `src/game/` rules with no UI: `run.ts` (a climb), `trainers.ts`, `map.ts`, `events.ts`, `items.ts`,
-    `mon.ts`, `storage.ts` (the box), `augments/` (531 augments: 181 ideas, most in 3 tiers, `tiers` = tier-only ones; `defs.ts` data,
-    `battle.ts` sim hooks, `run.ts` run effects, `team.ts` enemy team effects), `battle/`
+    `mon.ts`, `storage.ts` (the box), `augments/` (299 augments: 104 ideas after the owner's 증강 검토표 review, most in 3 tiers, `tiers` = the
+    others; `defs.ts` data, `battle.ts` sim hooks, `run.ts` picks, enemy trainer augments, the lingering curse), `battle/`
     (`engine.ts` BattleSession wrapping the sim, `controller.ts` turn flow + AI sides, `ai.ts`,
     `calc.ts` damage preview, `text.ts` log → Korean messages).
   - `src/ui/screens/` screens. `Town.tsx` (canvas engine) + `TownUI.tsx` (joystick/XYAB, dialogue,
@@ -140,12 +140,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - Augments: all unlocked; picks show 3 of one tier, each option rerollable once; no option may be a
   strict upgrade of another (remake it instead). Balance targets per tier (win-rate delta):
   Silver +3–6%p, Gold +6–12%p, Prism +12–20%p; Prism usually carries a cost. See `docs/augment-balance.md`.
-  Ideas: s01-s50 / p01-p25 / e01-e25 are the stat, economy and opener ones; s51-s77 (battle twists: type changes, echoes,
-  mirrors, decoys, rhythms, coin flips, shared damage, revival), p26-p52 (gambles, route leaps, shop twists, recruiting,
-  party-shape synergies, play-style prizes) and e26-e52 (boss phases, revival, arena rules, lingering curses, counters to
-  your strongest Pokemon, an all-in Tera trainer) must change how a battle or climb plays, not add flat stats. Each tier of
-  each scope keeps at least 25 of these (`tests/augTwists.test.ts`). Team-building enemy augments that do nothing in a
-  battle alone go in 운빨 대전's `TEAM_ONLY` (`facility/luck.ts`).
+  Ideas: s19-s50 / e03-e25 are the stat and opener ones; s51-s77 (battle twists: type changes, echoes,
+  mirrors, decoys, rhythms, coin flips, shared damage, revival) and e26-e52 (boss phases, revival, arena rules, lingering
+  curses, counters to your strongest Pokemon, an all-in Tera trainer) must change how a battle plays, not add flat stats;
+  the shared and enemy scopes keep at least 20 of these per tier (`tests/augTwists.test.ts`). Player-only: p48 / p49.
+  Removed by the owner (ids never reused; old saves drop them: `augments/run.ts` `cleanAugments`, `facility/luck.ts`
+  `cleanLuckAugs`, both from `ui/save.ts` `migrate`): type masteries s01-s18, s58, the economy / map / growth / catching
+  player ones p01-p47 and p50-p52, team-building enemy ones (e05-e07, e20, e21, e24, e39), e01, e02, e15, e17, e43, l03, l05.
 - Cloud saves (several devices): each server slot has a `rev` (migration 0005); `ui/save.ts` uploads only on top of
   the revision it built on (`PUT /slots/:n` with `baseRev`, 409 + the newer save otherwise; old clients without
   `baseRev` keep last-save-time-wins). On 409: no local changes = take the server copy; else a three-way merge in

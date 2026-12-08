@@ -8,31 +8,26 @@ import { BattleSession } from '../src/game/battle/engine';
 import { chooseAI } from '../src/game/battle/ai';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { ALL_SPECIES, species, isLegendary, defaultMoves, Dex, TYPES } from '../src/game/dex';
+import { ALL_SPECIES, species, isLegendary, defaultMoves, Dex } from '../src/game/dex';
 import { CONCEPTS, toSet, hasTier, type Tier } from '../src/game/augments/defs';
-import { applyTeamAugments } from '../src/game/augments/team';
 import { HELD } from '../src/game/items';
 import type { Mon } from '../src/game/types';
 
 const N = +(process.env.N ?? 200);
 const G = { mega: false, z: false, dmax: false, tera: true };
 const POOL = ALL_SPECIES.filter(id => { const s = species(id); return !s.forme && !s.isNonstandard && !isLegendary(id) && !s.evos?.length && s.bst >= 420; });
-// p40 미진화의 잠재력 is measured with a holder team that can still evolve.
-const NFE = ALL_SPECIES.filter(id => { const s = species(id); return !s.forme && !s.isNonstandard && !isLegendary(id) && !!s.evos?.length && s.bst >= 380; });
-/** Player-only augments that act in battle (measured too; the rest are run effects). */
-const BATTLE_PLAYER = ['p36', 'p37', 'p38', 'p39', 'p40', 'p46', 'p48', 'p49'];
+/** Player-only augments (both act in battle). */
+const BATTLE_PLAYER = ['p48', 'p49'];
 /** Augments about held items are measured with both teams holding random items. */
 const WITH_ITEMS = new Set(['e28']);
-/** How the holder's team is built: a type (type mastery, p36 단일 타입), 'nfe' (p40), and whether everyone holds items. */
-type Kind = { type?: string; nfe?: boolean; items?: boolean };
-// Baseline: hooks installed with an augment that does nothing here (these teams already have full EVs).
-const NOOP = 'e07:1';
+/** How the holder's team is built: whether everyone holds items. */
+type Kind = { items?: boolean };
+// Baseline: the hooks installed with a set that holds nothing real (no augment id is "noop").
+const NOOP = 'noop:1';
 
-function team(rng: Rng, kind: Kind = {}, holder = false): Mon[] {
-  const base = holder && kind.nfe ? NFE : POOL;
-  const pool = holder && kind.type ? base.filter(id => species(id).types.includes(kind.type!)) : base;
+function team(rng: Rng, kind: Kind = {}): Mon[] {
   return [0, 1, 2].map(() => {
-    const m = createMon(rng.pick(pool), { level: 50, rng, item: kind.items ? rng.pick(HELD) : undefined });
+    const m = createMon(rng.pick(POOL), { level: 50, rng, item: kind.items ? rng.pick(HELD) : undefined });
     m.moves = defaultMoves(m.species, 50).map(id => ({ id, pp: Dex.moves.get(id).pp }));
     return m;
   });
@@ -42,12 +37,10 @@ function team(rng: Rng, kind: Kind = {}, holder = false): Mon[] {
 function battle(seed: number, key: string, kind: Kind = {}): boolean {
   const rng = new Rng(seed);
   const holderIsP1 = seed % 2 === 0;
-  const a = team(rng, kind, holderIsP1), b = team(rng, kind, !holderIsP1);
+  const a = team(rng, kind), b = team(rng, kind);
   const holder = holderIsP1 ? a : b;
-  const t = { name: '', title: '', sprite: '', team: holder, money: 0, skill: 2, augments: [key] };
-  applyTeamAugments(new Rng(seed + 7), t, { ascension: 0, region: 'kanto', gimmicks: G, faint: 'revive', exp: 'all' }, holderIsP1 ? b : a);
-  const skill = holderIsP1 ? { p1: t.skill, p2: 2 } : { p1: 2, p2: t.skill };
-  const sets = holder.map(() => toSet([key]));
+  const skill = { p1: 2, p2: 2 };
+  const sets = holder.map(() => (key === NOOP ? { noop: 1 as Tier } : toSet([key])));
   const s = new BattleSession({ player: a, enemy: b, gimmicks: G, seed: seed * 31 + 1, kind: 'trainer', enemyGimmicks: true, augments: holderIsP1 ? { p1: sets } : { p2: sets } });
   const ai = new Rng(seed * 7 + 3);
   for (let i = 0; i < 300 && !s.ended; i++) {
@@ -72,10 +65,7 @@ it.skipIf(!process.env.AUGBAL)('augment balance', () => {
   const bases: Record<string, number> = {};
   const out: Record<string, { name: string; tiers: (number | null)[] }> = {};
   for (const c of list) {
-    // Type mastery is measured with a holder team of that type (players pick it for their party), 단일 타입 with a
-    // one-type team, 미진화의 잠재력 with Pokemon that can still evolve.
-    const n = +c.id.slice(1);
-    const kind: Kind = c.id[0] === 's' && n <= 18 ? { type: TYPES[n - 1] } : c.id === 'p36' ? { type: 'Water' } : c.id === 'p40' ? { nfe: true } : {};
+    const kind: Kind = {};
     if (WITH_ITEMS.has(c.id)) kind.items = true;
     const base = (bases[JSON.stringify(kind)] ??= rate(NOOP, kind));
     const tiers = ([1, 2, 3] as Tier[]).map(t => (hasTier(c, t) ? +((rate(`${c.id}:${t}`, kind) - base) * 100).toFixed(1) : null));
@@ -83,5 +73,5 @@ it.skipIf(!process.env.AUGBAL)('augment balance', () => {
     console.log(c.id, c.name, tiers.join(' / '));
   }
   const baseRate = bases['{}'];
-  fs.writeFileSync(`aug-balance-${from}.json`, JSON.stringify({ N, baseRate, out }, null, 1));
+  fs.writeFileSync(`aug-balance-${process.env.OUT ?? from}.json`, JSON.stringify({ N, baseRate, out }, null, 1));
 }, 1e9);

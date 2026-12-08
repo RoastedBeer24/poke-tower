@@ -113,8 +113,8 @@ describe('완전 운빨 대전', () => {
     const pm = h.state.matches.find(x => x.pvp);
     if (pm) {
       const rng = new Rng(9);
-      h.handle('a', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s01:1'] });
-      h.handle('b', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s02:3'] });
+      h.handle('a', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s19:1'] });
+      h.handle('b', { t: 'lk-ready', team: luckTeam(rng, 3, 50), augs: ['s20:3'] });
       expect(pm.started).toBe(true);
       expect(sent.some(d => (d as { t: string }).t === 'lk-match')).toBe(true);
     }
@@ -182,9 +182,9 @@ describe('운빨 대전 extras', () => {
     expect(next[4]).toBe(offer[4]);
     for (const i of [0, 2, 3, 5]) expect(next[i]!.uid).not.toBe(offer[i]!.uid);
     expect(new Set(next.map(m => species(m.species).baseSpecies)).size).toBe(6);
-    const augs = rerollAllAugs(3, ['s01:2', 's02:2', 's03:2'], ['s04:1']);
+    const augs = rerollAllAugs(3, ['s19:2', 's20:2', 's21:2'], ['s22:1']);
     expect(augs).toHaveLength(3);
-    expect(augs.every(k => k.endsWith(':2') && !['s01', 's02', 's03', 's04'].includes(k.split(':')[0]))).toBe(true);
+    expect(augs.every(k => k.endsWith(':2') && !['s19', 's20', 's21', 's22'].includes(k.split(':')[0]))).toBe(true);
     const st = startFacility('luck', 50, [], 0, 3);
     expect(st.coins).toBe(1);
   });
@@ -196,17 +196,17 @@ describe('운빨 대전 extras', () => {
     for (let i = 0; i < 200; i++) expect(luckTeam(new Rng(i), 3, 50).some(m => m.golden)).toBe(false);
   });
   it('운명의 동전: 20% between rounds; heads adds an augment, tails takes one (or nothing)', () => {
-    const flips = Array.from({ length: 2000 }, (_, i) => rollFlip(i, ['s01:1', 's02:2']));
+    const flips = Array.from({ length: 2000 }, (_, i) => rollFlip(i, ['s19:1', 's20:2']));
     const shown = flips.filter(Boolean).length / flips.length;
     expect(shown).toBeGreaterThan(0.16);
     expect(shown).toBeLessThan(0.24);
     const heads = flips.find(f => f?.heads)!, tails = flips.find(f => f && !f.heads)!;
-    expect(applyFlip(heads, ['s01:1', 's02:2']).augs).toHaveLength(3);
-    expect(applyFlip(tails, ['s01:1', 's02:2']).augs).toHaveLength(1);
+    expect(applyFlip(heads, ['s19:1', 's20:2']).augs).toHaveLength(3);
+    expect(applyFlip(tails, ['s19:1', 's20:2']).augs).toHaveLength(1);
     expect(applyFlip({ heads: false }, []).augs).toEqual([]);
     // The coin's augment is never also on this round's offer.
-    const r = applyFlip({ heads: true, aug: 's05:3' }, [], ['s05:1', 's06:1', 's07:1']);
-    expect(r.offer!.some(k => k.startsWith('s05:'))).toBe(false);
+    const r = applyFlip({ heads: true, aug: 's23:3' }, [], ['s23:1', 's24:1', 's25:1']);
+    expect(r.offer!.some(k => k.startsWith('s23:'))).toBe(false);
   });
   it('기묘한 조합 도감: funny pairings, only from Pokemon that fought (moves only when used)', () => {
     expect(oddAbility('magikarp', 'hugepower')).toBeTruthy();

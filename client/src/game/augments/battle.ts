@@ -22,38 +22,36 @@ type SideMem = {
 };
 
 const val = (id: string, t: number) => CONCEPT[id].v[t - 1];
+/** Prism costs: s19 / s20 lower the other attacking stat, s21 / s22 the other defence. */
+const S19_COST = 0.9, S21_COST = 0.92;
+/** s56 리듬: power off the beat, by tier. */
+const S56_OFF = [1, 0.95, 0.85, 0.7];
+/** s42 마무리: a foe at or under 1/n of its HP after the hit goes down. */
+const S42_EXECUTE = [Infinity, 16, 8, 4];
+/** s53 적응: once each time the Pokemon comes in (true) or before every hit. */
+const S53_ONCE = true;
+/** Gimmicks a Pokemon has on right now (s48): Mega / Primal, Dynamax, Tera. */
+export const gimmicks = (p: { volatiles: Record<string, unknown>; terastallized?: string; species: { isMega?: boolean; isPrimal?: boolean } }) =>
+  Number(!!p.volatiles['dynamax']) + Number(!!p.terastallized) + Number(!!(p.species.isMega || p.species.isPrimal));
 /** e09 회복약: potions per battle for the whole party, by tier. */
 export const POTIONS = [0, 2, 2, 3];
 const WEATHER: [string, string][] = [['Fire', 'sunnyday'], ['Water', 'raindance'], ['Rock', 'sandstorm'], ['Ground', 'sandstorm'], ['Ice', 'snow']];
 const TERRAIN: [string, string][] = [['Electric', 'electricterrain'], ['Grass', 'grassyterrain'], ['Psychic', 'psychicterrain'], ['Fairy', 'mistyterrain']];
-/** s58 기상 조종: the weathers it calls and the move type each favours. */
-const SEASONS: [string, string][] = [['sunnyday', 'Fire'], ['raindance', 'Water'], ['sandstorm', 'Rock'], ['snow', 'Ice']];
-/** The weather that suits a Pokemon's attacks best (its own types break ties). */
-function suitWeather(p: P): string | undefined {
-  let best: string | undefined;
-  let score = 0;
-  for (const [w, t] of SEASONS) {
-    const n = p.moveSlots.filter(ms => { const mv = Dex.moves.get(ms.id); return mv.category !== 'Status' && mv.type === t; }).length * 2 + (p.hasType(t) ? 1 : 0);
-    if (n > score) { score = n; best = w; }
-  }
-  return best;
-}
+/** s43 / s44 Prism: the weather or terrain a move does better in (none: undefined). */
+const MOVE_WEATHER: Record<string, string> = {
+  thunder: 'raindance', hurricane: 'raindance', electroshot: 'raindance', bleakwindstorm: 'raindance', wildboltstorm: 'raindance', sandsearstorm: 'raindance',
+  solarbeam: 'sunnyday', solarblade: 'sunnyday', hydrosteam: 'sunnyday', synthesis: 'sunnyday', morningsun: 'sunnyday', moonlight: 'sunnyday', growth: 'sunnyday',
+  blizzard: 'snow', auroraveil: 'snow', shoreup: 'sandstorm',
+};
+const TYPE_WEATHER: Record<string, string> = { Fire: 'sunnyday', Water: 'raindance', Ice: 'snow', Rock: 'sandstorm' };
+const MOVE_TERRAIN: Record<string, string> = { risingvoltage: 'electricterrain', expandingforce: 'psychicterrain', grassyglide: 'grassyterrain', mistyexplosion: 'mistyterrain' };
+const TYPE_TERRAIN: Record<string, string> = { Electric: 'electricterrain', Grass: 'grassyterrain', Psychic: 'psychicterrain', Fairy: 'mistyterrain' };
+const moveWeather = (m: Move) => MOVE_WEATHER[m.id] ?? (m.category !== 'Status' ? TYPE_WEATHER[m.type] : undefined);
+const moveTerrain = (m: Move) => MOVE_TERRAIN[m.id] ?? (m.category !== 'Status' ? TYPE_TERRAIN[m.type] : undefined);
 const eff = (atk: string, types: string[]) => (Dex.getImmunity(atk, types) ? Dex.getEffectiveness(atk, types) : -9);
 
-/** The type that takes `atk` best when added to (or replacing) `types`; null if nothing resists it. */
-function resistType(atk: string[], types: string[], replace: boolean, immune: boolean): string | null {
-  let best: string | null = null;
-  let score = Infinity;
-  for (const t of TYPES) {
-    if (!replace && types.includes(t)) continue;
-    const now = replace ? [t] : [...types, t];
-    const each = atk.map(a => eff(a, now));
-    if (!immune && each.some(e => e === -9)) continue;
-    const sc = each.reduce((a, e) => a + Math.max(-3, e), 0);
-    if (sc < score) { score = sc; best = t; }
-  }
-  return best !== null && score < atk.reduce((a, x) => a + Math.max(-3, eff(x, types)), 0) ? best : replace ? best : null;
-}
+/** s53 적응: the types that resist `atk` or take nothing from it. */
+const resisters = (atk: string) => TYPES.filter(t => eff(atk, [t]) < 0);
 /** A type weak to `atk` that is not one of `types` (s67 약점 각인). */
 function weakType(atk: string, types: string[]): string | null {
   let best: string | null = null;
@@ -88,9 +86,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   const left = (side: P['side']) => side.pokemon.filter(x => !x.fainted && x.hp > 0).length;
   const bench = (side: P['side']) => side.pokemon.filter(x => !x.isActive && !x.fainted && x.hp > 0);
   const holderOn = (side: P['side'], id: string) => side.active.find(x => x && !x.fainted && x.hp && lv(x, id)) ?? side.active.find(x => x && !x.fainted);
-  /** Party shape (p36 / p37): types shared by the whole party, and how many types it has. */
-  const common = (side: P['side']) => side.pokemon.reduce((acc, x) => acc.filter(t => x.species.types.includes(t)), [...side.pokemon[0]!.species.types]);
-  const typeCount = (side: P['side']) => new Set(side.pokemon.flatMap(x => x.species.types)).size;
   /** e29 천적 연구: the strongest Pokemon of the other side (level x base stat total), fixed when first needed. */
   const nemesis = (holderSide: P['side']): number => {
     const m = mem(holderSide);
@@ -107,11 +102,25 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   // Resumed battle: the openers already happened.
   if (b.turn > 0) for (const sd of b.sides) mem(sd).augStarted = true;
 
-  // e16: the turn the Pokemon came in (only the lead's first turn on Silver).
-  const surprise = (p: P) => !(p as unknown as { activeTurns: number }).activeTurns && (lv(p, 'e16') > 1 || (monIndex(p) === 0 && !p.m.augSurprised));
+  // e16: the Pokemon's first move since it came in (only the lead's first one on Silver). `during`: asked while the
+  // move runs (the sim has counted it by then). activeTurns is no use here: it is 1 by the first turn a Pokemon can act.
+  const surprise = (p: P, during = false) => (p as unknown as { activeMoveActions: number }).activeMoveActions === (during ? 1 : 0)
+    && (lv(p, 'e16') > 1 || ((monIndex(p) === 0 || isAce(p)) && !p.m.augSurprised));
   on('ModifyPriority', function (pri: number, src: P, _tgt: P, move: Move) {
     let out = pri;
-    if (lv(src, 'e16') && surprise(src)) out += 1;
+    const t16 = lv(src, 'e16');
+    if (t16 && surprise(src)) out += val('e16', t16);
+    // s76 날렵한 발놀림: half the time a big priority jump (one roll per turn: the sim asks again as it re-sorts).
+    const t76 = lv(src, 's76');
+    if (t76 && move?.id) {
+      const pm = src.m as { augQuickTurn?: number; augQuick?: boolean };
+      if (pm.augQuickTurn !== this.turn) {
+        pm.augQuickTurn = this.turn;
+        pm.augQuick = rnd() < val('s76', t76);
+        if (pm.augQuick) note(src, 's76');
+      }
+      if (pm.augQuick) out += t76 === 1 ? 1.5 : 2.5;
+    }
     // s55 선수필승: status moves first.
     const t55 = lv(src, 's55');
     if (t55 && move?.category === 'Status' && (t55 > 1 || !src.m.augStatusUsed)) out += 1;
@@ -143,28 +152,11 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     }
   });
   const higher = (p: P) => ((p.storedStats as Record<string, number>).atk >= (p.storedStats as Record<string, number>).spa ? 'atk' : 'spa');
-  // s76 날렵한 발놀림: sometimes first within the same priority.
-  on('FractionalPriority', function (fp: number, src: P) {
-    const t = lv(src, 's76');
-    if (t && fp <= 0 && rnd() < val('s76', t)) { note(src, 's76'); return 0.1; }
-  });
-
   // ---- power ----
   on('BasePower', function (_bp: number, src: P, tgt: P, move: Move) {
     const s = setOf(src);
     if (!s) return;
     let m = 1;
-    // type mastery s01-s18
-    let matched = false;
-    let prismOther = false;
-    for (let i = 1; i <= 18; i++) {
-      const id = 's' + String(i).padStart(2, '0');
-      const t = s[id];
-      if (!t) continue;
-      if (TYPE_BY_ID[id] === move.type) { m *= 1 + val(id, t); matched = true; }
-      else if (t === 3) prismOther = true;
-    }
-    if (!matched && prismOther) m *= 0.9;
     if (s.s25) m *= [1, 1.05, 1.1, 1.2][s.s25];
     if (s.s26) m *= move.secondaries?.length ? [1, 1.1, 1.2, 1.3][s.s26] : s.s26 === 3 ? 0.95 : 1;
     if (s.s27 === 3 && !src.hasType(move.type)) m *= 0.9;
@@ -184,13 +176,10 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     }
     if (s.s43 && this.field.effectiveWeather()) m *= 1 + val('s43', s.s43);
     if (s.s44 && this.field.terrain) m *= 1 + val('s44', s.s44);
-    if (s.e01 && this.field.effectiveWeather()) m *= 1.1;
-    if (s.e02 && this.field.terrain) m *= 1.1;
-    const gim = src.volatiles['dynamax'] || src.terastallized || src.species.isMega;
-    if (s.s48 && gim) m *= 1 + val('s48', s.s48);
-    if (s.e21 && src.terastallized) m *= 1 + val('e21', s.e21);
+    // s48 기믹 공명: each gimmick on at once counts (운빨 대전 can have Dynamax and Tera together), multiplied.
+    if (s.s48) m *= (1 + val('s48', s.s48)) ** gimmicks(src);
     if (s.e31 && src.terastallized) m *= 1 + val('e31', s.e31);
-    if (s.e16 === 3 && surprise(src)) m *= 1.2;
+    if (s.e16 === 3 && surprise(src, true)) m *= 1.2;
     if (s.l01) {
       if (rnd() < val('l01', s.l01)) { m *= 2; note(src, 'l01'); } else if (s.l01 === 3 && rnd() < 0.1) m *= 0.5;
     }
@@ -201,11 +190,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     }
     if (s.s56) {
       const beat = s.s56 === 3 ? this.turn % 2 === 0 : this.turn % 3 === 0;
-      if (beat) { note(src, 's56'); m *= 1 + val('s56', s.s56); } else if (s.s56 === 3) m *= 0.95;
-    }
-    if (s.s58) {
-      const w = this.field.effectiveWeather();
-      if (SEASONS.find(([id]) => id === w)?.[1] === move.type) m *= 1 + val('s58', s.s58);
+      if (beat) { note(src, 's56'); m *= 1 + val('s56', s.s56); } else m *= S56_OFF[s.s56]!;
     }
     if (move.augBond && s.s63) m *= (move.hit ?? 1) > 1 ? val('s63', s.s63) / 0.25 : s.s63 === 3 ? 0.9 : 1;
     if (s.s65 && tgt) {
@@ -218,14 +203,24 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
       if (s.s66 === 3 && !turns) m *= 0.85;
     }
     if (s.e45 && src.m.augRage) m *= 1 + val('e45', s.e45);
-    if (s.p36 && common(src.side).length) m *= 1 + val('p36', s.p36);
-    if (s.p37) m *= 1 + val('p37', s.p37) * Math.min(10, typeCount(src.side));
-    if (s.p39) m *= 1 + val('p39', s.p39) * bench(src.side).length;
     if (m !== 1) return this.chainModify(m);
   });
 
   // ---- 완전 운빨 대전 (the rest is folded into the shared handlers: extra handlers on one event would
   // change how the simulator breaks ties, and so every random roll) ----
+  // s53 적응 (Prism): just before a foe's attack lands, the Pokemon turns into a random type that resists it.
+  on('TryHit', function (tgt: P, src: P, move: Move) {
+    if (!tgt?.side || !src?.side || src.side === tgt.side || move.category === 'Status' || !move.type || move.type === '???') return;
+    if (!lv(tgt, 's53') || tgt.terastallized || (S53_ONCE && tgt.m.augAdapted)) return;
+    if (eff(move.type, tgt.getTypes()) < 0) return;
+    const pool = resisters(move.type);
+    const to = pool[Math.floor(rnd() * pool.length)];
+    if (to && tgt.setType(to)) {
+      tgt.m.augAdapted = true;
+      note(tgt, 's53');
+      this.add('-start', tgt, 'typechange', to);
+    }
+  });
   on('Accuracy', function (acc: number | true, tgt: P, src: P, move: Move) {
     const t = lv(tgt, 'l06');
     if (!t || !src || src.side === tgt.side || move.category === 'Status') return;
@@ -244,30 +239,28 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   const ace = (s: AugSet, p: P) => (s.e03 && isAce(p) ? 1 + val('e03', s.e03) : 1);
   const pinch = (s: AugSet, p: P) => (s.s36 && p.hp <= p.maxhp / 3 ? 1 + val('s36', s.s36) : 1);
   const guard = (s: AugSet) => (s.s23 === 3 ? 0.93 : 1) * (s.s33 === 3 ? 0.95 : 1);
-  // Party shape and position (p38 소수 정예, p40 미진화의 잠재력, p48 선봉장, e46 지휘관).
-  const shape = (s: AugSet, p: P, attack: boolean) => {
+  // Party position (p48 선봉장, e46 지휘관: the others gain while the ace waits, the ace itself loses a quarter of that).
+  const shape = (s: AugSet, p: P) => {
     let m = 1;
-    if (s.p38) m *= p.side.pokemon.length <= 3 ? 1 + val('p38', s.p38) : s.p38 === 3 ? 0.9 : 1;
-    if (s.p40 && attack) m *= p.species.nfe ? 1 + val('p40', s.p40) : s.p40 === 3 ? 0.9 : 1;
     if (s.p48) m *= monIndex(p) === 0 ? 1 + val('p48', s.p48) : s.p48 === 3 ? 0.95 : 1;
     if (s.e46) {
       const boss = p.side.pokemon.find(x => isAce(x));
-      if (boss && boss !== p && !boss.isActive && !boss.fainted && boss.hp > 0) m *= 1 + val('e46', s.e46);
+      if (boss === p) m *= 1 - val('e46', s.e46) / 4;
+      else if (boss && !boss.isActive && !boss.fainted && boss.hp > 0) m *= 1 + val('e46', s.e46);
     }
     return m;
   };
-  stat('ModifyAtk', (s, p) => (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? 0.9 : 1) * pinch(s, p) * ace(s, p) * shape(s, p, true));
-  stat('ModifySpA', (s, p) => (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? 0.9 : 1) * pinch(s, p) * ace(s, p) * shape(s, p, true));
-  stat('ModifyDef', (s, p) => (s.s21 ? 1 + val('s21', s.s21) : 1) * (s.s22 === 3 ? 0.92 : 1) * guard(s) * ace(s, p) * shape(s, p, false));
-  stat('ModifySpD', (s, p) => (s.s22 ? 1 + val('s22', s.s22) : 1) * (s.s21 === 3 ? 0.92 : 1) * guard(s) * ace(s, p) * shape(s, p, false));
-  stat('ModifySpe', (s, p) => (s.s58 === 3 && SEASONS.some(([w]) => w === b.field.effectiveWeather()) ? 1.5 : 1) * (s.s23 ? 1 + val('s23', s.s23) : 1) * (s.e15 ? 1 + val('e15', s.e15) : 1) * ace(s, p)
- * (s.p48 ? (monIndex(p) === 0 ? 1 + val('p48', s.p48) : s.p48 === 3 ? 0.95 : 1) : 1));
+  stat('ModifyAtk', (s, p) => (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? S19_COST : 1) * pinch(s, p) * ace(s, p) * shape(s, p));
+  stat('ModifySpA', (s, p) => (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? S19_COST : 1) * pinch(s, p) * ace(s, p) * shape(s, p));
+  stat('ModifyDef', (s, p) => (s.s21 ? 1 + val('s21', s.s21) : 1) * (s.s22 === 3 ? S21_COST : 1) * guard(s) * ace(s, p) * shape(s, p));
+  stat('ModifySpD', (s, p) => (s.s22 ? 1 + val('s22', s.s22) : 1) * (s.s21 === 3 ? S21_COST : 1) * guard(s) * ace(s, p) * shape(s, p));
+  stat('ModifySpe', (s, p) => (s.s23 ? 1 + val('s23', s.s23) : 1) * ace(s, p) * (s.p48 ? (monIndex(p) === 0 ? 1 + val('p48', s.p48) : s.p48 === 3 ? 0.95 : 1) : 1));
 
   // ---- crit / accuracy / move shape ----
   on('ModifyCritRatio', function (crit: number, src: P) {
-    const t = lv(src, 's24'), l = lv(src, 'l03');
+    const t = lv(src, 's24');
     const berserk = src.m.augBerserk ? lv(src, 's59') : 0;
-    let c = crit + (t ? val('s24', t) : 0) + (l ? val('l03', l) : 0);
+    let c = crit + (t ? val('s24', t) : 0);
     if (berserk === 1) c += 2;
     else if (berserk > 1) c = Math.max(c, 4);
     if (c !== crit) return c;
@@ -294,6 +287,17 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (!s) return;
     if (s.s25 === 3 && move.category !== 'Status') move.accuracy = true;
     if (s.s26 && move.secondaries) for (const sec of move.secondaries) if (sec.chance) sec.chance = Math.min(100, sec.chance * val('s26', s.s26));
+    // s43 / s44 Prism: a move that does better in a weather (terrain) calls it first, for 5 turns.
+    const w = s.s43 === 3 ? moveWeather(move) : undefined;
+    if (w && this.field.weather !== w && this.field.setWeather(w, src)) {
+      note(src, 's43');
+      if (this.field.weatherState) this.field.weatherState.duration = 5;
+    }
+    const tr = s.s44 === 3 ? moveTerrain(move) : undefined;
+    if (tr && this.field.terrain !== tr && this.field.setTerrain(tr, src)) {
+      note(src, 's44');
+      if (this.field.terrainState) this.field.terrainState.duration = 5;
+    }
     // s52 변환자재: the Pokemon becomes the type of the move it uses.
     if (s.s52 && move.type && move.type !== '???' && !move.callsMove) {
       src.m.augProtean = true;
@@ -312,9 +316,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   });
   on('ModifySTAB', function (stab: number, src: P) {
     const t = lv(src, 's27');
-    const t52 = lv(src, 's52');
-    const p = t52 > 1 ? val('s52', t52) - 1.5 : 0;
-    if (t || p) return stab + (t ? val('s27', t) : 0) + p;
+    if (t) return stab + val('s27', t);
   });
 
   // ---- damage dealt / taken ----
@@ -331,24 +333,16 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         else if (src.speed < tgt.speed && s.s30 === 3) m *= 0.95;
       }
       if (s.s42 && tgt.hp <= tgt.maxhp / 2) m *= 1 + val('s42', s.s42);
-      if (s.l03 === 2 && hit.crit) m *= 1.2;
-      if (s.l03 === 3 && !hit.crit) m *= 0.9;
       if (s.s71 && src.side !== tgt.side && !(tgt as unknown as { activeTurns: number }).activeTurns) m *= 1 + val('s71', s.s71);
       if (s.e29 && src.side !== tgt.side && monIndex(tgt) === nemesis(src.side)) m *= 1 + val('e29', s.e29);
-      if (s.e39 === 3 && src.side !== tgt.side && hit.typeMod > 0 && monIndex(tgt) === nemesis(src.side)) m *= 1.5;
       if (s.s67 && tgt.m.augBrandedBy === src.side.id) m *= 1 + val('s67', s.s67);
     }
     const d = setOf(tgt);
     if (d) {
       if (d.s37 && tgt.hp >= tgt.maxhp) m *= 1 - val('s37', d.s37);
       if (d.e22) m *= 1 - val('e22', d.e22);
-      if (d.e25 === 3) m *= 0.95;
+      if (d.e25) m *= 1 - val('e25', d.e25);
       if (d.l02 === 3) m *= 1.05;
-      if (d.s52 === 3 && hit.typeMod > 0) m *= 1.1;
-      if (d.s53 && hit.typeMod > 0 && !tgt.m.augAdapted && src.side !== tgt.side) { tgt.m.augAdapted = true; m *= 1 - val('s53', d.s53); }
-      if (d.p46) m *= 1 + val('p46', d.p46);
-      if (d.p36 === 3 && common(tgt.side).length) m *= 0.9;
-      if (d.s65 === 3 && left(tgt.side) < left(tgt.side.foe)) m *= 0.75;
       if (src.side !== tgt.side) {
         if (d.e29 === 3 && monIndex(src) === nemesis(tgt.side)) m *= 0.75;
         if (d.e38) {
@@ -364,7 +358,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   on('Damage', function (dmg: number, tgt: P, _src: P, eff: Eff) {
     const s = setOf(tgt);
     if (!s || typeof dmg !== 'number') return;
-    if (s.s58 && eff && ['sandstorm', 'hail'].includes(eff.id ?? '')) return false;
     if (s.s32 && eff && eff.effectType !== 'Move') {
       if (s.s32 === 3) return false;
       const out = Math.floor(dmg * (1 - val('s32', s.s32)));
@@ -437,15 +430,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         this.heal(Math.floor(tgt.maxhp * val('s39', d.s39)), tgt, tgt);
       }
       if (foeHit) {
-        // s53 적응: a super-effective hit turns the Pokemon into a type that takes it.
-        if (d.s53 && typeMod > 0) {
-          const to = resistType([move.type], tgt.getTypes(), true, d.s53 === 3);
-          if (to && tgt.setType(to)) {
-            note(tgt, 's53');
-            this.add('-start', tgt, 'typechange', to);
-            if (d.s53 === 3) this.heal(tgt.baseMaxhp / 4, tgt, tgt);
-          }
-        }
         // s59 폭주
         if (d.s59 && tgt.hp <= tgt.maxhp / 2 && !tgt.m.augBerserk) {
           tgt.m.augBerserk = true;
@@ -508,10 +492,10 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (s && src && src.side !== tgt.side) {
       if (s.s33 && src.hp && dmg > 0) this.heal(Math.max(1, Math.floor(dmg * val('s33', s.s33))), src, src);
       if (s.e18 && tgt.hp && !tgt.status && rnd() < val('e18', s.e18)) tgt.trySetStatus(['brn', 'par', 'psn'][Math.floor(rnd() * 3)] as never, src);
-      if (s.l05) {
-        const st = () => ['brn', 'par', 'psn', 'slp'][Math.floor(rnd() * 4)];
-        if (tgt.hp && !tgt.status && rnd() < val('l05', s.l05)) tgt.trySetStatus(st() as never, src);
-        if (s.l05 === 3 && src.hp && !src.status && rnd() < 0.05) src.trySetStatus(st() as never, src);
+      // s42 마무리: a foe left at a sliver after the hit is finished off (past Sturdy, Endure and the like).
+      if (s.s42 && tgt.hp && tgt.hp <= tgt.maxhp / S42_EXECUTE[s.s42]!) {
+        note(src, 's42');
+        this.directDamage(tgt.hp, tgt, src);
       }
       // s54 메아리: remembered for the end of the turn.
       if (s.s54 && dmg > 0 && tgt.hp) {
@@ -630,13 +614,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     // Field-wide patterns, once per side.
     for (const side of this.sides) {
       const holder = (id: string) => side.active.find(x => x && x.hp && lv(x, id));
-      // s58 기상 조종: the weather is called again every 3 turns.
-      const h58 = holder('s58');
-      const w58 = h58 && this.turn % 3 === 0 ? suitWeather(h58) : undefined;
-      if (h58 && w58) {
-        if (this.field.weather !== w58) { note(h58, 's58'); this.field.setWeather(w58, h58); }
-        if (this.field.weatherState) this.field.weatherState.duration = lv(h58, 's58') === 3 ? 5 : 4;
-      }
       // e32 격노
       const h32 = holder('e32');
       if (h32) {
@@ -748,7 +725,9 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     if (!src || eff?.effectType !== 'Move' || !src.hp || src.side === tgt?.side) return;
     const t = lv(src, 's49');
     if (!t) return;
-    this.boost(t === 1 ? { spe: 1 } : t === 2 ? { [higher(src)]: 1 } : { atk: 1, spa: 1, spe: 1 }, src, src);
+    const firstKo = !src.m.augFirstKo;
+    src.m.augFirstKo = true;
+    this.boost(t === 1 ? { [higher(src)]: 1 } : t === 2 ? (firstKo && rnd() < 0.5 ? { [higher(src)]: 1, spe: 1 } : { [higher(src)]: 1 }) : { atk: 1, def: 1, spa: 1, spd: 1, spe: 1 }, src, src);
   });
   // e31 테라 군단: Terastallization stays open for the rest of the party.
   on('AfterTerastallization', function (p: P) {
@@ -774,7 +753,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     const pm = p.m as Record<string, unknown>;
     pm.augLast = undefined;
     // Things that last one stay on the field.
-    pm.augProtean = false; pm.augStatusUsed = false; pm.augCharged = false; pm.augBondUsed = false; pm.augRage = false; pm.augHitOnce = false;
+    pm.augProtean = false; pm.augStatusUsed = false; pm.augCharged = false; pm.augBondUsed = false; pm.augRage = false; pm.augHitOnce = false; pm.augAdapted = false;
     pm.augHpMark = p.hp;
     // Openers, once per side.
     if (!side.augStarted) {
@@ -805,7 +784,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         note(p, 'e19');
         this.boost(t19 === 1 ? { [higher(p)]: 1 } : t19 === 2 ? { atk: 1, spa: 1 } : { atk: 1, spa: 1, spe: 1 }, p, p);
       }
-      if (s.e25 && (s.e25 > 1 || isAce(p)) && p.ability !== 'pressure' && !p.volatiles['ability:pressure']) p.addVolatile('ability:pressure' as never);
+      if (s.e25 && p.ability !== 'pressure' && !p.volatiles['ability:pressure']) p.addVolatile('ability:pressure' as never);
       if (s.s47 && (s.s47 === 3 || rnd() < val('s47', s.s47))) {
         note(p, 's47');
         this.boost(s.s47 === 3 ? { [higher(p)]: 1, spe: 1, def: -1, spd: -1 } : { [higher(p)]: 1 }, p, p);
@@ -828,13 +807,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         if (p.hp < p.maxhp) this.heal(Math.floor(p.maxhp * val('s51', t)), p, p);
         if (t === 3 && rnd() < 0.5) boosts.spe = (boosts.spe ?? 0) + 1;
         if (Object.keys(boosts).length) this.boost(boosts, p, p);
-      }
-      // s58 기상 조종: the weather that suits the one coming in.
-      const w58 = s.s58 ? suitWeather(p) : undefined;
-      if (w58 && this.field.weather !== w58) {
-        note(p, 's58');
-        this.field.setWeather(w58, p);
-        if (this.field.weatherState) this.field.weatherState.duration = s.s58 === 3 ? 5 : 3;
       }
       // s60 속도 역전
       const foe = foes[0];
@@ -896,13 +868,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         this.add('-heal', p, p.getHealth, '[silent]');
         if (s.e36 === 3) this.boost({ spe: -1 }, p, p);
       }
-      // e43 대비책: a type against the Pokemon it faces.
-      if (s.e43 && foe && (s.e43 > 1 || (monIndex(p) === 0 && !p.m.augCounter)) && (s.e43 !== 2 || rnd() < val('e43', 2))) {
-        p.m.augCounter = true;
-        const atk = foe.getTypes();
-        const to = resistType(atk, p.getTypes(true), false, false);
-        if (to && p.addType(to)) { note(p, 'e43'); this.add('-start', p, 'typeadd', to); }
-      }
       // e49 기선 위협: the foe flinches on the turn this one comes in.
       if (s.e49 && (s.e49 === 3 || !p.m.augFakeOut) && (s.e49 > 1 || (monIndex(p) === 0 && this.turn === 0)) && rnd() < val('e49', s.e49)) {
         p.m.augFakeOut = true;
@@ -950,18 +915,6 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     // Effects of the other side on the one coming in.
     const foeSide = p.side.foe;
     const by = (id: string) => holderOn(foeSide, id);
-    // Intimidate aura of the other side.
-    const t17 = sideLv(foeSide, 'e17');
-    if (t17 && rnd() < val('e17', t17)) {
-      const src = foeSide.active.find(x => x && !x.fainted);
-      if (src) { note(src, 'e17'); this.boost({ atk: -1 }, p, src); }
-    }
-    // e43 대비책 (Prism): the other side's Pokemon adapt to the one coming in.
-    for (const x of foeSide.active) {
-      if (!x || !x.hp || lv(x, 'e43') !== 3 || !p.hp) continue;
-      const to = resistType(p.getTypes(), x.getTypes(true), false, false);
-      if (to && to !== x.addedType && x.addType(to)) { note(x, 'e43'); this.add('-start', x, 'typeadd', to); }
-    }
     // s73 여진
     const shock = mem(p.side).augAftershock;
     if (shock) {
@@ -997,13 +950,11 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
 
   function opening(this: B, p: P) {
     const side = p.side;
-    const types = side.pokemon.flatMap(x => x.species.types);
-    const count = (t: string) => types.filter(x => x === t).length;
-    const best = (table: [string, string][], dflt: string, own?: string[]) => {
+    const best = (table: [string, string][], dflt: string, own: string[]) => {
       let pick = dflt;
       let n = 0;
       for (const [t, id] of table) {
-        const c = own ? Number(own.includes(t)) : count(t);
+        const c = Number(own.includes(t));
         if (c > n) { n = c; pick = id; }
       }
       return pick;
@@ -1016,18 +967,16 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
       this.field.setTerrain(id, p);
       if (this.field.terrainState) this.field.terrainState.duration = turns;
     };
-    const t1 = sideLv(side, 'e01');
+    // s43 / s44: the first Pokemon's weather / terrain (Silver, Gold; Prism calls them move by move instead).
     const w43 = lv(p, 's43');
-    if (t1) weather(best(WEATHER, 'raindance'), val('e01', t1));
-    else if (w43) weather(best(WEATHER, 'raindance', p.species.types), [0, 3, 5, 8][w43]);
-    const t2 = sideLv(side, 'e02');
+    if (w43 && w43 < 3) weather(best(WEATHER, 'raindance', p.species.types), [0, 3, 5][w43]!);
     const t44 = lv(p, 's44');
-    if (t2) terrain(best(TERRAIN, 'grassyterrain'), val('e02', t2));
-    else if (t44) terrain(best(TERRAIN, 'grassyterrain', p.species.types), [0, 3, 5, 8][t44]);
+    if (t44 && t44 < 3) terrain(best(TERRAIN, 'grassyterrain', p.species.types), [0, 3, 5][t44]!);
+    // e10 함정 설치: Spikes layers (1 / 2 / 3), Stealth Rock too on Prism.
     const t10 = sideLv(side, 'e10');
     if (t10) {
-      if (t10 >= 2) side.foe.addSideCondition('stealthrock', p);
-      if (t10 === 3 || (t10 === 1 && rnd() < 0.5)) side.foe.addSideCondition('spikes', p);
+      for (let i = 0; i < t10; i++) side.foe.addSideCondition('spikes', p);
+      if (t10 === 3) side.foe.addSideCondition('stealthrock', p);
     }
     const t11 = sideLv(side, 'e11');
     if (t11) {
@@ -1060,42 +1009,26 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   }
 }
 
-const TYPE_BY_ID: Record<string, string> = Object.fromEntries(
-  ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy'].map((t, i) => ['s' + String(i + 1).padStart(2, '0'), t]),
-);
-
 /** For the damage preview: the augment multipliers the battle hooks above would apply to one hit
  * (augments are public, so both sides count). Turn-dependent ones (chains, first move, speed) are left out. */
 export function augDamageMult(o: {
   atk?: AugSet; def?: AugSet; moveType: string; physical: boolean; secondaries: boolean; stab: boolean; eff: number;
-  atkHpPct: number; defHpPct: number; weather: boolean; terrain: boolean; gimmick: boolean; tera: boolean;
+  atkHpPct: number; defHpPct: number; weather: boolean; terrain: boolean; gimmicks: number;
 }): number {
   let m = 1;
   const s = o.atk, d = o.def;
   if (s) {
-    let matched = false, prismOther = false;
-    for (let i = 1; i <= 18; i++) {
-      const id = 's' + String(i).padStart(2, '0');
-      const t = s[id];
-      if (!t) continue;
-      if (TYPE_BY_ID[id] === o.moveType) { m *= 1 + val(id, t); matched = true; } else if (t === 3) prismOther = true;
-    }
-    if (!matched && prismOther) m *= 0.9;
     if (s.s25) m *= [1, 1.05, 1.1, 1.2][s.s25];
     if (s.s26) m *= o.secondaries ? [1, 1.1, 1.2, 1.3][s.s26] : s.s26 === 3 ? 0.95 : 1;
     if (s.s27 === 3 && !o.stab) m *= 0.9;
     if (s.s27 && o.stab) m *= (1.5 + val('s27', s.s27)) / 1.5;
-    if (s.s52 && s.s52 > 1 && o.stab) m *= val('s52', s.s52) / 1.5;
     if (s.s43 && o.weather) m *= 1 + val('s43', s.s43);
     if (s.s44 && o.terrain) m *= 1 + val('s44', s.s44);
-    if (s.e01 && o.weather) m *= 1.1;
-    if (s.e02 && o.terrain) m *= 1.1;
-    if (s.s48 && o.gimmick) m *= 1 + val('s48', s.s48);
-    if (s.e21 && o.tera) m *= 1 + val('e21', s.e21);
+    if (s.s48 && o.gimmicks) m *= (1 + val('s48', s.s48)) ** o.gimmicks;
     if (s.s54 === 3) m *= 0.9;
     // attacking stat
-    if (o.physical) m *= (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? 0.9 : 1);
-    else m *= (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? 0.9 : 1);
+    if (o.physical) m *= (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? S19_COST : 1);
+    else m *= (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? S19_COST : 1);
     if (s.s36 && o.atkHpPct <= 1 / 3) m *= 1 + val('s36', s.s36);
     if (s.s28 && o.eff > 0) m *= 1 + val('s28', s.s28);
     if (s.s24 === 3) m *= 0.95;
@@ -1104,13 +1037,11 @@ export function augDamageMult(o: {
   }
   if (d) {
     const guard = (d.s23 === 3 ? 0.93 : 1) * (d.s33 === 3 ? 0.95 : 1);
-    const defMod = o.physical ? (d.s21 ? 1 + val('s21', d.s21) : 1) * (d.s22 === 3 ? 0.92 : 1) : (d.s22 ? 1 + val('s22', d.s22) : 1) * (d.s21 === 3 ? 0.92 : 1);
+    const defMod = o.physical ? (d.s21 ? 1 + val('s21', d.s21) : 1) * (d.s22 === 3 ? S21_COST : 1) : (d.s22 ? 1 + val('s22', d.s22) : 1) * (d.s21 === 3 ? S21_COST : 1);
     m /= defMod * guard;
     if (d.s37 && o.defHpPct >= 1) m *= 1 - val('s37', d.s37);
     if (d.e22) m *= 1 - val('e22', d.e22);
-    if (d.e25 === 3) m *= 0.95;
-    if (d.s52 === 3 && o.eff > 0) m *= 1.1;
-    if (d.p46) m *= 1 + val('p46', d.p46);
+    if (d.e25) m *= 1 - val('e25', d.e25);
   }
   return m;
 }

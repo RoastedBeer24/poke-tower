@@ -21,7 +21,8 @@ export function AugBar({ keys, label }: { keys: string[]; label?: string }) {
 }
 
 export function AugCard({ k, onClick, footer }: { k: string; onClick?: () => void; footer?: React.ReactNode }) {
-  const a = augment(k)!;
+  const a = augment(k);
+  if (!a) return null; // removed since (an old save)
   return (
     <div className={`card aug-card aug-c${a.tier}`} onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default', gap: 6 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
@@ -43,7 +44,7 @@ export function AugPick({ offers, title, canReroll, extra, onPick, onReroll, onS
       <h2>{title ?? '증강 선택'}{tier ? ` · ${TIER_KO[tier]}` : ''}</h2>
       <p className="muted" style={{ fontSize: 12 }}>하나를 고르면 이번 등반이 끝날 때까지 유지돼요. 선택지마다 한 번씩 다시 뽑을 수 있어요{extra ? ` (추가 다시 뽑기 ${extra}회 남음)` : ''}. 적 트레이너도 같은 등급의 증강을 가지고 나와요.</p>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-        {offers.map((k, i) => (
+        {offers.map((k, i) => augment(k) && (
           <div key={i} className="col" style={{ gap: 4 }}>
             <AugCard k={k} onClick={() => onPick(k)} />
             <button className="btn small" disabled={!canReroll(i)} onClick={() => onReroll(i)}>다시 뽑기</button>

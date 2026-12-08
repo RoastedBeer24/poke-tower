@@ -88,12 +88,12 @@ describe('랜덤 강화', () => {
 
 describe('증강 교체', () => {
   it('only for one of the same tier that you do not have yet', () => {
-    expect(augSwapChoices('s01:2', ['s02:2', 's03:1', 's01:2', 'e01:2'], ['s01:2', 'e01:3'])).toEqual(['s02:2']);
+    expect(augSwapChoices('s19:2', ['s20:2', 's21:1', 's19:2', 'e03:2'], ['s19:2', 'e03:3'])).toEqual(['s20:2']);
     expect(applyAugSwap(['a:1', 'b:2'], 'b:2', 'c:2')).toEqual(['a:1', 'c:2']);
   });
   it('bots swap for a better one of the same tier', () => {
     const team = luckTeam(new Rng(5), 3, 50);
-    const next = botAugSwap(['s01:1', 'e10:3'], ['e10:1', 'e11:3', 'p01:2'], team);
+    const next = botAugSwap(['s19:1', 'e10:3'], ['e10:1', 'e11:3', 'p48:2'], team);
     if (next) {
       expect(next.length).toBe(2);
       expect(next.map(k => k.split(':')[1]).sort()).toEqual(['1', '3']);
