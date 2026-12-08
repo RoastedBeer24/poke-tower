@@ -108,6 +108,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (Minior shell / Palafin, `game/battle/look.ts`), locked turns auto-run (`controller.ts` `autoSlots`), AI and preview share
   `calc.ts` `movePower` / `moveTypeOf`; the AI never picks a visibly useless move (`ai.ts` `sureToFail` / `statusUseless`:
   abilities, items, field, Substitute, the 운빨 versions; a style bonus never lifts a 0 score; `tests/aiUseless.test.ts`); Hidden Power is Dark everywhere (IVs are 31, `dex.ts` `moveType`).
+- This game's own moves / abilities (owner's designs): `game/battle/custom.ts` adds them to the simulator data for every
+  battle (dex.ts imports it first; the 운빨 mod copies the data, and its pools draw them like any other), with Korean
+  names / texts (`CUSTOM_KO`), species ability slots and extra level-up moves (`CUSTOM_LEVEL_MOVES`, merged into the
+  learnset table). So far Ledian: hidden ability 유성권 `meteorfist` (punches use the user's Sp. Def) and 유성연타
+  `meteorbarrage` at Lv.45 (Flying Surging Strikes). calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
+  Test: `tests/customMoves.test.ts`.
 - `docs/` balance reports.
 
 ## Commands

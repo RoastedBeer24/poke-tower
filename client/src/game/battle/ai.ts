@@ -77,8 +77,16 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   if (move.ohko) bp = 0;
   const eff = shifting ? 1 : Math.pow(2, dex.getEffectiveness(type, target.getTypes()));
   const stab = user.hasType(type) ? 1.5 : 1;
-  const atk = move.category === 'Physical' ? user.getStat('atk', false, true) : user.getStat('spa', false, true);
-  const def = move.category === 'Physical' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
+  // The stat it attacks with: Body Press its Defense, 유성권 punches its Sp. Def (battle/custom.ts).
+  const atkStat = move.overrideOffensiveStat === 'def' ? 'def' : move.flags.punch && user.hasAbility('meteorfist') ? 'spd' : move.category === 'Physical' ? 'atk' : 'spa';
+  const atk = user.getStat(atkStat, false, true);
+  const def = move.category === 'Physical' || move.overrideDefensiveStat === 'def' ? target.getStat('def', false, true) : target.getStat('spd', false, true);
+  // Several hits (2-5 average a little over 3; Skill Link / Loaded Dice more) and sure critical hits.
+  let hits = typeof move.multihit === 'number' ? move.multihit : Array.isArray(move.multihit) ? (user.hasAbility('skilllink') ? move.multihit[1] : holds(user, 'loadeddice') ? 4.5 : 3.1) : 1;
+  if (move.id === 'tripleaxel' || move.id === 'triplekick') hits = 1; // powerOf already counts them
+  if (move.id === 'populationbomb' && !user.hasAbility('skilllink') && !holds(user, 'loadeddice')) hits = 6; // each hit can miss and end it
+  if (move.willCrit && !target.hasAbility(['battlearmor', 'shellarmor'])) bp *= 1.5;
+  bp *= hits;
   let acc = move.accuracy === true ? 1 : move.accuracy / 100;
   let mod = 1;
   if (luck) {

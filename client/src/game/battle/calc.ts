@@ -494,6 +494,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   let attacker = atk;
   let atkStats = a;
   if (mv.overrideOffensiveStat === 'def') attackStat = 'def';
+  if (has('meteorfist') && mv.flags.punch) attackStat = 'spd'; // 유성권 (battle/custom.ts)
   if (mv.overrideOffensivePokemon === 'target') { attacker = def; atkStats = d; }
   let atkBoost = boost(attacker, attackStat);
   if (willCrit && atkBoost < 0) atkBoost = 0;

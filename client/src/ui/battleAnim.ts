@@ -17,6 +17,8 @@ const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
 // Moves with no PokeRogue anim of their own borrow the closest one by meaning (every other usable move has a file).
 const ALIAS: Record<string, string> = {
   snowscape: 'hail', 'tera-blast': 'hyper-beam',
+  // This game's own moves (game/battle/custom.ts)
+  'meteor-barrage': 'comet-punch',
   // PokeRogue's files for these have no frames: Rest falls asleep, Secret Power is Body Slam off-terrain (as in Gen 4+ buildings)
   rest: 'common-sleep', 'secret-power': 'body-slam',
   // Hidden Power of each type, and the CAP moves

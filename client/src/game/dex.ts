@@ -1,3 +1,4 @@
+import { CUSTOM_KO, CUSTOM_LEVEL_MOVES } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -63,7 +64,7 @@ export function koSpecies(id: string): string {
   if (!s.forme) return base;
   return `${base} (${SPECIES_FORME_KO[`${s.baseSpecies}-${s.forme}`] ?? FORME_KO[s.forme] ?? s.forme})`;
 }
-export const koMove = (id: string) => KO.moves[toID(id)] ?? MOVE_KO_EXTRA[toID(id)] ?? Dex.moves.get(id).name;
+export const koMove = (id: string) => KO.moves[toID(id)] ?? CUSTOM_KO.moves[toID(id)] ?? MOVE_KO_EXTRA[toID(id)] ?? Dex.moves.get(id).name;
 /** Z-Moves and G-Max moves (Korean names from Sun / Moon and Sword / Shield; missing from the name data). */
 const MOVE_KO_EXTRA: Record<string, string> = {
   breakneckblitz: '울트라대시어택', alloutpummeling: '전력무쌍격렬권', supersonicskystrike: '파이널다이브클래시', aciddownpour: '애시드포이즌딜리트',
@@ -79,7 +80,7 @@ const MOVE_KO_EXTRA: Record<string, string> = {
   gmaxsmite: '거다이천벌', gmaxsnooze: '거다이수면', gmaxfinale: '거다이피날레', gmaxsteelsurge: '거다이강철', gmaxdepletion: '거다이감쇠',
   gmaxoneblow: '거다이일격', gmaxrapidflow: '거다이연격', gmaxfoamburst: '거다이거품',
 };
-export const koAbility = (id: string) => KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
+export const koAbility = (id: string) => KO.abilities[toID(id)] ?? CUSTOM_KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
 const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
 // 완전 운빨 대전's own versions (battle/luckFormat.ts): its screens switch these on with setLuckText.
@@ -163,8 +164,8 @@ const LUCK_ITEM_DESC: Record<string, string> = {
 let LUCK_TEXT = false;
 export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
-export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? KD.moveDesc?.[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
-export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
+export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
 export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
  *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
@@ -230,6 +231,8 @@ export const cryUrl = (id: string) => `https://raw.githubusercontent.com/PokeAPI
 // Compact table built by tools/build-learnsets.mjs (the simulator's full learnsets are left out of the build).
 type Compact = { L: [number, string][]; E: string[]; M: string[] };
 const LEARN = learnData as unknown as Record<string, Compact>;
+// This game's own level-up moves (battle/custom.ts).
+for (const [id, moves] of Object.entries(CUSTOM_LEVEL_MOVES)) if (LEARN[id] && !moves.every(([, m]) => LEARN[id].L.some(([, x]) => x === m))) LEARN[id].L.push(...moves);
 function learnsetOf(id: string): Compact | undefined {
   let s = species(id);
   for (let i = 0; i < 4; i++) {

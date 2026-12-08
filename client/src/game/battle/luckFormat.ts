@@ -4,6 +4,7 @@
 // Which of these can be drawn at all (some are left out, some only in doubles) is in facility/sets.ts `luckPools`.
 // State that must outlive a switch lives on the Pokemon (`p.m`, saved with the battle); per-stay state in effectState.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import './custom'; // this game's own moves / abilities, before the mod copies the data
 import { Dex, toID } from '@pkmn/sim';
 import { koMove } from '../dex';
 import { eul } from './josa';
