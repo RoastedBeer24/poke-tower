@@ -203,8 +203,8 @@ in 운빨 battles a foe's ability is never guessed from its species (`Feed.rando
 운빨 own move/ability rules (owner-reviewed, the 「운빨 대전 기술·특성 개편」 review sheet artifact): `game/battle/luckFormat.ts` is a
 simulator mod `gen9luck` with its own formats (`BattleConfig.luck` / `ControllerConfig.luck`, set by every 운빨 battle; saves keep
 the format): species-only moves/abilities work for anyone (the original Pokemon keep the original), form-change abilities
-are drawn again; `sets.ts` `luckPools(doubles)` leaves some out (`LUCK_NEVER_*`) and draws partner-only ones in doubles only
-(`LUCK_DOUBLES_*`); texts `dex.ts` `LUCK_*_DESC`, shown with 「[운빨]」 while a 운빨 screen calls `setLuckText`. Test: `tests/luckFormat.test.ts`.
+get 운빨 versions too; `sets.ts` `luckPools(doubles)` leaves some out (`LUCK_NEVER_*`) and draws partner-only ones in doubles only
+(`LUCK_DOUBLES_*`: Heal Pulse / Floral Healing, Hospitality / Stalwart...; Eviolite is never drawn: all fully evolved); texts `dex.ts` `LUCK_*_DESC`, shown with 「[운빨]」 while a 운빨 screen calls `setLuckText`. Test: `tests/luckFormat.test.ts`.
 Once a tournament (players and bots alike): 랜덤 강화 (`luckUpgrade.ts`: a reward kind; Mega / Primal / Gigantamax (`Mon.gmax`) / Rotom /
 Origin / Bloodmoon / Crowned... forms, the needed item replaces the held one, ability unchanged, 25% miss) and 증강 교체 (after a win,
 instead of that round's swap: one of your augments for a same-tier one of the beaten trainer's, `swapAugs`). Doubles 4v4

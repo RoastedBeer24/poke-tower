@@ -93,13 +93,16 @@ export function makeBossTeam(rng: Rng, ids: string[], level: FacilityLevel): Mon
  *  some out altogether and some for doubles only (they do nothing without a partner). */
 const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks', 'snore', 'dreameater', 'celebrate', 'happyhour', 'magneticflux'];
 const LUCK_NEVER_ABILITIES = ['commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard'];
-const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate'];
-const LUCK_DOUBLES_ABILITIES = ['battery', 'symbiosis'];
+const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate',
+  'healpulse', 'floralhealing'];   // in singles their only target is the foe
+// (hospitality .. curiousmedicine: only touch the partner or redirection, so nothing happens in singles)
+const LUCK_DOUBLES_ABILITIES = ['battery', 'symbiosis', 'hospitality', 'propellertail', 'stalwart', 'curiousmedicine'];
 type LuckPools = { mons: string[]; moves: string[]; abilities: string[]; items: string[] };
 const LUCK_CACHE: { s?: LuckPools; d?: LuckPools } = {};
 const LUCK_ITEMS_EXTRA = ['bindingband', 'blunderpolicy', 'damprock', 'heatrock', 'icyrock', 'smoothrock', 'gripclaw', 'heavydutyboots', 'lightclay', 'protectivepads', 'terrainextender',
   'ironball', 'laggingtail', 'ringtarget', 'fullincense', 'stickybarb'];   // the drawback items stay: they are battle items too (Trick, Trick Room)
-const LUCK_ITEMS_NO = ['powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace'];
+// eviolite: every 운빨 Pokemon is fully evolved, so it never works
+const LUCK_ITEMS_NO = ['eviolite', 'powerlens', 'powerband', 'powerbelt', 'powerbracer', 'poweranklet', 'powerweight', 'machobrace'];
 export function luckPools(doubles = false): LuckPools {
   const key = doubles ? 'd' : 's';
   if (LUCK_CACHE[key]) return LUCK_CACHE[key]!;
