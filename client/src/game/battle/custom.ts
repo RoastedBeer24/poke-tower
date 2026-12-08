@@ -2,7 +2,8 @@
 // the facilities, PvP and 완전 운빨 대전 (its mod copies this data when it loads, and its random pools list every move and
 // ability, so they are drawn there too). dex.ts imports this module first, so the data is in place before anything reads it.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Dex } from '@pkmn/sim';
+import './champions'; // Pokemon Champions' changes first; this file's own changes go on top
+import { Dex, Pokemon } from '@pkmn/sim';
 
 const M = Dex.data.Moves as any;
 const A = Dex.data.Abilities as any;
@@ -18,6 +19,11 @@ export const CUSTOM_MOVES: Record<string, any> = {
   lovewave: {
     num: 10002, accuracy: 100, basePower: 70, category: 'Special', name: 'Love Wave', pp: 15, priority: 0,
     flags: { protect: 1, mirror: 1, metronome: 1 }, secondary: { chance: 30, volatileStatus: 'attract' }, target: 'normal', type: 'Water', contestType: 'Cute',
+  },
+  // 곡예춤 (Dewgong): a Water Dragon Dance.
+  acrobaticdance: {
+    num: 10003, accuracy: true, basePower: 0, category: 'Status', name: 'Acrobatic Dance', pp: 20, priority: 0,
+    flags: { snatch: 1, dance: 1, metronome: 1 }, boosts: { atk: 1, spe: 1 }, secondary: null, target: 'self', type: 'Water', zMove: { effect: 'clearnegativeboost' }, contestType: 'Cool',
   },
   // 프레젠트: never misses; 산타의 자루 makes it always 120 power on a foe and always a heal on a partner.
   present: {
@@ -63,7 +69,32 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       if (user.hp && move.category === 'Special' && (move.type === 'Bug' || move.type === 'Flying')) this.boost({ spe: 1 }, user, user);
     },
   },
-  // 맹독 비늘 (Dustox): Flame Body with bad poison.
+  // 모래정령 (Flygon): Levitate (Pokemon#isGrounded below) that also whips up a sandstorm on entry.
+  sandspirit: {
+    num: 10006, name: 'Sand Spirit', rating: 4, flags: { breakable: 1 },
+    onStart(this: any) { this.field.setWeather('sandstorm'); },
+  },
+  // 난폭한엄니 (Mightyena): biting moves do double damage when it moves before the target (Fishious Rend's rule).
+  savagefang: {
+    num: 10007, name: 'Savage Fang', rating: 3.5, flags: {},
+    onBasePowerPriority: 21,
+    onBasePower(this: any, _bp: number, _a: any, target: any, move: any) {
+      if (move.flags['bite'] && target && (target.newlySwitched || this.queue.willMove(target))) return this.chainModify(2);
+    },
+  },
+  // 불꽃질주 (Rapidash): Gale Wings for Fire moves (at full HP).
+  flamerush: {
+    num: 10008, name: 'Flame Rush', rating: 4, flags: {},
+    onModifyPriority(priority: number, user: any, _t: any, move: any) { if (move?.type === 'Fire' && user.hp === user.maxhp) return priority + 1; },
+  },
+  // 작열모피 (Flareon): its and its partners' Fire moves x1.3 (Steely Spirit style); contact moves other than Water ones do half.
+  blazingfur: {
+    num: 10009, name: 'Blazing Fur', rating: 3.5, flags: { breakable: 1 },
+    onAllyBasePowerPriority: 22,
+    onAllyBasePower(this: any, _bp: number, _a: any, _d: any, move: any) { if (move.type === 'Fire') return this.chainModify([5325, 4096]); },
+    onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move.flags['contact'] && move.type !== 'Water') return this.chainModify(0.5); },
+  },
+  // 맹독비늘 (Dustox): Flame Body with bad poison.
   toxicscales: {
     num: 10005, name: 'Toxic Scales', rating: 2, flags: {},
     onDamagingHit(this: any, _d: number, target: any, source: any, move: any) {
@@ -78,18 +109,30 @@ const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   kricketune: { 1: 'Technician', H: 'Sharp Melody' },
   beautifly: { H: 'Gorgeous Wings' },
   dustox: { H: 'Toxic Scales' },
+  flygon: { H: 'Sand Spirit' },
+  mightyena: { H: 'Savage Fang' },
+  rapidash: { H: 'Flame Rush' },
+  flareon: { H: 'Blazing Fur' },
 };
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = { kricketune: { spa: 20, spe: 16 } };
 /** Level-up moves added to the learnsets (dex.ts merges them into the compact table). */
-export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']] };
+export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']], dewgong: [[40, 'acrobaticdance']] };
 
 export const CUSTOM_KO = {
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브' } as Record<string, string>,
-  abilities: { meteorfist: '유성권', santasack: '산타의 자루', sharpmelody: '예리한 선율', gorgeouswings: '화려한 날갯짓', toxicscales: '맹독 비늘' } as Record<string, string>,
+  // Names follow the official style: no spaces in move / ability names.
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저' } as Record<string, string>,
+  abilities: {
+    meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
+    sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
+    // Legends Z-A / Champions abilities the name data lacks.
+    eelevate: '천정부지', firemane: '불꽃의갈기',
+  } as Record<string, string>,
   moveDesc: {
     meteorbarrage: '별똥별처럼 3번 연속으로 주먹을 날린다. 반드시 급소에 맞는다.',
     lovewave: '사랑이 담긴 물결로 공격한다. 30% 확률로 성별과 관계없이 상대를 헤롱헤롱 상태로 만든다.',
+    acrobaticdance: '물살을 타며 곡예처럼 춤을 춰서 자신의 공격과 스피드를 올린다.',
+    nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
   abilityDesc: {
     meteorfist: '펀치 기술의 피해를 공격 대신 자신의 특수방어로 계산한다.',
@@ -97,11 +140,36 @@ export const CUSTOM_KO = {
     sharpmelody: '소리 기술이 반드시 급소에 맞고 위력이 1.3배가 된다.',
     gorgeouswings: '벌레·비행 타입 특수 기술을 쓸 때마다 자신의 스피드가 1랭크 오른다.',
     toxicscales: '접촉한 상대를 30% 확률로 맹독 상태로 만든다.',
+    sandspirit: '땅타입 기술을 받지 않는다(부유와 같다). 등장했을 때 모래바람을 일으킨다.',
+    savagefang: '상대보다 먼저 공격하면 물기 기술의 위력이 2배가 된다.',
+    flamerush: 'HP가 가득할 때 불꽃타입 기술을 먼저 쓸 수 있다.',
+    blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 된다.',
+    dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
+    eelevate: '땅타입 기술과 바닥에 깔린 함정의 영향을 받지 않는다. 상대를 쓰러뜨리면 가장 높은 능력이 1랭크 오른다.',
+    firemane: '불꽃타입 기술의 위력이 1.5배가 된다.',
+    megasol: '자신의 기술은 항상 쾌청 상태인 것처럼 쓴다.',
+    piercingdrill: '접촉 기술이 방어 같은 기술을 뚫고 원래의 1/4 피해를 준다.',
+    spicyspray: '공격을 받으면 공격한 상대를 화상 상태로 만든다.',
   } as Record<string, string>,
 };
 /** Changed moves whose own Korean description no longer fits. */
 export const CUSTOM_MOVE_DESC_OVERRIDE: Record<string, string> = {
   present: '덫을 설치한 상자를 상대에게 건네어 공격한다. 반드시 맞는다. HP가 회복돼버릴 때도 있다.',
+  // Pokemon Champions' changes (champions.ts).
+  direclaw: '파괴적인 손톱으로 할퀸다. 30% 확률로 상대를 잠듦·독·마비 중 하나로 만든다.',
+  freezedry: '상대를 급격히 차갑게 하여 공격한다. 물타입 포켓몬에게도 효과가 굉장해진다.',
+  makeitrain: '대량의 동전을 던져 상대 모두를 공격한다. 공격한 뒤 자신의 특수공격이 2랭크 떨어진다.',
+  toxicthread: '독이 섞인 실을 뿜어낸다. 상대를 독 상태로 만들고 스피드를 크게 떨어뜨린다.',
+  saltcure: '매 턴 상대에게 최대 HP의 1/16 피해(강철·물 타입은 1/8).',
+  milkdrink: '자신 또는 같은 편의 최대 HP 절반을 회복한다.',
+  belch: '상대를 향해 트림을 하여 데미지를 준다.',
+};
+/** Abilities whose Korean description no longer fits (Pokemon Champions' changes). */
+export const CUSTOM_ABILITY_DESC_OVERRIDE: Record<string, string> = {
+  toxicboost: '독 상태가 되었을 때 물리 기술의 위력이 2배가 된다.',
+  stalwart: '상대의 기술을 끌어모으는 특성이나 기술의 영향을 받지 않고, 대타출동도 무시하고 공격한다.',
+  healer: '같은 편의 상태 이상을 50% 확률로 회복시킨다.',
+  runaway: '교체를 막는 효과를 받지 않는다. 야생 포켓몬으로부터 반드시 도망칠 수 있다.',
 };
 
 Object.assign(M, CUSTOM_MOVES);
@@ -112,12 +180,18 @@ for (const [id, add] of Object.entries(STAT_BUFFS)) {
   for (const [k, n] of Object.entries(add)) bs[k] += n!;
   P[id] = { ...P[id], baseStats: bs };
 }
-// Forget anything read before the data changed.
+// 모래정령 floats like Levitate (the simulator names Levitate / Eelevate in Pokemon#isGrounded).
+const grounded = (Pokemon.prototype as any).isGrounded;
+(Pokemon.prototype as any).isGrounded = function (this: any, negateImmunity = false) {
+  const g = grounded.call(this, negateImmunity);
+  if (!g || !this.hasAbility('sandspirit') || this.battle.suppressingAbility(this)) return g;
+  if ('gravity' in this.battle.field.pseudoWeather || this.volatiles['ingrain'] || this.volatiles['smackdown'] || (!this.ignoringItem() && this.item === 'ironball')) return g;
+  return null;
+};
+
+// Forget anything read before the data changed (here and in champions.ts).
 const dexAny = Dex as any;
-dexAny.moves.allCache = null;
-for (const id of Object.keys(CUSTOM_MOVES)) dexAny.moves.moveCache.delete(id);
-dexAny.abilities.allCache = null;
-for (const id of Object.keys(CUSTOM_ABILITIES)) dexAny.abilities.abilityCache?.delete(id);
-dexAny.conditions.conditionCache?.delete('attract');
-dexAny.species.allCache = null;
-for (const id of [...Object.keys(ABILITY_SLOTS), ...Object.keys(STAT_BUFFS)]) dexAny.species.speciesCache?.delete(id);
+for (const [table, cache] of [['moves', 'moveCache'], ['abilities', 'abilityCache'], ['items', 'itemCache'], ['conditions', 'conditionCache'], ['species', 'speciesCache']]) {
+  dexAny[table][cache]?.clear?.();
+  dexAny[table].allCache = null;
+}

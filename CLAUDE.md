@@ -117,8 +117,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Luvdisc 러브웨이브 `lovewave` Lv.1 (Water special 70, 30% infatuation whatever the genders); Kricketune 예리한 선율
   `sharpmelody` (sound attacks always crit, x1.3; Technician moved to slot 1; SpA +20, Spe +16); Beautifly 화려한 날갯짓
   `gorgeouswings` (Bug/Flying special moves raise Speed); Dustox 맹독 비늘 `toxicscales` (Flame Body with bad poison).
+  Flygon 모래정령 `sandspirit` (new hidden: Levitate via a `Pokemon#isGrounded` patch + sandstorm on entry); Mightyena
+  난폭한엄니 `savagefang` (bites x2 when moving first, Fishious Rend's rule); Rapidash 불꽃질주 `flamerush` (Gale Wings for
+  Fire); Flareon 작열모피 `blazingfur` (own + partners' Fire x1.3, non-Water contact damage halved); Dewgong 곡예춤
+  `acrobaticdance` Lv.40 (Water Dragon Dance). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
+- Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)
+  merges Showdown's `data/mods/champions/` (copied into `battle/champions/*.ts`; refresh them on a new patch) into the base
+  data: move / ability / item / status changes (para 1/8, sleep 2-3, freeze max 3 turns), but entries Champions marks
+  "Past" stay usable (owner's call), and the 49 new Mega Evolutions (Z-A, its DLC, Champions) + their stones are enabled
+  (`NEW_MEGAS`). Not ported: Champions' PP rules, Rage Fist reset, Aura Guard (no sim data), Zygarde's Nihil Light swap.
+  Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Test: `tests/champions.test.ts`.
 - `docs/` balance reports.
 
 ## Commands

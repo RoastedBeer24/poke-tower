@@ -481,6 +481,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Uproar') msg(parts.includes('[upkeep]') ? `${eun(nm)} 소란을 피우고 있다!` : `${eun(nm)} 소란을 피우기 시작했다!`);
         else if (e === 'Tar Shot') msg(`${eun(nm)} 불꽃에 약해졌다!`);
         else if (e === 'Power Trick') msg(`${eun(nm)} 공격과 방어를 맞바꿨다!`);
+        else if (e === 'Power Shift') msg(`${eun(nm)} 공격과 방어를 맞바꿨다!`);
         else if (e === 'Mimic') msg(`${eun(nm)} ${eul(koMove(parts[3] ?? ''))} 배웠다!`);
         else if (e === 'Imprison') msg(`${eun(nm)} 상대가 가진 기술을 봉인했다!`);
         else if (e === 'No Retreat') msg(`${eun(nm)} 배수의 진을 쳤다!`);

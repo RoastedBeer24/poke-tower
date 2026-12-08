@@ -123,7 +123,7 @@ const statsOf = (s: Side): Stats => calcStats({ ...s.mon, species: s.species ?? 
 
 function grounded(s: Side, abs: Set<string>, item: string | undefined, o: CalcOpts): boolean {
   if (o.gravity || item === 'ironball') return true;
-  return !typesOf(s).includes('Flying') && !abs.has('levitate') && item !== 'airballoon';
+  return !typesOf(s).includes('Flying') && !abs.has('levitate') && !abs.has('eelevate') && !abs.has('sandspirit') && item !== 'airballoon';
 }
 
 function speedOf(s: Side, own: boolean, o: CalcOpts): number {
@@ -152,7 +152,7 @@ function weightOf(s: Side, own: boolean): number {
   return Math.max(1, w);
 }
 
-const ATE: Record<string, string> = { aerilate: 'Flying', pixilate: 'Fairy', refrigerate: 'Ice', galvanize: 'Electric' };
+const ATE: Record<string, string> = { aerilate: 'Flying', pixilate: 'Fairy', refrigerate: 'Ice', galvanize: 'Electric', dragonize: 'Dragon' };
 const NO_ATE = ['judgment', 'multiattack', 'naturalgift', 'revelationdance', 'technoblast', 'terrainpulse', 'weatherball'];
 const TERRAIN_TYPE: Record<string, string> = { electricterrain: 'Electric', grassyterrain: 'Grass', mistyterrain: 'Fairy', psychicterrain: 'Psychic' };
 
@@ -223,7 +223,7 @@ export function moveTypeOf(moveId: string, atk: Side, o: CalcOpts = {}): { type:
 
 /** Abilities that take a type of move completely, or change how much of it gets through. */
 const ABILITY_IMMUNE: Record<string, string> = {
-  levitate: 'Ground', eartheater: 'Ground', flashfire: 'Fire', wellbakedbody: 'Fire', waterabsorb: 'Water', stormdrain: 'Water', dryskin: 'Water',
+  levitate: 'Ground', eelevate: 'Ground', sandspirit: 'Ground', eartheater: 'Ground', flashfire: 'Fire', wellbakedbody: 'Fire', waterabsorb: 'Water', stormdrain: 'Water', dryskin: 'Water',
   voltabsorb: 'Electric', lightningrod: 'Electric', motordrive: 'Electric', sapsipper: 'Grass',
 };
 const ABILITY_TYPE_MULT: Record<string, Record<string, number>> = {
@@ -265,7 +265,8 @@ function matchup(moveId: string, atk: Side, def: Side, o: CalcOpts): { type: num
   if (arrows && !pinned && types.includes('Flying')) e = 0;
   if (mv.id === 'flyingpress') e += Dex.getEffectiveness('Flying', types);
   for (const a of dAbs) {
-    if (ABILITY_IMMUNE[a] === type && !(arrows && a === 'levitate') && !(pinned && a === 'levitate') && !(o.luck && ring && a === 'levitate')) return none;
+    const floats = a === 'levitate' || a === 'eelevate' || a === 'sandspirit';
+    if (ABILITY_IMMUNE[a] === type && !(floats && (arrows || pinned || (o.luck && ring)))) return none;
     if (a === 'wonderguard' && e <= 0) return none;
     if ((a === 'bulletproof' && mv.flags.bullet) || (a === 'soundproof' && mv.flags.sound) || (a === 'windrider' && mv.flags.wind)) return none;
   }
@@ -363,7 +364,7 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
     case 'terablast': if (atk.tera === 'Stellar') bp = 100; break;
     case 'naturalgift': bp = it.naturalGift && !has('klutz') ? it.naturalGift.basePower : 0; break;
     case 'fling': bp = !has('klutz') && it.fling ? it.fling.basePower : 0; break;
-    case 'present': if (has('santasack')) bp = 120; else { bp = 40; bpHigh = 120; } break; // 산타의 자루 (battle/custom.ts)
+    case 'present': if (has('santasack')) bp = 120; else { bp = 40; bpHigh = 120; } break; // 산타의자루 (battle/custom.ts)
     case 'magnitude': bp = 10; bpHigh = 150; break;
     case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
     // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
@@ -375,6 +376,8 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
       break;
     }
   }
+  // 난폭한엄니 (battle/custom.ts): bites hit twice as hard when it moves first.
+  if (mv.flags.bite && has('savagefang')) { if (faster()) bp *= 2; else bpHigh = bp * 2; }
   if (MAYBE_DOUBLE.has(mv.id)) bpHigh = bp * 2;
   return { bp, bpHigh };
 }
@@ -461,7 +464,8 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (has('analytic') && !faster()) bpMod *= 1.3;
   if (moveType === 'Electric' && hasVol(atk, 'charge')) bpMod *= 2;
   if (has('sandforce') && w === 'sandstorm' && ['Rock', 'Ground', 'Steel'].includes(moveType)) bpMod *= 1.3;
-  if (physical && has('toxicboost') && (atk.status === 'psn' || atk.status === 'tox')) bpMod *= 1.5;
+  if (physical && has('toxicboost') && (atk.status === 'psn' || atk.status === 'tox')) bpMod *= 2; // Pokemon Champions: x2
+  if (has('blazingfur') && moveType === 'Fire') bpMod *= 1.3; // 작열모피 (battle/custom.ts)
   if (!physical && has('flareboost') && atk.status === 'brn') bpMod *= 1.5;
   if (TYPE_ITEM[item] === moveType || it.onPlate === moveType) bpMod *= 1.2;
   if (it.isGem && it.name.replace(' Gem', '') === moveType) bpMod *= 1.3;
@@ -505,6 +509,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (physical && (has('hugepower') || has('purepower'))) atkMod *= 2;
   if (physical && has('slowstart') && (hasVol(atk, 'slowstart') || !atk.vols)) atkMod *= 0.5;
   if (moveType === 'Fire' && hasVol(atk, 'flashfire')) atkMod *= 1.5;
+  if (moveType === 'Fire' && has('firemane')) atkMod *= 1.5;
   if (physical && (has('hustle') || has('gorillatactics'))) atkMod *= 1.5;
   if (physical && has('guts') && atk.status) atkMod *= 1.5;
   if (!physical && has('solarpower') && SUN.includes(w) && !umbrella) atkMod *= 1.5;
@@ -568,6 +573,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (dHas('multiscale') || dAbs.has('shadowshield')) { if (def.hpPct >= 1) m *= 0.5; }
   if ((dHas('filter') || dHas('solidrock') || dAbs.has('prismarmor')) && se) m *= 0.75;
   if (dHas('icescales') && !physical) m *= 0.5;
+  if (dHas('blazingfur') && mv.flags.contact && moveType !== 'Water' && !has('longreach')) m *= 0.5; // 작열모피
   if (opts.luck && dHas('magmaarmor') && moveType === 'Ice') m *= 0.5;                  // 운빨 마그마의무장
   if (opts.luck && moveType === 'Fire' && !SUN.includes(w) && (has('damp') || dHas('damp'))) m *= 0.5; // 운빨 습기 (the two it can see)
   if (dHas('fluffy') && mv.flags.contact && !has('longreach')) m *= 0.5;

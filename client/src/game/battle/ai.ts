@@ -105,6 +105,16 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
 
 /** Moves that cannot work right now: Dream Eater on a Pokemon that is awake, Fake Out after the first turn out, Sucker Punch
  *  on one with nothing but status moves... (what the AI can see: the foe's moves, status, item). */
+/** The move's priority for this user: Prankster, Triage, Gale Wings and 불꽃질주 (battle/custom.ts). */
+function movePriority(user: SimPokemon, move: Move) {
+  const full = user.hp === user.maxhp;
+  return move.priority
+    + (move.category === 'Status' && user.hasAbility('prankster') ? 1 : 0)
+    + (move.flags.heal && user.hasAbility('triage') ? 3 : 0)
+    + (full && move.type === 'Flying' && user.hasAbility('galewings') ? 1 : 0)
+    + (full && move.type === 'Fire' && user.hasAbility('flamerush') ? 1 : 0);
+}
+
 function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon): boolean {
   const dex = session.battle.dex;
   const foeMoves = target.moveSlots.map(m => dex.moves.get(m.id));
@@ -116,7 +126,7 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   const foe = !target.isAlly(user);
   const aims = AIMED.has(move.target);
   // Priority moves at a foe: blocked by 비비드바디 / 여왕의위엄 / 테일아머 on its side, and by Psychic Terrain on a grounded target.
-  const prio = move.priority + (move.category === 'Status' && user.hasAbility('prankster') ? 1 : 0) + (move.flags.heal && user.hasAbility('triage') ? 3 : 0);
+  const prio = movePriority(user, move);
   if (prio > 0 && foe && aims) {
     if (!breaks && target.side.active.some(p => p && !p.fainted && p.hasAbility(['dazzling', 'queenlymajesty', 'armortail']))) return true;
     if (session.battle.field.isTerrain('psychicterrain') && target.isGrounded()) return true;
@@ -435,7 +445,7 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
         const ko = usable.filter(([m]) => damageShare(session, user, m.id, foe) >= 1).sort((x, y) => scoreMove(session, user, y[0].id, foe) - scoreMove(session, user, x[0].id, foe))[0];
         if (ko) { bestSlot = ko[1]; bestScore = Math.max(bestScore, 1); }
       } else if (skill >= 3 && !fasterThanFoe && threat >= 1) {
-        const prio = usable.find(([m]) => { const mv = session.battle.dex.moves.get(m.id); return mv.priority > 0 && mv.category !== 'Status' && damageShare(session, user, m.id, foe) >= 1; });
+        const prio = usable.find(([m]) => { const mv = session.battle.dex.moves.get(m.id); return movePriority(user, mv) > 0 && mv.category !== 'Status' && damageShare(session, user, m.id, foe) >= 1; });
         if (prio) return { kind: 'move' as const, slot: prio[1] };
       }
 

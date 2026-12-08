@@ -79,7 +79,7 @@ describe('this game\'s own moves and abilities', () => {
     return s;
   };
 
-  it('산타의 자루: Present always hits a foe for 120; without it the power is random and it may heal', () => {
+  it('산타의자루: Present always hits a foe for 120; without it the power is random and it may heal', () => {
     const dmg = new Set<number>();
     let healed = 0;
     for (let seed = 1; seed <= 20; seed++) {
@@ -95,7 +95,7 @@ describe('this game\'s own moves and abilities', () => {
     expect(dmg.size).toBeLessThanOrEqual(2); // one power, only the damage roll varies
   });
 
-  it('예리한 선율: sound attacks always land a critical hit and hit harder', () => {
+  it('예리한선율: sound attacks always land a critical hit and hit harder', () => {
     const s = play(mon('kricketune', 'sharpmelody', ['hypervoice']), mon('snorlax', 'thickfat', ['calmmind']), 3);
     expect(s.battle.log.join('\n')).toMatch(/-crit\|p2a/);
     const o = play(mon('kricketune', 'swarm', ['hypervoice']), mon('snorlax', 'thickfat', ['calmmind']), 3);
@@ -113,13 +113,13 @@ describe('this game\'s own moves and abilities', () => {
     expect(hits).toBeLessThan(20);
   });
 
-  it('화려한 날갯짓: Bug / Flying special moves raise Speed, others do not', () => {
+  it('화려한날갯짓: Bug / Flying special moves raise Speed, others do not', () => {
     expect(play(mon('beautifly', 'gorgeouswings', ['bugbuzz']), mon('snorlax', 'thickfat', ['calmmind']), 2).battle.p1.active[0]!.boosts.spe).toBe(1);
     expect(play(mon('beautifly', 'gorgeouswings', ['airslash']), mon('snorlax', 'thickfat', ['calmmind']), 2, 2).battle.p1.active[0]!.boosts.spe).toBe(2);
     expect(play(mon('beautifly', 'gorgeouswings', ['psychic']), mon('snorlax', 'thickfat', ['calmmind']), 2).battle.p1.active[0]!.boosts.spe).toBe(0);
   });
 
-  it('맹독 비늘: contact attackers are sometimes badly poisoned', () => {
+  it('맹독비늘: contact attackers are sometimes badly poisoned', () => {
     let tox = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const s = play(mon('dustox', 'toxicscales', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), seed);
@@ -127,5 +127,67 @@ describe('this game\'s own moves and abilities', () => {
     }
     expect(tox).toBeGreaterThan(1);
     expect(tox).toBeLessThan(15);
+  });
+
+  it('names have no spaces (the official style)', () => {
+    for (const id of ['santasack', 'sharpmelody', 'gorgeouswings', 'toxicscales', 'sandspirit', 'savagefang', 'flamerush', 'blazingfur', 'eelevate', 'firemane'])
+      expect(koAbility(id)).not.toMatch(/\s|[A-Za-z]/);
+    for (const id of ['acrobaticdance', 'nihillight', 'lovewave', 'meteorbarrage']) expect(koMove(id)).not.toMatch(/\s|[A-Za-z]/);
+    expect(koAbility('sandspirit')).toBe('모래정령');
+    expect(koMove('acrobaticdance')).toBe('곡예춤');
+  });
+
+  it('Flygon, Mightyena, Rapidash, Flareon and Dewgong', () => {
+    expect(species('flygon').abilities.H).toBe('Sand Spirit');
+    expect(species('mightyena').abilities.H).toBe('Savage Fang');
+    expect(species('rapidash').abilities.H).toBe('Flame Rush');
+    expect(species('rapidashgalar').abilities.H).not.toBe('Flame Rush');
+    expect(species('flareon').abilities.H).toBe('Blazing Fur');
+    expect(levelMoves('dewgong')).toContainEqual([40, 'acrobaticdance']);
+  });
+
+  it('모래정령: sandstorm on entry and immune to Ground moves', () => {
+    const s = play(mon('flygon', 'sandspirit', ['calmmind']), mon('garchomp', 'roughskin', ['earthquake']), 1);
+    expect(s.battle.field.weather).toBe('sandstorm');
+    const f = s.battle.p1.active[0]!;
+    expect(s.battle.log.join('\n')).toMatch(/-immune\|p1a/);
+    expect(f.maxhp - f.hp).toBeLessThanOrEqual(Math.ceil(f.maxhp / 16) + 1); // only the sand chip, if any
+    const g = play(mon('flygon', 'sandspirit', ['calmmind']), mon('garchomp', 'roughskin', ['earthquake']), 1);
+    expect(g.battle.p1.active[0]!.isGrounded()).toBeFalsy();
+  });
+
+  it('난폭한엄니: a bite moving first does double damage', () => {
+    const lostHp = (x: BattleSession) => x.battle.p2.active[0]!.maxhp - x.battle.p2.active[0]!.hp;
+    const fang = play(mon('mightyena', 'savagefang', ['crunch']), mon('snorlax', 'thickfat', ['calmmind']), 5);
+    const plain = play(mon('mightyena', 'quickfeet', ['crunch']), mon('snorlax', 'thickfat', ['calmmind']), 5);
+    expect(lostHp(fang)).toBeGreaterThan(lostHp(plain) * 1.7);
+    // Not a bite: unchanged.
+    const a = play(mon('mightyena', 'savagefang', ['tackle']), mon('snorlax', 'thickfat', ['calmmind']), 5);
+    const b = play(mon('mightyena', 'quickfeet', ['tackle']), mon('snorlax', 'thickfat', ['calmmind']), 5);
+    expect(lostHp(a)).toBe(lostHp(b));
+  });
+
+  it('불꽃질주: Fire moves go first at full HP', () => {
+    const s = play(mon('rapidash', 'flamerush', ['flamecharge']), mon('dragapult', 'clearbody', ['calmmind']), 1);
+    const log = s.battle.log.join('\n');
+    expect(log.indexOf('|move|p1a')).toBeLessThan(log.indexOf('|move|p2a'));
+    const o = play(mon('rapidash', 'runaway', ['flamecharge']), mon('dragapult', 'clearbody', ['calmmind']), 1);
+    const l2 = o.battle.log.join('\n');
+    expect(l2.indexOf('|move|p2a')).toBeLessThan(l2.indexOf('|move|p1a'));
+  });
+
+  it('작열모피: Fire moves x1.3, contact damage (not Water) halved', () => {
+    const lostHp = (x: BattleSession, p: 'p1' | 'p2') => x.battle[p].active[0]!.maxhp - x.battle[p].active[0]!.hp;
+    const f = play(mon('flareon', 'blazingfur', ['flamethrower']), mon('snorlax', 'thickfat', ['calmmind']), 2);
+    const o = play(mon('flareon', 'flashfire', ['flamethrower']), mon('snorlax', 'thickfat', ['calmmind']), 2);
+    expect(lostHp(f, 'p2') / lostHp(o, 'p2')).toBeGreaterThan(1.15);
+    const h = play(mon('flareon', 'blazingfur', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
+    const n = play(mon('flareon', 'flashfire', ['calmmind']), mon('snorlax', 'thickfat', ['bodyslam']), 2);
+    expect(lostHp(h, 'p1')).toBeLessThan(lostHp(n, 'p1') * 0.65);
+  });
+
+  it('곡예춤: +1 Attack and Speed', () => {
+    const s = play(mon('dewgong', 'thickfat', ['acrobaticdance']), mon('snorlax', 'thickfat', ['calmmind']), 1);
+    expect(s.battle.p1.active[0]!.boosts).toMatchObject({ atk: 1, spe: 1 });
   });
 });

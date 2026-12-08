@@ -1,4 +1,4 @@
-import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MOVE_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
+import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -55,6 +55,8 @@ const FORME_KO: Record<string, string> = {
   'Cornerstone-Tera': '주춧돌의 가면 테라스탈', Terastal: '테라스탈폼', Stellar: '스텔라폼',
 };
 /** Formes whose name means something else for one species (Calyrex rides a horse; Pikachu wears Ash's caps). */
+// The Legends Z-A / Champions Mega Evolutions (battle/champions.ts).
+Object.assign(FORME_KO, { 'Mega-Z': '메가Z', 'M-Mega': '메가', 'F-Mega': '메가', 'Curly-Mega': '메가', 'Droopy-Mega': '메가', 'Stretchy-Mega': '메가', 'Original-Mega': '메가' });
 const SPECIES_FORME_KO: Record<string, string> = {
   'Calyrex-Ice': '백마 탄 모습', 'Pikachu-Original': '오리지널캡', 'Pikachu-Alola': '알로라캡',
 };
@@ -165,7 +167,7 @@ let LUCK_TEXT = false;
 export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
 export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
-export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? CUSTOM_ABILITY_DESC_OVERRIDE[toID(id)] ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
 export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
  *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
@@ -206,9 +208,11 @@ export const NATURES = Dex.natures.all().map(n => n.id);
 
 // ---------- sprites ----------
 const SPRITE_ROOT = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
+/** Forms with no sprite of their own that look like another. */
+const SPRITE_SAME: Record<string, string> = { meowsticmmega: 'meowsticfmega' };
 export function spriteId(id: string): number {
   const s = species(id);
-  return SPRITES[s.id] ?? s.num;
+  return SPRITES[s.id] ?? SPRITES[SPRITE_SAME[s.id] ?? ''] ?? s.num;
 }
 export function spriteUrls(id: string, opts: { back?: boolean; shiny?: boolean } = {}): string[] {
   const n = spriteId(id);
