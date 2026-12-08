@@ -301,6 +301,8 @@ export function BattleView({ feed, onEnd, rewards }: {
           setTrainerShown(ev.show);
           break;
         case 'switch': {
+          // Rage Fist's count starts again for a Pokemon coming in (Pokemon Champions, battle/champions.ts).
+          if (!ev.replace) delete counts.current.hits[`${ev.side}:${ev.index}`];
           if (ev.replace) {
             // An Illusion broke: the real Pokemon where the copy stood, with the same HP, stat stages and effects.
             const old = viewRef.current[who(ev.side)][ev.slot]?.index;

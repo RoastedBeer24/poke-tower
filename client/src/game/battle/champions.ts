@@ -3,7 +3,7 @@
 // brings back or adds (moves, abilities, the new Mega Evolutions and their stones) is switched on. Imported by custom.ts
 // before its own changes, so those win. To update: copy the four files again from Showdown and check the tests.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Dex } from '@pkmn/sim';
+import { Dex, Pokemon } from '@pkmn/sim';
 import { Moves } from './champions/moves';
 import { Abilities } from './champions/abilities';
 import { Items } from './champions/items';
@@ -39,3 +39,43 @@ for (const [id, sp] of Object.entries(D.Pokedex as Record<string, any>)) {
 for (const [id, it] of Object.entries(D.Items as Record<string, any>)) if (it.megaStone && it.isNonstandard === 'Future') D.Items[id] = { ...it, isNonstandard: null };
 for (const [id, a] of Object.entries(D.Abilities as Record<string, any>)) if (a.isNonstandard === 'Future') D.Abilities[id] = { ...a, isNonstandard: null };
 for (const [id, m] of Object.entries(D.Moves as Record<string, any>)) if (m.isNonstandard === 'Future') D.Moves[id] = { ...m, isNonstandard: null };
+
+// Abilities this simulator version lacks (Showdown's data/abilities.ts).
+D.Abilities.auraguard ??= {
+  // 파동의방호 (Lucario-Mega-Z): contact moves do half damage.
+  onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move.flags['contact']) return this.chainModify(0.5); },
+  flags: { breakable: 1 }, name: 'Aura Guard', rating: 3.5, num: 319,
+};
+D.Abilities.specialorder ??= {
+  // 특상 (Tatsugiri-Mega): +1 Sp. Atk on entry.
+  onStart(this: any, pokemon: any) { this.boost({ spa: 1 }, pokemon); },
+  flags: {}, name: 'Special Order', rating: 4, num: 320,
+};
+// New Megas whose abilities this simulator version still had as placeholders (Showdown's data/pokedex.ts).
+const MEGA_ABILITIES: Record<string, Record<string, string>> = {
+  absolmegaz: { 0: 'Sharpness' }, garchompmegaz: { 0: 'Levitate' }, lucariomegaz: { 0: 'Aura Guard' },
+  heatranmega: { 0: 'Water Compaction' }, golisopodmega: { 0: 'Tough Claws' }, baxcaliburmega: { 0: 'Thermal Exchange' },
+  tatsugiricurlymega: { 0: 'Special Order' }, tatsugiridroopymega: { 0: 'Special Order' }, tatsugiristretchymega: { 0: 'Special Order' },
+};
+for (const [id, abilities] of Object.entries(MEGA_ABILITIES)) if (D.Pokedex[id]) D.Pokedex[id] = { ...D.Pokedex[id], abilities };
+
+const P = Pokemon.prototype as any;
+// Rage Fist: the count of hits taken starts again whenever the Pokemon leaves the field (Champions' clearVolatile).
+const clearVolatile = P.clearVolatile;
+P.clearVolatile = function (this: any, ...args: unknown[]) {
+  clearVolatile.apply(this, args);
+  this.timesAttacked = 0;
+};
+// Legends Z-A: Zygarde's Core Enforcer becomes Nihil Light when it Mega Evolves (PP kept), like Zacian's Iron Head.
+const formeChange = P.formeChange;
+P.formeChange = function (this: any, ...args: unknown[]) {
+  const r = formeChange.apply(this, args);
+  if (this.species.id === 'zygardemega') {
+    const nl = this.battle.dex.moves.get('nihillight');
+    // The two lists share slot objects (PP): change each slot once, in place.
+    for (const slot of new Set([...this.moveSlots, ...this.baseMoveSlots])) {
+      if ((slot as any).id === 'coreenforcer') Object.assign(slot as any, { id: nl.id, move: nl.name });
+    }
+  }
+  return r;
+};

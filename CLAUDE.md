@@ -127,7 +127,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   merges Showdown's `data/mods/champions/` (copied into `battle/champions/*.ts`; refresh them on a new patch) into the base
   data: move / ability / item / status changes (para 1/8, sleep 2-3, freeze max 3 turns), but entries Champions marks
   "Past" stay usable (owner's call), and the 49 new Mega Evolutions (Z-A, its DLC, Champions) + their stones are enabled
-  (`NEW_MEGAS`). Not ported: Champions' PP rules, Rage Fist reset, Aura Guard (no sim data), Zygarde's Nihil Light swap.
+  (`NEW_MEGAS`). Also there: abilities this sim version lacks (Aura Guard 파동의방호, Special Order 특상), the
+  9 new Megas whose abilities it still had as placeholders (`MEGA_ABILITIES`), Rage Fist's count reset on leaving the field,
+  and Z-A's Mega Zygarde (after Power Construct) turning Core Enforcer into Nihil Light. Not ported: Champions' PP rules.
   Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Test: `tests/champions.test.ts`.
 - `docs/` balance reports.
 

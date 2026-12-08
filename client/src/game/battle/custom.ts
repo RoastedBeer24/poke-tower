@@ -126,7 +126,7 @@ export const CUSTOM_KO = {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
     // Legends Z-A / Champions abilities the name data lacks.
-    eelevate: '천정부지', firemane: '불꽃의갈기',
+    eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
   moveDesc: {
     meteorbarrage: '별똥별처럼 3번 연속으로 주먹을 날린다. 반드시 급소에 맞는다.',
@@ -150,6 +150,8 @@ export const CUSTOM_KO = {
     megasol: '자신의 기술은 항상 쾌청 상태인 것처럼 쓴다.',
     piercingdrill: '접촉 기술이 방어 같은 기술을 뚫고 원래의 1/4 피해를 준다.',
     spicyspray: '공격을 받으면 공격한 상대를 화상 상태로 만든다.',
+    auraguard: '파동의 힘으로 몸을 지켜 접촉 기술로 받는 피해가 절반이 된다.',
+    specialorder: '등장했을 때 특수공격이 1랭크 오른다.',
   } as Record<string, string>,
 };
 /** Changed moves whose own Korean description no longer fits. */

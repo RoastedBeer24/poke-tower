@@ -58,4 +58,45 @@ describe('Pokemon Champions', () => {
     s.battle.makeChoices('move 1 mega', 'move 1');
     expect(s.battle.p1.active[0]!.species.id).toBe('meganiummega');
   });
+
+  const G = { mega: true, z: false, dmax: false, tera: false };
+  it('new Mega abilities follow the latest data (파동의방호, 특상)', () => {
+    expect(Dex.species.get('lucariomegaz').abilities[0]).toBe('Aura Guard');
+    expect(Dex.species.get('tatsugiricurlymega').abilities[0]).toBe('Special Order');
+    expect(Dex.species.get('garchompmegaz').abilities[0]).toBe('Levitate');
+    expect(koAbility('auraguard')).toBe('파동의방호');
+    expect(koAbility('specialorder')).toBe('특상');
+    const lost = (ability: string) => {
+      const s = new BattleSession({ player: [mon('snorlax', 'thickfat', ['bodyslam'])], enemy: [mon('lucario', ability, ['calmmind'])], gimmicks: G, seed: 2, kind: 'trainer' });
+      s.battle.makeChoices('move 1', 'move 1');
+      const t = s.battle.p2.active[0]!;
+      return t.maxhp - t.hp;
+    };
+    expect(lost('auraguard')).toBeLessThan(lost('steadfast') * 0.65);
+  });
+
+  it('Rage Fist counts again after a switch', () => {
+    const s = new BattleSession({ player: [mon('annihilape', 'defiant', ['bulkup']), mon('snorlax', 'thickfat', ['rest'])], enemy: [mon('snorlax', 'thickfat', ['crunch'])], gimmicks: G, seed: 1, kind: 'trainer' });
+    s.battle.makeChoices('move 1', 'move 1');
+    const a = s.battle.p1.pokemon.find(p => p.species.id === 'annihilape')!;
+    expect(a.timesAttacked).toBe(1);
+    s.battle.makeChoices('switch 2', 'move 1');
+    expect(a.timesAttacked).toBe(0);
+  });
+
+  it('Mega Zygarde (after Power Construct): Core Enforcer becomes Nihil Light', () => {
+    const s = new BattleSession({ player: [mon('zygarde', 'powerconstruct', ['coreenforcer', 'dragonpulse'], 'zygardite')], enemy: [mon('snorlax', 'thickfat', ['calmmind'])], gimmicks: G, seed: 1, kind: 'trainer' });
+    const z = s.battle.p1.active[0]!;
+    z.sethp(Math.floor(z.maxhp / 3));
+    s.battle.makeChoices('move 2', 'move 1');
+    expect(z.species.id).toBe('zygardecomplete');
+    s.battle.makeChoices('move 2 mega', 'move 1');
+    expect(z.species.id).toBe('zygardemega');
+    expect(z.moves).toContain('nihillight');
+    expect(z.baseMoves).toContain('nihillight');
+    s.battle.makeChoices('move 1', 'move 1');
+    expect(s.battle.log.join('\n')).toMatch(/\|move\|p1a: [^|]+\|Nihil Light/);
+    const slot = z.moveSlots.find(m => m.id === 'nihillight')!;
+    expect(slot.pp).toBeLessThan(slot.maxpp);
+  });
 });
