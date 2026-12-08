@@ -168,7 +168,13 @@ export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
 export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
 export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? CUSTOM_ABILITY_DESC_OVERRIDE[toID(id)] ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
-export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)];
+export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)] ?? megaStoneDesc(id);
+/** The new Mega Stones (Legends Z-A / Champions, battle/champions.ts) have no text in the name data: the official wording of the others. */
+function megaStoneDesc(id: string): string | undefined {
+  const it = Dex.items.get(id);
+  const user = it.megaStone && it.itemUser?.[0];
+  return user ? `${koSpecies(Dex.species.get(user).baseSpecies)}에게 지니게 하면 배틀할 때 메가진화할 수 있는 신비한 메가스톤의 일종.` : undefined;
+}
 /** A move's type as every Pokemon here uses it: a plain Hidden Power is Dark, since every Pokemon in this game has
  *  perfect IVs (the battle sets all to 31); "Hidden Power Fire" and the like keep their own. Battle-only changes (Weather
  *  Ball, -ate abilities, plates...) are worked out in battle/calc.ts `moveTypeOf`. */

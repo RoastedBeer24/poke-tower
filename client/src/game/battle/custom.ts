@@ -172,6 +172,7 @@ export const CUSTOM_ABILITY_DESC_OVERRIDE: Record<string, string> = {
   stalwart: '상대의 기술을 끌어모으는 특성이나 기술의 영향을 받지 않고, 대타출동도 무시하고 공격한다.',
   healer: '같은 편의 상태 이상을 50% 확률로 회복시킨다.',
   runaway: '교체를 막는 효과를 받지 않는다. 야생 포켓몬으로부터 반드시 도망칠 수 있다.',
+  unseenfist: '접촉 기술이 방어 같은 기술을 뚫고 원래의 1/4 피해를 준다.',
 };
 
 Object.assign(M, CUSTOM_MOVES);

@@ -34,6 +34,8 @@ export const NEW_MEGAS: string[] = [];
 for (const [id, sp] of Object.entries(D.Pokedex as Record<string, any>)) {
   if (!/Mega/.test(sp.forme ?? '') || D.FormatsData[id]?.isNonstandard !== 'Future') continue;
   D.FormatsData[id] = { ...D.FormatsData[id], isNonstandard: null, tier: 'OU' };
+  // A Mega only exists in battle: the data forgets this for the Mega-Z forms, which the facility / scout pools would draw.
+  if (!sp.battleOnly) D.Pokedex[id] = { ...sp, battleOnly: sp.changesFrom ?? sp.baseSpecies };
   NEW_MEGAS.push(id);
 }
 for (const [id, it] of Object.entries(D.Items as Record<string, any>)) if (it.megaStone && it.isNonstandard === 'Future') D.Items[id] = { ...it, isNonstandard: null };
@@ -58,6 +60,16 @@ const MEGA_ABILITIES: Record<string, Record<string, string>> = {
   tatsugiricurlymega: { 0: 'Special Order' }, tatsugiridroopymega: { 0: 'Special Order' }, tatsugiristretchymega: { 0: 'Special Order' },
 };
 for (const [id, abilities] of Object.entries(MEGA_ABILITIES)) if (D.Pokedex[id]) D.Pokedex[id] = { ...D.Pokedex[id], abilities };
+
+// Every Mega form is a Mega (Showdown now reads the forme name; this version knew only Mega / Mega-X / Mega-Y, so the
+// Mega-Z forms could still Dynamax). The constructor assigns isMega, so an accessor on the class keeps the fix.
+const SpeciesProto = Object.getPrototypeOf(Dex.species.get('pikachu'));
+Object.defineProperty(SpeciesProto, 'isMega', {
+  configurable: true,
+  get(this: any) { return this._isMega || (this.forme?.includes('Mega') ? true : undefined); },
+  set(this: any, v: boolean | undefined) { Object.defineProperty(this, '_isMega', { value: v, writable: true, configurable: true, enumerable: false }); },
+});
+for (const sp of [...(Dex.species as any).speciesCache?.values?.() ?? []]) if (sp.forme?.includes('Mega')) sp._isMega = true;
 
 const P = Pokemon.prototype as any;
 // Rage Fist: the count of hits taken starts again whenever the Pokemon leaves the field (Champions' clearVolatile).

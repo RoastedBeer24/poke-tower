@@ -167,7 +167,7 @@ export function moveTypeOf(moveId: string, atk: Side, o: CalcOpts = {}): { type:
   let type = mv.type;
   switch (mv.id) {
     case 'weatherball': {
-      const w = o.weather ?? '';
+      const w = abs.has('megasol') ? 'sunnyday' : o.weather ?? ''; // 메가솔라: its moves act as in sun
       if (SUN.includes(w) && !umbrella) type = 'Fire';
       else if (RAIN.includes(w) && !umbrella) type = 'Water';
       else if (w === 'sandstorm') type = 'Rock';
@@ -408,8 +408,8 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   const item = itemOf(atk, true) ?? '';
   const dItem = itemOf(def, false); // undefined: not known
   const it = Dex.items.get(item);
-  const w = opts.weather ?? '';
-  const umbrella = item === 'utilityumbrella';
+  const w = has('megasol') ? 'sunnyday' : opts.weather ?? ''; // 메가솔라 (Mega Meganium): its moves act as in sun
+  const umbrella = item === 'utilityumbrella' && !has('megasol');
   const { type: moveType, ate } = moveTypeOf(mv.id, atk, opts);
   const aTypes = baseTypes(atk);
 

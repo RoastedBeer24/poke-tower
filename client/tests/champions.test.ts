@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { BattleSession } from '../src/game/battle/engine';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { Dex, koSpecies, koItem, koAbility } from '../src/game/dex';
+import { Dex, koSpecies, koItem, koItemDesc, koAbility } from '../src/game/dex';
 import { NEW_MEGAS, CHAMPIONS_SKIPPED } from '../src/game/battle/champions';
 
 const mon = (sp: string, ability: string, moves: string[], item = '') => createMon(sp, { level: 50, ability, moves, item, rng: new Rng(1), shinyChance: 0 });
@@ -50,7 +50,16 @@ describe('Pokemon Champions', () => {
     }
     expect(Dex.items.get('meganiumite').isNonstandard ?? null).toBe(null);
     expect(koItem('meganiumite')).not.toBe('');
+    expect(koItemDesc('meganiumite')).toBe('메가니움에게 지니게 하면 배틀할 때 메가진화할 수 있는 신비한 메가스톤의 일종.');
+    expect(koItemDesc('zygardite')).toMatch(/^지가르데에게/);
     expect(koAbility('megasol')).toBe('메가솔라');
+  });
+
+  it('the new Megas only exist in battle (never drawn as a Pokemon of their own)', () => {
+    for (const id of NEW_MEGAS) expect(Dex.species.get(id).battleOnly, id).toBeTruthy();
+    for (const id of NEW_MEGAS) expect(Dex.species.get(id).isMega, id).toBe(true);
+    expect(Dex.species.get('lucario').isMega).toBeFalsy();
+    expect(Dex.mod('gen9luck').species.get('absolmegaz').isMega).toBe(true);
   });
 
   it('Meganium mega evolves in battle', () => {
@@ -98,5 +107,16 @@ describe('Pokemon Champions', () => {
     expect(s.battle.log.join('\n')).toMatch(/\|move\|p1a: [^|]+\|Nihil Light/);
     const slot = z.moveSlots.find(m => m.id === 'nihillight')!;
     expect(slot.pp).toBeLessThan(slot.maxpp);
+  });
+});
+
+describe('saves', () => {
+  it('a kept Mega-Z form goes back to its base form', async () => {
+    const { migrate } = await import('../src/ui/save');
+    const mon = createMon('absol', { level: 50, ability: 'pressure', moves: ['suckerpunch'], rng: new Rng(1), shinyChance: 0 });
+    const slot = { version: 99, character: {}, meta: { caught: [], storage: { capacity: 30, mons: [{ ...mon, species: 'absolmegaz' }, { ...mon, uid: 'b' }] }, scout: { list: [{ mon: { ...mon, species: 'lucariomegaz' } }] } } } as never;
+    const out = migrate(slot) as unknown as { meta: { storage: { mons: { species: string }[] }; scout: { list: { mon: { species: string } }[] } } };
+    expect(out.meta.storage.mons.map(m => m.species)).toEqual(['absol', 'absol']);
+    expect(out.meta.scout.list[0].mon.species).toBe('lucario');
   });
 });

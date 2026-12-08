@@ -130,7 +130,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`NEW_MEGAS`). Also there: abilities this sim version lacks (Aura Guard 파동의방호, Special Order 특상), the
   9 new Megas whose abilities it still had as placeholders (`MEGA_ABILITIES`), Rage Fist's count reset on leaving the field,
   and Z-A's Mega Zygarde (after Power Construct) turning Core Enforcer into Nihil Light. Not ported: Champions' PP rules.
-  Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Test: `tests/champions.test.ts`.
+  New Megas are `battleOnly` and `isMega` (patched: this sim version missed both for the Mega-Z forms; `ui/save.ts` `unMega`
+  turns a stray kept one back), new stones get the official description text (`dex.ts` `megaStoneDesc`).
+  Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Tests: `tests/champions.test.ts`,
+  fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
 - `docs/` balance reports.
 
 ## Commands

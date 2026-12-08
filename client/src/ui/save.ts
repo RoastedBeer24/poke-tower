@@ -5,6 +5,7 @@ import type { Meta, SaveSlot } from '../game/types';
 import { cleanAugments } from '../game/augments/run';
 import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
+import { species } from '../game/dex';
 
 // One save per account (the story is gone; the tower is all there is). Keys carry the `pt5` prefix: the
 // overhaul reset every save, and older keys (`pt:slots:*`, ...) are cleared once (`purgeOld`).
@@ -38,8 +39,22 @@ export function migrate(s: SaveSlot): SaveSlot {
   s.slot = 0;
   cleanAugments(s.run);
   if (s.facility) cleanLuckAugs(s.facility);
+  unMega(s);
   s.version = Math.max(v, SAVE_VERSION);
   return s;
+}
+/** For a while the Mega-Z forms (battle/champions.ts) could be drawn as Pokemon of their own (scout, rentals):
+ * any kept Pokemon (a `Mon`: uid + species + moves) that is a Mega form goes back to the form it evolves from. */
+function unMega(x: unknown, depth = 0): void {
+  if (!x || typeof x !== 'object' || depth > 12) return;
+  if (Array.isArray(x)) { for (const y of x) unMega(y, depth + 1); return; }
+  const o = x as Record<string, unknown>;
+  if (typeof o.uid === 'string' && typeof o.species === 'string' && Array.isArray(o.moves)) {
+    const sp = species(o.species);
+    if (sp.exists && /Mega/.test(sp.forme) && sp.battleOnly) o.species = species(Array.isArray(sp.battleOnly) ? sp.battleOnly[0] : sp.battleOnly).id;
+    return;
+  }
+  for (const v of Object.values(o)) unMega(v, depth + 1);
 }
 /** A slot that is safe to load. */
 const valid = (s: unknown): s is SaveSlot => !!s && typeof s === 'object' && !!(s as SaveSlot).character && !!(s as SaveSlot).meta && Array.isArray((s as SaveSlot).meta.caught) && ((s as SaveSlot).version ?? 0) >= WIPE_VERSION;
