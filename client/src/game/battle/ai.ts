@@ -2,6 +2,7 @@ import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { BattleSession, SlotChoice, SideId } from './engine';
 import { Rng } from '../rng';
 import { movePower, moveTypeOf, type CalcOpts, type Side } from './calc';
+import { luckGuarded } from './luckFormat';
 
 /** A Pokemon on the field as the damage preview sees it (the AI knows both sides fully). */
 function calcSide(session: BattleSession, p: SimPokemon): Side | null {
@@ -81,6 +82,8 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   const dex = session.battle.dex;
   const foeMoves = target.moveSlots.map(m => dex.moves.get(m.id));
   const asleep = (p: SimPokemon) => p.status === 'slp' || p.hasAbility('comatose');
+  // 운빨: a move 위험예지 / 예지몽 sensed does nothing to that side (it was announced, so the AI knows).
+  if (session.cfg.luck && luckGuarded(target, toID(moveId))) return true;
   switch (toID(moveId)) {
     case 'fakeout': case 'firstimpression': case 'matblock': return user.activeMoveActions > 0;
     case 'dreameater': case 'nightmare': return !asleep(target);

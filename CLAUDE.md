@@ -207,7 +207,7 @@ the format): species-only moves/abilities work for anyone (the original Pokemon 
 get 운빨 versions too; `sets.ts` `luckPools(doubles)` leaves some out (`LUCK_NEVER_*`) and draws partner-only ones in doubles only
 (`LUCK_DOUBLES_*`: Heal Pulse / Floral Healing, Hospitality / Stalwart...; Eviolite is never drawn: all fully evolved); texts `dex.ts` `LUCK_*_DESC`, shown with 「[운빨]」 while a 운빨 screen calls `setLuckText`. Test: `tests/luckFormat.test.ts`.
 The owner's 밸런스 약체 목록 (artifact) did the same for weak ones: removals in `sets.ts` (`LUCK_NEVER_*`, `LUCK_ITEMS_NO`,
-`LUCK_NEVER_MONS`), more doubles-only moves, and 운빨 versions of ~25 abilities (Forewarn, Slow Start, Truant, Unnerve / Klutz sealing foes'
+`LUCK_NEVER_MONS`), more doubles-only moves, and 운빨 versions of ~25 abilities (Forewarn / Anticipation guard a move, which the AI avoids: `luckGuarded`; Slow Start, Truant, Unnerve / Klutz sealing foes'
 items via `Scripts.pokemon.ignoringItem`...), 12 items (`Items`: type items that also go off on use, orbs that spare their first holder
 via `Conditions`, Ring Target, Shed Shell) and Lock-On; no memo = unchanged. Tests `tests/luckWeak.test.ts`; strength sim
 `LUCKBAL=1 npx vitest run tests/luckWeakBal.test.ts`.

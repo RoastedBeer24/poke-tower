@@ -5,6 +5,7 @@ import { BattleController, type SideRequest } from '../src/game/battle/controlle
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import { luckTeam } from '../src/game/facility/sets';
+import { chooseAI } from '../src/game/battle/ai';
 import type { Mon } from '../src/game/types';
 
 const G = { mega: false, z: false, dmax: false, tera: false };
@@ -26,6 +27,15 @@ describe('운빨 versions of weak abilities', () => {
     expect(me(o).hp).toBeLessThan(me(o).maxhp);
   });
 
+  it('the AI avoids a move 예지몽 sensed unless nothing else is left', () => {
+    const foeTeam = () => [mon('snorlax', 'thickfat', ['hyperbeam', 'bodyslam'])];
+    const s = new BattleSession({ player: [mon('hypno', 'forewarn', ['calmmind'])], enemy: foeTeam(), gimmicks: G, seed: 3, kind: 'trainer', luck: true });
+    for (let i = 0; i < 6; i++) {
+      const c = chooseAI(s, 'p2', new Rng(i), 3);
+      expect(c[0]).toMatchObject({ kind: 'move', slot: 1 });
+    }
+  });
+
   it('전투무장: a blocked critical hit does half damage and raises the better defence', () => {
     const hit = (ability: string) => {
       const s = duel(mon('snorlax', ability, ['sleeptalk']), mon('lapras', 'shellarmor', ['frostbreath']));
@@ -39,8 +49,10 @@ describe('운빨 versions of weak abilities', () => {
     expect(plain.lost).toBeGreaterThan(0);
   });
 
-  it('슬로스타트: three slow turns, then every stat at +6', () => {
+  it('슬로스타트: three turns at half of every stat but HP, then every stat at +6', () => {
     const s = duel(mon('regigigas', 'slowstart', ['calmmind']), mon('snorlax', 'thickfat', ['calmmind']));
+    const p = me(s);
+    for (const k of ['atk', 'def', 'spa', 'spd', 'spe'] as const) expect(p.getStat(k)).toBe(Math.floor(p.storedStats[k] / 2));
     turn(s); turn(s);
     expect(me(s).boosts.atk).toBe(0);
     turn(s);

@@ -450,6 +450,10 @@ const HAZARDS = ['spikes', 'toxicspikes', 'stealthrock', 'stickyweb', 'gmaxsteel
 const higher = (p: any, a: string, b: string) => (p.storedStats[a] >= p.storedStats[b] ? a : b);
 const highest = (p: any) => ['atk', 'def', 'spa', 'spd', 'spe'].reduce((x, k) => (p.storedStats[k] > p.storedStats[x] ? k : x), 'atk');
 const sunny = (b: any) => SUN.includes(b.field.effectiveWeather());
+/** 위험예지 / 예지몽's guard: would this move do nothing to `target` (an ally of an active holder sensed it)? The AI avoids it. */
+export function luckGuarded(target: any, moveId: string): boolean {
+  return target.side.active.some((p: any) => p?.hp && !p.volatiles['gastroacid'] && (p.ability === 'anticipation' || p.ability === 'forewarn') && p.abilityState?.guard === moveId);
+}
 /** 위험예지 / 예지몽: the sensed move can't touch its side while it stays in. */
 function senseGuard(name: string, pick: (b: any, p: any) => [any, any] | null) {
   return {
@@ -647,9 +651,10 @@ Object.assign(Abilities, {
     onBasePowerPriority: 24,
     onBasePower(this: any, _bp: number, a: any, d: any) { if (d && d.species.bst > a.species.bst) return this.chainModify(1.3); },
   },
-  // 슬로스타트: 3 turns, then every stat to the maximum.
+  // 슬로스타트: 3 turns at half Atk·Def·SpA·SpD·Spe, then every one of them at the maximum.
   slowstart: {
     inherit: true,
+    ...stats('', Object.fromEntries((['Atk', 'Def', 'SpA', 'SpD', 'Spe'] as const).map(k => [k, (_p: any, st: any) => (st.counter ? 0.5 : 1)]))),
     onStart(this: any, p: any) { this.add('-start', p, 'ability: Slow Start'); this.effectState.counter = 3; },
     onResidual(this: any, p: any) {
       if (!p.activeTurns || !this.effectState.counter || --this.effectState.counter) return;
