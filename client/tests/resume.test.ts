@@ -29,7 +29,9 @@ it('a battle saved after a turn resumes and plays on identically', () => {
   expect(b.battle.turn).toBe(a.battle.turn);
   play(a, 6);
   play(b, 6);
-  expect(b.battle.log.join('\n')).toBe(a.battle.log.slice(at).join('\n'));
+  // "|t:|" lines are wall-clock timestamps: under load the two plays can fall in different seconds.
+  const plain = (l: string[]) => l.filter(x => !x.startsWith('|t:|')).join('\n');
+  expect(plain(b.battle.log)).toBe(plain(a.battle.log.slice(at)));
   expect(b.battle.p1.sideConditions.stealthrock).toBeTruthy();
 });
 it('snapshot stays small', () => {
