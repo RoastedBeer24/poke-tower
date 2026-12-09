@@ -331,6 +331,59 @@ def bake_tower(town, piece_imgs):
         data.setdefault('doors', []).append({'x': dx, 'y': dy, 'i': n, 'slide': slide})
     return len(data['warps']) - 1
 
+# The mine (지하 발굴장): the dead-end south road (the old way to 아스달) leads down into it. Its last row is a map-edge
+# warp (walk down off the road and you are in the mine; coming back you step up onto the road), with a few rocks and a
+# signpost on the grass beside it.
+MINE_EDGE = (33, 34, 35)                     # padded x of the road's last row (SOUTH_Y)
+MINE_WARP_TO = ('asdal/underground', 4)   # the cave's ladder up (tools/region/maps/underground.py)
+# Emerald's own small rocks on grass (general tileset metatile 224, cut from Route 111 where it stands on the same grass):
+# a few by the road down to the mine. Padded (x, y).
+MINE_ROCKS = [(37, 35), (39, 35), (40, 35)]
+ROCK_TILE = ('Route111', 8, 89)
+MINE_SIGN = (36, 35)
+SMITHY_SIGN = (35, 32)
+
+
+def signpost(town, x, y):
+    """Route 116's signpost metatile on (x, y); solid, read through TownLobby's sign spots."""
+    below, _, data = town
+    rb, _, _ = build('Route116', 0, None)
+    below.paste(rb.crop((48 * 16, 9 * 16, 49 * 16, 10 * 16)), (x * 16, y * 16))
+    data['signs'].append({'x': x, 'y': y})
+    walk = [list(r) for r in data['walk']]
+    walk[y][x] = '0'
+    data['walk'] = [''.join(r) for r in walk]
+
+
+def bake_mine(town):
+    _, _, data = town
+    walk = [list(r) for r in data['walk']]
+    first = len(data['warps'])
+    for x in MINE_EDGE:
+        walk[SOUTH_Y][x] = '1'
+        data['warps'].append({'x': x, 'y': SOUTH_Y, 'to': MINE_WARP_TO[0], 'id': MINE_WARP_TO[1], 'dir': 'up'})
+    data['walk'] = [''.join(r) for r in walk]
+    rocks(town, MINE_ROCKS)
+    signpost(town, *MINE_SIGN)
+    return first
+
+
+def rocks(town, spots):
+    """Paste Emerald's rock-on-grass metatile on each spot; each blocks its tile."""
+    below, _, data = town
+    rb, _, _ = build(ROCK_TILE[0], 0, None)
+    tile = rb.crop((ROCK_TILE[1] * 16, ROCK_TILE[2] * 16, ROCK_TILE[1] * 16 + 16, ROCK_TILE[2] * 16 + 16))
+    walk = [list(r) for r in data['walk']]
+    for x, y in spots:
+        below.paste(tile, (x * 16, y * 16))
+        walk[y][x] = '0'
+    data['walk'] = [''.join(r) for r in walk]
+
+
+def bake_smithy_front(town):
+    """The smithy (house 2) gets a signpost by its door."""
+    signpost(town, *SMITHY_SIGN)
+
 
 if __name__ == '__main__':
     town = None
@@ -349,6 +402,8 @@ if __name__ == '__main__':
     for y in WEST_EXIT:
         walk[y][WEST_X] = '0'
     town[2]['walk'] = [''.join(r) for r in walk]
+    mine_warp = bake_mine(town)
+    bake_smithy_front(town)
     # The gym, the Pokemon Center and the bike shop are closed: their warps stay as inert placeholders (warp ids are
     # list positions that other maps point at) and their doors no longer open.
     CLOSED = {'MAP_MAUVILLE_CITY_GYM', 'MAP_MAUVILLE_CITY_POKEMON_CENTER_1F', 'MAP_MAUVILLE_CITY_BIKE_SHOP'}
@@ -368,4 +423,4 @@ if __name__ == '__main__':
         if w['to'] == 'MAP_BATTLE_FRONTIER_OUTSIDE_EAST':
             w['to'], w['id'] = 'MAP_MAUVILLE_CITY', door_warp
     save('towerlobby', lb, la, ld)
-    print('tower door warp', door_warp)
+    print('tower door warp', door_warp, 'mine warp', mine_warp)

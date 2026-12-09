@@ -86,7 +86,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
   `ui/components/Forge.tsx`, rules `game/forge.ts`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
-  Granite Cave B2F; the lobby elevator's B1): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
+  Granite Cave B2F; entered by walking down off the dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the cave ladder (15,13), a signpost and Emerald's own rocks beside it; the tower lobby elevator is gone): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
   `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` → `public/dig`), ore spots `m.ore(...)` once a day,
   `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.
   Smithy furniture is shrunk to half (`sheetroom.py` `SCALE`, `shrink`) to match Emerald's people; room 11x9, door x5.

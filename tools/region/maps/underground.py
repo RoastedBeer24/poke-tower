@@ -1,4 +1,4 @@
-"""지하 발굴장: the dig under the tower, reached by the tower lobby's elevator (B1). Pokémon Platinum's Underground,
+"""지하 발굴장: the mine south of the smithy, entered by the cave mouth at the end of the old south road (Mauville warp 8). Pokémon Platinum's Underground,
 walked on Emerald's Granite Cave B2F. Sparkling walls (m.dig) open the Platinum
 digging minigame (ui/components/Dig.tsx); a few of them sparkle each day. The two halves of the cave are joined by
 their ladders; the other ladders are buried."""
@@ -12,6 +12,7 @@ m.warp(29, 13, 'asdal/underground', 0)    # 1
 m.warp(8, 5, 'asdal/underground', 3)      # 2: the upper west gallery <-> the south-east corner
 m.warp(28, 21, 'asdal/underground', 2)    # 3
 m.close(29, 2)                            # the old ladder is buried
+m.warp(15, 13, 'mauville', 8, dir='down')   # 4: the ladder up to the cave mouth in town (tools/town/render.py MINE_WARP_TO)
 m.npc('ug_guide', 17, 14, 'hiker', '발굴장 안내원', '…', story=True, face='down')
 m.npc('ug_digger', 24, 18, 'man_5', '광부', '반짝이는 벽은 날마다 자리를 옮겨. 어제 판 곳에 미련 두지 말고, 반짝임을 따라가.\n\n망치는 시원하게 파이지만 벽이 금방 무너져. 보물 끄트머리가 보이면 곡괭이로 바꿔. 오래 판 사람 말이니 믿어.', wander=2)
 m.npc('ug_trader', 13, 15, 'scientist', '화석 연구원', '…', story=True, face='down')   # revives fossils

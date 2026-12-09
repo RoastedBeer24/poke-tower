@@ -1,6 +1,6 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
-// open the battle facilities, the smithy and the 지하 발굴장 (B1, by the lobby elevator) are the TP minigames.
+// open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
@@ -60,12 +60,13 @@ const PORTRAIT: Record<string, string> = {
 /** Region-built maps of the town (tools/region/maps): the smithy and the dig. */
 const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground';
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
-const LOBBY_ELEVATOR = { x: 6, y: 2, dir: 'down' as const };
+/** Up from the dig site: the road just above the mine's edge in front of the smithy (padded mauville tiles). */
+const MINE_ROAD = { x: 34, y: 36, dir: 'up' as const };
 
 const TRAVEL: [string, string, string][] = [
   ['mauville', '타워 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '게임코너', '슬롯, 포켓 증권'],
   ['mart', '프렌들리숍', 'TP 상점'],
-  ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장', '발굴, 광석, 화석'],
+  ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광석, 화석'],
 ];
 
 interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
@@ -158,7 +159,7 @@ const TIPS = [
   '탑 11층에는 어느 길로 가도 악의 조직 간부가 기다리고 있대… 후후, 피할 수 없는 운명이지.',
   '탑 안의 포켓몬센터에서는 회복 말고도 레벨을 올려 주거나 알기술을 가르쳐 준대.',
   '기술 버튼에 확정 몇 타인지 나와. 학원에서 배운 계산보다 정확해. 설정에서 끌 수도 있어.',
-  '타워 대장간 투발 장인이 만든 물건은 좋은 값에 팔려. 광석은 로비 엘리베이터로 내려가는 지하 발굴장에서 캐 오면 되고.',
+  '타워 대장간 투발 장인이 만든 물건은 좋은 값에 팔려. 광석은 대장간 앞 남쪽 길로 쭉 내려가면 나오는 지하 발굴장에서 캐 오면 되고.',
   '증강 등반에서는 선택지마다 한 번씩 다시 뽑을 수 있어. 좋은 게 나왔으면 욕심내지 말고!',
   '등반을 마치면 오른 스테이지만큼 TP를 받는다네. 정상까지 가면 덤도 두둑하지.',
   '스테이지를 깨면 다음 스테이지 준비 화면에서 파티를 정리할 수 있지. 준비가 승부의 반일세.',
@@ -242,7 +243,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
     const base: Record<string, Spot[]> = {
       mauville: ([
-        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있고, 엘리베이터로 지하 발굴장에도 내려갈 수 있다네.', undefined, { face: 'down' }),
+        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 앞 남쪽 길로 쭉 내려가 보게. 지하 발굴장이 나오지.', undefined, { face: 'down' }),
+        { id: 'smithysign', kind: 'sign', x: 17, y: 14, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
+        { id: 'minesign', kind: 'sign', x: 18, y: 17, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
@@ -273,10 +276,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('scout', 15, 9, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { face: 'up', label: '스카우트' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
-        { id: 'elevator', kind: 'sign', x: 6, y: 1, talk: () => ({ name: '엘리베이터', text: '배틀 시설과 지하 발굴장으로 가는 엘리베이터다.\n\n어디로 갈까?', choices: [
-          { label: 'B1 지하 발굴장', run: () => fastTravel(UNDERGROUND, UG_SPAWN) },
-          { label: '그만둔다', run: () => undefined },
-        ] }) },
         npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'up' }),
       ],
       mart: [
@@ -315,13 +314,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           setFlag('pickaxe');
           updateSlot(s => { const fo = forgeOf(s.meta); fo.ore.iron = (fo.ore.iron ?? 0) + 2; fo.ore.coal = (fo.ore.coal ?? 0) + 2; });
           sfx('buy');
-          return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광석 바위에서 하루 한 번 광석을 캘 수 있네. 발굴장은 타워 로비 엘리베이터로 내려가면 돼.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
+          return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥에서 하루 한 번씩 광석을 캘 수 있네. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
         return talk(n.gfx, n.name, '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
       ug_guide: n => talk(n.gfx, n.name, '지하 발굴장이에요. 반짝이는 벽을 찾아보세요. 하루에 몇 군데씩만 반짝이거든요.\n\n돌이나 비늘, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.', [
-        { label: '로비로 올라가기', run: () => fastTravel('towerlobby', LOBBY_ELEVATOR) },
+        { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
         ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
           let got = 0;
           updateSlot(s => { got = sellTreasures(s.meta); });

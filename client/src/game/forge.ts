@@ -21,13 +21,13 @@ export interface Recipe {
 }
 export const RECIPES: Recipe[] = [
   { id: 'nails', name: '쇠못 묶음', desc: '집 짓는 데 쓰는 못. 대장일의 첫걸음.', needs: { iron: 1, coal: 1 }, price: 60, level: 0, heat: [55, 75], strikes: 5 },
-  { id: 'bell', name: '청동 방울', desc: '제사 때 흔드는 방울. 맑은 소리가 나야 제값을 받는다.', needs: { copper: 2, coal: 1 }, price: 150, level: 0, heat: [45, 65], strikes: 6 },
+  { id: 'bell', name: '청동 방울', desc: '광장 축제 때 흔드는 방울. 맑은 소리가 나야 제값을 받는다.', needs: { copper: 2, coal: 1 }, price: 150, level: 0, heat: [45, 65], strikes: 6 },
   { id: 'sickle', name: '쇠 낫', desc: '농사꾼의 낫. 날이 고르게 서야 한다.', needs: { iron: 2, coal: 1 }, price: 220, level: 1, heat: [60, 80], strikes: 7 },
-  { id: 'mirror', name: '청동 거울', desc: '옛 탑지기들의 거울을 본뜬다. 뒷면 무늬까지 새겨야 한다.', needs: { copper: 3, coal: 2 }, price: 450, level: 2, heat: [50, 68], strikes: 9 },
+  { id: 'mirror', name: '청동 거울', desc: '타워 로비에 걸린 오래된 거울을 본뜬다. 뒷면 무늬까지 새겨야 한다.', needs: { copper: 3, coal: 2 }, price: 450, level: 2, heat: [50, 68], strikes: 9 },
   { id: 'silverbell', name: '은방울', desc: '발굴장에서 캔 은으로 만든 방울. 소리가 오래 남는다.', needs: { silver: 2, coal: 1 }, price: 320, level: 1, heat: [48, 66], strikes: 7 },
   { id: 'hairpin', name: '보석 비녀', desc: '은 비녀에 보석을 박는다. 손이 떨리면 보석이 깨진다.', needs: { silver: 1, gem: 1, coal: 1 }, price: 650, level: 2, heat: [44, 60], strikes: 9 },
   { id: 'jewel', name: '금 장신구', desc: '금과 구리를 엮은 장신구. 가장 섬세한 일이다.', needs: { gold: 1, copper: 1, coal: 1 }, price: 800, level: 3, heat: [40, 58], strikes: 10 },
-  { id: 'crown', name: '금관', desc: '옛 왕의 금관을 본뜬다. 금과 보석, 그리고 명장의 손이 있어야 한다.', needs: { gold: 2, gem: 2, silver: 1, coal: 2 }, price: 1800, level: 4, heat: [42, 56], strikes: 12 },
+  { id: 'crown', name: '금관', desc: '배틀 시설 우승 기념 금관. 금과 보석, 그리고 명장의 손이 있어야 한다.', needs: { gold: 2, gem: 2, silver: 1, coal: 2 }, price: 1800, level: 4, heat: [42, 56], strikes: 12 },
   // Held items (지닌 물건 단조): into the item bag, HELD_COUNT[grade] of them.
   { id: 'f_hardstone', name: '딱딱한돌', desc: '쇠를 품은 단단한 돌. 바위 기술의 위력이 오른다.', needs: { iron: 2, coal: 1 }, price: 0, level: 1, heat: [58, 76], strikes: 7, held: 'hardstone' },
   { id: 'f_magnet', name: '자석', desc: '쇠와 구리를 감아 만든 자석. 전기 기술의 위력이 오른다.', needs: { iron: 2, copper: 2, coal: 1 }, price: 0, level: 1, heat: [52, 70], strikes: 8, held: 'magnet' },
@@ -85,7 +85,7 @@ export function sell(meta: Meta, i: number): number {
 }
 
 /** Today's three orders and two repair jobs from the townsfolk (the same for everyone on a day; better pay than the counter). */
-const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '센터 간호순', '게임코너 사장', '연구소 조수', '마트 점원'];
+const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '배틀 시설 접수원', '게임코너 사장', '연구소 조수', '마트 점원'];
 /** repair: bring-your-own-blade jobs (수리 의뢰) done at the grindstone, no goods needed. */
 export interface Order { recipe: string; min: number; reward: number; client: string; repair?: boolean }
 const REPAIRABLE = ['nails', 'sickle', 'bell', 'mirror', 'silverbell'];
