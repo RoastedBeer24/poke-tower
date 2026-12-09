@@ -13,19 +13,20 @@ const touch = { contact: 1, ...hit };
 
 // ---------- 타임리콜 ----------
 /** One remembered state of a Pokemon (taken at every turn's end; `n` = which stint on the field it belongs to). */
-export interface TimeShot { n: number; hp: number; st: string; b: Record<string, number>; c: 0 | 1 }
+export interface TimeShot { n: number; hp: number; mh: number; st: string; b: Record<string, number>; c: 0 | 1 }
 const STATUS_PEN: Record<string, number> = { tox: 40, brn: 35, slp: 35, frz: 35, par: 30, psn: 30 };
-/** 건강 점수: HP% (100) + 8 per stat stage - the status - 15 for confusion. */
-export const healthScore = (s: Pick<TimeShot, 'hp' | 'st' | 'b' | 'c'>, maxhp: number) =>
-  (s.hp / maxhp) * 100 + Object.values(s.b).reduce((a, x) => a + x, 0) * 8 - (STATUS_PEN[s.st] ?? 0) - (s.c ? 15 : 0);
-export const timeShot = (p: any): TimeShot => ({ n: p.previouslySwitchedIn, hp: p.hp, st: p.status || '', b: { ...p.boosts }, c: p.volatiles['confusion'] ? 1 : 0 });
+/** 건강 점수: HP% (100) + 8 per stat stage - the status - 15 for confusion. HP as a share of the max HP of that moment
+ *  (Dynamax changes it). */
+export const healthScore = (s: Pick<TimeShot, 'hp' | 'mh' | 'st' | 'b' | 'c'>) =>
+  (s.hp / s.mh) * 100 + Object.values(s.b).reduce((a, x) => a + x, 0) * 8 - (STATUS_PEN[s.st] ?? 0) - (s.c ? 15 : 0);
+export const timeShot = (p: any): TimeShot => ({ n: p.previouslySwitchedIn, hp: p.hp, mh: p.maxhp, st: p.status || '', b: { ...p.boosts }, c: p.volatiles['confusion'] ? 1 : 0 });
 /** The healthiest of the last 3 turns' states that beats now (the latest of equals), or null. */
 export function timeRecallBest(p: any): TimeShot | null {
-  const now = healthScore(timeShot(p), p.maxhp);
+  const now = healthScore(timeShot(p));
   let best: TimeShot | null = null, bestScore = now;
   for (const s of (p.m.timeLog ?? []) as TimeShot[]) {
-    if (s.n !== p.previouslySwitchedIn || !s.hp) continue;
-    const sc = healthScore(s, p.maxhp);
+    if (s.n !== p.previouslySwitchedIn || !s.hp || !s.mh) continue;
+    const sc = healthScore(s);
     if (sc > bestScore || (best && sc === bestScore)) { best = s; bestScore = sc; }
   }
   return best;
@@ -128,8 +129,9 @@ export const NEW_MOVES: Record<string, any> = {
       const s = timeRecallBest(target);
       if (!s) return false;
       this.add('-activate', target, 'move: Time Recall');
-      if (s.hp !== target.hp) {
-        target.sethp(s.hp);
+      const hp = Math.min(target.maxhp, Math.max(1, Math.round((s.hp / s.mh) * target.maxhp)));
+      if (hp !== target.hp) {
+        target.sethp(hp);
         this.add('-sethp', target, target.getHealth, '[silent]');
       }
       if (s.st !== target.status) {
@@ -169,7 +171,9 @@ export const NEW_MOVES: Record<string, any> = {
     },
     onAfterHit(this: any, target: any, source: any, move: any) {
       const item = target.getItem();
-      if (!item.id || rippedItem(target) || !this.singleEvent('TakeItem', item, target.itemState, target, source, move, item)) return;
+      // As Knock Off: the item's own rule (Mega Stones, Z-Crystals...) and the holder's (Sticky Hold) both stop it.
+      if (!item.id || rippedItem(target) || !target.hp) return;
+      if (!this.singleEvent('TakeItem', item, target.itemState, target, source, move, item) || !this.runEvent('TakeItem', target, source, move, item)) return;
       target.m.ripped = item.id;
       this.add('-enditem', target, item.name, '[from] move: Rip Off', `[of] ${source}`);
     },

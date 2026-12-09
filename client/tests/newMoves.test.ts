@@ -81,17 +81,27 @@ describe('the owner\'s new moves', () => {
   });
 
   it('잡아뜯기: the item stays but does nothing; x1.5 against a holder', () => {
-    const s = session([mon('scizor', ['ripoff'])], [mon('blissey', ['calmmind'], { item: 'leftovers' })]);
+    const s = session([mon('scizor', ['ripoff'])], [mon('hippowdon', ['slackoff'], { item: 'leftovers' })]);
     s.battle.makeChoices('move 1', 'move 1');
     const b = s.battle.p2.active[0]!;
+    expect(b.hp).toBeGreaterThan(0);
     expect(b.item).toBe('leftovers');
     expect(b.ignoringItem()).toBe(true);
-    expect(log(s)).not.toMatch(/-heal\|p2a: Blissey.*Leftovers/);
+    expect(log(s)).not.toMatch(/-heal.*Leftovers/);
     const lines = parseLog(s.battle.log, (sd, i) => `${sd}${i}`, 'p1').filter(l => l.t === 'msg').map(l => (l as { text: string }).text).join('\n');
     expect(lines).toMatch(/잡아뜯겨/);
     const side = { mon: mon('scizor', ['ripoff']), ability: 'technician', item: '', hpPct: 1 };
     const foe = (item: string) => ({ mon: mon('blissey', ['calmmind']), ability: 'naturalcure', item, hpPct: 1 });
     expect(estimateDamage('ripoff', side, foe('leftovers'))!.max).toBeGreaterThan(estimateDamage('ripoff', side, foe(''))!.max * 1.4);
+  });
+
+  it('잡아뜯기 is stopped by Sticky Hold and never takes a Mega Stone', () => {
+    const s = session([mon('scizor', ['ripoff'])], [mon('muk', ['calmmind'], { ability: 'stickyhold', item: 'leftovers' })]);
+    s.battle.makeChoices('move 1', 'move 1');
+    expect(s.battle.p2.active[0]!.ignoringItem()).toBe(false);
+    const m = session([mon('scizor', ['ripoff'])], [mon('gyarados', ['calmmind'], { item: 'gyaradosite' })]);
+    m.battle.makeChoices('move 1', 'move 1');
+    expect(m.battle.p2.active[0]!.m.ripped).toBeUndefined();
   });
 
   it('스텔스틸 lays Steelsurge', () => {
@@ -131,7 +141,7 @@ describe('the owner\'s new moves', () => {
   });
 
   it('타임리콜: back to the healthiest of the last 3 turns; fails when now is healthiest', () => {
-    expect(healthScore({ hp: 50, st: '', b: {}, c: 0 }, 100)).toBeGreaterThan(healthScore({ hp: 60, st: 'tox', b: {}, c: 0 }, 100));
+    expect(healthScore({ hp: 50, mh: 100, st: '', b: {}, c: 0 })).toBeGreaterThan(healthScore({ hp: 60, mh: 100, st: 'tox', b: {}, c: 0 }));
     const s = session([mon('celebi', ['timerecall'])], [mon('weavile', ['knockoff'])], 7);
     s.battle.makeChoices('move 1', 'move 1'); // hit first (Weavile is faster), then back to the start of the battle
     const c = s.battle.p1.active[0]!;
