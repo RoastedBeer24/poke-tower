@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shanten, waits, scoreHand, mjNew, mjDraw, aiDiscard, mjDiscard, canTsumo, canRon, nextTurn, endDraw, riichiDiscards } from '../src/game/games/mahjong';
+import { shanten, waits, scoreHand, mjNew, mjDraw, aiDiscard, mjDiscard, canTsumo, canRon, nextTurn, endDraw, riichiDiscards, seeDiscard } from '../src/game/games/mahjong';
 import { handScore, cmpScore, equity, dealerAct } from '../src/game/games/holdem';
 import { bjValue, bjReturn, dealerPlay, canSplit } from '../src/game/games/blackjack';
 import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel } from '../src/game/games/voltorb';
@@ -33,13 +33,41 @@ describe('마작', () => {
     expect(scoreHand(T('123m456p789s11z555p'), { ...ctx, win: 13 })).toBeNull();
     expect(scoreHand(T('123m456p789s11z555p'), { ...ctx, win: 13, riichi: true })?.han).toBeGreaterThanOrEqual(1);
     // 청일색
-    expect(scoreHand(T('11123456789999m'), { ...ctx, win: 4 })?.yaku.some(y => y.name === '청일색')).toBe(true);
+    expect(scoreHand(T('11123456788899m'), { ...ctx, win: 4 })?.yaku.some(y => y.name === '청일색')).toBe(true);
     // 치또이쯔
     expect(scoreHand(T('1122m3344p5566s77z'), { ...ctx, win: 33 })?.yaku.some(y => y.name === '치또이쯔')).toBe(true);
     // 국사무쌍
     expect(scoreHand(T('19m19p19s12345677z'), { ...ctx, win: 33 })?.yakuman).toBe(true);
     // 역패 중
     expect(scoreHand(T('123m456p789s11z777z'), { ...ctx, win: 33 })?.yaku.some(y => y.name === '역패 중')).toBe(true);
+  });
+  it('yakuman and double riichi', () => {
+    const ctx = { tsumo: false, riichi: false, seat: 1, dora: [33] };
+    const names = (h: string, win: number, extra = {}) => scoreHand(T(h), { ...ctx, win, ...extra });
+    expect(names('11122233344455z', 28)?.yaku.map(y => y.name)).toContain('자일색');
+    expect(names('111999m111999p11s', 18)?.yaku.map(y => y.name)).toContain('청노두');
+    expect(names('22334466888s666z', 32)?.yaku.map(y => y.name)).toContain('녹일색');
+    expect(names('11123455678999m', 4)?.yaku.map(y => y.name)).toContain('구련보등');
+    const ankou = names('111m222p333s444s55z', 31, { tsumo: true });
+    expect(ankou?.yakuman && ankou.yaku.some(y => y.name === '스안커')).toBe(true);
+    expect(names('555666777z123m11p', 9)?.yaku.map(y => y.name)).toContain('대삼원');
+    expect(names('111222333444z11m', 0)?.yaku.map(y => y.name)).toContain('대사희');
+    expect(names('11122233344z123m', 30)?.yaku.map(y => y.name)).toContain('소사희');
+    expect(names('222m222p222s789m11z', 27, { riichi: true })?.yaku.map(y => y.name)).toContain('삼색동각');
+    const dbl = names('234567m234p67899s', 23, { riichi: true, doubleRiichi: true });
+    expect(dbl?.yaku.find(y => y.name === '더블 리치')?.han).toBe(2);
+    const ten = names('123m456p789s11z555z', 27, { tsumo: true, first: true, seat: 0 });
+    expect(ten?.yakuman && ten.yaku.some(y => y.name === '천화')).toBe(true);
+    // a yakuman reading always beats a non-yakuman one
+    expect(names('11223344556677z', 33)?.yakuman).toBe(true);
+  });
+  it('a seat that lets its winning tile pass is in furiten', () => {
+    const s = mjNew(() => 0.4);
+    s.hands[2] = T('123m456p789s1z555z');
+    seeDiscard(s, 2, 29);
+    expect(s.passed?.[2]).toBeFalsy();
+    seeDiscard(s, 2, 27);
+    expect(canRon(s, 2, 27)).toBeNull();
   });
   it('a whole hand of AIs ends (win or draw)', () => {
     for (let g = 0; g < 8; g++) {

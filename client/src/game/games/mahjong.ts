@@ -82,7 +82,8 @@ function decompose(hand: number[]): Shape[] {
 }
 export interface Yaku { name: string; han: number }
 export interface WinInfo { yaku: Yaku[]; han: number; dora: number; points: number; yakuman: boolean }
-export interface WinCtx { win: number; tsumo: boolean; riichi: boolean; ippatsu?: boolean; seat: number; dora: number[]; ura?: number[]; haitei?: boolean }
+export interface WinCtx { win: number; tsumo: boolean; riichi: boolean; ippatsu?: boolean; seat: number; dora: number[]; ura?: number[]; haitei?: boolean;
+  doubleRiichi?: boolean; /** the seat's first draw with nobody having discarded twice (tenhou / chiihou) */ first?: boolean }
 const doraOf = (ind: number) => (ind < 27 ? Math.floor(ind / 9) * 9 + ((ind % 9) + 1) % 9 : ind < 31 ? 27 + ((ind - 27 + 1) % 4) : 31 + ((ind - 31 + 1) % 3));
 export const doraTiles = (inds: number[]) => inds.map(doraOf);
 const DEALER = [0, 1500, 2900, 5800, 11600, 12000, 18000, 18000, 24000, 24000, 24000, 36000, 36000, 48000];
@@ -95,7 +96,7 @@ export function scoreHand(hand: number[], ctx: WinCtx): WinInfo | null {
   const c = counts(hand);
   const yakuhai = (t: number) => (t >= 31 ? 1 : 0) + (t === 27 ? 1 : 0) + (t === 27 + ctx.seat ? 1 : 0);
   const common: Yaku[] = [];
-  if (ctx.riichi) common.push({ name: '리치', han: 1 });
+  if (ctx.riichi) common.push(ctx.doubleRiichi ? { name: '더블 리치', han: 2 } : { name: '리치', han: 1 });
   if (ctx.ippatsu) common.push({ name: '일발', han: 1 });
   if (ctx.tsumo) common.push({ name: '멘젠쯔모', han: 1 });
   if (ctx.haitei) common.push({ name: ctx.tsumo ? '해저로월' : '하저로어', han: 1 });
@@ -110,17 +111,32 @@ export function scoreHand(hand: number[], ctx: WinCtx): WinInfo | null {
     const han = yaku.reduce((a, y) => a + y.han, 0) + (yakuman ? 0 : dora);
     return { yaku, han, dora: yakuman ? 0 : dora, points: handPoints(yakuman ? 13 : han, ctx.seat === 0), yakuman };
   };
-  // Yakuman
-  if (kokushiShanten(c) === -1) return finish([{ name: '국사무쌍', han: 13 }], true);
+  // Yakuman of the whole hand (any reading)
+  const whole: Yaku[] = [];
+  if (ctx.first && ctx.tsumo) whole.push({ name: ctx.seat === 0 ? '천화' : '지화', han: 13 });
+  if (kokushiShanten(c) === -1) whole.push({ name: '국사무쌍', han: 13 });
+  if (allIn(isHonor)) whole.push({ name: '자일색', han: 13 });
+  if (allIn(isTerminal)) whole.push({ name: '청노두', han: 13 });
+  if (allIn(t => [19, 20, 21, 23, 25, 32].includes(t))) whole.push({ name: '녹일색', han: 13 });
+  if (suits.size === 1 && !honors) {
+    const b = Math.floor(hand[0]! / 9) * 9;
+    if (c[b]! >= 3 && c[b + 8]! >= 3 && [1, 2, 3, 4, 5, 6, 7].every(k => c[b + k]! >= 1)) whole.push({ name: '구련보등', han: 13 });
+  }
+  if (kokushiShanten(c) === -1) return finish(whole, true);
   let best: WinInfo | null = null;
-  const better = (w: WinInfo | null) => { if (w && (!best || w.han > best.han || (w.yakuman && !best.yakuman))) best = w; };
+  const better = (w: WinInfo | null) => { if (w && (!best || (w.yakuman !== best.yakuman ? w.yakuman : w.han > best.han))) best = w; };
   for (const s of decompose(hand)) {
     const tri = s.melds.filter(m => m.kind === 'tri'), seq = s.melds.filter(m => m.kind === 'seq');
     // a ron on a triplet's tile opens that triplet (unless the tile could also finish a sequence or the pair)
     const winOnTri = !ctx.tsumo && tri.some(m => m.t === ctx.win) && !seq.some(m => ctx.win >= m.t && ctx.win <= m.t + 2) && s.pair !== ctx.win;
     const concealed = tri.length - (winOnTri ? 1 : 0);
-    if (concealed === 4) { better(finish([{ name: '스안커', han: 13 }], true)); continue; }
-    if ([31, 32, 33].every(d => tri.some(m => m.t === d))) { better(finish([{ name: '대삼원', han: 13 }], true)); continue; }
+    const ym: Yaku[] = [...whole];
+    if (concealed === 4) ym.push({ name: '스안커', han: 13 });
+    if ([31, 32, 33].every(d => tri.some(m => m.t === d))) ym.push({ name: '대삼원', han: 13 });
+    const winds = [27, 28, 29, 30].filter(d => tri.some(m => m.t === d)).length;
+    if (winds === 4) ym.push({ name: '대사희', han: 13 });
+    else if (winds === 3 && s.pair >= 27 && s.pair <= 30) ym.push({ name: '소사희', han: 13 });
+    if (ym.length) { better(finish(ym, true)); continue; }
     const y: Yaku[] = [...common, ...flush];
     for (const m of tri) { const n = yakuhai(m.t); if (n) y.push({ name: `역패 ${HONOR_KO[m.t - 27]}`, han: n }); }
     const pairFree = !yakuhai(s.pair);
@@ -132,6 +148,7 @@ export function scoreHand(hand: number[], ctx: WinCtx): WinInfo | null {
     else if (dup >= 1) y.push({ name: '이페코', han: 1 });
     for (let n = 0; n < 7; n++) if ([0, 9, 18].every(b => seq.some(m => m.t === b + n))) { y.push({ name: '삼색동순', han: 2 }); break; }
     for (const b of [0, 9, 18]) if ([0, 3, 6].every(k => seq.some(m => m.t === b + k))) { y.push({ name: '일기통관', han: 2 }); break; }
+    for (let n = 0; n < 9; n++) if ([0, 9, 18].every(b => tri.some(m => m.t === b + n))) { y.push({ name: '삼색동각', han: 2 }); break; }
     const groupYao = (m: Meld) => (m.kind === 'tri' ? isYaochu(m.t) : isTerminal(m.t) || isTerminal(m.t + 2));
     if (seq.length && s.melds.every(groupYao) && isYaochu(s.pair)) y.push(honors ? { name: '찬타', han: 2 } : { name: '준찬타', han: 3 });
     if (tri.length === 4) y.push({ name: '또이또이', han: 2 });
@@ -140,6 +157,7 @@ export function scoreHand(hand: number[], ctx: WinCtx): WinInfo | null {
     if (allIn(isYaochu)) y.push({ name: '혼노두', han: 2 });
     better(finish(y));
   }
+  if (whole.length) better(finish(whole, true)); // e.g. seven pairs of honours, or tenhou on any shape
   if (chiitoiShanten(c) === -1) {
     const y: Yaku[] = [...common, ...flush, { name: '치또이쯔', han: 2 }];
     if (allIn(isYaochu)) y.push({ name: '혼노두', han: 2 });
@@ -155,6 +173,8 @@ export interface MjState {
   turn: number; drawn: number | null; ippatsu: boolean[];
   /** passed a ron: furiten until that seat's next discard (for good after riichi) */
   passed?: boolean[];
+  /** riichi declared with the seat's first discard */
+  dbl?: boolean[];
   over?: { winner: number | null; from?: number; tsumo?: boolean; info?: WinInfo; tenpai?: boolean[]; hand?: number[] };
 }
 const sortTiles = (h: number[]) => h.sort((a, b) => a - b);
@@ -174,7 +194,8 @@ export function mjDraw(s: MjState): boolean {
 export const fullHand = (s: MjState, seat: number) => (s.drawn !== null && s.turn === seat ? [...s.hands[seat]!, s.drawn] : s.hands[seat]!);
 export function canTsumo(s: MjState, seat: number): WinInfo | null {
   if (s.turn !== seat || s.drawn === null) return null;
-  return scoreHand(fullHand(s, seat), { win: s.drawn, tsumo: true, riichi: s.riichi[seat] !== null, ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length });
+  const first = !s.rivers[seat]!.length && s.rivers.reduce((a, r) => a + r.length, 0) < 4;
+  return scoreHand(fullHand(s, seat), { win: s.drawn, tsumo: true, riichi: s.riichi[seat] !== null, doubleRiichi: !!s.dbl?.[seat], ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length, first });
 }
 /** Furiten: a winning tile is in your own river. */
 export const furiten = (s: MjState, seat: number) => !!s.passed?.[seat] || waits(s.hands[seat]!).some(t => s.rivers[seat]!.includes(t));
@@ -182,7 +203,11 @@ export const furiten = (s: MjState, seat: number) => !!s.passed?.[seat] || waits
 export function passRonFuriten(s: MjState, seat: number) { (s.passed ??= [false, false, false, false])[seat] = true; }
 export function canRon(s: MjState, seat: number, tile: number): WinInfo | null {
   if (furiten(s, seat)) return null;
-  return scoreHand([...s.hands[seat]!, tile], { win: tile, tsumo: false, riichi: s.riichi[seat] !== null, ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length });
+  return scoreHand([...s.hands[seat]!, tile], { win: tile, tsumo: false, riichi: s.riichi[seat] !== null, doubleRiichi: !!s.dbl?.[seat], ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length });
+}
+/** A discard passed by a seat waiting on it (no ron, even one with no yaku): temporary furiten, as in riichi rules. */
+export function seeDiscard(s: MjState, seat: number, tile: number) {
+  if (waits(s.hands[seat]!).includes(tile)) passRonFuriten(s, seat);
 }
 /** Discard (the drawn tile or one from the hand); with `riichi`, declare. Returns the tile. */
 export function mjDiscard(s: MjState, tile: number, riichi = false): number {
@@ -192,7 +217,11 @@ export function mjDiscard(s: MjState, tile: number, riichi = false): number {
   else { h.splice(h.indexOf(tile), 1); if (s.drawn !== null) { h.push(s.drawn); s.drawn = null; } sortTiles(h); }
   s.ippatsu[seat] = false;
   if (s.passed?.[seat] && s.riichi[seat] === null) s.passed[seat] = false;
-  if (riichi && s.riichi[seat] === null) { s.riichi[seat] = s.rivers[seat]!.length; s.ippatsu[seat] = true; }
+  if (riichi && s.riichi[seat] === null) {
+    // the seat's first discard, nobody's turn interrupted (no calls in this game): double riichi
+    if (!s.rivers[seat]!.length && s.rivers.reduce((a, r) => a + r.length, 0) < 4) (s.dbl ??= [false, false, false, false])[seat] = true;
+    s.riichi[seat] = s.rivers[seat]!.length; s.ippatsu[seat] = true;
+  }
   s.rivers[seat]!.push(tile);
   return tile;
 }

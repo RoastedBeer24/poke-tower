@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import type { Mon, Run } from '../../game/types';
-import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, battlePay, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, withRng } from '../../game/run';
+import { enterNode, resolveNode, afterBattle, addCaught, nextStage, healParty, miracleTrade, registerDex, claimDexRewards, battlePay, type NodeContent, type BattleContent, type BattleOutcome, type AfterBattle, PARTY_MAX, withRng, augmentBattle } from '../../game/run';
 import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { koSpecies } from '../../game/dex';
@@ -601,7 +601,8 @@ function EventView({ id: firstId, intro: firstIntro, run, commit, onBattle, onRe
       setPickFor(null);
       setStep({ id: res.next, intro: res.text });
     } else if (res.battle) {
-      // Replace the pending node content so a reload resumes this battle.
+      // Replace the pending node content so a reload resumes this battle (Augment Climb: the trainer gets augments).
+      withRng(run, rng => augmentBattle(run, rng, res.battle!));
       run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'battle', battle: res.battle } };
       commit();
       onBattle(res.battle);

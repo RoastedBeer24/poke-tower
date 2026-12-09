@@ -5,7 +5,7 @@ import { sfx } from '../../audio';
 import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
 import {
   aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, mjWinTp, MJ_STAKE, nextTurn, riichiDiscards,
-  SEAT_KO, shanten, tileName, waits, doraTiles, furiten, passRonFuriten, type MjState, type WinInfo,
+  SEAT_KO, shanten, tileName, waits, doraTiles, furiten, passRonFuriten, seeDiscard, type MjState, type WinInfo,
 } from '../../../game/games/mahjong';
 import { GameFrame, useMeta, useSeat } from './frame';
 import { iga } from '../../../game/battle/josa';
@@ -60,17 +60,20 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     setS(x);
     afterDiscard(x, seat, tile);
   };
-  /** Someone discarded: the player may ron, then the AIs in turn order; otherwise play goes on. */
+  /** Someone discarded: everyone after the discarder in turn order may ron (the nearest one wins: atamahane);
+   *  a seat waiting on the tile that doesn't ron is in temporary furiten. */
   const afterDiscard = (x: MjState, from: number, tile: number) => {
-    if (from !== 0) {
-      const mine = canRon(x, 0, tile);
-      if (mine) { setRon(mine); return; }
-    }
     for (let k = 1; k < 4; k++) {
       const seat = (from + k) % 4;
-      if (seat === 0) continue;
+      if (seat === 0) {
+        const mine = canRon(x, 0, tile);
+        if (mine) { setRon(mine); return; }
+        seeDiscard(x, 0, tile);
+        continue;
+      }
       const w = canRon(x, seat, tile);
       if (w) { endWin(x, seat, w, from); setS(clone(x)); settle(x); return; }
+      seeDiscard(x, seat, tile);
     }
     nextTurn(x);
     timer.current = setTimeout(() => run(x), x.turn === 0 ? 350 : 450);
@@ -82,12 +85,12 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     passRonFuriten(x, 0);
     const from = (x.turn) % 4;
     const tile = x.rivers[from]!.at(-1)!;
-    // the AIs after the player still get their chance
-    for (let k = 1; k < 4; k++) {
+    // the AIs after the player still get their chance (the ones before it had theirs)
+    for (let k = (4 - from) % 4 + 1; k < 4; k++) {
       const seat = (from + k) % 4;
-      if (seat === 0) continue;
       const w = canRon(x, seat, tile);
       if (w) { endWin(x, seat, w, from); setS(x); settle(x); return; }
+      seeDiscard(x, seat, tile);
     }
     nextTurn(x);
     timer.current = setTimeout(() => run(x), 300);

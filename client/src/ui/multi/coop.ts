@@ -2,7 +2,7 @@
 import { turnTimer } from './turnTimer';
 import { climbBattle } from '../../game/climbBattle';
 import type { Mon, Run, RunOptions } from '../../game/types';
-import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, type BattleContent, type NodeContent } from '../../game/run';
+import { newRun, enterNode, resolveNode, afterBattle, nextStage, healParty, withRng, augmentBattle, type BattleContent, type NodeContent } from '../../game/run';
 import { reachable } from '../../game/map';
 import * as A from '../../game/augments/run';
 import { markOrigin, runPlace } from '../../game/records';
@@ -197,6 +197,8 @@ export class CoopHost {
       }
       case 'event': {
         if (st.view.k !== 'node' || st.view.content.type !== 'event') return;
+        const choice = eventDef(st.view.content.event).choices[+it.choice];
+        if (!choice || (choice.enabled && !choice.enabled(run))) return; // a stale, bad or unaffordable choice
         st.votes[from] = `${it.choice}:${it.mon ?? ''}`;
         if (this.both(st.votes)) {
           const picks = st.players.map(p => st.votes[p]);
@@ -213,6 +215,7 @@ export class CoopHost {
           }
           if (res.growth?.length) this.sendGrowth(res.growth);
           if (res.battle) {
+            withRng(run, rng => augmentBattle(run, rng, res.battle!));
             this.startBattle(res.battle);
             return;
           }

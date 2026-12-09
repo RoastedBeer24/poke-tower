@@ -1,6 +1,7 @@
 // 완전 운빨 대전 with friends: everyone in the room enters the same 32-entrant bracket, NPCs fill
 // the rest. The room host keeps the bracket and runs player-vs-player battles; battles against
 // NPCs run on each player's own device and only the result is reported.
+import { cleanTeam } from '../../game/validMon';
 import { turnTimer } from './turnTimer';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
@@ -172,7 +173,9 @@ export class LuckHost {
       case 'lk-ready': {
         // A player's team and augments for this round's PvP match.
         if (st.phase !== 'play') return;
-        this.ready.set(from, { team: d.team as Mon[], augs: (d.augs as string[]) ?? [] });
+        const team = cleanTeam(d.team, 8);
+        if (!team) return;
+        this.ready.set(from, { team, augs: Array.isArray(d.augs) ? (d.augs as unknown[]).filter((a): a is string => typeof a === 'string').slice(0, 30) : [] });
         this.tryStartPvp();
         return;
       }

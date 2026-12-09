@@ -79,6 +79,7 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
       consume(run, key);
       return { ok: true, text: `${eun(nm)} 기운을 되찾았다!` };
     case 'pp':
+      if (mon.moves.every(m => m.pp >= maxPP(m.id))) return { ok: false, text: '효과가 없을 것 같아요.' };
       for (const m of mon.moves) m.pp = Math.min(maxPP(m.id), m.pp + d.pp!);
       consume(run, key);
       return { ok: true, text: `${nm}의 PP가 회복되었다!` };
@@ -116,11 +117,13 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
     }
     case 'mint':
       if (!extra) return { ok: false, text: '성격을 골라 주세요.' };
+      if (extra === mon.nature) return { ok: false, text: '이미 그 성격이에요.' };
       mon.nature = extra;
       consume(run, key);
       return { ok: true, text: `${nm}의 성격이 바뀌었다!` };
     case 'tera':
       if (!extra) return { ok: false, text: '타입을 골라 주세요.' };
+      if (extra === mon.teraType) return { ok: false, text: '이미 그 테라스탈 타입이에요.' };
       mon.teraType = extra;
       consume(run, key);
       return { ok: true, text: `${nm}의 테라스탈 타입이 바뀌었다!` };
@@ -133,6 +136,7 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
         const a0 = toID(ab[0]);
         const a1 = ab[1] ? toID(ab[1]) : null;
         if (!a1) return { ok: false, text: '바꿀 수 있는 특성이 없어요.' };
+        if (mon.ability !== a0 && mon.ability !== a1) return { ok: false, text: '숨겨진 특성은 특성캡슐로 바꿀 수 없어요.' };
         mon.ability = mon.ability === a0 ? a1 : a0;
       }
       consume(run, key);

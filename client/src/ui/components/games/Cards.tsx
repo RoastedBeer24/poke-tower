@@ -20,7 +20,9 @@ interface BjHand { cards: PCard[]; bet: number; done: boolean; split?: boolean }
 export function Blackjack({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const shoe = useRef<PCard[]>(deck(6));
-  const draw = () => { if (shoe.current.length < 60) shoe.current = deck(6); return shoe.current.pop()!; };
+  // the shoe is reshuffled only between hands (60 cards are far more than one hand uses), so the cards a hand will
+  // get are fixed when it is dealt
+  const draw = () => shoe.current.pop() ?? deck(1)[0]!;
   const [bet, setBet] = useState<number>(BJ_BETS[0]);
   const [hands, setHands] = useState<BjHand[]>([]);
   const [cur, setCur] = useState(0);
@@ -59,6 +61,7 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
     const why = blockedWhy(meta, 'blackjack', bet);
     if (why) return setMsg(why);
     updateSlot(s => startPlay(s.meta, 'blackjack', bet));
+    if (shoe.current.length < 60) shoe.current = deck(6);
     const p = [draw(), draw()], d = [draw(), draw()];
     setDealer(d); setPhase('play'); sfx('confirm');
     const h: BjHand[] = [{ cards: p, bet, done: false }];

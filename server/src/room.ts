@@ -106,6 +106,14 @@ export class Room extends DurableObject {
     }
     // sys 'handover': this room may pass the host on; sys 'leave': the host is leaving for good.
     if (msg.sys === 'handover') { await this.ctx.storage.put('handover', true); return; }
+    // sys 'pass': the host hands the room to another member (a house host who isn't one of its two players).
+    if (msg.sys === 'pass') {
+      if (from === (await this.hostName()) && typeof msg.to === 'string' && this.members().some(m => m.a.user === msg.to)) {
+        await this.ctx.storage.put('host', msg.to);
+        await this.broadcastMembers();
+      }
+      return;
+    }
     if (msg.sys === 'leave') { ws.serializeAttachment(null); await this.handOver(from); await this.broadcastMembers(); return; }
     if (msg.data === undefined) return;
     const out = JSON.stringify({ from, data: msg.data });

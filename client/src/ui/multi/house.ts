@@ -1,6 +1,7 @@
 // 배틀하우스 with a friend: two players bring two Pokemon each into multi battles against the
 // house's trainers (the Battle Chatelaines as bosses). The room host runs the battles; each player
 // picks for their own Pokemon. Wins pay TP to both; the streak is kept by the host (and survives a reload).
+import { cleanTeam } from '../../game/validMon';
 import { turnTimer } from './turnTimer';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
@@ -82,7 +83,7 @@ export class HouseHost {
         break;
       case 'hs-team': {
         if (st.phase !== 'lobby' || !st.players.includes(from)) return;
-        st.teams[from] = d.team ? (d.team as Mon[]).slice(0, 2).map(m => atLevel(m, st.level)) : null;
+        if (d.team) { const t = cleanTeam(d.team, 2); if (!t) return; st.teams[from] = t.map(m => atLevel(m, st.level)); } else st.teams[from] = null;
         break;
       }
       case 'hs-start': {
@@ -223,6 +224,10 @@ export function enterHouseRoom(code: string, me: string, name: string) {
   });
   room.onMembers((members, h) => {
     set({ members });
+    // the room passed to someone who isn't one of the house's two players (a later visitor): give it to the player
+    const st = local.state;
+    const player = h === me && st && st.players.length > 1 && !st.players.includes(me) ? st.players.find(p => members.includes(p)) : undefined;
+    if (player) { room.sendSys('pass', player); return; }
     if (h === me && !host) { host = new HouseHost(room, name, local.state ?? undefined); room.sendSys('handover'); }
     else if (h !== me && host) { host.stop(); host = null; }
     else host?.publish();

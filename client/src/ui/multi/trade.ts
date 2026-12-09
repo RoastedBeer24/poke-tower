@@ -1,5 +1,6 @@
 // Trade: two players each offer one Pokemon from their external box; when both confirm,
 // each side swaps its offer for the other's. The room host keeps the shared state.
+import { cleanMon } from '../../game/validMon';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
@@ -45,7 +46,8 @@ class TradeHost {
     }
     if (!st.players.includes(from)) return;
     if (d.t === 'trade-offer') {
-      st.offers[from] = (d.mon as Mon | null) ?? null;
+      if (d.mon && !cleanMon(d.mon)) return;
+      st.offers[from] = d.mon ? cleanMon(d.mon) : null;
       st.confirmed = {}; // any change cancels both confirmations
     } else if (d.t === 'trade-confirm') {
       if (!st.offers[from]) return;

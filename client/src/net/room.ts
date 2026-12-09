@@ -38,6 +38,8 @@ export class RoomClient {
   private linkHandlers = new Set<(s: LinkState) => void>();
   private closed = false;
   private outbox: string[] = [];
+  /** Messages for a member who is away right now (a host reloading): sent when it is back, kept two minutes. */
+  private awaiting: { to: string; msg: string; at: number }[] = [];
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private lastHeard = 0;
@@ -96,6 +98,10 @@ export class RoomClient {
       if (msg.sys === 'members') {
         this.members = msg.members ?? [];
         this.host = msg.host ?? null;
+        const now = Date.now();
+        const back = this.awaiting.filter(a => now - a.at < 120_000 && this.members.includes(a.to));
+        this.awaiting = this.awaiting.filter(a => now - a.at < 120_000 && !this.members.includes(a.to));
+        for (const a of back) ws.send(a.msg);
         this.memberHandlers.forEach(h => h(this.members, this.host));
         return;
       }
@@ -173,13 +179,17 @@ export class RoomClient {
 
   send(data: RoomMessage['data'], to?: string) {
     const msg = JSON.stringify({ to, data });
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
+    if (to && this.connected && this.members.length && !this.members.includes(to)) {
+      this.awaiting.push({ to, msg, at: Date.now() });
+      if (this.awaiting.length > 50) this.awaiting.shift();
+    } else if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
     else this.outbox.push(msg);
   }
 
-  /** Messages for the room itself ('handover': the room may pass the host on; 'leave': leaving for good). */
-  sendSys(sys: 'handover' | 'leave') {
-    const msg = JSON.stringify({ sys });
+  /** Messages for the room itself ('handover': the room may pass the host on; 'leave': leaving for good;
+   *  'pass': hand the host to member `to`). */
+  sendSys(sys: 'handover' | 'leave' | 'pass', to?: string) {
+    const msg = JSON.stringify({ sys, to });
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(msg);
     else if (sys === 'handover') this.outbox.push(msg);
   }

@@ -83,7 +83,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   Each has plays a day and a daily cap on NET TP won (`common.ts` `GAMES`, `startPlay` / `stakeMore` / `payOut`; state
-  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up); a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`).
+  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up); a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
@@ -237,6 +237,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   backups with a note. A NEW meta field needs a rule there if both devices can change it (default: objects merge
   key by key, other values conflict). Lost upload answers: `SaveSlot.writes` ids + `pt:pend:*`. Two tabs: the tab that
   opens a slot owns it (BroadcastChannel `pt:saves`), the other stops saving it. Tests: `tests/saveSync.test.ts`.
+- Pokemon sent by another device (PvP / house / rival / 운빨 teams, trade offers) pass `game/validMon.ts` `cleanTeam` / `cleanMon` on the host.
+  Messages to an away member wait in `RoomClient.awaiting` (2 min) and go out when it is back; a house host who isn't one of
+  its two players passes the room on (server sys `pass`).
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - TP prices (owner's call, fixed, no market factor): Mega Stone 10,000, Z-Crystal 7,500, any other item 1,000, box
   expansion 2,500, ability 1,000 / hidden ability 7,500, nature 2,500, Tera type 300, moves: level-up free, any other

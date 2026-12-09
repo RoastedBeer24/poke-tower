@@ -1,6 +1,7 @@
 // External PvP: two players bring Pokemon from their external box and battle at level 50,
 // singles (bring 6, pick 3) or doubles (bring 6, pick 4), with team preview like the games.
 // The room host runs the simulator; the guest sends choices and receives its side's events.
+import { cleanTeam } from '../../game/validMon';
 import { useSyncExternalStore } from 'react';
 import { legendProblem, type LegendRule } from '../../game/facility/rules';
 import type { Mon } from '../../game/types';
@@ -112,8 +113,8 @@ class PvpHost {
         break;
       case 'pvp-team': {
         if (st.phase !== 'team') return;
-        const team = (d.team as Mon[]).slice(0, TEAM_MAX).map(battleCopy);
-        if (!team.length || legendProblem(team, st.legends ?? 'one')) return;
+        const team = cleanTeam(d.team, TEAM_MAX)?.map(battleCopy);
+        if (!team || legendProblem(team, st.legends ?? 'one')) return;
         st.teams[from] = team;
         if (st.players.length === 2 && st.players.every(p => st.teams[p])) {
           st.phase = 'preview';
