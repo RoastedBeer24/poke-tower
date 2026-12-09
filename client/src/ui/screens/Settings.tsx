@@ -156,6 +156,8 @@ const CREDITS: [string, string][] = [
   ['주인공 배틀 정면', 'Pokémon Showdown 트레이너 스프라이트'],
   ['주인공 던지기 뒷모습', 'Tsuka (립), Ozander (정리) · Eevee Expo 「HGSS Ethan and Lyra back sprites」'],
   ['초상화', '포켓몬 마스터즈 EX 아이콘 (PoMaTools)'],
+  ['메가플라이곤', 'Articuno (디자인·스프라이트)'],
+  ['메가솜솜코', 'Pokémon Azabache (디자인·스프라이트)'],
 ];
 function Credits() {
   return (

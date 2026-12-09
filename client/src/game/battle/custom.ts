@@ -314,6 +314,28 @@ for (const [id, add] of Object.entries(STAT_BUFFS)) {
   for (const [k, n] of Object.entries(add)) bs[k] += n!;
   P[id] = { ...P[id], baseStats: bs };
 }
+// Fan-made Mega Evolutions (owner's call; sprites from fan packs via tools/fanmega.py, credits in Settings): stats and
+// abilities as their authors made them. Stones are sold like any Mega Stone.
+export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName: string; types: string[]; baseStats: Record<string, number>; ability: string; num: number }> = {
+  flygonmega: { base: 'flygon', stone: 'flygonite', stoneName: 'Flygonite', types: ['Bug', 'Dragon'], ability: 'Compound Eyes', num: 10101,
+    baseStats: { hp: 90, atk: 130, def: 90, spa: 90, spd: 90, spe: 130 } }, // Articuno's Mega Flygon
+  jumpluffmega: { base: 'jumpluff', stone: 'jumpluffite', stoneName: 'Jumpluffite', types: ['Grass', 'Flying'], ability: 'Wind Rider', num: 10102,
+    baseStats: { hp: 75, atk: 85, def: 70, spa: 85, spd: 125, spe: 120 } }, // Pokémon Azabache's Mega Jumpluff
+};
+const I = Dex.data.Items as any;
+const FD = Dex.data.FormatsData as any;
+for (const [id, m] of Object.entries(FAN_MEGAS)) {
+  const base = P[m.base];
+  const name = `${base.name}-Mega`;
+  P[id] = { num: base.num, name, baseSpecies: base.name, forme: 'Mega', types: m.types, genderRatio: base.genderRatio, gender: base.gender,
+    baseStats: m.baseStats, abilities: { 0: m.ability }, heightm: base.heightm, weightkg: base.weightkg, color: base.color,
+    eggGroups: base.eggGroups, requiredItem: m.stoneName, battleOnly: base.name, gen: 9 };
+  P[m.base] = { ...base, otherFormes: [...(base.otherFormes ?? []), name], formeOrder: [...(base.formeOrder ?? [base.name]), name] };
+  FD[id] = { tier: 'OU', isNonstandard: null };
+  I[m.stone] = { name: m.stoneName, spritenum: 0, megaStone: { [base.name]: name }, itemUser: [base.name], num: m.num, gen: 9,
+    onTakeItem(item: any, source: any) { return !item.megaStone?.[source.baseSpecies.baseSpecies]; } };
+}
+
 // 모래정령 floats like Levitate (the simulator names Levitate / Eelevate in Pokemon#isGrounded).
 const grounded = (Pokemon.prototype as any).isGrounded;
 (Pokemon.prototype as any).isGrounded = function (this: any, negateImmunity = false) {

@@ -6,6 +6,7 @@ import { check, seeds, ALL_ON, clone } from './fuzzHarness';
 import type { ControllerConfig } from '../src/game/battle/controller';
 import { Dex } from '../src/game/dex';
 import { NEW_MEGAS } from '../src/game/battle/champions';
+import { FAN_MEGAS } from '../src/game/battle/custom';
 import { makeSet } from '../src/game/facility/sets';
 import { Rng } from '../src/game/rng';
 import { createMon } from '../src/game/mon';
@@ -14,7 +15,7 @@ import type { Mon } from '../src/game/types';
 const ABILITIES = ['sandspirit', 'savagefang', 'flamerush', 'blazingfur', 'meteorfist', 'santasack', 'sharpmelody', 'gorgeouswings', 'toxicscales',
   'auraguard', 'specialorder', 'megasol', 'piercingdrill', 'dragonize', 'eelevate', 'firemane', 'spicyspray', 'unseenfist', 'emergencyexit', 'wimpout',
   'toxicboost', 'flashfire', 'naturalcure', 'regenerator', 'healer', 'stalwart', 'berserk', 'angershell', 'powerconstruct',
-  'simianmastery', 'keenpincer', 'queenscommand', 'steelworker', 'xrayvision', 'weaving'];
+  'simianmastery', 'keenpincer', 'queenscommand', 'steelworker', 'xrayvision', 'weaving', 'cunning'];
 
 function megaMon(id: string, seed: number): Mon {
   const sp = Dex.species.get(id);
@@ -25,7 +26,7 @@ function megaMon(id: string, seed: number): Mon {
 
 describe('battle fuzz: Champions layer', () => {
   it('every new Mega Evolution and new ability saves, resumes and plays out the same', () => {
-    const megas = NEW_MEGAS.filter(id => !/^zygarde/.test(id)).map((id, i) => megaMon(id, 300 + i));
+    const megas = [...NEW_MEGAS.filter(id => !/^zygarde/.test(id)), ...Object.keys(FAN_MEGAS)].map((id, i) => megaMon(id, 300 + i));
     megas.push(createMon('zygarde', { level: 50, ability: 'powerconstruct', moves: ['coreenforcer', 'thousandarrows', 'dragondance', 'substitute'], item: 'zygardite', rng: new Rng(9), shinyChance: 0 }));
     const abil = ABILITIES.map((a, i) => ({ ...makeSet(new Rng(500 + i), ['garchomp', 'urshifu', 'flygon', 'mightyena', 'rapidash', 'flareon', 'zangoose', 'blissey', 'golisopod', 'dewgong'][i % 10], 50), ability: a }));
     // The new signature moves, on their owners with the new abilities.

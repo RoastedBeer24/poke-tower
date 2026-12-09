@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { BattleSession } from '../src/game/battle/engine';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { Dex, koMove, koAbility, koMoveDesc, koAbilityDesc, levelMoves, species } from '../src/game/dex';
+import { Dex, koItem, koMove, koAbility, koMoveDesc, koAbilityDesc, levelMoves, species } from '../src/game/dex';
 import { luckPools } from '../src/game/facility/sets';
 import { estimateDamage } from '../src/game/battle/calc';
 
@@ -319,6 +319,20 @@ describe('this game\'s own moves and abilities', () => {
       for (let i = 0; i < 2; i++) f.battle.makeChoices('move 1', 'move 1');
       expect(f.battle.p1.active[0]!.boosts.atk).toBe(0);
       expect(f.battle.p2.active[0]!.boosts.atk).toBe(2);
+    });
+
+    it('fan Megas: Mega Flygon and Mega Jumpluff evolve with their stones', () => {
+      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider']] as const) {
+        expect(Dex.species.get(id)).toMatchObject({ exists: true, isMega: true, battleOnly: Dex.species.get(sp).name });
+        expect(Dex.items.get(stone).megaStone).toEqual({ [Dex.species.get(sp).name]: Dex.species.get(id).name });
+        expect(koItem(stone)).toMatch(/나이트$/);
+        const m = { ...mon(sp, Dex.species.get(sp).abilities[0], ['protect']), item: stone };
+        const s = new BattleSession({ player: [m], enemy: [mon('snorlax', 'thickfat', ['calmmind'])], gimmicks: { ...G, mega: true }, seed: 1, kind: 'trainer' });
+        s.battle.makeChoices('move 1 mega', 'move 1');
+        const p = s.battle.p1.active[0]!;
+        expect(p.species.id).toBe(id);
+        expect(p.ability).toBe(ability);
+      }
     });
   });
 });

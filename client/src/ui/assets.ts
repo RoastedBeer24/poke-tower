@@ -20,9 +20,12 @@ const itemFiles = new Set(A.itemFiles);
 const trainerSet = new Set(A.trainers);
 const arenaSet = new Set(A.arenas);
 
+/** Fan-made Megas (game/battle/custom.ts FAN_MEGAS): atlases of our own in public/pokemon (tools/fanmega.py). */
+const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega' };
+const LOCAL_KEYS = new Set(Object.values(LOCAL_MONS));
 export function monKey(id: string): string {
   const s = species(id);
-  return A.pokemon[s.id] ?? String(s.num);
+  return LOCAL_MONS[s.id] ?? A.pokemon[s.id] ?? String(s.num);
 }
 
 /**
@@ -41,7 +44,8 @@ export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean; ke
   const key = opts.key ?? monKey(id);
   const base = String(species(id).num);
   const out: string[] = [];
-  const dir = (back: boolean, shiny: boolean) => `${PR}/pokemon/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}`;
+  const root = LOCAL_KEYS.has(key) ? `${import.meta.env.BASE_URL}pokemon` : `${PR}/pokemon`;
+  const dir = (back: boolean, shiny: boolean) => `${root}/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}`;
   const back = !!opts.back && !noBack.has(key);
   if (opts.shiny && !noShiny.has(key)) out.push(dir(back, true) + key);
   out.push(dir(back, false) + key);
@@ -64,6 +68,9 @@ export function itemSrcs(key: string): string[] {
   }
   id = toID(id);
   // Items outside Showdown's item list (and Z-Crystals) need their file names spelled out.
+  // Fan Mega stones: Flygonite has its own icon (tools/fanmega.py); Jumpluffite borrows Venusaurite's green stone.
+  if (id === 'flygonite') return [`${import.meta.env.BASE_URL}items/flygonite.png`];
+  if (id === 'jumpluffite') id = 'venusaurite';
   const extra = EXTRA_ICONS[id];
   if (extra) return extra.startsWith('http') ? [extra] : [`${PR}/items/${extra}.png`, ...(EXTRA_FALLBACK[id] ? [EXTRA_FALLBACK[id]] : [])];
   const mapped = A.items[id];
