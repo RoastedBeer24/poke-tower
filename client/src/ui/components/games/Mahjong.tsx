@@ -4,10 +4,10 @@ import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
 import {
-  aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, MJ_STAKE, nextTurn, riichiDiscards,
-  SEAT_KO, shanten, tileName, waits, doraTiles, furiten, type MjState, type WinInfo,
+  aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, mjWinTp, MJ_STAKE, nextTurn, riichiDiscards,
+  SEAT_KO, shanten, tileName, waits, doraTiles, furiten, passRonFuriten, type MjState, type WinInfo,
 } from '../../../game/games/mahjong';
-import { GameFrame, useMeta } from './frame';
+import { GameFrame, useMeta, useSeat } from './frame';
 import { iga } from '../../../game/battle/josa';
 
 export function Tile({ t, small, dim, onClick, sel, side }: { t: number; small?: boolean; dim?: boolean; onClick?: () => void; sel?: boolean; side?: boolean }) {
@@ -79,6 +79,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     if (!s) return;
     setRon(null);
     const x = clone(s);
+    passRonFuriten(x, 0);
     const from = (x.turn) % 4;
     const tile = x.rivers[from]!.at(-1)!;
     // the AIs after the player still get their chance
@@ -122,6 +123,9 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
   const hand = s ? s.hands[0]! : [];
   const sh = s ? (myTurn ? Math.min(...[...new Set(fullHand(s, 0))].map(t => { const h = fullHand(s, 0).slice(); h.splice(h.indexOf(t), 1); return shanten(h); })) : shanten(hand)) : 8;
   const myWaits = s && !myTurn && sh === 0 ? waits(hand) : [];
+  // Closing the window mid-hand: a waiting ron is taken; otherwise it ends like a drawn hand (tenpai gets the stake back).
+  const ronTp = ron ? mjWinTp(ron.points) : 0;
+  useSeat('mahjong', s && !s.over ? (ron ? ronTp : sh <= 0 ? MJ_STAKE : 0) : null);
   return (
     <GameFrame id="mahjong" onClose={onClose} wide>
       {s ? (

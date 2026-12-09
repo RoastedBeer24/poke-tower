@@ -129,3 +129,32 @@ describe('볼토리 뒤집기 / 레이스 / 하이로우 / 짝 맞추기', () =>
     expect(blockedWhy(meta, 'blackjack', 50)).not.toBe('');
   });
 });
+
+describe('open rounds (seat) and furiten after a pass', () => {
+  it('a round left open is paid once, within the cap', async () => {
+    const { setSeat, settleSeat, startPlay, payOut } = await import('../src/game/games/common');
+    const m = { tp: 1000 } as unknown as import('../src/game/types').Meta;
+    startPlay(m, 'blackjack', 100);
+    setSeat(m, 'blackjack', 250);
+    expect(settleSeat(m)).toEqual({ id: 'blackjack', paid: 250 });
+    expect(settleSeat(m)).toBeNull();
+    expect(m.tp).toBe(1150);
+    setSeat(m, 'race', 50);
+    payOut(m, 'race', 50); // a normal payout clears the note
+    expect(m.games!.seat).toBeUndefined();
+  });
+  it('passing a ron makes the seat furiten until its own discard (for good in riichi)', async () => {
+    const mj = await import('../src/game/games/mahjong');
+    const s = mj.mjNew(() => 0.3);
+    expect(s.passed?.[0]).toBeFalsy();
+    mj.passRonFuriten(s, 0);
+    expect(mj.furiten(s, 0)).toBe(true);
+    s.turn = 0; s.drawn = null;
+    mj.mjDiscard(s, s.hands[0]![0]!);
+    expect(s.passed![0]).toBe(false);
+    s.riichi[0] = 0;
+    mj.passRonFuriten(s, 0);
+    mj.mjDiscard(s, s.hands[0]![0]!);
+    expect(mj.furiten(s, 0)).toBe(true);
+  });
+});

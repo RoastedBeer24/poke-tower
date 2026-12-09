@@ -1,10 +1,25 @@
 // The frame every Game Corner game window shares: title, TP, today's plays and winnings left, rules.
-import { useApp } from '../../store';
-import { GAMES, playsLeft, winLeft, type GameId } from '../../../game/games/common';
+import { useEffect } from 'react';
+import { useApp, toast } from '../../store';
+import { updateSlot } from '../../save';
+import { GAMES, playsLeft, winLeft, setSeat, settleSeat, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
 import { Modal } from '../bits';
 
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
+
+/** Settle a round left open by an earlier visit (a reload), with a note. Also run when the town opens. */
+export function settleLeftover() {
+  let r: ReturnType<typeof settleSeat> = null;
+  updateSlot(s => { r = settleSeat(s.meta); });
+  const x = r as ReturnType<typeof settleSeat>;
+  if (x) toast(`${GAMES[x.id].name}: 끝나지 않은 판을 정산했다.${x.paid ? ` ${x.paid.toLocaleString()} TP를 돌려받았다.` : ''}`);
+}
+/** Keep the save's note of what the open round pays (`back`, null = none) and settle it when the window closes. */
+export function useSeat(id: GameId, back: number | null) {
+  useEffect(() => { settleLeftover(); return () => settleLeftover(); }, []);
+  useEffect(() => { updateSlot(s => setSeat(s.meta, id, back)); }, [id, back]);
+}
 
 export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const meta = useMeta();

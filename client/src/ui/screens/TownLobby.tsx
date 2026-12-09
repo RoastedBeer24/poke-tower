@@ -20,6 +20,7 @@ import { Mahjong } from '../components/games/Mahjong';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
 import { setSetupAug } from './Setup';
+import { settleLeftover } from '../components/games/frame';
 import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
@@ -185,6 +186,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const n = (meta.storage?.mons ?? []).filter(m => m.trialDay === today()).length;
     if (n && new Date().getHours() >= 22) toast(`체험 중인 포켓몬 ${n}마리는 자정이 지나면 돌아가요. 마음에 들면 박스에서 영입하세요.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A Game Corner round left open by a reload or crash: settle it now (game/games/common.ts seat).
+  useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: `${GAMES[id].name} (오늘 ${playsLeft(currentSlot().meta, id)}판)`, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);

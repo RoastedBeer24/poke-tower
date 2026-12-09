@@ -1,7 +1,7 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
 import { useEffect, useRef, useState } from 'react';
-import { useApp, toast } from '../store';
+import { useApp, toast, getState } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { Modal } from './bits';
@@ -29,6 +29,8 @@ function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
   const [l, t, r, b] = BOX[k];
   return <span aria-hidden="true" style={{ display: 'inline-block', width: (r - l) * scale, height: (b - t) * scale, background: `url(${SHEET}) -${l * scale}px -${t * scale}px / ${256 * scale}px ${392 * scale}px`, imageRendering: 'pixelated', flexShrink: 0 }} />;
 }
+/** The live experience after an update (the meta object read at render may be an older one). */
+const forgeXp = () => { const s = getState(); return s.slot !== null ? s.slots[s.slot]!.meta.works?.forge?.xp ?? 0 : 0; };
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
 const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold', silver: 'dig:small_pale_sphere', gem: 'dig:red_shard' };
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
@@ -58,7 +60,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
       : crafting.held ? `${crafting.name} ${res.n}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
       : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
     if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
-    if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}! 기술 포인트 1을 얻었다.`);
+    if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(forgeXp())]}! 기술 포인트 1을 얻었다.`);
     setCrafting(null);
   }} onCancel={() => setCrafting(null)} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
@@ -301,7 +303,7 @@ function Minigame({ r: base, f, repair, onDone, onCancel }: { r: Recipe; f: Forg
           {phase === 'done' && <Pic k="tongs" scale={3} />}
         </div>
         {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
-        {phase === 'hammer' && bar(s.pos * 100, [50 - tune.perfect * 150, 50 + tune.perfect * 150], '#f0c05a')}
+        {phase === 'hammer' && bar(s.pos * 100, [50 - tune.perfect * 100, 50 + tune.perfect * 100], '#f0c05a')}
         {phase === 'quench' && bar(s.qv, [34 - tune.quenchPad, 46 + tune.quenchPad], '#5ad7ff')}
         {s.last && <b style={{ textAlign: 'center' }}>{s.last}</b>}
         {phase === 'done'

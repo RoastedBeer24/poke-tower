@@ -23,6 +23,22 @@ const edit = (s: SaveSlot, at: number, fn: (s: SaveSlot) => void): SaveSlot => {
   return c;
 };
 
+describe('mergeSaves: daily caps', () => {
+  it('both devices playing on the same day add up; a new day takes the newer copy', () => {
+    const base = save({ games: { day: 'D1', plays: { blackjack: 2 }, net: { blackjack: 100 }, vf: 3 }, quiz: { day: 'D1', bp: 1 } });
+    const a = edit(base, 2000, s => { s.meta.games!.plays.blackjack = 5; s.meta.games!.net.blackjack = 400; s.meta.quiz!.bp = 3; });
+    const b = edit(base, 3000, s => { s.meta.games!.plays.blackjack = 4; s.meta.games!.plays.race = 1; s.meta.games!.net.blackjack = 300; s.meta.games!.vf = 4; s.meta.quiz!.bp = 2; });
+    const r = mergeSaves(base, a, b);
+    expect(r.clean).toBe(true);
+    expect(r.slot.meta.games).toMatchObject({ day: 'D1', plays: { blackjack: 7, race: 1 }, net: { blackjack: 600 }, vf: 4 });
+    expect(r.slot.meta.quiz!.bp).toBe(4);
+    // yesterday's base: both of today's records count from zero
+    const c = edit(base, 2000, s => { s.meta.games = { day: 'D2', plays: { race: 2 }, net: {} }; });
+    const d = edit(base, 3000, s => { s.meta.games = { day: 'D2', plays: { race: 3 }, net: {} }; });
+    expect(mergeSaves(base, c, d).slot.meta.games!.plays.race).toBe(5);
+  });
+});
+
 describe('mergeSaves: three-way', () => {
   const base = save({ works: { flags: ['woke'], oreDay: { r1: 1 } }, storage: { capacity: 30, mons: [mon('a'), mon('b')] } });
 

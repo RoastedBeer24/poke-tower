@@ -18,12 +18,15 @@ export const GAMES: Record<GameId, GameInfo> = {
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
 
 export const gameDay = () => new Date().toDateString();
-export interface GamesSave { day: string; plays: Partial<Record<GameId, number>>; net: Partial<Record<GameId, number>>; vf?: number }
+/** seat: the round on the table right now and what it pays if it ends unplayed (the window closed, the page reloaded or
+ * crashed). Kept in the save so a reload settles it (`settleSeat`, called when a game window or the town opens). */
+export interface Seat { id: GameId; back: number }
+export interface GamesSave { day: string; plays: Partial<Record<GameId, number>>; net: Partial<Record<GameId, number>>; vf?: number; seat?: Seat }
 
 /** Today's record (a fresh one when the day has turned; 볼토리 뒤집기's level carries over). */
 export function gamesToday(meta: Meta): GamesSave {
   const g = meta.games;
-  return g?.day === gameDay() ? g : { day: gameDay(), plays: {}, net: {}, vf: g?.vf };
+  return g?.day === gameDay() ? g : { day: gameDay(), plays: {}, net: {}, vf: g?.vf, ...(g?.seat ? { seat: g.seat } : {}) };
 }
 const edit = (meta: Meta) => (meta.games = gamesToday(meta));
 
@@ -56,7 +59,23 @@ export function payOut(meta: Meta, id: GameId, n: number): number {
   const g = edit(meta);
   const paid = Math.max(0, Math.min(Math.round(n), GAMES[id].cap - (g.net[id] ?? 0)));
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
+  if (g.seat?.id === id) delete g.seat;
   return paid;
+}
+/** Note what the open round pays if it ends unplayed (null: no round open). */
+export function setSeat(meta: Meta, id: GameId, back: number | null) {
+  const cur = meta.games?.seat;
+  if (back === null ? cur?.id !== id : cur?.id === id && cur.back === back) return;
+  const g = edit(meta);
+  if (back === null) delete g.seat; else g.seat = { id, back: Math.max(0, Math.round(back)) };
+}
+/** Settle a round left open: pay what it was worth. */
+export function settleSeat(meta: Meta): { id: GameId; paid: number } | null {
+  const s = meta.games?.seat;
+  if (!s) return null;
+  const g = edit(meta);
+  delete g.seat;
+  return { id: s.id, paid: s.back > 0 ? payOut(meta, s.id, s.back) : 0 };
 }
 
 /** A shuffled copy (Fisher-Yates). */

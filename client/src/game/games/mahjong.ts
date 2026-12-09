@@ -153,6 +153,8 @@ export interface MjState {
   wall: number[]; dora: number[]; ura: number[];
   hands: number[][]; rivers: number[][]; riichi: (number | null)[]; // riichi: index in the river of the riichi tile
   turn: number; drawn: number | null; ippatsu: boolean[];
+  /** passed a ron: furiten until that seat's next discard (for good after riichi) */
+  passed?: boolean[];
   over?: { winner: number | null; from?: number; tsumo?: boolean; info?: WinInfo; tenpai?: boolean[]; hand?: number[] };
 }
 const sortTiles = (h: number[]) => h.sort((a, b) => a - b);
@@ -175,7 +177,9 @@ export function canTsumo(s: MjState, seat: number): WinInfo | null {
   return scoreHand(fullHand(s, seat), { win: s.drawn, tsumo: true, riichi: s.riichi[seat] !== null, ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length });
 }
 /** Furiten: a winning tile is in your own river. */
-export const furiten = (s: MjState, seat: number) => waits(s.hands[seat]!).some(t => s.rivers[seat]!.includes(t));
+export const furiten = (s: MjState, seat: number) => !!s.passed?.[seat] || waits(s.hands[seat]!).some(t => s.rivers[seat]!.includes(t));
+/** Passing a ron: temporary furiten (riichi furiten when the seat is in riichi). */
+export function passRonFuriten(s: MjState, seat: number) { (s.passed ??= [false, false, false, false])[seat] = true; }
 export function canRon(s: MjState, seat: number, tile: number): WinInfo | null {
   if (furiten(s, seat)) return null;
   return scoreHand([...s.hands[seat]!, tile], { win: tile, tsumo: false, riichi: s.riichi[seat] !== null, ippatsu: s.ippatsu[seat], seat, dora: s.dora, ura: s.ura, haitei: !s.wall.length });
@@ -187,6 +191,7 @@ export function mjDiscard(s: MjState, tile: number, riichi = false): number {
   if (s.drawn !== null && tile === s.drawn) s.drawn = null;
   else { h.splice(h.indexOf(tile), 1); if (s.drawn !== null) { h.push(s.drawn); s.drawn = null; } sortTiles(h); }
   s.ippatsu[seat] = false;
+  if (s.passed?.[seat] && s.riichi[seat] === null) s.passed[seat] = false;
   if (riichi && s.riichi[seat] === null) { s.riichi[seat] = s.rivers[seat]!.length; s.ippatsu[seat] = true; }
   s.rivers[seat]!.push(tile);
   return tile;
@@ -231,10 +236,12 @@ export function aiDiscard(s: MjState, seat: number, r: () => number = Math.rando
   return { tile: o.t, riichi: o.sh === 0 && s.wall.length >= 4 };
 }
 /** TP for a finished hand (the stake is already paid): a win returns it plus the points / 40; tenpai at a draw returns it. */
+/** What a win pays: the stake back plus the points / 40. */
+export const mjWinTp = (points: number) => MJ_STAKE + Math.round(points / 40);
 export function mjTp(s: MjState): number {
   const o = s.over;
   if (!o) return 0;
-  if (o.winner === 0 && o.info) return MJ_STAKE + Math.round(o.info.points / 40);
+  if (o.winner === 0 && o.info) return mjWinTp(o.info.points);
   if (o.winner === null && o.tenpai?.[0]) return MJ_STAKE;
   return 0;
 }

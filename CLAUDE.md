@@ -77,7 +77,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   Each has plays a day and a daily cap on NET TP won (`common.ts` `GAMES`, `startPlay` / `stakeMore` / `payOut`; state
-  `meta.games`, saveSync 'newer'); a TP source per game. Closing a window mid-round settles fairly (cash out / stand).
+  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up); a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`).
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.

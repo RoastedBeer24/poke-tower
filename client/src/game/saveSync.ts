@@ -26,11 +26,13 @@
 //  mons    box Pokemon by uid (see mergeMons): added on either side -> kept; removed on one side and
 //          untouched on the other -> removed; removed on one and changed on the other -> conflict;
 //          changed on both -> field-wise with MON rules.
+//  daily:f,g  today's record of a daily cap ({ day, ... }): a different day -> the newer copy; the same day -> the
+//          listed fields (numbers or number records) count both devices' plays (base only if it is from that day).
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
 import type { SaveSlot } from './types';
 
-type Rule = 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'local' | `maxBy:${string}`;
+type Rule = 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
 
 /** Box Pokemon (Mon) fields. */
@@ -70,7 +72,7 @@ export const RULES: Tree = {
     history: 'history',
     storage: { capacity: 'count', mons: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count', streak: 'newer' },
-    quiz: 'newer', slots: 'newer', games: 'newer', // daily caps: the newer day wins
+    quiz: 'daily:bp', slots: 'daily:spins', games: 'daily:plays,net', // daily caps: both devices' plays of the day count
     stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },
     houseSeen: { '*': 'max' },
@@ -117,7 +119,7 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
   if (rule === 'local') return a;
   // Equal on both sides: one value, unless both moved an amount away from the base (each device spent 100 TP,
   // each cleared the tower once): then both deltas count, so records and amounts recurse / add up.
-  const additive = rule === 'spend' || rule === 'count' || typeof rule === 'object' || (rule === undefined && isObj(a));
+  const additive = rule === 'spend' || rule === 'count' || (typeof rule === 'string' && rule.startsWith('daily:')) || typeof rule === 'object' || (rule === undefined && isObj(a));
   if (same(a, b) && !(c.three && additive && !same(a, base))) return a;
   if (c.three && same(a, base)) return b;
   if (c.three && same(b, base)) return a;
@@ -138,6 +140,22 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
     return out;
   }
   const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+  if (rule.startsWith('daily:')) {
+    if (!isObj(a) || !isObj(b) || a.day !== b.day) return newer;
+    const bs = isObj(base) && base.day === a.day ? base : {};
+    const sum = (x: unknown, y: unknown, z: unknown) => (c.three ? num(z) + (num(x) - num(z)) + (num(y) - num(z)) : Math.max(num(x), num(y)));
+    const out = clone(newer) as Record<string, unknown>;
+    for (const f of rule.slice(6).split(',')) {
+      const x = a[f], y = b[f], z = bs[f];
+      if (isObj(x) || isObj(y)) {
+        const xo = isObj(x) ? x : {}, yo = isObj(y) ? y : {}, zo = isObj(z) ? z : {};
+        const r: Record<string, number> = {};
+        for (const k of new Set([...Object.keys(xo), ...Object.keys(yo)])) r[k] = sum(xo[k], yo[k], zo[k]);
+        out[f] = r;
+      } else if (x !== undefined || y !== undefined) out[f] = sum(x, y, z);
+    }
+    return out;
+  }
   switch (rule) {
     case 'newer': return newer;
     case 'atomic': return conflict();

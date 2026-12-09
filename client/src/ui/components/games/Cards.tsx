@@ -1,12 +1,12 @@
 // Game Corner card tables: 블랙잭 and 텍사스 홀덤 (rules in game/games/blackjack.ts, holdem.ts).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, payOut, stakeMore, startPlay } from '../../../game/games/common';
 import { deck, rankText, SUIT_MARK, type PCard } from '../../../game/games/cards';
 import { bjReturn, bjValue, BJ_BETS, canSplit, dealerPlay, isBlackjack } from '../../../game/games/blackjack';
 import { betSize, dealerAct, handScore, cmpScore, HAND_KO, HE_BB, HE_BUYIN, HE_CAP, HE_HOUSE, HE_SB, STREET_KO } from '../../../game/games/holdem';
-import { GameFrame, useMeta } from './frame';
+import { GameFrame, useMeta, useSeat } from './frame';
 
 export function PlayingCard({ c, down, small }: { c?: PCard; down?: boolean; small?: boolean }) {
   if (!c || down) return <span className={'pcard down' + (small ? ' small' : '')} />;
@@ -27,18 +27,16 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
   const [dealer, setDealer] = useState<PCard[]>([]);
   const [phase, setPhase] = useState<'bet' | 'play' | 'done'>('bet');
   const [msg, setMsg] = useState('걸 TP를 고르고 카드를 받자.');
-  // Closing the window mid-hand: every hand stands and is paid as usual.
-  const open = useRef<{ hs: BjHand[]; dl: PCard[] } | null>(null);
-  open.current = phase === 'play' ? { hs: hands, dl: dealer } : null;
-  useEffect(() => () => {
-    const o = open.current;
-    if (!o) return;
-    const final = o.hs.some(h => bjValue(h.cards).total <= 21) ? dealerPlay(o.dl, draw) : o.dl;
-    const back = o.hs.reduce((a, h) => a + bjReturn(h.cards, h.bet, final, { natural: !h.split }), 0);
-    if (back) updateSlot(s => { payOut(s.meta, 'blackjack', back); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Closing the window (or a reload) mid-hand: every hand stands and is paid as usual. The dealer's cards are the ones
+  // the shoe would give next (drawn from a copy), so leaving changes nothing.
+  const standBack = useMemo(() => {
+    if (phase !== 'play') return null;
+    const copy = shoe.current.slice();
+    const final = hands.some(h => bjValue(h.cards).total <= 21) ? dealerPlay(dealer, () => copy.pop() ?? deck(1)[0]!) : dealer;
+    return hands.reduce((a, h) => a + bjReturn(h.cards, h.bet, final, { natural: !h.split }), 0);
+  }, [phase, hands, dealer]);
+  useSeat('blackjack', standBack);
   const settle = (hs: BjHand[], dl: PCard[]) => {
-    open.current = null;
     const live = hs.some(h => bjValue(h.cards).total <= 21);
     const final = live ? dealerPlay(dl, draw) : dl;
     setDealer(final);
@@ -136,10 +134,12 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   const [t, setT] = useState<He | null>(null);
   const [msg, setMsg] = useState(`${HE_BUYIN} TP로 칩을 사서 앉자. 블라인드 ${HE_SB}/${HE_BB}, 리밋 베팅.`);
   const busy = useRef(false);
-  // Closing the window (or reloading the screen) mid-session: the chips in front of you go back as TP.
-  const seat = useRef<He | null>(null);
-  seat.current = t;
-  useEffect(() => () => { const x = seat.current; if (x && x.stack[0] > 0) updateSlot(s => { payOut(s.meta, 'holdem', x.stack[0]); }); }, []);
+  // Closing the window (or reloading the page) mid-session: the chips in front of you go back as TP (what is already in
+  // the pot of an unfinished hand stays there, like a fold).
+  useSeat('holdem', t ? t.stack[0] : null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const later = (f: () => void, ms: number) => { timers.current.push(setTimeout(f, ms)); };
   const sit = () => {
     const why = blockedWhy(meta, 'holdem', HE_BUYIN);
     if (why) return setMsg(why);
@@ -157,10 +157,9 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     n.stack[sb] -= HE_SB; n.bets[sb] = HE_SB; n.stack[bb] -= HE_BB; n.bets[bb] = HE_BB;
     n.log.push(`새 판: ${sb === 0 ? '내가' : '딜러가'} 스몰 블라인드`);
     setT(n); setMsg('');
-    if (n.toAct === 1) setTimeout(() => dealerMove(n), 600);
+    if (n.toAct === 1) later(() => dealerMove(n), 600);
   };
   const finish = (x: He) => {
-    seat.current = null;
     const chips = x.stack[0];
     let paid = 0;
     if (chips > 0) updateSlot(s => { paid = payOut(s.meta, 'holdem', chips); });
@@ -215,12 +214,13 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     let a = dealerAct({ hole: x.hole[1], board: x.board, toCall, pot: x.pot + x.bets[0] + x.bets[1], raises: x.raises, street: x.street });
     if (a === 'bet' && toCall) a = 'raise';
     if (a === 'raise' && !toCall) a = 'bet';
-    if ((a === 'bet' || a === 'raise') && (x.raises >= HE_CAP || x.stack[1] <= toCall)) a = toCall ? 'call' : 'check';
-    if (a === 'fold' && !toCall) a = 'check';
+    // no raising an all-in player (or with nothing behind); an all-in dealer can't fold either
+    if ((a === 'bet' || a === 'raise') && (x.raises >= HE_CAP || x.stack[1] <= toCall || x.stack[0] === 0)) a = toCall ? 'call' : 'check';
+    if (a === 'fold' && (!toCall || x.stack[1] === 0)) a = toCall ? 'call' : 'check';
     apply(x, 1, a);
     setT(x);
     busy.current = false;
-    if (!x.over && x.toAct === 1) setTimeout(() => dealerMove(x), 600);
+    if (!x.over && x.toAct === 1) later(() => dealerMove(x), 600);
   };
   const me = (a: 'fold' | 'check' | 'call' | 'bet' | 'raise') => {
     if (!t || t.over || t.toAct !== 0 || busy.current) return;
@@ -228,7 +228,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     apply(x, 0, a);
     sfx('select');
     setT(x);
-    if (!x.over && x.toAct === 1) { busy.current = true; setTimeout(() => dealerMove(x), 600); }
+    if (!x.over && x.toAct === 1) { busy.current = true; later(() => dealerMove(x), 600); }
   };
   if (!t) return (
     <GameFrame id="holdem" onClose={onClose}>
@@ -237,7 +237,8 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     </GameFrame>
   );
   const toCall = t.bets[1] - t.bets[0];
-  const canRaise = t.raises < HE_CAP && t.stack[0] > toCall;
+  const canRaise = t.raises < HE_CAP && t.stack[0] > toCall && t.stack[1] > 0;
+  const allIn = t.stack[0] === 0;
   return (
     <GameFrame id="holdem" onClose={onClose}>
       <div className="table-felt">
@@ -258,7 +259,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
       {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
       {!t.over && t.toAct === 0 && (
         <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button className="btn" onClick={() => me('fold')} disabled={!toCall}>폴드</button>
+          <button className="btn" onClick={() => me('fold')} disabled={!toCall || allIn}>폴드</button>
           <button className="btn primary" onClick={() => me(toCall ? 'call' : 'check')}>{toCall ? `콜 ${toCall}` : '체크'}</button>
           <button className="btn primary" disabled={!canRaise} onClick={() => me(toCall ? 'raise' : 'bet')}>{toCall ? '레이즈' : '벳'} {betSize(t.street)}</button>
         </div>
