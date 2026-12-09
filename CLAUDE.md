@@ -136,6 +136,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   and before Protect / accuracy / immunity / Substitute). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
+- Named trainers PokeRogue lacks (they used class stand-ins): Showdown's sprites via `tools/sdtrainers.py` →
+  `public/trainers/sd/<id>` (one-frame atlases like the heroes'), listed in `assets.ts` `SD_TRAINERS` (Silver, N, Tate & Liza,
+  Hop, the Alola captains, Nanu, Hapu, and the facility bosses Palmer / Thorton / Dahlia / the four Chatelaines).
 - Fan-made Megas (owner's call): `custom.ts` `FAN_MEGAS` (Mega Flygon: Bug/Dragon, Compound Eyes, by Articuno; Mega Jumpluff:
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`

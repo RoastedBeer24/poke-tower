@@ -93,14 +93,14 @@ export const STYLES: AiStyle[] = ['balanced', 'aggro', 'stall', 'setup'];
 
 /** Frontier Brains and the Battle Chatelaines. */
 interface Boss { name: string; title: string; sprite: string; silver: string[]; gold: string[]; intro: string; rematch?: string[]; again?: string }
-const TYCOON: Boss = { name: '팔머', title: '타워 타이쿤', sprite: 'veteran_m', silver: ['rhyperior', 'milotic', 'snorlax'], gold: ['dragonite', 'heatran', 'milotic'], intro: '여기까지 온 걸 보니 진짜 실력자로군! 전력으로 상대해 주지!', rematch: ['metagross', 'garchomp', 'tyranitar'], again: '또 왔군! 지난번엔 졌지만, 이번엔 내 최강의 팀이다. 각오해라!' };
-const FACTORY_HEAD: Boss = { name: '다츠라', title: '팩토리 헤드', sprite: 'scientist_m', silver: [], gold: [], intro: '대여 포켓몬의 힘을 끌어내는 건 지식이야. 내 분석을 넘어 봐!', again: '네 전투 데이터는 전부 분석했다. 이번엔 계산 착오 없이 간다.' };
-const ARCADE_STAR: Boss = { name: '다리아', title: '룰렛 퀸', sprite: 'dancer', silver: ['ludicolo', 'togekiss', 'blaziken'], gold: ['dusknoir', 'togekiss', 'medicham'], intro: '운도 실력이야! 이번 룰렛은 내가 같이 돌릴게!', rematch: ['gengar', 'togekiss', 'lucario'], again: '또 만났네! 오늘은 행운의 여신을 꼭 붙잡아 왔어!' };
+const TYCOON: Boss = { name: '팔머', title: '타워 타이쿤', sprite: 'palmer', silver: ['rhyperior', 'milotic', 'snorlax'], gold: ['dragonite', 'heatran', 'milotic'], intro: '여기까지 온 걸 보니 진짜 실력자로군! 전력으로 상대해 주지!', rematch: ['metagross', 'garchomp', 'tyranitar'], again: '또 왔군! 지난번엔 졌지만, 이번엔 내 최강의 팀이다. 각오해라!' };
+const FACTORY_HEAD: Boss = { name: '다츠라', title: '팩토리 헤드', sprite: 'thorton', silver: [], gold: [], intro: '대여 포켓몬의 힘을 끌어내는 건 지식이야. 내 분석을 넘어 봐!', again: '네 전투 데이터는 전부 분석했다. 이번엔 계산 착오 없이 간다.' };
+const ARCADE_STAR: Boss = { name: '다리아', title: '룰렛 퀸', sprite: 'dahlia', silver: ['ludicolo', 'togekiss', 'blaziken'], gold: ['dusknoir', 'togekiss', 'medicham'], intro: '운도 실력이야! 이번 룰렛은 내가 같이 돌릴게!', rematch: ['gengar', 'togekiss', 'lucario'], again: '또 만났네! 오늘은 행운의 여신을 꼭 붙잡아 왔어!' };
 export const CHATELAINES: Boss[] = [
-  { name: '에블린', title: '배틀샤틀레느', sprite: 'rich_f', silver: ['arcanine', 'chandelure'], gold: ['volcarona', 'heatran'], intro: '배틀하우스에 어서 오세요. 오늘은 제가 상대해 드리죠.', rematch: ['volcarona', 'chandelure'], again: '다시 뵙네요. 이번에는 진심으로 상대해 드리죠.' },
-  { name: '다나', title: '배틀샤틀레느', sprite: 'maid', silver: ['raichu', 'rotomwash'], gold: ['magnezone', 'jolteon'], intro: '에헤헤, 열심히 할게요! 잘 부탁드려요!', rematch: ['rotomwash', 'magnezone'], again: '또 오셨네요! 이번엔 저도 지지 않을 거예요!' },
-  { name: '모르간', title: '배틀샤틀레느', sprite: 'beauty', silver: ['weavile', 'gardevoir'], gold: ['metagross', 'starmie'], intro: '…승부라면 빠지지 않아요.', rematch: ['gardevoir', 'metagross'], again: '…이번엔 안 져요.' },
-  { name: '니타', title: '배틀샤틀레느', sprite: 'beauty_2', silver: ['aegislash', 'dragonite'], gold: ['garchomp', 'hydreigon'], intro: '흥, 우리 자매를 이길 수 있을 것 같아?', rematch: ['garchomp', 'hydreigon'], again: '흥, 또 왔어? 이번엔 진짜 실력을 보여 주지!' },
+  { name: '에블린', title: '배틀샤틀레느', sprite: 'evelyn', silver: ['arcanine', 'chandelure'], gold: ['volcarona', 'heatran'], intro: '배틀하우스에 어서 오세요. 오늘은 제가 상대해 드리죠.', rematch: ['volcarona', 'chandelure'], again: '다시 뵙네요. 이번에는 진심으로 상대해 드리죠.' },
+  { name: '다나', title: '배틀샤틀레느', sprite: 'dana', silver: ['raichu', 'rotomwash'], gold: ['magnezone', 'jolteon'], intro: '에헤헤, 열심히 할게요! 잘 부탁드려요!', rematch: ['rotomwash', 'magnezone'], again: '또 오셨네요! 이번엔 저도 지지 않을 거예요!' },
+  { name: '모르간', title: '배틀샤틀레느', sprite: 'morgan', silver: ['weavile', 'gardevoir'], gold: ['metagross', 'starmie'], intro: '…승부라면 빠지지 않아요.', rematch: ['gardevoir', 'metagross'], again: '…이번엔 안 져요.' },
+  { name: '니타', title: '배틀샤틀레느', sprite: 'nita', silver: ['aegislash', 'dragonite'], gold: ['garchomp', 'hydreigon'], intro: '흥, 우리 자매를 이길 수 있을 것 같아?', rematch: ['garchomp', 'hydreigon'], again: '흥, 또 왔어? 이번엔 진짜 실력을 보여 주지!' },
 ];
 const NPC_PARTNERS: { name: string; sprite: string; style: AiStyle }[] = [
   { name: '엘리트 트레이너 민준', sprite: 'ace_trainer_m', style: 'balanced' },

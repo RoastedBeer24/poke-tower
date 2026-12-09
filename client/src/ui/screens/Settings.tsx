@@ -153,7 +153,7 @@ const CREDITS: [string, string][] = [
   ['배틀 엔진', 'Pokémon Showdown (@pkmn/sim)'],
   ['포켓몬·트레이너·배경 스프라이트', 'PokeRogue (pagefaultgames) 에셋'],
   ['마을 지도·인물', 'pret 디컴파일 프로젝트 (pokeemerald, pokeheartgold), pokeemerald-expansion'],
-  ['주인공 배틀 정면', 'Pokémon Showdown 트레이너 스프라이트'],
+  ['주인공·일부 트레이너 배틀 정면', 'Pokémon Showdown 트레이너 스프라이트 (Smogon 스프라이트 프로젝트)'],
   ['주인공 던지기 뒷모습', 'Tsuka (립), Ozander (정리) · Eevee Expo 「HGSS Ethan and Lyra back sprites」'],
   ['초상화', '포켓몬 마스터즈 EX 아이콘 (PoMaTools)'],
   ['메가플라이곤', 'Articuno (디자인·스프라이트)'],
