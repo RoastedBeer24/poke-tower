@@ -62,7 +62,7 @@ const FIELD_KO: Record<string, string> = {
   'Trick Room': '트릭룸', Gravity: '중력',
 };
 const SIDE_KO: Record<string, string> = {
-  Reflect: '리플렉터', 'Light Screen': '빛의장막', 'Aurora Veil': '오로라베일', Tailwind: '순풍', 'Stealth Rock': '스텔스록',
+  Reflect: '리플렉터', 'Light Screen': '빛의장막', 'Aurora Veil': '오로라베일', Tailwind: '순풍', 'Stealth Rock': '스텔스록', 'G-Max Steelsurge': '스텔스틸',
   Spikes: '압정뿌리기', 'Toxic Spikes': '독압정', 'Sticky Web': '끈적끈적네트', Safeguard: '신비의부적', Mist: '흰안개',
 };
 
@@ -235,7 +235,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (r === 'flinch') msg(`${eun(nm)} 풀이 죽어 기술을 쓸 수 없다!`);
         else if (r === 'recharge') msg(`${eun(nm)} 공격의 반동으로 움직일 수 없다!`);
         else if (r === 'Truant' || r === 'ability: Truant') msg(`${eun(nm)} 게으름을 피우고 있다.`);
-        else if (r === 'Focus Punch' || r === 'Dempsey Roll') msg(`${eun(nm)} 집중이 흐트러져서 기술을 쓸 수 없다!`);
+        else if (r === 'Focus Punch' || r === 'Dempsey Roll' || r === 'Polar Spear') msg(`${eun(nm)} 집중이 흐트러져서 기술을 쓸 수 없다!`);
         else msg(`${eun(nm)} 움직일 수 없다!`);
         break;
       }
@@ -263,6 +263,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f === 'confusion') msg(`영문도 모른 채 자신을 공격했다!`);
           else if (f.includes('Leech Seed')) msg(`씨뿌리기가 ${nm}의 체력을 빼앗는다!`);
           else if (f.includes('Stealth Rock')) msg(`뾰족한 바위가 ${nm}에게 박혔다!`);
+          else if (f.includes('Steelsurge')) msg(`날카로운 강철 조각이 ${nm}에게 박혔다!`);
+          else if (f === 'High Jump Kick' || f === 'Jump Kick' || f === 'Storm Dive') msg(`${eun(nm)} 기세 좋게 땅에 부딪혔다!`);
           else if (f.includes('Toxic Spikes')) msg(`${eun(nm)} 독압정의 데미지를 입었다!`);
           else if (f.includes('Spikes')) msg(`${eun(nm)} 압정뿌리기의 데미지를 입었다!`);
           else if (f.includes('Salt Cure')) msg(`${eun(nm)} 소금절이의 데미지를 입었다!`);
@@ -558,6 +560,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-enditem':
         if (!id) break;
         if (kw.eat !== undefined || parts.includes('[eat]')) msg(`${eun(nm)} ${eul(koItem(parts[2]))} 먹었다!`);
+        else if (kw.from === 'move: Rip Off') msg(`${nm}의 ${eun(koItem(parts[2]))} 잡아뜯겨 쓸 수 없게 되었다!`);
         else if (kw.from?.includes('Knock Off')) msg(`${eun(nm)} ${eul(koItem(parts[2]))} 떨어뜨렸다!`);
         else if (kw.from === 'move: Fling') msg(`${eun(nm)} ${eul(koItem(parts[2]))} 내던졌다!`);
         else if (!kw.from && (parts[2] === 'Eject Button' || parts[2] === 'Eject Pack')) msg(`${eun(nm)} ${ro(koItem(parts[2]))} 교체된다!`);
@@ -630,7 +633,8 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Struggle') msg(`${eun(nm)} 쓸 수 있는 기술이 없다!`);
         else if (e === 'trapped') msg(`${eun(nm)} 도망칠 수 없다!`);
         else if (e === 'Destiny Bond') msg(`${eun(nm)} 상대를 길동무로 삼았다!`);
-        else if (['Bind', 'Wrap', 'Fire Spin', 'Whirlpool', 'Sand Tomb', 'Magma Storm', 'Infestation', 'Clamp', 'Thunder Cage', 'Snap Trap'].includes(e)) msg(`${eun(nm)} ${koMove(e)}에 갇혔다!`);
+        else if (['Bind', 'Wrap', 'Fire Spin', 'Whirlpool', 'Sand Tomb', 'Magma Storm', 'Infestation', 'Clamp', 'Thunder Cage', 'Snap Trap', 'Forestrap'].includes(e)) msg(`${eun(nm)} ${koMove(e)}에 갇혔다!`);
+        else if (e === 'Time Recall') msg(`${nm}의 몸의 시간이 되돌아갔다!`);
         else if ((parts[2] ?? '').startsWith('ability: ') || Dex.abilities.get(e).exists) msg(`[${nm}의 ${koAbility(e)}]`);
         else if ((parts[2] ?? '').startsWith('item: ')) msg(`${nm}의 ${eun(koItem(e))} 효과를 발휘했다!`);
         break;
@@ -681,6 +685,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Endure') msg(`${eun(nm)} 버티기 태세에 들어갔다!`);
         else if (e === 'Focus Punch') msg(`${eun(nm)} 집중력을 높이고 있다!`);
         else if (e === 'Dempsey Roll') msg(`${eun(nm)} 몸을 좌우로 흔들며 파고들 틈을 노린다!`);
+        else if (e === 'Polar Spear') msg(`${eun(nm)} 혹한의 냉기를 모아 창을 만들고 있다!`);
         else if (e === 'Beak Blast') msg(`${eun(nm)} 부리를 달구기 시작했다!`);
         else if (e === 'Shell Trap') msg(`${eun(nm)} 트랩셸을 설치했다!`);
         else if (e === 'Quick Guard' || e === 'Wide Guard') msg(`${eun(nm)} ${eul(koMove(e))} 펼쳤다!`);

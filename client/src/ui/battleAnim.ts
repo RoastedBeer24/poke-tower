@@ -21,6 +21,14 @@ const ALIAS: Record<string, string> = {
   'meteor-barrage': 'comet-punch', 'love-wave': 'water-pulse', 'acrobatic-dance': 'aqua-step',
   // Legends Z-A's Mega Zygarde move
   'nihil-light': 'core-enforcer', 'triple-unit': 'flash-cannon', 'dempsey-roll': 'mach-punch', 'sand-tempest': 'sandsear-storm',
+  // The owner's new moves (game/battle/newMoves.ts)
+  'bugs-struggle': 'first-impression', itsen: 'volt-tackle', 'thunder-reverb': 'discharge', 'purify-bubble': 'bubble-beam', 'wave-slice': 'razor-shell',
+  'insight-strike': 'psyshock', 'aero-turn': 'u-turn', 'freeze-growl': 'icy-wind', 'strange-lamp': 'will-o-wisp', 'ice-dance': 'aurora-beam',
+  'jet-wing': 'megahorn', 'king-sword': 'behemoth-blade', 'flash-bang': 'zap-cannon', 'storm-dive': 'brave-bird', 'stealth-flying': 'aerial-ace',
+  'crimson-lotus': 'blast-burn', 'psycho-jump': 'psybeam', 'cure-rain': 'water-pulse', 'thunder-arrow': 'charge-beam', 'psych-out': 'psychic-noise',
+  'night-veil': 'wonder-room', 'verdant-storm': 'leaf-storm', 'polar-spear': 'icicle-crash', 'mystic-return': 'dazzling-gleam', 'pierce-drill': 'drill-run',
+  'sudden-eater': 'crunch', 'time-recall': 'roar-of-time', 'frost-sword': 'ice-spinner', 'terror-gas': 'poison-gas', 'throw-shuriken': 'water-shuriken',
+  'hot-toxic': 'flamethrower', forestrap: 'power-whip', 'rip-off': 'knock-off', stealsteel: 'stealth-rock', 'magical-melody': 'sing',
   // PokeRogue's files for these have no frames: Rest falls asleep, Secret Power is Body Slam off-terrain (as in Gen 4+ buildings)
   rest: 'common-sleep', 'secret-power': 'body-slam',
   // Hidden Power of each type, and the CAP moves

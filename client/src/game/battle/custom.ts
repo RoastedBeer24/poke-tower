@@ -3,7 +3,8 @@
 // ability, so they are drawn there too). dex.ts imports this module first, so the data is in place before anything reads it.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import './champions'; // Pokemon Champions' changes first; this file's own changes go on top
-import { Dex, Pokemon } from '@pkmn/sim';
+import { Battle, Dex, Pokemon } from '@pkmn/sim';
+import { NEW_MOVES, NEW_MOVE_KO, NEW_MOVE_DESC, NEW_LEVEL_MOVES, NEW_MACHINE_MOVES, noteTimeShots, rippedItem } from './newMoves';
 
 const M = Dex.data.Moves as any;
 const A = Dex.data.Abilities as any;
@@ -247,6 +248,7 @@ export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries
   'larvitar', 'pupitar', 'tyranitar', 'nosepass', 'probopass', 'sandygast', 'palossand', 'sandyshocks', 'cacnea', 'cacturne',
   'hippopotas', 'hippowdon', 'roggenrola', 'boldore', 'gigalith', 'silicobra', 'sandaconda',
 ].map(id => [id, ['sandtempest']]));
+for (const [id, moves] of Object.entries(NEW_MACHINE_MOVES)) CUSTOM_MACHINE_MOVES[id] = [...(CUSTOM_MACHINE_MOVES[id] ?? []), ...moves];
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
   kricketune: { spa: 20, spe: 16 }, probopass: { atk: 20 }, luxray: { atk: 10 }, gumshoos: { atk: 5 },
@@ -256,10 +258,11 @@ export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: 
   probopass: [[1, 'tripleunit']], hitmonchan: [[1, 'dempseyroll']],
   trapinch: [[32, 'sandtempest']], vibrava: [[32, 'sandtempest']], flygon: [[32, 'sandtempest']],
 };
+for (const [id, moves] of Object.entries(NEW_LEVEL_MOVES)) CUSTOM_LEVEL_MOVES[id] = [...(CUSTOM_LEVEL_MOVES[id] ?? []), ...moves];
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍' } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', ...NEW_MOVE_KO } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
@@ -274,6 +277,7 @@ export const CUSTOM_KO = {
     tripleunit: '꼬마코 3개가 차례로 강철 빔을 쏜다. 맞을 때마다 위력이 올라간다. 3번 연속으로 공격하며 매번 명중 판정을 한다.',
     dempseyroll: '턴이 시작되자마자 몸을 흔들어 회피율을 올린 뒤, 마지막에 연타를 퍼붓는다. 그 전에 공격을 받으면 실패한다.',
     sandtempest: '거센 모래 폭풍으로 상대를 휘감아 공격한다. 땅타입이면서 바위타입이기도 하다. 모래바람일 때는 반드시 맞는다. 30% 확률로 상대의 명중률을 떨어뜨린다.',
+    ...NEW_MOVE_DESC,
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
   abilityDesc: {
@@ -323,7 +327,7 @@ export const CUSTOM_ABILITY_DESC_OVERRIDE: Record<string, string> = {
   unseenfist: '접촉 기술이 방어 같은 기술을 뚫고 원래의 1/4 피해를 준다.',
 };
 
-Object.assign(M, CUSTOM_MOVES);
+Object.assign(M, CUSTOM_MOVES, NEW_MOVES);
 Object.assign(A, CUSTOM_ABILITIES);
 for (const [id, slots] of Object.entries(ABILITY_SLOTS)) P[id] = { ...P[id], abilities: { ...P[id].abilities, ...slots } };
 for (const [id, add] of Object.entries(STAT_BUFFS)) {
@@ -374,6 +378,18 @@ const hasItem = (Pokemon.prototype as any).hasItem;
 (Pokemon.prototype as any).hasItem = function (this: any, item: string | string[]) {
   if (item === 'heavydutyboots' && this.hasAbility('queenscommand')) return true;
   return hasItem.call(this, item);
+};
+
+// 잡아뜯기: a torn item does nothing for the rest of the battle (완전 운빨 대전's own ignoringItem asks the same: luckFormat.ts).
+const ignoringItem = (Pokemon.prototype as any).ignoringItem;
+(Pokemon.prototype as any).ignoringItem = function (this: any, isFling = false) {
+  return rippedItem(this) || ignoringItem.call(this, isFling);
+};
+// 타임리콜: every turn's end, sides with a user remember their active Pokemon's state (kept in the battle: p.m.timeLog).
+const endTurn = (Battle.prototype as any).endTurn;
+(Battle.prototype as any).endTurn = function (this: any) {
+  noteTimeShots(this);
+  return endTurn.call(this);
 };
 
 // Forget anything read before the data changed (here and in champions.ts).

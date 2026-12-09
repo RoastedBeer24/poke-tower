@@ -160,6 +160,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   and before Protect / accuracy / immunity / Substitute). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
+  The owner's 신기술 구상안 (35 moves, `game/battle/newMoves.ts`, merged by custom.ts; nums 10010+): 벌레의발악, 일섬, 천둥의울림,
+  정화의물방울, 파도가르기, 통찰의일격, 에어로턴, 차가운울음, 괴상한등불, 빙설의춤, 제트윙, 왕의검, 섬광탄, 스톰다이브, 은밀비행, 홍련의불꽃
+  (recharge unless it KOs), 사이코점프, 큐어레인, 썬더애로, 사이코아웃, 밤의장막 (Wonder + Magic Room), 신록의폭풍, 폴라스피어 (Focus Punch
+  rule), 미스틱리턴, 관통드릴, 서든이터, 타임리콜 (back to the healthiest of the last 3 turn-end states, `healthScore`: HP% + 8/stage -
+  status - confusion; states in `p.m.timeLog`, noted by a `Battle#endTurn` patch for sides with a user), 서리의검, 공포가스, 기습수리검,
+  고열맹독, 포레스트랩, 잡아뜯기 (item stays but is ignored for the battle: `p.m.ripped`, `rippedItem` in both ignoringItem versions),
+  스텔스틸 (= Steelsurge's hazard), 매지컬멜로디. Learners are chosen by LORE, never usefulness (owner's rule, reviewed per move):
+  `LEVEL` = moves that define the Pokemon, `MACHINE` = the rest (2,500 TP). Tests `tests/newMoves.test.ts` (incl. a reload fuzz).
 - Named trainers PokeRogue lacks (they used class stand-ins): Showdown's sprites via `tools/sdtrainers.py` →
   `public/trainers/sd/<id>` (one-frame atlases like the heroes'), listed in `assets.ts` `SD_TRAINERS` (Silver, N, Tate & Liza,
   Hop, the Alola captains, Nanu, Hapu, and the facility bosses Palmer / Thorton / Dahlia / the four Chatelaines).

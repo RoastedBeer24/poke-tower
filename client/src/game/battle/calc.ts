@@ -346,13 +346,14 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
     case 'facade': if (atk.status && atk.status !== 'slp') bp *= 2; break;
     case 'hex': case 'infernalparade': if (def.status || dHas('comatose')) bp *= 2; break;
     case 'venoshock': case 'barbbarrage': if (def.status === 'psn' || def.status === 'tox') bp *= 2; break;
+    case 'hottoxic': if (def.status === 'psn' || def.status === 'tox') bp *= 1.5; break; // 고열맹독 (battle/newMoves.ts)
     case 'smellingsalts': if (def.status === 'par') bp *= 2; break;
     case 'wakeupslap': if (def.status === 'slp' || dHas('comatose')) bp *= 2; break;
     case 'brine': if (def.hpPct <= 0.5) bp *= 2; break;
     case 'storedpower': case 'powertrip': bp += 20 * positive(atk.boosts); break;
     case 'punishment': bp = Math.min(200, 60 + 20 * positive(def.boosts)); break;
     case 'lastrespects': bp = 50 + 50 * (atk.faints ?? atk.team?.filter(t => t.fainted).length ?? 0); break;
-    case 'knockoff':
+    case 'knockoff': case 'ripoff': // 잡아뜯기: Knock Off's rule
       // The foe's item: unknown means it may or may not hold one.
       if (dItem === undefined) bpHigh = bp * 1.5;
       else if (dItem && !(dItem.endsWith('z') && Dex.items.get(dItem).zMove) && !Dex.items.get(dItem).megaStone) bp *= 1.5;

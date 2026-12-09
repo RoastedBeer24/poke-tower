@@ -778,8 +778,7 @@ export class BattleController {
       this.s.cureStatus(side, target);
       out.push({ t: 'msg', text: `${nm}의 상태이상이 나았다!` });
     } else if (d.kind === 'revive') {
-      this.s.revive(side, target, d.revive!);
-      out.push({ t: 'msg', text: `${eun(nm)} 기운을 되찾았다!` });
+      out.push({ t: 'msg', text: this.s.revive(side, target, d.revive!) ? `${eun(nm)} 기운을 되찾았다!` : '하지만 효과가 없었다!' });
     } else if (d.kind === 'pp') {
       this.s.restorePP(side, target, d.pp!);
       out.push({ t: 'msg', text: `${nm}의 PP가 회복되었다!` });

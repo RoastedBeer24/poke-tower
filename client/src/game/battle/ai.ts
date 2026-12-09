@@ -3,6 +3,7 @@ import type { BattleSession, SlotChoice, SideId } from './engine';
 import { Rng } from '../rng';
 import { movePower, moveTypeOf, type CalcOpts, type Side } from './calc';
 import { luckGuarded } from './luckFormat';
+import { timeRecallBest } from './newMoves';
 
 /** A Pokemon on the field as the damage preview sees it (the AI knows both sides fully). */
 function calcSide(session: BattleSession, p: SimPokemon): Side | null {
@@ -138,10 +139,10 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   // 습기: no explosions (운빨: except in sun).
   if (BOOM.has(move.id) && !breaks && session.battle.getAllActive().some(p => p.hasAbility('damp')) && !(session.cfg.luck && SUN.includes(session.battle.field.effectiveWeather()))) return true;
   switch (toID(moveId)) {
-    case 'fakeout': case 'firstimpression': case 'matblock': return user.activeMoveActions > 0;
+    case 'fakeout': case 'firstimpression': case 'matblock': case 'suddeneater': return user.activeMoveActions > 0;
     case 'dreameater': case 'nightmare': return !asleep(target);
     case 'snore': case 'sleeptalk': return !asleep(user);
-    case 'suckerpunch': case 'thunderclap': return foeMoves.every(m => m.category === 'Status');
+    case 'suckerpunch': case 'thunderclap': case 'insightstrike': return foeMoves.every(m => m.category === 'Status');
     case 'counter': return !foeMoves.some(m => m.category === 'Physical');
     case 'mirrorcoat': return !foeMoves.some(m => m.category === 'Special');
     case 'metalburst': case 'comeuppance': return foeMoves.every(m => m.category === 'Status');
@@ -184,6 +185,10 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   const ab = (p: SimPokemon, ids: string | string[]) => !breaks && p.hasAbility(ids);
   const last = user as unknown as { lastMove?: { id: string } | null; moveLastTurnResult?: unknown };
   if (last.lastMove?.id === move.id && last.moveLastTurnResult === false) return true; // it just failed: do not repeat it
+  // 타임리콜: nothing healthier to go back to. 밤의장막: both rooms already up. 스텔스틸: already laid.
+  if (move.id === 'timerecall') return !timeRecallBest(target);
+  if (move.id === 'nightveil') return !!field.pseudoWeather['wonderroom'] && !!field.pseudoWeather['magicroom'];
+  if (move.id === 'stealsteel') return !!target.side.foe.sideConditions['gmaxsteelsurge'] || !!user.side.foe.sideConditions['gmaxsteelsurge'];
   // The user's own moves.
   if (move.target === 'self' || move.target === 'adjacentAllyOrSelf') {
     if (move.boosts && Object.entries(move.boosts).every(([k, n]) => (n ?? 0) <= 0 || (user.boosts[k as keyof typeof user.boosts] ?? 0) >= 6)) return true;
@@ -207,6 +212,8 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   if (move.volatileStatus && target.volatiles[move.volatileStatus]) return true;
   const grounded = target.isGrounded();
   const misty = field.isTerrain('mistyterrain') && grounded;
+  // 괴상한등불: burns and confuses; useless when neither can land.
+  if (move.id === 'strangelamp' && (target.volatiles['confusion'] || ab(target, 'owntempo')) && (target.status || target.hasType('Fire') || ab(target, ['waterveil', 'waterbubble', 'thermalexchange', 'comatose', 'purifyingsalt']))) return true;
   if (move.volatileStatus === 'confusion' && (ab(target, 'owntempo') || (luck && ab(target, 'innerfocus')) || misty || target.side.sideConditions['safeguard'])) return true;
   const aroma = target.side.active.some(p => p && !p.fainted && ab(p, 'aromaveil'));
   if (['taunt', 'encore', 'torment', 'disable', 'healblock', 'attract'].includes(move.id) && aroma) return true;

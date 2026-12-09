@@ -6,6 +6,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import './custom'; // this game's own moves / abilities, before the mod copies the data
 import { Dex, toID } from '@pkmn/sim';
+import { rippedItem } from './newMoves';
 import { koMove } from '../dex';
 import { eul } from './josa';
 
@@ -793,6 +794,7 @@ function sealedByFoe(p: any, fling: boolean) {
 }
 const ScriptsPokemon = {
   ignoringItem(this: any, isFling = false) {
+    if (rippedItem(this)) return true; // 잡아뜯기
     if (this.getItem().isPrimalOrb) return false;
     if (!this.isActive) return true;
     if (this.volatiles['embargo'] || this.battle.field.pseudoWeather['magicroom']) return true;

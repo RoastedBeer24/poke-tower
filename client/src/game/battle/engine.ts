@@ -427,15 +427,18 @@ export class BattleSession {
     const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
     if (p) p.cureStatus(true);
   }
-  revive(side: SideId, index: number, fraction: number) {
+  /** False when nothing happened: not fainted, or fainted but still holding an empty slot of a doubles field (no one was
+   *  left to send in): the simulator cannot take it back into that slot, and the battle would never end. */
+  revive(side: SideId, index: number, fraction: number): boolean {
     const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
-    if (!p || !p.fainted) return;
+    if (!p || !p.fainted || p.side.active.includes(p)) return false;
     p.fainted = false;
     p.faintQueued = false;
     p.subFainted = false;
     p.status = '' as never;
     p.hp = Math.max(1, Math.floor(p.maxhp * fraction));
     p.side.pokemonLeft++;
+    return true;
   }
   restorePP(side: SideId, index: number, amount: number) {
     const p = this.battle[side].pokemon.find(x => this.monIndex(x) === index);
