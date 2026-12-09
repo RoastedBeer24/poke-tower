@@ -90,6 +90,7 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
   if ((move.willCrit || song) && !target.hasAbility(['battlearmor', 'shellarmor'])) bp *= 1.5;
   bp *= hits;
   let acc = move.accuracy === true || (user.hasAbility('simianmastery') && user.hasType(type)) ? 1 : move.accuracy / 100; // 삼불원: never misses
+  if (move.id === 'sandtempest' && target.effectiveWeather() === 'sandstorm') acc = 1; // 모래폭풍: sure to hit in a sandstorm
   let mod = 1;
   if (luck) {
     const field = session.battle.getAllActive();

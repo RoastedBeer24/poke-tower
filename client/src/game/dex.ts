@@ -1,4 +1,4 @@
-import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
+import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MACHINE_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -243,6 +243,7 @@ type Compact = { L: [number, string][]; E: string[]; M: string[] };
 const LEARN = learnData as unknown as Record<string, Compact>;
 // This game's own level-up moves (battle/custom.ts).
 for (const [id, moves] of Object.entries(CUSTOM_LEVEL_MOVES)) if (LEARN[id] && !moves.every(([, m]) => LEARN[id].L.some(([, x]) => x === m))) LEARN[id].L.push(...moves);
+for (const [id, moves] of Object.entries(CUSTOM_MACHINE_MOVES)) if (LEARN[id]) for (const m of moves) if (!LEARN[id].M.includes(m)) LEARN[id].M.push(m);
 function learnsetOf(id: string): Compact | undefined {
   let s = species(id);
   for (let i = 0; i < 4; i++) {

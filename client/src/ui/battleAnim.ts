@@ -20,7 +20,7 @@ const ALIAS: Record<string, string> = {
   // This game's own moves (game/battle/custom.ts)
   'meteor-barrage': 'comet-punch', 'love-wave': 'water-pulse', 'acrobatic-dance': 'aqua-step',
   // Legends Z-A's Mega Zygarde move
-  'nihil-light': 'core-enforcer', 'triple-unit': 'flash-cannon', 'dempsey-roll': 'mach-punch',
+  'nihil-light': 'core-enforcer', 'triple-unit': 'flash-cannon', 'dempsey-roll': 'mach-punch', 'sand-tempest': 'sandsear-storm',
   // PokeRogue's files for these have no frames: Rest falls asleep, Secret Power is Body Slam off-terrain (as in Gen 4+ buildings)
   rest: 'common-sleep', 'secret-power': 'body-slam',
   // Hidden Power of each type, and the CAP moves

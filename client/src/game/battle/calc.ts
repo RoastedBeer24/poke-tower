@@ -264,6 +264,7 @@ function matchup(moveId: string, atk: Side, def: Side, o: CalcOpts): { type: num
   // Thousand Arrows on a Flying type in the air: neutral, whatever its other type.
   if (arrows && !pinned && types.includes('Flying')) e = 0;
   if (mv.id === 'flyingpress') e += Dex.getEffectiveness('Flying', types);
+  if (mv.id === 'sandtempest') e += Dex.getEffectiveness('Rock', types); // 모래폭풍 (battle/custom.ts): Ground and Rock
   for (const a of dAbs) {
     const floats = a === 'levitate' || a === 'eelevate' || a === 'sandspirit';
     if (ABILITY_IMMUNE[a] === type && !(floats && (arrows || pinned || (o.luck && ring)))) return none;

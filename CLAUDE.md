@@ -131,7 +131,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Luxray 투시안광 `xrayvision` (ignores evasion, Substitute, screens; contact hits +1 Spe), Atk +10; Hitmonchan 위빙
   `weaving` (+1 evasion after each foe contact move aimed at it, Protect-stopped ones excepted; +1 Atk / Spe per dodge, read
   from the move's `-miss` log) + 뎀프시롤 `dempseyroll` Lv.1 (Focus Punch rule: +1 evasion at turn start, 125 at -3, fails if
-  hit first); Gumshoos Atk +5. Liepard 교활함 `cunning` (hidden, replaces Prankster: status moves +0.5 priority, failing
+  hit first); Gumshoos Atk +5. 모래폭풍 `sandtempest` (not a signature move: Hurricane in Ground that is also Rock, Flying Press's rule;
+  sure to hit in a sandstorm, 30% accuracy -1, reaches Dig via a `dig` condition patch, wind flag): Trapinch line Lv.32, machine move
+  (`CUSTOM_MACHINE_MOVES`) for the Larvitar, Nosepass, Sandygast, Cacnea, Hippopotas, Roggenrola, Silicobra lines and Sandy Shocks. Liepard 교활함 `cunning` (hidden, replaces Prankster: status moves +0.5 priority, failing
   on Dark foes like Prankster; a contact move takes the target's positive stages at `PrepareHit`, i.e. after its own checks
   and before Protect / accuracy / immunity / Substitute). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
@@ -139,7 +141,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - Named trainers PokeRogue lacks (they used class stand-ins): Showdown's sprites via `tools/sdtrainers.py` →
   `public/trainers/sd/<id>` (one-frame atlases like the heroes'), listed in `assets.ts` `SD_TRAINERS` (Silver, N, Tate & Liza,
   Hop, the Alola captains, Nanu, Hapu, and the facility bosses Palmer / Thorton / Dahlia / the four Chatelaines).
-- Fan-made Megas (owner's call): `custom.ts` `FAN_MEGAS` (Mega Flygon: Bug/Dragon, Compound Eyes, by Articuno; Mega Jumpluff:
+- Fan-made Megas (owner's call): `custom.ts` `FAN_MEGAS` (Mega Flygon: Bug/Dragon, Compound Eyes, by Articuno, Atk / SpA swapped to a special attacker (owner's call); Mega Jumpluff:
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.

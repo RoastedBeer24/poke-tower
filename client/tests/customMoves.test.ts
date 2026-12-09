@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { BattleSession } from '../src/game/battle/engine';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { Dex, koItem, koMove, koAbility, koMoveDesc, koAbilityDesc, levelMoves, species } from '../src/game/dex';
+import { Dex, koItem, koMove, koAbility, koMoveDesc, koAbilityDesc, levelMoves, species, tmMoves } from '../src/game/dex';
 import { luckPools } from '../src/game/facility/sets';
 import { estimateDamage } from '../src/game/battle/calc';
 
@@ -333,6 +333,33 @@ describe('this game\'s own moves and abilities', () => {
         expect(p.species.id).toBe(id);
         expect(p.ability).toBe(ability);
       }
+    });
+
+    it('모래폭풍: Ground and Rock at once, sure to hit in a sandstorm, reaches Dig; Flygon and the sand Pokemon learn it', () => {
+      expect(Dex.moves.get('sandtempest')).toMatchObject({ exists: true, type: 'Ground', category: 'Special', basePower: 110, accuracy: 70 });
+      expect(koMove('sandtempest')).toBe('모래폭풍');
+      expect(levelMoves('flygon')).toContainEqual([32, 'sandtempest']);
+      for (const sp of ['tyranitar', 'probopass', 'palossand', 'sandyshocks', 'cacturne', 'hippowdon', 'gigalith', 'sandaconda']) expect(tmMoves(sp), sp).toContain('sandtempest');
+      expect(tmMoves('garchomp')).not.toContain('sandtempest');
+      // Both matchups add up (log2): Fire takes Ground x2 and Rock x2; Steel/Fighting takes Ground x2 but Rock x0.25.
+      const eff = (sp: string) => { const b = new BattleSession({ player: [mon('flygon', 'levitate', ['sandtempest'])], enemy: [mon(sp, Dex.species.get(sp).abilities[0], ['splash'])], gimmicks: G, seed: 1, kind: 'trainer' });
+        const t = b.battle.p2.active[0]!; return t.runEffectiveness(b.battle.dex.getActiveMove('sandtempest')); };
+      expect(eff('arcanine')).toBe(2);   // Fire: Ground x2, Rock x2 -> x4
+      expect(eff('lucario')).toBe(-1);
+      // Sure to hit in a sandstorm: never a miss over many tries.
+      let miss = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const b = new BattleSession({ player: [mon('flygon', 'sandspirit', ['sandtempest'])], enemy: [mon('snorlax', 'thickfat', ['calmmind'])], gimmicks: G, seed, kind: 'trainer' });
+        b.battle.makeChoices('move 1', 'move 1');
+        if (/-miss/.test(b.battle.log.join('\n'))) miss++;
+      }
+      expect(miss).toBe(0);
+      // Underground: hit.
+      const d = new BattleSession({ player: [mon('flygon', 'sandspirit', ['sandtempest'])], enemy: [mon('excadrill', 'moldbreaker', ['dig'])], gimmicks: G, seed: 2, kind: 'trainer' });
+      d.battle.makeChoices('move 1', 'move 1'); // Excadrill digs first (faster in sand)
+      d.battle.makeChoices('move 1', 'move 1');
+      expect(d.battle.log.join('\n')).toMatch(/\|move\|p1a: [^|]+\|Sand Tempest\|p2a/);
+      expect(Dex.species.get('flygonmega').baseStats).toMatchObject({ atk: 90, spa: 130 });
     });
   });
 });

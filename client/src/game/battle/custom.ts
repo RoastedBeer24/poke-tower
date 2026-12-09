@@ -25,6 +25,16 @@ export const CUSTOM_MOVES: Record<string, any> = {
     num: 10003, accuracy: true, basePower: 0, category: 'Status', name: 'Acrobatic Dance', pp: 20, priority: 0,
     flags: { snatch: 1, dance: 1, metronome: 1 }, boosts: { atk: 1, spe: 1 }, secondary: null, target: 'self', type: 'Water', zMove: { effect: 'clearnegativeboost' }, contestType: 'Cool',
   },
+  // 모래폭풍 (owner's design, for Flygon and sand Pokemon; not a signature move): Hurricane in Ground, which is Rock too
+  // (Flying Press's rule: both types' matchups multiply, STAB from Ground only), sure to hit in a sandstorm, 30% to lower
+  // accuracy, and it reaches a target underground (as Hurricane reaches one in the sky). A wind move, as Hurricane.
+  sandtempest: {
+    num: 10006, accuracy: 70, basePower: 110, category: 'Special', name: 'Sand Tempest', pp: 10, priority: 0,
+    flags: { protect: 1, mirror: 1, metronome: 1, wind: 1 },
+    onEffectiveness(this: any, typeMod: number, _t: any, type: string) { return typeMod + this.dex.getEffectiveness('Rock', type); },
+    onModifyMove(move: any, _p: any, target: any) { if (target?.effectiveWeather() === 'sandstorm') move.accuracy = true; },
+    secondary: { chance: 30, boosts: { accuracy: -1 } }, target: 'normal', type: 'Ground', contestType: 'Tough',
+  },
   // 트리플유닛 (Probopass): Triple Axel in Steel, fired by its Mini-Noses, so it never touches (owner's call).
   tripleunit: { ...M.tripleaxel, num: 10004, name: 'Triple Unit', type: 'Steel', flags: { protect: 1, mirror: 1, metronome: 1 }, contestType: 'Cool' },
   // 뎀프시롤 (Hitmonchan): at the start of the turn (priority +5, like Focus Punch's focusing) it weaves for +1 evasion,
@@ -232,6 +242,11 @@ const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   hitmonchan: { H: 'Weaving' },
   liepard: { H: 'Cunning' },
 };
+/** Moves added as machine moves (bought like any TM move; dex.ts merges them into the learnset table). 모래폭풍: the sand Pokemon. */
+export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries([
+  'larvitar', 'pupitar', 'tyranitar', 'nosepass', 'probopass', 'sandygast', 'palossand', 'sandyshocks', 'cacnea', 'cacturne',
+  'hippopotas', 'hippowdon', 'roggenrola', 'boldore', 'gigalith', 'silicobra', 'sandaconda',
+].map(id => [id, ['sandtempest']]));
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
   kricketune: { spa: 20, spe: 16 }, probopass: { atk: 20 }, luxray: { atk: 10 }, gumshoos: { atk: 5 },
@@ -239,11 +254,12 @@ const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | '
 /** Level-up moves added to the learnsets (dex.ts merges them into the compact table). */
 export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']], dewgong: [[40, 'acrobaticdance']],
   probopass: [[1, 'tripleunit']], hitmonchan: [[1, 'dempseyroll']],
+  trapinch: [[32, 'sandtempest']], vibrava: [[32, 'sandtempest']], flygon: [[32, 'sandtempest']],
 };
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤' } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍' } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
@@ -257,6 +273,7 @@ export const CUSTOM_KO = {
     acrobaticdance: '물살을 타며 곡예처럼 춤을 춰서 자신의 공격과 스피드를 올린다.',
     tripleunit: '꼬마코 3개가 차례로 강철 빔을 쏜다. 맞을 때마다 위력이 올라간다. 3번 연속으로 공격하며 매번 명중 판정을 한다.',
     dempseyroll: '턴이 시작되자마자 몸을 흔들어 회피율을 올린 뒤, 마지막에 연타를 퍼붓는다. 그 전에 공격을 받으면 실패한다.',
+    sandtempest: '거센 모래 폭풍으로 상대를 휘감아 공격한다. 땅타입이면서 바위타입이기도 하다. 모래바람일 때는 반드시 맞는다. 30% 확률로 상대의 명중률을 떨어뜨린다.',
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
   abilityDesc: {
@@ -318,7 +335,7 @@ for (const [id, add] of Object.entries(STAT_BUFFS)) {
 // abilities as their authors made them. Stones are sold like any Mega Stone.
 export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName: string; types: string[]; baseStats: Record<string, number>; ability: string; num: number }> = {
   flygonmega: { base: 'flygon', stone: 'flygonite', stoneName: 'Flygonite', types: ['Bug', 'Dragon'], ability: 'Compound Eyes', num: 10101,
-    baseStats: { hp: 90, atk: 130, def: 90, spa: 90, spd: 90, spe: 130 } }, // Articuno's Mega Flygon
+    baseStats: { hp: 90, atk: 90, def: 90, spa: 130, spd: 90, spe: 130 } }, // Articuno's Mega Flygon, Atk / SpA swapped (owner's call: special, Compound Eyes on inaccurate special moves)
   jumpluffmega: { base: 'jumpluff', stone: 'jumpluffite', stoneName: 'Jumpluffite', types: ['Grass', 'Flying'], ability: 'Wind Rider', num: 10102,
     baseStats: { hp: 75, atk: 85, def: 70, spa: 85, spd: 125, spe: 120 } }, // Pokémon Azabache's Mega Jumpluff
 };
@@ -335,6 +352,13 @@ for (const [id, m] of Object.entries(FAN_MEGAS)) {
   I[m.stone] = { name: m.stoneName, spritenum: 0, megaStone: { [base.name]: name }, itemUser: [base.name], num: m.num, gen: 9,
     onTakeItem(item: any, source: any) { return !item.megaStone?.[source.baseSpecies.baseSpecies]; } };
 }
+
+// 모래폭풍 reaches a Pokemon underground, as Earthquake and Magnitude do (it takes normal damage, not double).
+const dig = M.dig.condition;
+M.dig = { ...M.dig, condition: { ...dig, onInvulnerability(this: any, target: any, source: any, move: any) {
+  if (move.id === 'sandtempest') return;
+  return dig.onInvulnerability.call(this, target, source, move);
+} } };
 
 // 모래정령 floats like Levitate (the simulator names Levitate / Eelevate in Pokemon#isGrounded).
 const grounded = (Pokemon.prototype as any).isGrounded;

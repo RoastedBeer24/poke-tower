@@ -31,6 +31,7 @@ describe('battle fuzz: Champions layer', () => {
     const abil = ABILITIES.map((a, i) => ({ ...makeSet(new Rng(500 + i), ['garchomp', 'urshifu', 'flygon', 'mightyena', 'rapidash', 'flareon', 'zangoose', 'blissey', 'golisopod', 'dewgong'][i % 10], 50), ability: a }));
     // The new signature moves, on their owners with the new abilities.
     abil.push(createMon('hitmonchan', { level: 50, ability: 'weaving', moves: ['dempseyroll', 'machpunch', 'drainpunch', 'bulkup'], rng: new Rng(3), shinyChance: 0 }));
+    abil.push(createMon('flygon', { level: 50, ability: 'sandspirit', moves: ['sandtempest', 'dracometeor', 'dig', 'uturn'], rng: new Rng(5), shinyChance: 0 }));
     abil.push(createMon('probopass', { level: 50, ability: 'steelworker', moves: ['tripleunit', 'stealthrock', 'earthpower', 'protect'], item: 'loadeddice', rng: new Rng(4), shinyChance: 0 }));
     const problems: string[] = [];
     const rounds = seeds(1, 3);
