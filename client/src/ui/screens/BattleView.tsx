@@ -175,7 +175,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   const [throwing, setThrowing] = useState(false);
   // The protagonist seen from behind, throwing the first Poke Ball (only with their own art).
   const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
-  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf]$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed ? 'idle' : null);
+  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf](_ms)?$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed ? 'idle' : null);
   const heroBackRef = useRef(heroBack);
   const [opened, setOpened] = useState(false);   // arena and trainer art loaded: the opening can play
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer && !feed.resumed);
@@ -979,7 +979,7 @@ export function BattleView({ feed, onEnd, rewards }: {
             <StatusFx status={v.status} vols={field.vols[`${me}:${v.index}`]} />
           </div>
         ))}
-        {heroBack && opened && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar}_back.png)`, height: Math.round(96 * px * 0.95) }} aria-hidden="true" />}
+        {heroBack && opened && <div className={'hero-back ' + heroBack} style={{ backgroundImage: `url(${import.meta.env.BASE_URL}trainers/${myAvatar.replace(/_ms$/, '')}_back.png)`, height: Math.round(96 * px * 0.95) }} aria-hidden="true" />}
         {throwing && <div className="pokeball-throw" />}
         {cutin && (
           <div key={cutin.key} className={`cutin ${cutin.side} cutin-${cutin.kind}`}>

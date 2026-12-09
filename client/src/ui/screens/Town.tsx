@@ -994,13 +994,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const half = a.moving && a.t / a.dur >= 0.5 ? 1 : 0;
         // Walking: step, stand, other step, stand (half a tile each, 100 ms). Running: the run frames back and
         // forth one per tile (110 ms), not every half tile, which made the legs flicker.
-        // The protagonists have no run frames (owner's call): running shows the walk steps, one step pose for a whole
-        // tile (switching every half tile at running speed looked like teleporting), and on the bike one per two tiles.
-        const walkRun = sprite.startsWith('hero_');
-        // (Also between two running steps, so no standing frame flashes in.)
-        const heroRun = walkRun && a.running && (a.moving || between) ? 1 + Math.floor(a.step / (a.dur < RUN_MS ? 2 : 1)) % 2 : 0;
-        const col = heroRun || (between && !walkRun ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running && !walkRun ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2);
-        const fs = im.naturalWidth / 6;   // 32, or 64 for the protagonists (drawn at twice the pixel density)
+        // The protagonists (심향 / 금선, tools/town/hero.py) have HGSS's real run frames in the same columns.
+        const col = between ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
+        const fs = im.naturalWidth / 6;   // 32 px cells (other sizes are drawn into 32x32 too)
         g.drawImage(im, col * fs, HERO_ROW[a.dir] * fs, fs, fs, x - 8, y - 16, 32, 32);
         return;
       }

@@ -142,7 +142,29 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-dmg" type="checkbox" checked={s.showDamage !== false} onChange={e => set({ showDamage: e.target.checked })} /> 예상 피해와 확정 몇 타 표시 (추정치)
       </label>
+      <Credits />
     </div>
+  );
+}
+
+/** 출처 · 크레딧: who made the assets the game borrows (fan-made ones ask for credit). */
+const CREDITS: [string, string][] = [
+  ['포켓몬스터 원작', 'Nintendo · Creatures · GAME FREAK (원작 게임의 그래픽·음악·데이터)'],
+  ['배틀 엔진', 'Pokémon Showdown (@pkmn/sim)'],
+  ['포켓몬·트레이너·배경 스프라이트', 'PokeRogue (pagefaultgames) 에셋'],
+  ['마을 지도·인물', 'pret 디컴파일 프로젝트 (pokeemerald, pokeheartgold), pokeemerald-expansion'],
+  ['주인공 배틀 정면', 'Pokémon Showdown 트레이너 스프라이트'],
+  ['주인공 던지기 뒷모습', 'Tsuka (립), Ozander (정리) · Eevee Expo 「HGSS Ethan and Lyra back sprites」'],
+  ['초상화', '포켓몬 마스터즈 EX 아이콘 (PoMaTools)'],
+];
+function Credits() {
+  return (
+    <details>
+      <summary style={{ cursor: 'pointer', fontWeight: 700 }}>출처 · 크레딧</summary>
+      <div className="col" style={{ gap: 4, marginTop: 6 }}>
+        {CREDITS.map(([what, who]) => <span key={what} style={{ fontSize: 12 }}><b>{what}</b> <span className="muted">{who}</span></span>)}
+      </div>
+    </details>
   );
 }
 

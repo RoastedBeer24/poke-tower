@@ -29,16 +29,20 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
   `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls` (+ ball-open particles, the unknown-item icon, the Tera symbol and the Pokémon Center heal machine / healing balls). `tools/fieldicons.py`: battle field-effect icons (Masters EX weather / side icons, ally blue `_L` / foe tan `_R`) and Showdown's
   weather / terrain / room textures and hazard sprites → `client/public/fieldfx` (`BattleState` `FieldChips`, `battle.css` overlays). Downloads go to `tools/town/cache`.
-- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): the owner's GPT pixel art
-  (the grunt standard) in `tools/town/hero_src/` (`<g>_walk_<dir>.png` 3 frames on black; no run frames (owner's call: running plays the walk cycle faster, `Town.tsx` `walkRun`), `<g>_battle.png` and `<g>_throw.png`
-  5 frames on green, `<g>_portrait.webp` the illustrated card portrait); `tools/town/hero.py` (shrinks like `npcs.pixel_shrink`,
-  each direction scaled on its standing frame, loose pieces join the nearest figure) → `public/town/chars/hero_<m|f>.png`
-  (4 directions x stand/walk 1-2 (+ the walk frames again in the run columns), 128 px cells drawn into 32x32, `Town.tsx`), battle front `public/trainers/hero_<g>`
-  (one-frame PokeRogue atlas, 200 px, `assets.ts` `isHero`), the throw strip `hero_<g>_back.png` (5 cells 136:96) played at battle
-  start (`BattleView` `heroBack`), portraits `public/portraits/hero_<g>.png` + `_bust.png` (profiles, the avatar picker, the card,
-  the dialogue box and the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust:
-  `BattleView` `uniqueBust`) via `heroBust` / `AvatarImage`). New saves use the hero as `character.avatar`; the basic avatars are
-  only the two heroes (other trainers are special avatars).
+- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): 심향 / 금선, HGSS's
+  Ethan / Lyra (owner's call; the GPT pixel art was dropped). `tools/town/hero.py`: field from HGSS's own models HERO / HEROINE
+  (pokeheartgold via `hgss.py`, walk + real run frames) → `public/town/chars/hero_<m|f>.png` (4 directions x stand, walk 1-2,
+  run 1, run stand, run 2; 32 px cells, `Town.tsx` plays them like any HGSS person); battle front `hero_src/<g>_front.png`
+  (Showdown trainers/ethan, lyra) → `public/trainers/hero_<g>` (one-frame atlas, `assets.ts` `isHero`); the throw
+  `hero_src/<g>_back.png` (HGSS rip by Tsuka / Ozander, Eevee Expo, 5 frames of 160x160) → `hero_<g>_back.png` (5 cells
+  136:96) played at battle start (`BattleView` `heroBack`). Portraits: the illustrated `<g>_portrait.webp` stays (owner's call)
+  → `public/portraits/hero_<g>.png` + `_bust.png`; Pokemon Masters EX's 심향 / 금선 icon → `hero_<g>_ms.png`. Avatars:
+  `hero_m` / `hero_f` (illustrated bust) and `hero_m_ms` / `hero_f_ms` (Masters bust), same field / battle sprites
+  (`heroAvatar`, `heroAvatarBust`, `swapHeroAvatar`); shown in profiles, the avatar picker, the card, the dialogue box and
+  the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust: `BattleView`
+  `uniqueBust`). Credits for borrowed fan art: Settings 「출처 · 크레딧」 (`Settings.tsx` `CREDITS`). Fan resource packs
+  (sprites, fan Megas, move animations) are kept in `tools/town/packs/` (git-ignored: most forbid redistribution; only
+  converted results are committed).
 - Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
   the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far

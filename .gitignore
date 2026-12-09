@@ -11,3 +11,6 @@ tools/town/cache
 tools/town/__pycache__/
 tools/town/cache/
 tools/region/__pycache__/
+
+# Fan resource packs (most say "do not redistribute"): kept locally, only converted results are committed.
+tools/town/packs/

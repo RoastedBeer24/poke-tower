@@ -92,11 +92,13 @@ export function trainerKey(sprite: string): string {
   const k = TRAINER_ALIAS[sprite] ?? sprite.replace(/-/g, '_');
   return trainerSet.has(k) ? k : 'unknown_m';
 }
-/** The protagonists' own battle art (tools/town/hero.py): hero_m / hero_f. */
-export const isHero = (sprite: string) => /^hero_[mf]$/.test(sprite);
+/** The protagonists' own battle art (tools/town/hero.py): hero_m / hero_f (hero_m_ms / hero_f_ms: the same, with the
+ *  Masters portrait as avatar). */
+export const isHero = (sprite: string) => /^hero_[mf](_ms)?$/.test(sprite);
+const heroSprite = (sprite: string) => sprite.replace(/_ms$/, '');
 /** Battle art made from the owner's own pictures (tools/town/npcs.py `battle`), served locally like the heroes'. */
 export const isLocalTrainer = (sprite: string) => isHero(sprite) || /^giwon_[mf]$/.test(sprite);
-export const trainerAtlas = (sprite: string) => (isLocalTrainer(sprite) ? `${import.meta.env.BASE_URL}trainers/${sprite}` : `${PR}/trainer/${trainerKey(sprite)}`);
+export const trainerAtlas = (sprite: string) => (isLocalTrainer(sprite) ? `${import.meta.env.BASE_URL}trainers/${heroSprite(sprite)}` : `${PR}/trainer/${trainerKey(sprite)}`);
 
 export function arena(biome: string) {
   const k = biome.replace(/-/g, '_');
@@ -106,4 +108,4 @@ export function arena(biome: string) {
 
 /** Player character choices (PokeRogue trainer art) until custom art is provided. */
 /** The basic avatars: the two protagonists (other trainers are special avatars, unlocked by achievements). */
-export const AVATARS = ['hero_m', 'hero_f'];
+export const AVATARS = ['hero_m', 'hero_f', 'hero_m_ms', 'hero_f_ms'];

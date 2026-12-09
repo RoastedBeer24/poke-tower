@@ -29,7 +29,7 @@ import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
-import { heroOf } from '../avatars';
+import { heroOf, swapHeroAvatar } from '../avatars';
 import { eul, iga, ieyo } from '../../game/battle/josa';
 import { forgeOf, mine, ORES, type Ore } from '../../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures, sparkling } from '../../game/dig';
@@ -410,7 +410,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
-      { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; if (/^hero_[mf]$/.test(s.character.avatar)) s.character.avatar = `hero_${s.meta.townLook}`; }) },
+      { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; s.character.avatar = swapHeroAvatar(s.character.avatar, s.meta.townLook); }) },
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: `${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('tpbook') },
       { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
