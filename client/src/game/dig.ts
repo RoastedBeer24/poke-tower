@@ -218,8 +218,9 @@ export function melt(meta: Meta, c: Sphere, n: number): number {
   if (k <= 0) return 0;
   d.spheres![c] = have - k;
   const f = forgeOf(meta), o = SPHERES[c].ore;
-  f.ore[o] = (f.ore[o] ?? 0) + k * SPHERES[c].per;
-  return k * SPHERES[c].per;
+  const got = k * SPHERES[c].per + (f.skills?.smelt ? Math.floor(k / 2) : 0);
+  f.ore[o] = (f.ore[o] ?? 0) + got;
+  return got;
 }
 /** Pay spheres (the 구슬 상인's prices); false if you don't have enough. */
 export function paySpheres(meta: Meta, cost: Partial<Record<Sphere, number>>): boolean {

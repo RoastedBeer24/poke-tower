@@ -9,8 +9,9 @@ import { Kbd } from './Kbd';
 import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
-  RECIPES, ORES, GRADES, LEVEL_NAME, HELD_COUNT, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
-  type Ore, type Recipe,
+  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
+  SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY,
+  type Ore, type Recipe, type ForgeState,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
@@ -34,14 +35,14 @@ const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES
 
 export function Forge({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
-  const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt'>('make');
+  const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt' | 'skill'>('make');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const [repair, setRepair] = useState<number | null>(null);
-  const f = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
+  const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
   if (repair !== null) {
     const o = ordersToday(structuredClone(meta)).list[repair];
-    return <Minigame r={repairRecipe(recipe(o.recipe))} repair onDone={q => {
+    return <Minigame r={repairRecipe(recipe(o.recipe))} f={f} repair onDone={q => {
       let res = { pay: 0, ok: false };
       updateSlot(s => { res = finishRepair(s.meta, repair, q); });
       sfx(res.ok ? 'buy' : 'weak');
@@ -49,14 +50,15 @@ export function Forge({ onClose }: { onClose: () => void }) {
       setRepair(null);
     }} onCancel={() => setRepair(null)} />;
   }
-  if (crafting) return <Minigame r={crafting} onDone={q => {
-    let res = { g: 0, levelUp: false };
+  if (crafting) return <Minigame r={crafting} f={f} onDone={q => {
+    let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
     updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
     sfx(res.g === 3 ? 'level' : 'confirm');
     toast(crafting.key ? `${eul(crafting.name)} 완성했다! (${GRADES[res.g]})`
-      : crafting.held ? `${crafting.name} ${HELD_COUNT[res.g]}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
+      : crafting.held ? `${crafting.name} ${res.n}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
       : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
-    if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}!`);
+    if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
+    if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(f.xp + 1 + res.g)]}! 기술 포인트 1을 얻었다.`);
     setCrafting(null);
   }} onCancel={() => setCrafting(null)} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
@@ -66,12 +68,13 @@ export function Forge({ onClose }: { onClose: () => void }) {
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv]} 대장장이</b>
           <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 보유 {tpText(tpOf(meta))}</span>
+          {skillPoints(f) > 0 && <button className="chip" style={{ cursor: 'pointer' }} onClick={() => setTab('skill')}>기술 포인트 {skillPoints(f)}</button>}
         </div>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
         </div>
         <div className="tabs">
-          {([['make', '대장일'], ['ore', '재료 사기'], ['sell', `물건 팔기 (${f.goods.length})`], ['order', '오늘의 주문'], ['melt', '구슬 녹이기']] as const).map(([k, l]) => (
+          {([['make', '대장일'], ['ore', '재료 사기'], ['sell', `물건 팔기 (${f.goods.length})`], ['order', '오늘의 주문'], ['melt', '구슬 녹이기'], ['skill', '기술']] as const).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -80,7 +83,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${HELD_COUNT[0]}~${HELD_COUNT[3]}개` : `${tpText(r.price)}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(f, 0)}~${heldCount(f, 3)}개` : `${tpText(salePrice(r, 0, f))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
@@ -93,28 +96,30 @@ export function Forge({ onClose }: { onClose: () => void }) {
         {tab === 'ore' && (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => (
           <div key={o} className="row" style={{ gap: 8 }}>
             <Pic k={ORE_PIC[o]} scale={1} />
-            <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(ORES[o].price!)}</span></span>
+            <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(oreCost(f, o))}</span></span>
             {[1, 5].map(n => (
-              <button key={n} className="btn small" disabled={tpOf(meta) < ORES[o].price! * n} onClick={() => {
+              <button key={n} className="btn small" disabled={tpOf(meta) < oreCost(f, o) * n} onClick={() => {
                 let ok = false;
                 updateSlot(s => { ok = buyOre(s.meta, o, n); });
                 if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
-              }}>×{n} {tpText(ORES[o].price! * n)}</button>
+              }}>×{n} {tpText(oreCost(f, o) * n)}</button>
             ))}
           </div>
         ))}
         {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
+        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게가 오늘 더 사 줄 수 있는 물건: <b>{Math.max(0, sellsLeft(f))}</b>개 (하루 {SELL_PER_DAY + 3 * rank(f, 'regulars')}개). 남은 물건은 주문에 건네도 돼요.</span>}
         {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
           <div key={i} className="row" style={{ gap: 8 }}>
             <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>
-            <button className="btn small" onClick={() => {
+            <button className="btn small" disabled={sellsLeft(f) <= 0} onClick={() => {
               let p = 0;
               updateSlot(s => { p = sell(s.meta, i); });
-              sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`);
-            }}>{tpText(salePrice(recipe(g.id), g.g))}에 팔기</button>
+              if (p) { sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`); }
+            }}>{tpText(salePrice(recipe(g.id), g.g, f))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
         {tab === 'order' && <Orders meta={meta} onRepair={setRepair} />}
+        {tab === 'skill' && <SkillTree meta={meta} f={f} />}
         {tab === 'melt' && (
           <>
             <span className="muted" style={{ fontSize: 12 }}>지하대동굴에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
@@ -143,7 +148,8 @@ export function Forge({ onClose }: { onClose: () => void }) {
 
 function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void }) {
   const { list, done } = ordersToday(structuredClone(meta));
-  const goods = meta.works?.forge?.goods ?? [];
+  const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
+  const goods = f.goods;
   return (
     <div className="col" style={{ gap: 8 }}>
       {list.map((o, i) => {
@@ -152,7 +158,7 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {tpText(o.reward)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {tpText(orderPay(f, o))}</span>
             </div>
             <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
           </div>
@@ -161,7 +167,7 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: {r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {tpText(o.reward)}</span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {tpText(orderPay(f, o))}</span>
             </div>
             <button className="btn small primary" disabled={fin || !have} onClick={() => {
               let p = 0;
@@ -176,9 +182,47 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
   );
 }
 
+function SkillTree({ meta, f }: { meta: Meta; f: ForgeState }) {
+  const pts = skillPoints(f);
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 대장장이 등급이 오를 때마다 1포인트 (지금까지 {spentPoints(f) + pts}포인트)</span></span>
+      {SKILL_BRANCHES.map(b => (
+        <div key={b.name} className="col" style={{ gap: 6 }}>
+          <b style={{ fontSize: 13 }}>{b.name}</b>
+          {b.skills.map(s => {
+            const r = rank(f, s.id), ok = canLearn(f, s), locked = (s.req ?? []).some(q => rank(f, q) === 0);
+            return (
+              <div key={s.id} className="row" style={{ gap: 8, opacity: locked ? 0.55 : 1, paddingLeft: s.req ? 14 : 0 }}>
+                <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                  <span><b>{s.name}</b> <span style={{ color: 'var(--gold, #c8901c)' }}>{'●'.repeat(r)}{'○'.repeat(s.max - r)}</span></span>
+                  <span className="muted" style={{ fontSize: 11 }}>{s.desc}{locked ? ` (먼저: ${s.req!.map(q => b.skills.find(k => k.id === q)!.name).join(', ')})` : ''}</span>
+                </div>
+                <button className="btn small primary" disabled={!ok} onClick={() => {
+                  let done = false;
+                  updateSlot(sl => { done = learn(sl.meta, s.id); });
+                  if (done) { sfx('level'); toast(`${eul(s.name)} 익혔다!`); }
+                }}>{r >= s.max ? '완료' : '배우기'}</button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} disabled={!spentPoints(f) || tpOf(meta) < SKILL_RESET_TP} onClick={() => {
+        if (!(confirm(`${tpText(SKILL_RESET_TP)}를 내고 배운 기술을 모두 되돌릴까요? 포인트는 그대로 돌려받아요.`))) return;
+        let done = false;
+        updateSlot(sl => { done = resetSkills(sl.meta); });
+        if (done) { sfx('confirm'); toast('기술을 모두 되돌렸다.'); }
+      }}>기술 초기화 ({tpText(SKILL_RESET_TP)})</button>
+    </div>
+  );
+}
+
 /** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
  * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
-function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean; onDone: (q: number) => void; onCancel: () => void }) {
+function Minigame({ r: base, f, repair, onDone, onCancel }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void; onCancel: () => void }) {
+  const [tune] = useState(() => tuning(f));
+  const [r] = useState<Recipe>(() => ({ ...base, heat: [Math.max(0, base.heat[0] - tune.heatPad), Math.min(100, base.heat[1] + tune.heatPad)] }));
   const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
   const [, force] = useState(0);
   const st = useRef({ temp: 20, held: false, inBand: 0, firstIn: 0, t: 0, heat: 0, pos: 0, dir: 1, hits: [] as number[], qv: 100, quench: 0, last: '' });
@@ -197,11 +241,11 @@ function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean
         if (s.inBand >= 2) { s.heat = Math.min(1, 2 / Math.max(2, s.t - s.firstIn)); setPhase('hammer'); sfx('confirm'); }
         else if (s.t > 10) { s.heat = (s.inBand / 2) * 0.6; setPhase('hammer'); }
       } else if (phase === 'hammer') {
-        const speed = 0.9 + s.hits.length * 0.12;
+        const speed = (0.9 + s.hits.length * 0.12) * tune.hammerSpeed;
         s.pos += s.dir * speed * dt;
         if (s.pos > 1) { s.pos = 1; s.dir = -1; } else if (s.pos < 0) { s.pos = 0; s.dir = 1; }
       } else if (phase === 'quench') {
-        s.qv = Math.max(0, s.qv - 38 * dt);
+        s.qv = Math.max(0, s.qv - tune.quenchRate * dt);
         if (s.qv <= 0 && !s.quench) { s.quench = 0.1; s.last = '너무 늦었다…'; setPhase('done'); }
       }
       force(n => n + 1);
@@ -215,18 +259,18 @@ function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean
       else if (!down) return;
       else if (phase === 'hammer') {
         const d = Math.abs(s.pos - 0.5);
-        const v = d < 0.06 ? 1 : d < 0.15 ? 0.6 : 0.15;
+        const v = d < tune.perfect ? 1 : d < 0.15 ? 0.6 : 0.15;
         s.hits.push(v); s.last = v === 1 ? '쾅! 완벽한 타격!' : v > 0.5 ? '깡! 좋은 타격' : '틱… 빗나갔다';
         sfx(v > 0.5 ? 'hit' : 'weak');
         if (s.hits.length >= r.strikes) { if (repair) { s.quench = 1; setPhase('done'); } else setPhase('quench'); }
       } else if (phase === 'quench') {
         const d = Math.abs(s.qv - 40);
-        s.quench = d < 6 ? 1 : d < 15 ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
+        s.quench = d < 6 + tune.quenchPad ? 1 : d < 15 + tune.quenchPad ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
         sfx('confirm'); setPhase('done');
       }
     };
     return () => cancelAnimationFrame(raf);
-  }, [phase, r]);
+  }, [phase, r, tune]);
   useEffect(() => {
     const isKey = (e: KeyboardEvent) => e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter';
     const kd = (e: KeyboardEvent) => { if (isKey(e) && !e.repeat) { e.preventDefault(); press.current(true); } };
@@ -257,12 +301,12 @@ function Minigame({ r, repair, onDone, onCancel }: { r: Recipe; repair?: boolean
           {phase === 'done' && <Pic k="tongs" scale={3} />}
         </div>
         {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
-        {phase === 'hammer' && bar(s.pos * 100, [41, 59], '#f0c05a')}
-        {phase === 'quench' && bar(s.qv, [34, 46], '#5ad7ff')}
+        {phase === 'hammer' && bar(s.pos * 100, [50 - tune.perfect * 150, 50 + tune.perfect * 150], '#f0c05a')}
+        {phase === 'quench' && bar(s.qv, [34 - tune.quenchPad, 46 + tune.quenchPad], '#5ad7ff')}
         {s.last && <b style={{ textAlign: 'center' }}>{s.last}</b>}
         {phase === 'done'
           ? <>
-            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[gradeOf(q)]}</b> {stars(gradeOf(q))}</span>
+            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>
             <button className="btn primary" onClick={() => onDone(q)}><Kbd k="U" />받기</button>
           </>
           : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}

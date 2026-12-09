@@ -36,7 +36,7 @@ import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
 import { heroOf, swapHeroAvatar } from '../avatars';
 import { eul, iga, ieyo } from '../../game/battle/josa';
-import { forgeOf, mine, ORES, type Ore } from '../../game/forge';
+import { forgeOf, mine, skillPoints, ORES, type Ore } from '../../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures, sparkling } from '../../game/dig';
 import { tpText, today } from '../../game/tp';
 
@@ -317,7 +317,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥에서 하루 한 번씩 광석을 캘 수 있네. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
-        return talk(n.gfx, n.name, '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
+        return talk(n.gfx, n.name, meta.works?.forge && skillPoints(meta.works.forge) > 0 ? '솜씨가 늘었군. 등급이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
       ug_guide: n => talk(n.gfx, n.name, '지하 발굴장이에요. 반짝이는 벽을 찾아보세요. 하루에 몇 군데씩만 반짝이거든요.\n\n돌이나 비늘, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.', [
         { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
