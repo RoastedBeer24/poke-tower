@@ -1,0 +1,175 @@
+// 마작 table (rules in game/games/mahjong.ts): you are East; three AI players; closed hands only.
+import { useEffect, useRef, useState } from 'react';
+import { updateSlot } from '../../save';
+import { sfx } from '../../audio';
+import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import {
+  aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, MJ_STAKE, nextTurn, riichiDiscards,
+  SEAT_KO, shanten, tileName, waits, doraTiles, furiten, type MjState, type WinInfo,
+} from '../../../game/games/mahjong';
+import { GameFrame, useMeta } from './frame';
+import { iga } from '../../../game/battle/josa';
+
+export function Tile({ t, small, dim, onClick, sel, side }: { t: number; small?: boolean; dim?: boolean; onClick?: () => void; sel?: boolean; side?: boolean }) {
+  const honor = t >= 27;
+  const cls = 'mj-tile' + (small ? ' small' : '') + (dim ? ' dim' : '') + (sel ? ' sel' : '') + (side ? ' side' : '') + ' s' + (honor ? (t >= 31 ? 'd' + (t - 31) : 'w') : Math.floor(t / 9));
+  const body = honor ? <b>{tileName(t)}</b> : <><b>{(t % 9) + 1}</b><i>{['萬', '筒', '索'][Math.floor(t / 9)]}</i></>;
+  return onClick ? <button className={cls} onClick={onClick}>{body}</button> : <span className={cls}>{body}</span>;
+}
+
+const clone = (s: MjState): MjState => structuredClone(s);
+export function Mahjong({ onClose }: { onClose: () => void }) {
+  const meta = useMeta();
+  const [s, setS] = useState<MjState | null>(null);
+  const [msg, setMsg] = useState(`${MJ_STAKE} TP를 내고 한 판. 이기면 점수만큼 TP를 받는다.`);
+  const [ron, setRon] = useState<WinInfo | null>(null); // the player may call ron on the last discard
+  const [riichiMode, setRiichiMode] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const paid = useRef(false);
+
+  const settle = (x: MjState) => {
+    if (paid.current) return;
+    paid.current = true;
+    const tp = mjTp(x);
+    let got = 0;
+    if (tp) updateSlot(m => { got = payOut(m.meta, 'mahjong', tp); });
+    const o = x.over!;
+    if (o.winner === 0) { sfx('shiny'); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점 → ${got.toLocaleString()} TP`); }
+    else if (o.winner === null) setMsg(o.tenpai?.[0] ? `유국. 텐파이라서 ${got} TP를 돌려받았다.` : '유국. 노텐이라 아무것도 못 받았다…');
+    else { sfx('error'); setMsg(`${iga(SEAT_KO[o.winner]!)} ${o.tsumo ? '쯔모' : `${o.from === 0 ? '내 패로 ' : ''}론`}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점…`); }
+  };
+  /** Run the AIs (and the draw for the player) until the player has something to do. */
+  const run = (x0: MjState) => {
+    const x = clone(x0);
+    if (x.over) { setS(x); settle(x); return; }
+    if (x.turn === 0) {
+      if (!mjDraw(x)) { endDraw(x); setS(x); settle(x); return; }
+      setS(x);
+      // riichi: the drawn tile goes out by itself unless it wins
+      if (x.riichi[0] !== null && !canTsumo(x, 0)) timer.current = setTimeout(() => discard(x, x.drawn!), 500);
+      return;
+    }
+    const seat = x.turn;
+    if (!mjDraw(x)) { endDraw(x); setS(x); settle(x); return; }
+    const win = canTsumo(x, seat);
+    if (win) { endWin(x, seat, win); setS(x); settle(x); return; }
+    const d = aiDiscard(x, seat);
+    const tile = mjDiscard(x, d.tile, d.riichi);
+    if (d.riichi) setMsg(`${iga(SEAT_KO[seat]!)} 리치!`);
+    setS(x);
+    afterDiscard(x, seat, tile);
+  };
+  /** Someone discarded: the player may ron, then the AIs in turn order; otherwise play goes on. */
+  const afterDiscard = (x: MjState, from: number, tile: number) => {
+    if (from !== 0) {
+      const mine = canRon(x, 0, tile);
+      if (mine) { setRon(mine); return; }
+    }
+    for (let k = 1; k < 4; k++) {
+      const seat = (from + k) % 4;
+      if (seat === 0) continue;
+      const w = canRon(x, seat, tile);
+      if (w) { endWin(x, seat, w, from); setS(clone(x)); settle(x); return; }
+    }
+    nextTurn(x);
+    timer.current = setTimeout(() => run(x), x.turn === 0 ? 350 : 450);
+  };
+  const passRon = () => {
+    if (!s) return;
+    setRon(null);
+    const x = clone(s);
+    const from = (x.turn) % 4;
+    const tile = x.rivers[from]!.at(-1)!;
+    // the AIs after the player still get their chance
+    for (let k = 1; k < 4; k++) {
+      const seat = (from + k) % 4;
+      if (seat === 0) continue;
+      const w = canRon(x, seat, tile);
+      if (w) { endWin(x, seat, w, from); setS(x); settle(x); return; }
+    }
+    nextTurn(x);
+    timer.current = setTimeout(() => run(x), 300);
+  };
+  const callRon = () => {
+    if (!s || !ron) return;
+    const x = clone(s);
+    endWin(x, 0, ron, x.turn);
+    setRon(null); setS(x); settle(x);
+  };
+  const discard = (x0: MjState, tile: number, riichi = false) => {
+    const x = clone(x0);
+    mjDiscard(x, tile, riichi);
+    setRiichiMode(false);
+    if (riichi) setMsg('리치!');
+    sfx('select');
+    setS(x);
+    afterDiscard(x, 0, tile);
+  };
+  const start = () => {
+    const why = blockedWhy(meta, 'mahjong', MJ_STAKE);
+    if (why) return setMsg(why);
+    updateSlot(m => startPlay(m.meta, 'mahjong', MJ_STAKE));
+    paid.current = false;
+    setRon(null); setRiichiMode(false);
+    setMsg('동1국. 친(동)부터 시작!'); sfx('confirm');
+    run(mjNew());
+  };
+
+  const myTurn = !!s && !s.over && s.turn === 0 && s.drawn !== null && !ron;
+  const tsumo = s && myTurn ? canTsumo(s, 0) : null;
+  const riichiOk = s && myTurn ? riichiDiscards(s, 0) : [];
+  const hand = s ? s.hands[0]! : [];
+  const sh = s ? (myTurn ? Math.min(...[...new Set(fullHand(s, 0))].map(t => { const h = fullHand(s, 0).slice(); h.splice(h.indexOf(t), 1); return shanten(h); })) : shanten(hand)) : 8;
+  const myWaits = s && !myTurn && sh === 0 ? waits(hand) : [];
+  return (
+    <GameFrame id="mahjong" onClose={onClose} wide>
+      {s ? (
+        <div className="mj-table">
+          <div className="mj-info">
+            <span>도라 표시 <Tile t={s.dora[0]!} small /> → <Tile t={doraTiles(s.dora)[0]!} small /></span>
+            <span>남은 패 {s.wall.length}</span>
+            {s.over?.winner === 0 || (s.over && s.riichi[0] !== null) ? <span>뒷도라 <Tile t={s.ura[0]!} small /></span> : null}
+          </div>
+          {[2, 1, 3].map(seat => (
+            <div key={seat} className="mj-seat">
+              <span className="mj-name">{SEAT_KO[seat]}{s.riichi[seat] !== null ? ' · 리치' : ''}{s.over && s.over.winner === seat ? ' · 화료' : ''}</span>
+              <span className="mj-river">{s.rivers[seat]!.map((t, i) => <Tile key={i} t={t} small side={s.riichi[seat] === i} />)}</span>
+              {s.over && <span className="mj-river open">{(s.over.winner === seat ? s.over.hand! : s.hands[seat]!).map((t, i) => <Tile key={i} t={t} small />)}</span>}
+            </div>
+          ))}
+          <div className="mj-seat me">
+            <span className="mj-name">나 (동){s.riichi[0] !== null ? ' · 리치' : ''}</span>
+            <span className="mj-river">{s.rivers[0]!.map((t, i) => <Tile key={i} t={t} small side={s.riichi[0] === i} />)}</span>
+          </div>
+          <div className="mj-hand">
+            {(s.over?.winner === 0 ? s.over.hand! : hand).map((t, i) => (
+              <Tile key={i} t={t} onClick={myTurn && s.riichi[0] === null && (!riichiMode || riichiOk.includes(t)) ? () => discard(s, t, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(t)} />
+            ))}
+            {s.drawn !== null && s.turn === 0 && !s.over && (
+              <span className="mj-drawn"><Tile t={s.drawn} sel onClick={myTurn && (!riichiMode || riichiOk.includes(s.drawn)) ? () => discard(s, s.drawn!, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(s.drawn)} /></span>
+            )}
+          </div>
+          {s.over?.info && (
+            <div className="mj-yaku">{s.over.info.yaku.map(y => `${y.name} ${y.han >= 13 ? '역만' : y.han + '판'}`).join(' · ')}{s.over.info.dora ? ` · 도라 ${s.over.info.dora}` : ''}</div>
+          )}
+        </div>
+      ) : null}
+      <b style={{ textAlign: 'center' }}>{msg}</b>
+      {s && !s.over && (
+        <span className="muted" style={{ textAlign: 'center', fontSize: 12 }}>
+          {sh <= 0 ? (myWaits.length ? <>텐파이 · 대기 {myWaits.map(t => <Tile key={t} t={t} small />)}{furiten(s, 0) ? ' (후리텐: 론 불가)' : ''}</> : '텐파이 가능!') : `${sh}향청`}
+        </span>
+      )}
+      {ron && <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center' }}><button className="btn primary" onClick={callRon}>론! ({ron.han}판)</button><button className="btn" onClick={passRon}>넘기기</button></div>}
+      {myTurn && (tsumo || riichiOk.length > 0) && (
+        <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center' }}>
+          {tsumo && <button className="btn primary" onClick={() => { const x = clone(s!); endWin(x, 0, tsumo); setS(x); settle(x); }}>쯔모! ({tsumo.han}판)</button>}
+          {riichiOk.length > 0 && <button className={'btn' + (riichiMode ? ' primary' : '')} onClick={() => setRiichiMode(v => !v)}>{riichiMode ? '리치 취소' : '리치'}</button>}
+        </div>
+      )}
+      {(!s || s.over) && <button className="btn primary" data-numkeys onClick={start}>{s ? `한 판 더 (${MJ_STAKE} TP)` : `시작 (${MJ_STAKE} TP)`}</button>}
+      <span className="muted" style={{ fontSize: 11 }}>역이 하나 이상 있어야 화료할 수 있어요(멘젠쯔모·리치도 역). 퐁·치·깡은 없고, 점수는 부수 없이 판수로만 셉니다.</span>
+    </GameFrame>
+  );
+}

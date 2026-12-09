@@ -246,8 +246,21 @@ def build(map_name, pad, pattern):
     return below, above, data
 
 
+# Tiles Emerald lets you walk on that look solid here: furniture you'd walk through (owner's report: the lobby sofa,
+# the Game Corner's yellow sofas, potted plants standing on the bottom wall, the slot rows' top caps).
+SOLID = {
+    'towerlobby': [(24, 4), (24, 5), (24, 6), (0, 8), (1, 8), (23, 8), (24, 8)],
+    'corner': [(18, 3), (19, 3), (20, 3), (21, 3), (2, 5), (3, 5), (7, 5), (8, 5)],
+}
+
+
 def save(key, below, above, data):
     os.makedirs(OUT, exist_ok=True)
+    if key in SOLID:
+        walk = [list(r) for r in data['walk']]
+        for x, y in SOLID[key]:
+            walk[y + data.get('pad', 0)][x + data.get('pad', 0)] = '0'
+        data['walk'] = [''.join(r) for r in walk]
     sheet = data.pop('_doors', None)
     if sheet:
         sheet.save(os.path.join(OUT, f'{key}_doors.png'), optimize=True)

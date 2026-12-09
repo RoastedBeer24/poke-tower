@@ -64,10 +64,31 @@ def build(w, h, door):
     return below, Image.new('RGBA', below.size, (0, 0, 0, 0)), blocks
 
 
+# The sheet is drawn about twice as big as Emerald's people (an anvil two tiles wide): furniture is shrunk to half.
+SCALE = 0.5
+
+
+def shrink(im, f):
+    """Pixel art at a smaller size: colours box-filtered with premultiplied alpha, alpha snapped back to on / off."""
+    import numpy as np
+    w, h = max(1, round(im.width * f)), max(1, round(im.height * f))
+    a = np.asarray(im, dtype=np.float64)
+    al = a[..., 3:4] / 255
+    pre = Image.fromarray(np.uint8(np.concatenate([a[..., :3] * al, al * 255], axis=2).round()), 'RGBA').resize((w, h), Image.BOX)
+    p = np.asarray(pre, dtype=np.float64)
+    out = np.zeros((h, w, 4))
+    keep = p[..., 3] > 0
+    out[keep, :3] = p[keep, :3] * 255 / p[keep, 3:4]
+    out[..., 3] = np.where(p[..., 3] >= 110, 255, 0)
+    return Image.fromarray(np.uint8(out.clip(0, 255).round()), 'RGBA')
+
+
 def place(below, above, blocks, name, x, y):
-    """Paste an object with its bottom on tile row y and its left edge on tile x; block its solid rows."""
+    """Paste an object with its bottom on tile row y and its left edge on tile x; block its solid rows (counted on the
+    shrunk object: the original rows halved, at least one)."""
     (l, t, r, b), solid = OBJECTS[name]
-    im = sheet().crop((l, t, r, b))
+    im = shrink(sheet().crop((l, t, r, b)), SCALE)
+    solid = max(1, round(solid * SCALE + 0.01)) if solid else 0
     tw = -(-im.width // 16)
     left, bottom = x * 16 + (tw * 16 - im.width) // 2, (y + 1) * 16
     top = bottom - im.height

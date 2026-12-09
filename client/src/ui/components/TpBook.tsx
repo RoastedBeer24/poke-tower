@@ -5,6 +5,7 @@ import { TP_SOURCES, tpSummary, tpText, type TpSource } from '../../game/tp';
 import { spinsToday, today as cornerDay } from '../../game/corner';
 import { QUIZ_PER_DAY, QUIZ_WON } from './Quiz';
 import { Modal } from './bits';
+import { GAMES, GAME_IDS, playsLeft, winLeft } from '../../game/games/common';
 
 const RANGES: [number, string][] = [[1, '오늘'], [7, '7일'], [14, '14일']];
 
@@ -36,11 +37,12 @@ export function TpBook({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         ) : <span className="muted">이 기간에는 들어오고 나간 TP가 없어요.</span>}
-        <span className="muted" style={{ fontSize: 11 }}>포켓 증권·대장간·슬롯은 산 값과 건 값을 뺀 순이익이에요.</span>
+        <span className="muted" style={{ fontSize: 11 }}>포켓 증권·대장간·게임코너는 산 값과 건 값을 뺀 순이익이에요.</span>
         <b style={{ fontSize: 13 }}>오늘 남은 벌이</b>
         <div className="col" style={{ gap: 2, fontSize: 12 }}>
           <span>퀴즈 상금 {(QUIZ_PER_DAY - quiz) * QUIZ_WON} TP 남음 ({quiz}/{QUIZ_PER_DAY}문제)</span>
           <span>슬롯 {spinsToday() - spins}/{spinsToday()}번 남음</span>
+          {GAME_IDS.map(id => <span key={id}>{GAMES[id].name} {playsLeft(meta, id)}/{GAMES[id].plays}판 · 더 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}</span>)}
           <span className="muted">발굴은 하루에 반짝이는 벽 5곳, 광맥은 하루에 한 번씩이에요.</span>
         </div>
       </div>

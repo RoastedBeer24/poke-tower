@@ -197,6 +197,7 @@ export interface Meta {
   /** The tower's side jobs: the smithy (game/forge.ts), digging (game/dig.ts), what you have been given (`flags`: pickaxe). */
   works?: { flags?: string[]; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave };
   slots?: { day: string; spins: number }; // game corner: slot spins today
+  games?: import('./games/common').GamesSave; // game corner games (game/games/): today's plays and net TP, 볼토리 뒤집기 level
   stocks?: Record<string, import('./market').Holding>; // 포켓 증권: shares held, TP paid for them, tick of the last buy
   market?: import('./market').MarketSave; // 포켓 증권: shorts, reserved orders, dividends, daily profit, 증권 업적
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (TP), 7-7-7s, slot spins

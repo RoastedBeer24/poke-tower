@@ -43,6 +43,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `uniqueBust`). Credits for borrowed fan art: Settings 「출처 · 크레딧」 (`Settings.tsx` `CREDITS`). Fan resource packs
   (sprites, fan Megas, move animations) are kept in `tools/town/packs/` (git-ignored: most forbid redistribution; only
   converted results are committed).
+- Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
+  plants, Game Corner sofas, slot-row caps). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`).
+- Touch: overlays close on a backdrop click only if the press also started there (`bits.tsx` `useBackdrop`; the touch pad's
+  pointerdown otherwise leaks a click that closed new windows at once); the pad hides under any `.overlay` (styles.css) and
+  ordinary screens have no touch pad (`PadNav` = keyboard / gamepad only).
 - Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
   the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
@@ -66,7 +71,17 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
   caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
   `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap: slots (`corner.ts` `spinsToday`), quiz
-  (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, ore spots and digging.
+  (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, ore spots, digging and the Game Corner games.
+  Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
+  `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (odds from simulated races,
+  house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
+  buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
+  Each has plays a day and a daily cap on NET TP won (`common.ts` `GAMES`, `startPlay` / `stakeMore` / `payOut`; state
+  `meta.games`, saveSync 'newer'); a TP source per game. Closing a window mid-round settles fairly (cash out / stand).
+  Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
+  mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
+  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
+  The corner's stock terminals are gone; the stock clerk NPC points to the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
@@ -74,6 +89,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Granite Cave B2F; the lobby elevator's B1): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
   `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` → `public/dig`), ore spots `m.ore(...)` once a day,
   `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.
+  Smithy furniture is shrunk to half (`sheetroom.py` `SCALE`, `shrink`) to match Emerald's people; room 11x9, door x5.
   `mapkit.py` still has the map tools (`Map.copy`, `place`, `mend`, `solve`, `sheet_room`) and `check()` (warps, NPC tiles).
   스카우트 (Pokémon Champions style, `game/scout.ts`, `ui/components/Scout.tsx`, NPC `scout` in `towerlobby`): 6 candidates
   a day (`meta.scout` = today's list; sets from `facility/sets.ts` `makeSet`, at most one 600족/준전설/희귀, drawn from

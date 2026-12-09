@@ -86,7 +86,7 @@ const MAP_VALUES = new Set(Object.values(MAP_KEY));
 /** Region maps (아스달) have keys like "asdal/solmoe" and live in public/region; their warps name the key itself. */
 const isRegionKey = (k: string) => k.includes('/');
 const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + key : BASE + key);
-const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) ? to : undefined);
+const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) || MAP_VALUES.has(to) ? to : undefined);
 const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
 export const OUTSIDE = 'mauville';
 

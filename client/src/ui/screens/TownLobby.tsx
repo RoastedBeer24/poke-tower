@@ -3,7 +3,7 @@
 // open the battle facilities, the smithy and the 지하 발굴장 (B1, by the lobby elevator) are the TP minigames.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SaveSlot } from '../../game/types';
-import { go, useApp, toast } from '../store';
+import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
@@ -12,6 +12,11 @@ import { SlotMachine, StockBoard } from '../components/Corner';
 import { Quiz } from '../components/Quiz';
 import { Scout } from '../components/Scout';
 import { TpBook } from '../components/TpBook';
+import { SmartRotom } from '../components/SmartRotom';
+import { GAMES, playsLeft, type GameId } from '../../game/games/common';
+import { HighLow, MemoryGame, RaceGame, VoltorbFlip } from '../components/games/Arcade';
+import { Blackjack, Holdem } from '../components/games/Cards';
+import { Mahjong } from '../components/games/Mahjong';
 import { Forge } from '../components/Forge';
 import { Dig } from '../components/Dig';
 import { setSetupAug } from './Setup';
@@ -179,7 +184,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const n = (meta.storage?.mons ?? []).filter(m => m.trialDay === today()).length;
     if (n && new Date().getHours() >= 22) toast(`체험 중인 포켓몬 ${n}마리는 자정이 지나면 돌아가요. 마음에 들면 박스에서 영입하세요.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | GameId | null>(null);
+  const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: `${GAMES[id].name} (오늘 ${playsLeft(currentSlot().meta, id)}판)`, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
@@ -279,14 +285,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
       ],
-      // The Game Corner: slots on the right, 포켓 증권 terminals on the left.
+      // The Game Corner: slot machines and arcade games on the left, card and mahjong tables on the right (game/games/).
       corner: [
-        npc('r1', 16, 5, 'gentleman', '신사', '슬롯은 하루에 딸 수 있는 TP에 한도가 있다네. 적당히 즐기는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
-        npc('r2', 6, 8, 'cook', '요리사', '여기 증권 단말기, 밥 먹다가도 시세가 궁금해서 자꾸 오게 된다니까.'),
-        npc('stockclerk', 5, 9, 'office_f', '포켓 증권 직원', '포켓 증권 출장 창구입니다. 단말기에서 타워 광장 회사들의 주식을 TP로 사고팔 수 있어요.\n\n시세는 계속 바뀌니까, 싸게 사서 비싸게 파는 게 기본이죠. …저도 아직 잘은 못 하지만요.', () => [{ label: '시세 보기', run: () => setCorner('stocks') }, no], { face: 'up' }),
-        npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '777이 나오면 TP가 쏟아진대! …난 아직 한 번도 못 봤지만.', undefined, { face: 'left' }),
-        ...[14, 15, 18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) }))),
-        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9], [7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `stock${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '포켓 증권 단말기', text: '타워 광장 회사들의 주식 시세가 나오는 단말기다.\n\nTP로 주식을 사고팔 수 있다.', choices: [{ label: '시세 보기', run: () => setCorner('stocks') }, { label: '그만둔다', run: () => undefined }] }) })),
+        npc('r1', 16, 5, 'gentleman', '신사', '여기 게임은 하나하나 하루에 딸 수 있는 TP에 한도가 있다네. 적당히 즐기는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
+        npc('r2', 6, 8, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
+        npc('stockclerk', 5, 9, 'office_f', '포켓 증권 직원', '포켓 증권 홍보 창구입니다. 주식은 이제 스마트로토무의 포켓 증권 앱으로 어디서든 TP로 사고팔 수 있어요. X 메뉴에서 열어 보세요.\n\n시세는 계속 바뀌니까, 싸게 사서 비싸게 파는 게 기본이죠. …저도 아직 잘은 못 하지만요.', () => [{ label: '지금 열어 보기', run: () => setCorner('stocks') }, no], { face: 'up' }),
+        npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작은 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
+        // Emerald's machine banks: the slots (left) and the arcade games (right of them); the tables: cards and mahjong.
+        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
+        ...[[7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race']) })),
+        ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `cards${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('카드 테이블', '딜러가 기다리는 카드 테이블이다.', ['blackjack', 'holdem']) }))),
+        ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 테이블', '세 사람이 마작패를 섞으며 기다리고 있다. 한 판 칠까?', ['mahjong']) }))),
         npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
       ],
       // The first house is the dex lab: the quiz (TP, capped a day) and the researcher's verdict.
@@ -412,8 +421,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; s.character.avatar = swapHeroAvatar(s.character.avatar, s.meta.townLook); }) },
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
-      { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: `${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('tpbook') },
-      { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세', run: () => setCorner('stocks') },
+      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
@@ -504,6 +512,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} />
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
+      {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} />}
+      {corner === 'voltorb' && <VoltorbFlip onClose={() => setCorner(null)} />}
+      {corner === 'memory' && <MemoryGame onClose={() => setCorner(null)} />}
+      {corner === 'race' && <RaceGame onClose={() => setCorner(null)} />}
+      {corner === 'highlow' && <HighLow onClose={() => setCorner(null)} />}
+      {corner === 'blackjack' && <Blackjack onClose={() => setCorner(null)} />}
+      {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}
+      {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}

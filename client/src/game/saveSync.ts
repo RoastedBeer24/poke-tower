@@ -70,7 +70,7 @@ export const RULES: Tree = {
     history: 'history',
     storage: { capacity: 'count', mons: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count', streak: 'newer' },
-    quiz: 'newer', slots: 'newer', // daily caps: the newer day wins
+    quiz: 'newer', slots: 'newer', games: 'newer', // daily caps: the newer day wins
     stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },
     houseSeen: { '*': 'max' },

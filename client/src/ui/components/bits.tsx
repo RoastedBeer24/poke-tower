@@ -47,9 +47,23 @@ export function ItemIcon({ id, size = 24 }: { id: string; size?: number }) {
   return <img key={srcs[i]} src={srcs[i]} alt="" width={size} height={size} className="px" style={{ objectFit: 'contain' }} onError={() => setI(i + 1)} />;
 }
 
+/**
+ * Props for a backdrop that closes (or acts) when it is clicked. Only a press that also STARTED on the backdrop counts:
+ * on phones the touch pad's A / X fires on pointerdown and opens a window, and the click the browser sends when the
+ * finger lifts lands on that new window's backdrop. That click used to close the window at once.
+ */
+export function useBackdrop(fn: (() => void) | undefined) {
+  const down = useRef(false);
+  return {
+    onPointerDown: (e: React.PointerEvent) => { down.current = e.target === e.currentTarget; },
+    onClick: (e: React.MouseEvent) => { const ok = down.current && e.target === e.currentTarget; down.current = false; if (ok) fn?.(); },
+  };
+}
+
 export function Modal({ children, onClose, title }: { children: React.ReactNode; onClose?: () => void; title?: string }) {
+  const back = useBackdrop(onClose);
   return (
-    <div className="overlay" onClick={e => e.target === e.currentTarget && onClose?.()}>
+    <div className="overlay" {...back}>
       <div className="modal box">
         {(title || onClose) && (
           <div className="spread" style={{ marginBottom: 10 }}>

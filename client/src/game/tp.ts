@@ -5,7 +5,7 @@ import type { Meta } from './types';
 
 export const tpOf = (meta: Meta) => meta.tp ?? 0;
 /** Where TP comes from (the TP 수첩 shows each one's net by day). */
-export const TP_SOURCES = { climb: '탑 등반', facility: '배틀 시설', room: '토너먼트 방', quiz: '퀴즈', slots: '슬롯', stocks: '포켓 증권', forge: '대장간', dig: '발굴', dex: '도감 보상', ach: '업적' } as const;
+export const TP_SOURCES = { climb: '탑 등반', facility: '배틀 시설', room: '토너먼트 방', quiz: '퀴즈', slots: '슬롯', voltorb: '볼토리 뒤집기', memory: '짝 맞추기', race: '포켓몬 레이스', highlow: '도감 하이로우', holdem: '텍사스 홀덤', blackjack: '블랙잭', mahjong: '마작', stocks: '포켓 증권', forge: '대장간', dig: '발굴', dex: '도감 보상', ach: '업적' } as const;
 export type TpSource = keyof typeof TP_SOURCES;
 export const TP_LOG_DAYS = 14;
 /** Add (or with a negative n, take) TP; never below 0. With a source, the change goes in the TP 수첩 (`meta.tpLog`). */

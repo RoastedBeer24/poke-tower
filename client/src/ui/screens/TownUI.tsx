@@ -5,6 +5,7 @@ import { heroBust, type Hero } from '../avatars';
 import { useEffect, useRef, useState } from 'react';
 import { TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
+import { useBackdrop } from '../components/bits';
 import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
 import { actionOf, keyOf } from '../keymap';
@@ -129,8 +130,9 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     return () => clearTimeout(t);
   }, [auto, done, page, last, choices.length, full]);
   const toggleAuto = (e: React.MouseEvent) => { e.stopPropagation(); sfx('select'); setState({ settings: { ...getState().settings, talkAuto: !auto } }); };
+  const back = useBackdrop(() => handler('A'));
   return (
-    <div className="town-talk" role="dialog" onClick={e => { if (e.target === e.currentTarget) handler('A'); }}>
+    <div className="town-talk" role="dialog" {...back}>
       {done && last && choices.length > 0 && (
         <div className="town-choices" role="menu" ref={choiceBox}>
           {choices.map((c, i) => (
@@ -172,8 +174,9 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
   // The list scrolls with the cursor (long menus on small screens).
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { (box.current?.querySelectorAll('button')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor]);
+  const back = useBackdrop(onClose);
   return (
-    <div className="town-menu-wrap" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="town-menu-wrap" {...back}>
       <div className="town-menu" role="menu" ref={box}>
         <b className="town-menu-title">{title}</b>
         {items.map((it, i) => (
@@ -302,10 +305,9 @@ const pcKey = (k: string): Btn | undefined => {
   return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' ? a : FIXED_BTN[k];
 };
 
-/** Pad + keys for ordinary screens (e.g. the TP shop): the stick / WASD moves focus between buttons,
- *  A (U) presses the focused one, B (I) goes back. */
+/** Keys for ordinary screens (e.g. the TP shop): WASD / arrows move focus between buttons, A (U) presses the focused one,
+ *  B (I) goes back. No touch pad on these screens (owner's call): a phone taps the buttons themselves. */
 export function PadNav({ onBack }: { onBack: () => void }) {
-  const [editing, setEditing] = useEditPad();
   const held = useRef<{ x: number; y: number } | null>(null);
   const press = (b: Btn) => {
     if (b === 'B') { sfx('select'); onBack(); return; }
@@ -336,8 +338,7 @@ export function PadNav({ onBack }: { onBack: () => void }) {
     }, 30);
     return () => { window.removeEventListener('keydown', down); clearInterval(t); };
   }, []);
-  if (!touchPad()) return null;
-  return <Controls editing={editing} onDoneEditing={() => setEditing(false)} onStick={v => { held.current = v; }} onButton={(b, down) => { if (down) press(b); }} />;
+  return null;
 }
 
 /** Moves focus to the nearest enabled button / input in a direction (simple spatial navigation). */

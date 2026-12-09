@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { shanten, waits, scoreHand, mjNew, mjDraw, aiDiscard, mjDiscard, canTsumo, canRon, nextTurn, endDraw, riichiDiscards } from '../src/game/games/mahjong';
+import { handScore, cmpScore, equity, dealerAct } from '../src/game/games/holdem';
+import { bjValue, bjReturn, dealerPlay, canSplit } from '../src/game/games/blackjack';
+import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel } from '../src/game/games/voltorb';
+import { makeRace, runRace } from '../src/game/games/race';
+import { judge, hlPot, statOf } from '../src/game/games/highlow';
+import { memDeck } from '../src/game/games/memory';
+import { blockedWhy, payOut, startPlay, GAMES, winLeft } from '../src/game/games/common';
+import type { PCard } from '../src/game/games/cards';
+import type { Meta } from '../src/game/types';
+
+// m = 만 (0-8), p = 통 (9-17), s = 삭 (18-26), z = 동남서북백발중 (27-33)
+const T = (str: string) => { const out: number[] = []; for (const g of str.match(/\d+[mpsz]/g)!) { const base = { m: 0, p: 9, s: 18, z: 27 }[g.at(-1) as 'm']; for (const d of g.slice(0, -1)) out.push(base + Number(d) - 1); } return out; };
+const C = (s: string): PCard[] => s.split(' ').map(x => ({ r: 'TJQKA'.includes(x[0]!) ? 10 + 'TJQKA'.indexOf(x[0]!) : Number(x[0]), s: x[1] as PCard['s'] }));
+
+describe('마작', () => {
+  it('shanten and waits', () => {
+    expect(shanten(T('123m456p789s11z555z'))).toBe(-1);
+    expect(shanten(T('123m456p789s1z555z'))).toBe(0);
+    expect(waits(T('123m456p789s1z555z'))).toEqual([27]);
+    expect(waits(T('23m456p789s11z555z'))).toEqual([0, 3]);
+    expect(shanten(T('1122m3344p5566s7z'))).toBe(0); // 치또이쯔 텐파이
+    expect(shanten(T('19m19p19s1234567z'))).toBe(0); // 국사 13면
+    expect(shanten(T('147m258p369s1234z'))).toBeGreaterThanOrEqual(5);
+  });
+  it('yaku', () => {
+    const ctx = { tsumo: false, riichi: false, seat: 1, dora: [33] };
+    // 탕야오 + 핑후 (ryanmen 4-7m)
+    const tp = scoreHand(T('234567m234p67899s'), { ...ctx, win: 23 });
+    expect(tp?.yaku.map(y => y.name)).toEqual(expect.arrayContaining(['핑후']));
+    // no yaku: ron without riichi on a plain hand
+    expect(scoreHand(T('123m456p789s11z555p'), { ...ctx, win: 13 })).toBeNull();
+    expect(scoreHand(T('123m456p789s11z555p'), { ...ctx, win: 13, riichi: true })?.han).toBeGreaterThanOrEqual(1);
+    // 청일색
+    expect(scoreHand(T('11123456789999m'), { ...ctx, win: 4 })?.yaku.some(y => y.name === '청일색')).toBe(true);
+    // 치또이쯔
+    expect(scoreHand(T('1122m3344p5566s77z'), { ...ctx, win: 33 })?.yaku.some(y => y.name === '치또이쯔')).toBe(true);
+    // 국사무쌍
+    expect(scoreHand(T('19m19p19s12345677z'), { ...ctx, win: 33 })?.yakuman).toBe(true);
+    // 역패 중
+    expect(scoreHand(T('123m456p789s11z777z'), { ...ctx, win: 33 })?.yaku.some(y => y.name === '역패 중')).toBe(true);
+  });
+  it('a whole hand of AIs ends (win or draw)', () => {
+    for (let g = 0; g < 8; g++) {
+      const s = mjNew();
+      s.turn = 0;
+      let guard = 0;
+      while (!s.over && guard++ < 200) {
+        if (!mjDraw(s)) { endDraw(s); break; }
+        const seat = s.turn;
+        if (canTsumo(s, seat)) { s.over = { winner: seat, tsumo: true }; break; }
+        const d = aiDiscard(s, seat);
+        if (d.riichi) expect(riichiDiscards(s, seat)).toContain(d.tile);
+        const tile = mjDiscard(s, d.tile, d.riichi);
+        for (let k = 1; k < 4 && !s.over; k++) if (canRon(s, (seat + k) % 4, tile)) s.over = { winner: (seat + k) % 4, from: seat };
+        nextTurn(s);
+      }
+      expect(s.over).toBeTruthy();
+      expect(s.hands.every(h => h.length === 13)).toBe(true);
+    }
+  });
+});
+
+describe('텍사스 홀덤', () => {
+  it('ranks hands', () => {
+    expect(handScore(C('As Ks Qs Js Ts 2d 3c'))[0]).toBe(8);
+    expect(handScore(C('As 2s 3d 4h 5c 9d 9c'))[0]).toBe(4); // wheel
+    expect(cmpScore(handScore(C('Ah Ad Kc Kd 2s 3s 4c')), handScore(C('Qh Qd Jc Jd As 3s 4c')))).toBeGreaterThan(0);
+    expect(handScore(C('2h 2d 2c 9d 9s 3s 4c'))[0]).toBe(6);
+    expect(handScore(C('2h 5h 8h Th Kh 3s 4c'))[0]).toBe(5);
+  });
+  it('equity and the dealer', () => {
+    expect(equity(C('As Ad'), [], 400)).toBeGreaterThan(0.75);
+    expect(equity(C('7c 2d'), [], 400)).toBeLessThan(0.45);
+    expect(['fold', 'check', 'call', 'bet', 'raise']).toContain(dealerAct({ hole: C('As Ad'), board: [], toCall: 5, pot: 15, raises: 1, street: 0 }));
+  });
+});
+
+describe('블랙잭', () => {
+  it('values and returns', () => {
+    expect(bjValue(C('As 6d'))).toEqual({ total: 17, soft: true });
+    expect(bjValue(C('As 6d 9c')).total).toBe(16);
+    expect(bjReturn(C('As Kd'), 10, C('9s 8d'), { natural: true })).toBe(25);
+    expect(bjReturn(C('Ts 8d'), 10, C('9s 8d'))).toBe(20);
+    expect(bjReturn(C('Ts 7d'), 10, C('9s 8d'))).toBe(10);
+    expect(bjReturn(C('Ts 7d 9h'), 10, C('9s 8d'))).toBe(0);
+    expect(bjValue(dealerPlay(C('As 6d'), () => C('Kc')[0]!)).total).toBe(17);
+    expect(canSplit(C('Ks Qd'))).toBe(true);
+  });
+});
+
+describe('볼토리 뒤집기 / 레이스 / 하이로우 / 짝 맞추기', () => {
+  it('voltorb boards follow the level table', () => {
+    const b = vfBoard(1);
+    expect(b.length).toBe(25);
+    expect(b.filter(c => c === 0).length).toBe(6);
+    const h = vfHints(b);
+    expect(h.rows.reduce((a, x) => a + x.sum, 0)).toBe(b.reduce<number>((a, c) => a + c, 0));
+    const open = b.map(c => c >= 2);
+    expect(vfCleared(b, open)).toBe(true);
+    expect(vfCoins(b, open)).toBeGreaterThan(1);
+    expect(vfNextLevel(3, false, 1)).toBe(1);
+    expect(vfNextLevel(3, true, 9)).toBe(4);
+  });
+  it('race odds keep a house edge', () => {
+    const rs = makeRace();
+    expect(rs).toHaveLength(5);
+    const ret = rs.reduce((a, x) => a + 1 / x.odds, 0);
+    expect(ret).toBeGreaterThan(1); // the book adds up to more than 100%
+    expect(runRace(rs).winner).toBeGreaterThanOrEqual(0);
+  });
+  it('high-low and memory', () => {
+    expect(judge(50, 80, 'high')).toBe('right');
+    expect(judge(50, 50, 'low')).toBe('tie');
+    expect(hlPot(3)).toBeGreaterThan(hlPot(2));
+    expect(statOf('pikachu', 'spe')).toBe(90);
+    const d = memDeck();
+    expect(d).toHaveLength(20);
+    expect(new Set(d).size).toBe(10);
+  });
+  it('daily caps', () => {
+    const meta = { tp: 1000 } as Meta;
+    expect(blockedWhy(meta, 'blackjack', 50)).toBe('');
+    startPlay(meta, 'blackjack', 50);
+    expect(meta.tp).toBe(950);
+    expect(payOut(meta, 'blackjack', 5000)).toBe(GAMES.blackjack.cap + 50);
+    expect(winLeft(meta, 'blackjack')).toBe(0);
+    expect(blockedWhy(meta, 'blackjack', 50)).not.toBe('');
+  });
+});
