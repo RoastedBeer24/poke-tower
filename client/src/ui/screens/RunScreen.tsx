@@ -130,7 +130,7 @@ export function RunScreen() {
     // Ignore a second report of the same battle (e.g. the manual "continue" button).
     if (handledBattle.current === battle) return;
     handledBattle.current = battle;
-    if (run!.pending?.data) delete (run!.pending.data as { save?: ControllerSave }).save;
+    if (run!.pending?.data) { delete (run!.pending.data as { save?: ControllerSave }).save; delete (run!.pending.data as { ended?: BattleOutcome }).ended; }
     const res = afterBattle(run!, battle, outcome);
     if (outcome.caught) {
       updateSlot(s => {
@@ -300,11 +300,23 @@ export function RunScreen() {
 }
 
 function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleContent; biome: string; onEnd: (o: BattleOutcome) => void }) {
+  // Reloaded after the battle had ended: go on with its saved result (no battle is built).
+  const [ended] = useState(() => (run.pending?.data as { ended?: BattleOutcome } | undefined)?.ended);
   const [feed] = useState(() => {
+    if (ended) return null as unknown as ReturnType<typeof localFeed>;
     applyPassives(currentSlot()?.meta, run.party);
     const ctl = new BattleController(climbBattle(run, battle, { resume: (run.pending?.data as { save?: ControllerSave } | undefined)?.save }));
     // Save the battle at the start of every turn so closing the app resumes from there.
     ctl.on((side, evs) => {
+      // The end is saved at once: a reload during the end animations gives the result, never the last turn again.
+      const end = side === 'p1' ? evs.find(e => e.t === 'end') : undefined;
+      if (end && end.t === 'end' && run.pending?.data && (run.pending.data as NodeContent).type === 'battle') {
+        const d = run.pending.data as { save?: ControllerSave; ended?: BattleOutcome };
+        delete d.save;
+        d.ended = toOutcome(end.outcome, run.party, battle.wild ? [battle.wild] : battle.trainer!.team);
+        updateSlot(() => undefined);
+        return;
+      }
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
       if (run.pending?.data && (run.pending.data as NodeContent).type === 'battle') {
         (run.pending.data as { save?: ControllerSave }).save = ctl.snapshot();
@@ -314,6 +326,8 @@ function SoloBattle({ run, battle, biome, onEnd }: { run: Run; battle: BattleCon
     (window as unknown as { __battle?: BattleController }).__battle = ctl; // debugging aid
     return { ...localFeed(ctl, 'p1', biome, run.bag), myAugments: run.aug?.owned[A.SOLO] };
   });
+  useEffect(() => { if (ended) onEnd(ended); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ended) return null;
   // The exp and prize the win pays, as afterBattle will pay them (victory summary).
   const rewards = (o: ControllerOutcome) => {
     const pay = battlePay(run, battle, toOutcome(o, run.party, battle.wild ? [battle.wild] : battle.trainer!.team));

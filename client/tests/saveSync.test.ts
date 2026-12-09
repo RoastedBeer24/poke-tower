@@ -457,3 +457,23 @@ describe('lost answers', () => {
     expect(remote0().meta.tp).toBe(151);
   });
 });
+
+describe('mergeSaves: audit fixes', () => {
+  it('a different day keeps the later day, even from the older save', () => {
+    const base = save({ games: { day: 'Mon Dec 07 2026', plays: {}, net: {} } });
+    const phone = edit(base, 3000, s => { s.meta.games = { day: 'Wed Dec 09 2026', plays: { blackjack: 30 }, net: { blackjack: 1500 } }; });
+    const pc = edit(base, 4000, s => { s.meta.games = { day: 'Tue Dec 08 2026', plays: { blackjack: 5 }, net: {} }; });
+    expect(mergeSaves(base, pc, phone).slot.meta.games!.plays.blackjack).toBe(30);
+    expect(mergeSaves(base, phone, pc).slot.meta.games!.plays.blackjack).toBe(30);
+  });
+  it('scout: signings from both devices are kept, free signings used on both add up', () => {
+    const base = save({ scoutFree: 3, scout: { day: 5, rolls: 0, list: [], signed: [], tried: [] } });
+    const a = edit(base, 2000, s => { s.meta.scoutFree = 5; s.meta.scout!.signed.push('U'); });
+    const b = edit(base, 3000, s => { s.meta.scoutFree = 6; s.meta.scout!.tried.push('V'); s.meta.scoutSalt = 7; });
+    const r = mergeSaves(base, a, b);
+    expect(r.clean).toBe(true);
+    expect(r.slot.meta.scout!.signed).toEqual(['U']);
+    expect(r.slot.meta.scout!.tried).toEqual(['V']);
+    expect(r.slot.meta.scoutFree).toBe(8);
+  });
+});

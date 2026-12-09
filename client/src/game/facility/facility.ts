@@ -3,7 +3,7 @@ import type { Mon, Meta } from '../types';
 import { addTp } from '../tp';
 import { noteBattle } from '../growth';
 import { Rng } from '../rng';
-import type { ControllerSave } from '../battle/controller';
+import type { ControllerOutcome, ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { PWT_ROUNDS, pwtOpponent } from './pwt';
@@ -73,6 +73,8 @@ export interface FacilityState {
   augSwapUsed?: boolean; // 증강 교체 done this tournament
   swapAugs?: string[]; // the beaten trainer's augments, offered with the swap after a win
   save?: ControllerSave; // battle in progress
+  /** A battle that has ended but whose result the screen has not applied yet (a reload applies it). */
+  ended?: { o: ControllerOutcome; after: Mon[] };
   lost?: boolean; // the challenge ended in a loss (a reload shows the result, never the battle again)
   startedAt: number;
 }
@@ -203,6 +205,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const def = FACILITIES[s.id];
   s.wins++;
   s.save = undefined;
+  s.ended = undefined;
   const bp = s.adv ? advBp(s.adv.floor, s.adv.current ?? 'battle') : winBp(def, s.wins);
   addTp(meta, bp, 'facility');
   noteBattle(meta, s.id, s.team, true, s.wins);
@@ -273,11 +276,13 @@ export function pickRentals(s: FacilityState, idx: number[]) {
   s.rentalOffer = undefined;
 }
 
-export function loseFacility(s: FacilityState, meta: Meta) {
-  noteBattle(meta, s.id, s.team, false, s.wins);
+/** A lost battle, or (quit) leaving between battles: then no battle is counted as lost, only the streak recorded. */
+export function loseFacility(s: FacilityState, meta: Meta, quit = false) {
+  if (!quit) noteBattle(meta, s.id, s.team, false, s.wins);
   const rec = ((meta.facilities ??= {})[recOf(s)] ??= { best: 0 });
   rec.best = Math.max(rec.best, s.wins);
   // The lost battle's save goes with it: reloading must not replay the last turn.
   s.save = undefined;
+  s.ended = undefined;
   s.lost = true;
 }

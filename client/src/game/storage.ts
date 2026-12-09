@@ -310,7 +310,7 @@ export const spToEv = (sp: number) => sp > 0 ? Math.min(252, sp * 8 - 4) : 0;
 export const spOf = (m: Mon, stat: StatId) => m.sp?.[stat] ?? 0;
 export const spUsed = (m: Mon) => STAT_IDS.reduce((a, k) => a + spOf(m, k), 0);
 /** Stat points this Pokemon may spread. */
-export const spBudget = (m: Mon) => m.spBought ?? spUsed(m);
+export const spBudget = (m: Mon) => Math.min(SP_TOTAL, m.spBought ?? spUsed(m)); // capped: two devices' merged buys can't pass 66
 export const spPrice = (n: number) => n * SP_TP;
 /** Buy `n` more stat points (as many as TP and the cap allow). Returns how many. */
 export function buySp(meta: Meta, m: Mon, n: number): number {

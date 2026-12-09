@@ -49,8 +49,8 @@ describe('scout', () => {
     const mt = meta(SCOUT_TP, 0);
     const next = () => {
       const open = () => scoutOf(mt).list.find(x => !scoutOf(mt).signed.includes(x.mon.uid));
-      if (!open()) { scoutOf(mt).signed = []; scoutOf(mt).rolls++; } // a fresh list without paying
-      return open() ?? (reroll(mt), open())!;
+      if (!open()) { mt.scoutSalt = (mt.scoutSalt ?? 0) + 1; mt.scout = undefined; } // a fresh list without paying
+      return open()!;
     };
     for (let i = 0; i < SCOUT_FREE; i++) {
       const c = next();
@@ -58,7 +58,6 @@ describe('scout', () => {
       const t = mt.tp;
       expect(sign(mt, c).ok).toBe(true);
       expect(mt.tp).toBe(t);
-      if (!scoutOf(mt).list.some(x => !scoutOf(mt).signed.includes(x.mon.uid))) { mt.tp! += 300; reroll(mt, [], undefined); }
     }
     expect(mt.scoutFree).toBe(SCOUT_FREE);
     const c = scoutOf(mt).list.find(x => !scoutOf(mt).signed.includes(x.mon.uid))!;

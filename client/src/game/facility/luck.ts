@@ -175,6 +175,15 @@ export function rollFlip(seed: number, owned: string[]): Flip | undefined {
   if (rng.chance(0.5)) return { heads: true, aug: augOffer(rng, owned, rng.pick([1, 2, 3] as Tier[]))[0] };
   return { heads: false, lost: owned.length ? rng.pick(owned) : undefined };
 }
+/** A coin rolled at the win, matched to the augments held when it is thrown (an 증강 교체 may have changed them since):
+ * tails takes one you still have, heads never gives an idea you already hold. */
+export function freshFlip(f: Flip, augs: string[]): Flip {
+  const rng = new Rng(augs.length * 131 + (f.aug ?? f.lost ?? '').length * 7 + 9);
+  if (!f.heads) return f.lost && augs.includes(f.lost) ? f : { ...f, lost: augs.length ? rng.pick(augs) : undefined };
+  const have = new Set(augs.map(k => k.split(':')[0]));
+  if (!f.aug || !have.has(f.aug.split(':')[0])) return f;
+  return { ...f, aug: augOffer(rng, augs, +f.aug.split(':')[1] as Tier)[0] };
+}
 /** Apply a thrown coin to a set of augments (and keep this round's offer free of what you now have). */
 // ---- 증강 교체: once a tournament, after a won round, in place of that round's swap: one of your augments for one of
 // the beaten trainer's augments of the same tier.

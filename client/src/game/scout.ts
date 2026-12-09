@@ -129,6 +129,8 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
   if (s.signed.includes(c.mon.uid)) return { ok: false, why: '이미 영입한 포켓몬이에요.' };
   const st = storageOf(meta);
   const trial = st.mons.find(x => x.trialDay !== undefined && x.uid === `${c.mon.uid}-t`);
+  // Already in the box (signed on another device whose record this one missed): nothing to pay again.
+  if (st.mons.some(x => x.uid === c.mon.uid)) { s.signed.push(c.mon.uid); return { ok: false, why: '이미 영입한 포켓몬이에요.' }; }
   if (!trial && boxFull(st)) return { ok: false, why: '박스가 가득 찼어요.' };
   const free = freeLeft(meta) > 0;
   if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };

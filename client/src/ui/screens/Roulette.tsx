@@ -26,7 +26,8 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
     if (st.roulette?.result || started.current) return;
     started.current = true;
     // Spin by itself: a few turns, slowing down, and stop on a random cell.
-    const target = Math.floor(Math.random() * n);
+    // Drawn from the climb's seed, so reloading during the spin lands on the same cell.
+    const target = new Rng(st.seed + st.wins * 53 + 11).int(0, n - 1);
     const turns = 5 + Math.min(4, Math.floor(st.wins / 7));
     const dur = 4200;
     const final = turns * 360 + (360 - (target * seg + seg / 2));

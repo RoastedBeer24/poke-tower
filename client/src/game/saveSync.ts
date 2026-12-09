@@ -60,8 +60,10 @@ export const RULES: Tree = {
     cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set',
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
-    scout: 'newer', // today's list, rerolls, signed / tried
-    scoutFree: 'max',
+    // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).
+    scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
+    scoutFree: 'count', // free signings used on each device
+    scoutSalt: 'newer', // only seeds the daily list
     tpLog: 'newer', // TP 수첩 (a record only)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
@@ -141,7 +143,9 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
   }
   const num = (v: unknown) => (typeof v === 'number' ? v : 0);
   if (rule.startsWith('daily:')) {
-    if (!isObj(a) || !isObj(b) || a.day !== b.day) return newer;
+    if (!isObj(a) || !isObj(b)) return newer;
+    // Different days: the later day's record (an older save may still hold yesterday's), never simply the newer save.
+    if (a.day !== b.day) { const d = (v: unknown) => (typeof v === 'number' ? v : Date.parse(String(v)) || 0); return d(a.day) >= d(b.day) ? a : b; }
     const bs = isObj(base) && base.day === a.day ? base : {};
     const sum = (x: unknown, y: unknown, z: unknown) => (c.three ? num(z) + (num(x) - num(z)) + (num(y) - num(z)) : Math.max(num(x), num(y)));
     const out = clone(newer) as Record<string, unknown>;

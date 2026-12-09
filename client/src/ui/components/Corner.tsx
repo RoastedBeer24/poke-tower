@@ -31,7 +31,12 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
     if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
     if (meta.tp < bet) return setMsg('TP가 모자라요.');
     const result = spin();
-    updateSlot(s => { addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 }; });
+    const win = payout(result) * bet;
+    // Bet and prize in one save: closing the window (or reloading) while the reels turn loses nothing (the reels only show it).
+    updateSlot(s => {
+      addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 };
+      if (win) { addTp(s.meta, win, 'slots'); if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`), 1700); }
+    });
     sfx('select');
     setRolling([true, true, true]);
     setMsg('...');
@@ -45,9 +50,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
       if (n === 11 || n === 17) sfx('confirm');
       if (n > 22) {
         clearInterval(timer.current);
-        const win = payout(result) * bet;
         if (win) {
-          updateSlot(s => { addTp(s.meta, win, 'slots'); if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`)); });
           sfx(payout(result) >= 15 ? 'shiny' : 'buy');
           setMsg(payout(result) >= 30 ? `대박! ${win.toLocaleString()} TP를 얻었다!` : `${win.toLocaleString()} TP를 얻었다!`);
         } else setMsg('꽝… 다시 도전!');

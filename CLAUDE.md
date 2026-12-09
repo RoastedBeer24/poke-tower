@@ -204,7 +204,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   the climb, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow
   server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes.
   Flow rules it found: a climb battle's paid steps are kept in `run.pending.after` (a reload goes on with them, never the
-  battle again); `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;
+  battle again); a battle's end is saved the moment it ends (`run.pending.data.ended`, `FacilityState.ended`), so a reload
+  during the end animations applies the result instead of replaying the last turn; `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;
   the ErrorBoundary always offers a way out; `restoreSession` never switches the account under a player; the title never
   opens the game by itself (a kept login is checked at start, `startRestore`, and used when 시작하기 is pressed, waiting 3 s at most); API calls time
   out (45 s). `BattleController` recoveries (`safely`) are reported through `onBattleRecover` (wired in `Report.tsx`).

@@ -207,6 +207,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     const slot = +rs[1];
     const row = await env.DB.prepare('SELECT data FROM slot_backups WHERE user_id = ? AND slot = ? AND saved_at = ?').bind(user.id, slot, Number(b?.savedAt)).first<{ data: string }>();
     if (!row) return fail(404, '백업을 찾을 수 없어요.');
+    if (!currentSave(row.data)) return fail(426, '예전 버전의 기록이라 되돌릴 수 없어요.');
     await backupSlot(env, user.id, slot, '되돌리기 전');
     await env.DB.prepare(
       'INSERT INTO slots (user_id, slot, data, updated_at, rev, device, device_name) VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(user_id, slot) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, rev = slots.rev + 1, device = excluded.device, device_name = excluded.device_name',

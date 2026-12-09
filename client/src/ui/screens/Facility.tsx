@@ -21,7 +21,7 @@ import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals,
 import { teamProblem, limited, facilityLegends, legendOk, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
 import { upgradeOptions, applyUpgrade, UPGRADE_MISS } from '../../game/facility/luckUpgrade';
-import { augReroll, rewardOffer, nextReward, retryUpgrade, rerollRentals, rerollAllAugs, applyFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
+import { augReroll, rewardOffer, nextReward, retryUpgrade, rerollRentals, rerollAllAugs, applyFlip, freshFlip, augSwapChoices, applyAugSwap, type Flip, type LuckReward, type LuckRewardKind } from '../../game/facility/luck';
 import { GOLDEN_RATE } from '../../game/facility/sets';
 import { luckNote, winStats, type LuckStats } from '../../game/facility/luckAch';
 import { MoveInfo } from '../components/MoveInfo';
@@ -226,7 +226,7 @@ function Hub({ st }: { st: FacilityState }) {
     music(st.wins >= 50 ? 'encounter_final' : st.opponent ? encounterTrack(st.opponent.sprite) : 'town');
   }, [view, st.wins]); // eslint-disable-line react-hooks/exhaustive-deps
   const quit = (lost: boolean) => {
-    updateSlot(x => { if (x.facility) { loseFacility(x.facility, x.meta); x.facility = undefined; } });
+    updateSlot(x => { if (x.facility) { loseFacility(x.facility, x.meta, true); x.facility = undefined; } });
     if (!lost) toast('도전을 그만두었어요.');
     go('lobby');
   };
@@ -242,36 +242,8 @@ function Hub({ st }: { st: FacilityState }) {
     </div>
   );
 
-  // Factory / roulette: choose rentals first.
-  if (st.rentalOffer) return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
-    onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level, undefined, !!s.rules?.doubles); }) : undefined} />);
-  if (st.adv && view === 'hub') {
-    return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
-  }
-  if (st.luckReward && !st.swapOffer && view === 'hub') {
-    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} doubles={!!st.rules?.doubles} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
-      canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { if (hit) save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }}
-      coins={st.coins ?? 0} onSpendCoin={() => save(s => { if (s.coins) s.coins--; })} />);
-  }
-  if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
-    return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []}
-      onThrow={() => { if (st.flip && !st.flip.thrown) noteLuck(st.flip.heads ? { heads: 1 } : { tails: 1 }); save(s => { if (s.flip && !s.flip.thrown) { const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; s.flip.thrown = true; } }); }}
-      onDone={() => save(s => { s.flip = undefined; })} />);
-  }
-  if (st.augOffer && !st.swapOffer && view === 'hub') {
-    const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
-    return leave(<AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
-      canReroll={i => !(st.augRerolled ?? []).includes(i)}
-      onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
-      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })}
-      coins={st.coins} onRerollAll={() => save(s => { if (!s.coins || !s.augOffer) return; s.coins--; s.augOffer = rerollAllAugs(s.seed + s.wins * 61 + 5, s.augOffer, s.augs ?? []); s.augRerolled = []; })} />);
-  }
-  if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; s.swapAugs = undefined; })}
-    augs={st.augs} foeAugs={st.augSwapUsed ? undefined : st.swapAugs}
-    onAugSwap={(a, b) => { save(s => { s.augs = applyAugSwap(s.augs ?? [], a, b); s.augSwapUsed = true; s.swapOffer = undefined; s.swapAugs = undefined; }); noteLuck({ augSwaps: 1 }); }} />);
-  if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
-
-  if (view === 'battle') return <FacilityBattle st={st} onEnd={(o, after, odd) => {
+  // A battle's result (also one that ended before a reload: saved as st.ended the moment it ended).
+  function settle(o: ControllerOutcome, after: Mon[], odd: OddFind[]) {
     if (odd.length) noteOdd(odd);
     if (o.winner === 'p1') {
       let got = 0;
@@ -287,7 +259,42 @@ function Hub({ st }: { st: FacilityState }) {
       updateSlot(x => { if (x.facility) loseFacility(x.facility, x.meta); });
       setView('lost');
     }
-  }} />;
+  }
+  const settled = useRef(false);
+  useEffect(() => { if (st.ended && view !== 'battle' && !settled.current) { settled.current = true; settle(st.ended.o, st.ended.after, []); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (st.ended && view !== 'battle') return null;
+
+  // Factory / roulette: choose rentals first.
+  // (A tournament just won shows its win first.)
+  if (st.rentalOffer && view !== 'won') return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
+    onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level, undefined, !!s.rules?.doubles); }) : undefined} />);
+  if (st.adv && view === 'hub') {
+    return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
+  }
+  if (st.luckReward && !st.swapOffer && view === 'hub') {
+    return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} doubles={!!st.rules?.doubles} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
+      canUpgrade={!st.upgradeUsed} onUpgradeUsed={hit => { if (hit) save(s => { s.upgradeUsed = true; }); noteLuck(hit ? { upgradeHits: 1 } : { upgradeMisses: 1 }); }}
+      coins={st.coins ?? 0} onSpendCoin={() => save(s => { if (s.coins) s.coins--; })} />);
+  }
+  if (st.flip && !st.swapOffer && !st.luckReward && view === 'hub') {
+    return leave(<CoinFlip flip={st.flip} augs={st.augs ?? []}
+      onThrow={() => { if (st.flip && !st.flip.thrown) noteLuck(st.flip.heads ? { heads: 1 } : { tails: 1 }); save(s => { if (s.flip && !s.flip.thrown) { s.flip = freshFlip(s.flip, s.augs ?? []); const r = applyFlip(s.flip, s.augs ?? [], s.augOffer); s.augs = r.augs; s.augOffer = r.offer; s.flip.thrown = true; } }); }}
+      onDone={() => save(s => { s.flip = undefined; })} />);
+  }
+  if (st.augOffer && !st.swapOffer && view === 'hub') {
+    const rng = new Rng(st.seed + st.wins * 97 + (st.augRerolled?.length ?? 0));
+    return leave(<AugPick offers={st.augOffer} title={`${LUCK_ROUNDS[st.wins % LUCK_ROUNDS.length]} 증강 선택`} extra={0}
+      canReroll={i => !(st.augRerolled ?? []).includes(i)}
+      onReroll={i => save(s => { s.augOffer = augReroll(rng, s.augOffer!, i, s.augs ?? []); (s.augRerolled ??= []).push(i); })}
+      onPick={k => save(s => { (s.augs ??= []).push(k); s.augOffer = undefined; s.augRerolled = undefined; })}
+      coins={st.coins} onRerollAll={() => save(s => { if (!s.coins || !s.augOffer) return; s.coins--; s.augOffer = rerollAllAugs(s.seed + s.wins * 61 + 5, s.augOffer, s.augs ?? []); s.augRerolled = []; })} />);
+  }
+  if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; s.swapAugs = undefined; })}
+    augs={st.augs} foeAugs={st.augSwapUsed ? undefined : st.swapAugs}
+    onAugSwap={(a, b) => { save(s => { s.augs = applyAugSwap(s.augs ?? [], a, b); s.augSwapUsed = true; s.swapOffer = undefined; s.swapAugs = undefined; }); noteLuck({ augSwaps: 1 }); }} />);
+  if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
+
+  if (view === 'battle') return <FacilityBattle st={st} onEnd={settle} />;
   if (view === 'roulette') return <RouletteView st={st} onDone={walkover => {
     if (!walkover) return setView('battle');
     let got = 0;
@@ -594,8 +601,16 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     const { p1, cfg } = facilityBattle(st);
     side.current = p1;
     const ctl = new BattleController(cfg);
+    const side0 = side;
     ctl.on((side, evs) => {
       if (side === 'p1' && st.id === 'luck') odd.current.see(evs);
+      // The end is saved at once: a reload during the end animations gives the result, never the last turn again.
+      const end = side === 'p1' ? evs.find(e => e.t === 'end') : undefined;
+      if (end && end.t === 'end') {
+        const after = side0.current.map(m => ({ ...m }));
+        updateSlot(x => { if (x.facility) { x.facility.save = undefined; x.facility.ended = { o: end.outcome, after }; } });
+        return;
+      }
       if (side !== 'p1' || ctl.done || !evs.some(e => e.t === 'request' && e.req)) return;
       const snap: ControllerSave = ctl.snapshot();
       updateSlot(x => { if (x.facility) x.facility.save = snap; });
