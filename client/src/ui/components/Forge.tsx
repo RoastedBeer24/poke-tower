@@ -9,7 +9,7 @@ import { Kbd } from './Kbd';
 import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
-  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
+  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, startCraft, settleForge, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
   SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY,
   type Ore, type Recipe, type ForgeState, type Order,
 } from '../../game/forge';
@@ -42,17 +42,24 @@ export function Forge({ onClose }: { onClose: () => void }) {
   const [repair, setRepair] = useState<number | null>(null);
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
+  // A piece a reload left on the anvil is finished at the lowest quality (no re-rolling a grade by reloading).
+  useEffect(() => {
+    let msg: string | null = null;
+    updateSlot(s => { msg = settleForge(s.meta); });
+    if (msg) toast(msg);
+  }, []);
+  const startRepair = (i: number) => { updateSlot(s => startCraft(s.meta, recipe(ordersToday(s.meta).list[i].recipe), i)); setRepair(i); };
+  const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r)); setCrafting(r); };
   if (repair !== null) {
     const o = ordersToday(structuredClone(meta)).list[repair];
-    return <Minigame r={repairRecipe(recipe(o.recipe))} f={f} repair onDone={q => {
+    return <Minigame r={repairRecipe(recipe(o.recipe))} f={f} repair onExit={() => setRepair(null)} onDone={q => {
       let res = { pay: 0, ok: false };
       updateSlot(s => { res = finishRepair(s.meta, repair, q); });
       sfx(res.ok ? 'buy' : 'weak');
       toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
-      setRepair(null);
     }} />;
   }
-  if (crafting) return <Minigame r={crafting} f={f} onDone={q => {
+  if (crafting) return <Minigame r={crafting} f={f} onExit={() => setCrafting(null)} onDone={q => {
     let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
     updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
     sfx(res.g === 3 ? 'level' : 'confirm');
@@ -61,7 +68,6 @@ export function Forge({ onClose }: { onClose: () => void }) {
       : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
     if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
     if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(forgeXp())]}! 기술 포인트 1을 얻었다.`);
-    setCrafting(null);
   }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
@@ -89,7 +95,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
-              <button className="btn small primary" disabled={locked || made || !ok} onClick={() => { sfx('confirm'); setCrafting(r); }}>
+              <button className="btn small primary" disabled={locked || made || !ok} onClick={() => { sfx('confirm'); startPiece(r); }}>
                 {locked ? `${LEVEL_NAME[r.level]} 등급부터` : made ? '이미 만듦' : ok ? '만들기' : '재료 부족'}
               </button>
             </div>
@@ -120,7 +126,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             }}>{tpText(salePrice(recipe(g.id), g.g, f))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
-        {tab === 'order' && <Orders meta={meta} onRepair={setRepair} />}
+        {tab === 'order' && <Orders meta={meta} onRepair={startRepair} />}
         {tab === 'skill' && <SkillTree meta={meta} f={f} />}
         {tab === 'melt' && (
           <>
@@ -230,7 +236,8 @@ function SkillTree({ meta, f }: { meta: Meta; f: ForgeState }) {
 
 /** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
  * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
-function Minigame({ r: base, f, repair, onDone }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void }) {
+/** onDone: the piece is finished (settled the moment the grade shows, so a reload cannot re-roll it); onExit: 받기. */
+function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void; onExit: () => void }) {
   const [tune] = useState(() => tuning(f));
   const [r] = useState<Recipe>(() => ({ ...base, heat: [Math.max(0, base.heat[0] - tune.heatPad), Math.min(100, base.heat[1] + tune.heatPad)] }));
   const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
@@ -292,7 +299,13 @@ function Minigame({ r: base, f, repair, onDone }: { r: Recipe; f: ForgeState; re
   const hammer = s.hits.length ? s.hits.reduce((a, b) => a + b, 0) / s.hits.length : 0;
   // A repair is half grinding, half hammering (no quench).
   const q = Math.round(100 * (repair ? 0.5 * s.heat + 0.5 * hammer : 0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
-  finish.current = () => onDone(q);
+  finish.current = onExit;
+  const settled = useRef(false);
+  useEffect(() => {
+    if (phase !== 'done' || settled.current) return;
+    settled.current = true;
+    onDone(q);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const bar = (v: number, mark?: [number, number], color = 'var(--accent, #d8453b)') => (
     <div style={{ position: 'relative', height: 18, background: 'rgba(0,0,0,.25)', borderRadius: 6, overflow: 'hidden' }}>
       {mark && <div style={{ position: 'absolute', left: mark[0] + '%', width: mark[1] - mark[0] + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.55)' }} />}
@@ -321,7 +334,7 @@ function Minigame({ r: base, f, repair, onDone }: { r: Recipe; f: ForgeState; re
           {phase === 'done' && <span>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>}
         </div>
         {phase === 'done'
-          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }} onClick={() => onDone(q)}><Kbd k="U" />받기</button>
+          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }} onClick={onExit}><Kbd k="U" />받기</button>
           : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
             onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
             <Kbd k="Space" />{phase === 'heat' ? (repair ? '날 갈기 (누르고 있기)' : '풀무질 (누르고 있기)') : phase === 'hammer' ? '두드리기' : '담그기'}

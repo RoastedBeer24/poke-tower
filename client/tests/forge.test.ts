@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, learn, skillPoints, resetSkills, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair } from '../src/game/forge';
+import { forgeOf, learn, skillPoints, resetSkills, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair, startCraft, settleForge, canMake } from '../src/game/forge';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
 
@@ -57,5 +57,18 @@ describe('forge skill tree', () => {
   });
   it('held recipes are named from the item table', () => {
     for (const r of RECIPES.filter(r => r.held)) expect(r.name).not.toMatch(/^[a-z]/);
+  });
+
+  it('a piece left on the anvil by a reload is finished at the lowest quality (no re-rolling)', () => {
+    const meta = { works: { forge: { ore: { iron: 9, coal: 9, copper: 9 }, xp: 0, goods: [] } } } as unknown as Meta;
+    const r = RECIPES.find(x => !x.key && !x.held && x.level <= 0 && canMake(meta.works!.forge!, x))!;
+    startCraft(meta, r);
+    expect(settleForge(meta)).toMatch(/마무리/);
+    expect(meta.works!.forge!.goods).toEqual([{ id: r.id, g: 0 }]);
+    expect(meta.works!.forge!.pending).toBeUndefined();
+    expect(settleForge(meta)).toBeNull();
+    startCraft(meta, r);
+    finishCraft(meta, r, 100);
+    expect(settleForge(meta)).toBeNull(); // finished normally: nothing left
   });
 });

@@ -152,6 +152,14 @@ describe('the owner\'s new moves', () => {
     expect(log(calm)).toMatch(/\|-fail\|p1a: m0/);
   });
 
+  it('AI: uses 타임리콜 when it was healthier a turn ago', async () => {
+    const { chooseAI } = await import('../src/game/battle/ai');
+    const s = session([mon('weavile', ['knockoff'])], [mon('celebi', ['timerecall', 'calmmind'])], 7);
+    s.battle.makeChoices('move 1', 'move 2'); // Celebi is hit
+    const acts = chooseAI(s, 'p2', new Rng(3), 3);
+    expect(acts[0]).toMatchObject({ kind: 'move', slot: 0 });
+  });
+
   it('battle fuzz: every new move saves, resumes and plays out the same', () => {
     const sets: [string, string[]][] = [
       ['regieleki', ['itsen', 'thunderreverb', 'flashbang', 'thunderarrow']], ['suicune', ['purifybubble', 'curerain', 'waveslice', 'freezegrowl']],

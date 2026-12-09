@@ -4,7 +4,7 @@
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
 // The counter buys a limited number of goods a day (SELL_PER_DAY), so bought ore can't be turned into TP without end.
 import type { Meta } from './types';
-import { addTp, today } from './tp';
+import { addTp, today, tpText } from './tp';
 import { itemName } from './items';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem';
@@ -126,6 +126,9 @@ export const oreCost = (f: ForgeState, o: Ore) => Math.round((ORES[o].price ?? 0
 export interface ForgeState {
   ore: Partial<Record<Ore, number>>; xp: number; goods: { id: string; g: number }[]; orders?: { day: number; done: number[] };
   skills?: Partial<Record<SkillId, number>>; sold?: { day: number; n: number };
+  /** A piece on the anvil (set when the minigame starts): a reload before it is settled finishes it at the lowest quality,
+   *  so reloading can never re-roll a grade (settleForge). */
+  pending?: { recipe: string; repair?: number; day: number };
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});
@@ -133,9 +136,30 @@ export function forgeOf(meta: Meta): ForgeState {
 }
 export const canMake = (f: ForgeState, r: Recipe) => Object.entries(r.needs).every(([o, n]) => (f.ore[o as Ore] ?? 0) >= (n ?? 0));
 
+/** The minigame starts: note the piece (settled at the lowest quality if the page goes away before it ends). */
+export function startCraft(meta: Meta, r: Recipe, repair?: number) {
+  forgeOf(meta).pending = { recipe: r.id, ...(repair !== undefined ? { repair } : {}), day: today() };
+}
+/** A piece left on the anvil by a reload or a crash: finished at the lowest quality (a repair: that day only). */
+export function settleForge(meta: Meta): string | null {
+  const f = forgeOf(meta), p = f.pending;
+  if (!p) return null;
+  delete f.pending;
+  if (p.repair !== undefined) {
+    if (p.day !== today()) return null;
+    const { pay } = finishRepair(meta, p.repair, 0);
+    return pay ? `중단된 수리를 마무리했다. 사례로 ${tpText(pay)}를 받았다.` : null;
+  }
+  const r = RECIPES.find(x => x.id === p.recipe);
+  if (!r || !canMake(f, r) || (r.key && (meta.works?.flags ?? []).includes(r.id))) return null;
+  finishCraft(meta, r, 0, () => 1);
+  return `중단된 ${r.name} 작업을 마무리했다. (${GRADES[0]})`;
+}
+
 /** Take the ores, add the result (a tool sets its flag instead), gain experience. */
 export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random): { g: number; levelUp: boolean; savedCoal: boolean; n: number } {
   const f = forgeOf(meta);
+  delete f.pending;
   const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(f, 'thrifty');
   for (const [o, n] of Object.entries(r.needs)) if (!(o === 'coal' && savedCoal)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
   const g = gradeOf(q, tuning(f).masterAt);
@@ -189,6 +213,7 @@ export function finishRepair(meta: Meta, i: number, q: number): { pay: number; o
   const f = forgeOf(meta);
   const { list, done } = ordersToday(meta);
   const o = list[i];
+  delete f.pending;
   if (!o?.repair || done.includes(i)) return { pay: 0, ok: false };
   const g = gradeOf(q, tuning(f).masterAt), ok = g >= o.min;
   const pay = ok ? orderPay(f, o, g) : Math.round(orderPay(f, o) * 0.4);

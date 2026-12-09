@@ -86,7 +86,10 @@ export const NEW_MOVES: Record<string, any> = {
     onAfterMoveSecondarySelf(this: any, source: any, target: any) { if (target && !target.fainted && target.hp > 0) source.addVolatile('mustrecharge'); },
     contestType: 'Beautiful' }),
   psychojump: base(10026, 'Psycho Jump', 'Psychic', 'Special', 70, 100, 15, { selfSwitch: true, contestType: 'Clever' }),
-  curerain: { ...M.pollenpuff, num: 10027, name: 'Cure Rain', type: 'Water', basePower: 75, flags: { protect: 1, mirror: 1, allyanim: 1, metronome: 1 }, contestType: 'Beautiful' },
+  // 큐어레인: Pollen Puff's rule in Water. A partner's Water Absorb / Storm Drain / Dry Skin does not swallow the heal.
+  curerain: { ...M.pollenpuff, num: 10027, name: 'Cure Rain', type: 'Water', basePower: 75, flags: { protect: 1, mirror: 1, allyanim: 1, metronome: 1 },
+    onModifyMove(move: any, source: any, target: any) { if (target && target !== source && source.isAlly(target)) move.ignoreAbility = true; },
+    contestType: 'Beautiful' },
   thunderarrow: base(10028, 'Thunder Arrow', 'Electric', 'Special', 25, 100, 20, { multihit: [2, 5], contestType: 'Cool' }),
   psychout: base(10029, 'Psych Out', 'Psychic', 'Special', 55, 95, 15, {
     target: 'allAdjacentFoes', flags: { ...hit, sound: 1, bypasssub: 1 }, secondary: { chance: 100, boosts: { atk: -1 } }, contestType: 'Clever' }),
@@ -104,7 +107,7 @@ export const NEW_MOVES: Record<string, any> = {
     contestType: 'Beautiful' }),
   // 폴라스피어: Focus Punch's rule (focus at the turn's start, strike last, fails if hit first).
   polarspear: base(10032, 'Polar Spear', 'Ice', 'Physical', 120, 95, 5, {
-    priority: -3, flags: { ...M.focuspunch.flags, contact: 1 },
+    priority: -3, flags: { ...M.focuspunch.flags, contact: 1, punch: 0 }, // a spear, not a punch
     priorityChargeCallback(pokemon: any) { pokemon.addVolatile('polarspear'); },
     beforeMoveCallback(this: any, pokemon: any) {
       if (pokemon.volatiles['polarspear']?.lostFocus) {

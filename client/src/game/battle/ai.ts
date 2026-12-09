@@ -3,7 +3,7 @@ import type { BattleSession, SlotChoice, SideId } from './engine';
 import { Rng } from '../rng';
 import { movePower, moveTypeOf, type CalcOpts, type Side } from './calc';
 import { luckGuarded } from './luckFormat';
-import { timeRecallBest } from './newMoves';
+import { healthScore, timeRecallBest, timeShot } from './newMoves';
 
 /** A Pokemon on the field as the damage preview sees it (the AI knows both sides fully). */
 function calcSide(session: BattleSession, p: SimPokemon): Side | null {
@@ -56,6 +56,8 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
     if (move.heal && user.hp / user.maxhp < 0.45) s = 60;
     if (move.heal && user.hp / user.maxhp > 0.8) s = 0;
     if (move.id === 'protect' || move.id === 'detect') s = 5;
+    // 타임리콜: worth what it gives back (건강 점수 gained).
+    if (move.id === 'timerecall') { const b = timeRecallBest(user); return b ? Math.min(90, healthScore(b) - healthScore(timeShot(user))) : 0; }
     const smart = fieldMoveScore(session, user, moveId, target);
     return smart ?? s;
   }
@@ -186,9 +188,9 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   const last = user as unknown as { lastMove?: { id: string } | null; moveLastTurnResult?: unknown };
   if (last.lastMove?.id === move.id && last.moveLastTurnResult === false) return true; // it just failed: do not repeat it
   // 타임리콜: nothing healthier to go back to. 밤의장막: both rooms already up. 스텔스틸: already laid.
-  if (move.id === 'timerecall') return !timeRecallBest(target);
+  if (move.id === 'timerecall') return !timeRecallBest(user); // the AI aims it at itself
   if (move.id === 'nightveil') return !!field.pseudoWeather['wonderroom'] && !!field.pseudoWeather['magicroom'];
-  if (move.id === 'stealsteel') return !!target.side.foe.sideConditions['gmaxsteelsurge'] || !!user.side.foe.sideConditions['gmaxsteelsurge'];
+  if (move.id === 'stealsteel') return !!target.side.sideConditions['gmaxsteelsurge'];
   // The user's own moves.
   if (move.target === 'self' || move.target === 'adjacentAllyOrSelf') {
     if (move.boosts && Object.entries(move.boosts).every(([k, n]) => (n ?? 0) <= 0 || (user.boosts[k as keyof typeof user.boosts] ?? 0) >= 6)) return true;
@@ -499,7 +501,9 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
     }
     const gimmick = chooseGimmick(session, user, a, bestSlot, foes[0], bench.length === 0, skill, rng);
     const doubles = s.active.length > 1;
-    return { kind: 'move' as const, slot: bestSlot, target: doubles ? bestTarget : undefined, gimmick };
+    // A move for itself or a partner (타임리콜, Acupressure...): aimed at itself, not at a foe.
+    const selfish = session.battle.dex.moves.get(a.moves[bestSlot]?.id ?? '').target === 'adjacentAllyOrSelf';
+    return { kind: 'move' as const, slot: bestSlot, target: doubles ? (selfish ? -(user.position + 1) : bestTarget) : undefined, gimmick };
   });
 }
 

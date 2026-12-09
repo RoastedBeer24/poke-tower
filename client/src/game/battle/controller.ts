@@ -44,7 +44,7 @@ export interface SideRequest {
   slots: number[]; // active slots that still need a choice
   owners?: Record<number, string>; // co-op: which player controls each slot
   /** chosen: another slot of this side is already sending this one in (doubles). */
-  team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string; chosen?: boolean }[];
+  team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string; chosen?: boolean; inSlot?: boolean }[];
 }
 
 export type Action = SlotChoice | { kind: 'item'; key: string; target: number } | { kind: 'ball'; key: string; target?: number } | { kind: 'flee' };
@@ -622,7 +622,7 @@ export class BattleController {
       ...(revive ? { revive } : {}),
       active: r.active,
       slots,
-      team: simSide.pokemon.map((p, i) => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string, ...(chosen.has(i) ? { chosen: true } : {}) })),
+      team: simSide.pokemon.map((p, i) => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string, ...(chosen.has(i) ? { chosen: true } : {}), ...(p.fainted && simSide.active.includes(p) ? { inSlot: true } : {}) })),
     };
   }
 
@@ -766,6 +766,11 @@ export class BattleController {
 
   private applyItem(side: SideId, key: string, target: number): FeedEvent[] {
     const d = itemDef(key);
+    // A Revive cannot bring back one still holding its empty doubles slot (engine.revive): keep the item.
+    if (d.kind === 'revive') {
+      const p = this.s.side(side).pokemon.find(x => this.s.monIndex(x) === target);
+      if (!p?.fainted || p.side.active.includes(p)) return [{ t: 'msg', text: '그 포켓몬에게는 쓸 수 없다!' }];
+    }
     if (!this.useBag(side, key)) return [];
     const nm = this.name(side, side, target);
     const sp = this.s.side(side).pokemon.find(p => this.s.monIndex(p) === target);

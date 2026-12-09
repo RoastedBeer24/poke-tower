@@ -264,7 +264,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f.includes('Leech Seed')) msg(`씨뿌리기가 ${nm}의 체력을 빼앗는다!`);
           else if (f.includes('Stealth Rock')) msg(`뾰족한 바위가 ${nm}에게 박혔다!`);
           else if (f.includes('Steelsurge')) msg(`날카로운 강철 조각이 ${nm}에게 박혔다!`);
-          else if (f === 'High Jump Kick' || f === 'Jump Kick' || f === 'Storm Dive') msg(`${eun(nm)} 기세 좋게 땅에 부딪혔다!`);
+          else if (['High Jump Kick', 'Jump Kick', 'Storm Dive', 'highjumpkick', 'jumpkick', 'stormdive'].includes(f)) msg(`${eun(nm)} 기세 좋게 땅에 부딪혔다!`);
           else if (f.includes('Toxic Spikes')) msg(`${eun(nm)} 독압정의 데미지를 입었다!`);
           else if (f.includes('Spikes')) msg(`${eun(nm)} 압정뿌리기의 데미지를 입었다!`);
           else if (f.includes('Salt Cure')) msg(`${eun(nm)} 소금절이의 데미지를 입었다!`);

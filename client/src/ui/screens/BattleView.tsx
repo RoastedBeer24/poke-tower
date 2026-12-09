@@ -1145,7 +1145,7 @@ export function BattleView({ feed, onEnd, rewards }: {
                 if (!m || (feed.canUse && !feed.canUse(m) && mineLeft)) return null;
                 const def = pendingItem ? itemDef(pendingItem) : null;
                 let disabled: boolean;
-                if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted || t.active : t.fainted; // a fainted one still in its (empty) slot cannot come back
+                if (phase === 'bagTarget') disabled = def?.kind === 'revive' ? !t.fainted || ('inSlot' in t && !!t.inSlot) : t.fainted; // a fainted one still in its (empty) slot cannot come back
                 else if (req?.revive) disabled = !t.fainted;   // Revival Blessing: pick a fainted Pokemon to bring back
                 else disabled = t.fainted || t.active || ('chosen' in t && !!t.chosen) || (!req?.forceSwitch && !!act?.trapped);   // chosen: the other slot sends it in
                 return (
