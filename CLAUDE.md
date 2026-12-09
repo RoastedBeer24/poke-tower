@@ -29,8 +29,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`render.py` maps incl. the baked-in Battle Tower, `sprites.py` overworld people,
   `followers.py` follower Pokémon from pokeemerald-expansion). `tools/balls.py`: battle ball sprites → `client/public/balls` (+ ball-open particles, the unknown-item icon, the Tera symbol and the Pokémon Center heal machine / healing balls). `tools/fieldicons.py`: battle field-effect icons (Masters EX weather / side icons, ally blue `_L` / foe tan `_R`) and Showdown's
   weather / terrain / room textures and hazard sprites → `client/public/fieldfx` (`BattleState` `FieldChips`, `battle.css` overlays). Downloads go to `tools/town/cache`.
-- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): 심향 / 금선, HGSS's
-  Ethan / Lyra (owner's call; the GPT pixel art was dropped). `tools/town/hero.py`: field from HGSS's own models HERO / HEROINE
+- Protagonists (남/여, fixed; chosen at new game → `meta.townLook` 'm'/'f', `ui/avatars.ts` `heroOf`): 심향 / 금선 = HGSS's
+  Ethan / Lyra frames wearing the illustrated portraits' clothes and hair (owner's call): `tools/town/hero_pl.py` dresses the
+  original frames with PixelLab's outfit transfer (proportions, poses, frames unchanged; reference sprite made from each portrait,
+  `hero_src/pl/<g>_ref.png`) into `hero_src/pl/<g>_field|front|back.png`, which `hero.py` builds from (originals kept as bases:
+  `<g>_hgss_field.png`, `<g>_front.png`, `<g>_back.png`). `tools/town/hero.py`: field from HGSS's own models HERO / HEROINE
   (pokeheartgold via `hgss.py`, walk + real run frames) → `public/town/chars/hero_<m|f>.png` (4 directions x stand, walk 1-2,
   run 1, run stand, run 2; 32 px cells, `Town.tsx` plays them like any HGSS person); battle front `hero_src/<g>_front.png`
   (Showdown trainers/ethan, lyra) → `public/trainers/hero_<g>` (one-frame atlas, `assets.ts` `isHero`); the throw
@@ -50,8 +53,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   ordinary screens have no touch pad (`PadNav` = keyboard / gamepad only).
 - Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
   the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
-  walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`; so far
-  `office_f` (회사원, 포켓 증권 직원 in the corner). 기원단 grunts `giwon_m/f` (field gfx, bust, battle sprite; light
+  walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`
+  (the 회사원 / stock clerk was dropped). 기원단 grunts `giwon_m/f` (field gfx, bust, battle sprite; light
   brown clothes with bronze jewellery, so story text says 「청동 목걸이를 건 사람들」, never 「검은 옷」): bust from the owner's
   picture (light hair: `PALE`, hand fixes `CUT`); `PIXEL` people come as GPT pixel art the owner makes (Claude never draws):
   `npc_src/<gfx>_<down|left|right|up>.webp` (stand, step, other step on black) → 128 px cells (`PIXEL_RES`, the town draws
@@ -81,7 +84,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
-  The corner's stock terminals are gone; the stock clerk NPC points to the phone.
+  The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
@@ -243,7 +246,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   in `TownLobby` `PORTRAIT`); classes with no bust still use a trainer-sprite crop.
 - Sprite standard (owner's call): every original sprite follows the 기원단 grunts' look (GPT pixel art the owner makes:
   HGSS-style chibi field strips, B/W-style full-body battle art; `docs/sprite-prompts.md`). Claude writes prompts and wires
-  results in, never draws.
+  results in, never draws. PixelLab (`tools/town/pixellab.py`, API key injected by the session proxy, never stored) may be
+  used by Claude (owner's call), but only to dress REAL game sprites (outfit transfer keeps their proportions and frames)
+  with an owner-supplied picture as the look; never its free-proportioned characters (they don't match the original style).
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.

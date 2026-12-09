@@ -1,4 +1,6 @@
-"""The two protagonists (남/여): 심향 and 금선, HGSS's Ethan and Lyra (owner's call; the earlier GPT pixel art was dropped).
+"""The two protagonists (남/여): 심향 and 금선. Their sprites are HGSS's Ethan and Lyra wearing the illustrated portraits'
+clothes and hair: hero_pl.py dresses the original frames with PixelLab (owner's call) into hero_src/pl/, and this script
+builds from those (falling back to the plain originals when a pl/ file is missing).
 
 Sources (hero_src/): the field sprites are HGSS's own overworld models HERO / HEROINE (pokeheartgold, read by hgss.py:
 walk and real run frames); <g>_front.png the battle front (Pokemon Showdown's trainers/ethan, lyra: 80x80);
@@ -69,8 +71,18 @@ def portrait(g):
     print('portrait', g, full.size)
 
 
+def src(name):
+    """hero_src/pl/<name> (the protagonist's own look, hero_pl.py) if there, else the original hero_src/<name>."""
+    pl = os.path.join(SRC, 'pl', name)
+    return pl if os.path.exists(pl) else os.path.join(SRC, name)
+
+
 def build(g):
-    """Field sheet from the HGSS model: stand, walk 1, walk 2, run 1, run stand, run 2 per direction."""
+    """Field sheet: stand, walk 1, walk 2, run 1, run stand, run 2 per direction (the dressed one, else the HGSS model)."""
+    if os.path.exists(src(f'{g}_field.png')):
+        shutil.copyfile(src(f'{g}_field.png'), os.path.join(OUT, f'hero_{g}.png'))
+        print('hero', g, 'dressed')
+        return
     import hgss
     hgss.checkout()
     fr = hgss.frames(hgss.model_ids()[MODEL[g]])
@@ -80,12 +92,13 @@ def build(g):
         w = WALK[d] - 1
         for col, i in enumerate((w, w + 1, w + 3, w + 17, w + 16, w + 19)):
             sheet.paste(fr[i], (col * 32, row * 32))
+    sheet.save(os.path.join(SRC, f'{g}_hgss_field.png'), optimize=True)   # hero_pl.py's base
     sheet.save(os.path.join(OUT, f'hero_{g}.png'), optimize=True)
     print('hero', g, sheet.size)
 
 
 def battle(g):
-    front = Image.open(os.path.join(SRC, f'{g}_front.png')).convert('RGBA')
+    front = Image.open(src(f'{g}_front.png')).convert('RGBA')
     front = front.crop(front.getbbox())
     W, H = front.width + 4, front.height + 2
     cell = Image.new('RGBA', (W, H))
@@ -97,12 +110,12 @@ def battle(g):
           'spriteSourceSize': {'x': 0, 'y': 0, 'w': W, 'h': H}, 'sourceSize': {'w': W, 'h': H}}
     json.dump({'frames': [fr]}, open(os.path.join(TRAINERS, f'hero_{g}.json'), 'w'))
     # The throw: the five source frames are already lined up; each keeps its bottom 136:96 part.
-    src = Image.open(os.path.join(SRC, f'{g}_back.png')).convert('RGBA')
-    n = src.width // 160
+    back = Image.open(src(f'{g}_back.png')).convert('RGBA')
+    n = back.width // 160
     bw, bh = BACK_CELL
     strip = Image.new('RGBA', (bw * n, bh))
     for i in range(n):
-        strip.alpha_composite(src.crop((i * 160 + (160 - bw) // 2, 160 - bh, i * 160 + (160 + bw) // 2, 160)), (i * bw, 0))
+        strip.alpha_composite(back.crop((i * 160 + (160 - bw) // 2, 160 - bh, i * 160 + (160 + bw) // 2, 160)), (i * bw, 0))
     strip = strip.resize((strip.width * SCALE, strip.height * SCALE), Image.NEAREST)
     strip.save(os.path.join(TRAINERS, f'hero_{g}_back.png'), optimize=True)
     # The Masters EX icon as it is (128x128 bust).

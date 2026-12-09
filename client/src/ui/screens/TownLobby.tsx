@@ -52,7 +52,7 @@ const ICON = (sp: string, shiny?: boolean) => {
 // Dialogue busts: only where the bust is the same person as the overworld sprite (a real PMEX bust, 'npc:<name>', or the
 // same trainer class's battle sprite). Anyone else shows their own overworld sprite, enlarged.
 const PORTRAIT: Record<string, string> = {
-  office_f: 'npc:office_f', lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
+  lass: 'npc:lass', hiker: 'npc:hiker', youngster: 'npc:youngster', scientist_1: 'npc:scientist', beauty: 'npc:beauty', black_belt: 'npc:black_belt',
   camper: 'npc:camper', wattson: 'wattson', steven: 'steven', bug_catcher: 'bug_catcher', fisherman: 'fisherman',
   sailor: 'sailor', artist: 'artist', pokefan_m: 'pokefan_m', pokefan_f: 'pokefan_f',
   rich_boy: 'rich_kid_m', school_kid_m: 'school_kid_m', gentleman: 'rich_m', scientist_2: 'scientist_m',
@@ -291,7 +291,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       corner: [
         npc('r1', 16, 5, 'gentleman', '신사', '여기 게임은 하나하나 하루에 딸 수 있는 TP에 한도가 있다네. 적당히 즐기는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
-        npc('stockclerk', 5, 9, 'office_f', '포켓 증권 직원', '포켓 증권 홍보 창구입니다. 주식은 이제 스마트로토무의 포켓 증권 앱으로 어디서든 TP로 사고팔 수 있어요. X 메뉴에서 열어 보세요.\n\n시세는 계속 바뀌니까, 싸게 사서 비싸게 파는 게 기본이죠. …저도 아직 잘은 못 하지만요.', () => [{ label: '지금 열어 보기', run: () => setCorner('stocks') }, no], { face: 'up' }),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작은 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
         // Emerald's machine banks: the slots (left) and the arcade games (right of them); the tables: cards and mahjong.
         ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
