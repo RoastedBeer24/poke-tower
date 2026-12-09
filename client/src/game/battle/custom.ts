@@ -179,6 +179,32 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       if (dodged && me.hp) this.boost({ atk: 1, spe: 1 }, me, me);
     },
   },
+  // 교활함 (Liepard, owner's design): status moves get +0.5 priority (after +1 moves, before 0 ones) and, like Prankster, fail
+  // on a Dark-type foe (moves at allies and untargeted ones are fine). A contact move takes every positive stat stage of its
+  // target the moment it is used: after the move's own checks (Fake Out after the first turn, Protect in a row: those fail
+  // first) and before Protect, accuracy, immunity or Substitute; nothing when it cannot move (BeforeMove stops the move).
+  cunning: {
+    num: 10015, name: 'Cunning', rating: 4, flags: {},
+    onModifyPriority(priority: number, _p: any, _t: any, move: any) {
+      if (move?.category === 'Status') { move.cunningBoosted = true; return priority + 0.5; }
+    },
+    onSourceTryHitPriority: -10, // after Protect and the like (3-4), as Prankster's immunity comes after them
+    onSourceTryHit(this: any, target: any, source: any, move: any) {
+      if (!move.cunningBoosted || target === source || target.isAlly(source) || this.dex.getImmunity('prankster', target)) return;
+      this.add('-immune', target);
+      return null;
+    },
+    onPrepareHit(this: any, source: any, target: any, move: any) {
+      if (!target || target === source || !move.flags['contact']) return;
+      const boosts: Record<string, number> = {};
+      for (const [stat, n] of Object.entries(target.boosts as Record<string, number>)) if (n > 0) boosts[stat] = n;
+      if (!Object.keys(boosts).length) return;
+      this.add('-ability', source, 'Cunning'); // "[레파르다스의 교활함]", then the theft (the boosts carry no second banner)
+      this.add('-clearpositiveboost', target, source, 'ability: Cunning');
+      this.boost(boosts, source, source, move);
+      target.setBoost(Object.fromEntries(Object.keys(boosts).map(k => [k, 0])));
+    },
+  },
   // 맹독비늘 (Dustox): Flame Body with bad poison.
   toxicscales: {
     num: 10005, name: 'Toxic Scales', rating: 2, flags: {},
@@ -204,6 +230,7 @@ const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   probopass: { H: 'Steelworker' },
   luxray: { H: 'X-ray Vision' },
   hitmonchan: { H: 'Weaving' },
+  liepard: { H: 'Cunning' },
 };
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
@@ -220,7 +247,7 @@ export const CUSTOM_KO = {
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
-    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -246,6 +273,7 @@ export const CUSTOM_KO = {
     queenscommand: '바닥에 깔린 함정의 영향을 받지 않는다. HP가 가득할 때 방어와 특수방어가 1.3배가 된다.',
     xrayvision: '자신의 기술이 상대의 회피율 변화, 대타출동, 리플렉터·빛의장막·오로라베일을 무시한다. 접촉 기술에 맞으면 스피드가 오른다.',
     weaving: '상대가 자신에게 접촉 기술을 쓰면 회피율이 오른다. 상대의 기술을 피하면 공격과 스피드가 오른다.',
+    cunning: '변화 기술을 조금 먼저 쓸 수 있다(우선도 +0.5, 악타입 상대에게는 통하지 않는다). 접촉 기술을 쓰면 명중 판정 전에 대상의 올라간 능력 변화를 빼앗는다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
     eelevate: '땅타입 기술과 바닥에 깔린 함정의 영향을 받지 않는다. 상대를 쓰러뜨리면 가장 높은 능력이 1랭크 오른다.',

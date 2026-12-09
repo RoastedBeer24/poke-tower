@@ -105,11 +105,12 @@ function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, tar
 
 /** Moves that cannot work right now: Dream Eater on a Pokemon that is awake, Fake Out after the first turn out, Sucker Punch
  *  on one with nothing but status moves... (what the AI can see: the foe's moves, status, item). */
-/** The move's priority for this user: Prankster, Triage, Gale Wings and 불꽃질주 (battle/custom.ts). */
+/** The move's priority for this user: Prankster, 교활함, Triage, Gale Wings and 불꽃질주 (battle/custom.ts). */
 function movePriority(user: SimPokemon, move: Move) {
   const full = user.hp === user.maxhp;
   return move.priority
     + (move.category === 'Status' && user.hasAbility('prankster') ? 1 : 0)
+    + (move.category === 'Status' && user.hasAbility('cunning') ? 0.5 : 0)
     + (move.flags.heal && user.hasAbility('triage') ? 3 : 0)
     + (full && move.type === 'Flying' && user.hasAbility('galewings') ? 1 : 0)
     + (full && move.type === 'Fire' && user.hasAbility('flamerush') ? 1 : 0);
@@ -132,7 +133,7 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
     if (session.battle.field.isTerrain('psychicterrain') && target.isGrounded()) return true;
   }
   // Prankster status moves do nothing to Dark types.
-  if (move.category === 'Status' && foe && aims && user.hasAbility('prankster') && target.hasType('Dark')) return true;
+  if (move.category === 'Status' && foe && aims && user.hasAbility(['prankster', 'cunning']) && target.hasType('Dark')) return true;
   // 습기: no explosions (운빨: except in sun).
   if (BOOM.has(move.id) && !breaks && session.battle.getAllActive().some(p => p.hasAbility('damp')) && !(session.cfg.luck && SUN.includes(session.battle.field.effectiveWeather()))) return true;
   switch (toID(moveId)) {

@@ -131,7 +131,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Luxray 투시안광 `xrayvision` (ignores evasion, Substitute, screens; contact hits +1 Spe), Atk +10; Hitmonchan 위빙
   `weaving` (+1 evasion after each foe contact move aimed at it, Protect-stopped ones excepted; +1 Atk / Spe per dodge, read
   from the move's `-miss` log) + 뎀프시롤 `dempseyroll` Lv.1 (Focus Punch rule: +1 evasion at turn start, 125 at -3, fails if
-  hit first); Gumshoos Atk +5. Naming (owner's rule): official Korean names, no spaces in move / ability names.
+  hit first); Gumshoos Atk +5. Liepard 교활함 `cunning` (hidden, replaces Prankster: status moves +0.5 priority, failing
+  on Dark foes like Prankster; a contact move takes the target's positive stages at `PrepareHit`, i.e. after its own checks
+  and before Protect / accuracy / immunity / Substitute). Naming (owner's rule): official Korean names, no spaces in move / ability names.
   Delibird and Luvdisc stay out of the 운빨 Pokemon draw. calc.ts / ai.ts know them; anims via `battleAnim.ts` `ALIAS`.
   Test: `tests/customMoves.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

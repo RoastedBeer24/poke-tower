@@ -291,5 +291,34 @@ describe('this game\'s own moves and abilities', () => {
       const f = play(mon('hitmonchan', 'keeneye', ['dempseyroll']), mon('snorlax', 'thickfat', ['tackle']), 3);
       if (!/-miss/.test(f.battle.log.join('\n'))) expect(f.battle.log.join('\n')).toMatch(/cant\|p1a: [^|]+\|Dempsey Roll/);
     });
+
+    it('교활함: status moves at +0.5 (not on Dark foes), contact moves take the target\'s raised stats first', () => {
+      expect(species('liepard').abilities.H).toBe('Cunning');
+      expect(koAbility('cunning')).toBe('교활함');
+      const order = (foeMove: string) => {
+        const log = play(mon('liepard', 'cunning', ['calmmind']), mon('electrode', 'static', [foeMove]), 1).battle.log.join('\n');
+        return log.indexOf('|move|p1a') < log.indexOf('|move|p2a');
+      };
+      expect(order('tackle')).toBe(true); // faster foe, priority 0: Liepard first
+      expect(order('quickattack')).toBe(false); // +1 still goes first
+      // Dark foes: a status move fails like Prankster's.
+      const d = play(mon('liepard', 'cunning', ['thunderwave']), mon('umbreon', 'synchronize', ['calmmind']), 1);
+      expect(d.battle.log.join('\n')).toMatch(/-immune\|p2a/);
+      expect(d.battle.p2.active[0]!.status).toBe('');
+      // Steal: even through Protect.
+      const s = new BattleSession({ player: [mon('liepard', 'cunning', ['scratch', 'swift', 'fakeout'])], enemy: [mon('snorlax', 'thickfat', ['bulkup', 'protect'])], gimmicks: G, seed: 3, kind: 'trainer' });
+      s.battle.makeChoices('move 2', 'move 1');
+      s.battle.makeChoices('move 2', 'move 1'); // non-contact: nothing taken
+      expect(s.battle.p2.active[0]!.boosts.atk).toBe(2);
+      s.battle.makeChoices('move 1', 'move 2'); // Protect up: still taken
+      const [l, x] = [s.battle.p1.active[0]!, s.battle.p2.active[0]!];
+      expect(l.boosts).toMatchObject({ atk: 2, def: 2 });
+      expect(x.boosts).toMatchObject({ atk: 0, def: 0 });
+      // A move that fails on its own (Steel Roller with no terrain; Fake Out can't even be chosen after the first turn) takes nothing.
+      const f = new BattleSession({ player: [mon('liepard', 'cunning', ['steelroller'])], enemy: [mon('snorlax', 'thickfat', ['bulkup'])], gimmicks: G, seed: 3, kind: 'trainer' });
+      for (let i = 0; i < 2; i++) f.battle.makeChoices('move 1', 'move 1');
+      expect(f.battle.p1.active[0]!.boosts.atk).toBe(0);
+      expect(f.battle.p2.active[0]!.boosts.atk).toBe(2);
+    });
   });
 });
