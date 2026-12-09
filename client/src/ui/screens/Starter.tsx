@@ -14,7 +14,7 @@ import { STARTER_LEVEL } from '../../game/starters';
 import { starterCost, ascensionDef } from '../../game/meta';
 import { createMon, autoEvs, MAX_EV_TOTAL, MAX_EV_STAT } from '../../game/mon';
 import { Sprite } from '../components/Sprite';
-import { TypeBadge, useBackdrop } from '../components/bits';
+import { TypeBadge } from '../components/bits';
 import { sfx, playCry } from '../audio';
 import { Rng } from '../../game/rng';
 
@@ -169,9 +169,8 @@ function StarterDetail({ id, pref, inTeam, canAdd, onClose, onSave, onRemove }: 
     return { ...x, evs };
   });
 
-  const back = useBackdrop(onClose);
   return (
-    <div className="overlay" {...back}>
+    <div className="overlay">
       <div className="modal box col" style={{ gap: 12 }}>
         <div className="row" style={{ gap: 16 }}>
           <Sprite species={id} size={112} />

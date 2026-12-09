@@ -60,11 +60,12 @@ export function useBackdrop(fn: (() => void) | undefined) {
   };
 }
 
-export function Modal({ children, onClose, title }: { children: React.ReactNode; onClose?: () => void; title?: string }) {
-  const back = useBackdrop(onClose);
+/** A window. It closes only with its 닫기 button (or Esc, which presses it), never by a press outside it (owner's call:
+ *  outside presses kept cancelling games). No onClose = no way out until the content offers one (a minigame in progress). */
+export function Modal({ children, onClose, title, className }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string }) {
   return (
-    <div className="overlay" {...back}>
-      <div className="modal box">
+    <div className="overlay">
+      <div className={'modal box' + (className ? ' ' + className : '')}>
         {(title || onClose) && (
           <div className="spread" style={{ marginBottom: 10 }}>
             <h2>{title}</h2>

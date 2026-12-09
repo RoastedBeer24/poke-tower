@@ -154,7 +154,9 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
 
   const left = wall ? treasures(wall).length - done(wall).length : 0;
   return (
-    <Modal title="지하대동굴 — 발굴" onClose={onClose}>
+    // The wall is used up once digging starts, so there is no way out until it ends (owner's call); only while the wall
+    // is still loading (or failed to) can the window be closed.
+    <Modal title="지하대동굴 — 발굴" onClose={result || !wall ? onClose : undefined}>
       <div className="col" style={{ gap: 8, alignItems: 'center' }}>
         <canvas ref={canvas} width={256} height={192} onPointerDown={onPointer} data-testid="dig-canvas"
           style={{ width: 'min(100%, 512px)', aspectRatio: '4 / 3', imageRendering: 'pixelated', touchAction: 'none', cursor: 'pointer', borderRadius: 6 }} />

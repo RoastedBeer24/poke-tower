@@ -13,7 +13,6 @@ function closeTop(): boolean {
   if (marked.length) { marked[marked.length - 1].click(); return true; }
   const btns = [...scope.querySelectorAll<HTMLButtonElement>('button:not([disabled])')].filter(b => visible(b) && BACK.includes(label(b)));
   if (btns.length) { btns.sort((a, b) => BACK.indexOf(label(a)) - BACK.indexOf(label(b))); btns[0].click(); return true; }
-  if (top?.classList.contains('overlay')) { top.click(); return true; } // backdrop click closes a modal
   return false;
 }
 

@@ -174,9 +174,8 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
   // The list scrolls with the cursor (long menus on small screens).
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { (box.current?.querySelectorAll('button')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor]);
-  const back = useBackdrop(onClose);
   return (
-    <div className="town-menu-wrap" {...back}>
+    <div className="town-menu-wrap">
       <div className="town-menu" role="menu" ref={box}>
         <b className="town-menu-title">{title}</b>
         {items.map((it, i) => (

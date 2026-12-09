@@ -11,7 +11,7 @@ import { tpText, tpOf } from '../../game/tp';
 import {
   RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
   SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY,
-  type Ore, type Recipe, type ForgeState,
+  type Ore, type Recipe, type ForgeState, type Order,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
@@ -50,7 +50,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
       sfx(res.ok ? 'buy' : 'weak');
       toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
       setRepair(null);
-    }} onCancel={() => setRepair(null)} />;
+    }} />;
   }
   if (crafting) return <Minigame r={crafting} f={f} onDone={q => {
     let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
@@ -62,13 +62,13 @@ export function Forge({ onClose }: { onClose: () => void }) {
     if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
     if (res.levelUp) toast(`대장장이 등급이 올랐다: ${LEVEL_NAME[levelOf(forgeXp())]}! 기술 포인트 1을 얻었다.`);
     setCrafting(null);
-  }} onCancel={() => setCrafting(null)} />;
+  }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
     <Modal title="타워 대장간" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-          <b>{LEVEL_NAME[lv]} 대장장이</b>
+          <b>{LEVEL_NAME[lv].endsWith('대장장이') ? LEVEL_NAME[lv] : `${LEVEL_NAME[lv]} 대장장이`}</b>
           <span className="muted" style={{ fontSize: 12 }}>경험 {f.xp}{next !== undefined ? ` / 다음 등급 ${next}` : ''} · 보유 {tpText(tpOf(meta))}</span>
           {skillPoints(f) > 0 && <button className="chip" style={{ cursor: 'pointer' }} onClick={() => setTab('skill')}>기술 포인트 {skillPoints(f)}</button>}
         </div>
@@ -148,6 +148,9 @@ export function Forge({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** An order's pay from the grade it asks for up to 명품. */
+const payRange = (f: ForgeState, o: Order) => `${orderPay(f, o).toLocaleString()}~${tpText(orderPay(f, o, 3))}`;
+
 function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void }) {
   const { list, done } = ordersToday(structuredClone(meta));
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
@@ -155,12 +158,13 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
   return (
     <div className="col" style={{ gap: 8 }}>
       {list.map((o, i) => {
-        const r = recipe(o.recipe), fin = done.includes(i), have = goods.some(g => g.id === o.recipe && g.g >= o.min);
+        const r = recipe(o.recipe), fin = done.includes(i);
+        const grades = [...new Set(goods.filter(g => g.id === o.recipe && g.g >= o.min).map(g => g.g))].sort((a, b) => a - b);
         if (o.repair) return (
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>숫돌에 날을 갈고 다시 두드린다 · 사례 {tpText(orderPay(f, o))}</span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(f, o)} · 숫돌에 날을 갈고 다시 두드린다</span>
             </div>
             <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
           </div>
@@ -169,17 +173,21 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: {r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {tpText(orderPay(f, o))}</span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(f, o)}</span>
             </div>
-            <button className="btn small primary" disabled={fin || !have} onClick={() => {
-              let p = 0;
-              updateSlot(s => { p = deliver(s.meta, i); });
-              if (p) { sfx('buy'); toast(`${o.client}에게 ${eul(r.name)} 건넸다. 사례로 ${tpText(p)}를 받았다.`); }
-            }}>{fin ? '완료' : have ? '건네기' : '물건 없음'}</button>
+            {fin || !grades.length
+              ? <button className="btn small primary" disabled>{fin ? '완료' : '물건 없음'}</button>
+              : <div className="col" style={{ gap: 4 }}>{grades.map(g => (
+                <button key={g} className="btn small primary" onClick={() => {
+                  let p = 0;
+                  updateSlot(s => { p = deliver(s.meta, i, g); });
+                  if (p) { sfx('buy'); toast(`${o.client}에게 ${GRADES[g]} ${eul(r.name)} 건넸다. 사례로 ${tpText(p)}를 받았다.`); }
+                }}>{GRADES[g]} 건네기 {tpText(orderPay(f, o, g))}</button>
+              ))}</div>}
           </div>
         );
       })}
-      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀌어요. 등급 조건을 넘는 물건 중 가장 낮은 것을 건네요. 수리는 재료 없이 바로 할 수 있지만, 솜씨가 모자라면 사례가 줄어요.</span>
+      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀌어요. 사례는 건네는 물건의 품질에 따라 달라져요(명품일수록 많이). 수리도 솜씨만큼 사례가 오르고, 조건에 못 미치면 줄어요.</span>
     </div>
   );
 }
@@ -222,7 +230,7 @@ function SkillTree({ meta, f }: { meta: Meta; f: ForgeState }) {
 
 /** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
  * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
-function Minigame({ r: base, f, repair, onDone, onCancel }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void; onCancel: () => void }) {
+function Minigame({ r: base, f, repair, onDone }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void }) {
   const [tune] = useState(() => tuning(f));
   const [r] = useState<Recipe>(() => ({ ...base, heat: [Math.max(0, base.heat[0] - tune.heatPad), Math.min(100, base.heat[1] + tune.heatPad)] }));
   const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
@@ -293,24 +301,27 @@ function Minigame({ r: base, f, repair, onDone, onCancel }: { r: Recipe; f: Forg
   );
   const label = { heat: repair ? '1. 날 갈기 — 버튼을 누르고 있으면 날을 숫돌에 댑니다. 초록 구간을 2초 동안 유지하세요.' : '1. 가열 — 버튼을 누르고 있으면 풀무질. 초록 구간에 불을 2초 동안 유지하세요.', hammer: `2. 단조 — 표시가 가운데에 올 때 두드리세요. (${s.hits.length}/${r.strikes})`, quench: '3. 담금질 — 쇠가 식어 초록 구간에 들어올 때 물에 담그세요.', done: '완성!' }[phase];
   return (
-    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`} onClose={phase === 'done' ? () => onDone(q) : onCancel}>
-      <div className="col" style={{ gap: 12, userSelect: 'none' }}>
-        <span style={{ fontSize: 13 }}>{label}</span>
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', minHeight: 120 }}>
+    // No way out while it runs (owner's call): the window ends only with 받기 once the piece is done. Every step has the
+    // same size, so nothing moves under the player's finger.
+    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`}>
+      <div className="col" style={{ gap: 12, userSelect: 'none', width: 'min(440px, 84vw)' }}>
+        <span style={{ fontSize: 13, minHeight: 54 }}>{label}</span>
+        <div className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', height: 150 }}>
           {phase === 'heat' && <Pic k={repair ? 'grindstone' : 'furnace'} scale={repair ? 3 : 2} />}
           {phase === 'hammer' && <Pic k="anvil" scale={3} />}
           {phase === 'quench' && <Pic k="trough" scale={2} />}
           {phase === 'done' && <Pic k="tongs" scale={3} />}
         </div>
-        {phase === 'heat' && <>{bar(s.temp, r.heat)}<span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span></>}
-        {phase === 'hammer' && bar(s.pos * 100, [50 - tune.perfect * 100, 50 + tune.perfect * 100], '#f0c05a')}
-        {phase === 'quench' && bar(s.qv, [34 - tune.quenchPad, 46 + tune.quenchPad], '#5ad7ff')}
-        {s.last && <b style={{ textAlign: 'center' }}>{s.last}</b>}
+        {/* Every step keeps the same rows (bar, two lines, the button), so the button never moves. */}
+        {phase === 'heat' ? bar(s.temp, r.heat) : phase === 'hammer' ? bar(s.pos * 100, [50 - tune.perfect * 100, 50 + tune.perfect * 100], '#f0c05a')
+          : phase === 'quench' ? bar(s.qv, [34 - tune.quenchPad, 46 + tune.quenchPad], '#5ad7ff') : <div style={{ height: 18 }} />}
+        <div className="col" style={{ gap: 2, minHeight: 44, alignItems: 'center', textAlign: 'center' }}>
+          {phase === 'heat' && <span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span>}
+          {s.last && <b>{s.last}</b>}
+          {phase === 'done' && <span>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>}
+        </div>
         {phase === 'done'
-          ? <>
-            <span style={{ textAlign: 'center' }}>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>
-            <button className="btn primary" onClick={() => onDone(q)}><Kbd k="U" />받기</button>
-          </>
+          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }} onClick={() => onDone(q)}><Kbd k="U" />받기</button>
           : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
             onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
             <Kbd k="Space" />{phase === 'heat' ? (repair ? '날 갈기 (누르고 있기)' : '풀무질 (누르고 있기)') : phase === 'hammer' ? '두드리기' : '담그기'}

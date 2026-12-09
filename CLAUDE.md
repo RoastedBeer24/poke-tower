@@ -48,8 +48,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   converted results are committed).
 - Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
   plants, Game Corner sofas, slot-row caps). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`).
-- Touch: overlays close on a backdrop click only if the press also started there (`bits.tsx` `useBackdrop`; the touch pad's
-  pointerdown otherwise leaks a click that closed new windows at once); the pad hides under any `.overlay` (styles.css) and
+- Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
+  call: `bits.tsx` `Modal`, the town X/Y menu, `Starter`). A minigame in progress has no 닫기 at all (owner's call): the forge
+  minigame until the piece is done, digging until the wall ends, a Game Corner round while its seat is noted (`frame.tsx`
+  `GameFrame`; the games' own cash-out / stand-up buttons still work). `useBackdrop` (a press that also started on the
+  backdrop) is left only for the town dialogue box's tap-to-advance. The touch pad hides under any `.overlay` (styles.css) and
   ordinary screens have no touch pad (`PadNav` = keyboard / gamepad only).
 - Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
   the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
@@ -88,7 +91,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; tests `tests/forge.test.ts`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
   Granite Cave B2F; entered by walking down off the dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the cave ladder (15,13), a signpost and Emerald's own rocks beside it; the tower lobby elevator is gone): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
   `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` → `public/dig`), ore spots `m.ore(...)` once a day,
   `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.

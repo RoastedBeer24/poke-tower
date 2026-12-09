@@ -292,7 +292,6 @@ export function HighLow({ onClose }: { onClose: () => void }) {
       ) : null}
       {cur && <div className="row" style={{ justifyContent: 'center' }}><span className="chip">{streak}연속 · 상금 {streak ? hlPot(streak) : 0} TP</span></div>}
       <b style={{ textAlign: 'center' }}>{msg}</b>
-      {!over && !shown && streak > 0 && <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>문제가 나온 뒤에 창을 닫으면 틀린 것으로 쳐요. 상금은 정답을 본 뒤에 받으세요.</span>}
       {!over && !shown && <div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}><button className="btn primary" onClick={() => guess('high')}>▲ 높다</button><button className="btn primary" onClick={() => guess('low')}>▼ 낮다</button></div>}
       {!over && shown && <div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}><button className="btn primary" onClick={advance}>계속</button>{streak > 0 && <button className="btn" onClick={() => cash()}>{hlPot(streak)} TP 받고 그만두기</button>}</div>}
       {over && <button className="btn primary" data-numkeys onClick={start}>{cur ? `새로 시작 (${HL_STAKE} TP)` : `시작 (${HL_STAKE} TP)`}</button>}

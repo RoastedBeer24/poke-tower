@@ -83,6 +83,11 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     if (s !== target) throw new Error(`Esc did not leave ${s} (still there after ${tries} presses)`);
   };
   const overlays = () => page.evaluate(() => [...document.querySelectorAll('.modal-back, .town-menu, .town-talk-box, .overlay, [role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className || e.getAttribute('role')));
+  // A minigame in play has no way out by design (owner's call): a Game Corner round with its seat noted, or a dig.
+  const inPlay = pg => pg.evaluate(() => {
+    const s = window.__pt.getState(), m = s.slot !== null ? s.slots[s.slot]?.meta : null;
+    return !!(m?.games?.seat || document.querySelector('[data-testid=dig-canvas]'));
+  });
   const reloadKeep = async () => {
     await page.reload();
     await ready();
@@ -134,7 +139,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       const corners = CORNERS;
       const open = c => openCorner(page, c);
       for (const c of corners) {
-        await check(`corner ${c}: opens, a few clicks, Esc leads out, reload`, async () => {
+        await check(`corner ${c}: opens, a few clicks, Esc leads out (or a game in play stays), reload`, async () => {
           await home();
           await open(c);
           await wait(1000);
@@ -146,7 +151,13 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           for (let i = 1; i < cnt; i++) { const b = btns.nth(i); const lab = (await b.innerText().catch(() => '')).trim(); if (/닫기|취소|팔기|삭제|놓아|버리|그만/.test(lab)) continue; await b.click({ timeout: 1500 }).catch(() => undefined); await wait(300); }
           for (let i = 0; i < 6 && (await overlays()).length; i++) { await page.keyboard.press('Escape'); await wait(400); }
           const left = await overlays();
-          if (left.length) throw new Error('stuck: ' + left.join(','));
+          if (left.length) {
+            // Kept open on purpose only while a game is in play; a reload settles it and gives the town back.
+            if (!(await inPlay(page))) throw new Error('stuck: ' + left.join(','));
+            await reloadKeep();
+            if (await page.evaluate(() => { const s = window.__pt.getState(); return !!s.slots[s.slot]?.meta?.games?.seat; })) throw new Error('the round was not settled after a reload');
+            if ((await overlays()).length) throw new Error('stuck after reload: ' + (await overlays()).join(','));
+          }
           if ((await S()) !== 'lobby') throw new Error('left the town: ' + (await S()));
           await open(c);
           await wait(600);
@@ -579,10 +590,18 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
             const b = mp.locator('.overlay button:visible, [role=dialog] button:visible', { hasText: CLOSE });
             const x = mp.locator('.overlay button[aria-label="닫기"]:visible');
             const btn = (await b.count()) ? b.last() : (await x.count()) ? x.last() : null;
+            if (!btn && await inPlay(mp)) break;   // a game in play: no way out by design
             if (!btn) throw new Error('no close button: ' + (await mp.locator('.overlay').last().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160));
             await btn.scrollIntoViewIfNeeded();
             await btn.tap();
             await mp.waitForTimeout(500);
+          }
+          if (await vis() && await inPlay(mp)) {
+            // Left only by playing it out; a reload settles it and gives the town back.
+            await mp.reload();
+            await mp.waitForFunction(() => !!window.__pt, null, { timeout: 30000 });
+            await loginOn(mp);
+            await mp.waitForTimeout(1200);
           }
           if (await vis()) throw new Error('still open after its close buttons');
           if (merr.length) throw new Error(merr.join(' | '));

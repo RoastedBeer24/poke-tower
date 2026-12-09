@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, learn, skillPoints, resetSkills, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, RECIPES, SELL_PER_DAY } from '../src/game/forge';
+import { forgeOf, learn, skillPoints, resetSkills, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair } from '../src/game/forge';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
 
@@ -16,6 +16,23 @@ describe('forge skill tree', () => {
     expect(resetSkills(m)).toBe(true);
     expect(skillPoints(forgeOf(m))).toBe(2);
     expect(m.tp).toBe(4000);
+  });
+  it('orders and repairs pay by the quality handed over', () => {
+    const m = meta(130);
+    const f = forgeOf(m);
+    const { list } = ordersToday(m);
+    const i = list.findIndex(o => !o.repair && o.min < 3);
+    const o = list[i];
+    for (const g of [0, 1, 2, 3]) f.goods.push({ id: o.recipe, g });
+    for (let g = o.min; g < 3; g++) expect(orderPay(f, o, g + 1)).toBeGreaterThan(orderPay(f, o, g));
+    const tp = m.tp ?? 0;
+    expect(deliver(m, i, 3)).toBe(orderPay(f, o, 3));          // the 명품 one, chosen
+    expect(m.tp).toBe(tp + orderPay(f, o, 3));
+    expect(f.goods.some(x => x.id === o.recipe && x.g === 3)).toBe(false);
+    expect(deliver(m, i)).toBe(0);                               // done
+    const r = list.findIndex(x => x.repair);
+    const low = finishRepair(m, r, 100).pay;                     // a perfect repair pays the 명품 rate
+    expect(low).toBe(orderPay(f, list[r], 3));
   });
   it('the counter buys a limited number of goods a day', () => {
     const m = meta();

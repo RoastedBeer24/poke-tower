@@ -24,8 +24,11 @@ export function useSeat(id: GameId, back: number | null) {
 export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const meta = useMeta();
   const g = GAMES[id];
+  // A round in play (its seat is noted) can't be left by the window (owner's call): finish it, or use the game's own
+  // way out (cash out, stand up). Between rounds 닫기 is there.
+  const playing = meta.games?.seat?.id === id;
   return (
-    <Modal title={`${g.icon} ${g.name}`} onClose={onClose}>
+    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose}>
       <div className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch' }}>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">{(meta.tp ?? 0).toLocaleString()} TP</span>

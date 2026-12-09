@@ -190,8 +190,8 @@ export function finishRepair(meta: Meta, i: number, q: number): { pay: number; o
   const { list, done } = ordersToday(meta);
   const o = list[i];
   if (!o?.repair || done.includes(i)) return { pay: 0, ok: false };
-  const ok = gradeOf(q, tuning(f).masterAt) >= o.min;
-  const pay = ok ? orderPay(f, o) : Math.round(orderPay(f, o) * 0.4);
+  const g = gradeOf(q, tuning(f).masterAt), ok = g >= o.min;
+  const pay = ok ? orderPay(f, o, g) : Math.round(orderPay(f, o) * 0.4);
   f.orders!.done.push(i);
   f.xp += ok ? 1 : 0;
   addTp(meta, pay, 'forge');
@@ -202,21 +202,24 @@ export function ordersToday(meta: Meta) {
   if (f.orders?.day !== day) f.orders = { day, done: [] };
   return { list: ordersFor(day, levelOf(f.xp)), done: f.orders.done };
 }
-/** Deliver the lowest good that meets order i. */
-export function deliver(meta: Meta, i: number): number {
+/** Deliver a good for order i: of grade `g` if given (it must meet the order), else the lowest that does. */
+export function deliver(meta: Meta, i: number, g?: number): number {
   const f = forgeOf(meta);
   const { list, done } = ordersToday(meta);
   const o = list[i];
   if (!o || o.repair || done.includes(i)) return 0;
-  const k = f.goods.map((g, j) => ({ g, j })).filter(x => x.g.id === o.recipe && x.g.g >= o.min).sort((a, b) => a.g.g - b.g.g)[0];
+  const k = f.goods.map((x, j) => ({ x, j })).filter(({ x }) => x.id === o.recipe && x.g >= o.min && (g === undefined || x.g === g))
+    .sort((a, b) => a.x.g - b.x.g)[0];
   if (!k) return 0;
   f.goods.splice(k.j, 1);
   f.orders!.done.push(i);
-  const pay = orderPay(f, o);
+  const pay = orderPay(f, o, k.x.g);
   addTp(meta, pay, 'forge');
   return pay;
 }
-export const orderPay = (f: ForgeState, o: Order) => Math.round(o.reward * (rank(f, 'word') ? 1.25 : 1));
+/** What order o pays for a piece of grade g (the grade asked by default): its reward scales with the quality like the
+ *  counter's prices do (MULT), so a better piece always pays more. */
+export const orderPay = (f: ForgeState, o: Order, g = o.min) => Math.round(o.reward * MULT[g] / MULT[o.min] * (rank(f, 'word') ? 1.25 : 1));
 export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   const f = forgeOf(meta), price = oreCost(f, o);
   if (!price || (meta.tp ?? 0) < price * n) return false;
