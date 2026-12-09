@@ -45,11 +45,10 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
           text += ` 승리 보상으로 ${eul(itemName(item))} 받았다!`;
         }
         if (stage >= FINAL && !won) text = '토너먼트에서 탈락했다...';
-        setMatch(null);
+        // The battle stays until its own end (last turn, result); BattleView's onEnd closes it.
         if (stage < FINAL || !won) setResult({ won, text });
       }
       if (msg.t === 'vs-champion') {
-        setMatch(null);
         setResult({ won: null, text: `챔피언 결정전 우승: ${msg.user as string}!`, champion: msg.user as string });
       }
     }
@@ -71,7 +70,7 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
     };
   }, [match]);
 
-  if (feed && match) return <BattleView key={match.id} feed={feed} onEnd={() => undefined} />;
+  if (feed && match) return <BattleView key={match.id} feed={feed} onEnd={() => setMatch(null)} />;
   const watchMatch = watching ? vs?.matches.find(m => m.id === watching && !m.winner) : null;
   if (watchMatch && !result) return <WatchMatch key={watchMatch.id} id={watchMatch.id} a={watchMatch.a} b={watchMatch.b} onClose={() => setWatching(null)} />;
   if (result) {

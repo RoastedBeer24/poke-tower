@@ -252,12 +252,13 @@ export function RunScreen() {
   } else if (view.k === 'after') {
     body = <AfterView v={view} run={run} commit={commit} onNext={() => afterNext(view)} />;
   } else if (view.k === 'growth') {
-    body = <GrowthQueue events={view.events} mons={[...run.party, ...run.box]} onDone={() => { commit(); setView(view.then); }} />;
+    body = <GrowthQueue events={view.events} mons={[...run.party, ...run.box]} onDone={() => { commit(); setView(view.then); }}
+      onDecline={(paid, mon) => { run.bag[paid.item] = (run.bag[paid.item] ?? 0) + 1; run.money += paid.money ?? 0; if (paid.held && !mon.item) mon.item = paid.held; commit(); toast('쓰지 않은 도구를 돌려받았다.'); }} />;
   } else if (view.k === 'stageclear') {
     body = (
       <div className="box col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, paddingBlock: 30 }}>
         <h1 style={{ color: '#b0501c' }}>스테이지 클리어!</h1>
-        <p>{eul(view.name)} 쓰러뜨렸다! 파티가 모두 회복되었다.</p>
+        <p>{eul(view.name)} 쓰러뜨렸다! {ascensionDef(run.options.ascension).stageHeal >= 1 ? '파티가 모두 회복되었다.' : `파티의 상태 이상과 PP가 회복되었다. (HP는 최대 HP의 ${Math.round(ascensionDef(run.options.ascension).stageHeal * 100)}%까지)`}</p>
         <p className="muted">다음은 스테이지 {run.stage}.</p>
         <div className="row" style={{ justifyContent: 'center' }}>
           <button className="btn primary" onClick={() => { sfx('confirm'); setView({ k: 'prep' }); }}>다음 스테이지 준비</button>
@@ -356,6 +357,7 @@ function initialView(run?: Run): View {
   if (!run?.pending?.data) return { k: 'map' };
   const content = run.pending.data as NodeContent;
   if (content.type === 'battle') return { k: 'battle', battle: content.battle, nodeType: run.pending.kind };
+  if (content.type === 'eventResult') return { k: 'eventResult', result: content.result };
   return { k: 'node', content };
 }
 
@@ -565,6 +567,7 @@ function Trade({ run, commit, onDone }: { run: Run; commit: () => void; onDone: 
             if (m.item) run.bag[m.item] = (run.bag[m.item] ?? 0) + 1;
             const from = structuredClone(m);
             const to = miracleTrade(run, m.uid)!;
+            resolveNode(run); // traded: a reload goes back to the map, not to another trade
             updateSlot(s => { registerDex(s.meta, to.species, true, to.shiny); });
             commit();
             sfx('catch');
@@ -587,6 +590,8 @@ function EventView({ id: firstId, intro: firstIntro, run, commit, onBattle, onRe
   const [pickFor, setPickFor] = useState<number | null>(null);
   const choose = (i: number, mon?: Mon) => {
     const res = withRng(run, rng => ev.choices[i].run(run, rng, mon));
+    // Done here (no follow-up, no battle): saved as played together with its effect, so a reload can't choose again.
+    if (!res.battle && (!res.next || res.gotMon)) run.pending = { nodeId: run.pos!, kind: 'event', data: { type: 'eventResult', result: res } };
     commit();
     sfx('confirm');
     if (res.gotMon) updateSlot(s => { registerDex(s.meta, res.gotMon!.species, true, res.gotMon!.shiny); });

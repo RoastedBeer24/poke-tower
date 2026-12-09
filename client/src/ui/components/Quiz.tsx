@@ -36,8 +36,10 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const q = useMemo(makeQuestion, [n]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
+  const [paidNow, setPaidNow] = useState(false); // this answer paid (read before the save counts it)
   const answer = (c: string) => {
     if (chosen) return;
+    setPaidNow(earned < QUIZ_PER_DAY);
     setChosen(c);
     if (q.kind !== 'type') playCry(q.mon);
     if (c === q.answer) {
@@ -63,7 +65,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        {chosen && <b>{chosen === q.answer ? `정답! ${earned < QUIZ_PER_DAY ? `+${QUIZ_WON} TP` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
+        {chosen && <b>{chosen === q.answer ? `정답! ${paidNow ? `+${QUIZ_WON} TP` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
         {chosen && <button className="btn primary" onClick={() => { setChosen(null); setN(n + 1); }}>다음 문제</button>}
         <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {earned * QUIZ_WON}/{QUIZ_PER_DAY * QUIZ_WON} TP</span>
       </div>

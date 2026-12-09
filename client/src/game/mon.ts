@@ -122,8 +122,10 @@ export function setEv(m: Mon, stat: StatId, value: number) {
 /** Events produced while applying exp; the UI resolves them one at a time. */
 export type GrowthEvent =
   | { kind: 'level'; mon: string; level: number }
-  | { kind: 'learn'; mon: string; move: string }
-  | { kind: 'evolve'; mon: string; options: string[] };
+  | { kind: 'learn'; mon: string; move: string; paid?: GrowthPaid }
+  | { kind: 'evolve'; mon: string; options: string[]; paid?: GrowthPaid };
+/** What a bag item cost to start this prompt (a TM, a stone, Linking Cord): given back when the player declines. */
+export interface GrowthPaid { item: string; money?: number; held?: string }
 
 export const FRIEND_EVOLVE = 160;
 const friendshipEvo = (from: string, to: string) => evolutions(from).some(e => e.to === to && e.by === 'friendship');

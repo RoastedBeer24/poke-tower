@@ -45,10 +45,11 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
     for (const k of ['bg.png', 'crack.png', 'dirt.png', 'fx.png', 'hammer_0.png', 'hammer_1.png', 'pick_0.png', 'pick_1.png']) img(k);
   }, [spot, first]);
 
+  // Each treasure is banked the moment it is dug out (a reload or crash mid-dig keeps it).
+  const banked = useRef<string[]>([]);
   const end = (w: DigWall) => {
     const got = done(w).map(o => o.id);
-    let lines: string[] = [];
-    updateSlot(sv => { lines = collect(sv.meta, got); });
+    const lines = banked.current;
     setTimeout(() => {
       sfx(got.length ? 'level' : 'weak');
       setResult([w.wall === 0 && got.length < treasures(w).length ? '벽이 무너졌다!' : '모든 보물을 캐냈다!', ...(lines.length ? lines : ['아무것도 캐내지 못했다…'])]);
@@ -63,7 +64,9 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
     shake.current = performance.now();
     sfx(r.rock ? 'weak' : 'hit');
     if (r.found) {
-      done(wall).slice(before).forEach(o => { shine.current[wall.objs.indexOf(o)] = performance.now(); });
+      const fresh = done(wall).slice(before);
+      updateSlot(sv => { banked.current.push(...collect(sv.meta, fresh.map(o => o.id))); });
+      fresh.forEach(o => { shine.current[wall.objs.indexOf(o)] = performance.now(); });
       setTimeout(() => sfx('confirm'), 150);
     }
     setWall({ ...wall });

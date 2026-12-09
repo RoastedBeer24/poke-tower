@@ -100,8 +100,9 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
         return { ok: false, text: '효과가 없을 것 같아요.' };
       }
       consume(run, key);
-      if (key === 'linkingcord' && evos[0].item) mon.item = undefined;
-      return { ok: true, text: '', growth: [{ kind: 'evolve', mon: mon.uid, options: evos.map(e => e.to) }] };
+      const held = key === 'linkingcord' && evos[0].item ? mon.item : undefined;
+      if (held) mon.item = undefined;
+      return { ok: true, text: '', growth: [{ kind: 'evolve', mon: mon.uid, options: evos.map(e => e.to), paid: { item: key, held } }] };
     }
     case 'tm': {
       const move = key.slice(3);
@@ -111,7 +112,7 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
       if (run.money < cost) return { ok: false, text: `원래 배울 수 없는 기술이라 ${cost.toLocaleString()}원이 필요해요.` };
       run.money -= cost;
       consume(run, key);
-      return { ok: true, text: '', growth: [{ kind: 'learn', mon: mon.uid, move }] };
+      return { ok: true, text: '', growth: [{ kind: 'learn', mon: mon.uid, move, paid: { item: key, money: cost } }] };
     }
     case 'mint':
       if (!extra) return { ok: false, text: '성격을 골라 주세요.' };

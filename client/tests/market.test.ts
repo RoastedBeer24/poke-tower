@@ -64,15 +64,14 @@ describe('포켓 증권 prices', () => {
     }
     expect(sum / N).toBeLessThan(0.01);
     expect(sum / N).toBeGreaterThan(-0.06);
-    // Buying the moment good news is published pays on average; but a capped amount, not a fortune.
+    // News is fully priced the moment it is published: buying on reading it is no sure profit (the edge is the rumours).
     let gain = 0, n = 0;
     for (const c of COMPANIES) for (let t = T0; t < T0 + DAYS * TICKS_PER_DAY; t++) {
       const e = newsEventOf(c, t);
-      if (e?.up && t === e.start) { gain += sellPrice(c, t + 10) / buyPrice(c, t) - 1; n++; }
+      if (e?.up && t === e.start) { gain += sellPrice(c, t + 2) / buyPrice(c, t) - 1; n++; }
     }
     expect(n).toBeGreaterThan(20);
-    expect(gain / n).toBeGreaterThan(0);
-    expect(gain / n).toBeLessThan(0.2);
+    expect(gain / n).toBeLessThan(0.01);
   });
 
   it('funds follow the average of their sector', () => {
@@ -138,10 +137,18 @@ describe('포켓 증권 news', () => {
   });
 
   it('the police tip off the next 괴도단 raid; news never changes the prices', () => {
+    // Tips are rumours: most raids are tipped, not all, and a few tips are wrong.
+    const tipped = (w: number) => newsFeed(w * GIWON_WINDOW + GIWON_WINDOW - 3).some(n => n.tag === '제보' && n.text.includes('괴도단이'));
+    let hit = 0, raids = 0, wrong = 0;
+    for (let x = Math.floor(T0 / GIWON_WINDOW); x < Math.floor(T0 / GIWON_WINDOW) + 600; x++) {
+      if (giwonRaid(x + 1)) { raids++; if (tipped(x)) hit++; } else if (tipped(x)) wrong++;
+    }
+    expect(hit / raids).toBeGreaterThan(0.4);
+    expect(hit / raids).toBeLessThan(0.8);
+    expect(wrong).toBeGreaterThan(0);
     let w = Math.floor(T0 / GIWON_WINDOW);
-    while (!giwonRaid(w + 1)) w++;
+    while (!giwonRaid(w + 1) || !tipped(w)) w++;
     const t = w * GIWON_WINDOW + GIWON_WINDOW - 3;
-    expect(newsFeed(t).some(n => n.tag === '제보' && n.text.includes('괴도단이'))).toBe(true);
     expect(newsFeed(t - 20).some(n => n.tag === '제보')).toBe(false);
     const raid = worldEvents(t + 5).find(e => e.id === 'giwon')!;
     expect(Object.values(raid.moves).every(v => v < 0)).toBe(true);

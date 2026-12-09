@@ -172,6 +172,8 @@ export class BattleController {
   private allyQueue: SlotChoice[] | null = null;
   private turns = 0;
   done = false;
+  /** Left behind by a host that stopped hosting (a takeover): its timers stop and it sends nothing more. */
+  abandoned = false;
   outcome?: ControllerOutcome;
   bag: Record<SideId, Record<string, number> | undefined> = { p1: undefined, p2: undefined };
 

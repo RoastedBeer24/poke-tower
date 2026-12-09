@@ -132,7 +132,8 @@ export function eventOf(c: Company, tick: number): CoEvent | null {
   const win = Math.floor(tick / EVENT_TICKS), at = tick - win * EVENT_TICKS;
   const cur = rawEvent(c, win);
   if (cur) {
-    const k = at === 0 ? 0.6 : at === 1 ? 0.85 : at >= EVENT_TICKS - 6 ? (EVENT_TICKS - at) / 7 : 1;
+    // Fully priced the moment it is published (reading the news can't buy the rest of the move for sure).
+    const k = at >= EVENT_TICKS - 6 ? (EVENT_TICKS - at) / 7 : 1;
     return { ...cur, k, start: win * EVENT_TICKS };
   }
   if (at >= EVENT_TICKS - RUMOR_TICKS) {
@@ -213,7 +214,7 @@ export function worldEvents(tick: number): WorldEvent[] {
   // 괴도단 raids.
   const gw = Math.floor(tick / GIWON_WINDOW), gat = tick - gw * GIWON_WINDOW, raid = giwonRaid(gw);
   if (raid) {
-    const k = gat === 0 ? 0.5 : gat === 1 ? 0.85 : gat >= GIWON_WINDOW - 24 ? (GIWON_WINDOW - gat) / 25 : 1;
+    const k = gat >= GIWON_WINDOW - 24 ? (GIWON_WINDOW - gat) / 25 : 1; // fully priced when it happens
     out.push({ id: 'giwon', icon: '⚠️', text: GIWON_TEXT[raid.sector]!, moves: Object.fromEntries(membersOf(raid.sector).map(c => [c.id, -raid.size * k])) });
   }
   return out;
@@ -306,8 +307,11 @@ export function newsFeed(tick: number): NewsItem[] {
   }
   for (const e of worldEvents(tick)) out.push({ key: `w:${e.id}`, icon: e.icon, text: e.text, tone: toneOf(e.moves), ids: Object.keys(e.moves), tag: e.id === 'giwon' ? '사건' : '광장' });
   {
-    const gw = Math.floor(tick / GIWON_WINDOW), gat = tick - gw * GIWON_WINDOW, next = giwonRaid(gw + 1);
-    if (next && gat >= GIWON_WINDOW - 6) out.push({ key: 'tip', icon: '🕵️', text: `국제경찰의 제보: ${iga(THIEVES)} 곧 ${sectorName(next.sector)} 업종을 노린다`, tone: 'down', ids: membersOf(next.sector).map(c => c.id), tag: '제보' });
+    // A tip is a rumour too: not every raid is tipped, and some tips name a raid that never comes.
+    const gw = Math.floor(tick / GIWON_WINDOW), gat = tick - gw * GIWON_WINDOW, raid = giwonRaid(gw + 1);
+    const next = raid ? (h(`giwonT${gw + 1}`) < RUMOR_TRUE ? raid : null)
+      : h(`giwonF${gw + 1}`) < 0.15 ? { sector: GIWON_SECTORS[Math.floor(h(`giwonFS${gw + 1}`) * GIWON_SECTORS.length)]!, size: 0 } : null;
+    if (next && gat >= GIWON_WINDOW - 6) out.push({ key: 'tip', icon: '🕵️', text: `국제경찰의 제보: ${iga(THIEVES)} 곧 ${sectorName(next.sector)} 업종을 노린다는 첩보가 있다`, tone: 'down', ids: membersOf(next.sector).map(c => c.id), tag: '제보' });
   }
   for (const c of COMPANIES) {
     const r = rumorOf(c, tick);
@@ -391,7 +395,7 @@ export const MARKET_ACH: MarketAch[] = [
   { id: 'spread', name: '분산 투자', desc: '여섯 업종의 회사 주식을 한꺼번에 가진다.', won: 500 },
   { id: 'div', name: '배당 생활', desc: '배당금을 모두 500 TP 받는다.', won: 300 },
   { id: 'scoop', name: '특종을 잡다', desc: '호재 특보 전에 사 둔 주식을 특보 중에 이익을 남기고 판다.', won: 300 },
-  { id: 'short', name: '하락에 건 승부', desc: '공매도로 한 번에 200 TP 넘게 번다.', won: 300 },
+  { id: 'short', name: '하락에 건 승부', desc: '공매도로 한 번에 2,000 TP 넘게 번다.', won: 300 },
   { id: 'order', name: '예약 체결', desc: '예약 주문이 체결된다.', won: 200 },
   { id: 'bigday', name: '대박의 날', desc: '하루에 실현 수익 3,000 TP를 낸다.', won: 1000 },
 ];
@@ -557,7 +561,7 @@ export function settle(meta: Meta, tick: number): string[] {
   const m = meta.market;
   const msgs: string[] = [];
   const hasDiv = Object.keys(holdings(meta)).some(id => (assetOf(id)?.yield ?? 0) > 0);
-  if (!m?.orders?.length && !hasDiv) { marketOf(meta).settled = tick; return msgs; }
+  if (!m?.orders?.length && !hasDiv) { marketOf(meta).settled = Math.max(marketOf(meta).settled ?? tick, tick); return msgs; }
   const mm = marketOf(meta);
   let t = Math.max((mm.settled ?? tick) + 1, tick - 7 * TICKS_PER_DAY);
   let divGot = 0;
@@ -569,6 +573,9 @@ export function settle(meta: Meta, tick: number): string[] {
       if (t > o.placed + ORDER_TICKS) { if (o.escrow) addTp(meta, o.escrow, 'stocks'); drop(); msgs.push(`${a.name} 예약 주문이 기한이 지나 취소되었다.`); continue; }
       if (t <= o.placed) continue;
       if (o.side === 'buy' && buyPrice(a, t) <= o.limit) {
+        // Never past the share cap (shares bought directly since the order was placed): the rest is refunded.
+        o.qty = Math.min(o.qty, MAX_SHARES - (meta.stocks?.[o.id]?.qty ?? 0));
+        if (o.qty <= 0) { addTp(meta, o.escrow, 'stocks'); drop(); msgs.push(`${a.name} 예약 주문은 보유 한도(${MAX_SHARES}주)에 걸려 취소되었다.`); continue; }
         const unit = buyPrice(a, t), pay = unit * o.qty;
         addTp(meta, o.escrow - pay, 'stocks');
         const x = ((meta.stocks ??= {})[o.id] ??= { qty: 0, cost: 0 });
@@ -600,7 +607,7 @@ export function settle(meta: Meta, tick: number): string[] {
       }
     }
   }
-  mm.settled = tick;
+  mm.settled = Math.max(mm.settled ?? tick, tick); // never back (a clock set back must not walk midnights twice)
   if (divGot) msgs.push(`배당금 ${divGot.toLocaleString()} TP를 받았다.`);
   checkAch(meta, tick, msgs);
   return msgs;

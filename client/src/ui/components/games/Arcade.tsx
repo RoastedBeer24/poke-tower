@@ -27,8 +27,10 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
   const endTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(endTimer.current), []);
   const coins = board ? vfCoins(board, open) : 0;
-  // Closing the window mid-board = 그만두기 (the coins so far; the level stays). A voltorb already flipped pays nothing.
-  useSeat('voltorb', board && !done ? (ending === 'lost' ? 0 : vfTp(coins)) : null);
+  // Closing the window mid-board = 그만두기 (the coins so far). A voltorb already flipped pays nothing.
+  // As in HGSS, quitting drops the level like a lost board: to the number of cards flipped, if that is lower.
+  const flippedNow = board ? open.filter((x, i) => x && board[i]! > 0).length : 0;
+  useSeat('voltorb', board && !done ? (ending === 'lost' ? 0 : vfTp(coins)) : null, board && !done ? (flippedNow ? vfNextLevel(level, false, flippedNow) : level) : undefined);
   const start = () => {
     const why = blockedWhy(meta, 'voltorb');
     if (why) return setMsg(why);
@@ -46,11 +48,11 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
     updateSlot(s => {
       if (pay) paid = payOut(s.meta, 'voltorb', pay);
       const g = gamesToday(s.meta); s.meta.games = g;
-      g.vf = quit ? level : vfNextLevel(level, won, flipped);
+      g.vf = vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS)
     });
     setOpen(board.map(() => true)); setDone(true); setEnding(null);
     if (won) { sfx('shiny'); setMsg(`클리어! ${paid.toLocaleString()} TP를 얻었다. 다음은 레벨 ${Math.min(8, level + 1)}!`); }
-    else if (quit) setMsg(`그만두고 ${paid.toLocaleString()} TP를 받았다.`);
+    else if (quit) setMsg(`그만두고 ${paid.toLocaleString()} TP를 받았다.` + (vfNextLevel(level, false, flipped) < level ? ` (레벨 ${vfNextLevel(level, false, flipped)})` : ''));
     else { sfx('faint'); setMsg(`찌리리공이 터졌다! 이번 판은 0 TP… (레벨 ${vfNextLevel(level, false, flipped)})`); }
   };
   const flip = (i: number) => {

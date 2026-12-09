@@ -33,6 +33,7 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
   setCurrentRoom({ code: room.code, kind: mode ?? 'coop' });
   room.onMembers((members, host) => {
     setMulti({ members, host });
+    versusHost()?.members(members);
     if (host === me) room.sendSys('handover'); // this room can pass the host on (guests keep the game state)
     if (host === me && !getMulti().room) {
       // Coming back to a room we host (page reload): pick the saved game back up.
@@ -64,6 +65,8 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
   room.on(m => {
     const d = m.data;
     const st = getMulti().room;
+    const rh = getRoom()?.host;
+    if ((d.t === 'coop-save' || d.t === 'coop-state') && rh && m.from !== rh) return; // from the room's host only
     if (d.t === 'coop-save' && lastCoop) lastCoop.battleSave = d.battleSave as never;
     if (d.t === 'coop-state' && !getRoom()?.isHost) {
       const snap = d.snap as Omit<CoopSnapshot, 'state'> | undefined;

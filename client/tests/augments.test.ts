@@ -19,6 +19,34 @@ function duel(aug: AugmentSides | undefined, seed = 5) {
   return { s, dealt: p.maxhp - p.hp };
 }
 
+function duelMove(move: string, aug: AugmentSides | undefined, seed = 5) {
+  const rng = new Rng(1);
+  const s = new BattleSession({
+    player: [createMon('machamp', { level: 20, rng, moves: [move] })],
+    enemy: [createMon('snorlax', { level: 50, rng, moves: ['splash'] }), createMon('snorlax', { level: 50, rng, moves: ['splash'] })],
+    gimmicks: G, seed, kind: 'trainer', augments: aug,
+  });
+  s.submit('p1', [{ kind: 'move', slot: 0 }]);
+  s.submit('p2', [{ kind: 'move', slot: 0 }]);
+  const p = s.battle.p2.active[0];
+  return p.maxhp - p.hp;
+}
+
+describe('augment fixes', () => {
+  it('s27 자속 연마 boosts own-type moves only (the Prism tier costs the others 10%)', () => {
+    // (compared with an augment that does nothing here: any augment set changes the random rolls)
+    const none = { p1: [toSet(['s48:1'])] }; // gimmicks are off
+    expect(duelMove('thunderpunch', { p1: [toSet(['s27:1'])] })).toBe(duelMove('thunderpunch', none));
+    expect(duelMove('thunderpunch', { p1: [toSet(['s27:3'])] })).toBeLessThan(duelMove('thunderpunch', none));
+    expect(duelMove('closecombat', { p1: [toSet(['s27:1'])] })).toBeGreaterThan(duelMove('closecombat', none));
+  });
+  it('s66 대기만성: nothing on the first turn out, the Prism tier -15% then', () => {
+    const none = { p1: [toSet(['s48:1'])] }; // gimmicks are off
+    expect(duelMove('closecombat', { p1: [toSet(['s66:1'])] })).toBe(duelMove('closecombat', none));
+    expect(duelMove('closecombat', { p1: [toSet(['s66:3'])] })).toBeLessThan(duelMove('closecombat', none));
+  });
+});
+
 describe('augments', () => {
   it('has 299 augments (+ 완전 운빨 대전 only) with unique keys and Korean text', () => {
     expect(CONCEPTS.length).toBe(104);

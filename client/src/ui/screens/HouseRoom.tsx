@@ -27,15 +27,18 @@ export function HouseRoomScreen() {
   const st = useHouse(s => s.state);
   const [join, setJoin] = useState('');
   const me = account?.username ?? '';
-  useEffect(() => { if (st?.phase !== 'battle') music('town'); }, [st?.phase]);
+  const [held, setHeld] = useState<HouseState | null>(null);
+  const [heldDone, setHeldDone] = useState<string | null>(null);
+  useEffect(() => { if (st?.phase === 'battle' && st.battleId && st.battleId !== heldDone && st.players.includes(me)) setHeld(st); }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (st?.phase !== 'battle' && !held) music('town'); }, [st?.phase, held]);
   // TP for every win, once per win on this save.
   useEffect(() => {
     if (!st || !code || !st.wins || !st.lastBp) return;
-    const seen = currentSlot().meta.houseSeen?.[code] ?? 0;
+    const seen = currentSlot().meta.houseSeen?.[`${code}:${st.seed}`] ?? 0;
     if (st.wins <= seen) return;
     updateSlot(s => {
       addTp(s.meta, st.lastBp!, 'facility');
-      (s.meta.houseSeen ??= {})[code] = st.wins;
+      (s.meta.houseSeen ??= {})[`${code}:${st.seed}`] = st.wins;
       noteBattle(s.meta, 'house', st.teams[me] ?? [], true, st.wins);
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });
       rec.best = Math.max(rec.best, st.wins);
@@ -52,7 +55,7 @@ export function HouseRoomScreen() {
   // A lost streak counts once in 모드별 통계.
   useEffect(() => {
     if (!st || !code || st.phase !== 'done') return;
-    const key = `${code}:lost`;
+    const key = `${code}:${st.seed}:lost`;
     if ((currentSlot().meta.houseSeen?.[key] ?? -1) === st.wins) return;
     updateSlot(s => { (s.meta.houseSeen ??= {})[key] = st.wins; noteBattle(s.meta, 'house', st.teams[me] ?? [], false, st.wins); });
   }, [st?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,7 +84,9 @@ export function HouseRoomScreen() {
   }
   if (!st) return frame(<div className="box"><p>연결하는 중...</p></div>);
   if (st.phase === 'lobby') return frame(<Lobby st={st} me={me} />);
-  if (st.phase === 'battle' && st.battleId) return <HouseBattle st={st} me={me} />;
+  // The battle stays on screen until its own end (last turn, result) even once the room has moved on.
+  if (held && held.battleId !== heldDone) return <HouseBattle st={held} me={me} onDone={() => { setHeldDone(held.battleId!); setHeld(null); }} />;
+  if (st.phase === 'battle' && st.battleId && st.battleId !== heldDone) return <HouseBattle st={st} me={me} onDone={() => setHeldDone(st.battleId!)} />;
   if (st.phase === 'done') {
     return frame(
       <div className="box col" style={{ gap: 8, alignItems: 'center', textAlign: 'center' }}>
@@ -166,7 +171,7 @@ function Hub({ st }: { st: HouseState }) {
   );
 }
 
-function HouseBattle({ st, me }: { st: HouseState; me: string }) {
+function HouseBattle({ st, me, onDone }: { st: HouseState; me: string; onDone: () => void }) {
   const id = st.battleId!;
   const done = useRef(false);
   const feed = useMemo<Feed>(() => {
@@ -192,5 +197,5 @@ function HouseBattle({ st, me }: { st: HouseState; me: string }) {
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   // The win's TP, as the host pays it to both (victory summary): the streak as this battle began, plus this win.
   const bp = useMemo(() => winBp(FACILITIES.house, st.wins + 1), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={id} feed={feed} rewards={() => ({ bp })} onEnd={() => { if (!done.current) { done.current = true; music('town'); } }} />;
+  return <BattleView key={id} feed={feed} rewards={() => ({ bp })} onEnd={() => { if (!done.current) { done.current = true; music('town'); onDone(); } }} />;
 }

@@ -35,7 +35,9 @@ import { CenterBonusPanel } from '../components/CenterBonus';
 import { recordAugments } from '../../game/augments/defs';
 
 let hostRef: CoopHost | null = null;
-export const setCoopHost = (h: CoopHost | null) => (hostRef = h);
+/** Where the host's own growth prompts go while the co-op screen is open (also for a host made later: a takeover). */
+let growthSink: ((events: GrowthEvent[]) => void) | null = null;
+export const setCoopHost = (h: CoopHost | null) => { if (h) h.onGrowth = evs => growthSink?.(evs); return (hostRef = h); };
 export const getCoopHost = () => hostRef;
 
 /** Short banners over the climb, as in the solo climb: the floor sign when the party moves up, the stage clear band. */
@@ -50,6 +52,7 @@ export function CoopScreen() {
   // The host moves the run on the moment a battle ends: the battle screen stays until it has played out here (the last
   // lines, the victory summary), then the next view shows. Given up after a minute (a screen that missed its end).
   const battleSt = useRef<CoopState | null>(null);
+  const growthCopy = useRef<{ of: GrowthEvent[]; mons: Mon[] } | null>(null);
   if (st?.view.k === 'battle') battleSt.current = st;
   const [battleDone, setBattleDone] = useState<string | null>(null);
   const heldId = battleSt.current ? (battleSt.current.view as Extract<CoopState['view'], { k: 'battle' }>).id : null;
@@ -108,13 +111,15 @@ export function CoopScreen() {
 
   // Wire growth prompts (host gets them locally, guest by message).
   useEffect(() => {
-    if (hostRef) hostRef.onGrowth = evs => setGrowth(g => [...(g ?? []), ...evs]);
+    growthSink = evs => setGrowth(g => [...(g ?? []), ...evs]);
+    if (hostRef) hostRef.onGrowth = evs => growthSink?.(evs);
     const off = room?.on(m => {
       if (m.data.t === 'coop-growth') setGrowth(g => [...(g ?? []), ...(m.data.events as GrowthEvent[])]);
     });
     if (!hostRef) room?.send({ t: 'coop-hello' });
     return () => {
       off?.();
+      growthSink = null;
     };
   }, [room]);
 
@@ -177,7 +182,9 @@ export function CoopScreen() {
   } else if (fx?.k === 'clear') {
     body = null; // the band first, then the stage clear screen
   } else if (growth?.length) {
-    const mons = hostRef ? hostRef.state.run.party : structuredClone(ownParty(run, me));
+    // The guest's copy is made once per batch of prompts: a re-render (the host publishing) must not drop what was learned.
+    if (growthCopy.current?.of !== growth) growthCopy.current = { of: growth, mons: structuredClone(ownParty(run, me)) };
+    const mons = hostRef ? hostRef.state.run.party : growthCopy.current.mons;
     body = (
       <GrowthQueue key={growth.length} events={growth} mons={mons} onDone={() => {
         setGrowth(null);
@@ -451,6 +458,9 @@ function CoopEnd({ st }: { st: CoopState }) {
     if (once.current) return;
     once.current = true;
     updateSlot(s => {
+      // Paid once per climb: the end screen can be opened again (back to the room and in again, a reload).
+      if ((s.meta.coopPaid ?? []).includes(st.run.id)) return;
+      s.meta.coopPaid = [...(s.meta.coopPaid ?? []), st.run.id].slice(-20);
       setBp(runEndRewards(st.run, s.meta));
       checkAchievements(s.meta, st.run);
     });

@@ -64,7 +64,30 @@ export class VersusHost {
     this.publish();
     if (init) setTimeout(() => { this.tryPairPublic(); }, 500);
   }
-  stop() { this.off(); this.ctls.clear(); }
+  stop() { this.off(); clearInterval(this.goneTimer); for (const c of this.ctls.values()) c.abandoned = true; this.ctls.clear(); }
+  /** Players who left the room: after a minute away they are out (a rival battle is forfeited), so nobody waits for them. */
+  private gone: Record<string, number> = {};
+  private goneTimer = setInterval(() => this.checkGone(), 10_000);
+  members(list: string[]) {
+    for (const u of Object.keys(this.state.players)) {
+      if (list.includes(u)) delete this.gone[u];
+      else this.gone[u] ??= Date.now();
+    }
+  }
+  private checkGone() {
+    let changed = false;
+    for (const [u, since] of Object.entries(this.gone)) {
+      const p = this.state.players[u];
+      if (!p || Date.now() - since < 60_000 || p.status === 'out' || p.status === 'finished') continue;
+      const m = this.state.matches.find(x => !x.winner && (x.a === u || x.b === u));
+      if (m) this.ctls.get(m.id)?.forfeitSide(m.a === u ? 'p1' : 'p2');
+      p.status = 'out';
+      changed = true;
+    }
+    if (changed) { this.tryPair(); this.publish(); }
+  }
+  /** Everything each side of a match was sent (a player reloading mid-battle gets it again). */
+  private sideLogs: Record<string, { p1: FeedEvent[]; p2: FeedEvent[] }> = {};
   tryPairPublic() { this.tryPair(); this.publish(); }
 
   publish() {
@@ -94,6 +117,17 @@ export class VersusHost {
         if (p.status === 'climbing') this.publish();
         break;
       case 'vs-ready': {
+        // Back after a reload in the middle of a rival battle: the match and its turns so far again.
+        const live = p.status === 'battling' ? this.state.matches.find(m => !m.winner && (m.a === from || m.b === from) && this.ctls.has(m.id)) : undefined;
+        if (live) {
+          const side = live.a === from ? 'p1' : 'p2';
+          const ctl = this.ctls.get(live.id)!;
+          this.sendTo(from, { t: 'vs-match', id: live.id, stage: live.stage, side, opponent: side === 'p1' ? live.b : live.a, mine: ctl.cfg[side], theirs: ctl.cfg[side === 'p1' ? 'p2' : 'p1'] });
+          const log = this.sideLogs[live.id]?.[side] ?? [];
+          if (from === this.room.me) (this.localBuf[live.id] = [...log]);
+          else if (log.length) this.room.send({ t: 'vs-ev', id: live.id, evs: log }, from);
+          break;
+        }
         p.status = 'waiting';
         p.waitingFor = d.stage as number;
         p.team = d.team as Mon[];
@@ -170,6 +204,8 @@ export class VersusHost {
     this.ctls.set(id, ctl);
     this.specLogs[id] = [];
     ctl.on((side, evs) => {
+      if (ctl.abandoned) return; // a former host sends nothing more
+      (this.sideLogs[id] ??= { p1: [], p2: [] })[side].push(...evs);
       if (side === 'p1') {
         const pub = evs.filter(e => e.t !== 'request');
         this.specLogs[id].push(...pub);

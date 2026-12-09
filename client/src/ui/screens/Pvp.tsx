@@ -1,7 +1,7 @@
 import { TeamPresets } from '../components/TeamPresets';
 import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import type { Gimmick, Mon } from '../../game/types';
@@ -28,6 +28,12 @@ export function PvpScreen() {
   const [join, setJoin] = useState('');
   const [format, setFormat] = useState<PvpFormat>('singles');
   const [busy, setBusy] = useState(false);
+  // The battle stays on screen until its own end (animations, result, record) even once the room has moved on.
+  const [held, setHeld] = useState<PvpState | null>(null);
+  const [heldDone, setHeldDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (st?.phase === 'battle' && st.battleId && st.battleId !== heldDone && account && st.players.includes(account.username)) setHeld(st);
+  }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const frame = (body: React.ReactNode) => (
     <div className="col" style={{ gap: 12, maxWidth: 820, width: '100%', alignSelf: 'center' }}>
@@ -99,7 +105,8 @@ export function PvpScreen() {
   }
   if (st.phase === 'team') return frame(<>{header}<TeamSelect st={st} me={me} isHost={isHost} /></>);
   if (st.phase === 'preview') return frame(<>{header}<Preview st={st} me={me} /></>);
-  if (st.phase === 'battle') return <PvpBattle st={st} me={me} />;
+  if (held && held.battleId !== heldDone) return <PvpBattle st={held} me={me} onDone={() => { setHeldDone(held.battleId!); setHeld(null); }} />;
+  if (st.phase === 'battle' && st.battleId !== heldDone) return <PvpBattle st={st} me={me} onDone={() => setHeldDone(st.battleId!)} />;
   // result
   const won = st.winner === me;
   return frame(
@@ -213,7 +220,7 @@ function PreviewCard({ m, order, disabled, onClick }: { m: Mon; order: number; d
   );
 }
 
-function PvpBattle({ st, me }: { st: PvpState; me: string }) {
+function PvpBattle({ st, me, onDone }: { st: PvpState; me: string; onDone: () => void }) {
   const side = st.players[0] === me ? 'p1' : 'p2';
   const opp = st.players.find(p => p !== me)!;
   const id = st.battleId!;
@@ -228,7 +235,7 @@ function PvpBattle({ st, me }: { st: PvpState; me: string }) {
     subscribe: cb => pvpSubscribe(id, cb),
     choose: (slot, action) => pvpChoose(id, slot, action),
   }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); const won = o.winner === side; if (won) r.wins++; else r.losses++; r.streak = won ? (r.streak ?? 0) + 1 : 0; noteBattle(s.meta, 'pvp', feed.team, won, r.streak); }); }} />;
+  return <BattleView key={id} feed={feed} onEnd={o => { if (o.winner) updateSlot(s => { const r = (s.meta.pvp ??= { wins: 0, losses: 0 }); const won = o.winner === side; if (won) r.wins++; else r.losses++; r.streak = won ? (r.streak ?? 0) + 1 : 0; noteBattle(s.meta, 'pvp', feed.team, won, r.streak); }); onDone(); }} />;
 }
 
 /** Spectator view of the current PvP battle (player 1's side). */

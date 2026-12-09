@@ -204,6 +204,7 @@ export class CoopHost {
           st.votes = {};
           const [c, monUid] = chosen.split(':');
           const ev = eventDef(st.view.content.event);
+          if (!ev.choices[+c]) return; // a stale or bad choice: nothing happens
           const mon = run.party.find(m => m.uid === monUid);
           const res = withRng(run, rng => ev.choices[+c].run(run, rng, mon));
           if (res.gotMon) {
@@ -293,9 +294,31 @@ export class CoopHost {
         break;
       case 'set-own': {
         // Replace the sender's Pokemon (party order, EVs, items, moves) without touching the partner's.
-        const others = run.party.filter(m => m.owner !== from);
-        run.party = [...others, ...it.party.slice(0, COOP_PARTY_MAX).map(m => ({ ...m, owner: from }))];
-        run.box = [...run.box.filter(m => m.owner !== from), ...it.box.slice(0, COOP_BOX_MAX).map(m => ({ ...m, owner: from }))];
+        // Never during a battle (the battle writes back to the Pokemon it was built from); only Pokemon the sender has.
+        if (st.view.k === 'battle' || this.ctl) return;
+        const own = new Map([...run.party, ...run.box].filter(m => m.owner === from).map(m => [m.uid, m]));
+        const fix = (list: Mon[], max: number, seen: Set<string>) => list.filter(m => own.has(m.uid) && !seen.has(m.uid) && seen.add(m.uid)).slice(0, max).map(m => {
+          const old = own.get(m.uid)!;
+          // HP, status, level and exp stay the host's (a copy taken before a heal or a battle can't undo them).
+          const keep = m.species === old.species ? { hp: old.hp, status: old.status } : {};
+          return { ...m, ...keep, level: old.level, exp: old.exp, owner: from };
+        });
+        const seen = new Set<string>();
+        const party = fix(it.party, COOP_PARTY_MAX, seen), box = fix(it.box, COOP_BOX_MAX, seen);
+        if (!party.length) return;
+        // Held items: ones taken off (or on released Pokemon) go back to the shared bag; new ones must come from it.
+        const count = (ms: Mon[]) => { const c: Record<string, number> = {}; for (const m of ms) if (m.item) c[m.item] = (c[m.item] ?? 0) + 1; return c; };
+        const before = count([...own.values()]), after = count([...party, ...box]);
+        for (const [k, n] of Object.entries(before)) { const back = n - (after[k] ?? 0); if (back > 0) run.bag[k] = (run.bag[k] ?? 0) + back; }
+        for (const m of [...party, ...box]) {
+          if (!m.item) continue;
+          const had = before[m.item] ?? 0;
+          if (had > 0) { before[m.item] = had - 1; continue; }
+          if (run.bag[m.item]) run.bag[m.item]--;
+          else m.item = undefined;
+        }
+        run.party = [...run.party.filter(m => m.owner !== from), ...party];
+        run.box = [...run.box.filter(m => m.owner !== from), ...box];
         break;
       }
       case 'use': {
@@ -503,7 +526,7 @@ export class CoopHost {
     }
   }
   private sendGrowthTo(player: string, events: GrowthEvent[]) {
-    if (player === this.host) this.onGrowth?.(events);
+    if (player === this.room.me) this.onGrowth?.(events); // the one running the host (after a takeover, not players[0])
     else this.room.send({ t: 'coop-growth', events }, player);
   }
 }

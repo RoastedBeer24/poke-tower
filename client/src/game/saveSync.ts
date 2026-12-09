@@ -57,7 +57,7 @@ export const RULES: Tree = {
   luckRoom: 'newer',
   meta: {
     seen: 'set', caught: 'set', starters: 'set', eggMoves: 'set', achievements: 'set', shinyDex: 'set',
-    cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', dexClaims: 'set',
+    cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', coopPaid: 'set', dexClaims: 'set',
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).

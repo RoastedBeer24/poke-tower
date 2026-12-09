@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
-import { evolve, learnMove, type GrowthEvent } from '../../game/mon';
+import { evolve, learnMove, type GrowthEvent, type GrowthPaid } from '../../game/mon';
 import { koSpecies, koMove } from '../../game/dex';
 import { MoveInfo } from './MoveInfo';
 import { Kbd } from './Kbd';
@@ -9,7 +9,8 @@ import { Sprite } from './Sprite';
 import { sfx, playCry, jingle } from '../audio';
 
 /** Resolves level-up / move / evolution events one at a time. */
-export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; mons: Mon[]; onDone: () => void }) {
+/** onDecline: the player turned down a prompt a bag item paid for (a TM, a stone): the caller gives it back. */
+export function GrowthQueue({ events, mons, onDone, onDecline }: { events: GrowthEvent[]; mons: Mon[]; onDone: () => void; onDecline?: (paid: GrowthPaid, mon: Mon) => void }) {
   const [queue, setQueue] = useState(() => compact(events));
   const [evolving, setEvolving] = useState<string | null>(null);
   const [anim, setAnim] = useState<string | null>(null); // the evolution cut-scene is playing
@@ -41,6 +42,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
   }, [skip, queue]);
   if (skip || !ev || !mon) return null;
   const nm = mon.nickname ?? koSpecies(mon.species);
+  const decline = () => { if ((ev.kind === 'learn' || ev.kind === 'evolve') && ev.paid) onDecline?.(ev.paid, mon); };
 
   if (ev.kind === 'level') {
     return (
@@ -70,7 +72,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
             </button>
           ))}
         </div>
-        <button className="btn small dark" data-esc onClick={() => next()}><Kbd k="Esc" />배우지 않는다</button>
+        <button className="btn small dark" data-esc onClick={() => { decline(); next(); }}><Kbd k="Esc" />배우지 않는다</button>
       </div>
     );
   }
@@ -95,6 +97,7 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
     animTimer.current = null;
     setAnim(null);
     sfx('select');
+    decline();
     next();
   };
   if (anim) {
@@ -128,8 +131,8 @@ export function GrowthQueue({ events, mons, onDone }: { events: GrowthEvent[]; m
                 {ro(koSpecies(o))} 진화
               </button>
             ))}
-            <button className="btn" onClick={() => next()}>진화를 멈춘다</button>
-            <button className="btn dark" onClick={() => { mon.noEvolve = true; next(); }}>이번 등반에서 진화하지 않기</button>
+            <button className="btn" onClick={() => { decline(); next(); }}>진화를 멈춘다</button>
+            <button className="btn dark" onClick={() => { mon.noEvolve = true; decline(); next(); }}>이번 등반에서 진화하지 않기</button>
           </div>
         </>
       )}

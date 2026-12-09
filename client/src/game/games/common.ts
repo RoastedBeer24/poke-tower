@@ -20,7 +20,7 @@ export const GAME_IDS = Object.keys(GAMES) as GameId[];
 export const gameDay = () => new Date().toDateString();
 /** seat: the round on the table right now and what it pays if it ends unplayed (the window closed, the page reloaded or
  * crashed). Kept in the save so a reload settles it (`settleSeat`, called when a game window or the town opens). */
-export interface Seat { id: GameId; back: number }
+export interface Seat { id: GameId; back: number; vf?: number } // vf: 볼토리 뒤집기's level if the board is left now
 export interface GamesSave { day: string; plays: Partial<Record<GameId, number>>; net: Partial<Record<GameId, number>>; vf?: number; seat?: Seat }
 
 /** Today's record (a fresh one when the day has turned; 볼토리 뒤집기's level carries over). */
@@ -63,11 +63,11 @@ export function payOut(meta: Meta, id: GameId, n: number): number {
   return paid;
 }
 /** Note what the open round pays if it ends unplayed (null: no round open). */
-export function setSeat(meta: Meta, id: GameId, back: number | null) {
+export function setSeat(meta: Meta, id: GameId, back: number | null, vf?: number) {
   const cur = meta.games?.seat;
-  if (back === null ? cur?.id !== id : cur?.id === id && cur.back === back) return;
+  if (back === null ? cur?.id !== id : cur?.id === id && cur.back === back && cur.vf === vf) return;
   const g = edit(meta);
-  if (back === null) delete g.seat; else g.seat = { id, back: Math.max(0, Math.round(back)) };
+  if (back === null) delete g.seat; else g.seat = { id, back: Math.max(0, Math.round(back)), ...(vf !== undefined ? { vf } : {}) };
 }
 /** Settle a round left open: pay what it was worth. */
 export function settleSeat(meta: Meta): { id: GameId; paid: number } | null {
@@ -75,6 +75,7 @@ export function settleSeat(meta: Meta): { id: GameId; paid: number } | null {
   if (!s) return null;
   const g = edit(meta);
   delete g.seat;
+  if (s.vf !== undefined) g.vf = s.vf;
   return { id: s.id, paid: s.back > 0 ? payOut(meta, s.id, s.back) : 0 };
 }
 

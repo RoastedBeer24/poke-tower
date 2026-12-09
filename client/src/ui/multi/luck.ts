@@ -112,7 +112,7 @@ export class LuckHost {
     if (this.state.phase === 'draft') this.armPick();
     this.publish();
   }
-  stop() { clearInterval(this.timer); clearTimeout(this.pickTimer); this.off(); }
+  stop() { clearInterval(this.timer); clearTimeout(this.pickTimer); this.off(); for (const c of this.ctls.values()) c.abandoned = true; this.ctls.clear(); }
 
   publish() {
     this.state.version++;
@@ -319,6 +319,7 @@ export class LuckHost {
       this.logs[m.id] = { p1: [], p2: [] };
       this.spec[m.id] = { teams: [ta, tb], names: [st.names[ua] ?? ua, st.names[ub] ?? ub], evs: [] };
       ctl.on((side, evs) => {
+        if (ctl.abandoned) return; // a former host sends nothing more
         this.logs[m.id][side].push(...evs);
         if (side === 'p1') {
           const pub = evs.filter(e => e.t !== 'request');
@@ -427,6 +428,7 @@ export function enterLuckRoom(code: string, me: string, name: string, kind: Tour
   });
   room.on(m => {
     const d = m.data;
+    if (!(!room.host || m.from === room.host)) return; // room state and results come from the room's host only (not a former host back from a drop)
     if (d.t === 'lk-state' && !host) set({ state: d.state as LuckRoomState });
     if (d.t === 'lk-match' || d.t === 'lk-end') deliver(d as unknown as LuckNotice);
   });

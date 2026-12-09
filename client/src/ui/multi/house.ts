@@ -114,6 +114,7 @@ export class HouseHost {
         st.phase = 'lobby';
         st.wins = 0;
         st.teams = {};
+        st.seed = Math.floor(Math.random() * 2 ** 30); // a new run: new opponents, and its wins pay again (HouseRoom keys them by seed)
         break;
       default:
         return;
@@ -227,7 +228,7 @@ export function enterHouseRoom(code: string, me: string, name: string) {
     else host?.publish();
   });
   room.on(m => {
-    if (m.data.t === 'hs-state' && !host) set({ state: m.data.state as HouseState });
+    if (m.data.t === 'hs-state' && !host && (!room.host || m.from === room.host)) set({ state: m.data.state as HouseState });
   });
 }
 export function leaveHouseRoom() {

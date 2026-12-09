@@ -49,6 +49,9 @@ class TradeHost {
       st.confirmed = {}; // any change cancels both confirmations
     } else if (d.t === 'trade-confirm') {
       if (!st.offers[from]) return;
+      // A confirm names the partner's offer it saw: one sent before that offer changed confirms nothing.
+      const other = st.players.find(p => p !== from);
+      if (d.on && typeof d.theirs === 'string' && (other ? st.offers[other]?.uid : undefined) !== d.theirs) return;
       st.confirmed[from] = !!d.on;
       const [a, b] = st.players;
       if (b && st.confirmed[a] && st.confirmed[b] && st.offers[a] && st.offers[b]) {
@@ -82,7 +85,7 @@ export function enterTrade(code: string, me: string, name: string) {
     else host?.publish();
   });
   room.on(m => {
-    if (m.data.t === 'trade-state' && !host) set({ state: m.data.state as TradeState });
+    if (m.data.t === 'trade-state' && !host && (!room.host || m.from === room.host)) set({ state: m.data.state as TradeState });
   });
 }
 export function leaveTrade() {

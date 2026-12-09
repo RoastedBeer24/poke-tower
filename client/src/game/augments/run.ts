@@ -137,8 +137,9 @@ export function enemyAugCount(rng: Rng, kind: EnemyKind, stage: number): number 
     case 'final': return 5;
   }
 }
-export function rollEnemyAugments(rng: Rng, opts: RunOptions, tier: Tier, count: number): string[] {
-  const pool = CONCEPTS.filter(c => (c.scope === 'enemy' || c.scope === 'shared') && hasTier(c, tier) && !ENEMY_SKIP.has(c.id) && (!c.needs || opts.gimmicks[c.needs]));
+/** `gimmicks`: this trainer may use battle gimmicks (only bosses and NPCs do: `climbBattle` enemyGimmicks); else no augment needing one. */
+export function rollEnemyAugments(rng: Rng, opts: RunOptions, tier: Tier, count: number, gimmicks = true): string[] {
+  const pool = CONCEPTS.filter(c => (c.scope === 'enemy' || c.scope === 'shared') && hasTier(c, tier) && !ENEMY_SKIP.has(c.id) && (!c.needs || (gimmicks && opts.gimmicks[c.needs])));
   return rng.shuffle([...pool]).slice(0, count).map(c => `${c.id}:${tier}`);
 }
 

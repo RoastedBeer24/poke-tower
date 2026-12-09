@@ -23,6 +23,7 @@ export function wireVersus() {
   wired = true;
   room.on(m => {
     const t = m.data.t;
+    if (t.startsWith('vs-') && room.host && m.from !== room.host) return; // host messages from the room's host only
     if (t === 'vs-state') setMulti({ versus: m.data.state as never });
     if (t === 'vs-match' || t === 'vs-result' || t === 'vs-bye' || t === 'vs-champion') push(m.data);
     if (t === 'vs-ev') {

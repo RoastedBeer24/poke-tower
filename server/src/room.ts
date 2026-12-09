@@ -89,6 +89,8 @@ export class Room extends DurableObject {
   }
 
   async alarm() {
+    // Empty for hours: the room is forgotten (a later room with the same code starts clean).
+    if (!this.members().length) { await this.ctx.storage.deleteAll(); return; }
     const host = await this.hostName();
     if (host && !this.members().some(m => m.a.user === host)) await this.handOver(host);
   }
@@ -119,7 +121,8 @@ export class Room extends DurableObject {
     ws.serializeAttachment(null);
     await this.broadcastMembers();
     // A host who stays away for 20 seconds hands the room to the next player (handover rooms only).
-    if (user && user === (await this.hostName())) await this.ctx.storage.setAlarm(Date.now() + 20_000);
+    if (!this.members().length) await this.ctx.storage.setAlarm(Date.now() + 6 * 3600_000);
+    else if (user && user === (await this.hostName())) await this.ctx.storage.setAlarm(Date.now() + 20_000);
   }
 
   async webSocketError(ws: WebSocket) {

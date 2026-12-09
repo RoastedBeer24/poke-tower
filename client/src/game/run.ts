@@ -81,7 +81,8 @@ export type NodeContent =
   | { type: 'shop'; stock: string[]; sale?: string[]; rerolls?: number }
   | { type: 'center'; bonus?: Record<string, import('./center').CenterBonus> } // visit bonus taken, per player
   | { type: 'event'; event: string; intro?: string } // intro: text of the previous story step
-  | { type: 'trade' };
+  | { type: 'trade' }
+  | { type: 'eventResult'; result: import('./events').EventResult }; // an event already played (a reload shows its result, never the choice again)
 
 export const floorOf = (run: Run) => (run.pos ? run.map.nodes[run.pos].row + 1 : 0);
 
@@ -143,7 +144,7 @@ export function augmentBattle(run: Run, rng: Rng, b: BattleContent) {
   list.forEach((t, i) => {
     if (t.augments) return;
     const kind: A.EnemyKind = b.kind === 'boss' ? (run.stage === 9 ? 'e4' : run.stage === 10 ? (i === 0 ? 'champion' : 'final') : 'gym') : b.kind === 'elite' ? 'elite' : b.kind === 'npc' ? 'npc' : 'trainer';
-    t.augments = A.rollEnemyAugments(rng, run.options, run.aug!.tier, A.enemyAugCount(rng, kind, run.stage));
+    t.augments = A.rollEnemyAugments(rng, run.options, run.aug!.tier, A.enemyAugCount(rng, kind, run.stage), b.kind === 'boss' || b.kind === 'npc');
   });
 }
 

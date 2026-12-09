@@ -128,6 +128,8 @@ export const EVENTS: EventDef[] = [
         pickMon: true,
         enabled: r => r.money >= 2000,
         run: (r, _rng, mon) => {
+          if (isFainted(mon!)) return { text: `"기절한 포켓몬은 단련할 수 없어. 기운을 차리면 데려와."` };
+          if (mon!.level >= 100) return { text: `"${eun(koSpecies(mon!.species))} 더 단련할 게 없을 만큼 강하구나!"` };
           r.money -= 2000;
           const g = setLevel(mon!, Math.min(100, mon!.level + 3));
           return { text: `${eun(koSpecies(mon!.species))} 한층 강해졌다!`, growth: g };
@@ -527,7 +529,8 @@ const REGIONAL: EventDef[] = [
     choices: [
       {
         label: '포켓몬을 놀게 한다 (레벨 +2)', pickMon: true,
-        run: (_r, _rng, mon) => ({ text: `${eun(koSpecies(mon!.species))} 신나게 놀았다!`, growth: setLevel(mon!, Math.min(100, mon!.level + 2)) }),
+        run: (_r, _rng, mon) => (isFainted(mon!) ? { text: `기절한 ${eun(koSpecies(mon!.species))} 놀 수 없다...` }
+          : { text: `${eun(koSpecies(mon!.species))} 신나게 놀았다!`, growth: setLevel(mon!, Math.min(100, mon!.level + 2)) }),
       },
       {
         label: '콩을 수확한다',
@@ -623,7 +626,7 @@ const STORY: EventDef[] = [
   // Two steps: a lost Pokemon
   {
     id: 'lostmon', title: '길 잃은 포켓몬',
-    text: () => '작은 포켓몬 한 마리가 울먹이며 자신의 파티 주위를 맴돈다. 무언가를 찾고 있는 것 같다.',
+    text: () => '작은 포켓몬 한 마리가 울먹이며 일행 주위를 맴돈다. 무언가를 찾고 있는 것 같다.',
     choices: [
       { label: '따라가 본다', run: () => ({ text: '포켓몬은 기뻐하며 숲 안쪽으로 앞장섰다.', next: 'lostmon2' }) },
       leave,
@@ -631,7 +634,7 @@ const STORY: EventDef[] = [
   },
   {
     id: 'lostmon2', title: '길 잃은 포켓몬', followUp: true,
-    text: () => '숲 끝에서 트레이너가 애타게 이름을 부르고 있었다. 포켓몬은 잠시 머뭇거리더니 자신의 파티 쪽을 돌아본다.',
+    text: () => '숲 끝에서 트레이너가 애타게 이름을 부르고 있었다. 포켓몬은 잠시 머뭇거리더니 일행 쪽을 돌아본다.',
     choices: [
       {
         label: '주인에게 돌려보낸다',
@@ -724,7 +727,7 @@ const STORY: EventDef[] = [
   // Companions
   {
     id: 'follower', title: '따라오는 포켓몬',
-    text: () => '아까부터 포켓몬 한 마리가 일정한 거리를 두고 자신의 파티를 따라오고 있다.',
+    text: () => '아까부터 포켓몬 한 마리가 일정한 거리를 두고 일행을 따라오고 있다.',
     choices: [
       {
         label: '나무열매를 내밀어 본다',
@@ -734,7 +737,7 @@ const STORY: EventDef[] = [
           const sp = evolveForLevel(rollWildSpecies(rng, biomeOf(r), r.stage + 2, r.region), lvl, a => rng.pick(a));
           const mon = createMon(sp, { level: lvl, rng, shinyChance: 1 / 128 });
           mon.friendship = 180;
-          return { text: `${eun(koSpecies(sp))} 열매를 맛있게 먹더니 자신의 파티에 합류했다!`, gotMon: mon };
+          return { text: `${eun(koSpecies(sp))} 열매를 맛있게 먹더니 일행에 합류했다!`, gotMon: mon };
         },
       },
       leave,

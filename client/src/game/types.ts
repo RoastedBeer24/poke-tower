@@ -189,6 +189,7 @@ export interface Meta {
   teamPresets?: import('./presets').TeamPreset[]; // 팀 프리셋: saved external box teams, shared by every team picker (game/presets.ts) // facility guides already shown // backgrounds bought in the TP shop
   passives?: string[]; // base species whose passive ability is unlocked
   trades?: string[]; // completed trade ids (applied once)
+  coopPaid?: string[]; // co-op climb ids whose end rewards were paid (once each; last 20)
   itemBag?: Record<string, number>; // held items bought with TP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")

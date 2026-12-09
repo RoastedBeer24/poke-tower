@@ -115,7 +115,7 @@ export function TradeScreen() {
         </div>
       </div>
       <div className="row" style={{ justifyContent: 'center' }}>
-        <button className="btn primary" disabled={!mine || !theirs} onClick={() => tradeSend({ t: 'trade-confirm', on: !st.confirmed[me] })}>{st.confirmed[me] ? '확정 취소' : '이대로 교환'}</button>
+        <button className="btn primary" disabled={!mine || !theirs} onClick={() => tradeSend({ t: 'trade-confirm', on: !st.confirmed[me], theirs: theirs?.uid })}>{st.confirmed[me] ? '확정 취소' : '이대로 교환'}</button>
       </div>
       <div className="box col" style={{ gap: 6 }}>
         <b>포켓몬 박스</b>

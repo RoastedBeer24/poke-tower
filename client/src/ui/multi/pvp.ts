@@ -244,13 +244,18 @@ export function enterPvp(code: string, me: string, name: string, format: PvpForm
     setLocal({ connected: c });
     if (c && !host) room.send({ t: 'pvp-hello', name: myName, avatar: myAvatar() });
   });
+  let hostSeen = false;
   room.onMembers((members, h) => {
     setLocal({ members });
     if (h === me && !host) host = new PvpHost(room, format, name);
     else if (host) host.publish();
+    // The host came back (a reload starts it with no players): say hello again so it knows us.
+    const here = !!h && h !== me && members.includes(h);
+    if (here && !hostSeen && !host) room.send({ t: 'pvp-hello', name: myName, avatar: myAvatar() });
+    hostSeen = here;
   });
   room.on(m => {
-    if (m.data.t === 'pvp-state' && !host) setLocal({ state: m.data.state as PvpState });
+    if (m.data.t === 'pvp-state' && !host && (!room.host || m.from === room.host)) setLocal({ state: m.data.state as PvpState });
   });
 }
 

@@ -16,9 +16,9 @@ export function settleLeftover() {
   if (x) toast(`${GAMES[x.id].name}: 끝나지 않은 판을 정산했다.${x.paid ? ` ${x.paid.toLocaleString()} TP를 돌려받았다.` : ''}`);
 }
 /** Keep the save's note of what the open round pays (`back`, null = none) and settle it when the window closes. */
-export function useSeat(id: GameId, back: number | null) {
+export function useSeat(id: GameId, back: number | null, vf?: number) {
   useEffect(() => { settleLeftover(); return () => settleLeftover(); }, []);
-  useEffect(() => { updateSlot(s => setSeat(s.meta, id, back)); }, [id, back]);
+  useEffect(() => { updateSlot(s => setSeat(s.meta, id, back, vf)); }, [id, back, vf]);
 }
 
 export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean }) {

@@ -199,8 +199,9 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
     }
     if (s.s66) {
       const turns = (src as unknown as { activeTurns: number }).activeTurns;
-      m *= 1 + val('s66', s.s66) * Math.min(5, turns);
-      if (s.s66 === 3 && !turns) m *= 0.85;
+      // activeTurns is already 1 on the first turn out: stacks start from the second.
+      m *= 1 + val('s66', s.s66) * Math.min(5, Math.max(0, turns - 1));
+      if (s.s66 === 3 && turns <= 1) m *= 0.85;
     }
     if (s.e45 && src.m.augRage) m *= 1 + val('e45', s.e45);
     if (m !== 1) return this.chainModify(m);
@@ -316,7 +317,7 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
   });
   on('ModifySTAB', function (stab: number, src: P) {
     const t = lv(src, 's27');
-    if (t) return stab + val('s27', t);
+    if (t && stab > 1) return stab + val('s27', t); // own-type moves only (stab is 1 for the others)
   });
 
   // ---- damage dealt / taken ----
@@ -629,9 +630,9 @@ export function installAugments(battle: Battle, sets: AugmentSides, monIndex: (p
         if (this.turn % val('e35', t) === 0) {
           for (const foe of side.foe.active) {
             if (!foe || !foe.hp) continue;
-            const ups: Boosts = {};
-            for (const [k, n] of Object.entries(foe.boosts as Boosts)) if (n > 0) ups[k] = -n;
-            if (Object.keys(ups).length) { note(h35, 'e35'); this.boost(ups, foe, h35); }
+            // Raised stats simply go back to normal (not a stat drop: Clear Body, Mirror Armor, Defiant don't react).
+            const ups = Object.entries(foe.boosts as Boosts).filter(([, n]) => n > 0);
+            if (ups.length) { note(h35, 'e35'); for (const [k] of ups) (foe.boosts as Boosts)[k] = 0; this.add('-clearpositiveboost', foe); }
           }
           for (const x of side.active) {
             if (!x || !x.hp) continue;
@@ -1024,7 +1025,7 @@ export function augDamageMult(o: {
     if (s.s43 && o.weather) m *= 1 + val('s43', s.s43);
     if (s.s44 && o.terrain) m *= 1 + val('s44', s.s44);
     if (s.s48 && o.gimmicks) m *= (1 + val('s48', s.s48)) ** o.gimmicks;
-    if (s.s54 === 3) m *= 0.9;
+    if (s.s54 === 3) m *= 0.95;
     // attacking stat
     if (o.physical) m *= (s.s19 ? 1 + val('s19', s.s19) : 1) * (s.s20 === 3 ? S19_COST : 1);
     else m *= (s.s20 ? 1 + val('s20', s.s20) : 1) * (s.s19 === 3 ? S19_COST : 1);

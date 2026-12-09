@@ -5,7 +5,7 @@ import type { BattleController } from '../../game/battle/controller';
 export function turnTimer(ctl: BattleController, ms = 180_000) {
   const since = { p1: 0, p2: 0 };
   const t = setInterval(() => {
-    if (ctl.done) { clearInterval(t); return; }
+    if (ctl.done || ctl.abandoned) { clearInterval(t); return; }
     const now = Date.now();
     for (const sd of ['p1', 'p2'] as const) {
       if (!ctl.needs(sd)) { since[sd] = 0; continue; }

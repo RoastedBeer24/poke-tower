@@ -123,9 +123,11 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
   const hand = s ? s.hands[0]! : [];
   const sh = s ? (myTurn ? Math.min(...[...new Set(fullHand(s, 0))].map(t => { const h = fullHand(s, 0).slice(); h.splice(h.indexOf(t), 1); return shanten(h); })) : shanten(hand)) : 8;
   const myWaits = s && !myTurn && sh === 0 ? waits(hand) : [];
-  // Closing the window mid-hand: a waiting ron is taken; otherwise it ends like a drawn hand (tenpai gets the stake back).
+  // Closing the window mid-hand: a waiting ron is taken; otherwise the hand is given up (nothing back), except at the very
+  // end of the wall with a tenpai hand (a drawn hand's due), so leaving can't dodge a riichi.
   const ronTp = ron ? mjWinTp(ron.points) : 0;
-  useSeat('mahjong', s && !s.over ? (ron ? ronTp : sh <= 0 ? MJ_STAKE : 0) : null);
+  const tenpaiNow = !!s && s.drawn === null && shanten(s.hands[0]!) <= 0;
+  useSeat('mahjong', s && !s.over ? (ron ? ronTp : tenpaiNow && s.wall.length <= 4 ? MJ_STAKE : 0) : null);
   return (
     <GameFrame id="mahjong" onClose={onClose} wide>
       {s ? (
