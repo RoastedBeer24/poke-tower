@@ -83,7 +83,7 @@ export function roll(meta: Meta, day: number, n: number, keep: ScoutCand[] = [],
   for (let i = 0; i < SCOUT_COUNT; i++) {
     if (out[i]) continue;
     const c = draw(rng, i, day, taken, type);
-    c.mon.uid = `scout-${day}-${n}-${i}-${c.mon.species}`;
+    c.mon.uid = `scout-${day}-${meta.scoutSalt ?? 0}-${n}-${i}-${c.mon.species}`;
     taken.push(c.mon.species);
     out[i] = c;
   }

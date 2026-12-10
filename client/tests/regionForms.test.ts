@@ -200,6 +200,19 @@ describe('포모나 regional forms', () => {
     expect(ctl.requestFor('p1')?.noTarget).toEqual([[0], [0]]);
     expect(ctl.requestFor('p2')?.noTarget).toBeUndefined();
   });
+  it('Dustox-Pomona: Poison/Ice, from Cascoon with an Ice Stone, 빙설의춤 at Lv.1', () => {
+    const s = species('dustoxpomona');
+    expect(s.types).toEqual(['Poison', 'Ice']);
+    expect(s.baseStats).toEqual({ hp: 70, atk: 95, def: 55, spa: 95, spd: 90, spe: 70 });
+    expect(s.abilities).toMatchObject({ 0: 'Ice Body', 1: 'Shield Dust', H: 'Ice Scales' });
+    const e = evolutions('cascoon').find(x => x.to === 'dustoxpomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'icestone' });
+    expect(evolutions('cascoon').find(x => x.to === 'dustox')).toMatchObject({ by: 'level', level: 10 });
+    const lv = levelMoves('dustoxpomona').map(([, x]) => x), all = new Set([...lv, ...tmMoves('dustoxpomona')]);
+    expect(lv).toContain('icedance');
+    for (const x of ['icebeam', 'quiverdance', 'bugbuzz', 'sludgebomb', 'toxic']) expect(all.has(x), x).toBe(true);
+    for (const x of ['sunnyday', 'solarbeam']) expect(all.has(x), x).toBe(false);
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -250,6 +263,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('dragalgepomona');
     expect(ALL_SPECIES).toContain('tsareenapomona');
     expect(ALL_SPECIES).toContain('swannapomona');
+    expect(ALL_SPECIES).toContain('dustoxpomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -264,6 +278,7 @@ describe('포모나 regional forms', () => {
       mon('dragalgepomona', ['hottoxic', 'dragonpulse', 'flamethrower', 'willowisp'], 'choicespecs'),
       { ...mon('tsareenapomona', ['queensheels', 'tropkick', 'highjumpkick', 'uturn'], 'sitrusberry'), ability: 'queenlyradiance' },
       mon('swannapomona', ['magicalmelody', 'moonblast', 'scald', 'roost'], 'leftovers'),
+      mon('dustoxpomona', ['icedance', 'sludgebomb', 'quiverdance', 'auroraveil'], 'icyrock'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];

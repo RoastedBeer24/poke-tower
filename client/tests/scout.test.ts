@@ -56,7 +56,7 @@ describe('scout', () => {
       const c = next();
       mt.storage = { capacity: 99, mons: storageOf(mt).mons };
       const t = mt.tp;
-      expect(sign(mt, c).ok).toBe(true);
+      expect(sign(mt, c)).toEqual({ ok: true });
       expect(mt.tp).toBe(t);
     }
     expect(mt.scoutFree).toBe(SCOUT_FREE);

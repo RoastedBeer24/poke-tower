@@ -209,11 +209,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (Fairy physical 70 / 100, contact, always crits) learnt on evolving (`RegionForm.evoMoves` = level 0; Trop Kick stays).
   Swanna-Pomona: Water/Fairy (groomed for people, no longer flies), 미스트메이커 / 페어리오라; Ducklett by friendship 220 knowing a
   Fairy move; 매지컬멜로디 learnt on evolving; flying attacks / Fly / Tailwind dropped; its battle sprite plays only the original's
-  idle breathing (the wing-spreading part is cut). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  idle breathing (the wing-spreading part is cut). Dustox-Pomona: Poison/Ice polar moth, 아이스바디 / 인분 / 얼음인분;
+  Cascoon + Ice Stone (owner's call); 빙설의춤 at Lv.1, sun moves dropped. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`; PixelLab edit-images-v2 takes at most 8 frames at 80 px, 3 at 100 px), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581|269>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

@@ -113,6 +113,16 @@ def blush_to_sky(rgb):
     return (r, g, b)
 
 
+def violet_to_lime(rgb):
+    """독케일 (포모나의 모습)'s shiny: the violet body and poison eye-spots turn acid lime (the original's shiny green), the ice stays."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.15 and 250 <= deg <= 330:
+        return colorsys.hls_to_rgb(85 / 360, l, s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -132,7 +142,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona'),
          'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona'),
          'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona'),
-         'swanna-pomona': ('581-pomona', blush_to_sky, 'swannapomona')}
+         'swanna-pomona': ('581-pomona', blush_to_sky, 'swannapomona'),
+         'dustox-pomona': ('269-pomona', violet_to_lime, 'dustoxpomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

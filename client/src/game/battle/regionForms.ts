@@ -136,6 +136,17 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     machine: ['magicalmelody', 'moonblast', 'dazzlinggleam', 'mistyterrain', 'drainingkiss', 'calmmind', 'mistyexplosion', 'healpulse',
       'charm'],
   },
+  // 독케일 (포모나의 모습): Poison / Ice. "It changed as it adapted to the polar cold; its venom is as strong as ever, so beware of
+  // touching it." Cascoon + an Ice Stone (owner's call). 빙설의춤 at Lv.1. Sun moves go.
+  dustoxpomona: {
+    base: 'dustox', forme: 'Pomona', types: ['Poison', 'Ice'],
+    abilities: { 0: 'Ice Body', 1: 'Shield Dust', H: 'Ice Scales' },
+    baseStats: { hp: 70, atk: 95, def: 55, spa: 95, spd: 90, spe: 70 },
+    evo: { from: 'cascoon', item: 'Ice Stone', condition: '' },
+    drop: ['sunnyday', 'solarbeam'],
+    level: ['icedance', 'powdersnow', 'icywind', 'aurorabeam', 'mist', 'haze', 'icebeam'],
+    machine: ['icedance', 'icebeam', 'blizzard', 'icywind', 'freezedry', 'snowscape', 'auroraveil', 'haze', 'toxicspikes', 'sludgewave'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 
