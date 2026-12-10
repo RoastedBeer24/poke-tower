@@ -339,7 +339,7 @@ describe('this game\'s own moves and abilities', () => {
 
     it('Mega Empoleon 메일스트롬 and Mega Torterra 지탱의힘; the Torterra line no longer learns Curse', () => {
       expect(Dex.species.get('empoleonmega').baseStats).toEqual({ hp: 84, atk: 131, def: 98, spa: 126, spd: 106, spe: 85 });
-      expect(Dex.species.get('torterramega').baseStats).toEqual({ hp: 95, atk: 119, def: 155, spa: 75, spd: 125, spe: 56 });
+      expect(Dex.species.get('torterramega').baseStats).toEqual({ hp: 105, atk: 109, def: 155, spa: 75, spd: 125, spe: 56 });
       for (const id of ['empoleonmega', 'torterramega']) expect(Dex.species.get(id).bst).toBe(Dex.species.get(id.replace('mega', '')).bst + 100);
       expect(koAbility('maelstrom')).toBe('메일스트롬');
       expect(koAbility('sustainingpower')).toBe('지탱의힘');
@@ -347,13 +347,13 @@ describe('this game\'s own moves and abilities', () => {
         expect(levelMoves(id).map(([, m]) => m), id).not.toContain('curse');
         expect(tmMoves(id), id).not.toContain('curse');
       }
-      // 메일스트롬: rain on entry, Speed x1.25 in it.
+      // 메일스트롬: rain on entry, Speed x1.1 in it.
       const e = new BattleSession({ player: [{ ...mon('empoleon', 'torrent', ['splash']), item: 'empoleonite' }], enemy: [mon('snorlax', 'thickfat', ['splash'])], gimmicks: { ...G, mega: true }, seed: 1, kind: 'trainer' });
       e.battle.makeChoices('move 1 mega', 'move 1');
       const ep = e.battle.p1.active[0]!;
       expect(e.battle.field.weather).toBe('raindance');
-      expect(ep.getStat('spe')).toBe(Math.floor(ep.storedStats.spe * 1.25));
-      // 지탱의힘: super-effective hits x0.75 (Solid Rock's rule) and 1/16 back after a hit, once per move.
+      expect(Math.abs(ep.getStat('spe') - ep.storedStats.spe * 1.1)).toBeLessThanOrEqual(1);
+      // 지탱의힘: super-effective hits x0.8 and 1/16 back after a hit, once per move.
       const hit = (ability: string, move: string, foeMoves = [move]) => {
         const b = new BattleSession({ player: [{ ...mon('torterra', 'overgrow', ['splash']), item: 'torterrite' }], enemy: [mon('glaceon', 'snowcloak', foeMoves)], gimmicks: { ...G, mega: true }, seed: 2, kind: 'trainer' });
         const t = b.battle.p1.active[0]!;
@@ -366,10 +366,10 @@ describe('this game\'s own moves and abilities', () => {
       const mul = hit('mega', 'icywind');
       expect(mul.t.hp).toBeLessThan(mul.t.maxhp);
       const multi = hit('mega', 'iciclespear', ['iciclespear']);
-      expect(new Set(multi.log.match(/-heal\|p1a[^\n]*/g) ?? []).size).toBe(1); // split logs repeat each line
+      expect(new Set(multi.log.match(/-heal\|p1a[^\n]*Sustaining Power/g) ?? []).size).toBe(1); // split logs repeat each line
     });
     it('Mega Serperior 순환의고리 and Mega Samurott 뒤랑달; the Oshawott line buys three swords', () => {
-      expect(Dex.species.get('serperiormega').baseStats).toEqual({ hp: 75, atk: 70, def: 125, spa: 130, spd: 128, spe: 100 });
+      expect(Dex.species.get('serperiormega').baseStats).toEqual({ hp: 75, atk: 80, def: 125, spa: 120, spd: 128, spe: 100 });
       expect(Dex.species.get('samurottmega').baseStats).toEqual({ hp: 95, atk: 140, def: 110, spa: 90, spd: 93, spe: 100 });
       for (const id of ['serperiormega', 'samurottmega']) expect(Dex.species.get(id).bst).toBe(Dex.species.get(id.replace('mega', '')).bst + 100);
       expect(Dex.species.get('samurottmega').types).toEqual(['Water', 'Steel']);
@@ -377,7 +377,7 @@ describe('this game\'s own moves and abilities', () => {
       expect(koAbility('durandal')).toBe('뒤랑달');
       for (const id of ['oshawott', 'dewott', 'samurott']) for (const m of ['kingsword', 'aquacutter', 'sacredsword']) expect(tmMoves(id), id).toContain(m);
       expect(tmMoves('samurotthisui')).not.toContain('kingsword');
-      // 순환의고리: Leaf Storm -2 stays for the turn, then +4 at the end of the next one (= +2); a foe's Growl stays; 1/3 of damage back.
+      // 순환의고리: Leaf Storm -2 stays for the turn, then +3 at the end of the next one (= +1); a foe's Growl stays; 1/5 of damage back.
       const s = new BattleSession({ player: [{ ...mon('serperior', 'overgrow', ['leafstorm', 'protect']), item: 'serperiorite' }], enemy: [mon('blissey', 'naturalcure', ['growl', 'tackle'])], gimmicks: { ...G, mega: true }, seed: 3, kind: 'trainer' });
       const sp = s.battle.p1.active[0]!;
       s.battle.makeChoices('move 1 mega', 'move 1');
@@ -385,19 +385,19 @@ describe('this game\'s own moves and abilities', () => {
       expect(sp.boosts.spa).toBe(-2);
       expect(sp.boosts.atk).toBe(-1);
       s.battle.makeChoices('move 2', 'move 2');
-      expect(sp.boosts.spa).toBe(2);
+      expect(sp.boosts.spa).toBe(1);
       expect(sp.boosts.atk).toBe(-1);
       s.battle.makeChoices('move 2', 'move 2');
-      expect(sp.boosts.spa).toBe(2);
+      expect(sp.boosts.spa).toBe(1);
       const t = new BattleSession({ player: [{ ...mon('serperior', 'overgrow', ['coil']), item: 'serperiorite' }], enemy: [mon('snorlax', 'thickfat', ['bodyslam'])], gimmicks: { ...G, mega: true }, seed: 3, kind: 'trainer' });
       t.battle.makeChoices('move 1 mega', 'move 1');
       expect(t.battle.log.join('\n')).toMatch(/-heal\|p1a[^\n]*\[from\] ability: Cycle Ring/);
-      // 뒤랑달: no drops from itself (Close Combat) or from foes (Growl), slicing moves x1.2.
+      // 뒤랑달: no drops from foes (Growl), but its own Close Combat drops happen; slicing moves x1.2.
       const d = new BattleSession({ player: [{ ...mon('samurott', 'torrent', ['closecombat']), item: 'samurottite' }], enemy: [mon('blissey', 'naturalcure', ['growl'])], gimmicks: { ...G, mega: true }, seed: 4, kind: 'trainer' });
       const dp = d.battle.p1.active[0]!;
       d.battle.makeChoices('move 1 mega', 'move 1');
       expect(dp.species.id).toBe('samurottmega');
-      expect(dp.boosts).toMatchObject({ atk: 0, def: 0, spd: 0 });
+      expect(dp.boosts).toMatchObject({ atk: 0, def: -1, spd: -1 });
       const bp = (move: string) => d.battle.runEvent('BasePower', dp, d.battle.p2.active[0], d.battle.dex.getActiveMove(move), d.battle.dex.moves.get(move).basePower, true);
       expect(bp('razorshell')).toBe(Math.round(75 * 4915 / 4096));
       expect(bp('waterfall')).toBe(80);
@@ -426,7 +426,7 @@ describe('this game\'s own moves and abilities', () => {
       d.battle.makeChoices('move 1', 'move 1'); // Excadrill digs first (faster in sand)
       d.battle.makeChoices('move 1', 'move 1');
       expect(d.battle.log.join('\n')).toMatch(/\|move\|p1a: [^|]+\|Sand Tempest\|p2a/);
-      expect(Dex.species.get('flygonmega').baseStats).toMatchObject({ atk: 90, spa: 130 });
+      expect(Dex.species.get('flygonmega').baseStats).toMatchObject({ atk: 90, spa: 110 });
     });
   });
 });

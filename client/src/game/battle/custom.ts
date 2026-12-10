@@ -210,21 +210,21 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       }
     },
   },
-  // 메일스트롬 (Mega Empoleon; owner's design): Drizzle on entry, and its Speed x1.25 in rain (any rain; was x1.5, trimmed 2026-12).
+  // 메일스트롬 (Mega Empoleon; owner's design): Drizzle on entry, and its Speed x1.1 in rain (any rain; x1.5 until the 2026-12 trim).
   maelstrom: {
     num: 10016, name: 'Maelstrom', rating: 4, flags: {},
     onStart(this: any) { this.field.setWeather('raindance'); },
     onModifySpe(this: any, _spe: number, pokemon: any) {
-      if (['raindance', 'primordialsea'].includes(pokemon.effectiveWeather())) return this.chainModify(1.25);
+      if (['raindance', 'primordialsea'].includes(pokemon.effectiveWeather())) return this.chainModify(1.1);
     },
   },
-  // 지탱의힘 (Mega Torterra; owner's design): super-effective hits do 3/4 (Solid Rock's rule; Mold Breaker skips only this part),
+  // 지탱의힘 (Mega Torterra; owner's design): super-effective hits do 0.8 (3/4 until the 2026-12 trim; Mold Breaker skips only this part),
   // and after any damaging move it heals 1/16 of its max HP, once per move (the first hit of a multi-hit move).
   sustainingpower: {
     num: 10017, name: 'Sustaining Power', rating: 3.5, flags: {},
     onSourceModifyDamage(this: any, _d: number, _source: any, target: any, move: any) {
       if (move.ignoreAbility) return;
-      if (target.getMoveHitData(move).typeMod > 0) return this.chainModify(0.75);
+      if (target.getMoveHitData(move).typeMod > 0) return this.chainModify(0.8);
     },
     onDamagingHit(this: any, _damage: number, target: any, _source: any, move: any) {
       if (!target.hp || (move.hit ?? 1) > 1) return;
@@ -232,7 +232,7 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
     },
   },
   // 순환의고리 (Mega Serperior, Ouroboros; owner's design): a stat its OWN move lowered rises by twice the drop at the end of the
-  // next turn (Leaf Storm -2 -> +4 a turn later = +2); drops from foes / hazards don't count. It also heals 1/5 of every hit's damage
+  // next turn, 1.5x rounded up (2x until the 2026-12 trim; Leaf Storm -2 -> +3 a turn later = +1); drops from foes / hazards don't count. It also heals 1/5 of every hit's damage
   // (was 1/3, trimmed 2026-12).
   // Pending rises live in p.m.cycle ([turn, boosts]) so a reload keeps them; leaving the field clears them.
   cyclering: {
@@ -246,7 +246,7 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       const before = target.m.cycleBefore; target.m.cycleBefore = null;
       if (!before) return;
       const rise: Record<string, number> = {};
-      for (const k of Object.keys(before)) if (target.boosts[k] < before[k]) rise[k] = (before[k] - target.boosts[k]) * 2;
+      for (const k of Object.keys(before)) if (target.boosts[k] < before[k]) rise[k] = Math.ceil((before[k] - target.boosts[k]) * 1.5);
       if (Object.keys(rise).length) (target.m.cycle ??= []).push([this.turn, rise]);
     },
     onResidualOrder: 28, onResidualSubOrder: 2,
@@ -263,14 +263,16 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       if (target.hp && damage > 0) this.heal(Math.max(1, Math.floor(damage / 5)), target, target);
     },
   },
-  // 뒤랑달 (Mega Samurott, Roland's unbreakable sword; owner's design): slicing moves x1.2 (was x1.3, trimmed 2026-12), and none of its stats can be lowered,
-  // by foes (Clear Body's rule, Mold Breaker gets past it) or by its own moves (Superpower, Close Combat...).
+  // 뒤랑달 (Mega Samurott, Roland's unbreakable sword; owner's design): slicing moves x1.2 (x1.3 until the 2026-12 trim), and none of its stats can be lowered,
+  // by foes (Clear Body's rule, Mold Breaker gets past it); its own moves' drops (Close Combat...) happen since the 2026-12 trim.
   durandal: {
     num: 10019, name: 'Durandal', rating: 4, flags: { breakable: 1 },
     onBasePowerPriority: 19,
     onBasePower(this: any, _bp: number, _p: any, _t: any, move: any) { if (move.flags.slicing) return this.chainModify([4915, 4096]); },
     onTryBoost(this: any, boost: any, target: any, source: any, effect: any) {
       let shown = false;
+      if (source === target) return;
+      if (source === target) return; // its own moves' drops do happen (since the 2026-12 trim)
       for (const k in boost) if (boost[k] < 0) {
         delete boost[k];
         if (source !== target && !effect?.secondaries && effect?.id !== 'octolock') shown = true;
@@ -422,10 +424,10 @@ export const CUSTOM_KO = {
     xrayvision: '자신의 기술이 상대의 회피율 변화, 대타출동, 리플렉터·빛의장막·오로라베일을 무시한다. 접촉 기술에 맞으면 스피드가 오른다.',
     weaving: '상대가 자신에게 접촉 기술을 쓰면 회피율이 오른다. 상대의 기술을 피하면 공격과 스피드가 오른다.',
     cunning: '변화 기술을 조금 먼저 쓸 수 있다(우선도 +0.5, 악타입 상대에게는 통하지 않는다). 접촉 기술을 쓰면 명중 판정 전에 대상의 올라간 능력 변화를 빼앗는다.',
-    maelstrom: '등장했을 때 비를 내리게 한다. 비가 내리는 동안 스피드가 1.25배가 된다.',
-    sustainingpower: '효과가 굉장한 기술의 데미지를 3/4로 줄여 받는다. 공격을 받으면 최대 HP의 1/16만큼 회복한다.',
-    cyclering: '자신의 기술로 떨어진 능력이 다음 턴이 끝날 때 떨어진 만큼의 2배로 올라간다. 공격을 받으면 받은 데미지의 1/5만큼 HP를 회복한다.',
-    durandal: '베는 기술의 위력이 1.2배가 된다. 자신의 능력은 어떤 방법으로도 떨어지지 않는다.',
+    maelstrom: '등장했을 때 비를 내리게 한다. 비가 내리는 동안 스피드가 1.1배가 된다.',
+    sustainingpower: '효과가 굉장한 기술의 데미지를 0.8배로 줄여 받는다. 공격을 받으면 최대 HP의 1/16만큼 회복한다.',
+    cyclering: '자신의 기술로 떨어진 능력이 다음 턴이 끝날 때 떨어진 만큼의 1.5배(올림)로 올라간다. 공격을 받으면 받은 데미지의 1/5만큼 HP를 회복한다.',
+    durandal: '베는 기술의 위력이 1.2배가 된다. 상대에 의해 능력이 떨어지지 않는다.',
     queenlyradiance: '같은 편이 곁에 있는 동안 상대가 하나를 노리는 기술의 대상으로 고를 수 없다. 상대가 지닌 도구를 빼앗거나 없앨 수 없다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
@@ -486,17 +488,17 @@ for (const [id, add] of Object.entries(STAT_BUFFS)) {
 // abilities as their authors made them. Stones are sold like any Mega Stone.
 export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName: string; types: string[]; baseStats: Record<string, number>; ability: string; num: number }> = {
   flygonmega: { base: 'flygon', stone: 'flygonite', stoneName: 'Flygonite', types: ['Bug', 'Dragon'], ability: 'Compound Eyes', num: 10101,
-    baseStats: { hp: 100, atk: 90, def: 90, spa: 130, spd: 90, spe: 120 } }, // Articuno's Mega Flygon, Atk / SpA swapped (owner's call: special, Compound Eyes on inaccurate special moves); Spe 130 -> 120, HP 90 -> 100 (trimmed 2026-12)
+    baseStats: { hp: 105, atk: 90, def: 105, spa: 110, spd: 100, spe: 110 } }, // Articuno's Mega Flygon, Atk / SpA swapped (owner's call: special, Compound Eyes on inaccurate special moves); Spe 130 -> 120, HP 90 -> 100 (trimmed 2026-12)
   jumpluffmega: { base: 'jumpluff', stone: 'jumpluffite', stoneName: 'Jumpluffite', types: ['Grass', 'Flying'], ability: 'Wind Rider', num: 10102,
     baseStats: { hp: 75, atk: 85, def: 70, spa: 85, spd: 125, spe: 120 } }, // Pokémon Azabache's Mega Jumpluff
   // The owner's own (Sinnoh starters): Mega Empoleon as Poseidon, a mixed attacker; Mega Torterra as the Hindu world turtle, a slow wall.
   empoleonmega: { base: 'empoleon', stone: 'empoleonite', stoneName: 'Empoleonite', types: ['Water', 'Steel'], ability: 'Maelstrom', num: 10104,
     baseStats: { hp: 84, atk: 131, def: 98, spa: 126, spd: 106, spe: 85 } },
   torterramega: { base: 'torterra', stone: 'torterrite', stoneName: 'Torterrite', types: ['Grass', 'Ground'], ability: 'Sustaining Power', num: 10105,
-    baseStats: { hp: 95, atk: 119, def: 155, spa: 75, spd: 125, spe: 56 } },
+    baseStats: { hp: 105, atk: 109, def: 155, spa: 75, spd: 125, spe: 56 } },
   // The owner's own (Unova starters): Mega Serperior as Ouroboros, a mid-speed special attacker; Mega Samurott as Roland with Durandal.
   serperiormega: { base: 'serperior', stone: 'serperiorite', stoneName: 'Serperiorite', types: ['Grass'], ability: 'Cycle Ring', num: 10106,
-    baseStats: { hp: 75, atk: 70, def: 125, spa: 130, spd: 128, spe: 100 } },
+    baseStats: { hp: 75, atk: 80, def: 125, spa: 120, spd: 128, spe: 100 } },
   samurottmega: { base: 'samurott', stone: 'samurottite', stoneName: 'Samurottite', types: ['Water', 'Steel'], ability: 'Durandal', num: 10107,
     baseStats: { hp: 95, atk: 140, def: 110, spa: 90, spd: 93, spe: 100 } },
   // The owner's own: Mega Infernape as Sun Wukong, a fast physical attacker (sprites drawn with PixelLab, tools/fanmega.py).

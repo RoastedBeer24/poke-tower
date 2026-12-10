@@ -20,7 +20,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   - `public/town/` generated town assets (maps, characters, follower sprites).
   - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
     Opt-in reports: `TPBAL=1` `tests/tpEconomy.test.ts` (what every TP source pays, `docs/tp-economy.md`), `MEGABAL=1`
-    `tests/megaBal.test.ts` (Megas with vs without Mega Evolution, `docs/mega-balance.md`).
+    `tests/megaBal.test.ts` (Megas with vs without Mega Evolution, `docs/mega-balance.md`; the owner's Megas were trimmed to about +12-17%p there).
     Battle fuzz (`tests/fuzzHarness.ts`; `fuzzBattles` / `fuzzFacilities`): every battle entry point (configs
     built by `game/climbBattle.ts`, `game/facility/battle.ts`, roulette's `rouletteBattle`) played with random choices,
     gimmicks, switches and items, once never reloaded and once saved + reloaded at every request: no `battle error`, no
@@ -188,7 +188,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - Named trainers PokeRogue lacks (they used class stand-ins): Showdown's sprites via `tools/sdtrainers.py` →
   `public/trainers/sd/<id>` (one-frame atlases like the heroes'), listed in `assets.ts` `SD_TRAINERS` (Silver, N, Tate & Liza,
   Hop, the Alola captains, Nanu, Hapu, and the facility bosses Palmer / Thorton / Dahlia / the four Chatelaines).
-- Fan-made Megas (owner's call): `custom.ts` `FAN_MEGAS` (Mega Flygon: Bug/Dragon, Compound Eyes, by Articuno, Atk / SpA swapped to a special attacker (owner's call), Spe 120 / HP 100 since the 2026-12 trim; Mega Jumpluff:
+- Fan-made Megas (owner's call): `custom.ts` `FAN_MEGAS` (Mega Flygon: Bug/Dragon, Compound Eyes, by Articuno, Atk / SpA swapped to a special attacker (owner's call), 105/90/105/110/100/110 since the 2026-12 trim (was 90/90/90/130/90/130); Mega Jumpluff:
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.
@@ -199,17 +199,17 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `tools/fanmega.py` `OWN` (shiny = palette swap there; the fan packs are optional). First: Mega Infernape `infernapemega` (Sun Wukong:
   golden circlet, flame mane, red-gold armour, staff, cloud-like smoke around its feet; Fire/Fighting, Technician,
   76/144/86/109/81/138; Infernapite 초염몽나이트, icon borrows Blazikenite's; 96 px) → `392-mega`. Mega Empoleon `empoleonmega` (Poseidon:
-  trident crown, gold shoulder armour, a cape of sea water; Water/Steel, 메일스트롬 `maelstrom` (Drizzle + Speed x1.25 in any rain; x1.5 until the 2026-12 trim),
+  trident crown, gold shoulder armour, a cape of sea water; Water/Steel, 메일스트롬 `maelstrom` (Drizzle + Speed x1.1 in any rain; x1.5 until the 2026-12 trim),
   84/131/98/126/106/85; Empoleonite 엠페르트나이트, icon borrows Swampertite's; 96 px) → `395-mega`. Mega Torterra `torterramega`
   (the Hindu world turtle, but its elephants / serpent must NOT show (owner's call): a world tree, peaks and a waterfall on the shell,
-  vines; Grass/Ground, 지탱의힘 `sustainingpower` (super-effective damage x0.75 like Solid Rock, and 1/16 max HP back after any damaging
-  hit, once per move), 95/119/155/75/125/56; Torterrite 토대부기나이트, icon borrows Venusaurite's; 112 px) → `389-mega`. The Turtwig line
+  vines; Grass/Ground, 지탱의힘 `sustainingpower` (super-effective damage x0.8 (x0.75 until the 2026-12 trim), and 1/16 max HP back after any damaging
+  hit, once per move), 105/109/155/75/125/56 (was 95/119/...); Torterrite 토대부기나이트, icon borrows Venusaurite's; 112 px) → `389-mega`. The Turtwig line
   can't learn Curse (owner's call): `custom.ts` `CUSTOM_DROP_MOVES` (removed from every learnset source in `dex.ts`).
   Mega Serperior `serperiormega` (Ouroboros: coiled ring, gold crown, infinity marks; Grass, 순환의고리 `cyclering` (a stat its OWN move
-  lowered rises by twice the drop at the end of the next turn, pending in `p.m.cycle`; foes' drops don't count; heals 1/5 (was 1/3) of each hit's
-  damage), 75/70/125/130/128/100; Serperiorite 샤로다나이트, icon borrows Sceptilite's; 112 px) → `497-mega`. Mega Samurott `samurottmega`
+  lowered rises by 1.5x the drop rounded up (2x until the 2026-12 trim) at the end of the next turn, pending in `p.m.cycle`; foes' drops don't count; heals 1/5 (was 1/3) of each hit's
+  damage), 75/80/125/120/128/100 (was 75/70/125/130/...); Serperiorite 샤로다나이트, icon borrows Sceptilite's; 112 px) → `497-mega`. Mega Samurott `samurottmega`
   (Roland: four legs, NO arms (owner's call), its horn is the holy sword Durandal, steel armour and a cape; Water/Steel, 뒤랑달 `durandal`
-  (slicing x1.2, was x1.3; none of its stats can be lowered, by foes (Clear Body's rule, breakable) or by its own moves), 95/140/110/90/93/100;
+  (slicing x1.2, was x1.3; foes can't lower its stats (Clear Body's rule, breakable); its own moves' drops happen since the 2026-12 trim), 95/140/110/90/93/100;
   Samurottite 대검귀나이트, icon borrows Galladite's; 112 px) → `503-mega`. The Oshawott line buys Aqua Cutter / Sacred Sword (King Sword
   via `newMoves.ts`; Hisuian Samurott gets none of them).
 - 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
