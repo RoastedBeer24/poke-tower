@@ -210,6 +210,27 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       }
     },
   },
+  // 메일스트롬 (Mega Empoleon; owner's design): Drizzle on entry, and its Speed x1.5 in rain (any rain: Swift Swim's rule at 1.5).
+  maelstrom: {
+    num: 10016, name: 'Maelstrom', rating: 4, flags: {},
+    onStart(this: any) { this.field.setWeather('raindance'); },
+    onModifySpe(this: any, _spe: number, pokemon: any) {
+      if (['raindance', 'primordialsea'].includes(pokemon.effectiveWeather())) return this.chainModify(1.5);
+    },
+  },
+  // 지탱의힘 (Mega Torterra; owner's design): super-effective hits do 3/4 (Solid Rock's rule; Mold Breaker skips only this part),
+  // and after any damaging move it heals 1/16 of its max HP, once per move (the first hit of a multi-hit move).
+  sustainingpower: {
+    num: 10017, name: 'Sustaining Power', rating: 3.5, flags: {},
+    onSourceModifyDamage(this: any, _d: number, _source: any, target: any, move: any) {
+      if (move.ignoreAbility) return;
+      if (target.getMoveHitData(move).typeMod > 0) return this.chainModify(0.75);
+    },
+    onDamagingHit(this: any, _damage: number, target: any, _source: any, move: any) {
+      if (!target.hp || (move.hit ?? 1) > 1) return;
+      this.heal(target.baseMaxhp / 16, target, target);
+    },
+  },
   // 투시안광 (Luxray): its moves ignore evasion, Substitute and screens (Infiltrator's rule); contact hits raise its Speed.
   xrayvision: {
     num: 10013, name: 'X-ray Vision', rating: 3, flags: {},
@@ -293,6 +314,8 @@ const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   hitmonchan: { H: 'Weaving' },
   liepard: { H: 'Cunning' },
 };
+/** Moves taken away from originals (owner's calls): Curse from the Torterra line (Mega Torterra would wall everything with it). */
+export const CUSTOM_DROP_MOVES: Record<string, string[]> = { turtwig: ['curse'], grotle: ['curse'], torterra: ['curse'] };
 /** Moves added as machine moves (bought like any TM move; dex.ts merges them into the learnset table). 모래폭풍: the sand Pokemon. */
 export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries([
   'larvitar', 'pupitar', 'tyranitar', 'nosepass', 'probopass', 'sandygast', 'palossand', 'sandyshocks', 'cacnea', 'cacturne',
@@ -318,7 +341,7 @@ export const CUSTOM_KO = {
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
-    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채', maelstrom: '메일스트롬', sustainingpower: '지탱의힘',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -350,6 +373,8 @@ export const CUSTOM_KO = {
     xrayvision: '자신의 기술이 상대의 회피율 변화, 대타출동, 리플렉터·빛의장막·오로라베일을 무시한다. 접촉 기술에 맞으면 스피드가 오른다.',
     weaving: '상대가 자신에게 접촉 기술을 쓰면 회피율이 오른다. 상대의 기술을 피하면 공격과 스피드가 오른다.',
     cunning: '변화 기술을 조금 먼저 쓸 수 있다(우선도 +0.5, 악타입 상대에게는 통하지 않는다). 접촉 기술을 쓰면 명중 판정 전에 대상의 올라간 능력 변화를 빼앗는다.',
+    maelstrom: '등장했을 때 비를 내리게 한다. 비가 내리는 동안 스피드가 1.5배가 된다.',
+    sustainingpower: '효과가 굉장한 기술의 데미지를 3/4로 줄여 받는다. 공격을 받으면 최대 HP의 1/16만큼 회복한다.',
     queenlyradiance: '같은 편이 곁에 있는 동안 상대가 하나를 노리는 기술의 대상으로 고를 수 없다. 상대가 지닌 도구를 빼앗거나 없앨 수 없다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
@@ -412,6 +437,11 @@ export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName:
     baseStats: { hp: 90, atk: 90, def: 90, spa: 130, spd: 90, spe: 130 } }, // Articuno's Mega Flygon, Atk / SpA swapped (owner's call: special, Compound Eyes on inaccurate special moves)
   jumpluffmega: { base: 'jumpluff', stone: 'jumpluffite', stoneName: 'Jumpluffite', types: ['Grass', 'Flying'], ability: 'Wind Rider', num: 10102,
     baseStats: { hp: 75, atk: 85, def: 70, spa: 85, spd: 125, spe: 120 } }, // Pokémon Azabache's Mega Jumpluff
+  // The owner's own (Sinnoh starters): Mega Empoleon as Poseidon, a mixed attacker; Mega Torterra as the Hindu world turtle, a slow wall.
+  empoleonmega: { base: 'empoleon', stone: 'empoleonite', stoneName: 'Empoleonite', types: ['Water', 'Steel'], ability: 'Maelstrom', num: 10104,
+    baseStats: { hp: 84, atk: 131, def: 98, spa: 126, spd: 106, spe: 85 } },
+  torterramega: { base: 'torterra', stone: 'torterrite', stoneName: 'Torterrite', types: ['Grass', 'Ground'], ability: 'Sustaining Power', num: 10105,
+    baseStats: { hp: 95, atk: 119, def: 155, spa: 75, spd: 125, spe: 56 } },
   // The owner's own: Mega Infernape as Sun Wukong, a fast physical attacker (sprites drawn with PixelLab, tools/fanmega.py).
   infernapemega: { base: 'infernape', stone: 'infernapite', stoneName: 'Infernapite', types: ['Fire', 'Fighting'], ability: 'Technician', num: 10103,
     baseStats: { hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 } },

@@ -324,7 +324,7 @@ describe('this game\'s own moves and abilities', () => {
     it('fan Megas: Mega Flygon, Mega Jumpluff and Mega Infernape evolve with their stones', () => {
       expect(Dex.species.get('infernapemega').baseStats).toEqual({ hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 });
       expect(Dex.species.get('infernapemega').bst).toBe(Dex.species.get('infernape').bst + 100);
-      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider'], ['infernapemega', 'infernape', 'infernapite', 'technician']] as const) {
+      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider'], ['infernapemega', 'infernape', 'infernapite', 'technician'], ['empoleonmega', 'empoleon', 'empoleonite', 'maelstrom'], ['torterramega', 'torterra', 'torterrite', 'sustainingpower']] as const) {
         expect(Dex.species.get(id)).toMatchObject({ exists: true, isMega: true, battleOnly: Dex.species.get(sp).name });
         expect(Dex.items.get(stone).megaStone).toEqual({ [Dex.species.get(sp).name]: Dex.species.get(id).name });
         expect(koItem(stone)).toMatch(/나이트$/);
@@ -337,6 +337,37 @@ describe('this game\'s own moves and abilities', () => {
       }
     });
 
+    it('Mega Empoleon 메일스트롬 and Mega Torterra 지탱의힘; the Torterra line no longer learns Curse', () => {
+      expect(Dex.species.get('empoleonmega').baseStats).toEqual({ hp: 84, atk: 131, def: 98, spa: 126, spd: 106, spe: 85 });
+      expect(Dex.species.get('torterramega').baseStats).toEqual({ hp: 95, atk: 119, def: 155, spa: 75, spd: 125, spe: 56 });
+      for (const id of ['empoleonmega', 'torterramega']) expect(Dex.species.get(id).bst).toBe(Dex.species.get(id.replace('mega', '')).bst + 100);
+      expect(koAbility('maelstrom')).toBe('메일스트롬');
+      expect(koAbility('sustainingpower')).toBe('지탱의힘');
+      for (const id of ['turtwig', 'grotle', 'torterra']) {
+        expect(levelMoves(id).map(([, m]) => m), id).not.toContain('curse');
+        expect(tmMoves(id), id).not.toContain('curse');
+      }
+      // 메일스트롬: rain on entry, Speed x1.5 in it.
+      const e = new BattleSession({ player: [{ ...mon('empoleon', 'torrent', ['splash']), item: 'empoleonite' }], enemy: [mon('snorlax', 'thickfat', ['splash'])], gimmicks: { ...G, mega: true }, seed: 1, kind: 'trainer' });
+      e.battle.makeChoices('move 1 mega', 'move 1');
+      const ep = e.battle.p1.active[0]!;
+      expect(e.battle.field.weather).toBe('raindance');
+      expect(ep.getStat('spe')).toBe(Math.floor(ep.storedStats.spe * 1.5));
+      // 지탱의힘: super-effective hits x0.75 (Solid Rock's rule) and 1/16 back after a hit, once per move.
+      const hit = (ability: string, move: string, foeMoves = [move]) => {
+        const b = new BattleSession({ player: [{ ...mon('torterra', 'overgrow', ['splash']), item: 'torterrite' }], enemy: [mon('glaceon', 'snowcloak', foeMoves)], gimmicks: { ...G, mega: true }, seed: 2, kind: 'trainer' });
+        const t = b.battle.p1.active[0]!;
+        if (ability !== 'mega') { t.setAbility(ability); b.battle.makeChoices('move 1', 'move 1'); } else b.battle.makeChoices('move 1 mega', 'move 1');
+        return { b, t, log: b.battle.log.join('\n') };
+      };
+      const r = hit('mega', 'powdersnow');
+      expect(r.t.species.id).toBe('torterramega');
+      expect(r.log).toMatch(/-heal\|p1a[^\n]*\[from\] ability: Sustaining Power/);
+      const mul = hit('mega', 'icywind');
+      expect(mul.t.hp).toBeLessThan(mul.t.maxhp);
+      const multi = hit('mega', 'iciclespear', ['iciclespear']);
+      expect(new Set(multi.log.match(/-heal\|p1a[^\n]*/g) ?? []).size).toBe(1); // split logs repeat each line
+    });
     it('모래폭풍: Ground and Rock at once, sure to hit in a sandstorm, reaches Dig; Flygon and the sand Pokemon learn it', () => {
       expect(Dex.moves.get('sandtempest')).toMatchObject({ exists: true, type: 'Ground', category: 'Special', basePower: 110, accuracy: 70 });
       expect(koMove('sandtempest')).toBe('모래폭풍');

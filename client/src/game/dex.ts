@@ -1,4 +1,4 @@
-import { CUSTOM_KO, REGION_FORMS, REGION_FORM_IDS, CUSTOM_LEVEL_MOVES, CUSTOM_MACHINE_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
+import { CUSTOM_KO, REGION_FORMS, REGION_FORM_IDS, CUSTOM_LEVEL_MOVES, CUSTOM_MACHINE_MOVES, CUSTOM_DROP_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -194,7 +194,7 @@ export const abilityTip = (id: string) => `${koAbility(id)}: ${koAbilityDesc(id)
 export const koType = (t: string) => KO.types[toID(t)] ?? t;
 export const koNature = (n: string) => KO.natures[toID(n)] ?? n;
 const ITEM_KO_EXTRA: Record<string, string> = {
-  linkingcord: '연결의끈', flygonite: '플라이곤나이트', jumpluffite: '솜솜코나이트', infernapite: '초염몽나이트', abilitycapsule: '특성캡슐', leek: '대파', mail: '메일',
+  linkingcord: '연결의끈', flygonite: '플라이곤나이트', jumpluffite: '솜솜코나이트', infernapite: '초염몽나이트', empoleonite: '엠페르트나이트', torterrite: '토대부기나이트', abilitycapsule: '특성캡슐', leek: '대파', mail: '메일',
   // Z-Crystals (Sun / Moon Korean names; missing from the name data)
   normaliumz: '노말Z', firiumz: '불꽃Z', wateriumz: '물Z', electriumz: '전기Z', grassiumz: '풀Z', iciumz: '얼음Z',
   fightiniumz: '격투Z', poisoniumz: '독Z', groundiumz: '땅Z', flyiniumz: '비행Z', psychiumz: '에스퍼Z', buginiumz: '벌레Z',
@@ -251,6 +251,10 @@ for (const [id, f] of Object.entries(REGION_FORMS)) {
     E: [...b.E], M: [...new Set([...b.M.filter(m => !f.drop.includes(m)), ...f.machine])] } as Compact;
 }
 for (const [id, moves] of Object.entries(CUSTOM_MACHINE_MOVES)) if (LEARN[id]) for (const m of moves) if (!LEARN[id].M.includes(m)) LEARN[id].M.push(m);
+for (const [id, moves] of Object.entries(CUSTOM_DROP_MOVES)) if (LEARN[id]) {
+  const l = LEARN[id];
+  LEARN[id] = { L: l.L.filter(([, m]) => !moves.includes(m)), E: l.E.filter(m => !moves.includes(m)), M: l.M.filter(m => !moves.includes(m)) };
+}
 function learnsetOf(id: string): Compact | undefined {
   let s = species(id);
   for (let i = 0; i < 4; i++) {

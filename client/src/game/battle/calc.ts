@@ -132,6 +132,7 @@ function speedOf(s: Side, own: boolean, o: CalcOpts): number {
   let v = Math.floor(statsOf(s).spe * stage(s.boosts?.spe));
   const w = o.weather ?? '';
   if ((abs.has('swiftswim') && RAIN.includes(w)) || (abs.has('chlorophyll') && SUN.includes(w)) || (abs.has('sandrush') && w === 'sandstorm') || (abs.has('slushrush') && SNOW.includes(w))) v *= 2;
+  if (abs.has('maelstrom') && RAIN.includes(w)) v *= 1.5;
   if (abs.has('surgesurfer') && o.terrain === 'electricterrain') v *= 2;
   if (abs.has('quickfeet') && s.status) v *= 1.5;
   else if (s.status === 'par') v *= 0.5;
@@ -576,7 +577,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
     if (screen) m *= opts.doubles ? 2732 / 4096 : 0.5;
   }
   if (dHas('multiscale') || dAbs.has('shadowshield')) { if (def.hpPct >= 1) m *= 0.5; }
-  if ((dHas('filter') || dHas('solidrock') || dAbs.has('prismarmor')) && se) m *= 0.75;
+  if ((dHas('filter') || dHas('solidrock') || dHas('sustainingpower') || dAbs.has('prismarmor')) && se) m *= 0.75;
   if (dHas('icescales') && !physical) m *= 0.5;
   if (dHas('blazingfur') && mv.flags.contact && moveType !== 'Water' && !has('longreach')) m *= 0.5; // 작열모피
   if (dHas('blazingfur') && moveType === 'Water') m *= 2;
