@@ -322,6 +322,21 @@ export interface EvoOption {
   item?: string;
   /** Only at night (the 포모나 forms' stone evolutions; bag.ts asks the clock). */
   night?: boolean;
+  /** Only once the Pokemon has fainted this many times (`Mon.faints`, counted in climb battles). */
+  faints?: number;
+}
+/** The extra condition of a 포모나 form's stone evolution (night, fainted N times). */
+function regionEvo(id: string): Partial<EvoOption> {
+  const e = REGION_FORM_IDS.includes(id) ? REGION_FORMS[id].evo : undefined;
+  return { ...(e?.night ? { night: true } : {}), ...(e?.faints ? { faints: e.faints } : {}) };
+}
+/** Whether an evolution's extra condition holds for this Pokemon now. */
+export function evoConditionMet(e: EvoOption, m: { faints?: number }, night: boolean): boolean {
+  return (!e.night || night) && (m.faints ?? 0) >= (e.faints ?? 0);
+}
+/** The extra condition in words, for menus ('' when there is none). */
+export function evoConditionText(e: EvoOption): string {
+  return [e.night ? '밤에' : '', e.faints ? `${e.faints}번 이상 기절한 뒤` : ''].filter(Boolean).join(' ');
 }
 export function evolutions(id: string): EvoOption[] {
   const s = species(id);
@@ -329,7 +344,7 @@ export function evolutions(id: string): EvoOption[] {
   for (const e of s.evos ?? []) {
     const t = species(e);
     if (!t.exists || t.isNonstandard === 'CAP' || t.isNonstandard === 'Custom') continue;
-    if (t.evoType === 'useItem') out.push({ to: t.id, by: 'item', item: toID(t.evoItem ?? ''), ...(REGION_FORM_IDS.includes(t.id) && t.evoCondition === 'at night' ? { night: true } : {}) });
+    if (t.evoType === 'useItem') out.push({ to: t.id, by: 'item', item: toID(t.evoItem ?? ''), ...regionEvo(t.id) });
     else if (t.evoType === 'trade') out.push({ to: t.id, by: 'trade', item: t.evoItem ? toID(t.evoItem) : undefined });
     else if (t.evoType === 'levelFriendship') out.push({ to: t.id, by: 'friendship', level: 20 });
     else if (!t.evoType && t.evoLevel) out.push({ to: t.id, by: 'level', level: t.evoLevel });

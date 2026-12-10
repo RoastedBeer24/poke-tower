@@ -1,6 +1,7 @@
 // The 포모나 regional forms (game/battle/regionForms.ts): data, learnset, the night-only stone evolution, pools and a reload fuzz.
 import { describe, it, expect } from 'vitest';
-import { Dex, species, koSpecies, evolutions, levelMoves, tmMoves, ALL_SPECIES } from '../src/game/dex';
+import { Dex, species, koSpecies, evolutions, evoConditionMet, evoConditionText, levelMoves, tmMoves, ALL_SPECIES } from '../src/game/dex';
+import { afterBattle, newRun } from '../src/game/run';
 import { REGION_FORMS } from '../src/game/battle/custom';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
@@ -36,8 +37,35 @@ describe('포모나 regional forms', () => {
     expect(isNight(new Date(2026, 0, 1, 23, 0))).toBe(true);
     expect(isNight(new Date(2026, 0, 1, 13, 0))).toBe(false);
   });
+  it('Starmie-Pomona: Dark/Psychic shuriken with 기습수리검, from a Staryu that fainted 10 times + a Water Stone', () => {
+    const s = species('starmiepomona');
+    expect(s.types).toEqual(['Dark', 'Psychic']);
+    expect(s.baseStats).toEqual({ hp: 60, atk: 100, def: 85, spa: 65, spd: 85, spe: 125 });
+    expect(s.abilities).toMatchObject({ 0: 'Mimicry', 1: 'Color Change', H: 'Protean' });
+    expect(koSpecies('starmiepomona')).toContain('포모나');
+    const lv = levelMoves('starmiepomona').map(([, m]) => m), all = new Set([...lv, ...tmMoves('starmiepomona')]);
+    expect(lv).toContain('throwshuriken');
+    for (const m of ['knockoff', 'nightslash', 'psychocut', 'uturn', 'psychic', 'rapidspin']) expect(all.has(m), m).toBe(true);
+    for (const m of ['hydropump', 'surf', 'scald', 'icebeam', 'thunderbolt']) expect(all.has(m), m).toBe(false);
+    const e = evolutions('staryu').find(x => x.to === 'starmiepomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'waterstone', faints: 10 });
+    expect(evoConditionMet(e, { faints: 9 }, true)).toBe(false);
+    expect(evoConditionMet(e, { faints: 10 }, false)).toBe(true);
+    expect(evoConditionText(e)).toBe('10번 이상 기절한 뒤');
+    expect(evoConditionMet(evolutions('staryu').find(x => x.to === 'starmie')!, {}, false)).toBe(true);
+  });
+  it('a climb counts faints of Pokemon that fought and went down', () => {
+    const a = mon('staryu', ['tackle']), b = mon('pikachu', ['tackle']), c = mon('eevee', ['tackle']);
+    a.hp = 0; c.hp = 0; // c was down before the battle and did not take part
+    const run = newRun({ ascension: 0, region: 'kanto', gimmicks: { mega: false, z: false, dmax: false, tera: false }, faint: 'revive', exp: 'all' }, [a, b, c]);
+    afterBattle(run, { kind: 'wild', wild: mon('rattata', ['tackle']) } as never, { won: true, participants: [a.uid, b.uid], defeated: [] } as never);
+    expect(run.party.find(m => m.uid === a.uid)?.faints).toBe(1);
+    expect(run.party.find(m => m.uid === b.uid)?.faints).toBeUndefined();
+    expect(run.party.find(m => m.uid === c.uid)?.faints).toBeUndefined();
+  });
   it('is drawn like any species and passes the team check', () => {
     expect(ALL_SPECIES).toContain('musharnapomona');
+    expect(ALL_SPECIES).toContain('starmiepomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -45,7 +73,7 @@ describe('포모나 regional forms', () => {
     const team = [
       mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'willowisp'], 'leftovers'),
       mon('musharnapomona', ['shadowball', 'flamethrower', 'nastyplot', 'destinybond'], 'lifeorb'),
-      mon('garchomp', ['earthquake', 'dragonclaw', 'swordsdance', 'firefang']),
+      mon('starmiepomona', ['throwshuriken', 'knockoff', 'psychocut', 'uturn'], 'lifeorb'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];

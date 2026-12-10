@@ -185,11 +185,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
   (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
   `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
-  only at night: `EvoOption.night`, `daylight.ts` `isNight`, `bag.ts`). Region forms are in `ALL_SPECIES` (scout,
+  only at night: `EvoOption.night` / `faints`, `daylight.ts` `isNight`, `bag.ts`). Region forms are in `ALL_SPECIES` (scout,
   facilities, climb, quiz...), but not in the dex list. Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
-  공포가스 (Terror Gas). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  공포가스 (Terror Gas). Starmie-Pomona: Dark/Psychic shuriken, 의태 / 변색 / 변환자재, signature 기습수리검 (Throw Shuriken);
+  Staryu + Water Stone once it has fainted 10 times (`Mon.faints`, counted by `run.ts` `afterBattle` for Pokemon that fought
+  and are down at the end; `dex.ts` `evoConditionMet` / `evoConditionText`, used by bag, box and dex). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`), shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]518-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

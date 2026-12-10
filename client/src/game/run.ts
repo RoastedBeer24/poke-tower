@@ -190,6 +190,8 @@ export function afterBattle(run: Run, content: BattleContent, outcome: BattleOut
   for (const m of partyMons) {
     if (outcome.participants.includes(m.uid)) m.friendship = Math.min(255, (m.friendship ?? 70) + (content.kind === 'boss' ? 5 : 2));
     if (isFainted(m)) m.friendship = Math.max(0, (m.friendship ?? 70) - 3);
+    // A Pokemon that fought and is down at the end fainted in this battle (one already down at the start can't take part).
+    if (isFainted(m) && outcome.participants.includes(m.uid)) m.faints = (m.faints ?? 0) + 1;
   }
   const growth: GrowthEvent[] = [];
   const trainer = content.kind !== 'wild';

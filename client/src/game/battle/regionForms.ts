@@ -14,7 +14,7 @@ interface RegionForm {
   abilities: Record<string, string>;
   baseStats: Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
   /** How it evolves from the base form's pre-evolution: the same item as the original, with a condition. */
-  evo?: { from: string; item: string; condition: string };
+  evo?: { from: string; item: string; condition: string; night?: boolean; faints?: number };
   /** Learnset: the original's, minus `drop`, plus `level` (all at Lv.1 for a stone evolution) and `machine`. */
   drop: string[];
   level: string[];
@@ -28,11 +28,25 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     base: 'musharna', forme: 'Pomona', types: ['Ghost', 'Fire'],
     abilities: { 0: 'Cursed Body', 1: 'Oblivious', H: 'Levitate' },
     baseStats: { hp: 96, atk: 44, def: 55, spa: 117, spd: 106, spe: 69 },
-    evo: { from: 'munna', item: 'Moon Stone', condition: 'at night' },
+    evo: { from: 'munna', item: 'Moon Stone', condition: 'at night', night: true },
     drop: ['psybeam', 'psychicterrain', 'expandingforce', 'zenheadbutt', 'mistyexplosion', 'moonblast', 'dazzlinggleam', 'storedpower'],
     level: ['terrorgas', 'hex', 'willowisp', 'ember', 'mysticalfire', 'infernalparade', 'nightshade', 'curse', 'spite'],
     machine: ['flamethrower', 'fireblast', 'heatwave', 'overheat', 'flamecharge', 'burningjealousy', 'scorchingsands', 'willowisp', 'hex',
       'darkpulse', 'nastyplot', 'nightshade', 'spite', 'curse', 'destinybond', 'bittermalice', 'sunnyday', 'terrorgas'],
+  },
+  // 아쿠스타 (포모나의 모습): Dark / Psychic, a living shuriken. "Its core cracked and lost most of its psychic power; to survive
+  // it changed and turned vicious." Evolves from a Staryu that has fainted 10 times or more, with a Water Stone (Mon.faints).
+  // 기습수리검 was made for it.
+  starmiepomona: {
+    base: 'starmie', forme: 'Pomona', types: ['Dark', 'Psychic'],
+    abilities: { 0: 'Mimicry', 1: 'Color Change', H: 'Protean' },
+    baseStats: { hp: 60, atk: 100, def: 85, spa: 65, spd: 85, spe: 125 },
+    evo: { from: 'staryu', item: 'Water Stone', condition: 'after fainting 10 times', faints: 10 },
+    drop: ['brine', 'hydropump', 'surf', 'watergun', 'scald', 'dive', 'waterfall', 'waterpulse', 'whirlpool', 'flipturn', 'blizzard',
+      'icebeam', 'icywind', 'avalanche', 'hail', 'raindance', 'thunder', 'thunderbolt', 'dazzlinggleam', 'meteorbeam', 'psybeam'],
+    level: ['throwshuriken', 'nightslash', 'psychocut', 'suckerpunch', 'knockoff', 'feint', 'spikes', 'agility'],
+    machine: ['throwshuriken', 'knockoff', 'darkpulse', 'throatchop', 'lashout', 'foulplay', 'suckerpunch', 'nightslash', 'uturn',
+      'swordsdance', 'taunt', 'spikes', 'toxicspikes', 'acrobatics', 'aerialace', 'xscissor', 'zenheadbutt', 'drillrun', 'snarl', 'torment'],
   },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);

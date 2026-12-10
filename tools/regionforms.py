@@ -28,6 +28,20 @@ def ember_to_frost(rgb):
     return (r, g, b)
 
 
+def steel_to_shadow(rgb):
+    """아쿠스타 (포모나의 모습)'s shiny: gunmetal blades turn deep indigo, the gold frame turns silver, the cracked crimson core cyan."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s < 0.18:                                   # gunmetal / steel blades → deep indigo, edges stay pale
+        return colorsys.hls_to_rgb(255 / 360, l * (0.9 if l < 0.75 else 1), 0.30 if l < 0.75 else 0.18)
+    if 30 <= deg <= 70:                            # gold frame → silver
+        return colorsys.hls_to_rgb(210 / 360, min(0.92, l * 1.08), 0.10)
+    if deg < 25 or deg > 320:                      # crimson core → cyan
+        return colorsys.hls_to_rgb(186 / 360, l, s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -40,7 +54,8 @@ def swap(im, fn):
 
 
 # form folder: (atlas key, shiny palette swap, species id for the town follower)
-FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona')}
+FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
+         'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

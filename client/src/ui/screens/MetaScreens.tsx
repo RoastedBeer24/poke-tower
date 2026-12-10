@@ -13,7 +13,7 @@ import type { RunRecord } from '../../game/types';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, Modal } from '../components/bits';
 import { BIOME_POOLS, BIOMES } from '../../game/biomes';
-import { REGION_DEX, evolutions, koAbility, abilityTip, prevoOf, koItem } from '../../game/dex';
+import { REGION_DEX, evolutions, evoConditionText, koAbility, abilityTip, prevoOf, koItem } from '../../game/dex';
 import type { Meta } from '../../game/types';
 import { sfx } from '../audio';
 import { dexRewards, claimDexReward, type DexReward } from '../../game/dexRewards';
@@ -266,7 +266,7 @@ function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Met
         <div className="col" style={{ gap: 3 }}>
           <b>진화</b>
           {pre && <span style={{ fontSize: 12 }}>← {koSpecies(pre)}에서 진화</span>}
-          {evos.map(e => <span key={e.to} style={{ fontSize: 12 }}>→ {koSpecies(e.to)} ({e.by === 'level' ? `레벨 ${e.level}` : e.by === 'item' ? koItem(e.item!) : e.by === 'trade' ? `통신교환${e.item ? ` (${koItem(e.item)})` : ''}` : e.by === 'friendship' ? '친밀도' : '특수 조건'})</span>)}
+          {evos.map(e => <span key={e.to} style={{ fontSize: 12 }}>→ {koSpecies(e.to)} ({e.by === 'level' ? `레벨 ${e.level}` : e.by === 'item' ? [evoConditionText(e), koItem(e.item!)].filter(Boolean).join(' ') : e.by === 'trade' ? `통신교환${e.item ? ` (${koItem(e.item)})` : ''}` : e.by === 'friendship' ? '친밀도' : '특수 조건'})</span>)}
         </div>
       )}
       <div className="col" style={{ gap: 3 }}>

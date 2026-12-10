@@ -35,6 +35,7 @@ export interface Mon {
   passive?: string; // unlocked passive ability (works alongside the normal one)
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
+  faints?: number; // times it fainted in a climb battle (the 포모나 Starmie's evolution)
   rec?: MonRecord; // lifetime record (kept in the external box)
   spBought?: number; // external box: stat points bought with TP (Champions style, 66 at most, spread freely)
   sp?: Partial<Record<StatId, number>>; // external box: stat points per stat (0-32); evs follow them (`storage.ts` spToEv)

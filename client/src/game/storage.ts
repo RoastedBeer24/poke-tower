@@ -3,7 +3,8 @@ import { BALLS } from './balls';
 import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
 import { today } from './tp';
-import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions } from './dex';
+import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
+import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
@@ -227,6 +228,7 @@ export function buyCandies(meta: Meta, m: Mon, count: number): number {
 export const EVOLVE_ITEM_BP = ITEM_BP;
 export function evolveOptions(m: Mon): { to: string; price: number; why: string }[] {
   return evolutions(m.species).flatMap(e => {
+    if (!evoConditionMet(e, m, isNight())) return [];
     if (e.by === 'item' || e.by === 'trade') return [{ to: e.to, price: EVOLVE_ITEM_BP, why: e.by === 'trade' ? '통신교환' : '진화의 도구' }];
     if (m.level >= (e.level ?? 999)) return [{ to: e.to, price: 0, why: `레벨 ${e.level}` }];
     return [];
