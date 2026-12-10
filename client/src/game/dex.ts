@@ -1,4 +1,4 @@
-import { CUSTOM_KO, CUSTOM_LEVEL_MOVES, CUSTOM_MACHINE_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
+import { CUSTOM_KO, REGION_FORMS, REGION_FORM_IDS, CUSTOM_LEVEL_MOVES, CUSTOM_MACHINE_MOVES, CUSTOM_MOVE_DESC_OVERRIDE, CUSTOM_ABILITY_DESC_OVERRIDE } from './battle/custom'; // first: this game's own moves / abilities go into the data
 import { Dex } from '@pkmn/sim';
 import ko from '../data/gen/ko.json';
 import specData from '../data/gen/species.json';
@@ -25,7 +25,7 @@ export function specMeta(id: string): SpecMeta {
 }
 
 const FORME_KO: Record<string, string> = {
-  Mega: '메가', 'Mega-X': '메가X', 'Mega-Y': '메가Y', Alola: '알로라', Galar: '가라르', Hisui: '히스이', Paldea: '팔데아',
+  Pomona: '포모나', Mega: '메가', 'Mega-X': '메가X', 'Mega-Y': '메가Y', Alola: '알로라', Galar: '가라르', Hisui: '히스이', Paldea: '팔데아',
   Gmax: '거다이맥스', Primal: '원시', Origin: '오리진', Therian: '영물', Black: '블랙', White: '화이트', Crowned: '검왕',
   'Paldea-Combat': '팔데아 컴뱃종', 'Paldea-Blaze': '팔데아 블레이즈종', 'Paldea-Aqua': '팔데아 워터종', Bloodmoon: '붉은달',
   'Alola-Totem': '알로라 주인', Totem: '주인', 'Busted-Totem': '주인', Cosplay: '옷갈아입기', 'Rock-Star': '하드록', Belle: '마담',
@@ -243,6 +243,13 @@ type Compact = { L: [number, string][]; E: string[]; M: string[] };
 const LEARN = learnData as unknown as Record<string, Compact>;
 // This game's own level-up moves (battle/custom.ts).
 for (const [id, moves] of Object.entries(CUSTOM_LEVEL_MOVES)) if (LEARN[id] && !moves.every(([, m]) => LEARN[id].L.some(([, x]) => x === m))) LEARN[id].L.push(...moves);
+// 포모나 regional forms: the original's learnset, changed (battle/regionForms.ts).
+for (const [id, f] of Object.entries(REGION_FORMS)) {
+  const b = LEARN[f.base];
+  const drop = new Set([...f.drop, ...f.level]);
+  LEARN[id] = { L: [...b.L.filter(([, m]) => !drop.has(m)), ...f.level.map(m => [1, m] as [number, string])],
+    E: [...b.E], M: [...new Set([...b.M.filter(m => !f.drop.includes(m)), ...f.machine])] } as Compact;
+}
 for (const [id, moves] of Object.entries(CUSTOM_MACHINE_MOVES)) if (LEARN[id]) for (const m of moves) if (!LEARN[id].M.includes(m)) LEARN[id].M.push(m);
 function learnsetOf(id: string): Compact | undefined {
   let s = species(id);
@@ -313,6 +320,8 @@ export interface EvoOption {
   by: 'level' | 'item' | 'trade' | 'friendship' | 'other';
   level?: number;
   item?: string;
+  /** Only at night (the 포모나 forms' stone evolutions; bag.ts asks the clock). */
+  night?: boolean;
 }
 export function evolutions(id: string): EvoOption[] {
   const s = species(id);
@@ -320,7 +329,7 @@ export function evolutions(id: string): EvoOption[] {
   for (const e of s.evos ?? []) {
     const t = species(e);
     if (!t.exists || t.isNonstandard === 'CAP' || t.isNonstandard === 'Custom') continue;
-    if (t.evoType === 'useItem') out.push({ to: t.id, by: 'item', item: toID(t.evoItem ?? '') });
+    if (t.evoType === 'useItem') out.push({ to: t.id, by: 'item', item: toID(t.evoItem ?? ''), ...(REGION_FORM_IDS.includes(t.id) && t.evoCondition === 'at night' ? { night: true } : {}) });
     else if (t.evoType === 'trade') out.push({ to: t.id, by: 'trade', item: t.evoItem ? toID(t.evoItem) : undefined });
     else if (t.evoType === 'levelFriendship') out.push({ to: t.id, by: 'friendship', level: 20 });
     else if (!t.evoType && t.evoLevel) out.push({ to: t.id, by: 'level', level: t.evoLevel });
@@ -365,5 +374,5 @@ export function isLegendary(id: string): boolean {
 /** Species that can appear in the game (no CAP, no Pokestar etc). */
 export const ALL_SPECIES = Dex.species
   .all()
-  .filter(s => s.num > 0 && s.num <= 1025 && !s.forme && s.isNonstandard !== 'CAP' && s.isNonstandard !== 'Custom' && s.isNonstandard !== 'LGPE')
+  .filter(s => s.num > 0 && s.num <= 1025 && (!s.forme || REGION_FORM_IDS.includes(s.id)) && s.isNonstandard !== 'CAP' && s.isNonstandard !== 'Custom' && s.isNonstandard !== 'LGPE')
   .map(s => s.id);

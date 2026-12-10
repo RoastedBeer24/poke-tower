@@ -88,13 +88,13 @@ export function Dex() {
   const caughtBase = useMemo(() => new Set((meta?.caught ?? []).map(id => species(id).num)), [meta]);
   const seenBase = useMemo(() => new Set((meta?.seen ?? []).map(id => species(id).num)), [meta]);
   if (!meta) return null;
-  const list = ALL_SPECIES.filter(id => only === 'all' || (only === 'caught' ? caughtBase.has(species(id).num) : seenBase.has(species(id).num)));
+  const list = ALL_SPECIES.filter(id => !species(id).forme).filter(id => only === 'all' || (only === 'caught' ? caughtBase.has(species(id).num) : seenBase.has(species(id).num)));
   const pages = Math.ceil(list.length / PAGE);
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="spread">
         <h1>도감</h1>
-        <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
+        <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.filter(id => !species(id).forme).length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
       <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 {(DEX_REWARD_BP).toLocaleString()} TP를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
       <DexRewardsPanel meta={meta} />

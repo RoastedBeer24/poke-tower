@@ -4,6 +4,7 @@ import { maxHp, maxPP, setLevel, healMon, isFainted, type GrowthEvent } from './
 import { evolutions, tmMoves, levelMoves, species, toID, koSpecies, koMove, bst, baseForm } from './dex';
 import { starterCost } from './meta';
 import { isRare } from './passives';
+import { isNight } from './daylight';
 import { eun, eul } from './battle/josa';
 
 export interface UseResult {
@@ -94,7 +95,7 @@ export function useOn(run: Run, key: string, mon: Mon, extra?: string): UseResul
     }
     case 'evo': {
       const evos = evolutions(mon.species).filter(e =>
-        key === 'linkingcord' ? e.by === 'trade' && (!e.item || e.item === toID(mon.item ?? '')) : e.by === 'item' && e.item === key,
+        key === 'linkingcord' ? e.by === 'trade' && (!e.item || e.item === toID(mon.item ?? '')) : e.by === 'item' && e.item === key && (!e.night || isNight()),
       );
       if (!evos.length) {
         if (canEquip(key)) return equip(run, key, mon);

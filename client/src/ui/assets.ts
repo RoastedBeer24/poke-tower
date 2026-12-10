@@ -20,8 +20,9 @@ const itemFiles = new Set(A.itemFiles);
 const trainerSet = new Set(A.trainers);
 const arenaSet = new Set(A.arenas);
 
-/** Fan-made Megas (game/battle/custom.ts FAN_MEGAS): atlases of our own in public/pokemon (tools/fanmega.py). */
-const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega' };
+/** Fan-made Megas (game/battle/custom.ts FAN_MEGAS, tools/fanmega.py) and the 포모나 forms (battle/regionForms.ts,
+ *  tools/regionforms.py): atlases of our own in public/pokemon. */
+const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega', musharnapomona: '518-pomona' };
 const LOCAL_KEYS = new Set(Object.values(LOCAL_MONS));
 export function monKey(id: string): string {
   const s = species(id);

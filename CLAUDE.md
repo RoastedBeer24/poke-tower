@@ -182,6 +182,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.
+- 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
+  (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
+  `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
+  only at night: `EvoOption.night`, `daylight.ts` `isNight`, `bag.ts`). Region forms are in `ALL_SPECIES` (scout,
+  facilities, climb, quiz...), but not in the dex list. Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
+  공포가스 (Terror Gas). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  in-betweens (`tools/regionforms/<mon>/front|back/*.png`), shiny = palette swap; `python3 tools/regionforms.py` →
+  `public/pokemon/[back/][shiny/]518-pomona` atlases (`assets.ts` `LOCAL_MONS`). The follower uses the base form.
+  Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)
   merges Showdown's `data/mods/champions/` (copied into `battle/champions/*.ts`; refresh them on a new patch) into the base
   data: move / ability / item / status changes (para 1/8, sleep 2-3, freeze max 3 turns), but entries Champions marks

@@ -1,0 +1,52 @@
+// Regional forms of the 포모나 region (the owner's 리전폼 구상안, first planned for a Minecraft server): new formes added to the
+// simulator's Pokedex like Alolan or Galarian ones. custom.ts imports this first, so the data is in place before anything
+// reads it. Sprites: tools/regionforms.py → public/pokemon/[back/][shiny/]<num>-pomona (ui/assets.ts LOCAL_MONS).
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { Dex } from '@pkmn/sim';
+
+const P = Dex.data.Pokedex as any;
+const FD = Dex.data.FormatsData as any;
+
+interface RegionForm {
+  base: string;
+  forme: string;
+  types: string[];
+  abilities: Record<string, string>;
+  baseStats: Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
+  /** How it evolves from the base form's pre-evolution: the same item as the original, with a condition. */
+  evo?: { from: string; item: string; condition: string };
+  /** Learnset: the original's, minus `drop`, plus `level` (all at Lv.1 for a stone evolution) and `machine`. */
+  drop: string[];
+  level: string[];
+  machine: string[];
+}
+
+export const REGION_FORMS: Record<string, RegionForm> = {
+  // 몽얌나 (포모나의 모습): Ghost / Fire. "Its high body heat keeps it always in fitful sleep; the smoke of its suffering
+  // spreads fear all around." Evolves from Munna with a Moon Stone at night. 공포가스 was made for it.
+  musharnapomona: {
+    base: 'musharna', forme: 'Pomona', types: ['Ghost', 'Fire'],
+    abilities: { 0: 'Cursed Body', 1: 'Oblivious', H: 'Levitate' },
+    baseStats: { hp: 96, atk: 44, def: 55, spa: 117, spd: 106, spe: 69 },
+    evo: { from: 'munna', item: 'Moon Stone', condition: 'at night' },
+    drop: ['psybeam', 'psychicterrain', 'expandingforce', 'zenheadbutt', 'mistyexplosion', 'moonblast', 'dazzlinggleam', 'storedpower'],
+    level: ['terrorgas', 'hex', 'willowisp', 'ember', 'mysticalfire', 'infernalparade', 'nightshade', 'curse', 'spite'],
+    machine: ['flamethrower', 'fireblast', 'heatwave', 'overheat', 'flamecharge', 'burningjealousy', 'scorchingsands', 'willowisp', 'hex',
+      'darkpulse', 'nastyplot', 'nightshade', 'spite', 'curse', 'destinybond', 'bittermalice', 'sunnyday', 'terrorgas'],
+  },
+};
+export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
+
+for (const [id, f] of Object.entries(REGION_FORMS)) {
+  const base = P[f.base];
+  const name = `${base.name}-${f.forme}`;
+  P[id] = {
+    num: base.num, name, baseSpecies: base.name, forme: f.forme, types: f.types, genderRatio: base.genderRatio, gender: base.gender,
+    baseStats: f.baseStats, abilities: f.abilities, heightm: base.heightm, weightkg: base.weightkg, color: base.color,
+    eggGroups: base.eggGroups, gen: 9,
+    ...(f.evo ? { prevo: P[f.evo.from].name, evoType: 'useItem', evoItem: f.evo.item, evoCondition: f.evo.condition } : {}),
+  };
+  P[f.base] = { ...base, otherFormes: [...(base.otherFormes ?? []), name], formeOrder: [...(base.formeOrder ?? [base.name]), name] };
+  if (f.evo) P[f.evo.from] = { ...P[f.evo.from], evos: [...(P[f.evo.from].evos ?? []), name] };
+  FD[id] = { tier: 'OU', isNonstandard: null };
+}

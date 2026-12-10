@@ -3,6 +3,7 @@
 // ability, so they are drawn there too). dex.ts imports this module first, so the data is in place before anything reads it.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import './champions'; // Pokemon Champions' changes first; this file's own changes go on top
+export { REGION_FORMS, REGION_FORM_IDS } from './regionForms'; // the 포모나 regional forms
 import { Battle, Dex, Pokemon } from '@pkmn/sim';
 import { NEW_MOVES, NEW_MOVE_KO, NEW_MOVE_DESC, NEW_LEVEL_MOVES, NEW_MACHINE_MOVES, noteTimeShots, rippedItem } from './newMoves';
 

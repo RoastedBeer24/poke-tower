@@ -31,3 +31,6 @@ export function skyTint(now = new Date()): Sky {
 
 /** The CSS colour; `lite` (가벼운 모드) is for a plain overlay instead of multiply, so it stays lighter. */
 export const skyCss = (s: Sky, lite = false) => `rgba(${s.r},${s.g},${s.b},${lite ? Math.round(s.a * 0.55 * 1000) / 1000 : s.a})`;
+
+/** Night by the town's sky (19:18 - 4:30): the 포모나 forms' stone evolutions happen only then (bag.ts). */
+export const isNight = (now = new Date()) => skyTint(now).phase === 'night';

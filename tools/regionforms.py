@@ -1,0 +1,57 @@
+"""Regional forms of the 포모나 region (the owner's 리전폼 구상안) → PokeRogue-style atlases in client/public/pokemon.
+
+Sources: tools/regionforms/<form>/front|back/NN.png, one loop each (owner's call: made with PixelLab from the real sprite —
+edit-animation-v2 over every fifth frame of the original PokeRogue animation, then interpolation-v2 for two frames between
+each pair, so the form moves like the original). The shiny is a palette swap of the same frames, like the games' own.
+Each frame is shown twice (the atlas player runs at 12 fps; the original loops in about five seconds).
+Run: python3 tools/regionforms.py
+"""
+import colorsys, os, sys
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fanmega import put  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'regionforms')
+
+
+def ember_to_frost(rgb):
+    """몽얌나 (포모나의 모습)'s shiny: embers turn icy blue, ash turns bone white, the violet smoke and pattern turn navy / teal."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s < 0.16 and l > 0.18:                      # ash grey body → bone white
+        l2 = min(0.95, 0.28 + l * 0.85); return colorsys.hls_to_rgb(45 / 360, l2, 0.22)
+    if s >= 0.16 and (deg < 60 or deg > 340):      # embers, flame tips → cold blue glow
+        return colorsys.hls_to_rgb(198 / 360, min(0.92, l * 1.05), min(1, s))
+    if s >= 0.12 and 230 <= deg <= 340:            # violet / purple-black smoke and pattern → navy and teal
+        return colorsys.hls_to_rgb((215 if l < 0.3 else 188) / 360, l * 0.95, s * 0.85)
+    return (r, g, b)
+
+
+def swap(im, fn):
+    px = im.load(); out = im.copy(); po = out.load(); memo = {}
+    for y in range(im.height):
+        for x in range(im.width):
+            p = px[x, y]
+            if p[3] == 0: continue
+            if p[:3] not in memo: memo[p[:3]] = tuple(round(c * 255) for c in fn(p[:3]))
+            po[x, y] = memo[p[:3]] + (p[3],)
+    return out
+
+
+FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost)}
+
+
+def main():
+    for name, (key, shiny) in FORMS.items():
+        for back in (False, True):
+            d = os.path.join(ROOT, name, 'back' if back else 'front')
+            frames = [Image.open(os.path.join(d, f)).convert('RGBA') for f in sorted(os.listdir(d)) if f.endswith('.png')]
+            frames = [f for f in frames for _ in (0, 1)]
+            put(key, back, False, frames)
+            put(key, back, True, [swap(f, shiny) for f in frames])
+            print(name, 'back' if back else 'front', len(frames), 'frames')
+
+
+if __name__ == '__main__':
+    main()
