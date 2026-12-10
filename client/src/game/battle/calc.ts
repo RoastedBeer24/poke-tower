@@ -132,7 +132,7 @@ function speedOf(s: Side, own: boolean, o: CalcOpts): number {
   let v = Math.floor(statsOf(s).spe * stage(s.boosts?.spe));
   const w = o.weather ?? '';
   if ((abs.has('swiftswim') && RAIN.includes(w)) || (abs.has('chlorophyll') && SUN.includes(w)) || (abs.has('sandrush') && w === 'sandstorm') || (abs.has('slushrush') && SNOW.includes(w))) v *= 2;
-  if (abs.has('maelstrom') && RAIN.includes(w)) v *= 1.5;
+  if (abs.has('maelstrom') && RAIN.includes(w)) v *= 1.25;
   if (abs.has('surgesurfer') && o.terrain === 'electricterrain') v *= 2;
   if (abs.has('quickfeet') && s.status) v *= 1.5;
   else if (s.status === 'par') v *= 0.5;
@@ -461,7 +461,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (has('strongjaw') && mv.flags.bite) bpMod *= 1.5;
   if (has('megalauncher') && mv.flags.pulse) bpMod *= 1.5;
   if (has('sharpness') && mv.flags.slicing) bpMod *= 1.5;
-  if (has('durandal') && mv.flags.slicing) bpMod *= 1.3;
+  if (has('durandal') && mv.flags.slicing) bpMod *= 1.2;
   if (has('toughclaws') && mv.flags.contact) bpMod *= 1.3;
   if (has('punkrock') && mv.flags.sound) bpMod *= 1.3;
   if (has('reckless') && (mv.recoil || mv.hasCrashDamage)) bpMod *= 1.2;

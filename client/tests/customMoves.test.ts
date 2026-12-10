@@ -347,12 +347,12 @@ describe('this game\'s own moves and abilities', () => {
         expect(levelMoves(id).map(([, m]) => m), id).not.toContain('curse');
         expect(tmMoves(id), id).not.toContain('curse');
       }
-      // 메일스트롬: rain on entry, Speed x1.5 in it.
+      // 메일스트롬: rain on entry, Speed x1.25 in it.
       const e = new BattleSession({ player: [{ ...mon('empoleon', 'torrent', ['splash']), item: 'empoleonite' }], enemy: [mon('snorlax', 'thickfat', ['splash'])], gimmicks: { ...G, mega: true }, seed: 1, kind: 'trainer' });
       e.battle.makeChoices('move 1 mega', 'move 1');
       const ep = e.battle.p1.active[0]!;
       expect(e.battle.field.weather).toBe('raindance');
-      expect(ep.getStat('spe')).toBe(Math.floor(ep.storedStats.spe * 1.5));
+      expect(ep.getStat('spe')).toBe(Math.floor(ep.storedStats.spe * 1.25));
       // 지탱의힘: super-effective hits x0.75 (Solid Rock's rule) and 1/16 back after a hit, once per move.
       const hit = (ability: string, move: string, foeMoves = [move]) => {
         const b = new BattleSession({ player: [{ ...mon('torterra', 'overgrow', ['splash']), item: 'torterrite' }], enemy: [mon('glaceon', 'snowcloak', foeMoves)], gimmicks: { ...G, mega: true }, seed: 2, kind: 'trainer' });
@@ -392,14 +392,14 @@ describe('this game\'s own moves and abilities', () => {
       const t = new BattleSession({ player: [{ ...mon('serperior', 'overgrow', ['coil']), item: 'serperiorite' }], enemy: [mon('snorlax', 'thickfat', ['bodyslam'])], gimmicks: { ...G, mega: true }, seed: 3, kind: 'trainer' });
       t.battle.makeChoices('move 1 mega', 'move 1');
       expect(t.battle.log.join('\n')).toMatch(/-heal\|p1a[^\n]*\[from\] ability: Cycle Ring/);
-      // 뒤랑달: no drops from itself (Close Combat) or from foes (Growl), slicing moves x1.3.
+      // 뒤랑달: no drops from itself (Close Combat) or from foes (Growl), slicing moves x1.2.
       const d = new BattleSession({ player: [{ ...mon('samurott', 'torrent', ['closecombat']), item: 'samurottite' }], enemy: [mon('blissey', 'naturalcure', ['growl'])], gimmicks: { ...G, mega: true }, seed: 4, kind: 'trainer' });
       const dp = d.battle.p1.active[0]!;
       d.battle.makeChoices('move 1 mega', 'move 1');
       expect(dp.species.id).toBe('samurottmega');
       expect(dp.boosts).toMatchObject({ atk: 0, def: 0, spd: 0 });
       const bp = (move: string) => d.battle.runEvent('BasePower', dp, d.battle.p2.active[0], d.battle.dex.getActiveMove(move), d.battle.dex.moves.get(move).basePower, true);
-      expect(bp('razorshell')).toBe(Math.round(75 * 5325 / 4096));
+      expect(bp('razorshell')).toBe(Math.round(75 * 4915 / 4096));
       expect(bp('waterfall')).toBe(80);
     });
     it('모래폭풍: Ground and Rock at once, sure to hit in a sandstorm, reaches Dig; Flygon and the sand Pokemon learn it', () => {

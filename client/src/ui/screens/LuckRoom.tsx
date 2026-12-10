@@ -65,10 +65,10 @@ function saveMine() {
   const m = mine;
   updateSlot(s => { s.luckRoom = m ? { code: m.code, mine: structuredClone(m), kind: m.kind } : undefined; });
 }
-const WIN_BP = 30;
-const CHAMP_BP = 400;
+const WIN_BP = 60; // x2 with the facilities (2026-12)
+const CHAMP_BP = 800;
 /** What winning this round's battle pays (victory summary): the win's TP, and the champion's on top in the final. */
-const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 40 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
+const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? 80 : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
 
 export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
   setLuckText(kind === 'luck');
@@ -249,7 +249,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
       const foeAugs = m.live?.id === n.id ? m.live.foeAugs : undefined;
       if (m.live?.id === n.id) m.live = undefined;
       stat(!!n.won);
-      if (n.won) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
+      if (n.won) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 80 : WIN_BP, 'room'); }); if (n.theirs?.length) { m.swap = n.theirs.map(x => ({ ...x })); m.swapAugs = foeAugs; } }
       if (n.won) { m.reward = { i: 0 }; won(true); }
       healAll(m.team);
       refresh();
@@ -260,7 +260,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     if (!match?.pvp || match.winner === undefined || m.done[match.id] || inbox.some(n => n.t === 'lk-end' && n.id === match.id)) return;
     m.done[match.id] = true;
     stat(match.winner === myIdx);
-    if (match.winner === myIdx) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
+    if (match.winner === myIdx) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 80 : WIN_BP, 'room'); }); if (m.live?.theirs?.length) { m.swap = m.live.theirs.map(x => ({ ...x })); m.swapAugs = m.live.foeAugs; } m.reward = { i: 0 }; won(true); }
     m.live = undefined;
     healAll(m.team);
     refresh();
@@ -340,7 +340,7 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     (m.results ??= {})[match.id] = didWin;
     m.npcSave = undefined;
     stat(didWin);
-    if (didWin) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 40 : WIN_BP, 'room'); }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
+    if (didWin) { m.wins++; updateSlot(s => { addTp(s.meta, st.kind === 'pwt' ? 80 : WIN_BP, 'room'); }); m.swap = foe.map(x => ({ ...x })); m.swapAugs = foeAugs; m.reward = { i: 0 }; won(); }
     healAll(m.team);
     luckSend({ t: 'lk-result', id: match.id, won: didWin });
     refresh();

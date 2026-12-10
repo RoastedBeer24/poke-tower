@@ -133,7 +133,7 @@ run('TP economy', () => {
       rows.push([`배틀타워 ${n}연승`, '제한 없음', tp, n * 4, `1분당 ${(tp / (n * 4)).toFixed(0)}`]);
     }
     for (const [st, asc] of [[10, 0], [10, 10], [5, 0]] as const) {
-      const tp = Math.round((st * 100 + (st === 10 ? 500 : 0)) * (1 + asc * 0.1));
+      const tp = Math.round((st * 200 + (st === 10 ? 1000 : 0)) * (1 + asc * 0.1));
       rows.push([`등반 ${st}스테이지${st === 10 ? ' 클리어' : ''}${asc ? ` (승천 ${asc})` : ''}`, '제한 없음', tp, st * 18, `1분당 ${(tp / (st * 18)).toFixed(1)}`]);
     }
     console.log('\n' + rows.map(r => `| ${r[0]} | ${r[1]} | ${Number.isNaN(r[2]) ? '?' : Math.round(r[2])} | ${Math.round(r[3])} | ${Number.isNaN(r[2]) ? '?' : (r[2] / r[3]).toFixed(1)} | ${r[4]} |`).join('\n'));

@@ -325,7 +325,7 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 /** Meta rewards when a run ends. */
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
-  const bp = Math.round((stagesCleared * 100 + (run.status === 'won' ? 500 : 0)) * ascensionBp(run.options.ascension));
+  const bp = Math.round((stagesCleared * 200 + (run.status === 'won' ? 1000 : 0)) * ascensionBp(run.options.ascension));
   addTp(meta, bp, 'climb');
   noteBattle(meta, 'climb', run.party, run.status === 'won');
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);

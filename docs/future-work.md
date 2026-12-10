@@ -20,5 +20,3 @@
 - 그림은 주인공 스프라이트 규칙을 따릅니다: 주인이 만든 GPT 픽셀 아트, `docs/sprite-prompts.md`. Claude는 그리지 않습니다.
 
 ## 그 밖에
-- TP 벌이 조정: 점검 결과와 조정안은 `docs/tp-economy.md` (주인 결정 대기)
-- 새 메가 밸런스 조정: 실측 결과와 조정안은 `docs/mega-balance.md` (주인 결정 대기)

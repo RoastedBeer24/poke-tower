@@ -116,7 +116,11 @@ export function tuning(f: ForgeState) {
 export const GRADES = ['보통', '좋음', '훌륭함', '명품'];
 export const gradeOf = (q: number, masterAt = 85) => (q >= masterAt ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0);
 const MULT = [0.7, 1, 1.4, 2];
-export const salePrice = (r: Recipe, g: number, f?: ForgeState) => Math.round(r.price * MULT[g] * (1 + 0.1 * (f ? rank(f, 'haggle') : 0)));
+/** A piece's worth before the counter's cut: orders and repairs pay from this. */
+export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
+/** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
+export const COUNTER_CUT = 0.35;
+export const salePrice = (r: Recipe, g: number, f?: ForgeState) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.1 * (f ? rank(f, 'haggle') : 0)));
 /** Goods the counter buys a day. */
 export const SELL_PER_DAY = 6;
 export const sellsLeft = (f: ForgeState) => SELL_PER_DAY + 3 * rank(f, 'regulars') - (f.sold?.day === today() ? f.sold.n : 0);
@@ -199,7 +203,7 @@ export function ordersFor(day: number, level: number): Order[] {
   return [0, 1, 2].map(() => {
     const r = pool[Math.floor(rnd() * pool.length)];
     const min = Math.floor(rnd() * 3);
-    return { recipe: r.id, min, reward: Math.round((salePrice(r, min) * 1.8 + 30)), client: CLIENTS[Math.floor(rnd() * CLIENTS.length)] };
+    return { recipe: r.id, min, reward: Math.round((Math.round(worth(r, min)) * 1.8 + 30)), client: CLIENTS[Math.floor(rnd() * CLIENTS.length)] };
   }).concat([0, 1].map(() => {
     const ids = REPAIRABLE.filter(id => recipe(id).level <= Math.max(1, level));
     const r = recipe(ids[Math.floor(rnd() * ids.length)]);
