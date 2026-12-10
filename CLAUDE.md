@@ -189,7 +189,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   facilities, climb, quiz...), but not in the dex list. Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
   공포가스 (Terror Gas). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`), shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]518-pomona` atlases (`assets.ts` `LOCAL_MONS`). The follower uses the base form.
+  `public/pokemon/[back/][shiny/]518-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)
   merges Showdown's `data/mods/champions/` (copied into `battle/champions/*.ts`; refresh them on a new patch) into the base

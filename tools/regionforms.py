@@ -39,11 +39,29 @@ def swap(im, fn):
     return out
 
 
-FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost)}
+# form folder: (atlas key, shiny palette swap, species id for the town follower)
+FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona')}
+FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
+
+
+def follower(name, sid, shiny):
+    """Town follower strip (tools/town/followers.py's layout: 6 frames of 32x32, row 0 normal, row 1 shiny) from
+    <form>/follow.png, the base form's own follower frames recoloured with PixelLab (edit-images-v2 at 2x, scaled back).
+    Re-run this after followers.py: it adds the form to index.json."""
+    import json
+    src = os.path.join(ROOT, name, 'follow.png')
+    if not os.path.exists(src): return
+    row = Image.open(src).convert('RGBA')
+    out = Image.new('RGBA', (row.width, row.height * 2)); out.alpha_composite(row, (0, 0)); out.alpha_composite(swap(row, shiny), (0, row.height))
+    out.save(os.path.join(FOLLOW, sid + '.png'), optimize=True)
+    ip = os.path.join(FOLLOW, 'index.json'); index = json.load(open(ip))
+    index[sid] = [row.width // 6, row.height]
+    json.dump(index, open(ip, 'w'), separators=(',', ':'))
 
 
 def main():
-    for name, (key, shiny) in FORMS.items():
+    for name, (key, shiny, sid) in FORMS.items():
+        follower(name, sid, shiny)
         for back in (False, True):
             d = os.path.join(ROOT, name, 'back' if back else 'front')
             frames = [Image.open(os.path.join(d, f)).convert('RGBA') for f in sorted(os.listdir(d)) if f.endswith('.png')]
