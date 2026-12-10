@@ -128,6 +128,16 @@ export const MOVES = {
       { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.36, dy: 20, speed: 2.2, cut: 2.2, scale: 0.9 },
     ],
   },
+  // 퀸즈힐 (달코퀸 포모나): a jewelled heel kick that always crits, with a flash of gems
+  queensheels: {
+    dash: true, shake: 0.1,
+    layers: [
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.fairy, dust: '#ffe6f4', clod: '#f5c9e2' }, at: 'target', t: 0.04, dir: true, dx: -8, dy: 14, scale: 1.2, speed: 1.4 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.fairy }, at: 'target', t: 0.1, dir: true, dy: 8, scale: 1.0 },
+      { fx: 'pickups/crystal-shard', opts: { palette: PAL.fairy }, at: 'target', t: 0.16, dx: 14, dy: -10, speed: 1.6, cut: 0.9, scale: 0.9 },
+      { fx: 'holy/sunburst', opts: { palette: PAL.fairy }, at: 'target', t: 0.2, speed: 1.6, cut: 0.6, scale: 0.7 },
+    ],
+  },
   // 차가운울음: a freezing howl blown at the foes
   freezegrowl: {
     shake: 0.4,

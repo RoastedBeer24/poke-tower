@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import './champions'; // Pokemon Champions' changes first; this file's own changes go on top
 export { REGION_FORMS, REGION_FORM_IDS } from './regionForms'; // the 포모나 regional forms
-import { Battle, Dex, Pokemon } from '@pkmn/sim';
+import { Battle, Dex, Pokemon, Side } from '@pkmn/sim';
 import { NEW_MOVES, NEW_MOVE_KO, NEW_MOVE_DESC, NEW_LEVEL_MOVES, NEW_MACHINE_MOVES, noteTimeShots, rippedItem } from './newMoves';
 
 const M = Dex.data.Moves as any;
@@ -48,6 +48,12 @@ export const CUSTOM_MOVES: Record<string, any> = {
       if (pokemon.volatiles['confusion'] && this.gameType !== 'singles') relay.target = this.getRandomTarget(pokemon, move);
     },
     secondary: { chance: 20, boosts: { def: -1 } }, target: 'normal', type: 'Ice', contestType: 'Tough',
+  },
+  // 퀸즈힐 (Tsareena-Pomona's signature; owner's design): a kick with its jewelled heels, Flower Trick's rule in Fairy
+  // (always a critical hit) but it can miss.
+  queensheels: {
+    num: 10051, accuracy: 100, basePower: 70, category: 'Physical', name: "Queen's Heels", pp: 10, priority: 0,
+    flags: { contact: 1, protect: 1, mirror: 1, metronome: 1 }, willCrit: true, secondary: null, target: 'normal', type: 'Fairy', contestType: 'Beautiful',
   },
   // 트리플유닛 (Probopass): Triple Axel in Steel, fired by its Mini-Noses, so it never touches (owner's call).
   tripleunit: { ...M.tripleaxel, num: 10004, name: 'Triple Unit', type: 'Steel', flags: { protect: 1, mirror: 1, metronome: 1 }, contestType: 'Cool' },
@@ -173,6 +179,20 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
     onModifySpDPriority: 6,
     onModifySpD(this: any, _d: number, pokemon: any) { if (pokemon.hp >= pokemon.maxhp) return this.chainModify([5325, 4096]); },
   },
+  // 여왕의광채 (Tsareena-Pomona's hidden ability; owner's design): while a partner stands beside it, foes can't choose it as
+  // the target of a single-target move (no ability lets them: Stalwart / Propeller Tail only beat redirection). Spread moves
+  // still hit it, and so does a move chosen before the partner came in. Its item can't be taken or destroyed by others
+  // (Sticky Hold's rule); items it uses up itself go as usual. The choice check: Battle#validTargetLoc below.
+  queenlyradiance: {
+    num: 10015, name: 'Queenly Radiance', rating: 3, flags: { breakable: 1 },
+    onTakeItem(this: any, _item: any, pokemon: any, source: any) {
+      if (!pokemon.hp || pokemon.item === 'stickybarb') return;
+      if ((source && source !== pokemon) || this.activeMove?.id === 'knockoff') {
+        this.add('-activate', pokemon, 'ability: Queenly Radiance');
+        return false;
+      }
+    },
+  },
   // 투시안광 (Luxray): its moves ignore evasion, Substitute and screens (Infiltrator's rule); contact hits raise its Speed.
   xrayvision: {
     num: 10013, name: 'X-ray Vision', rating: 3, flags: {},
@@ -277,11 +297,11 @@ for (const [id, moves] of Object.entries(NEW_LEVEL_MOVES)) CUSTOM_LEVEL_MOVES[id
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', frostfrenzy: '서리광격', ...NEW_MOVE_KO } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', frostfrenzy: '서리광격', queensheels: '퀸즈힐', ...NEW_MOVE_KO } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
-    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -293,6 +313,7 @@ export const CUSTOM_KO = {
     dempseyroll: '턴이 시작되자마자 몸을 흔들어 회피율을 올린 뒤, 마지막에 연타를 퍼붓는다. 그 전에 공격을 받으면 실패한다.',
     sandtempest: '거센 모래 폭풍으로 상대를 휘감아 공격한다. 땅타입이면서 바위타입이기도 하다. 모래바람일 때는 반드시 맞는다. 30% 확률로 상대의 명중률을 떨어뜨린다.',
     frostfrenzy: '차가운 기운을 온몸에 머금고 닥치는 대로 마구 공격한다. 자신이 혼란 상태일 때는 위력이 2배가 되고 혼란으로 자신을 공격하지 않지만, 공격할 상대를 고를 수 없다. 20% 확률로 상대의 방어를 떨어뜨린다.',
+    queensheels: '장신구로 꾸민 굽으로 우아하게 걷어찬다. 반드시 급소에 맞는다.',
     ...NEW_MOVE_DESC,
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
@@ -311,6 +332,7 @@ export const CUSTOM_KO = {
     xrayvision: '자신의 기술이 상대의 회피율 변화, 대타출동, 리플렉터·빛의장막·오로라베일을 무시한다. 접촉 기술에 맞으면 스피드가 오른다.',
     weaving: '상대가 자신에게 접촉 기술을 쓰면 회피율이 오른다. 상대의 기술을 피하면 공격과 스피드가 오른다.',
     cunning: '변화 기술을 조금 먼저 쓸 수 있다(우선도 +0.5, 악타입 상대에게는 통하지 않는다). 접촉 기술을 쓰면 명중 판정 전에 대상의 올라간 능력 변화를 빼앗는다.',
+    queenlyradiance: '같은 편이 곁에 있는 동안 상대가 하나를 노리는 기술의 대상으로 고를 수 없다. 상대가 지닌 도구를 빼앗거나 없앨 수 없다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
     eelevate: '땅타입 기술과 바닥에 깔린 함정의 영향을 받지 않는다. 상대를 쓰러뜨리면 가장 높은 능력이 1랭크 오른다.',
@@ -408,6 +430,27 @@ const hasItem = (Pokemon.prototype as any).hasItem;
 (Pokemon.prototype as any).hasItem = function (this: any, item: string | string[]) {
   if (item === 'heavydutyboots' && this.hasAbility('queenscommand')) return true;
   return hasItem.call(this, item);
+};
+
+// 여왕의광채: while a foe chooses its move, a Pokemon with it and a partner beside it is no valid single target. Only the
+// choice is checked (Side#chooseMove), so a move chosen earlier still lands, and the simulator's own retargeting is untouched.
+export function queenShielded(target: any, source?: any): boolean {
+  if (!target || target.fainted || !target.isActive || (source && target.isAlly(source))) return false;
+  if (!target.hasAbility('queenlyradiance')) return false;
+  // The partner must be one it can hide behind: two of them side by side don't hide each other.
+  return target.allies().some((a: any) => !a.fainted && !a.hasAbility('queenlyradiance'));
+}
+const SINGLE_TARGET = new Set(['normal', 'any', 'adjacentFoe']);
+const chooseMove = (Side.prototype as any).chooseMove;
+(Side.prototype as any).chooseMove = function (this: any, ...args: any[]) {
+  this.battle.choosingFor = this;
+  try { return chooseMove.apply(this, args); } finally { delete this.battle.choosingFor; }
+};
+const validTargetLoc = (Battle.prototype as any).validTargetLoc;
+(Battle.prototype as any).validTargetLoc = function (this: any, targetLoc: number, source: any, targetType: string) {
+  if (!validTargetLoc.call(this, targetLoc, source, targetType)) return false;
+  if (!this.choosingFor || !targetLoc || !SINGLE_TARGET.has(targetType)) return true;
+  return !queenShielded(source.getAtLoc(targetLoc), source);
 };
 
 // 잡아뜯기: a torn item does nothing for the rest of the battle (완전 운빨 대전's own ignoringItem asks the same: luckFormat.ts).

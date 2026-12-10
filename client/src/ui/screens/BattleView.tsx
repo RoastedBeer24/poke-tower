@@ -7,6 +7,7 @@ import type { SideId } from '../../game/battle/engine';
 import type { Mon } from '../../game/types';
 import { koSpecies, koMove, Dex, species, koType, moveTip, abilityTip, koAbility, koItem, moveType } from '../../game/dex';
 import { fieldLook, formeShows } from '../../game/battle/look';
+import { queenShielded } from '../../game/battle/custom';
 import { itemDef, itemName, itemDesc } from '../../game/items';
 import { arena, monAtlas, trainerAtlas, fieldKey } from '../assets';
 import { eun } from '../../game/battle/josa';
@@ -70,6 +71,8 @@ export interface Feed {
   randomAbilities?: boolean;
   /** 완전 운빨 대전: its own move/ability versions (the damage preview counts them). */
   luck?: boolean;
+  /** Foe slots my Pokemon in this slot can't choose as a single target (여왕의광채). */
+  untargetable?: (slot: number) => number[];
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -93,6 +96,11 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     undo: slot => ctl.unchoose(side, slot),
     weatherNow: () => String(ctl.s.battle.field.weather ?? ''),
     canForfeit: !!ctl.cfg.canForfeit,
+    untargetable: slot => {
+      const b = ctl.s.battle as unknown as Record<string, { active: unknown[] }>;
+      const me = b[side].active[slot];
+      return b[foe].active.flatMap((p, i) => (queenShielded(p, me) ? [i] : []));
+    },
   };
 }
 
@@ -821,7 +829,8 @@ export function BattleView({ feed, onEnd, rewards }: {
   function targetsFor(moveIdx: number): { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] {
     const t = Dex.moves.get(act!.moves[moveIdx].id).target;
     const out: { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] = [];
-    if (['normal', 'any', 'adjacentFoe'].includes(t)) for (const [v, i] of foesAlive) out.push({ target: i + 1, who: 'foe', v: v! });
+    const hidden = slot !== undefined ? feed.untargetable?.(slot) ?? [] : [];
+    if (['normal', 'any', 'adjacentFoe'].includes(t)) for (const [v, i] of foesAlive) if (!hidden.includes(i)) out.push({ target: i + 1, who: 'foe', v: v! });
     if ((['normal', 'any', 'adjacentAlly', 'adjacentAllyOrSelf'].includes(t)) && allyAlive) out.push({ target: -(allySlot + 1), who: 'ally', v: view.me[allySlot]! });
     if (t === 'adjacentAllyOrSelf' && slot !== undefined && view.me[slot]) out.push({ target: -(slot + 1), who: 'self', v: view.me[slot]! });
     return out;

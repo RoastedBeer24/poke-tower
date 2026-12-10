@@ -246,8 +246,8 @@ for (const [id, moves] of Object.entries(CUSTOM_LEVEL_MOVES)) if (LEARN[id] && !
 // 포모나 regional forms: the original's learnset, changed (battle/regionForms.ts).
 for (const [id, f] of Object.entries(REGION_FORMS)) {
   const b = LEARN[f.base];
-  const drop = new Set([...f.drop, ...f.level]);
-  LEARN[id] = { L: [...b.L.filter(([, m]) => !drop.has(m)), ...f.level.map(m => [1, m] as [number, string])],
+  const drop = new Set([...f.drop, ...f.level, ...(f.evoMoves ?? [])]);
+  LEARN[id] = { L: [...b.L.filter(([, m]) => !drop.has(m)), ...(f.evoMoves ?? []).map(m => [0, m] as [number, string]), ...f.level.map(m => [1, m] as [number, string])],
     E: [...b.E], M: [...new Set([...b.M.filter(m => !f.drop.includes(m)), ...f.machine])] } as Compact;
 }
 for (const [id, moves] of Object.entries(CUSTOM_MACHINE_MOVES)) if (LEARN[id]) for (const m of moves) if (!LEARN[id].M.includes(m)) LEARN[id].M.push(m);
@@ -324,19 +324,25 @@ export interface EvoOption {
   night?: boolean;
   /** Only once the Pokemon has fainted this many times (`Mon.faints`, counted in climb battles). */
   faints?: number;
+  /** A friendship evolution's own bar (else mon.ts FRIEND_EVOLVE) and a move type it must know (달코퀸 포모나: Fairy). */
+  friendship?: number;
+  moveType?: string;
 }
 /** The extra condition of a 포모나 form's stone evolution (night, fainted N times). */
 function regionEvo(id: string): Partial<EvoOption> {
   const e = REGION_FORM_IDS.includes(id) ? REGION_FORMS[id].evo : undefined;
-  return { ...(e?.night ? { night: true } : {}), ...(e?.faints ? { faints: e.faints } : {}) };
+  return { ...(e?.night ? { night: true } : {}), ...(e?.faints ? { faints: e.faints } : {}),
+    ...(e?.friendship ? { friendship: e.friendship } : {}), ...(e?.moveType ? { moveType: e.moveType } : {}) };
 }
 /** Whether an evolution's extra condition holds for this Pokemon now. */
-export function evoConditionMet(e: EvoOption, m: { faints?: number }, night: boolean): boolean {
-  return (!e.night || night) && (m.faints ?? 0) >= (e.faints ?? 0);
+export function evoConditionMet(e: EvoOption, m: { faints?: number; friendship?: number; moves?: { id: string }[] }, night: boolean): boolean {
+  return (!e.night || night) && (m.faints ?? 0) >= (e.faints ?? 0) && (m.friendship ?? 70) >= (e.friendship ?? 0)
+    && (!e.moveType || (m.moves ?? []).some(x => Dex.moves.get(x.id).type === e.moveType));
 }
 /** The extra condition in words, for menus ('' when there is none). */
 export function evoConditionText(e: EvoOption): string {
-  return [e.night ? '밤에' : '', e.faints ? `${e.faints}번 이상 기절한 뒤` : ''].filter(Boolean).join(' ');
+  return [e.night ? '밤에' : '', e.faints ? `${e.faints}번 이상 기절한 뒤` : '', e.friendship ? `친밀도 ${e.friendship} 이상` : '',
+    e.moveType ? `${koType(e.moveType)}타입 기술을 알 때` : ''].filter(Boolean).join(' ');
 }
 export function evolutions(id: string): EvoOption[] {
   const s = species(id);
@@ -346,7 +352,7 @@ export function evolutions(id: string): EvoOption[] {
     if (!t.exists || t.isNonstandard === 'CAP' || t.isNonstandard === 'Custom') continue;
     if (t.evoType === 'useItem') out.push({ to: t.id, by: 'item', item: toID(t.evoItem ?? ''), ...regionEvo(t.id) });
     else if (t.evoType === 'trade') out.push({ to: t.id, by: 'trade', item: t.evoItem ? toID(t.evoItem) : undefined });
-    else if (t.evoType === 'levelFriendship') out.push({ to: t.id, by: 'friendship', level: 20 });
+    else if (t.evoType === 'levelFriendship') out.push({ to: t.id, by: 'friendship', level: 20, ...regionEvo(t.id) });
     else if (!t.evoType && t.evoLevel) out.push({ to: t.id, by: 'level', level: t.evoLevel });
     else out.push({ to: t.id, by: 'other', level: t.evoLevel ?? 32 });
   }

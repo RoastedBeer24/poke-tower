@@ -14,10 +14,12 @@ interface RegionForm {
   abilities: Record<string, string>;
   baseStats: Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
   /** How it evolves from the base form's pre-evolution: the same item as the original, with a condition. */
-  evo?: { from: string; item: string; condition: string; night?: boolean; faints?: number };
+  evo?: { from: string; item: string; condition: string; night?: boolean; faints?: number; friendship?: number; moveType?: string };
   /** Learnset: the original's, minus `drop`, plus `level` (all at Lv.1 for a stone evolution) and `machine`. */
   drop: string[];
   level: string[];
+  /** Moves learnt on evolving (level 0, like Tsareena's Trop Kick). */
+  evoMoves?: string[];
   machine: string[];
 }
 
@@ -105,6 +107,19 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     machine: ['hottoxic', 'flamethrower', 'fireblast', 'heatwave', 'overheat', 'willowisp', 'flamecharge', 'scorchingsands',
       'burningjealousy', 'sunnyday', 'dragonbreath', 'breakingswipe'],
   },
+  // 달코퀸 (포모나의 모습): Grass / Fairy. "It picked up people's jewellery to adorn itself, and its nature changed; its strength
+  // is the same as ever, so beware its kicks." Steenee levelling up with friendship 220+ while it knows a Fairy move.
+  // 여왕의광채 (hidden) and 퀸즈힐 (learnt on evolving) are its own (owner's designs, custom.ts).
+  tsareenapomona: {
+    base: 'tsareena', forme: 'Pomona', types: ['Grass', 'Fairy'],
+    abilities: { 0: 'Queenly Majesty', 1: 'Pixilate', H: 'Queenly Radiance' },
+    baseStats: { hp: 72, atk: 120, def: 98, spa: 50, spd: 98, spe: 72 },
+    evo: { from: 'steenee', item: '', condition: 'with high friendship while knowing a Fairy-type move', friendship: 220, moveType: 'Fairy' },
+    drop: [],
+    evoMoves: ['queensheels'],
+    level: ['playrough', 'drainingkiss', 'charm', 'disarmingvoice'],
+    machine: ['playrough', 'spiritbreak', 'dazzlinggleam', 'mistyterrain', 'drainingkiss', 'charm', 'facade', 'knockoff'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 
@@ -115,7 +130,8 @@ for (const [id, f] of Object.entries(REGION_FORMS)) {
     num: base.num, name, baseSpecies: base.name, forme: f.forme, types: f.types, genderRatio: base.genderRatio, gender: base.gender,
     baseStats: f.baseStats, abilities: f.abilities, heightm: base.heightm, weightkg: base.weightkg, color: base.color,
     eggGroups: base.eggGroups, gen: 9,
-    ...(f.evo ? { prevo: P[f.evo.from].name, evoType: 'useItem', evoItem: f.evo.item, evoCondition: f.evo.condition } : {}),
+    ...(f.evo ? { prevo: P[f.evo.from].name, evoCondition: f.evo.condition,
+      ...(f.evo.friendship ? { evoType: 'levelFriendship' } : { evoType: 'useItem', evoItem: f.evo.item }) } : {}),
   };
   P[f.base] = { ...base, otherFormes: [...(base.otherFormes ?? []), name], formeOrder: [...(base.formeOrder ?? [base.name]), name] };
   if (f.evo) P[f.evo.from] = { ...P[f.evo.from], evos: [...(P[f.evo.from].evos ?? []), name] };

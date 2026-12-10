@@ -1,3 +1,4 @@
+import { queenShielded } from './custom';
 import type { Pokemon as SimPokemon } from '@pkmn/sim';
 import type { BattleSession, SlotChoice, SideId } from './engine';
 import { Rng } from '../rng';
@@ -42,6 +43,8 @@ function powerOf(session: BattleSession, user: SimPokemon, moveId: string, targe
 }
 
 /** Rough damage estimate used to rank moves (not exact; the sim does the real math). */
+const SINGLE = new Set(['normal', 'any', 'adjacentFoe']);
+
 function scoreMove(session: BattleSession, user: SimPokemon, moveId: string, target: SimPokemon | undefined): number {
   const dex = session.battle.dex;
   const move = dex.moves.get(moveId);
@@ -417,6 +420,7 @@ export function chooseAI(session: BattleSession, side: SideId, rng: Rng, skill: 
       if (m.disabled || m.pp <= 0) return;
       const mv = session.battle.dex.moves.get(m.id);
       foes.forEach((foe) => {
+        if (SINGLE.has(mv.target) && queenShielded(foe, user)) return; // 여왕의광채: it can't be chosen
         const noise = 1 + (rng.next() - 0.5) * (1.2 / skill);
         let base = scoreMove(session, user, m.id, foe);
         if (mv.category === 'Status' && !mv.heal && mv.id !== 'protect' && mv.id !== 'detect') {

@@ -89,6 +89,18 @@ def ember_to_bluefire(rgb):
     return (r, g, b)
 
 
+def leaves_to_lilac(rgb):
+    """달코퀸 (포모나의 모습)'s shiny: the green leaves turn lilac and its gold jewellery silver (the pink body stays)."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.15 and 65 <= deg <= 170:             # green leaves → lilac
+        return colorsys.hls_to_rgb(282 / 360, l, s * 0.75)
+    if s >= 0.35 and 38 <= deg < 65:               # gold tiara, bangles, anklets → silver
+        return colorsys.hls_to_rgb(215 / 360, min(0.95, l * 1.1), 0.12)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -106,7 +118,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona'),
          'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona'),
          'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona'),
-         'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona')}
+         'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona'),
+         'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

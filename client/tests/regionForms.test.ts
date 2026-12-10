@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { Dex, species, koSpecies, evolutions, evoConditionMet, evoConditionText, levelMoves, tmMoves, ALL_SPECIES } from '../src/game/dex';
 import { afterBattle, newRun } from '../src/game/run';
 import { REGION_FORMS } from '../src/game/battle/custom';
-import { createMon } from '../src/game/mon';
+import { createMon, setLevel, evolve } from '../src/game/mon';
+import { chooseAI } from '../src/game/battle/ai';
 import { Rng } from '../src/game/rng';
 import { cleanMon } from '../src/game/validMon';
 import { isNight } from '../src/game/daylight';
@@ -112,6 +113,68 @@ describe('포모나 regional forms', () => {
     expect(e).toMatchObject({ by: 'item', item: 'firestone' });
     expect(evolutions('skrelp').find(x => x.to === 'dragalge')).toMatchObject({ by: 'level', level: 48 });
   });
+  it('Tsareena-Pomona: Grass/Fairy, from Steenee by friendship 220 knowing a Fairy move; 퀸즈힐 on evolving', () => {
+    const s = species('tsareenapomona');
+    expect(s.types).toEqual(['Grass', 'Fairy']);
+    expect(s.baseStats).toEqual({ hp: 72, atk: 120, def: 98, spa: 50, spd: 98, spe: 72 });
+    expect(s.abilities).toMatchObject({ 0: 'Queenly Majesty', 1: 'Pixilate', H: 'Queenly Radiance' });
+    const e = evolutions('steenee').find(x => x.to === 'tsareenapomona')!;
+    expect(e).toMatchObject({ by: 'friendship', friendship: 220, moveType: 'Fairy' });
+    expect(evoConditionText(e)).toBe('친밀도 220 이상 페어리타입 기술을 알 때');
+    const steenee = (friendship: number, moves: string[]) => { const m = createMon('steenee', { level: 30, moves, rng: new Rng(2), shinyChance: 0 }); m.friendship = friendship; return m; };
+    const options = (m: ReturnType<typeof steenee>) => setLevel(m, 31).flatMap(ev => ev.kind === 'evolve' ? ev.options : []);
+    expect(options(steenee(230, ['playrough', 'stomp']))).toContain('tsareenapomona');
+    expect(options(steenee(200, ['playrough', 'stomp']))).not.toContain('tsareenapomona');
+    expect(options(steenee(230, ['stomp', 'razorleaf']))).not.toContain('tsareenapomona');
+    const m = steenee(230, ['playrough']);
+    const learnt = evolve(m, 'tsareenapomona').flatMap(ev => ev.kind === 'learn' ? [ev.move] : []);
+    expect(learnt).toEqual(expect.arrayContaining(['queensheels', 'tropkick']));
+    expect(levelMoves('tsareena').map(([, x]) => x)).not.toContain('queensheels');
+    expect(tmMoves('tsareena')).not.toContain('queensheels');
+    expect(koMove('queensheels')).toBe('퀸즈힐');
+    expect(Dex.moves.get('queensheels')).toMatchObject({ type: 'Fairy', category: 'Physical', basePower: 70, accuracy: 100, willCrit: true, flags: { contact: 1 } });
+  });
+  it('여왕의광채: no foe can choose it beside a partner; spread moves and the item rule', () => {
+    const G = { mega: false, z: false, dmax: false, tera: false };
+    const q = (ability = 'Queenly Radiance', item = 'sitrusberry') => createMon('tsareenapomona', { level: 50, ability, item, moves: ['splash'], rng: new Rng(1), shinyChance: 0 });
+    const foe = (sp: string, moves: string[], ability?: string) => createMon(sp, { level: 50, moves, ability, rng: new Rng(1), shinyChance: 0 });
+    const make = (p1: ReturnType<typeof foe>[], p2: ReturnType<typeof foe>[]) => new BattleSession({ player: p1, enemy: p2, gimmicks: G, seed: 5, kind: 'trainer', doubles: true } as never);
+    // Foe slot 1 holds it: a single-target move can't choose it, even with Stalwart; its partner (slot 2) can be chosen.
+    let b = make([foe('snorlax', ['tackle']), foe('duraludon', ['tackle'], 'Stalwart')], [q(), foe('blissey', ['splash'])]);
+    expect(b.battle.choose('p1', 'move 1 1, move 1 2')).toBe(false);
+    expect(b.battle.choose('p1', 'move 1 2, move 1 1')).toBe(false);
+    expect(b.battle.choose('p1', 'move 1 2, move 1 2')).toBe(true);
+    // Without its ability (another slot ability) it can be chosen.
+    b = make([foe('snorlax', ['tackle']), foe('pikachu', ['splash'])], [q('Queenly Majesty'), foe('blissey', ['splash'])]);
+    expect(b.battle.choose('p1', 'move 1 1, move 1')).toBe(true);
+    // Spread moves still hit it.
+    b = make([foe('garchomp', ['earthquake']), foe('pikachu', ['magnetrise'])], [q(), foe('blissey', ['splash'])]);
+    b.battle.makeChoices('move 1, move 1', 'move 1, move 1');
+    expect(b.battle.p2.active[0].hp).toBeLessThan(b.battle.p2.active[0].maxhp);
+    // Knock Off can't take its item: it is chosen on its partner, so the partner loses its own; its own berry is still eaten.
+    b = make([foe('weavile', ['knockoff']), foe('pikachu', ['splash'])], [q(), foe('blissey', ['splash'])]);
+    const me = b.battle.p2.active[0];
+    b.battle.p1.active[0].moveSlots[0] = { ...b.battle.p1.active[0].moveSlots[0] };
+    (b.battle as never as { actions: { useMove: (m: string, p: unknown, o: { target: unknown }) => void } }).actions.useMove('knockoff', b.battle.p1.active[0], { target: me });
+    expect(me.item).toBe('sitrusberry');
+    expect(b.battle.log.join('\n')).toMatch(/-activate\|p2a: [^|]*\|ability: Queenly Radiance/);
+    me.hp = Math.floor(me.maxhp / 3);
+    b.battle.makeChoices('move 1 2, move 1', 'move 1, move 1');
+    expect(me.item).toBe('');
+    // With its partner gone, it can be chosen again.
+    b = make([foe('snorlax', ['tackle']), foe('pikachu', ['splash'])], [q(), foe('blissey', ['splash'])]);
+    b.battle.p2.active[1].faint(); b.battle.faintMessages();
+    expect(b.battle.choose('p1', 'move 1 1, move 1')).toBe(true);
+  });
+  it('여왕의광채: the AI never aims a single-target move at it beside a partner', () => {
+    const G = { mega: false, z: false, dmax: false, tera: false };
+    for (let seed = 1; seed <= 12; seed++) {
+      const p1 = [createMon('tsareenapomona', { level: 50, ability: 'Queenly Radiance', moves: ['queensheels'], rng: new Rng(seed), shinyChance: 0 }), createMon('snorlax', { level: 50, moves: ['bodyslam'], rng: new Rng(seed), shinyChance: 0 })];
+      const p2 = [createMon('charizard', { level: 50, moves: ['flamethrower', 'airslash'], rng: new Rng(seed), shinyChance: 0 }), createMon('gengar', { level: 50, moves: ['sludgebomb', 'shadowball'], rng: new Rng(seed), shinyChance: 0 })];
+      const b = new BattleSession({ player: p1, enemy: p2, gimmicks: G, seed, kind: 'trainer', doubles: true } as never);
+      for (const a of chooseAI(b, 'p2', new Rng(seed), 3)) if (a.kind === 'move') expect(a.target).toBe(2);
+    }
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -160,6 +223,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('mightyenapomona');
     expect(ALL_SPECIES).toContain('toxicroakpomona');
     expect(ALL_SPECIES).toContain('dragalgepomona');
+    expect(ALL_SPECIES).toContain('tsareenapomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -172,6 +236,7 @@ describe('포모나 regional forms', () => {
       mon('mightyenapomona', ['frostfrenzy', 'psychicfangs', 'swagger', 'confuseray'], 'choiceband'),
       mon('toxicroakpomona', ['hottoxic', 'sludgebomb', 'nastyplot', 'toxicspikes'], 'blacksludge'),
       mon('dragalgepomona', ['hottoxic', 'dragonpulse', 'flamethrower', 'willowisp'], 'choicespecs'),
+      { ...mon('tsareenapomona', ['queensheels', 'tropkick', 'highjumpkick', 'uturn'], 'sitrusberry'), ability: 'queenlyradiance' },
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];

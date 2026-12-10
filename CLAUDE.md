@@ -129,7 +129,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `node tools/movefx/build.mjs` (clones pixelfx into the git-ignored `tools/movefx/pixelfx`) → `client/public/movefx`
   (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
   them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
-  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
+  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격, 퀸즈힐 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
@@ -198,11 +198,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Glastrier; pixelfx effect). Toxicroak-Pomona: Poison (swamp venom fired at high heat and pressure), 독사슬 / 부식 / 적응력;
   Croagunk + Dawn Stone; signature 고열맹독 (Hot Toxic) at Lv.1, its fighting moves dropped (Focus Blast stays). Dragalge-Pomona:
   Dragon/Fire (its poison drained away in clean water, heat took its place), 불꽃몸 / 적응력; Skrelp + Fire Stone (owner's call);
-  고열맹독 at Lv.1 (the original Dragalge must NOT learn it), poison moves and snow weather dropped, sea moves kept. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  고열맹독 at Lv.1 (the original Dragalge must NOT learn it), poison moves and snow weather dropped, sea moves kept.
+  Tsareena-Pomona: Grass/Fairy (wears picked-up human jewellery), 여왕의위엄 / 페어리스킨 / 여왕의광채 `queenlyradiance` (owner's
+  design, custom.ts: beside a partner that lacks it, foes can't CHOOSE it as a single target (`Side#chooseMove` +
+  `Battle#validTargetLoc` patch, `queenShielded`; Stalwart / Propeller Tail can't either; spread moves, moves chosen before the
+  partner came and the sim's own retargeting still hit it); others can't take or destroy its item (Sticky Hold's rule), its own
+  berries are used as usual; AI (`ai.ts`) and the target picker (`Feed.untargetable`) skip it); Steenee levelling up with
+  friendship 220+ knowing a Fairy move (`EvoOption.friendship` / `moveType`, `mon.ts` gainExp); signature 퀸즈힐 `queensheels`
+  (Fairy physical 70 / 100, contact, always crits) learnt on evolving (`RegionForm.evoMoves` = level 0; Trop Kick stays). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`; PixelLab edit-images-v2 takes at most 8 frames at 80 px, 3 at 100 px), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

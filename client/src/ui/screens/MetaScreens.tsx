@@ -266,7 +266,7 @@ function DexEntry({ id, caught, meta }: { id: string; caught: boolean; meta: Met
         <div className="col" style={{ gap: 3 }}>
           <b>진화</b>
           {pre && <span style={{ fontSize: 12 }}>← {koSpecies(pre)}에서 진화</span>}
-          {evos.map(e => <span key={e.to} style={{ fontSize: 12 }}>→ {koSpecies(e.to)} ({e.by === 'level' ? `레벨 ${e.level}` : e.by === 'item' ? [evoConditionText(e), koItem(e.item!)].filter(Boolean).join(' ') : e.by === 'trade' ? `통신교환${e.item ? ` (${koItem(e.item)})` : ''}` : e.by === 'friendship' ? '친밀도' : '특수 조건'})</span>)}
+          {evos.map(e => <span key={e.to} style={{ fontSize: 12 }}>→ {koSpecies(e.to)} ({e.by === 'level' ? `레벨 ${e.level}` : e.by === 'item' ? [evoConditionText(e), koItem(e.item!)].filter(Boolean).join(' ') : e.by === 'trade' ? `통신교환${e.item ? ` (${koItem(e.item)})` : ''}` : e.by === 'friendship' ? (evoConditionText(e) ? `레벨업 · ${evoConditionText(e)}` : '친밀도') : '특수 조건'})</span>)}
         </div>
       )}
       <div className="col" style={{ gap: 3 }}>
