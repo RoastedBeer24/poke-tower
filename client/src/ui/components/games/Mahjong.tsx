@@ -7,7 +7,7 @@ import {
   aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, mjWinTp, MJ_STAKE, nextTurn, riichiDiscards,
   SEAT_KO, shanten, tileName, waits, doraTiles, furiten, passRonFuriten, seeDiscard, type MjState, type WinInfo,
 } from '../../../game/games/mahjong';
-import { GameFrame, useMeta, useSeat } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
 import { iga } from '../../../game/battle/josa';
 
 export function Tile({ t, small, dim, onClick, sel, side }: { t: number; small?: boolean; dim?: boolean; onClick?: () => void; sel?: boolean; side?: boolean }) {
@@ -35,9 +35,9 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     let got = 0;
     if (tp) updateSlot(m => { got = payOut(m.meta, 'mahjong', tp); });
     const o = x.over!;
-    if (o.winner === 0) { sfx('shiny'); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점 → ${got.toLocaleString()} TP`); }
+    if (o.winner === 0) { cornerResult(got, MJ_STAKE); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점 → ${got.toLocaleString()} TP`); }
     else if (o.winner === null) setMsg(o.tenpai?.[0] ? `유국. 텐파이라서 ${got} TP를 돌려받았다.` : '유국. 노텐이라 아무것도 못 받았다…');
-    else { sfx('error'); setMsg(`${iga(SEAT_KO[o.winner]!)} ${o.tsumo ? '쯔모' : `${o.from === 0 ? '내 패로 ' : ''}론`}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점…`); }
+    else { cornerResult(0); setMsg(`${iga(SEAT_KO[o.winner]!)} ${o.tsumo ? '쯔모' : `${o.from === 0 ? '내 패로 ' : ''}론`}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점…`); }
   };
   /** Run the AIs (and the draw for the player) until the player has something to do. */
   const run = (x0: MjState) => {
@@ -106,7 +106,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     mjDiscard(x, tile, riichi);
     setRiichiMode(false);
     if (riichi) setMsg('리치!');
-    sfx('select');
+    cornerCard();
     setS(x);
     afterDiscard(x, 0, tile);
   };

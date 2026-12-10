@@ -6,6 +6,7 @@ import { updateSlot } from '../save';
 import { checkAchievements, TITLES } from '../../game/meta';
 import { sfx } from '../audio';
 import { Modal, ItemIcon } from './bits';
+import { mini, buzz, useFxOverlay } from '../miniFx';
 import { REEL, spin, payout, spinsToday, BETS, today, type Reel } from '../../game/corner';
 export { StockBoard } from './Market';
 
@@ -26,6 +27,8 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState('TP를 걸고 레버를 당기자!');
   const timer = useRef<ReturnType<typeof setInterval>>();
   useEffect(() => () => clearInterval(timer.current), []);
+  const fx = useFxOverlay(mini);
+  const burst = (name: string, k: number) => { const b = fx.box.current; if (b) fx.play(name, b.clientWidth / 2, 50, k); };
   const go = () => {
     if (rolling.some(Boolean)) return;
     if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
@@ -51,15 +54,16 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
       if (n > 22) {
         clearInterval(timer.current);
         if (win) {
-          sfx(payout(result) >= 15 ? 'shiny' : 'buy');
+          if (payout(result) >= 15) { burst('bigwin', 3); mini.sound('jackpot'); buzz([30, 40, 60]); } else { burst('win', 2.4); mini.sound('coin'); }
           setMsg(payout(result) >= 30 ? `대박! ${win.toLocaleString()} TP를 얻었다!` : `${win.toLocaleString()} TP를 얻었다!`);
-        } else setMsg('꽝… 다시 도전!');
+        } else { mini.sound('lose', 0.6); setMsg('꽝… 다시 도전!'); }
       }
     }, 70);
   };
   return (
     <Modal title="슬롯머신" onClose={onClose}>
-      <div className="col" style={{ gap: 10, alignItems: 'center' }}>
+      <div ref={fx.box} className="col" style={{ gap: 10, alignItems: 'center', position: 'relative' }}>
+        {fx.layer}
         <div className="slot-reels">{reels.map((r, i) => <div key={i} className={'slot-reel' + (rolling[i] ? ' spin' : '')}><Symbol s={r} /></div>)}</div>
         <b>{msg}</b>
         <div className="row">

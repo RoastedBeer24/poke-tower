@@ -41,6 +41,11 @@ export function makeSet(rng: Rng, id: string, level: FacilityLevel, doubles = fa
   const status = [...GOOD_STATUS, ...(doubles ? DOUBLES_STATUS : [])].filter(x => known.has(x));
   if (status.length) picked.push(rng.pick(status));
   for (const { m } of attacks) if (picked.length < 4 && !picked.includes(m.id)) picked.push(m.id);
+  // Pokemon with few strong attacks (Pyukumuku, Shuckle...): fill the rest with what they learn by level, newest first.
+  if (picked.length < 4) for (const [, mv] of [...levelMoves(id)].reverse()) {
+    const d = Dex.moves.get(mv);
+    if (picked.length < 4 && d.exists && !d.isNonstandard && !picked.includes(d.id) && d.id !== 'struggle') picked.push(d.id);
+  }
   const evs = zeroStats();
   evs[phys ? 'atk' : 'spa'] = 252;
   if (s.baseStats.spe >= 70) evs.spe = 252; else evs.hp = 252;

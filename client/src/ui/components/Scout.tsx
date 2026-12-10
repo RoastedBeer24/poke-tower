@@ -1,6 +1,6 @@
 // 스카우트 desk (tower lobby): today's candidates; try one for free for the day or sign it for good, reroll the rest
 // for TP (pins stay), or designate a type (`game/scout.ts`).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -14,6 +14,7 @@ import { eul } from '../../game/battle/josa';
 import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { MonSheet } from './MonSheet';
+import { mini, buzz, useFxOverlay } from '../miniFx';
 
 const GEN_KO = ['', '1세대 (관동)', '2세대 (성도)', '3세대 (호연)', '4세대 (신오)', '5세대 (하나)', '6세대 (칼로스)', '7세대 (알로라)', '8세대 (가라르·히스이)', '9세대 (팔데아)'];
 
@@ -28,10 +29,33 @@ export function Scout({ onClose }: { onClose: () => void }) {
   const s = meta.scout?.day === day ? meta.scout : { rolls: 0, signed: [] as string[], tried: [] as string[] };
   const box = storageOf(meta).mons;
   const tp = meta.tp ?? 0;
-  const act = (f: (m: typeof meta) => ScoutResult, ok: string) => {
+  // Effects (ui/miniFx.ts): a burst on a signed candidate; a shiny or special candidate sparkles when it shows up.
+  const fx = useFxOverlay(mini);
+  const rowOf = (uid: string) => { const q = `[data-uid="${CSS.escape(uid)}"]`; return fx.box.current?.querySelector(`${q} img`) ?? fx.box.current?.querySelector(q) ?? null; };
+  const seen = useRef<Set<string>>(new Set());
+  const uids = list.map(c => c.mon.uid).join(',');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      let rare = 0;
+      for (const c of list) {
+        if (seen.current.has(c.mon.uid)) continue;
+        seen.current.add(c.mon.uid);
+        if (!c.shiny && !c.special) continue;
+        const el = rowOf(c.mon.uid);
+        if (el) { fx.play(c.special ? 'special' : 'shiny', el, 0, c.special ? 1.6 : 1.4); rare++; }
+      }
+      if (rare) { mini.sound('shine'); buzz([20, 40, 20]); }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [uids]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (f: (m: typeof meta) => ScoutResult, ok: string, c?: ScoutCand) => {
     let res: ScoutResult = { ok: false, why: '' };
     updateSlot(x => { scoutOf(x.meta, day); res = f(x.meta); });
-    if (res.ok) { sfx('level'); toast(ok); } else { sfx('error'); toast(res.why); }
+    if (res.ok) {
+      toast(ok);
+      const el = c && rowOf(c.mon.uid);
+      if (el) { fx.play('sign', el, 0, 1.6); mini.sound('sign'); } else sfx('level');
+    } else { sfx('error'); toast(res.why); }
     return res.ok;
   };
   const busy = (c: ScoutCand) => s.signed.includes(c.mon.uid) || s.tried.includes(c.mon.uid);
@@ -39,7 +63,8 @@ export function Scout({ onClose }: { onClose: () => void }) {
   const free = freeLeft(meta);
   return (
     <Modal title="스카우트" onClose={onClose}>
-      <div className="col" style={{ gap: 8, maxWidth: 600 }}>
+      <div ref={fx.box} className="col" style={{ gap: 8, maxWidth: 600, position: 'relative' }}>
+        {fx.layer}
         <span className="muted" style={{ fontSize: 12 }}>
           오늘의 후보예요. 하루 동안 무료로 체험해 보거나, TP를 내고 정식으로 영입할 수 있어요. 체험 포켓몬은 다음 날 돌아가요.
         </span>
@@ -57,7 +82,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
           const pinned = pins.includes(m.uid) || busy(c);
           const cost = signPrice(meta, c);
           return (
-            <div key={m.uid} className="box row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'center', outline: c.special ? '2px solid #e0b84a' : c.shiny ? '2px solid #7fd0ff' : undefined }}>
+            <div key={m.uid} data-uid={m.uid} className="box row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'center', outline: c.special ? '2px solid #e0b84a' : c.shiny ? '2px solid #7fd0ff' : undefined }}>
               <button className="btn ghost" style={{ padding: 0 }} onClick={() => setSheet(m)} title="자세히"><Sprite species={m.species} size={64} shiny={m.shiny} /></button>
               <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                 <span>
@@ -73,7 +98,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
                 {signed ? <span style={{ color: 'var(--good)', fontSize: 12, textAlign: 'center' }}>영입함</span> : (
                   <>
                     <button className="btn small" disabled={tried} onClick={() => act(x => tryOut(x, c), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{onTrial ? '체험 중' : tried ? '체험함' : '무료 체험'}</button>
-                    <button className="btn small primary" disabled={tp < cost} onClick={() => act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`)}>영입 {cost ? tpText(cost) : '(무료)'}</button>
+                    <button className="btn small primary" disabled={tp < cost} onClick={() => act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`, c)}>영입 {cost ? tpText(cost) : '(무료)'}</button>
                   </>
                 )}
                 {!busy(c) && <button className={'btn small' + (pins.includes(m.uid) ? ' dark' : '')} title="다시 뽑을 때 이 후보는 남겨 둬요" onClick={() => setPins(p => p.includes(m.uid) ? p.filter(u => u !== m.uid) : [...p, m.uid])}>{pins.includes(m.uid) ? '📌 고정됨' : '고정'}</button>}

@@ -7,8 +7,8 @@
 // Candidates follow from (day, salt, reroll count, type), so devices agree; the day's list is kept in the save.
 import type { Meta, Mon } from './types';
 import { Rng } from './rng';
-import { makeSet, poolFor } from './facility/sets';
-import { limited } from './facility/rules';
+import { makeSet } from './facility/sets';
+import { banned, limited } from './facility/rules';
 import { storageOf, deposit, boxFull } from './storage';
 import { today, payTp } from './tp';
 import { ALL_SPECIES, species, isLegendary, TYPES } from './dex';
@@ -25,11 +25,21 @@ export const rerollPrice = (n: number) => REROLL_TP[Math.min(n, REROLL_TP.length
 export const SHINY_ODDS = 1 / 200, SPECIAL_ODDS = 1 / 150, HIDDEN_ODDS = 1 / 10, FEATURE_ODDS = 1.5;
 /** How often a slot draws from the featured generation. */
 const FEATURE_SHARE = 0.35;
-/** Strength tiers of the candidates (`sets.ts` TIERS): mostly mid, one strong. */
-const SLOTS = [1, 1, 2, 2, 2, 3];
+/** Strength bands of the six slots (base stat total): one modest, mostly mid, one strong. */
+const SLOTS = [0, 1, 2, 2, 2, 3];
+const BANDS: [number, number][] = [[0, 470], [450, 520], [490, 560], [520, 680]];
+/** Every fully evolved Pokemon can be scouted (the box is filled only here and by fossils): the Pokemon not in Scarlet /
+ *  Violet's dex (Alakazam, Aggron, Ledian...) and the modest ones too, unlike the facilities' own pool (sets.ts). */
+let scoutPool: string[] | null = null;
+const everyone = () => (scoutPool ??= ALL_SPECIES.filter(id => {
+  const s = species(id);
+  return s.exists && s.isNonstandard !== 'CAP' && s.isNonstandard !== 'LGPE' && s.isNonstandard !== 'Custom' && s.isNonstandard !== 'Unobtainable'
+    && !banned(id) && !s.battleOnly && !/gmax|totem/.test(id) && !s.evos?.some(e => species(e).exists) && !isLegendary(id);
+}));
+export const poolFor = (slot: number) => { const [lo, hi] = BANDS[Math.min(slot, BANDS.length - 1)]; return everyone().filter(id => species(id).bst >= lo && species(id).bst <= hi); };
 /** Rare forms counted as special individuals. */
 const SPECIAL_FORMS = ['ursalunabloodmoon', 'articunogalar', 'zapdosgalar', 'moltresgalar', 'taurospaldeacombat', 'taurospaldeablaze', 'taurospaldeaaqua', 'lucariopomona'];
-const okSpecies = (id: string) => { const s = species(id); return s.exists && !s.isNonstandard && !s.battleOnly && !/gmax|totem/.test(id); };
+const okSpecies = (id: string) => { const s = species(id); return s.exists && (!s.isNonstandard || s.isNonstandard === 'Past') && !s.battleOnly && !/gmax|totem/.test(id); };
 let specialPool: string[] | null = null;
 export const specials = () => (specialPool ??= [...ALL_SPECIES.filter(id => okSpecies(id) && isLegendary(id) && !species(id).evos?.length), ...SPECIAL_FORMS.filter(okSpecies)]);
 

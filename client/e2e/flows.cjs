@@ -300,6 +300,14 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         for (let i = 0; i < 60 && !(await inBattle()); i++) { if (!(await climbStep())) await wait(300); }
         if (!(await inBattle())) throw new Error('no battle on the climb: ' + (await text()).slice(0, 200));
         await turns(2);
+        // Two turns can end it (a KO or a catch on the first floors): then go on to a battle that is still running.
+        // A battle whose end is already saved (a catch or KO playing its animation) is applied by a reload, not resumed.
+        const running = async () => (await inBattle()) && !(await page.evaluate(() => { const st = window.__pt.getState(); const p = st.slots[st.slot].run?.pending; return !!(p?.after || p?.data?.ended); }));
+        for (let k = 0; k < 6 && !(await running()); k++) {
+          for (let i = 0; i < 60 && !(await inBattle()); i++) { if (!(await climbStep())) await wait(300); }
+          if (await inBattle()) { await wait(1500); if (!(await running())) await turns(1); }
+        }
+        if (!(await running())) throw new Error('no running battle to interrupt: ' + (await text()).slice(0, 200));
         const floorBefore = await page.evaluate(() => { const st = window.__pt.getState(); return st.slots[st.slot].run?.visited.length; });
         await reloadKeep();
         // The town desk offers 이어서 오르기 = go('map').

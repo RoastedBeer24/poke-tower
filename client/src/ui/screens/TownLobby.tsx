@@ -1,24 +1,14 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
 import { startPractice, type PracticeFoe } from './Practice';
-import { SlotMachine, StockBoard } from '../components/Corner';
-import { Quiz } from '../components/Quiz';
-import { Scout } from '../components/Scout';
-import { TpBook } from '../components/TpBook';
-import { SmartRotom } from '../components/SmartRotom';
 import { GAMES, playsLeft, type GameId } from '../../game/games/common';
-import { HighLow, MemoryGame, RaceGame, VoltorbFlip } from '../components/games/Arcade';
-import { Blackjack, Holdem } from '../components/games/Cards';
-import { Mahjong } from '../components/games/Mahjong';
-import { Forge } from '../components/Forge';
-import { Dig } from '../components/Dig';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
@@ -40,6 +30,25 @@ import { eul, iga, ieyo } from '../../game/battle/josa';
 import { forgeOf, mine, skillPoints, ORES, type Ore } from '../../game/forge';
 import { digOf, dugToday, find as digFind, sellTreasures, sparkling } from '../../game/dig';
 import { tpText, today } from '../../game/tp';
+
+// The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
+const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
+type Close = { onClose: () => void };
+const SlotMachine = lazyOf<Close>(() => import('../components/Corner'), 'SlotMachine');
+const StockBoard = lazyOf<Close>(() => import('../components/Corner'), 'StockBoard');
+const Quiz = lazyOf<Close>(() => import('../components/Quiz'), 'Quiz');
+const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
+const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
+const SmartRotom = lazyOf<Close>(() => import('../components/SmartRotom'), 'SmartRotom');
+const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
+const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
+const RaceGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'RaceGame');
+const HighLow = lazyOf<Close>(() => import('../components/games/Arcade'), 'HighLow');
+const Blackjack = lazyOf<Close>(() => import('../components/games/Cards'), 'Blackjack');
+const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem');
+const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
+const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
+const Dig = lazyOf<Close & { spot: string; first: boolean; helpers: string[] }>(() => import('../components/Dig'), 'Dig');
 
 // Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
 // colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
@@ -511,6 +520,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   return (
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} />
+      <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} />}
@@ -525,6 +535,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
+      </Suspense>
       {corner === 'log' && (
         <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
           <div className="talk-log">
@@ -537,7 +548,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           </div>
         </Modal>
       )}
-      {digSpot && <Dig spot={digSpot.spot} first={digSpot.first} helpers={digSpot.helpers} onClose={() => setDigSpot(null)} />}
+      {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} helpers={digSpot.helpers} onClose={() => setDigSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>

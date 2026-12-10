@@ -166,8 +166,10 @@ const LUCK_ITEM_DESC: Record<string, string> = {
 let LUCK_TEXT = false;
 export const setLuckText = (on: boolean) => { LUCK_TEXT = on; };
 const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : undefined);
-export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? Dex.moves.get(id).shortDesc ?? '';
-export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? CUSTOM_ABILITY_DESC_OVERRIDE[toID(id)] ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? Dex.abilities.get(id).shortDesc ?? '';
+export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? zMoveDesc(id) ?? '';
+/** The generic Z-Moves (the 18 typed ones) have no Korean text in the name data; the simulator's English texts are not bundled. */
+const zMoveDesc = (id: string) => (Dex.moves.get(id).isZ && Dex.moves.get(id).basePower === 1 ? 'Z파워로 온 힘을 다해 공격한다. 위력은 원래 기술에 따라 달라진다.' : undefined);
+export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? CUSTOM_ABILITY_DESC_OVERRIDE[toID(id)] ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? '';
 export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)] ?? megaStoneDesc(id);
 /** The new Mega Stones (Legends Z-A / Champions, battle/champions.ts) have no text in the name data: the official wording of the others. */
 function megaStoneDesc(id: string): string | undefined {

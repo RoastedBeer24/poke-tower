@@ -13,16 +13,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
 import { MOVES as BATTLE } from './recipes.mjs';
 import { FORGE } from './forgefx.mjs';
-// FX_SET=forge bakes the forge minigame's effects (forgefx.mjs) into client/public/forge/fx instead.
-const FORGE_SET = process.env.FX_SET === 'forge';
-const MOVES = FORGE_SET ? FORGE : BATTLE;
+import { MINI } from './minifx.mjs';
+// FX_SET=forge bakes the forge minigame's effects (forgefx.mjs) into client/public/forge/fx instead; FX_SET=mini the
+// other town minigames' (minifx.mjs) into client/public/minifx/fx.
+const SET = process.env.FX_SET;
+const MOVES = SET === 'forge' ? FORGE : SET === 'mini' ? MINI : BATTLE;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PFX = join(HERE, 'pixelfx');
 if (!existsSync(join(PFX, 'src/core/index.js'))) execSync(`git clone --depth 1 https://github.com/patch-gg/pixelfx "${PFX}"`, { stdio: 'inherit' });
 const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
 const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
-const OUT = join(HERE, FORGE_SET ? '../../client/public/forge/fx' : '../../client/public/movefx');
+const OUT = join(HERE, SET === 'forge' ? '../../client/public/forge/fx' : SET === 'mini' ? '../../client/public/minifx/fx' : '../../client/public/movefx');
 mkdirSync(OUT, { recursive: true });
 const FPS = 24;
 

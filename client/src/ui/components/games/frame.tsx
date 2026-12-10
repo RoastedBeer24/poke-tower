@@ -5,6 +5,7 @@ import { updateSlot } from '../../save';
 import { GAMES, playsLeft, winLeft, setSeat, settleSeat, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
 import { Modal } from '../bits';
+import { mini, buzz, useFxOverlay } from '../../miniFx';
 
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
@@ -21,15 +22,33 @@ export function useSeat(id: GameId, back: number | null, vf?: number) {
   useEffect(() => { updateSlot(s => setSeat(s.meta, id, back, vf)); }, [id, back, vf]);
 }
 
+// The open game window's effects layer (one game window at a time): cornerResult / cornerCard play on it.
+let overlay: ((name: string) => void) | null = null;
+/** A round's result: coins for a win, a burst with confetti for a big one (4x the stake or 300 TP+), a puff for nothing. */
+export function cornerResult(paid: number, stake = 0) {
+  if (paid <= 0) { overlay?.('lose'); mini.sound('lose'); return; }
+  if (paid >= Math.max(300, stake * 4)) { overlay?.('bigwin'); mini.sound('jackpot'); buzz([30, 40, 60]); return; }
+  if (paid > stake) { overlay?.('win'); mini.sound('coin'); buzz(20); return; }
+  mini.sound('coin', 0.5); // got the stake back, or part of it
+}
+/** A card (or tile, or panel) turned over. */
+export const cornerCard = () => mini.sound('card');
+
 export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const meta = useMeta();
   const g = GAMES[id];
   // A round in play (its seat is noted) can't be left by the window (owner's call): finish it, or use the game's own
   // way out (cash out, stand up). Between rounds 닫기 is there.
   const playing = meta.games?.seat?.id === id;
+  const fx = useFxOverlay(mini);
+  useEffect(() => {
+    overlay = name => { const b = fx.box.current; if (b) fx.play(name, b.clientWidth / 2, b.clientHeight * 0.45, name === 'bigwin' ? 3 : 2.4); };
+    return () => { overlay = null; };
+  });
   return (
     <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose}>
-      <div className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch' }}>
+      <div ref={fx.box} className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch', position: 'relative' }}>
+        {fx.layer}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">{(meta.tp ?? 0).toLocaleString()} TP</span>
           <span className="chip">오늘 {playsLeft(meta, id)}/{g.plays}판 남음</span>

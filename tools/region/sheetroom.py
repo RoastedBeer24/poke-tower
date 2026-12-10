@@ -83,11 +83,24 @@ def shrink(im, f):
     return Image.fromarray(np.uint8(out.clip(0, 255).round()), 'RGBA')
 
 
+# Pieces redrawn for the forge minigame (PixelLab, from these same sheet pieces at the sheet's scale): the room uses the
+# same pictures, so the town smithy and the minigame match.
+PROPS = os.path.join(HERE, '..', '..', 'client', 'public', 'forge', 'props')
+REDRAWN = ('furnace', 'anvil', 'grindstone', 'trough', 'tongs')
+
+
+def piece(name):
+    if name in REDRAWN and os.path.exists(os.path.join(PROPS, name + '.png')):
+        return Image.open(os.path.join(PROPS, name + '.png')).convert('RGBA')
+    l, t, r, b = OBJECTS[name][0]
+    return sheet().crop((l, t, r, b))
+
+
 def place(below, above, blocks, name, x, y):
     """Paste an object with its bottom on tile row y and its left edge on tile x; block its solid rows (counted on the
     shrunk object: the original rows halved, at least one)."""
-    (l, t, r, b), solid = OBJECTS[name]
-    im = shrink(sheet().crop((l, t, r, b)), SCALE)
+    solid = OBJECTS[name][1]
+    im = shrink(piece(name), SCALE)
     solid = max(1, round(solid * SCALE + 0.01)) if solid else 0
     tw = -(-im.width // 16)
     left, bottom = x * 16 + (tw * 16 - im.width) // 2, (y + 1) * 16

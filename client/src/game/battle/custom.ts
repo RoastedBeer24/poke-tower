@@ -439,6 +439,7 @@ export const CUSTOM_KO = {
 };
 /** Changed moves whose own Korean description no longer fits. */
 export const CUSTOM_MOVE_DESC_OVERRIDE: Record<string, string> = {
+  powershift: '자신의 공격과 방어를 바꾼다.',
   present: '덫을 설치한 상자를 상대에게 건네어 공격한다. 반드시 맞는다. HP가 회복돼버릴 때도 있다.',
   // Pokemon Champions' changes (champions.ts).
   direclaw: '파괴적인 손톱으로 할퀸다. 30% 확률로 상대를 잠듦·독·마비 중 하나로 만든다.',

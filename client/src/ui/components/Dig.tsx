@@ -9,6 +9,7 @@ import { Kbd } from './Kbd';
 import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, markDug, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
 import { keyFor } from '../keymap';
 import { gwa } from '../../game/battle/josa';
+import { mini, buzz, useFxOverlay } from '../miniFx';
 
 const BASE = import.meta.env.BASE_URL + 'dig/';
 interface Sheet { fx: Record<string, [number, number, number, number]>; objects: Record<string, ObjMeta> }
@@ -34,6 +35,12 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
   const shine = useRef<Record<number, number>>({});
   const shake = useRef(0);
   const [, force] = useState(0);
+  // pixelfx dust / sparks over the wall and ElevenLabs sounds (ui/miniFx.ts); positions in the wall's 256x192 pixels
+  const over = useFxOverlay(mini);
+  const fxAt = (name: string, px: number, py: number, k = 1) => {
+    const w = canvas.current?.clientWidth ?? 256, f = w / 256;
+    over.play(name, px * f, py * f, k * f * 0.6);
+  };
 
   useEffect(() => {
     loadSheet().then(s => {
@@ -50,8 +57,11 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
   const end = (w: DigWall) => {
     const got = done(w).map(o => o.id);
     const lines = banked.current;
+    const caved = w.wall === 0 && got.length < treasures(w).length;
+    if (caved) { fxAt('dig_collapse', 104, 112, 1.6); mini.sound('collapse'); buzz([40, 30, 80]); }
     setTimeout(() => {
       sfx(got.length ? 'level' : 'weak');
+      if (got.length && !caved) fxAt('win', 104, 112, 1.4);
       setResult([w.wall === 0 && got.length < treasures(w).length ? '벽이 무너졌다!' : '모든 보물을 캐냈다!', ...(lines.length ? lines : ['아무것도 캐내지 못했다…'])]);
     }, 700);
   };
@@ -62,12 +72,16 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
     const r = strike(wall, x, y, tool, helpers.length);
     fx.current.push({ x, y, tool, rock: r.rock, t: performance.now() });
     shake.current = performance.now();
-    sfx(r.rock ? 'weak' : 'hit');
+    const cx = x * 16 + 8, cy = TOP + y * 16 + 8;
+    if (r.rock) { fxAt('dig_rock', cx, cy); mini.sound('rock'); }
+    else if (tool === 'hammer') { fxAt('dig_hammer', cx, cy); mini.sound('hammer'); buzz(20); }
+    else { fxAt('dig_pick', cx, cy); mini.sound('pick'); }
     if (r.found) {
       const fresh = done(wall).slice(before);
       updateSlot(sv => { banked.current.push(...collect(sv.meta, fresh.map(o => o.id))); });
-      fresh.forEach(o => { shine.current[wall.objs.indexOf(o)] = performance.now(); });
-      setTimeout(() => sfx('confirm'), 150);
+      fresh.forEach(o => { shine.current[wall.objs.indexOf(o)] = performance.now(); fxAt('dig_find', (o.x + o.w / 2) * 16, TOP + (o.y + o.h / 2) * 16); });
+      setTimeout(() => mini.sound('find'), 120);
+      buzz([15, 40, 15]);
     }
     setWall({ ...wall });
     if (finished(wall)) end(wall);
@@ -161,8 +175,11 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
     // is still loading (or failed to) can the window be closed.
     <Modal title="지하대동굴 — 발굴" onClose={result || !wall ? onClose : undefined}>
       <div className="col" style={{ gap: 8, alignItems: 'center' }}>
-        <canvas ref={canvas} width={256} height={192} onPointerDown={onPointer} data-testid="dig-canvas"
-          style={{ width: 'min(100%, 512px)', aspectRatio: '4 / 3', imageRendering: 'pixelated', touchAction: 'none', cursor: 'pointer', borderRadius: 6 }} />
+        <div ref={over.box} style={{ position: 'relative', width: 'min(100%, 512px)', lineHeight: 0 }}>
+          <canvas ref={canvas} width={256} height={192} onPointerDown={onPointer} data-testid="dig-canvas"
+            style={{ width: '100%', aspectRatio: '4 / 3', imageRendering: 'pixelated', touchAction: 'none', cursor: 'pointer', borderRadius: 6 }} />
+          {over.layer}
+        </div>
         {result ? (
           <div className="col" style={{ gap: 4, width: '100%' }}>
             {result.map((l, i) => <div key={i} style={i === 0 ? { fontWeight: 700 } : undefined}>{l}</div>)}

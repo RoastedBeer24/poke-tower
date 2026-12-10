@@ -6,7 +6,7 @@ import { blockedWhy, payOut, stakeMore, startPlay } from '../../../game/games/co
 import { deck, rankText, SUIT_MARK, type PCard } from '../../../game/games/cards';
 import { bjReturn, bjValue, BJ_BETS, canSplit, dealerPlay, isBlackjack } from '../../../game/games/blackjack';
 import { betSize, dealerAct, handScore, cmpScore, HAND_KO, HE_BB, HE_BUYIN, HE_CAP, HE_HOUSE, HE_SB, STREET_KO } from '../../../game/games/holdem';
-import { GameFrame, useMeta, useSeat } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
 
 export function PlayingCard({ c, down, small }: { c?: PCard; down?: boolean; small?: boolean }) {
   if (!c || down) return <span className={'pcard down' + (small ? ' small' : '')} />;
@@ -47,7 +47,7 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
     let paid = 0;
     if (back) updateSlot(s => { paid = payOut(s.meta, 'blackjack', back); });
     const staked = hs.reduce((a, h) => a + h.bet, 0);
-    sfx(paid > staked ? 'buy' : paid === staked ? 'select' : 'error');
+    cornerResult(paid, staked);
     setMsg(`딜러 ${bjValue(final).total > 21 ? '버스트' : bjValue(final).total} · ${lines.join(' / ')} · ${paid.toLocaleString()} TP 돌려받음`);
     setPhase('done');
   };
@@ -71,7 +71,7 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
   const act = (a: 'hit' | 'stand' | 'double' | 'split') => {
     const hs = hands.map(h => ({ ...h, cards: h.cards.slice() }));
     const h = hs[cur]!;
-    if (a === 'hit') { h.cards.push(draw()); sfx('select'); if (bjValue(h.cards).total >= 21) h.done = true; }
+    if (a === 'hit') { h.cards.push(draw()); cornerCard(); if (bjValue(h.cards).total >= 21) h.done = true; }
     if (a === 'stand') h.done = true;
     if (a === 'double') {
       let ok = false; updateSlot(s => { ok = stakeMore(s.meta, 'blackjack', h.bet); });
@@ -168,7 +168,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     if (chips > 0) updateSlot(s => { paid = payOut(s.meta, 'holdem', chips); });
     setT(null);
     setMsg(x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다! ${paid.toLocaleString()} TP로 바꿨다.` : chips ? `자리에서 일어나 ${paid.toLocaleString()} TP로 바꿨다.` : '칩을 모두 잃었다…');
-    sfx(paid > HE_BUYIN ? 'shiny' : 'select');
+    cornerResult(paid, HE_BUYIN);
   };
   const collect = (x: He) => { x.pot += x.bets[0] + x.bets[1]; x.bets = [0, 0]; };
   const showdown = (x: He) => {
@@ -178,7 +178,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     if (d > 0) x.stack[0] += x.pot; else if (d < 0) x.stack[1] += x.pot; else { x.stack[0] += x.pot / 2; x.stack[1] += x.pot / 2; }
     x.log.push(`쇼다운: 나 ${HAND_KO[a[0]!]} / 딜러 ${HAND_KO[b[0]!]}`);
     setMsg(d > 0 ? `${HAND_KO[a[0]!]}로 ${x.pot}칩을 땄다!` : d < 0 ? `딜러의 ${HAND_KO[b[0]!]}… ${x.pot}칩을 잃었다.` : '무승부, 팟을 나눴다.');
-    sfx(d > 0 ? 'buy' : 'error');
+    cornerCard(); sfx(d > 0 ? 'buy' : 'error');
     x.pot = 0; x.over = true; x.show = true;
   };
   const nextStreet = (x: He) => {

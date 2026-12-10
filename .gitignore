@@ -5,6 +5,8 @@ tools/.cache
 .dev.vars
 *.local
 aug-balance-*.json
+luck-weak-*.json
+mega-bal.json
 .claude/worktrees/
 tools/town/preview/
 tools/town/cache

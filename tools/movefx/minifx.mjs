@@ -1,0 +1,43 @@
+// Effects of the town minigames (dig, Game Corner, scout, quiz), made with pixelfx like the forge's:
+// `FX_SET=mini node tools/movefx/build.mjs` bakes them into client/public/minifx/fx, played by ui/miniFx.ts.
+import { PAL } from './recipes.mjs';
+
+const GOLD = ['#2a1404', '#5e3208', '#a8620e', '#e8a218', '#ffd23c', '#fff08a', '#fffbe0', '#ffffff'];
+const STONE = ['#1c1814', '#3a322a', '#5e5246', '#8a7c6a', '#b4a690', '#d8ccb4'];
+const SHINE = ['#203050', '#3c64a0', '#6aa0e0', '#a8d4ff', '#e0f2ff', '#ffffff'];
+export const MINI = {
+  // 발굴: a pick tap, a hammer blow, a blow on bedrock, a treasure dug out, the wall caving in
+  dig_pick: { layers: [{ fx: 'spawn/poof', opts: { palette: STONE }, speed: 2, cut: 0.6, scale: 0.35 }] },
+  dig_hammer: { layers: [
+    { fx: 'spawn/poof', opts: { palette: STONE }, speed: 1.6, cut: 0.8, scale: 0.6 },
+    { fx: 'impacts/hit-spark', opts: { palette: STONE }, speed: 1.4, scale: 0.7 },
+  ] },
+  dig_rock: { layers: [{ fx: 'impacts/hit-spark', opts: { palette: PAL.white }, speed: 1.4, scale: 0.6 }] },
+  dig_find: { layers: [
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD } },
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.1, speed: 1.6, scale: 0.8 },
+  ] },
+  dig_collapse: { layers: [
+    { fx: 'spawn/poof', opts: { palette: STONE }, speed: 0.9, scale: 1.6 },
+    { fx: 'spawn/poof', opts: { palette: STONE }, t: 0.15, speed: 0.8, scale: 1.2 },
+  ] },
+  // Game Corner and the quiz: a win, a big win, a loss
+  win: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: GOLD } }] },
+  bigwin: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: PAL.volt }, speed: 1.2, cut: 1.0 },
+    { fx: 'ui/confetti', t: 0.05, speed: 1.5 },
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD }, t: 0.15 },
+  ] },
+  lose: { layers: [{ fx: 'spawn/poof', opts: { palette: PAL.dust }, speed: 1.4, cut: 0.8, scale: 0.6 }] },
+  // 스카우트: signing, a shiny, a special individual
+  sign: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: PAL.white } }] },
+  shiny: { layers: [
+    { fx: 'pickups/power-star', opts: { palette: SHINE }, speed: 1.6 },
+    { fx: 'pickups/collect-burst', opts: { palette: SHINE }, t: 0.1 },
+  ] },
+  special: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: PAL.volt }, speed: 1.2, cut: 1.0 },
+    { fx: 'pickups/loot-beam', opts: { palette: GOLD }, t: 0.05, speed: 1.8, cut: 1.8 },
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.3, speed: 1.6 },
+  ] },
+};

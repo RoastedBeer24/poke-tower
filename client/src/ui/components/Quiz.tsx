@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { updateSlot } from '../save';
+import { mini, useFxOverlay } from '../miniFx';
 import { sfx, playCry } from '../audio';
 import { ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
 import { Modal, TypeBadge } from './bits';
@@ -37,6 +38,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [paidNow, setPaidNow] = useState(false); // this answer paid (read before the save counts it)
+  const fx = useFxOverlay(mini);
   const answer = (c: string) => {
     if (chosen) return;
     setPaidNow(earned < QUIZ_PER_DAY);
@@ -44,15 +46,17 @@ export function Quiz({ onClose }: { onClose: () => void }) {
     if (q.kind !== 'type') playCry(q.mon);
     if (c === q.answer) {
       sfx('level');
+      fx.play('win', fx.box.current ? fx.box.current.clientWidth / 2 : 0, 70, 2);
       setStreak(streak + 1);
       updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON, 'quiz'); });
-    } else { sfx('error'); setStreak(0); }
+    } else { sfx('error'); mini.sound('lose', 0.5); setStreak(0); }
   };
   const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));
   const hidden = q.kind === 'silhouette' && !chosen;
   return (
     <Modal title="포켓몬 퀴즈" onClose={onClose}>
-      <div className="col" style={{ gap: 10, alignItems: 'center' }}>
+      <div ref={fx.box} className="col" style={{ gap: 10, alignItems: 'center', position: 'relative' }}>
+        {fx.layer}
         <b>{q.kind === 'silhouette' ? '이 포켓몬은 누구일까?' : q.kind === 'cry' ? '이 울음소리의 주인은?' : `${koSpecies(q.mon)}의 타입 중 하나는?`}</b>
         <div style={{ minHeight: 110, display: 'grid', placeItems: 'center' }}>
           {q.kind === 'cry' && !chosen ? <button className="btn" onClick={() => playCry(q.mon)}>🔊 다시 듣기</button>

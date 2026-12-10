@@ -10,7 +10,7 @@ const BUILD = (() => { try { return execSync('git rev-parse --short HEAD').toStr
 // The desktop app loads the build from disk, so it skips the service worker.
 const desktop = process.env.BUILD_TARGET === 'desktop';
 
-// @pkmn/sim data the game never uses (learnsets of every generation, legality, gens 1-8): replaced
+// @pkmn/sim data the game never uses (learnsets of every generation, legality, gens 1-8, English texts, Pokemon GO): replaced
 // with empty stubs so the download is several MB smaller. See src/stubs and tools/build-learnsets.mjs.
 const stub = (f: string) => fileURLToPath(new URL(`./src/stubs/${f}`, import.meta.url));
 const simStubs = {
@@ -21,6 +21,8 @@ const simStubs = {
     if (/(^|\/)learnsets\.mjs$/.test(source)) return stub('sim-learnsets.mjs');
     if (/(^|\/)legality\.mjs$/.test(source)) return stub('sim-legality.mjs');
     if (/mods\/gen[1-8][a-z]*\/index\.mjs$/.test(source)) return stub('sim-oldgen.mjs');
+    if (/data\/text\/(abilities|items|moves|default)\.mjs$/.test(source)) return stub('sim-text.mjs');
+    if (/(^|\/)pokemongo\.mjs$/.test(source)) return stub('sim-pokemongo.mjs');
     return null;
   },
 };
@@ -60,8 +62,8 @@ export default defineConfig({
         workbox: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
-          // ~1250 follower sprites, the move effect sheets and the forge's effects / sounds: fetched when needed, not installed up front.
-          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**'],
+          // ~1250 follower sprites, the move effect sheets and the minigames' effects / sounds: fetched when needed, not installed up front.
+          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**', '**/minifx/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
@@ -71,7 +73,7 @@ export default defineConfig({
             },
             {
               // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
-              urlPattern: /\/(movefx|forge)\//,
+              urlPattern: /\/(movefx|forge|minifx)\//,
               handler: 'StaleWhileRevalidate',
               options: { cacheName: 'movefx', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [0, 200] } },
             },
@@ -103,5 +105,19 @@ export default defineConfig({
       }),
   ].filter(Boolean),
   resolve: desktop ? { alias: { 'virtual:pwa-register': fileURLToPath(new URL('./src/ui/pwa-stub.ts', import.meta.url)) } } : undefined,
-  build: { chunkSizeWarningLimit: 9000 },
+  build: {
+    chunkSizeWarningLimit: 9000,
+    // The simulator, React and the generated name / learnset tables change far less often than the game: kept in their own
+    // files so a deploy only makes returning players download the game's code again (the browser keeps the rest cached).
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (/node_modules[\\/]@pkmn[\\/]/.test(id)) return 'sim';
+          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react';
+          if (/[\\/]src[\\/]data[\\/]gen[\\/]/.test(id)) return 'gamedata';
+          return undefined;
+        },
+      },
+    },
+  },
 });

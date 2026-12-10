@@ -9,7 +9,7 @@ import { memDeck, memPrize, MEM_STAKE, MEM_PAIRS } from '../../../game/games/mem
 import { formWord, makeRace, RACE_BETS, RACE_LEN, runRace, type Runner } from '../../../game/games/race';
 import { hlPot, HL_MAX, HL_STAKE, judge, randomMon, randomStat, statOf, STAT_KO, type Stat } from '../../../game/games/highlow';
 import { Sprite } from '../Sprite';
-import { GameFrame, useMeta, useSeat } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
 
 // ---- 볼토리 뒤집기 ----
 export function VoltorbFlip({ onClose }: { onClose: () => void }) {
@@ -51,9 +51,9 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
       g.vf = vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS)
     });
     setOpen(board.map(() => true)); setDone(true); setEnding(null);
-    if (won) { sfx('shiny'); setMsg(`클리어! ${paid.toLocaleString()} TP를 얻었다. 다음은 레벨 ${Math.min(8, level + 1)}!`); }
-    else if (quit) setMsg(`그만두고 ${paid.toLocaleString()} TP를 받았다.` + (vfNextLevel(level, false, flipped) < level ? ` (레벨 ${vfNextLevel(level, false, flipped)})` : ''));
-    else { sfx('faint'); setMsg(`찌리리공이 터졌다! 이번 판은 0 TP… (레벨 ${vfNextLevel(level, false, flipped)})`); }
+    if (won) { cornerResult(paid); setMsg(`클리어! ${paid.toLocaleString()} TP를 얻었다. 다음은 레벨 ${Math.min(8, level + 1)}!`); }
+    else if (quit) { cornerResult(paid); setMsg(`그만두고 ${paid.toLocaleString()} TP를 받았다.` + (vfNextLevel(level, false, flipped) < level ? ` (레벨 ${vfNextLevel(level, false, flipped)})` : '')); }
+    else { cornerResult(0); setMsg(`찌리리공이 터졌다! 이번 판은 0 TP… (레벨 ${vfNextLevel(level, false, flipped)})`); }
   };
   const flip = (i: number) => {
     if (!board || done || ending || open[i]) return;
@@ -63,7 +63,7 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
     // the level moves at once, so closing the window during the reveal changes nothing
     const lvl = (n: number) => updateSlot(s => { const g = gamesToday(s.meta); s.meta.games = g; g.vf = n; });
     if (c === 0) { lvl(vfNextLevel(level, false, next.filter((x, k) => x && board[k]! > 0).length)); setEnding('lost'); endTimer.current = setTimeout(() => end(false, false, next), 350); return; }
-    sfx(c > 1 ? 'statup' : 'select');
+    cornerCard(); if (c > 1) sfx('statup');
     if (vfCleared(board, next)) { lvl(vfNextLevel(level, true, next.filter((x, k) => x && board[k]! > 0).length)); setEnding('won'); endTimer.current = setTimeout(() => end(true, false, next), 300); }
   };
   const mark = (i: number, n: number) => setMemo(m => m.map((x, k) => (k === i ? (x.includes(n) ? x.filter(y => y !== n) : [...x, n]) : x)));
@@ -136,7 +136,7 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
     if (!deck || busy.current || got[i] || up.includes(i) || done) return;
     const u = [...up, i];
     setUp(u);
-    sfx('select');
+    cornerCard();
     if (u.length < 2) return;
     busy.current = true;
     const [a, b] = u as [number, number];
@@ -150,7 +150,7 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
         if (g.every(Boolean)) {
           let paid = 0;
           updateSlot(s => { paid = payOut(s.meta, 'memory', memPrize(misses)); });
-          sfx('shiny');
+          cornerResult(paid, MEM_STAKE);
           setMsg(`다 맞혔다! 틀린 횟수 ${misses}번 → ${paid.toLocaleString()} TP`);
         } else setMsg(`${koSpecies(deck[a]!)} 짝 성공!`);
       } else { setMisses(m => m + 1); setMsg('짝이 아니다…'); }
@@ -208,8 +208,8 @@ export function RaceGame({ onClose }: { onClose: () => void }) {
         if (winner === pick) {
           let paid = 0;
           updateSlot(s => { paid = payOut(s.meta, 'race', bet * r.odds); });
-          sfx('shiny'); setMsg(`${koSpecies(r.id)}, 1등! ${paid.toLocaleString()} TP를 받았다!`);
-        } else { sfx('error'); setMsg(`1등은 ${koSpecies(r.id)}… 다음엔 맞히자.`); }
+          cornerResult(paid, bet); setMsg(`${koSpecies(r.id)}, 1등! ${paid.toLocaleString()} TP를 받았다!`);
+        } else { cornerResult(0); setMsg(`1등은 ${koSpecies(r.id)}… 다음엔 맞히자.`); }
         setState('done');
         return;
       }
@@ -265,7 +265,7 @@ export function HighLow({ onClose }: { onClose: () => void }) {
     if (!cur || !next || shown || over) return;
     setShown(true);
     const res = judge(statOf(cur.mon, cur.stat), statOf(next, cur.stat), g);
-    if (res === 'wrong') { sfx('error'); setMsg(`틀렸다! 상금이 사라졌다…`); setOver(true); return; }
+    if (res === 'wrong') { cornerResult(0); setMsg(`틀렸다! 상금이 사라졌다…`); setOver(true); return; }
     const s = res === 'right' ? streak + 1 : streak;
     setStreak(s);
     sfx(res === 'right' ? 'statup' : 'select');
@@ -281,7 +281,7 @@ export function HighLow({ onClose }: { onClose: () => void }) {
   const cash = (s = streak) => {
     let paid = 0;
     updateSlot(x => { paid = payOut(x.meta, 'highlow', hlPot(s)); });
-    sfx('buy'); setMsg(`${s}연속 정답! ${paid.toLocaleString()} TP를 받았다.`); setOver(true);
+    cornerResult(paid, HL_STAKE); setMsg(`${s}연속 정답! ${paid.toLocaleString()} TP를 받았다.`); setOver(true);
   };
   return (
     <GameFrame id="highlow" onClose={onClose}>

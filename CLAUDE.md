@@ -19,6 +19,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   - `src/ui/multi/` co-op (host-authoritative `coop.ts`), versus, facility rooms.
   - `public/town/` generated town assets (maps, characters, follower sprites).
   - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
+    Opt-in reports: `TPBAL=1` `tests/tpEconomy.test.ts` (what every TP source pays, `docs/tp-economy.md`), `MEGABAL=1`
+    `tests/megaBal.test.ts` (Megas with vs without Mega Evolution, `docs/mega-balance.md`).
     Battle fuzz (`tests/fuzzHarness.ts`; `fuzzBattles` / `fuzzFacilities`): every battle entry point (configs
     built by `game/climbBattle.ts`, `game/facility/battle.ts`, roulette's `rouletteBattle`) played with random choices,
     gimmicks, switches and items, once never reloaded and once saved + reloaded at every request: no `battle error`, no
@@ -91,14 +93,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame's look and sound (owner's call): props redrawn with PixelLab from the sheet's own (`public/forge/props`), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, strike sparks, quench steam, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone loops, bellows, three strikes, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame's look and sound (owner's call): props redrawn with PixelLab from the sheet's own (`public/forge/props`), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, strike sparks, quench steam, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone loops, bellows, three strikes, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it). The other minigames' look and sound: `ui/fxKit.tsx`
+  (`makeFxKit(dir, sounds)` = sheets + Web Audio sounds; `useFxOverlay` = an effects canvas over a DOM box; the forge's kit is
+  `forgeFx.ts`) and `ui/miniFx.ts` (`mini`): pixelfx effects `tools/movefx/minifx.mjs` → `FX_SET=mini node tools/movefx/build.mjs`
+  → `public/minifx/fx` (dig pick / hammer / bedrock / find / collapse, win / bigwin / lose, scout sign / shiny / special) and
+  ElevenLabs sounds `public/minifx/sfx`; used by `Dig.tsx`, the Game Corner (`frame.tsx` `cornerResult(paid, stake)` /
+  `cornerCard()`, slots in `Corner.tsx`), `Quiz.tsx` and `Scout.tsx`. The smithy room uses the same redrawn props (`sheetroom.py`
+  `REDRAWN`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
   Granite Cave B2F; entered by walking down off the dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the cave ladder (15,13), a signpost and Emerald's own rocks beside it; the tower lobby elevator is gone): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
   `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` → `public/dig`), ore spots `m.ore(...)` once a day,
   `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.
   Smithy furniture is shrunk to half (`sheetroom.py` `SCALE`, `shrink`) to match Emerald's people; room 11x9, door x5.
   `mapkit.py` still has the map tools (`Map.copy`, `place`, `mend`, `solve`, `sheet_room`) and `check()` (warps, NPC tiles).
   스카우트 (Pokémon Champions style, `game/scout.ts`, `ui/components/Scout.tsx`, NPC `scout` in `towerlobby`): 6 candidates
-  a day (`meta.scout` = today's list; sets from `facility/sets.ts` `makeSet`, at most one 600족/준전설/희귀, drawn from
+  a day (`meta.scout` = today's list; sets from `facility/sets.ts` `makeSet`; its own pool `scout.ts` `poolFor`: EVERY fully evolved
+  non-legendary Pokemon, Past ones (Alakazam, Ledian...) and low base stat totals included, by BST band per slot `SLOTS` / `BANDS`;
+  at most one 600족/준전설/희귀, drawn from
   day + `meta.scoutSalt` + reroll count + type, so devices agree). Rerolls cost TP with no limit (`REROLL_TP` climbs to
   2,500 and stays; pinned, signed and tried ones stay); a type-designated reroll (+`TYPE_TP`) brings only that type.
   Champions-style rarities per candidate: shiny 1/200, hidden ability 1/10, special individual 1/150 (legendary /
@@ -277,7 +287,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   opens the game by itself (a kept login is checked at start, `startRestore`, and used when 시작하기 is pressed, waiting 3 s at most); API calls time
   out (45 s). `BattleController` recoveries (`safely`) are reported through `onBattleRecover` (wired in `Report.tsx`).
 - Bundle: `tools/build-learnsets.mjs` makes `src/data/gen/learnsets.json`; unused @pkmn/sim data is stubbed in
-  `vite.config.ts` (`simStubs`). Re-run the script after updating @pkmn/sim.
+  `vite.config.ts` (`simStubs`: other generations, legality, the English texts (every description shown is Korean: a move without
+  one needs a `CUSTOM_MOVE_DESC_OVERRIDE`), Pokemon GO). Re-run the script after updating @pkmn/sim. `manualChunks` keeps the
+  simulator (`sim`), React and the generated tables (`gamedata`) in their own files so a deploy only re-downloads the game's code;
+  the town's corner windows (minigames, phone, scout) are `lazy` in `TownLobby.tsx`.
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
 
 ## Rules and decisions
