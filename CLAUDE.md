@@ -214,11 +214,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Riolu traded holding a Reaper Cloth (`RegionForm.evo.trade`: the bag's 연결의끈, the box's TP evolution); a rare class (`RegionForm.rare`:
   `passives.ts` `passivePrice`, scout `SPECIAL_FORMS`); signature 결전대비 `finalstand` learnt on evolving (owner's design, custom.ts:
   Ground status, PP 1, priority -1, first turn out only, costs 1/4 max HP (fails at 1/4 or less) for +2 Atk / Def / SpA / SpD; AI
-  `sureToFail` knows it; pixelfx effect); Shadow Bone is no longer "Past" (it learns it; Alolan Marowak too); aura and steel moves dropped. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  `sureToFail` knows it; pixelfx effect); Shadow Bone is no longer "Past" (it learns it; Alolan Marowak too); aura and steel moves dropped. Aurorus-Pomona: Ice/Water (lived in water and escaped extinction), 프리즈스킨 / 잔비;
+  Amaura + Water Stone (owner's call; not a rare class); 큐어레인 at Lv.1, rock attacks dropped; a single still frame like the original. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`; PixelLab edit-images-v2 takes at most 8 frames at 80 px, 3 at 100 px), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581|269|448>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581|269|448|699>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

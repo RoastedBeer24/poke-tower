@@ -135,6 +135,18 @@ def gold_to_silver(rgb):
     return (r, g, b)
 
 
+def sea_to_coral(rgb):
+    """아마루르가 (포모나의 모습)'s shiny: the aqua fins turn coral pink, the sea-blue body lavender."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.15 and 150 <= deg < 188:
+        return colorsys.hls_to_rgb(8 / 360, l, s * 0.9)
+    if s >= 0.15 and 188 <= deg <= 245:
+        return colorsys.hls_to_rgb(268 / 360, l, s * 0.8)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -156,7 +168,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona'),
          'swanna-pomona': ('581-pomona', blush_to_sky, 'swannapomona'),
          'dustox-pomona': ('269-pomona', violet_to_lime, 'dustoxpomona'),
-         'lucario-pomona': ('448-pomona', gold_to_silver, 'lucariopomona')}
+         'lucario-pomona': ('448-pomona', gold_to_silver, 'lucariopomona'),
+         'aurorus-pomona': ('699-pomona', sea_to_coral, 'auroruspomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

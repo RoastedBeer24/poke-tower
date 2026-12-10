@@ -161,7 +161,18 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     evoMoves: ['finalstand'],
     level: ['shadowbone', 'shadowclaw', 'bulldoze', 'sandattack', 'curse', 'earthpower'],
     machine: ['shadowbone', 'earthpower', 'earthquake', 'shadowball', 'phantomforce', 'sandstorm', 'curse', 'destinybond', 'poltergeist', 'highhorsepower'],
+  },  // 아마루르가 (포모나의 모습): Ice / Water. "It lived in the water for ages and so escaped extinction; gentle by nature, it is not
+  // strong." Amaura + a Water Stone (owner's call; the original still evolves at Lv.39). 큐어레인 at Lv.1; its rock attacks go.
+  auroruspomona: {
+    base: 'aurorus', forme: 'Pomona', types: ['Ice', 'Water'],
+    abilities: { 0: 'Refrigerate', H: 'Drizzle' },
+    baseStats: { hp: 123, atk: 57, def: 87, spa: 99, spd: 117, spe: 38 },
+    evo: { from: 'amaura', item: 'Water Stone', condition: '' },
+    drop: ['rockblast', 'rockslide', 'rocktomb', 'stoneedge', 'meteorbeam', 'rockpolish', 'stealthrock', 'sandstorm'],
+    level: ['curerain', 'watergun', 'aquaring', 'bubblebeam', 'surf', 'raindance', 'lifedew', 'hydropump'],
+    machine: ['curerain', 'surf', 'hydropump', 'scald', 'whirlpool', 'lifedew', 'chillingwater', 'muddywater', 'raindance', 'waterpulse'],
   },
+
 
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);

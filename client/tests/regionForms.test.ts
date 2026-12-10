@@ -268,6 +268,19 @@ describe('포모나 regional forms', () => {
     const fresh = go();
     expect([1, 2, 3, 4, 5].some(seed => { const a = chooseAI(fresh, 'p1', new Rng(seed), 3)[0]; return a?.kind === 'move' && a.slot === 0; })).toBe(true);
   });
+  it('Aurorus-Pomona: Ice/Water, Amaura + Water Stone, 큐어레인 at Lv.1, no rock attacks', () => {
+    const s = species('auroruspomona');
+    expect(s.types).toEqual(['Ice', 'Water']);
+    expect(s.baseStats).toEqual({ hp: 123, atk: 57, def: 87, spa: 99, spd: 117, spe: 38 });
+    expect(s.abilities).toMatchObject({ 0: 'Refrigerate', H: 'Drizzle' });
+    expect(isRare('auroruspomona')).toBe(false);
+    expect(evolutions('amaura').find(x => x.to === 'auroruspomona')).toMatchObject({ by: 'item', item: 'waterstone' });
+    expect(evolutions('amaura').find(x => x.to === 'aurorus')).toMatchObject({ by: 'level', level: 39 });
+    const lv = levelMoves('auroruspomona').map(([, x]) => x), all = new Set([...lv, ...tmMoves('auroruspomona')]);
+    expect(lv).toContain('curerain');
+    for (const x of ['freezedry', 'icebeam', 'surf', 'scald']) expect(all.has(x), x).toBe(true);
+    for (const x of ['rockslide', 'stoneedge', 'meteorbeam', 'stealthrock']) expect(all.has(x), x).toBe(false);
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -320,6 +333,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('swannapomona');
     expect(ALL_SPECIES).toContain('dustoxpomona');
     expect(ALL_SPECIES).toContain('lucariopomona');
+    expect(ALL_SPECIES).toContain('auroruspomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -336,6 +350,7 @@ describe('포모나 regional forms', () => {
       mon('swannapomona', ['magicalmelody', 'moonblast', 'scald', 'roost'], 'leftovers'),
       mon('dustoxpomona', ['icedance', 'sludgebomb', 'quiverdance', 'auroraveil'], 'icyrock'),
       mon('lucariopomona', ['finalstand', 'shadowbone', 'earthquake', 'closecombat'], 'leftovers'),
+      mon('auroruspomona', ['curerain', 'freezedry', 'hypervoice', 'raindance'], 'damprock'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
