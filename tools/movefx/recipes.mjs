@@ -117,6 +117,17 @@ export const MOVES = {
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.12, dir: true, dx: -10, dy: 20, scale: 1.2 },
     ],
   },
+  // 서리광격: wrapped in cold, it lashes out wildly: frost claws from every side, then a burst of frost shards
+  frostfrenzy: {
+    dash: true, shake: 0.1,
+    layers: [
+      { fx: 'ice/frost-nova', opts: { palette: 'ice' }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 0.6, scale: 0.8 },
+      { fx: 'melee/claw-swipe', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.08, dir: true, dx: -26, dy: 18, scale: 1.1, speed: 1.6 },
+      { fx: 'melee/claw-swipe', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.16, dx: 14, dy: 34, scale: 1.0, speed: 1.6 },
+      { fx: 'melee/double-slash', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.26, dir: true, dx: -16, dy: 26, scale: 1.1, speed: 1.6 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.36, dy: 20, speed: 2.2, cut: 2.2, scale: 0.9 },
+    ],
+  },
   // 차가운울음: a freezing howl blown at the foes
   freezegrowl: {
     shake: 0.4,

@@ -368,6 +368,7 @@ export function movePower(moveId: string, atk: Side, def: Side, opts: CalcOpts =
     case 'fling': bp = !has('klutz') && it.fling ? it.fling.basePower : 0; break;
     case 'present': if (has('santasack')) bp = 120; else { bp = 40; bpHigh = 120; } break; // 산타의자루 (battle/custom.ts)
     case 'magnitude': bp = 10; bpHigh = 150; break;
+    case 'frostfrenzy': if (hasVol(atk, 'confusion')) bp *= 2; else if (!atk.vols) bpHigh = bp * 2; break; // 서리광격 (battle/custom.ts)
     case 'ragefist': if (atk.timesHit !== undefined) bp = Math.min(350, 50 + 50 * atk.timesHit); else bpHigh = 350; break;
     // 1 + 2 + 3 times the power, counted as one hit; each hit after the first can miss and end the move (not with Skill Link / Loaded Dice).
     case 'tripleaxel': case 'triplekick': case 'tripleunit': if (has('skilllink') || item === 'loadeddice') bp *= 6; else bpHigh = bp * 6; break;

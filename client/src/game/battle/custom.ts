@@ -37,6 +37,18 @@ export const CUSTOM_MOVES: Record<string, any> = {
     onModifyMove(move: any, _p: any, target: any) { if (target?.effectiveWeather() === 'sandstorm') move.accuracy = true; },
     secondary: { chance: 30, boosts: { accuracy: -1 } }, target: 'normal', type: 'Ground', contestType: 'Tough',
   },
+  // 서리광격 (Mightyena-Pomona's own idea; owner's design): wrapped in cold, it lashes out at anything. While its user is
+  // confused: power x2, it never hits itself that turn (the confusion condition below), and in doubles it flies at a random
+  // foe instead of the chosen one. 20% Defense -1 (a secondary: Sheer Force trades it for x1.3).
+  frostfrenzy: {
+    num: 10050, accuracy: 100, basePower: 75, category: 'Physical', name: 'Frost Frenzy', pp: 10, priority: 0,
+    flags: { contact: 1, protect: 1, mirror: 1, metronome: 1 },
+    basePowerCallback(pokemon: any, _t: any, move: any) { return pokemon.volatiles['confusion'] ? move.basePower * 2 : move.basePower; },
+    onModifyTarget(this: any, relay: any, pokemon: any, _t: any, move: any) {
+      if (pokemon.volatiles['confusion'] && this.gameType !== 'singles') relay.target = this.getRandomTarget(pokemon, move);
+    },
+    secondary: { chance: 20, boosts: { def: -1 } }, target: 'normal', type: 'Ice', contestType: 'Tough',
+  },
   // 트리플유닛 (Probopass): Triple Axel in Steel, fired by its Mini-Noses, so it never touches (owner's call).
   tripleunit: { ...M.tripleaxel, num: 10004, name: 'Triple Unit', type: 'Steel', flags: { protect: 1, mirror: 1, metronome: 1 }, contestType: 'Cool' },
   // 뎀프시롤 (Hitmonchan): at the start of the turn (priority +5, like Focus Punch's focusing) it weaves for +1 evasion,
@@ -249,6 +261,8 @@ export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries
   'larvitar', 'pupitar', 'tyranitar', 'nosepass', 'probopass', 'sandygast', 'palossand', 'sandyshocks', 'cacnea', 'cacturne',
   'hippopotas', 'hippowdon', 'roggenrola', 'boldore', 'gigalith', 'silicobra', 'sandaconda',
 ].map(id => [id, ['sandtempest']]));
+// 서리광격: wild biters and brawlers wrapped in cold (lore; Mightyena-Pomona learns it by level in regionForms.ts).
+for (const id of ['sneasel', 'weavile', 'cubchoo', 'beartic', 'crabrawler', 'darumakagalar', 'darmanitangalar', 'glastrier']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('frostfrenzy');
 for (const [id, moves] of Object.entries(NEW_MACHINE_MOVES)) CUSTOM_MACHINE_MOVES[id] = [...(CUSTOM_MACHINE_MOVES[id] ?? []), ...moves];
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
@@ -263,7 +277,7 @@ for (const [id, moves] of Object.entries(NEW_LEVEL_MOVES)) CUSTOM_LEVEL_MOVES[id
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', ...NEW_MOVE_KO } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', frostfrenzy: '서리광격', ...NEW_MOVE_KO } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
@@ -278,6 +292,7 @@ export const CUSTOM_KO = {
     tripleunit: '꼬마코 3개가 차례로 강철 빔을 쏜다. 맞을 때마다 위력이 올라간다. 3번 연속으로 공격하며 매번 명중 판정을 한다.',
     dempseyroll: '턴이 시작되자마자 몸을 흔들어 회피율을 올린 뒤, 마지막에 연타를 퍼붓는다. 그 전에 공격을 받으면 실패한다.',
     sandtempest: '거센 모래 폭풍으로 상대를 휘감아 공격한다. 땅타입이면서 바위타입이기도 하다. 모래바람일 때는 반드시 맞는다. 30% 확률로 상대의 명중률을 떨어뜨린다.',
+    frostfrenzy: '차가운 기운을 온몸에 머금고 닥치는 대로 마구 공격한다. 자신이 혼란 상태일 때는 위력이 2배가 되고 혼란으로 자신을 공격하지 않지만, 공격할 상대를 고를 수 없다. 20% 확률로 상대의 방어를 떨어뜨린다.',
     ...NEW_MOVE_DESC,
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,
@@ -329,6 +344,20 @@ export const CUSTOM_ABILITY_DESC_OVERRIDE: Record<string, string> = {
 };
 
 Object.assign(M, CUSTOM_MOVES, NEW_MOVES);
+// 서리광격: a confused user never hits itself with it (the turn still counts down the confusion).
+{
+  const C = Dex.data.Conditions as any;
+  const before = C.confusion.onBeforeMove;
+  C.confusion = {
+    ...C.confusion,
+    onBeforeMove(this: any, pokemon: any, target: any, move: any) {
+      if (move?.id !== 'frostfrenzy') return before.call(this, pokemon, target, move);
+      const v = pokemon.volatiles['confusion'];
+      if (!--v.time) { pokemon.removeVolatile('confusion'); return; }
+      this.add('-activate', pokemon, 'confusion');
+    },
+  };
+}
 Object.assign(A, CUSTOM_ABILITIES);
 for (const [id, slots] of Object.entries(ABILITY_SLOTS)) P[id] = { ...P[id], abilities: { ...P[id].abilities, ...slots } };
 for (const [id, add] of Object.entries(STAT_BUFFS)) {

@@ -8,6 +8,8 @@ import { Rng } from '../src/game/rng';
 import { cleanMon } from '../src/game/validMon';
 import { isNight } from '../src/game/daylight';
 import { check, clone, seeds, ALL_ON } from './fuzzHarness';
+import { BattleSession } from '../src/game/battle/engine';
+import { koMove, koMoveDesc } from '../src/game/dex';
 import type { ControllerConfig } from '../src/game/battle/controller';
 
 const mon = (sp: string, moves: string[], item?: string) => createMon(sp, { level: 50, moves, item, rng: new Rng(1), shinyChance: 0 });
@@ -80,6 +82,38 @@ describe('포모나 regional forms', () => {
     expect(e).toMatchObject({ by: 'item', item: 'dawnstone', night: true });
     expect(evoConditionText(e)).toBe('밤에');
   });
+  it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
+    expect(koMove('frostfrenzy')).toBe('서리광격');
+    expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
+    expect(Dex.moves.get('frostfrenzy')).toMatchObject({ basePower: 75, accuracy: 100, type: 'Ice', category: 'Physical', secondary: { chance: 20, boosts: { def: -1 } } });
+    expect(levelMoves('mightyenapomona').map(([, m]) => m)).toContain('frostfrenzy');
+    for (const id of ['weavile', 'beartic', 'crabrawler', 'darmanitangalar', 'glastrier']) expect(tmMoves(id), id).toContain('frostfrenzy');
+    expect(tmMoves('crabominable')).not.toContain('frostfrenzy');
+    const G = { mega: false, z: false, dmax: false, tera: false };
+    const one = (confused: boolean, seed: number) => {
+      const user = createMon('mightyenapomona', { level: 50, ability: 'Magic Mirror', moves: ['frostfrenzy'], rng: new Rng(1), shinyChance: 0 });
+      const foe = createMon('snorlax', { level: 50, moves: ['splash'], rng: new Rng(1), shinyChance: 0 });
+      const b = new BattleSession({ player: [user], enemy: [foe], gimmicks: G, seed, kind: 'trainer' });
+      if (confused) { b.battle.p1.active[0].addVolatile('confusion'); b.battle.p1.active[0].volatiles.confusion.time = 5; }
+      b.battle.makeChoices('move 1', 'move 1');
+      const log = b.battle.log.join('\n');
+      return { dmg: b.battle.p2.active[0].maxhp - b.battle.p2.active[0].hp, selfHit: /-damage\|p1a[^\n]*\[from\] confusion/.test(log) };
+    };
+    for (let seed = 1; seed <= 25; seed++) expect(one(true, seed).selfHit, `seed ${seed}`).toBe(false);
+    expect(one(true, 4).dmg).toBeGreaterThan(one(false, 4).dmg * 1.6);
+    // Doubles: aimed at the foe in slot 2; unconfused it always goes there, confused it sometimes hits slot 1.
+    const doubles = (confused: boolean, seed: number) => {
+      const mk = (sp: string, moves: string[]) => createMon(sp, { level: 50, moves, rng: new Rng(1), shinyChance: 0 });
+      const b = new BattleSession({ player: [mk('mightyenapomona', ['frostfrenzy']), mk('pikachu', ['splash'])], enemy: [mk('snorlax', ['splash']), mk('blissey', ['splash'])], gimmicks: G, seed, kind: 'trainer', doubles: true } as never);
+      if (confused) { b.battle.p1.active[0].addVolatile('confusion'); b.battle.p1.active[0].volatiles.confusion.time = 5; }
+      b.battle.makeChoices('move 1 2, move 1', 'move 1, move 1');
+      return b.battle.p2.active[0].hp < b.battle.p2.active[0].maxhp ? 1 : 2;
+    };
+    const plain = new Set<number>(), mad = new Set<number>();
+    for (let seed = 1; seed <= 20; seed++) { plain.add(doubles(false, seed)); mad.add(doubles(true, seed)); }
+    expect([...plain]).toEqual([2]);
+    expect(mad.size).toBe(2);
+  });
   it('a climb counts faints of Pokemon that fought and went down', () => {
     const a = mon('staryu', ['tackle']), b = mon('pikachu', ['tackle']), c = mon('eevee', ['tackle']);
     a.hp = 0; c.hp = 0; // c was down before the battle and did not take part
@@ -103,7 +137,7 @@ describe('포모나 regional forms', () => {
       mon('musharnapomona', ['shadowball', 'flamethrower', 'nastyplot', 'destinybond'], 'lifeorb'),
       mon('starmiepomona', ['throwshuriken', 'knockoff', 'psychocut', 'uturn'], 'lifeorb'),
       mon('noctowlpomona', ['forestrap', 'hornleech', 'playrough', 'spikyshield'], 'sitrusberry'),
-      mon('mightyenapomona', ['iciclecrash', 'psychicfangs', 'suckerpunch', 'iceshard'], 'choiceband'),
+      mon('mightyenapomona', ['frostfrenzy', 'psychicfangs', 'swagger', 'confuseray'], 'choiceband'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];

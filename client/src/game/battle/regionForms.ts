@@ -73,7 +73,7 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     baseStats: { hp: 60, atk: 105, def: 60, spa: 30, spd: 60, spe: 105 },
     evo: { from: 'poochyena', item: 'Dawn Stone', condition: 'at night', night: true },
     drop: ['firefang', 'incinerate', 'sunnyday'],
-    level: ['icefang', 'psychicfangs', 'iceshard', 'iciclecrash', 'zenheadbutt', 'iciclespear', 'agility'],
+    level: ['frostfrenzy', 'icefang', 'psychicfangs', 'iceshard', 'iciclecrash', 'zenheadbutt', 'iciclespear', 'agility'],
     machine: ['psychicfangs', 'zenheadbutt', 'iciclecrash', 'iciclespear', 'iceshard', 'avalanche', 'icywind', 'snowscape', 'agility',
       'trickroom', 'lightscreen', 'reflect', 'bodyslam'],
   },

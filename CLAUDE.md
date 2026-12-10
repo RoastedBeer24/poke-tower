@@ -129,7 +129,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `node tools/movefx/build.mjs` (clones pixelfx into the git-ignored `tools/movefx/pixelfx`) → `client/public/movefx`
   (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
   them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
-  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
+  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
@@ -191,7 +191,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Staryu + Water Stone once it has fainted 10 times (`Mon.faints`, counted by `run.ts` `afterBattle` for Pokemon that fought
   and are down at the end; `dex.ts` `evoConditionMet` / `evoConditionText`, used by bag, box and dex). Noctowl-Pomona:
   Grass/Fairy forest druid, 날카로운눈 / 수확 / 그래스메이커, signature 포레스트랩 (Forestrap); Hoothoot + Leaf Stone.
-  Mightyena-Pomona: Psychic/Ice (polar radiation), 매직미러 / 우격다짐 / 무아지경; Poochyena + Dawn Stone at night. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  Mightyena-Pomona: Psychic/Ice (polar radiation), 매직미러 / 우격다짐 / 무아지경; Poochyena + Dawn Stone at night; Lv.1
+  서리광격 `frostfrenzy` (owner's design, custom.ts: Ice physical 75 / 100, contact, 20% Def -1; while the user is confused:
+  x2, no self-hit that turn (a wrapped `Conditions.confusion.onBeforeMove`) and in doubles a random foe (`onModifyTarget`);
+  `calc.ts` knows it; machine for Sneasel / Weavile / Cubchoo / Beartic / Crabrawler / Galarian Darumaka and Darmanitan /
+  Glastrier; pixelfx effect). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
