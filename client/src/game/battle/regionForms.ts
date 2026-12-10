@@ -91,6 +91,20 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     machine: ['hottoxic', 'sludgewave', 'acidspray', 'clearsmog', 'toxicspikes', 'venomdrench', 'corrosivegas', 'scald', 'mudbomb',
       'flamethrower', 'acidarmor'],
   },
+  // 드래캄 (포모나의 모습): Dragon / Fire. "Living in clean water, the poison drained from its body; as it left, heat began to
+  // swirl around it, and it learned to wield it." Skrelp + a Fire Stone (owner's call). 고열맹독 is its signature here (the
+  // original Dragalge never learns it). Poison moves and snow weather go; its sea moves stay (it still lives in water).
+  dragalgepomona: {
+    base: 'dragalge', forme: 'Pomona', types: ['Dragon', 'Fire'],
+    abilities: { 0: 'Flame Body', H: 'Adaptability' },
+    baseStats: { hp: 65, atk: 75, def: 70, spa: 107, spd: 123, spe: 54 },
+    evo: { from: 'skrelp', item: 'Fire Stone', condition: '' },
+    drop: ['acid', 'poisontail', 'sludgebomb', 'toxic', 'acidspray', 'gunkshot', 'sludgewave', 'toxicspikes', 'venomdrench',
+      'venoshock', 'hail', 'snowscape'],
+    level: ['hottoxic', 'ember', 'dragonbreath', 'incinerate', 'willowisp', 'flamethrower', 'heatwave'],
+    machine: ['hottoxic', 'flamethrower', 'fireblast', 'heatwave', 'overheat', 'willowisp', 'flamecharge', 'scorchingsands',
+      'burningjealousy', 'sunnyday', 'dragonbreath', 'breakingswipe'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 

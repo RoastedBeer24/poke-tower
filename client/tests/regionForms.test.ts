@@ -96,6 +96,22 @@ describe('포모나 regional forms', () => {
     expect(evoConditionMet(e, {}, true)).toBe(true);
     expect(evolutions('croagunk').find(x => x.to === 'toxicroak')).toMatchObject({ by: 'level', level: 37 });
   });
+  it('Dragalge-Pomona: Dragon/Fire, from Skrelp with a Fire Stone, 고열맹독 only for the form', () => {
+    const s = species('dragalgepomona');
+    expect(s.types).toEqual(['Dragon', 'Fire']);
+    expect(s.baseStats).toEqual({ hp: 65, atk: 75, def: 70, spa: 107, spd: 123, spe: 54 });
+    expect(s.abilities).toMatchObject({ 0: 'Flame Body', H: 'Adaptability' });
+    const lv = levelMoves('dragalgepomona').map(([, m]) => m), all = new Set([...lv, ...tmMoves('dragalgepomona')]);
+    expect(lv).toContain('hottoxic');
+    for (const m of ['dragonpulse', 'dracometeor', 'flamethrower', 'scald', 'focusblast']) expect(all.has(m), m).toBe(true);
+    for (const m of ['sludgebomb', 'toxic', 'poisontail', 'toxicspikes']) expect(all.has(m), m).toBe(false);
+    const base = new Set([...levelMoves('dragalge').map(([, m]) => m), ...tmMoves('dragalge')]);
+    expect(base.has('hottoxic')).toBe(false);
+    expect(base.has('sludgebomb')).toBe(true);
+    const e = evolutions('skrelp').find(x => x.to === 'dragalgepomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'firestone' });
+    expect(evolutions('skrelp').find(x => x.to === 'dragalge')).toMatchObject({ by: 'level', level: 48 });
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -143,6 +159,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('noctowlpomona');
     expect(ALL_SPECIES).toContain('mightyenapomona');
     expect(ALL_SPECIES).toContain('toxicroakpomona');
+    expect(ALL_SPECIES).toContain('dragalgepomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -154,6 +171,7 @@ describe('포모나 regional forms', () => {
       mon('noctowlpomona', ['forestrap', 'hornleech', 'playrough', 'spikyshield'], 'sitrusberry'),
       mon('mightyenapomona', ['frostfrenzy', 'psychicfangs', 'swagger', 'confuseray'], 'choiceband'),
       mon('toxicroakpomona', ['hottoxic', 'sludgebomb', 'nastyplot', 'toxicspikes'], 'blacksludge'),
+      mon('dragalgepomona', ['hottoxic', 'dragonpulse', 'flamethrower', 'willowisp'], 'choicespecs'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
