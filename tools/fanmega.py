@@ -108,7 +108,30 @@ def green_to_lime(rgb):
     return rgb
 
 
-OWN = {'infernape-mega': ('392-mega', red_to_jade), 'empoleon-mega': ('395-mega', navy_to_sky),
+def green_to_teal(rgb):
+    """메가샤로다's shiny (like Serperior's own warm tint, turned to the sea): its greens turn teal; cream, gold and eyes stay."""
+    import colorsys
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.25 and 85 <= deg < 160:
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(175 / 360, l, s))
+    return rgb
+
+
+def blue_to_black(rgb):
+    """메가대검귀's shiny (Samurott's own is dark): its blues turn a deep slate; steel, gold and water stay."""
+    import colorsys
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.35 and 205 <= deg < 245 and l < 0.55:
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(260 / 360, l * 0.7, s * 0.35))
+    return rgb
+
+
+OWN = {'serperior-mega': ('497-mega', green_to_teal), 'samurott-mega': ('503-mega', blue_to_black),
+       'infernape-mega': ('392-mega', red_to_jade), 'empoleon-mega': ('395-mega', navy_to_sky),
        'torterra-mega': ('389-mega', green_to_lime)}
 
 

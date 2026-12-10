@@ -195,6 +195,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   vines; Grass/Ground, 지탱의힘 `sustainingpower` (super-effective damage x0.75 like Solid Rock, and 1/16 max HP back after any damaging
   hit, once per move), 95/119/155/75/125/56; Torterrite 토대부기나이트, icon borrows Venusaurite's; 112 px) → `389-mega`. The Turtwig line
   can't learn Curse (owner's call): `custom.ts` `CUSTOM_DROP_MOVES` (removed from every learnset source in `dex.ts`).
+  Mega Serperior `serperiormega` (Ouroboros: coiled ring, gold crown, infinity marks; Grass, 순환의고리 `cyclering` (a stat its OWN move
+  lowered rises by twice the drop at the end of the next turn, pending in `p.m.cycle`; foes' drops don't count; heals 1/3 of each hit's
+  damage), 75/70/125/130/128/100; Serperiorite 샤로다나이트, icon borrows Sceptilite's; 112 px) → `497-mega`. Mega Samurott `samurottmega`
+  (Roland: four legs, NO arms (owner's call), its horn is the holy sword Durandal, steel armour and a cape; Water/Steel, 뒤랑달 `durandal`
+  (slicing x1.3; none of its stats can be lowered, by foes (Clear Body's rule, breakable) or by its own moves), 95/140/110/90/93/100;
+  Samurottite 대검귀나이트, icon borrows Galladite's; 112 px) → `503-mega`. The Oshawott line buys Aqua Cutter / Sacred Sword (King Sword
+  via `newMoves.ts`; Hisuian Samurott gets none of them).
 - 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
   (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
   `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
