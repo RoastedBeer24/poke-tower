@@ -321,8 +321,10 @@ describe('this game\'s own moves and abilities', () => {
       expect(f.battle.p2.active[0]!.boosts.atk).toBe(2);
     });
 
-    it('fan Megas: Mega Flygon and Mega Jumpluff evolve with their stones', () => {
-      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider']] as const) {
+    it('fan Megas: Mega Flygon, Mega Jumpluff and Mega Infernape evolve with their stones', () => {
+      expect(Dex.species.get('infernapemega').baseStats).toEqual({ hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 });
+      expect(Dex.species.get('infernapemega').bst).toBe(Dex.species.get('infernape').bst + 100);
+      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider'], ['infernapemega', 'infernape', 'infernapite', 'technician']] as const) {
         expect(Dex.species.get(id)).toMatchObject({ exists: true, isMega: true, battleOnly: Dex.species.get(sp).name });
         expect(Dex.items.get(stone).megaStone).toEqual({ [Dex.species.get(sp).name]: Dex.species.get(id).name });
         expect(koItem(stone)).toMatch(/나이트$/);

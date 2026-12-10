@@ -412,6 +412,9 @@ export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName:
     baseStats: { hp: 90, atk: 90, def: 90, spa: 130, spd: 90, spe: 130 } }, // Articuno's Mega Flygon, Atk / SpA swapped (owner's call: special, Compound Eyes on inaccurate special moves)
   jumpluffmega: { base: 'jumpluff', stone: 'jumpluffite', stoneName: 'Jumpluffite', types: ['Grass', 'Flying'], ability: 'Wind Rider', num: 10102,
     baseStats: { hp: 75, atk: 85, def: 70, spa: 85, spd: 125, spe: 120 } }, // Pokémon Azabache's Mega Jumpluff
+  // The owner's own: Mega Infernape as Sun Wukong, a fast physical attacker (sprites drawn with PixelLab, tools/fanmega.py).
+  infernapemega: { base: 'infernape', stone: 'infernapite', stoneName: 'Infernapite', types: ['Fire', 'Fighting'], ability: 'Technician', num: 10103,
+    baseStats: { hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 } },
 };
 const I = Dex.data.Items as any;
 const FD = Dex.data.FormatsData as any;

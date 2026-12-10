@@ -5,6 +5,9 @@ Sources: the fan packs in tools/town/packs/ (git-ignored; credits in Settings �
   Mega Jumpluff (Pokémon Azabache: Gen 5-style animated sheets, front / back / shiny) → 189-mega
 Essentials sprites are drawn at 2x (backs at 3x); they are shrunk back to 1x like PokeRogue's own.
 The stone icon of Mega Flygon (Flygonite) → client/public/items/flygonite.png.
+This game's own Megas (owner's designs, drawn with PixelLab from the original's sprite as reference, owner's call): their
+frames live in tools/megas/<key>/front|back/NN.png (an idle loop, played in order); shiny = a palette swap here.
+  Mega Infernape (Sun Wukong, 96 px) → 392-mega
 Run: python3 tools/fanmega.py
 """
 import json, os
@@ -61,7 +64,44 @@ def put(key, back, shiny, frames):
     atlas(frames, os.path.join(d, key))
 
 
+def red_to_jade(rgb):
+    """메가초염몽's shiny: the crimson armour and staff turn jade; the flames, fur and gold stay."""
+    import colorsys
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.3 and l < 0.55 and (deg >= 340 or deg < 12):
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(165 / 360, l, s * 0.85))
+    return rgb
+
+
+def recolour(im, fn):
+    out = im.copy(); px = out.load(); memo = {}
+    for y in range(out.height):
+        for x in range(out.width):
+            p = px[x, y]
+            if p[3] == 0: continue
+            if p[:3] not in memo: memo[p[:3]] = fn(p[:3])
+            px[x, y] = memo[p[:3]] + (p[3],)
+    return out
+
+
+OWN = {'infernape-mega': ('392-mega', red_to_jade)}
+
+
+def own():
+    for folder, (key, shiny) in OWN.items():
+        for side in ('front', 'back'):
+            d = os.path.join(ROOT, 'megas', folder, side)
+            frames = [Image.open(os.path.join(d, f)).convert('RGBA') for f in sorted(os.listdir(d)) if f.endswith('.png')]
+            put(key, side == 'back', False, frames)
+            put(key, side == 'back', True, [recolour(f, shiny) for f in frames])
+
+
 def main():
+    own()
+    if not os.path.isdir(FLY):  # the fan packs are git-ignored: without them only our own Megas are built
+        return
     p = lambda *a: os.path.join(FLY, 'Pokemon', *a)
     put('330-mega', False, False, frames_of(p('Front', 'FLYGON_1.png'), 2))
     put('330-mega', False, True, frames_of(p('Front shiny', 'FLYGON_1.png'), 2))

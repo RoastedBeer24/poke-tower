@@ -182,6 +182,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.
+  The owner's OWN Megas (owner's call, an exception to the PixelLab rule below): drawn new with PixelLab `generate-image-v2` (the
+  original's battle sprite as subject reference + style image, the owner's concept as text; 4 drafts, the owner picks), then an idle
+  loop with `animate-with-text-v3` (8 frames; frame 0 of its output drifts, so frames 1-8 are kept), the back sprite generated from the
+  chosen front + the original's back sprite and animated the same way. Frames in `tools/megas/<key>/front|back/NN.png`, built by
+  `tools/fanmega.py` `OWN` (shiny = palette swap there; the fan packs are optional). First: Mega Infernape `infernapemega` (Sun Wukong:
+  golden circlet, flame mane, red-gold armour, staff, cloud-like smoke around its feet; Fire/Fighting, Technician,
+  76/144/86/109/81/138; Infernapite 초염몽나이트, icon borrows Blazikenite's; 96 px) → `392-mega`.
 - 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
   (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
   `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
@@ -310,7 +317,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   HGSS-style chibi field strips, B/W-style full-body battle art; `docs/sprite-prompts.md`). Claude writes prompts and wires
   results in, never draws. PixelLab (`tools/town/pixellab.py`, API key injected by the session proxy, never stored) may be
   used by Claude (owner's call), but only to dress REAL game sprites (outfit transfer keeps their proportions and frames)
-  with an owner-supplied picture as the look; never its free-proportioned characters (they don't match the original style).
+  with an owner-supplied picture as the look; never its free-proportioned characters (they don't match the original style). Exception: the owner's own Megas, drawn new
+  from the original Pokemon's sprite as reference (see Fan-made Megas).
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.
