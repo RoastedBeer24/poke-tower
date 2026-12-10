@@ -673,6 +673,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         break;
       case '-block':
         if (id && parts[2] === 'Dynamax') msg(`${eun(nm)} 다이맥스 중이라 통하지 않는다!`);
+        else if (id && parts[2] === 'item: Ability Shield') msg(`${nm}의 특성은 특성가드로 지켜지고 있다!`);
         break;
       case '-endability':
         if (id) msg(`${nm}의 특성이 효과를 잃었다!`);
