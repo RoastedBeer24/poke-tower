@@ -28,6 +28,10 @@ export const PAL = {
   sparksMetal: ['#ffffff', '#d0d8e6', '#9aa6ba', '#6e7a90'],
   sparksGreen: ['#ffffff', '#f4ffb0', '#d0f05a', '#9ccc2a'],
   sparksPink: ['#ffffff', '#ffd8f2', '#ff9ee0', '#f060c0'],
+  prism: ['#140a2a', '#2a1a5a', '#3a4ab0', '#38a0d8', '#5ae0c8', '#f0e060', '#ff9ad0', '#ffffff'],
+  sparksPrism: ['#ffffff', '#ff9ad0', '#5ae0c8', '#f0e060'],
+  zygarde: ['#061408', '#0c2e12', '#14501c', '#1e8a2a', '#3ccc3a', '#9af060', '#e0ffc0', '#ffffff'],
+  dust: ['#1a120a', '#3a2a18', '#5e4a2e', '#8a7048', '#b49a6a', '#d8c49a', '#f4ead0', '#ffffff'],
 };
 
 export const MOVES = {
@@ -296,6 +300,91 @@ export const MOVES = {
   magicalmelody: {
     layers: [
       { fx: 'arcane/magic-circle-cast', opts: { palette: PAL.fairy }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 3.4, scale: 0.9 },
+    ],
+  },
+
+  // ---- The owner's earlier own moves (game/battle/custom.ts) and moves PokeRogue has no animation for ----
+  // 유성연타: a rain of falling stars and three quick punches
+  meteorbarrage: {
+    dash: true, shake: 0.1,
+    layers: [
+      { fx: 'arcane/star-fall', opts: { palette: PAL.sky }, at: 'target', anchor: 'feet', t: 0, speed: 1.8, cut: 1.3 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.08, dir: true, dx: -14, dy: 14, scale: 1.1 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.26, dir: true, dx: -4, dy: -6, scale: 1.1 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.44, dir: true, dy: 6, scale: 0.9 },
+    ],
+  },
+  // 러브웨이브: a wave breaks on the foe and a heart beats over it
+  lovewave: {
+    shake: 0.35,
+    layers: [
+      { fx: 'water/wave-crash', opts: { palette: 'water' }, at: 'target', anchor: 'feet', t: 0, dir: true, dx: -30, speed: 2, cut: 2.6, scale: 1.3 },
+      { fx: 'pickups/heart-pickup', opts: { palette: PAL.fairy }, at: 'target', t: 0.7, dy: -34, cut: 1.2, scale: 1.5 },
+    ],
+  },
+  // 곡예춤: a water whirl swirls round the dancer
+  acrobaticdance: {
+    layers: [
+      { fx: 'water/whirlpool', opts: { palette: 'water' }, at: 'user', anchor: 'feet', t: 0, speed: 1.6, cut: 1.4, scale: 0.9 },
+      { fx: 'water/splash', opts: { palette: 'water' }, at: 'user', t: 0.5, dy: 30, speed: 1.6, cut: 1.2 },
+      { fx: 'holy/blessing', opts: { palette: 'water' }, at: 'user', anchor: 'feet', t: 0.6, speed: 1.6, cut: 1.2 },
+    ],
+  },
+  // 트리플유닛: three steel units shot one after another
+  tripleunit: {
+    shake: 0.25,
+    layers: [
+      { fx: 'projectiles/plasma-shot', opts: { palette: 'metal', size: 5 }, at: 'travel', t: 0, dir: true, cut: 0.25 },
+      { fx: 'projectiles/plasma-shot', opts: { palette: 'metal', size: 5 }, at: 'travel', t: 0.15, dir: true, cut: 0.25 },
+      { fx: 'projectiles/plasma-shot', opts: { palette: 'metal', size: 6 }, at: 'travel', t: 0.3, dir: true, cut: 0.25 },
+      { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.24, dir: true, dx: -14, dy: 12, scale: 1.1 },
+      { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.4, dir: true, dx: -6, dy: -4, scale: 1.2 },
+      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.55, dir: true, dy: 6, scale: 0.9 },
+    ],
+  },
+  // 뎀프시롤: weaving in, a storm of hooks and a finishing blow
+  dempseyroll: {
+    dash: true, shake: 0.1,
+    layers: [
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.05, dir: true, dx: -12, dy: 16, scale: 1.1 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.18, dir: true, dx: -2, dy: -4, scale: 1.1 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.31, dir: true, dx: -14, dy: 2, scale: 1.1 },
+      { fx: 'melee/uppercut', opts: { palette: PAL.fighting }, at: 'target', t: 0.42, dir: true, dx: -20, dy: 40, scale: 1.3, speed: 1.3 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.5, dir: true, dy: 6, scale: 1.1 },
+    ],
+  },
+  // 모래폭풍: a whirlwind of sand and stones on the foe
+  sandtempest: {
+    shake: 0.3,
+    layers: [
+      { fx: 'nature/tornado', opts: { palette: PAL.dust }, at: 'target', anchor: 'feet', t: 0, cut: 1.3 },
+      { fx: 'explosions/dirt-explosion', at: 'target', anchor: 'feet', t: 0.35, speed: 1.6, cut: 1.0, scale: 0.8 },
+    ],
+  },
+  // 무의광선 (Mega Zygarde): a green core charges, fires, and the order blast erupts
+  nihillight: {
+    shake: 0.45,
+    layers: [
+      { fx: 'lightning/charge-up', opts: { palette: PAL.zygarde }, at: 'user', t: 0, speed: 1.6, cut: 0.6 },
+      { fx: 'projectiles/laser-bolt', opts: { palette: PAL.zygarde, length: 40 }, at: 'travel', t: 0.3, cut: 0.32, dir: true, scale: 1.6 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: PAL.zygarde, accent: PAL.bug }, at: 'target', t: 0.55, speed: 1.3, cut: 1.2 },
+    ],
+  },
+  // 설경: snow falls over the whole field
+  snowscape: {
+    layers: [
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'center', t: 0, dy: -20, speed: 1.6, cut: 2.4, scale: 1.6 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'user', t: 0.25, dy: 10, speed: 1.8, cut: 2.2 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 10, speed: 1.8, cut: 2.2 },
+    ],
+  },
+  // 테라버스트: the crystal light gathers and bursts on the foe
+  terablast: {
+    shake: 0.55,
+    layers: [
+      { fx: 'holy/sunburst', opts: { palette: PAL.prism }, at: 'user', t: 0, speed: 1.4, cut: 0.6, scale: 0.9 },
+      { fx: 'projectiles/laser-bolt', opts: { palette: PAL.prism, length: 40 }, at: 'travel', t: 0.3, cut: 0.3, dir: true, scale: 1.6 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: PAL.prism, accent: PAL.fairy }, at: 'target', t: 0.55, speed: 1.3, cut: 1.2 },
     ],
   },
 };

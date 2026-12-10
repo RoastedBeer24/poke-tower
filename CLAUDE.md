@@ -129,7 +129,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `node tools/movefx/build.mjs` (clones pixelfx into the git-ignored `tools/movefx/pixelfx`) → `client/public/movefx`
   (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
   them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
-  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves have one (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
+  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
