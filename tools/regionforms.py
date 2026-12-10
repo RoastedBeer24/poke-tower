@@ -77,6 +77,18 @@ def venom_to_acid(rgb):
     return (r, g, b)
 
 
+def ember_to_bluefire(rgb):
+    """드래캄 (포모나의 모습)'s shiny: the orange-yellow flame fins and ember markings burn blue, the crimson scales turn deep indigo."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.25 and 18 <= deg <= 65:              # orange / yellow flames → cyan-blue flames
+        return colorsys.hls_to_rgb((205 - (deg - 18) * 0.6) / 360, l, s)
+    if s >= 0.2 and (deg < 18 or deg > 330):       # crimson scales and crest → deep indigo
+        return colorsys.hls_to_rgb(238 / 360, l, s * 0.8)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -93,7 +105,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona'),
          'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona'),
          'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona'),
-         'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona')}
+         'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona'),
+         'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 
