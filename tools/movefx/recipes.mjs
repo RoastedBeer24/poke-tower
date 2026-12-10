@@ -32,6 +32,10 @@ export const PAL = {
   sparksPrism: ['#ffffff', '#ff9ad0', '#5ae0c8', '#f0e060'],
   zygarde: ['#061408', '#0c2e12', '#14501c', '#1e8a2a', '#3ccc3a', '#9af060', '#e0ffc0', '#ffffff'],
   dust: ['#1a120a', '#3a2a18', '#5e4a2e', '#8a7048', '#b49a6a', '#d8c49a', '#f4ead0', '#ffffff'],
+  syrup: ['#1a0604', '#3e0e08', '#6e1c10', '#a8341a', '#d8602a', '#f09a4a', '#ffd49a', '#fff4e0'],
+  dragon: ['#0a0620', '#181050', '#2a1e8a', '#4a3ac8', '#7a6af0', '#b0a6ff', '#e2dcff', '#ffffff'],
+  sandsear: ['#1a0a04', '#4a1e08', '#8a3a0e', '#c86418', '#e89a3a', '#f4c878', '#fff0c8', '#ffffff'],
+  white: ['#1a1a22', '#3a3a48', '#6a6a7a', '#9a9aaa', '#c4c4d0', '#e4e4ec', '#f6f6fa', '#ffffff'],
 };
 
 export const MOVES = {
@@ -387,4 +391,121 @@ export const MOVES = {
       { fx: 'explosions/plasma-explosion', opts: { palette: PAL.prism, accent: PAL.fairy }, at: 'target', t: 0.55, speed: 1.3, cut: 1.2 },
     ],
   },
+
+  // ---- Original moves whose PokeRogue animation is borrowed from another move or too plain ----
+  psyblade: { dash: true, shake: 0.12, layers: [
+    { fx: 'melee/sword-slash', opts: { palette: PAL.psychic, sparks: PAL.sparksPink }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.4 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.psychic }, at: 'target', t: 0.15, dir: true, dx: -14, dy: 10, scale: 1.3 } ] },
+  tachyoncutter: { shake: 0.22, layers: [
+    { fx: 'projectiles/energy-disc', opts: { palette: 'metal' }, at: 'travel', t: 0, dir: true, dy: -8, cut: 0.25 },
+    { fx: 'projectiles/energy-disc', opts: { palette: 'metal' }, at: 'travel', t: 0.14, dir: true, dy: 8, cut: 0.25 },
+    { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.22, dir: true, dx: -14, dy: 4, scale: 1.2 },
+    { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.36, dir: true, dx: -8, dy: 18, scale: 1.2 } ] },
+  hyperdrill: { dash: true, shake: 0.12, layers: [
+    { fx: 'melee/spin-slash', opts: { palette: PAL.white, sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dy: 10, speed: 1.4, scale: 1.1 },
+    { fx: 'impacts/crit-hit', opts: { palette: PAL.white }, at: 'target', t: 0.2, dir: true, dy: 6, scale: 0.9 } ] },
+  twinbeam: { shake: 0.25, layers: [
+    { fx: 'projectiles/laser-bolt', opts: { palette: PAL.psychic, length: 34 }, at: 'travel', t: 0, cut: 0.3, dir: true, dy: -10, scale: 1.4 },
+    { fx: 'projectiles/laser-bolt', opts: { palette: PAL.psychic, length: 34 }, at: 'travel', t: 0.12, cut: 0.3, dir: true, dy: 10, scale: 1.4 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.psychic }, at: 'target', t: 0.3, dir: true, dx: -16, dy: 8, scale: 1.4 } ] },
+  tripledive: { dash: true, shake: 0.1, layers: [
+    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.05, dy: 30, speed: 2, cut: 0.8, scale: 0.8 },
+    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.22, dx: -10, dy: 30, speed: 2, cut: 0.8, scale: 0.9 },
+    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.39, dy: 30, speed: 2, cut: 1.0, scale: 1.1 } ] },
+  burningbulwark: { layers: [
+    { fx: 'holy/divine-shield', opts: { palette: 'fire' }, at: 'user', t: 0, speed: 1.4, cut: 1.2 },
+    { fx: 'fire/fire-ring', opts: { palette: 'fire', reach: 50 }, at: 'user', anchor: 'feet', t: 0.2, speed: 1.8, cut: 1.0 } ] },
+  mountaingale: { shake: 0.35, layers: [
+    { fx: 'ice/icicle-fall', opts: { palette: 'ice' }, at: 'target', anchor: 'feet', t: 0, speed: 1.4, cut: 1.3 },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 20, speed: 2, cut: 2.2 } ] },
+  electroshot: { shake: 0.5, layers: [
+    { fx: 'lightning/charge-up', opts: { palette: PAL.voltBolt }, at: 'user', t: 0, speed: 1.6, cut: 0.6 },
+    { fx: 'projectiles/laser-bolt', opts: { palette: PAL.voltBolt, length: 40 }, at: 'travel', t: 0.3, cut: 0.3, dir: true, scale: 1.7 },
+    { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, at: 'target', t: 0.5, dir: true, cut: 0.8, scale: 1.3 } ] },
+  syrupbomb: { shake: 0.35, layers: [
+    { fx: 'water/water-orb', opts: { palette: PAL.syrup, radius: 11 }, at: 'travel', t: 0, cut: 0.4 },
+    { fx: 'nature/acid-splash', opts: { palette: PAL.syrup }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.6 } ] },
+  mightycleave: { shake: 0.2, layers: [
+    { fx: 'melee/heavy-cleave', opts: { palette: 'stone' }, at: 'target', t: 0, dir: true, dx: -40, dy: 40, speed: 1.6, cut: 0.6 },
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.25, dir: true, dy: 6, scale: 1 } ] },
+  temperflare: { dash: true, shake: 0.12, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: 'fire', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -10, dy: 14, scale: 1.2 },
+    { fx: 'explosions/small-explosion', opts: { palette: 'fire', stone: '#9a6a4a' }, at: 'target', t: 0.12, dy: 10, speed: 1.4, cut: 0.4 } ] },
+  clangoroussoul: { layers: [
+    { fx: 'arcane/spell-charge', opts: { palette: PAL.dragon }, at: 'user', t: 0, speed: 1.4, cut: 1.2 },
+    { fx: 'holy/blessing', opts: { palette: PAL.dragon }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.6, cut: 1.1 } ] },
+  spicyextract: { shake: 0.3, layers: [
+    { fx: 'nature/acid-splash', opts: { palette: PAL.crimson }, at: 'target', t: 0, dy: 30, speed: 1.8, cut: 1.4 },
+    { fx: 'fire/fire-ring', opts: { palette: PAL.crimson, reach: 46 }, at: 'target', anchor: 'feet', t: 0.25, speed: 2, cut: 0.9 } ] },
+  psychicnoise: { shake: 0.3, layers: [
+    { fx: 'scifi/emp-blast', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.3, cut: 1.1 } ] },
+  mortalspin: { shake: 0.2, layers: [
+    { fx: 'melee/spin-slash', opts: { palette: PAL.toxic, sparks: PAL.sparksPink }, at: 'user', t: 0, dy: 34, speed: 1.3, scale: 1.2 },
+    { fx: 'nature/poison-cloud', opts: { palette: PAL.toxic }, at: 'target', anchor: 'feet', t: 0.25, speed: 1.6, cut: 1.0, scale: 0.8 } ] },
+  ficklebeam: { shake: 0.4, layers: [
+    { fx: 'projectiles/laser-bolt', opts: { palette: PAL.dragon, length: 40 }, at: 'travel', t: 0, cut: 0.32, dir: true, scale: 1.6 },
+    { fx: 'explosions/plasma-explosion', opts: { palette: PAL.dragon, accent: PAL.psychic }, at: 'target', t: 0.28, speed: 1.4, cut: 1.0, scale: 0.8 } ] },
+  ivycudgel: { shake: 0.2, layers: [
+    { fx: 'melee/hammer-smash', opts: { palette: 'leaf', stone: '#6a9a1e' }, at: 'target', t: 0, dir: true, dx: -30, dy: 40, speed: 1.4, cut: 0.8 },
+    { fx: 'nature/thorns', opts: { palette: 'leaf' }, at: 'target', anchor: 'feet', t: 0.25, speed: 2, cut: 1.0, scale: 0.8 } ] },
+  hydrosteam: { shake: 0.4, layers: [
+    { fx: 'water/water-jet', opts: { palette: 'water' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.8, scale: 1.1 },
+    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.1 } ] },
+  malignantchain: { shake: 0.25, layers: [
+    { fx: 'melee/whip-crack', opts: { palette: PAL.toxic, sparks: PAL.sparksPink }, at: 'target', t: 0, dir: true, dx: -40, dy: 20, speed: 1.3 },
+    { fx: 'nature/poison-cloud', opts: { palette: PAL.toxic }, at: 'target', anchor: 'feet', t: 0.3, speed: 1.6, cut: 1.0, scale: 0.8 } ] },
+  upperhand: { dash: true, shake: 0.1, layers: [
+    { fx: 'melee/uppercut', opts: { palette: PAL.fighting }, at: 'target', t: 0.02, dir: true, dx: -20, dy: 40, scale: 1.2, speed: 1.5 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.fighting }, at: 'target', t: 0.1, dir: true, dx: -12, dy: 6, scale: 1.3 } ] },
+  hardpress: { dash: true, shake: 0.15, layers: [
+    { fx: 'impacts/ground-slam', opts: { palette: 'metal', stone: '#9a8e80' }, at: 'target', anchor: 'feet', t: 0.08, speed: 1.4, cut: 0.45 },
+    { fx: 'impacts/blunt-hit', opts: { palette: 'metal', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.08, dir: true, dy: -6, scale: 1.3 } ] },
+  bleakwindstorm: { shake: 0.3, layers: [
+    { fx: 'nature/tornado', opts: { palette: PAL.sky, dust: PAL.sparksIce }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.3, dy: 20, speed: 2, cut: 2.2 } ] },
+  sandsearstorm: { shake: 0.3, layers: [
+    { fx: 'nature/tornado', opts: { palette: PAL.sandsear }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
+    { fx: 'fire/fire-ring', opts: { palette: 'fire', reach: 56 }, at: 'target', anchor: 'feet', t: 0.3, speed: 1.8, cut: 1.0 } ] },
+  springtidestorm: { shake: 0.3, layers: [
+    { fx: 'nature/tornado', opts: { palette: PAL.fairy }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
+    { fx: 'nature/leaf-storm', opts: { palette: PAL.fairy }, at: 'target', anchor: 'feet', t: 0.1, cut: 1.1, scale: 1.2 } ] },
+  wildboltstorm: { shake: 0.35, layers: [
+    { fx: 'nature/tornado', opts: { palette: PAL.volt }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
+    { fx: 'lightning/lightning-strike', opts: { palette: PAL.voltBolt }, at: 'target', anchor: 'feet', t: 0.25, speed: 1.3, cut: 0.9 } ] },
+  bulletpunch: { dash: true, shake: 0.08, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: 'metal', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.03, dir: true, dx: -10, dy: 12, scale: 1.2, speed: 1.4 },
+    { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.06, dir: true, dx: -14, dy: 10, scale: 1.3 } ] },
+  machpunch: { dash: true, shake: 0.08, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.03, dir: true, dx: -10, dy: 12, scale: 1.2, speed: 1.4 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.fighting }, at: 'target', t: 0.05, dir: true, dx: -12, dy: 6, scale: 1.3 } ] },
+  tripleaxel: { dash: true, shake: 0.1, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: 'ice', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -12, dy: 20, scale: 0.9 },
+    { fx: 'impacts/blunt-hit', opts: { palette: 'ice', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.2, dir: true, dx: -2, dy: 4, scale: 1.1 },
+    { fx: 'impacts/crit-hit', opts: { palette: 'ice' }, at: 'target', t: 0.36, dir: true, dy: 10, scale: 0.9 },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 20, speed: 2.2, cut: 2 } ] },
+  axekick: { dash: true, shake: 0.15, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dy: -24, scale: 1.3 },
+    { fx: 'impacts/ground-slam', opts: { palette: PAL.fighting, stone: '#9a8e80' }, at: 'target', anchor: 'feet', t: 0.12, speed: 1.4, cut: 0.45 } ] },
+  lastrespects: { shake: 0.45, layers: [
+    { fx: 'spawn/soul-rise', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0, speed: 1.4, cut: 1.0 },
+    { fx: 'shadow/shadow-flames', opts: { palette: 'shadow' }, at: 'target', anchor: 'feet', t: 0.4, speed: 1.4, cut: 1.0 } ] },
+  populationbomb: { dash: true, shake: 0.1, layers: [
+    { fx: 'melee/dagger-flurry', opts: { palette: PAL.white, sparks: PAL.sparksMetal }, at: 'target', t: 0.03, dir: true, dx: -26, dy: 26, speed: 1.2, scale: 1.2 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, at: 'target', t: 0.15, dir: true, dx: -12, dy: 14, scale: 1.1 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, at: 'target', t: 0.35, dir: true, dx: -4, dy: -6, scale: 1.1 } ] },
+  rockblast: { shake: 0.2, layers: [
+    { fx: 'nature/boulder', opts: { palette: 'stone', size: 5 }, at: 'travel', t: 0, cut: 0.25 },
+    { fx: 'nature/boulder', opts: { palette: 'stone', size: 6 }, at: 'travel', t: 0.15, dy: -8, cut: 0.25 },
+    { fx: 'nature/boulder', opts: { palette: 'stone', size: 7 }, at: 'travel', t: 0.3, dy: 6, cut: 0.25 },
+    { fx: 'impacts/hit-spark', opts: { palette: 'stone' }, at: 'target', t: 0.25, dir: true, dx: -10, dy: 10, scale: 1.2 },
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.5, dir: true, dy: 6, scale: 0.9 } ] },
+  headsmash: { dash: true, shake: 0.12, layers: [
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.05, dir: true, dy: 6, scale: 1.3 },
+    { fx: 'impacts/ground-slam', opts: { palette: 'stone', stone: '#9a8e80' }, at: 'target', anchor: 'feet', t: 0.1, speed: 1.4, cut: 0.45 } ] },
+  lowkick: { dash: true, shake: 0.1, layers: [
+    { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -10, dy: 36, scale: 1.3 },
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.fighting }, at: 'target', t: 0.08, dir: true, dx: -12, dy: 30, scale: 1.3 } ] },
+  aquacutter: { shake: 0.25, layers: [
+    { fx: 'projectiles/energy-disc', opts: { palette: 'water' }, at: 'travel', t: 0, dir: true, cut: 0.26 },
+    { fx: 'melee/sword-slash', opts: { palette: 'water', sparks: PAL.sparksIce }, at: 'target', t: 0.22, dir: true, dx: -30, dy: 30, scale: 1.2 } ] },
 };
