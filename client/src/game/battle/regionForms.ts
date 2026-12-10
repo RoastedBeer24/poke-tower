@@ -120,6 +120,22 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     level: ['playrough', 'drainingkiss', 'charm', 'disarmingvoice'],
     machine: ['playrough', 'spiritbreak', 'dazzlinggleam', 'mistyterrain', 'drainingkiss', 'charm', 'facade', 'knockoff'],
   },
+  // 스완나 (포모나의 모습): Water / Fairy. "As its bond with people deepened it groomed itself ever more beautifully; it can no
+  // longer fly freely, but it seems content." Ducklett levelling up with friendship 220+ while it knows a Fairy move.
+  // 매지컬멜로디 is learnt on evolving. It lost the Flying type: its flying attacks and Fly / Tailwind go (it still preens:
+  // Roost, Defog, Feather Dance stay). Its battle sprite keeps only the original's idle breathing (no wing-spreading flight).
+  swannapomona: {
+    base: 'swanna', forme: 'Pomona', types: ['Water', 'Fairy'],
+    abilities: { 0: 'Misty Surge', H: 'Fairy Aura' },
+    baseStats: { hp: 115, atk: 37, def: 63, spa: 102, spd: 103, spe: 68 },
+    evo: { from: 'ducklett', item: '', condition: 'with high friendship while knowing a Fairy-type move', friendship: 220, moveType: 'Fairy' },
+    drop: ['wingattack', 'aerialace', 'airslash', 'bravebird', 'hurricane', 'acrobatics', 'aircutter', 'fly', 'skyattack', 'steelwing',
+      'pluck', 'tailwind'],
+    evoMoves: ['magicalmelody'],
+    level: ['disarmingvoice', 'drainingkiss', 'alluringvoice', 'dazzlinggleam', 'mistyterrain', 'moonblast', 'calmmind'],
+    machine: ['magicalmelody', 'moonblast', 'dazzlinggleam', 'mistyterrain', 'drainingkiss', 'calmmind', 'mistyexplosion', 'healpulse',
+      'charm'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 

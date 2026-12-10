@@ -1,3 +1,4 @@
+import { queenShielded } from './custom';
 import { trainerLines } from './lines';
 import { BattleSession, type SlotChoice, type SideId, type BattleConfig } from './engine';
 import type { AugmentSides } from '../augments/battle';
@@ -42,6 +43,9 @@ export interface SideRequest {
     trapped?: boolean;
   }[];
   slots: number[]; // active slots that still need a choice
+  /** Per active slot: foe slots it can't choose as a single target (여왕의광채, custom.ts queenShielded). Sent with the
+   *  request, so the target picker of a remote player (PvP, co-op, rooms) leaves them out too. */
+  noTarget?: number[][];
   owners?: Record<number, string>; // co-op: which player controls each slot
   /** chosen: another slot of this side is already sending this one in (doubles). */
   team: { index: number; hp: number; maxhp: number; fainted: boolean; active: boolean; status: string; chosen?: boolean; inSlot?: boolean }[];
@@ -619,9 +623,12 @@ export class BattleController {
     const slots = (forced ?? (r.active ?? []).map((_, i) => (simSide.active[i] && !simSide.active[i].fainted ? i : -1))).filter(i => i >= 0 && !this.pending[side].has(i) && !auto.has(i));
     // Doubles: a Pokemon another slot already chose to send in cannot be picked twice.
     const chosen = new Set([...this.pending[side].values()].flatMap(a => (a.kind === 'switch' ? [a.to] : [])));
+    const foeActive = this.s.side(side === 'p1' ? 'p2' : 'p1').active;
+    const noTarget = r.active ? simSide.active.map(me => foeActive.flatMap((p, i) => (me && queenShielded(p, me) ? [i] : []))) : undefined;
     return {
       forceSwitch: r.forceSwitch,
       ...(revive ? { revive } : {}),
+      ...(noTarget?.some(x => x.length) ? { noTarget } : {}),
       active: r.active,
       slots,
       team: simSide.pokemon.map((p, i) => ({ index: this.s.monIndex(p), hp: p.hp, maxhp: p.maxhp, fainted: p.fainted, active: p.isActive, status: p.status as string, ...(chosen.has(i) ? { chosen: true } : {}), ...(p.fainted && simSide.active.includes(p) ? { inSlot: true } : {}) })),

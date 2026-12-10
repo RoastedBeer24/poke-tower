@@ -203,13 +203,17 @@ right away (then reported). Ask only real design decisions with no clear answer.
   design, custom.ts: beside a partner that lacks it, foes can't CHOOSE it as a single target (`Side#chooseMove` +
   `Battle#validTargetLoc` patch, `queenShielded`; Stalwart / Propeller Tail can't either; spread moves, moves chosen before the
   partner came and the sim's own retargeting still hit it); others can't take or destroy its item (Sticky Hold's rule), its own
-  berries are used as usual; AI (`ai.ts`) and the target picker (`Feed.untargetable`) skip it); Steenee levelling up with
+  berries are used as usual; AI (`ai.ts`) skips it, and the target picker reads `SideRequest.noTarget` (made by the host's
+  `controller.requestFor`, so remote players' pickers leave it out too)); Steenee levelling up with
   friendship 220+ knowing a Fairy move (`EvoOption.friendship` / `moveType`, `mon.ts` gainExp); signature 퀸즈힐 `queensheels`
-  (Fairy physical 70 / 100, contact, always crits) learnt on evolving (`RegionForm.evoMoves` = level 0; Trop Kick stays). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  (Fairy physical 70 / 100, contact, always crits) learnt on evolving (`RegionForm.evoMoves` = level 0; Trop Kick stays).
+  Swanna-Pomona: Water/Fairy (groomed for people, no longer flies), 미스트메이커 / 페어리오라; Ducklett by friendship 220 knowing a
+  Fairy move; 매지컬멜로디 learnt on evolving; flying attacks / Fly / Tailwind dropped; its battle sprite plays only the original's
+  idle breathing (the wing-spreading part is cut). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`; PixelLab edit-images-v2 takes at most 8 frames at 80 px, 3 at 100 px), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

@@ -101,6 +101,18 @@ def leaves_to_lilac(rgb):
     return (r, g, b)
 
 
+def blush_to_sky(rgb):
+    """스완나 (포모나의 모습)'s shiny: the pastel pink plumage and ribbon turn sky blue, the aqua tail feathers pale gold."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.12 and (deg >= 290 or deg < 25):     # pink tint, ribbon, plume tips → sky blue
+        return colorsys.hls_to_rgb(205 / 360, l, s)
+    if s >= 0.12 and 150 <= deg <= 200:            # aqua tail feathers → pale gold
+        return colorsys.hls_to_rgb(45 / 360, l, s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -119,7 +131,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona'),
          'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona'),
          'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona'),
-         'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona')}
+         'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona'),
+         'swanna-pomona': ('581-pomona', blush_to_sky, 'swannapomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

@@ -614,6 +614,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Poltergeist') msg(`${eun(nm)} ${eul(koItem(parts[3] ?? ''))} 지니고 있다!`);
         else if (e === 'Eerie Spell' || e === 'Spite') msg(`${nm}의 ${koMove(parts[3] ?? '')}의 PP가 ${parts[4] ?? ''} 줄었다!`);
         else if (e === 'Trick') msg(`${eun(nm)} 도구를 서로 맞바꿨다!`);
+        else if (e === 'Tidy Up') msg(`${eun(nm)} 깨끗하게 정리정돈했다!`);
         else if (e === 'Snatch') msg(`${eun(nm)} ${of ? name(of.side, of.index) + '의' : '상대의'} 기술을 가로챘다!`);
         else if (e === 'Grudge') msg(`${nm}의 ${eun(koMove(parts[3] ?? ''))} 원념으로 PP가 0이 되었다!`);
         else if (e === 'Bide') msg(`${eun(nm)} 공격을 참고 있다!`);
@@ -674,6 +675,12 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
       case '-block':
         if (id && parts[2] === 'Dynamax') msg(`${eun(nm)} 다이맥스 중이라 통하지 않는다!`);
         else if (id && parts[2] === 'item: Ability Shield') msg(`${nm}의 특성은 특성가드로 지켜지고 있다!`);
+        // Sweet Veil / Flower Veil / Aroma Veil...: "|-block|TARGET|ability: X|[of] HOLDER" (the holder's veil protects it).
+        else if (id && (parts[2] ?? '').startsWith('ability: ')) {
+          const holder = of ?? id;
+          msg(`[${name(holder.side, holder.index)}의 ${koAbility(parts[2].slice(9))}]`);
+          msg(`${eun(nm)} ${koAbility(parts[2].slice(9))}에 지켜지고 있다!`);
+        }
         break;
       case '-endability':
         if (id) msg(`${nm}의 특성이 효과를 잃었다!`);

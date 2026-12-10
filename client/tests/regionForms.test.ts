@@ -11,7 +11,7 @@ import { isNight } from '../src/game/daylight';
 import { check, clone, seeds, ALL_ON } from './fuzzHarness';
 import { BattleSession } from '../src/game/battle/engine';
 import { koMove, koMoveDesc } from '../src/game/dex';
-import type { ControllerConfig } from '../src/game/battle/controller';
+import { BattleController, type ControllerConfig } from '../src/game/battle/controller';
 
 const mon = (sp: string, moves: string[], item?: string) => createMon(sp, { level: 50, moves, item, rng: new Rng(1), shinyChance: 0 });
 
@@ -175,6 +175,31 @@ describe('포모나 regional forms', () => {
       for (const a of chooseAI(b, 'p2', new Rng(seed), 3)) if (a.kind === 'move') expect(a.target).toBe(2);
     }
   });
+  it('Swanna-Pomona: Water/Fairy, from Ducklett by friendship 220 knowing a Fairy move; 매지컬멜로디 on evolving', () => {
+    const s = species('swannapomona');
+    expect(s.types).toEqual(['Water', 'Fairy']);
+    expect(s.baseStats).toEqual({ hp: 115, atk: 37, def: 63, spa: 102, spd: 103, spe: 68 });
+    expect(s.abilities).toMatchObject({ 0: 'Misty Surge', H: 'Fairy Aura' });
+    expect(s.abilities[1]).toBeUndefined();
+    const e = evolutions('ducklett').find(x => x.to === 'swannapomona')!;
+    expect(e).toMatchObject({ by: 'friendship', friendship: 220, moveType: 'Fairy' });
+    const duck = (friendship: number, moves: string[]) => { const m = createMon('ducklett', { level: 30, moves, rng: new Rng(3), shinyChance: 0 }); m.friendship = friendship; return m; };
+    expect(setLevel(duck(230, ['disarmingvoice']), 31).flatMap(ev => ev.kind === 'evolve' ? ev.options : [])).toContain('swannapomona');
+    expect(setLevel(duck(230, ['watergun']), 31).flatMap(ev => ev.kind === 'evolve' ? ev.options : [])).not.toContain('swannapomona');
+    const m = duck(230, ['disarmingvoice']);
+    expect(evolve(m, 'swannapomona').flatMap(ev => ev.kind === 'learn' ? [ev.move] : [])).toContain('magicalmelody');
+    const all = new Set([...levelMoves('swannapomona').map(([, x]) => x), ...tmMoves('swannapomona')]);
+    for (const x of ['moonblast', 'scald', 'surf', 'roost', 'defog', 'magicalmelody']) expect(all.has(x), x).toBe(true);
+    for (const x of ['hurricane', 'bravebird', 'airslash', 'fly', 'tailwind']) expect(all.has(x), x).toBe(false);
+  });
+  it('여왕의광채: the request names the foes a slot cannot choose (remote target pickers read it)', () => {
+    const mk = (sp: string, moves: string[], ability?: string) => createMon(sp, { level: 50, moves, ability, rng: new Rng(1), shinyChance: 0 });
+    const ctl = new BattleController({ p1: [mk('snorlax', ['tackle']), mk('pikachu', ['thunderbolt'])], p2: [mk('tsareenapomona', ['splash'], 'Queenly Radiance'), mk('blissey', ['splash'])],
+      kind: 'trainer', doubles: true, seed: 3, gimmicks: { mega: false, z: false, dmax: false, tera: false }, ai: { p2: 2 } } as ControllerConfig);
+    ctl.start();
+    expect(ctl.requestFor('p1')?.noTarget).toEqual([[0], [0]]);
+    expect(ctl.requestFor('p2')?.noTarget).toBeUndefined();
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -224,6 +249,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('toxicroakpomona');
     expect(ALL_SPECIES).toContain('dragalgepomona');
     expect(ALL_SPECIES).toContain('tsareenapomona');
+    expect(ALL_SPECIES).toContain('swannapomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -237,6 +263,7 @@ describe('포모나 regional forms', () => {
       mon('toxicroakpomona', ['hottoxic', 'sludgebomb', 'nastyplot', 'toxicspikes'], 'blacksludge'),
       mon('dragalgepomona', ['hottoxic', 'dragonpulse', 'flamethrower', 'willowisp'], 'choicespecs'),
       { ...mon('tsareenapomona', ['queensheels', 'tropkick', 'highjumpkick', 'uturn'], 'sitrusberry'), ability: 'queenlyradiance' },
+      mon('swannapomona', ['magicalmelody', 'moonblast', 'scald', 'roost'], 'leftovers'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
