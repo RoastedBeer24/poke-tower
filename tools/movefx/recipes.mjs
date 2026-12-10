@@ -4,7 +4,9 @@
 // A move: { layers, dash?, shake? }
 //   dash: the user lunges at the target (a contact move); shake: seconds after the start when the target shakes.
 // A layer: { fx, opts, at, t, speed, cut, scale, dir, dx, dy }
-//   fx: a pixelfx effect id; opts: its options (palette...); at: 'user' | 'target' | 'travel' (flies user -> target);
+//   fx: a pixelfx effect id; opts: its options (a palette may be a pixelfx ramp name: 'ice', 'metal'...);
+//   at: 'user' | 'target' | 'travel' (flies user -> target) | 'center' (between the two, for field effects);
+//   aim: a directional effect turns to point at the target (breath, jets), kept upright;
 //   anchor: 'center' (default) or 'feet' (the effect's ground line under the Pokemon); t: start (s); speed: playback rate;
 //   cut: seconds of the effect to keep (faded out at the end); scale: size (1 = one pixelfx pixel per arena pixel of
 //   PokeRogue's 320x180 screen); dir: the effect faces the target (mirrored when the target is to the left);
@@ -15,6 +17,17 @@ export const PAL = {
   voltBolt: ['#24160a', '#5e3a0c', '#a8680f', '#e8a218', '#ffd23c', '#fff08a', '#fffbe0', '#ffffff'],
   crimson: ['#1a0408', '#4a0a14', '#8c1020', '#c81a2a', '#f0303a', '#ff6a5a', '#ffb09a', '#fff0e6', '#ffffff'],
   sparksVolt: ['#fffbe0', '#fff08a', '#ffd23c', '#e8a218'],
+  bug: ['#0c1a06', '#1f3a0c', '#3e6a14', '#6a9a1e', '#9ccc2a', '#d0f05a', '#f4ffb0', '#ffffff'],
+  psychic: ['#1a0616', '#4a0e3a', '#8a1a6a', '#c8309a', '#f060c0', '#ff9ee0', '#ffd8f2', '#ffffff'],
+  fighting: ['#1a0a06', '#4a1a0c', '#8a3414', '#c85a1e', '#f08a2a', '#ffc070', '#fff0d0', '#ffffff'],
+  sky: ['#0a1426', '#18305a', '#2c5a96', '#5a8ccc', '#94c0ec', '#cce6ff', '#f0f8ff', '#ffffff'],
+  fairy: ['#1e0a1a', '#4a1640', '#8a2e72', '#d05aa8', '#f590cc', '#ffc4e4', '#fff0f8', '#ffffff'],
+  toxic: ['#14061a', '#3a0c4a', '#6a1a7a', '#9a2ea0', '#c84ac0', '#e888d8', '#ffc8f0', '#ffffff'],
+  ghost: ['#08060e', '#160e26', '#2a1648', '#44206e', '#6a30a0', '#9a58d0', '#c896f0', '#f0dcff'],
+  sparksIce: ['#ffffff', '#d8f4ff', '#9bdcff', '#58b4ec'],
+  sparksMetal: ['#ffffff', '#d0d8e6', '#9aa6ba', '#6e7a90'],
+  sparksGreen: ['#ffffff', '#f4ffb0', '#d0f05a', '#9ccc2a'],
+  sparksPink: ['#ffffff', '#ffd8f2', '#ff9ee0', '#f060c0'],
 };
 
 export const MOVES = {
@@ -46,6 +59,243 @@ export const MOVES = {
     layers: [
       { fx: 'projectiles/laser-bolt', opts: { palette: PAL.voltBolt, length: 34 }, at: 'travel', t: 0, cut: 0.32, dir: true, scale: 1.4 },
       { fx: 'impacts/hit-spark', opts: { palette: PAL.volt }, at: 'target', t: 0.3, dir: true, dx: -20, dy: 10, scale: 1.5 },
+    ],
+  },
+
+  // 벌레의발악: a lunge and three raking cuts
+  bugsstruggle: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'melee/claw-swipe', opts: { palette: PAL.bug, sparks: PAL.sparksGreen }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.2, speed: 1.3 },
+      { fx: 'impacts/hit-spark', opts: { palette: PAL.bug }, at: 'target', t: 0.15, dir: true, dx: -18, dy: 10, scale: 1.3 },
+    ],
+  },
+  // 천둥의울림: a roar of thunder round the user, bolts crashing on the foe
+  thunderreverb: {
+    shake: 0.35,
+    layers: [
+      { fx: 'lightning/thunderclap', opts: { palette: PAL.voltBolt }, at: 'user', anchor: 'feet', t: 0, speed: 1.4, cut: 0.7 },
+      { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, at: 'target', t: 0.3, dir: true, cut: 0.7, scale: 1.2 },
+    ],
+  },
+  // 정화의물방울: a clear bubble floats over and bursts on the foe
+  purifybubble: {
+    shake: 0.55,
+    layers: [
+      { fx: 'water/water-orb', opts: { palette: 'water', radius: 12 }, at: 'travel', t: 0, cut: 0.55 },
+      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', anchor: 'center', t: 0.5, dy: 30, speed: 1.6, cut: 1.3 },
+    ],
+  },
+  // 파도가르기: a cut made of water, then the wave breaks
+  waveslice: {
+    shake: 0.15,
+    layers: [
+      { fx: 'melee/sword-slash', opts: { palette: 'water', sparks: PAL.sparksIce }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.4 },
+      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.15, dy: 34, speed: 1.6, cut: 1.2 },
+    ],
+  },
+  // 통찰의일격: the user reads the foe, then a psychic burst on it
+  insightstrike: {
+    shake: 0.3,
+    layers: [
+      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.5, cut: 1.4 },
+    ],
+  },
+  // 에어로턴: a hit and away
+  aeroturn: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'melee/uppercut', opts: { palette: PAL.fighting }, at: 'target', t: 0.05, dir: true, dx: -20, dy: 40, scale: 1.2, speed: 1.2 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.12, dir: true, dx: -10, dy: 20, scale: 1.2 },
+    ],
+  },
+  // 차가운울음: a freezing howl blown at the foes
+  freezegrowl: {
+    shake: 0.4,
+    layers: [
+      { fx: 'ice/frost-breath', opts: { palette: 'ice' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.9, scale: 1.2 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.35, dy: 20, speed: 2, cut: 2.4 },
+    ],
+  },
+  // 괴상한등불: an eerie lamp-flame hangs over the foe
+  strangelamp: {
+    layers: [
+      { fx: 'fire/spirit-flame', at: 'target', t: 0, dy: -10, cut: 1.4, scale: 1.2 },
+    ],
+  },
+  // 빙설의춤: a snow whirl round the user, snowflakes bursting on the foe
+  icedance: {
+    shake: 0.55,
+    layers: [
+      { fx: 'ice/blizzard-vortex', opts: { palette: 'ice' }, at: 'user', anchor: 'feet', t: 0, cut: 0.8 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.5, dy: 20, speed: 2, cut: 2.4 },
+    ],
+  },
+  // 제트윙: an all-out charge and a green blast
+  jetwing: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.bug }, at: 'target', t: 0.08, dir: true, dy: 10, scale: 1.1 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: PAL.bug, accent: PAL.sparksGreen }, at: 'target', t: 0.12, dy: 50, scale: 0.8, speed: 1.3 },
+    ],
+  },
+  // 왕의검: a golden overhead cleave
+  kingsword: {
+    shake: 0.25,
+    layers: [
+      { fx: 'melee/heavy-cleave', opts: { palette: 'gold' }, at: 'target', t: 0, dir: true, dx: -40, dy: 40, speed: 1.6, cut: 0.6 },
+      { fx: 'impacts/hit-spark', opts: { palette: 'gold' }, at: 'target', t: 0.3, dir: true, dx: -10, dy: 10, scale: 1.4 },
+    ],
+  },
+  // 섬광탄: a ball of light thrown at the foe that bursts in a flash
+  flashbang: {
+    layers: [
+      { fx: 'projectiles/plasma-shot', opts: { palette: PAL.voltBolt }, at: 'travel', t: 0, dir: true, cut: 0.4 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: 'holy', accent: PAL.sparksVolt }, at: 'target', t: 0.38, dy: 50, scale: 0.9, speed: 1.3 },
+    ],
+  },
+  // 스톰다이브: wrapped in a storm, it dives onto the foe
+  stormdive: {
+    dash: true, shake: 0.15,
+    layers: [
+      { fx: 'nature/tornado', opts: { palette: PAL.sky }, at: 'target', anchor: 'feet', t: 0, cut: 0.8, scale: 0.9 },
+      { fx: 'impacts/blunt-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.15, dir: true, dy: 20, scale: 1.3 },
+    ],
+  },
+  // 은밀비행: silent cuts from every side
+  stealthflying: {
+    dash: true, shake: 0.1,
+    layers: [
+      { fx: 'melee/dagger-flurry', opts: { palette: PAL.sky }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.2 },
+    ],
+  },
+  // 사이코점프: a psychic burst, and away
+  psychojump: {
+    shake: 0.3,
+    layers: [
+      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.7, cut: 1.2, scale: 0.9 },
+      { fx: 'arcane/blink-in', opts: { palette: PAL.psychic }, at: 'user', t: 0.4, dy: 30, speed: 1.4 },
+    ],
+  },
+  // 큐어레인: a stream of water, then drops falling
+  curerain: {
+    shake: 0.4,
+    layers: [
+      { fx: 'water/water-jet', opts: { palette: 'water' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.6, scale: 1.1 },
+      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.35, dy: 34, speed: 1.6, cut: 1.2 },
+    ],
+  },
+  // 사이코아웃: a high-pitched pulse on the foes
+  psychout: {
+    shake: 0.3,
+    layers: [
+      { fx: 'scifi/emp-blast', opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 40, speed: 2, cut: 2.6 },
+    ],
+  },
+  // 밤의장막: an eclipse darkens the field
+  nightveil: {
+    layers: [
+      { fx: 'shadow/hex-sigil', opts: { palette: 'shadow' }, at: 'user', anchor: 'feet', t: 0, cut: 1.4, scale: 1.3 },
+      { fx: 'shadow/shadow-tendrils', opts: { palette: 'shadow' }, at: 'target', anchor: 'feet', t: 0.35, cut: 1.2 },
+    ],
+  },
+  // 신록의폭풍: a whirlwind full of leaves on the foe
+  verdantstorm: {
+    shake: 0.3,
+    layers: [
+      { fx: 'nature/tornado', opts: { palette: 'leaf' }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
+      { fx: 'nature/leaf-storm', opts: { palette: 'leaf' }, at: 'target', anchor: 'feet', t: 0.1, cut: 1.1, scale: 1.3 },
+    ],
+  },
+  // 폴라스피어: a spear of ice hurled at the foe, frost bursting
+  polarspear: {
+    shake: 0.35,
+    layers: [
+      { fx: 'ice/ice-lance', opts: { palette: 'ice' }, at: 'travel', t: 0, dir: true, cut: 0.35, scale: 1.3 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.33, dy: 20, speed: 2, cut: 2.4 },
+    ],
+  },
+  // 미스틱리턴: a dazzling pink sunburst in the foe's eyes
+  mysticreturn: {
+    shake: 0.3,
+    layers: [
+      { fx: 'holy/sunburst', opts: { palette: PAL.fairy }, at: 'target', t: 0, cut: 0.9, scale: 1.1 },
+      { fx: 'arcane/blink-in', opts: { palette: PAL.fairy }, at: 'user', t: 0.5, dy: 30, speed: 1.4 },
+    ],
+  },
+  // 관통드릴: a piercing, spinning thrust
+  piercedrill: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'melee/thrust', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -60, dy: 20, scale: 1.1 },
+      { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.12, dir: true, dx: -10, dy: 10, scale: 1.4 },
+    ],
+  },
+  // 서든이터: steel fangs, and the stolen strength flows back
+  suddeneater: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'melee/claw-swipe', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.2, speed: 1.3 },
+      { fx: 'holy/heal', opts: { palette: 'heal' }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.3 },
+    ],
+  },
+  // 서리의검: a frosted blade
+  frostsword: {
+    shake: 0.15,
+    layers: [
+      { fx: 'melee/sword-slash', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.4 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.2, dy: 20, speed: 2.2, cut: 2.2, scale: 0.8 },
+    ],
+  },
+  // 공포가스: a creeping ghostly fog with shadow fire in it
+  terrorgas: {
+    layers: [
+      { fx: 'nature/poison-cloud', opts: { palette: PAL.ghost }, at: 'target', anchor: 'feet', t: 0, cut: 1.5 },
+      { fx: 'shadow/shadow-flames', opts: { palette: 'shadow' }, at: 'target', anchor: 'feet', t: 0.2, cut: 1.1 },
+    ],
+  },
+  // 기습수리검: a whirling throwing star
+  throwshuriken: {
+    shake: 0.3,
+    layers: [
+      { fx: 'projectiles/energy-disc', opts: { palette: 'metal' }, at: 'travel', t: 0, dir: true, cut: 0.3 },
+      { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.28, dir: true, dx: -16, dy: 10, scale: 1.3 },
+    ],
+  },
+  // 고열맹독: a jet of burning venom
+  hottoxic: {
+    shake: 0.4,
+    layers: [
+      { fx: 'fire/flamethrower', opts: { palette: PAL.toxic }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.8, scale: 1.1 },
+      { fx: 'nature/acid-splash', opts: { palette: PAL.toxic }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.6 },
+    ],
+  },
+  // 포레스트랩: roots and thorns burst up round the foe
+  forestrap: {
+    shake: 0.3,
+    layers: [
+      { fx: 'nature/thorns', opts: { palette: 'leaf' }, at: 'target', anchor: 'feet', t: 0, speed: 1.6, cut: 1.6 },
+      { fx: 'nature/root-snare', opts: { palette: 'wood' }, at: 'target', anchor: 'feet', t: 0.2, speed: 1.3, cut: 1.6 },
+    ],
+  },
+  // 잡아뜯기: a tearing grab
+  ripoff: {
+    dash: true, shake: 0.12,
+    layers: [
+      { fx: 'melee/claw-swipe', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.3, speed: 1.2 },
+      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.15, dir: true, dy: 10, scale: 0.9 },
+    ],
+  },
+  // 스텔스틸: shards of steel rain down round the foes
+  stealsteel: {
+    layers: [
+      { fx: 'arcane/star-fall', opts: { palette: 'metal' }, at: 'target', anchor: 'feet', t: 0, speed: 1.4, cut: 1.7 },
+    ],
+  },
+  // 매지컬멜로디: a glowing circle of runes rises round the user
+  magicalmelody: {
+    layers: [
+      { fx: 'arcane/magic-circle-cast', opts: { palette: PAL.fairy }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 3.4, scale: 0.9 },
     ],
   },
 };

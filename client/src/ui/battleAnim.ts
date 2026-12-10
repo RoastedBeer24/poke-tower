@@ -118,7 +118,7 @@ function overlay(arena: HTMLElement) {
 
 // ---- This game's own move effects, baked from pixelfx (tools/movefx: recipes.mjs, build.mjs) ----
 interface FxLayer { img: string; w: number; h: number; n: number; cols: number; rows: number; fps: number; pivot: [number, number];
-  at: 'user' | 'target' | 'travel'; anchor: 'center' | 'feet'; t: number; scale: number; dir: boolean; dx: number; dy: number }
+  at: 'user' | 'target' | 'travel' | 'center'; anchor: 'center' | 'feet'; t: number; scale: number; dir: boolean; aim?: boolean; dx: number; dy: number }
 interface FxMove { layers: FxLayer[]; dash?: boolean; shake?: number }
 const FX_ROOT = `${import.meta.env.BASE_URL}movefx/`;
 let fxIndex: Promise<Record<string, FxMove> | null> | null = null;
@@ -174,8 +174,12 @@ async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLEle
             const k = le / span(L);
             x = u.x + (t.x - u.x) * k; y = u.y + (t.y - u.y) * k;
             if (L.dir) { rot = ang; flip = false; }
+          } else if (L.at === 'center') {
+            x = (u.x + t.x) / 2 + L.dx * px * L.scale; y = (u.y + t.y) / 2 + L.dy * px * L.scale;
           } else {
             const p = L.at === 'user' ? u : t;
+            // pointed at the target, kept upright: drawn facing right, turned, mirrored when it points left
+            if (L.aim) { rot = side < 0 ? ang - Math.PI : ang; flip = side < 0; }
             x = p.x + L.dx * px * L.scale * (L.dir ? side : 1);
             y = (L.anchor === 'feet' ? p.feet : p.y) + L.dy * px * L.scale;
           }

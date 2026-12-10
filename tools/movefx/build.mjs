@@ -30,7 +30,9 @@ async function renderLayer(L) {
   const speed = L.speed ?? 1;
   const span = Math.min(L.cut ?? meta.duration, meta.duration) / speed; // seconds on screen
   const n = Math.max(1, Math.round(span * FPS) + 1);
-  const fx = core.createFx(mod, { x: OX, y: OY, ...(L.opts ?? {}) });
+  // a palette may be named after one of pixelfx's ramps ('ice', 'metal'...)
+  const opts = Object.fromEntries(Object.entries(L.opts ?? {}).map(([k, v]) => [k, typeof v === 'string' && core.PAL[v] ? core.PAL[v] : v]));
+  const fx = core.createFx(mod, { x: OX, y: OY, ...opts });
   const frame = core.createFrame(W, H);
   const frames = [];
   for (let i = 0; i < n; i++) {
@@ -38,7 +40,8 @@ async function renderLayer(L) {
     core.clearFrame(frame);
     fx.draw(frame);
     // fade the last quarter when the effect is cut short
-    const fade = L.cut && L.cut < meta.duration ? Math.min(1, (n - 1 - i) / Math.max(1, n * 0.25)) : 1;
+    const fade = (L.cut && L.cut < meta.duration ? Math.min(1, (n - 1 - i) / Math.max(1, n * 0.25)) : 1)
+      * (meta.loop ? Math.min(1, (i + 1) / 3) : 1); // a loop starts mid-cycle: let it come in
     const col = new Uint8ClampedArray(W * H * 4), lit = new Uint8ClampedArray(W * H * 4);
     for (let p = 0; p < W * H; p++) {
       const c = frame.color[p], l = frame.light[p];
@@ -81,7 +84,7 @@ for (const [id, m] of Object.entries(MOVES)) {
     const img = `${id}-${i}.png`;
     writeFileSync(join(OUT, img), r.png);
     layers.push({ img, w: r.w, h: r.h, n: r.n, cols: r.cols, rows: r.rows, fps: FPS, pivot: r.pivot, at: L.at, anchor: L.anchor ?? 'center',
-      t: L.t ?? 0, scale: L.scale ?? 1, dir: !!L.dir, dx: L.dx ?? 0, dy: L.dy ?? 0 });
+      t: L.t ?? 0, scale: L.scale ?? 1, dir: !!L.dir, aim: !!L.aim, dx: L.dx ?? 0, dy: L.dy ?? 0 });
     process.stdout.write(`${id}[${i}] ${L.fx} ${r.w}x${r.h} x${r.n}  `);
   }
   index[id] = { layers, ...(m.dash ? { dash: true } : {}), ...(m.shake !== undefined ? { shake: m.shake } : {}) };
