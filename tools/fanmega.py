@@ -86,7 +86,30 @@ def recolour(im, fn):
     return out
 
 
-OWN = {'infernape-mega': ('392-mega', red_to_jade)}
+def navy_to_sky(rgb):
+    """메가엠페르트's shiny (like Empoleon's own): the navy and blue body turns a lighter sky blue; water, gold and white stay."""
+    import colorsys
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.35 and 200 <= deg < 245 and l < 0.6:
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(192 / 360, min(0.75, l * 1.25 + 0.06), s))
+    return rgb
+
+
+def green_to_lime(rgb):
+    """메가토대부기's shiny (like Torterra's own): the leaves and shell turn a yellowish green; bark, rock and water stay."""
+    import colorsys
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.25 and 85 <= deg < 160:
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(68 / 360, min(0.8, l * 1.08), s))
+    return rgb
+
+
+OWN = {'infernape-mega': ('392-mega', red_to_jade), 'empoleon-mega': ('395-mega', navy_to_sky),
+       'torterra-mega': ('389-mega', green_to_lime)}
 
 
 def own():

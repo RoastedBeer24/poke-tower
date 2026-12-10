@@ -188,7 +188,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   chosen front + the original's back sprite and animated the same way. Frames in `tools/megas/<key>/front|back/NN.png`, built by
   `tools/fanmega.py` `OWN` (shiny = palette swap there; the fan packs are optional). First: Mega Infernape `infernapemega` (Sun Wukong:
   golden circlet, flame mane, red-gold armour, staff, cloud-like smoke around its feet; Fire/Fighting, Technician,
-  76/144/86/109/81/138; Infernapite 초염몽나이트, icon borrows Blazikenite's; 96 px) → `392-mega`.
+  76/144/86/109/81/138; Infernapite 초염몽나이트, icon borrows Blazikenite's; 96 px) → `392-mega`. Mega Empoleon `empoleonmega` (Poseidon:
+  trident crown, gold shoulder armour, a cape of sea water; Water/Steel, 메일스트롬 `maelstrom` (Drizzle + Speed x1.5 in any rain),
+  84/131/98/126/106/85; Empoleonite 엠페르트나이트, icon borrows Swampertite's; 96 px) → `395-mega`. Mega Torterra `torterramega`
+  (the Hindu world turtle, but its elephants / serpent must NOT show (owner's call): a world tree, peaks and a waterfall on the shell,
+  vines; Grass/Ground, 지탱의힘 `sustainingpower` (super-effective damage x0.75 like Solid Rock, and 1/16 max HP back after any damaging
+  hit, once per move), 95/119/155/75/125/56; Torterrite 토대부기나이트, icon borrows Venusaurite's; 112 px) → `389-mega`. The Turtwig line
+  can't learn Curse (owner's call): `custom.ts` `CUSTOM_DROP_MOVES` (removed from every learnset source in `dex.ts`).
 - 포모나 regional forms (the owner's 리전폼 구상안, region 포모나; first: Musharna 포모나 폼): `game/battle/regionForms.ts`
   (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
   `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
