@@ -65,6 +65,18 @@ export const REGION_FORMS: Record<string, RegionForm> = {
       'mistyterrain', 'drainingkiss', 'playrough', 'bulkup', 'swordsdance', 'knockoff', 'bodypress', 'leechseed', 'magicalleaf',
       'energyball', 'gigadrain'],
   },
+  // 그라에나 (포모나의 모습): Psychic / Ice. "Polar radiation changed its body; still as violent as ever, it tries to attack
+  // everything around it." Poochyena + a Dawn Stone at night.
+  mightyenapomona: {
+    base: 'mightyena', forme: 'Pomona', types: ['Psychic', 'Ice'],
+    abilities: { 0: 'Magic Mirror', 1: 'Sheer Force', H: 'Tangled Feet' },
+    baseStats: { hp: 60, atk: 105, def: 60, spa: 30, spd: 60, spe: 105 },
+    evo: { from: 'poochyena', item: 'Dawn Stone', condition: 'at night', night: true },
+    drop: ['firefang', 'incinerate', 'sunnyday'],
+    level: ['icefang', 'psychicfangs', 'iceshard', 'iciclecrash', 'zenheadbutt', 'iciclespear', 'agility'],
+    machine: ['psychicfangs', 'zenheadbutt', 'iciclecrash', 'iciclespear', 'iceshard', 'avalanche', 'icywind', 'snowscape', 'agility',
+      'trickroom', 'lightscreen', 'reflect', 'bodyslam'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 

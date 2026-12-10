@@ -53,6 +53,18 @@ def leaves_to_autumn(rgb):
     return (r, g, b)
 
 
+def frost_to_amber(rgb):
+    """그라에나 (포모나의 모습)'s shiny: the frosty blue fur and ice turn pale amber, the violet psychic runes radioactive green."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.08 and 170 <= deg < 245:             # frosty blue fur, ice spikes → pale amber / bronze
+        return colorsys.hls_to_rgb(38 / 360, l, min(1, s * 1.3))
+    if s >= 0.2 and 245 <= deg <= 320:             # violet runes → radioactive green
+        return colorsys.hls_to_rgb(105 / 360, l, s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -67,7 +79,8 @@ def swap(im, fn):
 # form folder: (atlas key, shiny palette swap, species id for the town follower)
 FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona'),
-         'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona')}
+         'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona'),
+         'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

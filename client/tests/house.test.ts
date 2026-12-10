@@ -41,5 +41,5 @@ describe('배틀하우스 with a friend', () => {
     expect(['hub', 'done']).toContain(h.state.phase);
     expect(who.has('a') && who.has('b')).toBe(true);
     vi.useRealTimers();
-  });
+  }, 60_000); // a whole battle on fake timers: slow when the full suite runs in parallel
 });

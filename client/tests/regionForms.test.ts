@@ -68,6 +68,18 @@ describe('포모나 regional forms', () => {
     expect(evoConditionMet(e, {}, false)).toBe(true);
     expect(evolutions('hoothoot').find(x => x.to === 'noctowl')).toMatchObject({ by: 'level', level: 20 });
   });
+  it('Mightyena-Pomona: Psychic/Ice, from Poochyena with a Dawn Stone at night', () => {
+    const s = species('mightyenapomona');
+    expect(s.types).toEqual(['Psychic', 'Ice']);
+    expect(s.baseStats).toEqual({ hp: 60, atk: 105, def: 60, spa: 30, spd: 60, spe: 105 });
+    expect(s.abilities).toMatchObject({ 0: 'Magic Mirror', 1: 'Sheer Force', H: 'Tangled Feet' });
+    const lv = levelMoves('mightyenapomona').map(([, m]) => m), all = new Set([...lv, ...tmMoves('mightyenapomona')]);
+    for (const m of ['icefang', 'psychicfangs', 'iciclecrash', 'crunch', 'suckerpunch']) expect(all.has(m), m).toBe(true);
+    expect(all.has('firefang')).toBe(false);
+    const e = evolutions('poochyena').find(x => x.to === 'mightyenapomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'dawnstone', night: true });
+    expect(evoConditionText(e)).toBe('밤에');
+  });
   it('a climb counts faints of Pokemon that fought and went down', () => {
     const a = mon('staryu', ['tackle']), b = mon('pikachu', ['tackle']), c = mon('eevee', ['tackle']);
     a.hp = 0; c.hp = 0; // c was down before the battle and did not take part
@@ -81,6 +93,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('musharnapomona');
     expect(ALL_SPECIES).toContain('starmiepomona');
     expect(ALL_SPECIES).toContain('noctowlpomona');
+    expect(ALL_SPECIES).toContain('mightyenapomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -90,6 +103,7 @@ describe('포모나 regional forms', () => {
       mon('musharnapomona', ['shadowball', 'flamethrower', 'nastyplot', 'destinybond'], 'lifeorb'),
       mon('starmiepomona', ['throwshuriken', 'knockoff', 'psychocut', 'uturn'], 'lifeorb'),
       mon('noctowlpomona', ['forestrap', 'hornleech', 'playrough', 'spikyshield'], 'sitrusberry'),
+      mon('mightyenapomona', ['iciclecrash', 'psychicfangs', 'suckerpunch', 'iceshard'], 'choiceband'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
