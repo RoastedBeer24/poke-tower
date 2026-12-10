@@ -236,7 +236,7 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   // Stat drops.
   const drops = move.boosts ? Object.entries(move.boosts).filter(([, n]) => (n ?? 0) < 0).map(([k]) => k) : [];
   if (drops.length && drops.length === Object.keys(move.boosts!).length) {
-    if (target.side.sideConditions['mist'] || ab(target, ['clearbody', 'whitesmoke', 'mirrorarmor', 'contrary', 'defiant', 'competitive']) || target.hasAbility('fullmetalbody')) return true;
+    if (target.side.sideConditions['mist'] || ab(target, ['clearbody', 'whitesmoke', 'mirrorarmor', 'contrary', 'defiant', 'competitive', 'durandal']) || target.hasAbility('fullmetalbody')) return true;
     if (luck && ab(target, 'flowerveil')) return true;
     const blocked = (k: string) =>
       (target.boosts[k as keyof typeof target.boosts] ?? 0) <= -6 ||

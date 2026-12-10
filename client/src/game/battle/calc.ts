@@ -461,6 +461,7 @@ export function estimateDamage(moveId: string, atk: Side, def: Side, opts: CalcO
   if (has('strongjaw') && mv.flags.bite) bpMod *= 1.5;
   if (has('megalauncher') && mv.flags.pulse) bpMod *= 1.5;
   if (has('sharpness') && mv.flags.slicing) bpMod *= 1.5;
+  if (has('durandal') && mv.flags.slicing) bpMod *= 1.3;
   if (has('toughclaws') && mv.flags.contact) bpMod *= 1.3;
   if (has('punkrock') && mv.flags.sound) bpMod *= 1.3;
   if (has('reckless') && (mv.recoil || mv.hasCrashDamage)) bpMod *= 1.2;

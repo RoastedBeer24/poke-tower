@@ -231,6 +231,52 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       this.heal(target.baseMaxhp / 16, target, target);
     },
   },
+  // 순환의고리 (Mega Serperior, Ouroboros; owner's design): a stat its OWN move lowered rises by twice the drop at the end of the
+  // next turn (Leaf Storm -2 -> +4 a turn later = +2); drops from foes / hazards don't count. It also heals 1/3 of every hit's damage.
+  // Pending rises live in p.m.cycle ([turn, boosts]) so a reload keeps them; leaving the field clears them.
+  cyclering: {
+    num: 10018, name: 'Cycle Ring', rating: 4.5, flags: {},
+    onStart(this: any, pokemon: any) { pokemon.m.cycle = []; },
+    onEnd(this: any, pokemon: any) { pokemon.m.cycle = []; },
+    onTryBoost(this: any, _boost: any, target: any, source: any, effect: any) {
+      target.m.cycleBefore = source === target && effect?.effectType === 'Move' ? { ...target.boosts } : null;
+    },
+    onAfterBoost(this: any, _boost: any, target: any) {
+      const before = target.m.cycleBefore; target.m.cycleBefore = null;
+      if (!before) return;
+      const rise: Record<string, number> = {};
+      for (const k of Object.keys(before)) if (target.boosts[k] < before[k]) rise[k] = (before[k] - target.boosts[k]) * 2;
+      if (Object.keys(rise).length) (target.m.cycle ??= []).push([this.turn, rise]);
+    },
+    onResidualOrder: 28, onResidualSubOrder: 2,
+    onResidual(this: any, pokemon: any) {
+      const list: [number, Record<string, number>][] = pokemon.m.cycle ?? [];
+      const due = list.filter(([t]) => t < this.turn);
+      if (!due.length) return;
+      pokemon.m.cycle = list.filter(([t]) => t >= this.turn);
+      const sum: Record<string, number> = {};
+      for (const [, b] of due) for (const k in b) sum[k] = (sum[k] ?? 0) + b[k];
+      this.boost(sum, pokemon, pokemon);
+    },
+    onDamagingHit(this: any, damage: number, target: any) {
+      if (target.hp && damage > 0) this.heal(Math.max(1, Math.floor(damage / 3)), target, target);
+    },
+  },
+  // 뒤랑달 (Mega Samurott, Roland's unbreakable sword; owner's design): slicing moves x1.3, and none of its stats can be lowered,
+  // by foes (Clear Body's rule, Mold Breaker gets past it) or by its own moves (Superpower, Close Combat...).
+  durandal: {
+    num: 10019, name: 'Durandal', rating: 4, flags: { breakable: 1 },
+    onBasePowerPriority: 19,
+    onBasePower(this: any, _bp: number, _p: any, _t: any, move: any) { if (move.flags.slicing) return this.chainModify([5325, 4096]); },
+    onTryBoost(this: any, boost: any, target: any, source: any, effect: any) {
+      let shown = false;
+      for (const k in boost) if (boost[k] < 0) {
+        delete boost[k];
+        if (source !== target && !effect?.secondaries && effect?.id !== 'octolock') shown = true;
+      }
+      if (shown) this.add('-fail', target, 'unboost', '[from] ability: Durandal', '[of] ' + target);
+    },
+  },
   // 투시안광 (Luxray): its moves ignore evasion, Substitute and screens (Infiltrator's rule); contact hits raise its Speed.
   xrayvision: {
     num: 10013, name: 'X-ray Vision', rating: 3, flags: {},
@@ -323,6 +369,8 @@ export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries
 ].map(id => [id, ['sandtempest']]));
 // 서리광격: wild biters and brawlers wrapped in cold (lore; Mightyena-Pomona learns it by level in regionForms.ts).
 for (const id of ['sneasel', 'weavile', 'cubchoo', 'beartic', 'crabrawler', 'darumakagalar', 'darmanitangalar', 'glastrier']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('frostfrenzy');
+// Mega Samurott's swords (owner's call): the Oshawott line (not Hisuian Samurott) buys Aqua Cutter and Sacred Sword (King Sword is in newMoves.ts, Hisuian Samurott taken off it).
+for (const id of ['oshawott', 'dewott', 'samurott']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('aquacutter', 'sacredsword'); // King Sword: newMoves.ts
 for (const [id, moves] of Object.entries(NEW_MACHINE_MOVES)) CUSTOM_MACHINE_MOVES[id] = [...(CUSTOM_MACHINE_MOVES[id] ?? []), ...moves];
 /** Base stat changes (added to the original). */
 const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
@@ -341,7 +389,7 @@ export const CUSTOM_KO = {
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
-    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채', maelstrom: '메일스트롬', sustainingpower: '지탱의힘',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채', maelstrom: '메일스트롬', sustainingpower: '지탱의힘', cyclering: '순환의고리', durandal: '뒤랑달',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -375,6 +423,8 @@ export const CUSTOM_KO = {
     cunning: '변화 기술을 조금 먼저 쓸 수 있다(우선도 +0.5, 악타입 상대에게는 통하지 않는다). 접촉 기술을 쓰면 명중 판정 전에 대상의 올라간 능력 변화를 빼앗는다.',
     maelstrom: '등장했을 때 비를 내리게 한다. 비가 내리는 동안 스피드가 1.5배가 된다.',
     sustainingpower: '효과가 굉장한 기술의 데미지를 3/4로 줄여 받는다. 공격을 받으면 최대 HP의 1/16만큼 회복한다.',
+    cyclering: '자신의 기술로 떨어진 능력이 다음 턴이 끝날 때 떨어진 만큼의 2배로 올라간다. 공격을 받으면 받은 데미지의 1/3만큼 HP를 회복한다.',
+    durandal: '베는 기술의 위력이 1.3배가 된다. 자신의 능력은 어떤 방법으로도 떨어지지 않는다.',
     queenlyradiance: '같은 편이 곁에 있는 동안 상대가 하나를 노리는 기술의 대상으로 고를 수 없다. 상대가 지닌 도구를 빼앗거나 없앨 수 없다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
@@ -442,6 +492,11 @@ export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName:
     baseStats: { hp: 84, atk: 131, def: 98, spa: 126, spd: 106, spe: 85 } },
   torterramega: { base: 'torterra', stone: 'torterrite', stoneName: 'Torterrite', types: ['Grass', 'Ground'], ability: 'Sustaining Power', num: 10105,
     baseStats: { hp: 95, atk: 119, def: 155, spa: 75, spd: 125, spe: 56 } },
+  // The owner's own (Unova starters): Mega Serperior as Ouroboros, a mid-speed special attacker; Mega Samurott as Roland with Durandal.
+  serperiormega: { base: 'serperior', stone: 'serperiorite', stoneName: 'Serperiorite', types: ['Grass'], ability: 'Cycle Ring', num: 10106,
+    baseStats: { hp: 75, atk: 70, def: 125, spa: 130, spd: 128, spe: 100 } },
+  samurottmega: { base: 'samurott', stone: 'samurottite', stoneName: 'Samurottite', types: ['Water', 'Steel'], ability: 'Durandal', num: 10107,
+    baseStats: { hp: 95, atk: 140, def: 110, spa: 90, spd: 93, spe: 100 } },
   // The owner's own: Mega Infernape as Sun Wukong, a fast physical attacker (sprites drawn with PixelLab, tools/fanmega.py).
   infernapemega: { base: 'infernape', stone: 'infernapite', stoneName: 'Infernapite', types: ['Fire', 'Fighting'], ability: 'Technician', num: 10103,
     baseStats: { hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 } },

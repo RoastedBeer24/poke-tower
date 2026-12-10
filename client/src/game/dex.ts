@@ -194,7 +194,7 @@ export const abilityTip = (id: string) => `${koAbility(id)}: ${koAbilityDesc(id)
 export const koType = (t: string) => KO.types[toID(t)] ?? t;
 export const koNature = (n: string) => KO.natures[toID(n)] ?? n;
 const ITEM_KO_EXTRA: Record<string, string> = {
-  linkingcord: '연결의끈', flygonite: '플라이곤나이트', jumpluffite: '솜솜코나이트', infernapite: '초염몽나이트', empoleonite: '엠페르트나이트', torterrite: '토대부기나이트', abilitycapsule: '특성캡슐', leek: '대파', mail: '메일',
+  linkingcord: '연결의끈', flygonite: '플라이곤나이트', jumpluffite: '솜솜코나이트', infernapite: '초염몽나이트', empoleonite: '엠페르트나이트', torterrite: '토대부기나이트', serperiorite: '샤로다나이트', samurottite: '대검귀나이트', abilitycapsule: '특성캡슐', leek: '대파', mail: '메일',
   // Z-Crystals (Sun / Moon Korean names; missing from the name data)
   normaliumz: '노말Z', firiumz: '불꽃Z', wateriumz: '물Z', electriumz: '전기Z', grassiumz: '풀Z', iciumz: '얼음Z',
   fightiniumz: '격투Z', poisoniumz: '독Z', groundiumz: '땅Z', flyiniumz: '비행Z', psychiumz: '에스퍼Z', buginiumz: '벌레Z',

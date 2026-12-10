@@ -324,7 +324,7 @@ describe('this game\'s own moves and abilities', () => {
     it('fan Megas: Mega Flygon, Mega Jumpluff and Mega Infernape evolve with their stones', () => {
       expect(Dex.species.get('infernapemega').baseStats).toEqual({ hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 });
       expect(Dex.species.get('infernapemega').bst).toBe(Dex.species.get('infernape').bst + 100);
-      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider'], ['infernapemega', 'infernape', 'infernapite', 'technician'], ['empoleonmega', 'empoleon', 'empoleonite', 'maelstrom'], ['torterramega', 'torterra', 'torterrite', 'sustainingpower']] as const) {
+      for (const [id, sp, stone, ability] of [['flygonmega', 'flygon', 'flygonite', 'compoundeyes'], ['jumpluffmega', 'jumpluff', 'jumpluffite', 'windrider'], ['infernapemega', 'infernape', 'infernapite', 'technician'], ['empoleonmega', 'empoleon', 'empoleonite', 'maelstrom'], ['torterramega', 'torterra', 'torterrite', 'sustainingpower'], ['serperiormega', 'serperior', 'serperiorite', 'cyclering'], ['samurottmega', 'samurott', 'samurottite', 'durandal']] as const) {
         expect(Dex.species.get(id)).toMatchObject({ exists: true, isMega: true, battleOnly: Dex.species.get(sp).name });
         expect(Dex.items.get(stone).megaStone).toEqual({ [Dex.species.get(sp).name]: Dex.species.get(id).name });
         expect(koItem(stone)).toMatch(/나이트$/);
@@ -367,6 +367,40 @@ describe('this game\'s own moves and abilities', () => {
       expect(mul.t.hp).toBeLessThan(mul.t.maxhp);
       const multi = hit('mega', 'iciclespear', ['iciclespear']);
       expect(new Set(multi.log.match(/-heal\|p1a[^\n]*/g) ?? []).size).toBe(1); // split logs repeat each line
+    });
+    it('Mega Serperior 순환의고리 and Mega Samurott 뒤랑달; the Oshawott line buys three swords', () => {
+      expect(Dex.species.get('serperiormega').baseStats).toEqual({ hp: 75, atk: 70, def: 125, spa: 130, spd: 128, spe: 100 });
+      expect(Dex.species.get('samurottmega').baseStats).toEqual({ hp: 95, atk: 140, def: 110, spa: 90, spd: 93, spe: 100 });
+      for (const id of ['serperiormega', 'samurottmega']) expect(Dex.species.get(id).bst).toBe(Dex.species.get(id.replace('mega', '')).bst + 100);
+      expect(Dex.species.get('samurottmega').types).toEqual(['Water', 'Steel']);
+      expect(koAbility('cyclering')).toBe('순환의고리');
+      expect(koAbility('durandal')).toBe('뒤랑달');
+      for (const id of ['oshawott', 'dewott', 'samurott']) for (const m of ['kingsword', 'aquacutter', 'sacredsword']) expect(tmMoves(id), id).toContain(m);
+      expect(tmMoves('samurotthisui')).not.toContain('kingsword');
+      // 순환의고리: Leaf Storm -2 stays for the turn, then +4 at the end of the next one (= +2); a foe's Growl stays; 1/3 of damage back.
+      const s = new BattleSession({ player: [{ ...mon('serperior', 'overgrow', ['leafstorm', 'protect']), item: 'serperiorite' }], enemy: [mon('blissey', 'naturalcure', ['growl', 'tackle'])], gimmicks: { ...G, mega: true }, seed: 3, kind: 'trainer' });
+      const sp = s.battle.p1.active[0]!;
+      s.battle.makeChoices('move 1 mega', 'move 1');
+      expect(sp.species.id).toBe('serperiormega');
+      expect(sp.boosts.spa).toBe(-2);
+      expect(sp.boosts.atk).toBe(-1);
+      s.battle.makeChoices('move 2', 'move 2');
+      expect(sp.boosts.spa).toBe(2);
+      expect(sp.boosts.atk).toBe(-1);
+      s.battle.makeChoices('move 2', 'move 2');
+      expect(sp.boosts.spa).toBe(2);
+      const t = new BattleSession({ player: [{ ...mon('serperior', 'overgrow', ['coil']), item: 'serperiorite' }], enemy: [mon('snorlax', 'thickfat', ['bodyslam'])], gimmicks: { ...G, mega: true }, seed: 3, kind: 'trainer' });
+      t.battle.makeChoices('move 1 mega', 'move 1');
+      expect(t.battle.log.join('\n')).toMatch(/-heal\|p1a[^\n]*\[from\] ability: Cycle Ring/);
+      // 뒤랑달: no drops from itself (Close Combat) or from foes (Growl), slicing moves x1.3.
+      const d = new BattleSession({ player: [{ ...mon('samurott', 'torrent', ['closecombat']), item: 'samurottite' }], enemy: [mon('blissey', 'naturalcure', ['growl'])], gimmicks: { ...G, mega: true }, seed: 4, kind: 'trainer' });
+      const dp = d.battle.p1.active[0]!;
+      d.battle.makeChoices('move 1 mega', 'move 1');
+      expect(dp.species.id).toBe('samurottmega');
+      expect(dp.boosts).toMatchObject({ atk: 0, def: 0, spd: 0 });
+      const bp = (move: string) => d.battle.runEvent('BasePower', dp, d.battle.p2.active[0], d.battle.dex.getActiveMove(move), d.battle.dex.moves.get(move).basePower, true);
+      expect(bp('razorshell')).toBe(Math.round(75 * 5325 / 4096));
+      expect(bp('waterfall')).toBe(80);
     });
     it('모래폭풍: Ground and Rock at once, sure to hit in a sandstorm, reaches Dig; Flygon and the sand Pokemon learn it', () => {
       expect(Dex.moves.get('sandtempest')).toMatchObject({ exists: true, type: 'Ground', category: 'Special', basePower: 110, accuracy: 70 });

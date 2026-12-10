@@ -296,7 +296,7 @@ const MACHINE: Record<string, string[]> = {
   icedance: ['articuno'],
   jetwing: ['weedle', 'kakuna', 'beedrill'],
   kingsword: ['cobalion', 'piplup', 'prinplup', 'empoleon', 'treecko', 'grovyle', 'sceptile', 'gible', 'gabite', 'garchomp', 'gallade', 'axew',
-    'fraxure', 'haxorus', 'chienpao', 'absol', 'oshawott', 'dewott', 'samurott', 'samurotthisui'],
+    'fraxure', 'haxorus', 'chienpao', 'absol', 'oshawott', 'dewott', 'samurott'],
   flashbang: ['grubbin', 'charjabug', 'vikavolt', 'magnemite', 'magneton', 'magnezone', 'regieleki', 'tadbulb', 'bellibolt', 'xurkitree'],
   stormdive: ['zapdos', 'wattrel', 'kilowattrel', 'pidgey', 'pidgeotto', 'pidgeot', 'tornadus'],
   stealthflying: ['noibat', 'noivern', 'yanma', 'yanmega', 'rowlet', 'dartrix', 'decidueye', 'decidueyehisui', 'gligar', 'gliscor', 'hoothoot', 'noctowl'],
