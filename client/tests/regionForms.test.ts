@@ -54,6 +54,20 @@ describe('포모나 regional forms', () => {
     expect(evoConditionText(e)).toBe('10번 이상 기절한 뒤');
     expect(evoConditionMet(evolutions('staryu').find(x => x.to === 'starmie')!, {}, false)).toBe(true);
   });
+  it('Noctowl-Pomona: Grass/Fairy druid with 포레스트랩, from Hoothoot with a Leaf Stone', () => {
+    const s = species('noctowlpomona');
+    expect(s.types).toEqual(['Grass', 'Fairy']);
+    expect(s.baseStats).toEqual({ hp: 120, atk: 105, def: 60, spa: 31, spd: 95, spe: 41 });
+    expect(s.abilities).toMatchObject({ 0: 'Keen Eye', 1: 'Harvest', H: 'Grassy Surge' });
+    const lv = levelMoves('noctowlpomona').map(([, m]) => m), all = new Set([...lv, ...tmMoves('noctowlpomona')]);
+    expect(lv).toContain('forestrap');
+    for (const m of ['hornleech', 'woodhammer', 'playrough', 'leechseed', 'hypnosis', 'roost']) expect(all.has(m), m).toBe(true);
+    for (const m of ['airslash', 'hurricane', 'bravebird', 'psychic', 'extrasensory']) expect(all.has(m), m).toBe(false);
+    const e = evolutions('hoothoot').find(x => x.to === 'noctowlpomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'leafstone' });
+    expect(evoConditionMet(e, {}, false)).toBe(true);
+    expect(evolutions('hoothoot').find(x => x.to === 'noctowl')).toMatchObject({ by: 'level', level: 20 });
+  });
   it('a climb counts faints of Pokemon that fought and went down', () => {
     const a = mon('staryu', ['tackle']), b = mon('pikachu', ['tackle']), c = mon('eevee', ['tackle']);
     a.hp = 0; c.hp = 0; // c was down before the battle and did not take part
@@ -66,6 +80,7 @@ describe('포모나 regional forms', () => {
   it('is drawn like any species and passes the team check', () => {
     expect(ALL_SPECIES).toContain('musharnapomona');
     expect(ALL_SPECIES).toContain('starmiepomona');
+    expect(ALL_SPECIES).toContain('noctowlpomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -74,12 +89,13 @@ describe('포모나 regional forms', () => {
       mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'willowisp'], 'leftovers'),
       mon('musharnapomona', ['shadowball', 'flamethrower', 'nastyplot', 'destinybond'], 'lifeorb'),
       mon('starmiepomona', ['throwshuriken', 'knockoff', 'psychocut', 'uturn'], 'lifeorb'),
+      mon('noctowlpomona', ['forestrap', 'hornleech', 'playrough', 'spikyshield'], 'sitrusberry'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
     for (let r = 0; r < seeds(2, 6); r++) for (const doubles of [false, true]) {
       const n = doubles ? 4 : 3;
-      const p1 = [...team.slice(r % 4), ...team].slice(0, n), p2 = [...team.slice((r + 2) % 4), ...team].slice(0, n);
+      const p1 = [...team.slice(r % team.length), ...team].slice(0, n), p2 = [...team.slice((r + 2) % team.length), ...team].slice(0, n);
       const seed = 8100 + r * 7 + (doubles ? 1 : 0);
       const make = (): ControllerConfig => ({ p1: clone(p1), p2: clone(p2), kind: 'trainer', doubles, seed, canForfeit: true, gimmicks: ALL_ON, enemyGimmicks: true, ai: { p2: 3 } });
       check(`pomona ${doubles ? 'doubles' : 'singles'} ${r}`, { make }, seed, problems);

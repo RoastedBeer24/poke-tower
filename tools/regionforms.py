@@ -3,7 +3,8 @@
 Sources: tools/regionforms/<form>/front|back/NN.png, one loop each (owner's call: made with PixelLab from the real sprite —
 edit-animation-v2 over every fifth frame of the original PokeRogue animation, then interpolation-v2 for two frames between
 each pair, so the form moves like the original). The shiny is a palette swap of the same frames, like the games' own.
-Each frame is shown twice (the atlas player runs at 12 fps; the original loops in about five seconds).
+Each frame is shown twice (the atlas player runs at 12 fps; the original loops in about five seconds), unless the folder has a
+seq.json: then every unique frame of the original was edited (no in-betweens) and played in the original's own order.
 Run: python3 tools/regionforms.py
 """
 import colorsys, os, sys
@@ -42,6 +43,16 @@ def steel_to_shadow(rgb):
     return (r, g, b)
 
 
+def leaves_to_autumn(rgb):
+    """야부엉 (포모나의 모습)'s shiny: the green leaves and moss turn bright autumn red-orange (antlers, eyes and body stay)."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.12 and 65 <= deg <= 170:
+        return colorsys.hls_to_rgb((6 + (deg - 65) * 0.22) / 360, min(0.8, l * 1.05), max(0.62, min(1, s * 1.4)))
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -55,7 +66,8 @@ def swap(im, fn):
 
 # form folder: (atlas key, shiny palette swap, species id for the town follower)
 FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
-         'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona')}
+         'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona'),
+         'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 
@@ -80,7 +92,12 @@ def main():
         for back in (False, True):
             d = os.path.join(ROOT, name, 'back' if back else 'front')
             frames = [Image.open(os.path.join(d, f)).convert('RGBA') for f in sorted(os.listdir(d)) if f.endswith('.png')]
-            frames = [f for f in frames for _ in (0, 1)]
+            seq = os.path.join(d, 'seq.json')
+            if os.path.exists(seq):  # the original's own frame order (idle poses and gestures): seq.json lists frame numbers
+                import json
+                frames = [frames[i] for i in json.load(open(seq))]
+            else:  # one loop of in-betweened frames, each shown twice
+                frames = [f for f in frames for _ in (0, 1)]
             put(key, back, False, frames)
             put(key, back, True, [swap(f, shiny) for f in frames])
             print(name, 'back' if back else 'front', len(frames), 'frames')

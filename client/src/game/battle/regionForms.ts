@@ -48,6 +48,23 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     machine: ['throwshuriken', 'knockoff', 'darkpulse', 'throatchop', 'lashout', 'foulplay', 'suckerpunch', 'nightslash', 'uturn',
       'swordsdance', 'taunt', 'spikes', 'toxicspikes', 'acrobatics', 'aerialace', 'xscissor', 'zenheadbutt', 'drillrun', 'snarl', 'torment'],
   },
+  // 야부엉 (포모나의 모습): Grass / Fairy, a forest druid. "To guard the forest it planted seeds in its wings and let them grow,
+  // until it became one with the woods; it lures trespassers into traps and torments them." Hoothoot + a Leaf Stone.
+  // 포레스트랩 was made for it.
+  noctowlpomona: {
+    base: 'noctowl', forme: 'Pomona', types: ['Grass', 'Fairy'],
+    abilities: { 0: 'Keen Eye', 1: 'Harvest', H: 'Grassy Surge' },
+    baseStats: { hp: 120, atk: 105, def: 60, spa: 31, spd: 95, spe: 41 },
+    evo: { from: 'hoothoot', item: 'Leaf Stone', condition: '' },
+    drop: ['airslash', 'aircutter', 'hurricane', 'skyattack', 'fly', 'bravebird', 'dualwingbeat', 'steelwing', 'defog', 'tailwind',
+      'featherdance', 'confusion', 'extrasensory', 'psybeam', 'psychic', 'psychicnoise', 'storedpower', 'futuresight', 'heatwave',
+      'ominouswind', 'silverwind', 'twister'],
+    level: ['forestrap', 'hornleech', 'woodhammer', 'leechseed', 'ingrain', 'synthesis', 'playrough', 'grassyglide', 'spikyshield',
+      'strengthsap'],
+    machine: ['forestrap', 'seedbomb', 'leafblade', 'powerwhip', 'bulletseed', 'trailblaze', 'grassknot', 'solarblade', 'grassyterrain',
+      'mistyterrain', 'drainingkiss', 'playrough', 'bulkup', 'swordsdance', 'knockoff', 'bodypress', 'leechseed', 'magicalleaf',
+      'energyball', 'gigadrain'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 

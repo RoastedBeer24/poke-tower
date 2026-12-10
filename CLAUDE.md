@@ -189,9 +189,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   facilities, climb, quiz...), but not in the dex list. Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
   공포가스 (Terror Gas). Starmie-Pomona: Dark/Psychic shuriken, 의태 / 변색 / 변환자재, signature 기습수리검 (Throw Shuriken);
   Staryu + Water Stone once it has fainted 10 times (`Mon.faints`, counted by `run.ts` `afterBattle` for Pokemon that fought
-  and are down at the end; `dex.ts` `evoConditionMet` / `evoConditionText`, used by bag, box and dex). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
-  in-betweens (`tools/regionforms/<mon>/front|back/*.png`), shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  and are down at the end; `dex.ts` `evoConditionMet` / `evoConditionText`, used by bag, box and dex). Noctowl-Pomona:
+  Grass/Fairy forest druid, 날카로운눈 / 수확 / 그래스메이커, signature 포레스트랩 (Forestrap); Hoothoot + Leaf Stone. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  in-betweens (`tools/regionforms/<mon>/front|back/*.png`), or for an idle-and-gesture animation (Noctowl) every unique
+  original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
+  (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
+  `public/pokemon/[back/][shiny/]<518|121|164>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)
