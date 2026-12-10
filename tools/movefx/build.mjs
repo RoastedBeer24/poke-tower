@@ -11,14 +11,18 @@ import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
-import { MOVES } from './recipes.mjs';
+import { MOVES as BATTLE } from './recipes.mjs';
+import { FORGE } from './forgefx.mjs';
+// FX_SET=forge bakes the forge minigame's effects (forgefx.mjs) into client/public/forge/fx instead.
+const FORGE_SET = process.env.FX_SET === 'forge';
+const MOVES = FORGE_SET ? FORGE : BATTLE;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PFX = join(HERE, 'pixelfx');
 if (!existsSync(join(PFX, 'src/core/index.js'))) execSync(`git clone --depth 1 https://github.com/patch-gg/pixelfx "${PFX}"`, { stdio: 'inherit' });
 const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
 const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
-const OUT = join(HERE, '../../client/public/movefx');
+const OUT = join(HERE, FORGE_SET ? '../../client/public/forge/fx' : '../../client/public/movefx');
 mkdirSync(OUT, { recursive: true });
 const FPS = 24;
 
@@ -41,7 +45,7 @@ async function renderLayer(L) {
     fx.draw(frame);
     // fade the last quarter when the effect is cut short
     const fade = (L.cut && L.cut < meta.duration ? Math.min(1, (n - 1 - i) / Math.max(1, n * 0.25)) : 1)
-      * (meta.loop ? Math.min(1, (i + 1) / 3) : 1); // a loop starts mid-cycle: let it come in
+      * (meta.loop && !L.loop ? Math.min(1, (i + 1) / 3) : 1); // a loop starts mid-cycle: let it come in (unless played as a loop)
     const col = new Uint8ClampedArray(W * H * 4), lit = new Uint8ClampedArray(W * H * 4);
     for (let p = 0; p < W * H; p++) {
       const c = frame.color[p], l = frame.light[p];
@@ -84,11 +88,11 @@ for (const [id, m] of Object.entries(MOVES)) {
     const img = `${id}-${i}.png`;
     writeFileSync(join(OUT, img), r.png);
     layers.push({ img, w: r.w, h: r.h, n: r.n, cols: r.cols, rows: r.rows, fps: FPS, pivot: r.pivot, at: L.at, anchor: L.anchor ?? 'center',
-      t: L.t ?? 0, scale: L.scale ?? 1, dir: !!L.dir, aim: !!L.aim, dx: L.dx ?? 0, dy: L.dy ?? 0 });
+      t: L.t ?? 0, scale: L.scale ?? 1, ...(L.loop ? { loop: true } : {}), dir: !!L.dir, aim: !!L.aim, dx: L.dx ?? 0, dy: L.dy ?? 0 });
     process.stdout.write(`${id}[${i}] ${L.fx} ${r.w}x${r.h} x${r.n}  `);
   }
   index[id] = { layers, ...(m.dash ? { dash: true } : {}), ...(m.shake !== undefined ? { shake: m.shake } : {}) };
   console.log();
 }
 writeFileSync(indexFile, JSON.stringify(index));
-console.log(`${Object.keys(index).length} moves -> client/public/movefx`);
+console.log(`${Object.keys(index).length} effects -> ${OUT}`);

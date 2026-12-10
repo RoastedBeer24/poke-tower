@@ -159,6 +159,7 @@ const CREDITS: [string, string][] = [
   ['메가플라이곤', 'Articuno (디자인·스프라이트)'],
   ['메가솜솜코', 'Pokémon Azabache (디자인·스프라이트)'],
   ['신기술 이펙트', 'pixelfx (Patch, MIT 라이선스) · 일부 이펙트는 Hugo Duprez의 Sprite Fusion 픽셀 VFX (MIT) 기반'],
+  ['대장간 이펙트 · 효과음', '이펙트: pixelfx (Patch, MIT 라이선스) · 효과음: ElevenLabs 효과음 생성'],
 ];
 function Credits() {
   return (

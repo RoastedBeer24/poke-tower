@@ -16,6 +16,7 @@ import {
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { keyFor, keyOf } from '../keymap';
+import { preloadForgeFx, fxIndex, drawFx, forgeSound, forgeLoop, buzz, type Playing, type FxName } from '../forgeFx';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
@@ -245,6 +246,35 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
   const st = useRef({ temp: 20, held: false, inBand: 0, firstIn: 0, t: 0, heat: 0, pos: 0, dir: 1, hits: [] as number[], qv: 100, quench: 0, last: '' });
   const press = useRef<(down: boolean) => void>(() => undefined);
   const finish = useRef<() => void>(() => undefined);
+  // Effects (pixelfx sheets) over the picture, and the forge's own sounds (forgeFx.ts).
+  const stage = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), lcv = useRef<HTMLCanvasElement>(null);
+  const fx = useRef<{ list: Playing[]; fire: Playing | null; ix: Record<string, { layers: Playing['layers'] }> | null }>({ list: [], fire: null, ix: null });
+  const play = (name: FxName, x: number, y: number, k = 1) => {
+    const e = fx.current.ix?.[name];
+    if (e) fx.current.list.push({ layers: e.layers, start: performance.now(), x, y, k });
+  };
+  const shake = () => { const el = stage.current; if (!el) return; el.classList.remove('forge-shake'); void el.offsetWidth; el.classList.add('forge-shake'); };
+  const loops = useRef<{ fire?: ReturnType<typeof forgeLoop>; grind?: ReturnType<typeof forgeLoop> }>({});
+  const lastBellows = useRef(0);
+  useEffect(() => {
+    void preloadForgeFx();
+    void fxIndex().then(ix => { fx.current.ix = ix; });
+    loops.current = repair ? { grind: forgeLoop('grind') } : { fire: forgeLoop('fire') };
+    let raf = 0;
+    const draw = (now: number) => {
+      const c = cv.current, lc = lcv.current, g = c?.getContext('2d'), lg = lc?.getContext('2d');
+      if (c && lc && g && lg) {
+        g.clearRect(0, 0, c.width, c.height); lg.clearRect(0, 0, lc.width, lc.height);
+        const f = fx.current;
+        const list = f.fire ? [f.fire, ...f.list] : f.list;
+        const left = drawFx(g, lg, list, now);
+        f.list = left.filter(p => p !== f.fire);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); loops.current.fire?.stop(); loops.current.grind?.stop(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let raf = 0, last = performance.now();
     const tick = (now: number) => {
@@ -254,16 +284,24 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
         s.t += dt;
         s.temp = Math.max(0, Math.min(100, s.temp + (s.held ? 42 : -22) * dt));
         const inside = s.temp >= r.heat[0] && s.temp <= r.heat[1];
+        const heatK = s.temp / 100;
+        if (!repair) {
+          const e = fx.current.ix?.fire;
+          if (e && !fx.current.fire) fx.current.fire = { layers: e.layers, start: performance.now(), x: 220, y: 118, k: 1 };
+          if (fx.current.fire) { fx.current.fire.k = 0.45 + heatK * 0.75; fx.current.fire.alpha = inside ? 1 : 0.35 + heatK * 0.55; }
+          loops.current.fire?.set(0.25 + heatK * 0.75);
+        } else loops.current.grind?.set(s.held ? 1 : 0);
         if (inside) { s.inBand += dt; if (!s.firstIn) s.firstIn = s.t; }
         if (s.inBand >= 2) { s.heat = Math.min(1, 2 / Math.max(2, s.t - s.firstIn)); setPhase('hammer'); sfx('confirm'); }
         else if (s.t > 10) { s.heat = (s.inBand / 2) * 0.6; setPhase('hammer'); }
       } else if (phase === 'hammer') {
+        if (fx.current.fire) { fx.current.fire = null; loops.current.fire?.set(0.15); loops.current.grind?.set(0); }
         const speed = (0.9 + s.hits.length * 0.12) * tune.hammerSpeed;
         s.pos += s.dir * speed * dt;
         if (s.pos > 1) { s.pos = 1; s.dir = -1; } else if (s.pos < 0) { s.pos = 0; s.dir = 1; }
       } else if (phase === 'quench') {
         s.qv = Math.max(0, s.qv - tune.quenchRate * dt);
-        if (s.qv <= 0 && !s.quench) { s.quench = 0.1; s.last = '너무 늦었다…'; setPhase('done'); }
+        if (s.qv <= 0 && !s.quench) { s.quench = 0.1; s.last = '너무 늦었다…'; play('quench', 220, 118, 0.5); forgeSound('quench', 0.4); setPhase('done'); }
       }
       force(n => n + 1);
       raf = requestAnimationFrame(tick);
@@ -272,18 +310,24 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
     press.current = down => {
       const s = st.current;
       if (phase === 'done') { if (down) finish.current(); return; }
-      if (phase === 'heat') s.held = down;
+      if (phase === 'heat') {
+        if (down && !s.held && !repair && performance.now() - lastBellows.current > 450) { lastBellows.current = performance.now(); forgeSound('bellows'); }
+        s.held = down;
+      }
       else if (!down) return;
       else if (phase === 'hammer') {
         const d = Math.abs(s.pos - 0.5);
         const v = d < tune.perfect ? 1 : d < 0.15 ? 0.6 : 0.15;
         s.hits.push(v); s.last = v === 1 ? '쾅! 완벽한 타격!' : v > 0.5 ? '깡! 좋은 타격' : '틱… 빗나갔다';
-        sfx(v > 0.5 ? 'hit' : 'weak');
+        if (v === 1) { play('perfect', 220, 92, 0.9); forgeSound('clang'); shake(); buzz(35); }
+        else if (v > 0.5) { play('good', 220, 92); forgeSound('clank'); buzz(15); }
+        else { play('miss', 220, 108); forgeSound('tick'); }
         if (s.hits.length >= r.strikes) { if (repair) { s.quench = 1; setPhase('done'); } else setPhase('quench'); }
       } else if (phase === 'quench') {
         const d = Math.abs(s.qv - 40);
         s.quench = d < 6 + tune.quenchPad ? 1 : d < 15 + tune.quenchPad ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
-        sfx('confirm'); setPhase('done');
+        play('quench', 220, 118, 0.8); forgeSound('quench', 0.6 + s.quench * 0.4); buzz(20);
+        setPhase('done');
       }
     };
     return () => cancelAnimationFrame(raf);
@@ -301,11 +345,16 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
   const q = Math.round(100 * (repair ? 0.5 * s.heat + 0.5 * hammer : 0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
   finish.current = onExit;
   const armed = useRef(false);
+  const [tongs, setTongs] = useState(false);
   const settled = useRef(false);
   useEffect(() => {
     if (phase !== 'done' || settled.current) return;
     settled.current = true;
     onDone(q);
+    const g = gradeOf(q, tune.masterAt);
+    setTimeout(() => setTongs(true), 800); // the steam rises from the trough first
+    setTimeout(() => { play(`grade${Math.max(0, Math.min(3, g))}` as FxName, 220, 80, g >= 3 ? 1 : 0.9); if (g >= 2) forgeSound('jingle'); else if (g >= 1) forgeSound('clank', 0.5); }, 350);
+    if (g >= 3) buzz([30, 40, 60]);
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const bar = (v: number, mark?: [number, number], color = 'var(--accent, #d8453b)') => (
     <div style={{ position: 'relative', height: 18, background: 'rgba(0,0,0,.25)', borderRadius: 6, overflow: 'hidden' }}>
@@ -320,11 +369,14 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
     <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`}>
       <div className="col" style={{ gap: 12, userSelect: 'none', width: 'min(440px, 84vw)' }}>
         <span style={{ fontSize: 13, minHeight: 54 }}>{label}</span>
-        <div className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', height: 150 }}>
+        <div ref={stage} className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', height: 150, position: 'relative' }}>
+          {/* effects: 440x150 canvas pixels over the picture; the light one is added on top (plus-lighter) */}
+          <canvas ref={cv} width={440} height={150} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', imageRendering: 'pixelated', zIndex: 1 }} />
+          <canvas ref={lcv} width={440} height={150} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', imageRendering: 'pixelated', zIndex: 2, mixBlendMode: 'plus-lighter' }} />
           {phase === 'heat' && <Pic k={repair ? 'grindstone' : 'furnace'} scale={repair ? 3 : 2} />}
           {phase === 'hammer' && <Pic k="anvil" scale={3} />}
-          {phase === 'quench' && <Pic k="trough" scale={2} />}
-          {phase === 'done' && <Pic k="tongs" scale={3} />}
+          {(phase === 'quench' || (phase === 'done' && !repair && !tongs)) && <Pic k="trough" scale={2} />}
+          {phase === 'done' && (repair || tongs) && <Pic k="tongs" scale={3} />}
         </div>
         {/* Every step keeps the same rows (bar, two lines, the button), so the button never moves. */}
         {phase === 'heat' ? bar(s.temp, r.heat) : phase === 'hammer' ? bar(s.pos * 100, [50 - tune.perfect * 100, 50 + tune.perfect * 100], '#f0c05a')

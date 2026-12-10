@@ -736,3 +736,14 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .mj-tile.dim { opacity: .4; }
 button.mj-tile { cursor: pointer; }
 button.mj-tile:hover { transform: translateY(-4px); }
+
+/* forge minigame: a perfect hammer strike shakes the picture (Forge.tsx) */
+.forge-shake { animation: forge-shake 0.22s linear; }
+@keyframes forge-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, 1px); }
+  80% { transform: translate(2px, -1px); }
+}
+@media (prefers-reduced-motion: reduce) { .forge-shake { animation: none; } }

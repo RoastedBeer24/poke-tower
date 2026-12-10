@@ -7,7 +7,7 @@ import { REGIONS } from '../game/regions';
 export const AUDIO_BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/audio';
 const ASSETS = AUDIO_BASE;
 
-const vol = (kind: 'sfx' | 'bgm') => {
+export const vol = (kind: 'sfx' | 'bgm') => {
   const s = getState().settings;
   return Math.max(0, Math.min(1, s.master * s[kind]));
 };

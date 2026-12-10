@@ -60,8 +60,8 @@ export default defineConfig({
         workbox: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
-          // ~1250 follower sprites and the move effect sheets: fetched when needed, not installed up front.
-          globIgnores: ['**/town/follow/**', '**/movefx/**'],
+          // ~1250 follower sprites, the move effect sheets and the forge's effects / sounds: fetched when needed, not installed up front.
+          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
@@ -71,7 +71,7 @@ export default defineConfig({
             },
             {
               // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
-              urlPattern: /\/movefx\//,
+              urlPattern: /\/(movefx|forge)\//,
               handler: 'StaleWhileRevalidate',
               options: { cacheName: 'movefx', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [0, 200] } },
             },
