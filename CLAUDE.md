@@ -195,11 +195,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   서리광격 `frostfrenzy` (owner's design, custom.ts: Ice physical 75 / 100, contact, 20% Def -1; while the user is confused:
   x2, no self-hit that turn (a wrapped `Conditions.confusion.onBeforeMove`) and in doubles a random foe (`onModifyTarget`);
   `calc.ts` knows it; machine for Sneasel / Weavile / Cubchoo / Beartic / Crabrawler / Galarian Darumaka and Darmanitan /
-  Glastrier; pixelfx effect). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  Glastrier; pixelfx effect). Toxicroak-Pomona: Poison (swamp venom fired at high heat and pressure), 독사슬 / 부식 / 적응력;
+  Croagunk + Dawn Stone; signature 고열맹독 (Hot Toxic) at Lv.1, its fighting moves dropped (Focus Blast stays). Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

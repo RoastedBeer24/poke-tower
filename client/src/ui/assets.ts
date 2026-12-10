@@ -22,7 +22,7 @@ const arenaSet = new Set(A.arenas);
 
 /** Fan-made Megas (game/battle/custom.ts FAN_MEGAS, tools/fanmega.py) and the 포모나 forms (battle/regionForms.ts,
  *  tools/regionforms.py): atlases of our own in public/pokemon. */
-const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega', musharnapomona: '518-pomona', starmiepomona: '121-pomona', noctowlpomona: '164-pomona', mightyenapomona: '262-pomona' };
+const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega', musharnapomona: '518-pomona', starmiepomona: '121-pomona', noctowlpomona: '164-pomona', mightyenapomona: '262-pomona', toxicroakpomona: '454-pomona' };
 const LOCAL_KEYS = new Set(Object.values(LOCAL_MONS));
 export function monKey(id: string): string {
   const s = species(id);

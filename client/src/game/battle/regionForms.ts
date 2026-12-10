@@ -77,6 +77,20 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     machine: ['psychicfangs', 'zenheadbutt', 'iciclecrash', 'iciclespear', 'iceshard', 'avalanche', 'icywind', 'snowscape', 'agility',
       'trickroom', 'lightscreen', 'reflect', 'bodyslam'],
   },
+  // 독개굴 (포모나의 모습): Poison. "Living for ages in a swamp soaked with poison, its venom grew extremely strong; the
+  // venom it fires at high heat and pressure melts even steel." Croagunk + a Dawn Stone. 고열맹독 is its signature.
+  // It lost the Fighting type, so its fighting moves go too (Focus Blast stays as special coverage).
+  toxicroakpomona: {
+    base: 'toxicroak', forme: 'Pomona', types: ['Poison'],
+    abilities: { 0: 'Toxic Chain', 1: 'Corrosion', H: 'Adaptability' },
+    baseStats: { hp: 83, atk: 66, def: 65, spa: 126, spd: 85, spe: 65 },
+    evo: { from: 'croagunk', item: 'Dawn Stone', condition: '' },
+    drop: ['lowkick', 'lowsweep', 'brickbreak', 'closecombat', 'drainpunch', 'dualchop', 'focuspunch', 'poweruppunch', 'revenge',
+      'reversal', 'vacuumwave', 'upperhand', 'coaching', 'bulkup', 'rocksmash', 'crosschop', 'dynamicpunch'],
+    level: ['hottoxic', 'sludge', 'smog', 'clearsmog', 'acidspray', 'sludgewave', 'venomdrench', 'toxicspikes', 'acidarmor'],
+    machine: ['hottoxic', 'sludgewave', 'acidspray', 'clearsmog', 'toxicspikes', 'venomdrench', 'corrosivegas', 'scald', 'mudbomb',
+      'flamethrower', 'acidarmor'],
+  },
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
 

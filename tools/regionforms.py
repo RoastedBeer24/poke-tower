@@ -65,6 +65,18 @@ def frost_to_amber(rgb):
     return (r, g, b)
 
 
+def venom_to_acid(rgb):
+    """독개굴 (포모나의 모습)'s shiny: the violet skin turns dark teal, the molten orange venom sac and claws acid chartreuse."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.1 and 240 <= deg <= 330:             # violet-purple skin → dark teal
+        return colorsys.hls_to_rgb(172 / 360, l, s * 0.9)
+    if s >= 0.3 and (deg < 35 or deg > 340):       # molten sac, claws → acid chartreuse (yellow eyes stay)
+        return colorsys.hls_to_rgb(78 / 360, min(0.85, l * 1.05), s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -80,7 +92,8 @@ def swap(im, fn):
 FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'starmie-pomona': ('121-pomona', steel_to_shadow, 'starmiepomona'),
          'noctowl-pomona': ('164-pomona', leaves_to_autumn, 'noctowlpomona'),
-         'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona')}
+         'mightyena-pomona': ('262-pomona', frost_to_amber, 'mightyenapomona'),
+         'toxicroak-pomona': ('454-pomona', venom_to_acid, 'toxicroakpomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

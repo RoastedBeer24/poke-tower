@@ -82,6 +82,20 @@ describe('포모나 regional forms', () => {
     expect(e).toMatchObject({ by: 'item', item: 'dawnstone', night: true });
     expect(evoConditionText(e)).toBe('밤에');
   });
+  it('Toxicroak-Pomona: Poison, from Croagunk with a Dawn Stone, 고열맹독 at Lv.1', () => {
+    const s = species('toxicroakpomona');
+    expect(s.types).toEqual(['Poison']);
+    expect(s.baseStats).toEqual({ hp: 83, atk: 66, def: 65, spa: 126, spd: 85, spe: 65 });
+    expect(s.abilities).toMatchObject({ 0: 'Toxic Chain', 1: 'Corrosion', H: 'Adaptability' });
+    const lv = levelMoves('toxicroakpomona').map(([, m]) => m), all = new Set([...lv, ...tmMoves('toxicroakpomona')]);
+    expect(lv).toContain('hottoxic');
+    for (const m of ['sludgebomb', 'sludgewave', 'nastyplot', 'venoshock', 'focusblast', 'suckerpunch']) expect(all.has(m), m).toBe(true);
+    for (const m of ['drainpunch', 'closecombat', 'lowkick', 'vacuumwave', 'bulkup']) expect(all.has(m), m).toBe(false);
+    const e = evolutions('croagunk').find(x => x.to === 'toxicroakpomona')!;
+    expect(e).toMatchObject({ by: 'item', item: 'dawnstone' });
+    expect(evoConditionMet(e, {}, true)).toBe(true);
+    expect(evolutions('croagunk').find(x => x.to === 'toxicroak')).toMatchObject({ by: 'level', level: 37 });
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -128,6 +142,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('starmiepomona');
     expect(ALL_SPECIES).toContain('noctowlpomona');
     expect(ALL_SPECIES).toContain('mightyenapomona');
+    expect(ALL_SPECIES).toContain('toxicroakpomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -138,6 +153,7 @@ describe('포모나 regional forms', () => {
       mon('starmiepomona', ['throwshuriken', 'knockoff', 'psychocut', 'uturn'], 'lifeorb'),
       mon('noctowlpomona', ['forestrap', 'hornleech', 'playrough', 'spikyshield'], 'sitrusberry'),
       mon('mightyenapomona', ['frostfrenzy', 'psychicfangs', 'swagger', 'confuseray'], 'choiceband'),
+      mon('toxicroakpomona', ['hottoxic', 'sludgebomb', 'nastyplot', 'toxicspikes'], 'blacksludge'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
