@@ -300,6 +300,7 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
   // A repair is half grinding, half hammering (no quench).
   const q = Math.round(100 * (repair ? 0.5 * s.heat + 0.5 * hammer : 0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
   finish.current = onExit;
+  const armed = useRef(false);
   const settled = useRef(false);
   useEffect(() => {
     if (phase !== 'done' || settled.current) return;
@@ -334,7 +335,10 @@ function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeS
           {phase === 'done' && <span>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>}
         </div>
         {phase === 'done'
-          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }} onClick={onExit}><Kbd k="U" />받기</button>
+          // 받기 sits where the last step's button was: the click that ends the tap which finished the piece (pointerdown
+          // changed the phase) lands on it on touch screens. Only a press that STARTS on 받기 takes the piece.
+          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
+            onPointerDown={() => { armed.current = true; }} onClick={() => { if (armed.current) onExit(); }}><Kbd k="U" />받기</button>
           : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
             onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
             <Kbd k="Space" />{phase === 'heat' ? (repair ? '날 갈기 (누르고 있기)' : '풀무질 (누르고 있기)') : phase === 'hammer' ? '두드리기' : '담그기'}
