@@ -145,6 +145,7 @@ function sureToFail(session: BattleSession, user: SimPokemon, moveId: string, ta
   if (BOOM.has(move.id) && !breaks && session.battle.getAllActive().some(p => p.hasAbility('damp')) && !(session.cfg.luck && SUN.includes(session.battle.field.effectiveWeather()))) return true;
   switch (toID(moveId)) {
     case 'fakeout': case 'firstimpression': case 'matblock': case 'suddeneater': return user.activeMoveActions > 0;
+    case 'finalstand': return user.activeMoveActions > 0 || user.hp <= user.maxhp / 4;
     case 'dreameater': case 'nightmare': return !asleep(target);
     case 'snore': case 'sleeptalk': return !asleep(user);
     case 'suckerpunch': case 'thunderclap': case 'insightstrike': return foeMoves.every(m => m.category === 'Status');

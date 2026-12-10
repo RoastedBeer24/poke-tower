@@ -55,6 +55,23 @@ export const CUSTOM_MOVES: Record<string, any> = {
     num: 10051, accuracy: 100, basePower: 70, category: 'Physical', name: "Queen's Heels", pp: 10, priority: 0,
     flags: { contact: 1, protect: 1, mirror: 1, metronome: 1 }, willCrit: true, secondary: null, target: 'normal', type: 'Fairy', contestType: 'Beautiful',
   },
+  // 결전대비 (Lucario-Pomona's signature; owner's design): on its first turn out only (First Impression's rule), at the end of the
+  // turn's order (priority -1), it spends a quarter of its max HP (Clangorous Soul's rule: fails at 1/4 or less) for +2 Attack,
+  // Defense, Sp. Atk and Sp. Def. PP 1: once a battle.
+  finalstand: {
+    num: 10052, accuracy: true, basePower: 0, category: 'Status', name: 'Final Stand', pp: 1, noPPBoosts: true, priority: -1,
+    flags: { snatch: 1, metronome: 1 },
+    onTry(this: any, source: any) {
+      if (source.activeMoveActions > 1) { this.hint('Final Stand only works on your first turn out.'); return false; }
+      if (source.hp <= source.maxhp / 4 || source.maxhp === 1) return false;
+    },
+    onTryHit(this: any, _p: any, _t: any, move: any) {
+      if (!this.boost(move.boosts)) return null;
+      delete move.boosts;
+    },
+    onHit(this: any, pokemon: any) { this.directDamage(pokemon.maxhp / 4); },
+    boosts: { atk: 2, def: 2, spa: 2, spd: 2 }, secondary: null, target: 'self', type: 'Ground', contestType: 'Tough',
+  },
   // 트리플유닛 (Probopass): Triple Axel in Steel, fired by its Mini-Noses, so it never touches (owner's call).
   tripleunit: { ...M.tripleaxel, num: 10004, name: 'Triple Unit', type: 'Steel', flags: { protect: 1, mirror: 1, metronome: 1 }, contestType: 'Cool' },
   // 뎀프시롤 (Hitmonchan): at the start of the turn (priority +5, like Focus Punch's focusing) it weaves for +1 evasion,
@@ -297,7 +314,7 @@ for (const [id, moves] of Object.entries(NEW_LEVEL_MOVES)) CUSTOM_LEVEL_MOVES[id
 
 export const CUSTOM_KO = {
   // Names follow the official style: no spaces in move / ability names.
-  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', frostfrenzy: '서리광격', queensheels: '퀸즈힐', ...NEW_MOVE_KO } as Record<string, string>,
+  moves: { meteorbarrage: '유성연타', lovewave: '러브웨이브', acrobaticdance: '곡예춤', nihillight: '니힐레이저', tripleunit: '트리플유닛', dempseyroll: '뎀프시롤', sandtempest: '모래폭풍', frostfrenzy: '서리광격', queensheels: '퀸즈힐', finalstand: '결전대비', ...NEW_MOVE_KO } as Record<string, string>,
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
@@ -314,6 +331,7 @@ export const CUSTOM_KO = {
     sandtempest: '거센 모래 폭풍으로 상대를 휘감아 공격한다. 땅타입이면서 바위타입이기도 하다. 모래바람일 때는 반드시 맞는다. 30% 확률로 상대의 명중률을 떨어뜨린다.',
     frostfrenzy: '차가운 기운을 온몸에 머금고 닥치는 대로 마구 공격한다. 자신이 혼란 상태일 때는 위력이 2배가 되고 혼란으로 자신을 공격하지 않지만, 공격할 상대를 고를 수 없다. 20% 확률로 상대의 방어를 떨어뜨린다.',
     queensheels: '장신구로 꾸민 굽으로 우아하게 걷어찬다. 반드시 급소에 맞는다.',
+    finalstand: '자신의 체력을 최대 HP의 1/4만큼 깎아 결전에 대비한다. 스피드를 제외한 자신의 모든 능력이 크게 올라간다. 배틀에 나와서 바로 쓰지 않으면 성공할 수 없다. 우선도가 낮다.',
     ...NEW_MOVE_DESC,
     nihillight: '모든 것을 무로 되돌리는 빛을 내뿜어 상대 모두를 공격한다. 상대의 능력 변화와 페어리타입의 무효를 무시한다.',
   } as Record<string, string>,

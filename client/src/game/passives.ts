@@ -4,6 +4,7 @@ import data from '../data/gen/passives.json';
 import type { Meta, Mon } from './types';
 import { baseForm, species, toID, REGION_DEX } from './dex';
 import { regionProgress } from './dexRewards';
+import { REGION_FORMS } from './battle/regionForms';
 import { REGION_IDS } from './regions';
 
 const PASSIVES = data as Record<string, string>;
@@ -25,7 +26,7 @@ export function passivePrice(id: string): number {
   const tags = (s.tags ?? []) as string[];
   if (tags.includes('Restricted Legendary') || toID(s.baseSpecies) === 'arceus') return 2000;
   if (tags.some(t => ['Mythical', 'Sub-Legendary', 'Ultra Beast', 'Paradox'].includes(t))) return 1000;
-  if (/bloodmoon/.test(s.id)) return 1000;
+  if (/bloodmoon/.test(s.id) || REGION_FORMS[s.id]?.rare) return 1000;
   // Pseudo-legendary: any final form of the line has exactly 600 base stats.
   const line = [baseForm(id)];
   for (let i = 0; i < line.length && i < 12; i++) for (const e of species(line[i]).evos ?? []) line.push(toID(e));

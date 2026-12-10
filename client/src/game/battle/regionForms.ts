@@ -14,7 +14,9 @@ interface RegionForm {
   abilities: Record<string, string>;
   baseStats: Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>;
   /** How it evolves from the base form's pre-evolution: the same item as the original, with a condition. */
-  evo?: { from: string; item: string; condition: string; night?: boolean; faints?: number; friendship?: number; moveType?: string };
+  evo?: { from: string; item: string; condition: string; night?: boolean; faints?: number; friendship?: number; moveType?: string; trade?: boolean };
+  /** Counted with the rare classes (passives.ts passivePrice: facility limits, scout special individuals). */
+  rare?: boolean;
   /** Learnset: the original's, minus `drop`, plus `level` (all at Lv.1 for a stone evolution) and `machine`. */
   drop: string[];
   level: string[];
@@ -146,9 +148,25 @@ export const REGION_FORMS: Record<string, RegionForm> = {
     drop: ['sunnyday', 'solarbeam'],
     level: ['icedance', 'powdersnow', 'icywind', 'aurorabeam', 'mist', 'haze', 'icebeam'],
     machine: ['icedance', 'icebeam', 'blizzard', 'icywind', 'freezedry', 'snowscape', 'auroraveil', 'haze', 'toxicspikes', 'sludgewave'],
+  },  // 루카리오 (포모나의 모습): Ground / Ghost, Anubis. "Once worshipped as a god in an ancient kingdom; time took most of its power,
+  // but what is left is enough to live on." Riolu traded holding a Reaper Cloth (owner's call); a rare class (catch rate 3).
+  // 결전대비 is learnt on evolving; the aura and steel moves are gone.
+  lucariopomona: {
+    base: 'lucario', forme: 'Pomona', types: ['Ground', 'Ghost'],
+    abilities: { 0: 'Wandering Spirit', 1: 'Mummy', H: 'Guard Dog' },
+    baseStats: { hp: 70, atk: 85, def: 85, spa: 85, spd: 85, spe: 70 },
+    evo: { from: 'riolu', item: 'Reaper Cloth', condition: 'traded holding a Reaper Cloth', trade: true },
+    rare: true,
+    drop: ['aurasphere', 'metalclaw', 'meteormash', 'metalsound', 'flashcannon', 'steelbeam', 'magnetrise'],
+    evoMoves: ['finalstand'],
+    level: ['shadowbone', 'shadowclaw', 'bulldoze', 'sandattack', 'curse', 'earthpower'],
+    machine: ['shadowbone', 'earthpower', 'earthquake', 'shadowball', 'phantomforce', 'sandstorm', 'curse', 'destinybond', 'poltergeist', 'highhorsepower'],
   },
+
 };
 export const REGION_FORM_IDS = Object.keys(REGION_FORMS);
+// Shadow Bone is "Past" in Gen 9; 포모나 루카리오 learns it, so it is back (Alolan Marowak's signature returns with it).
+(Dex.data.Moves as any).shadowbone = { ...(Dex.data.Moves as any).shadowbone, isNonstandard: null };
 
 for (const [id, f] of Object.entries(REGION_FORMS)) {
   const base = P[f.base];
@@ -158,7 +176,8 @@ for (const [id, f] of Object.entries(REGION_FORMS)) {
     baseStats: f.baseStats, abilities: f.abilities, heightm: base.heightm, weightkg: base.weightkg, color: base.color,
     eggGroups: base.eggGroups, gen: 9,
     ...(f.evo ? { prevo: P[f.evo.from].name, evoCondition: f.evo.condition,
-      ...(f.evo.friendship ? { evoType: 'levelFriendship' } : { evoType: 'useItem', evoItem: f.evo.item }) } : {}),
+      ...(f.evo.friendship ? { evoType: 'levelFriendship' } : f.evo.trade ? { evoType: 'trade', ...(f.evo.item ? { evoItem: f.evo.item } : {}) }
+        : { evoType: 'useItem', evoItem: f.evo.item }) } : {}),
   };
   P[f.base] = { ...base, otherFormes: [...(base.otherFormes ?? []), name], formeOrder: [...(base.formeOrder ?? [base.name]), name] };
   if (f.evo) P[f.evo.from] = { ...P[f.evo.from], evos: [...(P[f.evo.from].evos ?? []), name] };

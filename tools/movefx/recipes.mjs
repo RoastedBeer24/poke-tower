@@ -129,6 +129,15 @@ export const MOVES = {
     ],
   },
   // 퀸즈힐 (달코퀸 포모나): a jewelled heel kick that always crits, with a flash of gems
+  // 결전대비: a sand whirl and ghostly flames rise around the user, then a golden burst (Anubis braces for the last battle)
+  finalstand: {
+    shake: 0.3,
+    layers: [
+      { fx: 'nature/tornado', opts: { palette: PAL.dust }, at: 'user', anchor: 'feet', t: 0, cut: 0.9, scale: 0.9 },
+      { fx: 'shadow/shadow-flames', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0.25, speed: 1.4, cut: 1.1 },
+      { fx: 'holy/sunburst', opts: { palette: PAL.volt }, at: 'user', t: 0.6, speed: 1.6, cut: 0.6, scale: 0.8 },
+    ],
+  },
   queensheels: {
     dash: true, shake: 0.1,
     layers: [

@@ -129,7 +129,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `node tools/movefx/build.mjs` (clones pixelfx into the git-ignored `tools/movefx/pixelfx`) → `client/public/movefx`
   (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
   them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
-  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격, 퀸즈힐 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
+  Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격, 퀸즈힐, 결전대비 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
@@ -210,11 +210,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Swanna-Pomona: Water/Fairy (groomed for people, no longer flies), 미스트메이커 / 페어리오라; Ducklett by friendship 220 knowing a
   Fairy move; 매지컬멜로디 learnt on evolving; flying attacks / Fly / Tailwind dropped; its battle sprite plays only the original's
   idle breathing (the wing-spreading part is cut). Dustox-Pomona: Poison/Ice polar moth, 아이스바디 / 인분 / 얼음인분;
-  Cascoon + Ice Stone (owner's call); 빙설의춤 at Lv.1, sun moves dropped. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
+  Cascoon + Ice Stone (owner's call); 빙설의춤 at Lv.1, sun moves dropped. Lucario-Pomona: Ground/Ghost Anubis, 떠도는영혼 / 미라 / 파수견;
+  Riolu traded holding a Reaper Cloth (`RegionForm.evo.trade`: the bag's 연결의끈, the box's TP evolution); a rare class (`RegionForm.rare`:
+  `passives.ts` `passivePrice`, scout `SPECIAL_FORMS`); signature 결전대비 `finalstand` learnt on evolving (owner's design, custom.ts:
+  Ground status, PP 1, priority -1, first turn out only, costs 1/4 max HP (fails at 1/4 or less) for +2 Atk / Def / SpA / SpD; AI
+  `sureToFail` knows it; pixelfx effect); Shadow Bone is no longer "Past" (it learns it; Alolan Marowak too); aura and steel moves dropped. Sprites: PixelLab `edit-animation-v2` on the original's own animation frames + `interpolation-v2`
   in-betweens (`tools/regionforms/<mon>/front|back/*.png`; PixelLab edit-images-v2 takes at most 8 frames at 80 px, 3 at 100 px), or for an idle-and-gesture animation (Noctowl, Mightyena) every unique
   original frame edited (`edit_with_reference` on one chosen frame keeps the batches alike) and played in the original order
   (`seq.json`); shiny = palette swap; `python3 tools/regionforms.py` →
-  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581|269>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
+  `public/pokemon/[back/][shiny/]<518|121|164|262|454|691|763|581|269|448>-pomona` atlases (`assets.ts` `LOCAL_MONS`) and the town follower (`<form>/follow.png` = the base follower's frames recoloured
   with PixelLab edit-images-v2 at 2x → `public/town/follow/<id>.png` + `index.json`; re-run it after `followers.py`).
   Test `tests/regionForms.test.ts`.
 - Pokemon Champions (owner's call: always its latest balance): `game/battle/champions.ts` (imported first by `custom.ts`)

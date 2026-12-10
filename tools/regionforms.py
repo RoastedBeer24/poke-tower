@@ -123,6 +123,18 @@ def violet_to_lime(rgb):
     return (r, g, b)
 
 
+def gold_to_silver(rgb):
+    """루카리오 (포모나의 모습)'s shiny: the gold ornaments and accents turn silver, the turquoise collar lapis blue."""
+    r, g, b = (c / 255 for c in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    deg = h * 360
+    if s >= 0.2 and 25 <= deg <= 65:
+        return colorsys.hls_to_rgb(215 / 360, min(0.92, l * 1.05), 0.08)
+    if s >= 0.2 and 150 <= deg <= 200:
+        return colorsys.hls_to_rgb(228 / 360, l * 0.85, s)
+    return (r, g, b)
+
+
 def swap(im, fn):
     px = im.load(); out = im.copy(); po = out.load(); memo = {}
     for y in range(im.height):
@@ -143,7 +155,8 @@ FORMS = {'musharna-pomona': ('518-pomona', ember_to_frost, 'musharnapomona'),
          'dragalge-pomona': ('691-pomona', ember_to_bluefire, 'dragalgepomona'),
          'tsareena-pomona': ('763-pomona', leaves_to_lilac, 'tsareenapomona'),
          'swanna-pomona': ('581-pomona', blush_to_sky, 'swannapomona'),
-         'dustox-pomona': ('269-pomona', violet_to_lime, 'dustoxpomona')}
+         'dustox-pomona': ('269-pomona', violet_to_lime, 'dustoxpomona'),
+         'lucario-pomona': ('448-pomona', gold_to_silver, 'lucariopomona')}
 FOLLOW = os.path.join(os.path.dirname(ROOT), '..', 'client', 'public', 'town', 'follow')
 
 

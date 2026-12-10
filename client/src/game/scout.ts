@@ -28,7 +28,7 @@ const FEATURE_SHARE = 0.35;
 /** Strength tiers of the candidates (`sets.ts` TIERS): mostly mid, one strong. */
 const SLOTS = [1, 1, 2, 2, 2, 3];
 /** Rare forms counted as special individuals. */
-const SPECIAL_FORMS = ['ursalunabloodmoon', 'articunogalar', 'zapdosgalar', 'moltresgalar', 'taurospaldeacombat', 'taurospaldeablaze', 'taurospaldeaaqua'];
+const SPECIAL_FORMS = ['ursalunabloodmoon', 'articunogalar', 'zapdosgalar', 'moltresgalar', 'taurospaldeacombat', 'taurospaldeablaze', 'taurospaldeaaqua', 'lucariopomona'];
 const okSpecies = (id: string) => { const s = species(id); return s.exists && !s.isNonstandard && !s.battleOnly && !/gmax|totem/.test(id); };
 let specialPool: string[] | null = null;
 export const specials = () => (specialPool ??= [...ALL_SPECIES.filter(id => okSpecies(id) && isLegendary(id) && !species(id).evos?.length), ...SPECIAL_FORMS.filter(okSpecies)]);

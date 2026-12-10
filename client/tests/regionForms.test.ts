@@ -5,6 +5,8 @@ import { afterBattle, newRun } from '../src/game/run';
 import { REGION_FORMS } from '../src/game/battle/custom';
 import { createMon, setLevel, evolve } from '../src/game/mon';
 import { chooseAI } from '../src/game/battle/ai';
+import { isRare } from '../src/game/passives';
+import { specials } from '../src/game/scout';
 import { Rng } from '../src/game/rng';
 import { cleanMon } from '../src/game/validMon';
 import { isNight } from '../src/game/daylight';
@@ -213,6 +215,59 @@ describe('포모나 regional forms', () => {
     for (const x of ['icebeam', 'quiverdance', 'bugbuzz', 'sludgebomb', 'toxic']) expect(all.has(x), x).toBe(true);
     for (const x of ['sunnyday', 'solarbeam']) expect(all.has(x), x).toBe(false);
   });
+  it('Lucario-Pomona: Ground/Ghost, a rare class, Riolu traded holding a Reaper Cloth, 결전대비 on evolving', () => {
+    const s = species('lucariopomona');
+    expect(s.types).toEqual(['Ground', 'Ghost']);
+    expect(s.baseStats).toEqual({ hp: 70, atk: 85, def: 85, spa: 85, spd: 85, spe: 70 });
+    expect(s.abilities).toMatchObject({ 0: 'Wandering Spirit', 1: 'Mummy', H: 'Guard Dog' });
+    expect(isRare('lucariopomona')).toBe(true);
+    expect(isRare('lucario')).toBe(false);
+    expect(specials()).toContain('lucariopomona');
+    expect(evolutions('riolu').find(x => x.to === 'lucariopomona')).toMatchObject({ by: 'trade', item: 'reapercloth' });
+    expect(evolutions('riolu').find(x => x.to === 'lucario')).toMatchObject({ by: 'friendship' });
+    const m = mon('riolu', ['quickattack']);
+    const learnt = evolve(m, 'lucariopomona').flatMap(ev => ev.kind === 'learn' ? [ev.move] : []);
+    expect(learnt).toContain('finalstand');
+    expect(learnt).not.toContain('aurasphere');
+    const all = new Set([...levelMoves('lucariopomona').map(([, x]) => x), ...tmMoves('lucariopomona')]);
+    for (const x of ['finalstand', 'shadowbone', 'earthquake', 'shadowball', 'closecombat', 'extremespeed']) expect(all.has(x), x).toBe(true);
+    for (const x of ['aurasphere', 'meteormash', 'flashcannon', 'metalclaw']) expect(all.has(x), x).toBe(false);
+    for (const id of ['lucario', 'riolu', 'marowakalola']) expect(tmMoves(id), id).not.toContain('finalstand');
+    expect(levelMoves('lucario').map(([, x]) => x)).not.toContain('finalstand');
+  });
+  it('결전대비: first turn out only, priority -1, a quarter of max HP for +2 Atk / Def / SpA / SpD, once a battle', () => {
+    expect(koMove('finalstand')).toBe('결전대비');
+    expect(Dex.moves.get('finalstand')).toMatchObject({ type: 'Ground', category: 'Status', pp: 1, priority: -1 });
+    const G = { mega: false, z: false, dmax: false, tera: false };
+    const go = (setup?: (b: BattleSession) => void) => {
+      const user = createMon('lucariopomona', { level: 50, moves: ['finalstand', 'splash'], rng: new Rng(1), shinyChance: 0 });
+      const foe = createMon('snorlax', { level: 50, moves: ['splash'], rng: new Rng(1), shinyChance: 0 });
+      const b = new BattleSession({ player: [user], enemy: [foe], gimmicks: G, seed: 3, kind: 'trainer' });
+      setup?.(b);
+      return b;
+    };
+    const b = go(), p = b.battle.p1.active[0];
+    b.battle.makeChoices('move 1', 'move 1');
+    expect(p.boosts).toMatchObject({ atk: 2, def: 2, spa: 2, spd: 2, spe: 0 });
+    expect(p.hp).toBe(p.maxhp - Math.floor(p.maxhp / 4));
+    // Goes after the foe's Splash (priority -1).
+    const log = b.battle.log.join('\n');
+    expect(log.indexOf('|move|p2a')).toBeLessThan(log.indexOf('|move|p1a'));
+    // Not on a later turn.
+    const b2 = go(), p2 = b2.battle.p1.active[0];
+    b2.battle.makeChoices('move 2', 'move 1');
+    b2.battle.makeChoices('move 1', 'move 1');
+    expect(p2.boosts.atk).toBe(0);
+    // Not at a quarter of its HP or less.
+    const b3 = go(x => { const q = x.battle.p1.active[0]; q.sethp(Math.floor(q.maxhp / 4)); });
+    b3.battle.makeChoices('move 1', 'move 1');
+    expect(b3.battle.p1.active[0].boosts.atk).toBe(0);
+    // The AI only picks it when it can work.
+    const ai = go(x => { x.battle.p1.active[0].activeMoveActions = 1; });
+    for (let seed = 1; seed <= 10; seed++) expect(chooseAI(ai, 'p1', new Rng(seed), 3)[0]).not.toMatchObject({ kind: 'move', slot: 0 });
+    const fresh = go();
+    expect([1, 2, 3, 4, 5].some(seed => { const a = chooseAI(fresh, 'p1', new Rng(seed), 3)[0]; return a?.kind === 'move' && a.slot === 0; })).toBe(true);
+  });
   it('서리광격: x2 and no self-hit while confused, a random foe in doubles only then, 20% Defense -1', () => {
     expect(koMove('frostfrenzy')).toBe('서리광격');
     expect(koMoveDesc('frostfrenzy')).toMatch(/혼란/);
@@ -264,6 +319,7 @@ describe('포모나 regional forms', () => {
     expect(ALL_SPECIES).toContain('tsareenapomona');
     expect(ALL_SPECIES).toContain('swannapomona');
     expect(ALL_SPECIES).toContain('dustoxpomona');
+    expect(ALL_SPECIES).toContain('lucariopomona');
     const m = mon('musharnapomona', ['terrorgas', 'hex', 'mysticalfire', 'calmmind']);
     expect(cleanMon(clone(m))?.species).toBe('musharnapomona');
   });
@@ -279,6 +335,7 @@ describe('포모나 regional forms', () => {
       { ...mon('tsareenapomona', ['queensheels', 'tropkick', 'highjumpkick', 'uturn'], 'sitrusberry'), ability: 'queenlyradiance' },
       mon('swannapomona', ['magicalmelody', 'moonblast', 'scald', 'roost'], 'leftovers'),
       mon('dustoxpomona', ['icedance', 'sludgebomb', 'quiverdance', 'auroraveil'], 'icyrock'),
+      mon('lucariopomona', ['finalstand', 'shadowbone', 'earthquake', 'closecombat'], 'leftovers'),
       mon('tyranitar', ['crunch', 'stoneedge', 'dragondance', 'earthquake'], 'choicescarf'),
     ];
     const problems: string[] = [];
