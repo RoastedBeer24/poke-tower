@@ -276,13 +276,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
         npc('desk2', 10, 5, 'teala', '접수원', () => facText('가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
         npc('desk3', 14, 5, 'teala', '접수원', () => facText('대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
-        npc('desk4', 18, 5, 'teala', '접수원', () => facText('하나의 난관 · 월드 토너먼트 · 완전 운빨 대전 창구입니다!\n\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n월드 토너먼트는 시리즈의 강자들과 겨루는 8명 토너먼트예요.\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go(slot.luckRoom?.kind === 'pwt' ? 'pwtroom' : 'luckroom') }] : fst ? fac([]) : [
+        npc('desk4', 18, 5, 'teala', '접수원', () => facText('완전 운빨 대전 · 하나의 난관 · 월드 토너먼트 창구입니다!\n\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n월드 토너먼트는 시리즈의 강자들과 겨루는 8명 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go(slot.luckRoom?.kind === 'pwt' ? 'pwtroom' : 'luckroom') }] : fst ? fac([]) : [
+          { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') }, // first: the most played (owner's call)
+          { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
           { label: '하나의 난관', run: () => openFacility('adversity') },
           { label: '포켓몬 월드 토너먼트 (혼자)', run: () => openFacility('pwt') },
           { label: '포켓몬 월드 토너먼트 (친구와 방)', run: () => go('pwtroom') },
-          { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') },
-          { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
-        ]), { label: '난관 · 토너먼트' }),
+        ]), { label: '운빨 · 토너먼트' }),
         npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
         npc('scout', 15, 9, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { face: 'up', label: '스카우트' }),
