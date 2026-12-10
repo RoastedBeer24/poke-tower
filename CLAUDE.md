@@ -123,6 +123,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   after a won non-wild battle, tallied by `game/battle/tally.ts`; callers may pass `rewards`); doubles undo
   (`controller.unchoose`, `Feed.undo`), target highlight (`.mon.hl`, `.acting`), bag favourites (`settings.bagFav`).
   Move anims (`ui/battleAnim.ts`): PokeRogue `focus` 1/2/3/4 placement; `ALIAS` maps moves without a file.
+  This game's own moves get their own effects from pixelfx (owner's call: its library effects, recoloured and combined, are
+  fine; MIT, https://github.com/patch-gg/pixelfx, credited in Settings): `tools/movefx/recipes.mjs` (per move: layers of
+  pixelfx effects with palette / place user, target or flying / start / speed / cut / scale, plus `dash` and `shake`) →
+  `node tools/movefx/build.mjs` (clones pixelfx into the git-ignored `tools/movefx/pixelfx`) → `client/public/movefx`
+  (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
+  them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
+  Check with `tools/movefx/preview.html` + `shot.cjs`. Done: 일섬, 홍련의불꽃, 타임리콜, 썬더애로 (the rest still use `ALIAS`).
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),

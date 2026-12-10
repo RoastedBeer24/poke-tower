@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// Bakes the move effects in recipes.mjs into client/public/movefx: one PNG per layer (the frames' colour on top, their
+// additive light below, both cropped to what the effect ever draws) and index.json for ui/battleAnim.ts.
+//
+//   node tools/movefx/build.mjs            every move
+//   node tools/movefx/build.mjs itsen      some
+//   PREVIEW=1 ...                          also a contact sheet per move in tools/movefx/preview/
+//
+// pixelfx (MIT, https://github.com/patch-gg/pixelfx) is cloned into tools/movefx/pixelfx on first use.
+import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execSync } from 'node:child_process';
+import { MOVES } from './recipes.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PFX = join(HERE, 'pixelfx');
+if (!existsSync(join(PFX, 'src/core/index.js'))) execSync(`git clone --depth 1 https://github.com/patch-gg/pixelfx "${PFX}"`, { stdio: 'inherit' });
+const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
+const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
+const OUT = join(HERE, '../../client/public/movefx');
+mkdirSync(OUT, { recursive: true });
+const FPS = 24;
+
+/** Render one layer: frames of colour and light (RGBA), cropped, with the pivot moved along. */
+async function renderLayer(L) {
+  const mod = await import(pathToFileURL(join(PFX, 'src/fx', L.fx + '.js')).href);
+  const meta = { fps: 30, loop: false, duration: 1, ...mod.meta };
+  const [W, H] = meta.size, [OX, OY] = meta.origin;
+  const speed = L.speed ?? 1;
+  const span = Math.min(L.cut ?? meta.duration, meta.duration) / speed; // seconds on screen
+  const n = Math.max(1, Math.round(span * FPS) + 1);
+  const fx = core.createFx(mod, { x: OX, y: OY, ...(L.opts ?? {}) });
+  const frame = core.createFrame(W, H);
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) fx.update(speed / FPS);
+    core.clearFrame(frame);
+    fx.draw(frame);
+    // fade the last quarter when the effect is cut short
+    const fade = L.cut && L.cut < meta.duration ? Math.min(1, (n - 1 - i) / Math.max(1, n * 0.25)) : 1;
+    const col = new Uint8ClampedArray(W * H * 4), lit = new Uint8ClampedArray(W * H * 4);
+    for (let p = 0; p < W * H; p++) {
+      const c = frame.color[p], l = frame.light[p];
+      col[p * 4] = c & 255; col[p * 4 + 1] = (c >>> 8) & 255; col[p * 4 + 2] = (c >>> 16) & 255; col[p * 4 + 3] = ((c >>> 24) & 255) * fade;
+      const lr = (l & 255) * fade, lg = ((l >>> 8) & 255) * fade, lb = ((l >>> 16) & 255) * fade;
+      if (lr + lg + lb >= 3) { lit[p * 4] = lr; lit[p * 4 + 1] = lg; lit[p * 4 + 2] = lb; lit[p * 4 + 3] = 255; }
+    }
+    frames.push({ col, lit });
+  }
+  // crop to everything ever drawn
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (const f of frames) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const p = (y * W + x) * 4;
+    if (f.col[p + 3] || f.lit[p + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const cols = Math.min(n, Math.max(1, Math.ceil(Math.sqrt((n * h) / w)))), rows = Math.ceil(n / cols);
+  const SW = cols * w, SH = rows * h * 2;
+  const sheet = new Uint8ClampedArray(SW * SH * 4);
+  frames.forEach((f, i) => {
+    const cx = (i % cols) * w, cy = Math.floor(i / cols) * h;
+    for (const [src, oy] of [[f.col, 0], [f.lit, rows * h]])
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const s = ((y + y0) * W + x + x0) * 4, d = ((cy + oy + y) * SW + cx + x) * 4;
+        sheet[d] = src[s]; sheet[d + 1] = src[s + 1]; sheet[d + 2] = src[s + 2]; sheet[d + 3] = src[s + 3];
+      }
+  });
+  return { png: encodePNG(SW, SH, sheet), w, h, n, cols, rows, pivot: [OX - x0, OY - y0], frames, x0, y0, W, H };
+}
+
+const only = process.argv.slice(2);
+const indexFile = join(OUT, 'index.json');
+const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {};
+for (const [id, m] of Object.entries(MOVES)) {
+  if (only.length && !only.includes(id)) continue;
+  const layers = [];
+  for (const [i, L] of m.layers.entries()) {
+    const r = await renderLayer(L);
+    const img = `${id}-${i}.png`;
+    writeFileSync(join(OUT, img), r.png);
+    layers.push({ img, w: r.w, h: r.h, n: r.n, cols: r.cols, rows: r.rows, fps: FPS, pivot: r.pivot, at: L.at, anchor: L.anchor ?? 'center',
+      t: L.t ?? 0, scale: L.scale ?? 1, dir: !!L.dir, dx: L.dx ?? 0, dy: L.dy ?? 0 });
+    process.stdout.write(`${id}[${i}] ${L.fx} ${r.w}x${r.h} x${r.n}  `);
+  }
+  index[id] = { layers, ...(m.dash ? { dash: true } : {}), ...(m.shake !== undefined ? { shake: m.shake } : {}) };
+  console.log();
+}
+writeFileSync(indexFile, JSON.stringify(index));
+console.log(`${Object.keys(index).length} moves -> client/public/movefx`);

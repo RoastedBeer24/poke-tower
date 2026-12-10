@@ -14,3 +14,6 @@ tools/region/__pycache__/
 
 # Fan resource packs (most say "do not redistribute"): kept locally, only converted results are committed.
 tools/town/packs/
+
+# pixelfx checkout used by tools/movefx/build.mjs (cloned on demand)
+tools/movefx/pixelfx/

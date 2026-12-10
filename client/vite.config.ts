@@ -60,14 +60,20 @@ export default defineConfig({
         workbox: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
-          // ~1250 follower sprites: fetched when needed, not installed up front.
-          globIgnores: ['**/town/follow/**'],
+          // ~1250 follower sprites and the move effect sheets: fetched when needed, not installed up front.
+          globIgnores: ['**/town/follow/**', '**/movefx/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
               urlPattern: /\/town\/follow\//,
               handler: 'CacheFirst',
               options: { cacheName: 'town-follow', expiration: { maxEntries: 1500 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
+              // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
+              urlPattern: /\/movefx\//,
+              handler: 'StaleWhileRevalidate',
+              options: { cacheName: 'movefx', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               // Pokemon / item sprites and cries

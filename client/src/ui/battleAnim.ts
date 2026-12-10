@@ -116,8 +116,98 @@ function overlay(arena: HTMLElement) {
   return { c, g };
 }
 
+// ---- This game's own move effects, baked from pixelfx (tools/movefx: recipes.mjs, build.mjs) ----
+interface FxLayer { img: string; w: number; h: number; n: number; cols: number; rows: number; fps: number; pivot: [number, number];
+  at: 'user' | 'target' | 'travel'; anchor: 'center' | 'feet'; t: number; scale: number; dir: boolean; dx: number; dy: number }
+interface FxMove { layers: FxLayer[]; dash?: boolean; shake?: number }
+const FX_ROOT = `${import.meta.env.BASE_URL}movefx/`;
+let fxIndex: Promise<Record<string, FxMove> | null> | null = null;
+const loadFxIndex = () => (fxIndex ??= fetch(`${FX_ROOT}index.json`).then(r => (r.ok ? r.json() : null)).catch(() => null));
+const fxKey = (moveName: string) => moveName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Where a Pokemon stands in the arena: its centre and the line under it. */
+function spot(arena: HTMLElement, el: HTMLElement) {
+  const a = arena.getBoundingClientRect(), r = el.getBoundingClientRect();
+  return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2, feet: r.top - a.top + r.height * 0.92 };
+}
+
+async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLElement | null, m: FxMove): Promise<boolean> {
+  const imgs = await Promise.all(m.layers.map(L => timeout(loadImg(FX_ROOT + L.img), 2500, null)));
+  if (imgs.some(i => !i)) return false;
+  const tgt = target && target !== user ? target : null;
+  const u = spot(arena, user);
+  const t = tgt ? spot(arena, tgt) : { x: u.x + (u.x < arena.clientWidth / 2 ? 1 : -1) * arena.clientWidth * 0.35, y: u.y - arena.clientHeight * 0.35, feet: u.feet - arena.clientHeight * 0.35 };
+  const px = arena.clientHeight / 180;
+  const side = t.x >= u.x ? 1 : -1; // which way the target is
+  const ang = Math.atan2(t.y - u.y, t.x - u.x);
+  const span = (L: FxLayer) => L.n / L.fps;
+  const total = Math.max(...m.layers.map(L => L.t + span(L)), m.dash ? 0.45 : 0, m.shake !== undefined ? m.shake + 0.3 : 0);
+  const { c, g } = overlay(arena);
+  // the light goes on a canvas of its own, added to everything under it (an additive draw on a transparent canvas would
+  // only turn the canvas black where the glow is dim)
+  const { c: lc, g: lg } = overlay(arena);
+  lc.style.mixBlendMode = CSS.supports('mix-blend-mode', 'plus-lighter') ? 'plus-lighter' : 'screen';
+  lg.globalCompositeOperation = 'lighter';
+  const start = performance.now();
+  try {
+    await new Promise<void>(done => {
+      const tick = () => {
+        const e = ((performance.now() - start) / 1000) * battleSpeed();
+        g.clearRect(0, 0, c.width, c.height);
+        lg.clearRect(0, 0, lc.width, lc.height);
+        // the user's lunge and the target's shake
+        if (m.dash) {
+          const k = e < 0.1 ? e / 0.1 : e < 0.2 ? 1 : Math.max(0, 1 - (e - 0.2) / 0.25);
+          user.style.translate = k > 0 ? `${(t.x - u.x) * 0.55 * k}px ${(t.y - u.y) * 0.55 * k}px` : '';
+          user.style.opacity = k > 0 && k < 1 ? '0.45' : '';
+        }
+        if (tgt && m.shake !== undefined) {
+          const s = e - m.shake;
+          tgt.style.translate = s > 0 && s < 0.3 ? `${Math.round(Math.sin(s * 70) * 3 * px * (1 - s / 0.3))}px 0px` : '';
+        }
+        m.layers.forEach((L, i) => {
+          const le = e - L.t;
+          if (le < 0 || le >= span(L)) return;
+          const f = Math.min(L.n - 1, Math.floor(le * L.fps));
+          let x: number, y: number, rot = 0, flip = L.dir && side < 0;
+          if (L.at === 'travel') {
+            const k = le / span(L);
+            x = u.x + (t.x - u.x) * k; y = u.y + (t.y - u.y) * k;
+            if (L.dir) { rot = ang; flip = false; }
+          } else {
+            const p = L.at === 'user' ? u : t;
+            x = p.x + L.dx * px * L.scale * (L.dir ? side : 1);
+            y = (L.anchor === 'feet' ? p.feet : p.y) + L.dy * px * L.scale;
+          }
+          const sx = (f % L.cols) * L.w, sy = Math.floor(f / L.cols) * L.h;
+          const k = px * L.scale;
+          const img = imgs[i]!;
+          for (const [cx, oy] of [[g, 0], [lg, L.rows * L.h]] as const) {
+            cx.save();
+            cx.translate(x, y);
+            if (rot) cx.rotate(rot);
+            if (flip) cx.scale(-1, 1);
+            cx.drawImage(img, sx, sy + oy, L.w, L.h, -L.pivot[0] * k, -L.pivot[1] * k, L.w * k, L.h * k);
+            cx.restore();
+          }
+        });
+        if (e >= total) done();
+        else setTimeout(tick, 16); // timers, not animation frames: a hidden tab must not hold the battle up
+      };
+      tick();
+    });
+  } finally {
+    c.remove();
+    lc.remove();
+    user.style.translate = ''; user.style.opacity = '';
+    if (tgt) tgt.style.translate = '';
+  }
+  return true;
+}
+
 /** Fetch a move's animation data and graphic so the first use plays without a pause. */
 export function preloadMoveAnim(moveName: string) {
+  void loadFxIndex().then(ix => { for (const L of ix?.[fxKey(moveName)]?.layers ?? []) void loadImg(FX_ROOT + L.img); });
   void loadAnim(animFile(moveName)).then(d => { if (d?.graphic) void loadImg(`${BASE}/images/battle_anims/${encodeURIComponent(d.graphic)}.png`); });
 }
 
@@ -130,6 +220,8 @@ const NO_ANIM = new Set(['nature-power']);
  */
 export async function playMoveAnim(arena: HTMLElement, user: HTMLElement, target: HTMLElement | null, moveName: string, fallback?: string): Promise<boolean> {
   if (NO_ANIM.has(animFile(moveName))) return true; // the move it calls animates instead
+  const own = (await timeout(loadFxIndex(), 1500, null))?.[fxKey(moveName)];
+  if (own && (await playFxMove(arena, user, target, own).catch(() => false))) return true;
   let data = await timeout(loadAnim(animFile(moveName)), 1500, null);
   if (!data?.frames?.length && fallback) data = await timeout(loadAnim(fallback), 1500, null);
   if (!data?.frames?.length) return false;

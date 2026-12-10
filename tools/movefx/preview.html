@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#111}</style></head><body>
+<!-- Copy to client/fxpreview.html, run `npx vite` in client/, then `node tools/movefx/shot.cjs http://localhost:5173/fxpreview.html "Move Name" 0 out/x 12 60` (1 = the foe uses it). -->
+<div class="arena" id="arena" style="width:960px">
+<img class="plat foe" id="pf"><img class="plat me" id="pm">
+<div class="mon foe s0" id="foe"><img src="https://play.pokemonshowdown.com/sprites/gen5/charizard.png" style="width:192px;image-rendering:pixelated"></div>
+<div class="mon me s0" id="me"><img src="https://play.pokemonshowdown.com/sprites/gen5-back/jolteon.png" style="width:240px;image-rendering:pixelated"></div>
+</div>
+<script type="module">
+import './src/ui/battle.css';
+import { playMoveAnim } from './src/ui/battleAnim';
+const PR = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/images';
+const a = document.getElementById('arena'); a.style.backgroundImage = `url(${PR}/arenas/plains_bg.png)`;
+document.getElementById('pf').src = `${PR}/arenas/plains_b.png`; document.getElementById('pm').src = `${PR}/arenas/plains_a.png`;
+window.run = (m, rev) => { const me = document.getElementById('me'), foe = document.getElementById('foe'); return rev ? playMoveAnim(a, foe, me, m) : playMoveAnim(a, me, foe, m); };
+window.ready = true;
+</script></body></html>
