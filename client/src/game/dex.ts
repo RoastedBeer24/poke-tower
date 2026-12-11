@@ -182,9 +182,12 @@ function megaStoneDesc(id: string): string | undefined {
  *  Ball, -ate abilities, plates...) are worked out in battle/calc.ts `moveTypeOf`. */
 export const moveType = (id: string): string => (toID(id) === 'hiddenpower' ? 'Dark' : Dex.moves.get(id).type);
 /** One-line move summary + description for tooltips. */
-export function moveTip(id: string, power?: number): string {
+export function moveTip(id: string, power?: number, baseId?: string): string {
   const m = Dex.moves.get(id);
-  const cat = m.category === 'Physical' ? '물리' : m.category === 'Special' ? '특수' : '변화';
+  // A Z-Move / Max Move takes its category from the move it is built on (the data has them all physical).
+  const base = baseId ? Dex.moves.get(baseId) : undefined;
+  const category = base?.exists && base.category !== 'Status' && m.category !== 'Status' ? base.category : m.category;
+  const cat = category === 'Physical' ? '물리' : category === 'Special' ? '특수' : '변화';
   const bits = [`${koType(moveType(m.id))} · ${cat}`];
   if (power ?? m.basePower) bits.push(`위력 ${power ?? m.basePower}`);
   bits.push(`명중 ${m.accuracy === true ? '—' : m.accuracy}`);

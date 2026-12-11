@@ -102,7 +102,8 @@ const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks
   'gust', 'harden', 'imprison', 'leafage', 'lick', 'megadrain', 'mimic', 'payday', 'peck', 'poisongas', 'poisonpowder', 'poisonsting', 'pound', 'powdersnow',
   'recycle', 'rocksmash', 'scratch', 'sketch', 'smog', 'spite', 'splash', 'stockpile', 'supersonic', 'sweetkiss', 'sweetscent', 'tackle', 'thundershock',
   'twister', 'vinewhip', 'watergun', 'withdraw'];
-const LUCK_NEVER_ABILITIES = ['commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard',
+// wonderguard: a foe with it can't be beaten without a super-effective move: an unwinnable round (owner's call)
+const LUCK_NEVER_ABILITIES = ['wonderguard', 'commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard',
   'ballfetch', 'emergencyexit', 'grasspelt', 'icebody', 'leafguard', 'rattled', 'steadfast', 'wimpout'];
 const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate',
   'healpulse', 'floralhealing',   // in singles their only target is the foe

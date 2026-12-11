@@ -1061,7 +1061,7 @@ export function BattleView({ feed, onEnd, rewards }: {
                     return e ? `${Math.round(e.min * 100)}~${Math.round(e.max * 100)}% ${koLabel(e)}` : null;
                   }).filter(Boolean).join(' · ') : '';
                   return (
-                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i))} disabled={disabled} onClick={() => pickMove(i)} onMouseEnter={() => hlMove(i)} onMouseLeave={() => hlMove(null)} onFocus={() => hlMove(i)} onBlur={() => hlMove(null)}>
+                    <button key={m.id + i} className="btn movebtn" data-tip={moveTip(mv.id, shownPower(i), zName || maxName ? m.id : undefined)} disabled={disabled} onClick={() => pickMove(i)} onMouseEnter={() => hlMove(i)} onMouseLeave={() => hlMove(null)} onFocus={() => hlMove(i)} onBlur={() => hlMove(null)}>
                       <span>{koMove(mv.id)}</span>
                       <span className="meta"><TypeBadge type={mvType === '???' || mvType === 'Stellar' ? mv.type : mvType} />{mv.category === 'Status' && <span className="mv-cat">변화</span>}{eff && <span className={'eff ' + eff.cls}>{eff.label}</span>}<span className="num">PP {m.pp}/{m.maxpp}</span></span>
                       {dmg && <span className="dmg">{dmg}</span>}

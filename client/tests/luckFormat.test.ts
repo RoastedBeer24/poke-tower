@@ -5,7 +5,7 @@ import { BattleController, type SideRequest } from '../src/game/battle/controlle
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import { luckPools, luckTeam, goldenSpecies } from '../src/game/facility/sets';
-import { species } from '../src/game/dex';
+import { species, moveTip } from '../src/game/dex';
 import type { Mon } from '../src/game/types';
 import { moveTypeOf, estimateDamage, type Side } from '../src/game/battle/calc';
 
@@ -146,4 +146,11 @@ it('황금 뽑기 draws only fully evolved legendaries (no Cosmog / Cosmoem)', (
   expect(pool).not.toContain('cosmog');
   expect(pool).toContain('solgaleo');
   for (const id of pool) expect(species(id).evos?.filter(e => species(e).exists && !species(e).isNonstandard) ?? []).toEqual([]);
+});
+
+it('불가사의부적 is never drawn in 운빨 대전 (an unwinnable foe); a Max Move tip shows the base move\'s category', () => {
+  for (const d of [false, true]) expect(luckPools(d).abilities).not.toContain('wonderguard');
+  expect(moveTip('maxlightning', 130, 'thunderbolt')).toMatch(/전기 · 특수/);
+  expect(moveTip('maxlightning', 130, 'thunderpunch')).toMatch(/전기 · 물리/);
+  expect(moveTip('maxguard')).toMatch(/변화/);
 });
