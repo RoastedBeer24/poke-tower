@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack, encounterTrack, cheer } from '../audio';
-import type { Mon } from '../../game/types';
+import type { Mon, Meta } from '../../game/types';
 import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType, setLuckText } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
@@ -17,6 +17,8 @@ import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
+import { facilityPost, facilityRecKey } from '../../game/feed';
+import { postFeed } from '../feed';
 import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, limited, facilityLegends, legendOk, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
@@ -33,6 +35,16 @@ import { advBp } from '../../game/facility/adversity';
 import { celebrateShiny } from '../shinyFx';
 import { PWT_ROUNDS } from '../../game/facility/pwt';
 import { RouletteView, rouletteAfterWin } from './Roulette';
+
+/** winBattle, and a 친구 소식 post when the win set a record worth telling (game/feed.ts facilityPost). */
+function winShared(f: FacilityState, meta: Meta): number {
+  const key = facilityRecKey(f);
+  const before = meta.facilities?.[key] ? { ...meta.facilities[key] } : undefined;
+  const bp = winBattle(f, meta);
+  const post = facilityPost(f, before, meta.facilities?.[key]);
+  if (post) setTimeout(() => postFeed([post]), 0);
+  return bp;
+}
 import { facilityBattle } from '../../game/facility/battle';
 
 let entry: FacilityId = 'tower';
@@ -251,7 +263,7 @@ function Hub({ st }: { st: FacilityState }) {
       const luck = st.id === 'luck' ? winStats(st.team, st.augs ?? [], (st.wins + 1) % LUCK_ROUNDS.length === 0, { doubles: !!st.rules?.doubles }) : null;
       updateSlot(x => { if (x.facility) {
         // 하나의 난관: HP, status and PP stay as the battle left them.
-        if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winBattle(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
+        if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winShared(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
       setBp(got);
       if (luck) noteLuck(luck);
       setView('won');
@@ -298,7 +310,7 @@ function Hub({ st }: { st: FacilityState }) {
   if (view === 'roulette') return <RouletteView st={st} onDone={walkover => {
     if (!walkover) return setView('battle');
     let got = 0;
-    updateSlot(x => { if (x.facility) { got = winBattle(x.facility, x.meta); rouletteAfterWin(x.facility, x.meta); } });
+    updateSlot(x => { if (x.facility) { got = winShared(x.facility, x.meta); rouletteAfterWin(x.facility, x.meta); } });
     setBp(got);
     setView('won');
   }} />;

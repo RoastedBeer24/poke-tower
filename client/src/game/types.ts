@@ -215,6 +215,8 @@ export interface Meta {
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
   stats?: Record<string, number>; // lifetime counters (game/stats.ts noteStat)
+  inbox?: import('./inbox').InboxItem[]; // 알림함: carried-over TP paid, achievements earned (newest INBOX_CAP, oldest first)
+  inboxRead?: number; // 알림함 last opened (ms): newer notices are unread
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 

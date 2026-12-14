@@ -1,6 +1,7 @@
 import type { Meta, Run } from './types';
 import { STARTER_COSTS, bst, isLegendary } from './dex';
-import { ACHIEVEMENTS, tierTp } from './achievements';
+import { ACHIEVEMENTS, tierTp, TIER_KO } from './achievements';
+import { addInbox } from './inbox';
 import { addTp } from './tp';
 
 export function starterCost(id: string): number {
@@ -79,7 +80,14 @@ export const SHINY_AFTER_A20 = 0.02;
 
 export { ACHIEVEMENTS, type AchievementDef } from './achievements';
 
-/** Returns newly earned achievement ids (and records them). */
+/** Who hears of newly earned achievements (the UI's unlock effect and friend feed, ui/achieveFx.ts); none in tests. */
+const achListeners = new Set<(ids: string[]) => void>();
+export function onAchievements(f: (ids: string[]) => void): () => void {
+  achListeners.add(f);
+  return () => { achListeners.delete(f); };
+}
+
+/** Returns newly earned achievement ids (and records them, with a notice in the 알림함). */
 export function checkAchievements(meta: Meta, run?: Run): string[] {
   const got: string[] = [];
   meta.achievements ??= [];
@@ -91,8 +99,10 @@ export function checkAchievements(meta: Meta, run?: Run): string[] {
       got.push(a.id);
       const tp = tierTp(a);
       if (tp) addTp(meta, tp, 'ach');
+      addInbox(meta, 'ach', `업적 달성: 「${a.name}」${a.tier ? ` (${TIER_KO[a.tier]})` : ''}`, tp);
     }
   }
+  if (got.length) for (const f of achListeners) f(got);
   return got;
 }
 /** Achievements that would be earned now (read only: call checkAchievements inside updateSlot when this is not empty). */

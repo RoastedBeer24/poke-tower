@@ -28,11 +28,13 @@
 //          changed on both -> field-wise with MON rules.
 //  daily:f,g  today's record of a daily cap ({ day, ... }): a different day -> the newer copy; the same day -> the
 //          listed fields (numbers or number records) count both devices' plays (base only if it is from that day).
+//  inbox   알림함 notices (game/inbox.ts): union by id, by time, capped.
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
 import type { SaveSlot } from './types';
+import { mergeInbox, type InboxItem } from './inbox';
 
-type Rule = 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'local' | `maxBy:${string}` | `daily:${string}`;
+type Rule = 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
 
 /** Box Pokemon (Mon) fields. */
@@ -75,6 +77,7 @@ export const RULES: Tree = {
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
     tpLog: 'newer', // TP 수첩 (a record only)
+    inbox: 'inbox', inboxRead: 'max', // 알림함 (game/inbox.ts)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
     itemBag: { '*': 'spend' },
@@ -205,6 +208,7 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
       const all = union<{ id: string; endedAt: number }>((a ?? []) as { id: string; endedAt: number }[], (b ?? []) as { id: string; endedAt: number }[], r => r.id);
       return all.sort((x, y) => y.endedAt - x.endedAt).slice(0, HISTORY_CAP);
     }
+    case 'inbox': return mergeInbox(a as InboxItem[] | undefined, b as InboxItem[] | undefined);
     case 'mons': return mergeMons(path, base as Mon[] | undefined, (a ?? []) as Mon[], (b ?? []) as Mon[], c);
     default: {
       if (rule.startsWith('maxBy:')) {

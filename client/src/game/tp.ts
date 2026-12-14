@@ -2,6 +2,7 @@
 // battle facilities and the tower's side jobs (smithy, digging, slots, quiz, stocks); spent on training, scouting,
 // held items and the box. Amounts are about ten times the old BP ones.
 import type { Meta } from './types';
+import { addInbox } from './inbox';
 
 export const tpOf = (meta: Meta) => meta.tp ?? 0;
 /** Where TP comes from (the TP 수첩 shows each one's net by day). */
@@ -49,6 +50,7 @@ export function settleCarry(meta: Meta, day = today()): number {
   let total = 0;
   for (const [k, v] of Object.entries(c.by)) if (v && v > 0) { addTp(meta, v, k as TpSource); total += v; }
   delete meta.tpCarry;
+  if (total > 0) addInbox(meta, 'carry', `하루 상한을 넘겨 벌어 둔 ${tpText(total)}가 들어왔어요.`, total);
   return total;
 }
 /** Pay `n` TP if there is enough. */

@@ -971,6 +971,26 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .ach-bar { height: 8px; border-radius: 4px; background: #d6ccb2; overflow: hidden; }
 .ach-bar > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3b78d8, #5ad7ff); }
 .ach-bar.done > i { background: linear-gradient(90deg, #c8901c, #ffd84a); }
+/* 업적 달성 연출 (components/AchieveFx.tsx): badges fall in from the top, land, shine; never takes a press */
+.achfx { position: fixed; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top, 0px)); display: flex; justify-content: center; z-index: 85; pointer-events: none; transition: opacity .4s, transform .4s; }
+.achfx.out { opacity: 0; transform: translateY(-16px); }
+.achfx-band { position: relative; padding: 10px 30px 12px; border-radius: 12px; background: linear-gradient(180deg, rgba(14,19,32,.94), rgba(22,30,50,.94)); border: 2px solid var(--gold); box-shadow: 0 6px 24px rgba(0,0,0,.45); max-width: 94vw; animation: achfx-in .3s ease-out both; }
+.achfx-title { text-align: center; color: #ffe27a; font-weight: 700; font-size: 15px; letter-spacing: .06em; margin-bottom: 6px; position: relative; z-index: 6; }
+.achfx-tp { color: #fff; font-weight: 600; font-size: 13px; letter-spacing: 0; }
+.achfx-row { display: flex; gap: 14px; justify-content: center; align-items: flex-start; flex-wrap: wrap; position: relative; z-index: 4; }
+.achfx-item { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 76px; animation: achfx-fall .52s cubic-bezier(.3,1.5,.6,1) both; }
+.achfx-badge { position: relative; overflow: hidden; animation: achfx-land .35s ease-out both; }
+.achfx-shine { position: absolute; inset: -20%; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%); transform: translateX(-120%); animation: achfx-shine .7s ease-in-out both; pointer-events: none; }
+.achfx-name { color: #fff; font-size: 11px; text-align: center; line-height: 1.25; word-break: keep-all; }
+.achfx-tier { font-size: 10px; font-weight: 700; }
+.achfx-more { align-self: center; color: #cfd6e6; font-size: 12px; }
+.achfx.still .achfx-item, .achfx.still .achfx-badge, .achfx.still .achfx-band { animation: achfx-fade .3s ease-out both; }
+.achfx.still .achfx-shine { display: none; }
+@keyframes achfx-in { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: none; } }
+@keyframes achfx-fall { 0% { opacity: 0; transform: translateY(-120px) rotate(-12deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes achfx-land { 0% { filter: brightness(1); } 30% { filter: brightness(2.2); transform: scale(1.18); } 100% { filter: brightness(1); transform: none; } }
+@keyframes achfx-shine { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+@keyframes achfx-fade { from { opacity: 0; } to { opacity: 1; } }
 .ach-row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; }
 .ach-row .ach-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ach-tiers { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -983,3 +1003,4 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .card-frame.none { padding: 0; }
 .frame-swatch { width: 100%; height: 26px; border-radius: 6px; padding: 4px; }
 .frame-swatch > i { display: block; height: 100%; border-radius: 3px; background: #1f2a44; }
+.inbox-new { color: #d0562c; font-size: 11px; }

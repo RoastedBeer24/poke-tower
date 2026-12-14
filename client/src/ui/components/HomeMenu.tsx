@@ -15,6 +15,9 @@ import {
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, type GoodId, type VisitRule,
 } from '../../game/home';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
+import { housePost } from '../../game/feed';
+import { iga } from '../../game/battle/josa';
+import { postFeed } from '../feed';
 import type { HomeTab } from '../home/useHome';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '밭 · 도구'], ['seeds', '씨앗'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
@@ -33,10 +36,11 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online }: { tab: Hom
   const [tab, setTab] = useState<HomeTab>(start);
   const tp = tpOf(meta);
   const lv = farmLevel(h.xp), nx = nextLevelXp(h.xp);
-  const buy = (f: (m: typeof meta) => { ok: boolean; why?: string }, done: string) => {
+  const buy = (f: (m: typeof meta) => { ok: boolean; why?: string }, done: string): boolean => {
     let r: { ok: boolean; why?: string } = { ok: false };
     updateSlot(s => { r = f(s.meta); });
     if (r.ok) { sfx('buy'); toast(done); } else { sfx('error'); toast(r.why ?? '할 수 없어요.'); }
+    return r.ok;
   };
   return (
     <Modal title="마이 하우스" onClose={onClose} className="home-menu">
@@ -60,7 +64,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online }: { tab: Hom
                 {i === h.level + 1 && (
                   <button className="btn small primary" disabled={tp < l.price} onClick={() => {
                     if (!confirm(`${tpText(l.price)}를 내고 집을 「${l.name}」(으)로 늘릴까요?`)) return;
-                    buy(upgradeHouse, `집이 「${l.name}」이 됐어요!`);
+                    if (buy(upgradeHouse, `집이 「${l.name}」${iga(l.name).slice(l.name.length)} 됐어요!`)) postFeed([housePost(i, l.name)]);
                   }}>{tpText(l.price)}</button>
                 )}
               </div>

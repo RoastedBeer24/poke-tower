@@ -5,6 +5,21 @@ import { PAL } from './recipes.mjs';
 const GOLD = ['#2a1404', '#5e3208', '#a8620e', '#e8a218', '#ffd23c', '#fff08a', '#fffbe0', '#ffffff'];
 const STONE = ['#1c1814', '#3a322a', '#5e5246', '#8a7c6a', '#b4a690', '#d8ccb4'];
 const SHINE = ['#203050', '#3c64a0', '#6aa0e0', '#a8d4ff', '#e0f2ff', '#ffffff'];
+// achievement tiers (game/achievements.ts TIER_COLOR): plain, 동, 은, 금, 백금
+const TIER = [
+  ['#14161e', '#2c3040', '#4c5468', '#7a849c', '#a8b0c4', '#d4d8e4', '#f2f4f8', '#ffffff'],
+  ['#1e0c04', '#46200a', '#7a3e14', '#b0642a', '#d88a48', '#f0b47a', '#ffe0c0', '#ffffff'],
+  ['#14181e', '#30384a', '#58647a', '#8896ac', '#b8c4d4', '#dce4ee', '#f4f8fc', '#ffffff'],
+  GOLD,
+  ['#081820', '#103a4a', '#1e6a7e', '#38a4b8', '#8fe0f0', '#c4f4ff', '#f0fcff', '#ffffff'],
+];
+/** An achievement badge landing: rays behind it, a sparkle burst around it (gold and up: a second burst, 백금 confetti). */
+const ach = (t) => ({ layers: [
+  { fx: 'holy/sunburst', opts: { palette: TIER[t], rays: t >= 3 ? 12 : 8 }, speed: 1.3, cut: 1.5, scale: 0.9 + t * 0.08 },
+  { fx: 'pickups/collect-burst', opts: { palette: TIER[t] }, t: 0.02, scale: 0.8 },
+  ...(t >= 3 ? [{ fx: 'pickups/collect-burst', opts: { palette: TIER[t] }, t: 0.25, scale: 0.65 }] : []),
+  ...(t >= 4 ? [{ fx: 'ui/confetti', t: 0.1, speed: 1.4, scale: 0.6 }] : []),
+] });
 export const MINI = {
   // 발굴: a pick tap, a hammer blow, a blow on bedrock, a treasure dug out, the wall caving in
   dig_pick: { layers: [{ fx: 'spawn/poof', opts: { palette: STONE }, speed: 2, cut: 0.6, scale: 0.35 }] },
@@ -40,4 +55,6 @@ export const MINI = {
     { fx: 'pickups/loot-beam', opts: { palette: GOLD }, t: 0.05, speed: 1.8, cut: 1.8 },
     { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.3, speed: 1.6 },
   ] },
+  // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
+  ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
 };
