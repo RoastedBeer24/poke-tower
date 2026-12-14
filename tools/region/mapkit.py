@@ -127,39 +127,43 @@ def neighbours(tilesets, wide=False):
 
 
 # Map.cave(): which caves teach the walls (Granite Cave's look), and which ones fill in outlines it lacks.
-CAVE_LEARN = ('GraniteCave_1F_Layout', 'GraniteCave_B1F_Layout', 'GraniteCave_B2F_Layout', 'GraniteCave_StevensRoom_Layout')
-CAVE_MORE = ('VictoryRoad_1F_Layout', 'VictoryRoad_B1F_Layout', 'VictoryRoad_B2F_Layout', 'ArtisanCave_1F_Layout', 'ArtisanCave_B1F_Layout', 'AlteringCave_Layout')
-_cave = {}
+# Granite Cave's rock (gTileset_Cave metatiles, read off GraniteCave_B1F / B2F): every piece of rock is a mesa whose
+# top is plain, with a lip along its top row, side walls and a cliff face along its bottom row. Keys: which sides are
+# floor. The deep rooms' floor is B1F's rough ground ('rough'), whose lip piece differs (lip_rough).
+CAVE_TILES = {
+    'top': 0x211, 'face': 0x219, 'face_l': 0x218, 'face_r': 0x21a, 'side_l': 0x210, 'side_r': 0x212,
+    'lip': 0x209, 'lip_l': 0x208, 'lip_r': 0x20a, 'in_sw': 0x21c, 'in_se': 0x21b, 'in_n': 0x223,
+    'lip_rough': 0x221,
+    'floor': 0x201, 'rough': 0x22f, 'rock': 0x202, 'rock2': 0x203,
+    'ladder': 0x23E,
+}
 
 
-def cave_rules(names, R):
-    """For the layouts `names`: floor outline within R steps of a cell -> how often each metatile sits there. Only
-    plain ground, rock and ledge-edge metatiles count (no water, ladders or other warps)."""
-    import collections
-    if (names, R) in _cave:
-        return _cave[(names, R)]
-    tab = collections.defaultdict(collections.Counter)
-    beh = {}
-    for l in layouts(''):
-        if l['name'] not in names:
-            continue
-        ts = (l['primary_tileset'], l['secondary_tileset'])
-        if ts not in beh:
-            p, s = load_tileset('primary', ts[0])[2], load_tileset('secondary', ts[1])[2]
-            NM = primary_sizes(ts[0])[1]
-            beh[ts] = lambda t, p=p, s=s, NM=NM: (p[t] if t < NM else s[t - NM]) & 0xFF
-        b = beh[ts]
-        raw = open(fetch(l['blockdata_filepath']), 'rb').read()
-        c = struct.unpack(f'<{len(raw) // 2}H', raw)
-        W, H = l['width'], l['height']
-        wk = lambda x, y: 1 if 0 <= x < W and 0 <= y < H and not (c[y * W + x] >> 10) & 3 else 0
-        for y in range(H):
-            for x in range(W):
-                v = c[y * W + x]
-                if b(v & 0x3FF) in (0x00, 0x08, 0x30, 0x31, 0x32, 0x33):
-                    tab[tuple(wk(x + dx, y + dy) for dy in range(-R, R + 1) for dx in range(-R, R + 1))][v] += 1
-    _cave[(names, R)] = dict(tab)
-    return _cave[(names, R)]
+def cave_piece(solid, rough, x, y):
+    """The rock metatile for a solid cell from which of its neighbours are floor (solid(x, y) -> bool, outside the map
+    = rock). Raises on outlines Granite Cave has no piece for (rock one cell thick between two floors)."""
+    T = CAVE_TILES
+    f = lambda dx, dy: not solid(x + dx, y + dy)
+    N, S, W, E = f(0, -1), f(0, 1), f(-1, 0), f(1, 0)
+    if (N and S) or (W and E):
+        raise ValueError(f'rock only one cell thick at ({x}, {y})')
+    if S:
+        return T['face_l'] if W else T['face_r'] if E else T['face']
+    if N:
+        return T['lip_l'] if W else T['lip_r'] if E else T['lip_rough' if rough(x, y - 1) else 'lip']
+    if W:
+        return T['side_l']
+    if E:
+        return T['side_r']
+    if f(-1, 1) and f(1, 1):
+        raise ValueError(f'rock tip with floor on both lower corners at ({x}, {y})')
+    if f(-1, 1):
+        return T['in_sw']
+    if f(1, 1):
+        return T['in_se']
+    if f(-1, -1) or f(1, -1):
+        return T['in_n']
+    return T['top']
 
 
 class Map:
@@ -264,25 +268,37 @@ class Map:
         return m
 
     @classmethod
-    def cave(cls, key, w, h, floor, name='', learn=CAVE_LEARN, more=CAVE_MORE, tileset_from='GraniteCave_B2F'):
-        """A new cave drawn from a floor plan: `floor` = the set of (x, y) you can walk on, everything else is rock.
-        Each cell gets the metatile Emerald itself puts on a cell with the same surroundings (which of the cells within
-        two steps are floor), learnt from the `learn` maps (then within one step, from `more` too); so walls, ridges and
-        corners come out as in Granite Cave, and the collision is the floor plan's."""
-        m = cls('', w, h, tileset_from, base=(8, 8), outdoor=False, name=name)
+    def cave(cls, key, w, h, floor, deep=(), name='', tileset_from='GraniteCave_B1F'):
+        """A new cave from a floor plan: `floor` = the set of (x, y) you can walk on (deep: those with B1F's rough ground),
+        everything else is rock, drawn with Granite Cave's own pieces (cave_piece)."""
+        m = cls('', w, h, tileset_from, base=(1, 1), outdoor=False, name=name)
         m.key = key
-        t2, t1, t1m = cave_rules(learn, 2), cave_rules(learn, 1), cave_rules(learn + more, 1)
+        T = CAVE_TILES
+        deep = set(deep)
+        solid = lambda x, y: (x, y) not in floor
         for y in range(h):
             for x in range(w):
-                k = lambda R: tuple(1 if (x + dx, y + dy) in floor else 0 for dy in range(-R, R + 1) for dx in range(-R, R + 1))
-                k2, k1 = k(2), k(1)
-                tab = t2.get(k2) or t1.get(k1) or t1m.get(k1)
-                if not tab:   # an outline no cave has: the nearest one with the same centre
-                    best = min(t1m, key=lambda q: sum(a != b for a, b in zip(q, k1)) + (99 if q[4] != k1[4] else 0))
-                    tab = t1m[best]
-                m.cells[y * w + x] = tab.most_common(1)[0][0]
+                if (x, y) in floor:
+                    m.cells[y * w + x] = T['rough'] if (x, y) in deep else T['floor']
+                else:
+                    m.cells[y * w + x] = cave_piece(solid, lambda X, Y: (X, Y) in deep, x, y) | (1 << 10)
         m.src_warps = []
         return m
+
+    def rough(self, cells):
+        """B1F's rough floor on these floor cells (kept off cells next to rock, whose lip pieces expect plain floor)."""
+        for x, y in cells:
+            i = y * self.w + x
+            near = any(not (0 <= x + dx < self.w and 0 <= y + dy < self.h) or self.cells[(y + dy) * self.w + x + dx] >> 10 & 3
+                       for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            if self.cells[i] & 0x3FF == CAVE_TILES['floor'] and not near:
+                self.cells[i] = CAVE_TILES['rough']
+
+    def deco(self, kind, x, y):
+        """A small boulder ('rock' / 'rock2', solid) on a floor cell."""
+        i = y * self.w + x
+        assert not self.cells[i] >> 10 & 3, (kind, x, y)
+        self.cells[i] = CAVE_TILES[kind] | (1 << 10)
 
     def obj(self, name, x, y, text=None):
         """A piece of furniture from the smithy sheet, bottom-left tile at (x, y); text makes it checkable."""

@@ -120,11 +120,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   ElevenLabs sounds `public/minifx/sfx`; used by `Dig.tsx`, the Game Corner (`frame.tsx` `cornerResult(paid, stake)` /
   `cornerCard()`, slots in `Corner.tsx`), `Quiz.tsx` and `Scout.tsx`. The smithy room uses the same redrawn props (`sheetroom.py`
   `REDRAWN`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
-  a cave of our own (owner's call: remade 2026-12) laid out as rooms in `ROOMS` and drawn by `mapkit.py` `Map.cave`: every cell
-  gets the metatile Granite Cave itself puts where the floor plan around it (two steps, then one) looks the same (`cave_rules`,
-  learnt from the Granite Cave layouts, Victory Road etc. as fallback), so walls / ridges / corners are Emerald's; the deep
-  rooms get Granite Cave's sandy floor. Entered by walking down off the dead-end south road in front of the smithy:
-  `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the ladder (22,3) = warp 0 (`MINE_WARP_TO`), a signpost
+  a cave of our own (owner's call: remade 2026-12, plan redrawn by hand): `PLAN` there is the floor plan as text ('#' rock,
+  '.' floor, 's' the deep rooms' rough ground), laid by `mapkit.py` `Map.cave` with Granite Cave's own pieces by FIXED rules
+  (`cave_piece`, `CAVE_TILES`: every rock mass is a mesa with lip / sides / cliff face / inner corners, read off
+  GraniteCave_B1F); rock one cell thick between two floors has no piece and raises, and the script asserts every spot can be
+  reached with all veins standing. Never use Granite Cave's 0x23d-0x23f (they draw ladders). Entered by walking down off the
+  dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the ladder
+  (21,3) = warp 0 (`MINE_WARP_TO`), a signpost
   and Emerald's own rocks beside it). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
   up); fossil revival is gone (old saves' fossils became treasures: `dig.ts` `migrateDig`). Spots (`game/mine.ts`): sparkling
   walls `m.dig(...)` open the Platinum mining minigame `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` →
