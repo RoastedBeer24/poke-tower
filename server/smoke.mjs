@@ -30,17 +30,24 @@ const log = (ok, what, extra = '') => console.log(`${ok ? 'ok  ' : 'FAIL'} ${wha
 async function call(method, path, { body, expect = [200], headers = {}, quiet = false } = {}) {
   const want = Array.isArray(expect) ? expect : [expect];
   let res, data = null;
-  try {
-    res = await fetch(base + '/api' + path, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-build': build, ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
-    data = await res.json().catch(() => null);
-  } catch (e) {
-    if (!quiet) { failed++; log(false, `${method} ${path}`, String(e?.message ?? e)); }
-    return { status: 0, body: null };
+  // For a while after a deploy, edge locations answer with the old and the new version by turns: an answer only the
+  // old version gives (426 to this build, 404 for a new route) was refused there, changed nothing, and is asked again.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(base + '/api' + path, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-build': build, ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      });
+      data = await res.json().catch(() => null);
+    } catch (e) {
+      if (!quiet) { failed++; log(false, `${method} ${path}`, String(e?.message ?? e)); }
+      return { status: 0, body: null };
+    }
+    const stale = (res.status === 426 || res.status === 404) && !want.includes(res.status);
+    if (!stale || attempt >= 10) break;
+    await new Promise(r => setTimeout(r, 4000));
   }
   const ok = want.includes(res.status);
   if (!quiet || !ok) {
@@ -52,11 +59,14 @@ async function call(method, path, { body, expect = [200], headers = {}, quiet = 
 
 /** Right after a deploy the edge may still run the previous version for a moment: wait until the API knows this build. */
 async function waitForBuild() {
-  const until = Date.now() + 90_000;
+  const until = Date.now() + 120_000;
+  let streak = 0;
   for (;;) {
     // A login with no credentials: 400/401 once this build is live, 426 while an older one answers.
     const r = await call('POST', '/login', { body: { username: '', password: '' }, expect: [400, 401, 426, 429], quiet: true });
-    if (r.status && r.status !== 426) return true;
+    // Several answers in a row from this build: one alone may come from a location that already has it.
+    if (r.status && r.status !== 426) { if (++streak >= 6) return true; await new Promise(r => setTimeout(r, 1500)); continue; }
+    streak = 0;
     if (Date.now() > until) { failed++; log(false, 'deployed build', `the API still answers 426 to build ${build}`); return false; }
     await new Promise(r => setTimeout(r, 5000));
   }
