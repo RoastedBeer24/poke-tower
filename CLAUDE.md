@@ -130,6 +130,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
   허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
+  마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
+  plaza (37,30), farm (16,19)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (`asdal/home` farm on
+  Littleroot's tilesets, house rooms by level `HOUSE_MAP`: 오두막 cabin, 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the
+  farm's old tree; the door warps to `asdal/home_in`, resolved by `Town` prop `alias`). Rules `game/home.ts` (tests `tests/home.test.ts`):
+  ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
+  tree frames); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level 1-10 unlocks crops;
+  watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
+  (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
+  gifts; outside by day, in the house at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
+  (`carryTp`); everything is bought with TP (house, plots by rows, cans, sprinklers, dolls / cushions placed with 「앞에 놓기」).
+  Controls: A on a plot does the obvious thing (harvest / water / plant the seed in hand along the can's line; a growing plot just
+  toasts its time), Q / the HUD chip changes the seed. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
+  (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting
+  (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
+  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook. Daily caps paid in money (games, shipping, ghost battles) never lose the excess:
+  `tp.ts` `carryTp` keeps it and `settleCarry` pays it after the reset (TownLobby).
   낚시터: the plaza's pond south-west of the square (PLAN '~', x 10-17, y 31-34; `TownLobby` pond
   spots → `Fishing.tsx`, rules `games/fishing.ts`), Stardew Valley's fishing (owner's call): hold and let go to cast
   (`castPower`; farther = rarer kinds up to x2 and bigger), the bite window, then the bar (hold = up, let go = sink,

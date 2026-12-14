@@ -1,0 +1,97 @@
+"""마이 하우스 graphics (game/home.ts): real item icons for the crops and the house Pokemon's goods, and the ripe-crop
+field sprites. Icons: pokeemerald-expansion's Gen 3 style bag icons (24x24, with their own palettes) ->
+client/public/home/items/<id>.png. Field sprites: a crop grows through pokeemerald's berry tree stages (berry_dirt ->
+berry_sprout -> berry_<tree>_bare -> berry_<tree>_bloom, already in public/town/chars, tools/town/berries.py) and a ripe
+one is its bloom with the crop's icon over it -> public/town/chars/crop_<id>.png (+ chars.json).
+Run: python3 tools/home.py"""
+import io, json, os, urllib.request
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PUB = os.path.join(HERE, '..', 'client', 'public')
+CHARS = os.path.join(PUB, 'town', 'chars')
+RAW = 'https://raw.githubusercontent.com/rh-hideout/pokeemerald-expansion/master/graphics/items/'
+CACHE = os.path.join(HERE, 'town', 'cache', 'home')
+
+# crop / good id -> (expansion icon name, berry tree whose stages it grows through (None: not a crop))
+ITEMS = {
+    'mushroom': ('tiny_mushroom', 'pecha'), 'leek': ('leek', 'wepear'), 'bamboo': ('tiny_bamboo_shoot', 'lum'),
+    'root': ('energy_root', 'chesto'), 'bigmushroom': ('big_mushroom', 'razz'), 'tartapple': ('tart_apple', 'cheri'),
+    'sweetapple': ('sweet_apple', 'persim'), 'herb': ('revival_herb', 'oran'), 'balm': ('balm_mushroom', 'mago'),
+    'syrupyapple': ('syrupy_apple', 'sitrus'),
+    'honey': ('honey', None), 'milk': ('moomoo_milk', None), 'nugget': ('nugget', None),
+    'pearl': ('pearl', None), 'bigroot': ('big_root', None),
+}
+
+
+def fetch(path):
+    os.makedirs(CACHE, exist_ok=True)
+    f = os.path.join(CACHE, path.replace('/', '_'))
+    if not os.path.exists(f):
+        with urllib.request.urlopen(RAW + path, timeout=60) as r:
+            open(f, 'wb').write(r.read())
+    return f
+
+
+PALS = None
+
+
+def pal_of(name):
+    """The palette file items.h pairs with this icon (shared palettes have other names)."""
+    global PALS
+    if PALS is None:
+        import re
+        with urllib.request.urlopen(RAW.replace('graphics/items/', 'src/data/graphics/items.h'), timeout=60) as r:
+            h = r.read().decode()
+        PALS, last, pending = {}, None, []
+        # An icon uses the palette declared right after it, or (none of its own) the one before it.
+        for line in h.splitlines():
+            m = re.search(r'INCGFX_U32\("graphics/items/icons/([\w/]+)\.png', line)
+            if m:
+                for q in pending: PALS[q] = last
+                pending = [m.group(1)]
+                continue
+            m = re.search(r'INCGFX_U16\("graphics/items/icon_palettes/([\w/]+)\.pal', line)
+            if m:
+                last = m.group(1)
+                for q in pending: PALS[q] = last
+                pending = []
+    return PALS[name]
+
+
+def icon(name):
+    im = Image.open(fetch(f'icons/{name}.png'))
+    lines = open(fetch(f'icon_palettes/{pal_of(name)}.pal')).read().split()
+    n = int(lines[2])
+    pal = [tuple(int(v) for v in lines[3 + i * 3:6 + i * 3]) for i in range(n)]
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    src, px = im.load(), out.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            c = src[x, y]
+            if c:
+                px[x, y] = pal[c] + (255,)
+    return out
+
+
+def main():
+    os.makedirs(os.path.join(PUB, 'home', 'items'), exist_ok=True)
+    meta = json.load(open(os.path.join(CHARS, 'chars.json')))
+    for cid, (name, tree) in ITEMS.items():
+        ic = icon(name)
+        ic.save(os.path.join(PUB, 'home', 'items', cid + '.png'))
+        if not tree:
+            continue
+        # The ripe crop: the plant in bloom with its crop held up over it (24x40, drawn centred on its tile).
+        bloom = Image.open(os.path.join(CHARS, f'berry_{tree}_bloom.png')).convert('RGBA')
+        out = Image.new('RGBA', (24, 40), (0, 0, 0, 0))
+        out.alpha_composite(bloom, (4, 8))
+        out.alpha_composite(ic, (0, 0))
+        out.save(os.path.join(CHARS, f'crop_{cid}.png'))
+        meta[f'crop_{cid}'] = {'w': 24, 'h': 40, 'frames': 1}
+    json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
+    print('ok', len(ITEMS))
+
+
+if __name__ == '__main__':
+    main()

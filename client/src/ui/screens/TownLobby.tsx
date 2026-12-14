@@ -30,6 +30,9 @@ import { forgeOf, skillPoints, type Ore } from '../../game/forge';
 import { find as digFind, sellTreasures } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry } from '../../game/tp';
+import { useHome, type HomeTab } from '../home/useHome';
+import { HomeMenu } from '../components/HomeMenu';
+import { FARM, HOME_MAPS } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -164,15 +167,17 @@ function dexVerdict(caught: number, seen: number): string {
 function placeOf(key: string): { name: string; theme: string } | null {
   if (key === 'mauville') return { name: '타워 광장', theme: 'marble' };
   if (key === UNDERGROUND) return { name: '지하 발굴장', theme: 'stone' };
+  if (key === FARM) return { name: '마이 하우스', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
   house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave',
+  [FARM]: 'meadow',
 };
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). */
-const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (night ? 'lake' : 'town');
+const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (HOME_MAPS.has(key) ? (night ? 'lake' : 'meadow') : night ? 'lake' : 'town');
 
 // Things the townspeople say.
 const TIPS = [
@@ -218,10 +223,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []);
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
+  const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
   // A new version waits until no corner is open (ui/components/UpdateGate.tsx).
-  useEffect(() => { setTownBusy(!!(corner || digSpot || veinSpot)); }, [corner, digSpot, veinSpot]);
+  useEffect(() => { setTownBusy(!!(corner || digSpot || veinSpot || homeOpen.current)); }, [corner, digSpot, veinSpot]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
@@ -292,6 +298,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     open();
   };
   const spotDone = (spot: string) => { if (online) void api.mineDone(spot).then(refreshMine, () => undefined); };
+
+  // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
+  const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
+  useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => toast('카페 준비 중이에요.') });
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -459,9 +470,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       m.signs.forEach((g, i) => spots.push({ id: `sign${i}`, kind: 'sign', x: g.x, y: g.y, talk: () => ({ name: m.name, text: g.text }) }));
       regionSpots[key] = spots;
     }
-    return { ...base, ...regionSpots };
+    const all: Record<string, Spot[]> = { ...base, ...regionSpots };
+    // The farm pond: fishing like the plaza's (tools/region/maps/home.py POND).
+    if (!home.visiting) all[FARM] = [...(all[FARM] ?? []), ...[4, 5, 6, 7, 8, 9].flatMap(x => [15, 16, 17, 18].map(y => ({ id: `fpond${x}-${y}`, kind: 'sign' as const, x, y,
+      talk: () => ({ name: '연못', text: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) })))];
+    for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
+    return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase, region, mineShared, mineTick]);
+  }, [slot, notices, dayPhase, region, mineShared, mineTick, home.spots]);
 
   const settings = useApp(s => s.settings);
   const badgesOn = settings.badges !== false;
@@ -486,6 +502,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'mons', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
+      { id: 'home', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 집 포켓몬', run: () => setHomeTab('house') },
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
@@ -578,7 +595,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} />
+      {home.windows}
+      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onClose={() => setHomeTab(null)} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}

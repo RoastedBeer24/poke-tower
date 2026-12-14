@@ -1,4 +1,81 @@
 {
+ "asdal/home": {
+  "name": "마이 하우스",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 8,
+    "y": 8,
+    "text": "마이 하우스\n\nX 메뉴의 「마이 하우스」에서 집과 밭을 돌볼 수 있다."
+   },
+   {
+    "x": 13,
+    "y": 19,
+    "text": "택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다."
+   }
+  ]
+ },
+ "asdal/home_1f": {
+  "name": "마이 하우스",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 8,
+    "y": 2,
+    "text": "위층은 아직 없다. 집을 2층으로 늘리면 올라갈 수 있다."
+   }
+  ],
+  "sec": "LITTLEROOT_TOWN"
+ },
+ "asdal/home_1f2": {
+  "name": "마이 하우스",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "sec": "LITTLEROOT_TOWN"
+ },
+ "asdal/home_2f": {
+  "name": "마이 하우스 2층",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 0,
+    "y": 1,
+    "text": "PC다. 외부 박스의 포켓몬은 X 메뉴의 \"포켓몬\"에서 볼 수 있다."
+   },
+   {
+    "x": 1,
+    "y": 1,
+    "text": "공책이다. 탑에 대한 꿈 이야기가 적혀 있다."
+   },
+   {
+    "x": 5,
+    "y": 1,
+    "text": "벽시계가 째깍째깍 가고 있다."
+   },
+   {
+    "x": 3,
+    "y": 1,
+    "text": "게임기다! 오늘은 그만하자."
+   }
+  ],
+  "sec": "LITTLEROOT_TOWN"
+ },
+ "asdal/home_base": {
+  "name": "비밀기지",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/home_cabin": {
+  "name": "마이 하우스",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
  "asdal/smithy": {
   "name": "타워 대장간",
   "outdoor": false,

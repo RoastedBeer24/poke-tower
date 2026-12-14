@@ -247,6 +247,20 @@ class Map:
                 m.signs.append({'x': b['x'], 'y': b['y'], 'text': text})
         return m
 
+    @classmethod
+    def from_layout(cls, key, layout_id, name=''):
+        """A room straight from a pokeemerald layout that no map file uses on its own (the secret bases)."""
+        m = cls.__new__(cls)
+        m.key, m.outdoor, m.name = key, False, name
+        lay = next(l for l in layouts() if l.get('id') == layout_id)
+        raw = open(fetch(lay['blockdata_filepath']), 'rb').read()
+        m.w, m.h, m.tilesets = lay['width'], lay['height'], (lay['primary_tileset'], lay['secondary_tileset'])
+        m.cells = list(struct.unpack(f'<{len(raw) // 2}H', raw))
+        m.warps, m.signs, m.npcs, m.marks = [], [], [], []
+        m.spawn, m.wild, m.fish, m.sec, m.src_warps = None, [], [], None, []
+        m.border = list(struct.unpack('<4H', open(fetch(lay['border_filepath']), 'rb').read()[:8]))
+        return m
+
     def crop(self, x, y, w, h):
         """Keep only the w x h part at (x, y) (a stretch of a long route); src_warps move along, those left out drop."""
         self.cells = [self.cells[(y + r) * self.w + x + c] for r in range(h) for c in range(w)]

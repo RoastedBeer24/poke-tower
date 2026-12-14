@@ -64,6 +64,13 @@ export const RULES: Tree = {
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
     scoutSalt: 'newer', // only seeds the daily list
+    // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy.
+    home: {
+      level: 'max', plots: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
+      field: 'newer', sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
+      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, decor: { '*': 'count' }, petDay: { '*': 'max' },
+      ship: 'daily:tp',
+    },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
     tpLog: 'newer', // TP 수첩 (a record only)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },

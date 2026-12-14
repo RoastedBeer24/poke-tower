@@ -42,6 +42,10 @@ export interface Spot {
   onSight?: () => void;
   /** The icon over it when you face it: 'check' ("?": signs, items, trees, rocks), 'talk' (an A bubble), 'none'. Default by kind. */
   hint?: 'talk' | 'check' | 'none';
+  /** Lies on the ground (a crop, a plot of soil): walked over, drawn under everyone. */
+  flat?: boolean;
+  /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
+  use?: () => Talk | void;
 }
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
@@ -230,7 +234,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -262,6 +266,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   prints?: (mapKey: string) => { x: number; y: number; dir: Dir }[];
   /** A small line over the map's top corner (다음 목표), hidden while a window or the area pop-up is up. */
   hud?: React.ReactNode;
+  /** Where a warp to this key really goes (the player's house by its level), or a Talk = it is shut for now. */
+  alias?: (key: string) => string | Talk;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -356,7 +362,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     if (w) { if (!destOf(w.to) || self !== state.me) return true; }
     else if (map.walk[y][x] !== '1' && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
-    if (state.npcs.some(a => a !== self && a.x === x && a.y === y)) return true;
+    if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat)) return true;
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
     return false;
   };
@@ -458,8 +464,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
       if (!faceTo.spot?.face || faceTo.spot.wander) faceTo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
     }
-    sfx('select');
     state.path = [];
+    if (spot.use) { const t = spot.use(); if (t) { sfx('select'); setTalk(t); } return; }
+    sfx('select');
     setTalk(spot.talk());
   };
 
@@ -621,8 +628,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   /** Doors: fade out, load the other map, come out at the matching warp. */
   const takeWarp = (w: MapData['warps'][number]) => {
-    const dest = destOf(w.to);
+    let dest = destOf(w.to);
     if (!dest) return;
+    if (alias) {
+      const r = alias(dest);
+      if (typeof r !== 'string') { state.path = []; setTalk(r); return; }
+      dest = r;
+    }
     state.busy = true;
     state.path = [];
     sfx('confirm');
@@ -1102,12 +1114,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         // scene walks over it).
         ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
-      all.sort((p, q) => p.a.fy - q.a.fy);
+      all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy - q.a.fy);
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       const fx = getState().settings;
       for (const d of all) {
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
-        if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !fx.lowFx) {
+        if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !d.a.spot?.flat && !fx.lowFx) {
           g.fillStyle = 'rgba(0,0,0,.25)';
           g.beginPath();
           g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);

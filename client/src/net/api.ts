@@ -105,6 +105,12 @@ export const api = {
   ping: () => call<{ ok: true }>('POST', '/ping'),
   /** 지하 발굴장: everyone's spots (taken time, someone else digging there), claim one to work it, then say it is done. */
   mine: () => call<{ now: number; spots: Record<string, MineSpot> }>('GET', '/mine'),
+  // 마이 하우스 (game/home.ts): your home's view for visitors, a friend's view, help and guestbook.
+  homePut: (view: import('../game/home').HomeView) => call<{ ok: true }>('PUT', '/home', { view }),
+  homeGet: (user: string) => call<{ view: import('../game/home').HomeView | null }>('GET', `/home/${encodeURIComponent(user)}`),
+  homeHelp: (user: string, kind: 'water' | 'harvest', plots: number[]) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/help`, { kind, plots }),
+  homeBook: (user: string, text: string) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/book`, { text }),
+  homeInbox: () => call<{ helps: import('../game/home').Help[]; book: { from: string; text: string; at: number }[] }>('GET', '/home-inbox'),
   mineClaim: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/claim', { spot }),
   mineDone: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/done', { spot }),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),

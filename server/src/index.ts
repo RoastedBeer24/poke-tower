@@ -237,6 +237,57 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     await env.DB.prepare("INSERT INTO profiles (user_id, data, history, updated_at) VALUES (?, 'null', ?, ?) ON CONFLICT(user_id) DO UPDATE SET history = excluded.history").bind(user.id, b.history, now).run();
     return json({ ok: true });
   }
+  // 마이 하우스 (migration 0009): friends look at each other's farm, help when allowed, sign the guestbook.
+  if (path === '/home' && method === 'PUT') {
+    const b = await body<{ view?: unknown }>(req);
+    const v = JSON.stringify(b?.view ?? null);
+    if (!b?.view || v.length > 30_000) return fail(400, '집 정보가 올바르지 않아요.');
+    await env.DB.prepare('INSERT INTO homes (user_id, view, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET view = excluded.view, updated_at = excluded.updated_at').bind(user.id, v, now).run();
+    return json({ ok: true });
+  }
+  if (path === '/home-inbox' && method === 'GET') {
+    const helps = await env.DB.prepare('SELECT id, from_name, kind, plots, at FROM home_help WHERE owner_id = ? ORDER BY id DESC LIMIT 100').bind(user.id).all<{ id: number; from_name: string; kind: string; plots: string; at: number }>();
+    const book = await env.DB.prepare('SELECT from_name, text, at FROM home_book WHERE owner_id = ? ORDER BY id DESC LIMIT 30').bind(user.id).all<{ from_name: string; text: string; at: number }>();
+    // Old help is applied already (the client keeps the last id it saw); keep the table small.
+    await env.DB.prepare('DELETE FROM home_help WHERE owner_id = ? AND at < ?').bind(user.id, now - 14 * 86_400_000).run();
+    return json({
+      helps: helps.results.map(r => ({ id: r.id, from: r.from_name, kind: r.kind, plots: JSON.parse(r.plots) as number[], at: r.at })),
+      book: book.results.map(r => ({ from: r.from_name, text: r.text, at: r.at })),
+    });
+  }
+  const hm = /^\/home\/([^/]+)(?:\/(help|book))?$/.exec(path);
+  if (hm) {
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(decodeURIComponent(hm[1])).first<{ id: number }>();
+    if (!other) return fail(404, '없는 아이디예요.');
+    if (other.id !== user.id) {
+      const mutual = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(user.id, other.id, other.id, user.id).first<{ n: number }>();
+      if ((mutual?.n ?? 0) < 2) return fail(403, '서로 친구인 사람의 집만 갈 수 있어요.');
+    }
+    const row = await env.DB.prepare('SELECT view FROM homes WHERE user_id = ?').bind(other.id).first<{ view: string }>();
+    if (!hm[2] && method === 'GET') return json({ view: row ? JSON.parse(row.view) : null });
+    if (hm[2] === 'help' && method === 'POST') {
+      const b = await body<{ kind?: string; plots?: unknown }>(req);
+      const kind = b?.kind === 'harvest' ? 'harvest' : b?.kind === 'water' ? 'water' : null;
+      const plots = Array.isArray(b?.plots) ? (b!.plots as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 64).slice(0, 36) : [];
+      if (!kind || !plots.length) return fail(400, '도울 밭이 없어요.');
+      const rule = row ? (JSON.parse(row.view) as { visit?: string }).visit : 'look';
+      if (rule !== 'water' && rule !== 'harvest') return fail(403, '이 집은 구경만 할 수 있어요.');
+      if (kind === 'harvest' && rule !== 'harvest') return fail(403, '수확은 허락되지 않았어요.');
+      const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM home_help WHERE owner_id = ? AND from_name = ? AND at > ?').bind(other.id, user.username, now - 60_000).first<{ n: number }>();
+      if ((recent?.n ?? 0) >= 20) return fail(429, '잠시 후에 다시 도와주세요.');
+      await env.DB.prepare('INSERT INTO home_help (owner_id, from_name, kind, plots, at) VALUES (?, ?, ?, ?, ?)').bind(other.id, user.username, kind, JSON.stringify(plots), now).run();
+      return json({ ok: true });
+    }
+    if (hm[2] === 'book' && method === 'POST') {
+      const b = await body<{ text?: string }>(req);
+      const text = (b?.text ?? '').trim().slice(0, 100);
+      if (!text) return fail(400, '내용을 적어 주세요.');
+      const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM home_book WHERE owner_id = ? AND from_name = ? AND at > ?').bind(other.id, user.username, now - 3_600_000).first<{ n: number }>();
+      if ((recent?.n ?? 0) >= 3) return fail(429, '방명록은 한 시간에 세 번까지 남길 수 있어요.');
+      await env.DB.prepare('INSERT INTO home_book (owner_id, from_name, text, at) VALUES (?, ?, ?, ?)').bind(other.id, user.username, text, now).run();
+      return json({ ok: true });
+    }
+  }
   const fp = /^\/friend-profile\/(.+)$/.exec(path);
   if (fp && method === 'GET') {
     const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(decodeURIComponent(fp[1])).first<{ id: number }>();
@@ -295,7 +346,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || (path.startsWith('/home') && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);
