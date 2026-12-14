@@ -81,7 +81,7 @@ export const SKILL_BRANCHES: { name: string; skills: Skill[] }[] = [
   ] },
   { name: '장사', skills: [
     { id: 'haggle', name: '흥정', desc: '가게에 파는 값이 단계마다 10% 오른다.', max: 2 },
-    { id: 'regulars', name: '단골손님', desc: '가게가 하루에 사 주는 물건이 단계마다 3개 늘어난다.', max: 2 },
+    { id: 'regulars', name: '단골손님', desc: '가게가 하루에 사 주는 물건이 단계마다 30개 늘어난다.', max: 2 },
     { id: 'word', name: '입소문', desc: '주문·수리 사례가 25% 늘어난다.', max: 1, req: ['haggle'] },
     { id: 'discount', name: '도매 거래', desc: '재료를 20% 싸게 산다.', max: 1 },
   ] },
@@ -121,9 +121,10 @@ export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
 /** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
 export const COUNTER_CUT = 0.35;
 export const salePrice = (r: Recipe, g: number, f?: ForgeState) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.1 * (f ? rank(f, 'haggle') : 0)));
-/** Goods the counter buys a day. */
-export const SELL_PER_DAY = 6;
-export const sellsLeft = (f: ForgeState) => SELL_PER_DAY + 3 * rank(f, 'regulars') - (f.sold?.day === today() ? f.sold.n : 0);
+/** Goods the counter buys a day (ten times the first numbers, owner's call). */
+export const SELL_PER_DAY = 60;
+export const SELL_PER_REGULARS = 30;
+export const sellsLeft = (f: ForgeState) => SELL_PER_DAY + SELL_PER_REGULARS * rank(f, 'regulars') - (f.sold?.day === today() ? f.sold.n : 0);
 export const heldCount = (f: ForgeState, g: number) => HELD_COUNT[g] + rank(f, 'bulk');
 export const oreCost = (f: ForgeState, o: Ore) => Math.round((ORES[o].price ?? 0) * (rank(f, 'discount') ? 0.8 : 1));
 

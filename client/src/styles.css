@@ -749,21 +749,37 @@ button.mj-tile:hover { transform: translateY(-4px); }
 @media (prefers-reduced-motion: reduce) { .forge-shake { animation: none; } }
 
 /* 포켓몬 피크로스 (Smart Rotom games) */
-.pc-wrap { --pc-s10: clamp(20px, 6.4vw, 28px); --pc-s15: clamp(15px, 4.6vw, 22px); display: flex; flex-direction: column; gap: 8px; align-items: center; position: relative; }
-.pc-board { display: grid; gap: 0; touch-action: none; user-select: none; background: #2b2d42; padding: 6px 4px 4px; border-radius: 6px; }
-.pc-corner { display: grid; place-items: end; padding: 2px; }
-.pc-clue { display: flex; color: #edf2f4; font-size: 11px; font-weight: 700; line-height: 1.05; }
-.pc-clue.col-clue { flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3px; width: var(--pc); }
-.pc-clue.row-clue { gap: 4px; justify-content: flex-end; align-items: center; padding-right: 5px; height: var(--pc); }
-.pc-clue.done { color: #8d99ae; opacity: .55; }
-.pc-cell { width: var(--pc); height: var(--pc); background: #fdf6e3; border-right: 1px solid #c9c2ad; border-bottom: 1px solid #c9c2ad; cursor: pointer; position: relative; }
-.pc-cell.b5 { border-right: 2px solid #2b2d42; }
-.pc-cell.b5y { border-bottom: 2px solid #2b2d42; }
-.pc-clue.col-clue.b5 { border-right: 2px solid transparent; }
-.pc-cell.c1 { background: #3d5a80; }
-.pc-cell.c2::after, .pc-cell.c3::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pc) * .7); color: #8d99ae; }
-.pc-cell.c3::after { color: #e63946; }
-.pc-cell.miss { background: #ffb4a2; }
+.pc-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; position: relative; min-width: 0; width: 100%; }
+.pc-scroll { max-width: 100%; max-height: min(64vh, 720px); overflow: auto; border-radius: 6px; overscroll-behavior: contain; }
+.pc-board { display: grid; gap: 0; touch-action: none; user-select: none; background: #2b2d42; padding: 4px; width: max-content; }
+.pc-scroll.pan .pc-board { touch-action: pan-x pan-y; }
+.pc-scroll.pan .pc-cell { cursor: grab; }
+.pc-corner { position: sticky; top: 0; z-index: 3; background: #2b2d42; }
+.pc-corner.stick { left: 0; }
+.pc-clue { display: flex; font-size: 10px; font-weight: 800; line-height: 1; background: #2b2d42; transition: opacity .2s; }
+.pc-clue span { display: grid; place-items: center; min-width: 11px; height: 11px; padding: 0 1px; border-radius: 2px; margin: 1px; box-shadow: inset 0 0 0 1px #0003; }
+.pc-clue.col-clue { flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 2px; position: sticky; top: 0; z-index: 2; }
+.pc-clue.row-clue { justify-content: flex-end; align-items: center; padding-right: 3px; z-index: 2; }
+.pc-clue.row-clue.stick { position: sticky; left: 0; }
+.pc-clue.hl { background: #4a4e69; }
+.pc-cell.hl:not([style]) { background: #f1e6c2; }
+.pc-focus { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; min-height: 18px; font-size: 11px; max-width: 100%; }
+.pc-focus .pc-clue { background: #2b2d42; border-radius: 5px; padding: 2px 5px; align-items: center; flex-wrap: wrap; }
+.pc-focus small { color: #edf2f4; margin-right: 4px; font-weight: 700; }
+.pc-clue.done span { opacity: .3; }
+.pc-cell { background: #fdf6e3; border-right: 1px solid #d6cfb8; border-bottom: 1px solid #d6cfb8; cursor: pointer; position: relative; }
+.pc-cell.b5 { border-right: 2px solid #6c6f85; }
+.pc-cell.b5y { border-bottom: 2px solid #6c6f85; }
+.pc-board.won .pc-cell { border-color: transparent; transition: border-color .6s; }
+.pc-cell.xm::after, .pc-cell.xw::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pc) * .7); color: #8d99ae; }
+.pc-cell.xw::after { color: #e63946; }
+.pc-cell.flash { animation: pc-flash .45s ease-out; }
+@keyframes pc-flash { 0%, 60% { background: #e63946; } 100% { background: #fdf6e3; } }
+.pc-tools { flex-wrap: wrap; justify-content: center; }
+.pc-swatch { width: 32px; height: 32px; border-radius: 8px; border: 2px solid #0004; font-weight: 800; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.pc-swatch.on { outline: 3px solid var(--accent, #ffd166); outline-offset: 1px; transform: translateY(-2px); }
+.pc-swatch.x { background: #fdf6e3; color: #8d99ae; }
+.pc-swatch.pan { background: #edf2f4; color: #2b2d42; }
 .pc-reveal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; image-rendering: pixelated; pointer-events: none; animation: pc-pop .6s ease-out both; filter: drop-shadow(0 4px 10px #0008); }
 @keyframes pc-pop { from { transform: translate(-50%, -50%) scale(.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 .chip.warn { background: #e63946; color: #fff; }

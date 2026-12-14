@@ -4,14 +4,14 @@ import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies, species } from '../../../game/dex';
 import { isNight } from '../../../game/daylight';
-import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
   biteDelay, BITE_WINDOW, drawFish, fishPay, FISH, newReel, noteCatch, reelStep, rollSize, SHINY_FISH, ZONE, type Fish, type Reel,
 } from '../../../game/games/fishing';
 import { arena, monIcon7 } from '../../assets';
 import { Sprite } from '../Sprite';
 import { eul } from '../../../game/battle/josa';
-import { GameFrame, useMeta, useSeat, cornerResult } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
 type Phase = 'idle' | 'wait' | 'bite' | 'reel' | 'got' | 'miss';
@@ -20,7 +20,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [phase, setPhase] = useState<Phase>('idle');
   const [fish, setFish] = useState<Fish | null>(null);
-  const [catchInfo, setCatchInfo] = useState<{ cm: number; shiny: boolean; paid: number; record: boolean } | null>(null);
+  const [catchInfo, setCatchInfo] = useState<{ cm: number; shiny: boolean; paid: number; record: boolean; free: boolean } | null>(null);
   const [msg, setMsg] = useState('연못에 낚싯대를 드리워 보자.');
   const [dexOpen, setDexOpen] = useState(false);
   const [, force] = useState(0);
@@ -68,9 +68,10 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
           alive = false;
           const { cm, ratio } = rollSize(fish.id);
           const shiny = Math.random() < SHINY_FISH;
-          let paid = 0, record = false;
-          updateSlot(s => { paid = payOut(s.meta, 'fishing', fishPay(fish, ratio, shiny)); record = noteCatch((s.meta.fishDex ??= {}), fish.id, cm, shiny); });
-          setCatchInfo({ cm, shiny, paid, record }); setPhase('got'); cornerResult(paid);
+          let record = false;
+          updateSlot(s => { record = noteCatch((s.meta.fishDex ??= {}), fish.id, cm, shiny); });
+          const { paid, free } = payRound('fishing', fishPay(fish, ratio, shiny));
+          setCatchInfo({ cm, shiny, paid, record, free }); setPhase('got'); cornerResult(paid, 0, free);
           setMsg(`${shiny ? '✨ 색이 다른 ' : ''}${eul(koSpecies(fish.id))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}`);
           return;
         }
@@ -116,7 +117,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         {phase === 'got' && fish && catchInfo && <div className="fish-got"><Sprite species={fish.id} shiny={catchInfo.shiny} size={110} /></div>}
         <span className="fish-hud">{night ? '🌙 밤' : '☀ 낮'}</span>
       </div>
-      <b style={{ textAlign: 'center' }}>{msg}{catchInfo ? ` (+${catchInfo.paid.toLocaleString()} TP)` : ''}</b>
+      <b style={{ textAlign: 'center' }}>{msg}{catchInfo ? (catchInfo.free ? PRACTICE : ` (+${catchInfo.paid.toLocaleString()} TP)`) : ''}</b>
       {(phase === 'wait' || phase === 'bite') && <button className="btn primary" onClick={strike}>당기기!</button>}
       {phase === 'reel' && <button className="btn small" onClick={giveUp}>포기하기</button>}
       {(phase === 'idle' || phase === 'got' || phase === 'miss') && (

@@ -8,7 +8,7 @@ import { GAMES } from '../src/game/games/common';
 import { slotReturn, SPINS_PER_DAY, BETS } from '../src/game/corner';
 import { FINDS } from '../src/game/dig';
 import { RECIPES, salePrice, SELL_PER_DAY, ordersFor } from '../src/game/forge';
-const QUIZ_PER_DAY = 10, QUIZ_WON = 10; // ui/components/Quiz.tsx (a UI module: not importable here)
+const QUIZ_PER_DAY = 100, QUIZ_WON = 10; // ui/components/Quiz.tsx (a UI module: not importable here)
 import { FACILITIES, winBp } from '../src/game/facility/facility';
 import { ALL_SPECIES, species } from '../src/game/dex';
 
@@ -81,6 +81,9 @@ function hlRound(dist: Record<Stat, number[]>): number {
   }
 }
 
+// Rounds in a typical day (there is no limit on plays any more: only the TP cap).
+const PLAYS = { voltorb: 12, memory: 6, race: 20, highlow: 10, holdem: 4, blackjack: 30, mahjong: 6 };
+
 run('TP economy', () => {
   it('prints what each source pays', () => {
     const rows: [string, string, number, number, string][] = []; // name, cap note, TP/day (full use), minutes/day, note
@@ -88,24 +91,24 @@ run('TP economy', () => {
     {
       for (const q of [0.2, 0.3, 0.45]) {
         let lv = 1; const days: number[] = [];
-        for (let d = 0; d < 300; d++) { let net = 0; for (let k = 0; k < GAMES.voltorb.plays; k++) { const [tp, won, f] = vfRound(lv, q); net += tp; lv = vfNextLevel(lv, won, f); } days.push(Math.min(GAMES.voltorb.cap, net)); }
-        rows.push([`볼토리 뒤집기 (위험 ${q * 100}%까지)`, `${GAMES.voltorb.plays}판 · 순이익 ${GAMES.voltorb.cap}`, mean(days), GAMES.voltorb.plays * 1.5, '판돈 없음']);
+        for (let d = 0; d < 300; d++) { let net = 0; for (let k = 0; k < PLAYS.voltorb; k++) { const [tp, won, f] = vfRound(lv, q); net += tp; lv = vfNextLevel(lv, won, f); } days.push(Math.min(GAMES.voltorb.cap, net)); }
+        rows.push([`볼토리 뒤집기 (위험 ${q * 100}%까지)`, `${PLAYS.voltorb}판 · 순이익 ${GAMES.voltorb.cap}`, mean(days), PLAYS.voltorb * 1.5, '판돈 없음']);
       }
     }
     {
       const per = mean(Array.from({ length: 2000 }, () => memPrize(memMisses()) - MEM_STAKE));
-      rows.push(['짝 맞추기', `${GAMES.memory.plays}판 · ${GAMES.memory.cap}`, Math.min(GAMES.memory.cap, per * GAMES.memory.plays), GAMES.memory.plays * 2, `완벽한 기억 기준 판당 ${per.toFixed(0)}`]);
+      rows.push(['짝 맞추기', `${PLAYS.memory}판 · ${GAMES.memory.cap}`, Math.min(GAMES.memory.cap, per * PLAYS.memory), PLAYS.memory * 2, `완벽한 기억 기준 판당 ${per.toFixed(0)}`]);
     }
     {
       const pool = ALL_SPECIES.filter(id => !species(id).forme);
       const dist = Object.fromEntries(STATS.map(s => [s, pool.map(id => statOf(id, s))])) as Record<Stat, number[]>;
       const per = mean(Array.from({ length: 20000 }, () => hlRound(dist)));
-      rows.push(['도감 하이로우', `${GAMES.highlow.plays}판 · ${GAMES.highlow.cap}`, Math.min(GAMES.highlow.cap, per * GAMES.highlow.plays), GAMES.highlow.plays * 1, `확률대로 고르면 판당 ${per.toFixed(0)}`]);
+      rows.push(['도감 하이로우', `${PLAYS.highlow}판 · ${GAMES.highlow.cap}`, Math.min(GAMES.highlow.cap, per * PLAYS.highlow), PLAYS.highlow * 1, `확률대로 고르면 판당 ${per.toFixed(0)}`]);
     }
-    rows.push(['포켓몬 레이스', `${GAMES.race.plays}판 · ${GAMES.race.cap}`, GAMES.race.plays * 100 * (0.88 - 1), GAMES.race.plays * 0.7, '환급률 88% (100 TP씩)']);
-    rows.push(['블랙잭', `${GAMES.blackjack.plays}판 · ${GAMES.blackjack.cap}`, GAMES.blackjack.plays * 100 * -0.005, GAMES.blackjack.plays * 0.6, '기본 전략 기준 -0.5% (100 TP씩)']);
-    rows.push(['텍사스 홀덤', `${GAMES.holdem.plays}판 · ${GAMES.holdem.cap}`, NaN, GAMES.holdem.plays * 6, '실력에 따라 다름']);
-    rows.push(['마작', `${GAMES.mahjong.plays}판 · ${GAMES.mahjong.cap}`, NaN, GAMES.mahjong.plays * 10, '실력에 따라 다름']);
+    rows.push(['포켓몬 레이스', `${PLAYS.race}판 · ${GAMES.race.cap}`, PLAYS.race * 100 * (0.88 - 1), PLAYS.race * 0.7, '환급률 88% (100 TP씩)']);
+    rows.push(['블랙잭', `${PLAYS.blackjack}판 · ${GAMES.blackjack.cap}`, PLAYS.blackjack * 100 * -0.005, PLAYS.blackjack * 0.6, '기본 전략 기준 -0.5% (100 TP씩)']);
+    rows.push(['텍사스 홀덤', `${PLAYS.holdem}판 · ${GAMES.holdem.cap}`, NaN, PLAYS.holdem * 6, '실력에 따라 다름']);
+    rows.push(['마작', `${PLAYS.mahjong}판 · ${GAMES.mahjong.cap}`, NaN, PLAYS.mahjong * 10, '실력에 따라 다름']);
     rows.push(['슬롯', `${SPINS_PER_DAY}회`, SPINS_PER_DAY * BETS[BETS.length - 1] * (slotReturn() - 1), SPINS_PER_DAY * 0.1, `환급률 ${(slotReturn() * 100).toFixed(0)}%`]);
     rows.push(['퀴즈', `${QUIZ_PER_DAY}문제`, QUIZ_PER_DAY * QUIZ_WON, QUIZ_PER_DAY * 0.3, '']);
     // 발굴: five walls; a wall gives about three finds (the ones with a TP price only).
@@ -122,7 +125,7 @@ run('TP economy', () => {
       for (const [lv, g, perks, name] of [[0, 1, 0, '견습 · 좋음'], [2, 2, 0, '일꾼 · 훌륭함'], [4, 3, 2, '명장 · 명품 · 흥정2 단골2']] as const) {
         const cost = (r: (typeof RECIPES)[number]) => Object.entries(r.needs).reduce((a, [o, n]) => a + BUY[o]! * (n ?? 0), 0) * (perks ? 0.8 : 1);
         const best = buyable.filter(r => r.level <= lv).map(r => ({ r, net: salePrice(r, g) * (1 + 0.1 * perks) - cost(r) })).sort((a, b) => b.net - a.net)[0]!;
-        const sells = SELL_PER_DAY + 3 * perks;
+        const sells = SELL_PER_DAY + 30 * perks;
         const ord = mean(Array.from({ length: 60 }, (_, d) => ordersFor(20000 + d, lv).reduce((a, o) => a + o.reward, 0))) * (perks ? 1.25 : 1);
         rows.push([`대장간 (${name})`, `판매 ${sells} + 주문 5`, sells * best.net + ord, (sells + 5) * 1.2, `판매대 ${best.r.name} 개당 순이익 ${best.net.toFixed(0)} (산 광석)`]);
       }

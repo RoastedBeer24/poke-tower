@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterAll } from 'vitest';
 import {
   COMPANIES, FUNDS, ASSETS, SECTORS, price, buyPrice, sellPrice, eventOf, newsEventOf, rumorOf, worldEvents, newsFeed, schedule,
   tickNow, kstDate, kstDay, dayStart, TICKS_PER_DAY, EVENT_TICKS, GIWON_WINDOW, giwonRaid,
-  clearMarketCache, buy, sell, short, cover, placeOrder, cancelOrder, settle, invested, investCap, coverValue, portfolioValue,
-  MAX_SHARES, MARKET_ACH, marketEffects, type Company,
+  clearMarketCache, buy, sell, short, cover, placeOrder, cancelOrder, settle, invested, coverValue, portfolioValue,
+  MARKET_ACH, marketEffects, type Company,
 } from '../src/game/market';
 import type { Meta, SaveSlot } from '../src/game/types';
 
@@ -161,7 +161,7 @@ describe('포켓 증권 news', () => {
 });
 
 describe('포켓 증권 accounts', () => {
-  it('buys and sells in TP with fees, caps and the 99-share limit', () => {
+  it('buys and sells in TP with fees, and no cap on shares or TP put in', () => {
     const m = metaWith(1_000_000);
     const silph = co('silph');
     const r = buy(m, 'silph', 5, T0);
@@ -173,16 +173,13 @@ describe('포켓 증권 accounts', () => {
     expect(m.tp - achPaid(m)).toBeLessThan(1_000_000);
     expect(m.stocks!.silph).toBeUndefined();
     expect(m.corner!.profit).toBeLessThan(0);
-    // 99 shares at most.
-    buy(m, 'river', 200, T0);
-    expect(m.stocks!.river!.qty).toBe(MAX_SHARES);
-    expect(buy(m, 'river', 1, T0).ok).toBe(false);
-    // The cap grows with the climb.
-    const poor = metaWith(1_000_000, false);
-    expect(investCap(poor)).toBe(5_000);
-    expect(investCap(m)).toBe(25_000);
-    expect(buy(poor, 'macro', 20, T0).ok).toBe(false);
-    expect(invested(poor)).toBe(0);
+    // No share limit and no investment cap (only the TP you have).
+    expect(buy(m, 'river', 200, T0).ok).toBe(true);
+    expect(m.stocks!.river!.qty).toBe(200);
+    const fresh = metaWith(1_000_000, false);
+    expect(buy(fresh, 'macro', 100, T0).ok).toBe(true);
+    expect(invested(fresh)).toBeGreaterThan(5_000);
+    expect(buy(metaWith(10, false), 'macro', 1, T0).ok).toBe(false);
   });
 
   it('short selling wins when the price falls and can lose at most its collateral', () => {

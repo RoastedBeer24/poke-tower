@@ -9,7 +9,7 @@ import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { addTp } from '../../game/tp';
 
-export const QUIZ_PER_DAY = 10;
+export const QUIZ_PER_DAY = 100; // paid answers a day (ten times the first number, owner's call); then it goes on unpaid
 export const QUIZ_WON = 10;
 type Kind = 'silhouette' | 'cry' | 'type';
 interface Q { kind: Kind; answer: string; choices: string[]; mon: string }

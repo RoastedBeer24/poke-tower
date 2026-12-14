@@ -6,7 +6,8 @@ export type Reel = 'seven' | 'bar' | 'pikachu' | 'marill' | 'oddish' | 'cherry';
 export const REEL: Reel[] = ['seven', 'bar', 'pikachu', 'marill', 'oddish', 'cherry'];
 const WEIGHT: Record<Reel, number> = { seven: 1, bar: 2, pikachu: 3, marill: 4, oddish: 5, cherry: 5 };
 const TRIPLE: Record<Reel, number> = { seven: 100, bar: 30, pikachu: 15, marill: 8, oddish: 5, cherry: 4 };
-export const SPINS_PER_DAY = 30;
+/** Paid spins a day (ten times the first number, owner's call); after them the machine spins for practice. */
+export const SPINS_PER_DAY = 300;
 export const BETS = [10, 30, 50] as const;
 
 function weighted(r: () => number): Reel {
@@ -31,7 +32,7 @@ export function slotReturn(): number {
 }
 export const today = () => new Date().toDateString();
 /** Spins a day; 에테르재단 crashing keeps the corner open longer. */
-export const spinsToday = () => SPINS_PER_DAY + (effectOn('aether') ? 10 : 0);
+export const spinsToday = () => SPINS_PER_DAY + (effectOn('aether') ? 100 : 0);
 
 // ---- Stocks: 포켓 증권 lives in game/market.ts (re-exported here for older imports) ----
 export * from './market';

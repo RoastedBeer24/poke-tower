@@ -6,7 +6,7 @@ import { monStatic } from '../assets';
 import { Modal } from './bits';
 import { StockBoard } from './Market';
 import { TpBook } from './TpBook';
-import { GAMES, PHONE_GAMES, playsLeft, type PhoneGameId } from '../../game/games/common';
+import { GAMES, PHONE_GAMES, winLeft, type PhoneGameId } from '../../game/games/common';
 
 // the 게임 app's games load when first opened
 const PicrossGame = lazy(() => import('./games/Picross').then(m => ({ default: m.PicrossGame })));
@@ -62,7 +62,7 @@ function GamesApp({ onClose }: { onClose: () => void }) {
           return (
             <button key={id} className="btn" disabled={!ready} style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setGame(id)}>
               <span style={{ fontSize: 20, marginRight: 8 }}>{g.icon}</span>
-              <span className="col" style={{ gap: 0 }}><b>{g.name}</b><span className="muted" style={{ fontSize: 11 }}>{ready ? `오늘 ${playsLeft(meta, id)}/${g.plays}판` : '준비 중'}</span></span>
+              <span className="col" style={{ gap: 0 }}><b>{g.name}</b><span className="muted" style={{ fontSize: 11 }}>{ready ? (winLeft(meta, id) ? `오늘 ${winLeft(meta, id).toLocaleString()} TP 더 벌 수 있음` : '오늘은 연습 판') : '준비 중'}</span></span>
             </button>
           );
         })}

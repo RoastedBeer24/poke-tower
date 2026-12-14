@@ -10,7 +10,7 @@ import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
   RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, startCraft, settleForge, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
-  SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY,
+  SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY, SELL_PER_REGULARS,
   type Ore, type Recipe, type ForgeState, type Order,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
@@ -123,7 +123,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
           </div>
         ))}
         {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
-        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게가 오늘 더 사 줄 수 있는 물건: <b>{Math.max(0, sellsLeft(f))}</b>개 (하루 {SELL_PER_DAY + 3 * rank(f, 'regulars')}개). 남은 물건은 주문에 건네도 돼요.</span>}
+        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게가 오늘 더 사 줄 수 있는 물건: <b>{Math.max(0, sellsLeft(f))}</b>개 (하루 {SELL_PER_DAY + SELL_PER_REGULARS * rank(f, 'regulars')}개). 남은 물건은 주문에 건네도 돼요.</span>}
         {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
           <div key={i} className="row" style={{ gap: 8 }}>
             <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>

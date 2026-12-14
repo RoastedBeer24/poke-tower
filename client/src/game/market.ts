@@ -6,8 +6,8 @@
 //     building weeks, observatory nights, the Saturday facility festival and the Sunday tournament final, and the
 //     괴도단's raids on a sector.
 // Everything is read in Korea's time (KST) so that a player anywhere sees the same price.
-// Fair play: prices are bounded (no drift: buy-and-hold earns nothing but dividends), every trade pays a fee, and the
-// TP you can put in is capped by how far you have climbed, so reading the news is an edge but never an infinite TP machine.
+// Fair play: prices are bounded (no drift: buy-and-hold earns nothing but dividends) and every trade pays a fee. There is
+// no cap on what you put in, how many shares you hold or how many orders you reserve (owner's call).
 import type { Meta } from './types';
 import { addTp, tpOf } from './tp';
 import { iga } from './battle/josa';
@@ -252,13 +252,7 @@ export const series = (c: Company, tick: number, n: number, step = 1) => Array.f
 // ---- Fees and limits ----
 export const BUY_FEE = 0.02, BUY_FEE_LOW = 0.01, SELL_TAX = 0.01, FUND_FEE = 0.005;
 export const SHORT_FEE = 0.02, COVER_FEE = 0.01, BORROW_PER_DAY = 0.0025;
-export const MAX_SHARES = 99;
-export const MAX_ORDERS = 5;
 export const ORDER_TICKS = 3 * TICKS_PER_DAY; // a reservation lasts 3 days
-/** How much TP you may have in the market (cost of shares + short collateral + reserved buy orders): grows as you climb. */
-export function investCap(meta: Meta): number {
-  return Math.min(25_000, 5_000 + (meta.bestStage ?? 0) * 1_000 + Math.min(5, meta.clears ?? 0) * 2_000);
-}
 /** Buying pays a fee over the price (rounded up), so flipping inside one tick never pays. */
 export const buyPrice = (c: Company, tick: number) => Math.ceil(price(c, tick) * (1 + (c.fund ? FUND_FEE : effectOn('macro', tick) ? BUY_FEE_LOW : BUY_FEE)));
 /** Selling pays a small tax (rounded against you). */
@@ -286,7 +280,7 @@ export function marketEffects(tick = tickNow()): MarketEffect[] {
     { id: 'silph', on: boom('silph', tick), cond: '실프주식회사 호황', text: 'TP 상점 지닌 도구 10% 할인' },
     { id: 'friendly', on: boom('friendly', tick), cond: '프렌들리숍 호황', text: 'TP 상점 기술 10% 할인' },
     { id: 'devon', on: boom('devon', tick), cond: '데봉코퍼레이션 호황', text: '등반 시작 자금 +500원' },
-    { id: 'aether', on: slump('aether', tick), cond: '에테르재단 폭락', text: '게임코너 영업 연장: 슬롯 하루 +10회' },
+    { id: 'aether', on: slump('aether', tick), cond: '에테르재단 폭락', text: '게임코너 영업 연장: 슬롯 하루 +100회' },
     { id: 'macro', on: boom('macro', tick), cond: '매크로코스모스 호황', text: '포켓 증권 매수 수수료 2% → 1%' },
   ];
 }
@@ -427,16 +421,12 @@ const settled = (fn: (meta: Meta, id: string, n: number, tick: number) => TradeR
   return { ...r, notes: [...pre, ...r.notes] };
 };
 
-/** Buy n shares (fewer if the 99-share limit is near). */
+/** Buy n shares. */
 export const buy = settled(buyCore);
 function buyCore(meta: Meta, id: string, n: number, tick: number): TradeResult {
   const a = assetOf(id);
   if (!a || n <= 0) return fail('살 수 없어요.');
-  const h0 = holdings(meta)[id];
-  n = Math.min(n, MAX_SHARES - (h0?.qty ?? 0));
-  if (n <= 0) return fail(`한 종목은 ${MAX_SHARES}주까지 가질 수 있어요.`);
   const unit = buyPrice(a, tick), pay = unit * n;
-  if (invested(meta) + pay > investCap(meta)) return fail(`투자 한도(${investCap(meta).toLocaleString()} TP)를 넘어요. 탑을 높이 오를수록 한도가 늘어요.`);
   if (pay > tpOf(meta)) return fail('TP가 모자라요.');
   const x = ((meta.stocks ??= {})[id] ??= { qty: 0, cost: 0 });
   addTp(meta, -pay, 'stocks');
@@ -479,11 +469,8 @@ export const short = settled(shortCore);
 function shortCore(meta: Meta, id: string, n: number, tick: number): TradeResult {
   const a = assetOf(id);
   if (!a || a.fund || n <= 0) return fail('공매도는 회사 주식만 할 수 있어요.');
-  const m = marketOf(meta), s0 = m.shorts?.[id];
-  n = Math.min(n, MAX_SHARES - (s0?.qty ?? 0));
-  if (n <= 0) return fail(`한 종목은 ${MAX_SHARES}주까지 공매도할 수 있어요.`);
+  const m = marketOf(meta);
   const p = price(a, tick), entry = p * n, fee = Math.ceil(entry * SHORT_FEE), pay = entry + fee;
-  if (invested(meta) + pay > investCap(meta)) return fail(`투자 한도(${investCap(meta).toLocaleString()} TP)를 넘어요.`);
   if (pay > tpOf(meta)) return fail('담보로 낼 돈이 모자라요.');
   const s = ((m.shorts ??= {})[id] ??= { qty: 0, entry: 0, paid: 0, borrow: 0, at: tick });
   accrue(s, tick);
@@ -530,13 +517,9 @@ function placeCore(meta: Meta, id: string, side: 'buy' | 'sell', limit: number, 
   if (!a || qty <= 0 || limit <= 0) return fail('주문할 수 없어요.');
   const orders = (m.orders ??= []);
   if (orders.some(o => o.id === id)) return fail('이 종목에는 이미 예약 주문이 있어요.');
-  if (orders.length >= MAX_ORDERS) return fail(`예약 주문은 ${MAX_ORDERS}개까지 걸 수 있어요.`);
   let escrow = 0;
   if (side === 'buy') {
-    qty = Math.min(qty, MAX_SHARES - (holdings(meta)[id]?.qty ?? 0));
-    if (qty <= 0) return fail(`한 종목은 ${MAX_SHARES}주까지 가질 수 있어요.`);
     escrow = limit * qty;
-    if (invested(meta) + escrow > investCap(meta)) return fail(`투자 한도(${investCap(meta).toLocaleString()} TP)를 넘어요.`);
     if (escrow > tpOf(meta)) return fail('TP가 모자라요.');
     addTp(meta, -escrow, 'stocks');
   } else {
@@ -573,9 +556,6 @@ export function settle(meta: Meta, tick: number): string[] {
       if (t > o.placed + ORDER_TICKS) { if (o.escrow) addTp(meta, o.escrow, 'stocks'); drop(); msgs.push(`${a.name} 예약 주문이 기한이 지나 취소되었다.`); continue; }
       if (t <= o.placed) continue;
       if (o.side === 'buy' && buyPrice(a, t) <= o.limit) {
-        // Never past the share cap (shares bought directly since the order was placed): the rest is refunded.
-        o.qty = Math.min(o.qty, MAX_SHARES - (meta.stocks?.[o.id]?.qty ?? 0));
-        if (o.qty <= 0) { addTp(meta, o.escrow, 'stocks'); drop(); msgs.push(`${a.name} 예약 주문은 보유 한도(${MAX_SHARES}주)에 걸려 취소되었다.`); continue; }
         const unit = buyPrice(a, t), pay = unit * o.qty;
         addTp(meta, o.escrow - pay, 'stocks');
         const x = ((meta.stocks ??= {})[o.id] ??= { qty: 0, cost: 0 });

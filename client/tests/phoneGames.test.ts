@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PUZZLES, solutionOf, clues, isDone, picrossPay, pickPuzzle, type Cell } from '../src/game/games/picross';
+import { PUZZLES, PIC_SIZES, solutionOf, clues, isDone, lineClue, picrossPay, pickPuzzle, sizeOf, type Cell } from '../src/game/games/picross';
 import { makeBoard, findLines, canMove, swap, resolveStep, supportOf, typeMult, autoSupports, reshuffle, hasMove, dropRocks, ROCK, SH_FOES } from '../src/game/games/shuffle';
 import { starsOf, autoTeam, athlonPay, hurdlePoints, smashPoints } from '../src/game/games/athlon';
 import { GAMES, PHONE_GAMES, payOut, startPlay, blockedWhy } from '../src/game/games/common';
@@ -14,23 +14,29 @@ describe('Smart Rotom games', () => {
       expect(TP_SOURCES[id]).toBeTruthy();
       startPlay(meta, id);
       expect(payOut(meta, id, 99999)).toBe(GAMES[id].cap);
-      expect(blockedWhy(meta, id)).not.toBe('');
+      expect(blockedWhy(meta, id)).toBe(''); // still playable, as practice
+      startPlay(meta, id);
+      expect(payOut(meta, id, 500)).toBe(0);
     }
   });
-  it('picross puzzles decode to their size and solve by their clues', () => {
-    expect(PUZZLES.filter(p => p.s === 10).length).toBeGreaterThan(100);
-    expect(PUZZLES.filter(p => p.s === 15).length).toBeGreaterThan(100);
-    for (const p of PUZZLES.slice(0, 50)) {
+  it('picross puzzles decode to their size, keep their colours and fill in from their clues', () => {
+    for (const k of ['s', 'm', 'l'] as const) expect(PUZZLES.filter(p => sizeOf(p) === k).length).toBeGreaterThan(80);
+    for (const p of PUZZLES) {
       const sol = solutionOf(p);
-      expect(sol.length).toBe(p.s * p.s);
-      const c = clues(sol, p.s);
-      expect(c.rows.length).toBe(p.s);
-      expect(isDone(sol, sol.map(v => (v ? 1 : 0)) as Cell[])).toBe(true);
-      expect(isDone(sol, sol.map(() => 0) as Cell[])).toBe(false);
+      expect(sol.length).toBe(p.w * p.h);
+      expect(Math.max(...sol)).toBeLessThanOrEqual(p.p.length);
+      const c = clues(sol, p.w, p.h);
+      expect(c.rows.length).toBe(p.h);
+      expect(c.cols.length).toBe(p.w);
+      // each clue adds up to its line's coloured cells
+      for (let y = 0; y < p.h; y++) expect(c.rows[y]!.reduce((a, r) => a + r.n, 0)).toBe(sol.slice(y * p.w, y * p.w + p.w).filter(Boolean).length);
+      expect(isDone(sol, sol.slice() as Cell[])).toBe(true);
+      expect(isDone(sol, sol.map(v => (v ? 1 : 0)) as Cell[])).toBe(p.p.length === 1);
     }
-    expect(pickPuzzle(10).s).toBe(10);
-    expect(picrossPay(10, 300)).toBe(150);
-    expect(picrossPay(10, 0)).toBe(90);
+    expect(lineClue([1, 1, 2, 0, 2, 2])).toEqual([{ n: 2, c: 1 }, { n: 1, c: 2 }, { n: 2, c: 2 }]);
+    expect(sizeOf(pickPuzzle('m'))).toBe('m');
+    expect(picrossPay('s', PIC_SIZES.s.time)).toBe(PIC_SIZES.s.pay);
+    expect(picrossPay('s', 0)).toBe(Math.round(PIC_SIZES.s.pay * 0.6));
   });
   it('shuffle: boards start without lines, moves must make one, clears fall and refill', () => {
     const sups = ['pikachu', 'squirtle', 'charmander', 'bulbasaur'].map(supportOf);

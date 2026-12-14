@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { music, nowPlaying, vol } from '../../audio';
-import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, startPlay } from '../../../game/games/common';
 import { newCourt, resetRally, step, volleyPay, HALF, WIN_SCORE, type Court, type Input, type Sounds } from '../../../game/games/volley';
 import { makeFxKit } from '../../fxKit';
 import { Kbd } from '../Kbd';
-import { GameFrame, useMeta, useSeat, cornerResult } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 
 const BASE = import.meta.env.BASE_URL + 'pikavolley/';
 const pv = makeFxKit('pikavolley', { pi: 0.8, pika: 0.8, chu: 0.8, pikachu: 0.8, pipikachu: 0.8, powerhit: 0.8, ground: 0.8 });
@@ -89,10 +89,9 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
     void loadSheet().then(a => { art = a; });
     const finish = (gm: Game) => {
       const [a, b] = gm.score;
-      let got = 0;
-      updateSlot(s => { got = payOut(s.meta, 'volley', volleyPay(a, b)); });
-      cornerResult(got);
-      setMsg(a > b ? `이겼다! ${a} : ${b} → ${got.toLocaleString()} TP` : `졌다… ${a} : ${b}${got ? ` (낸 점수만큼 ${got.toLocaleString()} TP)` : ''}`);
+      const { paid: got, free } = payRound('volley', volleyPay(a, b));
+      cornerResult(got, 0, free && a > b);
+      setMsg(a > b ? `이겼다! ${a} : ${b}` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`) : `졌다… ${a} : ${b}${free ? PRACTICE : got ? ` (낸 점수만큼 ${got.toLocaleString()} TP)` : ''}`);
       setState('done');
     };
     const tick = () => {

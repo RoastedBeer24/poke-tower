@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies, koType } from '../../../game/dex';
-import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, startPlay } from '../../../game/games/common';
 import { storageOf } from '../../../game/storage';
 import {
   autoSupports, canMove, dropRocks, hasMove, makeBoard, makeStage, reshuffle, resolveStep, shufflePay, supportOf, swap, typeMult,
@@ -12,7 +12,7 @@ import {
 import { monStatic } from '../../assets';
 import { Sprite } from '../Sprite';
 import { eul, iga } from '../../../game/battle/josa';
-import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 
 const multWord = (m: number) => (m >= 4 ? '효과가 굉장함' : m >= 2 ? '' : m >= 1 ? '효과가 별로' : '효과가 거의 없음');
 const mText = (m: number) => (m >= 4 ? '×2' : m >= 2 ? '×1' : m >= 1 ? '×½' : '×¼');
@@ -83,10 +83,9 @@ export function ShuffleGame({ onClose }: { onClose: () => void }) {
     }
     if (h <= 0) {
       const pay = shufflePay(stage, left);
-      let got = 0;
-      updateSlot(s => { got = payOut(s.meta, 'shuffle', pay); });
-      setState('won'); cornerResult(got); sfx('faint');
-      setMsg(`${eul(koSpecies(stage.foe))} 쓰러뜨렸다! 남은 횟수 ${left} → ${got.toLocaleString()} TP`);
+      const { paid: got, free } = payRound('shuffle', pay);
+      setState('won'); cornerResult(got, 0, free); sfx('faint');
+      setMsg(`${eul(koSpecies(stage.foe))} 쓰러뜨렸다! 남은 횟수 ${left}` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`));
       setBusy(false); return;
     }
     if (left <= 0) { setState('lost'); cornerResult(0); setMsg(`${iga(koSpecies(stage.foe))} 도망쳤다… (남은 HP ${h.toLocaleString()})`); setBusy(false); return; }

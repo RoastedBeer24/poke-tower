@@ -3,13 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies } from '../../../game/dex';
-import { blockedWhy, gamesToday, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, gamesToday, isPractice, payOut, practiceNow, startPlay } from '../../../game/games/common';
 import { vfBoard, vfCleared, vfCoins, vfHints, vfNextLevel, vfTp, type Card } from '../../../game/games/voltorb';
 import { memDeck, memPrize, MEM_STAKE, MEM_PAIRS } from '../../../game/games/memory';
 import { formWord, makeRace, RACE_BETS, RACE_LEN, runRace, type Runner } from '../../../game/games/race';
 import { hlPot, HL_MAX, HL_STAKE, judge, randomMon, randomStat, statOf, STAT_KO, type Stat } from '../../../game/games/highlow';
 import { Sprite } from '../Sprite';
-import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 
 // ---- 볼토리 뒤집기 ----
 export function VoltorbFlip({ onClose }: { onClose: () => void }) {
@@ -44,15 +44,16 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
     if (!board) return;
     const flipped = o.filter((x, i) => x && board[i]! > 0).length;
     const pay = won || quit ? vfTp(vfCoins(board, o)) : 0;
-    let paid = 0;
+    let paid = 0, free = false;
     updateSlot(s => {
+      free = isPractice(s.meta, 'voltorb');
       if (pay) paid = payOut(s.meta, 'voltorb', pay);
       const g = gamesToday(s.meta); s.meta.games = g;
       g.vf = vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS)
     });
     setOpen(board.map(() => true)); setDone(true); setEnding(null);
-    if (won) { cornerResult(paid); setMsg(`클리어! ${paid.toLocaleString()} TP를 얻었다. 다음은 레벨 ${Math.min(8, level + 1)}!`); }
-    else if (quit) { cornerResult(paid); setMsg(`그만두고 ${paid.toLocaleString()} TP를 받았다.` + (vfNextLevel(level, false, flipped) < level ? ` (레벨 ${vfNextLevel(level, false, flipped)})` : '')); }
+    if (won) { cornerResult(paid, 0, free); setMsg(`클리어!${free ? PRACTICE : ` ${paid.toLocaleString()} TP를 얻었다.`} 다음은 레벨 ${Math.min(8, level + 1)}!`); }
+    else if (quit) { cornerResult(paid, 0, free && pay > 0); setMsg((free ? `그만뒀다.${PRACTICE}` : `그만두고 ${paid.toLocaleString()} TP를 받았다.`) + (vfNextLevel(level, false, flipped) < level ? ` (레벨 ${vfNextLevel(level, false, flipped)})` : '')); }
     else { cornerResult(0); setMsg(`찌리리공이 터졌다! 이번 판은 0 TP… (레벨 ${vfNextLevel(level, false, flipped)})`); }
   };
   const flip = (i: number) => {
@@ -148,10 +149,9 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
         const g = got.slice(); g[a] = g[b] = true; setGot(g);
         sfx('buy');
         if (g.every(Boolean)) {
-          let paid = 0;
-          updateSlot(s => { paid = payOut(s.meta, 'memory', memPrize(misses)); });
-          cornerResult(paid, MEM_STAKE);
-          setMsg(`다 맞혔다! 틀린 횟수 ${misses}번 → ${paid.toLocaleString()} TP`);
+          const { paid, free } = payRound('memory', memPrize(misses));
+          cornerResult(paid, MEM_STAKE, free);
+          setMsg(`다 맞혔다! 틀린 횟수 ${misses}번` + (free ? PRACTICE : ` → ${paid.toLocaleString()} TP`));
         } else setMsg(`${koSpecies(deck[a]!)} 짝 성공!`);
       } else { setMisses(m => m + 1); setMsg('짝이 아니다…'); }
     }, deck[a] === deck[b] ? 300 : 800);
@@ -171,7 +171,7 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
         {deck && <span className="chip">틀린 횟수 {misses} · 지금 상금 {memPrize(misses)} TP</span>}
       </div>
       <b style={{ textAlign: 'center' }}>{msg}</b>
-      {(!deck || done) && <button className="btn primary" data-numkeys onClick={start}>{deck ? `한 판 더 (${MEM_STAKE} TP)` : `시작 (${MEM_STAKE} TP)`}</button>}
+      {(!deck || done) && <button className="btn primary" data-numkeys onClick={start}>{(deck ? '한 판 더' : '시작') + (practiceNow(meta, 'memory') ? PRACTICE : ` (${MEM_STAKE} TP)`)}</button>}
     </GameFrame>
   );
 }
@@ -206,9 +206,8 @@ export function RaceGame({ onClose }: { onClose: () => void }) {
         setPos(ticks[ticks.length - 1]!);
         const r = field[winner]!;
         if (winner === pick) {
-          let paid = 0;
-          updateSlot(s => { paid = payOut(s.meta, 'race', bet * r.odds); });
-          cornerResult(paid, bet); setMsg(`${koSpecies(r.id)}, 1등! ${paid.toLocaleString()} TP를 받았다!`);
+          const { paid, free } = payRound('race', bet * r.odds);
+          cornerResult(paid, bet, free); setMsg(`${koSpecies(r.id)}, 1등!` + (free ? ` 맞혔다!${PRACTICE}` : ` ${paid.toLocaleString()} TP를 받았다!`));
         } else { cornerResult(0); setMsg(`1등은 ${koSpecies(r.id)}… 다음엔 맞히자.`); }
         setState('done');
         return;
@@ -233,7 +232,7 @@ export function RaceGame({ onClose }: { onClose: () => void }) {
       {state === 'bet' && (
         <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
           <div className="tabs">{RACE_BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
-          <button className="btn primary" data-numkeys onClick={go} disabled={pick === null}>{pick === null ? '포켓몬 고르기' : `${koSpecies(field[pick]!.id)}에 ${bet} TP`}</button>
+          <button className="btn primary" data-numkeys onClick={go} disabled={pick === null}>{pick === null ? '포켓몬 고르기' : `${koSpecies(field[pick]!.id)}에 ` + (practiceNow(meta, 'race') ? '걸기' + PRACTICE : `${bet} TP`)}</button>
         </div>
       )}
       {state === 'done' && <button className="btn primary" data-numkeys onClick={next}>다음 레이스</button>}
@@ -279,9 +278,8 @@ export function HighLow({ onClose }: { onClose: () => void }) {
     setMsg('다음 포켓몬은 더 높을까, 낮을까?');
   };
   const cash = (s = streak) => {
-    let paid = 0;
-    updateSlot(x => { paid = payOut(x.meta, 'highlow', hlPot(s)); });
-    cornerResult(paid, HL_STAKE); setMsg(`${s}연속 정답! ${paid.toLocaleString()} TP를 받았다.`); setOver(true);
+    const { paid, free } = payRound('highlow', hlPot(s));
+    cornerResult(paid, HL_STAKE, free && s > 0); setMsg(`${s}연속 정답!` + (free ? PRACTICE : ` ${paid.toLocaleString()} TP를 받았다.`)); setOver(true);
   };
   return (
     <GameFrame id="highlow" onClose={onClose}>
@@ -296,7 +294,7 @@ export function HighLow({ onClose }: { onClose: () => void }) {
       <b style={{ textAlign: 'center' }}>{msg}</b>
       {!over && !shown && <div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}><button className="btn primary" onClick={() => guess('high')}>▲ 높다</button><button className="btn primary" onClick={() => guess('low')}>▼ 낮다</button></div>}
       {!over && shown && <div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}><button className="btn primary" onClick={advance}>계속</button>{streak > 0 && <button className="btn" onClick={() => cash()}>{hlPot(streak)} TP 받고 그만두기</button>}</div>}
-      {over && <button className="btn primary" data-numkeys onClick={start}>{cur ? `새로 시작 (${HL_STAKE} TP)` : `시작 (${HL_STAKE} TP)`}</button>}
+      {over && <button className="btn primary" data-numkeys onClick={start}>{(cur ? '새로 시작' : '시작') + (practiceNow(meta, 'highlow') ? PRACTICE : ` (${HL_STAKE} TP)`)}</button>}
     </GameFrame>
   );
 }

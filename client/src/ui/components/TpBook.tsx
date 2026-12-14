@@ -5,7 +5,7 @@ import { TP_SOURCES, tpSummary, tpText, type TpSource } from '../../game/tp';
 import { spinsToday, today as cornerDay } from '../../game/corner';
 import { QUIZ_PER_DAY, QUIZ_WON } from './Quiz';
 import { Modal } from './bits';
-import { GAMES, GAME_IDS, playsLeft, winLeft } from '../../game/games/common';
+import { GAMES, GAME_IDS, winLeft } from '../../game/games/common';
 import { sellsLeft } from '../../game/forge';
 
 const RANGES: [number, string][] = [[1, '오늘'], [7, '7일'], [14, '14일']];
@@ -44,7 +44,7 @@ export function TpBook({ onClose }: { onClose: () => void }) {
           <span>퀴즈 상금 {(QUIZ_PER_DAY - quiz) * QUIZ_WON} TP 남음 ({quiz}/{QUIZ_PER_DAY}문제)</span>
           <span>슬롯 {spinsToday() - spins}/{spinsToday()}번 남음</span>
           {meta.works?.forge && <span>대장간 가게 {Math.max(0, sellsLeft(meta.works.forge))}개 더 사 줌</span>}
-          {GAME_IDS.map(id => <span key={id}>{GAMES[id].name} {playsLeft(meta, id)}/{GAMES[id].plays}판 · 더 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}</span>)}
+          {GAME_IDS.map(id => <span key={id}>{GAMES[id].name} · 더 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}{winLeft(meta, id) ? '' : ' (연습 판만)'}</span>)}
           <span className="muted">발굴은 하루에 반짝이는 벽 5곳, 광맥은 하루에 한 번씩이에요.</span>
         </div>
       </div>

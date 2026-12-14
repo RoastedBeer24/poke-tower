@@ -6,7 +6,7 @@ import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel } from '../src/game/g
 import { makeRace, runRace } from '../src/game/games/race';
 import { judge, hlPot, statOf } from '../src/game/games/highlow';
 import { memDeck } from '../src/game/games/memory';
-import { blockedWhy, payOut, startPlay, GAMES, winLeft } from '../src/game/games/common';
+import { blockedWhy, payOut, startPlay, GAMES, winLeft, stakeMore } from '../src/game/games/common';
 import type { PCard } from '../src/game/games/cards';
 import type { Meta } from '../src/game/types';
 
@@ -152,9 +152,22 @@ describe('볼토리 뒤집기 / 레이스 / 하이로우 / 짝 맞추기', () =>
     expect(blockedWhy(meta, 'blackjack', 50)).toBe('');
     startPlay(meta, 'blackjack', 50);
     expect(meta.tp).toBe(950);
-    expect(payOut(meta, 'blackjack', 5000)).toBe(GAMES.blackjack.cap + 50);
+    expect(payOut(meta, 'blackjack', 99999)).toBe(GAMES.blackjack.cap + 50);
     expect(winLeft(meta, 'blackjack')).toBe(0);
-    expect(blockedWhy(meta, 'blackjack', 50)).not.toBe('');
+    // Past the cap the game goes on as practice: nothing staked, nothing paid, even with no TP.
+    meta.tp = 0;
+    expect(blockedWhy(meta, 'blackjack', 50)).toBe('');
+    startPlay(meta, 'blackjack', 50);
+    expect(meta.tp).toBe(0);
+    expect(stakeMore(meta, 'blackjack', 50)).toBe(true);
+    expect(meta.tp).toBe(0);
+    expect(payOut(meta, 'blackjack', 500)).toBe(0);
+    // A new round of a game still under its cap is a paid one again.
+    expect(blockedWhy(meta, 'race', 50)).toBe('TP가 모자라요.');
+    meta.tp = 100;
+    startPlay(meta, 'race', 50);
+    expect(meta.tp).toBe(50);
+    expect(payOut(meta, 'race', 200)).toBe(200);
   });
 });
 

@@ -31,12 +31,12 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
   const burst = (name: string, k: number) => { const b = fx.box.current; if (b) fx.play(name, b.clientWidth / 2, 50, k); };
   const go = () => {
     if (rolling.some(Boolean)) return;
-    if (used >= spinsToday()) return setMsg('오늘은 더 돌릴 수 없어요. 내일 또 오세요!');
-    if (meta.tp < bet) return setMsg('TP가 모자라요.');
+    const free = used >= spinsToday(); // today's paid spins are used: the machine spins for practice (no bet, no prize)
+    if (!free && meta.tp < bet) return setMsg('TP가 모자라요.');
     const result = spin();
-    const win = payout(result) * bet;
+    const win = free ? 0 : payout(result) * bet;
     // Bet and prize in one save: closing the window (or reloading) while the reels turn loses nothing (the reels only show it).
-    updateSlot(s => {
+    if (!free) updateSlot(s => {
       addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 };
       if (win) { addTp(s.meta, win, 'slots'); if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; for (const id of checkAchievements(s.meta)) setTimeout(() => toast(`업적 달성: ${TITLES[id]}`), 1700); }
     });
@@ -53,7 +53,8 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
       if (n === 11 || n === 17) sfx('confirm');
       if (n > 22) {
         clearInterval(timer.current);
-        if (win) {
+        if (free) { if (payout(result)) { burst('win', 2.4); mini.sound('coin', 0.5); setMsg(`${payout(result) >= 30 ? '대박! ' : ''}×${payout(result)} 당첨! (연습)`); } else { mini.sound('lose', 0.6); setMsg('꽝… (연습)'); } }
+        else if (win) {
           if (payout(result) >= 15) { burst('bigwin', 3); mini.sound('jackpot'); buzz([30, 40, 60]); } else { burst('win', 2.4); mini.sound('coin'); }
           setMsg(payout(result) >= 30 ? `대박! ${win.toLocaleString()} TP를 얻었다!` : `${win.toLocaleString()} TP를 얻었다!`);
         } else { mini.sound('lose', 0.6); setMsg('꽝… 다시 도전!'); }
@@ -71,7 +72,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
           <div className="tabs">{BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
           <button className="btn primary" data-numkeys onClick={go} disabled={rolling.some(Boolean)}>레버 당기기</button>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>{(meta.tp ?? 0).toLocaleString()} TP · 오늘 남은 횟수 {spinsToday() - used}/{spinsToday()}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{(meta.tp ?? 0).toLocaleString()} TP · {used >= spinsToday() ? '오늘 횟수를 다 써서 지금은 연습 (걸지도 받지도 않아요)' : `오늘 남은 횟수 ${spinsToday() - used}/${spinsToday()}`}</span>
         <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>배당: 7 7 7 ×100 · BAR ×30 · 피카츄 ×15 · 마릴 ×8 · 뚜벅쵸 ×5 · 버치열매 ×4<br />왼쪽부터 버치열매 2개 ×5 · 1개 ×2</span>
       </div>
     </Modal>

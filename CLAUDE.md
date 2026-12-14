@@ -78,22 +78,28 @@ right away (then reported). Ask only real design decisions with no clear answer.
   positions) in `tools/town/render.py`), wired in `ui/screens/TownLobby.tsx`. No healing anywhere (facilities heal).
   Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
   caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
-  `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap: slots (`corner.ts` `spinsToday`), quiz
+  `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap (all ten times the first numbers, owner's call; slots 300 paid spins then practice spins, quiz 100 paid answers, the smithy counter 60 goods): slots (`corner.ts` `spinsToday`), quiz
   (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, ore spots, digging and the Game Corner games.
   Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
   `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (odds from simulated races,
   house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
-  Each has plays a day and a daily cap on NET TP won (`common.ts` `GAMES`, `startPlay` / `stakeMore` / `payOut`; state
-  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up); a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
+  Each has a daily cap on NET TP won (`common.ts` `GAMES` `cap`, ten times the first numbers, owner's call) and NO limit on
+  plays (owner's call: games are never locked): past the cap a round is a practice round (`practiceNow` at start,
+  `GamesSave.free` / `isPractice` for the open one: nothing staked, `stakeMore` takes nothing, `payOut` pays 0; the UI says
+  「연습 판」: `frame.tsx` `payRound`, `PRACTICE`, `PracticeNote`). `startPlay` / `stakeMore` / `payOut`; state
+  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 게임, 포켓 증권 (`StockBoard`) and TP 수첩.
   The 게임 app (`GamesApp`, each game `lazy`): free games paying TP by result, `common.ts` `GAMES` with `phone: true`
-  (`PHONE_GAMES`; plays a day + daily cap like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
-  포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; puzzles from `tools/picross.py`: Gen 7 menu icons → 10x10 / 15x15
-  silhouettes a line solver finishes, `src/data/picross.json` (outside data/gen so it stays out of the gamedata chunk);
-  Picross DS assist: a wrong fill becomes an X and costs time), 포켓몬 셔플 (`games/shuffle.ts`, `Shuffle.tsx`; 6x6, move a
+  (`PHONE_GAMES`; daily cap and practice rounds like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
+  포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; colour nonograms (owner's call: no silhouettes)
+  from `tools/picross.py`: each Gen 7 menu icon pixel for pixel (cropped, never scaled, 12-30 cells a side), colours merged
+  to five (outline kept; close ones pulled apart, `spread`), kept only when a colour line solver finishes it;
+  `src/data/picross.json` (outside data/gen so it stays out of the gamedata chunk); boards 작은 / 중간 / 큰 판 by the longer
+  side; Picross DS assist: a wrong fill costs time (an empty cell becomes an X); the board scrolls with sticky clues
+  (row clues only when narrow) and a bar shows the touched cell's row / column clues), 포켓몬 셔플 (`games/shuffle.ts`, `Shuffle.tsx`; 6x6, move a
   piece anywhere, it must make a line; four supports from the box auto-picked by match-up, rocks every few moves),
   피카츄 배구 (`games/volley.ts` = the 1997 game's rules at 25 fps incl. its computer player, written here; `Volley.tsx` draws
   the original sprite sheet, sounds and BGM from `tools/pikavolley.py` → `public/pikavolley`, CPU-vs-CPU demo behind the
@@ -351,7 +357,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   minus EV training `LUCK_ITEMS_NO`, species-only, evolution items, sweets; drawback items like Iron Ball stay).
 - 포켓 증권 (stocks, `game/market.ts`, `ui/components/Market.tsx`; `corner.ts` = slots + re-exports) trade in TP:
   16 companies in 6 sectors + funds, prices a pure function of a 10-minute tick moved by events, news + rumors,
-  shorts, reserved orders, dividends, capped. Online battles have turn timers (`ui/multi/turnTimer.ts`);
+  shorts, reserved orders, dividends; no cap on TP put in, shares held or orders (owner's call). Online battles have turn timers (`ui/multi/turnTimer.ts`);
   a refused AI choice or a simulator error never stalls a battle (`controller.ts` `safely`, `engine.autoChoose`).
 - Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk.
   Exceptions: Battle Tower lobby desks (start a climb), the scout, the smithy, the dig site, the quiz. Controls: fixed joystick

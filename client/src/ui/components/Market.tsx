@@ -8,8 +8,8 @@ import { tpText, tpOf } from '../../game/tp';
 import { sfx } from '../audio';
 import { Modal } from './bits';
 import {
-  COMPANIES, FUNDS, SECTORS, assetOf, price, buyPrice, sellPrice, series, tickNow, TICK_MS, TICKS_PER_DAY, MAX_SHARES,
-  newsFeed, schedule, moveNews, marketEffects, holdings, invested, investCap, portfolioValue, coverValue, todayProfit, kstDay,
+  COMPANIES, FUNDS, SECTORS, assetOf, price, buyPrice, sellPrice, series, tickNow, TICK_MS, TICKS_PER_DAY,
+  newsFeed, schedule, moveNews, marketEffects, holdings, invested, portfolioValue, coverValue, todayProfit, kstDay,
   buy, sell, short, cover, placeOrder, cancelOrder, settle, needsSettle, MARKET_ACH, rewardText, calmness, sectorName,
   BUY_FEE, SELL_TAX, FUND_FEE, SHORT_FEE, COVER_FEE, BORROW_PER_DAY,
   type Company, type NewsItem, type TradeResult, type SectorId,
@@ -105,8 +105,7 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
   const [side, setSide] = useState<'buy' | 'sell'>(h ? 'sell' : 'buy');
   const [limit, setLimit] = useState(() => Math.round(p * (h ? 1.05 : 0.95)));
   const news = newsFeed(tick).filter(n => n.ids.includes(c.id));
-  const room = Math.max(0, investCap(meta) - invested(meta));
-  const canBuy = Math.max(1, Math.min(MAX_SHARES - (h?.qty ?? 0), Math.floor(Math.min(tpOf(meta), room) / bp)));
+  const canBuy = Math.max(1, Math.floor(tpOf(meta) / bp));
   const maxQty = Math.max(1, Math.max(canBuy, h?.qty ?? 0, s?.qty ?? 0));
   const n = Math.min(qty, maxQty);
   const feeText = c.fund ? `수수료 ${FUND_FEE * 100}%` : `사기 수수료 ${BUY_FEE * 100}% · 팔 때 세금 ${SELL_TAX * 100}%`;
@@ -186,7 +185,7 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
           </div>
           <div className="mk-qty">
             <span>수량</span>
-            <Stepper value={n} set={setQty} max={side === 'sell' ? Math.max(1, h?.qty ?? 1) : MAX_SHARES} fmt={v => `${v}주`} />
+            <Stepper value={n} set={setQty} max={side === 'sell' ? Math.max(1, h?.qty ?? 1) : canBuy} fmt={v => `${v}주`} />
           </div>
           <button type="button" className="btn primary" disabled={side === 'sell' && !h} onClick={() => act(m => placeOrder(m, c.id, side, limit, side === 'sell' ? Math.min(n, h?.qty ?? 0) : n, tick), 'confirm')}>
             예약 걸기{side === 'buy' ? ` (${tpText(limit * n)} 맡김)` : ''}
@@ -223,7 +222,7 @@ function Account({ meta, tick, open, act }: { meta: Meta; tick: number; open: (i
   const orders = meta.market?.orders ?? [];
   const value = portfolioValue(meta, tick);
   const cost = held.reduce((n, [, x]) => n + x.cost, 0) + shorts.reduce((n, [, s]) => n + s.paid, 0);
-  const cap = investCap(meta), used = invested(meta);
+  const used = invested(meta);
   const today = kstDay(tick);
   const days = Array.from({ length: 14 }, (_, i) => { const d = today - 13 + i; return [d, meta.market?.days?.find(x => x[0] === d)?.[1] ?? 0] as const; });
   const big = Math.max(1, ...days.map(([, v]) => Math.abs(v)));
@@ -236,9 +235,8 @@ function Account({ meta, tick, open, act }: { meta: Meta; tick: number; open: (i
         <div><small>평가손익</small><b className="num" style={{ color: toneColor(value - cost) }}>{signedWon(value - cost)}</b></div>
       </div>
       <div className="col" style={{ gap: 2 }}>
-        <div className="spread" style={{ fontSize: 12 }}><span>투자 한도</span><span className="num">{used.toLocaleString()} / {cap.toLocaleString()} TP</span></div>
-        <div className="mk-bar"><i style={{ width: `${Math.min(100, (used / cap) * 100)}%` }} /></div>
-        <span className="muted mk-fine">한도는 최고 스테이지 하나마다 1,000 TP, 탑 정복 한 번마다 2,000 TP(5번까지)씩 늘어요. 산 주식의 원금, 공매도 담보, 예약 주문에 맡긴 돈을 함께 셉니다.</span>
+        <div className="spread" style={{ fontSize: 12 }}><span>시장에 넣은 돈</span><span className="num">{tpText(used)}</span></div>
+        <span className="muted mk-fine">산 주식의 원금, 공매도 담보, 예약 주문에 맡긴 돈을 합친 값이에요. 투자 한도는 없어요.</span>
       </div>
       <h3>가진 종목</h3>
       {!held.length && !shorts.length && <span className="muted">아직 가진 종목이 없어요. 시세 탭에서 회사를 눌러 사 보세요.</span>}

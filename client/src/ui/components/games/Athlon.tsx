@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies } from '../../../game/dex';
-import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, startPlay } from '../../../game/games/common';
 import { storageOf } from '../../../game/storage';
 import {
   athlonPay, autoTeam, discMove, discPoints, discReach, DISC_TIME, hurdleJump, hurdlePoints, hurdles, hurdleSpeed, HURDLE_LEG, HURDLE_TRIP, HURDLE_AIR_SLOW, HURDLE_LAND,
@@ -14,7 +14,7 @@ import {
 import { arena, monStatic } from '../../assets';
 import { followerSprite, loadFollowers } from '../../follow';
 import { Sprite } from '../Sprite';
-import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound } from './frame';
 
 const ATH = import.meta.env.BASE_URL + 'athlon/';
 const BALLS = import.meta.env.BASE_URL + 'balls/';
@@ -88,9 +88,8 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
     const i = order.indexOf(phase as Ev);
     if (i < 2) { setPhase(order[i + 1]!); setSub('intro'); return; }
     const total = pts.hurdle + pts.smash + pts.disc;
-    let got = 0;
-    updateSlot(s => { got = payOut(s.meta, 'athlon', athlonPay(total)); });
-    setPaid(got); setPhase('result'); cornerResult(got);
+    const { paid: got, free } = payRound('athlon', athlonPay(total));
+    setPaid(free ? -1 : got); setPhase('result'); cornerResult(got, 0, free && total > 0);
   };
   const ev = EVENTS.find(e => e.id === phase);
   const total = pts.hurdle + pts.smash + pts.disc;
@@ -139,7 +138,7 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
         <div className="col" style={{ gap: 4, alignItems: 'center' }}>
           {EVENTS.map(e => <span key={e.id}>{e.name} <b>{pts[e.id]}</b>점</span>)}
           <b style={{ fontSize: 18 }}>합계 {total}점 {medalOf(total) && `· ${medalOf(total)}!`}</b>
-          <span>{paid.toLocaleString()} TP를 받았어요.</span>
+          <span>{paid < 0 ? '연습 판이라 TP는 없어요.' : `${paid.toLocaleString()} TP를 받았어요.`}</span>
         </div>
       )}
       {(phase === 'idle' || phase === 'team' || phase === 'result') && <b style={{ textAlign: 'center' }}>{phase === 'result' ? '' : msg}</b>}

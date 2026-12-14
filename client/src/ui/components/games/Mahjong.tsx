@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
-import { blockedWhy, payOut, startPlay } from '../../../game/games/common';
+import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
 import {
   aiDiscard, canRon, canTsumo, endDraw, endWin, fullHand, mjDiscard, mjDraw, mjNew, mjTp, mjWinTp, MJ_STAKE, nextTurn, riichiDiscards,
   SEAT_KO, shanten, tileName, waits, doraTiles, furiten, passRonFuriten, seeDiscard, type MjState, type WinInfo,
 } from '../../../game/games/mahjong';
-import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 import { iga } from '../../../game/battle/josa';
 
 export function Tile({ t, small, dim, onClick, sel, side }: { t: number; small?: boolean; dim?: boolean; onClick?: () => void; sel?: boolean; side?: boolean }) {
@@ -32,11 +32,10 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     if (paid.current) return;
     paid.current = true;
     const tp = mjTp(x);
-    let got = 0;
-    if (tp) updateSlot(m => { got = payOut(m.meta, 'mahjong', tp); });
+    const { paid: got, free } = payRound('mahjong', tp);
     const o = x.over!;
-    if (o.winner === 0) { cornerResult(got, MJ_STAKE); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점 → ${got.toLocaleString()} TP`); }
-    else if (o.winner === null) setMsg(o.tenpai?.[0] ? `유국. 텐파이라서 ${got} TP를 돌려받았다.` : '유국. 노텐이라 아무것도 못 받았다…');
+    if (o.winner === 0) { cornerResult(got, MJ_STAKE, free); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`)); }
+    else if (o.winner === null) setMsg(free ? `유국.${PRACTICE}` : o.tenpai?.[0] ? `유국. 텐파이라서 ${got} TP를 돌려받았다.` : '유국. 노텐이라 아무것도 못 받았다…');
     else { cornerResult(0); setMsg(`${iga(SEAT_KO[o.winner]!)} ${o.tsumo ? '쯔모' : `${o.from === 0 ? '내 패로 ' : ''}론`}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점…`); }
   };
   /** Run the AIs (and the draw for the player) until the player has something to do. */
@@ -177,7 +176,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
           {riichiOk.length > 0 && <button className={'btn' + (riichiMode ? ' primary' : '')} onClick={() => setRiichiMode(v => !v)}>{riichiMode ? '리치 취소' : '리치'}</button>}
         </div>
       )}
-      {(!s || s.over) && <button className="btn primary" data-numkeys onClick={start}>{s ? `한 판 더 (${MJ_STAKE} TP)` : `시작 (${MJ_STAKE} TP)`}</button>}
+      {(!s || s.over) && <button className="btn primary" data-numkeys onClick={start}>{(s ? '한 판 더' : '시작') + (practiceNow(meta, 'mahjong') ? PRACTICE : ` (${MJ_STAKE} TP)`)}</button>}
       <span className="muted" style={{ fontSize: 11 }}>역이 하나 이상 있어야 화료할 수 있어요(멘젠쯔모·리치도 역). 퐁·치·깡은 없고, 점수는 부수 없이 판수로만 셉니다.</span>
     </GameFrame>
   );

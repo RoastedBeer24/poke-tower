@@ -8,7 +8,7 @@ import { updateSlot } from '../save';
 import { createMon } from '../../game/mon';
 import { deposit } from '../../game/storage';
 import { startPractice, type PracticeFoe } from './Practice';
-import { GAMES, playsLeft, type GameId } from '../../game/games/common';
+import { GAMES, winLeft, type GameId } from '../../game/games/common';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
@@ -199,7 +199,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // A Game Corner round left open by a reload or crash: settle it now (game/games/common.ts seat).
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | GameId | null>(null);
-  const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: `${GAMES[id].name} (오늘 ${playsLeft(currentSlot().meta, id)}판)`, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
+  const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
@@ -261,7 +261,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'minesign', kind: 'sign', x: 18, y: 17, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
         // 낚시터: the pond in the south-east corner (map x 36-39, y 18-19; render.py makes it solid)
         ...[36, 37, 38, 39].flatMap(x => [18, 19].map(y => ({ id: `pond${x}-${y}`, kind: 'sign' as const, x, y, label: x === 37 && y === 18 ? '낚시터' : undefined,
-          talk: () => ({ name: '연못', text: `잔잔한 연못이다. 포켓몬이 사는 것 같다.\n\n(오늘 낚시 ${playsLeft(currentSlot().meta, 'fishing')}/${GAMES.fishing.plays}번 남음)`, choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) }))),
+          talk: () => ({ name: '연못', text: `잔잔한 연못이다. 포켓몬이 사는 것 같다.${winLeft(currentSlot().meta, 'fishing') ? '' : '\n\n(오늘 낚시로 벌 수 있는 TP는 다 벌었다. 지금은 연습 삼아 낚을 수 있다.)'}`, choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) }))),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [

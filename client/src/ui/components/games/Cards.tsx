@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
-import { blockedWhy, payOut, stakeMore, startPlay } from '../../../game/games/common';
+import { blockedWhy, practiceNow, stakeMore, startPlay } from '../../../game/games/common';
 import { deck, rankText, SUIT_MARK, type PCard } from '../../../game/games/cards';
 import { bjReturn, bjValue, BJ_BETS, canSplit, dealerPlay, isBlackjack } from '../../../game/games/blackjack';
 import { betSize, dealerAct, handScore, cmpScore, HAND_KO, HE_BB, HE_BUYIN, HE_CAP, HE_HOUSE, HE_SB, STREET_KO } from '../../../game/games/holdem';
-import { GameFrame, useMeta, useSeat, cornerResult, cornerCard } from './frame';
+import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 
 export function PlayingCard({ c, down, small }: { c?: PCard; down?: boolean; small?: boolean }) {
   if (!c || down) return <span className={'pcard down' + (small ? ' small' : '')} />;
@@ -44,11 +44,10 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
     setDealer(final);
     let back = 0;
     const lines = hs.map(h => { const r = bjReturn(h.cards, h.bet, final, { natural: !h.split }); back += r; return r > h.bet ? '승' : r === h.bet ? '무' : '패'; });
-    let paid = 0;
-    if (back) updateSlot(s => { paid = payOut(s.meta, 'blackjack', back); });
+    const { paid, free } = payRound('blackjack', back);
     const staked = hs.reduce((a, h) => a + h.bet, 0);
-    cornerResult(paid, staked);
-    setMsg(`딜러 ${bjValue(final).total > 21 ? '버스트' : bjValue(final).total} · ${lines.join(' / ')} · ${paid.toLocaleString()} TP 돌려받음`);
+    cornerResult(paid, staked, free && back > staked);
+    setMsg(`딜러 ${bjValue(final).total > 21 ? '버스트' : bjValue(final).total} · ${lines.join(' / ')} · ${free ? '연습 판' : `${paid.toLocaleString()} TP 돌려받음`}`);
     setPhase('done');
   };
   const advance = (hs: BjHand[], i: number, dl: PCard[]) => {
@@ -117,7 +116,7 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
       {phase !== 'play' && (
         <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
           <div className="tabs">{BJ_BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
-          <button className="btn primary" data-numkeys onClick={deal}>{bet} TP 걸고 딜</button>
+          <button className="btn primary" data-numkeys onClick={deal}>{practiceNow(meta, 'blackjack') ? `딜${PRACTICE}` : `${bet} TP 걸고 딜`}</button>
         </div>
       )}
     </GameFrame>
@@ -164,11 +163,12 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   };
   const finish = (x: He) => {
     const chips = x.stack[0];
-    let paid = 0;
-    if (chips > 0) updateSlot(s => { paid = payOut(s.meta, 'holdem', chips); });
+    const { paid, free } = payRound('holdem', chips);
     setT(null);
-    setMsg(x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다! ${paid.toLocaleString()} TP로 바꿨다.` : chips ? `자리에서 일어나 ${paid.toLocaleString()} TP로 바꿨다.` : '칩을 모두 잃었다…');
-    cornerResult(paid, HE_BUYIN);
+    setMsg(free
+      ? (x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다!${PRACTICE}` : chips ? `칩 ${chips.toLocaleString()}개를 들고 일어났다.${PRACTICE}` : `칩을 모두 잃었다…${PRACTICE}`)
+      : x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다! ${paid.toLocaleString()} TP로 바꿨다.` : chips ? `자리에서 일어나 ${paid.toLocaleString()} TP로 바꿨다.` : '칩을 모두 잃었다…');
+    cornerResult(paid, HE_BUYIN, free && chips > HE_BUYIN);
   };
   const collect = (x: He) => { x.pot += x.bets[0] + x.bets[1]; x.bets = [0, 0]; };
   const showdown = (x: He) => {
@@ -236,7 +236,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   if (!t) return (
     <GameFrame id="holdem" onClose={onClose}>
       <b style={{ textAlign: 'center' }}>{msg}</b>
-      <button className="btn primary" data-numkeys onClick={sit}>{HE_BUYIN} TP로 앉기</button>
+      <button className="btn primary" data-numkeys onClick={sit}>{practiceNow(meta, 'holdem') ? `앉기${PRACTICE}` : `${HE_BUYIN} TP로 앉기`}</button>
     </GameFrame>
   );
   const toCall = t.bets[1] - t.bets[0];

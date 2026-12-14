@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { useApp, toast } from '../../store';
 import { updateSlot } from '../../save';
-import { GAMES, playsLeft, winLeft, setSeat, settleSeat, type GameId } from '../../../game/games/common';
+import { GAMES, winLeft, setSeat, settleSeat, practiceNow, isPractice, payOut, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
 import { Modal } from '../bits';
 import { mini, buzz, useFxOverlay } from '../../miniFx';
@@ -25,12 +25,22 @@ export function useSeat(id: GameId, back: number | null, vf?: number) {
 // The open game window's effects layer (one game window at a time): cornerResult / cornerCard play on it.
 let overlay: ((name: string) => void) | null = null;
 /** A round's result: coins for a win, a burst with confetti for a big one (4x the stake or 300 TP+), a puff for nothing. */
-export function cornerResult(paid: number, stake = 0) {
+export function cornerResult(paid: number, stake = 0, practiceWin = false) {
+  if (practiceWin) { overlay?.('win'); mini.sound('coin', 0.5); return; } // a won practice round: the joy, no coins
   if (paid <= 0) { overlay?.('lose'); mini.sound('lose'); return; }
   if (paid >= Math.max(300, stake * 4)) { overlay?.('bigwin'); mini.sound('jackpot'); buzz([30, 40, 60]); return; }
   if (paid > stake) { overlay?.('win'); mini.sound('coin'); buzz(20); return; }
   mini.sound('coin', 0.5); // got the stake back, or part of it
 }
+/** The note shown while a game only plays practice rounds (today's TP cap reached). */
+export const PracticeNote = () => <span className="muted" style={{ fontSize: 11 }}>오늘 이 게임으로 벌 수 있는 TP를 다 벌었어요. 계속 즐길 수 있지만, 지금부터는 TP를 걸지도 받지도 않는 연습 판이에요.</span>;
+/** Pay a round's result: what was paid and whether it was a practice round (then nothing is paid). */
+export function payRound(id: GameId, n: number): { paid: number; free: boolean } {
+  const r = { paid: 0, free: false };
+  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; });
+  return r;
+}
+export const PRACTICE = ' (연습 판)';
 /** A card (or tile, or panel) turned over. */
 export const cornerCard = () => mini.sound('card');
 
@@ -51,9 +61,10 @@ export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose
         {fx.layer}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">{(meta.tp ?? 0).toLocaleString()} TP</span>
-          <span className="chip">오늘 {playsLeft(meta, id)}/{g.plays}판 남음</span>
-          <span className="chip">벌 수 있는 TP {winLeft(meta, id).toLocaleString()}</span>
+          <span className="chip">오늘 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}</span>
+          {(playing ? isPractice(meta, id) : practiceNow(meta, id)) && <span className="chip warn">연습 판</span>}
         </div>
+        {(playing ? isPractice(meta, id) : practiceNow(meta, id)) && <PracticeNote />}
         {children}
         <span className="muted" style={{ fontSize: 11 }}>{g.note}</span>
       </div>
