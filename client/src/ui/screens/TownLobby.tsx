@@ -33,7 +33,7 @@ import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '.
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, HOME_MAPS } from '../../game/home';
+import { FARM, HOME_MAPS, homeOf } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -61,6 +61,8 @@ const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), '
 const DittoDice = lazyOf<Close>(() => import('../components/games/Casino'), 'DittoDice');
 const GiratinaCrash = lazyOf<Close>(() => import('../components/games/Casino'), 'GiratinaCrash');
 const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGame');
+// 포켓몬 카페: opened from 마이 하우스's kitchen; the basket's crops come along as the pantry (ui/home/useHome.tsx)
+const CafeGame = lazyOf<Close & { pantry?: Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -304,8 +306,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
-  useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => toast('카페 준비 중이에요.') });
+  useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe') });
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -621,6 +623,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}
       {corner === 'toto' && <TotoGame onClose={() => setCorner(null)} />}
+      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} pantry={{ ...(currentSlot().meta.home?.goods ?? {}) } as Record<string, number>}
+        onPantryUsed={used => updateSlot(s => { const g = homeOf(s.meta).goods as Record<string, number>; for (const [k, n] of Object.entries(used)) { g[k] = Math.max(0, (g[k] ?? 0) - (n ?? 0)); if (!g[k]) delete g[k]; } })} />}
       {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}

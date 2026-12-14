@@ -9,6 +9,7 @@ import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { loadFollowers } from '../follow';
+import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga } from '../../game/battle/josa';
 import {
@@ -115,7 +116,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
         let lv = false;
-        for (const j of line(i, reach)) { const r = harvest(h, j, now); if (r) { got[r.good] = (got[r.good] ?? 0) + r.n; lv ||= r.levelUp; } }
+        for (const j of line(i, reach)) { const r = harvest(h, j, now); if (r) { got[r.good] = (got[r.good] ?? 0) + r.n; lv ||= r.levelUp; noteStat(s.meta, 'harvest'); } }
         note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (lv ? ` 재배 레벨 ${farmLevel(h.xp)}!` : '');
         sfx(lv ? 'level' : 'buy');
       } else if (st === 'thirsty') {

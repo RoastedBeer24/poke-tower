@@ -10,11 +10,14 @@ import { GAMES, GAME_IDS, type GameId } from './games/common';
 import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
 import { eul } from './battle/josa';
+/** Farm level from xp (same table as game/home.ts farmLevel; kept here so home.ts's imports stay out of this file). */
+const FARM_XP = [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500];
+const farmLv = (xp: number) => FARM_XP.filter(t => xp >= t).length;
 
-export type AchCat = 'climb' | 'facility' | 'growth' | 'dex' | 'works' | 'corner' | 'machine' | 'stocks';
+export type AchCat = 'climb' | 'facility' | 'growth' | 'dex' | 'works' | 'home' | 'corner' | 'machine' | 'stocks';
 export const ACH_CATS: [AchCat, string, string][] = [
   ['climb', '탑 등반', '🗼'], ['facility', '배틀 시설', '🏟'], ['growth', '대전 · 육성', '⚔'], ['dex', '도감 · 수집', '📕'],
-  ['works', '부업', '⚒'], ['corner', '게임코너', '🎰'], ['machine', '게임기', '🎮'], ['stocks', '포켓 증권', '📈'],
+  ['works', '부업', '⚒'], ['home', '마이 하우스', '🏡'], ['corner', '게임코너', '🎰'], ['machine', '게임기', '🎮'], ['stocks', '포켓 증권', '📈'],
 ];
 export interface AchievementDef {
   id: string;
@@ -200,6 +203,31 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['quiz-1000', 1000, '걸어 다니는 도감', '포켓몬 퀴즈를 1,000번 맞힌다.'],
   ]),
   goal('quiz-streak-20', '막힘없는 정답', '포켓몬 퀴즈를 20번 연속으로 맞힌다.', 'works', '💡', m => m.quiz?.best ?? 0, 20),
+
+  // ---- 마이 하우스 (game/home.ts) · 고스트 배틀
+  ...tiered('harvest', 'home', '🌱', m => statOf(m, 'harvest'), [
+    ['harvest-50', 50, '새내기 농부', '마이 하우스의 밭에서 작물을 50번 거둔다.'],
+    ['harvest-500', 500, '부지런한 농부', '마이 하우스의 밭에서 작물을 500번 거둔다.'],
+    ['harvest-3000', 3000, '풍년의 주인', '마이 하우스의 밭에서 작물을 3,000번 거둔다.'],
+  ]),
+  ...tiered('shipped', 'home', '📦', m => statOf(m, 'shipTp'), [
+    ['ship-10k', 10000, '펠리퍼의 단골', '펠리퍼 택배로 모두 10,000 TP어치를 보낸다.'],
+    ['ship-100k', 100000, '농장 경영인', '펠리퍼 택배로 모두 100,000 TP어치를 보낸다.'],
+    ['ship-1m', 1000000, '농업 재벌', '펠리퍼 택배로 모두 1,000,000 TP어치를 보낸다.'],
+  ]),
+  goal('farm-10', '재배의 달인', '재배 레벨 10이 된다.', 'home', '🧑\u200d🌾', m => farmLv(m.home?.xp ?? 0), 10),
+  goal('house-3', '비밀기지의 주인', '집을 「비밀기지」까지 늘린다.', 'home', '🌳', m => m.home?.level ?? 0, 3),
+  goal('home-pets', '북적이는 집', '집에 포켓몬 6마리를 풀어 둔다.', 'home', '🐾', m => m.home?.pets.length ?? 0, 6),
+  goal('home-decor', '인형 수집가', '가구와 인형을 20개 놓는다.', 'home', '🧸', m => m.home?.placed.length ?? 0, 20),
+  ...tiered('cafe', 'home', '☕', m => statOf(m, 'play:cafe'), [
+    ['cafe-10', 10, '카페 아르바이트', '포켓몬 카페를 10번 연다.'],
+    ['cafe-100', 100, '카페 사장님', '포켓몬 카페를 100번 연다.'],
+  ]),
+  ...tiered('ghost', 'growth', '👻', m => m.ghost?.wins ?? 0, [
+    ['ghost-10', 10, '고스트 사냥꾼', '고스트 배틀에서 10번 이긴다.'],
+    ['ghost-100', 100, '유령 퇴치 전문가', '고스트 배틀에서 100번 이긴다.'],
+    ['ghost-500', 500, '저승의 지배자', '고스트 배틀에서 500번 이긴다.'],
+  ]),
 
   // ---- 게임코너
   { id: 'slots-100', name: '게임코너 단골', desc: '슬롯머신을 100번 돌린다.', cat: 'corner', icon: '🎰', check: m => (m.corner?.spins ?? 0) >= 100, progress: m => clamp(m.corner?.spins ?? 0, 100) },

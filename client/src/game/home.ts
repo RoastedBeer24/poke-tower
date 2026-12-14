@@ -10,6 +10,7 @@
 // The house: four levels bought with TP (오두막 -> 단층집 -> 2층집 -> + 비밀기지), furniture (Emerald's secret base dolls and
 // cushions) placed where you stand facing, up to six box Pokemon living there (they help on the farm and give goods).
 // Friends can visit (server/src/index.ts /home): they only look, unless you allow watering or watering + picking.
+import { noteStat } from './stats';
 import type { Meta, Mon } from './types';
 import { species } from './dex';
 import { addTp, carryTp, today, type TpSource } from './tp';
@@ -282,6 +283,7 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
     if (!h.goods[g]) delete h.goods[g];
     total += k * PRICE[g];
   }
+  if (total) noteStat(meta, 'shipTp', total);
   const d = today();
   if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
   const now = Math.min(total, Math.max(0, SHIP_CAP - h.ship.tp));

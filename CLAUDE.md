@@ -146,6 +146,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
   `pullHelp`, `applyHelp`, `helpSeen`), a guestbook. Daily caps paid in money (games, shipping, ghost battles) never lose the excess:
   `tp.ts` `carryTp` keeps it and `settleCarry` pays it after the reset (TownLobby).
+  포켓몬 카페 (`games/cafe.ts` rules, `ui/components/games/Cafe.tsx` + `cafe.css`; GAMES 'cafe', cap 15,000): one 3:30 shift
+  (영업) serving Pokemon customers at 3 seats: put a dish's 1-3 ingredients on the tray (bins 1-0, berries Q-T; order-free) and
+  serve (tap the customer = that one, a wrong dish sends it away; Space / 내주기 = whoever the tray fits); speed tip, a berry of
+  the flavour its nature likes (the main games' table, `natureTaste`) +50% of the price, a disliked one cuts the tips, combos
+  +4% each; arrivals / patience / recipe size ramp up. The seat holds what the shift has earned (a reload pays it), no 닫기
+  while open, 「영업 마치기」 ends and pays. Icons: real bag icons via `tools/cafe.py` → `public/cafe`. Home-grown crops:
+  `CafeGame({ pantry, onPantryUsed })` → `CAFE_FARM_BONUS` premium dishes (x1.8, at most 2 crops a shift, used up when served).
+  Opened from 마이 하우스's kitchen (단층집 and up; the pantry = the basket's crops / honey / milk). Tests `tests/cafe.test.ts`
+  (`CAFEBAL=1` = pay by skill, `docs/tp-economy.md`).
   낚시터: the plaza's pond south-west of the square (PLAN '~', x 10-17, y 31-34; `TownLobby` pond
   spots → `Fishing.tsx`, rules `games/fishing.ts`), Stardew Valley's fishing (owner's call): hold and let go to cast
   (`castPower`; farther = rarer kinds up to x2 and bigger), the bite window, then the bar (hold = up, let go = sink,
