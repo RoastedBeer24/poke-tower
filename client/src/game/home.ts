@@ -13,6 +13,7 @@
 import { noteStat } from './stats';
 import type { Meta, Mon } from './types';
 import { species } from './dex';
+import { noteDiary } from './diary';
 import { addTp, carryTp, today, type TpSource } from './tp';
 
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple';
@@ -361,7 +362,9 @@ export function takeDecor(h: HomeSave, map: string, x: number, y: number): boole
 export function setPets(meta: Meta, uids: string[]): string[] {
   const have = new Set((meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => m.uid));
   const h = homeOf(meta);
+  const was = new Set(h.pets);
   h.pets = [...new Set(uids)].filter(u => have.has(u)).slice(0, MAX_PETS);
+  for (const m of meta.storage?.mons ?? []) if (h.pets.includes(m.uid) && !was.has(m.uid)) noteDiary(m, 'home');
   return h.pets;
 }
 export const petsOf = (meta: Meta): Mon[] => { const h = homeOf(meta); return (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)); };

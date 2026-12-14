@@ -40,8 +40,14 @@ export interface Mon {
   spBought?: number; // external box: stat points bought with TP (Champions style, 66 at most, spread freely)
   sp?: Partial<Record<StatId, number>>; // external box: stat points per stat (0-32); evs follow them (`storage.ts` spToEv)
   trialDay?: number; // scout trial: a day's loan from the scout desk, gone the next day unless signed
+  diary?: DiaryEntry[]; // 포켓몬 일기 (`game/diary.ts`): what happened to it, oldest first
   ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
+
+/** One line of a box Pokemon's diary (`game/diary.ts`): d = local day number (`tp.ts` today()), v = detail:
+ *  met = where from, win1 = mode, streak = `${mode}:${wins}`, ribbon = its name, evo = `${from}>${to}`, home = none. */
+export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo';
+export interface DiaryEntry { d: number; k: DiaryKind; v?: string }
 
 /** Lifetime record of one Pokemon. */
 export interface MonRecord {

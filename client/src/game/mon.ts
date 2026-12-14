@@ -2,6 +2,7 @@ import { Dex, species, defaultMoves, expForLevel, movesAtLevel, levelEvos, toID,
 import type { Mon, Stats, StatId } from './types';
 import { STAT_IDS } from './types';
 import { Rng, uid } from './rng';
+import { noteDiary } from './diary';
 
 export const MAX_EV_TOTAL = 510;
 export const MAX_EV_STAT = 252;
@@ -130,7 +131,9 @@ export interface GrowthPaid { item: string; money?: number; held?: string }
 export const FRIEND_EVOLVE = 160;
 /** Give a ribbon once. */
 export function addRibbon(m: Mon, r: string) {
-  if (!(m.ribbons ?? []).includes(r)) m.ribbons = [...(m.ribbons ?? []), r];
+  if ((m.ribbons ?? []).includes(r)) return;
+  m.ribbons = [...(m.ribbons ?? []), r];
+  noteDiary(m, 'ribbon', r);
 }
 
 export function gainExp(m: Mon, amount: number, evoBonus = 0): GrowthEvent[] {

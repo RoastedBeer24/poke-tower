@@ -23,6 +23,7 @@
 //          the other's items, otherwise conflict.
 //  history finished climbs: union by id, newest first, capped.
 //  ids     upload ids: union, capped.
+//  diary   a box Pokemon's 일기 (game/diary.ts): every entry of both sides, by date, capped.
 //  mons    box Pokemon by uid (see mergeMons): added on either side -> kept; removed on one side and
 //          untouched on the other -> removed; removed on one and changed on the other -> conflict;
 //          changed on both -> field-wise with MON rules.
@@ -30,16 +31,17 @@
 //          listed fields (numbers or number records) count both devices' plays (base only if it is from that day).
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
-import type { SaveSlot } from './types';
+import type { SaveSlot, DiaryEntry } from './types';
+import { mergeDiary } from './diary';
 
-type Rule = 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'local' | `maxBy:${string}` | `daily:${string}`;
+type Rule = 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
 
 /** Box Pokemon (Mon) fields. */
 const MON: Tree = {
   level: 'max', exp: 'max', friendship: 'max', // grows on either device
   spBought: 'count', // stat points bought with TP on each device (each paid)
-  learned: 'set', ribbons: 'set',
+  learned: 'set', ribbons: 'set', diary: 'diary',
   rec: { kos: 'count', clears: 'count', battles: 'count', wins: 'count', streak: 'max' },
   hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', sp: 'newer', // the player's latest arrangement
   nickname: 'newer', box: 'newer', marks: 'newer', fav: 'newer', cond: 'newer', noEvolve: 'newer',
@@ -205,6 +207,7 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
       const all = union<{ id: string; endedAt: number }>((a ?? []) as { id: string; endedAt: number }[], (b ?? []) as { id: string; endedAt: number }[], r => r.id);
       return all.sort((x, y) => y.endedAt - x.endedAt).slice(0, HISTORY_CAP);
     }
+    case 'diary': return mergeDiary(a as DiaryEntry[] | undefined, b as DiaryEntry[] | undefined);
     case 'mons': return mergeMons(path, base as Mon[] | undefined, (a ?? []) as Mon[], (b ?? []) as Mon[], c);
     default: {
       if (rule.startsWith('maxBy:')) {
