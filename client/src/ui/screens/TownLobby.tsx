@@ -29,7 +29,7 @@ import { iga } from '../../game/battle/josa';
 import { forgeOf, skillPoints, type Ore } from '../../game/forge';
 import { find as digFind, sellTreasures } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '../../game/mine';
-import { tpText, today } from '../../game/tp';
+import { tpText, today, settleCarry } from '../../game/tp';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -209,6 +209,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A Game Corner round left open by a reload or crash: settle it now (game/games/common.ts seat).
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // TP the daily caps cut off is paid once they reset (game/tp.ts carry): on arrival and at midnight while here.
+  useEffect(() => {
+    const pay = () => { let n = 0; if (currentSlot().meta.tpCarry) updateSlot(s => { n = settleCarry(s.meta); }); if (n) toast(`어제 하루 상한을 넘겨 벌어 둔 ${tpText(n)}가 들어왔어요.`); };
+    pay();
+    const t = setInterval(pay, 60000);
+    return () => clearInterval(t);
+  }, []);
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);

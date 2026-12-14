@@ -64,6 +64,7 @@ export const RULES: Tree = {
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
     scoutSalt: 'newer', // only seeds the daily list
+    tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
     tpLog: 'newer', // TP 수첩 (a record only)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',

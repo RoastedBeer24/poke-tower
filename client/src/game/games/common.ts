@@ -3,7 +3,7 @@
 // the cap is reached a game goes on as practice rounds (연습 판: nothing staked, nothing paid). State: `meta.games`
 // (today only; the newer day wins).
 import type { Meta } from '../types';
-import { addTp } from '../tp';
+import { addTp, carryTp } from '../tp';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
@@ -73,11 +73,14 @@ export function stakeMore(meta: Meta, id: GameId, n: number): boolean {
   addTp(meta, -n, id); g.net[id] = (g.net[id] ?? 0) - n;
   return true;
 }
-/** Pay out (cut so that today's net never passes the cap; nothing for a practice round). Returns what was paid. */
+/** Pay out (cut so that today's net never passes the cap; nothing for a practice round). Returns what was paid now; the
+ * part the cap cut off is paid when the cap resets (`carryTp`, owner's call). */
 export function payOut(meta: Meta, id: GameId, n: number): number {
   const g = edit(meta);
-  const paid = g.free === id ? 0 : Math.max(0, Math.min(Math.round(n), GAMES[id].cap - (g.net[id] ?? 0)));
+  const want = g.free === id ? 0 : Math.max(0, Math.round(n));
+  const paid = Math.min(want, Math.max(0, GAMES[id].cap - (g.net[id] ?? 0)));
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
+  if (want > paid) carryTp(meta, id, want - paid);
   if (g.seat?.id === id) delete g.seat;
   return paid;
 }

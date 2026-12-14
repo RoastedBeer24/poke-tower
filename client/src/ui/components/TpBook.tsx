@@ -1,7 +1,7 @@
 // TP 수첩: where TP came from (net by source, today / 7 days / 14 days) and what today's side jobs still pay.
 import { useState } from 'react';
 import { useApp } from '../store';
-import { TP_SOURCES, tpSummary, tpText, type TpSource } from '../../game/tp';
+import { TP_SOURCES, tpSummary, tpText, carryTotal, type TpSource } from '../../game/tp';
 import { spinsToday, today as cornerDay } from '../../game/corner';
 import { QUIZ_PER_DAY, QUIZ_WON } from './Quiz';
 import { Modal } from './bits';
@@ -22,6 +22,7 @@ export function TpBook({ onClose }: { onClose: () => void }) {
     <Modal title="TP 수첩" onClose={onClose}>
       <div className="col" style={{ gap: 8, minWidth: 300 }}>
         <span className="chip" style={{ alignSelf: 'flex-start' }}>보유 {tpText(meta.tp ?? 0)}</span>
+        {carryTotal(meta) > 0 && <span className="muted" style={{ fontSize: 12 }}>하루 상한을 넘겨 번 <b>{tpText(carryTotal(meta))}</b>는 상한이 초기화되는 내일 자동으로 들어와요.</span>}
         <div className="tabs">
           {RANGES.map(([d, l]) => <button key={d} className={'tab' + (days === d ? ' on' : '')} onClick={() => setDays(d)}>{l}</button>)}
         </div>

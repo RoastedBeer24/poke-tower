@@ -28,6 +28,29 @@ export function tpSummary(meta: Meta, days = 1, day = today()): Partial<Record<T
   for (const r of meta.tpLog ?? []) if (r.day > day - days && r.day <= day) for (const [k, v] of Object.entries(r.by)) out[k as TpSource] = (out[k as TpSource] ?? 0) + (v ?? 0);
   return out;
 }
+/** TP a daily cap cut off (owner's call): kept here and paid in full when the cap resets (the next day), logged under its
+ * source on the day it is paid; it does not count toward that day's cap. `day` = the day the amounts were earned. */
+export interface TpCarry { day: number; by: Partial<Record<TpSource, number>> }
+/** Keep `n` TP that today's cap cut off for the next reset. */
+export function carryTp(meta: Meta, src: TpSource, n: number) {
+  n = Math.round(n);
+  if (n <= 0) return;
+  settleCarry(meta); // an older day's carry is paid first
+  const c = (meta.tpCarry ??= { day: today(), by: {} });
+  c.day = Math.max(c.day, today());
+  c.by[src] = (c.by[src] ?? 0) + n;
+}
+/** TP waiting for the next reset. */
+export const carryTotal = (meta: Meta) => Object.values(meta.tpCarry?.by ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+/** Pay what earlier days' caps cut off (once a cap has reset). Returns the total paid. */
+export function settleCarry(meta: Meta, day = today()): number {
+  const c = meta.tpCarry;
+  if (!c || c.day >= day) return 0;
+  let total = 0;
+  for (const [k, v] of Object.entries(c.by)) if (v && v > 0) { addTp(meta, v, k as TpSource); total += v; }
+  delete meta.tpCarry;
+  return total;
+}
 /** Pay `n` TP if there is enough. */
 export function payTp(meta: Meta, n: number): boolean {
   if ((meta.tp ?? 0) < n) return false;

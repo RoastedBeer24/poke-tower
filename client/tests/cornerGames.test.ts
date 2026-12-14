@@ -199,3 +199,18 @@ describe('open rounds (seat) and furiten after a pass', () => {
     expect(mj.furiten(s, 0)).toBe(true);
   });
 });
+
+describe('cap carry-over', () => {
+  it('pays the part a cap cut off at the next reset', async () => {
+    const { payOut, GAMES } = await import('../src/game/games/common');
+    const { settleCarry, carryTotal, today } = await import('../src/game/tp');
+    const meta = { tp: 0 } as unknown as import('../src/game/types').Meta;
+    const cap = GAMES.memory.cap;
+    expect(payOut(meta, 'memory', cap + 500)).toBe(cap);
+    expect(carryTotal(meta)).toBe(500);
+    expect(settleCarry(meta)).toBe(0); // not before the reset
+    expect(settleCarry(meta, today() + 1)).toBe(500);
+    expect(meta.tp).toBe(cap + 500);
+    expect(meta.tpCarry).toBeUndefined();
+  });
+});

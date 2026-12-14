@@ -4,6 +4,7 @@ import { useApp, toast } from '../../store';
 import { updateSlot } from '../../save';
 import { GAMES, winLeft, setSeat, settleSeat, practiceNow, isPractice, payOut, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
+import { carryTotal } from '../../../game/tp';
 import { Modal } from '../bits';
 import { mini, buzz, useFxOverlay } from '../../miniFx';
 
@@ -37,7 +38,9 @@ export const PracticeNote = () => <span className="muted" style={{ fontSize: 11 
 /** Pay a round's result: what was paid and whether it was a practice round (then nothing is paid). */
 export function payRound(id: GameId, n: number): { paid: number; free: boolean } {
   const r = { paid: 0, free: false };
-  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; });
+  let held = 0;
+  updateSlot(s => { r.free = isPractice(s.meta, id); const c0 = carryTotal(s.meta); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; held = carryTotal(s.meta) - c0; });
+  if (held > 0) toast(`오늘 상한을 넘은 ${held.toLocaleString()} TP는 내일 자동으로 들어와요.`);
   return r;
 }
 export const PRACTICE = ' (연습 판)';
