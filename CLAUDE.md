@@ -139,7 +139,20 @@ right away (then reported). Ask only real design decisions with no clear answer.
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
   gifts; outside by day, in the house at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
-  (`carryTp`); everything is bought with TP (house, plots by rows, cans, sprinklers, dolls / cushions placed with 「앞에 놓기」).
+  (`carryTp`); everything is bought with TP (house, plots by rows, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
+  dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
+  tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
+  move with the 꾸미기 tab's 「놓은 가구」 arrows (`moveDecor`, talking to one offers 옮기기 / 치우기)).
+  Seasons (real local month, `seasonAt`; each crop's `seasons`): in season x1.25 growth and +1 yield (HUD chip, 「제철」 badge in
+  the seeds tab). Rain days (`weatherOfDay(day number)`, the same on every device; ~20%, winter 6% + 15% snow days that only look
+  white): `settle` walks local days and a rain day keeps every planted plot wet (no save field: idempotent); the farm shows the
+  town's rain / snow (`Town` `weather`). 가공기 (X menu 「가공」 tab / the kitchen; `RECIPES`, `machineSlots` 2-4 by house
+  level, `HomeSave.machines` saveSync 'newer'): crops → 대파절임 / 사과잼 / 꿀사과주스 / 허브차 / 말린버섯 in real time (finished
+  batches go into the basket in `tick`), worth x2-2.5 the inputs, shipped under the same cap and taken by the café as premium
+  ingredients (`cafe.ts` `FARM_CROPS`, one dish each; icons = real bag icons via `tools/home.py` `PROCESSED`). House Pokemon:
+  쓰다듬기 / 공 던지기 / 간식 주기 (free; friendship still once a day) → an HGSS balloon + hop / spin (`Town` `spotReact`).
+  Harvest: the crop's icon pops out of the plot with `mini`'s gold burst and its find sound (`Town` `townPop`). Music: farm
+  = PMD Apple Woods (`grass`) by day, Sky Peak Forest (`meadow`) at night, rooms = `menu` (TownLobby `placeTrack`).
   Controls: A on a plot does the obvious thing (harvest / water / plant the seed in hand along the can's line; a growing plot just
   toasts its time), Q / the HUD chip changes the seed. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
   (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting

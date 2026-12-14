@@ -180,10 +180,11 @@ function placeOf(key: string): { name: string; theme: string } | null {
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
   house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave',
-  [FARM]: 'meadow',
 };
-/** A map's music: its own track; the plaza plays the town tune (a quieter one at night). */
-const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (HOME_MAPS.has(key) ? (night ? 'lake' : 'meadow') : night ? 'lake' : 'town');
+/** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
+ *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
+ *  = "Welcome to the World of Pokémon!". */
+const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
 
 // Things the townspeople say.
 const TIPS = [
@@ -611,9 +612,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} weather={home.weather} />
       {home.windows}
-      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onClose={() => setHomeTab(null)} />}
+      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}

@@ -13,6 +13,8 @@ import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
+import { mini } from '../miniFx';
+import type { FxLayer } from '../fxKit';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -146,6 +148,20 @@ export const fieldMoveCutin = (species: string) => cutinSet?.({ species, n: Date
 let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) | null = null;
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
 export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
+
+// Little reactions on the field (마이 하우스, ui/home/useHome.tsx): a Pokemon spot shows an HGSS emote balloon (EMOTIONS
+// index of emote_follow.png: 0 happy, 6 love, 9 music...) and hops or spins on its tile; a picked crop's icon pops up out
+// of its plot with the minigames' gold burst (ui/miniFx.ts 'win').
+export type SpotMotion = 'hop' | 'spin';
+const reactions = new Map<string, { e: number; motion: SpotMotion; t0: number }>();
+export const spotReact = (id: string, emotion: number, motion: SpotMotion) => { reactions.set(id, { e: emotion, motion, t0: performance.now() }); };
+const pops: { map: string; x: number; y: number; icon: string; t0: number }[] = [];
+let popFx: FxLayer[] | null = null;
+/** A picked crop's icon jumps up out of tile (x, y) of `map` (unpadded) and fades. */
+export const townPop = (map: string, x: number, y: number, icon: string, delay = 0) => {
+  pops.push({ map, x, y, icon, t0: performance.now() + delay });
+  if (!popFx) void mini.fxIndex().then(ix => { popFx = ix?.win?.layers ?? []; });
+};
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean }> = {};
@@ -1150,7 +1166,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         else if (d.species && followerSprite(d.species)) {
           const sh = followerSprite(d.species)!, im = img(sh.url);
           if (!im.complete || !im.naturalWidth) continue;
-          const { sx, sy, flip } = sh.frame(d.a.dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
+          // A reaction (spotReact): hops on its tile, or turns round once.
+          const re = d.a.spot ? reactions.get(d.a.spot.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9;
+          let dir = d.a.dir, y = y0;
+          if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) y = y0 - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
+          if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
+          const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           g.save();
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
@@ -1173,6 +1194,44 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const [gx, gy] = key.split(',').map(Number), el = performance.now() - t0;
         const f = el < 664 ? 1 + Math.floor(el / 166) : 0;
         g.drawImage(grassFx, f * 16, 0, 16, 16, gx * TILE, gy * TILE, 16, 16);
+      }
+      // Reactions' balloons (spotReact) and picked crops popping up (townPop).
+      const nowP = performance.now(), balloons = img(BASE + 'emote_follow.png');
+      for (const a of state.npcs) {
+        const re = a.spot ? reactions.get(a.spot.id) : undefined;
+        if (!re) continue;
+        const t = nowP - re.t0;
+        if (t > 1500) { reactions.delete(a.spot!.id); continue; }
+        const f = re.e * 2 + (t >= 500 && t < 917 ? 1 : 0), hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
+        const sh = a.spot!.species ? followerSprite(a.spot!.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
+        if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Math.round(a.fx * TILE), Math.round(a.fy * TILE) - 30 - tall - hop, 16, 16);
+      }
+      for (let k = pops.length - 1; k >= 0; k--) {
+        const p = pops[k]!, t = nowP - p.t0;
+        if (p.map !== mapKey || t > 900) { pops.splice(k, 1); continue; }
+        if (t < 0) continue;
+        const cx = (p.x + map.pad) * TILE + 8, cy = (p.y + map.pad) * TILE + 4;
+        if (popFx && !fx.lowFx) for (const L of popFx) {
+          const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
+          if (ft < 0 || fr >= L.n) continue;
+          const im = mini.fxImage(L.img);
+          if (!im.complete || !im.naturalWidth) continue;
+          const k2 = 0.4 * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
+          g.save();
+          g.drawImage(im, sx, sy, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
+          g.globalCompositeOperation = 'lighter';
+          g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
+          g.restore();
+        }
+        const ic = img(p.icon), up = Math.sin(Math.min(1, t / 500) * Math.PI / 2) * 18;
+        if (ic.complete && ic.naturalWidth) {
+          g.save();
+          g.globalAlpha = t < 550 ? 1 : Math.max(0, 1 - (t - 550) / 350);
+          const s = 16 / Math.max(ic.naturalWidth, ic.naturalHeight);
+          const w = ic.naturalWidth * s, h = ic.naturalHeight * s;
+          g.drawImage(ic, cx - w / 2, cy - h / 2 - up, w, h);
+          g.restore();
+        }
       }
       if (above.complete) g.drawImage(above, 0, 0);
       // A dark room (like Dewford's gym): black all round, a soft circle of light around you.

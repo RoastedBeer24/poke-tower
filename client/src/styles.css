@@ -963,6 +963,10 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .home-cell.on { outline: 2px solid #ffd84a; }
 .home-cell img { image-rendering: pixelated; }
 .home-decor { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; }
+.home-season { display: inline-block; padding: 0 5px; border-radius: 8px; background: #3f8f4a; color: #fff; font-size: 10px; font-weight: 700; vertical-align: 1px; }
+.home-machine { display: flex; align-items: center; gap: 6px; min-width: 120px; min-height: 40px; padding: 4px 8px; border-radius: 6px; border: 1px dashed var(--line, #555); }
+.home-placed { padding: 2px 4px; border-radius: 6px; }
+.home-placed.on { background: rgba(255, 224, 138, .14); outline: 1px solid rgba(255, 224, 138, .5); }
 .home-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; }
 .home-pet { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 6px; border: 1px solid var(--line, #444); background: transparent; color: inherit; font-size: 11px; cursor: pointer; }
 .home-pet.on { border-color: #ffd84a; background: rgba(255, 216, 74, 0.15); }

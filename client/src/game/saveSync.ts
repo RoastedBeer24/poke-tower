@@ -73,7 +73,7 @@ export const RULES: Tree = {
     // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy.
     home: {
       level: 'max', plots: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
-      field: 'newer', sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
+      field: 'newer', sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer', machines: 'newer', // 가공기 batches
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, decor: { '*': 'count' }, petDay: { '*': 'max' },
       ship: 'daily:tp',
     },
