@@ -212,6 +212,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   성장 기록 / 모드별 통계 (`game/growth.ts` `noteBattle`, called from `facility.ts` win/lose, `run.ts` run end, PvP):
   box Pokemon keep battles / wins / best streak (`MonRecord`) with ribbons at `WIN_RIBBONS` / `STREAK_RIBBONS`; every mode
   keeps species usage (`meta.usage[mode][species] = { n, w }`); both shown on the Records screen (기록 · 통계).
+  고스트 배틀 (`game/ghost.ts`, `ui/screens/Ghost.tsx`, Y menu): asynchronous 6v6 singles vs other players' saved teams
+  played by the AI (skill 5). `meta.ghost.uids` = my 고스트 팀 (1-6 box Pokemon, PvP's default rules: Lv.50, one restricted
+  legendary, one 600족 / 준전설 / 희귀, no duplicate species / items: `ghostProblem`), uploaded (`PUT /ghost`, re-sent when its
+  `teamPrint` changes) and fought with; received ghosts pass `cleanTeam` (`ghostFromServer`). Server: migration 0008
+  (`ghosts`, `ghost_fights`), `server/src/ghost.ts` shape check, `GET /ghost` (my ghost's record + recent challengers),
+  `GET /ghost/opponent` (random, near my ghost's win rate), `POST /ghost/result` (counted 40 a day, 3 per ghost). Offline /
+  none on the server = an NPC stand-in (`npcGhost`, labelled). The battle lives in `slot.ghostBattle` (saved per request, end
+  saved at once). A win pays 100 TP per foe Pokemon up to 5,000 a day (`GHOST_TP_CAP`, the rest `carryTp`). Fuzz case in
+  `tests/fuzzFacilities.test.ts`, tests `tests/ghost.test.ts`.
   랭크 배틀 (`game/rank.ts`, `ui/screens/Ranked.tsx`, X menu): built but locked (`RANKED_OPEN = false`):
   몬스터볼급 → 슈퍼볼급 → 하이퍼볼급 (4 ranks of 100 points each, +25 a win with a streak bonus, -20 a loss, never below
   a reached tier) → 마스터볼급 (Elo rating); monthly seasons start one tier lower. Matching needs server matchmaking

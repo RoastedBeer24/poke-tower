@@ -517,6 +517,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
       { id: 'ranked', icon: '🏆', label: '랭크 배틀', note: '추후 업데이트', run: () => go('ranked') },
       { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
+      { id: 'ghost', icon: '👻', label: '고스트 배틀', note: slot.ghostBattle ? '도전 중' : `${meta.ghost?.wins ?? 0}승 ${meta.ghost?.losses ?? 0}패`, run: () => go('ghost') },
       { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
     ];
     const lit = (l: MenuItem[]) => badgesOn && l.some(i => (typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));

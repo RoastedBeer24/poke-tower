@@ -54,6 +54,7 @@ export const RULES: Tree = {
   writes: 'ids', // upload ids (ui/save.ts): both histories
   run: 'atomic', // the climb in progress: both devices climbing apart cannot be joined
   facility: 'atomic',
+  ghostBattle: 'atomic', // 고스트 배틀 in progress
   luckRoom: 'newer',
   meta: {
     seen: 'set', caught: 'set', starters: 'set', eggMoves: 'set', achievements: 'set', shinyDex: 'set',
@@ -82,6 +83,7 @@ export const RULES: Tree = {
     history: 'history',
     storage: { capacity: 'count', mons: 'mons', ranch: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count', streak: 'newer' },
+    ghost: { uids: 'newer', sent: 'newer', wins: 'count', losses: 'count', streak: 'newer', daily: 'daily:tp' }, // 고스트 배틀
     quiz: 'daily:bp', slots: 'daily:spins', games: 'daily:plays,net', // daily caps: both devices' plays of the day count
     stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },

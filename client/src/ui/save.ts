@@ -238,7 +238,7 @@ function apply(user: string, i: number, slot: SaveSlot | null) {
   writeLocalSlot(user, i, slot);
   announce({ t: 'saved', slot: i });
   if (st.slot === i && !slot) { setState({ slots, screen: 'create', modal: null }); return; }
-  const moved = st.slot === i && !CALM.includes(st.screen) && !!prev && !!slot && (!same(prev.run, slot.run) || !same(prev.facility, slot.facility));
+  const moved = st.slot === i && !CALM.includes(st.screen) && !!prev && !!slot && (!same(prev.run, slot.run) || !same(prev.facility, slot.facility) || !same(prev.ghostBattle, slot.ghostBattle));
   setState(moved ? { slots, screen: 'lobby', modal: null } : { slots });
   if (moved) toast('다른 기기에서 진행한 기록을 받아와서 로비로 돌아왔어요.');
 }

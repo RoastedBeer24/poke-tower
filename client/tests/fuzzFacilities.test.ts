@@ -12,6 +12,7 @@ import { advOpponent } from '../src/game/facility/adversity';
 import { pwtOpponent } from '../src/game/facility/pwt';
 import { upgradeOptions, applyUpgrade } from '../src/game/facility/luckUpgrade';
 import { createMon, maxHp } from '../src/game/mon';
+import { ghostBattle, ghostFromServer, npcGhost, startGhost } from '../src/game/ghost';
 
 describe('battle fuzz: facilities', () => {
   it('tower, house (multi with the AI partner), factory, adversity, PWT and 운빨 대전, with their bosses', () => {
@@ -46,6 +47,21 @@ describe('battle fuzz: facilities', () => {
       pwt.opponent = pwtOpponent(3400 + r, 2, namedTrainer(3400 + r, 2), 50);
       cases.push(['pwt final', pwt]);
       for (const [label, st] of cases) check(label, facilitySpec(st), st.seed, problems);
+    }
+    expect(problems).toEqual([]);
+  }, 120_000);
+
+  it('고스트 배틀: full parties against a player ghost (cleaned like a server team) and the NPC stand-in', () => {
+    const problems: string[] = [];
+    for (let r = 0; r < seeds(3, 12); r++) {
+      const seed = 3600 + r * 13;
+      const mine = makeTeam(new Rng(seed), r % 3 === 2 ? 1 : 6, 3, 50);
+      const ghost = ghostFromServer({ id: 7, name: '고스트', avatar: 'hero_f', team: JSON.parse(JSON.stringify(makeTeam(new Rng(seed + 1), 1 + (r % 6), 3, 50))) });
+      expect(ghost).not.toBeNull();
+      for (const opp of [ghost!, npcGhost(seed)]) {
+        const st = startGhost(opp, mine);
+        check(`ghost ${opp.npc ? 'npc' : 'player'} ${mine.length}v${opp.team.length}`, { make: () => ghostBattle(clone(st)).cfg }, seed, problems);
+      }
     }
     expect(problems).toEqual([]);
   }, 120_000);

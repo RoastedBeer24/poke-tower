@@ -113,6 +113,11 @@ export const api = {
   homeInbox: () => call<{ helps: import('../game/home').Help[]; book: { from: string; text: string; at: number }[] }>('GET', '/home-inbox'),
   mineClaim: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/claim', { spot }),
   mineDone: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/done', { spot }),
+  /** 고스트 배틀: upload my ghost team, my ghost's record, a random opponent ghost (not mine, not `skip`), a fight's result. */
+  putGhost: (team: unknown[], name: string, avatar: string) => call<{ ok: true; updatedAt: number }>('PUT', '/ghost', { team, name, avatar }),
+  ghost: () => call<{ ghost: GhostRecord | null }>('GET', '/ghost'),
+  ghostOpponent: (skip = 0) => call<{ ghost: ServerGhost | null }>('GET', `/ghost/opponent${skip ? `?skip=${skip}` : ''}`),
+  ghostResult: (id: number, won: boolean) => call<{ ok: true; counted: boolean }>('POST', '/ghost/result', { id, won }),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
   addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),
   removeFriend: (username: string) => call<{ ok: true }>('DELETE', `/friends/${encodeURIComponent(username)}`),
@@ -124,6 +129,10 @@ export const api = {
 };
 
 export interface MineSpot { takenAt: number; busy: boolean }
+/** My ghost on the server: its record while I was away and its latest challengers (`won` = my ghost won). */
+export interface GhostRecord { wins: number; losses: number; size: number; updatedAt: number; recent: { name: string; won: boolean; at: number }[] }
+/** Another player's ghost (the team is raw: clean it with game/ghost.ts ghostFromServer). */
+export interface ServerGhost { id: number; name: string; avatar: string; team: unknown; wins: number; losses: number; updatedAt: number }
 export interface Friend {
   username: string;
   status: 'friend' | 'sent' | 'received';
