@@ -28,7 +28,7 @@ NUM_PRIMARY_PALS = 6
 
 # key -> (map folder, padding blocks, 2x2 block pattern used for the padding or None for black)
 MAPS = {
-    'mauville': ('MauvilleCity', 18, (0, 16)),  # 18: room above the north road for the Battle Tower
+    'mauville': ('MauvilleCity', 18, (0, 16)),  # not rendered from Mauville any more: plaza.py draws 타워 광장
     'mart': ('MauvilleCity_Mart', 0, None),
     'corner': ('MauvilleCity_GameCorner', 0, None),
     'house1': ('MauvilleCity_House1', 0, None),
@@ -39,13 +39,8 @@ MAPS = {
 # Crop in source map blocks: x0, y0, width, height. The door is at (16, 14) in the source map.
 TOWER_SRC = ('BattleFrontier_OutsideEast', 8, 0, 17, 17)
 TOWER_DOOR = (16, 14)
-# Where the crop's top-left block goes in Mauville map coordinates (without padding): the plaza's
-# last row sits right above the road (road top is y 0), the door lines up with the road's middle (x 16).
-TOWER_AT = (8, -17)
+TOWER_AT = (8, -17)   # towerext.json's note only: plaza.py's PLAN places the tower ('W')
 TOWER_LOBBY = 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY'
-# The south road's last row (padded coordinates): warps to 아스달 1번 도로 (its north edge warps 0..2).
-SOUTH_EXIT, SOUTH_Y = (33, 34, 35), 37
-WEST_EXIT, WEST_X = (25, 26, 27, 28), 18
 
 
 def fetch(path):
@@ -251,8 +246,6 @@ def build(map_name, pad, pattern):
 SOLID = {
     'towerlobby': [(24, 4), (24, 5), (24, 6), (0, 8), (1, 8), (23, 8), (24, 8)],
     'corner': [(18, 3), (19, 3), (20, 3), (21, 3), (2, 5), (3, 5), (7, 5), (8, 5)],
-    # the pond in the south-east corner (the 낚시터): water, not a floor
-    'mauville': [(x, y) for x in range(36, 40) for y in (18, 19)],
 }
 
 
@@ -296,133 +289,24 @@ def tower_piece():
     return below.crop(box), above.crop(box), piece
 
 
-def bake_tower(town, piece_imgs):
-    """Paste the tower into the town images and grid, and add its door as warp to the lobby."""
-    below, above, data = town
-    pb, pa, piece = piece_imgs
-    pad = data['pad']
-    ox, oy = (TOWER_AT[0] + pad) * 16, (TOWER_AT[1] + pad) * 16
-    clear = Image.new('RGBA', pb.size, (0, 0, 0, 0))
-    below.paste(pb, (ox, oy))
-    above.paste(clear, (ox, oy))
-    above.alpha_composite(pa, (ox, oy))
-    # The tower runs on above the cut (it rises past the top of Battle Frontier's map too): repeat its facade
-    # up to the top of the town instead of showing the flat cut against the wood.
-    y = oy
-    while y > 0:
-        y -= 32
-        below.paste(pb.crop((0, 32, pb.width, 64)), (ox, y))
-        above.paste(clear.crop((0, 0, pb.width, 32)), (ox, y))
-        above.alpha_composite(pa.crop((0, 32, pa.width, 64)), (ox, y))
-    walk = [list(r) for r in data['walk']]
-    for y, row in enumerate(piece['walk']):
-        for x, c in enumerate(row):
-            walk[TOWER_AT[1] + pad + y][TOWER_AT[0] + pad + x] = c
-    data['walk'] = [''.join(r) for r in walk]
-    dx, dy = TOWER_AT[0] + piece['door']['x'] + pad, TOWER_AT[1] + piece['door']['y'] + pad
-    data['warps'].append({'x': dx, 'y': dy, 'to': TOWER_LOBBY, 'id': 0})
-    if piece.get('door_anim'):
-        strip, slide = piece['door_anim']
-        old = data.get('_doors')
-        n = old.height // 32 if old else 0
-        sheet = Image.new('RGBA', (48, 32 * (n + 1)))
-        if old:
-            sheet.paste(old, (0, 0))
-        sheet.paste(strip, (0, 32 * n))
-        data['_doors'] = sheet
-        data.setdefault('doors', []).append({'x': dx, 'y': dy, 'i': n, 'slide': slide})
-    return len(data['warps']) - 1
-
-# The mine (지하 발굴장): the dead-end south road (the old way to 아스달) leads down into it. Its last row is a map-edge
-# warp (walk down off the road and you are in the mine; coming back you step up onto the road), with a few rocks and a
-# signpost on the grass beside it.
-MINE_EDGE = (33, 34, 35)                     # padded x of the road's last row (SOUTH_Y)
+# The mine (지하 발굴장): the plaza's south road leads down into it (plaza.py: its last row is the map-edge warp).
 MINE_WARP_TO = ('asdal/underground', 0)   # the cave's ladder up (tools/region/maps/underground.py)
-# Emerald's own small rocks on grass (general tileset metatile 224, cut from Route 111 where it stands on the same grass):
-# a few by the road down to the mine. Padded (x, y).
-MINE_ROCKS = [(37, 35), (39, 35), (40, 35)]
-ROCK_TILE = ('Route111', 8, 89)
-MINE_SIGN = (36, 35)
-SMITHY_SIGN = (35, 32)
-
-
-def signpost(town, x, y):
-    """Route 116's signpost metatile on (x, y); solid, read through TownLobby's sign spots."""
-    below, _, data = town
-    rb, _, _ = build('Route116', 0, None)
-    below.paste(rb.crop((48 * 16, 9 * 16, 49 * 16, 10 * 16)), (x * 16, y * 16))
-    data['signs'].append({'x': x, 'y': y})
-    walk = [list(r) for r in data['walk']]
-    walk[y][x] = '0'
-    data['walk'] = [''.join(r) for r in walk]
-
-
-def bake_mine(town):
-    _, _, data = town
-    walk = [list(r) for r in data['walk']]
-    first = len(data['warps'])
-    for x in MINE_EDGE:
-        walk[SOUTH_Y][x] = '1'
-        data['warps'].append({'x': x, 'y': SOUTH_Y, 'to': MINE_WARP_TO[0], 'id': MINE_WARP_TO[1], 'dir': 'up'})
-    data['walk'] = [''.join(r) for r in walk]
-    rocks(town, MINE_ROCKS)
-    signpost(town, *MINE_SIGN)
-    return first
-
-
-def rocks(town, spots):
-    """Paste Emerald's rock-on-grass metatile on each spot; each blocks its tile."""
-    below, _, data = town
-    rb, _, _ = build(ROCK_TILE[0], 0, None)
-    tile = rb.crop((ROCK_TILE[1] * 16, ROCK_TILE[2] * 16, ROCK_TILE[1] * 16 + 16, ROCK_TILE[2] * 16 + 16))
-    walk = [list(r) for r in data['walk']]
-    for x, y in spots:
-        below.paste(tile, (x * 16, y * 16))
-        walk[y][x] = '0'
-    data['walk'] = [''.join(r) for r in walk]
-
-
-def bake_smithy_front(town):
-    """The smithy (house 2) gets a signpost by its door."""
-    signpost(town, *SMITHY_SIGN)
 
 
 if __name__ == '__main__':
-    town = None
+    import plaza
     for k, (m, p, pat) in MAPS.items():
-        if k == 'mauville':
-            town = build(m, p, pat)
-            continue
-        if k == 'towerlobby':
+        if k in ('mauville', 'towerlobby'):
             continue
         render(k, m, p, pat)
-    door_warp = bake_tower(town, tower_piece())
-    # The old roads out of town (to 아스달) are closed: no warps, and their edge tiles are blocked.
-    walk = [list(r) for r in town[2]['walk']]
-    for x in SOUTH_EXIT:
-        walk[SOUTH_Y][x] = '0'
-    for y in WEST_EXIT:
-        walk[y][WEST_X] = '0'
-    town[2]['walk'] = [''.join(r) for r in walk]
-    mine_warp = bake_mine(town)
-    bake_smithy_front(town)
-    # The gym, the Pokemon Center and the bike shop are closed: their warps stay as inert placeholders (warp ids are
-    # list positions that other maps point at) and their doors no longer open.
-    CLOSED = {'MAP_MAUVILLE_CITY_GYM', 'MAP_MAUVILLE_CITY_POKEMON_CENTER_1F', 'MAP_MAUVILLE_CITY_BIKE_SHOP'}
-    shut = {(w['x'], w['y']) for w in town[2]['warps'] if w['to'] in CLOSED}
-    for w in town[2]['warps']:
-        if w['to'] in CLOSED:
-            w.update(x=-1, y=-1, to='', id=0)
-    town[2]['doors'] = [o for o in town[2].get('doors', []) if (o['x'], o['y']) not in shut]
-    # The second house is the tower's smithy (tools/region/maps/smithy.py).
-    for w in town[2]['warps']:
-        if w['to'] == 'MAP_MAUVILLE_CITY_HOUSE2':
-            w['to'], w['id'] = 'asdal/smithy', 0
-    save('mauville', *town)
-    # The lobby's exit mats lead back to the tower door in Mauville.
+    # 타워 광장 (key 'mauville'): drawn by plaza.py on Mauville's tilesets, the tower baked in, Mauville's warp ids kept.
+    pb, pa, pd = plaza.build_plaza(tower_piece())
+    pd.pop('_pond')
+    save('mauville', pb, pa, pd)
+    door_warp = 7
+    # The lobby's exit mats lead back to the tower door in the plaza.
     lb, la, ld = build(*MAPS['towerlobby'][0:1], 0, None)
     for w in ld['warps']:
         if w['to'] == 'MAP_BATTLE_FRONTIER_OUTSIDE_EAST':
             w['to'], w['id'] = 'MAP_MAUVILLE_CITY', door_warp
     save('towerlobby', lb, la, ld)
-    print('tower door warp', door_warp, 'mine warp', mine_warp)

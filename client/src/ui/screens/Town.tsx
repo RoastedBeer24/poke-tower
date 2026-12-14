@@ -220,9 +220,6 @@ function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: n
   }
 }
 
-/** What was said in town this session (대화 다시 보기), oldest first. */
-const talkLog: { name: string; text: string; at: number }[] = [];
-export const dialogueLog = () => talkLog;
 
 /** Emerald's map name pop-up: the sign that drops in at the top left when you walk into a new area. */
 function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDone: () => void }) {
@@ -271,13 +268,6 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
   useEffect(() => { if (notice) setTalk(notice); }, [notice]);
-  useEffect(() => {
-    if (!talk?.text) return;
-    const last = talkLog[talkLog.length - 1];
-    if (last && last.text === talk.text && last.name === talk.name) return;
-    talkLog.push({ name: talk.name, text: talk.text, at: Date.now() });
-    if (talkLog.length > 60) talkLog.shift();
-  }, [talk]);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
   const [padEdit, setPadEdit] = useEditPad();
   const [runOn, setRunOn] = useState(false);   // the B button lit while running on a touch pad

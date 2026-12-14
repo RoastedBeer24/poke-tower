@@ -15,7 +15,7 @@ const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
 // TownLobby's corners (`setCorner`) + the dig spot.
-const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'forge', 'scout', 'tpbook', 'log', 'dig', 'vein'];
+const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'forge', 'scout', 'tpbook', 'dig', 'vein'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
 const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else if (c === 'vein') h.vein({ spot: 'e2e', kinds: ['iron', 'coal'], rare: false }); else h.corner(c); }, c);
 
@@ -359,8 +359,8 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     if (want('interrupts')) {
       await check('interrupt: reload in the middle of a dialogue', async () => {
         await home();
-        // The board in 첨탑시티 (the lobby town) talks; stand below it and press A.
-        await page.evaluate(() => window.__pt.place('mauville', 11 + 18, 7 + 18));
+        // The board in 타워 광장 (the lobby town) talks; stand below it and press A.
+        await page.evaluate(() => window.__pt.place('mauville', 19 + 10, 16 + 10));
         await wait(2000);
         await page.keyboard.press('w'); await wait(300);
         await page.keyboard.press('u'); await wait(600);
@@ -380,11 +380,10 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await wait(3000);
         await page.screenshot({ path: `${OUT}/e2e-flow-nomap.png` });
         const pos = await page.evaluate(() => { const st = window.__pt.getState(); return st.slots[st.slot].meta.townPos; });
-        // The player must be able to do something: the X menu and fast travel work.
+        // The player must be able to do something: the town falls back to its spawn and the X menu works.
         await page.keyboard.press('o');
         await page.waitForSelector('.town-menu', { timeout: 5000 });
-        await page.locator('.town-menu button', { hasText: '빠른 이동' }).click();
-        await page.keyboard.press('1');
+        await page.keyboard.press('Escape');
         await wait(2500);
         const pos2 = await page.evaluate(() => { const st = window.__pt.getState(); return st.slots[st.slot].meta.townPos; });
         if (pos2?.map === 'asdal/route1') throw new Error('still on the missing map: ' + JSON.stringify(pos) + ' -> ' + JSON.stringify(pos2));

@@ -67,7 +67,12 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
   const shake = () => { const el = stage.current; if (!el) return; el.classList.remove('forge-shake'); void el.offsetWidth; el.classList.add('forge-shake'); };
 
   // Where things are on the 440x180 stage.
-  const PIECE_FORGE = { x: 142, y: 62, s: 3 };     // on the anvil's face
+  // The piece is drawn 3x long and 1.5x thick (a bar, not a slab); PIECE_FORGE lies on the anvil's face.
+  const PIECE_FORGE = { x: 142, y: 74, s: 3 };
+  const hitstop = useRef(0);         // ms until which the hammer's hit holds everything still
+  const flash = useRef<{ seg: number; t: number } | null>(null);
+  const dipAt = useRef(0);           // when the piece went into the water (it sinks out of sight)
+  const fade = useRef({ phase: '' as string, t: 0 });
   const segX = (i: number) => PIECE_FORGE.x + ((i + 0.5) * 52 * PIECE_FORGE.s) / run.current.segs.length;
 
   // Sounds and effects for what the rules report.
@@ -75,17 +80,19 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
     const R = run.current, e = R.event;
     if (!e) return;
     R.event = null;
-    if (e.k === 'pull') { forgeSound('pull'); play('pull', 150, 120, 0.9); msg.current = e.q >= 0.95 ? '딱 좋은 색이다!' : e.q >= 0.6 ? '조금 아쉬운 색' : R.temp < k.band[0] ? '덜 달궈졌다…' : '너무 달궜다…'; }
-    else if (e.k === 'burn') { forgeSound('burn', 0.8); play('burn', 120, 128, 0.9); msg.current = '쇠가 타고 있다! 어서 꺼내자!'; }
+    if (e.k === 'pull') { forgeSound('pull'); play('pull', 112, 136, 0.9); msg.current = e.q >= 0.95 ? '딱 좋은 색이다!' : e.q >= 0.6 ? '조금 아쉬운 색' : R.temp < k.band[0] ? '덜 달궈졌다…' : '너무 달궜다…'; }
+    else if (e.k === 'burn') { forgeSound('burn', 0.8); play('burn', 112, 132, 0.9); msg.current = '쇠가 타고 있다! 어서 꺼내자!'; }
     else if (e.k === 'strike') {
-      const x = segX(e.seg), y = PIECE_FORGE.y + 26;
+      const x = segX(e.seg), y = PIECE_FORGE.y + 12;
       if (e.over) { forgeSound('ping', 0.6); play('over', x, y, 0.9); msg.current = '다 된 곳을 또 쳤다… 쇠가 얇아진다'; buzz(10); }
       else if (e.power === 2) { forgeSound('thud'); play('hot', x, y); shake(); buzz(30); msg.current = '쾅! 쇠가 쭉 펴진다'; }
       else { forgeSound('thud', 0.6); forgeSound('ping', 0.35); play('warm', x, y); buzz(15); msg.current = '쇠가 식어 간다… 덜 펴진다'; }
-    } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.y + 26); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
-    else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.y + 26); msg.current = repair ? '모양이 잡혔다. 이제 날을 세우자' : '모양이 잡혔다! 이제 담금질'; }
+      hitstop.current = performance.now() + (e.power === 2 ? 70 : 45);
+      flash.current = { seg: e.seg, t: performance.now() };
+    } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.y + 12); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
+    else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.y + 12); msg.current = repair ? '모양이 잡혔다. 이제 날을 세우자' : '모양이 잡혔다! 이제 담금질'; }
     else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
-    else if (e.k === 'dip') { forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = e.q >= 0.95 ? '치익— 딱 좋은 때에 담갔다!' : e.q >= 0.6 ? '치익— 괜찮은 때에 담갔다' : '쉬익… 때를 놓쳤다'; }
+    else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = e.q >= 0.95 ? '치익— 딱 좋은 때에 담갔다!' : e.q >= 0.6 ? '치익— 괜찮은 때에 담갔다' : '쉬익… 때를 놓쳤다'; }
     else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = e.q >= 0.9 ? '담금질 완벽! 날을 세우자' : '조금 일찍 꺼냈다… 날을 세우자'; }
     else if (e.k === 'sharp') msg.current = e.q >= 0.9 ? '날이 시퍼렇게 섰다!' : '날은 섰지만 군데군데 탔다';
   };
@@ -101,8 +108,10 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const R = run.current;
-      step(R, k, dt);
+      // a hammer blow holds the moment for a few frames (hitstop): the marker waits, the fire keeps burning
+      step(R, k, R.phase === 'forge' && now < hitstop.current ? 0 : dt);
       react();
+      if (fade.current.phase !== R.phase) fade.current = { phase: R.phase, t: fade.current.phase ? now : 0 };
       // loops follow the game
       fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
       soak.set(R.phase === 'quench' && R.dipped && R.press ? 1 : 0);
@@ -110,10 +119,10 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
       const F = fx.current;
       // the fire burns while the piece is in it; bubbles while it soaks
       const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped && R.press ? 'bubbles' : null;
-      if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 120 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
+      if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 111 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
       if (!want) F.loop = null;
       if (F.loop && want === 'fire') { F.loop.k = 0.45 + R.temp * 0.5; F.loop.alpha = R.bellows ? 1 : 0.7; }
-      if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) { lastSpark.current = now; play(R.pressure > 0.88 ? 'scorch' : 'grind', 204 - R.pressure * 12, 92, 0.5 + R.pressure * 0.6); }
+      if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) { lastSpark.current = now; play(R.pressure > 0.88 ? 'scorch' : 'grind', 186 + Math.random() * 10, 30, 0.5 + R.pressure * 0.6); }
 
       const c = cv.current, g = c?.getContext('2d'), fc = fxc.current?.getContext('2d'), lc = lcv.current?.getContext('2d');
       if (c && g && fc && lc) {
@@ -123,9 +132,10 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
         paintPiece(off, R, shaped);
         const glow = glowOf(R.temp);
         const drawPiece = (x: number, y: number, s: number, rot = 0) => {
+          const t = s / 2;   // thickness scale: a bar, not a slab
           g.save();
           if (glow > 0.25) { g.shadowColor = rgb(heatColor(R.temp), 0.9); g.shadowBlur = 6 + glow * 14; }
-          g.translate(x + 26 * s, y + 8 * s); g.rotate(rot); g.drawImage(off, -26 * s, -8 * s, 52 * s, 16 * s);
+          g.translate(x + 26 * s, y + 8 * t); g.rotate(rot); g.drawImage(off, -26 * s, -8 * t, 52 * s, 16 * t);
           g.restore();
         };
         const prop = (key: ImgKey, x: number, y: number, s: number) => { const im = img(key); if (ready(im)) g.drawImage(im, x, y, im.width * s, im.height * s); };
@@ -134,11 +144,19 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
           const grd = g.createRadialGradient(120, 140, 10, 120, 140, 200);
           grd.addColorStop(0, `rgba(255,140,40,${0.12 + R.temp * 0.25})`); grd.addColorStop(1, 'rgba(255,140,40,0)');
           g.fillStyle = grd; g.fillRect(0, 0, W, H);
+          // the bar lies in the furnace's mouth, its far end in the fire (the flames are drawn over it)
           prop('furnace', 46, 4, 2);
-          drawPiece(150, 118, 3);
+          drawPiece(98, 124, 3);
         } else if (R.phase === 'forge') {
           prop('anvil', 169, 86, 3);
           drawPiece(PIECE_FORGE.x, PIECE_FORGE.y, PIECE_FORGE.s);
+          // the struck part flashes for a moment
+          const fl = flash.current, ft = fl ? (now - fl.t) / 140 : 1;
+          if (fl && ft < 1) {
+            const n = R.segs.length, w = (52 * PIECE_FORGE.s) / n;
+            g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,240,200,${0.55 * (1 - ft)})`;
+            g.fillRect(PIECE_FORGE.x + fl.seg * w, PIECE_FORGE.y + 3, w, 18); g.restore();
+          }
           // pips over the parts that still need work, a thin mark over the ones worked too far
           R.segs.forEach((left, i) => {
             for (let j = 0; j < left; j++) { const px = segX(i) - 4 + (j - (left - 1) / 2) * 10; g.fillStyle = '#3a2a1a'; g.fillRect(px, PIECE_FORGE.y - 10, 8, 8); g.fillStyle = '#ffc94a'; g.fillRect(px + 1, PIECE_FORGE.y - 9, 6, 6); }
@@ -154,14 +172,21 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
             g.drawImage(hm, -58, -56, 60, 58); g.restore();
           }
         } else if (R.phase === 'quench') {
-          if (!R.dipped) { drawPiece(142, 20, 3); prop('trough', 126, 90, 3); }
-          else { drawPiece(142, 88, 3); prop('trough', 126, 90, 3); }
+          // held over the trough, then lowered in: it sinks behind the trough's side and only steam shows
+          const sink = R.dipped ? Math.min(1, (now - dipAt.current) / 220) : 0;
+          drawPiece(142, 44 + sink * 70, 3);
+          prop('trough', 126, 90, 3);
         } else if (R.phase === 'grind') {
+          // the blade laid flat on the top of the turning wheel; pressing pushes it down (and it trembles)
           prop('grindstone', 120, 40, 4);
-          drawPiece(196 - R.pressure * 12, 66, 3, -0.2);
+          const jit = R.press ? (Math.random() - 0.5) * 1.5 : 0;
+          drawPiece(100 + jit, 13 + R.pressure * 4, 3);
         } else {
-          drawPiece(142, 66, 3);
+          drawPiece(142, 78, 3);
         }
+        // a short fade between the steps
+        const ff = fade.current.t ? 1 - (now - fade.current.t) / 260 : 0;
+        if (ff > 0) { g.fillStyle = `rgba(16,10,8,${ff})`; g.fillRect(0, 0, W, H); }
         fc.clearRect(0, 0, W, H); lc.clearRect(0, 0, W, H);
         const list = F.loop ? [F.loop, ...F.list] : F.list;
         F.list = drawFx(fc, lc, list, now).filter(p => p !== F.loop);

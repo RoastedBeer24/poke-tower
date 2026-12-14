@@ -38,16 +38,17 @@ const fail = msg => { throw new Error(msg); };
       await page.waitForTimeout(1500);
       for (let i = 0; i < 20 && await page.locator('.town-talk-box').count(); i++) { await page.keyboard.press('u'); await page.waitForTimeout(400); }
     });
-    await step('town: O opens the menu, Esc closes it, fast travel', async () => {
+    await step('town: O opens the menu, Esc closes it, no fast travel', async () => {
       await page.waitForTimeout(1500);
       await page.keyboard.press('o');
       await page.waitForSelector('.town-menu');
       await page.keyboard.press('Escape');
       await page.waitForSelector('.town-menu', { state: 'detached' });
       await page.keyboard.press('o');
-      await page.locator('.town-menu button', { hasText: '빠른 이동' }).click();
-      await page.keyboard.press('2');
-      await page.waitForTimeout(1500);
+      await page.waitForSelector('.town-menu');
+      if (await page.locator('.town-menu button', { hasText: '빠른 이동' }).count()) throw new Error('fast travel is shown');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.town-menu', { state: 'detached' });
     });
     await step('settings: Esc goes back', async () => {
       await pt('go', 'settings');

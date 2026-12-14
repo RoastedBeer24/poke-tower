@@ -43,13 +43,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   136:96) played at battle start (`BattleView` `heroBack`). Portraits: the illustrated `<g>_portrait.webp` stays (owner's call)
   → `public/portraits/hero_<g>.png` + `_bust.png`; Pokemon Masters EX's 심향 / 금선 icon → `hero_<g>_ms.png`. Avatars:
   `hero_m` / `hero_f` (illustrated bust) and `hero_m_ms` / `hero_f_ms` (Masters bust), same field / battle sprites
-  (`heroAvatar`, `heroAvatarBust`, `swapHeroAvatar`); shown in profiles, the avatar picker, the card, the dialogue box and
+  (`heroAvatar`, `heroAvatarBust`; the avatar picks the protagonist: `Lobby.tsx` sets `meta.townLook`, `save.ts` migrate keeps them in step, no separate switch); shown in profiles, the avatar picker, the card, the dialogue box and
   the gimmick cut-in band (1.9 s; yours, the other player's via room `avatars`, or an NPC with its own bust: `BattleView`
   `uniqueBust`). Credits for borrowed fan art: Settings 「출처 · 크레딧」 (`Settings.tsx` `CREDITS`). Fan resource packs
   (sprites, fan Megas, move animations) are kept in `tools/town/packs/` (git-ignored: most forbid redistribution; only
   converted results are committed).
 - Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
-  plants, Game Corner sofas, slot-row caps). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`).
+  plants, Game Corner sofas, slot-row caps); the plaza's from `plaza.py` (each metatile's usual collision). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept).
 - Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
   call: `bits.tsx` `Modal`, the town X/Y menu, `Starter`). A minigame in progress has no 닫기 at all (owner's call): the forge
   minigame until the piece is done, digging until the wall ends, a Game Corner round while its seat is noted (`frame.tsx`
@@ -73,9 +73,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `bgmContent()` from the screen / facility id); Settings and each content's ♪ button (`BgmButton`) edit one content at a time.
 - Tower-only game (overhaul, owner's call): the 아스달 story region, raids, the pyramid, safari, the day-care, contests,
   the radio, the ranch... were all removed, with every old save (save version 5, key `pt5:save:*`; one save per account,
-  no slots). The lobby town = 타워 광장 (Mauville: `mauville`, `towerlobby`, `mart`, `corner`, `house1`; south/west exits
-  closed; the gym, Pokemon Center and bike shop are closed too (their warps stay as inert placeholders: warp ids are list
-  positions) in `tools/town/render.py`), wired in `ui/screens/TownLobby.tsx`. No healing anywhere (facilities heal).
+  no slots). The lobby town = 타워 광장 (key `mauville`; `towerlobby`, `mart`, `corner`, `house1`): drawn from scratch
+  (owner's call, 2026-12) by `tools/town/plaza.py` (run by `render.py`): `PLAN` is the town as text on Mauville's own
+  tilesets (woods with canopy / trunk edges, paved roads with soft edges, fenced flower beds, a pond, planters, signs),
+  the buildings stamped block for block from MauvilleCity's layout (Game Corner, Mart, House 1 = 도감 연구소, House 2 = 대장간),
+  the Battle Tower's rows 0-14 pasted from Battle Frontier; the gym, Pokemon Center and bike shop are gone (warps 0-2 stay
+  as inert placeholders: warp ids are list positions other maps point at); the script asserts every door is reachable;
+  people and signs are placed in `ui/screens/TownLobby.tsx` (unpadded PLAN coordinates; the plaza's pad is 10). No healing anywhere (facilities heal).
   Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
   caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
   `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap (all ten times the first numbers, owner's call; slots 300 paid spins then practice spins, quiz 100 paid answers, the smithy counter 60 goods): slots (`corner.ts` `spinsToday`), quiz
@@ -106,14 +110,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
   허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
-  낚시터: the pond in Mauville's south-east corner (map x 36-39, y 18-19, solid via `render.py` `SOLID`; `TownLobby` pond
+  낚시터: the plaza's pond south-west of the square (PLAN '~', x 10-17, y 31-34; `TownLobby` pond
   spots → `Fishing.tsx`, rules `games/fishing.ts`: bite window, Stardew-style reel bar, a pond pool with night-only
   Chinchou / Lanturn, sizes from the Pokedex height, records `meta.fishDex` (saveSync count / max / or); GAMES 'fishing').
   The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (canvas stage on a dark backdrop: the light canvas needs an opaque backdrop for `plus-lighter`); its look and sound: props redrawn with PixelLab from the sheet's own (`public/forge/props`; billet / blade / hammer made with PixelLab in the same style), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, hot / warm strikes, cracks, burning, quench bubbles and steam, grinding sparks, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone / soak / wheel-press loops, bellows, strikes, thud, ping, crack, pull, burn, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it). The other minigames' look and sound: `ui/fxKit.tsx`
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (canvas stage on a dark backdrop: the light canvas needs an opaque backdrop for `plus-lighter`; the bar's far end sits in the furnace mouth, strikes freeze the frame briefly (hitstop 70 / 45 ms) and flash the segment, the piece sinks into the trough, the blade lies on the wheel top, phases change through a short dark fade); its look and sound: props redrawn with PixelLab from the sheet's own (`public/forge/props`; billet / blade / hammer made with PixelLab in the same style), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, hot / warm strikes, cracks, burning, quench bubbles and steam, grinding sparks, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone / soak / wheel-press loops, bellows, strikes, thud, ping, crack, pull, burn, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it). The other minigames' look and sound: `ui/fxKit.tsx`
   (`makeFxKit(dir, sounds)` = sheets + Web Audio sounds; `useFxOverlay` = an effects canvas over a DOM box; the forge's kit is
   `forgeFx.ts`) and `ui/miniFx.ts` (`mini`): pixelfx effects `tools/movefx/minifx.mjs` → `FX_SET=mini node tools/movefx/build.mjs`
   → `public/minifx/fx` (dig pick / hammer / bedrock / find / collapse, win / bigwin / lose, scout sign / shiny / special) and
@@ -124,10 +128,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   '.' floor, 's' the deep rooms' rough ground), laid by `mapkit.py` `Map.cave` with Granite Cave's own pieces by FIXED rules
   (`cave_piece`, `CAVE_TILES`: every rock mass is a mesa with lip / sides / cliff face / inner corners, read off
   GraniteCave_B1F); rock one cell thick between two floors has no piece and raises, and the script asserts every spot can be
-  reached with all veins standing. Never use Granite Cave's 0x23d-0x23f (they draw ladders). Entered by walking down off the
-  dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the ladder
-  (21,3) = warp 0 (`MINE_WARP_TO`), a signpost
-  and Emerald's own rocks beside it). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
+  reached with all veins standing. Never use Granite Cave's 0x23d-0x23f (they draw ladders). Entered by walking down the
+  plaza's south road from the smithy off the map edge: `plaza.py` (its last row = warps 8-10) ↔ the ladder
+  (21,3) = warp 0 (`render.py` `MINE_WARP_TO`), with a signpost beside it). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
   up); fossil revival is gone (old saves' fossils became treasures: `dig.ts` `migrateDig`). Spots (`game/mine.ts`): sparkling
   walls `m.dig(...)` open the Platinum mining minigame `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` →
   `public/dig`; a deep wall holds one treasure more and valuable finds x3), ore veins `m.ore(...)` (Rock Smash rocks, need

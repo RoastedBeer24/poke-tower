@@ -10,7 +10,7 @@ import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, winLeft, type GameId } from '../../game/games/common';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
-import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
 import { api, ApiError } from '../../net/api';
@@ -24,7 +24,7 @@ import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
-import { heroOf, swapHeroAvatar } from '../avatars';
+import { heroOf } from '../avatars';
 import { iga } from '../../game/battle/josa';
 import { forgeOf, skillPoints, type Ore } from '../../game/forge';
 import { find as digFind, sellTreasures } from '../../game/dig';
@@ -73,8 +73,10 @@ const PORTRAIT: Record<string, string> = {
 const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground';
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
 /** Up from the dig site: the road just above the mine's edge in front of the smithy (padded mauville tiles). */
-const MINE_ROAD = { x: 34, y: 36, dir: 'up' as const };
+const MINE_ROAD = { x: 43, y: 46, dir: 'up' as const };
 
+/** 빠른 이동 (off for now, owner's call 2026-12: kept so it can come back; set TRAVEL_ON and the X menu shows it again). */
+const TRAVEL_ON = false;
 const TRAVEL: [string, string, string][] = [
   ['mauville', '타워 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '게임코너', '슬롯, 포켓 증권'],
   ['mart', '프렌들리숍', 'TP 상점'],
@@ -199,7 +201,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A Game Corner round left open by a reload or crash: settle it now (game/games/common.ts seat).
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
@@ -300,25 +302,27 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
     const base: Record<string, Spot[]> = {
       mauville: ([
-        npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 앞 남쪽 길로 쭉 내려가 보게. 지하 발굴장이 나오지.', undefined, { face: 'down' }),
-        { id: 'smithysign', kind: 'sign', x: 17, y: 14, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
-        { id: 'minesign', kind: 'sign', x: 18, y: 17, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
-        // 낚시터: the pond in the south-east corner (map x 36-39, y 18-19; render.py makes it solid)
-        ...[36, 37, 38, 39].flatMap(x => [18, 19].map(y => ({ id: `pond${x}-${y}`, kind: 'sign' as const, x, y, label: x === 37 && y === 18 ? '낚시터' : undefined,
+        npc('guide', 25, 15, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 앞 남쪽 길로 쭉 내려가 보게. 지하 발굴장이 나오지.', undefined, { face: 'left' }),
+        { id: 'smithysign', kind: 'sign', x: 37, y: 27, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
+        { id: 'minesign', kind: 'sign', x: 31, y: 31, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
+        { id: 'labsign', kind: 'sign', x: 12, y: 27, talk: () => ({ name: '표지판', text: '도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.' }) },
+        { id: 'pondsign', kind: 'sign', x: 18, y: 31, talk: () => ({ name: '표지판', text: '낚시터\n연못가에서 물을 보고 말을 걸면 낚시를 할 수 있습니다.\n밤에만 나오는 포켓몬도 있다고 합니다.' }) },
+        // 낚시터: the pond south-west of the square (tools/town/plaza.py PLAN '~': x 10-17, y 31-34)
+        ...[10, 11, 12, 13, 14, 15, 16, 17].flatMap(x => [31, 32, 33, 34].map(y => ({ id: `pond${x}-${y}`, kind: 'sign' as const, x, y, label: x === 13 && y === 31 ? '낚시터' : undefined,
           talk: () => ({ name: '연못', text: `잔잔한 연못이다. 포켓몬이 사는 것 같다.${winLeft(currentSlot().meta, 'fishing') ? '' : '\n\n(오늘 낚시로 벌 수 있는 TP는 다 벌었다. 지금은 연습 삼아 낚을 수 있다.)'}`, choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) }))),
-        { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
+        { id: 'board', kind: 'sign', x: 19, y: 15, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
-          npc('w0', 27, 7, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
-          npc('w2', 30, 16, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
-          npc('w7', 18, 3, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
+          npc('w0', 9, 13, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
+          npc('w2', 30, 20, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
+          npc('w7', 36, 12, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         ]),
-        dayPhase === 'evening' ? npc('w1', 26, 6, 'woman_4', '아주머니', '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
-          : night ? null : npc('w1', 24, 9, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
-        npc('w3', 14, 10, 'maniac', '마니아', night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
-        night ? npc('w5', 3, 8, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 8, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
-        npc('w8', 37, 8, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
-        ...(night ? [npc('n1', 24, 16, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
+        dayPhase === 'evening' ? npc('w1', 13, 21, 'woman_4', '아주머니', '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
+          : night ? null : npc('w1', 14, 20, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
+        npc('w3', 25, 31, 'maniac', '마니아', night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
+        night ? npc('w5', 3, 13, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 13, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
+        npc('w8', 41, 24, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
+        ...(night ? [npc('n1', 35, 10, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
       towerlobby: [
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
@@ -451,7 +455,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const menus = useMemo(() => {
     const x: MenuItem[] = [
       { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
-      { id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) },
+      ...(TRAVEL_ON ? [{ id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) }] : []),
       ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
       { id: 'dex', icon: '📕', label: '도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
       { id: 'mons', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
@@ -460,8 +464,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
-      { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; s.character.avatar = swapHeroAvatar(s.character.avatar, s.meta.townLook); }) },
-      { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
       { id: 'rotom', icon: '📱', label: '스마트로토무', note: `게임 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
@@ -569,18 +571,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       </Suspense>
-      {corner === 'log' && (
-        <Modal title="대화 다시 보기" onClose={() => setCorner(null)}>
-          <div className="talk-log">
-            {dialogueLog().length ? [...dialogueLog()].reverse().map((l, i) => (
-              <div key={i} className="talk-log-item">
-                <div className="spread"><b>{l.name || '　'}</b><span className="muted" style={{ fontSize: 11 }}>{new Date(l.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</span></div>
-                <p>{l.text.replace(/\n\n+/g, '\n')}</p>
-              </div>
-            )) : <p className="muted">아직 나눈 대화가 없다.</p>}
-          </div>
-        </Modal>
-      )}
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}

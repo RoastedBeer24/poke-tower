@@ -21,5 +21,3 @@ export const heroAvatarBust = (avatar: string): string | null => {
   const h = heroAvatar(avatar);
   return !h ? null : avatar.endsWith('_ms') ? heroMasters(h) : heroBust(h);
 };
-/** Turns a protagonist avatar to the other protagonist, keeping the portrait style. */
-export const swapHeroAvatar = (avatar: string, to: Hero): string => (heroAvatar(avatar) ? `hero_${to}${avatar.endsWith('_ms') ? '_ms' : ''}` : avatar);

@@ -9,6 +9,7 @@ import { SOLO } from '../../game/augments/run';
 import { useEffect, useState } from 'react';
 import { TownLobby } from './TownLobby';
 import { Modal } from '../components/bits';
+import { heroAvatar } from '../avatars';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { boxCount, capOf } from '../../game/storage';
 
@@ -106,7 +107,7 @@ export function Lobby() {
       </>)}
       {avatarOpen && (
         <Modal title="아바타 변경" onClose={() => setAvatarOpen(false)}>
-          <AvatarPicker meta={meta} current={slot.character.avatar} onPick={a => { updateSlot(s => { s.character.avatar = a; }); setAvatarOpen(false); }} />
+          <AvatarPicker meta={meta} current={slot.character.avatar} onPick={a => { updateSlot(s => { s.character.avatar = a; s.meta.townLook = heroAvatar(a) ?? s.meta.townLook; }); setAvatarOpen(false); }} />
         </Modal>
       )}
     </div>

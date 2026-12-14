@@ -42,6 +42,9 @@ export function migrate(s: SaveSlot): SaveSlot {
   if (s.facility) cleanLuckAugs(s.facility);
   unMega(s);
   migrateDig(s.meta);
+  // the avatar picks the protagonist (owner's call 2026-12: no separate switch)
+  const hero = /^hero_([mf])(_ms)?$/.exec(s.character?.avatar ?? '')?.[1] as 'm' | 'f' | undefined;
+  if (hero) s.meta.townLook = hero;
   s.version = Math.max(v, SAVE_VERSION);
   return s;
 }
