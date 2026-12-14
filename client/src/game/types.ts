@@ -187,7 +187,7 @@ export interface Meta {
   ghost?: import('./ghost').GhostMeta; // 고스트 배틀: my ghost team (box uids), record vs ghosts, today's TP
   ranked?: import('./rank').RankState; // 랭크 배틀 ladder (locked for now, `game/rank.ts`)
   shinyDex?: string[]; // species caught shiny
-  card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
+  card?: { showcase: string[]; comment?: string; theme?: string; frame?: string; stickers?: string[]; lead?: string }; // trainer card: up to 6 stored Pokemon uids, background, frame (테두리), up to 3 achievement badges, 대표 포켓몬 uid
   cardThemes?: string[];
   seenHelp?: string[];
   teamPresets?: import('./presets').TeamPreset[]; // 팀 프리셋: saved external box teams, shared by every team picker (game/presets.ts) // facility guides already shown // backgrounds bought in the TP shop
@@ -213,6 +213,7 @@ export interface Meta {
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
+  stats?: Record<string, number>; // lifetime counters (game/stats.ts noteStat)
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 

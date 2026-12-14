@@ -103,7 +103,7 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
     setCells(next);
     if (p.to > 0 && isDone(sol, next)) {
       const pay = picrossPay(sizeOf(pz), leftRef.current);
-      const { paid: got, free } = payRound('picross', pay);
+      const { paid: got, free } = payRound('picross', pay, true);
       setState('won'); cornerResult(got, 0, free);
       setMsg(`완성! ${ieyoPast(koSpeciesNum(pz.n))}.` + (free ? PRACTICE : ` ${got.toLocaleString()} TP`));
       paint.current = null;

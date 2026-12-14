@@ -1,4 +1,5 @@
 // 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. 10 TP per right answer, 10 answers a day.
+import { noteStat } from '../../game/stats';
 import { useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { updateSlot } from '../save';
@@ -48,7 +49,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
       sfx('level');
       fx.play('win', fx.box.current ? fx.box.current.clientWidth / 2 : 0, 70, 2);
       setStreak(streak + 1);
-      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON, 'quiz'); });
+      updateSlot(s => { const e = s.meta.quiz?.day === day ? s.meta.quiz.bp : 0; s.meta.quiz = { day, bp: Math.min(QUIZ_PER_DAY, e + 1), best: Math.max(s.meta.quiz?.best ?? 0, streak + 1) }; if (e < QUIZ_PER_DAY) addTp(s.meta, QUIZ_WON, 'quiz'); noteStat(s.meta, 'quiz'); });
     } else { sfx('error'); mini.sound('lose', 0.5); setStreak(0); }
   };
   const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));

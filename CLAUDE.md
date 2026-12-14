@@ -221,6 +221,16 @@ right away (then reported). Ask only real design decisions with no clear answer.
   none on the server = an NPC stand-in (`npcGhost`, labelled). The battle lives in `slot.ghostBattle` (saved per request, end
   saved at once). A win pays 100 TP per foe Pokemon up to 5,000 a day (`GHOST_TP_CAP`, the rest `carryTp`). Fuzz case in
   `tests/fuzzFacilities.test.ts`, tests `tests/ghost.test.ts`.
+  업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 124 across all content in
+  8 categories (`ACH_CATS`), many in tiers (`group` / `tier`: 동 은 금 (백금); each tier pays `TIER_TP` with source 'ach'), each a
+  title; `progress(meta) → [now, goal]` reads existing records first (fishDex, works.dig / mine, facilities, pvp, box `rec`,
+  market) and `game/stats.ts` counters for the rest (`noteStat(meta, key)` → `meta.stats`, saveSync `count`: climbRuns, forge,
+  forgeTop, orders, scout, quiz, `play:<game>` in `startPlay`, `clear:<game>` via `payRound(id, n, clear)`, bigwin in `payOut`).
+  Ids are never removed (`OLD_IDS`; gone content = `legacy`, shown only if held). Checked where they were plus when the town
+  opens / a town corner closes (`AchievementsScreen.tsx` `checkAchievementsNow`, toasts `achievementText`). Screen: X menu 업적 · 칭호.
+  Trainer card decoration (`meta.card`: `frame` from `cardThemes.ts` `CARD_FRAMES` (CSS gradients, some unlocked by
+  achievements), `stickers` = 3 achievement badges (`AchBadge`: icon in a tier-coloured ring), `lead` = 대표 포켓몬 from the box);
+  `buildCard` resolves them into the published `CardData` so any client draws them (old cards simply lack them). Tests `tests/achievements.test.ts`.
   랭크 배틀 (`game/rank.ts`, `ui/screens/Ranked.tsx`, X menu): built but locked (`RANKED_OPEN = false`):
   몬스터볼급 → 슈퍼볼급 → 하이퍼볼급 (4 ranks of 100 points each, +25 a win with a streak bonus, -20 a loss, never below
   a reached tier) → 마스터볼급 (Elo rating); monthly seasons start one tier lower. Matching needs server matchmaking

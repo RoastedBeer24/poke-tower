@@ -1,5 +1,6 @@
 import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from './types';
 import { addTp } from './tp';
+import { noteStat } from './stats';
 import { noteBattle } from './growth';
 import { Rng, uid } from './rng';
 import { generateMap } from './map';
@@ -328,6 +329,7 @@ export function runEndRewards(run: Run, meta: Meta): number {
   const bp = Math.round((stagesCleared * 200 + (run.status === 'won' ? 1000 : 0)) * ascensionBp(run.options.ascension));
   addTp(meta, bp, 'climb');
   noteBattle(meta, 'climb', run.party, run.status === 'won');
+  noteStat(meta, 'climbRuns');
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);
   if (run.status === 'won') {
     meta.clears++;

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { ALL_SPECIES, koSpecies, species } from '../../game/dex';
-import { starterCost, ACHIEVEMENTS } from '../../game/meta';
+import { starterCost } from '../../game/meta';
 import { DEX_MILESTONE, DEX_REWARD_BP } from '../../game/run';
 import { passiveOf, passiveCost, passiveDiscount, passiveUnlocked, unlockPassive } from '../../game/passives';
 import { baseForm } from '../../game/dex';
@@ -125,29 +125,7 @@ export function Dex() {
   );
 }
 
-export function Achievements() {
-  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : null));
-  if (!meta) return null;
-  return (
-    <div className="col" style={{ gap: 12, maxWidth: 720, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>업적 · 칭호</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
-      <p className="muted" style={{ fontSize: 12 }}>달성한 업적은 칭호로 달 수 있어요.</p>
-      <div className="col" style={{ gap: 6 }}>
-        {ACHIEVEMENTS.map(a => {
-          const got = meta.achievements.includes(a.id);
-          return (
-            <div key={a.id} className="box spread" style={{ opacity: got ? 1 : 0.6, padding: '10px 14px' }}>
-              <div className="col" style={{ gap: 0 }}><b>{a.name}</b><span className="muted" style={{ fontSize: 12 }}>{a.desc}</span></div>
-              {got ? (
-                <button className={'btn small' + (meta.title === a.id ? ' primary' : '')} onClick={() => updateSlot(s => { s.meta.title = s.meta.title === a.id ? undefined : a.id; })}>{meta.title === a.id ? '칭호 사용 중' : '칭호로 달기'}</button>
-              ) : <span className="muted" style={{ fontSize: 12 }}>미달성</span>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
+export { Achievements } from './AchievementsScreen';
 
 const MODE_KO = { solo: '혼자', coop: '협동', versus: '대전' } as const;
 

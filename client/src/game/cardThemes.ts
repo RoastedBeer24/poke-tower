@@ -40,3 +40,29 @@ CARD_THEMES.push(...ACHIEVEMENTS.map(a => {
 }));
 export const cardTheme = (id?: string) => CARD_THEMES.find(t => t.id === id) ?? CARD_THEMES[0];
 export const symbolCount = symbols;
+
+// 테두리 (card frames): CSS gradients around the card. The first ones are free; the rest come with achievements.
+export interface CardFrame { id: string; name: string; bg: string; glow?: string; need?: string; ok?: (m: Meta) => boolean }
+const achN = (m: Meta) => (m.achievements ?? []).length;
+const hasAch = (id: string) => (m: Meta) => (m.achievements ?? []).includes(id);
+const achNeed = (id: string) => `업적 「${ACHIEVEMENTS.find(a => a.id === id)?.name ?? id}」`;
+export const CARD_FRAMES: CardFrame[] = [
+  { id: 'none', name: '없음', bg: 'transparent' },
+  { id: 'steel', name: '강철', bg: 'linear-gradient(135deg, #e4e8f0, #7d879c 50%, #c9d0dc)' },
+  { id: 'ink', name: '먹색', bg: 'linear-gradient(135deg, #3a4258, #0b0f18)' },
+  { id: 'bronze', name: '동메달', bg: 'linear-gradient(135deg, #f3b98a, #8a4a1a 45%, #e09a5a 70%, #6a3410)', need: '업적 10개', ok: m => achN(m) >= 10 },
+  { id: 'silver', name: '은메달', bg: 'linear-gradient(135deg, #ffffff, #8e9bb0 45%, #eef2f8 70%, #7a869a)', need: '업적 25개', ok: m => achN(m) >= 25 },
+  { id: 'gold', name: '금메달', bg: 'linear-gradient(135deg, #fff4b0, #c8901c 45%, #ffe066 70%, #9a6a10)', glow: '0 0 14px rgba(255, 210, 80, .55)', need: '업적 50개', ok: m => achN(m) >= 50 },
+  { id: 'prism', name: '프리즘', bg: 'conic-gradient(from 30deg, #ff6a6a, #ffd86a, #7aff8a, #6ad7ff, #a07aff, #ff6ad5, #ff6a6a)', glow: '0 0 16px rgba(160, 200, 255, .55)', need: '업적 80개', ok: m => achN(m) >= 80 },
+  { id: 'crown', name: '챔피언', bg: 'linear-gradient(135deg, #7a0f18, #ffd84a 30%, #b8202c 55%, #ffd84a 80%, #7a0f18)', need: achNeed('champion'), ok: hasAch('champion') },
+  { id: 'frontier', name: '프론티어', bg: 'repeating-linear-gradient(45deg, #ffd84a 0 8px, #2a3350 8px 16px)', need: achNeed('streak-50'), ok: hasAch('streak-50') },
+  { id: 'star', name: '별빛', bg: 'radial-gradient(#fff 1px, transparent 2px) 0 0 / 9px 9px, linear-gradient(135deg, #2a3a9a, #8a5ad8)', need: achNeed('shiny-10'), ok: hasAch('shiny-10') },
+  { id: 'wave', name: '물결', bg: 'repeating-radial-gradient(circle at 0 100%, #3a8ee0 0 6px, #9fd4ff 6px 10px)', need: achNeed('fish-50'), ok: hasAch('fish-50') },
+  { id: 'ember', name: '불씨', bg: 'linear-gradient(0deg, #ff4a1a, #ffb84a 60%, #ffe8a0)', glow: '0 0 12px rgba(255, 120, 40, .5)', need: achNeed('smith-6'), ok: hasAch('smith-6') },
+  { id: 'cave', name: '광맥', bg: 'radial-gradient(circle at 30% 40%, #8fe0f0 0 3px, transparent 4px) 0 0 / 18px 18px, linear-gradient(135deg, #5a4a3a, #2a221a)', need: achNeed('vein-50'), ok: hasAch('vein-50') },
+  { id: 'neon', name: '네온', bg: 'linear-gradient(90deg, #ff3ad8, #3ad8ff)', glow: '0 0 14px rgba(255, 60, 220, .55)', need: achNeed('corner-500'), ok: hasAch('corner-500') },
+  { id: 'leaf', name: '새싹', bg: 'linear-gradient(135deg, #a8e070, #2f7a4a)', need: achNeed('scout-10'), ok: hasAch('scout-10') },
+  { id: 'duel', name: '라이벌', bg: 'linear-gradient(135deg, #d8453b 50%, #3b78d8 50%)', need: achNeed('pvp-10'), ok: hasAch('pvp-10') },
+];
+export const cardFrame = (id?: string) => CARD_FRAMES.find(f => f.id === id) ?? CARD_FRAMES[0]!;
+export const frameOpen = (m: Meta, f: CardFrame) => !f.ok || f.ok(m);

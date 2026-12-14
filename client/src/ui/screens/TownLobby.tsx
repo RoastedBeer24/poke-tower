@@ -10,6 +10,7 @@ import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/common';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
+import { checkAchievementsNow } from './AchievementsScreen';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
@@ -228,6 +229,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
   // A new version waits until no corner is open (ui/components/UpdateGate.tsx).
   useEffect(() => { setTownBusy(!!(corner || digSpot || veinSpot || homeOpen.current)); }, [corner, digSpot, veinSpot]);
+  // 업적: checked when the town opens and whenever a corner window closes (its counters may have moved).
+  useEffect(() => { if (!corner && !digSpot && !veinSpot) checkAchievementsNow(500); }, [corner, digSpot, veinSpot]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
@@ -507,7 +510,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
-      { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
+      { id: 'ach', icon: '🏆', label: '업적 · 칭호', note: `${meta.achievements.length}개 달성`, run: () => go('achievements') },
+      { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
       ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),

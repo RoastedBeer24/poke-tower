@@ -5,6 +5,8 @@
 // The counter buys a limited number of goods a day (SELL_PER_DAY), so bought ore can't be turned into TP without end.
 import type { Meta } from './types';
 import { addTp, today, tpText } from './tp';
+import { noteStat } from './stats';
+import { levelOf } from './forgeLevel';
 import { itemName } from './items';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem';
@@ -56,9 +58,7 @@ export const recipe = (id: string) => RECIPES.find(r => r.id === id)!;
 export const HELD_COUNT = [1, 1, 2, 3];
 
 /** Smith level from experience: what you may make, and one skill point per level. */
-const LEVELS = [0, 3, 8, 15, 25, 38, 55, 75, 100, 130];
-export const levelOf = (xp: number) => LEVELS.filter(t => xp >= t).length - 1;
-export const nextLevelAt = (xp: number) => LEVELS.find(t => t > xp);
+export { levelOf, nextLevelAt } from './forgeLevel'; // (own file: achievements.ts reads it without loading the recipes)
 export const LEVEL_NAME = ['견습', '풋내기', '일꾼', '장인', '명장', '고참 명장', '대장 명장', '불의 명인', '쇠의 달인', '전설의 대장장이'];
 
 // The skill tree. Each rank costs one point; `req` = skills that must have at least one rank first.
@@ -170,6 +170,8 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random)
   const g = gradeOf(q, tuning(f).masterAt);
   const before = levelOf(f.xp);
   f.xp += 1 + g;
+  noteStat(meta, 'forge');
+  if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
   if (r.key) {
     const a = (meta.works ??= {});
     a.flags = [...new Set([...(a.flags ?? []), r.id])];
@@ -224,6 +226,7 @@ export function finishRepair(meta: Meta, i: number, q: number): { pay: number; o
   const pay = ok ? orderPay(f, o, g) : Math.round(orderPay(f, o) * 0.4);
   f.orders!.done.push(i);
   f.xp += ok ? 1 : 0;
+  if (ok) noteStat(meta, 'orders');
   addTp(meta, pay, 'forge');
   return { pay, ok };
 }
@@ -245,6 +248,7 @@ export function deliver(meta: Meta, i: number, g?: number): number {
   f.orders!.done.push(i);
   const pay = orderPay(f, o, k.x.g);
   addTp(meta, pay, 'forge');
+  noteStat(meta, 'orders');
   return pay;
 }
 /** What order o pays for a piece of grade g (the grade asked by default): its reward scales with the quality like the

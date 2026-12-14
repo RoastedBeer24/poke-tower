@@ -83,7 +83,7 @@ export function ShuffleGame({ onClose }: { onClose: () => void }) {
     }
     if (h <= 0) {
       const pay = shufflePay(stage, left);
-      const { paid: got, free } = payRound('shuffle', pay);
+      const { paid: got, free } = payRound('shuffle', pay, true);
       setState('won'); cornerResult(got, 0, free); sfx('faint');
       setMsg(`${eul(koSpecies(stage.foe))} 쓰러뜨렸다! 남은 횟수 ${left}` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`));
       setBusy(false); return;

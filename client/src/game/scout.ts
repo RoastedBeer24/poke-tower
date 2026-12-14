@@ -11,6 +11,7 @@ import { makeSet } from './facility/sets';
 import { banned, limited } from './facility/rules';
 import { storageOf, deposit, boxFull, ownsUid } from './storage';
 import { today, payTp } from './tp';
+import { noteStat } from './stats';
 import { ALL_SPECIES, species, isLegendary, TYPES } from './dex';
 
 export const SCOUT_TP = 2500;
@@ -151,6 +152,8 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
   if (trial) delete trial.trialDay;
   else deposit(meta, [structuredClone(c.mon)]);
   s.signed.push(c.mon.uid);
+  noteStat(meta, 'scout');
+  if (c.mon.shiny) noteStat(meta, 'scoutShiny');
   return { ok: true };
 }
 

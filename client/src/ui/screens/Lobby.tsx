@@ -98,7 +98,7 @@ export function Lobby() {
         <LobbyCard title="포켓몬 교환" desc="포켓몬 박스의 포켓몬을 1:1로 교환한다." onClick={() => go('trade')} />
         <LobbyCard title="친구" desc="친구 추가, 접속 확인, 방 초대" onClick={() => go('friends')} />
         <LobbyCard title="TP 상점" desc={`${(meta.tp ?? 0).toLocaleString()} TP · 도구 구매, 박스 확장`} onClick={() => go('bpshop')} />
-        <LobbyCard title="트레이너 카드" desc="대표 포켓몬 6마리와 기록을 친구에게 보여 준다." onClick={() => go('card')} />
+        <LobbyCard title="트레이너 카드" desc="대표 포켓몬, 배지, 테두리로 꾸미고 친구에게 보여 준다." onClick={() => go('card')} />
         <LobbyCard title="컬렉션" desc={`이로치 ${meta.shinyDex?.length ?? 0}종 · 리본`} onClick={() => go('collection')} />
         <LobbyCard title="등반 기록" desc={`${meta.history?.length ?? 0}회 기록 · 최고 스테이지 ${meta.bestStage}`} onClick={() => go('history')} />
         <LobbyCard title="업적 · 칭호" desc={`${meta.achievements.length}개 달성`} onClick={() => go('achievements')} />
