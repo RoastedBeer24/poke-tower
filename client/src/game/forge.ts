@@ -66,10 +66,10 @@ export type SkillId = 'bellows' | 'steady' | 'eye' | 'quench' | 'master' | 'vein
 export interface Skill { id: SkillId; name: string; desc: string; max: number; req?: SkillId[] }
 export const SKILL_BRANCHES: { name: string; skills: Skill[] }[] = [
   { name: '불과 망치', skills: [
-    { id: 'bellows', name: '풀무 숙련', desc: '가열의 초록 구간이 단계마다 양쪽으로 3씩 넓어진다.', max: 2 },
-    { id: 'steady', name: '안정된 손', desc: '단조 표시가 단계마다 12% 느리게 움직인다.', max: 2 },
-    { id: 'eye', name: '매의 눈', desc: '「완벽한 타격」 판정 범위가 1.5배가 된다.', max: 1, req: ['steady'] },
-    { id: 'quench', name: '담금질 감각', desc: '담금질 구간이 넓어지고 쇠가 천천히 식는다.', max: 1 },
+    { id: 'bellows', name: '풀무 숙련', desc: '꺼내기 좋은 쇠의 빛깔 구간이 단계마다 넓어진다.', max: 2 },
+    { id: 'steady', name: '안정된 손', desc: '모루 위 망치 표시가 단계마다 12% 느리게 움직인다.', max: 2 },
+    { id: 'eye', name: '매의 눈', desc: '정확한 타격 판정 범위가 넓어진다.', max: 1, req: ['steady'] },
+    { id: 'quench', name: '담금질 감각', desc: '담금질하기 좋은 온도 구간이 넓어지고 꺼낸 쇠가 천천히 식는다.', max: 1 },
     { id: 'master', name: '명품의 손', desc: '명품 기준이 85점에서 78점으로 내려간다.', max: 1, req: ['eye', 'quench'] },
   ] },
   { name: '광맥과 제련', skills: [

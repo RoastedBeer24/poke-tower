@@ -1,32 +1,23 @@
-// 타워 대장간 (talk to 투발 장인): forge goods in a three-step minigame (heat, hammer, quench), buy ores, sell, and fill
+// 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp, toast, getState } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { Modal } from './bits';
-import { Kbd } from './Kbd';
 import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
-  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, startCraft, settleForge, repairRecipe, gradeOf, sell, ordersToday, deliver, buyOre, recipe, salePrice,
-  SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, tuning, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY, SELL_PER_REGULARS,
+  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, startCraft, settleForge, repairRecipe, sell, ordersToday, deliver, buyOre, recipe, salePrice,
+  SKILL_BRANCHES, SKILL_RESET_TP, rank, skillPoints, spentPoints, canLearn, learn, resetSkills, sellsLeft, heldCount, oreCost, orderPay, SELL_PER_DAY, SELL_PER_REGULARS,
   type Ore, type Recipe, type ForgeState, type Order,
 } from '../../game/forge';
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
-import { keyFor, keyOf } from '../keymap';
-import { preloadForgeFx, fxIndex, drawFx, forgeSound, forgeLoop, buzz, type Playing, type FxName } from '../forgeFx';
 import { Pic, ORE_PIC } from './orePic';
+import { ForgeGame } from './ForgeGame';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
-/** The minigame's props, redrawn with PixelLab from the smithy sheet's own (public/forge/props; [width, height]). */
-const PROPS: Record<string, [number, number]> = { furnace: [74, 88], anvil: [34, 33], trough: [63, 30], tongs: [21, 47], grindstone: [33, 35] };
-function Prop({ k, scale }: { k: string; scale: number }) {
-  const [w, h] = PROPS[k];
-  return <img src={`${import.meta.env.BASE_URL}forge/props/${k}.png`} alt="" aria-hidden="true" draggable={false}
-    style={{ width: w * scale, height: h * scale, imageRendering: 'pixelated', flexShrink: 0 }} />;
-}
 /** The live experience after an update (the meta object read at render may be an older one). */
 const forgeXp = () => { const s = getState(); return s.slot !== null ? s.slots[s.slot]!.meta.works?.forge?.xp ?? 0 : 0; };
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
@@ -49,14 +40,14 @@ export function Forge({ onClose }: { onClose: () => void }) {
   const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r)); setCrafting(r); };
   if (repair !== null) {
     const o = ordersToday(structuredClone(meta)).list[repair];
-    return <Minigame r={repairRecipe(recipe(o.recipe))} f={f} repair onExit={() => setRepair(null)} onDone={q => {
+    return <ForgeGame r={repairRecipe(recipe(o.recipe))} f={f} repair onExit={() => setRepair(null)} onDone={q => {
       let res = { pay: 0, ok: false };
       updateSlot(s => { res = finishRepair(s.meta, repair, q); });
       sfx(res.ok ? 'buy' : 'weak');
       toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
     }} />;
   }
-  if (crafting) return <Minigame r={crafting} f={f} onExit={() => setCrafting(null)} onDone={q => {
+  if (crafting) return <ForgeGame r={crafting} f={f} onExit={() => setCrafting(null)} onDone={q => {
     let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
     updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
     sfx(res.g === 3 ? 'level' : 'confirm');
@@ -228,170 +219,5 @@ function SkillTree({ meta, f }: { meta: Meta; f: ForgeState }) {
         if (done) { sfx('confirm'); toast('기술을 모두 되돌렸다.'); }
       }}>기술 초기화 ({tpText(SKILL_RESET_TP)})</button>
     </div>
-  );
-}
-
-/** Heat (hold to pump the bellows, keep the fire in the band), hammer (strike on the mark), quench (dip at the right
- * moment). Space / U / the big button. Quality = 30% heat + 50% hammer + 20% quench. */
-/** onDone: the piece is finished (settled the moment the grade shows, so a reload cannot re-roll it); onExit: 받기. */
-function Minigame({ r: base, f, repair, onDone, onExit }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void; onExit: () => void }) {
-  const [tune] = useState(() => tuning(f));
-  const [r] = useState<Recipe>(() => ({ ...base, heat: [Math.max(0, base.heat[0] - tune.heatPad), Math.min(100, base.heat[1] + tune.heatPad)] }));
-  const [phase, setPhase] = useState<'heat' | 'hammer' | 'quench' | 'done'>('heat');
-  const [, force] = useState(0);
-  const st = useRef({ temp: 20, held: false, inBand: 0, firstIn: 0, t: 0, heat: 0, pos: 0, dir: 1, hits: [] as number[], qv: 100, quench: 0, last: '' });
-  const press = useRef<(down: boolean) => void>(() => undefined);
-  const finish = useRef<() => void>(() => undefined);
-  // Effects (pixelfx sheets) over the picture, and the forge's own sounds (forgeFx.ts).
-  const stage = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), lcv = useRef<HTMLCanvasElement>(null);
-  const fx = useRef<{ list: Playing[]; fire: Playing | null; ix: Record<string, { layers: Playing['layers'] }> | null }>({ list: [], fire: null, ix: null });
-  const play = (name: FxName, x: number, y: number, k = 1) => {
-    const e = fx.current.ix?.[name];
-    if (e) fx.current.list.push({ layers: e.layers, start: performance.now(), x, y, k });
-  };
-  const shake = () => { const el = stage.current; if (!el) return; el.classList.remove('forge-shake'); void el.offsetWidth; el.classList.add('forge-shake'); };
-  const loops = useRef<{ fire?: ReturnType<typeof forgeLoop>; grind?: ReturnType<typeof forgeLoop> }>({});
-  const lastBellows = useRef(0);
-  useEffect(() => {
-    void preloadForgeFx();
-    void fxIndex().then(ix => { fx.current.ix = ix; });
-    loops.current = repair ? { grind: forgeLoop('grind') } : { fire: forgeLoop('fire') };
-    let raf = 0;
-    const draw = (now: number) => {
-      const c = cv.current, lc = lcv.current, g = c?.getContext('2d'), lg = lc?.getContext('2d');
-      if (c && lc && g && lg) {
-        g.clearRect(0, 0, c.width, c.height); lg.clearRect(0, 0, lc.width, lc.height);
-        const f = fx.current;
-        const list = f.fire ? [f.fire, ...f.list] : f.list;
-        const left = drawFx(g, lg, list, now);
-        f.list = left.filter(p => p !== f.fire);
-      }
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); loops.current.fire?.stop(); loops.current.grind?.stop(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    let raf = 0, last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const s = st.current;
-      if (phase === 'heat') {
-        s.t += dt;
-        s.temp = Math.max(0, Math.min(100, s.temp + (s.held ? 42 : -22) * dt));
-        const inside = s.temp >= r.heat[0] && s.temp <= r.heat[1];
-        const heatK = s.temp / 100;
-        if (!repair) {
-          const e = fx.current.ix?.fire;
-          if (e && !fx.current.fire) fx.current.fire = { layers: e.layers, start: performance.now(), x: 213, y: 152, k: 1 };
-          if (fx.current.fire) { fx.current.fire.k = 0.3 + heatK * 0.45; fx.current.fire.alpha = inside ? 1 : 0.35 + heatK * 0.55; }
-          loops.current.fire?.set(0.25 + heatK * 0.75);
-        } else loops.current.grind?.set(s.held ? 1 : 0);
-        if (inside) { s.inBand += dt; if (!s.firstIn) s.firstIn = s.t; }
-        if (s.inBand >= 2) { s.heat = Math.min(1, 2 / Math.max(2, s.t - s.firstIn)); setPhase('hammer'); sfx('confirm'); }
-        else if (s.t > 10) { s.heat = (s.inBand / 2) * 0.6; setPhase('hammer'); }
-      } else if (phase === 'hammer') {
-        if (fx.current.fire) { fx.current.fire = null; loops.current.fire?.set(0.15); loops.current.grind?.set(0); }
-        const speed = (0.9 + s.hits.length * 0.12) * tune.hammerSpeed;
-        s.pos += s.dir * speed * dt;
-        if (s.pos > 1) { s.pos = 1; s.dir = -1; } else if (s.pos < 0) { s.pos = 0; s.dir = 1; }
-      } else if (phase === 'quench') {
-        s.qv = Math.max(0, s.qv - tune.quenchRate * dt);
-        if (s.qv <= 0 && !s.quench) { s.quench = 0.1; s.last = '너무 늦었다…'; play('quench', 220, 108, 0.5); forgeSound('quench', 0.4); setPhase('done'); }
-      }
-      force(n => n + 1);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    press.current = down => {
-      const s = st.current;
-      if (phase === 'done') { if (down) finish.current(); return; }
-      if (phase === 'heat') {
-        if (down && !s.held && !repair && performance.now() - lastBellows.current > 450) { lastBellows.current = performance.now(); forgeSound('bellows'); }
-        s.held = down;
-      }
-      else if (!down) return;
-      else if (phase === 'hammer') {
-        const d = Math.abs(s.pos - 0.5);
-        const v = d < tune.perfect ? 1 : d < 0.15 ? 0.6 : 0.15;
-        s.hits.push(v); s.last = v === 1 ? '쾅! 완벽한 타격!' : v > 0.5 ? '깡! 좋은 타격' : '틱… 빗나갔다';
-        if (v === 1) { play('perfect', 224, 70, 0.9); forgeSound('clang'); shake(); buzz(35); }
-        else if (v > 0.5) { play('good', 224, 70); forgeSound('clank'); buzz(15); }
-        else { play('miss', 224, 74); forgeSound('tick'); }
-        if (s.hits.length >= r.strikes) { if (repair) { s.quench = 1; setPhase('done'); } else setPhase('quench'); }
-      } else if (phase === 'quench') {
-        const d = Math.abs(s.qv - 40);
-        s.quench = d < 6 + tune.quenchPad ? 1 : d < 15 + tune.quenchPad ? 0.6 : 0.2; s.last = s.quench === 1 ? '치익— 완벽한 담금질!' : s.quench > 0.5 ? '치익— 괜찮은 담금질' : '쉬익… 아쉬운 담금질';
-        play('quench', 220, 108, 0.8); forgeSound('quench', 0.6 + s.quench * 0.4); buzz(20);
-        setPhase('done');
-      }
-    };
-    return () => cancelAnimationFrame(raf);
-  }, [phase, r, tune]);
-  useEffect(() => {
-    const isKey = (e: KeyboardEvent) => e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter';
-    const kd = (e: KeyboardEvent) => { if (isKey(e) && !e.repeat) { e.preventDefault(); press.current(true); } };
-    const ku = (e: KeyboardEvent) => { if (isKey(e)) { e.preventDefault(); press.current(false); } };
-    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
-  }, []);
-  const s = st.current;
-  const hammer = s.hits.length ? s.hits.reduce((a, b) => a + b, 0) / s.hits.length : 0;
-  // A repair is half grinding, half hammering (no quench).
-  const q = Math.round(100 * (repair ? 0.5 * s.heat + 0.5 * hammer : 0.3 * s.heat + 0.5 * hammer + 0.2 * s.quench));
-  finish.current = onExit;
-  const armed = useRef(false);
-  const [tongs, setTongs] = useState(false);
-  const settled = useRef(false);
-  useEffect(() => {
-    if (phase !== 'done' || settled.current) return;
-    settled.current = true;
-    onDone(q);
-    const g = gradeOf(q, tune.masterAt);
-    setTimeout(() => setTongs(true), 800); // the steam rises from the trough first
-    setTimeout(() => { play(`grade${Math.max(0, Math.min(3, g))}` as FxName, 220, 90, g >= 3 ? 1 : 0.9); if (g >= 2) forgeSound('jingle'); else if (g >= 1) forgeSound('clank', 0.5); }, 350);
-    if (g >= 3) buzz([30, 40, 60]);
-  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  const bar = (v: number, mark?: [number, number], color = 'var(--accent, #d8453b)') => (
-    <div style={{ position: 'relative', height: 18, background: 'rgba(0,0,0,.25)', borderRadius: 6, overflow: 'hidden' }}>
-      {mark && <div style={{ position: 'absolute', left: mark[0] + '%', width: mark[1] - mark[0] + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.55)' }} />}
-      <div style={{ position: 'absolute', left: `calc(${v}% - 3px)`, width: 6, top: 0, bottom: 0, background: color }} />
-    </div>
-  );
-  const label = { heat: repair ? '1. 날 갈기 — 버튼을 누르고 있으면 날을 숫돌에 댑니다. 초록 구간을 2초 동안 유지하세요.' : '1. 가열 — 버튼을 누르고 있으면 풀무질. 초록 구간에 불을 2초 동안 유지하세요.', hammer: `2. 단조 — 표시가 가운데에 올 때 두드리세요. (${s.hits.length}/${r.strikes})`, quench: '3. 담금질 — 쇠가 식어 초록 구간에 들어올 때 물에 담그세요.', done: '완성!' }[phase];
-  return (
-    // No way out while it runs (owner's call): the window ends only with 받기 once the piece is done. Every step has the
-    // same size, so nothing moves under the player's finger.
-    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`}>
-      <div className="col" style={{ gap: 12, userSelect: 'none', width: 'min(440px, 84vw)' }}>
-        <span style={{ fontSize: 13, minHeight: 54 }}>{label}</span>
-        <div ref={stage} className="row" style={{ gap: 12, alignItems: 'flex-end', justifyContent: 'center', height: 180, position: 'relative' }}>
-          {/* effects: 440x180 canvas pixels over the picture; the light one is added on top (plus-lighter) */}
-          <canvas ref={cv} width={440} height={180} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', imageRendering: 'pixelated', zIndex: 1 }} />
-          <canvas ref={lcv} width={440} height={180} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', imageRendering: 'pixelated', zIndex: 2, mixBlendMode: 'plus-lighter' }} />
-          {phase === 'heat' && <Prop k={repair ? 'grindstone' : 'furnace'} scale={repair ? 4 : 2} />}
-          {phase === 'hammer' && <Prop k="anvil" scale={4} />}
-          {(phase === 'quench' || (phase === 'done' && !repair && !tongs)) && <Prop k="trough" scale={3} />}
-          {phase === 'done' && (repair || tongs) && <Prop k="tongs" scale={3} />}
-        </div>
-        {/* Every step keeps the same rows (bar, two lines, the button), so the button never moves. */}
-        {phase === 'heat' ? bar(s.temp, r.heat) : phase === 'hammer' ? bar(s.pos * 100, [50 - tune.perfect * 100, 50 + tune.perfect * 100], '#f0c05a')
-          : phase === 'quench' ? bar(s.qv, [34 - tune.quenchPad, 46 + tune.quenchPad], '#5ad7ff') : <div style={{ height: 18 }} />}
-        <div className="col" style={{ gap: 2, minHeight: 44, alignItems: 'center', textAlign: 'center' }}>
-          {phase === 'heat' && <span className="muted" style={{ fontSize: 12 }}>{repair ? '날 세우기' : '불 세기'} {Math.round(s.temp)} · 유지 {Math.min(2, s.inBand).toFixed(1)}/2.0초</span>}
-          {s.last && <b>{s.last}</b>}
-          {phase === 'done' && <span>품질 {q}점 · <b>{GRADES[gradeOf(q, tune.masterAt)]}</b> {stars(gradeOf(q, tune.masterAt))}</span>}
-        </div>
-        {phase === 'done'
-          // 받기 sits where the last step's button was: the click that ends the tap which finished the piece (pointerdown
-          // changed the phase) lands on it on touch screens. Only a press that STARTS on 받기 takes the piece.
-          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
-            onPointerDown={() => { armed.current = true; }} onClick={() => { if (armed.current) onExit(); }}><Kbd k="U" />받기</button>
-          : <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
-            onPointerDown={e => { e.preventDefault(); press.current(true); }} onPointerUp={() => press.current(false)} onPointerLeave={() => press.current(false)}>
-            <Kbd k="Space" />{phase === 'heat' ? (repair ? '날 갈기 (누르고 있기)' : '풀무질 (누르고 있기)') : phase === 'hammer' ? '두드리기' : '담그기'}
-          </button>}
-      </div>
-    </Modal>
   );
 }

@@ -1,0 +1,279 @@
+// 대장일 미니게임 (game/forgeGame.ts has the rules): the fire, the anvil, the trough and the grindstone, drawn on one
+// canvas from the smithy props (public/forge/props, redrawn with PixelLab from the smithy sheet; the billet, the blade
+// and the hammer generated with PixelLab in the same style), the metal tinted by its heat, pixelfx effects on top and
+// ElevenLabs sounds (forgeFx.ts). No way out while it runs (owner's call): the window ends only with 받기.
+import { useEffect, useRef, useState } from 'react';
+import { Modal } from './bits';
+import { Kbd } from './Kbd';
+import { keyFor, keyOf } from '../keymap';
+import { tuning, gradeOf, GRADES, type Recipe, type ForgeState } from '../../game/forge';
+import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, BURN, COLD, SOAK, type Run } from '../../game/forgeGame';
+import { preloadForgeFx, fxIndex, drawFx, forgeSound, forgeLoop, buzz, type Playing, type FxName } from '../forgeFx';
+
+const W = 440, H = 180;
+const IMG = ['furnace', 'anvil', 'trough', 'tongs', 'grindstone', 'billet', 'blade', 'hammer'] as const;
+type ImgKey = typeof IMG[number];
+const images: Partial<Record<ImgKey, HTMLImageElement>> = {};
+const img = (k: ImgKey) => {
+  let im = images[k];
+  if (!im) { im = new Image(); im.src = `${import.meta.env.BASE_URL}forge/props/${k}.png`; images[k] = im; }
+  return im;
+};
+const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
+const rgb = (c: [number, number, number], a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+/** The piece (52x16): each segment shows the rough billet turning into the finished blade as its work is done,
+ * tinted by the heat. Drawn once into `off`. */
+function paintPiece(off: HTMLCanvasElement, run: Run, shaped: boolean) {
+  const g = off.getContext('2d')!;
+  g.clearRect(0, 0, 52, 16);
+  const b = img('billet'), s = img('blade');
+  if (!ready(b) || !ready(s)) return;
+  const n = run.segs.length;
+  for (let i = 0; i < n; i++) {
+    const x0 = Math.round((i * 52) / n), x1 = Math.round(((i + 1) * 52) / n);
+    const p = shaped ? 1 : 1 - Math.max(0, run.segs[i]!) / run.need[i]!;
+    g.globalAlpha = 1 - p; g.drawImage(b, x0, 0, x1 - x0, 16, x0, 0, x1 - x0, 16);
+    g.globalAlpha = p; g.drawImage(s, x0, 0, x1 - x0, 16, x0, 0, x1 - x0, 16);
+  }
+  g.globalAlpha = 1;
+  const glow = glowOf(run.temp);
+  if (glow > 0) {
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = rgb(heatColor(run.temp), Math.min(0.92, 0.25 + glow * 0.75));
+    g.fillRect(0, 0, 52, 16);
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: ForgeState; repair?: boolean; onDone: (q: number) => void; onExit: () => void }) {
+  const [tune] = useState(() => tuning(f));
+  const [k] = useState(() => knobs(r, tune));
+  const run = useRef<Run>(newRun(r, !!repair));
+  const [, force] = useState(0);
+  const cv = useRef<HTMLCanvasElement>(null), fxc = useRef<HTMLCanvasElement>(null), lcv = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const fx = useRef<{ list: Playing[]; loop: Playing | null; ix: Record<string, { layers: Playing['layers'] }> | null }>({ list: [], loop: null, ix: null });
+  const swing = useRef(0);          // ms of the last strike (the hammer's swing)
+  const lastSpark = useRef(0);
+  const msg = useRef('');
+  const settled = useRef(false);
+  const armed = useRef(false);
+  const play = (name: FxName, x: number, y: number, s = 1) => {
+    const e = fx.current.ix?.[name];
+    if (e) fx.current.list.push({ layers: e.layers, start: performance.now(), x, y, k: s });
+  };
+  const shake = () => { const el = stage.current; if (!el) return; el.classList.remove('forge-shake'); void el.offsetWidth; el.classList.add('forge-shake'); };
+
+  // Where things are on the 440x180 stage.
+  const PIECE_FORGE = { x: 142, y: 62, s: 3 };     // on the anvil's face
+  const segX = (i: number) => PIECE_FORGE.x + ((i + 0.5) * 52 * PIECE_FORGE.s) / run.current.segs.length;
+
+  // Sounds and effects for what the rules report.
+  const react = () => {
+    const R = run.current, e = R.event;
+    if (!e) return;
+    R.event = null;
+    if (e.k === 'pull') { forgeSound('pull'); play('pull', 150, 120, 0.9); msg.current = e.q >= 0.95 ? '딱 좋은 색이다!' : e.q >= 0.6 ? '조금 아쉬운 색' : R.temp < k.band[0] ? '덜 달궈졌다…' : '너무 달궜다…'; }
+    else if (e.k === 'burn') { forgeSound('burn', 0.8); play('burn', 120, 128, 0.9); msg.current = '쇠가 타고 있다! 어서 꺼내자!'; }
+    else if (e.k === 'strike') {
+      const x = segX(e.seg), y = PIECE_FORGE.y + 26;
+      if (e.over) { forgeSound('ping', 0.6); play('over', x, y, 0.9); msg.current = '다 된 곳을 또 쳤다… 쇠가 얇아진다'; buzz(10); }
+      else if (e.power === 2) { forgeSound('thud'); play('hot', x, y); shake(); buzz(30); msg.current = '쾅! 쇠가 쭉 펴진다'; }
+      else { forgeSound('thud', 0.6); forgeSound('ping', 0.35); play('warm', x, y); buzz(15); msg.current = '쇠가 식어 간다… 덜 펴진다'; }
+    } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.y + 26); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
+    else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.y + 26); msg.current = repair ? '모양이 잡혔다. 이제 날을 세우자' : '모양이 잡혔다! 이제 담금질'; }
+    else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
+    else if (e.k === 'dip') { forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = e.q >= 0.95 ? '치익— 딱 좋은 때에 담갔다!' : e.q >= 0.6 ? '치익— 괜찮은 때에 담갔다' : '쉬익… 때를 놓쳤다'; }
+    else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = e.q >= 0.9 ? '담금질 완벽! 날을 세우자' : '조금 일찍 꺼냈다… 날을 세우자'; }
+    else if (e.k === 'sharp') msg.current = e.q >= 0.9 ? '날이 시퍼렇게 섰다!' : '날은 섰지만 군데군데 탔다';
+  };
+
+  // The loops (fire, soak, grindstone) and the drawing.
+  useEffect(() => {
+    void preloadForgeFx();
+    IMG.forEach(img);
+    void fxIndex().then(ix => { fx.current.ix = ix; });
+    const fire = forgeLoop('fire'), soak = forgeLoop('soak'), press = forgeLoop('press');
+    const off = document.createElement('canvas'); off.width = 52; off.height = 16;
+    let raf = 0, last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const R = run.current;
+      step(R, k, dt);
+      react();
+      // loops follow the game
+      fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
+      soak.set(R.phase === 'quench' && R.dipped && R.press ? 1 : 0);
+      press.set(R.phase === 'grind' && R.press ? 0.3 + R.pressure * 0.7 : 0);
+      const F = fx.current;
+      // the fire burns while the piece is in it; bubbles while it soaks
+      const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped && R.press ? 'bubbles' : null;
+      if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 120 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
+      if (!want) F.loop = null;
+      if (F.loop && want === 'fire') { F.loop.k = 0.45 + R.temp * 0.5; F.loop.alpha = R.bellows ? 1 : 0.7; }
+      if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) { lastSpark.current = now; play(R.pressure > 0.88 ? 'scorch' : 'grind', 204 - R.pressure * 12, 92, 0.5 + R.pressure * 0.6); }
+
+      const c = cv.current, g = c?.getContext('2d'), fc = fxc.current?.getContext('2d'), lc = lcv.current?.getContext('2d');
+      if (c && g && fc && lc) {
+        g.clearRect(0, 0, W, H);
+        g.imageSmoothingEnabled = false;
+        const shaped = R.phase === 'quench' || R.phase === 'grind' || R.phase === 'done';
+        paintPiece(off, R, shaped);
+        const glow = glowOf(R.temp);
+        const drawPiece = (x: number, y: number, s: number, rot = 0) => {
+          g.save();
+          if (glow > 0.25) { g.shadowColor = rgb(heatColor(R.temp), 0.9); g.shadowBlur = 6 + glow * 14; }
+          g.translate(x + 26 * s, y + 8 * s); g.rotate(rot); g.drawImage(off, -26 * s, -8 * s, 52 * s, 16 * s);
+          g.restore();
+        };
+        const prop = (key: ImgKey, x: number, y: number, s: number) => { const im = img(key); if (ready(im)) g.drawImage(im, x, y, im.width * s, im.height * s); };
+        if (R.phase === 'heat') {
+          // warm light on the stage, the furnace, the bar in its mouth
+          const grd = g.createRadialGradient(120, 140, 10, 120, 140, 200);
+          grd.addColorStop(0, `rgba(255,140,40,${0.12 + R.temp * 0.25})`); grd.addColorStop(1, 'rgba(255,140,40,0)');
+          g.fillStyle = grd; g.fillRect(0, 0, W, H);
+          prop('furnace', 46, 4, 2);
+          drawPiece(150, 118, 3);
+        } else if (R.phase === 'forge') {
+          prop('anvil', 169, 86, 3);
+          drawPiece(PIECE_FORGE.x, PIECE_FORGE.y, PIECE_FORGE.s);
+          // pips over the parts that still need work, a thin mark over the ones worked too far
+          R.segs.forEach((left, i) => {
+            for (let j = 0; j < left; j++) { const px = segX(i) - 4 + (j - (left - 1) / 2) * 10; g.fillStyle = '#3a2a1a'; g.fillRect(px, PIECE_FORGE.y - 10, 8, 8); g.fillStyle = '#ffc94a'; g.fillRect(px + 1, PIECE_FORGE.y - 9, 6, 6); }
+            if (left < 0) { g.fillStyle = '#4a6a8a'; g.fillRect(segX(i) - 5, PIECE_FORGE.y - 7, 10, 3); }
+          });
+          // the hammer, held by its grip to the right of the marker; a strike swings the head down on it and back
+          const hm = img('hammer');
+          if (ready(hm)) {
+            const t = (now - swing.current) / 200, STRUCK = -0.9;
+            const a = t < 0.3 ? STRUCK * (t / 0.3) : t < 1 ? STRUCK * (1 - (t - 0.3) / 0.7) : 0;
+            const hx = PIECE_FORGE.x + R.marker * 52 * PIECE_FORGE.s;
+            g.save(); g.translate(hx + 48, PIECE_FORGE.y - 6); g.rotate(a);
+            g.drawImage(hm, -58, -56, 60, 58); g.restore();
+          }
+        } else if (R.phase === 'quench') {
+          if (!R.dipped) { drawPiece(142, 20, 3); prop('trough', 126, 90, 3); }
+          else { drawPiece(142, 88, 3); prop('trough', 126, 90, 3); }
+        } else if (R.phase === 'grind') {
+          prop('grindstone', 120, 40, 4);
+          drawPiece(196 - R.pressure * 12, 66, 3, -0.2);
+        } else {
+          drawPiece(142, 66, 3);
+        }
+        fc.clearRect(0, 0, W, H); lc.clearRect(0, 0, W, H);
+        const list = F.loop ? [F.loop, ...F.list] : F.list;
+        F.list = drawFx(fc, lc, list, now).filter(p => p !== F.loop);
+      }
+      force(n => (n + 1) % 1e6);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); fire.stop(); soak.stop(); press.stop(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const R = run.current;
+  const sc = scoreOf(R);
+  // The grade is settled the moment it shows (a reload then can't re-roll it).
+  useEffect(() => {
+    if (R.phase !== 'done' || settled.current) return;
+    settled.current = true;
+    onDone(sc.q);
+    const gr = gradeOf(sc.q, tune.masterAt);
+    setTimeout(() => { play(`grade${gr}` as FxName, 220, 90, gr >= 3 ? 1 : 0.9); if (gr >= 2) forgeSound('jingle'); else if (gr >= 1) forgeSound('clank', 0.5); }, 300);
+    if (gr >= 3) buzz([30, 40, 60]);
+  });
+
+  const main = (down: boolean) => {
+    const P = run.current;
+    if (P.phase === 'done') return;
+    if (P.phase === 'forge') { if (down) { swing.current = performance.now(); act(P, k, 'strike'); } return; }
+    if (down && P.phase === 'heat') forgeSound('bellows', 0.7);
+    act(P, k, down ? 'press' : 'release');
+  };
+  const second = () => {
+    const P = run.current;
+    if (P.phase === 'heat') act(P, k, 'pull');
+    else if (P.phase === 'forge') act(P, k, 'reheat');
+  };
+  const mainRef = useRef(main), secondRef = useRef(second), exitRef = useRef(onExit);
+  mainRef.current = main; secondRef.current = second; exitRef.current = onExit;
+  useEffect(() => {
+    const isMain = (e: KeyboardEvent) => e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter';
+    const kd = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (isMain(e)) { e.preventDefault(); if (run.current.phase === 'done') exitRef.current(); else mainRef.current(true); }
+      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); secondRef.current(); }
+    };
+    const ku = (e: KeyboardEvent) => { if (isMain(e)) { e.preventDefault(); mainRef.current(false); } };
+    window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+    return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
+  }, []);
+
+  const strip = (band?: [number, number], mark?: number) => (
+    // the colours of hot metal, the wanted ones framed: compare with the piece (no needle: read the metal)
+    <div style={{ position: 'relative', height: 14, borderRadius: 4, overflow: 'hidden', background: `linear-gradient(90deg, ${[0, 0.2, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1].map(t => rgb(heatColor(t))).join(',')})` }}>
+      {band && <div style={{ position: 'absolute', left: band[0] * 100 + '%', width: (band[1] - band[0]) * 100 + '%', top: 0, bottom: 0, outline: '2px solid #fff', outlineOffset: -2, boxShadow: '0 0 0 999px rgba(0,0,0,.35)' }} />}
+      {mark !== undefined && <div style={{ position: 'absolute', left: `calc(${mark * 100}% - 1px)`, width: 2, top: 0, bottom: 0, background: '#9ad' }} />}
+    </div>
+  );
+  const bar = (v: number, band: [number, number], color: string) => (
+    <div style={{ position: 'relative', height: 14, background: 'rgba(0,0,0,.3)', borderRadius: 4, overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: band[0] * 100 + '%', width: (band[1] - band[0]) * 100 + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.5)' }} />
+      <div style={{ position: 'absolute', left: 0, width: Math.min(100, v * 100) + '%', top: 0, bottom: 0, background: color, opacity: 0.85 }} />
+    </div>
+  );
+  const steps = repair ? ['가열', '단조', '연마'] : ['가열', '단조', '담금질', '연마'];
+  const cur = { heat: 0, forge: 1, quench: 2, grind: repair ? 2 : 3, done: 9 }[R.phase];
+  const help = {
+    heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,
+    forge: `모루: 망치가 노란 점이 남은 곳 위에 올 때 두드리세요. 뜨거울수록 잘 펴지고, ${heatName(COLD)}보다 식으면 금이 가요. 식으면 화로로.`,
+    quench: R.dipped ? `물속에 담근 채로 버튼을 계속 누르고 있다가 거품이 잦아들면 떼세요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 쇠가 식어 띠의 테두리 안 색(체리색)이 될 때 담그세요.',
+    grind: '숫돌: 누르고 있으면 날을 댑니다. 누르는 힘을 초록 구간에 맞추세요. 너무 세면 날이 타요.',
+    done: '완성!',
+  }[R.phase];
+  const gr = gradeOf(sc.q, tune.masterAt);
+  const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '두드리기', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
+  const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
+  return (
+    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`}>
+      <div className="col" style={{ gap: 10, userSelect: 'none', width: 'min(440px, 86vw)' }} data-testid="forge-stage">
+        <div className="row" style={{ gap: 4, fontSize: 12, justifyContent: 'center' }}>
+          {steps.map((s, i) => <span key={s} className="chip" style={{ opacity: i === cur ? 1 : i < cur ? 0.55 : 0.35, fontWeight: i === cur ? 700 : 400 }}>{i + 1}. {s}</span>)}
+        </div>
+        <span style={{ fontSize: 12, minHeight: 50 }}>{help}</span>
+        <div ref={stage} style={{ position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`, borderRadius: 8, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 85%, #4a3324 0%, #2a1d16 55%, #17110d 100%)', isolation: 'isolate' }}>
+          {[cv, fxc, lcv].map((ref, i) => <canvas key={i} ref={ref} width={W} height={H} aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated', pointerEvents: 'none', ...(i === 2 ? { mixBlendMode: 'plus-lighter' as const } : {}) }} />)}
+        </div>
+        {/* every step keeps the same rows, so the buttons never move under a finger */}
+        <div style={{ minHeight: 14 }}>
+          {R.phase === 'heat' ? strip(k.band) : R.phase === 'quench' && !R.dipped ? strip(k.quenchBand)
+            : R.phase === 'grind' ? bar(R.pressure, k.grindBand, R.pressure > 0.88 ? '#e0503a' : '#f0c05a')
+            : R.phase === 'forge' ? strip(undefined, COLD) : null}
+        </div>
+        <div className="col" style={{ gap: 2, minHeight: 40, alignItems: 'center', textAlign: 'center' }}>
+          {R.phase === 'grind' && <span className="muted" style={{ fontSize: 12 }}>날 세우기 {Math.min(100, Math.round(R.sharp * 100))}%</span>}
+          {R.phase === 'forge' && <span className="muted" style={{ fontSize: 12 }}>쇠 색: {heatName(R.temp)} · 남은 곳 {R.segs.filter(s => s > 0).length}군데{R.cracks ? ` · 금 ${R.cracks}` : ''}</span>}
+          {R.phase === 'heat' && R.temp >= BURN && <span style={{ fontSize: 12, color: '#ff8a6a' }}>쇠가 타고 있어요!</span>}
+          {msg.current && <b>{msg.current}</b>}
+          {R.phase === 'done' && <span>품질 {sc.q}점 · <b>{GRADES[gr]}</b> {stars(gr)}</span>}
+        </div>
+        {R.phase === 'done'
+          // 받기 only takes a press that STARTS on it (the tap that finished the piece must not take it too)
+          ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
+            onPointerDown={() => { armed.current = true; }} onClick={() => { if (armed.current) onExit(); }}><Kbd k="U" />받기</button>
+          : <div className="row" style={{ gap: 8 }}>
+            <button className="btn primary grow" style={{ padding: '18px 0', fontSize: 17, flex: 2 }}
+              onPointerDown={e => { e.preventDefault(); main(true); }} onPointerUp={() => main(false)} onPointerLeave={() => main(false)} onPointerCancel={() => main(false)}>
+              <Kbd k="Space" />{mainLabel}
+            </button>
+            <button className="btn" style={{ padding: '18px 0', fontSize: 15, flex: 1 }} disabled={!secondLabel} onClick={second}>
+              <Kbd k="E" />{secondLabel || '—'}
+            </button>
+          </div>}
+      </div>
+    </Modal>
+  );
+}

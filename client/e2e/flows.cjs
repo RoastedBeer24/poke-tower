@@ -86,7 +86,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
   // A minigame in play has no way out by design (owner's call): a Game Corner round with its seat noted, or a dig.
   const inPlay = pg => pg.evaluate(() => {
     const s = window.__pt.getState(), m = s.slot !== null ? s.slots[s.slot]?.meta : null;
-    return !!(m?.games?.seat || document.querySelector('[data-testid=dig-canvas], [data-testid=vein-stage]'));
+    return !!(m?.games?.seat || document.querySelector('[data-testid=dig-canvas], [data-testid=vein-stage], [data-testid=forge-stage]'));
   });
   const reloadKeep = async () => {
     await page.reload();
