@@ -174,7 +174,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
           <span>손님 포켓몬이 자리에 앉아 주문을 해요. 재료를 눌러 쟁반에 담고, 손님을 눌러 내주세요.</span>
           <span>빨리 낼수록 팁이 크고, 성격이 <b className="love">좋아하는 맛</b>의 열매를 올리면 팁이 더 커져요. <b className="bad">싫어하는 맛</b>은 팁이 깎여요.</span>
           <span>주문을 틀리거나 너무 기다리게 하면 손님이 나가고 연속 서빙이 끊겨요. 영업은 3분 30초, 갈수록 바빠져요.</span>
-          {crops.length > 0 && <span className="cafe-crops">가져온 작물: {crops.map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop]?.name ?? k} ${n}개`).join(', ')} · 특별 메뉴가 나와요!</span>}
+          {crops.length > 0 && <span className="cafe-crops">가져온 재료: {crops.map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop]?.name ?? k} ${n}개`).join(', ')} · 특별 메뉴가 나와요!</span>}
         </div>
       )}
 
@@ -252,7 +252,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
           <b className="cafe-total">{result.free ? `번 TP ${result.earned.toLocaleString()}${PRACTICE}` : `+${result.paid.toLocaleString()} TP`}</b>
           <span>서빙 {result.served}명 · 놓친 손님 {result.lost}명 · 최고 {result.best}연속 · 좋아하는 맛 {result.liked}번</span>
           {!result.free && result.paid < result.earned && <span className="muted">오늘 벌 수 있는 TP를 넘은 만큼은 받지 못했어요.</span>}
-          {Object.keys(result.used).length > 0 && <span className="cafe-crops">쓴 작물: {Object.entries(result.used).map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop].name} ${n}개`).join(', ')}</span>}
+          {Object.keys(result.used).length > 0 && <span className="cafe-crops">쓴 재료: {Object.entries(result.used).map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop].name} ${n}개`).join(', ')}</span>}
         </div>
       )}
 

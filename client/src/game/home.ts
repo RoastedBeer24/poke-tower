@@ -10,13 +10,22 @@
 // The house: four levels bought with TP (오두막 -> 단층집 -> 2층집 -> + 비밀기지), furniture (Emerald's secret base dolls and
 // cushions) placed where you stand facing, up to six box Pokemon living there (they help on the farm and give goods).
 // Friends can visit (server/src/index.ts /home): they only look, unless you allow watering or watering + picking.
+// Seasons follow the real local month (봄 3-5, 여름 6-8, 가을 9-11, 겨울 12-2): a crop in season grows x1.25 and yields one
+// more. Rain days (drawn from the local day number, so every device agrees; ~20%, fewer in winter, which has snow days
+// instead) keep every planted plot wet all day. The 가공기 turns crops into goods worth about x2.25 their inputs (real
+// time, finishes offline), shipped like anything else and taken by the café as premium ingredients.
 import { noteStat } from './stats';
 import type { Meta, Mon } from './types';
 import { species } from './dex';
 import { addTp, carryTp, today, type TpSource } from './tp';
+import { iga } from './battle/josa';
 
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple';
-export type GoodId = CropId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
+export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
+export type GoodId = CropId | ProductId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+export const SEASON_KO: Record<Season, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 export interface CropDef {
   id: CropId; name: string;
   /** pokeemerald berry tree whose growth stages it is drawn with (public/town/chars/berry_<tree>_*.png) */
@@ -27,29 +36,32 @@ export interface CropDef {
   yield: [number, number];
   level: number; // farm level that unlocks it
   xp: number;
+  seasons: Season[]; // in season: grows x SEASON_SPEED, +SEASON_YIELD
 }
 /** Balance (docs/tp-economy.md 마이 하우스): about 150-300 TP a plot a day for a player who checks in a few times. */
 export const CROPS: Record<CropId, CropDef> = {
-  mushroom: { id: 'mushroom', name: '작은버섯', tree: 'pecha', seed: 10, hours: 1, yield: [1, 1], level: 1, xp: 1 },
-  leek: { id: 'leek', name: '대파', tree: 'wepear', seed: 25, hours: 3, yield: [1, 1], level: 1, xp: 3 },
-  bamboo: { id: 'bamboo', name: '작은죽순', tree: 'lum', seed: 120, hours: 4, regrow: 3, yield: [1, 1], level: 2, xp: 3 },
-  root: { id: 'root', name: '힘의뿌리', tree: 'chesto', seed: 60, hours: 6, yield: [1, 2], level: 3, xp: 6 },
-  bigmushroom: { id: 'bigmushroom', name: '큰버섯', tree: 'razz', seed: 90, hours: 8, yield: [1, 1], level: 4, xp: 8 },
-  tartapple: { id: 'tartapple', name: '새콤한사과', tree: 'cheri', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10 },
-  sweetapple: { id: 'sweetapple', name: '달콤한사과', tree: 'persim', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10 },
-  herb: { id: 'herb', name: '부활초', tree: 'oran', seed: 160, hours: 16, yield: [1, 1], level: 6, xp: 16 },
-  balm: { id: 'balm', name: '향기버섯', tree: 'mago', seed: 260, hours: 24, yield: [1, 1], level: 8, xp: 24 },
-  syrupyapple: { id: 'syrupyapple', name: '꿀맛사과', tree: 'sitrus', seed: 1200, hours: 24, regrow: 16, yield: [2, 2], level: 10, xp: 24 },
+  mushroom: { id: 'mushroom', name: '작은버섯', tree: 'pecha', seed: 10, hours: 1, yield: [1, 1], level: 1, xp: 1, seasons: ['spring', 'autumn'] },
+  leek: { id: 'leek', name: '대파', tree: 'wepear', seed: 25, hours: 3, yield: [1, 1], level: 1, xp: 3, seasons: ['autumn', 'winter'] },
+  bamboo: { id: 'bamboo', name: '작은죽순', tree: 'lum', seed: 120, hours: 4, regrow: 3, yield: [1, 1], level: 2, xp: 3, seasons: ['spring', 'summer'] },
+  root: { id: 'root', name: '힘의뿌리', tree: 'chesto', seed: 60, hours: 6, yield: [1, 2], level: 3, xp: 6, seasons: ['winter', 'spring'] },
+  bigmushroom: { id: 'bigmushroom', name: '큰버섯', tree: 'razz', seed: 90, hours: 8, yield: [1, 1], level: 4, xp: 8, seasons: ['autumn', 'winter'] },
+  tartapple: { id: 'tartapple', name: '새콤한사과', tree: 'cheri', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['summer'] },
+  sweetapple: { id: 'sweetapple', name: '달콤한사과', tree: 'persim', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['autumn'] },
+  herb: { id: 'herb', name: '부활초', tree: 'oran', seed: 160, hours: 16, yield: [1, 1], level: 6, xp: 16, seasons: ['spring', 'summer'] },
+  balm: { id: 'balm', name: '향기버섯', tree: 'mago', seed: 260, hours: 24, yield: [1, 1], level: 8, xp: 24, seasons: ['winter'] },
+  syrupyapple: { id: 'syrupyapple', name: '꿀맛사과', tree: 'sitrus', seed: 1200, hours: 24, regrow: 16, yield: [2, 2], level: 10, xp: 24, seasons: ['summer', 'autumn'] },
 };
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What a good sells for at 펠리퍼 택배. */
 export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
   honey: 150, milk: 120, nugget: 500, pearl: 70, bigroot: 200,
+  pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
   honey: '달콤한꿀', milk: '모모우유', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
+  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 export const goodIcon = (g: GoodId) => `${import.meta.env.BASE_URL}home/items/${g}.png`;
@@ -88,8 +100,67 @@ const LEVEL_XP = [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500];
 export const farmLevel = (xp: number) => LEVEL_XP.filter(t => xp >= t).length;
 export const nextLevelXp = (xp: number) => LEVEL_XP.find(t => t > xp) ?? null;
 
-// --- furniture: Emerald's secret base dolls and cushions (public/town/chars, their own sprites) ---
-export interface DecorDef { id: string; name: string; price: number; big?: boolean }
+// --- seasons and weather (the real local calendar; game/tp.ts today() counts the same local days) ---
+const DAY = 86400_000;
+/** The local day number of a moment (game/tp.ts today()). */
+export const dayOf = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / DAY);
+/** When the local day of `t` ends (ms). */
+const dayEnd = (t: number) => (dayOf(t) + 1) * DAY + new Date(t).getTimezoneOffset() * 60000;
+export function seasonOfDay(d: number): Season {
+  const m = new Date(d * DAY).getUTCMonth() + 1;
+  return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+}
+export const seasonAt = (t = Date.now()) => seasonOfDay(dayOf(t));
+export const SEASON_SPEED = 1.25, SEASON_YIELD = 1;
+export const inSeason = (c: CropId, s: Season) => CROPS[c].seasons.includes(s);
+/** Chance of a rain day by season (winter: snow days instead, which only look white). */
+export const RAIN_RATE: Record<Season, number> = { spring: 0.22, summer: 0.2, autumn: 0.2, winter: 0.06 };
+export const SNOW_RATE = 0.15;
+export type FarmWeather = 'rain' | 'snow' | null;
+/** A number in [0, 1) from a day number, the same on every device. */
+function dayHash(d: number): number {
+  let x = Math.imul(d ^ 0x5bd1e995, 0x9e3779b1) >>> 0;
+  x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b) >>> 0;
+  x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35) >>> 0;
+  x ^= x >>> 16;
+  return (x >>> 0) / 2 ** 32;
+}
+export function weatherOfDay(d: number): FarmWeather {
+  const u = dayHash(d), s = seasonOfDay(d);
+  if (u < RAIN_RATE[s]) return 'rain';
+  return s === 'winter' && u < RAIN_RATE.winter + SNOW_RATE ? 'snow' : null;
+}
+export const weatherAt = (t = Date.now()) => weatherOfDay(dayOf(t));
+export const rainyAt = (t: number) => weatherAt(t) === 'rain';
+
+// --- the 가공기 (processing machine): crops -> goods, in real time ---
+export interface Recipe { id: ProductId; name: string; from: CropId[]; n: number; hours: number }
+/** Each pays about x2.25 what its inputs ship for (PRICE). */
+export const RECIPES: Record<ProductId, Recipe> = {
+  pickle: { id: 'pickle', name: '대파절임', from: ['leek'], n: 3, hours: 1 },
+  jam: { id: 'jam', name: '사과잼', from: ['tartapple', 'sweetapple'], n: 2, hours: 2 },
+  juice: { id: 'juice', name: '꿀사과주스', from: ['syrupyapple'], n: 1, hours: 2 },
+  tea: { id: 'tea', name: '허브차', from: ['herb'], n: 1, hours: 3 },
+  driedmush: { id: 'driedmush', name: '말린버섯', from: ['bigmushroom'], n: 2, hours: 3 },
+};
+export const PRODUCT_IDS = Object.keys(RECIPES) as ProductId[];
+/** Machines by house level (오두막 2 ... 비밀기지 4). */
+export const machineSlots = (level: number) => [2, 2, 3, 4][level] ?? 4;
+
+// --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
+// the decorations' own metatiles, tools/town/decor.py) ---
+export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster';
+export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터']];
+export interface DecorDef {
+  id: string; name: string; price: number; cat: DecorCat;
+  /** sprite size (px) and frames in its sheet (chars/<id>.png) */
+  w: number; h: number; frames: number;
+  big?: boolean;
+  /** lies on the floor (mats): walked over, drawn under everyone */
+  flat?: boolean;
+  /** hangs on a wall (posters): put on the wall tile you face, indoors */
+  wall?: boolean;
+}
 const DOLLS: [string, string][] = [
   ['pichu', '피츄'], ['pikachu', '피카츄'], ['marill', '마릴'], ['togepi', '토게피'], ['cyndaquil', '브케인'], ['chikorita', '치코리타'],
   ['totodile', '리아코'], ['jigglypuff', '푸린'], ['meowth', '나옹'], ['clefairy', '삐삐'], ['ditto', '메타몽'], ['smoochum', '뽀뽀라'],
@@ -104,10 +175,29 @@ const CUSHIONS: [string, string][] = [
   ['pika', '피카 쿠션'], ['round', '동글 쿠션'], ['kiss', '키스 쿠션'], ['zigzag', '지그재그 쿠션'], ['spin', '빙글 쿠션'], ['diamond', '다이아 쿠션'],
   ['ball', '몬스터볼 쿠션'], ['grass', '풀 쿠션'], ['fire', '불꽃 쿠션'], ['water', '물 쿠션'],
 ];
+/** Secret base decorations (tools/town/decor.py PICK): [pokeemerald id, name, price, category, blocks wide, high]. */
+const BASE_DECOR: [string, string, number, DecorCat, number, number][] = [
+  ['small_desk', '작은 책상', 1000, 'desk', 1, 1], ['pokemon_desk', '포켓몬 책상', 1000, 'desk', 1, 1],
+  ['small_chair', '작은 의자', 700, 'desk', 1, 1], ['pokemon_chair', '포켓몬 의자', 700, 'desk', 1, 1], ['heavy_chair', '묵직한 의자', 700, 'desk', 1, 1],
+  ['pretty_chair', '예쁜 의자', 700, 'desk', 1, 1], ['comfort_chair', '편안한 의자', 700, 'desk', 1, 1], ['ragged_chair', '낡은 의자', 700, 'desk', 1, 1],
+  ['brick_chair', '벽돌 의자', 700, 'desk', 1, 1], ['camp_chair', '캠프 의자', 700, 'desk', 1, 1], ['hard_chair', '딱딱한 의자', 700, 'desk', 1, 1],
+  ['red_plant', '빨간 화분', 1000, 'plant', 1, 2], ['tropical_plant', '열대 화분', 1000, 'plant', 1, 2], ['pretty_flowers', '예쁜 꽃 화분', 1000, 'plant', 1, 2],
+  ['colorful_plant', '알록달록 화분', 1700, 'plant', 2, 2], ['big_plant', '큰 화분', 1700, 'plant', 2, 2], ['gorgeous_plant', '화려한 화분', 1700, 'plant', 2, 2],
+  ['red_brick', '빨간 벽돌', 300, 'ornament', 1, 2], ['yellow_brick', '노란 벽돌', 300, 'ornament', 1, 2], ['blue_brick', '파란 벽돌', 300, 'ornament', 1, 2],
+  ['red_balloon', '빨간 풍선', 300, 'ornament', 1, 1], ['blue_balloon', '파란 풍선', 300, 'ornament', 1, 1], ['yellow_balloon', '노란 풍선', 300, 'ornament', 1, 1],
+  ['solid_board', '튼튼한 판자', 1000, 'ornament', 1, 2], ['tire', '타이어', 300, 'ornament', 2, 2], ['sand_ornament', '모래 장식', 1000, 'ornament', 1, 2],
+  ['tv', 'TV', 1000, 'ornament', 1, 1], ['round_tv', '둥근 TV', 1300, 'ornament', 1, 1], ['cute_tv', '귀여운 TV', 1300, 'ornament', 1, 1],
+  ['glitter_mat', '반짝이 매트', 700, 'mat', 1, 1], ['jump_mat', '점프 매트', 700, 'mat', 1, 1], ['spin_mat', '빙글 매트', 700, 'mat', 1, 1],
+  ['ball_poster', '몬스터볼 포스터', 300, 'poster', 1, 1], ['green_poster', '초록 포스터', 300, 'poster', 1, 1], ['red_poster', '빨간 포스터', 300, 'poster', 1, 1],
+  ['blue_poster', '파란 포스터', 300, 'poster', 1, 1], ['cute_poster', '귀여운 포스터', 300, 'poster', 1, 1], ['pika_poster', '피카 포스터', 500, 'poster', 2, 1],
+  ['long_poster', '긴 포스터', 500, 'poster', 2, 1], ['sea_poster', '바다 포스터', 500, 'poster', 2, 1], ['sky_poster', '하늘 포스터', 500, 'poster', 2, 1],
+  ['kiss_poster', '키스 포스터', 500, 'poster', 2, 1],
+];
 export const DECOR: Record<string, DecorDef> = Object.fromEntries([
-  ...DOLLS.map(([k, n]) => [`${k}_doll`, { id: `${k}_doll`, name: `${n} 인형`, price: 1000 }]),
-  ...BIG.map(([k, n]) => [`big_${k}_doll`, { id: `big_${k}_doll`, name: `큰 ${n} 인형`, price: 5000, big: true }]),
-  ...CUSHIONS.map(([k, n]) => [`${k}_cushion`, { id: `${k}_cushion`, name: n, price: 500 }]),
+  ...DOLLS.map(([k, n]) => [`${k}_doll`, { id: `${k}_doll`, name: `${n} 인형`, price: 1000, cat: 'doll', w: 16, h: 16, frames: 9 }]),
+  ...BIG.map(([k, n]) => [`big_${k}_doll`, { id: `big_${k}_doll`, name: `큰 ${n} 인형`, price: 5000, cat: 'doll', w: 32, h: 32, frames: 9, big: true }]),
+  ...CUSHIONS.map(([k, n]) => [`${k}_cushion`, { id: `${k}_cushion`, name: n, price: 500, cat: 'cushion', w: 16, h: 16, frames: 9 }]),
+  ...BASE_DECOR.map(([k, n, price, cat, w, h]) => [`decor_${k}`, { id: `decor_${k}`, name: n, price, cat, w: w * 16, h: h * 16, frames: 1, ...(cat === 'mat' ? { flat: true } : {}), ...(cat === 'poster' ? { wall: true } : {}) }]),
 ] as [string, DecorDef][]);
 export const DECOR_IDS = Object.keys(DECOR);
 
@@ -139,7 +229,10 @@ export interface HomeSave {
   visit: VisitRule;
   seed?: CropId; // the seed in hand
   helpSeen?: number; // the newest friend help applied (server id)
+  machines?: Batch[]; // the 가공기 batches running or done (not yet taken)
 }
+/** One batch in the 가공기: its product and when it is done. */
+export interface Batch { p: ProductId; end: number }
 export function newHome(): HomeSave {
   return { level: 0, plots: START_PLOTS, field: Array.from({ length: MAX_PLOTS }, () => ({})), can: 0, sprinklers: [], seeds: { leek: 6, mushroom: 6 }, goods: {}, decor: {}, placed: [], pets: [], petDay: {}, xp: 0, ship: { day: 0, tp: 0 }, visit: 'look' };
 }
@@ -160,28 +253,31 @@ export function helpersOf(meta: Meta): Helpers {
   const types = mons.map(m => species(m.species).types ?? []);
   return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length };
 }
-const speedOf = (hp?: Helpers) => 1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0));
+/** Growth speed: Grass-type pets +10% each (up to 30%), in season x SEASON_SPEED (by the season at `t`). */
+const speedOf = (hp: Helpers | undefined, c: CropId, t: number) => (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0))) * (inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
 /** Stage ends (ms grown) of a crop: three equal parts. */
 const stageEnd = (c: CropId, g: number) => Math.min(totalMs(c), (Math.floor(g / (totalMs(c) / 3)) + 1) * (totalMs(c) / 3));
 export const sprinkled = (h: HomeSave, i: number) => h.sprinklers.some(s => s !== i && Math.abs((s % FIELD_W) - (i % FIELD_W)) <= 1 && Math.abs(Math.floor(s / FIELD_W) - Math.floor(i / FIELD_W)) <= 1);
-/** Bring a plot up to `now`: it grows while watered (a sprinkler keeps it watered). */
+/** Bring a plot up to `now`, a local day at a time: it grows while watered (a sprinkler or a rain day keeps it wet). */
 export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
   const p = h.field[i]!;
   if (!p.c) return;
-  const total = totalMs(p.c), sp = speedOf(hp);
+  const total = totalMs(p.c), spr = sprinkled(h, i);
   let u = p.u ?? now, g = p.g ?? 0;
-  if (sprinkled(h, i)) { g = Math.min(total, g + Math.max(0, now - u) * sp); p.w = undefined; }
-  else {
+  for (let k = 0; u < now && g < total && k < 5000; k++) {
+    const end = Math.min(now, Math.max(u + 1, dayEnd(u))), sp = speedOf(hp, p.c, u);
+    if (spr || rainyAt(u)) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
     // Watered: grows until the end of the stage it was watered in.
-    while (p.w && p.w > u && g < total) {
-      const end = stageEnd(p.c, g);
-      const need = (end - g) / sp, until = Math.min(now, p.w, u + need);
+    while (p.w && p.w > u && g < total && u < end) {
+      const se = stageEnd(p.c, g);
+      const until = Math.min(end, p.w, u + (se - g) / sp);
       g = Math.min(total, g + (until - u) * sp);
       u = until;
-      if (g >= end - 1) { g = end; p.w = undefined; } // the soil dried at the end of the stage
-      if (until >= now) break;
+      if (g >= se - 1) { g = se; p.w = undefined; } // the soil dried at the end of the stage
     }
+    u = end;
   }
+  if (spr) p.w = undefined;
   p.g = g; p.u = now;
 }
 export type PlotState = 'locked' | 'empty' | 'thirsty' | 'growing' | 'ripe' | 'sprinkler';
@@ -191,7 +287,7 @@ export function plotState(h: HomeSave, i: number, now: number): PlotState {
   const p = h.field[i]!;
   if (!p.c) return 'empty';
   if ((p.g ?? 0) >= totalMs(p.c)) return 'ripe';
-  if (sprinkled(h, i) || (p.w && p.w > now)) return 'growing';
+  if (sprinkled(h, i) || (p.w && p.w > now) || rainyAt(now)) return 'growing';
   return 'thirsty';
 }
 /** The sprite for a plot (public/town/chars). */
@@ -206,7 +302,7 @@ export function plotGfx(h: HomeSave, i: number, now: number): string {
   return f < 1 / 3 ? 'berry_sprout' : f < 2 / 3 ? `berry_${tree}_bare` : `berry_${tree}_bloom`;
 }
 /** Time left until ripe if it stays watered (ms). */
-export const timeLeft = (p: Plot, hp?: Helpers) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp)) : 0);
+export const timeLeft = (p: Plot, hp?: Helpers, now = Date.now()) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp, p.c, now)) : 0);
 export function timeText(ms: number): string {
   const m = Math.ceil(ms / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
@@ -217,7 +313,7 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
   settle(h, i, now, hp);
   if (plotState(h, i, now) !== 'thirsty') return false;
   const p = h.field[i]!;
-  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp) + 1;
+  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp, p.c!, now) + 1;
   return true;
 }
 export function plant(h: HomeSave, i: number, c: CropId, now: number): boolean {
@@ -227,20 +323,47 @@ export function plant(h: HomeSave, i: number, c: CropId, now: number): boolean {
   return true;
 }
 /** Pick a ripe crop: goods into the basket, xp; regrowing crops start again from their last stage. */
-export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random): { good: CropId; n: number; levelUp: boolean } | null {
+export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random): { good: CropId; n: number; levelUp: boolean; season: boolean } | null {
   if (plotState(h, i, now) !== 'ripe') return null;
   const p = h.field[i]!, d = CROPS[p.c!];
   const lv = farmLevel(h.xp);
   let n = d.yield[0] + Math.floor(r() * (d.yield[1] - d.yield[0] + 1));
   if (r() < 0.03 * (lv - 1)) n++; // a skilled farmer's extra one
+  const season = inSeason(d.id, seasonAt(now));
+  if (season) n += SEASON_YIELD;
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
   h.xp += d.xp;
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = now; p.w = undefined; p.n = (p.n ?? 0) + 1; }
   else h.field[i] = {};
-  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv };
+  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season };
 }
 /** Pull a crop out (nothing back). */
 export function clearPlot(h: HomeSave, i: number) { h.field[i] = {}; }
+
+// --- the 가공기 ---
+export const batchesOf = (h: HomeSave) => (h.machines ??= []);
+/** Start a batch from `from` (one of the recipe's crops). Returns why not, or ''. */
+export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number): string {
+  const r = RECIPES[id], ms = batchesOf(h);
+  if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
+  if (ms.length >= machineSlots(h.level)) return '가공기가 모두 돌아가고 있어요.';
+  if ((h.goods[from] ?? 0) < r.n) return `${iga(`${GOOD_NAME[from]}${r.n > 1 ? ` ${r.n}개` : ''}`)} 필요해요.`;
+  h.goods[from] = (h.goods[from] ?? 0) - r.n;
+  if (!h.goods[from]) delete h.goods[from];
+  ms.push({ p: id, end: now + r.hours * HOUR });
+  return '';
+}
+/** Take every finished batch into the basket. Returns what came out. */
+export function collectBatches(h: HomeSave, now: number): Partial<Record<ProductId, number>> {
+  const out: Partial<Record<ProductId, number>> = {};
+  h.machines = batchesOf(h).filter(b => {
+    if (b.end > now) return true;
+    out[b.p] = (out[b.p] ?? 0) + 1;
+    h.goods[b.p] = (h.goods[b.p] ?? 0) + 1;
+    return false;
+  });
+  return out;
+}
 
 /** Water-type pets water up to 3 thirsty plots each per real hour since they last did. */
 export function petsWater(h: HomeSave, now: number, hp: Helpers): number {
@@ -256,11 +379,12 @@ export function petsWater(h: HomeSave, now: number, hp: Helpers): number {
   }
   return done;
 }
-/** Everything up to now: pets' watering, then every plot. */
-export function tick(meta: Meta, now = Date.now()) {
+/** Everything up to now: every plot, pets' watering, finished 가공기 batches into the basket (returned). */
+export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
   const h = homeOf(meta), hp = helpersOf(meta);
   for (let i = 0; i < h.plots; i++) settle(h, i, now, hp);
   petsWater(h, now, hp);
+  return collectBatches(h, now);
 }
 
 // --- money ---
@@ -348,6 +472,13 @@ export const decorFree = (h: HomeSave, id: string) => (h.decor[id] ?? 0) - h.pla
 export function placeDecor(h: HomeSave, id: string, map: string, x: number, y: number): boolean {
   if (decorFree(h, id) <= 0 || h.placed.some(p => p.map === map && p.x === x && p.y === y)) return false;
   h.placed.push({ id, map, x, y });
+  return true;
+}
+/** Move a placed piece to another tile on the same map (the caller checks the tile is free). */
+export function moveDecor(h: HomeSave, map: string, x: number, y: number, nx: number, ny: number): boolean {
+  const p = h.placed.find(q => q.map === map && q.x === x && q.y === y);
+  if (!p || h.placed.some(q => q.map === map && q.x === nx && q.y === ny)) return false;
+  p.x = nx; p.y = ny;
   return true;
 }
 export function takeDecor(h: HomeSave, map: string, x: number, y: number): boolean {

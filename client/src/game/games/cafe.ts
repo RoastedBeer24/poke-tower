@@ -21,8 +21,10 @@ export const BASE_INGREDIENTS = ['milk', 'honey', 'bread', 'cream', 'sausage', '
 export const BERRIES = ['cheri', 'chesto', 'pecha', 'rawst', 'aspear'] as const;
 export const BERRY_FLAVOR: Record<Berry, Flavor> = { cheri: 'spicy', chesto: 'dry', pecha: 'sweet', rawst: 'bitter', aspear: 'sour' };
 export const FLAVOR_BERRY = Object.fromEntries(Object.entries(BERRY_FLAVOR).map(([b, f]) => [f, b])) as Record<Flavor, Berry>;
-/** Home-grown crops (마이 하우스's field, game/home.ts CROPS ids): bring some to the shift and a few premium dishes open up. */
-export const FARM_CROPS = ['mushroom', 'leek', 'bamboo', 'root', 'bigmushroom', 'tartapple', 'sweetapple', 'herb', 'balm', 'syrupyapple'] as const;
+/** Home-grown crops (마이 하우스's field, game/home.ts CROPS ids) and the 가공기's goods (game/home.ts RECIPES): bring some
+ *  to the shift and a few premium dishes open up. */
+export const FARM_CROPS = ['mushroom', 'leek', 'bamboo', 'root', 'bigmushroom', 'tartapple', 'sweetapple', 'herb', 'balm', 'syrupyapple',
+  'pickle', 'jam', 'juice', 'tea', 'driedmush'] as const;
 export type BaseIngredient = typeof BASE_INGREDIENTS[number];
 export type Berry = typeof BERRIES[number];
 export type FarmCrop = typeof FARM_CROPS[number];
@@ -40,6 +42,8 @@ export const INGREDIENT_KO: Record<Ingredient, { name: string; short: string }> 
   root: { name: '힘의뿌리', short: '뿌리' }, bigmushroom: { name: '큰버섯', short: '큰버섯' }, tartapple: { name: '새콤한사과', short: '새콤사과' },
   sweetapple: { name: '달콤한사과', short: '달콤사과' }, herb: { name: '부활초', short: '부활초' }, balm: { name: '향기버섯', short: '향기버섯' },
   syrupyapple: { name: '꿀맛사과', short: '꿀맛사과' },
+  pickle: { name: '대파절임', short: '대파절임' }, jam: { name: '사과잼', short: '사과잼' }, juice: { name: '꿀사과주스', short: '주스' },
+  tea: { name: '허브차', short: '허브차' }, driedmush: { name: '말린버섯', short: '말린버섯' },
 };
 export const isBerry = (i: string): i is Berry => (BERRIES as readonly string[]).includes(i);
 export const isCrop = (i: string): i is FarmCrop => (FARM_CROPS as readonly string[]).includes(i);
@@ -93,6 +97,12 @@ export const MENU: Dish[] = [
   { id: 'herbtea', name: '허브티', recipe: ['herb', 'honey'], crop: 'herb' },
   { id: 'balmsoup', name: '향기버섯수프', recipe: ['milk', 'balm'], crop: 'balm' },
   { id: 'applecake', name: '꿀사과케이크', recipe: ['bread', 'cream', 'syrupyapple'], crop: 'syrupyapple' },
+  // the 가공기's goods
+  { id: 'picklesand', name: '피클치즈샌드', recipe: ['bread', 'pickle', 'cheese'], crop: 'pickle' },
+  { id: 'jamtoast', name: '잼토스트', recipe: ['bread', 'jam'], crop: 'jam' },
+  { id: 'applefloat', name: '사과크림소다', recipe: ['juice', 'cream'], crop: 'juice' },
+  { id: 'milktea', name: '허브밀크티', recipe: ['tea', 'milk', 'honey'], crop: 'tea' },
+  { id: 'mushrisotto', name: '말린버섯리소토', recipe: ['driedmush', 'cheese', 'milk'], crop: 'driedmush' },
 ];
 export const dishOf = (id: string) => MENU.find(d => d.id === id)!;
 /** Home-grown crops: each opens one premium dish that pays `mult` times a dish of its size, and is used up when served.

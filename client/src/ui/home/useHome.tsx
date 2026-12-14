@@ -3,19 +3,21 @@
 // TownLobby merges `spots` into its world and passes `alias` (the house door leads to the room of the house's level) and
 // `hud` (the farm's seed in hand and what needs doing).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Spot, Talk, TownPos } from '../screens/Town';
-import { fastTravel } from '../screens/Town';
+import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
+import { fastTravel, spotReact, townPop } from '../screens/Town';
+import { mini } from '../miniFx';
 import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { loadFollowers } from '../follow';
 import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
-import { eul, iga } from '../../game/battle/josa';
+import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, FIELD_W, GOOD_NAME, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, PRICE, harvest, homeOf, plant, plotAt, plotGfx,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, decorFree, placeDecor,
-  takeDecor, ship, homeView as viewOf, type CropId, type GoodId, type HomeSave, type HomeView,
+  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, type CropId, type GoodId, type HomeSave, type HomeView,
+  type Placed, type ProductId,
 } from '../../game/home';
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
@@ -24,7 +26,7 @@ export { HOUSE_LEVELS, FIELD_W };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
 
-export type HomeTab = 'house' | 'field' | 'seeds' | 'ship' | 'decor' | 'pets' | 'visit';
+export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'visit';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 15, y: 18, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 37, y: 30 }; // unpadded plaza coordinates (tools/town/plaza.py)
@@ -39,6 +41,13 @@ function homeNow(meta: Meta): HomeSave {
   return homeOf(m);
 }
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+const SEASON_ICON = { spring: '🌸', summer: '🌻', autumn: '🍁', winter: '⛄' } as const;
+/** What happens when you play with a house Pokemon: its line, the HGSS balloon (Town EMOTIONS: 6 love, 9 music, 0 happy) and how it moves. */
+const PLAY = {
+  pet: { label: '쓰다듬기', emotion: 6, motion: 'hop', line: (n: string) => `${iga(n)} 기분 좋은 듯 눈을 가늘게 떴다.` },
+  ball: { label: '공 던지기', emotion: 9, motion: 'spin', line: (n: string) => `공을 던졌다! ${iga(n)} 신나게 쫓아가 물고 돌아왔다.` },
+  treat: { label: '간식 주기', emotion: 0, motion: 'hop', line: (n: string) => `${iga(n)} 간식을 맛있게 먹었다.` },
+} as const;
 
 interface Visit { owner: string; view: HomeView }
 
@@ -53,15 +62,22 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const meta = slot.meta;
   const [visit, setVisit] = useState<Visit | null>(null);
   const [clock, setClock] = useState(0);
+  const [moving, setMoving] = useState<Placed | null>(null); // a placed piece being moved (꾸미기 tab)
   const atHome = HOME_MAPS.has(here);
   // The taxi's Corviknight, 펠리퍼 and the house Pokemon walk as follower sprites.
   useEffect(() => { void loadFollowers().catch(() => undefined); }, []);
   // While at home: the plots grow (redrawn every 20 s) and the save catches up every minute (pets' watering).
   useEffect(() => {
     if (!atHome) return;
-    if (!visit) updateSlot(s => tick(s.meta));
+    const catchUp = () => {
+      let done: Partial<Record<ProductId, number>> = {};
+      updateSlot(s => { done = tick(s.meta); });
+      const list = Object.entries(done).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`);
+      if (list.length) { sfx('level'); toast(`가공기 완성: ${list.join(', ')} (바구니에 들어갔어요)`); }
+    };
+    if (!visit) catchUp();
     const a = setInterval(() => setClock(n => n + 1), 20_000);
-    const b = setInterval(() => { if (!visit) updateSlot(s => tick(s.meta)); }, 60_000);
+    const b = setInterval(() => { if (!visit) catchUp(); }, 60_000);
     return () => { clearInterval(a); clearInterval(b); };
   }, [atHome, visit]);
   // Leaving the home maps ends a visit.
@@ -115,10 +131,17 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const st = plotState(h, i, now), reach = CANS[h.can]!.reach;
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
-        let lv = false;
-        for (const j of line(i, reach)) { const r = harvest(h, j, now); if (r) { got[r.good] = (got[r.good] ?? 0) + r.n; lv ||= r.levelUp; noteStat(s.meta, 'harvest'); } }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (lv ? ` 재배 레벨 ${farmLevel(h.xp)}!` : '');
-        sfx(lv ? 'level' : 'buy');
+        let lv = false, season = false, k = 0;
+        for (const j of line(i, reach)) {
+          const r = harvest(h, j, now);
+          if (!r) continue;
+          got[r.good] = (got[r.good] ?? 0) + r.n; lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
+          const at = plotXY(j);
+          townPop(FARM, at.x, at.y, goodIcon(r.good), 90 * k++);
+        }
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 재배 레벨 ${farmLevel(h.xp)}!` : '');
+        mini.sound('find', 0.8);
+        if (lv) sfx('level');
       } else if (st === 'thirsty') {
         let n = 0;
         for (const j of line(i, reach)) if (water(h, j, now, hp)) n++;
@@ -135,7 +158,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       } else if (st === 'growing') {
         const p = h.field[i]!;
         settle(h, i, now, hp);
-        note = `${iga(CROPS[p.c!].name)} 자라는 중 · 다 자라기까지 약 ${timeText(timeLeft(p, hp))} (목마르면 물을 주세요)`;
+        note = `${iga(CROPS[p.c!].name)} 자라는 중 · 다 자라기까지 약 ${timeText(timeLeft(p, hp, now))} (${weatherAt(now) === 'rain' ? '오늘은 비가 와서 물을 안 줘도 돼요' : '목마르면 물을 주세요'})`;
       } else if (st === 'sprinkler') {
         out = { name: '', text: '연꽃몬 스프링클러다. 둘레 8칸의 밭이 늘 젖어 있다.' };
       }
@@ -231,8 +254,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (const p of placed) {
       const d = DECOR[p.id];
       if (!d) continue;
-      (out[p.map] ??= []).push({ id: `decor:${p.map}:${p.x},${p.y}`, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', talk: () => (v ? { name: '', text: `${d.name}이다.` }
-        : { name: '', text: `${d.name}이다.`, choices: [{ label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } }, { label: '그대로 두기', run: () => undefined }] }) });
+      (out[p.map] ??= []).push({ id: `decor:${p.map}:${p.x},${p.y}`, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), talk: () => (v ? { name: '', text: `${ida(d.name)}.` }
+        : { name: '', text: `${ida(d.name)}.`, choices: [
+          { label: '옮기기', run: () => { setMoving(p); openMenu('decor'); } },
+          { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
+          { label: '그대로 두기', run: () => undefined }] }) });
     }
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
     const petMap = night ? (v ? HOUSE_MAP[v.level]! : HOUSE_MAP[h!.level]!) : FARM;
@@ -241,17 +267,27 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     pets.forEach((p, i) => {
       const [x, y] = petMap === FARM ? spotsFor[i]! : roomSpots[i]!;
       const name = p.name || koSpecies(p.species);
-      (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id: `ranch:home${i}`, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
+      const id = `ranch:home${i}`;
+      (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
         playCry(p.species);
-        if (v) return { name, text: `${iga(name)} 즐거워 보인다.` };
-        let r: ReturnType<typeof petTalk> = { first: false, gift: null };
-        updateSlot(s => { r = petTalk(s.meta, p.uid); });
-        return { name, text: r.first ? `${iga(name)} 반갑게 다가왔다! (친밀도가 올랐다)${r.gift ? `\n\n${eul(GOOD_NAME[r.gift])} 가져왔다!` : ''}` : `${iga(name)} 기분 좋게 놀고 있다.` };
+        if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다.` }; }
+        const play = (k: keyof typeof PLAY) => {
+          const a = PLAY[k];
+          let r: ReturnType<typeof petTalk> = { first: false, gift: null };
+          updateSlot(s => { r = petTalk(s.meta, p.uid); });
+          spotReact(id, a.emotion, a.motion);
+          sfx(k === 'ball' ? 'confirm' : 'select');
+          toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(GOOD_NAME[r.gift])} 가져왔다!` : ''));
+        };
+        return { name, text: `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
+          ...(Object.keys(PLAY) as (keyof typeof PLAY)[]).map(k => ({ label: PLAY[k].label, run: () => play(k) })),
+          { label: '그만두기', run: () => undefined },
+        ] };
       } });
     });
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
-    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '그만두기', run: () => undefined }] }) });
+    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, visit, clock, night, online]);
@@ -267,14 +303,16 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   // The farm's HUD: the seed in hand (tap or Q to change) and what needs doing.
   const hud = useMemo(() => {
     if (here !== FARM) return null;
-    if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span></div>;
+    if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span>{weatherAt() === 'rain' && <span className="chip">☔ 오늘은 비</span>}</div>;
     const h = homeNow(meta), now = Date.now();
     let thirsty = 0, ripe = 0;
     for (let i = 0; i < h.plots; i++) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
     const seed = seedInHand(h);
     const basket = Object.values(h.goods).reduce((a, b) => a + (b ?? 0), 0);
+    const se = seasonAt(now), wx = weatherAt(now);
     return (
       <div className="home-hud">
+        <span className="chip" title="제철 작물은 빨리 자라고 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
         <button className="chip" onClick={() => cycleSeed()} title="씨앗 바꾸기 (Q)">🌱 {seed ? `${CROPS[seed].name} ×${h.seeds[seed]}` : '씨앗 없음'} <kbd className="kbd-hint">Q</kbd></button>
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
@@ -298,26 +336,48 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return () => removeEventListener('keydown', k);
   }, [here, visit]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground, posters on a wall indoors. */
+  const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed): Promise<string> => {
+    const m = await loadWalk(map), d = DECOR[id];
+    if (!d) return '없는 가구예요.';
+    if (m.warps.some(w => w.x === x && w.y === y) || y < 0 || x < 0 || y >= m.walk.length || x >= (m.walk[0]?.length ?? 0)) return '그 자리에는 놓을 수 없어요.';
+    if (d.wall) { if (map === FARM || m.walk[y]?.[x] === '1') return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.'; }
+    else if (m.walk[y]?.[x] !== '1') return '앞이 막혀 있어서 놓을 수 없어요.';
+    if (map === FARM && plotAt(x, y) >= 0) return '밭에는 놓을 수 없어요.';
+    const p = me.current;
+    if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
+    if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && s.id !== (self ? `decor:${self.map}:${self.x},${self.y}` : ''))) return '그 자리에는 이미 무언가 있어요.';
+    return '';
+  };
   /** Put furniture on the tile in front of you (from the 꾸미기 tab). */
   const placeAhead = async (id: string): Promise<string> => {
     const p = me.current;
     if (!p || !HOME_MAPS.has(p.map) || visit) return '집이나 농장에서만 놓을 수 있어요.';
     const [dx, dy] = DIRS[p.dir];
     const x = p.x + dx, y = p.y + dy;
-    const map = await loadWalk(p.map);
-    if (map.walk[y]?.[x] !== '1' || map.warps.some(w => w.x === x && w.y === y)) return '앞이 막혀 있어서 놓을 수 없어요.';
-    if (p.map === FARM && plotAt(x, y) >= 0) return '밭에는 놓을 수 없어요.';
-    if ((spots[p.map] ?? []).some(s => s.x === x && s.y === y && !s.wander)) return '그 자리에는 이미 무언가 있어요.';
+    const why = await fitsAt(id, p.map, x, y);
+    if (why) return why;
     let ok = false;
     updateSlot(s => { ok = placeDecor(homeOf(s.meta), id, p.map, x, y); });
     return ok ? '' : '놓을 수 없어요.';
   };
+  /** Move a placed piece one tile (the 꾸미기 tab's arrows). */
+  const nudge = async (p: Placed, dx: number, dy: number): Promise<string> => {
+    const why = await fitsAt(p.id, p.map, p.x + dx, p.y + dy, p);
+    if (why) return why;
+    let ok = false;
+    updateSlot(s => { ok = moveDecor(homeOf(s.meta), p.map, p.x, p.y, p.x + dx, p.y + dy); });
+    if (ok) setMoving({ ...p, x: p.x + dx, y: p.y + dy });
+    return ok ? '' : '옮길 수 없어요.';
+  };
+  /** Field weather over the farm (rain / snow days, the same on every device). */
+  const weather = (key: string): Weather | null => (key === FARM ? weatherAt() : null);
 
   const windows = <>
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, placeAhead, visiting: !!visit, decorFree };
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree };
 }
 
 const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[] }>>();

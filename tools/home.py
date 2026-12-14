@@ -3,6 +3,9 @@ field sprites. Icons: pokeemerald-expansion's Gen 3 style bag icons (24x24, with
 client/public/home/items/<id>.png. Field sprites: a crop grows through pokeemerald's berry tree stages (berry_dirt ->
 berry_sprout -> berry_<tree>_bare -> berry_<tree>_bloom, already in public/town/chars, tools/town/berries.py) and a ripe
 one is its bloom with the crop's icon over it -> public/town/chars/crop_<id>.png (+ chars.json).
+Processed goods (the house's 가공기, game/home.ts RECIPES): real bag icons from PokeAPI's item sprites (Scarlet/Violet's
+Jam and Pickle shrunk to 48 px, FireRed's Tea, Sword/Shield's Mixed Mushrooms, Berry Juice) -> public/home/items/<id>.png
+and public/cafe/<id>.png (the café takes them as premium ingredients, game/games/cafe.ts FARM_CROPS).
 Run: python3 tools/home.py"""
 import io, json, os, urllib.request
 from PIL import Image
@@ -74,6 +77,30 @@ def icon(name):
     return out
 
 
+API = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/{}.png'
+PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed-mushrooms', 'juice': 'berry-juice'}
+
+
+def processed():
+    for gid, name in PROCESSED.items():
+        f = os.path.join(CACHE, 'api_' + name + '.png')
+        if not os.path.exists(f):
+            os.makedirs(CACHE, exist_ok=True)
+            with urllib.request.urlopen(API.format(name), timeout=60) as r:
+                open(f, 'wb').write(r.read())
+        im = Image.open(f)
+        if im.mode == 'P' and 'transparency' not in im.info:
+            im.info['transparency'] = 0
+        im = im.convert('RGBA')
+        box = im.getbbox()
+        if box: im = im.crop(box)
+        if max(im.size) > 64:   # Scarlet/Violet's big icons
+            k = 48 / max(im.size)
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        im.save(os.path.join(PUB, 'home', 'items', gid + '.png'))
+        im.save(os.path.join(PUB, 'cafe', gid + '.png'))
+
+
 def main():
     os.makedirs(os.path.join(PUB, 'home', 'items'), exist_ok=True)
     meta = json.load(open(os.path.join(CHARS, 'chars.json')))
@@ -90,7 +117,8 @@ def main():
         out.save(os.path.join(CHARS, f'crop_{cid}.png'))
         meta[f'crop_{cid}'] = {'w': 24, 'h': 40, 'frames': 1}
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
-    print('ok', len(ITEMS))
+    processed()
+    print('ok', len(ITEMS), len(PROCESSED))
 
 
 if __name__ == '__main__':

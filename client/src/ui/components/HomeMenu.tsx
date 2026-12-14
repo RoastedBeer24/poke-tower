@@ -13,26 +13,36 @@ import {
   CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES, PRICE,
   SHIP_CAP, SPRINKLER_PRICE, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, type GoodId, type VisitRule,
+  DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
+  type DecorCat, type Placed,
 } from '../../game/home';
+import { iga, eul } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
 import type { HomeTab } from '../home/useHome';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '밭 · 도구'], ['seeds', '씨앗'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '밭 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
+/** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
 function DecorPic({ id }: { id: string }) {
-  const big = DECOR[id]?.big, s = big ? 32 : 16, k = big ? 1.25 : 2;
-  return <span style={{ width: s * k, height: s * k, flex: 'none', backgroundImage: `url(${BASE}town/chars/${id}.png)`, backgroundPosition: '0 0', backgroundSize: `${s * 9 * k}px ${s * k}px`, imageRendering: 'pixelated', display: 'inline-block' }} />;
+  const d = DECOR[id], w = d?.w ?? 16, h = d?.h ?? 16, k = Math.min(2, 32 / Math.max(w, h));
+  return (
+    <span style={{ width: 32, height: 32, flex: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      <span style={{ width: w * k, height: h * k, backgroundImage: `url(${BASE}town/chars/${id}.png)`, backgroundPosition: '0 0', backgroundSize: `${w * (d?.frames ?? 9) * k}px ${h * k}px`, imageRendering: 'pixelated', display: 'inline-block' }} />
+    </span>
+  );
 }
 const GoodPic = ({ g }: { g: GoodId }) => <img src={goodIcon(g)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 
-export function HomeMenu({ tab: start, onClose, placeAhead, online }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean }) {
+export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string> }
+export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove }) {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
   const [tab, setTab] = useState<HomeTab>(start);
   const tp = tpOf(meta);
   const lv = farmLevel(h.xp), nx = nextLevelXp(h.xp);
+  const se = seasonAt(), wx = weatherAt();
   const buy = (f: (m: typeof meta) => { ok: boolean; why?: string }, done: string) => {
     let r: { ok: boolean; why?: string } = { ok: false };
     updateSlot(s => { r = f(s.meta); });
@@ -72,13 +82,14 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online }: { tab: Hom
         {tab === 'seeds' && (
           <div className="col" style={{ gap: 6 }}>
             <span className="muted" style={{ fontSize: 12 }}>물을 주면 그 단계가 끝날 때까지 자라요. 세 번 물을 주면 다 자라요. (♻ = 거둔 뒤에도 다시 열려요)</span>
+            <span style={{ fontSize: 12 }}>지금은 <b>{SEASON_KO[se]}</b>{wx === 'rain' ? ' · 오늘은 비가 와서 밭이 하루 종일 젖어 있어요' : wx === 'snow' ? ' · 오늘은 눈이 와요' : ''}. <span className="home-season">제철</span> 작물은 25% 빨리 자라고 수확할 때 하나 더 열려요. 제철이 아니어도 키울 수 있어요.</span>
             {CROP_IDS.map(c => {
-              const d = CROPS[c], locked = lv < d.level;
+              const d = CROPS[c], locked = lv < d.level, ripe = inSeason(c, se);
               return (
                 <div key={c} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
                   <GoodPic g={c} />
                   <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                    <span><b>{d.name}</b> <span className="muted" style={{ fontSize: 12 }}>가진 씨앗 {h.seeds[c] ?? 0}</span></span>
+                    <span><b>{d.name}</b> {ripe && <span className="home-season">제철</span>} <span className="muted" style={{ fontSize: 12 }}>가진 씨앗 {h.seeds[c] ?? 0} · 제철 {d.seasons.map(x => SEASON_KO[x]).join('·')}</span></span>
                     <span className="muted" style={{ fontSize: 11 }}>
                       {timeText(d.hours * 3600_000)} · {d.yield[0] === d.yield[1] ? d.yield[0] : `${d.yield[0]}~${d.yield[1]}`}개 · 개당 {tpText(PRICE[c])}{d.regrow ? ` · ♻ ${timeText(d.regrow * 3600_000)}마다` : ''}
                     </span>
@@ -96,28 +107,8 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online }: { tab: Hom
           </div>
         )}
         {tab === 'ship' && <ShipTab />}
-        {tab === 'decor' && (
-          <div className="col" style={{ gap: 6 }}>
-            <span className="muted" style={{ fontSize: 12 }}>「앞에 놓기」는 지금 바라보는 칸에 놓아요(집 안이나 농장에서). 놓은 가구는 말을 걸어 치울 수 있어요.</span>
-            <div className="home-decor">
-              {DECOR_IDS.map(id => {
-                const d = DECOR[id]!, own = h.decor[id] ?? 0, free = decorFree(h, id);
-                return (
-                  <div key={id} className="row" style={{ gap: 6 }}>
-                    <DecorPic id={id} />
-                    <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                      <span style={{ fontSize: 13 }}>{d.name}</span>
-                      <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : tpText(d.price)}</span>
-                    </div>
-                    {free > 0
-                      ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                      : <button className="btn small" disabled={tp < d.price} onClick={() => buy(m => buyDecor(m, id), `${d.name}을(를) 샀어요.`)}>사기</button>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {tab === 'decor' && <DecorTab h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
+        {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
         {tab === 'visit' && <VisitTab online={online} />}
       </div>
@@ -185,6 +176,122 @@ function FieldTab({ buy }: { buy: BuyFn }) {
         </div>
       </div>
       <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 집에 데려올 수 있어요.</span>
+    </div>
+  );
+}
+
+const PLACED_TAB = 'placed' as const;
+const ARROWS: [string, number, number][] = [['↑', 0, -1], ['←', -1, 0], ['→', 1, 0], ['↓', 0, 1]];
+/** The 꾸미기 tab: buy and put furniture by kind, and move what is already put on this map. */
+function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
+  const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB>(move.moving ? PLACED_TAB : 'doll');
+  const here = h.placed.filter(p => p.map === move.here);
+  const [busy, setBusy] = useState(false);
+  const step = (p: Placed, dx: number, dy: number) => {
+    if (busy) return;
+    setBusy(true);
+    void move.nudge(p, dx, dy).then(why => { setBusy(false); if (why) { sfx('error'); toast(why); } else sfx('select'); });
+  };
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <span className="muted" style={{ fontSize: 12 }}>「앞에 놓기」는 지금 바라보는 칸에 놓아요(집 안이나 농장에서). 포스터는 집 안의 벽을 바라보고 붙여요. 놓은 가구는 말을 걸어 옮기거나 치울 수 있어요.</span>
+      <div className="tabs" role="tablist">
+        {DECOR_CATS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={cat === k} className={'tab' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{l}</button>)}
+        <button type="button" role="tab" aria-selected={cat === PLACED_TAB} className={'tab' + (cat === PLACED_TAB ? ' on' : '')} onClick={() => setCat(PLACED_TAB)}>놓은 가구 ({here.length})</button>
+      </div>
+      {cat === PLACED_TAB ? (
+        <div className="col" style={{ gap: 6 }}>
+          {!here.length && <span className="muted">이 방(또는 농장)에 놓은 가구가 없어요.</span>}
+          {here.map(p => {
+            const d = DECOR[p.id], on = move.moving && move.moving.x === p.x && move.moving.y === p.y && move.moving.map === p.map;
+            return (
+              <div key={`${p.x},${p.y}`} className={'row home-placed' + (on ? ' on' : '')} style={{ gap: 6 }}>
+                <DecorPic id={p.id} />
+                <span className="grow" style={{ fontSize: 13 }}>{d?.name ?? p.id}</span>
+                {ARROWS.map(([l, dx, dy]) => <button key={l} className="btn small" disabled={busy} aria-label={`${l} 옮기기`} onClick={() => { move.setMoving(p); step(p, dx, dy); }}>{l}</button>)}
+                <button className="btn small" onClick={() => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); move.setMoving(null); sfx('select'); }}>치우기</button>
+              </div>
+            );
+          })}
+          <span className="muted" style={{ fontSize: 12 }}>화살표로 한 칸씩 옮겨요. 치운 가구는 「앞에 놓기」로 다른 곳에 다시 놓을 수 있어요.</span>
+        </div>
+      ) : (
+        <div className="home-decor">
+          {DECOR_IDS.filter(id => DECOR[id]!.cat === cat).map(id => {
+            const d = DECOR[id]!, own = h.decor[id] ?? 0, free = decorFree(h, id);
+            return (
+              <div key={id} className="row" style={{ gap: 6 }}>
+                <DecorPic id={id} />
+                <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+                  <span style={{ fontSize: 13 }}>{d.name}</span>
+                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : tpText(d.price)}</span>
+                </div>
+                {free > 0
+                  ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
+                  : <button className="btn small" disabled={tp < d.price} onClick={() => buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`)}>사기</button>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The 가공기: crops into goods that ship for more and serve as the café's premium ingredients. */
+function CraftTab() {
+  const meta = useApp(s => s.slots[s.slot!]!.meta);
+  const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
+  const [, setT] = useState(0);
+  useEffect(() => {
+    // Finished batches go into the basket as soon as the tab is open, and the timers tick.
+    const take = () => {
+      let got: Partial<Record<string, number>> = {};
+      updateSlot(s => { got = collectBatches(homeOf(s.meta), Date.now()); });
+      const list = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`);
+      if (list.length) { sfx('level'); toast(`가공기 완성: ${list.join(', ')} (바구니에 들어갔어요)`); }
+      setT(n => n + 1);
+    };
+    take();
+    const t = setInterval(take, 15_000);
+    return () => clearInterval(t);
+  }, []);
+  const now = Date.now(), slots = machineSlots(h.level), runs = h.machines ?? [];
+  const start = (id: (typeof PRODUCT_IDS)[number], from: (typeof RECIPES)[keyof typeof RECIPES]['from'][number]) => {
+    let why = '';
+    updateSlot(s => { why = startBatch(homeOf(s.meta), id, from, Date.now()); });
+    if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(RECIPES[id].name)} 만들기 시작했어요. ${timeText(RECIPES[id].hours * 3600_000)} 뒤에 바구니에 들어가요.`); }
+  };
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <span className="muted" style={{ fontSize: 12 }}>거둔 작물을 넣으면 시간이 지나 더 비싼 물건이 돼요(게임을 꺼 둬도 돌아가요). 펠리퍼 택배로 보내거나, 포켓몬 카페에 가져가면 특별 메뉴 재료가 돼요. 가공기는 집이 커지면 늘어나요.</span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {Array.from({ length: slots }, (_, i) => {
+          const b = runs[i];
+          return (
+            <div key={i} className="home-machine">
+              {b ? <><GoodPic g={b.p} /><span style={{ fontSize: 12 }}>{GOOD_NAME[b.p]}<br /><span className="muted">{b.end > now ? `${timeText(b.end - now)} 남음` : '완성!'}</span></span></> : <span className="muted" style={{ fontSize: 12 }}>비어 있음</span>}
+            </div>
+          );
+        })}
+      </div>
+      {PRODUCT_IDS.map(id => {
+        const r = RECIPES[id];
+        return (
+          <div key={id} className="row" style={{ gap: 8 }}>
+            <GoodPic g={id} />
+            <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <b>{r.name}</b>
+              <span className="muted" style={{ fontSize: 11 }}>{r.from.map(c => GOOD_NAME[c]).join(' 또는 ')} {r.n}개 → {timeText(r.hours * 3600_000)} · 개당 {tpText(PRICE[id])} (재료 {tpText(PRICE[r.from[0]!] * r.n)})</span>
+            </div>
+            {r.from.map(c => (
+              <button key={c} className="btn small" disabled={runs.length >= slots || (h.goods[c] ?? 0) < r.n} onClick={() => start(id, c)} title={`${iga(GOOD_NAME[c])} ${h.goods[c] ?? 0}개 있어요`}>
+                {r.from.length > 1 ? GOOD_NAME[c] : '넣기'} ({h.goods[c] ?? 0})
+              </button>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
