@@ -19,3 +19,4 @@ tools/town/packs/
 
 # pixelfx checkout used by tools/movefx/build.mjs (cloned on demand)
 tools/movefx/pixelfx/
+__pycache__/
