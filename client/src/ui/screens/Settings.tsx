@@ -151,6 +151,7 @@ export function SettingsPanel() {
 const CREDITS: [string, string][] = [
   ['포켓몬스터 원작', 'Nintendo · Creatures · GAME FREAK (원작 게임의 그래픽·음악·데이터)'],
   ['배틀 엔진', 'Pokémon Showdown (@pkmn/sim)'],
+  ['피카츄 배구', 'SACHI SOFT · SAWAYAKAN Programmers (1997 원작 그래픽·효과음·음악), gorisanson/pikachu-volleyball (원작 분석·에셋 추출)'],
   ['포켓몬·트레이너·배경 스프라이트', 'PokeRogue (pagefaultgames) 에셋'],
   ['마을 지도·인물', 'pret 디컴파일 프로젝트 (pokeemerald, pokeheartgold), pokeemerald-expansion'],
   ['주인공·일부 트레이너 배틀 정면', 'Pokémon Showdown 트레이너 스프라이트 (Smogon 스프라이트 프로젝트)'],

@@ -3,8 +3,10 @@
 import type { Meta } from '../types';
 import { addTp } from '../tp';
 
-export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong';
-export interface GameInfo { id: GameId; name: string; icon: string; plays: number; cap: number; note: string }
+export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | PhoneGameId;
+/** The Smart Rotom's 게임 app (free to play, pays by result): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
+export type PhoneGameId = 'picross' | 'shuffle' | 'volley' | 'athlon';
+export interface GameInfo { id: GameId; name: string; icon: string; plays: number; cap: number; note: string; phone?: true }
 /** plays = rounds a day (a 홀덤 table counts once per sit-down); cap = most TP it can win a day. */
 export const GAMES: Record<GameId, GameInfo> = {
   voltorb: { id: 'voltorb', name: '볼토리 뒤집기', icon: '⚡', plays: 12, cap: 2000, note: '1·2·3 카드를 뒤집어 배수를 곱해 간다. 찌리리공을 뒤집으면 끝!' },
@@ -14,7 +16,13 @@ export const GAMES: Record<GameId, GameInfo> = {
   holdem: { id: 'holdem', name: '텍사스 홀덤', icon: '♠', plays: 4, cap: 2000, note: '딜러와 1:1 리밋 홀덤. 칩을 들고 일어서면 TP로 바꿔 준다.' },
   blackjack: { id: 'blackjack', name: '블랙잭', icon: '🂡', plays: 30, cap: 1500, note: '21에 가깝게. 블랙잭은 1.5배, 더블다운·스플릿도 된다.' },
   mahjong: { id: 'mahjong', name: '마작', icon: '🀄', plays: 6, cap: 2500, note: '4인 리치 마작 한 판(동1국). 울기 없이 멘젠으로 겨룬다.' },
+  fishing: { id: 'fishing', name: '낚시', icon: '🎣', plays: 25, cap: 1500, note: '찌가 흔들리면 바로 당기고, 게이지 안에 포켓몬을 붙잡아 줄을 감는다. 클수록 TP를 더 준다.' },
+  picross: { id: 'picross', name: '포켓몬 피크로스', icon: '🧩', plays: 8, cap: 1500, phone: true, note: '줄마다 적힌 숫자대로 칸을 칠해 숨은 포켓몬을 찾는다. 틀리게 칠하면 시간이 깎인다.' },
+  shuffle: { id: 'shuffle', name: '포켓몬 셔플', icon: '🔷', plays: 10, cap: 1500, phone: true, note: '같은 포켓몬 3마리 이상을 줄 세워 상대를 공격한다. 남은 횟수 안에 쓰러뜨리면 클리어.' },
+  volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', plays: 8, cap: 1500, phone: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 15점을 내면 이긴다.' },
+  athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', plays: 6, cap: 2000, phone: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
 };
+export const PHONE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].phone) as PhoneGameId[];
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
 
 export const gameDay = () => new Date().toDateString();

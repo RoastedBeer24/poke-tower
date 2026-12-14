@@ -88,7 +88,21 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up); a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
-  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
+  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 게임, 포켓 증권 (`StockBoard`) and TP 수첩.
+  The 게임 app (`GamesApp`, each game `lazy`): free games paying TP by result, `common.ts` `GAMES` with `phone: true`
+  (`PHONE_GAMES`; plays a day + daily cap like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
+  포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; puzzles from `tools/picross.py`: Gen 7 menu icons → 10x10 / 15x15
+  silhouettes a line solver finishes, `src/data/picross.json` (outside data/gen so it stays out of the gamedata chunk);
+  Picross DS assist: a wrong fill becomes an X and costs time), 포켓몬 셔플 (`games/shuffle.ts`, `Shuffle.tsx`; 6x6, move a
+  piece anywhere, it must make a line; four supports from the box auto-picked by match-up, rocks every few moves),
+  피카츄 배구 (`games/volley.ts` = the 1997 game's rules at 25 fps incl. its computer player, written here; `Volley.tsx` draws
+  the original sprite sheet, sounds and BGM from `tools/pikavolley.py` → `public/pikavolley`, CPU-vs-CPU demo behind the
+  start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
+  허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
+  `public/athlon`, balls, follower sprites, PokeRogue arenas).
+  낚시터: the pond in Mauville's south-east corner (map x 36-39, y 18-19, solid via `render.py` `SOLID`; `TownLobby` pond
+  spots → `Fishing.tsx`, rules `games/fishing.ts`: bite window, Stardew-style reel bar, a pond pool with night-only
+  Chinchou / Lanturn, sizes from the Pokedex height, records `meta.fishDex` (saveSync count / max / or); GAMES 'fishing').
   The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made

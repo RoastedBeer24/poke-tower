@@ -54,6 +54,8 @@ export function monAtlas(id: string, opts: { back?: boolean; shiny?: boolean; ke
   return out;
 }
 export const monStatic = (id: string) => `${POKEAPI}/pokemon/${species(id).num}.png`;
+export const monIcon7 = (num: number) => `${POKEAPI}/pokemon/versions/generation-vii/icons/${num}.png`;
+export const monStaticNum = (num: number) => `${POKEAPI}/pokemon/${num}.png`;
 
 const EXTRA_ICONS: Record<string, string> = {
   superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',

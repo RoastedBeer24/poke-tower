@@ -747,3 +747,90 @@ button.mj-tile:hover { transform: translateY(-4px); }
   80% { transform: translate(2px, -1px); }
 }
 @media (prefers-reduced-motion: reduce) { .forge-shake { animation: none; } }
+
+/* 포켓몬 피크로스 (Smart Rotom games) */
+.pc-wrap { --pc-s10: clamp(20px, 6.4vw, 28px); --pc-s15: clamp(15px, 4.6vw, 22px); display: flex; flex-direction: column; gap: 8px; align-items: center; position: relative; }
+.pc-board { display: grid; gap: 0; touch-action: none; user-select: none; background: #2b2d42; padding: 6px 4px 4px; border-radius: 6px; }
+.pc-corner { display: grid; place-items: end; padding: 2px; }
+.pc-clue { display: flex; color: #edf2f4; font-size: 11px; font-weight: 700; line-height: 1.05; }
+.pc-clue.col-clue { flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 3px; width: var(--pc); }
+.pc-clue.row-clue { gap: 4px; justify-content: flex-end; align-items: center; padding-right: 5px; height: var(--pc); }
+.pc-clue.done { color: #8d99ae; opacity: .55; }
+.pc-cell { width: var(--pc); height: var(--pc); background: #fdf6e3; border-right: 1px solid #c9c2ad; border-bottom: 1px solid #c9c2ad; cursor: pointer; position: relative; }
+.pc-cell.b5 { border-right: 2px solid #2b2d42; }
+.pc-cell.b5y { border-bottom: 2px solid #2b2d42; }
+.pc-clue.col-clue.b5 { border-right: 2px solid transparent; }
+.pc-cell.c1 { background: #3d5a80; }
+.pc-cell.c2::after, .pc-cell.c3::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--pc) * .7); color: #8d99ae; }
+.pc-cell.c3::after { color: #e63946; }
+.pc-cell.miss { background: #ffb4a2; }
+.pc-reveal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 160px; image-rendering: pixelated; pointer-events: none; animation: pc-pop .6s ease-out both; filter: drop-shadow(0 4px 10px #0008); }
+@keyframes pc-pop { from { transform: translate(-50%, -50%) scale(.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.chip.warn { background: #e63946; color: #fff; }
+
+/* 포켓몬 셔플 */
+.sh-foe { display: flex; gap: 10px; align-items: center; position: relative; background: #1d3557; border-radius: 8px; padding: 6px 10px; color: #fff; }
+.sh-foe .muted { color: #cfd8e3; }
+.sh-hp { height: 10px; background: #0b1a2e; border-radius: 5px; overflow: hidden; }
+.sh-hp i { display: block; height: 100%; background: linear-gradient(90deg, #52b788, #95d5b2); transition: width .3s; }
+.sh-pop { position: absolute; right: 10px; top: -6px; font-weight: 800; color: #ffd166; text-shadow: 0 2px 0 #000a; animation: sh-pop .9s ease-out both; pointer-events: none; }
+@keyframes sh-pop { from { transform: translateY(10px) scale(.7); opacity: 0; } 25% { transform: none; opacity: 1; } to { transform: translateY(-14px); opacity: 0; } }
+.sh-board { --sh: clamp(42px, 13vw, 58px); display: grid; gap: 3px; align-self: center; background: #a8dadc; padding: 5px; border-radius: 10px; touch-action: none; user-select: none; }
+.sh-cell { width: var(--sh); height: var(--sh); border-radius: 8px; background: #f1faee; display: grid; place-items: center; cursor: pointer; transition: transform .12s, opacity .25s; }
+.sh-cell img { width: 118%; height: 118%; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.sh-cell.sel { outline: 3px solid #e63946; transform: scale(1.06); }
+.sh-cell.gone { opacity: 0; transform: scale(1.4); }
+.sh-cell.rock { background: repeating-linear-gradient(45deg, #8d6e63, #8d6e63 6px, #6d4c41 6px, #6d4c41 12px); cursor: default; }
+.sh-sup { width: 64px; display: flex; flex-direction: column; align-items: center; font-size: 11px; background: #f1faee22; border-radius: 6px; padding: 2px; }
+.sh-sup img, .sh-pickmon img { width: 48px; height: 48px; image-rendering: pixelated; object-fit: contain; }
+.sh-pick { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow-y: auto; justify-content: center; }
+.sh-pickmon { display: flex; flex-direction: column; align-items: center; font-size: 10px; padding: 2px; border-radius: 6px; border: 2px solid transparent; background: #0002; cursor: pointer; color: inherit; }
+.sh-pickmon.on { border-color: #ffd166; background: #ffd16633; }
+.sh-cell.k0 { background: #ffe5d9; } .sh-cell.k1 { background: #d8f3dc; } .sh-cell.k2 { background: #dbe7ff; } .sh-cell.k3 { background: #fff3bf; }
+
+/* 피카츄 배구 */
+.pv-court { position: relative; width: 100%; max-width: 648px; align-self: center; }
+.pv-court canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; border-radius: 6px; background: #000; }
+.pv-pad { display: none; justify-content: space-between; gap: 8px; touch-action: none; user-select: none; }
+.pv-key { min-width: 64px; min-height: 52px; font-size: 18px; touch-action: none; }
+@media (pointer: coarse) { .pv-pad { display: flex; } }
+
+/* 포켓슬론 */
+.ath-card { width: 132px; display: flex; flex-direction: column; align-items: center; gap: 1px; background: #0001; border-radius: 8px; padding: 4px; font-size: 11px; }
+.ath-card img { width: 64px; height: 64px; image-rendering: pixelated; object-fit: contain; }
+.ath-stat { display: flex; justify-content: space-between; width: 100%; }
+.ath-stat i { font-style: normal; color: #f4a261; letter-spacing: -1px; }
+.ath-stat em { font-style: normal; color: #0002; }
+.ath-cv { width: 100%; max-width: 630px; align-self: center; image-rendering: pixelated; border-radius: 8px; touch-action: none; user-select: none; }
+.ath-count { text-align: center; font-size: 30px; font-weight: 900; color: #e63946; }
+.ath-smash { position: relative; height: 200px; border-radius: 8px; background-size: cover; background-position: center bottom; display: flex; align-items: flex-end; justify-content: space-around; padding-bottom: 14px; touch-action: none; user-select: none; cursor: pointer; overflow: hidden; }
+.ath-rock { width: 128px; height: 128px; background-size: 400% 100%; image-rendering: pixelated; }
+.ath-rock.gone { position: absolute; right: calc(25% - 64px); bottom: 14px; animation: ath-crumble .3s steps(1) forwards; pointer-events: none; }
+@keyframes ath-crumble { 0% { background-position: 66.67% 0; } 50% { background-position: 100% 0; } 100% { background-position: 100% 0; opacity: 0; } }
+.ath-hud { position: absolute; left: 8px; top: 8px; background: #000a; color: #fff; font-weight: 700; font-size: 13px; padding: 2px 8px; border-radius: 4px; }
+.ath-tired { display: flex; flex-direction: column; align-items: center; width: 56px; opacity: .6; }
+.ath-tired.on { opacity: 1; }
+.ath-tired img { width: 44px; height: 44px; image-rendering: pixelated; object-fit: contain; }
+.ath-tired .sh-hp { width: 100%; height: 6px; }
+
+/* 낚시터 */
+.fish-pond { position: relative; height: 230px; border-radius: 8px; background-size: cover; background-position: center; overflow: hidden; touch-action: none; user-select: none; cursor: pointer; }
+.fish-ripple { position: absolute; left: 50%; top: 58%; width: 26px; height: 10px; margin-left: -13px; border: 2px solid #ffffffcc; border-radius: 50%; animation: fish-rip 1.6s ease-out infinite; }
+.fish-ripple.bite { animation-duration: .35s; border-color: #fff; }
+@keyframes fish-rip { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.6); opacity: 0; } }
+.fish-emote { position: absolute; left: 50%; top: 30%; width: 32px; margin-left: -16px; image-rendering: pixelated; animation: fish-pop .2s ease-out; }
+@keyframes fish-pop { from { transform: scale(.3); } to { transform: none; } }
+.fish-reel { position: absolute; inset: 10px; display: flex; gap: 8px; justify-content: center; align-items: stretch; }
+.fish-col { position: relative; width: 46px; background: #0b2545cc; border: 3px solid #13315c; border-radius: 8px; }
+.fish-zone { position: absolute; left: 3px; right: 3px; background: #95d5b2aa; border: 2px solid #52b788; border-radius: 4px; }
+.fish-icon { position: absolute; left: 50%; width: 40px; margin-left: -20px; image-rendering: pixelated; filter: brightness(0) drop-shadow(0 0 2px #fff); }
+.fish-line { width: 12px; background: #0b2545cc; border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+.fish-line i { display: block; width: 100%; background: linear-gradient(#ffd166, #f4a261); }
+.fish-tip { align-self: flex-end; font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+.fish-got { position: absolute; inset: 0; display: grid; place-items: center; animation: fish-pop .3s ease-out; }
+.fish-hud { position: absolute; right: 8px; top: 8px; background: #000a; color: #fff; font-size: 12px; padding: 1px 8px; border-radius: 4px; }
+.fish-dex { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-height: 220px; overflow-y: auto; font-size: 12px; }
+.fish-dex-row { display: flex; align-items: center; gap: 4px; }
+.fish-dex-row img { width: 40px; height: 30px; image-rendering: pixelated; }
+.fish-dex-row.unseen img { filter: brightness(0); opacity: .5; }
+.fish-dex-row .muted { margin-left: auto; font-size: 11px; }

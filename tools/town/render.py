@@ -251,6 +251,8 @@ def build(map_name, pad, pattern):
 SOLID = {
     'towerlobby': [(24, 4), (24, 5), (24, 6), (0, 8), (1, 8), (23, 8), (24, 8)],
     'corner': [(18, 3), (19, 3), (20, 3), (21, 3), (2, 5), (3, 5), (7, 5), (8, 5)],
+    # the pond in the south-east corner (the 낚시터): water, not a floor
+    'mauville': [(x, y) for x in range(36, 40) for y in (18, 19)],
 }
 
 

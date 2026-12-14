@@ -15,7 +15,7 @@ const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
 // TownLobby's corners (`setCorner`) + the dig spot.
-const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'forge', 'scout', 'tpbook', 'log', 'dig'];
+const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'forge', 'scout', 'tpbook', 'log', 'dig'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
 const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else h.corner(c); }, c);
 
@@ -150,6 +150,8 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           const cnt = Math.min(await btns.count(), 4);
           for (let i = 1; i < cnt; i++) { const b = btns.nth(i); const lab = (await b.innerText().catch(() => '')).trim(); if (/닫기|취소|팔기|삭제|놓아|버리|그만/.test(lab)) continue; await b.click({ timeout: 1500 }).catch(() => undefined); await wait(300); }
           for (let i = 0; i < 6 && (await overlays()).length; i++) { await page.keyboard.press('Escape'); await wait(400); }
+          // a round that ended meanwhile (a fish that got away): Esc works again
+          if ((await overlays()).length && !(await inPlay(page))) for (let i = 0; i < 4 && (await overlays()).length; i++) { await page.keyboard.press('Escape'); await wait(400); }
           const left = await overlays();
           if (left.length) {
             // Kept open on purpose only while a game is in play; a reload settles it and gives the town back.

@@ -204,6 +204,7 @@ export interface Meta {
   market?: import('./market').MarketSave; // 포켓 증권: shorts, reserved orders, dividends, daily profit, 증권 업적
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (TP), 7-7-7s, slot spins
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
+  fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
   luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (TP only)
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols

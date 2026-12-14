@@ -79,6 +79,7 @@ export const RULES: Tree = {
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },
     houseSeen: { '*': 'max' },
     oddDex: { '*': 'newer' },
+    fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     facilities: { '*': { best: 'max', silver: 'or', gold: 'or', total: 'count', titles: 'count', floor: 'max' } },
     augStats: { '*': { picked: 'count', cleared: 'count' } },

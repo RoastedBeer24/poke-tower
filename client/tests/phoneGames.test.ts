@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { PUZZLES, solutionOf, clues, isDone, picrossPay, pickPuzzle, type Cell } from '../src/game/games/picross';
+import { makeBoard, findLines, canMove, swap, resolveStep, supportOf, typeMult, autoSupports, reshuffle, hasMove, dropRocks, ROCK, SH_FOES } from '../src/game/games/shuffle';
+import { starsOf, autoTeam, athlonPay, hurdlePoints, smashPoints } from '../src/game/games/athlon';
+import { GAMES, PHONE_GAMES, payOut, startPlay, blockedWhy } from '../src/game/games/common';
+import { TP_SOURCES } from '../src/game/tp';
+import type { Meta } from '../src/game/types';
+
+describe('Smart Rotom games', () => {
+  it('every phone game has a TP source and pays within its cap', () => {
+    expect(PHONE_GAMES).toEqual(['picross', 'shuffle', 'volley', 'athlon']);
+    const meta = { tp: 0 } as Meta;
+    for (const id of PHONE_GAMES) {
+      expect(TP_SOURCES[id]).toBeTruthy();
+      startPlay(meta, id);
+      expect(payOut(meta, id, 99999)).toBe(GAMES[id].cap);
+      expect(blockedWhy(meta, id)).not.toBe('');
+    }
+  });
+  it('picross puzzles decode to their size and solve by their clues', () => {
+    expect(PUZZLES.filter(p => p.s === 10).length).toBeGreaterThan(100);
+    expect(PUZZLES.filter(p => p.s === 15).length).toBeGreaterThan(100);
+    for (const p of PUZZLES.slice(0, 50)) {
+      const sol = solutionOf(p);
+      expect(sol.length).toBe(p.s * p.s);
+      const c = clues(sol, p.s);
+      expect(c.rows.length).toBe(p.s);
+      expect(isDone(sol, sol.map(v => (v ? 1 : 0)) as Cell[])).toBe(true);
+      expect(isDone(sol, sol.map(() => 0) as Cell[])).toBe(false);
+    }
+    expect(pickPuzzle(10).s).toBe(10);
+    expect(picrossPay(10, 300)).toBe(150);
+    expect(picrossPay(10, 0)).toBe(90);
+  });
+  it('shuffle: boards start without lines, moves must make one, clears fall and refill', () => {
+    const sups = ['pikachu', 'squirtle', 'charmander', 'bulbasaur'].map(supportOf);
+    for (let t = 0; t < 20; t++) {
+      let b = makeBoard();
+      expect(findLines(b)).toEqual([]);
+      b = dropRocks(reshuffle(b), 3);
+      expect(b.filter(v => v === ROCK).length).toBe(3);
+      if (!hasMove(b)) b = reshuffle(b);
+      let moved = false;
+      for (let i = 0; i < 36 && !moved; i++) for (let j = 0; j < 36 && !moved; j++) if (canMove(b, i, j)) {
+        const r = resolveStep(swap(b, i, j), sups, 'gyarados', 1)!;
+        expect(r.clear.damage).toBeGreaterThan(0);
+        expect(r.after.every(v => v >= 0)).toBe(true);
+        moved = true;
+      }
+      expect(moved).toBe(true);
+    }
+    expect(typeMult('Electric', 'gyarados')).toBe(4);
+    expect(typeMult('Electric', 'garchomp')).toBe(0.25);
+    expect(autoSupports('gyarados', ['jolteon', 'charizard', 'raichu'])[0]).toMatch(/jolteon|raichu/);
+    expect(SH_FOES.length).toBeGreaterThan(300);
+  });
+  it('pokeathlon stars follow base stats', () => {
+    expect(starsOf('jolteon').speed).toBe(5);
+    expect(starsOf('snorlax').speed).toBe(1);
+    expect(starsOf('snorlax').stamina).toBeGreaterThanOrEqual(4);
+    expect(autoTeam([])).toHaveLength(3);
+    expect(hurdlePoints(13)).toBe(150);
+    expect(hurdlePoints(30)).toBe(0);
+    expect(smashPoints(100)).toBe(150);
+    expect(athlonPay(450)).toBe(405);
+  });
+});

@@ -48,6 +48,7 @@ const Blackjack = lazyOf<Close>(() => import('../components/games/Cards'), 'Blac
 const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem');
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
+const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; helpers: string[] }>(() => import('../components/Dig'), 'Dig');
 
 // Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
@@ -258,6 +259,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('guide', 13, -1, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 앞 남쪽 길로 쭉 내려가 보게. 지하 발굴장이 나오지.', undefined, { face: 'down' }),
         { id: 'smithysign', kind: 'sign', x: 17, y: 14, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
         { id: 'minesign', kind: 'sign', x: 18, y: 17, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
+        // 낚시터: the pond in the south-east corner (map x 36-39, y 18-19; render.py makes it solid)
+        ...[36, 37, 38, 39].flatMap(x => [18, 19].map(y => ({ id: `pond${x}-${y}`, kind: 'sign' as const, x, y, label: x === 37 && y === 18 ? '낚시터' : undefined,
+          talk: () => ({ name: '연못', text: `잔잔한 연못이다. 포켓몬이 사는 것 같다.\n\n(오늘 낚시 ${playsLeft(currentSlot().meta, 'fishing')}/${GAMES.fishing.plays}번 남음)`, choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) }))),
         { id: 'board', kind: 'sign', x: 11, y: 6, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
@@ -431,7 +435,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'look', icon: '↔', label: `주인공: ${heroOf(meta) === 'f' ? '여자' : '남자'}`, run: () => updateSlot(s => { s.meta.townLook = heroOf(s.meta) === 'f' ? 'm' : 'f'; s.character.avatar = swapHeroAvatar(s.character.avatar, s.meta.townLook); }) },
       { id: 'talklog', icon: '💬', label: '대화 다시 보기', run: () => setCorner('log') },
-      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `게임 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
@@ -532,6 +536,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}
       {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
+      {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
