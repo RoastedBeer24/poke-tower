@@ -209,6 +209,7 @@ export interface Meta {
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
+  uniqueSeen?: string[]; // 고유 요소 도감: keys seen in battle ('m:<move>', 'a:<ability>', 's:<species>'...; game/uniqueDex.ts)
   luckAch?: { stats: Partial<import('./facility/luckAch').LuckStats>; got: string[] }; // 완전 운빨 대전 업적 (TP only)
   facilities?: Record<string, import('./facility/facility').FacilityRecord>; // "tower:50" -> best streak, symbols
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town

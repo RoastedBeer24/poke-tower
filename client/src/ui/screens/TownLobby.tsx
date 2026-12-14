@@ -507,6 +507,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 집 포켓몬', run: () => setHomeTab('house') },
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
+      { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },

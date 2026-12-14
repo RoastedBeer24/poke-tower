@@ -209,6 +209,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   The box screen is 포켓몬 박스 · 트레이닝 (`ui/screens/Storage.tsx`): stat-point presets (`SP_PRESETS`,
   `applySpPreset`), real stats next to each slider with the nature's ↑↓, nature names with their effect, a confirm before
   every paid change, filters 「육성 덜 됨」 / 「체험 중」.
+  고유 요소 도감 (X menu, screen `uniquedex`, lazy `ui/screens/UniqueDex.tsx`; data `game/uniqueDex.ts`, built at run time from
+  custom.ts / newMoves.ts / regionForms.ts / champions.ts (`CHAMPIONS_MOVE_DIFF`, `CHAMPIONS_NEW`) / dex.ts `LUCK_*_DESC`, so new
+  entries appear by themselves; only region lore and Mega notes are curated there): tabs 기술 / 특성 / 메가진화 / 리전폼 /
+  바뀐 원작 요소 (before → after) / 운빨 전용. All open; ✓ = seen in battle (`meta.uniqueSeen`, saveSync 'set': BattleView
+  `ui/uniqueSeen.ts` notes event keys, saved when the battle screen closes) or owned in the box. Test `tests/uniqueDex.test.ts`.
   성장 기록 / 모드별 통계 (`game/growth.ts` `noteBattle`, called from `facility.ts` win/lose, `run.ts` run end, PvP):
   box Pokemon keep battles / wins / best streak (`MonRecord`) with ribbons at `WIN_RIBBONS` / `STREAK_RIBBONS`; every mode
   keeps species usage (`meta.usage[mode][species] = { n, w }`); both shown on the Records screen (기록 · 통계).

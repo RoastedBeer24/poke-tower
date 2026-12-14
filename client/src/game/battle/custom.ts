@@ -345,7 +345,7 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
   },
 };
 /** Species changes: ability slots. */
-const ABILITY_SLOTS: Record<string, Record<string, string>> = {
+export const ABILITY_SLOTS: Record<string, Record<string, string>> = {
   ledian: { H: 'Meteor Fist' },
   delibird: { H: 'Santa Sack' },
   kricketune: { 1: 'Technician', H: 'Sharp Melody' },
@@ -376,7 +376,7 @@ for (const id of ['sneasel', 'weavile', 'cubchoo', 'beartic', 'crabrawler', 'dar
 for (const id of ['oshawott', 'dewott', 'samurott']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('aquacutter', 'sacredsword'); // King Sword: newMoves.ts
 for (const [id, moves] of Object.entries(NEW_MACHINE_MOVES)) CUSTOM_MACHINE_MOVES[id] = [...(CUSTOM_MACHINE_MOVES[id] ?? []), ...moves];
 /** Base stat changes (added to the original). */
-const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
+export const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
   kricketune: { spa: 20, spe: 16 }, probopass: { atk: 20 }, luxray: { atk: 10 }, gumshoos: { atk: 5 },
 };
 /** Level-up moves added to the learnsets (dex.ts merges them into the compact table). */
@@ -478,7 +478,12 @@ Object.assign(M, CUSTOM_MOVES, NEW_MOVES);
   };
 }
 Object.assign(A, CUSTOM_ABILITIES);
-for (const [id, slots] of Object.entries(ABILITY_SLOTS)) P[id] = { ...P[id], abilities: { ...P[id].abilities, ...slots } };
+/** The original ability in each replaced slot (the 고유 요소 도감 shows before → after). */
+export const ABILITY_SLOTS_BEFORE: Record<string, Record<string, string | undefined>> = {};
+for (const [id, slots] of Object.entries(ABILITY_SLOTS)) {
+  ABILITY_SLOTS_BEFORE[id] = Object.fromEntries(Object.keys(slots).map(k => [k, P[id].abilities[k]]));
+  P[id] = { ...P[id], abilities: { ...P[id].abilities, ...slots } };
+}
 for (const [id, add] of Object.entries(STAT_BUFFS)) {
   const bs = { ...P[id].baseStats };
   for (const [k, n] of Object.entries(add)) bs[k] += n!;

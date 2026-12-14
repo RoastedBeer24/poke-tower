@@ -87,13 +87,13 @@ export const koAbility = (id: string) => KO.abilities[toID(id)] ?? CUSTOM_KO.abi
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
 const KD = KO as unknown as { moveDesc?: Record<string, string>; abilityDesc?: Record<string, string> };
 // 완전 운빨 대전's own versions (battle/luckFormat.ts): its screens switch these on with setLuckText.
-const LUCK_MOVE_DESC: Record<string, string> = {
+export const LUCK_MOVE_DESC: Record<string, string> = {
   aurawheel: '누구나 쓸 수 있다. 사용자의 첫 번째 타입의 공격이 되고, 사용 후 자신의 스피드가 1랭크 오른다. (모르페코는 원작대로)',
   hyperspacefury: '누구나 쓸 수 있다. 방어 같은 기술을 무시하고 없앤다. 사용 후 자신의 방어가 1랭크 내려간다.',
   doubleshock: '전기 타입이 쓰면 자신의 전기 타입이 사라진다. 전기 타입이 아니면 실패하지 않고 대신 자신의 공격이 3랭크 떨어진다.',
   lockon: '상대를 노린다. 자신이나 상대가 교체될 때까지 자신의 기술이 그 상대에게 반드시 맞는다.',
 };
-const LUCK_ABILITY_DESC: Record<string, string> = {
+export const LUCK_ABILITY_DESC: Record<string, string> = {
   forecast: '날씨에 맞게 자신의 타입이 바뀐다(맑음 불꽃, 비 물, 눈 얼음, 모래바람 바위). 날씨가 없으면 원래 타입. (캐스퐁은 원작대로)',
   flowergift: '맑음일 때 자신과 같은 편의 공격·특수방어가 1.5배.',
   hungerswitch: '매 턴 끝에 배부른 모양(공격·특수공격 1.1배)과 배고픈 모양(스피드 1.25배)이 번갈아 바뀐다. (모르페코는 원작대로)',
@@ -150,7 +150,7 @@ const LUCK_ABILITY_DESC: Record<string, string> = {
   truant: '기술을 쓴 다음 턴은 쉰다. 쉬는 턴에는 받는 피해가 절반이 되고 최대 HP의 1/8을 회복한다.',
   unnerve: '자신이 필드에 있는 동안 상대 포켓몬이 지닌 도구는 효과가 없다(나무열매도 먹을 수 없다).',
 };
-const LUCK_ITEM_DESC: Record<string, string> = {
+export const LUCK_ITEM_DESC: Record<string, string> = {
   absorbbulb: '물 기술을 받거나 쓰면(효과가 없어도) 특수공격이 1랭크 오른다. 한 번 쓰면 없어진다.',
   cellbattery: '전기 기술을 받거나 쓰면(효과가 없어도) 공격이 1랭크 오른다. 한 번 쓰면 없어진다.',
   luminousmoss: '물 기술을 받거나 쓰면(효과가 없어도) 특수방어가 1랭크 오른다. 한 번 쓰면 없어진다.',
@@ -170,6 +170,9 @@ const luckMark = (t: string | undefined) => (LUCK_TEXT && t ? `[운빨] ${t}` : 
 export const koMoveDesc = (id: string) => luckMark(LUCK_MOVE_DESC[toID(id)]) ?? CUSTOM_MOVE_DESC_OVERRIDE[toID(id)] ?? KD.moveDesc?.[toID(id)] ?? CUSTOM_KO.moveDesc[toID(id)] ?? zMoveDesc(id) ?? '';
 /** The generic Z-Moves (the 18 typed ones) have no Korean text in the name data; the simulator's English texts are not bundled. */
 const zMoveDesc = (id: string) => (Dex.moves.get(id).isZ && Dex.moves.get(id).basePower === 1 ? 'Z파워로 온 힘을 다해 공격한다. 위력은 원래 기술에 따라 달라진다.' : undefined);
+/** The original games' text, before this game's or Champions' change (the 고유 요소 도감's before → after). */
+export const koMoveDescOriginal = (id: string) => KD.moveDesc?.[toID(id)] ?? '';
+export const koAbilityDescOriginal = (id: string) => KD.abilityDesc?.[toID(id)] ?? '';
 export const koAbilityDesc = (id: string) => luckMark(LUCK_ABILITY_DESC[toID(id)]) ?? CUSTOM_ABILITY_DESC_OVERRIDE[toID(id)] ?? KD.abilityDesc?.[toID(id)] ?? CUSTOM_KO.abilityDesc[toID(id)] ?? '';
 export const koItemDesc = (id: string): string | undefined => luckMark(LUCK_ITEM_DESC[toID(id)]) ?? (KO as { itemDesc?: Record<string, string> }).itemDesc?.[toID(id)] ?? megaStoneDesc(id);
 /** The new Mega Stones (Legends Z-A / Champions, battle/champions.ts) have no text in the name data: the official wording of the others. */
