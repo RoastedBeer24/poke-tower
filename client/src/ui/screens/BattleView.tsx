@@ -22,6 +22,7 @@ import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, p
 import { preloadAtlas, atlasReady } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
+import { noteUniqueEvents, flushUniqueSeen } from '../uniqueSeen';
 import { AugBar } from '../components/Augments';
 import { estimateDamage, effectiveness as moveEffectiveness, moveTypeOf, gimmickPower, koLabel, type Side as CalcSide, type CalcOpts } from '../../game/battle/calc';
 import { BattleWeather } from '../components/battle/BattleWeather';
@@ -746,12 +747,14 @@ export function BattleView({ feed, onEnd, rewards }: {
   useEffect(() => { void assetsReady.current!.then(() => setOpened(true)); }, []);
   useEffect(() => {
     const unsub = feed.subscribe(evs => {
+      noteUniqueEvents(evs, !!feed.luck);
       queue.current.push(...evs);
       void assetsReady.current!.then(() => run());
     });
     feed.start?.();
     return () => {
       unsub();
+      flushUniqueSeen(); // 고유 요소 도감: what this battle showed
       // Leaving the screen mid-animation: the queued events of this battle are not played any more (no sounds or
       // updates from a battle that is gone).
       queue.current.length = 0;

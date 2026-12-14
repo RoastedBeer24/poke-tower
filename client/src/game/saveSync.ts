@@ -58,6 +58,7 @@ export const RULES: Tree = {
   meta: {
     seen: 'set', caught: 'set', starters: 'set', eggMoves: 'set', achievements: 'set', shinyDex: 'set',
     cardThemes: 'set', seenHelp: 'set', passives: 'set', trades: 'set', coopPaid: 'set', dexClaims: 'set',
+    uniqueSeen: 'set', // 고유 요소 도감's seen marks
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).

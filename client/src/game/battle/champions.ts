@@ -12,11 +12,15 @@ import { Conditions } from './champions/conditions';
 const D = Dex.data as any;
 
 /** Showdown's `inherit: true` merge, keeping our availability: "Past" never removes anything, null switches it on. */
+/** What Champions changed in a move's numbers, before → after (the 고유 요소 도감's 「바뀐 원작 요소」). */
+export const CHAMPIONS_MOVE_DIFF: Record<string, Record<string, [unknown, unknown]>> = {};
+const DIFF_FIELDS = ['type', 'category', 'basePower', 'accuracy', 'pp', 'priority'];
 function merge(table: Record<string, any>, changes: Record<string, any>): string[] {
   const skipped: string[] = [];
   for (const [id, change] of Object.entries(changes)) {
     const base = table[id];
     if (!base) { skipped.push(id); continue; } // not in this simulator version
+    if (table === D.Moves) for (const f of DIFF_FIELDS) if (f in change && change[f] !== base[f]) (CHAMPIONS_MOVE_DIFF[id] ??= {})[f] = [base[f], change[f]];
     const { inherit: _i, isNonstandard, condition, ...rest } = change;
     const next = { ...base, ...rest };
     if (isNonstandard === null) next.isNonstandard = null;
@@ -39,10 +43,14 @@ for (const [id, sp] of Object.entries(D.Pokedex as Record<string, any>)) {
   NEW_MEGAS.push(id);
 }
 for (const [id, it] of Object.entries(D.Items as Record<string, any>)) if (it.megaStone && it.isNonstandard === 'Future') D.Items[id] = { ...it, isNonstandard: null };
-for (const [id, a] of Object.entries(D.Abilities as Record<string, any>)) if (a.isNonstandard === 'Future') D.Abilities[id] = { ...a, isNonstandard: null };
-for (const [id, m] of Object.entries(D.Moves as Record<string, any>)) if (m.isNonstandard === 'Future') D.Moves[id] = { ...m, isNonstandard: null };
+/** Abilities and moves switched on here (Legends Z-A / Champions), for the 고유 요소 도감. */
+export const CHAMPIONS_NEW = { abilities: [] as string[], moves: [] as string[] };
+for (const [id, a] of Object.entries(D.Abilities as Record<string, any>)) if (a.isNonstandard === 'Future') { D.Abilities[id] = { ...a, isNonstandard: null }; CHAMPIONS_NEW.abilities.push(id); }
+for (const [id, m] of Object.entries(D.Moves as Record<string, any>)) if (m.isNonstandard === 'Future') { D.Moves[id] = { ...m, isNonstandard: null }; CHAMPIONS_NEW.moves.push(id); }
 
 // Abilities this simulator version lacks (Showdown's data/abilities.ts).
+if (!D.Abilities.auraguard) CHAMPIONS_NEW.abilities.push('auraguard');
+if (!D.Abilities.specialorder) CHAMPIONS_NEW.abilities.push('specialorder');
 D.Abilities.auraguard ??= {
   // 파동의방호 (Lucario-Mega-Z): contact moves do half damage.
   onSourceModifyDamage(this: any, _d: number, _s: any, _t: any, move: any) { if (move.flags['contact']) return this.chainModify(0.5); },

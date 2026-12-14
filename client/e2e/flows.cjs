@@ -110,7 +110,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     takeErrors();
 
     if (want('screens')) {
-      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'records', 'practice', 'setup', 'slots']) {
+      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'uniquedex', 'records', 'practice', 'setup', 'slots']) {
         await check(`screen ${s}: opens, Esc leaves, reload is sane`, async () => {
           await go(s);
           await wait(1200);
@@ -616,7 +616,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           if (merr.length) throw new Error(merr.join(' | '));
         });
       }
-      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'ranked', 'trade', 'setup', 'practice']) {
+      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'uniquedex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'ranked', 'trade', 'setup', 'practice']) {
         await check(`mobile: screen ${s} has a way back on screen`, async () => {
           merr.length = 0;
           await mp.evaluate(x => window.__pt.go(x), s);

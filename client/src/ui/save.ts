@@ -228,7 +228,7 @@ export async function loadSlots() {
 }
 
 /** Screens where a climb / battle is held in memory: a copy changed under them sends the player to the lobby. */
-const CALM = ['title', 'auth', 'slots', 'create', 'lobby', 'settings', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'passives', 'card', 'collection', 'records', 'augdex', 'friends'];
+const CALM = ['title', 'auth', 'slots', 'create', 'lobby', 'settings', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'passives', 'card', 'collection', 'records', 'augdex', 'uniquedex', 'friends'];
 /** Put a copy that came from elsewhere into slot `i` (null = the slot is gone). */
 function apply(user: string, i: number, slot: SaveSlot | null) {
   const st = getState();
