@@ -9,7 +9,7 @@ import type { Meta, Mon } from './types';
 import { Rng } from './rng';
 import { makeSet } from './facility/sets';
 import { banned, limited } from './facility/rules';
-import { storageOf, deposit, boxFull } from './storage';
+import { storageOf, deposit, boxFull, ownsUid } from './storage';
 import { today, payTp } from './tp';
 import { ALL_SPECIES, species, isLegendary, TYPES } from './dex';
 
@@ -110,12 +110,15 @@ export const candidates = (meta: Meta, day = today()): ScoutCand[] => (meta.scou
 
 export type ScoutResult = { ok: true } | { ok: false; why: string };
 const busy = (s: ScoutState, c: ScoutCand) => s.signed.includes(c.mon.uid) || s.tried.includes(c.mon.uid);
+/** Kept by a reroll: pinned ones and ones on trial today (a trial can still be signed). Signed ones are in the box already: a
+ *  reroll replaces them. */
+const keeps = (s: ScoutState, c: ScoutCand, pins: string[]) => pins.includes(c.mon.uid) || (s.tried.includes(c.mon.uid) && !s.signed.includes(c.mon.uid));
 
-/** Reroll today's candidates: `pins` (uids) stay, so do signed ones and ones on trial; `type` designates a type. */
+/** Reroll today's candidates: `pins` (uids) stay, so do ones on trial; signed ones make room; `type` designates a type. */
 export function reroll(meta: Meta, pins: string[] = [], type?: string): ScoutResult {
   const s = scoutOf(meta);
   if (type && !TYPES.includes(type)) return { ok: false, why: '없는 타입이에요.' };
-  const keep = s.list.map(c => (pins.includes(c.mon.uid) || busy(s, c) ? c : null)) as ScoutCand[];
+  const keep = s.list.map(c => (keeps(s, c, pins) ? c : null)) as ScoutCand[];
   if (keep.every(Boolean)) return { ok: false, why: '바꿀 후보가 없어요.' };
   if (!payTp(meta, rerollPrice(s.rolls) + (type ? TYPE_TP : 0))) return { ok: false, why: 'TP가 모자라요.' };
   s.rolls++;
@@ -127,7 +130,7 @@ export function reroll(meta: Meta, pins: string[] = [], type?: string): ScoutRes
 export function tryOut(meta: Meta, c: ScoutCand): ScoutResult {
   const s = scoutOf(meta);
   if (busy(s, c)) return { ok: false, why: '이미 데려온 포켓몬이에요.' };
-  if (boxFull(storageOf(meta))) return { ok: false, why: '박스가 가득 찼어요.' };
+  // (a trial takes no box place)
   deposit(meta, [{ ...structuredClone(c.mon), uid: `${c.mon.uid}-t`, trialDay: s.day }]);
   s.tried.push(c.mon.uid);
   return { ok: true };
@@ -140,8 +143,8 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
   const st = storageOf(meta);
   const trial = st.mons.find(x => x.trialDay !== undefined && x.uid === `${c.mon.uid}-t`);
   // Already in the box (signed on another device whose record this one missed): nothing to pay again.
-  if (st.mons.some(x => x.uid === c.mon.uid)) { s.signed.push(c.mon.uid); return { ok: false, why: '이미 영입한 포켓몬이에요.' }; }
-  if (!trial && boxFull(st)) return { ok: false, why: '박스가 가득 찼어요.' };
+  if (ownsUid(st, c.mon.uid)) { s.signed.push(c.mon.uid); return { ok: false, why: '이미 영입한 포켓몬이에요.' }; }
+  if (boxFull(st)) return { ok: false, why: '박스가 가득 찼어요. 박스에서 목장으로 보내 자리를 만들어 주세요.' }; // (a trial takes no place: signing it needs one)
   const free = freeLeft(meta) > 0;
   if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };
   if (free) meta.scoutFree = (meta.scoutFree ?? 0) + 1;

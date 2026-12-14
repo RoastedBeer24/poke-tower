@@ -64,7 +64,7 @@ describe('scout', () => {
     mt.tp = 100;
     expect(sign(mt, c).ok).toBe(false);
   });
-  it('rerolls climb in price to a ceiling, keep pins, signed and tried ones', () => {
+  it('rerolls climb in price to a ceiling, keep pins and tried ones; signed ones make room', () => {
     const mt = meta();
     const s = scoutOf(mt);
     const old = s.list.map(x => x.mon.uid);
@@ -73,7 +73,8 @@ describe('scout', () => {
     const tp0 = mt.tp!;
     expect(reroll(mt, [c.mon.uid]).ok).toBe(true);
     expect(mt.tp).toBe(tp0 - REROLL_TP[0]);
-    expect(scoutOf(mt).list.slice(0, 3).map(x => x.mon.uid)).toEqual([a, b, c].map(x => x.mon.uid));
+    expect(scoutOf(mt).list.slice(1, 3).map(x => x.mon.uid)).toEqual([b, c].map(x => x.mon.uid));
+    expect(old).not.toContain(scoutOf(mt).list[0].mon.uid);
     for (const x of scoutOf(mt).list.slice(3)) expect(old).not.toContain(x.mon.uid);
     for (let i = 0; i < 12; i++) reroll(mt);
     expect(rerollPrice(scoutOf(mt).rolls)).toBe(REROLL_TP[REROLL_TP.length - 1]);

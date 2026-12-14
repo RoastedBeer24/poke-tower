@@ -110,13 +110,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   non-legendary Pokemon, Past ones (Alakazam, Ledian...) and low base stat totals included, by BST band per slot `SLOTS` / `BANDS`;
   at most one 600족/준전설/희귀, drawn from
   day + `meta.scoutSalt` + reroll count + type, so devices agree). Rerolls cost TP with no limit (`REROLL_TP` climbs to
-  2,500 and stays; pinned, signed and tried ones stay); a type-designated reroll (+`TYPE_TP`) brings only that type.
+  2,500 and stays; pinned and tried ones stay, signed ones are replaced); a type-designated reroll (+`TYPE_TP`) brings only that type.
   Champions-style rarities per candidate: shiny 1/200, hidden ability 1/10, special individual 1/150 (legendary /
   mythical / `SPECIAL_FORMS` like Bloodmoon Ursaluna), dearer to sign (`candPrice`). Weekly featured generation
   (`featuredGen`, weeks from Monday): 35% of slots draw from it, its shiny / special odds ×1.5; nothing guaranteed.
   The first `SCOUT_FREE` (10) signings are free (`meta.scoutFree`). Each can be tried free for the day (`Mon.trialDay`:
   a box Pokemon that `storageOf` drops the next day; TP can't be spent on it (the box locks its tabs), can't be traded;
   a reminder after 22:00) or signed.
+  The box is Pokemon Champions-style (`storage.ts`): 30 places (`STORAGE_BASE`), +10 for 2,500 TP up to 80 (`capOf`;
+  `Storage.capacity` counts expansions from the old base 8 so devices' purchases add up), scout trials take no place, and
+  nothing is let go: 「목장으로 보내기」 moves box Pokemon to the unlimited ranch (`Storage.ranch`, `toRanch` / `fromRanch`,
+  saveSync `mons` rule), from which they come back as they were while there is room. A reroll keeps pinned and on-trial
+  candidates; signed ones make room for new ones.
   The box screen is 포켓몬 박스 · 트레이닝 (`ui/screens/Storage.tsx`): stat-point presets (`SP_PRESETS`,
   `applySpPreset`), real stats next to each slider with the nature's ↑↓, nature names with their effect, a confirm before
   every paid change, filters 「육성 덜 됨」 / 「체험 중」.
@@ -322,7 +327,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   its two players passes the room on (server sys `pass`).
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
 - TP prices (owner's call, fixed, no market factor): Mega Stone 10,000, Z-Crystal 7,500, any other item 1,000, box
-  expansion 2,500, ability 1,000 / hidden ability 7,500, nature 2,500, Tera type 300, moves: level-up free, any other
+  expansion 2,500 (+10 places), ability 1,000 / hidden ability 7,500, nature 2,500, Tera type 300, moves: level-up free, any other
   learnable move (egg or TM) 2,500 (bought once, swapped freely). Champions-style stat points replace bought EVs: box
   Pokemon arrive with 0; points cost 50 TP each, 66 in all, 32 at most in one stat (`storage.ts` `buySp` / `setSp`,
   `Mon.sp` / `Mon.spBought`; one point = 8 EVs, the first 4, so 32 = 252: `spToEv`), spread freely; IVs are fixed at 31.

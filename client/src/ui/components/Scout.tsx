@@ -66,7 +66,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
       <div ref={fx.box} className="col" style={{ gap: 8, maxWidth: 600, position: 'relative' }}>
         {fx.layer}
         <span className="muted" style={{ fontSize: 12 }}>
-          오늘의 후보예요. 하루 동안 무료로 체험해 보거나, TP를 내고 정식으로 영입할 수 있어요. 체험 포켓몬은 다음 날 돌아가요.
+          오늘의 후보예요. 하루 동안 무료로 체험해 보거나, TP를 내고 정식으로 영입할 수 있어요. 체험 포켓몬은 박스 칸을 차지하지 않고 다음 날 돌아가요. 영입한 후보 자리는 다시 뽑으면 새 후보로 바뀌어요.
         </span>
         <div className="row" style={{ gap: 6, fontSize: 12 }}>
           <span className="chip">보유 {tpText(tp)}</span>
@@ -95,7 +95,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
                 <span className="muted" style={{ fontSize: 11 }}>{koAbility(m.ability)} · {koNature(m.nature)} · {m.moves.map(x => koMove(x.id)).join(', ')}</span>
               </div>
               <div className="col" style={{ gap: 4, alignItems: 'stretch' }}>
-                {signed ? <span style={{ color: 'var(--good)', fontSize: 12, textAlign: 'center' }}>영입함</span> : (
+                {signed ? <span style={{ color: 'var(--good)', fontSize: 12, textAlign: 'center' }}>영입함<br /><span className="muted" style={{ fontSize: 10 }}>다시 뽑으면 새 후보로</span></span> : (
                   <>
                     <button className="btn small" disabled={tried} onClick={() => act(x => tryOut(x, c), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{onTrial ? '체험 중' : tried ? '체험함' : '무료 체험'}</button>
                     <button className="btn small primary" disabled={tp < cost} onClick={() => act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`, c)}>영입 {cost ? tpText(cost) : '(무료)'}</button>

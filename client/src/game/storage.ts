@@ -8,22 +8,28 @@ import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
 
-export const STORAGE_BASE = 8;
-export const STORAGE_STEP = 1; // slots added per expansion
-export const STORAGE_MAX = 36;
+// Pokemon Champions' box: 30 places to start, more for TP (2,500 TP = +10, up to 80 = its base 30 + the 50 of its bundle).
+// A full box sends Pokemon to the ranch (목장), with no limit, and brings them back when there is room: nothing is let go.
+export const STORAGE_BASE = 30;
+export const STORAGE_STEP = 10; // places added per expansion
+export const STORAGE_MAX = 80;
 export const EXPAND_BP = 2500;
+/** `Storage.capacity` counts expansions bought, from 8 (the old 8-place box; old expansions of one place each now give
+ *  ten). It stays a plain number so two devices' purchases add up (saveSync 'count'). */
+const LEGACY_BASE = 8;
+export const capOf = (st: Pick<Storage, 'capacity'>) => Math.min(STORAGE_MAX, STORAGE_BASE + STORAGE_STEP * Math.max(0, (st.capacity ?? LEGACY_BASE) - LEGACY_BASE));
 
 /** An old free party row at the front of the box (the story's adventure party): gone, every Pokemon takes a box place. */
 export const PARTY_SIZE = 0;
 export const partyCount = (st: Pick<Storage, 'mons'>) => Math.min(PARTY_SIZE, st.mons.length);
-/** Pokemon in the box proper (not the party): what the capacity counts. */
-export const boxCount = (st: Pick<Storage, 'mons'>) => st.mons.length - partyCount(st);
-export const boxFull = (st: Storage) => boxCount(st) >= st.capacity;
+/** Pokemon taking a box place: scout trials (borrowed for the day) don't. */
+export const boxCount = (st: Pick<Storage, 'mons'>) => st.mons.filter(m => m.trialDay === undefined).length - partyCount(st);
+export const boxFull = (st: Storage) => boxCount(st) >= capOf(st);
 export function storageOf(meta: Meta): Storage {
-  const st = (meta.storage ??= { capacity: STORAGE_BASE, mons: [] });
+  const st = (meta.storage ??= { capacity: LEGACY_BASE, mons: [] });
   // Scout trials (`game/scout.ts`) go back at the end of their day.
   if (st.mons.some(m => m.trialDay !== undefined && m.trialDay !== today())) st.mons = st.mons.filter(m => m.trialDay === undefined || m.trialDay === today());
-  st.capacity = Math.min(STORAGE_MAX, Math.max(st.capacity, STORAGE_BASE, boxCount(st)));
+  if (!(st.capacity >= LEGACY_BASE)) st.capacity = LEGACY_BASE;
   return st;
 }
 /** Every move the species (or anything it evolved from) can learn by level, TM or egg, at any level. */
@@ -51,18 +57,42 @@ export const expandPrice = (_st?: Storage) => EXPAND_BP;
 export function expand(meta: Meta): boolean {
   const st = storageOf(meta);
   const price = expandPrice(st);
-  if (st.capacity >= STORAGE_MAX || meta.tp < price) return false;
+  if (capOf(st) >= STORAGE_MAX || meta.tp < price) return false;
   meta.tp -= price;
-  st.capacity += STORAGE_STEP;
+  st.capacity += 1;
   return true;
 }
+
+// ---------------- the ranch (목장) ----------------
+/** Send a box Pokemon to the ranch (it keeps everything, held item included). Trials can't go: they leave tonight. */
+export function toRanch(meta: Meta, uid: string): boolean {
+  const st = storageOf(meta);
+  const m = st.mons.find(x => x.uid === uid);
+  if (!m || m.trialDay !== undefined) return false;
+  st.mons = st.mons.filter(x => x.uid !== uid);
+  delete m.box;
+  (st.ranch ??= []).push(m);
+  return true;
+}
+/** Bring a Pokemon back from the ranch into the box (into box `box`, if given), when there is room. */
+export function fromRanch(meta: Meta, uid: string, box?: number): boolean {
+  const st = storageOf(meta);
+  const m = st.ranch?.find(x => x.uid === uid);
+  if (!m || boxFull(st)) return false;
+  st.ranch = st.ranch!.filter(x => x.uid !== uid);
+  if (box) m.box = box;
+  st.mons.push(m);
+  return true;
+}
+/** Whether a Pokemon with this uid is anywhere (box or ranch). */
+export const ownsUid = (st: Storage, uid: string) => st.mons.some(x => x.uid === uid) || !!st.ranch?.some(x => x.uid === uid);
 
 /** Put copies of Pokemon from a run into the box (healed, owner cleared). Returns how many fit. */
 export function deposit(meta: Meta, mons: Mon[]): number {
   const st = storageOf(meta);
   let n = 0;
   for (const m of mons) {
-    if (boxFull(st) || st.mons.some(x => x.uid === m.uid)) continue;
+    if ((m.trialDay === undefined && boxFull(st)) || ownsUid(st, m.uid)) continue;
     const c = structuredClone(m);
     delete c.owner;
     delete c.noEvolve;
@@ -78,13 +108,6 @@ export function deposit(meta: Meta, mons: Mon[]): number {
   }
   return n;
 }
-export function release(meta: Meta, uid: string) {
-  const st = storageOf(meta);
-  const m = st.mons.find(x => x.uid === uid);
-  if (m?.item) giveBack(meta, m.item);
-  st.mons = st.mons.filter(x => x.uid !== uid);
-}
-
 // ---------------- moves ----------------
 export type MoveSource = 'level' | 'tm' | 'egg';
 /** Every move this Pokemon can learn at its level, with where it comes from. */

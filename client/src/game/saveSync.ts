@@ -72,7 +72,7 @@ export const RULES: Tree = {
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
     playMs: 'count',
     history: 'history',
-    storage: { capacity: 'count', mons: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
+    storage: { capacity: 'count', mons: 'mons', ranch: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count', streak: 'newer' },
     quiz: 'daily:bp', slots: 'daily:spins', games: 'daily:plays,net', // daily caps: both devices' plays of the day count
     stocks: 'atomic', market: 'atomic', // shares bought with TP: both traded -> conflict

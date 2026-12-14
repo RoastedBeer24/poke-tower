@@ -14,12 +14,12 @@ import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, 
 import { calcStats } from '../../game/mon';
 import { itemName, itemDesc } from '../../game/items';
 import {
-  storageOf, partyCount, boxCount, expandPrice, expand, release, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
+  storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
   NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, applySpPreset, SP_PRESETS, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
-import { TypeBadge, ItemIcon } from '../components/bits';
+import { TypeBadge, ItemIcon, Modal } from '../components/bits';
 import { sfx } from '../audio';
 
 /** Emerald's box wallpapers (tools/town/wallpapers.py). */
@@ -66,6 +66,7 @@ export function StorageScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortPick, setSortPick] = useState(false);
   const [wallPick, setWallPick] = useState(false);
+  const [ranchOpen, setRanchOpen] = useState(false);
   if (!meta) return null;
   const boxes = boxesOf(meta);
   const editBoxes = (fn: (b: { name: string; wall: string }[]) => void) => updateSlot(s => { const st = storageOf(s.meta); st.boxes = boxesOf(s.meta).map(b => ({ ...b })); fn(st.boxes); });
@@ -95,13 +96,15 @@ export function StorageScreen() {
   const picked = (bulk ?? []).filter(u => st.mons.some(m => m.uid === u));
   const pickedMons = st.mons.filter(m => picked.includes(m.uid));
   const allShownPicked = shown.length > 0 && shown.every(m => picked.includes(m.uid));
-  const releaseMany = () => {
-    const out = picked.filter(u => !st.mons.find(m => m.uid === u)?.fav);
-    if (!out.length || !confirm(`${out.length}마리를 놓아줄까요? 지닌 도구는 가방으로 돌아가요. 되돌릴 수 없어요.${out.length < picked.length ? '\n(즐겨찾기한 포켓몬은 빼고)' : ''}`)) return;
-    act(m => { for (const u of out) release(m, u); }, `${out.length}마리를 놓아주었다.`);
+  // 목장 (Pokemon Champions' 돌려보내기): out of the box, kept as they are, back whenever there is room. Trials can't go.
+  const ranchMany = () => {
+    const out = picked.filter(u => st.mons.find(m => m.uid === u)?.trialDay === undefined);
+    if (!out.length) return;
+    act(m => { for (const u of out) toRanch(m, u); }, `${out.length}마리를 목장으로 보냈다.${out.length < picked.length ? ' (체험 중인 포켓몬은 빼고)' : ''}`);
     setBulk(null);
     setSel(null);
   };
+
   const markPicked = (i: number) => {
     const on = !pickedMons.every(m => (m.marks ?? 0) & (1 << i));
     updateSlot(s => markMany(storageOf(s.meta).mons, picked, i, on));
@@ -121,7 +124,8 @@ export function StorageScreen() {
         <h1>포켓몬 박스 · 트레이닝</h1>
         <div className="row">
           <span className="chip">{(meta.tp).toLocaleString()} TP</span>
-          <span className="chip">{boxCount(st)} / {st.capacity}</span>
+          <span className="chip">{boxCount(st)} / {capOf(st)}</span>
+          <button className="btn" onClick={() => setRanchOpen(true)}>목장 {st.ranch?.length ?? 0}</button>
           <button className="btn" onClick={() => go('bpshop')}>TP 상점</button>
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
@@ -226,9 +230,9 @@ export function StorageScreen() {
               <option value="" disabled>박스로 옮기기</option>
               {boxes.map((b, i) => <option key={i} value={i} disabled={pickedMons.every(m => (m.box ?? 0) === i)}>{b.name}</option>)}
             </select>}
-            <button className="btn small dark" disabled={!picked.length} onClick={releaseMany}>놓아주기</button>
+            <button className="btn small dark" disabled={!picked.length} onClick={ranchMany}>목장으로 보내기</button>
           </div>
-          <span className="muted" style={{ fontSize: 11 }}>포켓몬을 눌러 고르세요. 표시는 고른 포켓몬 모두에 붙이고, 모두 붙어 있으면 떼요. ★ 즐겨찾기한 포켓몬은 놓아줄 수 없어요.</span>
+          <span className="muted" style={{ fontSize: 11 }}>포켓몬을 눌러 고르세요. 표시는 고른 포켓몬 모두에 붙이고, 모두 붙어 있으면 떼요. 목장으로 보낸 포켓몬은 그대로 보관되고, 박스에 빈칸이 있으면 언제든 다시 데려올 수 있어요.</span>
         </div>
       )}
       <div className={'grid box-grid' + (inBox ? ' box-wall' : '')} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', ...(inBox ? { backgroundImage: `url(${WALL_URL(boxes[box].wall)})` } : {}) }}>
@@ -254,9 +258,10 @@ export function StorageScreen() {
             </button>
           );
         })}
-        {box < 0 && !filtering && Array.from({ length: Math.max(0, st.capacity - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
+        {box < 0 && !filtering && Array.from({ length: Math.max(0, capOf(st) - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
       </div>
       {mon && !bulk && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
+      {ranchOpen && <Ranch meta={meta} box={box < 0 ? 0 : box} onClose={() => setRanchOpen(false)} />}
     </div>
   );
 }
@@ -278,7 +283,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           </div>
         </div>
         <div className="row">
-          <button className="btn small dark" onClick={() => { if (confirm(`${eul(koSpecies(mon.species))} 놓아줄까요? 지닌 도구는 가방으로 돌아가요.`)) { act(m => release(m, mon.uid)); onClose(); } }}>놓아주기</button>
+          {!trial && <button className="btn small dark" onClick={() => { act(m => toRanch(m, mon.uid), `${eul(String(mon.nickname ?? koSpecies(mon.species)))} 목장으로 보냈다.`); onClose(); }}>목장으로 보내기</button>}
           <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
       </div>
@@ -481,10 +486,10 @@ export function BpShop() {
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>
-          <b>포켓몬 박스 확장 (+1칸)</b>
-          <span className="muted" style={{ fontSize: 12 }}>지금 {st.capacity}칸 · 최대 {STORAGE_MAX}칸</span>
+          <b>포켓몬 박스 확장 (+{STORAGE_STEP}칸)</b>
+          <span className="muted" style={{ fontSize: 12 }}>지금 {capOf(st)}칸 · 최대 {STORAGE_MAX}칸</span>
         </div>
-        <button className="btn primary" disabled={st.capacity >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '포켓몬 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
+        <button className="btn primary" disabled={capOf(st) >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '포켓몬 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
         <span className="grow">TP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
@@ -566,5 +571,30 @@ function CardThemes({ meta }: { meta: Meta }) {
       </div>
       ))}
     </div>
+  );
+}
+
+/** 목장: Pokemon sent out of the box. Bring one back into the box (the one being looked at) while there is room. */
+function Ranch({ meta, box, onClose }: { meta: Meta; box: number; onClose: () => void }) {
+  const st = storageOf(meta);
+  const list = st.ranch ?? [];
+  const full = boxFull(st);
+  return (
+    <Modal title={`목장 · ${list.length}마리`} onClose={onClose}>
+      <div className="col" style={{ gap: 8, minWidth: 280, maxWidth: 520 }}>
+        <span className="muted" style={{ fontSize: 12 }}>박스에서 보낸 포켓몬이 지내는 곳이에요. 칸 제한이 없고, 박스에 빈칸이 있으면 그대로 다시 데려올 수 있어요. (박스 {boxCount(st)} / {capOf(st)})</span>
+        {!list.length && <span className="muted">아직 목장에 있는 포켓몬이 없어요. 박스의 「여러 마리 선택」에서 보낼 수 있어요.</span>}
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6, maxHeight: '60vh', overflowY: 'auto' }}>
+          {list.map(m => (
+            <div key={m.uid} className="card col" style={{ alignItems: 'center', gap: 2, padding: 4 }}>
+              <Sprite species={m.species} size={48} shiny={m.shiny} />
+              <span style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)} <span className="num">Lv.{m.level}</span></span>
+              <button className="btn small" disabled={full} onClick={() => act(x => fromRanch(x, m.uid, box), `${eul(String(m.nickname ?? koSpecies(m.species)))} 박스로 데려왔다.`)}>데려오기</button>
+            </div>
+          ))}
+        </div>
+        {full && list.length > 0 && <span className="muted" style={{ fontSize: 12 }}>박스가 가득 찼어요. 박스에서 목장으로 보내거나 TP 상점에서 박스를 넓혀 주세요.</span>}
+      </div>
+    </Modal>
   );
 }

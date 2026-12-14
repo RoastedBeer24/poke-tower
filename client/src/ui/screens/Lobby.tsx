@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { TownLobby } from './TownLobby';
 import { Modal } from '../components/bits';
 import { AvatarPicker } from '../components/AvatarPicker';
-import { boxCount } from '../../game/storage';
+import { boxCount, capOf } from '../../game/storage';
 
 export function Lobby() {
   const [avatarOpen, setAvatarOpen] = useState(false);
@@ -92,7 +92,7 @@ export function Lobby() {
         <LobbyCard title="멀티플레이" desc="친구와 협동하거나 대전한다." onClick={() => go('multi')} />
         <LobbyCard title="도감" desc={`${meta.caught.length}종 포획 · ${meta.seen.length}종 발견`} onClick={() => go('dex')} />
         <LobbyCard title="패시브 해금" desc={`${meta.passives?.length ?? 0}종 해금 · 원래 특성과 함께 발동`} onClick={() => go('passives')} />
-        <LobbyCard title="포켓몬 박스" desc={`${meta.storage ? boxCount(meta.storage) : 0} / ${meta.storage?.capacity ?? 8}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
+        <LobbyCard title="포켓몬 박스" desc={`${meta.storage ? boxCount(meta.storage) : 0} / ${capOf(meta.storage ?? { capacity: 8 })}마리 · 육성한 포켓몬 관리`} onClick={() => go('storage')} />
         <LobbyCard title="PvP 배틀" desc={`포켓몬 박스 포켓몬으로 싱글·더블 · ${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`} onClick={() => go('pvp')} />
         <LobbyCard title="포켓몬 교환" desc="포켓몬 박스의 포켓몬을 1:1로 교환한다." onClick={() => go('trade')} />
         <LobbyCard title="친구" desc="친구 추가, 접속 확인, 방 초대" onClick={() => go('friends')} />

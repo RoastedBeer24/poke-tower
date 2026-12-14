@@ -1,35 +1,47 @@
 import { it, expect, describe } from 'vitest';
-import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, release, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves, sortBox, markMany, boxFilterMatch, boxFilterOn, boxCount } from '../src/game/storage';
+import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, toRanch, fromRanch, capOf, STORAGE_STEP, STORAGE_MAX, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves, sortBox, markMany, boxFilterMatch, boxFilterOn, boxCount } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
+import { today } from '../src/game/tp';
 
 const newMeta = () => ({ tp: 10000, itemBag: {} } as unknown as Meta);
 
-it('stores up to capacity, expands with TP, keeps items when released', () => {
+it('30 places (Pokemon Champions), +10 for TP up to 80, the ranch keeps what leaves the box', () => {
   const meta = newMeta();
   const rng = new Rng(1);
-  const mons = Array.from({ length: 10 }, () => createMon('pikachu', { level: 30, rng }));
+  const mons = Array.from({ length: 45 }, () => createMon('pikachu', { level: 30, rng }));
   mons[0].hp = 0;
-  // Every Pokemon takes a box place.
   expect(deposit(meta, mons)).toBe(STORAGE_BASE);
+  expect(STORAGE_BASE).toBe(30);
   expect(storageOf(meta).mons[0].hp).toBeGreaterThan(0);
   expect(deposit(meta, mons)).toBe(0);
+  // a scout trial takes no place
+  expect(deposit(meta, [{ ...createMon('eevee', { level: 50, rng }), trialDay: today() }])).toBe(1);
+  expect(boxCount(storageOf(meta))).toBe(STORAGE_BASE);
   const p = expandPrice(storageOf(meta));
   expect(p).toBe(2500);
   expect(expand(meta)).toBe(true);
   expect(meta.tp).toBe(10000 - p);
-  expect(storageOf(meta).capacity).toBe(STORAGE_BASE + 1);
-  expect(deposit(meta, mons.slice(2))).toBe(1);
-  expect(boxCount(storageOf(meta))).toBe(STORAGE_BASE + 1);
+  expect(capOf(storageOf(meta))).toBe(STORAGE_BASE + STORAGE_STEP);
+  expect(deposit(meta, mons.slice(STORAGE_BASE))).toBe(STORAGE_STEP);
+  // old saves: an 8-place box with 2 one-place expansions bought = 30 + 20
+  expect(capOf({ capacity: 8 })).toBe(30);
+  expect(capOf({ capacity: 10 })).toBe(50);
+  expect(capOf({ capacity: 36 })).toBe(STORAGE_MAX);
 
   const m = storageOf(meta).mons[0];
   expect(buyItem(meta, 'leftovers')).toBe(true);
   equip(meta, m, 'leftovers');
-  expect(m.item).toBe('leftovers');
-  expect(meta.itemBag!.leftovers).toBe(0);
-  release(meta, m.uid);
-  expect(meta.itemBag!.leftovers).toBe(1);
+  expect(toRanch(meta, m.uid)).toBe(true);
+  expect(storageOf(meta).mons.some(x => x.uid === m.uid)).toBe(false);
+  expect(storageOf(meta).ranch![0]).toMatchObject({ uid: m.uid, item: 'leftovers' });
+  expect(fromRanch(meta, m.uid)).toBe(true);
+  expect(storageOf(meta).ranch).toEqual([]);
+  // a full box can't take one back
+  toRanch(meta, m.uid);
+  deposit(meta, [createMon('pikachu', { level: 30, rng })]);
+  expect(fromRanch(meta, m.uid)).toBe(false);
 });
 
 it('buys a learnable move once, then swaps it for free', () => {

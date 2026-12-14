@@ -273,6 +273,8 @@ export interface Storage {
   mons: Mon[];
   /** Boxes to sort them into (Mon.box), each with a name and an Emerald wallpaper (public/box). */
   boxes?: { name: string; wall: string }[];
+  /** 목장: Pokemon sent out of the box (no limit), brought back when there is room. */
+  ranch?: Mon[];
 }
 
 /** A pen stroke drawn on the map; points are fractions of the map's width / height. */
