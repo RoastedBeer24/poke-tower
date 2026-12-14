@@ -223,6 +223,7 @@ export interface Meta {
   stats?: Record<string, number>; // lifetime counters (game/stats.ts noteStat)
   inbox?: import('./inbox').InboxItem[]; // 알림함: carried-over TP paid, achievements earned (newest INBOX_CAP, oldest first)
   inboxRead?: number; // 알림함 last opened (ms): newer notices are unread
+  useLog?: Record<string, Record<string, number>>; // plays per content by local day, last 7 days (game/stats.ts noteUse; admin stats)
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 

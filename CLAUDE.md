@@ -424,6 +424,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   title's 시작하기 checks first. Battles and minigames are never cut. Offline = can't tell = play on. The server knows the build
   (`BUILD` var, set by deploy.yml `--var` from `client/dist/version.json`) and answers older pages 426 `update` on login,
   saves, mine claims and rooms (header `x-build`, sockets `?b=`).
+- `server/smoke.mjs`: post-deploy API smoke test (deploy.yml runs it after `wrangler deploy`; `node smoke.mjs <url> --build
+  <build>` works against `wrangler dev` too): health, the version gate (426), a test account (`SMOKE_USER` / `SMOKE_PASSWORD`
+  secrets, else a fresh `smk_*` account; signup `test: true` = `users.is_test`, left out of admin stats, removed after 2 days),
+  a slot write / read back / stale write 409, home, ghost, stats. Any unexpected status fails the deploy run.
 - `client/e2e/smoke.cjs`: browser smoke test of the built game (`npx vite preview` then `node e2e/smoke.cjs
   http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`
   (+ `createMon`; `window.__ptCorner` opens town corners / dig from `TownLobby`).
@@ -471,7 +475,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - Pokemon sent by another device (PvP / house / rival / 운빨 teams, trade offers) pass `game/validMon.ts` `cleanTeam` / `cleanMon` on the host.
   Messages to an away member wait in `RoomClient.awaiting` (2 min) and go out when it is back; a house host who isn't one of
   its two players passes the room on (server sys `pass`).
-- Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin.
+- Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin. Admin screen (`Admin.tsx`): reports, notices,
+  통계 = every player's daily summaries summed per day (`GET /admin/stats?days=`): players, TP by source (`meta.tpLog`), plays
+  by content (`meta.useLog`, `stats.ts` `noteUse`: every `noteStat` key + `battle:<mode>`, dig, vein, slots, stocks). The game
+  uploads changed days (`ui/statsUpload.ts`, `POST /stats/day`, `game/dailyStats.ts`; migration 0011 `daily_stats`).
+- Save size (`docs/save-size.md`, `game/saveSize.ts`): `migrate` runs `compactSave` (idempotent; drops a finished paid climb,
+  old tpLog / useLog days, old 배틀하우스 rooms, expired mine takes, zero counters, default Mon fields). Anything new that only
+  grows gets a bound there.
 - TP prices (owner's call, fixed, no market factor): Mega Stone 10,000, Z-Crystal 7,500, any other item 1,000, box
   expansion 2,500 (+10 places), ability 1,000 / hidden ability 7,500, nature 2,500, Tera type 300, moves: level-up free, any other
   learnable move (egg or TM) 2,500 (bought once, swapped freely). Champions-style stat points replace bought EVs: box

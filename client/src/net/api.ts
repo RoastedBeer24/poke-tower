@@ -101,11 +101,15 @@ export const api = {
     events: () => call<{ events: ServerEvent[] }>('GET', '/admin/events'),
     addEvent: (kind: 'notice', data: unknown, startsAt: number, endsAt: number) => call<{ ok: true }>('POST', '/admin/events', { kind, data, startsAt, endsAt }),
     deleteEvent: (id: number) => call<{ ok: true }>('DELETE', `/admin/events/${id}`),
+    /** Every player's daily summaries summed per day (newest first): players, TP by source, plays by content. */
+    stats: (days = 14) => call<{ days: AdminDay[] }>('GET', `/admin/stats?days=${days}`),
   },
   ping: () => call<{ ok: true }>('POST', '/ping'),
   /** 친구 소식 (game/feed.ts): share an event with mutual friends; the latest events of mine. */
   postFeed: (kind: import('../game/feed').FeedKind, data: Record<string, string | number>) => call<{ ok: true; posted: boolean }>('POST', '/feed', { kind, data }),
   feed: () => call<{ events: import('../game/feed').FeedEvent[] }>('GET', '/feed'),
+  /** Admin stats: this save's summary of one local day (game/dailyStats.ts), replacing the one sent before. */
+  statsDay: (s: import('../game/dailyStats').DaySummary) => call<{ ok: true }>('POST', '/stats/day', s),
   /** 지하 발굴장: everyone's spots (taken time, someone else digging there), claim one to work it, then say it is done. */
   mine: () => call<{ now: number; spots: Record<string, MineSpot> }>('GET', '/mine'),
   // 마이 하우스 (game/home.ts): your home's view for visitors, a friend's view, help and guestbook.
@@ -133,6 +137,8 @@ export const api = {
   restore: (slot: number, savedAt: number, device?: string, deviceName?: string) => call<{ data: string; updatedAt: number; rev?: number }>('POST', `/slots/${slot}/restore`, { savedAt, device, deviceName }),
 };
 
+/** One day of the admin stats (server/src/stats.ts sumDays). */
+export interface AdminDay { day: number; users: number; tp: Record<string, number>; use: Record<string, number> }
 export interface MineSpot { takenAt: number; busy: boolean }
 /** My ghost on the server: its record while I was away and its latest challengers (`won` = my ghost won). */
 export interface GhostRecord { wins: number; losses: number; size: number; updatedAt: number; recent: { name: string; won: boolean; at: number }[] }

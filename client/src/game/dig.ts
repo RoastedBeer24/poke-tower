@@ -4,6 +4,7 @@
 // counter (treasures and fossils, sold for TP). Which walls sparkle: game/mine.ts (they grow back). State: meta.works.dig.
 import type { Meta } from './types';
 import { addTp } from './tp';
+import { noteUse } from './stats';
 import { forgeOf, ORES, type Ore } from './forge';
 
 export const DIG_W = 13, DIG_H = 10, WALL = 196;
@@ -171,7 +172,7 @@ export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - 
 export interface DigSave { spheres?: Partial<Record<Sphere, number>>; count?: number; treasure?: Record<string, number>; log?: Record<string, number> }
 export function digOf(meta: Meta): DigSave { const a = (meta.works ??= {}); return (a.dig ??= {}); }
 /** One more wall dug (the very first one is the tutorial wall). */
-export function countDig(meta: Meta) { const d = digOf(meta); d.count = (d.count ?? 0) + 1; }
+export function countDig(meta: Meta) { const d = digOf(meta); d.count = (d.count ?? 0) + 1; noteUse(meta, 'dig'); }
 /** Saves from before the remake: fossils (once revived by the fossil researcher, now gone) become treasures the guide
  *  buys, and the old once-a-day records go. */
 export function migrateDig(meta: Meta) {

@@ -98,6 +98,7 @@ export const RULES: Tree = {
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     stats: { '*': 'count' }, // game/stats.ts lifetime counters
+    useLog: { '*': { '*': 'count' } }, // plays per content by day (game/stats.ts noteUse): both devices' plays count
     facilities: { '*': { best: 'max', silver: 'or', gold: 'or', total: 'count', titles: 'count', floor: 'max' } },
     augStats: { '*': { picked: 'count', cleared: 'count' } },
     works: {

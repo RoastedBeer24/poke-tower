@@ -5,6 +5,7 @@
 // takes are kept here too (meta.works.mine.taken), so the same rules hold offline and when the server can't be reached.
 import type { Meta } from './types';
 import { forgeOf, rank, type Ore } from './forge';
+import { noteUse } from './stats';
 
 export const RESPAWN_MS = 10 * 60_000, RARE_RESPAWN_MS = 60 * 60_000;
 /** Spots in the deep rooms: ids with `_r` (tools/region/maps/underground.py). */
@@ -109,5 +110,6 @@ export const veinSkills = (meta: Meta) => { const f = forgeOf(meta); return { go
 export function noteVein(meta: Meta, v: Vein) {
   const m = mineOf(meta);
   m.veins = (m.veins ?? 0) + 1;
+  noteUse(meta, 'vein');
   m.best = Math.max(m.best ?? 0, v.best);
 }

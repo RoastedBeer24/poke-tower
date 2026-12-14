@@ -7,6 +7,8 @@ import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
+import { compactSave } from '../game/saveSize';
+import { uploadStats } from './statsUpload';
 
 // One save per account (the story is gone; the tower is all there is). Keys carry the `pt5` prefix: the
 // overhaul reset every save, and older keys (`pt:slots:*`, ...) are cleared once (`purgeOld`).
@@ -45,6 +47,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)
   const hero = /^hero_([mf])(_ms)?$/.exec(s.character?.avatar ?? '')?.[1] as 'm' | 'f' | undefined;
   if (hero) s.meta.townLook = hero;
+  compactSave(s); // drop what only grows and is no longer needed (game/saveSize.ts, docs/save-size.md)
   s.version = Math.max(v, SAVE_VERSION);
   return s;
 }
@@ -225,6 +228,7 @@ export async function loadSlots() {
   setState({ slots: readLocal(acc.username), saveConflict: null, saveLocked: null });
   if (acc.offline) return;
   await syncAll();
+  void uploadStats(true);
 }
 
 /** Screens where a climb / battle is held in memory: a copy changed under them sends the player to the lobby. */
@@ -482,6 +486,7 @@ export function persistSlot(index: number) {
   const s = readSync(acc.username, index);
   if (s.known && !s.dirty) writeSync(acc.username, index, { rev: s.rev, dirty: true });
   schedulePush(index, 800);
+  void uploadStats();
 }
 
 export function updateSlot(fn: (s: SaveSlot) => void) {

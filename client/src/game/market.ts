@@ -10,6 +10,7 @@
 // no cap on what you put in, how many shares you hold or how many orders you reserve (owner's call).
 import type { Meta } from './types';
 import { addTp, tpOf } from './tp';
+import { noteUse } from './stats';
 import { iga } from './battle/josa';
 
 // ---- Clock ----
@@ -432,7 +433,7 @@ function buyCore(meta: Meta, id: string, n: number, tick: number): TradeResult {
   addTp(meta, -pay, 'stocks');
   x.qty += n; x.cost += pay; x.at = tick;
   const m = marketOf(meta);
-  m.trades = (m.trades ?? 0) + 1;
+  m.trades = (m.trades ?? 0) + 1; noteUse(meta, 'stocks');
   m.fees = (m.fees ?? 0) + (pay - price(a, tick) * n);
   const notes: string[] = [];
   const g = grant(meta, 'first'); if (g) notes.push(g);
@@ -452,7 +453,7 @@ function sellCore(meta: Meta, id: string, n: number, tick: number): TradeResult 
   const profit = get - paid;
   book(meta, profit, tick);
   const m = marketOf(meta);
-  m.trades = (m.trades ?? 0) + 1;
+  m.trades = (m.trades ?? 0) + 1; noteUse(meta, 'stocks');
   m.fees = (m.fees ?? 0) + (price(a, tick) * k - get);
   m.best = Math.max(m.best ?? 0, profit);
   const notes: string[] = [];
@@ -476,7 +477,7 @@ function shortCore(meta: Meta, id: string, n: number, tick: number): TradeResult
   accrue(s, tick);
   addTp(meta, -pay, 'stocks');
   s.qty += n; s.entry += entry; s.paid += pay;
-  m.trades = (m.trades ?? 0) + 1;
+  m.trades = (m.trades ?? 0) + 1; noteUse(meta, 'stocks');
   m.fees = (m.fees ?? 0) + fee;
   return { ok: true, msg: `${a.name} ${n}주를 공매도했다. (담보 ${pay.toLocaleString()} TP)`, notes: [] };
 }
@@ -493,7 +494,7 @@ function coverCore(meta: Meta, id: string, n: number, tick: number): TradeResult
   addTp(meta, back, 'stocks');
   const profit = back - paid;
   book(meta, profit, tick);
-  m.trades = (m.trades ?? 0) + 1;
+  m.trades = (m.trades ?? 0) + 1; noteUse(meta, 'stocks');
   m.fees = (m.fees ?? 0) + Math.ceil(k * price(a, tick) * COVER_FEE) + Math.round(s.borrow * share);
   m.best = Math.max(m.best ?? 0, profit);
   s.entry -= Math.round(s.entry * share); s.borrow -= s.borrow * share; s.paid -= paid; s.qty -= k;
@@ -561,7 +562,7 @@ export function settle(meta: Meta, tick: number): string[] {
         const x = ((meta.stocks ??= {})[o.id] ??= { qty: 0, cost: 0 });
         x.qty += o.qty; x.cost += pay; x.at = t;
         mm.fees = (mm.fees ?? 0) + (pay - price(a, t) * o.qty);
-        mm.trades = (mm.trades ?? 0) + 1;
+        mm.trades = (mm.trades ?? 0) + 1; noteUse(meta, 'stocks');
         drop();
         msgs.push(`예약 체결: ${a.name} ${o.qty}주를 ${unit.toLocaleString()} TP에 샀다.`);
         const g = grant(meta, 'order'); if (g) msgs.push(g);
