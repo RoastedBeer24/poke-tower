@@ -70,6 +70,8 @@ export interface Feed {
   randomAbilities?: boolean;
   /** 완전 운빨 대전: its own move/ability versions (the damage preview counts them). */
   luck?: boolean;
+  /** Watching two AI trainers (배틀 토토): no throw by your hero, no victory summary. */
+  spectate?: boolean;
 }
 
 export function localFeed(ctl: BattleController, side: SideId, biome: string, bag?: Record<string, number>): Feed {
@@ -175,7 +177,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   const [throwing, setThrowing] = useState(false);
   // The protagonist seen from behind, throwing the first Poke Ball (only with their own art).
   const myAvatar = getState().slots[getState().slot ?? 0]?.character.avatar ?? '';
-  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf](_ms)?$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed ? 'idle' : null);
+  const [heroBack, setHeroBack] = useState<'idle' | 'throw' | 'gone' | null>(/^hero_[mf](_ms)?$/.test(myAvatar) && getState().settings.battleAnim && !feed.resumed && !feed.spectate ? 'idle' : null);
   const heroBackRef = useRef(heroBack);
   const [opened, setOpened] = useState(false);   // arena and trainer art loaded: the opening can play
   const [trainerShown, setTrainerShown] = useState(!!feed.foeTrainer && !feed.resumed);
@@ -570,7 +572,7 @@ export function BattleView({ feed, onEnd, rewards }: {
           setPhase('end');
           await wait(300);
           // A won battle (not a wild one): a short summary first, one tap to go on.
-          if (o.winner === me && !o.fled && !o.caught && !feed.wild) {
+          if (o.winner === me && !o.fled && !o.caught && !feed.wild && !feed.spectate) {
             const s = tally.current.summary(o);
             let pay: BattleRewards | undefined;
             try { pay = rewards?.(o); } catch (e) { console.error(e); }

@@ -90,6 +90,9 @@ export interface ControllerConfig {
   wildFlees?: number;
   /** Healing items an AI trainer may use (gym leaders, bosses: I4): how many 고급상처약 per side. */
   aiPotions?: Partial<Record<SideId, number>>;
+  /** An AI side whose view is still sent to the listeners (배틀 토토's spectators: both sides AI, one seen). Only what is
+   *  shown changes, never a choice or a roll. */
+  watch?: SideId;
 }
 
 /** A battle in progress, saved at the start of a turn. */
@@ -311,7 +314,7 @@ export class BattleController {
     for (const l of this.listeners) { try { l(side, ev); } catch (e) { console.error('battle listener error', e); } }
   }
   private emitBoth(fn: (side: SideId) => FeedEvent[]) {
-    for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side]) this.emit(side, fn(side));
+    for (const side of ['p1', 'p2'] as const) if (!this.cfg.ai[side] || this.cfg.watch === side) this.emit(side, fn(side));
   }
 
   team(side: SideId) {
@@ -486,7 +489,8 @@ export class BattleController {
         }
         if (ev.t === 'switch' && ev.side === foe && t) return [{ t: 'trainer', side: foe, show: false } as FeedEvent, ev, { t: 'msg', text: `${t.title} ${eun(t.name)} ${eul(this.name(foe, foe, ev.index))} 내보냈다!` } as FeedEvent];
         if (ev.t === 'switch' && ev.side === foe && this.cfg.kind === 'wild') return [ev, { t: 'msg', text: `앗! ${iga(this.name(side, foe, ev.index))} 나타났다!` } as FeedEvent];
-        if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
+        const mine = this.cfg.watch === side ? this.cfg.trainers?.[side] : undefined; // a spectator: the trainer sends it out
+        if (ev.t === 'switch' && ev.side === side) return [ev, { t: 'msg', text: mine ? `${mine.title} ${eun(mine.name)} ${eul(this.name(side, side, ev.index))} 내보냈다!` : `가랏! ${this.name(side, side, ev.index)}!` } as FeedEvent];
         return [ev];
       });
       return out;
@@ -848,7 +852,12 @@ export class BattleController {
       const evs: FeedEvent[] = [];
       const foe = side === 'p1' ? 'p2' : 'p1';
       const t = this.cfg.trainers?.[foe];
-      if (!this.fled && !this.caught) {
+      const mine = this.cfg.watch === side ? this.cfg.trainers?.[side] : undefined;
+      if (mine && t && winner) {
+        // A spectator: just who won.
+        const w = winner === side ? mine : t;
+        evs.push({ t: 'trainer', side: foe, show: winner !== side }, { t: 'msg', text: `${w.title} ${w.name}의 승리!` });
+      } else if (!this.fled && !this.caught) {
         if (winner === side && t) {
           evs.push({ t: 'trainer', side: foe, show: true }, { t: 'msg', text: `${t.title} ${gwa(t.name)}의 승부에서 이겼다!` });
           const said = t.lose ?? trainerLines(t.name, t.title)?.lose;

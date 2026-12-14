@@ -96,8 +96,21 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `GamesSave.free` / `isPractice` for the open one: nothing staked, `stakeMore` takes nothing, `payOut` pays 0; the UI says
   「연습 판」: `frame.tsx` `payRound`, `PRACTICE`, `PracticeNote`). `startPlay` / `stakeMore` / `payOut`; state
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
-  Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
-  mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
+  Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8, incl. 기라티나 하강), right tables = cards (x14-15) and
+  mahjong (x18-19), the old prize counter (x9-15, y3; dealers behind it) = 몬스터볼 룰렛 / 메타몽 주사위, the sofa booth at the top
+  right (x18-21, y3) = 포켓몬 배틀 토토. Tests `tests/cornerGames.test.ts`.
+  Chance games (`ui/components/games/Casino.tsx`, chips on a board, 같은 베팅): 몬스터볼 룰렛 (`games/wheel.ts`: single-zero roulette,
+  pocket 0 = Master Ball, the 18 balls twice on 1-36, a ball bet covers its two numbers x18; edge 1/37), 메타몽 주사위 (`games/sicbo.ts`:
+  Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: crash point drawn at the start, P(>= x) = 0.97 / x; auto cash-out; a reload pays
+  the auto cash-out if it would have come, else the stake back). Sounds spin / dice / rift in `public/minifx/sfx` (ElevenLabs).
+  포켓몬 배틀 토토 (`games/toto.ts`, `ui/components/games/Toto.tsx`): 8 AI trainers (facility `makeTeam`, BST bands 0-2, level 50)
+  in a 3v3 singles knockout, ALL matches decided by real seeded AI-vs-AI battles when the tournament is made (~30 ms each);
+  bets on the champion before it starts and on each match before its round; odds = `TOTO_EDGE / winChance` where `winChance`
+  is a logistic model (the nine one-on-ones by estimated hits-to-KO and speed + base stat totals) fitted on 3,000 simulated
+  battles (`TOTOCAL=1` checks its calibration). Watching = the same seeded battle replayed with `ControllerConfig.watch`
+  (an AI side whose view is still emitted; trainer send-out / winner lines) into `BattleView` with `Feed.spectate` (no hero throw,
+  no victory summary), in a portal overlay; a 응원 trainer's matches open by themselves. Not saved: the seat holds what the
+  placed bets will pay, so a reload settles them as the matches end.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
   게임기 (owner's call: once the phone's 게임 app): the two consoles at the Game Corner's top-left (corner map (0-1, 2),
   `TownLobby` `machine`, each game `lazy` there): free games paying TP by result, `common.ts` `GAMES` with `machine: true`

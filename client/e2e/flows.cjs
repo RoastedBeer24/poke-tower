@@ -15,7 +15,7 @@ const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
 // TownLobby's corners (`setCorner`) + the dig spot.
-const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'picross', 'shuffle', 'volley', 'athlon', 'forge', 'scout', 'tpbook', 'dig', 'vein'];
+const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'wheel', 'sicbo', 'crash', 'toto', 'picross', 'shuffle', 'volley', 'athlon', 'forge', 'scout', 'tpbook', 'dig', 'vein'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
 const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else if (c === 'vein') h.vein({ spot: 'e2e', kinds: ['iron', 'coal'], rare: false }); else h.corner(c); }, c);
 

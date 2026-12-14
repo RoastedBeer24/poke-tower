@@ -5,7 +5,7 @@
 import type { Meta } from '../types';
 import { addTp } from '../tp';
 
-export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | MachineGameId;
+export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
 export type MachineGameId = 'picross' | 'shuffle' | 'volley' | 'athlon';
 export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true }
@@ -18,6 +18,10 @@ export const GAMES: Record<GameId, GameInfo> = {
   holdem: { id: 'holdem', name: '텍사스 홀덤', icon: '♠', cap: 20000, note: '딜러와 1:1 리밋 홀덤. 칩을 들고 일어서면 TP로 바꿔 준다.' },
   blackjack: { id: 'blackjack', name: '블랙잭', icon: '🂡', cap: 15000, note: '21에 가깝게. 블랙잭은 1.5배, 더블다운·스플릿도 된다.' },
   mahjong: { id: 'mahjong', name: '마작', icon: '🀄', cap: 25000, note: '4인 리치 마작 한 판(동1국). 울기 없이 멘젠으로 겨룬다.' },
+  wheel: { id: 'wheel', name: '몬스터볼 룰렛', icon: '🎡', cap: 15000, note: '볼이 멈출 칸을 맞힌다. 숫자 하나는 36배, 볼 종류(두 칸)는 18배, 줄은 3배, 빨강·파랑·홀짝·높낮이는 2배. 마스터볼(0)에 서면 바깥 베팅은 모두 진다.' },
+  sicbo: { id: 'sicbo', name: '메타몽 주사위', icon: '🎲', cap: 15000, note: '메타몽이 변신한 주사위 3개의 결과를 맞힌다. 대·소는 2배(트리플이면 짐), 숫자는 나온 개수만큼, 합·더블·트리플은 배당표대로.' },
+  crash: { id: 'crash', name: '기라티나 하강', icon: '🌀', cap: 15000, note: '배율이 계속 오르다 기라티나가 깨어진 세계로 빨려 들어가면 끝. 그 전에 회수하면 건 TP에 그 배율을 곱해 받는다.' },
+  toto: { id: 'toto', name: '포켓몬 배틀 토토', icon: '🏆', cap: 25000, note: 'AI 트레이너 8명의 3대3 싱글 토너먼트. 우승자와 매 경기의 승자를 맞힌다. 배당은 팀 전력으로 정해지고, 원하는 경기는 관전할 수 있다.' },
   fishing: { id: 'fishing', name: '낚시', icon: '🎣', cap: 15000, note: '누르고 있다 떼서 멀리 던질수록 크고 귀한 포켓몬이 문다. 입질에 당긴 뒤, 초록 막대 안에 포켓몬을 붙잡아 게이지를 채운다. 보물도 가끔 걸린다.' },
   picross: { id: 'picross', name: '포켓몬 피크로스', icon: '🧩', cap: 15000, machine: true, note: '줄마다 적힌 숫자대로 칸을 칠해 숨은 포켓몬을 찾는다. 틀리게 칠하면 시간이 깎인다.' },
   shuffle: { id: 'shuffle', name: '포켓몬 셔플', icon: '🔷', cap: 15000, machine: true, note: '같은 포켓몬 3마리 이상을 줄 세워 상대를 공격한다. 남은 횟수 안에 쓰러뜨리면 클리어.' },

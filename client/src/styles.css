@@ -889,3 +889,63 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .vein-hp { display: inline-block; vertical-align: middle; width: 120px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
 .vein-hp > span { display: block; height: 100%; background: linear-gradient(90deg, #c98a3a, #f0c060); transition: width .2s; }
 .vein-base { position: absolute; left: 50%; top: 80%; width: 256px; height: 64px; transform: translate(-50%, -50%); background-size: 640px 264px; background-position: -304px -116px; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+
+/* ---- 몬스터볼 룰렛 / 메타몽 주사위 / 기라티나 하강 (ui/components/games/Casino.tsx) ---- */
+.cz-wheel { position: relative; width: 236px; height: 236px; flex-shrink: 0; }
+.cz-wheel svg { width: 100%; height: 100%; transition: transform 4s cubic-bezier(.12,.62,.16,1); }
+.cz-pointer { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid #ffd166; filter: drop-shadow(0 1px 1px #000); }
+.cz-ball { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; animation: cz-orbit 4s cubic-bezier(.2,.5,.3,1) forwards; }
+@keyframes cz-orbit { 0% { transform: rotate(0deg) translateY(-104px) rotate(0deg); } 100% { transform: rotate(-1440deg) translateY(-86px) rotate(1440deg); } }
+.cz-hist { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; font-size: 11px; font-weight: 700; text-align: center; color: #fff; background: #2e8b57; }
+.cz-hist.red { background: #c8333b; } .cz-hist.blue { background: #2f4fa8; }
+.cz-board { display: flex; flex-direction: column; gap: 3px; background: #1f5c3a; border: 2px solid #c9a24a; border-radius: 8px; padding: 5px; }
+.cz-nums { display: flex; gap: 3px; }
+.cz-grid { flex: 1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.cz-row { display: flex; gap: 3px; } .cz-row.wrap { flex-wrap: wrap; } .cz-row > .cz-cell { flex: 1; }
+.cz-row.wrap > .cz-cell { flex: 1 0 calc(100% / 7 - 3px); }
+.cz-balls { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; }
+.cz-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 30px; padding: 2px; border-radius: 4px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.18); color: #fff; font-size: 12px; cursor: pointer; }
+.cz-cell:disabled { cursor: default; opacity: .85; color: #fff; }
+.cz-cell.red { background: #c8333b; } .cz-cell.blue { background: #2f4fa8; } .cz-cell.green { background: #2e8b57; }
+.cz-cell.zero { width: 40px; flex-shrink: 0; }
+.cz-cell.out { font-weight: 700; }
+.cz-cell.hit { box-shadow: 0 0 0 2px #ffd166 inset; background: rgba(255, 209, 102, .3); }
+.cz-cell small { font-size: 9px; opacity: .85; }
+.cz-stake { position: absolute; right: -3px; top: -5px; min-width: 18px; padding: 0 3px; border-radius: 9px; background: #ffd166; color: #222; font-size: 10px; font-style: normal; font-weight: 700; border: 1px solid #8a6d1d; pointer-events: none; }
+.cz-dice { display: flex; gap: 14px; justify-content: center; padding: 6px; min-height: 70px; align-items: center; }
+.cz-die { display: grid; grid-template-columns: repeat(3, 1fr); width: 56px; height: 56px; padding: 7px; gap: 3px; background: #fdf6e3; border-radius: 10px; box-shadow: 0 3px 0 #b9a77a, 0 4px 8px rgba(0,0,0,.4); }
+.cz-die > i { border-radius: 50%; }
+.cz-die > i.on { background: #c8333b; }
+.cz-die.ditto { background: #d8b4f0; box-shadow: 0 3px 0 #9a6fbe; display: flex; align-items: center; justify-content: center; padding: 0; animation: cz-wobble .25s infinite alternate; }
+@keyframes cz-wobble { from { transform: rotate(-12deg) translateY(-4px); } to { transform: rotate(12deg) translateY(2px); } }
+.cz-die.tiny { width: 15px; height: 15px; padding: 2px; gap: 1px; border-radius: 3px; box-shadow: none; }
+.cz-mini { display: inline-flex; gap: 2px; }
+.cz-crash { position: relative; height: 230px; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at 50% 120%, #3a1d5c, #140b22 70%); border: 2px solid #5b3a8a; }
+.cz-rift { position: absolute; right: 6%; top: 10%; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #000 25%, #5a1f8c 45%, transparent 70%); opacity: .35; transition: opacity .3s, transform .3s; }
+.cz-crash.live .cz-rift { animation: cz-spin 3s linear infinite; opacity: .55; }
+.cz-crash.crashed .cz-rift { opacity: 1; transform: scale(1.8); }
+@keyframes cz-spin { to { transform: rotate(360deg); } }
+.cz-curve { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cz-gira { position: absolute; transform: translate(-50%, 50%); transition: bottom .1s linear; }
+.cz-crash.crashed .cz-gira { animation: cz-suck .7s ease-in forwards; }
+@keyframes cz-suck { to { transform: translate(-50%, -120%) scale(.1) rotate(540deg); opacity: 0; } }
+.cz-mult { position: absolute; left: 12px; top: 8px; font-size: 32px; color: #fff; text-shadow: 0 2px 4px #000; font-variant-numeric: tabular-nums; }
+.cz-crash.crashed .cz-mult { color: #ff6b6b; }
+
+/* ---- 포켓몬 배틀 토토 (ui/components/games/Toto.tsx) ---- */
+.toto-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px; }
+.toto-match { color: #f3ead2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px; border-radius: 8px; background: var(--bg2); border: 2px solid #2b3550; }
+.toto-match > .toto-side { flex: 1; min-width: 0; }
+.toto-vs { font-weight: 800; color: var(--gold); font-size: 12px; }
+.toto-side { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 8px; border: 2px solid transparent; background: #1c2538; color: #f3ead2; text-align: left; cursor: pointer; min-width: 0; }
+.toto-side:disabled { cursor: default; color: #f3ead2; opacity: 1; }
+.toto-side .muted { color: #b9b3a3; }
+.toto-side.pick { border-color: #ffd166; background: rgba(255, 209, 102, .14); }
+.toto-side.fav .toto-name { color: #ffb4d0; }
+.toto-side.won { border-color: #6fd18a; }
+.toto-side.lost { opacity: .45 !important; }
+.toto-tr { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; }
+.toto-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toto-odds { margin-left: auto; font-weight: 800; color: var(--gold); font-size: 14px; white-space: nowrap; }
+.toto-watch { z-index: 60; padding: 0; background: #05080f; }
+.toto-watch-in { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 6px; padding: 6px; }

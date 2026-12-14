@@ -53,6 +53,10 @@ const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), '
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
 const AthlonGame = lazyOf<Close>(() => import('../components/games/Athlon'), 'AthlonGame');
+const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), 'BallRoulette');
+const DittoDice = lazyOf<Close>(() => import('../components/games/Casino'), 'DittoDice');
+const GiratinaCrash = lazyOf<Close>(() => import('../components/games/Casino'), 'GiratinaCrash');
+const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -359,7 +363,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작은 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
         // Emerald's machine banks: the slots (left) and the arcade games (right of them); the tables: cards and mahjong.
         ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
-        ...[[7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race']) })),
+        ...[[7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']) })),
+        // The old prize counter: the roulette wheel on the left, the dice on the right (dealers behind it).
+        ...[9, 10, 11].map(x => ({ id: `wheel${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) })),
+        { id: 'casino12', kind: 'sign' as const, x: 12, y: 3, talk: () => gameMenu('테이블', '룰렛과 주사위 테이블이다.', ['wheel', 'sicbo']) },
+        ...[13, 14, 15].map(x => ({ id: `sicbo${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) })),
+        npc('d1', 10, 2, 'beauty', '룰렛 딜러', '어서 오세요! 볼이 어디에 멈출지 맞혀 보세요.', undefined, { face: 'down' }),
+        npc('d2', 14, 2, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', undefined, { face: 'down' }),
+        // The sofa booth at the top right: the 배틀 토토 screens.
+        ...[18, 19, 20, 21].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 관전석', 'AI 트레이너들의 토너먼트가 화면에 중계되고 있다. 누가 이길까?', ['toto']) })),
         ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `cards${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('카드 테이블', '딜러가 기다리는 카드 테이블이다.', ['blackjack', 'holdem']) }))),
         ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 테이블', '세 사람이 마작패를 섞으며 기다리고 있다. 한 판 칠까?', ['mahjong']) }))),
         // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
@@ -573,6 +585,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
+      {corner === 'wheel' && <BallRoulette onClose={() => setCorner(null)} />}
+      {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
+      {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}
+      {corner === 'toto' && <TotoGame onClose={() => setCorner(null)} />}
       {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
