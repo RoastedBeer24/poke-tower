@@ -217,7 +217,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   candidates; signed ones make room for new ones.
   The box screen is 포켓몬 박스 · 트레이닝 (`ui/screens/Storage.tsx`): stat-point presets (`SP_PRESETS`,
   `applySpPreset`), real stats next to each slider with the nature's ↑↓, nature names with their effect, a confirm before
-  every paid change, filters 「육성 덜 됨」 / 「체험 중」.
+  every paid change, filters 「육성 덜 됨」 / 「체험 중」; view sorts (`storage.ts` `viewOrder` / `VIEW_SORTS`: box order, 최근, 레벨,
+  종족값, 도감, 타입, 리본, 사용 횟수 = `rec.battles`; ▲/▼ toggle, both remembered in localStorage) and a search (`boxSearchMatch`:
+  every word in Korean / English name, types, ability, moves, item, nature), also in the ranch window. Tab 「일기」 = the
+  Pokemon diary (`game/diary.ts`, `Mon.diary` = `{ d: day, k, v }`, 50 kept, 'met' never dropped; noted by `deposit` /
+  scout signing (met), `noteBattle` (first win, a new best streak per mode from 3, one a day), `addRibbon`, `home.ts`
+  `setPets`, `evolveStored`; words + 「12월 14일」 dates in `growth.ts` `diaryLines`; older Pokemon show `rec.at` as met;
+  saveSync rule 'diary' = union by (k, d, v)).
   고유 요소 도감 (X menu, screen `uniquedex`, lazy `ui/screens/UniqueDex.tsx`; data `game/uniqueDex.ts`, built at run time from
   custom.ts / newMoves.ts / regionForms.ts / champions.ts (`CHAMPIONS_MOVE_DIFF`, `CHAMPIONS_NEW`) / dex.ts `LUCK_*_DESC`, so new
   entries appear by themselves; only region lore and Mega notes are curated there): tabs 기술 / 특성 / 메가진화 / 리전폼 /

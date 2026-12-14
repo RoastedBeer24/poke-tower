@@ -3,6 +3,10 @@
 import type { Meta, Mon } from './types';
 import { storageOf } from './storage';
 import { addRibbon } from './mon';
+import { koSpecies } from './dex';
+import { eul, ro } from './battle/josa';
+import { noteDiary, noteStreak, streakOf, dayOf, dayLabel } from './diary';
+import { today } from './tp';
 
 export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp' | 'ghost';
 export const MODE_KO: Record<StatMode, string> = {
@@ -30,7 +34,9 @@ export function noteBattle(meta: Meta, mode: StatMode, team: Mon[], won: boolean
     if (!m || m.trialDay !== undefined || mode === 'climb') continue;
     const r = (m.rec ??= {});
     r.battles = (r.battles ?? 0) + 1;
+    if (won && !r.wins) noteDiary(m, 'win1', mode);
     if (won) r.wins = (r.wins ?? 0) + 1;
+    if (won) noteStreak(m, mode, streak);
     r.streak = Math.max(r.streak ?? 0, streak);
     for (const [k, name] of WIN_RIBBONS) if ((r.wins ?? 0) >= k) addRibbon(m, name);
     for (const [k, name] of STREAK_RIBBONS) if ((r.streak ?? 0) >= k) addRibbon(m, name);
@@ -43,3 +49,25 @@ export function topUsage(meta: Meta, mode: StatMode, n = 10): [string, number, n
 }
 /** All battles noted for a mode (each battle counts each species once, so this is per Pokemon entry). */
 export const modeEntries = (meta: Meta, mode: StatMode) => Object.values(meta.usage?.[mode] ?? {}).reduce((a, e) => a + e.n, 0);
+
+/** The diary as lines, oldest first: [date, text]. An older Pokemon with no 'met' entry shows the day it joined
+ *  (`rec.at`, when it is a real time) at the top. */
+export function diaryLines(m: Mon, now = today()): [string, string][] {
+  const list = [...(m.diary ?? [])];
+  const at = m.rec?.at;
+  if (!list.some(e => e.k === 'met') && at != null && Number.isInteger(at)) list.unshift({ d: dayOf(at), k: 'met', v: m.rec?.from });
+  const name = (sp: string) => String(koSpecies(sp));
+  return list.map(e => {
+    let t: string;
+    switch (e.k) {
+      case 'met': t = e.v === '스카우트' ? '스카우트로 영입되어 박스에 왔다.' : e.v ? `${e.v}에서 만나 박스에 왔다.` : '박스에 왔다.'; break;
+      case 'win1': t = `${MODE_KO[e.v as StatMode] ?? '배틀'}에서 첫 승리를 거뒀다!`; break;
+      case 'streak': { const [mode, n] = streakOf(e); t = `${MODE_KO[mode as StatMode] ?? '배틀'}에서 ${n}연승을 함께했다.`; break; }
+      case 'ribbon': t = `${eul(e.v ?? '리본')} 받았다.`; break;
+      case 'home': t = '마이 하우스로 이사해 함께 살기 시작했다.'; break;
+      case 'evo': { const [a, b] = String(e.v ?? '').split('>'); t = b ? `${name(a)}에서 ${ro(name(b))} 진화했다!` : '진화했다!'; break; }
+      default: t = '';
+    }
+    return [dayLabel(e.d, now), t] as [string, string];
+  }).filter(x => x[1]);
+}

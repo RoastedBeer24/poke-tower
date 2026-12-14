@@ -1,4 +1,5 @@
-import { eul, ro } from '../../game/battle/josa';
+import { eul, eun, ro } from '../../game/battle/josa';
+import { diaryLines } from '../../game/growth';
 import { BALLS, ballDef, ballIcon, type BallDef } from '../../game/balls';
 import { CARD_THEMES } from '../../game/cardThemes';
 import { Kbd } from '../components/Kbd';
@@ -17,6 +18,7 @@ import {
   storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
   NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, applySpPreset, SP_PRESETS, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
+  viewOrder, VIEW_SORTS, VIEW_DESC, searchWords, boxSearchMatch, type ViewSort,
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon, Modal } from '../components/bits';
@@ -43,7 +45,7 @@ const act = (fn: (meta: Meta) => boolean | void, ok?: string) => {
   if (ok) toast(ok);
 };
 
-type ViewSort = 'box' | 'new' | 'level' | 'bst' | 'dex';
+const SORT_KEY = 'pt-box-sort', DIR_KEY = 'pt-box-desc';
 /** 정렬: the one-shot sorts that rewrite a box's order in the save (`sortBox`). */
 const ORDERS: [BoxOrder, string, string][] = [['dex', '도감 번호', '도감 번호 순으로'], ['level', '레벨', '레벨이 높은 순으로'], ['caught', '잡은 순서', '잡은 순서대로'], ['name', '이름', '이름 순으로']];
 
@@ -51,8 +53,16 @@ export function StorageScreen() {
   const meta = useMeta();
   const [sel, setSel] = useState<string | null>(null);
   // How the box is shown ('box' = the saved order, which 정렬 rewrites). 'old' was the saved order's old name.
-  const [sort, setSortRaw] = useState<ViewSort>(() => { try { const v = localStorage.getItem('pt-box-sort'); return v === 'old' || v === 'box' ? 'box' : v === 'level' || v === 'bst' || v === 'dex' ? v : 'new'; } catch { return 'new'; } });
-  const setSort = (v: ViewSort) => { setSortRaw(v); try { localStorage.setItem('pt-box-sort', v); } catch { /* private mode */ } };
+  // The view sort and its direction are remembered on this device.
+  const [sort, setSortRaw] = useState<ViewSort>(() => { try { const v = localStorage.getItem(SORT_KEY); return v === 'old' ? 'box' : VIEW_SORTS.some(([k]) => k === v) ? v as ViewSort : 'new'; } catch { return 'new'; } });
+  const [desc, setDescRaw] = useState<boolean>(() => { try { const v = localStorage.getItem(DIR_KEY); return v === '1' ? true : v === '0' ? false : VIEW_DESC[sort]; } catch { return VIEW_DESC[sort]; } });
+  const setDesc = (v: boolean) => { setDescRaw(v); try { localStorage.setItem(DIR_KEY, v ? '1' : '0'); } catch { /* private mode */ } };
+  // Picking a sort starts in its usual direction (high level / newest first...); picking it again flips it.
+  const setSort = (v: ViewSort) => {
+    if (v === sort) { setDesc(!desc); return; }
+    setSortRaw(v); setDesc(VIEW_DESC[v]);
+    try { localStorage.setItem(SORT_KEY, v); } catch { /* private mode */ }
+  };
   const [q, setQ] = useState('');
   const [bulk, setBulk] = useState<string[] | null>(null); // 여러 마리 선택: picked uids
   const [box, setBox] = useState(-1); // -1 = every box
@@ -78,20 +88,15 @@ export function StorageScreen() {
   // The adventure party (the first six) is shown apart above the box and isn't in it.
   const nParty = partyCount(st);
   const order = st.mons.map((m, i) => ({ m, i })).filter(({ i }) => i >= nParty);
-  // 최근: newest first by when it joined (one with no time counts as joined right after the one before it), then by place.
-  const key = ({ m, i }: { m: Mon; i: number }) => sort === 'new' ? -caught.get(m.uid)! : sort === 'box' ? i : sort === 'level' ? -m.level : sort === 'bst' ? -species(m.species).bst : species(m.species).num;
-  const cmp = (a: { m: Mon; i: number }, b: { m: Mon; i: number }) => { const d = key(a) - key(b); return d || 0; };
-  // Space-separated words must all match: name, type, ability, move, item, nature, or 이로치 / 즐겨찾기.
-  const words = q.trim().split(/\s+/).filter(Boolean);
-  const hay = (m: Mon) => [m.nickname ?? '', koSpecies(m.species), ...species(m.species).types.map(koType), koAbility(m.ability), ...m.moves.map(x => koMove(x.id)), m.item ? itemName(m.item) : '', koNature(m.nature), m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', ...MARKS.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|');
+  // Space-separated words must all match: name (Korean or English), type, ability, move, item, nature, or 이로치 / 즐겨찾기.
+  const words = searchWords(q);
   const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax, train: trainF, trial: trialF };
   const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (trainF ? 1 : 0) + (trialF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
   // While searching or filtering, matches come from every box (each card says which box).
   const filtering = words.length > 0 || boxFilterOn(filter);
   const clearFilters = () => { setQ(''); setTypeF(''); setMarkF(0); setShinyF(false); setTrainF(false); setTrialF(false); setLvMin(1); setLvMax(100); };
-  const shown = order.filter(({ m }) => filtering ? boxFilterMatch(m, filter) : box < 0 || (m.box ?? 0) === box)
-    .filter(({ m }) => { if (!words.length) return true; const h = hay(m); return words.every(w => h.includes(w)); })
-    .sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav) || cmp(a, b) || (sort === 'new' ? b.i - a.i : a.i - b.i)).map(x => x.m);
+  const shown = viewOrder(order.filter(({ m }) => filtering ? boxFilterMatch(m, filter) : box < 0 || (m.box ?? 0) === box)
+    .filter(({ m }) => boxSearchMatch(m, words, MARKS)), sort, desc, caught).map(x => x.m);
   const inBox = !filtering && box >= 0 && !!boxes[box];
   const picked = (bulk ?? []).filter(u => st.mons.some(m => m.uid === u));
   const pickedMons = st.mons.filter(m => picked.includes(m.uid));
@@ -130,7 +135,7 @@ export function StorageScreen() {
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>스카우트로 데려온 포켓몬과 지하 발굴장에서 되살린 화석 포켓몬이 모여요. 박스의 포켓몬은 TP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 스탯 포인트(모두 66, 한 능력치에 32까지)는 TP로 사서 자유롭게 나눌 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>스카우트로 데려온 포켓몬이 모여요. 박스의 포켓몬은 TP로 기술, 도구, 성격, 특성을 바꿀 수 있고, 스탯 포인트(모두 66, 한 능력치에 32까지)는 TP로 사서 자유롭게 나눌 수 있어요.</p>
       {nParty > 0 && (
         <div className="box col box-party" style={{ gap: 4 }}>
           <span style={{ fontSize: 12 }}><b>모험 파티</b> <span className="muted">· 함께 다니는 {nParty}마리 (박스 칸을 차지하지 않아요. 순서는 X 메뉴의 모험 파티에서)</span></span>
@@ -145,7 +150,7 @@ export function StorageScreen() {
         </div>
       )}
       <div className="row box-tools" style={{ gap: 6 }}>
-        <input id="box-search" type="text" placeholder="이름·타입·특성·기술·도구" title="띄어쓰기로 여러 조건 (예: 불꽃 화염방사)" value={q} onChange={e => setQ(e.target.value)} />
+        <input id="box-search" type="text" placeholder="이름·타입·특성·기술·도구" title="띄어쓰기로 여러 조건 (예: 불꽃 화염방사). 영어 이름도 돼요." value={q} onChange={e => setQ(e.target.value)} />
         <button className={'btn small' + (filterOpen || filterCount ? ' primary' : '')} aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>필터{filterCount ? ` ${filterCount}` : ''}</button>
         {!bulk && <button className="btn small" onClick={() => { setBulk([]); setSel(null); setSortPick(false); }}>여러 마리 선택</button>}
         {!bulk && !filtering && <button className={'btn small' + (sortPick ? ' primary' : '')} aria-expanded={sortPick} onClick={() => setSortPick(!sortPick)}>정렬</button>}
@@ -179,8 +184,9 @@ export function StorageScreen() {
       <div className="row" style={{ gap: 6 }}>
         <span className="muted" style={{ fontSize: 12 }}>보기</span>
         <div className="tabs">
-          {([['box', '박스 순서'], ['new', '최근'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감']] as const).map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} onClick={() => setSort(k)}>{l}</button>)}
+          {VIEW_SORTS.map(([k, l]) => <button key={k} className={'tab' + (sort === k ? ' on' : '')} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}{sort === k ? (desc ? ' ▼' : ' ▲') : ''}</button>)}
         </div>
+        <button id="box-sort-dir" className="btn small" title="정렬 방향 바꾸기" onClick={() => setDesc(!desc)}>{desc ? '내림차순 ▼' : '오름차순 ▲'}</button>
       </div>
       {sortPick && !bulk && !filtering && (
         <div className="row box-sort-pick" style={{ gap: 6 }}>
@@ -261,13 +267,13 @@ export function StorageScreen() {
         {box < 0 && !filtering && Array.from({ length: Math.max(0, capOf(st) - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
       </div>
       {mon && !bulk && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
-      {ranchOpen && <Ranch meta={meta} box={box < 0 ? 0 : box} onClose={() => setRanchOpen(false)} />}
+      {ranchOpen && <Ranch meta={meta} box={box < 0 ? 0 : box} sort={sort} desc={desc} onClose={() => setRanchOpen(false)} />}
     </div>
   );
 }
 
 function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () => void }) {
-  const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item'>('info');
+  const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item' | 'diary'>('info');
   const stats = calcStats(mon);
   const find = (m: Meta) => storageOf(m).mons.find(x => x.uid === mon.uid)!;
   const trial = mon.trialDay !== undefined;
@@ -294,7 +300,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
         </div>
       )}
       <div className="tabs">
-        {([['info', '정보'], ['ev', '스탯 포인트'], ['moves', '기술'], ['item', '도구']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+        {([['info', '정보'], ['ev', '스탯 포인트'], ['moves', '기술'], ['item', '도구'], ['diary', '일기']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       <fieldset disabled={trial} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'contents' }}>
       {tab === 'info' && (
@@ -388,7 +394,27 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       )}
       {tab === 'moves' && <MoveEditor mon={mon} meta={meta} find={find} />}
       {tab === 'item' && <ItemEditor mon={mon} meta={meta} find={find} />}
+      {tab === 'diary' && <Diary mon={mon} />}
       </fieldset>
+    </div>
+  );
+}
+
+/** 포켓몬 일기: what happened to it, newest first (`growth.ts` diaryLines). */
+function Diary({ mon }: { mon: Mon }) {
+  const lines = diaryLines(mon).reverse();
+  const name = String(mon.nickname ?? koSpecies(mon.species));
+  return (
+    <div className="col box-diary" style={{ gap: 4, fontSize: 13 }}>
+      {!lines.length && <span className="muted" style={{ fontSize: 12 }}>아직 일기에 적힌 일이 없어요. {eun(name)} 배틀에서 이기거나 리본을 받거나 진화하면 여기에 적혀요.</span>}
+      <ol className="col" style={{ gap: 4, listStyle: 'none', margin: 0, padding: 0, maxHeight: 360, overflowY: 'auto' }}>
+        {lines.map(([date, text], i) => (
+          <li key={i} className="row" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'baseline' }}>
+            <span className="num muted" style={{ fontSize: 11, minWidth: 64, flex: 'none' }}>{date}</span>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -575,15 +601,20 @@ function CardThemes({ meta }: { meta: Meta }) {
 }
 
 /** 목장: Pokemon sent out of the box. Bring one back into the box (the one being looked at) while there is room. */
-function Ranch({ meta, box, onClose }: { meta: Meta; box: number; onClose: () => void }) {
+function Ranch({ meta, box, sort, desc, onClose }: { meta: Meta; box: number; sort: ViewSort; desc: boolean; onClose: () => void }) {
   const st = storageOf(meta);
-  const list = st.ranch ?? [];
+  const all = st.ranch ?? [];
+  const [q, setQ] = useState('');
+  // The box's view sort and the same search.
+  const list = viewOrder(all.map((m, i) => ({ m, i })).filter(({ m }) => boxSearchMatch(m, searchWords(q), MARKS)), sort, desc).map(x => x.m);
   const full = boxFull(st);
   return (
-    <Modal title={`목장 · ${list.length}마리`} onClose={onClose}>
+    <Modal title={`목장 · ${all.length}마리`} onClose={onClose}>
       <div className="col" style={{ gap: 8, minWidth: 280, maxWidth: 520 }}>
         <span className="muted" style={{ fontSize: 12 }}>박스에서 보낸 포켓몬이 지내는 곳이에요. 칸 제한이 없고, 박스에 빈칸이 있으면 그대로 다시 데려올 수 있어요. (박스 {boxCount(st)} / {capOf(st)})</span>
-        {!list.length && <span className="muted">아직 목장에 있는 포켓몬이 없어요. 박스의 「여러 마리 선택」에서 보낼 수 있어요.</span>}
+        {all.length > 0 && <input id="ranch-search" type="text" placeholder="이름·타입·특성·기술 검색" value={q} onChange={e => setQ(e.target.value)} />}
+        {!all.length && <span className="muted">아직 목장에 있는 포켓몬이 없어요. 박스의 「여러 마리 선택」에서 보낼 수 있어요.</span>}
+        {all.length > 0 && !list.length && <span className="muted" style={{ fontSize: 12 }}>조건에 맞는 포켓몬이 없어요.</span>}
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6, maxHeight: '60vh', overflowY: 'auto' }}>
           {list.map(m => (
             <div key={m.uid} className="card col" style={{ alignItems: 'center', gap: 2, padding: 4 }}>
@@ -593,7 +624,7 @@ function Ranch({ meta, box, onClose }: { meta: Meta; box: number; onClose: () =>
             </div>
           ))}
         </div>
-        {full && list.length > 0 && <span className="muted" style={{ fontSize: 12 }}>박스가 가득 찼어요. 박스에서 목장으로 보내거나 TP 상점에서 박스를 넓혀 주세요.</span>}
+        {full && all.length > 0 && <span className="muted" style={{ fontSize: 12 }}>박스가 가득 찼어요. 박스에서 목장으로 보내거나 TP 상점에서 박스를 넓혀 주세요.</span>}
       </div>
     </Modal>
   );

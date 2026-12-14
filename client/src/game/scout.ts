@@ -12,6 +12,7 @@ import { banned, limited } from './facility/rules';
 import { storageOf, deposit, boxFull, ownsUid } from './storage';
 import { today, payTp } from './tp';
 import { noteStat } from './stats';
+import { noteDiary } from './diary';
 import { ALL_SPECIES, species, isLegendary, TYPES } from './dex';
 
 export const SCOUT_TP = 2500;
@@ -149,7 +150,7 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
   const free = freeLeft(meta) > 0;
   if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };
   if (free) meta.scoutFree = (meta.scoutFree ?? 0) + 1;
-  if (trial) delete trial.trialDay;
+  if (trial) { delete trial.trialDay; noteDiary(trial, 'met', trial.rec?.from); }
   else deposit(meta, [structuredClone(c.mon)]);
   s.signed.push(c.mon.uid);
   noteStat(meta, 'scout');

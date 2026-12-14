@@ -3,10 +3,11 @@ import { BALLS } from './balls';
 import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
 import { today } from './tp';
-import { Dex, species, koSpecies, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
+import { noteDiary } from './diary';
+import { Dex, species, koSpecies, koMove, koAbility, koNature, koType, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
 import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
-import { HELD, MEGA_STONES, Z_CRYSTALS } from './items';
+import { HELD, MEGA_STONES, Z_CRYSTALS, itemName } from './items';
 
 // Pokemon Champions' box: 30 places to start, more for TP (2,500 TP = +10, up to 80 = its base 30 + the 50 of its bundle).
 // A full box sends Pokemon to the ranch (목장), with no limit, and brings them back when there is room: nothing is let go.
@@ -102,6 +103,7 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     c.rec = { ...c.rec, at: c.rec?.at ?? Date.now() };
     // A Pokemon new to the box starts with no stat points (bought with TP, then spread freely).
     if (c.spBought === undefined) { c.evs = zeroStats(); c.sp = {}; c.spBought = 0; healMon(c); } // when it joined the box (잡은 순서 sorting)
+    if (c.trialDay === undefined) noteDiary(c, 'met', c.rec.from);
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
     st.mons.push(c);
     n++;
@@ -261,7 +263,9 @@ export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
   const opt = evolveOptions(m).find(o => o.to === to);
   if (!opt || meta.tp < opt.price) return false;
   meta.tp -= opt.price;
+  const from = m.species;
   evolve(m, to);
+  noteDiary(m, 'evo', `${from}>${m.species}`);
   healMon(m);
   return true;
 }
@@ -277,6 +281,48 @@ export function boxFilterMatch(m: Mon, f: BoxFilter): boolean {
   if (f.train && (m.trialDay !== undefined || (spBudget(m) >= SP_TOTAL && spUsed(m) >= spBudget(m)))) return false; // stat points left to buy or spread
   if (f.trial && m.trialDay === undefined) return false;
   return m.level >= (f.minLv ?? 1) && m.level <= (f.maxLv ?? 100);
+}
+/** Box search: every word (space-separated) must be found in the Pokemon's nickname, Korean / English species name or
+ *  id, types, ability, moves, held item, nature (Korean names and ids), or 이로치 / 즐겨찾기 / its markings. */
+export function boxSearchText(m: Mon, marks: string[] = []): string {
+  const sp = species(m.species);
+  return [m.nickname ?? '', koSpecies(m.species), sp.name, m.species, ...sp.types.flatMap(t => [koType(t), t]), koAbility(m.ability), m.ability,
+    ...m.moves.flatMap(x => [koMove(x.id), x.id]), m.item ? itemName(m.item) : '', m.item ?? '', koNature(m.nature), m.nature,
+    m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', ...marks.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|').toLowerCase();
+}
+export const searchWords = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+export function boxSearchMatch(m: Mon, words: string[], marks: string[] = []): boolean {
+  if (!words.length) return true;
+  const h = boxSearchText(m, marks);
+  return words.every(w => h.includes(w));
+}
+/** How the box view is ordered (only what is shown; 정렬 `sortBox` rewrites the saved order). */
+export type ViewSort = 'box' | 'new' | 'level' | 'bst' | 'dex' | 'type' | 'ribbons' | 'uses';
+export const VIEW_SORTS: [ViewSort, string][] = [['box', '박스 순서'], ['new', '최근'], ['level', '레벨'], ['bst', '종족값'], ['dex', '도감'], ['type', '타입'], ['ribbons', '리본'], ['uses', '사용 횟수']];
+/** The usual direction of each view sort (true = biggest / newest first). */
+export const VIEW_DESC: Record<ViewSort, boolean> = { box: false, new: true, level: true, bst: true, dex: false, type: false, ribbons: true, uses: true };
+const typeKey = (m: Mon) => { const t = species(m.species).types; return TYPES.indexOf(t[0]) * 32 + (t[1] ? TYPES.indexOf(t[1]) + 1 : 0); };
+/** Box Pokemon `rows` (with their place `i` in the box list) in view order: favourites first, then by `sort` in
+ *  the direction `desc`; ties by Pokedex number, then by place (in the same direction). */
+export function viewOrder<T extends { m: Mon; i: number }>(rows: T[], sort: ViewSort, desc = VIEW_DESC[sort], caught = caughtKeys(rows.map(r => r.m))): T[] {
+  const key = (m: Mon, i: number): number => {
+    switch (sort) {
+      case 'box': return i;
+      case 'new': return caught.get(m.uid) ?? -Infinity;
+      case 'level': return m.level;
+      case 'bst': return species(m.species).bst;
+      case 'dex': return species(m.species).num;
+      case 'type': return typeKey(m);
+      case 'ribbons': return m.ribbons?.length ?? 0;
+      case 'uses': return m.rec?.battles ?? 0;
+    }
+  };
+  const dir = desc ? -1 : 1;
+  const ks = new Map(rows.map(r => [r.m.uid, key(r.m, r.i)]));
+  return [...rows].sort((a, b) => Number(!!b.m.fav) - Number(!!a.m.fav)
+    || dir * (ks.get(a.m.uid)! - ks.get(b.m.uid)! || 0)
+    || (sort === 'dex' ? 0 : species(a.m.species).num - species(b.m.species).num)
+    || dir * (a.i - b.i));
 }
 /** Put a marking (bit 0-3: ●▲■♥) on these Pokemon, or take it off. */
 export function markMany(mons: Mon[], uids: string[], bit: number, on: boolean) {
