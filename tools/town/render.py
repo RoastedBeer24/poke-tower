@@ -337,7 +337,7 @@ def bake_tower(town, piece_imgs):
 # warp (walk down off the road and you are in the mine; coming back you step up onto the road), with a few rocks and a
 # signpost on the grass beside it.
 MINE_EDGE = (33, 34, 35)                     # padded x of the road's last row (SOUTH_Y)
-MINE_WARP_TO = ('asdal/underground', 4)   # the cave's ladder up (tools/region/maps/underground.py)
+MINE_WARP_TO = ('asdal/underground', 0)   # the cave's ladder up (tools/region/maps/underground.py)
 # Emerald's own small rocks on grass (general tileset metatile 224, cut from Route 111 where it stands on the same grass):
 # a few by the road down to the mine. Padded (x, y).
 MINE_ROCKS = [(37, 35), (39, 35), (40, 35)]

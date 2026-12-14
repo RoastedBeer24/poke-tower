@@ -28,7 +28,7 @@ const FEATURE_SHARE = 0.35;
 /** Strength bands of the six slots (base stat total): one modest, mostly mid, one strong. */
 const SLOTS = [0, 1, 2, 2, 2, 3];
 const BANDS: [number, number][] = [[0, 470], [450, 520], [490, 560], [520, 680]];
-/** Every fully evolved Pokemon can be scouted (the box is filled only here and by fossils): the Pokemon not in Scarlet /
+/** Every fully evolved Pokemon can be scouted (the box is filled only here): the Pokemon not in Scarlet /
  *  Violet's dex (Alakazam, Aggron, Ledian...) and the modest ones too, unlike the facilities' own pool (sets.ts). */
 let scoutPool: string[] | null = null;
 const everyone = () => (scoutPool ??= ALL_SPECIES.filter(id => {

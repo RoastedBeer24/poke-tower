@@ -42,7 +42,7 @@ describe('지하대동굴 digging (Platinum rules)', () => {
     expect(paySpheres(meta, { red: 2 })).toBe(false);
     expect(paySpheres(meta, { red: 1 })).toBe(true);
   });
-  it('digging everything out banks ores in the smithy, fossils for the museum, treasures for sale', () => {
+  it('digging everything out banks ores in the smithy, spheres and treasures (fossils too) for sale', () => {
     let got = 0;
     for (let s = 1; s < 200; s++) {
       const w = newWall(sheet.objects, seeded(s));
@@ -54,7 +54,7 @@ describe('지하대동굴 digging (Platinum rules)', () => {
       expect(lines.length).toBe(done(w).length);
       got += done(w).length;
       const ores = Object.values(meta.works!.forge?.ore ?? {}).reduce((x, y) => x + (y ?? 0), 0);
-      const kept = Object.values(meta.works!.dig?.fossils ?? {}).length + Object.values(meta.works!.dig?.treasure ?? {}).length + Object.values(meta.works!.dig?.spheres ?? {}).reduce((x, y) => x + (y ?? 0), 0);
+      const kept = Object.values(meta.works!.dig?.treasure ?? {}).length + Object.values(meta.works!.dig?.spheres ?? {}).reduce((x, y) => x + (y ?? 0), 0);
       expect(ores + kept).toBeGreaterThan(0);
       const before = meta.tp ?? 0;
       const paid = sellTreasures(meta);

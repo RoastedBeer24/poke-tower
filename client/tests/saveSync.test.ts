@@ -40,7 +40,7 @@ describe('mergeSaves: daily caps', () => {
 });
 
 describe('mergeSaves: three-way', () => {
-  const base = save({ works: { flags: ['woke'], oreDay: { r1: 1 } }, storage: { capacity: 30, mons: [mon('a'), mon('b')] } });
+  const base = save({ works: { flags: ['woke'], mine: { taken: { r1: 1 } } }, storage: { capacity: 30, mons: [mon('a'), mon('b')] } });
 
   it('only one side changed: takes it whole (fast-forward)', () => {
     const b = edit(base, 2000, s => { s.meta.tp = 50; s.meta.works!.flags!.push('ch1'); });
@@ -79,15 +79,15 @@ describe('mergeSaves: three-way', () => {
   });
 
   it('counters add both sides, best records keep the best', () => {
-    const b0 = edit(base, 1000, s => { s.meta.clears = 5; s.meta.playMs = 60_000; s.meta.bestStage = 4; s.meta.works!.oreDay = { r1: 1 }; s.meta.pvp = { wins: 1, losses: 1 }; });
-    const a = edit(b0, 2000, s => { s.meta.clears = 6; s.meta.playMs = 120_000; s.meta.bestStage = 7; s.meta.works!.oreDay = { r1: 5 }; s.meta.pvp = { wins: 2, losses: 1 }; });
-    const b = edit(b0, 3000, s => { s.meta.clears = 7; s.meta.playMs = 90_000; s.meta.bestStage = 6; s.meta.works!.oreDay = { r1: 3, r2: 4 }; s.meta.pvp = { wins: 1, losses: 3 }; });
+    const b0 = edit(base, 1000, s => { s.meta.clears = 5; s.meta.playMs = 60_000; s.meta.bestStage = 4; s.meta.works!.mine = { taken: { r1: 1 }, veins: 1 }; s.meta.pvp = { wins: 1, losses: 1 }; });
+    const a = edit(b0, 2000, s => { s.meta.clears = 6; s.meta.playMs = 120_000; s.meta.bestStage = 7; s.meta.works!.mine = { taken: { r1: 5 }, veins: 3 }; s.meta.pvp = { wins: 2, losses: 1 }; });
+    const b = edit(b0, 3000, s => { s.meta.clears = 7; s.meta.playMs = 90_000; s.meta.bestStage = 6; s.meta.works!.mine = { taken: { r1: 3, r2: 4 }, veins: 2 }; s.meta.pvp = { wins: 1, losses: 3 }; });
     const r = mergeSaves(b0, a, b);
     expect(r.clean).toBe(true);
     expect(r.slot.meta.clears).toBe(8);
     expect(r.slot.meta.playMs).toBe(150_000);
     expect(r.slot.meta.bestStage).toBe(7);
-    expect(r.slot.meta.works!.oreDay).toEqual({ r1: 5, r2: 4 });
+    expect(r.slot.meta.works!.mine).toEqual({ taken: { r1: 5, r2: 4 }, veins: 4 });
     expect(r.slot.meta.pvp).toEqual({ wins: 2, losses: 3 });
   });
 

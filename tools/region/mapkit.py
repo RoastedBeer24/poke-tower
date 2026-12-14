@@ -126,6 +126,42 @@ def neighbours(tilesets, wide=False):
     return _pairs[(tilesets, wide)]
 
 
+# Map.cave(): which caves teach the walls (Granite Cave's look), and which ones fill in outlines it lacks.
+CAVE_LEARN = ('GraniteCave_1F_Layout', 'GraniteCave_B1F_Layout', 'GraniteCave_B2F_Layout', 'GraniteCave_StevensRoom_Layout')
+CAVE_MORE = ('VictoryRoad_1F_Layout', 'VictoryRoad_B1F_Layout', 'VictoryRoad_B2F_Layout', 'ArtisanCave_1F_Layout', 'ArtisanCave_B1F_Layout', 'AlteringCave_Layout')
+_cave = {}
+
+
+def cave_rules(names, R):
+    """For the layouts `names`: floor outline within R steps of a cell -> how often each metatile sits there. Only
+    plain ground, rock and ledge-edge metatiles count (no water, ladders or other warps)."""
+    import collections
+    if (names, R) in _cave:
+        return _cave[(names, R)]
+    tab = collections.defaultdict(collections.Counter)
+    beh = {}
+    for l in layouts(''):
+        if l['name'] not in names:
+            continue
+        ts = (l['primary_tileset'], l['secondary_tileset'])
+        if ts not in beh:
+            p, s = load_tileset('primary', ts[0])[2], load_tileset('secondary', ts[1])[2]
+            NM = primary_sizes(ts[0])[1]
+            beh[ts] = lambda t, p=p, s=s, NM=NM: (p[t] if t < NM else s[t - NM]) & 0xFF
+        b = beh[ts]
+        raw = open(fetch(l['blockdata_filepath']), 'rb').read()
+        c = struct.unpack(f'<{len(raw) // 2}H', raw)
+        W, H = l['width'], l['height']
+        wk = lambda x, y: 1 if 0 <= x < W and 0 <= y < H and not (c[y * W + x] >> 10) & 3 else 0
+        for y in range(H):
+            for x in range(W):
+                v = c[y * W + x]
+                if b(v & 0x3FF) in (0x00, 0x08, 0x30, 0x31, 0x32, 0x33):
+                    tab[tuple(wk(x + dx, y + dy) for dy in range(-R, R + 1) for dx in range(-R, R + 1))][v] += 1
+    _cave[(names, R)] = dict(tab)
+    return _cave[(names, R)]
+
+
 class Map:
     def __init__(self, key, w, h, tileset_from, base, outdoor=True, name=''):
         """tileset_from: a pokeemerald map whose tileset pair we use; base: (src_x, src_y) of the fill cell."""
@@ -225,6 +261,27 @@ class Map:
         m.door = w // 2 if door is None else door
         m.sheet = build(w, h, m.door)
         m.src_warps = [(m.door, h - 1)]
+        return m
+
+    @classmethod
+    def cave(cls, key, w, h, floor, name='', learn=CAVE_LEARN, more=CAVE_MORE, tileset_from='GraniteCave_B2F'):
+        """A new cave drawn from a floor plan: `floor` = the set of (x, y) you can walk on, everything else is rock.
+        Each cell gets the metatile Emerald itself puts on a cell with the same surroundings (which of the cells within
+        two steps are floor), learnt from the `learn` maps (then within one step, from `more` too); so walls, ridges and
+        corners come out as in Granite Cave, and the collision is the floor plan's."""
+        m = cls('', w, h, tileset_from, base=(8, 8), outdoor=False, name=name)
+        m.key = key
+        t2, t1, t1m = cave_rules(learn, 2), cave_rules(learn, 1), cave_rules(learn + more, 1)
+        for y in range(h):
+            for x in range(w):
+                k = lambda R: tuple(1 if (x + dx, y + dy) in floor else 0 for dy in range(-R, R + 1) for dx in range(-R, R + 1))
+                k2, k1 = k(2), k(1)
+                tab = t2.get(k2) or t1.get(k1) or t1m.get(k1)
+                if not tab:   # an outline no cave has: the nearest one with the same centre
+                    best = min(t1m, key=lambda q: sum(a != b for a, b in zip(q, k1)) + (99 if q[4] != k1[4] else 0))
+                    tab = t1m[best]
+                m.cells[y * w + x] = tab.most_common(1)[0][0]
+        m.src_warps = []
         return m
 
     def obj(self, name, x, y, text=None):

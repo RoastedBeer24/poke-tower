@@ -1,9 +1,9 @@
 // 지하 발굴장 (Pokémon Platinum's Underground mining, src/underground/mining.c): a 13x10 wall of dirt layers
 // hiding 2-4 treasures and some rocks. The hammer clears more but cracks the wall twice as fast; the dig ends when every
-// treasure is out or the wall collapses (integrity 196). Finds feed the smithy (ores), the fossil researcher (fossils,
-// revived into the box) or the explorer's counter (treasures, sold for TP). State: meta.works.dig.
+// treasure is out or the wall collapses (integrity 196). Finds feed the smithy (ores, spheres to melt) or the guide's
+// counter (treasures and fossils, sold for TP). Which walls sparkle: game/mine.ts (they grow back). State: meta.works.dig.
 import type { Meta } from './types';
-import { addTp, today } from './tp';
+import { addTp } from './tp';
 import { forgeOf, ORES, type Ore } from './forge';
 
 export const DIG_W = 13, DIG_H = 10, WALL = 196;
@@ -14,7 +14,7 @@ export interface Buried { id: string; img: string; x: number; y: number; w: numb
 export interface DigWall { dirt: number[][]; objs: Buried[]; wall: number }
 
 export type Sphere = 'red' | 'blue' | 'green' | 'pale' | 'prism';
-export type Reward = { ore: [Ore, number][] } | { fossil: string } | { sell: number } | { sphere: [Sphere, number] };
+export type Reward = { ore: [Ore, number][] } | { sell: number } | { sphere: [Sphere, number] };
 /** Spheres are kept as they are (Platinum style): melt them at the smithy, or trade them at the 구슬 상인. */
 export const SPHERES: Record<Sphere, { name: string; ore: Ore; per: number }> = {
   red: { name: '빨강구슬', ore: 'copper', per: 1 }, blue: { name: '파랑구슬', ore: 'iron', per: 1 }, green: { name: '초록구슬', ore: 'coal', per: 2 },
@@ -65,15 +65,17 @@ export const FINDS: Find[] = [
   { id: 'meadow_plate', name: '초록플레이트', weight: 1, imgs: ['meadow_plate'], reward: { sell: 1000 } },
   { id: 'icicle_plate', name: '고드름플레이트', weight: 1, imgs: ['icicle_plate'], reward: { sell: 1000 } },
   { id: 'iron_plate', name: '강철플레이트', weight: 1, imgs: ['iron_plate'], reward: { sell: 1000 } },
-  { id: 'helix_fossil', name: '조개화석', weight: 4, imgs: ['helix_fossil', 'helix_fossil_90', 'helix_fossil_180', 'helix_fossil_270'], reward: { fossil: 'omanyte' } },
-  { id: 'dome_fossil', name: '껍질화석', weight: 4, imgs: ['dome_fossil'], reward: { fossil: 'kabuto' } },
-  { id: 'claw_fossil', name: '발톱화석', weight: 4, imgs: ['claw_fossil', 'claw_fossil_90', 'claw_fossil_180', 'claw_fossil_270'], reward: { fossil: 'anorith' } },
-  { id: 'root_fossil', name: '뿌리화석', weight: 4, imgs: ['root_fossil', 'root_fossil_90', 'root_fossil_180', 'root_fossil_270'], reward: { fossil: 'lileep' } },
-  { id: 'skull_fossil', name: '두개의화석', weight: 4, imgs: ['skull_fossil'], reward: { fossil: 'cranidos' } },
-  { id: 'armor_fossil', name: '방패의화석', weight: 4, imgs: ['armor_fossil'], reward: { fossil: 'shieldon' } },
-  { id: 'old_amber', name: '비밀의호박', weight: 3, imgs: ['old_amber', 'old_amber_90'], reward: { fossil: 'aerodactyl' } },
+  { id: 'helix_fossil', name: '조개화석', weight: 4, imgs: ['helix_fossil', 'helix_fossil_90', 'helix_fossil_180', 'helix_fossil_270'], reward: { sell: 300 } },
+  { id: 'dome_fossil', name: '껍질화석', weight: 4, imgs: ['dome_fossil'], reward: { sell: 300 } },
+  { id: 'claw_fossil', name: '발톱화석', weight: 4, imgs: ['claw_fossil', 'claw_fossil_90', 'claw_fossil_180', 'claw_fossil_270'], reward: { sell: 300 } },
+  { id: 'root_fossil', name: '뿌리화석', weight: 4, imgs: ['root_fossil', 'root_fossil_90', 'root_fossil_180', 'root_fossil_270'], reward: { sell: 300 } },
+  { id: 'skull_fossil', name: '두개의화석', weight: 4, imgs: ['skull_fossil'], reward: { sell: 300 } },
+  { id: 'armor_fossil', name: '방패의화석', weight: 4, imgs: ['armor_fossil'], reward: { sell: 300 } },
+  { id: 'old_amber', name: '비밀의호박', weight: 3, imgs: ['old_amber', 'old_amber_90'], reward: { sell: 400 } },
 ];
 export const find = (id: string) => FINDS.find(f => f.id === id)!;
+const isPrecious = (f: Find) => ('sell' in f.reward && f.reward.sell >= 250) || ('sphere' in f.reward && (f.reward.sphere[0] === 'pale' || f.reward.sphere[0] === 'prism'))
+  || ('ore' in f.reward && f.reward.ore.some(([o]) => o === 'gem'));
 const ROCKS = ['rock_line', 'rock_line_90', 'rock_square', 'rock_t', 'rock_t_90', 'rock_t_180', 'rock_t_270', 'rock_z', 'rock_z_90', 'rock_s', 'rock_s_90', 'rock_big', 'rock_rect', 'rock_rect_90'];
 const MAX_OBJECTS = 8;
 
@@ -83,7 +85,7 @@ export const objectAt = (w: DigWall, x: number, y: number) => w.objs.find(o => c
 
 /** A fresh wall (mining.c Mining_GenerateGameLayout + Mining_RandomizeDirtLayers). first: the very first dig has
  * exactly three treasures and no rocks, like the game's tutorial wall. */
-export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false): DigWall {
+export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false): DigWall {
   const r = (n: number) => Math.floor(rnd() * n);
   const dirt = Array.from({ length: DIG_H }, () => Array<number>(DIG_W).fill(2));
   const L4 = ['00444400', '04444440', '44444400', '44444400', '44444400', '44444400', '04444440', '00444400'];
@@ -119,11 +121,14 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
     objs.push(o);
     return true;
   };
-  const items = first ? 3 : 2 + r(3);
-  const total = FINDS.reduce((s, f) => s + f.weight, 0);
+  // A wall deep in the mine (rare): one treasure more, and the valuable finds (treasures worth 250 TP or more, pale and
+  // prism spheres, gem ores) three times as likely.
+  const items = first ? 3 : 2 + r(3) + (rare ? 1 : 0);
+  const weight = (f: Find) => f.weight * (rare && isPrecious(f) ? 3 : 1);
+  const total = FINDS.reduce((s, f) => s + weight(f), 0);
   for (let tries = 0; objs.length < items && tries < 500; tries++) {
     let k = r(total), f = FINDS[0];
-    for (const c of FINDS) { if (k < c.weight) { f = c; break; } k -= c.weight; }
+    for (const c of FINDS) { if (k < weight(c)) { f = c; break; } k -= weight(c); }
     if (f.id.endsWith('_plate') && objs.some(o => o.id === f.id)) continue;   // never the same plate twice
     tryPlace(f.id, f.imgs[r(f.imgs.length)], false);
   }
@@ -163,19 +168,24 @@ export const finished = (w: DigWall) => w.wall === 0 || done(w).length === treas
 /** Crack meter columns shown (mining.c Mining_DrawWallCrack). */
 export const crackCols = (wall: number) => Math.max(0, Math.floor((DIG_W * 16 - (Math.floor(wall / 4) * 4 + 8)) / 8));
 
-export interface DigSave { spheres?: Partial<Record<Sphere, number>>; day?: Record<string, number>; count?: number; fossils?: Record<string, number>; treasure?: Record<string, number>; log?: Record<string, number> }
+export interface DigSave { spheres?: Partial<Record<Sphere, number>>; count?: number; treasure?: Record<string, number>; log?: Record<string, number> }
 export function digOf(meta: Meta): DigSave { const a = (meta.works ??= {}); return (a.dig ??= {}); }
-/** A sparkling wall can be dug once a day. */
-/** Which of the 발굴장's walls sparkle today: the same few for everyone on a day. */
-export const SPARKLES_A_DAY = 5;
-export function sparkling(ids: string[], day: number): Set<string> {
-  const h = (id: string) => [...`${day}:${id}`].reduce((a, c) => (Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0), 2166136261);
-  return new Set([...ids].sort((a, b) => h(a) - h(b)).slice(0, SPARKLES_A_DAY));
+/** One more wall dug (the very first one is the tutorial wall). */
+export function countDig(meta: Meta) { const d = digOf(meta); d.count = (d.count ?? 0) + 1; }
+/** Saves from before the remake: fossils (once revived by the fossil researcher, now gone) become treasures the guide
+ *  buys, and the old once-a-day records go. */
+export function migrateDig(meta: Meta) {
+  const w = meta.works as (Meta['works'] & { oreDay?: unknown }) | undefined;
+  if (!w) return;
+  delete w.oreDay;
+  const d = w.dig as (DigSave & { fossils?: Record<string, number>; day?: unknown }) | undefined;
+  if (!d) return;
+  delete d.day;
+  for (const [id, n] of Object.entries(d.fossils ?? {})) if (n > 0) (d.treasure ??= {})[id] = (d.treasure[id] ?? 0) + n;
+  delete d.fossils;
 }
-export const dugToday = (meta: Meta, spot: string) => meta.works?.dig?.day?.[spot] === today();
-export function markDug(meta: Meta, spot: string) { const d = digOf(meta); (d.day ??= {})[spot] = today(); d.count = (d.count ?? 0) + 1; }
 
-/** Bank the treasures dug out: ores straight to the smithy, fossils and treasures to the dig bag. */
+/** Bank the treasures dug out: ores straight to the smithy, spheres and treasures to the dig bag. */
 export function collect(meta: Meta, ids: string[]): string[] {
   const d = digOf(meta), f = forgeOf(meta), lines: string[] = [];
   for (const id of ids) {
@@ -189,17 +199,14 @@ export function collect(meta: Meta, ids: string[]): string[] {
     } else if ('ore' in r) {
       for (const [o, n] of r.ore) f.ore[o] = (f.ore[o] ?? 0) + n;
       lines.push(`${it.name} → ${r.ore.map(([o, n]) => `${ORES[o].name} ${n}개`).join(', ')}`);
-    } else if ('fossil' in r) {
-      (d.fossils ??= {})[id] = (d.fossils[id] ?? 0) + 1;
-      lines.push(`${it.name} (발굴장의 화석 연구원이 되살려 준다)`);
     } else {
       (d.treasure ??= {})[id] = (d.treasure[id] ?? 0) + 1;
-      lines.push(`${it.name} (발굴장의 탐험가에게 TP를 받고 팔 수 있다)`);
+      lines.push(`${it.name} (발굴장 안내원에게 TP를 받고 팔 수 있다)`);
     }
   }
   return lines;
 }
-/** Sell every treasure to the explorer. */
+/** Sell every treasure to the guide. */
 export function sellTreasures(meta: Meta): number {
   const d = digOf(meta);
   let sum = 0;

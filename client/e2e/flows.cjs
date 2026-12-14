@@ -15,9 +15,9 @@ const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
 // TownLobby's corners (`setCorner`) + the dig spot.
-const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'forge', 'scout', 'tpbook', 'log', 'dig'];
+const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'forge', 'scout', 'tpbook', 'log', 'dig', 'vein'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
-const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else h.corner(c); }, c);
+const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else if (c === 'vein') h.vein({ spot: 'e2e', kinds: ['iron', 'coal'], rare: false }); else h.corner(c); }, c);
 
 (async () => {
   const browser = await chromium.launch();
@@ -86,7 +86,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
   // A minigame in play has no way out by design (owner's call): a Game Corner round with its seat noted, or a dig.
   const inPlay = pg => pg.evaluate(() => {
     const s = window.__pt.getState(), m = s.slot !== null ? s.slots[s.slot]?.meta : null;
-    return !!(m?.games?.seat || document.querySelector('[data-testid=dig-canvas]'));
+    return !!(m?.games?.seat || document.querySelector('[data-testid=dig-canvas], [data-testid=vein-stage]'));
   });
   const reloadKeep = async () => {
     await page.reload();

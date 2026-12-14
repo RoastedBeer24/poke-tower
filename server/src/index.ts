@@ -135,6 +135,13 @@ function currentSave(data: string): boolean {
   try { return Number((JSON.parse(data) as { version?: number }).version ?? 0) >= SAVE_MIN_VERSION; } catch { return false; }
 }
 
+// 지하 발굴장: shared sparkling walls and ore veins (migration 0007). Same rules as the client's game/mine.ts.
+const MINE_SPOT = /^(dig|ore)_r?\d{1,2}$/;
+const MINE_CLAIM_MS = 6 * 60_000;   // a claim left by someone who closed the game lapses after this
+const mineRespawn = (spot: string) => (/_r\d+$/.test(spot) ? 60 : 10) * 60_000;
+interface MineRow { spot: string; taken_at: number; claim_user: number | null; claim_until: number }
+const mineView = (r: MineRow, me: number, now: number) => ({ takenAt: r.taken_at, busy: r.claim_until > now && r.claim_user !== me });
+
 /** Friends, invites and save backups. Returns null when the path is not one of these. */
 async function handleSocial(req: Request, env: Env, user: { id: number; username: string }, path: string, method: string): Promise<Response | null> {
   const now = Date.now();
@@ -393,6 +400,31 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       await env.DB.prepare('DELETE FROM slots WHERE user_id = ? AND slot = ?').bind(user.id, slot).run();
       return json({ ok: true });
     }
+  }
+  if (path === '/mine' && method === 'GET') {
+    const rows = await env.DB.prepare('SELECT spot, taken_at, claim_user, claim_until FROM mine_spots').all<MineRow>();
+    const now = Date.now();
+    return json({ now, spots: Object.fromEntries(rows.results.map(r => [r.spot, mineView(r, user.id, now)])) });
+  }
+  const mineMatch = /^\/mine\/(claim|done)$/.exec(path);
+  if (mineMatch && method === 'POST') {
+    const b = await body<{ spot?: string }>(req);
+    const spot = String(b?.spot ?? '');
+    if (!MINE_SPOT.test(spot)) return fail(400, '알 수 없는 자리예요.');
+    const now = Date.now();
+    if (mineMatch[1] === 'claim') {
+      // Free (nobody else digging there) and grown back since it was last taken: it is yours while you work it.
+      const r = await env.DB.prepare(
+        'INSERT INTO mine_spots (spot, taken_at, claim_user, claim_until) VALUES (?, 0, ?, ?) ON CONFLICT(spot) DO UPDATE SET claim_user = excluded.claim_user, claim_until = excluded.claim_until WHERE (mine_spots.claim_until <= ? OR mine_spots.claim_user = excluded.claim_user) AND mine_spots.taken_at + ? <= ?',
+      ).bind(spot, user.id, now + MINE_CLAIM_MS, now, mineRespawn(spot), now).run();
+      if (r.meta.changes) return json({ ok: true, now });
+      const cur = await env.DB.prepare('SELECT spot, taken_at, claim_user, claim_until FROM mine_spots WHERE spot = ?').bind(spot).first<MineRow>();
+      const view = cur ? mineView(cur, user.id, now) : null;
+      return json({ error: view?.busy ? '다른 사람이 먼저 캐고 있어요.' : '누군가 방금 캐 갔어요.', now, spot: view }, 409);
+    }
+    // Done: taken now (it grows back from here). Only the one who claimed it.
+    await env.DB.prepare('UPDATE mine_spots SET taken_at = ?, claim_user = NULL, claim_until = 0 WHERE spot = ? AND claim_user = ?').bind(now, spot, user.id).run();
+    return json({ ok: true, now });
   }
   if (path === '/rooms' && method === 'POST') {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

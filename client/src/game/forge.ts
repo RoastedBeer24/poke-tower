@@ -1,4 +1,4 @@
-// 타워 대장간: the smith's trade, a TP side job. Ores from mining spots (곡괭이), digging or the smith's stock, a three-step
+// 타워 대장간: the smith's trade, a TP side job. Ores from the mine's veins (곡괭이, game/mine.ts), digging or the smith's stock, a three-step
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
@@ -73,7 +73,7 @@ export const SKILL_BRANCHES: { name: string; skills: Skill[] }[] = [
     { id: 'master', name: '명품의 손', desc: '명품 기준이 85점에서 78점으로 내려간다.', max: 1, req: ['eye', 'quench'] },
   ] },
   { name: '광맥과 제련', skills: [
-    { id: 'vein', name: '광맥 감각', desc: '광맥에서 캘 때마다 광석이 단계마다 1개 더 나온다.', max: 2 },
+    { id: 'vein', name: '광맥 감각', desc: '광맥을 끝까지 캐내면 마지막에 광석이 단계마다 1개 더 나온다.', max: 2 },
     { id: 'goldvein', name: '금맥 찾기', desc: '광맥에서 금광석이 나올 확률이 두 배가 된다.', max: 1, req: ['vein'] },
     { id: 'thrifty', name: '알뜰한 불', desc: '만들 때 단계마다 25% 확률로 석탄을 쓰지 않는다.', max: 2 },
     { id: 'smelt', name: '제련 비법', desc: '구슬을 한 번에 여러 개 녹이면 두 개마다 광석이 1개 더 나온다.', max: 1 },
@@ -257,21 +257,3 @@ export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   f.ore[o] = (f.ore[o] ?? 0) + n;
   return true;
 };
-/** One mining spot, once a day: 1-3 ores from its table (gold rarely, where there is any). */
-export function mine(meta: Meta, id: string, kinds: Ore[]): { ore: Ore; n: number }[] | null {
-  const a = (meta.works ??= {});
-  const day = today();
-  if ((a.oreDay ??= {})[id] === day) return null;
-  a.oreDay[id] = day;
-  const f = forgeOf(meta);
-  const got: { ore: Ore; n: number }[] = [];
-  const rolls = 1 + Math.floor(Math.random() * 3) + rank(f, 'vein');
-  for (let i = 0; i < rolls; i++) {
-    const pool = kinds.filter(k => k !== 'gold');
-    const ore: Ore = kinds.includes('gold') && Math.random() < (rank(f, 'goldvein') ? 0.24 : 0.12) ? 'gold' : pool[Math.floor(Math.random() * pool.length)];
-    f.ore[ore] = (f.ore[ore] ?? 0) + 1;
-    const g = got.find(x => x.ore === ore);
-    if (g) g.n++; else got.push({ ore, n: 1 });
-  }
-  return got;
-}

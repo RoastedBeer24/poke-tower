@@ -6,6 +6,7 @@ import { cleanAugments } from '../game/augments/run';
 import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
+import { migrateDig } from '../game/dig';
 
 // One save per account (the story is gone; the tower is all there is). Keys carry the `pt5` prefix: the
 // overhaul reset every save, and older keys (`pt:slots:*`, ...) are cleared once (`purgeOld`).
@@ -40,6 +41,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   cleanAugments(s.run);
   if (s.facility) cleanLuckAugs(s.facility);
   unMega(s);
+  migrateDig(s.meta);
   s.version = Math.max(v, SAVE_VERSION);
   return s;
 }

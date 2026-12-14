@@ -101,6 +101,10 @@ export const api = {
     deleteEvent: (id: number) => call<{ ok: true }>('DELETE', `/admin/events/${id}`),
   },
   ping: () => call<{ ok: true }>('POST', '/ping'),
+  /** 지하 발굴장: everyone's spots (taken time, someone else digging there), claim one to work it, then say it is done. */
+  mine: () => call<{ now: number; spots: Record<string, MineSpot> }>('GET', '/mine'),
+  mineClaim: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/claim', { spot }),
+  mineDone: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/done', { spot }),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
   addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),
   removeFriend: (username: string) => call<{ ok: true }>('DELETE', `/friends/${encodeURIComponent(username)}`),
@@ -111,6 +115,7 @@ export const api = {
   restore: (slot: number, savedAt: number, device?: string, deviceName?: string) => call<{ data: string; updatedAt: number; rev?: number }>('POST', `/slots/${slot}/restore`, { savedAt, device, deviceName }),
 };
 
+export interface MineSpot { takenAt: number; busy: boolean }
 export interface Friend {
   username: string;
   status: 'friend' | 'sent' | 'received';

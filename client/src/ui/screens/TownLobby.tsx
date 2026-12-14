@@ -5,8 +5,6 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
-import { createMon } from '../../game/mon';
-import { deposit } from '../../game/storage';
 import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, winLeft, type GameId } from '../../game/games/common';
 import { setSetupAug } from './Setup';
@@ -14,7 +12,7 @@ import { settleLeftover } from '../components/games/frame';
 import { Town, dialogueLog, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
-import { api } from '../../net/api';
+import { api, ApiError } from '../../net/api';
 import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
 import { FriendCard } from './Card';
@@ -26,9 +24,10 @@ import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
 import { heroOf, swapHeroAvatar } from '../avatars';
-import { eul, iga, ieyo } from '../../game/battle/josa';
-import { forgeOf, mine, skillPoints, ORES, type Ore } from '../../game/forge';
-import { digOf, dugToday, find as digFind, sellTreasures, sparkling } from '../../game/dig';
+import { iga } from '../../game/battle/josa';
+import { forgeOf, skillPoints, type Ore } from '../../game/forge';
+import { find as digFind, sellTreasures } from '../../game/dig';
+import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '../../game/mine';
 import { tpText, today } from '../../game/tp';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
@@ -49,7 +48,8 @@ const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem'
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
-const Dig = lazyOf<Close & { spot: string; first: boolean; helpers: string[] }>(() => import('../components/Dig'), 'Dig');
+const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
+const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
 // Gen 7 party icons go up to #809 (PokeAPI dropped its gen 8 icon folder); newer Pokemon use their normal front sprite. Party icons have no shiny
 // colours, so a shiny without a walking sprite uses its shiny front sprite (shinies look shiny everywhere).
@@ -77,7 +77,7 @@ const MINE_ROAD = { x: 34, y: 36, dir: 'up' as const };
 const TRAVEL: [string, string, string][] = [
   ['mauville', '타워 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '게임코너', '슬롯, 포켓 증권'],
   ['mart', '프렌들리숍', 'TP 상점'],
-  ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광석, 화석'],
+  ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광맥 채굴'],
 ];
 
 interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
@@ -200,11 +200,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'log' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
-  const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; helpers: string[] } | null>(null);
+  const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
+  const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot };
   }, []);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName } : undefined);
   useEffect(() => {
@@ -231,6 +232,45 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const me = useRef<TownPos | null>(null);
   // Your room if you are in one; otherwise, online, everyone in town on this build of the game.
   const room = getRoom() ?? (account && !account.offline ? getPresence(account.username) : null);
+
+  // 지하 발굴장 (game/mine.ts): online, its walls and veins are shared. While you are down there the server's view is read
+  // every 15 s (and a tick lets spots reappear as they grow back); a spot someone starts on is gone for the others.
+  const online = !!(account && !account.offline);
+  const [mineShared, setMineShared] = useState<Record<string, SharedSpot>>({});
+  const [mineTick, setMineTick] = useState(0);
+  const skew = useRef(0);   // the server's clock minus ours
+  const mineNow = () => Date.now() + skew.current;
+  const refreshMine = () => {
+    if (!online) return;
+    void api.mine().then(r => { skew.current = r.now - Date.now(); setMineShared(r.spots); }, () => undefined);
+  };
+  useEffect(() => {
+    if (here !== UNDERGROUND) return;
+    refreshMine();
+    const t = setInterval(() => { refreshMine(); setMineTick(n => n + 1); }, 15_000);
+    return () => clearInterval(t);
+  }, [here, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Start working a spot: claim it on the server (online), mark it taken, then open its minigame. If the server can't
+   *  be reached it goes ahead on this device's own record. */
+  const workSpot = async (spot: string, open: () => void) => {
+    if (online) {
+      try {
+        const r = await api.mineClaim(spot);
+        skew.current = r.now - Date.now();
+        room?.send({ t: 'mine', spot, map: UNDERGROUND });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) {
+          const sp = (e.body as { spot?: SharedSpot | null }).spot;
+          setMineShared(m => ({ ...m, [spot]: sp ?? { takenAt: m[spot]?.takenAt ?? 0, busy: true } }));
+          setNotice({ name: '', text: sp && !sp.busy ? '한발 늦었다… 누군가 방금 캐 갔다.' : '한발 늦었다… 다른 사람이 먼저 캐고 있다.' });
+          return;
+        }
+      }
+    }
+    updateSlot(s => markTaken(s.meta, spot, mineNow()));
+    open();
+  };
+  const spotDone = (spot: string) => { if (online) void api.mineDone(spot).then(refreshMine, () => undefined); };
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -329,73 +369,56 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           setFlag('pickaxe');
           updateSlot(s => { const fo = forgeOf(s.meta); fo.ore.iron = (fo.ore.iron ?? 0) + 2; fo.ore.coal = (fo.ore.coal ?? 0) + 2; });
           sfx('buy');
-          return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥에서 하루 한 번씩 광석을 캘 수 있네. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
+          return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥을 캘 수 있네. 캐 간 광맥은 잠시 뒤 다시 자라나지. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
         return talk(n.gfx, n.name, meta.works?.forge && skillPoints(meta.works.forge) > 0 ? '솜씨가 늘었군. 등급이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
-      ug_guide: n => talk(n.gfx, n.name, '지하 발굴장이에요. 반짝이는 벽을 찾아보세요. 하루에 몇 군데씩만 반짝이거든요.\n\n돌이나 비늘, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.', [
-        { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
-        ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
-          let got = 0;
-          updateSlot(s => { got = sellTreasures(s.meta); });
-          sfx('buy');
-          setNotice(talk(n.gfx, n.name, `좋은 물건들이네요! ${tpText(got)}에 살게요.`));
-        } }] : []),
-        { label: '그만두기', run: () => undefined },
-      ]),
-      // 화석 연구원: brings fossils from the dig back to life, into the box.
-      ug_trader: n => {
-        const fossils = Object.entries(meta.works?.dig?.fossils ?? {}).filter(([, k]) => k > 0);
-        if (!fossils.length) return talk(n.gfx, n.name, '화석에 남은 유전 정보로 옛 포켓몬을 되살리는 연구를 하고 있어요.\n\n이 발굴장에서 화석을 캐 오면 되살려 드릴게요. 되살린 포켓몬은 박스로 보내 드려요.');
-        return talk(n.gfx, n.name, '화석을 가져오셨군요! 어느 것을 되살릴까요?', [
-          ...fossils.map(([id]) => {
-            const it = digFind(id), sp = 'fossil' in it.reward ? it.reward.fossil : '';
-            return { label: `${it.name} → ${koSpecies(sp)}`, run: () => {
-              const mon = createMon(sp, { level: 50 });
-              let ok = false;
-              updateSlot(s => {
-                ok = deposit(s.meta, [mon]) > 0;
-                if (!ok) return;
-                digOf(s.meta).fossils![id] -= 1;
-                if (!s.meta.seen.includes(sp)) s.meta.seen.push(sp);
-                if (!s.meta.caught.includes(sp)) s.meta.caught.push(sp);
-              });
-              if (!ok) { toast('박스가 가득 찼어요. 박스를 정리하고 다시 와 주세요.'); return; }
-              sfx('level');
-              setNotice(talk(n.gfx, n.name, `되살아났어요! ${ieyo(koSpecies(sp))}.\n\n(${eul(koSpecies(sp))} 박스에 보냈다.)`));
-            } };
-          }),
+      ug_guide: n => {
+        // How the mine is doing: spots open now, and the next one to grow back.
+        const spots = region?.[UNDERGROUND]?.npcs.filter(x => x.dig || x.ore) ?? [];
+        const now = mineNow(), open = spots.filter(x => isOpen(meta, x.id, now, mineShared[x.id]));
+        const next = Math.min(...spots.filter(x => !open.includes(x)).map(x => readyAt(meta, x.id, mineShared[x.id]) - now).filter(t => t > 0));
+        const state = `지금 캘 수 있는 곳은 반짝이는 벽 ${open.filter(x => x.dig).length}곳, 광맥 ${open.filter(x => x.ore).length}곳이에요.${Number.isFinite(next) ? ` 다음 자리는 ${waitText(next)} 뒤에 다시 생겨요.` : ''}`;
+        return talk(n.gfx, n.name, `지하 발굴장이에요. 누가 캐 간 자리는 잠시 뒤 다시 생겨요. 보통은 10분, 깊은 방의 모래 바닥 쪽은 1시간쯤 걸리고요.\n\n${state}\n\n화석이나 돌, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.`, [
+          { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
+          ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
+            let got = 0;
+            updateSlot(s => { got = sellTreasures(s.meta); });
+            sfx('buy');
+            setNotice(talk(n.gfx, n.name, `좋은 물건들이네요! ${tpText(got)}에 살게요.`));
+          } }] : []),
           { label: '그만두기', run: () => undefined },
         ]);
       },
     };
     const regionSpots: Record<string, Spot[]> = {};
     for (const [key, m] of Object.entries(region ?? {})) {
-      const lit = sparkling(m.npcs.filter(x => x.dig).map(x => x.id), today());
       const spots: Spot[] = [];
       for (const n of m.npcs) {
         const spot: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => (special[n.id] ?? (() => talk(n.gfx, n.name, n.text)))(n) };
+        if ((n.dig || n.ore) && !isOpen(meta, n.id, mineNow(), mineShared[n.id])) continue;   // worked: grows back later
         if (n.dig) {
-          if (!lit.has(n.id) || dugToday(meta, n.id)) continue;
           spot.hint = 'check';
-          spot.talk = () => talk(undefined, '', '벽 속에서 무언가가 반짝인다…', [{ label: '파 본다', run: () => {
+          spot.talk = () => talk(undefined, '', isRare(n.id) ? '벽 속 깊은 곳에서 무언가가 눈부시게 반짝인다…' : '벽 속에서 무언가가 반짝인다…', [{ label: '파 본다', run: () => {
             // Players online nearby dig along (같이 파기); they hear about it too.
             const p = me.current;
             const near = p ? visitorsRef.current.filter(v => v.map === p.map && Math.abs(v.x - p.x) + Math.abs(v.y - p.y) <= 8).map(v => v.name) : [];
-            if (near.length) room?.send({ t: 'digging', name: myName, map: p!.map });
-            setDigSpot({ spot: n.id, first: !meta.works?.dig?.count, helpers: near });
+            void workSpot(n.id, () => {
+              if (near.length) room?.send({ t: 'digging', name: myName, map: p!.map });
+              setDigSpot({ spot: n.id, first: !meta.works?.dig?.count, rare: isRare(n.id), helpers: near });
+            });
           } }, { label: '그만둔다', run: () => undefined }]);
         } else if (n.ore) {
           const kinds = n.ore as Ore[];
           spot.hint = 'check';
           spot.talk = () => {
-            if (!flags.has('pickaxe')) return { name: '', text: '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.\n\n곡괭이가 있으면 캘 수 있을 것 같다. (타워 대장간의 투발 장인)' };
-            let got: ReturnType<typeof mine> = null;
-            updateSlot(s => { got = mine(s.meta, n.id, kinds); });
-            if (!got) return { name: '', text: '오늘은 더 캘 만한 광석이 없다.\n\n내일 다시 와 보자.' };
-            sfx('hit');
-            return { name: '', text: `곡괭이로 바위를 내리쳤다!\n\n${(got as { ore: Ore; n: number }[]).map(g => `${ORES[g.ore].name} ${g.n}개`).join(', ')}를 캤다.` };
+            const look = isRare(n.id) ? '금빛 줄무늬가 도는 광맥이다. 단단해 보인다.' : '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.';
+            if (!flags.has('pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (타워 대장간의 투발 장인)` };
+            return { name: '', text: look, choices: [
+              { label: '곡괭이로 캔다', run: () => void workSpot(n.id, () => setVeinSpot({ spot: n.id, kinds, rare: isRare(n.id) })) },
+              { label: '그만둔다', run: () => undefined },
+            ] };
           };
         }
         spots.push(spot);
@@ -405,7 +428,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }
     return { ...base, ...regionSpots };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase, region]);
+  }, [slot, notices, dayPhase, region, mineShared, mineTick]);
 
   const settings = useApp(s => s.settings);
   const badgesOn = settings.badges !== false;
@@ -486,6 +509,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const off = room.on(m => {
       const d = m.data as { t?: string } & Partial<Visitor>;
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.data as unknown as Ask); return; }
+      if (d.t === 'mine' && m.from !== room.me) { const spot = (m.data as { spot?: string }).spot; if (spot) setMineShared(x => ({ ...x, [spot]: { takenAt: x[spot]?.takenAt ?? 0, busy: true } })); return; }
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
@@ -553,7 +577,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           </div>
         </Modal>
       )}
-      {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} helpers={digSpot.helpers} onClose={() => setDigSpot(null)} /></Suspense>}
+      {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
+      {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>

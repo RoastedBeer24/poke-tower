@@ -84,7 +84,7 @@ export const RULES: Tree = {
     facilities: { '*': { best: 'max', silver: 'or', gold: 'or', total: 'count', titles: 'count', floor: 'max' } },
     augStats: { '*': { picked: 'count', cleared: 'count' } },
     works: {
-      flags: 'set', oreDay: { '*': 'max' },
+      flags: 'set', mine: { taken: { '*': 'max' }, veins: 'count', best: 'max' },
       // inventories with their own internal bookkeeping: both changed -> conflict
       forge: 'atomic', dig: 'atomic',
     },

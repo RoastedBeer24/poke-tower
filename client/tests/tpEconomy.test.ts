@@ -111,11 +111,12 @@ run('TP economy', () => {
     rows.push(['마작', `${PLAYS.mahjong}판 · ${GAMES.mahjong.cap}`, NaN, PLAYS.mahjong * 10, '실력에 따라 다름']);
     rows.push(['슬롯', `${SPINS_PER_DAY}회`, SPINS_PER_DAY * BETS[BETS.length - 1] * (slotReturn() - 1), SPINS_PER_DAY * 0.1, `환급률 ${(slotReturn() * 100).toFixed(0)}%`]);
     rows.push(['퀴즈', `${QUIZ_PER_DAY}문제`, QUIZ_PER_DAY * QUIZ_WON, QUIZ_PER_DAY * 0.3, '']);
-    // 발굴: five walls; a wall gives about three finds (the ones with a TP price only).
+    // 발굴: no daily limit, the walls grow back (game/mine.ts): an hour of digging, about two minutes a wall; a wall gives
+    // about three finds (the ones with a TP price only).
     {
       const tot = FINDS.reduce((a, f) => a + f.weight, 0);
       const ev = FINDS.reduce((a, f) => a + f.weight * ('sell' in f.reward ? f.reward.sell : 0), 0) / tot;
-      rows.push(['발굴 (보물만)', '벽 5개', 5 * 3 * ev, 5 * 2, `보물 1개 평균 ${ev.toFixed(0)} (광석·화석은 따로)`]);
+      rows.push(['발굴 (보물만)', '없음 (벽이 다시 생김)', 30 * 3 * ev, 60, `한 시간에 벽 30개, 보물 1개 평균 ${ev.toFixed(0)} (구슬·광석은 따로)`]);
     }
     // 대장간: the counter (SELL_PER_DAY, +3 per 단골손님 rank) with the best piece made only from ore the smithy sells
     // (iron / copper / coal), plus today's three orders and two repairs.

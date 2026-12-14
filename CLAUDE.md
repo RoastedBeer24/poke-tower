@@ -79,7 +79,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
   caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
   `meta.tpLog` (14 days) and shown in the X menu's TP 수첩 (`ui/components/TpBook.tsx`, with today's remaining caps). Side jobs that pay TP, each with a daily cap (all ten times the first numbers, owner's call; slots 300 paid spins then practice spins, quiz 100 paid answers, the smithy counter 60 goods): slots (`corner.ts` `spinsToday`), quiz
-  (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, ore spots, digging and the Game Corner games.
+  (`Quiz.tsx` `QUIZ_PER_DAY`), 포켓 증권 (stocks), smithy orders, the mine (no daily cap: its spots grow back) and the Game Corner games.
   Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
   `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (odds from simulated races,
   house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
@@ -120,9 +120,23 @@ right away (then reported). Ask only real design decisions with no clear answer.
   ElevenLabs sounds `public/minifx/sfx`; used by `Dig.tsx`, the Game Corner (`frame.tsx` `cornerResult(paid, stake)` /
   `cornerCard()`, slots in `Corner.tsx`), `Quiz.tsx` and `Scout.tsx`. The smithy room uses the same redrawn props (`sheetroom.py`
   `REDRAWN`) and 지하 발굴장 (`asdal/underground`, `maps/underground.py`,
-  Granite Cave B2F; entered by walking down off the dead-end south road in front of the smithy: `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the cave ladder (15,13), a signpost and Emerald's own rocks beside it; the tower lobby elevator is gone): sparkling walls `m.dig(...)` (5 a day) open the Platinum mining minigame
-  `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` → `public/dig`), ore spots `m.ore(...)` once a day,
-  `ug_guide` sells treasures / takes you up, `ug_trader` (화석 연구원) revives fossils at Lv.50 into the box.
+  a cave of our own (owner's call: remade 2026-12) laid out as rooms in `ROOMS` and drawn by `mapkit.py` `Map.cave`: every cell
+  gets the metatile Granite Cave itself puts where the floor plan around it (two steps, then one) looks the same (`cave_rules`,
+  learnt from the Granite Cave layouts, Victory Road etc. as fallback), so walls / ridges / corners are Emerald's; the deep
+  rooms get Granite Cave's sandy floor. Entered by walking down off the dead-end south road in front of the smithy:
+  `render.py` `bake_mine`, map-edge warps at padded (33-35, 37) ↔ the ladder (22,3) = warp 0 (`MINE_WARP_TO`), a signpost
+  and Emerald's own rocks beside it). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
+  up); fossil revival is gone (old saves' fossils became treasures: `dig.ts` `migrateDig`). Spots (`game/mine.ts`): sparkling
+  walls `m.dig(...)` open the Platinum mining minigame `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` →
+  `public/dig`; a deep wall holds one treasure more and valuable finds x3), ore veins `m.ore(...)` (Rock Smash rocks, need
+  the pickaxe) open 광맥 채굴 `ui/components/Vein.tsx` (timing strike: a needle sweeps the gauge, perfect / good / ok bands,
+  a miss cracks the vein, 3 cracks = it crumbles; combos, a last haul when worn out (+ 광맥 감각), gold odds x2 with 금맥 찾기;
+  ores bank per strike; rock = `public/athlon/rock.png`, backdrop + plate = PokeRogue's cave arena, effects / sounds = `mini`).
+  No daily limits: a spot worked is gone and grows back (10 min; ids with `_r` = the deep rooms, 1 hour). Online they are
+  shared: `server/src/index.ts` `/mine` (D1 `mine_spots`, migration 0007): claim when starting (others then can't; a claim
+  lapses after 6 min), done at the end (taken for everyone); the town reads `/mine` every 15 s while you are in the mine and
+  room message `mine` hides a claimed spot at once. Your own takes are kept too (`meta.works.mine.taken`, saveSync max), so
+  the same rules hold offline. Tests `tests/mine.test.ts`.
   Smithy furniture is shrunk to half (`sheetroom.py` `SCALE`, `shrink`) to match Emerald's people; room 11x9, door x5.
   `mapkit.py` still has the map tools (`Map.copy`, `place`, `mend`, `solve`, `sheet_room`) and `check()` (warps, NPC tiles).
   스카우트 (Pokémon Champions style, `game/scout.ts`, `ui/components/Scout.tsx`, NPC `scout` in `towerlobby`): 6 candidates
@@ -352,7 +366,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Pokemon arrive with 0; points cost 50 TP each, 66 in all, 32 at most in one stat (`storage.ts` `buySp` / `setSp`,
   `Mon.sp` / `Mon.spBought`; one point = 8 EVs, the first 4, so 32 = 252: `spToEv`), spread freely; IVs are fixed at 31.
   The climb keeps its own in-run EVs (`Party.tsx`, `Starter.tsx`). Climb starters only use moves they relearn at
-  `STARTER_LEVEL`. The climb never sends Pokemon to the box: the box is filled by the scout and fossils.
+  `STARTER_LEVEL`. The climb never sends Pokemon to the box: the box is filled by the scout.
 - 완전 운빨 대전 random held items: battle items only (`sets.ts` `luckPools`: items with a sim effect + `LUCK_ITEMS_EXTRA`,
   minus EV training `LUCK_ITEMS_NO`, species-only, evolution items, sweets; drawback items like Iron Ball stay).
 - 포켓 증권 (stocks, `game/market.ts`, `ui/components/Market.tsx`; `corner.ts` = slots + re-exports) trade in TP:

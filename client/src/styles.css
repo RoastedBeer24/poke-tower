@@ -850,3 +850,23 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .fish-dex-row img { width: 40px; height: 30px; image-rendering: pixelated; }
 .fish-dex-row.unseen img { filter: brightness(0); opacity: .5; }
 .fish-dex-row .muted { margin-left: auto; font-size: 11px; }
+
+/* 광맥 채굴 (Vein.tsx) */
+.vein-stage { position: relative; height: 200px; border-radius: 8px; background-size: cover; background-position: center 70%; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
+.vein-rock { position: absolute; left: 50%; top: 56%; width: 128px; height: 128px; transform: translate(-50%, -50%); background-size: 400% 100%; background-repeat: no-repeat; image-rendering: pixelated; filter: drop-shadow(0 6px 4px rgba(0,0,0,.45)); }
+.vein-rock.rare { filter: drop-shadow(0 0 8px rgba(255, 215, 90, .7)) drop-shadow(0 6px 4px rgba(0,0,0,.45)); }
+.vein-rock.shake { animation: vein-shake .16s linear; }
+@keyframes vein-shake { 0%, 100% { transform: translate(-50%, -50%); } 25% { transform: translate(calc(-50% - 4px), calc(-50% + 1px)); } 75% { transform: translate(calc(-50% + 4px), calc(-50% - 1px)); } }
+.vein-chip { position: absolute; left: 50%; top: 50%; pointer-events: none; animation: vein-chip .9s ease-out forwards; }
+@keyframes vein-chip { 0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), -150%) scale(1.3); opacity: 0; } }
+.vein-say { position: absolute; left: 0; right: 0; top: 10px; text-align: center; font-weight: 800; font-size: 20px; text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; animation: vein-say .7s ease-out forwards; }
+@keyframes vein-say { 0% { transform: translateY(6px) scale(.9); opacity: 0; } 20% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.vein-gauge { position: relative; height: 26px; border-radius: 13px; background: #2a2118; border: 2px solid #6b5536; overflow: hidden; }
+.vein-band { position: absolute; top: 0; bottom: 0; }
+.vein-band.ok { background: rgba(217, 200, 160, .28); }
+.vein-band.good { background: rgba(130, 210, 100, .55); }
+.vein-band.perfect { background: #ffe066; box-shadow: 0 0 10px #ffe066; }
+.vein-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 4px #000; border-radius: 2px; }
+.vein-hp { display: inline-block; vertical-align: middle; width: 120px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+.vein-hp > span { display: block; height: 100%; background: linear-gradient(90deg, #c98a3a, #f0c060); transition: width .2s; }
+.vein-base { position: absolute; left: 50%; top: 80%; width: 256px; height: 64px; transform: translate(-50%, -50%); background-size: 640px 264px; background-position: -304px -116px; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }

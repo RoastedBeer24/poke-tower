@@ -197,7 +197,7 @@ export interface Meta {
   townLook?: 'm' | 'f'; // the protagonist (ui/avatars.ts heroOf)
   quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: paid answers today (`bp` = count; pays TP), best streak
   /** The tower's side jobs: the smithy (game/forge.ts), digging (game/dig.ts), what you have been given (`flags`: pickaxe). */
-  works?: { flags?: string[]; oreDay?: Record<string, number>; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave };
+  works?: { flags?: string[]; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; mine?: import('./mine').MineSave };
   slots?: { day: string; spins: number }; // game corner: slot spins today
   games?: import('./games/common').GamesSave; // game corner games (game/games/): today's plays and net TP, 볼토리 뒤집기 level
   stocks?: Record<string, import('./market').Holding>; // 포켓 증권: shares held, TP paid for them, tick of the last buy

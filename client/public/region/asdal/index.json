@@ -67,8 +67,8 @@
   "npcs": [
    {
     "id": "ug_guide",
-    "x": 17,
-    "y": 14,
+    "x": 19,
+    "y": 5,
     "gfx": "hiker",
     "name": "발굴장 안내원",
     "text": "…",
@@ -76,36 +76,8 @@
     "face": "down"
    },
    {
-    "id": "ug_digger",
-    "x": 24,
-    "y": 18,
-    "gfx": "man_5",
-    "name": "광부",
-    "text": "반짝이는 벽은 날마다 자리를 옮겨. 어제 판 곳에 미련 두지 말고, 반짝임을 따라가.\n\n망치는 시원하게 파이지만 벽이 금방 무너져. 보물 끄트머리가 보이면 곡괭이로 바꿔. 오래 판 사람 말이니 믿어.",
-    "wander": 2
-   },
-   {
-    "id": "ug_trader",
-    "x": 13,
-    "y": 15,
-    "gfx": "scientist",
-    "name": "화석 연구원",
-    "text": "…",
-    "story": true,
-    "face": "down"
-   },
-   {
-    "id": "ug_girl",
-    "x": 4,
-    "y": 3,
-    "gfx": "picnicker",
-    "name": "탐험가 소녀",
-    "text": "구슬을 타워 대장간에 가져가면 녹여서 광석으로 써 준대. 빨강구슬은 구리, 파랑구슬은 쇠, 펄구슬은 은!\n\n난 프리즘구슬을 찾을 때까지 안 올라갈 거야. …저녁 전까지는.",
-    "wander": 1
-   },
-   {
     "id": "dig_0",
-    "x": 9,
+    "x": 20,
     "y": 2,
     "gfx": "dig_sparkle",
     "name": "",
@@ -114,7 +86,7 @@
    },
    {
     "id": "dig_1",
-    "x": 25,
+    "x": 26,
     "y": 2,
     "gfx": "dig_sparkle",
     "name": "",
@@ -123,7 +95,7 @@
    },
    {
     "id": "dig_2",
-    "x": 10,
+    "x": 5,
     "y": 5,
     "gfx": "dig_sparkle",
     "name": "",
@@ -132,8 +104,8 @@
    },
    {
     "id": "dig_3",
-    "x": 14,
-    "y": 10,
+    "x": 1,
+    "y": 11,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
@@ -141,8 +113,8 @@
    },
    {
     "id": "dig_4",
-    "x": 20,
-    "y": 10,
+    "x": 40,
+    "y": 4,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
@@ -150,8 +122,8 @@
    },
    {
     "id": "dig_5",
-    "x": 8,
-    "y": 11,
+    "x": 44,
+    "y": 10,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
@@ -159,42 +131,6 @@
    },
    {
     "id": "dig_6",
-    "x": 26,
-    "y": 11,
-    "gfx": "dig_sparkle",
-    "name": "",
-    "text": "",
-    "dig": true
-   },
-   {
-    "id": "dig_7",
-    "x": 5,
-    "y": 13,
-    "gfx": "dig_sparkle",
-    "name": "",
-    "text": "",
-    "dig": true
-   },
-   {
-    "id": "dig_8",
-    "x": 17,
-    "y": 13,
-    "gfx": "dig_sparkle",
-    "name": "",
-    "text": "",
-    "dig": true
-   },
-   {
-    "id": "dig_9",
-    "x": 25,
-    "y": 15,
-    "gfx": "dig_sparkle",
-    "name": "",
-    "text": "",
-    "dig": true
-   },
-   {
-    "id": "dig_10",
     "x": 16,
     "y": 16,
     "gfx": "dig_sparkle",
@@ -203,27 +139,72 @@
     "dig": true
    },
    {
-    "id": "dig_11",
-    "x": 10,
-    "y": 17,
+    "id": "dig_7",
+    "x": 29,
+    "y": 16,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
     "dig": true
    },
    {
-    "id": "dig_12",
-    "x": 6,
-    "y": 19,
+    "id": "dig_8",
+    "x": 13,
+    "y": 20,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
     "dig": true
    },
    {
-    "id": "dig_13",
-    "x": 11,
-    "y": 21,
+    "id": "dig_r0",
+    "x": 7,
+    "y": 25,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_r1",
+    "x": 1,
+    "y": 29,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_r2",
+    "x": 37,
+    "y": 25,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_r3",
+    "x": 44,
+    "y": 30,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_r4",
+    "x": 25,
+    "y": 26,
+    "gfx": "dig_sparkle",
+    "name": "",
+    "text": "",
+    "dig": true
+   },
+   {
+    "id": "dig_r5",
+    "x": 17,
+    "y": 30,
     "gfx": "dig_sparkle",
     "name": "",
     "text": "",
@@ -231,8 +212,8 @@
    },
    {
     "id": "ore_0",
-    "x": 26,
-    "y": 13,
+    "x": 27,
+    "y": 4,
     "gfx": "breakable_rock",
     "name": "",
     "text": "",
@@ -243,8 +224,8 @@
    },
    {
     "id": "ore_1",
-    "x": 3,
-    "y": 16,
+    "x": 2,
+    "y": 15,
     "gfx": "breakable_rock",
     "name": "",
     "text": "",
@@ -255,8 +236,8 @@
    },
    {
     "id": "ore_2",
-    "x": 22,
-    "y": 3,
+    "x": 8,
+    "y": 10,
     "gfx": "breakable_rock",
     "name": "",
     "text": "",
@@ -264,10 +245,153 @@
      "copper",
      "coal"
     ]
+   },
+   {
+    "id": "ore_3",
+    "x": 43,
+    "y": 6,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "copper",
+     "coal"
+    ]
+   },
+   {
+    "id": "ore_4",
+    "x": 37,
+    "y": 14,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "copper"
+    ]
+   },
+   {
+    "id": "ore_5",
+    "x": 14,
+    "y": 23,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "coal",
+     "iron"
+    ]
+   },
+   {
+    "id": "ore_6",
+    "x": 31,
+    "y": 18,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "copper",
+     "iron"
+    ]
+   },
+   {
+    "id": "ore_7",
+    "x": 26,
+    "y": 21,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "iron",
+     "coal"
+    ]
+   },
+   {
+    "id": "ore_8",
+    "x": 21,
+    "y": 13,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "coal",
+     "copper"
+    ]
+   },
+   {
+    "id": "ore_r0",
+    "x": 3,
+    "y": 27,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "gold",
+     "silver"
+    ]
+   },
+   {
+    "id": "ore_r1",
+    "x": 9,
+    "y": 31,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "gem",
+     "silver"
+    ]
+   },
+   {
+    "id": "ore_r2",
+    "x": 36,
+    "y": 31,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "gold",
+     "gem"
+    ]
+   },
+   {
+    "id": "ore_r3",
+    "x": 43,
+    "y": 27,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "silver",
+     "gold"
+    ]
+   },
+   {
+    "id": "ore_r4",
+    "x": 19,
+    "y": 28,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "gem",
+     "gold"
+    ]
+   },
+   {
+    "id": "ore_r5",
+    "x": 27,
+    "y": 32,
+    "gfx": "breakable_rock",
+    "name": "",
+    "text": "",
+    "ore": [
+     "silver",
+     "gem"
+    ]
    }
   ],
   "signs": [],
-  "sec": "GRANITE_CAVE",
   "arena": "cave"
  }
 }

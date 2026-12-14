@@ -6,7 +6,7 @@ import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
-import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, markDug, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
+import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, countDig, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
 import { keyFor } from '../keymap';
 import { gwa } from '../../game/battle/josa';
 import { mini, buzz, useFxOverlay } from '../miniFx';
@@ -24,7 +24,8 @@ const TOP = 32;   // the wall starts below the crack meter strip
 
 interface Fx { x: number; y: number; tool: Tool; rock: boolean; t: number }
 
-export function Dig({ spot, first, helpers = [], onClose }: { spot: string; first?: boolean; helpers?: string[]; onClose: () => void }) {
+/** spot: the sparkling wall (game/mine.ts); rare: one deep in the mine (richer); onEnd: the wall is done (dug out or caved in). */
+export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot: string; first?: boolean; rare?: boolean; helpers?: string[]; onEnd?: () => void; onClose: () => void }) {
   const [wall, setWall] = useState<DigWall | null>(null);
   const [meta, setMeta] = useState<Sheet | null>(null);
   const [tool, setTool] = useState<Tool>('pick');
@@ -45,12 +46,12 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
   useEffect(() => {
     loadSheet().then(s => {
       setMeta(s);
-      setWall(newWall(s.objects, Math.random, first));
-      // The wall is used up the moment you start digging (leaving early does not refill it).
-      updateSlot(sv => markDug(sv.meta, spot));
+      setWall(newWall(s.objects, Math.random, first, rare));
+      // The wall is used up the moment you start digging (the town marks it taken before opening this).
+      updateSlot(sv => countDig(sv.meta));
     });
     for (const k of ['bg.png', 'crack.png', 'dirt.png', 'fx.png', 'hammer_0.png', 'hammer_1.png', 'pick_0.png', 'pick_1.png']) img(k);
-  }, [spot, first]);
+  }, [spot, first, rare]);
 
   // Each treasure is banked the moment it is dug out (a reload or crash mid-dig keeps it).
   const banked = useRef<string[]>([]);
@@ -58,6 +59,7 @@ export function Dig({ spot, first, helpers = [], onClose }: { spot: string; firs
     const got = done(w).map(o => o.id);
     const lines = banked.current;
     const caved = w.wall === 0 && got.length < treasures(w).length;
+    onEnd?.();
     if (caved) { fxAt('dig_collapse', 104, 112, 1.6); mini.sound('collapse'); buzz([40, 30, 80]); }
     setTimeout(() => {
       sfx(got.length ? 'level' : 'weak');

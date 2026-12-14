@@ -17,19 +17,9 @@ import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { keyFor, keyOf } from '../keymap';
 import { preloadForgeFx, fxIndex, drawFx, forgeSound, forgeLoop, buzz, type Playing, type FxName } from '../forgeFx';
+import { Pic, ORE_PIC } from './orePic';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
-const SHEET = import.meta.env.BASE_URL + 'region/forge_tiles.png';
-const BOX: Record<string, [number, number, number, number]> = {
-  furnace: [128, 0, 192, 89], anvil: [32, 34, 64, 62], trough: [192, 96, 256, 125], iron: [102, 68, 120, 97],
-  coal: [3, 72, 29, 97], gold: [35, 72, 61, 97], copper: [67, 72, 93, 97], tongs: [7, 128, 25, 157], grindstone: [32, 118, 64, 155],
-};
-function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
-  // Silver and gems: the Platinum Underground treasures they are dug from (public/dig, tools/dig.py).
-  if (k.startsWith('dig:')) return <img src={`${import.meta.env.BASE_URL}dig/objects/${k.slice(4)}.png`} alt="" aria-hidden="true" style={{ width: 24 * scale, height: 24 * scale, objectFit: 'contain', imageRendering: 'pixelated', flexShrink: 0 }} />;
-  const [l, t, r, b] = BOX[k];
-  return <span aria-hidden="true" style={{ display: 'inline-block', width: (r - l) * scale, height: (b - t) * scale, background: `url(${SHEET}) -${l * scale}px -${t * scale}px / ${256 * scale}px ${392 * scale}px`, imageRendering: 'pixelated', flexShrink: 0 }} />;
-}
 /** The minigame's props, redrawn with PixelLab from the smithy sheet's own (public/forge/props; [width, height]). */
 const PROPS: Record<string, [number, number]> = { furnace: [74, 88], anvil: [34, 33], trough: [63, 30], tongs: [21, 47], grindstone: [33, 35] };
 function Prop({ k, scale }: { k: string; scale: number }) {
@@ -40,7 +30,6 @@ function Prop({ k, scale }: { k: string; scale: number }) {
 /** The live experience after an update (the meta object read at render may be an older one). */
 const forgeXp = () => { const s = getState(); return s.slot !== null ? s.slots[s.slot]!.meta.works?.forge?.xp ?? 0 : 0; };
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
-const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold', silver: 'dig:small_pale_sphere', gem: 'dig:red_shard' };
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
 
 export function Forge({ onClose }: { onClose: () => void }) {
