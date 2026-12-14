@@ -312,6 +312,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - PC app (`desktop/`, Electron): loads the live site (falls back to the bundled build offline), so web deploys
   reach it at once. Shell changes need a release: bump `desktop/package.json` version, then `gh workflow run
   desktop.yml` (tag pushes are blocked from Claude sessions); installed apps auto-update from GitHub Releases.
+- Version gate (owner's call: only the latest version plays): `ui/pwa.ts` reads `/version.json` (start, back to the front,
+  every 5 min, after a room socket fails) against `net/build.ts` `BUILD`; `UpdateGate.tsx` covers the title / login / town
+  (no corner open: `setTownBusy`) until `updateNow()` (service worker update, else `hardReload` = no SW, no caches) and the
+  title's 시작하기 checks first. Battles and minigames are never cut. Offline = can't tell = play on. The server knows the build
+  (`BUILD` var, set by deploy.yml `--var` from `client/dist/version.json`) and answers older pages 426 `update` on login,
+  saves, mine claims and rooms (header `x-build`, sockets `?b=`).
 - `client/e2e/smoke.cjs`: browser smoke test of the built game (`npx vite preview` then `node e2e/smoke.cjs
   http://localhost:4173`); the deploy workflow runs it before deploying. The page exposes `window.__pt` with `?e2e`
   (+ `createMon`; `window.__ptCorner` opens town corners / dig from `TownLobby`).

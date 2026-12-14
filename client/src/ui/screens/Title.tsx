@@ -3,7 +3,7 @@ import { go, setState, getState, useApp } from '../store';
 import { enterGame, sessionRestored } from '../save';
 import { Sprite } from '../components/Sprite';
 import { sfx } from '../audio';
-import { usePwa, canInstall, promptInstall, isStandalone, isDesktopApp } from '../pwa';
+import { usePwa, checkBuild, updateNow, canInstall, promptInstall, isStandalone, isDesktopApp } from '../pwa';
 
 // Set VITE_RELEASES_URL (e.g. https://github.com/<owner>/<repo>/releases/latest) to show the PC download link.
 const RELEASES = import.meta.env.VITE_RELEASES_URL as string | undefined;
@@ -16,6 +16,8 @@ export function Title() {
   const start = async () => {
     sfx('confirm');
     setWaiting(true);
+    // Only the latest version starts (offline = can't tell = go on): an old page updates first (UpdateGate).
+    if (await checkBuild() === 'new') { setWaiting(false); void updateNow(); return; }
     const ok = await Promise.race([sessionRestored().catch(() => false), new Promise<boolean>(r => setTimeout(() => r(false), 3000))]);
     setWaiting(false);
     if (getState().screen !== 'title') return;

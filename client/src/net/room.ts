@@ -1,4 +1,5 @@
 import { api } from './api';
+import { BUILD, requestRecheck } from './build';
 
 export interface RoomMessage {
   from: string;
@@ -126,6 +127,7 @@ export class RoomClient {
     }
     this.setLink(this.state === 'connecting' ? 'connecting' : 'retrying');
     if (was) this.statusHandlers.forEach(h => h(false));
+    else requestRecheck(); // never got in: the server may refuse this build (426)
     this.scheduleRetry();
   }
 
@@ -243,9 +245,8 @@ export function joinRoom(code: string, me: string) {
 }
 /** The town presence room: everyone online on this build of the game (so the same maps and story), joined
  * automatically while you are in town and not in a room of your own. */
-declare const __BUILD__: string;
 let presence: RoomClient | null = null;
-export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+export { BUILD } from './build';
 export function getPresence(me: string) {
   if (presence && presence.me === me) return presence;
   presence?.close();

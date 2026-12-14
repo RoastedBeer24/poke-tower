@@ -6,6 +6,8 @@ export interface Env {
   ROOMS: DurableObjectNamespace;
   ASSETS: Fetcher;
   ADMINS?: string;
+  /** The deployed game's build (client/dist/version.json, set by the deploy workflow). Unset = no version gate. */
+  BUILD?: string;
 }
 
 /** Admins come from the ADMINS variable; without one, the very first account is the admin. */
@@ -20,7 +22,7 @@ const USERNAME = /^[a-zA-Z0-9_가-힣]{3,16}$/;
 
 // The desktop app loads the game from disk, so the API answers cross-origin requests too.
 // Auth uses a bearer token (no cookies), so a wildcard origin is safe here.
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-build', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS' };
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS } });
 const fail = (status: number, error: string) => json({ error }, status);
@@ -290,6 +292,12 @@ async function handleAdmin(req: Request, env: Env, path: string, method: string)
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const method = req.method;
+  // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
+  // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
+  const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/');
+  if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
+    return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);
   if (path === '/login' && method === 'POST') return login(req, env);
   if (path === '/health') return json({ ok: true });

@@ -1,6 +1,7 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
+import { setTownBusy } from '../pwa';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
@@ -202,6 +203,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
+  // A new version waits until no corner is open (ui/components/UpdateGate.tsx).
+  useEffect(() => { setTownBusy(!!(corner || digSpot || veinSpot)); }, [corner, digSpot, veinSpot]);
+  useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;

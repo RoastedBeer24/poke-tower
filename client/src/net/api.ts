@@ -1,5 +1,6 @@
 // Server API client. The Worker serves /api/* on the same origin in production;
 // VITE_API_URL overrides it for local development.
+import { BUILD, reportStale } from './build';
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 
 export class ApiError extends Error {
@@ -43,11 +44,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   try {
     const res = await fetch(BASE + '/api' + path, {
       method,
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
+      headers: { 'content-type': 'application/json', 'x-build': BUILD, ...(token ? { authorization: 'Bearer ' + token } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: abort.signal,
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json().catch(() => ({}))) as { error?: string; update?: boolean };
+    if (res.status === 426 && data.update) reportStale();
     if (!res.ok) throw new ApiError(res.status, data.error ?? '서버 오류가 발생했어요.', data);
     return data as T;
   } catch (e) {
@@ -75,14 +77,14 @@ export const api = {
     const u = new URL(BASE || location.origin);
     u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
     u.pathname = `/api/rooms/${room}/ws`;
-    u.search = token ? `?token=${encodeURIComponent(token)}` : '';
+    u.search = `?b=${encodeURIComponent(BUILD)}` + (token ? `&token=${encodeURIComponent(token)}` : '');
     return u.toString();
   },
   presenceUrl: (ver: string) => {
     const u = new URL(BASE || location.origin);
     u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
     u.pathname = `/api/presence/${ver}/ws`;
-    u.search = token ? `?token=${encodeURIComponent(token)}` : '';
+    u.search = `?b=${encodeURIComponent(BUILD)}` + (token ? `&token=${encodeURIComponent(token)}` : '');
     return u.toString();
   },
   createRoom: (mode: 'coop' | 'versus') => call<{ room: string }>('POST', '/rooms', { mode }),

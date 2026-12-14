@@ -64,7 +64,9 @@ jobs:
         # On failure, put wrangler's last output into an annotation (readable without the full log).
         run: |
           set +e
-          npx wrangler deploy 2>&1 | tee deploy.log
+          # The game's build, so the API can turn older pages away (server/src/index.ts `gated`).
+          BUILD=$(node -p "require('../client/dist/version.json').build")
+          npx wrangler deploy --var "BUILD:$BUILD" 2>&1 | tee deploy.log
           code=${PIPESTATUS[0]}
           if [ $code -ne 0 ]; then echo "::error title=wrangler deploy::$(tail -c 1800 deploy.log | tr '\n' ' ')"; fi
           exit $code

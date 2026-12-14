@@ -13,7 +13,8 @@ import { Settings } from './ui/screens/Settings';
 import { InviteBar } from './ui/components/InviteBar';
 import { LinkStatus } from './ui/components/LinkStatus';
 import { startSocial } from './ui/social';
-import { usePwa, hasUpdate, applyUpdate, updateComing } from './ui/pwa';
+import { usePwa } from './ui/pwa';
+import { UpdateGate } from './ui/components/UpdateGate';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { setState } from './ui/store';
@@ -119,14 +120,7 @@ export default function App() {
       <SaveSync />
       {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
-      {updateComing() && screen !== 'map' && screen !== 'coop' && (
-        <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>새 버전을 받는 중이에요… 곧 업데이트할 수 있어요.</div>
-      )}
-      {hasUpdate() && screen !== 'map' && screen !== 'coop' && (
-        <div className="toast" role="status" style={{ bottom: 'calc(70px + env(safe-area-inset-bottom, 0px))' }}>
-          새 버전이 있어요. <button className="btn small primary" onClick={applyUpdate}>업데이트</button>
-        </div>
-      )}
+      <UpdateGate screen={screen} />
     </div>
   );
 }
