@@ -1,0 +1,73 @@
+/* 포켓몬 카페 (Cafe.tsx). Big touch targets; fits a 390 px phone. */
+.cafe-intro { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; padding: 8px 4px; }
+.cafe-intro-mons { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.cafe-intro .love, .cafe-taste .love { color: #d6336c; }
+.cafe-intro .bad, .cafe-taste .bad { color: #a23b2c; }
+.cafe-crops { background: #e8f4d9; border: 1px solid #a7c584; border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+.cafe-total { font-family: var(--font-big); font-size: 22px; color: #b07a10; }
+.cafe-msg { text-align: center; font-size: 13px; min-height: 1.5em; }
+.cafe-keys { font-size: 11px; text-align: center; }
+@media (hover: none) { .cafe-keys { display: none; } }
+
+.cafe-hud { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cafe-clock { position: relative; flex: 1 1 120px; height: 22px; border-radius: 999px; background: #e6dcc3; border: 1px solid #c4b48f; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.cafe-clock i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#f6cf6a, #e3a93a); transition: width .1s linear; }
+.cafe-clock b { position: relative; font-size: 12px; }
+.cafe-combo { background: #ffe2ec !important; color: #b0245a !important; border-color: #f2a3bf !important; }
+
+/* the room: a warm wall, three seats at the counter */
+.cafe-room { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px 6px 0; border-radius: 10px 10px 0 0;
+  background: linear-gradient(#f9e8c9 0 62%, #e9c99b 62% 64%, #f9e8c9 64%); border: 2px solid #b98d5a; border-bottom: none; }
+.cafe-seat { position: relative; appearance: none; border: 2px solid transparent; background: transparent; border-radius: 10px; padding: 2px 2px 6px; min-height: 178px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; cursor: pointer; color: var(--panel-ink); touch-action: manipulation; min-width: 0; font: inherit; }
+.cafe-seat.empty { cursor: default; }
+.cafe-seat.sel { border-color: #7cc4ff; background: rgba(124, 196, 255, .14); }
+.cafe-seat.toward .cafe-bubble { border-color: #f2b631; }
+.cafe-seat.fits .cafe-bubble { border-color: #43c467; box-shadow: 0 0 0 2px #43c46766; }
+.cafe-seat.fits { background: rgba(67, 196, 103, .14); }
+.cafe-bubble { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 4px 3px; background: #fffdf6; border: 2px solid #4a4436; border-radius: 10px; animation: cafe-in .25s ease-out; }
+.cafe-bubble::after { content: ''; position: absolute; bottom: -7px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: #4a4436; border-bottom: none; }
+@keyframes cafe-in { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+.cafe-dish { font-size: 12px; line-height: 1.2; color: var(--panel-ink) !important; word-break: keep-all; }
+.cafe-recipe { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.cafe-taste { display: flex; gap: 4px; align-items: center; font-size: 10px; flex-wrap: wrap; justify-content: center; }
+.cafe-taste > span { display: inline-flex; align-items: center; gap: 1px; }
+.cafe-mon { display: block; height: 60px; animation: cafe-hop .35s ease-out; }
+@keyframes cafe-hop { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cafe-patience { width: 80%; height: 6px; border-radius: 3px; background: #0002; overflow: hidden; }
+.cafe-patience i { display: block; height: 100%; transition: width .1s linear; }
+.cafe-stool { margin-top: auto; margin-bottom: 4px; font-size: 11px; color: #a08a66; border: 2px dashed #d2b98f; border-radius: 50%; width: 58px; height: 26px; display: grid; place-items: center; }
+.cafe-pop { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); white-space: nowrap; font-weight: 700; font-size: 13px; pointer-events: none;
+  text-shadow: 0 1px 0 #fff, 0 0 3px #fff; animation: cafe-pop 1.3s ease-out forwards; z-index: 2; }
+.cafe-pop small { display: block; font-size: 11px; text-align: center; }
+.cafe-pop.good { color: #b07a10; }
+.cafe-pop.love { color: #d6336c; }
+.cafe-pop.bad { color: #a23b2c; }
+@keyframes cafe-pop { from { transform: translate(-50%, 6px); opacity: 0; } 15% { opacity: 1; } to { transform: translate(-50%, -34px); opacity: 0; } }
+
+.cafe-ing { image-rendering: pixelated; object-fit: contain; flex: none; }
+.cafe-ing.txt { display: inline-grid; place-items: center; padding: 0 3px; font-size: 10px; border-radius: 4px; background: #efe4c8; border: 1px solid #c4b48f; }
+.cafe-ing.done { opacity: .35; filter: grayscale(.6); }
+
+/* the counter top: the tray and its buttons */
+.cafe-counter { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 6px 8px; margin-top: -8px;
+  background: linear-gradient(#b98049, #9a6534); border: 2px solid #6e4520; border-radius: 0 0 10px 10px; }
+.cafe-tray { flex: 1 1 140px; min-height: 42px; display: flex; gap: 4px; align-items: center; padding: 4px 10px; background: #e9eef2; border: 2px solid #8796a3; border-radius: 999px; box-shadow: inset 0 -3px 0 #0001; }
+.cafe-tray .muted { font-size: 11px; }
+
+/* ingredient bins */
+.cafe-bins { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+.cafe-bins.berries { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cafe-bin { position: relative; appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 60px; padding: 4px 2px;
+  border: 2px solid #4a4436; border-radius: 8px; background: linear-gradient(#fffdf6, #efe4c8); color: var(--panel-ink); box-shadow: 0 2px 0 #4a4436; cursor: pointer; touch-action: manipulation; font: inherit; font-size: 11px; font-weight: 700; min-width: 0; }
+.cafe-bin:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.cafe-bin:disabled { opacity: .4; cursor: not-allowed; }
+.cafe-bin.crop { background: linear-gradient(#f3fbe8, #dcefc4); }
+.cafe-bin.berry { min-height: 50px; background: linear-gradient(#fff6fa, #f5dfe8); }
+.cafe-bin > .kbd { position: absolute; left: 3px; top: 3px; font-size: 9px; padding: 0 3px; }
+.cafe-bin > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 420px) {
+  .cafe-seat { min-height: 168px; }
+  .cafe-dish { font-size: 11px; }
+  .cafe-bins { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

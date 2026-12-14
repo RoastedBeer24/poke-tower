@@ -57,6 +57,8 @@ const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), '
 const DittoDice = lazyOf<Close>(() => import('../components/games/Casino'), 'DittoDice');
 const GiratinaCrash = lazyOf<Close>(() => import('../components/games/Casino'), 'GiratinaCrash');
 const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGame');
+// 포켓몬 카페: opened from the house kitchen (for now only through ?e2e's __ptCorner('cafe'); not placed on any map)
+const CafeGame = lazyOf<Close>(() => import('../components/games/Cafe'), 'CafeGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -589,6 +591,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}
       {corner === 'toto' && <TotoGame onClose={() => setCorner(null)} />}
+      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} />}
       {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
