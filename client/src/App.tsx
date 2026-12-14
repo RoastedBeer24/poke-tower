@@ -15,6 +15,7 @@ import { LinkStatus } from './ui/components/LinkStatus';
 import { startSocial } from './ui/social';
 import { usePwa } from './ui/pwa';
 import { UpdateGate } from './ui/components/UpdateGate';
+import { AchieveFx } from './ui/components/AchieveFx';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { setState } from './ui/store';
@@ -124,6 +125,7 @@ export default function App() {
       <SaveSync />
       {!online && <div className="offline-chip" role="status">오프라인 · 기록은 기기에 저장돼요</div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      <AchieveFx />
       <UpdateGate screen={screen} />
     </div>
   );

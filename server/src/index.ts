@@ -1,4 +1,5 @@
 import { hashPassword, randomHex, safeEqual } from './auth';
+import { checkFeedPost, FEED_KEEP_MS, FEED_PER_DAY, FEED_READ } from './feed';
 import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
 export { Room } from './room';
 
@@ -289,6 +290,28 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
       return json({ ok: true });
     }
   }
+  // 친구 소식 (migration 0010): small events shared with mutual friends, kept 14 days.
+  if (path === '/feed' && method === 'POST') {
+    const b = await body<{ kind?: unknown; data?: unknown }>(req);
+    const r = checkFeedPost(b?.kind, b?.data);
+    if ('error' in r) return fail(400, r.error);
+    // At most FEED_PER_DAY a day, and the same event once (a record shared again after a reload or from another device).
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM feed WHERE user_id = ? AND at > ?').bind(user.id, now - 86_400_000).first<{ n: number }>();
+    if ((recent?.n ?? 0) >= FEED_PER_DAY) return json({ ok: true, posted: false });
+    const dup = await env.DB.prepare('SELECT 1 AS x FROM feed WHERE user_id = ? AND kind = ? AND data = ? AND at > ?').bind(user.id, r.kind, r.data, now - FEED_KEEP_MS).first();
+    if (dup) return json({ ok: true, posted: false });
+    await env.DB.prepare('INSERT INTO feed (user_id, kind, data, at) VALUES (?, ?, ?, ?)').bind(user.id, r.kind, r.data, now).run();
+    await env.DB.prepare('DELETE FROM feed WHERE at < ?').bind(now - FEED_KEEP_MS).run();
+    return json({ ok: true, posted: true });
+  }
+  if (path === '/feed' && method === 'GET') {
+    const rows = await env.DB.prepare(
+      `SELECT u.username AS user, f.kind, f.data, f.at FROM feed f JOIN users u ON u.id = f.user_id
+       WHERE f.at > ? AND f.user_id IN (SELECT a.friend_id FROM friends a JOIN friends b ON b.user_id = a.friend_id AND b.friend_id = a.user_id WHERE a.user_id = ?)
+       ORDER BY f.at DESC LIMIT ?`,
+    ).bind(now - FEED_KEEP_MS, user.id, FEED_READ).all<{ user: string; kind: string; data: string; at: number }>();
+    return json({ events: rows.results.map(r => ({ user: r.user, kind: r.kind, data: JSON.parse(r.data) as Record<string, string | number>, at: r.at })) });
+  }
   const fp = /^\/friend-profile\/(.+)$/.exec(path);
   if (fp && method === 'GET') {
     const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(decodeURIComponent(fp[1])).first<{ id: number }>();
@@ -414,7 +437,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || ((path.startsWith('/home') || path.startsWith('/ghost')) && method !== 'GET');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed') && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);

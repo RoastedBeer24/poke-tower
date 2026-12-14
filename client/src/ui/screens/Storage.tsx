@@ -22,6 +22,8 @@ import {
 } from '../../game/storage';
 import { Sprite } from '../components/Sprite';
 import { TypeBadge, ItemIcon, Modal } from '../components/bits';
+import { scoutPost } from '../../game/feed';
+import { postFeed } from '../feed';
 import { sfx } from '../audio';
 
 /** Emerald's box wallpapers (tools/town/wallpapers.py). */
@@ -37,12 +39,13 @@ const SOURCE_KO: Record<MoveSource, string> = { level: '레벨업', tm: '기술�
 
 // The save slot object changes on every update, so select it (not meta) to re-render.
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot] : null))?.meta ?? null;
-const act = (fn: (meta: Meta) => boolean | void, ok?: string) => {
+const act = (fn: (meta: Meta) => boolean | void, ok?: string): boolean => {
   let done: boolean | void = false;
   updateSlot(s => { done = fn(s.meta); });
-  if (done === false) { sfx('error'); return; }
+  if (done === false) { sfx('error'); return false; }
   sfx('confirm');
   if (ok) toast(ok);
+  return true;
 };
 
 const SORT_KEY = 'pt-box-sort', DIR_KEY = 'pt-box-desc';
@@ -296,7 +299,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       {trial && (
         <div className="box row" style={{ gap: 8, justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12 }}>스카우트에서 오늘 하루 체험 중인 포켓몬이에요. 내일이 되면 돌아가요. 영입하면 스탯 포인트·기술·도구를 정할 수 있어요.</span>
-          {trialCand && <button className="btn small primary" disabled={(meta.tp ?? 0) < signPrice(meta, trialCand)} onClick={() => act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)}>영입 {signPrice(meta, trialCand) ? `${signPrice(meta, trialCand).toLocaleString()} TP` : '(무료)'}</button>}
+          {trialCand && <button className="btn small primary" disabled={(meta.tp ?? 0) < signPrice(meta, trialCand)} onClick={() => { if (act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>영입 {signPrice(meta, trialCand) ? `${signPrice(meta, trialCand).toLocaleString()} TP` : '(무료)'}</button>}
         </div>
       )}
       <div className="tabs">

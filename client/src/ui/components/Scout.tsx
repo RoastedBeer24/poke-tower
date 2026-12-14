@@ -15,6 +15,8 @@ import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { MonSheet } from './MonSheet';
 import { mini, buzz, useFxOverlay } from '../miniFx';
+import { scoutPost } from '../../game/feed';
+import { postFeed } from '../feed';
 
 const GEN_KO = ['', '1세대 (관동)', '2세대 (성도)', '3세대 (호연)', '4세대 (신오)', '5세대 (하나)', '6세대 (칼로스)', '7세대 (알로라)', '8세대 (가라르·히스이)', '9세대 (팔데아)'];
 
@@ -53,6 +55,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
     updateSlot(x => { scoutOf(x.meta, day); res = f(x.meta); });
     if (res.ok) {
       toast(ok);
+      if (c) postFeed([scoutPost(c)]); // only signing passes its candidate
       const el = c && rowOf(c.mon.uid);
       if (el) { fx.play('sign', el, 0, 1.6); mini.sound('sign'); } else sfx('level');
     } else { sfx('error'); toast(res.why); }

@@ -11,6 +11,9 @@ import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/com
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { checkAchievementsNow } from './AchievementsScreen';
+import { Inbox } from '../components/Inbox';
+import { FriendFeed } from '../components/FriendFeed';
+import { unreadCount } from '../../game/inbox';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
@@ -498,9 +501,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, [onlineUser]);
   const [travelOpen, setTravelOpen] = useState(false);
+  const [panel, setPanel] = useState<null | 'inbox' | 'feed'>(null); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
+    const unread = unreadCount(meta);
+    const away = !account || account.offline;
     const x: MenuItem[] = [
       { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
+      { id: 'inbox', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
       ...(TRAVEL_ON ? [{ id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) }] : []),
       ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
       { id: 'dex', icon: '📕', label: '도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
@@ -521,6 +528,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     ];
     const y: MenuItem[] = [
       { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
+      { id: 'feed', icon: '📰', label: '친구 소식', note: away ? '온라인 전용' : '친구들의 기록 · 업적 · 영입', run: () => setPanel('feed') },
       { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
       { id: 'ranked', icon: '🏆', label: '랭크 배틀', note: '추후 업데이트', run: () => go('ranked') },
       { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
@@ -530,7 +538,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const lit = (l: MenuItem[]) => badgesOn && l.some(i => (typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));
     return { x, y, yBadge: lit(y), xBadge: lit(x) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, admin, invites, badgesOn, dexReady, requests]);
+  }, [slot, admin, invites, badgesOn, dexReady, requests, account]);
 
   // Players in the same room show up in town. Talking to one offers card / friend / battle / trade;
   // battle and trade requests go through the shared room, so you don't need to be friends.
@@ -636,6 +644,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
+      {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
+      {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>
           <div className="col" data-numkeys style={{ gap: 6 }}>

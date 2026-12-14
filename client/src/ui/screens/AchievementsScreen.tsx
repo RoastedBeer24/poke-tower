@@ -1,22 +1,21 @@
 // 업적 · 칭호: every achievement by category with its progress, the next tier's goal, and the title picker.
 import { useEffect, useMemo, useState } from 'react';
 import { Kbd } from '../components/Kbd';
-import { useApp, go, toast, getState } from '../store';
+import { useApp, go, getState } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { ACH_CATS, ACHIEVEMENTS, TIER_KO, tierTp, achIcon, type AchCat, type AchievementDef } from '../../game/achievements';
-import { TITLES, checkAchievements, pendingAchievements, achievementText } from '../../game/meta';
+import { TITLES, checkAchievements, pendingAchievements } from '../../game/meta';
 import type { Meta } from '../../game/types';
 import { AchBadge } from '../components/AchBadge';
 
-/** Check every achievement now and toast the new ones (cheap: writes only when something is newly earned). */
-export function checkAchievementsNow(delay = 0) {
+/** Check every achievement now (cheap: writes only when something is newly earned). New ones are shown by the unlock
+ *  effect (components/AchieveFx.tsx, which hears checkAchievements) and noted in the 알림함. */
+export function checkAchievementsNow(_delay = 0) {
   const st = getState();
   const slot = st.slot !== null ? st.slots[st.slot] : null;
   if (!slot || !pendingAchievements(slot.meta).length) return;
-  let got: string[] = [];
-  updateSlot(s => { got = checkAchievements(s.meta); });
-  if (got.length) setTimeout(() => toast(achievementText(got)), delay);
+  updateSlot(s => { checkAchievements(s.meta); });
 }
 
 /** One row: a single achievement, or a tier group (all its tiers). */

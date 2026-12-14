@@ -103,6 +103,9 @@ export const api = {
     deleteEvent: (id: number) => call<{ ok: true }>('DELETE', `/admin/events/${id}`),
   },
   ping: () => call<{ ok: true }>('POST', '/ping'),
+  /** 친구 소식 (game/feed.ts): share an event with mutual friends; the latest events of mine. */
+  postFeed: (kind: import('../game/feed').FeedKind, data: Record<string, string | number>) => call<{ ok: true; posted: boolean }>('POST', '/feed', { kind, data }),
+  feed: () => call<{ events: import('../game/feed').FeedEvent[] }>('GET', '/feed'),
   /** 지하 발굴장: everyone's spots (taken time, someone else digging there), claim one to work it, then say it is done. */
   mine: () => call<{ now: number; spots: Record<string, MineSpot> }>('GET', '/mine'),
   // 마이 하우스 (game/home.ts): your home's view for visitors, a friend's view, help and guestbook.

@@ -250,6 +250,21 @@ right away (then reported). Ask only real design decisions with no clear answer.
   forgeTop, orders, scout, quiz, `play:<game>` in `startPlay`, `clear:<game>` via `payRound(id, n, clear)`, bigwin in `payOut`).
   Ids are never removed (`OLD_IDS`; gone content = `legacy`, shown only if held). Checked where they were plus when the town
   opens / a town corner closes (`AchievementsScreen.tsx` `checkAchievementsNow`, toasts `achievementText`). Screen: X menu 업적 · 칭호.
+  업적 달성 연출 (`ui/components/AchieveFx.tsx`, mounted in `App.tsx`): `meta.ts` `checkAchievements` tells `onAchievements`
+  listeners (none in tests), so every place that awards one shows it (no toasts any more): badges fall in from the top in a
+  row, land with a tier-tinted burst (pixelfx `ach_0`-`ach_4` in `tools/movefx/minifx.mjs`, `FX_SET=mini`) and a shine sweep,
+  one chime (`public/minifx/sfx/achieve.mp3`, ElevenLabs, `mini.sound('achieve')`); checks within 350 ms = one presentation
+  (5 badges + 「외 N개」); `reduceMotion` / `lowFx` = a plain fade. Never takes a press.
+  알림함 (X menu, `game/inbox.ts`, `ui/components/Inbox.tsx`): `meta.inbox` (newest `INBOX_CAP` 100, oldest first; kinds
+  `carry` = `tp.ts` `settleCarry` paid yesterday's cut-off TP, `ach` = each achievement earned) and `meta.inboxRead` (time last
+  opened; newer = unread, the badge on the X row / X button). saveSync rules `inbox` (union by id, by time, capped) / `max`.
+  친구 소식 (Y menu, `game/feed.ts` rules + lines, `ui/feed.ts` `postFeed` fire-and-forget, online only, no queue,
+  `ui/components/FriendFeed.tsx`): mutual friends' events from server `/feed` (migration 0010 `feed`; `server/src/feed.ts`
+  `checkFeedPost` shape check: kinds `streak` / `ach` / `scout` / `house`, flat short data stored with sorted keys; 30 posts a
+  day, the same event once in 14 days, rows kept 14 days; `GET /feed` = the last 50 of mutual friends). Posted: a facility's
+  new best at every 7th win, a tournament won, 하나의 난관's every 10th floor (`Facility.tsx` `winShared`); achievements of gold
+  and up or single ones, 3 per batch (`AchieveFx`); rare scout signings (shiny / special / `isRare` class; Scout, Storage
+  trials); house upgrades (HomeMenu). Tests `tests/inbox.test.ts`.
   Trainer card decoration (`meta.card`: `frame` from `cardThemes.ts` `CARD_FRAMES` (CSS gradients, some unlocked by
   achievements), `stickers` = 3 achievement badges (`AchBadge`: icon in a tier-coloured ring), `lead` = 대표 포켓몬 from the box);
   `buildCard` resolves them into the published `CardData` so any client draws them (old cards simply lack them). Tests `tests/achievements.test.ts`.
