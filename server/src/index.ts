@@ -1,4 +1,5 @@
 import { hashPassword, randomHex, safeEqual } from './auth';
+import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
 export { Room } from './room';
 
 export interface Env {
@@ -289,13 +290,65 @@ async function handleAdmin(req: Request, env: Env, path: string, method: string)
   return fail(404, '알 수 없는 요청이에요.');
 }
 
+// 고스트 배틀 (migration 0008): each player's saved team, fought by others while they are away.
+interface GhostRow { user_id: number; team: string; name: string; avatar: string; wins: number; losses: number; updated_at: number }
+async function handleGhost(req: Request, env: Env, user: { id: number; username: string }, path: string, method: string): Promise<Response | null> {
+  const now = Date.now();
+  const day = Math.floor(now / 864e5);
+  if (path === '/ghost' && method === 'PUT') {
+    const b = await body<{ team?: unknown; name?: string; avatar?: string }>(req);
+    const r = checkGhostTeam(b?.team);
+    if ('error' in r) return fail(400, r.error);
+    await env.DB.prepare(
+      'INSERT INTO ghosts (user_id, team, size, name, avatar, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET team = excluded.team, size = excluded.size, name = excluded.name, avatar = excluded.avatar, updated_at = excluded.updated_at',
+    ).bind(user.id, r.team, r.size, str(b?.name, 12) || user.username, /^[a-z0-9_]{1,24}$/.test(b?.avatar ?? '') ? b!.avatar : '', now).run();
+    return json({ ok: true, updatedAt: now });
+  }
+  if (path === '/ghost' && method === 'GET') {
+    // My ghost's record while I was away, and who fought it lately.
+    const row = await env.DB.prepare('SELECT wins, losses, size, updated_at FROM ghosts WHERE user_id = ?').bind(user.id).first<{ wins: number; losses: number; size: number; updated_at: number }>();
+    if (!row) return json({ ghost: null });
+    const recent = await env.DB.prepare('SELECT COALESCE(g.name, u.username) AS name, f.ghost_won AS won, f.at FROM ghost_fights f JOIN users u ON u.id = f.by_user LEFT JOIN ghosts g ON g.user_id = f.by_user WHERE f.ghost_user = ? ORDER BY f.at DESC LIMIT 10')
+      .bind(user.id).all<{ name: string; won: number; at: number }>();
+    return json({ ghost: { wins: row.wins, losses: row.losses, size: row.size, updatedAt: row.updated_at, recent: recent.results.map(r => ({ name: r.name, won: !!r.won, at: r.at })) } });
+  }
+  if (path === '/ghost/opponent' && method === 'GET') {
+    // A random ghost that isn't mine (nor the one just skipped), leaning toward a record like my own ghost's.
+    const skip = Number(new URL(req.url).searchParams.get('skip')) || 0;
+    const mine = await env.DB.prepare('SELECT wins, losses FROM ghosts WHERE user_id = ?').bind(user.id).first<{ wins: number; losses: number }>();
+    const rows = await env.DB.prepare('SELECT user_id, team, name, avatar, wins, losses, updated_at FROM ghosts WHERE user_id != ? AND user_id != ? ORDER BY RANDOM() LIMIT 20')
+      .bind(user.id, skip).all<GhostRow>();
+    let list = rows.results;
+    if (!list.length && skip) list = (await env.DB.prepare('SELECT user_id, team, name, avatar, wins, losses, updated_at FROM ghosts WHERE user_id = ?').bind(skip).all<GhostRow>()).results;
+    if (!list.length) return json({ ghost: null });
+    const target = mine ? ghostRate(mine.wins, mine.losses) : 0.5;
+    list.sort((a, b) => Math.abs(ghostRate(a.wins, a.losses) - target) - Math.abs(ghostRate(b.wins, b.losses) - target));
+    const g = list[Math.floor(Math.random() * Math.min(5, list.length))];
+    return json({ ghost: { id: g.user_id, name: g.name, avatar: g.avatar, team: JSON.parse(g.team), wins: g.wins, losses: g.losses, updatedAt: g.updated_at } });
+  }
+  if (path === '/ghost/result' && method === 'POST') {
+    // A fight against ghost `id` ended (`won` = the challenger won). Counted a few times a day per challenger only.
+    const b = await body<{ id?: number; won?: boolean }>(req);
+    const id = Number(b?.id);
+    if (!Number.isInteger(id) || id === user.id || typeof b?.won !== 'boolean') return fail(400, '결과가 올바르지 않아요.');
+    const counts = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(ghost_user = ?) AS same FROM ghost_fights WHERE by_user = ? AND day = ?').bind(id, user.id, day).first<{ n: number; same: number | null }>();
+    if ((counts?.n ?? 0) >= GHOST_RESULTS_PER_DAY || (counts?.same ?? 0) >= GHOST_RESULTS_PER_GHOST) return json({ ok: true, counted: false });
+    const r = await env.DB.prepare(`UPDATE ghosts SET ${b.won ? 'losses = losses + 1' : 'wins = wins + 1'} WHERE user_id = ?`).bind(id).run();
+    if (!r.meta.changes) return json({ ok: true, counted: false });
+    await env.DB.prepare('INSERT INTO ghost_fights (ghost_user, by_user, ghost_won, day, at) VALUES (?, ?, ?, ?, ?)').bind(id, user.id, b.won ? 0 : 1, day, now).run();
+    await env.DB.prepare('DELETE FROM ghost_fights WHERE at < ?').bind(now - 30 * 864e5).run();
+    return json({ ok: true, counted: true });
+  }
+  return null;
+}
+
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, '');
   const method = req.method;
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || (path.startsWith('/ghost') && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);
@@ -345,6 +398,8 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   }
   const social = await handleSocial(req, env, user, path, method);
   if (social) return social;
+  const ghost = await handleGhost(req, env, user, path, method);
+  if (ghost) return ghost;
   if (path === '/logout' && method === 'POST') {
     await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(bearer(req)).run();
     return json({ ok: true });

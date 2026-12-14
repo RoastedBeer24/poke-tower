@@ -183,6 +183,7 @@ export interface Meta {
   scoutFree?: number; // free signings used (the first SCOUT_FREE are free)
   scoutSalt?: number; // seeds this save's daily scout candidates
   pvp?: { wins: number; losses: number; streak?: number };
+  ghost?: import('./ghost').GhostMeta; // 고스트 배틀: my ghost team (box uids), record vs ghosts, today's TP
   ranked?: import('./rank').RankState; // 랭크 배틀 ladder (locked for now, `game/rank.ts`)
   shinyDex?: string[]; // species caught shiny
   card?: { showcase: string[]; comment?: string; theme?: string }; // trainer card: up to 6 stored Pokemon uids, background
@@ -220,6 +221,7 @@ export interface SaveSlot {
   meta: Meta;
   run?: Run;
   facility?: import('./facility/facility').FacilityState; // battle facility challenge in progress
+  ghostBattle?: import('./ghost').GhostBattle; // 고스트 배틀 in progress (game/ghost.ts)
   luckRoom?: { code: string; mine: unknown; kind?: 'luck' | 'pwt' }; // 완전 운빨 대전 room: this player's rentals, augments, swaps
   updatedAt: number;
   version?: number; // save format version (see SAVE_VERSION in ui/save.ts)

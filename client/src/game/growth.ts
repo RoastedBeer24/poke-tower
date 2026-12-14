@@ -4,10 +4,10 @@ import type { Meta, Mon } from './types';
 import { storageOf } from './storage';
 import { addRibbon } from './mon';
 
-export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp';
+export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp' | 'ghost';
 export const MODE_KO: Record<StatMode, string> = {
   climb: '탑 등반', tower: '배틀타워', house: '배틀하우스', factory: '배틀팩토리', roulette: '배틀룰렛', luck: '완전 운빨 대전',
-  adversity: '하나의 난관', pwt: '월드 토너먼트', pvp: 'PvP',
+  adversity: '하나의 난관', pwt: '월드 토너먼트', pvp: 'PvP', ghost: '고스트 배틀',
 };
 /** Ribbons for a box Pokemon's wins (facilities + PvP) and for the best streak it was part of. */
 export const WIN_RIBBONS: [number, string][] = [[10, '첫걸음 리본'], [50, '숙련 리본'], [100, '백전 리본'], [300, '역전의 리본'], [1000, '전설의 리본']];
