@@ -1,7 +1,8 @@
 // 고스트 배틀: asynchronous full-party singles against other players' saved teams (their 고스트 팀, played by the AI).
 // Rules (no UI): the team rules (PvP's default: Lv.50, one restricted legendary at most, one 600족 / 준전설 / 희귀, no
 // duplicate species or items), the battle config (built again from the saved state after a reload, like
-// facility/battle.ts), the NPC stand-in when no ghost can be fetched (offline / none on the server), and the daily TP.
+// facility/battle.ts), and the NPC stand-in when no ghost can be fetched (offline / none on the server).
+// No TP reward (owner's call): a win only counts in the record and the achievements.
 // The screen is ui/screens/Ghost.tsx; the server keeps the ghosts (server/src/index.ts /ghost*, migration 0008).
 import type { Meta, Mon } from './types';
 import type { ControllerConfig, ControllerOutcome, ControllerSave } from './battle/controller';
@@ -11,13 +12,10 @@ import { CLASSES, NAMES, STYLES } from './facility/facility';
 import { cleanTeam } from './validMon';
 import { applyPassives } from './passives';
 import { calcStats, maxPP } from './mon';
-import { addTp, carryTp, today } from './tp';
 import { Rng } from './rng';
 
 export const GHOST_LEVEL = 50;
 export const GHOST_MAX = 6;
-/** TP a day from ghost wins; the rest is carried to the next day (`carryTp`, owner's rule for every cap). */
-export const GHOST_TP_CAP = 5000;
 /** The AI playing a ghost: the strongest facility skill. */
 export const GHOST_SKILL = 5;
 
@@ -29,6 +27,8 @@ export interface GhostOpp {
   team: Mon[];
   wins?: number;
   losses?: number;
+  /** A mutual friend's ghost (listed first). */
+  friend?: boolean;
   /** NPC stand-in: its trainer class and sprite. */
   npc?: { title: string; sprite: string; style: (typeof STYLES)[number] };
 }
@@ -39,13 +39,14 @@ export interface GhostBattle {
   save?: ControllerSave;
   ended?: { o: ControllerOutcome; after: Mon[] };
 }
-/** `meta.ghost`: my registered team (box uids), what was last uploaded, my record against ghosts, today's TP. */
+/** `meta.ghost`: my registered team (box uids), what was last uploaded, my record against ghosts. */
 export interface GhostMeta {
   uids?: string[];
   sent?: string; // fingerprint of the team last uploaded (re-sent when the box Pokemon change)
   wins?: number;
   losses?: number;
   streak?: number;
+  /** Old saves only (ghost wins paid TP once); dropped on the next battle. */
   daily?: { day: number; tp: number };
 }
 
@@ -76,13 +77,13 @@ export function teamPrint(team: Mon[]): string {
 }
 
 /** A ghost fetched from the server: cleaned like any team from another device, at Lv.50; null if it breaks the rules. */
-export function ghostFromServer(g: { id: number; name: string; avatar: string; team: unknown; wins?: number; losses?: number }): GhostOpp | null {
+export function ghostFromServer(g: { id: number; name: string; avatar: string; team: unknown; wins?: number; losses?: number; friend?: boolean }): GhostOpp | null {
   const team = cleanTeam(g.team, GHOST_MAX);
   if (!team) return null;
   const copy = ghostCopy(team);
   if (ghostProblem(copy)) return null;
   const name = String(g.name ?? '').slice(0, 12) || '트레이너';
-  return { id: g.id, name, avatar: /^[a-z0-9_]{1,24}$/.test(g.avatar ?? '') ? g.avatar : '', team: copy, wins: g.wins, losses: g.losses };
+  return { id: g.id, name, avatar: /^[a-z0-9_]{1,24}$/.test(g.avatar ?? '') ? g.avatar : '', team: copy, wins: g.wins, losses: g.losses, ...(g.friend ? { friend: true } : {}) };
 }
 
 /** The NPC stand-in (offline, or no ghost on the server): a strong facility team of six and a generated trainer. */
@@ -118,23 +119,9 @@ export function ghostBattle(st: GhostBattle): { p1: Mon[]; p2: Mon[]; cfg: Contr
   return { p1, p2, cfg };
 }
 
-/** TP for beating a ghost: 100 for each of its Pokemon. */
-export const ghostWinTp = (opp: GhostOpp) => 100 * opp.team.length;
-/** TP still payable today. */
-export function ghostTpLeft(meta: Meta, day = today()): number {
-  const d = meta.ghost?.daily;
-  return Math.max(0, GHOST_TP_CAP - (d && d.day === day ? d.tp : 0));
-}
-/** Note a finished battle in `meta.ghost` and pay a win (cut at the daily cap, the rest carried). Returns TP paid now. */
-export function settleGhost(meta: Meta, opp: GhostOpp, won: boolean, day = today()): { paid: number; carried: number } {
+/** Note a finished battle in `meta.ghost` (the record only: ghost battles pay no TP). */
+export function settleGhost(meta: Meta, won: boolean) {
   const g = (meta.ghost ??= {});
   if (won) { g.wins = (g.wins ?? 0) + 1; g.streak = (g.streak ?? 0) + 1; } else { g.losses = (g.losses ?? 0) + 1; g.streak = 0; }
-  if (!won) return { paid: 0, carried: 0 };
-  const want = ghostWinTp(opp);
-  const paid = Math.min(want, ghostTpLeft(meta, day));
-  if (!g.daily || g.daily.day !== day) g.daily = { day, tp: 0 };
-  g.daily.tp += paid;
-  if (paid) addTp(meta, paid, 'ghost');
-  if (want > paid) carryTp(meta, 'ghost', want - paid);
-  return { paid, carried: want - paid };
+  delete g.daily;
 }

@@ -180,11 +180,11 @@ export function playShift(seed: number, { pace = 650, serveMs = 600, berry = 0.7
 }
 
 describe('cafe balance', () => {
-  it('a competent shift pays about 1,500-2,500 TP', () => {
+  it('a competent shift pays about 600-1,100 TP', () => {
     const pays = Array.from({ length: 40 }, (_, i) => playShift(1000 + i).earned);
     const avg = pays.reduce((a, b) => a + b, 0) / pays.length;
-    expect(avg).toBeGreaterThan(1500);
-    expect(avg).toBeLessThan(2500);
+    expect(avg).toBeGreaterThan(600);
+    expect(avg).toBeLessThan(1100);
     const sloppy = Array.from({ length: 20 }, (_, i) => playShift(2000 + i, { pace: 1300, berry: 0.2, slip: 0.1 }).earned);
     expect(sloppy.reduce((a, b) => a + b, 0) / sloppy.length).toBeLessThan(avg);
   });
@@ -207,7 +207,7 @@ describe('cafe balance', () => {
 describe('cafe and the Game Corner', () => {
   const meta = () => ({ tp: 0 }) as unknown as Meta;
   it('is a game with its own TP source and cap', () => {
-    expect(GAMES.cafe.cap).toBe(15000);
+    expect(GAMES.cafe.cap).toBe(10000);
     expect(TP_SOURCES.cafe).toBe('포켓몬 카페');
   });
   it('a reload mid-shift settles what was earned so far', () => {

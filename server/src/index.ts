@@ -377,6 +377,21 @@ async function handleGhost(req: Request, env: Env, user: { id: number; username:
     const g = list[Math.floor(Math.random() * Math.min(5, list.length))];
     return json({ ghost: { id: g.user_id, name: g.name, avatar: g.avatar, team: JSON.parse(g.team), wins: g.wins, losses: g.losses, updatedAt: g.updated_at } });
   }
+  if (path === '/ghost/list' && method === 'GET') {
+    // Opponents to pick from: my mutual friends' ghosts first, then players whose ghost's record is near my own ghost's.
+    const mine = await env.DB.prepare('SELECT wins, losses FROM ghosts WHERE user_id = ?').bind(user.id).first<{ wins: number; losses: number }>();
+    const friends = await env.DB.prepare(
+      'SELECT g.user_id, g.team, g.name, g.avatar, g.wins, g.losses, g.updated_at FROM ghosts g JOIN friends a ON a.user_id = ? AND a.friend_id = g.user_id JOIN friends b ON b.user_id = g.user_id AND b.friend_id = ? ORDER BY g.updated_at DESC LIMIT 12',
+    ).bind(user.id, user.id).all<GhostRow>();
+    const fids = new Set(friends.results.map(r => r.user_id));
+    const rows = await env.DB.prepare('SELECT user_id, team, name, avatar, wins, losses, updated_at FROM ghosts WHERE user_id != ? ORDER BY RANDOM() LIMIT 40')
+      .bind(user.id).all<GhostRow>();
+    const target = mine ? ghostRate(mine.wins, mine.losses) : 0.5;
+    const others = rows.results.filter(r => !fids.has(r.user_id))
+      .sort((a, b) => Math.abs(ghostRate(a.wins, a.losses) - target) - Math.abs(ghostRate(b.wins, b.losses) - target)).slice(0, 8);
+    const out = (g: GhostRow, friend: boolean) => ({ id: g.user_id, name: g.name, avatar: g.avatar, team: JSON.parse(g.team), wins: g.wins, losses: g.losses, updatedAt: g.updated_at, friend });
+    return json({ ghosts: [...friends.results.map(g => out(g, true)), ...others.map(g => out(g, false))] });
+  }
   if (path === '/ghost/result' && method === 'POST') {
     // A fight against ghost `id` ended (`won` = the challenger won). Counted a few times a day per challenger only.
     const b = await body<{ id?: number; won?: boolean }>(req);

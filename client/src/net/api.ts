@@ -117,6 +117,8 @@ export const api = {
   putGhost: (team: unknown[], name: string, avatar: string) => call<{ ok: true; updatedAt: number }>('PUT', '/ghost', { team, name, avatar }),
   ghost: () => call<{ ghost: GhostRecord | null }>('GET', '/ghost'),
   ghostOpponent: (skip = 0) => call<{ ghost: ServerGhost | null }>('GET', `/ghost/opponent${skip ? `?skip=${skip}` : ''}`),
+  /** Opponents to choose from: mutual friends' ghosts first (`friend`), then ghosts with a record near mine. */
+  ghostList: () => call<{ ghosts: (ServerGhost & { friend?: boolean })[] }>('GET', '/ghost/list'),
   ghostResult: (id: number, won: boolean) => call<{ ok: true; counted: boolean }>('POST', '/ghost/result', { id, won }),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
   addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),

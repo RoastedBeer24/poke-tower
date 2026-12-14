@@ -144,9 +144,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   toasts its time), Q / the HUD chip changes the seed. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
   (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting
   (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
-  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook. Daily caps paid in money (games, shipping, ghost battles) never lose the excess:
+  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook. Daily caps paid in money (games, shipping) never lose the excess:
   `tp.ts` `carryTp` keeps it and `settleCarry` pays it after the reset (TownLobby).
-  포켓몬 카페 (`games/cafe.ts` rules, `ui/components/games/Cafe.tsx` + `cafe.css`; GAMES 'cafe', cap 15,000): one 3:30 shift
+  포켓몬 카페 (`games/cafe.ts` rules, `ui/components/games/Cafe.tsx` + `cafe.css`; GAMES 'cafe', cap 10,000 (pay cut to x0.35, owner's call)): one 3:30 shift
   (영업) serving Pokemon customers at 3 seats: put a dish's 1-3 ingredients on the tray (bins 1-0, berries Q-T; order-free) and
   serve (tap the customer = that one, a wrong dish sends it away; Space / 내주기 = whoever the tray fits); speed tip, a berry of
   the flavour its nature likes (the main games' table, `natureTaste`) +50% of the price, a disliked one cuts the tips, combos
@@ -231,9 +231,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   legendary, one 600족 / 준전설 / 희귀, no duplicate species / items: `ghostProblem`), uploaded (`PUT /ghost`, re-sent when its
   `teamPrint` changes) and fought with; received ghosts pass `cleanTeam` (`ghostFromServer`). Server: migration 0008
   (`ghosts`, `ghost_fights`), `server/src/ghost.ts` shape check, `GET /ghost` (my ghost's record + recent challengers),
-  `GET /ghost/opponent` (random, near my ghost's win rate), `POST /ghost/result` (counted 40 a day, 3 per ghost). Offline /
-  none on the server = an NPC stand-in (`npcGhost`, labelled). The battle lives in `slot.ghostBattle` (saved per request, end
-  saved at once). A win pays 100 TP per foe Pokemon up to 5,000 a day (`GHOST_TP_CAP`, the rest `carryTp`). Fuzz case in
+  `GET /ghost/list` (the opponents to CHOOSE from, owner's call: mutual friends' ghosts first, then up to 8 near my ghost's win
+  rate; 「아무나」 = a random one of them; `GET /ghost/opponent` = one random, kept for old pages), `POST /ghost/result` (counted 40 a day, 3 per ghost). Offline /
+  too few on the server = NPC stand-ins fill the list to 3 (`npcGhost`, labelled). The battle lives in `slot.ghostBattle` (saved per request, end
+  saved at once). No TP reward (owner's call): wins count in the record and the achievements only (TP source 'ghost' stays
+  for old TP 수첩 entries). Fuzz case in
   `tests/fuzzFacilities.test.ts`, tests `tests/ghost.test.ts`.
   업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 124 across all content in
   8 categories (`ACH_CATS`), many in tiers (`group` / `tier`: 동 은 금 (백금); each tier pays `TIER_TP` with source 'ach'), each a

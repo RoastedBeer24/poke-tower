@@ -1,11 +1,10 @@
 // 고스트 배틀: the server's team shape check (server/src/ghost.ts) and the client rules (game/ghost.ts).
 import { describe, it, expect } from 'vitest';
 import { checkGhostTeam, GHOST_MAX_BYTES } from '../../server/src/ghost';
-import { ghostProblem, ghostFromServer, npcGhost, settleGhost, ghostTpLeft, ghostWinTp, GHOST_TP_CAP, teamPrint, ghostCopy } from '../src/game/ghost';
+import { ghostProblem, ghostFromServer, npcGhost, settleGhost, teamPrint, ghostCopy } from '../src/game/ghost';
 import { makeTeam } from '../src/game/facility/sets';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
-import { today } from '../src/game/tp';
 import type { Meta } from '../src/game/types';
 
 const team = (n: number, seed = 1) => JSON.parse(JSON.stringify(makeTeam(new Rng(seed), n, 3, 50)));
@@ -59,17 +58,17 @@ describe('ghost: client rules', () => {
     expect(teamPrint(a.team)).toBe(teamPrint(b.team));
     expect(a.npc).toBeTruthy();
   });
-  it('wins pay up to the daily cap; the rest is carried to the next day', () => {
-    const meta = { tp: 0 } as Meta;
-    const opp = npcGhost(1);
-    let paid = 0;
-    for (let i = 0; i < 12; i++) paid += settleGhost(meta, opp, true).paid;
-    expect(paid).toBe(GHOST_TP_CAP);
-    expect(meta.tp).toBe(GHOST_TP_CAP);
-    expect(ghostTpLeft(meta)).toBe(0);
-    expect(meta.tpCarry?.by.ghost).toBe(12 * ghostWinTp(opp) - GHOST_TP_CAP);
-    settleGhost(meta, opp, false);
-    expect(meta.ghost).toMatchObject({ wins: 12, losses: 1, streak: 0, daily: { day: today(), tp: GHOST_TP_CAP } });
-    expect(ghostTpLeft(meta, today() + 1)).toBe(GHOST_TP_CAP);
+  it('wins and losses only count in the record: no TP (owner\'s call)', () => {
+    const meta = { tp: 0, ghost: { daily: { day: 1, tp: 500 } } } as Meta;
+    for (let i = 0; i < 12; i++) settleGhost(meta, true);
+    expect(meta.tp).toBe(0);
+    expect(meta.tpCarry).toBeUndefined();
+    settleGhost(meta, false);
+    expect(meta.ghost).toEqual({ wins: 12, losses: 1, streak: 0 });
+  });
+  it('a server ghost keeps the friend mark', () => {
+    const g = npcGhost(3);
+    expect(ghostFromServer({ id: 9, name: '친구', avatar: '', team: g.team, friend: true })?.friend).toBe(true);
+    expect(ghostFromServer({ id: 9, name: '남', avatar: '', team: g.team })?.friend).toBeUndefined();
   });
 });

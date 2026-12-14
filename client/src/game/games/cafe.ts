@@ -168,7 +168,7 @@ export function sizeWeights(f: number): [number, number, number] {
 
 /** Base price of a dish (TP): grows with its ingredients; premium dishes pay CAFE_FARM_BONUS.mult times as much. */
 export function priceOf(d: Dish): number {
-  const base = [0, 11, 17, 25][d.recipe.length]!;
+  const base = [0, 4, 6, 9][d.recipe.length]!;
   return Math.round(base * (d.crop ? CAFE_FARM_BONUS.mult : 1));
 }
 

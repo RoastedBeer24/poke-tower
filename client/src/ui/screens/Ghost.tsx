@@ -9,13 +9,12 @@ import { api, type GhostRecord } from '../../net/api';
 import type { Mon } from '../../game/types';
 import { koSpecies, species } from '../../game/dex';
 import { eul } from '../../game/battle/josa';
-import { tpText, today } from '../../game/tp';
 import { noteBattle } from '../../game/growth';
 import { legendOk } from '../../game/facility/rules';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import {
-  GHOST_MAX, GHOST_TP_CAP, ghostProblem, myGhostTeam, teamPrint, ghostFromServer, npcGhost, startGhost, ghostBattle, ghostSprite,
-  ghostWinTp, ghostTpLeft, settleGhost, type GhostBattle, type GhostOpp,
+  GHOST_MAX, ghostProblem, myGhostTeam, teamPrint, ghostFromServer, npcGhost, startGhost, ghostBattle, ghostSprite,
+  settleGhost, type GhostBattle, type GhostOpp,
 } from '../../game/ghost';
 import { Kbd } from '../components/Kbd';
 import { BgmButton } from '../components/BgmPicker';
@@ -25,7 +24,7 @@ import { TypeBadge } from '../components/bits';
 import { BattleView, localFeed } from './BattleView';
 import { MonCard } from './Facility';
 
-interface Result { won: boolean; paid: number; carried: number; name: string; npc: boolean }
+interface Result { won: boolean; name: string; npc: boolean }
 
 export function GhostScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
@@ -37,16 +36,15 @@ export function GhostScreen() {
     const gb = currentSlot().ghostBattle;
     if (!gb) return;
     const won = o.winner === 'p1';
-    let pay = { paid: 0, carried: 0 };
     updateSlot(s => {
       if (!s.ghostBattle) return;
-      pay = settleGhost(s.meta, s.ghostBattle.opp, won);
+      settleGhost(s.meta, won);
       noteBattle(s.meta, 'ghost', s.ghostBattle.team, won, s.meta.ghost?.streak ?? 0);
       s.ghostBattle = undefined;
     });
     // The other player's ghost hears of it (a few counted a day; offline or failing = not counted).
     if (gb.opp.id && !getState().account?.offline) void api.ghostResult(gb.opp.id, won).catch(() => undefined);
-    setResult({ won, ...pay, name: gb.opp.name, npc: !gb.opp.id });
+    setResult({ won, name: gb.opp.name, npc: !gb.opp.id });
     setInBattle(false);
   };
   useEffect(() => {
@@ -71,6 +69,7 @@ function Hub({ result, onFight }: { result: Result | null; onFight: () => void }
   const [editing, setEditing] = useState(!g.uids?.length);
   const [record, setRecord] = useState<GhostRecord | null | 'none' | 'error'>(null);
   const [opp, setOpp] = useState<GhostOpp | null>(null);
+  const [list, setList] = useState<GhostOpp[] | null>(null);
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [lead, setLead] = useState(0);
@@ -91,29 +90,29 @@ function Hub({ result, onFight }: { result: Result | null; onFight: () => void }
     return () => { live = false; };
   }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const find = async (skip = 0) => {
+  // 상대 찾기 = a list to choose from (owner's call: choosing is the default): mutual friends' ghosts first, then players
+  // with a record near mine. Offline / too few ghosts: NPC stand-ins fill the list (labelled).
+  const find = async () => {
     if (teamErr) return;
     setBusy(true);
     sfx('select');
-    let found: GhostOpp | null = null;
+    let found: GhostOpp[] = [];
     let reason = '';
     if (online) {
       try {
-        for (let i = 0; i < 3 && !found; i++) {
-          const r = await api.ghostOpponent(skip);
-          if (!r.ghost) { reason = '아직 등록된 다른 플레이어의 고스트가 없어서'; break; }
-          found = ghostFromServer(r.ghost);
-          if (!found) skip = r.ghost.id; // a team breaking the rules: look again
-        }
-        if (!found && !reason) reason = '규칙에 맞는 고스트를 찾지 못해서';
+        const r = await api.ghostList();
+        found = r.ghosts.map(g => ghostFromServer(g)).filter((g): g is GhostOpp => !!g);
+        if (!found.length) reason = r.ghosts.length ? '규칙에 맞는 고스트가 없어서' : '아직 등록된 다른 플레이어의 고스트가 없어서';
       } catch { reason = '서버에 연결할 수 없어서'; }
     } else reason = '오프라인이라서';
-    if (!found) found = npcGhost(Math.floor(Math.random() * 2 ** 30));
-    setOpp(found);
-    setWhy(found.npc ? `${reason} NPC 트레이너가 대신 상대해요. 연습 상대지만 이기면 TP는 똑같이 받아요.` : '');
-    setLead(0);
+    const seed = Math.floor(Math.random() * 2 ** 30);
+    for (let i = 0; found.length < 3; i++) found.push(npcGhost(seed + i));
+    setList(found);
+    setWhy(reason ? `${reason} NPC 트레이너가 대신 상대해 줘요.` : '');
     setBusy(false);
   };
+  const pick = (o: GhostOpp) => { sfx('select'); setOpp(o); setLead(0); };
+  const anyone = () => { if (list?.length) pick(list[Math.floor(Math.random() * list.length)]!); };
   const challenge = () => {
     if (!opp || teamErr) return;
     const mine = [...team];
@@ -121,17 +120,17 @@ function Hub({ result, onFight }: { result: Result | null; onFight: () => void }
     updateSlot(s => { s.ghostBattle = startGhost(opp, mine); });
     sfx('confirm');
     setOpp(null);
+    setList(null);
     onFight();
   };
 
-  const left = ghostTpLeft(meta);
   return (
     <div className="col ghost-screen" style={{ gap: 12, maxWidth: 860, width: '100%', alignSelf: 'center' }}>
       <div className="spread" style={{ flexWrap: 'nowrap', gap: 8 }}>
         <h1 style={{ minWidth: 0, fontSize: 'clamp(20px, 5.4vw, 28px)' }}>고스트 배틀</h1>
         <div className="row" style={{ flexWrap: 'nowrap', flexShrink: 0 }}>
           <BgmButton />
-          <button className="btn" data-esc onClick={() => (opp ? setOpp(null) : editing && g.uids?.length ? setEditing(false) : go('lobby'))}><Kbd k="Esc" />돌아가기</button>
+          <button className="btn" data-esc onClick={() => (opp ? setOpp(null) : list ? setList(null) : editing && g.uids?.length ? setEditing(false) : go('lobby'))}><Kbd k="Esc" />돌아가기</button>
         </div>
       </div>
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>다른 플레이어가 등록해 둔 팀(고스트)과 6대6 싱글배틀을 해요. 고스트는 AI가 움직여요. 내 고스트 팀도 내가 없는 동안 다른 플레이어와 싸워요.</p>
@@ -140,20 +139,20 @@ function Hub({ result, onFight }: { result: Result | null; onFight: () => void }
         <div className="box col" style={{ gap: 4, alignItems: 'center', textAlign: 'center' }}>
           <h2 style={{ margin: 0 }}>{result.won ? '승리!' : '패배...'}</h2>
           <span>{result.won ? `${eul(result.npc ? result.name : `${result.name}의 고스트`)} 이겼어요.` : `${result.npc ? result.name : `${result.name}의 고스트`}에게 졌어요.`}</span>
-          {result.won && <span><b>{tpText(result.paid)}</b> 획득{result.carried ? ` · 오늘 상한을 넘긴 ${tpText(result.carried)}는 내일 들어와요` : ''}</span>}
         </div>
       )}
 
       {opp ? (
-        <Preview opp={opp} why={why} team={team} lead={lead} setLead={setLead} busy={busy} onChallenge={challenge} onOther={() => void find(opp.id ?? 0)} />
+        <Preview opp={opp} team={team} lead={lead} setLead={setLead} onChallenge={challenge} onBack={() => setOpp(null)} />
+      ) : list ? (
+        <OppList list={list} why={why} busy={busy} onPick={pick} onAnyone={anyone} onRefresh={() => void find()} />
       ) : (
         <>
           <div className="grid ghost-stats" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
             <div className="box col" style={{ gap: 4 }}>
               <b>나의 도전 기록</b>
               <span className="num">{g.wins ?? 0}승 {g.losses ?? 0}패{g.streak ? ` · ${g.streak}연승 중` : ''}</span>
-              <span className="muted" style={{ fontSize: 12 }}>이기면 상대 포켓몬 한 마리당 100 TP · 오늘 남은 TP {tpText(left)} / {tpText(GHOST_TP_CAP)}</span>
-              {!left && <span className="muted" style={{ fontSize: 12 }}>오늘 상한을 넘겨 이긴 만큼은 내일 들어와요. 도전은 얼마든지 할 수 있어요.</span>}
+              <span className="muted" style={{ fontSize: 12 }}>고스트 배틀은 TP 보상 없이 기록과 업적만 남아요. 도전은 얼마든지 할 수 있어요.</span>
             </div>
             <div className="box col" style={{ gap: 4 }}>
               <b>내 고스트의 전적</b>
@@ -195,7 +194,7 @@ function Hub({ result, onFight }: { result: Result | null; onFight: () => void }
               </div>
               {teamErr && <span style={{ color: 'var(--bad)', fontSize: 12 }}>{teamErr}</span>}
               <span className="muted" style={{ fontSize: 12 }}>이 팀으로 도전하고, 같은 팀이 고스트가 되어 다른 플레이어를 상대해요. 박스에서 훈련한 내용은 다음에 열 때 자동으로 다시 올라가요.</span>
-              <button className="btn primary" disabled={!!teamErr || busy} onClick={() => void find()}>{busy ? '찾는 중...' : '상대 찾기'}</button>
+              <button className="btn primary" disabled={!!teamErr || busy} onClick={() => void find()}>{busy ? '불러오는 중...' : '상대 고르기'}</button>
             </div>
           )}
         </>
@@ -234,19 +233,17 @@ function Editor({ initial, box, onSave, onCancel }: { initial: string[]; box: Mo
 }
 
 /** The opponent's whole team before the battle (like a team preview), and my lead. */
-function Preview({ opp, why, team, lead, setLead, busy, onChallenge, onOther }: { opp: GhostOpp; why: string; team: Mon[]; lead: number; setLead: (i: number) => void; busy: boolean; onChallenge: () => void; onOther: () => void }) {
+function Preview({ opp, team, lead, setLead, onChallenge, onBack }: { opp: GhostOpp; team: Mon[]; lead: number; setLead: (i: number) => void; onChallenge: () => void; onBack: () => void }) {
   return (
     <div className="col" style={{ gap: 10 }}>
       <div className="box col" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
           <div style={{ flexShrink: 0 }}>{opp.npc || !opp.avatar ? <TrainerSprite sprite={ghostSprite(opp)} size={64} still /> : <AvatarImage avatar={opp.avatar} size={64} />}</div>
           <div className="col" style={{ gap: 2, minWidth: 0 }}>
-            <b style={{ fontSize: 16 }}>{opp.npc ? `${opp.npc.title} ${opp.name}` : opp.name}{' '}<span className="chip" style={{ fontSize: 11 }}>{opp.npc ? 'NPC 연습 상대' : '고스트'}</span></b>
+            <b style={{ fontSize: 16 }}>{opp.npc ? `${opp.npc.title} ${opp.name}` : opp.name}{' '}<span className="chip" style={{ fontSize: 11 }}>{opp.npc ? 'NPC 연습 상대' : opp.friend ? '친구의 고스트' : '고스트'}</span></b>
             {!opp.npc && <span className="muted" style={{ fontSize: 12 }}>이 고스트의 전적 {opp.wins ?? 0}승 {opp.losses ?? 0}패</span>}
-            <span className="muted" style={{ fontSize: 12 }}>이기면 {tpText(ghostWinTp(opp))}</span>
           </div>
         </div>
-        {why && <span style={{ fontSize: 12, color: 'var(--gold)' }}>{why}</span>}
         <div className="grid ghost-foes" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
           {opp.team.map((m, i) => <MonCard key={m.uid + i} m={m} />)}
         </div>
@@ -264,9 +261,43 @@ function Preview({ opp, why, team, lead, setLead, busy, onChallenge, onOther }: 
           ))}
         </div>
         <div className="row">
-          <button className="btn primary" disabled={busy} onClick={onChallenge}>도전</button>
-          <button className="btn" disabled={busy} onClick={onOther}>{busy ? '찾는 중...' : '다른 상대'}</button>
+          <button className="btn primary" onClick={onChallenge}>도전</button>
+          <button className="btn" onClick={onBack}>다른 상대 고르기</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The opponents to choose from: name, lead Pokemon, the whole team at a glance and the ghost's record. */
+function OppList({ list, why, busy, onPick, onAnyone, onRefresh }: { list: GhostOpp[]; why: string; busy: boolean; onPick: (o: GhostOpp) => void; onAnyone: () => void; onRefresh: () => void }) {
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="spread">
+        <b>상대 고르기</b>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn small" disabled={busy} onClick={onRefresh}>{busy ? '불러오는 중...' : '새로 불러오기'}</button>
+          <button className="btn small" onClick={onAnyone}>아무나</button>
+        </div>
+      </div>
+      {why && <span style={{ fontSize: 12, color: 'var(--gold)' }}>{why}</span>}
+      <div className="col ghost-list" style={{ gap: 6 }}>
+        {list.map((o, i) => (
+          <button key={(o.id ?? 'npc') + ':' + i} className="card ghost-opp" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, color: 'var(--ink)', textAlign: 'left', justifyContent: 'flex-start' }} onClick={() => onPick(o)}>
+            <div style={{ flexShrink: 0 }}>{o.npc || !o.avatar ? <TrainerSprite sprite={ghostSprite(o)} size={48} still /> : <AvatarImage avatar={o.avatar} size={48} />}</div>
+            <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+              <span className="row" style={{ gap: 6 }}>
+                <b>{o.npc ? `${o.npc.title} ${o.name}` : o.name}</b>
+                <span className="chip" style={{ fontSize: 11 }}>{o.npc ? 'NPC 연습 상대' : o.friend ? '친구' : '고스트'}</span>
+                {!o.npc && <span className="muted num" style={{ fontSize: 12 }}>{o.wins ?? 0}승 {o.losses ?? 0}패</span>}
+              </span>
+              <span className="muted" style={{ fontSize: 12 }}>선두 {o.team[0] ? (o.team[0].nickname ?? koSpecies(o.team[0].species)) : '-'} · {o.team.length}마리</span>
+              <div className="row" style={{ gap: 2, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+                {o.team.map((m, j) => <Sprite key={m.uid + j} species={m.species} size={32} shiny={m.shiny} />)}
+              </div>
+            </div>
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -293,6 +324,5 @@ function GhostFight({ st, onEnd }: { st: GhostBattle; onEnd: (o: ControllerOutco
     return localFeed(ctl, 'p1', 'battle', undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const rewards = () => ({ bp: Math.min(ghostWinTp(st.opp), ghostTpLeft(currentSlot().meta, today())) });
-  return <BattleView feed={feed} rewards={rewards} onEnd={o => { if (done.current) return; done.current = true; onEnd(o); }} />;
+  return <BattleView feed={feed} onEnd={o => { if (done.current) return; done.current = true; onEnd(o); }} />;
 }
