@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
-import { checkAchievements, TITLES } from '../../game/meta';
+import { checkAchievements, achievementText } from '../../game/meta';
 import { tpText, tpOf } from '../../game/tp';
 import { sfx } from '../audio';
 import { Modal } from './bits';
@@ -329,7 +329,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
     updateSlot(s => { r = f(s.meta); if (r.ok) got = checkAchievements(s.meta); });
     if (!r.ok) { sfx('error'); toast(r.msg); return; }
     sfx(sound);
-    show([r.msg, ...r.notes, ...got.map(id => `업적 달성: ${TITLES[id]}`)]);
+    show([r.msg, ...r.notes, ...(got.length ? [achievementText(got)] : [])]);
   };
 
   const value = portfolioValue(meta, tick);

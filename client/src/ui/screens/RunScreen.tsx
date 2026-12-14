@@ -15,7 +15,7 @@ import { BIOMES } from '../../game/biomes';
 import { koSpecies } from '../../game/dex';
 import { itemName, itemDesc, shopPrice, sellPrice, itemDef } from '../../game/items';
 import { eventDef, type EventResult } from '../../game/events';
-import { checkAchievements, TITLES } from '../../game/meta';
+import { checkAchievements, achievementText } from '../../game/meta';
 import type { GrowthEvent } from '../../game/mon';
 import { MapView, MapLegend, type BossPreview } from './MapView';
 import { GYM_SIZES } from '../../game/trainers';
@@ -199,7 +199,7 @@ export function RunScreen() {
         if (more && A.augMode(run)) withRng(run!, rng => A.startPicks(rng, run!));
         s.meta.bestStage = Math.max(s.meta.bestStage, run!.stage);
         const got = checkAchievements(s.meta, run);
-        if (got.length) toast(`업적 달성: ${TITLES[got[0]]}`);
+        if (got.length) toast(achievementText(got));
       });
       if (!more) return; // the band's end opens the end screen
       setView({ k: 'stageclear', name: shown });

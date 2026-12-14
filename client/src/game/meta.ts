@@ -1,6 +1,7 @@
 import type { Meta, Run } from './types';
 import { STARTER_COSTS, bst, isLegendary } from './dex';
-import { REGION_IDS, REGIONS } from './regions';
+import { ACHIEVEMENTS, tierTp } from './achievements';
+import { addTp } from './tp';
 
 export function starterCost(id: string): number {
   if (STARTER_COSTS[id]) return STARTER_COSTS[id];
@@ -76,51 +77,7 @@ export const ascensionBp = (lv: number) => 1 + lv * 0.1;
 /** Shiny rate once ascension 20 has been cleared. */
 export const SHINY_AFTER_A20 = 0.02;
 
-export interface AchievementDef {
-  id: string;
-  name: string;
-  desc: string;
-  check: (meta: Meta, run?: Run) => boolean;
-}
-export const ACHIEVEMENTS: AchievementDef[] = [
-  { id: 'first-badge', name: '첫 배지', desc: '첫 번째 체육관 관장을 이긴다.', check: (m, r) => m.bestStage >= 2 || (r?.stage ?? 0) >= 2 },
-  { id: 'half', name: '탑의 중턱', desc: '5스테이지에 도달한다.', check: (m, r) => m.bestStage >= 5 || (r?.stage ?? 0) >= 5 },
-  { id: 'elite', name: '사천왕의 문', desc: '9스테이지에 도달한다.', check: (m, r) => m.bestStage >= 9 || (r?.stage ?? 0) >= 9 },
-  { id: 'champion', name: '챔피언', desc: '탑을 정복한다.', check: m => m.clears >= 1 },
-  { id: 'champion-5', name: '전설의 트레이너', desc: '탑을 5번 정복한다.', check: m => m.clears >= 5 },
-  { id: 'dex-10', name: '도감 초보', desc: '포켓몬 10종을 잡는다.', check: m => m.caught.length >= 10 },
-  { id: 'dex-50', name: '도감 수집가', desc: '포켓몬 50종을 잡는다.', check: m => m.caught.length >= 50 },
-  { id: 'dex-150', name: '도감 박사', desc: '포켓몬 150종을 잡는다.', check: m => m.caught.length >= 150 },
-  { id: 'dex-500', name: '포켓몬 마스터', desc: '포켓몬 500종을 잡는다.', check: m => m.caught.length >= 500 },
-  { id: 'full-party', name: '든든한 동료들', desc: '한 판에서 파티 6마리를 채운다.', check: (_m, r) => (r?.party.length ?? 0) >= 6 },
-  { id: 'rich', name: '부자', desc: '한 판에서 돈 50,000원을 모은다.', check: (_m, r) => (r?.money ?? 0) >= 50000 },
-  { id: 'nuzlocke', name: '단 한 번의 기회', desc: '영구 사망 규칙으로 5스테이지에 도달한다.', check: (_m, r) => !!r && r.options.faint === 'permadeath' && r.stage >= 5 },
-  { id: 'solo', name: '단짝', desc: '파티 1마리로 3스테이지에 도달한다.', check: (_m, r) => !!r && r.party.length === 1 && r.stage >= 3 },
-  { id: 'shiny', name: '반짝반짝', desc: '색이 다른 포켓몬을 동료로 만든다.', check: (_m, r) => !!r?.party.some(p => p.shiny) },
-  { id: 'asc-5', name: '도전자', desc: '승천 5를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 5 },
-  { id: 'asc-10', name: '등반가', desc: '승천 10을 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 10 },
-  { id: 'asc-15', name: '탑의 지배자', desc: '승천 15를 정복한다.', check: m => (m.ascensionCleared ?? -1) >= 15 },
-  { id: 'asc-20', name: '천상의 트레이너', desc: '승천 20을 정복한다. (이로치 확률 2%)', check: m => (m.ascensionCleared ?? -1) >= 20 },
-  { id: 'egg-move', name: '유전의 힘', desc: '키우미집에서 알을 부화시킨다.', check: m => (m.storage?.mons ?? []).some(x => !!x.rec?.from?.includes('알')) },
-  // Dex milestones (claimed on the dex screen).
-  ...REGION_IDS.map(r => ({ id: `dex-${r}`, name: `${REGIONS[r].name} 박사`, desc: `${REGIONS[r].name} 도감 완성 보상을 받는다.`, check: (m: Meta) => (m.dexClaims ?? []).includes(`${r}:100`) })),
-  { id: 'shiny-10', name: '빛의 수집가', desc: '이로치 도감 10종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:10') },
-  // Battle facilities.
-  ...([['tower', '배틀타워', '타워'], ['house', '배틀하우스', '하우스'], ['factory', '배틀팩토리', '팩토리'], ['roulette', '배틀룰렛', '룰렛']] as const).flatMap(([id, ko, short]) => [
-    { id: `sym-${id}-s`, name: `${short}의 도전자`, desc: `${ko}에서 은 상징을 받는다.`, check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.silver) },
-    { id: `sym-${id}-g`, name: `${short}의 정점`, desc: `${ko}에서 금 상징을 받는다.`, check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.gold) },
-  ]),
-  { id: 'adv-30', name: '난관 돌파자', desc: '하나의 난관에서 30층에 도달한다.', check: m => [50, 100].some(l => (m.facilities?.[`adversity:${l}`]?.floor ?? 0) >= 30) },
-  { id: 'pwt-1', name: '월드 챔피언', desc: '포켓몬 월드 토너먼트에서 우승한다.', check: m => [50, 100].some(l => (m.facilities?.[`pwt:${l}`]?.titles ?? 0) >= 1) },
-  { id: 'pwt-10', name: '전설의 챔피언', desc: '포켓몬 월드 토너먼트에서 10번 우승한다.', check: m => [50, 100].reduce((n, l) => n + (m.facilities?.[`pwt:${l}`]?.titles ?? 0), 0) >= 10 },
-  { id: 'luck-1', name: '행운의 주인공', desc: '완전 운빨 대전에서 우승한다.', check: m => [50, 100].some(l => (m.facilities?.[`luck:${l}`]?.titles ?? 0) >= 1) },
-  // Game Corner.
-  { id: 'stock-100', name: '개미 투자자', desc: '포켓 증권에서 누적 수익 10,000원을 낸다.', check: m => (m.corner?.profit ?? 0) >= 10000 },
-  { id: 'stock-1000', name: '증권가의 큰손', desc: '포켓 증권에서 누적 수익 100,000원을 낸다.', check: m => (m.corner?.profit ?? 0) >= 100000 },
-  { id: 'slots-100', name: '게임코너 단골', desc: '슬롯머신을 100번 돌린다.', check: m => (m.corner?.spins ?? 0) >= 100 },
-  { id: 'jackpot', name: '잭팟!', desc: '슬롯머신에서 7 7 7을 맞춘다.', check: m => (m.corner?.jackpots ?? 0) >= 1 },
-  { id: 'shiny-100', name: '빛의 주인', desc: '이로치 도감 100종 보상을 받는다.', check: m => (m.dexClaims ?? []).includes('shiny:100') },
-];
+export { ACHIEVEMENTS, type AchievementDef } from './achievements';
 
 /** Returns newly earned achievement ids (and records them). */
 export function checkAchievements(meta: Meta, run?: Run): string[] {
@@ -132,9 +89,21 @@ export function checkAchievements(meta: Meta, run?: Run): string[] {
     if (!meta.achievements.includes(a.id) && a.check(meta, run)) {
       meta.achievements.push(a.id);
       got.push(a.id);
+      const tp = tierTp(a);
+      if (tp) addTp(meta, tp, 'ach');
     }
   }
   return got;
+}
+/** Achievements that would be earned now (read only: call checkAchievements inside updateSlot when this is not empty). */
+export const pendingAchievements = (meta: Meta, run?: Run): string[] =>
+  ACHIEVEMENTS.filter(a => !(meta.achievements ?? []).includes(a.id) && a.check(meta, run)).map(a => a.id);
+/** "업적 달성: 「A」 (+500 TP)" for a toast. */
+export function achievementText(ids: string[]): string {
+  const tp = ids.reduce((n, id) => { const a = ACHIEVEMENTS.find(x => x.id === id); return n + (a ? tierTp(a) : 0); }, 0);
+  const names = ids.slice(0, 3).map(id => `「${TITLES[id]}」`).join(' ');
+  const more = ids.length > 3 ? ` 외 ${ids.length - 3}개` : '';
+  return `업적 달성: ${names}${more}${tp ? ` (+${tp.toLocaleString()} TP)` : ''}`;
 }
 
 export const TITLES: Record<string, string> = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a.name]));

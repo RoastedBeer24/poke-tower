@@ -4,6 +4,7 @@
 // (today only; the newer day wins).
 import type { Meta } from '../types';
 import { addTp } from '../tp';
+import { noteStat } from '../stats';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
@@ -62,6 +63,7 @@ export function startPlay(meta: Meta, id: GameId, stake = 0) {
   const free = practiceNow(meta, id);
   const g = edit(meta);
   g.plays[id] = (g.plays[id] ?? 0) + 1;
+  noteStat(meta, `play:${id}`);
   if (free) g.free = id; else if (g.free === id) delete g.free;
   if (stake && !free) { addTp(meta, -stake, id); g.net[id] = (g.net[id] ?? 0) - stake; }
 }
@@ -73,11 +75,14 @@ export function stakeMore(meta: Meta, id: GameId, n: number): boolean {
   addTp(meta, -n, id); g.net[id] = (g.net[id] ?? 0) - n;
   return true;
 }
+/** A round paying this much counts as a big win (업적). */
+export const BIG_WIN = 5000;
 /** Pay out (cut so that today's net never passes the cap; nothing for a practice round). Returns what was paid. */
 export function payOut(meta: Meta, id: GameId, n: number): number {
   const g = edit(meta);
   const paid = g.free === id ? 0 : Math.max(0, Math.min(Math.round(n), GAMES[id].cap - (g.net[id] ?? 0)));
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
+  if (g.free !== id && n >= BIG_WIN) noteStat(meta, 'bigwin');
   if (g.seat?.id === id) delete g.seat;
   return paid;
 }

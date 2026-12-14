@@ -89,7 +89,7 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
     void loadSheet().then(a => { art = a; });
     const finish = (gm: Game) => {
       const [a, b] = gm.score;
-      const { paid: got, free } = payRound('volley', volleyPay(a, b));
+      const { paid: got, free } = payRound('volley', volleyPay(a, b), a > b);
       cornerResult(got, 0, free && a > b);
       setMsg(a > b ? `이겼다! ${a} : ${b}` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`) : `졌다… ${a} : ${b}${free ? PRACTICE : got ? ` (낸 점수만큼 ${got.toLocaleString()} TP)` : ''}`);
       setState('done');

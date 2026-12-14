@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { useApp, toast } from '../../store';
 import { updateSlot } from '../../save';
+import { noteStat } from '../../../game/stats';
 import { GAMES, winLeft, setSeat, settleSeat, practiceNow, isPractice, payOut, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
 import { Modal } from '../bits';
@@ -35,9 +36,9 @@ export function cornerResult(paid: number, stake = 0, practiceWin = false) {
 /** The note shown while a game only plays practice rounds (today's TP cap reached). */
 export const PracticeNote = () => <span className="muted" style={{ fontSize: 11 }}>오늘 이 게임으로 벌 수 있는 TP를 다 벌었어요. 계속 즐길 수 있지만, 지금부터는 TP를 걸지도 받지도 않는 연습 판이에요.</span>;
 /** Pay a round's result: what was paid and whether it was a practice round (then nothing is paid). */
-export function payRound(id: GameId, n: number): { paid: number; free: boolean } {
+export function payRound(id: GameId, n: number, clear = false): { paid: number; free: boolean } {
   const r = { paid: 0, free: false };
-  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; });
+  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; if (clear) noteStat(s.meta, `clear:${id}`); });
   return r;
 }
 export const PRACTICE = ' (연습 판)';

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies } from '../../../game/dex';
+import { noteStat } from '../../../game/stats';
 import { blockedWhy, gamesToday, isPractice, payOut, practiceNow, startPlay } from '../../../game/games/common';
 import { vfBoard, vfCleared, vfCoins, vfHints, vfNextLevel, vfTp, type Card } from '../../../game/games/voltorb';
 import { memDeck, memPrize, MEM_STAKE, MEM_PAIRS } from '../../../game/games/memory';
@@ -48,6 +49,7 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
     updateSlot(s => {
       free = isPractice(s.meta, 'voltorb');
       if (pay) paid = payOut(s.meta, 'voltorb', pay);
+      if (won) noteStat(s.meta, 'clear:voltorb');
       const g = gamesToday(s.meta); s.meta.games = g;
       g.vf = vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS)
     });

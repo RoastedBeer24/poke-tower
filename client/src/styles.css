@@ -949,3 +949,21 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .toto-odds { margin-left: auto; font-weight: 800; color: var(--gold); font-size: 14px; white-space: nowrap; }
 .toto-watch { z-index: 60; padding: 0; background: #05080f; }
 .toto-watch-in { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+
+/* 업적 badges and the achievements screen (ui/components/AchBadge.tsx, ui/screens/AchievementsScreen.tsx) */
+.ach-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; border: 3px solid; background: radial-gradient(circle at 35% 30%, #3a4668, #121a2c 75%); line-height: 1; user-select: none; }
+.ach-bar { height: 8px; border-radius: 4px; background: #d6ccb2; overflow: hidden; }
+.ach-bar > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3b78d8, #5ad7ff); }
+.ach-bar.done > i { background: linear-gradient(90deg, #c8901c, #ffd84a); }
+.ach-row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; }
+.ach-row .ach-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ach-tiers { display: flex; gap: 4px; flex-wrap: wrap; }
+.ach-tier { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 2px solid #c4b48f; background: #e6dcc3; color: #3a3326; cursor: pointer; }
+.ach-tier.off { opacity: .55; cursor: default; }
+.ach-tier.on { background: #2a3350; color: var(--gold); border-color: #2a3350; }
+.ach-cats { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.ach-cats .tab { flex-shrink: 0; }
+.card-frame { border-radius: 16px; padding: 5px; }
+.card-frame.none { padding: 0; }
+.frame-swatch { width: 100%; height: 26px; border-radius: 6px; padding: 4px; }
+.frame-swatch > i { display: block; height: 100%; border-radius: 3px; background: #1f2a44; }

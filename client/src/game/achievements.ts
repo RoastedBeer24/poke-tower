@@ -1,0 +1,248 @@
+// 업적 (achievements) across all content. Each one is also a 칭호 (title: `TITLES[id]` in meta.ts) and a free card
+// background (cardThemes.ts). Many come in tiers (동/은/금, some up to 백금): one `group`, `tier` 1..n, each a goal on the same
+// `progress` value; a tier pays a little TP when earned (`TIER_TP`, meta.ts checkAchievements). Ids are kept forever (players
+// hold them as titles); content that is gone keeps its achievement as `legacy` (shown only to those who have it).
+// Progress reads existing records where they exist and `game/stats.ts` counters for the rest.
+import type { Meta, Mon, Run } from './types';
+import { REGION_IDS, REGIONS } from './regions';
+import { statOf } from './stats';
+import { GAMES, GAME_IDS, type GameId } from './games/common';
+import { levelOf } from './forgeLevel';
+import { FISH } from './games/fishing';
+import { eul } from './battle/josa';
+
+export type AchCat = 'climb' | 'facility' | 'growth' | 'dex' | 'works' | 'corner' | 'machine' | 'stocks';
+export const ACH_CATS: [AchCat, string, string][] = [
+  ['climb', '탑 등반', '🗼'], ['facility', '배틀 시설', '🏟'], ['growth', '대전 · 육성', '⚔'], ['dex', '도감 · 수집', '📕'],
+  ['works', '부업', '⚒'], ['corner', '게임코너', '🎰'], ['machine', '게임기', '🎮'], ['stocks', '포켓 증권', '📈'],
+];
+export interface AchievementDef {
+  id: string;
+  name: string;
+  desc: string;
+  check: (meta: Meta, run?: Run) => boolean;
+  cat?: AchCat;
+  icon?: string;
+  /** tiered achievements: the group's id and this one's tier (1 = 동) */
+  group?: string;
+  tier?: number;
+  /** [now, goal] (now never above goal) */
+  progress?: (meta: Meta) => [number, number];
+  /** can't be earned any more (removed content): shown only to those who hold it */
+  legacy?: boolean;
+}
+export const TIER_KO = ['', '동', '은', '금', '백금'];
+export const TIER_COLOR = ['#8892a8', '#c07a3a', '#b8c4d4', '#f0c040', '#8fe0f0'];
+/** TP paid when a tier is earned (by tier). */
+export const TIER_TP = [0, 200, 500, 1500, 3000];
+export const tierTp = (a: AchievementDef) => (a.tier ? TIER_TP[a.tier] ?? 0 : 0);
+
+const clamp = (v: number, goal: number): [number, number] => [Math.max(0, Math.min(v, goal)), goal];
+/** A single achievement with a numeric goal. */
+function goal(id: string, name: string, desc: string, cat: AchCat, icon: string, value: (m: Meta) => number, n: number): AchievementDef {
+  return { id, name, desc, cat, icon, check: m => value(m) >= n, progress: m => clamp(value(m), n) };
+}
+/** One tier group: `tiers` = [id, goal, name, desc], lowest first. `runValue` also lets a climb in progress count. */
+function tiered(group: string, cat: AchCat, icon: string, value: (m: Meta) => number, tiers: [string, number, string, string][], runValue?: (r: Run) => number): AchievementDef[] {
+  return tiers.map(([id, n, name, desc], i) => ({
+    id, name, desc, cat, icon, group, tier: i + 1,
+    check: (m: Meta, r?: Run) => value(m) >= n || (!!r && !!runValue && runValue(r) >= n),
+    progress: (m: Meta) => clamp(value(m), n),
+  }));
+}
+
+const allMons = (m: Meta): Mon[] => [...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])].filter(x => x.trialDay === undefined);
+const facSum = (m: Meta, k: 'total' | 'titles', id?: string) => Object.entries(m.facilities ?? {}).reduce((a, [key, r]) => (!id || key.split(':')[0] === id ? a + (r[k] ?? 0) : a), 0);
+const facMax = (m: Meta, ids: string[], k: 'best' | 'floor') => Math.max(0, ...Object.entries(m.facilities ?? {}).filter(([key]) => ids.includes(key.split(':')[0]!)).map(([, r]) => r[k] ?? 0));
+const fishCaught = (m: Meta) => Object.values(m.fishDex ?? {}).reduce((a, e) => a + e.n, 0);
+const scouted = (m: Meta) => Math.max(statOf(m, 'scout'), allMons(m).filter(x => x.rec?.from === '스카우트').length);
+const CORNER_GAMES = GAME_IDS.filter(id => !GAMES[id].machine && id !== 'fishing');
+const cornerRounds = (m: Meta) => CORNER_GAMES.reduce((a, id) => a + statOf(m, `play:${id}`), 0) + (m.corner?.spins ?? 0);
+/** Every Game Corner table / arcade game: 50 rounds = 단골. */
+const GAME_REGULAR = 50;
+const SYM: [string, string, string][] = [['tower', '배틀타워', '타워'], ['house', '배틀하우스', '하우스'], ['factory', '배틀팩토리', '팩토리'], ['roulette', '배틀룰렛', '룰렛']];
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  // ---- 탑 등반
+  ...tiered('stage', 'climb', '🗼', m => m.bestStage, [
+    ['first-badge', 2, '첫 배지', '첫 번째 체육관 관장을 이긴다.'],
+    ['half', 5, '탑의 중턱', '5스테이지에 도달한다.'],
+    ['elite', 9, '사천왕의 문', '9스테이지에 도달한다.'],
+  ], r => r.stage),
+  ...tiered('champion', 'climb', '👑', m => m.clears, [
+    ['champion', 1, '챔피언', '탑을 정복한다.'],
+    ['champion-5', 5, '전설의 트레이너', '탑을 5번 정복한다.'],
+    ['champion-20', 20, '탑의 수호자', '탑을 20번 정복한다.'],
+  ]),
+  ...tiered('asc', 'climb', '⛰', m => (m.ascensionCleared ?? -1), [
+    ['asc-5', 5, '도전자', '승천 5를 정복한다.'],
+    ['asc-10', 10, '등반가', '승천 10을 정복한다.'],
+    ['asc-15', 15, '탑의 지배자', '승천 15를 정복한다.'],
+    ['asc-20', 20, '천상의 트레이너', '승천 20을 정복한다. (이로치 확률 2%)'],
+  ]),
+  ...tiered('climbs', 'climb', '🧗', m => Math.max(statOf(m, 'climbRuns'), m.history?.length ?? 0), [
+    ['climb-10', 10, '등반 입문', '탑 등반을 10번 마친다.'],
+    ['climb-50', 50, '단골 등반가', '탑 등반을 50번 마친다.'],
+    ['climb-200', 200, '탑에 사는 사람', '탑 등반을 200번 마친다.'],
+  ]),
+  { id: 'full-party', name: '든든한 동료들', desc: '한 번의 등반에서 파티 6마리를 채운다.', cat: 'climb', icon: '👥', check: (_m, r) => (r?.party.length ?? 0) >= 6 },
+  { id: 'rich', name: '부자', desc: '한 번의 등반에서 상금 50,000원을 모은다.', cat: 'climb', icon: '💰', check: (_m, r) => (r?.money ?? 0) >= 50000 },
+  { id: 'nuzlocke', name: '단 한 번의 기회', desc: '영구 사망 규칙으로 5스테이지에 도달한다.', cat: 'climb', icon: '💀', check: (_m, r) => !!r && r.options.faint === 'permadeath' && r.stage >= 5 },
+  { id: 'solo', name: '단짝', desc: '파티 1마리로 3스테이지에 도달한다.', cat: 'climb', icon: '🤝', check: (_m, r) => !!r && r.party.length === 1 && r.stage >= 3 },
+  { id: 'shiny', name: '반짝반짝', desc: '등반 중 색이 다른 포켓몬을 동료로 만든다.', cat: 'climb', icon: '✨', check: (_m, r) => !!r?.party.some(p => p.shiny) },
+
+  // ---- 배틀 시설
+  ...SYM.flatMap(([id, ko, short]) => [
+    { id: `sym-${id}-s`, name: `${short}의 도전자`, desc: `${ko}에서 은 상징을 받는다.`, cat: 'facility' as const, icon: '🥈', check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.silver) },
+    { id: `sym-${id}-g`, name: `${short}의 정점`, desc: `${ko}에서 금 상징을 받는다.`, cat: 'facility' as const, icon: '🥇', check: (m: Meta) => [50, 100].some(l => m.facilities?.[`${id}:${l}`]?.gold) },
+  ]),
+  ...tiered('facwins', 'facility', '🏟', m => facSum(m, 'total'), [
+    ['fac-50', 50, '시설 단골', '배틀 시설에서 모두 50번 이긴다.'],
+    ['fac-300', 300, '프론티어 베테랑', '배틀 시설에서 모두 300번 이긴다.'],
+    ['fac-1000', 1000, '프론티어의 주인', '배틀 시설에서 모두 1,000번 이긴다.'],
+  ]),
+  ...tiered('streak', 'facility', '🔥', m => facMax(m, ['tower', 'house', 'factory', 'roulette'], 'best'), [
+    ['streak-20', 20, '연승 행진', '배틀타워·하우스·팩토리·룰렛 중 한 곳에서 20연승한다.'],
+    ['streak-50', 50, '불패의 기세', '배틀타워·하우스·팩토리·룰렛 중 한 곳에서 50연승한다.'],
+    ['streak-100', 100, '백연승의 전설', '배틀타워·하우스·팩토리·룰렛 중 한 곳에서 100연승한다.'],
+  ]),
+  ...tiered('adversity', 'facility', '🌑', m => facMax(m, ['adversity'], 'floor'), [
+    ['adv-10', 10, '난관 입문', '하나의 난관에서 10층에 도달한다.'],
+    ['adv-30', 30, '난관 돌파자', '하나의 난관에서 30층에 도달한다.'],
+    ['adv-60', 60, '난관의 끝을 본 자', '하나의 난관에서 60층에 도달한다.'],
+  ]),
+  ...tiered('pwt', 'facility', '🌏', m => facSum(m, 'titles', 'pwt'), [
+    ['pwt-1', 1, '월드 챔피언', '포켓몬 월드 토너먼트에서 우승한다.'],
+    ['pwt-10', 10, '전설의 챔피언', '포켓몬 월드 토너먼트에서 10번 우승한다.'],
+  ]),
+  ...tiered('luck', 'facility', '🎲', m => facSum(m, 'titles', 'luck'), [
+    ['luck-1', 1, '행운의 주인공', '완전 운빨 대전에서 우승한다.'],
+    ['luck-10', 10, '운명의 지배자', '완전 운빨 대전에서 10번 우승한다.'],
+  ]),
+  goal('luckach-10', '행운 수집가', '완전 운빨 대전 업적을 10개 달성한다.', 'facility', '🍀', m => m.luckAch?.got.length ?? 0, 10),
+
+  // ---- 대전 · 육성
+  ...tiered('pvp', 'growth', '⚔', m => m.pvp?.wins ?? 0, [
+    ['pvp-1', 1, '실전 데뷔', 'PvP 배틀에서 이긴다.'],
+    ['pvp-10', 10, '대전의 강자', 'PvP 배틀에서 10번 이긴다.'],
+    ['pvp-50', 50, '라이벌 사냥꾼', 'PvP 배틀에서 50번 이긴다.'],
+  ]),
+  ...tiered('partner', 'growth', '💪', m => Math.max(0, ...allMons(m).map(x => x.rec?.wins ?? 0)), [
+    ['partner-10', 10, '믿음직한 파트너', '포켓몬 한 마리가 배틀 시설·PvP에서 10번 이긴다.'],
+    ['partner-100', 100, '역전의 콤비', '포켓몬 한 마리가 배틀 시설·PvP에서 100번 이긴다.'],
+    ['partner-300', 300, '전설의 콤비', '포켓몬 한 마리가 배틀 시설·PvP에서 300번 이긴다.'],
+  ]),
+  goal('ribbon-50', '리본 애호가', '박스와 목장 포켓몬의 리본을 모두 50개 모은다.', 'growth', '🎀', m => allMons(m).reduce((a, x) => a + (x.ribbons?.length ?? 0), 0), 50),
+  ...tiered('box', 'growth', '📦', m => allMons(m).length, [
+    ['box-30', 30, '박스 관리인', '박스와 목장에 포켓몬 30마리를 모은다.'],
+    ['box-100', 100, '목장 주인', '박스와 목장에 포켓몬 100마리를 모은다.'],
+  ]),
+  goal('trained-6', '육성의 달인', '능력 포인트 66개를 다 쓴 포켓몬 6마리를 키운다.', 'growth', '🏋', m => allMons(m).filter(x => (x.spBought ?? 0) >= 66).length, 6),
+
+  // ---- 도감 · 수집
+  ...tiered('dex', 'dex', '📕', m => m.caught.length, [
+    ['dex-10', 10, '도감 초보', '포켓몬 10종을 잡는다.'],
+    ['dex-50', 50, '도감 수집가', '포켓몬 50종을 잡는다.'],
+    ['dex-150', 150, '도감 박사', '포켓몬 150종을 잡는다.'],
+    ['dex-500', 500, '포켓몬 마스터', '포켓몬 500종을 잡는다.'],
+  ]),
+  // Dex milestones (claimed on the dex screen).
+  ...REGION_IDS.map(r => ({ id: `dex-${r}`, name: `${REGIONS[r].name} 박사`, desc: `${REGIONS[r].name} 도감 완성 보상을 받는다.`, cat: 'dex' as const, icon: '🗺', check: (m: Meta) => (m.dexClaims ?? []).includes(`${r}:100`) })),
+  { id: 'shiny-10', name: '빛의 수집가', desc: '이로치 도감 10종 보상을 받는다.', cat: 'dex', icon: '✨', check: m => (m.dexClaims ?? []).includes('shiny:10'), progress: m => clamp(m.shinyDex?.length ?? 0, 10) },
+  { id: 'shiny-100', name: '빛의 주인', desc: '이로치 도감 100종 보상을 받는다.', cat: 'dex', icon: '🌟', check: m => (m.dexClaims ?? []).includes('shiny:100'), progress: m => clamp(m.shinyDex?.length ?? 0, 100) },
+  ...tiered('odd', 'dex', '🤪', m => Object.keys(m.oddDex ?? {}).length, [
+    ['odd-5', 5, '수상한 조합', '기묘한 조합 도감에 5개를 기록한다.'],
+    ['odd-20', 20, '조합 연구가', '기묘한 조합 도감에 20개를 기록한다.'],
+    ['odd-50', 50, '기묘함의 대가', '기묘한 조합 도감에 50개를 기록한다.'],
+  ]),
+  { id: 'egg-move', name: '유전의 힘', desc: '키우미집에서 알을 부화시켰다. (지금은 얻을 수 없는 업적)', cat: 'dex', icon: '🥚', legacy: true, check: m => (m.storage?.mons ?? []).some(x => !!x.rec?.from?.includes('알')) },
+
+  // ---- 부업: 스카우트, 대장간, 지하 발굴장, 낚시터, 퀴즈
+  ...tiered('scout', 'works', '📝', scouted, [
+    ['scout-1', 1, '첫 영입', '스카우트에서 포켓몬을 영입한다.'],
+    ['scout-10', 10, '스카우터', '스카우트에서 포켓몬 10마리를 영입한다.'],
+    ['scout-50', 50, '명스카우터', '스카우트에서 포켓몬 50마리를 영입한다.'],
+  ]),
+  goal('scout-shiny', '빛나는 영입', '스카우트에서 색이 다른 포켓몬을 영입한다.', 'works', '🌟', m => Math.max(statOf(m, 'scoutShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '스카우트').length), 1),
+  // (goal = the rank's place in forge.ts LEVEL_NAME, counted from 1)
+  ...tiered('smith', 'works', '🔨', m => (m.works?.forge ? levelOf(m.works.forge.xp) + 1 : 0), [
+    ['smith-3', 3, '견습 대장장이', '대장장이 등급 「일꾼」에 오른다.'],
+    ['smith-6', 6, '숙련 대장장이', '대장장이 등급 「고참 명장」에 오른다.'],
+    ['smith-10', 10, '투발의 후계자', '대장장이 등급 「전설의 대장장이」에 오른다.'],
+  ]),
+  ...tiered('forge', 'works', '⚒', m => statOf(m, 'forge'), [
+    ['forge-10', 10, '망치질 입문', '대장간에서 물건 10개를 만든다.'],
+    ['forge-50', 50, '단조의 리듬', '대장간에서 물건 50개를 만든다.'],
+    ['forge-200', 200, '불과 망치의 장인', '대장간에서 물건 200개를 만든다.'],
+  ]),
+  goal('forge-top', '명품 제작자', '대장간에서 명품 등급을 만든다.', 'works', '💎', m => statOf(m, 'forgeTop'), 1),
+  goal('orders-30', '광장의 단골 대장간', '대장간 의뢰(주문·수리)를 30번 해낸다.', 'works', '📜', m => statOf(m, 'orders'), 30),
+  ...tiered('dig', 'works', '⛏', m => m.works?.dig?.count ?? 0, [
+    ['dig-10', 10, '발굴 입문', '지하 발굴장에서 벽 10곳을 판다.'],
+    ['dig-50', 50, '지하의 탐험가', '지하 발굴장에서 벽 50곳을 판다.'],
+    ['dig-200', 200, '발굴왕', '지하 발굴장에서 벽 200곳을 판다.'],
+  ]),
+  ...tiered('vein', 'works', '🪨', m => m.works?.mine?.veins ?? 0, [
+    ['vein-10', 10, '광부', '광맥 10곳을 캔다.'],
+    ['vein-50', 50, '광맥 사냥꾼', '광맥 50곳을 캔다.'],
+    ['vein-200', 200, '광산의 주인', '광맥 200곳을 캔다.'],
+  ]),
+  ...tiered('fish', 'works', '🎣', fishCaught, [
+    ['fish-10', 10, '낚시 초보', '낚시터에서 포켓몬 10마리를 낚는다.'],
+    ['fish-50', 50, '낚시 애호가', '낚시터에서 포켓몬 50마리를 낚는다.'],
+    ['fish-200', 200, '낚시왕', '낚시터에서 포켓몬 200마리를 낚는다.'],
+  ]),
+  goal('fish-all', '연못 박사', '낚시터의 포켓몬을 모든 종류 낚는다.', 'works', '🐟', m => FISH.filter(f => (m.fishDex?.[f.id]?.n ?? 0) > 0).length, FISH.length),
+  goal('fish-shiny', '빛나는 월척', '낚시터에서 색이 다른 포켓몬을 낚는다.', 'works', '🌈', m => Object.values(m.fishDex ?? {}).filter(e => e.shiny).length, 1),
+  ...tiered('quiz', 'works', '❓', m => statOf(m, 'quiz'), [
+    ['quiz-50', 50, '퀴즈 입문', '포켓몬 퀴즈를 50번 맞힌다.'],
+    ['quiz-300', 300, '퀴즈 달인', '포켓몬 퀴즈를 300번 맞힌다.'],
+    ['quiz-1000', 1000, '걸어 다니는 도감', '포켓몬 퀴즈를 1,000번 맞힌다.'],
+  ]),
+  goal('quiz-streak-20', '막힘없는 정답', '포켓몬 퀴즈를 20번 연속으로 맞힌다.', 'works', '💡', m => m.quiz?.best ?? 0, 20),
+
+  // ---- 게임코너
+  { id: 'slots-100', name: '게임코너 단골', desc: '슬롯머신을 100번 돌린다.', cat: 'corner', icon: '🎰', check: m => (m.corner?.spins ?? 0) >= 100, progress: m => clamp(m.corner?.spins ?? 0, 100) },
+  { id: 'jackpot', name: '잭팟!', desc: '슬롯머신에서 7 7 7을 맞춘다.', cat: 'corner', icon: '7️⃣', check: m => (m.corner?.jackpots ?? 0) >= 1 },
+  ...tiered('corner', 'corner', '🎟', cornerRounds, [
+    ['corner-100', 100, '게임코너 손님', '게임코너에서 모두 100판을 한다. (슬롯 포함)'],
+    ['corner-500', 500, '게임코너 VIP', '게임코너에서 모두 500판을 한다. (슬롯 포함)'],
+    ['corner-2000', 2000, '게임코너의 전설', '게임코너에서 모두 2,000판을 한다. (슬롯 포함)'],
+  ]),
+  ...tiered('bigwin', 'corner', '💥', m => statOf(m, 'bigwin'), [
+    ['bigwin-1', 1, '대박!', '게임 한 판에서 5,000 TP 이상을 딴다.'],
+    ['bigwin-10', 10, '대박 행진', '게임 한 판에서 5,000 TP 이상을 10번 딴다.'],
+    ['bigwin-50', 50, '하우스의 천적', '게임 한 판에서 5,000 TP 이상을 50번 딴다.'],
+  ]),
+  ...CORNER_GAMES.map(id => goal(`play-${id}`, `${GAMES[id].name} 단골`, `${eul(GAMES[id].name)} ${GAME_REGULAR}판 한다.`, 'corner', GAMES[id].icon, m => statOf(m, `play:${id}`), GAME_REGULAR)),
+  goal('voltorb-30', '볼토리 마스터', '볼토리 뒤집기 판을 30번 클리어한다.', 'corner', '⚡', m => statOf(m, 'clear:voltorb'), 30),
+
+  // ---- 게임기
+  ...tiered('picross', 'machine', '🧩', m => statOf(m, 'clear:picross'), [
+    ['picross-10', 10, '피크로스 입문', '포켓몬 피크로스를 10개 완성한다.'],
+    ['picross-50', 50, '네모 칸의 장인', '포켓몬 피크로스를 50개 완성한다.'],
+    ['picross-200', 200, '피크로스 마스터', '포켓몬 피크로스를 200개 완성한다.'],
+  ]),
+  goal('shuffle-30', '셔플 고수', '포켓몬 셔플을 30번 클리어한다.', 'machine', '🔷', m => statOf(m, 'clear:shuffle'), 30),
+  goal('volley-10', '배구왕 피카츄', '피카츄 배구에서 10번 이긴다.', 'machine', '🏐', m => statOf(m, 'clear:volley'), 10),
+  goal('athlon-30', '포켓슬론 선수', '포켓슬론에 30번 나간다.', 'machine', '🏅', m => statOf(m, 'play:athlon'), 30),
+
+  // ---- 포켓 증권
+  ...tiered('stock', 'stocks', '📈', m => m.corner?.profit ?? 0, [
+    ['stock-100', 10000, '개미 투자자', '포켓 증권에서 누적 수익 10,000 TP를 낸다.'],
+    ['stock-1000', 100000, '증권가의 큰손', '포켓 증권에서 누적 수익 100,000 TP를 낸다.'],
+  ]),
+  goal('trades-100', '바쁜 손', '포켓 증권에서 100번 거래한다.', 'stocks', '📊', m => m.market?.trades ?? 0, 100),
+];
+
+/** Old ids kept as they were (players may hold them as titles). */
+export const OLD_IDS = ['first-badge', 'half', 'elite', 'champion', 'champion-5', 'dex-10', 'dex-50', 'dex-150', 'dex-500', 'full-party', 'rich', 'nuzlocke', 'solo', 'shiny',
+  'asc-5', 'asc-10', 'asc-15', 'asc-20', 'egg-move', 'shiny-10', 'adv-30', 'pwt-1', 'pwt-10', 'luck-1', 'stock-100', 'stock-1000', 'slots-100', 'jackpot', 'shiny-100',
+  ...SYM.flatMap(([id]) => [`sym-${id}-s`, `sym-${id}-g`]), ...REGION_IDS.map(r => `dex-${r}`)];
+
+export const achDef = (id: string) => ACHIEVEMENTS.find(a => a.id === id);
+/** The badge picture of an achievement (its icon; tiers get a medal ring in the UI). */
+export const achIcon = (a: AchievementDef) => a.icon ?? '🏅';
+/** The tiers of a group, lowest first. */
+export const groupOf = (g: string) => ACHIEVEMENTS.filter(a => a.group === g);
+export type { GameId };
