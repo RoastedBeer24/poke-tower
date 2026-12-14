@@ -1,0 +1,65 @@
+// Save size: what each part of a save weighs (`measureSave`, tests/saveSize.test.ts, docs/save-size.md) and the
+// compaction run by ui/save.ts `migrate` on every load (`compactSave`). Compaction only drops what is no longer read
+// and only ever grows; it is idempotent and runs on every copy a merge sees (base, local after load, the server's),
+// so game/saveSync.ts merges compacted copies with each other.
+import type { SaveSlot } from './types';
+import { today, TP_LOG_DAYS } from './tp';
+import { trimUseLog } from './stats';
+import { respawnOf } from './mine';
+
+/** Bytes of JSON per part: top-level fields, and `meta.<field>` for each meta field; sorted, biggest first. */
+export function measureSave(s: SaveSlot): { total: number; parts: [string, number][] } {
+  const size = (v: unknown) => (v === undefined ? 0 : new TextEncoder().encode(JSON.stringify(v)).length);
+  const parts: [string, number][] = [];
+  for (const [k, v] of Object.entries(s)) if (k !== 'meta') parts.push([k, size(v)]);
+  for (const [k, v] of Object.entries(s.meta ?? {})) parts.push([`meta.${k}`, size(v)]);
+  parts.sort((a, b) => b[1] - a[1]);
+  return { total: size(s), parts };
+}
+
+/** 배틀하우스 rooms whose paid wins are remembered (one key per room played: only the latest rooms can come back). */
+export const HOUSE_SEEN_KEPT = 20;
+/** Box Pokemon fields left out when they hold their default value (the same as leaving them unset). */
+const MON_DEFAULTS: Record<string, unknown> = { fav: false, marks: 0, box: 0, noEvolve: false, golden: false, gmax: false, upgraded: false, faints: 0 }; // not spBought: unset marks a Pokemon new to the box (storage.ts)
+
+/** Drop what is no longer needed (idempotent). `now` / `day` for tests. */
+export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveSlot {
+  const m = s.meta;
+  if (!m) return s;
+  // TP 수첩: the last TP_LOG_DAYS days only, empty sources dropped (logTp trims only when something is logged).
+  if (m.tpLog) {
+    m.tpLog = m.tpLog
+      .filter(r => r && r.day > day - TP_LOG_DAYS && r.day <= day + 1)
+      .map(r => ({ day: r.day, by: Object.fromEntries(Object.entries(r.by ?? {}).filter(([, v]) => !!v)) }))
+      .filter(r => Object.keys(r.by).length)
+      .sort((a, b) => a.day - b.day);
+    if (!m.tpLog.length) delete m.tpLog;
+  }
+  trimUseLog(m, day);
+  if (m.useLog && !Object.keys(m.useLog).length) delete m.useLog;
+  // A climb that has ended and been paid (End.tsx sets `rewarded`) is only waiting for 로비로: its map, party and box go.
+  if (s.run && s.run.status !== 'active' && s.run.rewarded) delete s.run;
+  // Mine takes older than the spot's regrowth say nothing any more (readyAt is 0 either way).
+  const taken = m.works?.mine?.taken;
+  if (taken) for (const [spot, t] of Object.entries(taken)) if (!(now - t < respawnOf(spot))) delete taken[spot];
+  // 마이 하우스: the day each pet was last talked to, only for Pokemon that still live there.
+  if (m.home?.petDay) for (const uid of Object.keys(m.home.petDay)) if (!m.home.pets?.includes(uid)) delete m.home.petDay[uid];
+  // 배틀하우스 rooms already paid: the latest ones (keys are kept in the order they were first written).
+  if (m.houseSeen) {
+    const keys = Object.keys(m.houseSeen);
+    for (const k of keys.slice(0, Math.max(0, keys.length - HOUSE_SEEN_KEPT))) delete m.houseSeen[k];
+  }
+  // Counters at zero.
+  if (m.stats) for (const [k, v] of Object.entries(m.stats)) if (!v) delete m.stats[k];
+  // Box and ranch Pokemon: default values left unset.
+  for (const list of [m.storage?.mons, m.storage?.ranch]) {
+    for (const mon of list ?? []) {
+      const o = mon as unknown as Record<string, unknown>;
+      for (const [k, v] of Object.entries(MON_DEFAULTS)) if (o[k] === v) delete o[k];
+      if (Array.isArray(o.learned) && !o.learned.length) delete o.learned;
+      if (Array.isArray(o.ribbons) && !o.ribbons.length) delete o.ribbons;
+      if (o.rec && typeof o.rec === 'object' && !Object.keys(o.rec).length) delete o.rec;
+    }
+  }
+  return s;
+}

@@ -215,6 +215,7 @@ export interface Meta {
   townPos?: { map: string; x: number; y: number; dir: 'down' | 'up' | 'left' | 'right' }; // where you were in town
   augStats?: Record<string, { picked: number; cleared: number }>; // per augment key: times taken, runs cleared with it
   stats?: Record<string, number>; // lifetime counters (game/stats.ts noteStat)
+  useLog?: Record<string, Record<string, number>>; // plays per content by local day, last 7 days (game/stats.ts noteUse; admin stats)
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 

@@ -1,5 +1,6 @@
 import { hashPassword, randomHex, safeEqual } from './auth';
 import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
+import { checkDay, sumDays } from './stats';
 export { Room } from './room';
 
 export interface Env {
@@ -52,8 +53,18 @@ async function createSession(env: Env, userId: number) {
   return token;
 }
 
+/** Test accounts (the deploy smoke test, server/smoke.mjs) older than this are removed when a new one signs up. */
+const TEST_ACCOUNT_MS = 2 * 864e5;
+async function pruneTestAccounts(env: Env) {
+  const old = await env.DB.prepare('SELECT id FROM users WHERE is_test = 1 AND created_at < ?').bind(Date.now() - TEST_ACCOUNT_MS).all<{ id: number }>();
+  for (const { id } of old.results) {
+    for (const t of ['sessions', 'slot_backups', 'slots', 'profiles', 'homes', 'ghosts', 'daily_stats', 'friends']) await env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(id).run();
+    await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+  }
+}
+
 async function signup(req: Request, env: Env) {
-  const b = await body<{ username?: string; password?: string }>(req);
+  const b = await body<{ username?: string; password?: string; test?: boolean }>(req);
   const username = b?.username?.trim() ?? '';
   const password = b?.password ?? '';
   if (!USERNAME.test(username)) return fail(400, '아이디는 3~16자의 한글, 영문, 숫자, _만 쓸 수 있어요.');
@@ -62,7 +73,9 @@ async function signup(req: Request, env: Env) {
   if (exists) return fail(409, '이미 쓰이고 있는 아이디예요.');
   const salt = randomHex(16);
   const hash = await hashPassword(password, salt);
-  const res = await env.DB.prepare('INSERT INTO users (username, pass_hash, salt, created_at) VALUES (?, ?, ?, ?)').bind(username, hash, salt, Date.now()).run();
+  // `test`: a smoke test account (left out of the admin stats; old ones are cleared away here).
+  if (b?.test === true) await pruneTestAccounts(env);
+  const res = await env.DB.prepare('INSERT INTO users (username, pass_hash, salt, created_at, is_test) VALUES (?, ?, ?, ?, ?)').bind(username, hash, salt, Date.now(), b?.test === true ? 1 : 0).run();
   const token = await createSession(env, Number(res.meta.last_row_id));
   return json({ token, username });
 }
@@ -307,8 +320,16 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
   return null;
 }
 
-/** Admin: bug reports and notices. */
+/** Admin: bug reports, notices and the daily stats. */
 async function handleAdmin(req: Request, env: Env, path: string, method: string): Promise<Response> {
+  if (path === '/stats' && method === 'GET') {
+    // Every player's daily summaries summed per day (test accounts left out): players, TP by source, plays by content.
+    const days = Math.max(1, Math.min(60, Number(new URL(req.url).searchParams.get('days')) || 14));
+    const from = Math.floor(Date.now() / 864e5) + 1 - days;
+    const rows = await env.DB.prepare('SELECT d.day, d.tp, d."use" AS use FROM daily_stats d JOIN users u ON u.id = d.user_id WHERE u.is_test = 0 AND d.day >= ?')
+      .bind(from).all<{ day: number; tp: string; use: string }>();
+    return json({ days: sumDays(rows.results) });
+  }
   if (path === '/reports' && method === 'GET') {
     const rows = await env.DB.prepare('SELECT r.id, u.username, r.text, r.status, r.created_at, LENGTH(r.context) AS size FROM reports r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created_at DESC LIMIT 200').all();
     return json({ reports: rows.results });
@@ -442,6 +463,16 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (path.startsWith('/admin/')) {
     if (!isAdmin(env, user)) return fail(403, '관리자만 쓸 수 있어요.');
     return handleAdmin(req, env, path.slice(6), method);
+  }
+  if (path === '/stats/day' && method === 'POST') {
+    // This player's summary of one local day (client game/dailyStats.ts), replacing what was sent before for that day.
+    const r = checkDay(await body<unknown>(req), Math.floor(Date.now() / 864e5));
+    if ('error' in r) return fail(400, r.error);
+    const tp = JSON.stringify(r.tp), use = JSON.stringify(r.use);
+    if (tp.length + use.length > 16_000) return fail(413, '통계가 너무 커요.');
+    await env.DB.prepare('INSERT INTO daily_stats (user_id, day, tp, "use", updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, day) DO UPDATE SET tp = excluded.tp, "use" = excluded."use", updated_at = excluded.updated_at')
+      .bind(user.id, r.day, tp, use, Date.now()).run();
+    return json({ ok: true });
   }
   if (path === '/ping' && method === 'POST') {
     await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), user.id).run();

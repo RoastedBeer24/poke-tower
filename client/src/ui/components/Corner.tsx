@@ -1,6 +1,7 @@
 // Game Corner: the slot machine (rules in game/corner.ts). The 포켓 증권 board is in ./Market.tsx.
 import { useEffect, useRef, useState } from 'react';
 import { addTp } from '../../game/tp';
+import { noteUse } from '../../game/stats';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { checkAchievements, achievementText } from '../../game/meta';
@@ -37,7 +38,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
     const win = free ? 0 : payout(result) * bet;
     // Bet and prize in one save: closing the window (or reloading) while the reels turn loses nothing (the reels only show it).
     if (!free) updateSlot(s => {
-      addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 };
+      addTp(s.meta, -bet, 'slots'); (s.meta.corner ??= {}).spins = (s.meta.corner.spins ?? 0) + 1; noteUse(s.meta, 'play:slots'); s.meta.slots = { day: today(), spins: (s.meta.slots?.day === today() ? s.meta.slots.spins : 0) + 1 };
       if (win) { addTp(s.meta, win, 'slots'); if (result[0] === 'seven' && payout(result) >= 100) (s.meta.corner ??= {}).jackpots = (s.meta.corner.jackpots ?? 0) + 1; const got = checkAchievements(s.meta); if (got.length) setTimeout(() => toast(achievementText(got)), 1700); }
     });
     sfx('select');

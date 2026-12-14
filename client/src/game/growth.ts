@@ -3,6 +3,7 @@
 import type { Meta, Mon } from './types';
 import { storageOf } from './storage';
 import { addRibbon } from './mon';
+import { noteUse } from './stats';
 
 export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp' | 'ghost';
 export const MODE_KO: Record<StatMode, string> = {
@@ -18,6 +19,7 @@ export interface Usage { n: number; w: number }
 /** Note one battle of `mode` with `team` (the Pokemon that went in), won or lost; `streak` = the streak after it. */
 export function noteBattle(meta: Meta, mode: StatMode, team: Mon[], won: boolean, streak = 0) {
   const u = ((meta.usage ??= {})[mode] ??= {});
+  noteUse(meta, `battle:${mode}`);
   const box = storageOf(meta).mons;
   const seen = new Set<string>();
   for (const t of team) {

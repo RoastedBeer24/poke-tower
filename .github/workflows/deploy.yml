@@ -70,3 +70,13 @@ jobs:
           code=${PIPESTATUS[0]}
           if [ $code -ne 0 ]; then echo "::error title=wrangler deploy::$(tail -c 1800 deploy.log | tr '\n' ' ')"; fi
           exit $code
+      - name: Server smoke test (after the deploy; fails the run on any unexpected answer)
+        working-directory: server
+        # SMOKE_USER / SMOKE_PASSWORD (optional repository secrets): a fixed test account; without them a fresh test
+        # account is made each run (the server removes old ones). The URL is the one wrangler printed, else the live one.
+        env:
+          SMOKE_USER: ${{ secrets.SMOKE_USER }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+        run: |
+          URL=$(grep -o 'https://[a-zA-Z0-9.-]*\.workers\.dev' deploy.log | head -1)
+          node smoke.mjs "${URL:-https://poke-tower.rp-chat.workers.dev}" --build "$(node -p "require('../client/dist/version.json').build")"

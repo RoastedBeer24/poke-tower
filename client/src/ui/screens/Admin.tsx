@@ -1,26 +1,30 @@
 import { Kbd } from '../components/Kbd';
 import { useEffect, useState } from 'react';
 import { go, toast, useApp } from '../store';
-import { api, type ServerEvent } from '../../net/api';
+import { api, type AdminDay, type ServerEvent } from '../../net/api';
+import { TP_SOURCES } from '../../game/tp';
+import { GAMES } from '../../game/games/common';
+import { MODE_KO } from '../../game/growth';
 import { Modal } from '../components/bits';
 
 type Report = Awaited<ReturnType<typeof api.admin.reports>>['reports'][number];
 const fmt = (t: number) => new Date(t).toLocaleString('ko-KR');
 const toLocalInput = (t: number) => new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-/** Admin page: bug reports, notices. */
+/** Admin page: bug reports, notices, daily stats. */
 export function AdminScreen() {
   const admin = useApp(s => !!s.account?.admin);
-  const [tab, setTab] = useState<'reports' | 'notices'>('reports');
+  const [tab, setTab] = useState<'reports' | 'notices' | 'stats'>('reports');
   if (!admin) return <div className="box"><p>관리자만 볼 수 있어요.</p><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>;
   return (
     <div className="col" style={{ gap: 12, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>관리자</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="tabs">
-        {([['reports', '오류 신고'], ['notices', '공지']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
+        {([['reports', '오류 신고'], ['notices', '공지'], ['stats', '통계']] as const).map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {tab === 'reports' && <Reports />}
       {tab === 'notices' && <Events kind="notice" />}
+      {tab === 'stats' && <Stats />}
     </div>
   );
 }
@@ -111,6 +115,63 @@ function Events({ kind }: { kind: 'notice' }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A usage key's name: `play:<game>`, `clear:<game>`, `battle:<mode>` or one of the plain counters (game/stats.ts). */
+const USE_KO: Record<string, string> = { climbRuns: '탑 등반 (끝난 등반)', forge: '대장간 제작', forgeTop: '대장간 명품', orders: '대장간 주문·수리', scout: '스카우트 영입', scoutShiny: '스카우트 색이 다른 포켓몬', quiz: '퀴즈 정답', bigwin: '큰 당첨 (5,000 TP+)', harvest: '마이 하우스 수확', shipTp: '마이 하우스 출하 TP', dig: '발굴', vein: '광맥 채굴', stocks: '포켓 증권 거래', 'play:slots': '슬롯 회전' };
+function useName(k: string): string {
+  if (USE_KO[k]) return USE_KO[k];
+  const [kind, id] = k.split(':');
+  const game = (GAMES as Record<string, { name: string } | undefined>)[id ?? '']?.name;
+  if (kind === 'play' && game) return `${game} 판`;
+  if (kind === 'clear' && game) return `${game} 클리어`;
+  if (kind === 'battle') return `${(MODE_KO as Record<string, string>)[id ?? ''] ?? id} 배틀`;
+  return k;
+}
+const dayLabel = (d: number) => { const t = new Date(d * 864e5); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
+
+/** Daily totals of every player (test accounts left out): players, TP by source, plays by content. */
+function Stats() {
+  const [days, setDays] = useState<AdminDay[] | null>(null);
+  const [span, setSpan] = useState(14);
+  useEffect(() => { setDays(null); api.admin.stats(span).then(r => setDays(r.days), e => { toast((e as Error).message); setDays([]); }); }, [span]);
+  if (!days) return <span className="muted">불러오는 중...</span>;
+  if (!days.length) return <span className="muted">아직 올라온 통계가 없어요.</span>;
+  const table = (title: string, pick: (d: AdminDay) => Record<string, number>, name: (k: string) => string) => {
+    const keys = [...new Set(days.flatMap(d => Object.keys(pick(d))))];
+    const total = (k: string) => days.reduce((a, d) => a + (pick(d)[k] ?? 0), 0);
+    keys.sort((a, b) => Math.abs(total(b)) - Math.abs(total(a)));
+    return (
+      <div className="box col" style={{ gap: 6 }}>
+        <b>{title}</b>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="admin-stats" style={{ fontSize: 12, borderCollapse: 'collapse', whiteSpace: 'nowrap' }}>
+            <thead><tr><th style={{ textAlign: 'left', paddingRight: 10 }}>항목</th><th style={{ paddingRight: 10 }}>합계</th>{days.map(d => <th key={d.day} style={{ paddingRight: 8 }}>{dayLabel(d.day)}</th>)}</tr></thead>
+            <tbody>
+              {keys.map(k => (
+                <tr key={k}>
+                  <td style={{ paddingRight: 10 }} title={k}>{name(k)}</td>
+                  <td style={{ textAlign: 'right', paddingRight: 10, fontWeight: 700 }}>{total(k).toLocaleString()}</td>
+                  {days.map(d => <td key={d.day} style={{ textAlign: 'right', paddingRight: 8 }}>{(pick(d)[k] ?? 0).toLocaleString()}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <div className="row" style={{ fontSize: 12 }}>
+        {[7, 14, 30].map(n => <button key={n} className={'btn small' + (span === n ? ' primary' : '')} onClick={() => setSpan(n)}>{n}일</button>)}
+        <span className="muted">날짜는 각 플레이어 기기의 날짜 기준이에요. 테스트 계정은 빠져요.</span>
+      </div>
+      {table('접속한 플레이어', d => ({ users: d.users }), () => '플레이어 수')}
+      {table('출처별 TP (순수익)', d => d.tp, k => (TP_SOURCES as Record<string, string>)[k] ?? k)}
+      {table('콘텐츠별 이용 횟수', d => d.use, useName)}
     </div>
   );
 }
