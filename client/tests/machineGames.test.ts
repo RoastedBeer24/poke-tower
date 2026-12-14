@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { PUZZLES, PIC_SIZES, solutionOf, clues, isDone, lineClue, picrossPay, pickPuzzle, sizeOf, type Cell } from '../src/game/games/picross';
 import { makeBoard, findLines, canMove, swap, resolveStep, supportOf, typeMult, autoSupports, reshuffle, hasMove, dropRocks, ROCK, SH_FOES } from '../src/game/games/shuffle';
 import { starsOf, autoTeam, athlonPay, hurdlePoints, smashPoints } from '../src/game/games/athlon';
-import { GAMES, PHONE_GAMES, payOut, startPlay, blockedWhy } from '../src/game/games/common';
+import { GAMES, MACHINE_GAMES, payOut, startPlay, blockedWhy } from '../src/game/games/common';
 import { TP_SOURCES } from '../src/game/tp';
 import type { Meta } from '../src/game/types';
 
 describe('Smart Rotom games', () => {
   it('every phone game has a TP source and pays within its cap', () => {
-    expect(PHONE_GAMES).toEqual(['picross', 'shuffle', 'volley', 'athlon']);
+    expect(MACHINE_GAMES).toEqual(['picross', 'shuffle', 'volley', 'athlon']);
     const meta = { tp: 0 } as Meta;
-    for (const id of PHONE_GAMES) {
+    for (const id of MACHINE_GAMES) {
       expect(TP_SOURCES[id]).toBeTruthy();
       startPlay(meta, id);
       expect(payOut(meta, id, 99999)).toBe(GAMES[id].cap);

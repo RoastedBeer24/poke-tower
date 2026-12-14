@@ -49,7 +49,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (sprites, fan Megas, move animations) are kept in `tools/town/packs/` (git-ignored: most forbid redistribution; only
   converted results are committed).
 - Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
-  plants, Game Corner sofas, slot-row caps); the plaza's from `plaza.py` (each metatile's usual collision). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept).
+  plants, Game Corner sofas, slot-row caps); the plaza's from `plaza.py` (each metatile's usual collision). Emerald trees are two metatiles wide: `plaza.py`
+  gives even padded columns the left halves and odd ones the right (a column with no partner becomes a bush), and draws
+  every tree / bush entirely in the lower layer (town people are 32 px wide and tall, so Emerald's covering layer cut
+  off whoever stood beside or below a wood). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept).
 - Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
   call: `bits.tsx` `Modal`, the town X/Y menu, `Starter`). A minigame in progress has no 닫기 at all (owner's call): the forge
   minigame until the piece is done, digging until the wall ends, a Game Corner round while its seat is noted (`frame.tsx`
@@ -95,29 +98,42 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8), right tables = cards (x14-15) and
   mahjong (x18-19). Tests `tests/cornerGames.test.ts`.
-  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 게임, 포켓 증권 (`StockBoard`) and TP 수첩.
-  The 게임 app (`GamesApp`, each game `lazy`): free games paying TP by result, `common.ts` `GAMES` with `phone: true`
-  (`PHONE_GAMES`; daily cap and practice rounds like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
+  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
+  게임기 (owner's call: once the phone's 게임 app): the two consoles at the Game Corner's top-left (corner map (0-1, 2),
+  `TownLobby` `machine`, each game `lazy` there): free games paying TP by result, `common.ts` `GAMES` with `machine: true`
+  (`MACHINE_GAMES`; daily cap and practice rounds like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
   포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; colour nonograms (owner's call: no silhouettes)
   from `tools/picross.py`: each Gen 7 menu icon pixel for pixel (cropped, never scaled, 12-30 cells a side), colours merged
   to five (outline kept; close ones pulled apart, `spread`), kept only when a colour line solver finishes it;
   `src/data/picross.json` (outside data/gen so it stays out of the gamedata chunk); boards 작은 / 중간 / 큰 판 by the longer
   side; Picross DS assist: a wrong fill costs time (an empty cell becomes an X); the board scrolls with sticky clues
-  (row clues only when narrow) and a bar shows the touched cell's row / column clues), 포켓몬 셔플 (`games/shuffle.ts`, `Shuffle.tsx`; 6x6, move a
+  (row clues only when narrow) and a bar shows the touched cell's row / column clues; the board and its clues are sized to
+  the window (`clueOf`); 되돌리기 per stroke (Z / Backspace; wrong-fill marks and lost time stay); a finished line's
+  clues fade and its empty cells show a faint ✕; X picks the ✕ tool; class names are `pc-*` only (a bare `.stick` is the joystick)), 포켓몬 셔플 (`games/shuffle.ts`, `Shuffle.tsx`; 6x6, move a
   piece anywhere, it must make a line; four supports from the box auto-picked by match-up, rocks every few moves),
-  피카츄 배구 (`games/volley.ts` = the 1997 game's rules at 25 fps incl. its computer player, written here; `Volley.tsx` draws
+  피카츄 배구 (`games/volley.ts` = the 1997 game's rules at 25 fps incl. its computer player, written here; first to 10
+  (`WIN_SCORE`, owner's call); `Volley.tsx` draws
   the original sprite sheet, sounds and BGM from `tools/pikavolley.py` → `public/pikavolley`, CPU-vs-CPU demo behind the
   start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
   허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   낚시터: the plaza's pond south-west of the square (PLAN '~', x 10-17, y 31-34; `TownLobby` pond
-  spots → `Fishing.tsx`, rules `games/fishing.ts`: bite window, Stardew-style reel bar, a pond pool with night-only
-  Chinchou / Lanturn, sizes from the Pokedex height, records `meta.fishDex` (saveSync count / max / or); GAMES 'fishing').
+  spots → `Fishing.tsx`, rules `games/fishing.ts`), Stardew Valley's fishing (owner's call): hold and let go to cast
+  (`castPower`; farther = rarer kinds up to x2 and bigger), the bite window, then the bar (hold = up, let go = sink,
+  bounces off the bottom; the Pokemon swims by its `Motion`: mixed / dart / smooth / sinker / floater, Stardew's kinds;
+  the catch meter beside it), treasures now and then (`TREASURES`: pearls / nuggets as item icons, caught inside the bar,
+  the meter never falls meanwhile, paid with the catch), a perfect catch (never slipped out) = x1.25 and bigger; a pond
+  pool with night-only Chinchou / Lanturn, sizes from the Pokedex height, records `meta.fishDex` (saveSync count / max /
+  or); GAMES 'fishing'; the bar's look is CSS `sv-*`, the bobber a Poke Ball sprite.
   The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (canvas stage on a dark backdrop: the light canvas needs an opaque backdrop for `plus-lighter`; the bar's far end sits in the furnace mouth, strikes freeze the frame briefly (hitstop 70 / 45 ms) and flash the segment, the piece sinks into the trough, the blade lies on the wheel top, phases change through a short dark fade); its look and sound: props redrawn with PixelLab from the sheet's own (`public/forge/props`; billet / blade / hammer made with PixelLab in the same style), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, hot / warm strikes, cracks, burning, quench bubbles and steam, grinding sparks, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone / soak / wheel-press loops, bellows, strikes, thud, ping, crack, pull, burn, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it). The other minigames' look and sound: `ui/fxKit.tsx`
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (the piece turns slice by slice from the bar into the thing being made: its own
+  icon (owner's call), `public/forge/goods/<recipe>.png` from `tools/forgegoods.py` (real bag icons: Clear Bell = 청동 방울,
+  Soothe Bell = 은방울, Razor Claw = 쇠 낫, Reveal Glass = 청동 거울, the Gen 5 Relic Band / Crown tinted gold = 금 장신구 /
+  금관; the nails and the hairpin made with PixelLab in that icon style, sources in `tools/forgegoods/`), a held item's
+  bag icon (`productSrc`, also shown in the recipe list); canvas stage on a dark backdrop: the light canvas needs an opaque backdrop for `plus-lighter`; the bar's far end sits in the furnace mouth, strikes freeze the frame briefly (hitstop 70 / 45 ms) and flash the segment, the piece sinks into the trough, the blade lies on the wheel top, phases change through a short dark fade); its look and sound: props redrawn with PixelLab from the sheet's own (`public/forge/props`; billet / blade / hammer made with PixelLab in the same style), pixelfx effects `tools/movefx/forgefx.mjs` → `FX_SET=forge node tools/movefx/build.mjs` → `public/forge/fx` (fire sized by heat, hot / warm strikes, cracks, burning, quench bubbles and steam, grinding sparks, grade bursts), ElevenLabs sound effects `public/forge/sfx` (fire / grindstone / soak / wheel-press loops, bellows, strikes, thud, ping, crack, pull, burn, quench, jingle), all played by `ui/forgeFx.ts`; 받기 only takes a press that starts on it). The other minigames' look and sound: `ui/fxKit.tsx`
   (`makeFxKit(dir, sounds)` = sheets + Web Audio sounds; `useFxOverlay` = an effects canvas over a DOM box; the forge's kit is
   `forgeFx.ts`) and `ui/miniFx.ts` (`mini`): pixelfx effects `tools/movefx/minifx.mjs` → `FX_SET=mini node tools/movefx/build.mjs`
   → `public/minifx/fx` (dig pick / hammer / bedrock / find / collapse, win / bigwin / lose, scout sign / shiny / special) and

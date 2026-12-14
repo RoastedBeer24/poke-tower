@@ -70,10 +70,13 @@ W, H = len(PLAN[0]), len(PLAN)
 # Pieces (metatile ids, General = 0x000-0x1ff, Mauville = 0x200+), read off MauvilleCity and Route 110.
 GRASS = 0x001
 FLOWERS = [0x004, 0x208, 0x209, 0x20a, 0x20b, 0x20c, 0x20d, 0x20e, 0x20f, 0x210, 0x211, 0x212, 0x213]
-TREE_TOP, TREE_BOTTOM, TREE_IN = 0x00e, 0x016, (0x0c6, 0x0c7)
+# Emerald's trees are two metatiles wide: [left half, right half] of the top (canopy on grass), the bottom (trunk)
+# and the inside of a wood (a canopy over the trunk of the tree above).
+TREE_TOP, TREE_BOTTOM, TREE_IN = (0x00e, 0x00f), (0x016, 0x017), (0x0c6, 0x0c7)
 ROAD = {'c': 0x05e, 'tl': 0x100, 't': 0x101, 'tr': 0x102, 'l': 0x108, 'r': 0x10a, 'bl': 0x110, 'b': 0x111, 'br': 0x112}
 POND = {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192, 'c': 0x170, 'shore': 0x002}
 PLANTER, BUSH, SIGN, BOARD = 0x2b3, 0x025, 0x207, 0x003
+TREES = {*TREE_TOP, *TREE_BOTTOM, *TREE_IN, BUSH}
 FENCE = {'tl': 0x280, 'tr': 0x282, 'bl': 0x290, 'br': 0x292, 'h': 0x291, 'vl': 0x288, 'vr': 0x28a}
 # Buildings: (x, y, w, h) in MauvilleCity's layout, and where their door is inside the block.
 STAMPS = {
@@ -139,12 +142,15 @@ def compose():
         for x in range(TW):
             c = cls[y][x]
             if c == '#':
-                if at(x, y - 1) != '#' and at(x, y - 1) != 'W':
-                    put(x, y, TREE_TOP, 1)
+                half = x % 2  # even padded columns = left halves, so every tree is whole
+                if at(x - half + (1 - half), y) != '#':
+                    put(x, y, BUSH, 1)  # a lone half-tree column: a bush instead of a tree cut in two
+                elif at(x, y - 1) not in '#W':
+                    put(x, y, TREE_TOP[half], 1)
                 elif at(x, y + 1) != '#':
-                    put(x, y, TREE_BOTTOM, 1)
+                    put(x, y, TREE_BOTTOM[half], 1)
                 else:
-                    put(x, y, TREE_IN[h(x, y) % 5 == 0], 1)
+                    put(x, y, TREE_IN[half], 1)
             elif c == '=':
                 u, d, l, r = road(x, y - 1), road(x, y + 1), road(x - 1, y), road(x + 1, y)
                 assert (l or r) and (u or d), f'road one cell wide at {x - PAD},{y - PAD}'
@@ -247,6 +253,10 @@ def draw(grid):
             row.append('1' if c == 0 else '0')
             m, attr = metatile(mid)
             layer = (attr >> 12) & 0xF
+            # Trees stay under people: town people are drawn 32 px wide and tall, so beside or south of a wood they
+            # overlap its tiles, and Emerald's covering layer would cut them off (nobody walks behind a tree here).
+            if mid in TREES:
+                layer = 1
             for k in range(4):
                 draw_tile(bp, m[k], tx * 16 + (k % 2) * 8, ty * 16 + (k // 2) * 8)
             for k in range(4):

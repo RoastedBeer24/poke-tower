@@ -15,7 +15,7 @@ import {
 import type { Meta } from '../../game/types';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { Pic, ORE_PIC } from './orePic';
-import { ForgeGame } from './ForgeGame';
+import { ForgeGame, productSrc } from './ForgeGame';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 /** The live experience after an update (the meta object read at render may be an older one). */
@@ -77,7 +77,8 @@ export function Forge({ onClose }: { onClose: () => void }) {
         {tab === 'make' && RECIPES.map(r => {
           const locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
           return (
-            <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1 }}>
+            <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1, alignItems: 'center' }}>
+              <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                 <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(f, 0)}~${heldCount(f, 3)}개` : `${tpText(salePrice(r, 0, f))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
@@ -158,7 +159,7 @@ function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void 
           <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
             <div className="col grow" style={{ gap: 0 }}>
               <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(f, o)} · 숫돌에 날을 갈고 다시 두드린다</span>
+              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(f, o)} · 숫돌에 갈고 다시 두드린다</span>
             </div>
             <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
           </div>

@@ -7,7 +7,7 @@ import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { startPractice, type PracticeFoe } from './Practice';
-import { GAMES, winLeft, type GameId } from '../../game/games/common';
+import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/common';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
@@ -49,6 +49,10 @@ const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem'
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
+const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), 'PicrossGame');
+const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
+const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
+const AthlonGame = lazyOf<Close>(() => import('../components/games/Athlon'), 'AthlonGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -78,7 +82,7 @@ const MINE_ROAD = { x: 43, y: 46, dir: 'up' as const };
 /** 빠른 이동 (off for now, owner's call 2026-12: kept so it can come back; set TRAVEL_ON and the X menu shows it again). */
 const TRAVEL_ON = false;
 const TRAVEL: [string, string, string][] = [
-  ['mauville', '타워 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '게임코너', '슬롯, 포켓 증권'],
+  ['mauville', '타워 광장', '게시판, 안내원'], ['towerlobby', '포켓몬 타워 로비', '등반, 배틀 시설'], ['corner', '게임코너', '슬롯, 게임기, 테이블 게임'],
   ['mart', '프렌들리숍', 'TP 상점'],
   ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광맥 채굴'],
 ];
@@ -358,6 +362,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...[[7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race']) })),
         ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `cards${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('카드 테이블', '딜러가 기다리는 카드 테이블이다.', ['blackjack', 'holdem']) }))),
         ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 테이블', '세 사람이 마작패를 섞으며 기다리고 있다. 한 판 칠까?', ['mahjong']) }))),
+        // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
+        ...[0, 1].map(x => ({ id: `machine${x}`, kind: 'sign' as const, x, y: 2, talk: () => gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES) })),
         npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
       ],
       // The first house is the dex lab: the quiz (TP, capped a day) and the researcher's verdict.
@@ -464,7 +470,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
       { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
       { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
-      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `게임 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'collection', icon: '✨', label: '컬렉션 · 업적', run: () => go('collection') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
@@ -567,6 +573,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
+      {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
+      {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
+      {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
+      {corner === 'athlon' && <AthlonGame onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}

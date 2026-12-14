@@ -7,7 +7,7 @@
 
 export const W = 432, H = 304, HALF = 216;
 export const P_HALF = 32, P_GROUND = 244, BALL_R = 20, BALL_GROUND = 252, NET_HALF = 25, NET_TOP = 176, NET_TOP_BOTTOM = 192;
-export const WIN_SCORE = 15;
+export const WIN_SCORE = 10;
 
 export interface Input { x: -1 | 0 | 1; y: -1 | 0 | 1; hit: boolean } // hit: pressed this frame (not held)
 /** state: 0 normal, 1 jumping, 2 power hit (in the air), 3 diving, 4 lying down after a dive, 5 won, 6 lost */

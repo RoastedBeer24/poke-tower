@@ -1,4 +1,4 @@
-// 포켓몬 피크로스 (Smart Rotom 게임 app): colour nonograms drawn from the Pokemon's own icon. Rules: game/games/picross.ts.
+// 포켓몬 피크로스 (the Game Corner's 게임기): colour nonograms drawn from the Pokemon's own icon. Rules: game/games/picross.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
@@ -13,7 +13,8 @@ const recent: number[] = [];
 const ieyoPast = (w: string) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '이었어요' : '였어요'); };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const coarse = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-const CLUE = 13; // px a clue box takes along a line
+/** px a clue box takes along a line, for a cell size: clues grow with the board so they stay readable */
+const clueOf = (cell: number) => Math.max(13, Math.min(19, Math.round(cell * 0.72)));
 /** Tool: a colour (1..), or the X mark, or moving the board (touch screens, when it is bigger than the window). */
 type Tool = number | 'x' | 'pan';
 
@@ -45,12 +46,15 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
   }, [left, state]);
 
   // cell size: the board fits the window when it can; on a phone cells never get too small to tap (then it scrolls)
-  const rowClueW = cl ? Math.max(...cl.rows.map(r => r.length), 1) * CLUE + 6 : 0;
-  const colClueH = cl ? Math.max(...cl.cols.map(c => c.length), 1) * CLUE + 4 : 0;
-  const avail = Math.min(typeof innerWidth === 'number' ? innerWidth - 56 : 600, 760);
-  const availH = Math.min(typeof innerHeight === 'number' ? innerHeight * 0.64 : 500, 720) - 10;
-  const fit = w ? Math.min(Math.floor((avail - rowClueW) / w), Math.floor((availH - colClueH) / h)) : 20;
-  const cell = Math.max(coarse() ? 15 : 10, Math.min(28, fit)) + zoom * 3;
+  // the window keeps about 250 px for its title, the tool bar, the message and the buttons; the board gets the rest
+  const avail = Math.min(typeof innerWidth === 'number' ? innerWidth - 56 : 600, 900);
+  const availH = Math.max(260, Math.min(typeof innerHeight === 'number' ? innerHeight - 250 : 520, 820));
+  const maxRow = cl ? Math.max(...cl.rows.map(r => r.length), 1) : 1, maxCol = cl ? Math.max(...cl.cols.map(c => c.length), 1) : 1;
+  const sizeFor = (c: number) => { const k = clueOf(c); return { k, rw: maxRow * k + 8, ch: maxCol * k + 6 }; };
+  let fit = 30;
+  while (w && fit > 10) { const { rw, ch } = sizeFor(fit); if (fit * w + rw <= avail && fit * h + ch <= availH) break; fit--; }
+  const cell = Math.max(coarse() ? 15 : 10, Math.min(30, fit)) + zoom * 3;
+  const { k: clue, rw: rowClueW, ch: colClueH } = sizeFor(cell);
   const overflow = w * cell + rowClueW > avail;
   // row clues stay beside the board while it scrolls sideways, unless they would cover most of it (then the bar above shows them)
   const stickRows = rowClueW <= avail * 0.4;
@@ -61,10 +65,18 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
     updateSlot(s => startPlay(s.meta, 'picross'));
     const p = pickPuzzle(size, recent);
     recent.push(p.n); if (recent.length > 60) recent.shift();
-    setPz(p); setFocus(-1); setCells(Array(p.w * p.h).fill(0)); setLeft(PIC_SIZES[size].time); setState('play'); setTool(1); setZoom(0);
+    history.current = []; setPz(p); setFocus(-1); setCells(Array(p.w * p.h).fill(0)); setLeft(PIC_SIZES[size].time); setState('play'); setTool(1); setZoom(0);
     setMsg('어떤 포켓몬일까?'); sfx('confirm');
   };
   const quit = () => { setState('lost'); setMsg('그만뒀어요.'); };
+  // 되돌리기: each stroke (a press and its drag) is one step back; wrong-fill marks and the time they cost stay
+  const history = useRef<Cell[][]>([]);
+  const undo = () => {
+    const prev = history.current.pop();
+    if (!prev || state !== 'play') return;
+    const cur = cellsRef.current, next = prev.map((c, i) => (cur[i] === X_WRONG ? X_WRONG : c));
+    cellsRef.current = next; setCells(next); sfx('select');
+  };
 
   // painting: a press picks what to do (fill / X / clear) from the first cell; dragging repeats it along the way
   const paint = useRef<{ to: Cell; kind: Cell } | null>(null);
@@ -110,6 +122,7 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
     const c = cells[i]!;
     const want: Cell = e.button === 2 || tool === 'x' ? X_MARK : tool;
     if (c === X_WRONG) return;
+    if (c === 0 || (c === want && want === X_MARK)) { history.current.push(cells.slice()); if (history.current.length > 200) history.current.shift(); }
     if (c === want && want === X_MARK) { paint.current = { to: 0, kind: X_MARK }; clearAt(i, X_MARK); return; }
     if (c !== 0) return; // a filled cell is always right (assist): it stays
     paint.current = { to: want, kind: want };
@@ -129,9 +142,23 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('pointerup', up);
   }, []);
 
+  useEffect(() => {
+    if (state !== 'play') return;
+    const key = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
+      else if (e.key === 'x' || e.key === 'X') setTool('x');
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+
   const pal = pz?.p ?? [];
   const lineX = (x: number) => Array.from({ length: h }, (_, y) => y * w + x);
   const lineY = (y: number) => Array.from({ length: w }, (_, x) => y * w + x);
+  // finished lines: their clues fade and their empty cells show a faint ✕ (nothing more can go there)
+  const doneRows = useMemo(() => Array.from({ length: h }, (_, y) => lineDone(sol, cells, lineY(y))), [sol, cells, w, h]); // eslint-disable-line react-hooks/exhaustive-deps
+  const doneCols = useMemo(() => Array.from({ length: w }, (_, x) => lineDone(sol, cells, lineX(x))), [sol, cells, w, h]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = (i: number): Cell => (state === 'won' ? sol[i]! : cells[i]!);
   const counts = useMemo(() => {
     const out: Record<PicrossSize, number> = { s: 0, m: 0, l: 0 };
@@ -154,6 +181,7 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <span className="row" style={{ gap: 2 }}>
+              {state === 'play' && <button className="btn small" onClick={undo} disabled={!history.current.length} title="되돌리기 (Z)">↶ 되돌리기</button>}
               <button className="btn small" onClick={() => setZoom(z => Math.max(-2, z - 1))} aria-label="축소">−</button>
               <button className="btn small" onClick={() => setZoom(z => Math.min(4, z + 1))} aria-label="확대">＋</button>
             </span>
@@ -168,24 +196,24 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
           )}
           <div className={'pc-scroll' + (tool === 'pan' ? ' pan' : '')}>
             <div className={'pc-board' + (state === 'won' ? ' won' : '')} onPointerMove={move} onContextMenu={e => e.preventDefault()}
-              style={{ gridTemplateColumns: `${rowClueW}px repeat(${w}, ${cell}px)`, gridTemplateRows: `${colClueH}px repeat(${h}, ${cell}px)`, ['--pc' as string]: `${cell}px` }}>
-              <div className={'pc-corner' + (stickRows ? ' stick' : '')} />
+              style={{ gridTemplateColumns: `${rowClueW}px repeat(${w}, ${cell}px)`, gridTemplateRows: `${colClueH}px repeat(${h}, ${cell}px)`, ['--pc' as string]: `${cell}px`, ['--pck' as string]: `${clue}px` }}>
+              <div className={'pc-corner' + (stickRows ? ' pc-stick' : '')} />
               {cl.cols.map((c, x) => (
-                <div key={x} className={'pc-clue col-clue' + (focus >= 0 && focus % w === x ? ' hl' : '') + (lineDone(sol, cells, lineX(x)) ? ' done' : '')}>
+                <div key={x} className={'pc-clue col-clue' + (focus >= 0 && focus % w === x ? ' hl' : '') + (doneCols[x] ? ' done' : '')}>
                   {c.map((r, k) => <span key={k} style={{ background: '#' + pal[r.c - 1], color: inkOn(pal[r.c - 1]!) }}>{r.n}</span>)}
                 </div>
               ))}
               {Array.from({ length: h }, (_, y) => [
-                <div key={'r' + y} className={'pc-clue row-clue' + (stickRows ? ' stick' : '') + (focus >= 0 && Math.floor(focus / w) === y ? ' hl' : '') + (lineDone(sol, cells, lineY(y)) ? ' done' : '')}>
+                <div key={'r' + y} className={'pc-clue row-clue' + (stickRows ? ' pc-stick' : '') + (focus >= 0 && Math.floor(focus / w) === y ? ' hl' : '') + (doneRows[y] ? ' done' : '')}>
                   {cl.rows[y]!.map((r, k) => <span key={k} style={{ background: '#' + pal[r.c - 1], color: inkOn(pal[r.c - 1]!) }}>{r.n}</span>)}
                 </div>,
                 ...Array.from({ length: w }, (_, x) => {
-                  const i = y * w + x, c = shown(i);
+                  const i = y * w + x, c = shown(i), auto = state === 'play' && c === 0 && (doneRows[y] || doneCols[x]);
                   const miss = state === 'lost' && sol[i] && c !== sol[i];
                   return (
                     <div key={i} data-pc={i} onPointerDown={e => down(i, e)}
                       style={c > 0 ? { background: '#' + pal[c - 1] } : miss ? { background: '#' + pal[sol[i]! - 1], opacity: 0.35 } : undefined}
-                      className={'pc-cell' + (c === X_MARK ? ' xm' : c === X_WRONG ? ' xw' : '') + (x % 5 === 4 && x < w - 1 ? ' b5' : '') + (y % 5 === 4 && y < h - 1 ? ' b5y' : '') + (flash === i ? ' flash' : '') + (state === 'play' && focus >= 0 && (focus % w === x || Math.floor(focus / w) === y) ? ' hl' : '')} />
+                      className={'pc-cell' + (c === X_MARK ? ' xm' : c === X_WRONG ? ' xw' : auto ? ' auto' : '') + (x % 5 === 4 && x < w - 1 ? ' b5' : '') + (y % 5 === 4 && y < h - 1 ? ' b5y' : '') + (flash === i ? ' flash' : '') + (state === 'play' && focus >= 0 && (focus % w === x || Math.floor(focus / w) === y) ? ' hl' : '')} />
                   );
                 }),
               ])}

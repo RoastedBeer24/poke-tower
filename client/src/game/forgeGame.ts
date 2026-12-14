@@ -6,7 +6,7 @@
 //     segment under it. Hot metal moves 2, warm 1, cold metal cracks. The metal cools while you work: back to the fire
 //     to reheat whenever you like (time is the only cost). Striking a finished segment thins it.
 //  3. 담금질 (trough): the piece cools in the air; dip it at a cherry red and keep it under until the bubbling stops.
-//  4. 연마 (grindstone): hold to press the blade on the wheel; keep the pressure in the band until it is sharp. Too
+//  4. 연마 (grindstone): hold to press the piece on the wheel; keep the pressure in the band until it is sharp. Too
 //     hard burns the edge.
 // A repair (수리 의뢰) is heat + a short forging + grinding, no quench. Quality 0-100 sets the grade (forge.ts gradeOf).
 import type { Recipe } from './forge';
