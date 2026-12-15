@@ -26,7 +26,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
   // Pins last the day (a closed window keeps them; they are not part of the save).
   const pinKey = `pt:scoutPins:${today()}`;
   const [pins, setPinsRaw] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(pinKey) ?? '[]'); } catch { return []; } });
-  const setPins = (f: (p: string[]) => string[]) => setPinsRaw(p => { const n = f(p); try { localStorage.setItem(pinKey, JSON.stringify(n)); } catch { /* private mode */ } return n; });
+  const setPins = (f: (p: string[]) => string[]) => setPinsRaw(p => { const n = f(p); try { for (const k of Object.keys(localStorage)) if (k.startsWith('pt:scoutPins:') && k !== pinKey) localStorage.removeItem(k); localStorage.setItem(pinKey, JSON.stringify(n)); } catch { /* private mode */ } return n; });
   const [type, setType] = useState('');
   useEffect(() => { if (meta.scoutSalt === undefined) updateSlot(s => { s.meta.scoutSalt ??= Math.floor(Math.random() * 2 ** 31); }); }, [meta.scoutSalt]);
   const day = today();

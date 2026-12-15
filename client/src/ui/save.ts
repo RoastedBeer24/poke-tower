@@ -563,7 +563,7 @@ export function importSlot(index: number, code: string): boolean {
     if (!valid(s)) return false;
     s.slot = index;
     const slots = [...getState().slots];
-    slots[index] = s;
+    slots[index] = migrate(s); // a code from an older build gets the same upgrades as any loaded save
     setState({ slots });
     persistSlot(index);
     return true;

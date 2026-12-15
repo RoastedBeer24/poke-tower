@@ -141,6 +141,7 @@ export interface Run {
   status: 'active' | 'won' | 'lost';
   stats: RunStats;
   pending?: PendingNode; // node entered but not resolved (resume after reload)
+  rivalDone?: number; // 대전 모드: the stage whose rival battle has ended (its reward paid; a reload doesn't fight it again)
   rewarded?: boolean; // meta rewards granted after the run ended
   drawing?: { stage: number; strokes: MapStroke[] }; // player's notes on the current map
   aug?: import('./augments/run').RunAugments; // Augment Climb state

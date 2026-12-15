@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { actionOf } from '../keymap';
 // 마이 하우스 in the town (game/home.ts): the Corviknight taxi (plaza and farm), the farm's plots, the house's furniture and
 // Pokemon, 펠리퍼 택배, the seed seller; also a friend's home when visiting (read-only unless they allow help).
@@ -320,7 +321,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return (
       <div className="home-hud">
         <span className="chip" title="제철 작물은 빨리 자라고 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
-        <button className="chip" onClick={() => cycleSeed()} title="씨앗 바꾸기 (Q)">🌱 {seed ? `${CROPS[seed].name} ×${h.seeds[seed]}` : '씨앗 없음'} <kbd className="kbd-hint">Q</kbd></button>
+        <button className="chip" onClick={() => cycleSeed()} title="씨앗 바꾸기 (Q)"><Kbd k="Q" />🌱 {seed ? `${CROPS[seed].name} ×${h.seeds[seed]}` : '씨앗 없음'}</button>
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
         {basket > 0 && <span className="chip">바구니 {basket}</span>}

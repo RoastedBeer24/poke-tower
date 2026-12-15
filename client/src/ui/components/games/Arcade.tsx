@@ -51,7 +51,7 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
       if (pay) paid = payOut(s.meta, 'voltorb', pay);
       if (won) noteStat(s.meta, 'clear:voltorb');
       const g = gamesToday(s.meta); s.meta.games = g;
-      g.vf = vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS)
+      g.vf = quit && !flipped ? level : vfNextLevel(level, won, flipped); // a quit drops like a lost board (HGSS); nothing flipped = nothing lost
     });
     setOpen(board.map(() => true)); setDone(true); setEnding(null);
     if (won) { cornerResult(paid, 0, free); setMsg(`클리어!${free ? PRACTICE : ` ${paid.toLocaleString()} TP를 얻었다.`} 다음은 레벨 ${Math.min(8, level + 1)}!`); }

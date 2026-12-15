@@ -203,7 +203,7 @@ export class HouseHost {
     cb(this.log);
     return () => { this.localSub = null; };
   }
-  stop() { this.ctl = null; this.off(); }
+  stop() { if (this.ctl) this.ctl.abandoned = true; this.ctl = null; this.off(); }
 }
 
 let host: HouseHost | null = null;
@@ -230,7 +230,12 @@ export function enterHouseRoom(code: string, me: string, name: string) {
     if (player) { room.sendSys('pass', player); return; }
     if (h === me && !host) { host = new HouseHost(room, name, local.state ?? undefined); room.sendSys('handover'); }
     else if (h !== me && host) { host.stop(); host = null; }
-    else host?.publish();
+    else if (host) {
+      // In the lobby a friend who left frees the second seat for someone else.
+      const hs = host.state;
+      if (hs.phase === 'lobby' && hs.players.some(p => p !== me && !members.includes(p))) hs.players = hs.players.filter(p => p === me || members.includes(p));
+      host.publish();
+    }
   });
   room.on(m => {
     if (m.data.t === 'hs-state' && !host && (!room.host || m.from === room.host)) set({ state: m.data.state as HouseState });

@@ -19,13 +19,15 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
   const vs = useMulti(s => s.versus);
   const [match, setMatch] = useState<MatchMsg | null>(null);
   const [watching, setWatching] = useState<string | null>(null);
-  const [result, setResult] = useState<{ won: boolean | null; text: string; champion?: string } | null>(null);
+  // Already over before a reload (its reward paid): straight to 계속.
+  const [result, setResult] = useState<{ won: boolean | null; text: string; champion?: string } | null>(run.rivalDone === stage ? { won: null, text: '라이벌전은 이미 끝났다.' } : null);
+  const over = (r: { won: boolean | null; text: string; champion?: string }) => { if (run.rivalDone !== stage) { run.rivalDone = stage; commit(); } setResult(r); };
   const handled = useRef(new Set<number>());
   const started = useRef(inbox.length ? inbox[inbox.length - 1].seq : 0);
 
   useEffect(() => {
     wireVersus();
-    vsSend({ t: 'vs-ready', stage, team: run.party });
+    if (run.rivalDone !== stage) vsSend({ t: 'vs-ready', stage, team: run.party });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -34,11 +36,11 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
       if (seq <= started.current || handled.current.has(seq)) continue;
       handled.current.add(seq);
       if (msg.t === 'vs-match' && (msg.stage as number) === stage) setMatch(msg as unknown as MatchMsg);
-      if (msg.t === 'vs-bye' && (msg.stage as number) === stage) setResult({ won: null, text: '상대가 없어 이번 라이벌전은 쉬어 간다. (보상 없음)' });
+      if (msg.t === 'vs-bye' && (msg.stage as number) === stage) over({ won: null, text: '상대가 없어 이번 라이벌전은 쉬어 간다. (보상 없음)' });
       if (msg.t === 'vs-result' && (msg.stage as number) === stage) {
         const won = !!msg.won;
         let text = won ? '라이벌전에서 이겼다!' : '라이벌전에서 졌다...';
-        if (won && stage < FINAL) {
+        if (won && stage < FINAL && run.rivalDone !== stage) {
           const [item] = withRng(run, rng => rollRewards(rng, run.stage + 1, run.options, 1, true, run.party.map(m => m.species)));
           run.bag[item] = (run.bag[item] ?? 0) + 1;
           commit();
@@ -46,7 +48,8 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
         }
         if (stage >= FINAL && !won) text = '토너먼트에서 탈락했다...';
         // The battle stays until its own end (last turn, result); BattleView's onEnd closes it.
-        if (stage < FINAL || !won) setResult({ won, text });
+        if (stage < FINAL || !won) over({ won, text });
+        else if (run.rivalDone !== stage) { run.rivalDone = stage; commit(); }
       }
       if (msg.t === 'vs-champion') {
         setResult({ won: null, text: `챔피언 결정전 우승: ${msg.user as string}!`, champion: msg.user as string });

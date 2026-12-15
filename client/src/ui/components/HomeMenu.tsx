@@ -99,6 +99,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                   </div>
                   {locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : [1, 6].map(n => (
                     <button key={n} className="btn small" disabled={tp < d.seed * n} onClick={() => {
+                      if (d.seed * n >= 1000 && !confirm(`${tpText(d.seed * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
                       let why = '';
                       updateSlot(s => { why = buySeeds(s.meta, c, n); });
                       if (why) { sfx('error'); toast(why); } else sfx('buy');
@@ -156,7 +157,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <span className="muted" style={{ fontSize: 12 }}>지금 {h.plots}칸 · 한 줄(6칸)씩 늘어나요</span>
         </div>
         {plotPrice !== undefined
-          ? <button className="btn small primary" disabled={tp < plotPrice} onClick={() => buy(buyPlots, '밭이 한 줄 넓어졌어요!')}>{tpText(plotPrice)}</button>
+          ? <button className="btn small primary" disabled={tp < plotPrice} onClick={() => { if (confirm(`${tpText(plotPrice)}를 내고 밭을 한 줄 넓힐까요?`)) buy(buyPlots, '밭이 한 줄 넓어졌어요!'); }}>{tpText(plotPrice)}</button>
           : <span className="muted">최대</span>}
       </div>
       <div className="row" style={{ gap: 8 }}>
@@ -164,7 +165,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <b>{CANS[h.can]!.name}</b>
           <span className="muted" style={{ fontSize: 12 }}>바라보는 방향으로 {CANS[h.can]!.reach}칸에 물 주기 · 심기 · 수확{next ? ` → ${next.name}: ${next.reach}칸` : ''}</span>
         </div>
-        {next ? <button className="btn small primary" disabled={tp < next.price} onClick={() => buy(upgradeCan, `${eul(next.name)} 받았어요!`)}>{tpText(next.price)}</button> : <span className="muted">최고</span>}
+        {next ? <button className="btn small primary" disabled={tp < next.price} onClick={() => { if (confirm(`${tpText(next.price)}를 내고 ${eul(next.name)} 살까요?`)) buy(upgradeCan, `${eul(next.name)} 받았어요!`); }}>{tpText(next.price)}</button> : <span className="muted">최고</span>}
       </div>
       <div className="col" style={{ gap: 4 }}>
         <b>연꽃몬 스프링클러 ({h.sprinklers.length}/{MAX_SPRINKLERS}){spare ? ` · 남는 것 ${spare}개` : ''}</b>
@@ -232,7 +233,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 </div>
                 {free > 0
                   ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                  : <button className="btn small" disabled={tp < d.price} onClick={() => buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`)}>사기</button>}
+                  : <button className="btn small" disabled={tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
               </div>
             );
           })}

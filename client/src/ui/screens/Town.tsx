@@ -863,7 +863,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const ax0 = gp.axes[0] ?? 0, ay0 = gp.axes[1] ?? 0;
         const stick: Dir | null = Math.hypot(ax0, ay0) > 0.5 ? (Math.abs(ax0) > Math.abs(ay0) ? (ax0 > 0 ? 'right' : 'left') : ay0 > 0 ? 'down' : 'up') : null;
         const edge = (i: number) => !!gp.buttons[i]?.pressed && !state.pad.buttons[i];
-        if (edge(1)) { const el = document.activeElement as HTMLElement | null; if (el && el !== document.body && el.closest('.overlay')) el.click(); else focusMove('down'); }
+        if (edge(1)) { const top = [...document.querySelectorAll<HTMLElement>('.overlay')].filter(o => o.getClientRects().length > 0).pop(); const el = document.activeElement as HTMLElement | null; if (el && top?.contains(el)) el.click(); else focusMove('down'); }
         else if (edge(0)) pressBack();
         else for (const [i, d] of [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']] as const) if (edge(i)) focusMove(d);
         if (stick && stick !== state.pad.winStick) focusMove(stick);
@@ -919,7 +919,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           state.stickRepeat = { at: now + Math.max(90, 170 - state.stickRepeat.n * 10), n: state.stickRepeat.n + 1 };
         }
         state.lastStickDir = padDpad ? null : md;
-      } else state.lastStickDir = md; // still held when a menu opens = no jump; a fresh push moves the cursor
+      } else { state.lastStickDir = md; state.stickRepeat = null; } // still held when a menu opens = no jump; a fresh push moves the cursor
       if (!me.moving && !busyRef.current && !state.busy) {
         // Movement vector: held keys (latest key decides facing), else stick, else gamepad.
         let vx = 0, vy = 0, dir: Dir | null = null;

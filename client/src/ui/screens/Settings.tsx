@@ -13,6 +13,7 @@ import { KEY_ACTIONS, DEFAULT_KEYS, FIXED_KEYS, keyName, keyOf, type KeyAction }
 
 export function SettingsPanel() {
   const s = useApp(st => st.settings);
+  const inGame = useApp(st => st.slot !== null && !!st.slots[st.slot]);
   const set = (p: Partial<S>) => setState({ settings: { ...getState().settings, ...p } });
   const pct = (v: number) => Math.round(v * 100) + '%';
   const fullscreen = () => {
@@ -59,7 +60,7 @@ export function SettingsPanel() {
       </label>
       {touchPad() && (
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn small" onClick={() => { editPad(true); go('lobby'); }}>조작 버튼 위치 조정</button>
+          {inGame && <button className="btn small" onClick={() => { editPad(true); go('lobby'); }}>조작 버튼 위치 조정</button>}
           <button className="btn small" onClick={() => set({ townStickAt: undefined, townBtnAt: undefined })}>기본 위치로</button>
         </div>
       )}

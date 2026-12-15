@@ -218,6 +218,19 @@ export function ordersFor(day: number, level: number): Order[] {
 export const repairRecipe = (r: Recipe): Recipe => ({ ...r, strikes: Math.max(3, Math.ceil(r.strikes / 2)) });
 export function finishRepair(meta: Meta, i: number, q: number): { pay: number; ok: boolean } {
   const f = forgeOf(meta);
+  const p = f.pending;
+  // A repair started before midnight is the job taken then (its day's list), not the new day's job at that place.
+  if (p && p.day !== today() && p.repair === i) {
+    delete f.pending;
+    const old = ordersFor(p.day, levelOf(f.xp))[i];
+    if (!old?.repair) return { pay: 0, ok: false };
+    const g = gradeOf(q, tuning(f).masterAt), ok = g >= old.min;
+    const pay = ok ? orderPay(f, old, g) : Math.round(orderPay(f, old) * 0.4);
+    f.xp += ok ? 1 : 0;
+    if (ok) noteStat(meta, 'orders');
+    addTp(meta, pay, 'forge');
+    return { pay, ok };
+  }
   const { list, done } = ordersToday(meta);
   const o = list[i];
   delete f.pending;

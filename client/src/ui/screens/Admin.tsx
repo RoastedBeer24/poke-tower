@@ -33,7 +33,7 @@ function Reports() {
   const [list, setList] = useState<Report[] | null>(null);
   const [open, setOpen] = useState<{ id: number; context: unknown } | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const load = () => api.admin.reports().then(r => setList(r.reports), () => setList([]));
+  const load = () => api.admin.reports().then(r => setList(r.reports), e => { setList([]); toast('신고를 불러오지 못했어요: ' + ((e as Error).message || '')); });
   useEffect(() => { void load(); }, []);
   const shown = (list ?? []).filter(r => showDone || r.status !== 'done');
   return (
@@ -46,8 +46,8 @@ function Reports() {
           <div className="spread"><b>#{r.id} · {r.username ?? '비회원'}</b><span className="muted" style={{ fontSize: 11 }}>{fmt(r.created_at)} · 첨부 {Math.ceil(r.size / 1024)}KB</span></div>
           <span style={{ whiteSpace: 'pre-line', fontSize: 13 }}>{r.text}</span>
           <div className="row">
-            <button className="btn small" onClick={() => api.admin.report(r.id).then(x => setOpen({ id: r.id, context: x.context }))}>첨부 보기</button>
-            <button className="btn small" onClick={() => api.admin.setReport(r.id, r.status === 'done' ? 'open' : 'done').then(load)}>{r.status === 'done' ? '다시 열기' : '처리 완료'}</button>
+            <button className="btn small" onClick={() => api.admin.report(r.id).then(x => setOpen({ id: r.id, context: x.context })).catch(e => toast((e as Error).message || '실패했어요.'))}>첨부 보기</button>
+            <button className="btn small" onClick={() => api.admin.setReport(r.id, r.status === 'done' ? 'open' : 'done').then(load).catch(e => toast((e as Error).message || '실패했어요.'))}>{r.status === 'done' ? '다시 열기' : '처리 완료'}</button>
           </div>
         </div>
       ))}
@@ -105,13 +105,15 @@ function Events({ kind }: { kind: 'notice' }) {
         <button className="btn primary" disabled={!title.trim()} onClick={add}>등록</button>
       </div>
       <div className="col" style={{ gap: 6 }}>
+        {!list && <p className="muted">불러오는 중...</p>}
+        {list?.length === 0 && <p className="muted">공지가 없어요.</p>}
         {list?.map(e => (
           <div key={e.id} className="box row" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
             <span className="grow">
               {`${e.data.title}`}
               <br /><span className="muted" style={{ fontSize: 11 }}>{fmt(e.starts_at)} ~ {fmt(e.ends_at)}{e.ends_at < now ? ' (종료)' : e.starts_at > now ? ' (예정)' : ' (진행 중)'}</span>
             </span>
-            <button className="btn small dark" onClick={() => api.admin.deleteEvent(e.id).then(load)}>삭제</button>
+            <button className="btn small dark" onClick={() => api.admin.deleteEvent(e.id).then(load).catch(e => toast((e as Error).message || '실패했어요.'))}>삭제</button>
           </div>
         ))}
       </div>

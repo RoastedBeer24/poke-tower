@@ -54,7 +54,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     return data as T;
   } catch (e) {
     if (abort.signal.aborted) throw new Error('서버가 응답하지 않아요. 연결을 확인해 주세요.');
-    throw e;
+    if (e instanceof ApiError) throw e;
+    throw new Error('서버에 연결할 수 없어요. 연결을 확인해 주세요.'); // the browser's own "Failed to fetch"
   } finally {
     clearTimeout(timer);
   }

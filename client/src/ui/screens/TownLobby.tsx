@@ -308,6 +308,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     updateSlot(s => markTaken(s.meta, spot, mineNow()));
     open();
   };
+  // A spot being worked keeps its claim (the server lets one lapse after 6 minutes): renewed every 2 minutes while open.
+  const working = digSpot?.spot ?? veinSpot?.spot;
+  useEffect(() => {
+    if (!working || !online) return;
+    const t = setInterval(() => { void api.mineClaim(working).catch(() => undefined); }, 120_000);
+    return () => clearInterval(t);
+  }, [working, online]);
   const spotDone = (spot: string) => { if (online) void api.mineDone(spot).then(refreshMine, () => undefined); };
 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.

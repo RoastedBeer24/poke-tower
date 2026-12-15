@@ -1,4 +1,5 @@
 import { applyPassives } from '../../game/passives';
+import { cleanTeam } from '../../game/validMon';
 import { currentSlot } from '../store';
 import { joinRoom, leaveRoom, getRoom } from '../../net/room';
 import { api } from '../../net/api';
@@ -88,7 +89,9 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
       publishRoom(st);
     }
     if (d.t === 'room-starter') {
-      st.starters[m.from] = d.mons as Mon[];
+      const mons = cleanTeam(d.mons, 6); // another device's Pokemon pass the same check as PvP's
+      if (!mons) return;
+      st.starters[m.from] = mons;
       publishRoom(st);
       maybeStartCoop();
     }

@@ -113,7 +113,7 @@ export function Slots() {
                 <span className="muted" style={{ fontSize: 11 }}>{Math.ceil(b.size / 1024)}KB</span>
                 <button className="btn small primary" onClick={async () => {
                   if (!window.confirm('이 시점으로 되돌릴까요?')) return;
-                  try { await restoreBackup(backups.slot, b.saved_at); toast('되돌렸어요.'); setBackups(null); } catch { toast('되돌리지 못했어요.'); }
+                  try { if (await restoreBackup(backups.slot, b.saved_at)) { toast('되돌렸어요.'); setBackups(null); } else toast('되돌리지 못했어요.'); } catch { toast('되돌리지 못했어요.'); }
                 }}>되돌리기</button>
               </div>
             ))}

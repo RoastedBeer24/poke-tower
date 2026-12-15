@@ -71,6 +71,7 @@ async function signup(req: Request, env: Env) {
   const username = b?.username?.trim() ?? '';
   const password = b?.password ?? '';
   if (!USERNAME.test(username)) return fail(400, '아이디는 3~16자의 한글, 영문, 숫자, _만 쓸 수 있어요.');
+  if (username.toLowerCase() === 'offline') return fail(400, '이 아이디는 쓸 수 없어요.'); // 오프라인 플레이의 저장 이름
   if (password.length < 6 || password.length > 128) return fail(400, '비밀번호는 6자 이상이어야 해요.');
   const exists = await env.DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
   if (exists) return fail(409, '이미 쓰이고 있는 아이디예요.');
@@ -476,9 +477,14 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     // Bug reports work logged in or not.
     const b = await body<{ text?: string; context?: unknown }>(req);
     const text = String(b?.text ?? '').slice(0, 4000);
-    const context = JSON.stringify(b?.context ?? {}).slice(0, 1_200_000);
     if (!text.trim()) return fail(400, '내용을 적어 주세요.');
     const who = await userFromToken(env, bearer(req));
+    const context = JSON.stringify(b?.context ?? {}).slice(0, who ? 1_200_000 : 200_000); // anonymous: a smaller attachment
+    // Limits: 20 a day per account; reports without an account share 30 an hour.
+    const since = Date.now() - (who ? 864e5 : 36e5);
+    const n = await env.DB.prepare(who ? 'SELECT COUNT(*) AS n FROM reports WHERE user_id = ? AND created_at > ?' : 'SELECT COUNT(*) AS n FROM reports WHERE user_id IS NULL AND created_at > ?')
+      .bind(...(who ? [who.id, since] : [since])).first<{ n: number }>();
+    if ((n?.n ?? 0) >= (who ? 20 : 30)) return fail(429, '신고가 너무 많아요. 잠시 뒤에 다시 보내 주세요.');
     await env.DB.prepare('INSERT INTO reports (user_id, text, context, created_at) VALUES (?, ?, ?, ?)').bind(who?.id ?? null, text, context, Date.now()).run();
     return json({ ok: true });
   }

@@ -1,4 +1,5 @@
 // Co-op mode: the host runs the shared run and every battle; the guest sends intents.
+import { cleanMon } from '../../game/validMon';
 import { turnTimer } from './turnTimer';
 import { climbBattle } from '../../game/climbBattle';
 import type { Mon, Run, RunOptions } from '../../game/types';
@@ -40,6 +41,7 @@ export interface CoopState {
   picks: Record<string, string | null>;
   notice: string;
   version: number;
+  away?: string[]; // partners who left: 「혼자 계속」 decides without them until they send something again
 }
 
 export type CoopIntent =
@@ -56,7 +58,8 @@ export type CoopIntent =
   | { k: 'set-own'; party: Mon[]; box: Mon[] }
   | { k: 'use'; key: string; mon: string; extra?: string; mode?: 'use' | 'equip' }
   | { k: 'aug-pick'; key: string | null }
-  | { k: 'aug-reroll'; slot: number };
+  | { k: 'aug-reroll'; slot: number }
+  | { k: 'solo'; away: string };
 
 export interface CoopSnapshot {
   state: CoopState;
@@ -91,7 +94,7 @@ export class CoopHost {
   room: RoomClient;
   ctl: BattleController | null = null;
   private off: () => void = () => undefined;
-  stop() { this.off(); this.ctl = null; }
+  stop() { this.off(); if (this.ctl) this.ctl.abandoned = true; this.ctl = null; } // its turn timer stops with it
   private battleSubs = new Set<(evs: FeedEvent[]) => void>();
   private thrower: string | null = null;
   onGrowth: ((events: GrowthEvent[]) => void) | null = null; // host's own growth prompts
@@ -146,7 +149,7 @@ export class CoopHost {
   /** Someone still choosing an augment: the map waits. */
   augPending() {
     const run = this.state.run;
-    return A.augMode(run) && this.state.players.some(p => A.pendingPick(run, p));
+    return A.augMode(run) && this.present().some(p => A.pendingPick(run, p));
   }
 
   get host() {
@@ -165,14 +168,28 @@ export class CoopHost {
   }
 
   private both(flags: Record<string, unknown>) {
-    return this.state.players.every(p => flags[p] !== undefined && flags[p] !== false);
+    return this.present().every(p => flags[p] !== undefined && flags[p] !== false);
   }
+  /** The players whose choices count (a partner who left doesn't, once 「혼자 계속」 is pressed). */
+  private present() { const away = this.state.away ?? []; return this.state.players.filter(p => !away.includes(p)); }
+  private same(list: unknown[]) { return list.every(x => x === list[0]); }
 
   apply(from: string, it: CoopIntent) {
     const st = this.state;
     const run = st.run;
     if (!st.players.includes(from) || run.status !== 'active') return;
+    if (st.away?.includes(from)) { st.away = st.away.filter(p => p !== from); if (!st.away.length) delete st.away; } // back
     switch (it.k) {
+      case 'solo': {
+        // The partner left: carry on alone. Whatever this player already chose now goes ahead.
+        if (it.away === from || !st.players.includes(it.away)) return;
+        st.away = [...new Set([...(st.away ?? []), it.away])];
+        if (st.view.k === 'map' && st.votes[from]) { const node = st.votes[from]; delete st.votes[from]; this.apply(from, { k: 'vote', node }); return; }
+        if (st.view.k === 'node' && st.view.content.type === 'event' && st.votes[from]) { const [c, mon] = st.votes[from].split(':'); delete st.votes[from]; this.apply(from, { k: 'event', choice: +c, ...(mon ? { mon } : {}) }); return; }
+        if (st.view.k === 'node' && st.ready[from] && this.both(st.ready)) this.finishNode();
+        else if (st.view.k === 'rewards' && this.both(st.picks)) this.afterRewards();
+        break;
+      }
       case 'aug-pick': {
         if (!A.pendingPick(run, from)) return;
         if (it.key) A.chooseAugment(run, from, it.key!);
@@ -187,9 +204,9 @@ export class CoopHost {
         if (st.view.k !== 'map' || ![...reachable(run.map, run.pos)].includes(it.node)) return;
         st.votes[from] = it.node;
         if (this.both(st.votes)) {
-          const choices = st.players.map(p => st.votes[p]);
-          const node = choices[0] === choices[1] ? choices[0] : withRng(run, rng => rng.pick(choices));
-          st.notice = choices[0] === choices[1] ? '' : '의견이 갈려 무작위로 정해졌다!';
+          const choices = this.present().map(p => st.votes[p]);
+          const node = this.same(choices) ? choices[0] : withRng(run, rng => rng.pick(choices));
+          st.notice = this.same(choices) ? '' : '의견이 갈려 무작위로 정해졌다!';
           st.votes = {};
           this.enter(node);
         }
@@ -201,8 +218,8 @@ export class CoopHost {
         if (!choice || (choice.enabled && !choice.enabled(run))) return; // a stale, bad or unaffordable choice
         st.votes[from] = `${it.choice}:${it.mon ?? ''}`;
         if (this.both(st.votes)) {
-          const picks = st.players.map(p => st.votes[p]);
-          const chosen = picks[0] === picks[1] ? picks[0] : withRng(run, rng => rng.pick(picks));
+          const picks = this.present().map(p => st.votes[p]);
+          const chosen = this.same(picks) ? picks[0] : withRng(run, rng => rng.pick(picks));
           st.votes = {};
           const [c, monUid] = chosen.split(':');
           const ev = eventDef(st.view.content.event);
@@ -221,18 +238,18 @@ export class CoopHost {
           }
           if (res.next) {
             // The story goes on: the next step is another vote.
-            const content: NodeContent = { type: 'event', event: res.next, intro: (picks[0] === picks[1] ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
+            const content: NodeContent = { type: 'event', event: res.next, intro: (this.same(picks) ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
             run.pending = { nodeId: run.pos!, kind: 'event', data: content };
             st.view = { k: 'node', content };
             break;
           }
-          st.view = { k: 'result', text: (picks[0] === picks[1] ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
+          st.view = { k: 'result', text: (this.same(picks) ? '' : '의견이 갈려 무작위로 정해졌다! ') + res.text };
         }
         break;
       }
       case 'buy': {
         if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !st.view.content.stock.includes(it.key)) return;
-        const price = Math.round(shopPrice(it.key, run.options.ascension));
+        const price = Math.round(shopPrice(it.key, run.options.ascension) * ((st.view.content.sale ?? []).includes(it.key) ? 0.5 : 1)); // the same sale as solo
         if (run.money < price) return;
         run.money -= price;
         run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
@@ -281,6 +298,7 @@ export class CoopHost {
         break;
       }
       case 'ready':
+        if (st.view.k !== 'node') return;
         st.ready[from] = true;
         if (this.both(st.ready)) this.finishNode();
         break;
@@ -300,7 +318,7 @@ export class CoopHost {
         // Never during a battle (the battle writes back to the Pokemon it was built from); only Pokemon the sender has.
         if (st.view.k === 'battle' || this.ctl) return;
         const own = new Map([...run.party, ...run.box].filter(m => m.owner === from).map(m => [m.uid, m]));
-        const fix = (list: Mon[], max: number, seen: Set<string>) => list.filter(m => own.has(m.uid) && !seen.has(m.uid) && seen.add(m.uid)).slice(0, max).map(m => {
+        const fix = (list: Mon[], max: number, seen: Set<string>) => (Array.isArray(list) ? list : []).map(cleanMon).filter((m): m is Mon => !!m).filter(m => own.has(m.uid) && !seen.has(m.uid) && seen.add(m.uid)).slice(0, max).map(m => {
           const old = own.get(m.uid)!;
           // HP, status, level and exp stay the host's (a copy taken before a heal or a battle can't undo them).
           const keep = m.species === old.species ? { hp: old.hp, status: old.status } : {};
@@ -480,7 +498,7 @@ export class CoopHost {
     this.battleSave = null;
     const res = afterBattle(run, battle, outcome);
     if (outcome.caught) {
-      const owner = this.thrower ?? this.host;
+      const owner = this.thrower ?? this.room.me; // (not saved: after a reload or takeover the one playing on)
       const mon = { ...outcome.caught, owner };
       this.place(mon);
       this.state.notice = `${iga(owner)} ${eul(koSpecies(outcome.caught.species))} 잡았다!`;

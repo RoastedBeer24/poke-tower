@@ -129,8 +129,11 @@ export class VersusHost {
           else if (log.length) this.room.send({ t: 'vs-ev', id: live.id, evs: log }, from);
           break;
         }
+        // Out of the race: ignored.
+        const stage = d.stage as number;
+        if (p.status === 'out' || p.status === 'finished' || typeof stage !== 'number') break;
         p.status = 'waiting';
-        p.waitingFor = d.stage as number;
+        p.waitingFor = stage;
         const team = cleanTeam(d.team, 6);
         if (!team) break;
         p.team = team;

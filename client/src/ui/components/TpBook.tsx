@@ -1,3 +1,4 @@
+import { shipLeft } from '../../game/home';
 // TP 수첩: where TP came from (net by source, today / 7 days / 14 days) and what today's side jobs still pay.
 import { useState } from 'react';
 import { useApp } from '../store';
@@ -44,9 +45,10 @@ export function TpBook({ onClose }: { onClose: () => void }) {
         <div className="col" style={{ gap: 2, fontSize: 12 }}>
           <span>퀴즈 상금 {(QUIZ_PER_DAY - quiz) * QUIZ_WON} TP 남음 ({quiz}/{QUIZ_PER_DAY}문제)</span>
           <span>슬롯 {spinsToday() - spins}/{spinsToday()}번 남음</span>
+          {meta.home && <span>펠리퍼 택배 {tpText(shipLeft(meta))} 남음</span>}
           {meta.works?.forge && <span>대장간 가게 {Math.max(0, sellsLeft(meta.works.forge))}개 더 사 줌</span>}
           {GAME_IDS.map(id => <span key={id}>{GAMES[id].name} · 더 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}{winLeft(meta, id) ? '' : ' (연습 판만)'}</span>)}
-          <span className="muted">발굴은 하루에 반짝이는 벽 5곳, 광맥은 하루에 한 번씩이에요.</span>
+          <span className="muted">발굴 벽과 광맥은 하루 제한이 없어요. 캔 자리는 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>
         </div>
       </div>
     </Modal>

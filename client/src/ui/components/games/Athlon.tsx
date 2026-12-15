@@ -250,7 +250,7 @@ function Smash({ team, stars, live, onDone }: EvProps) {
       if (howtoOpen()) t0 += nowT - was; // paused while its explanation is open
       was = nowT;
       const s = r.current;
-      s.tired = s.tired.map((v, i) => (i === s.who ? v : Math.max(0, v - SMASH_REST / 10)));
+      if (!howtoOpen()) s.tired = s.tired.map((v, i) => (i === s.who ? v : Math.max(0, v - SMASH_REST / 10))); // no free rest while the explanation is open
       setTired(s.tired.slice());
       const l = Math.max(0, SMASH_TIME - (nowT - t0) / 1000);
       setLeft(l);

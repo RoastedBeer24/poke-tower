@@ -862,7 +862,8 @@ export function BattleView({ feed, onEnd, rewards }: {
     const base = act?.moves[i]?.id ?? '';
     const zName = gimmick === 'zmove' ? act?.canZMove?.[i]?.move : undefined;
     const maxName = gimmick === 'dynamax' || meV?.dmax ? act?.maxMoves?.maxMoves[i]?.move : undefined;
-    return { mv: Dex.moves.get(zName ?? maxName ?? base), base, zName, maxName };
+    const g = Dex.moves.get(zName ?? maxName ?? base);
+    return { mv: g.exists ? g : Dex.moves.get(base), base, zName, maxName }; // Z status moves ("Z-Heal Pulse") aren't in the data: they aim like the base move
   };
   /** Real base power of a Z-Move / Max Move (the data only has a placeholder). */
   const shownPower = (i: number) => {

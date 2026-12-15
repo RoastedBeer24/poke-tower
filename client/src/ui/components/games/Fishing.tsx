@@ -74,10 +74,16 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     // the bobber flies out and lands with a splash
     clearTimeout(landT.current);
     landT.current = setTimeout(() => { const [x, y] = bobAt(); fx.play('fish_cast', x, y, 1.6); mini.sound('splash', 0.45); }, 330);
-    timer.current = setTimeout(() => {
+    // Waits that stand still while the explanation is open (the timer ref always holds the live step, so clearTimeout works).
+    const later = (fn: () => void, ms: number) => {
+      let left = ms;
+      const step = () => { if (!howtoOpen()) left -= 100; if (left <= 0) fn(); else timer.current = setTimeout(step, 100); };
+      timer.current = setTimeout(step, 100);
+    };
+    later(() => {
       setPhase('bite'); setMsg('앗! 입질이 왔다! 지금 눌러요!'); sfx('jump');
       const [x, y] = bobAt(); fx.play('fish_bite', x, y + 4, 1.8); mini.sound('splash'); buzz(40);
-      timer.current = setTimeout(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, tune.bite);
+      later(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, tune.bite);
     }, biteDelay() * tune.delay);
   };
   const strike = () => {
@@ -145,7 +151,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
             record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny);
             up = gainFishXp(sl.meta, fishXp(fish, perfect, !!got));
           });
-          const bonus = first ? tune.firstMul : record ? tune.recordMul : 1;
+          const bonus = first ? Math.max(tune.firstMul, tune.recordMul) : record ? tune.recordMul : 1; // a first catch is also a record
           const { paid, free } = payRound('fishing', Math.round(fishPay(fish, ratio, shiny, perfect, tune.perfectMul, tune.pay) * bonus) + (got?.tp ?? 0));
           if (up) setTimeout(levelUp, 900);
           setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); cornerResult(paid, 0, free);

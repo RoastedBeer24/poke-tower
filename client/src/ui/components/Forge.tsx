@@ -27,7 +27,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [tab, setTab] = useState<'make' | 'ore' | 'sell' | 'order' | 'melt' | 'skill'>('make');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
-  const [repair, setRepair] = useState<number | null>(null);
+  const [repair, setRepair] = useState<{ i: number; o: ReturnType<typeof ordersToday>['list'][number] } | null>(null); // the job as taken (a repair over midnight keeps it)
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp);
   // A piece a reload left on the anvil is finished at the lowest quality (no re-rolling a grade by reloading).
@@ -36,13 +36,13 @@ export function Forge({ onClose }: { onClose: () => void }) {
     updateSlot(s => { msg = settleForge(s.meta); });
     if (msg) toast(msg);
   }, []);
-  const startRepair = (i: number) => { updateSlot(s => startCraft(s.meta, recipe(ordersToday(s.meta).list[i].recipe), i)); setRepair(i); };
+  const startRepair = (i: number) => { let o = null as ReturnType<typeof ordersToday>['list'][number] | null; updateSlot(s => { o = ordersToday(s.meta).list[i]; startCraft(s.meta, recipe(o.recipe), i); }); if (o) setRepair({ i, o }); };
   const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r)); setCrafting(r); };
   if (repair !== null) {
-    const o = ordersToday(structuredClone(meta)).list[repair];
+    const { o } = repair;
     return <ForgeGame r={repairRecipe(recipe(o.recipe))} f={f} repair onExit={() => setRepair(null)} onDone={q => {
       let res = { pay: 0, ok: false };
-      updateSlot(s => { res = finishRepair(s.meta, repair, q); });
+      updateSlot(s => { res = finishRepair(s.meta, repair.i, q); });
       sfx(res.ok ? 'buy' : 'weak');
       toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
     }} />;
@@ -96,6 +96,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(oreCost(f, o))}</span></span>
             {[1, 5].map(n => (
               <button key={n} className="btn small" disabled={tpOf(meta) < oreCost(f, o) * n} onClick={() => {
+                if (oreCost(f, o) * n >= 1000 && !confirm(`${tpText(oreCost(f, o) * n)}를 내고 ${ORES[o].name} ${n}개를 살까요?`)) return;
                 let ok = false;
                 updateSlot(s => { ok = buyOre(s.meta, o, n); });
                 if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
@@ -103,7 +104,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         ))}
-        {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 광맥은 하루에 한 번 캘 수 있어요.</span>}
+        {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 캔 광맥은 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>}
         {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게가 오늘 더 사 줄 수 있는 물건: <b>{Math.max(0, sellsLeft(f))}</b>개 (하루 {SELL_PER_DAY + SELL_PER_REGULARS * rank(f, 'regulars')}개). 남은 물건은 주문에 건네도 돼요.</span>}
         {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
           <div key={i} className="row" style={{ gap: 8 }}>

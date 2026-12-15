@@ -1,4 +1,5 @@
-// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. 10 TP per right answer, 10 answers a day.
+import { Kbd } from './Kbd';
+// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. TP per right answer, QUIZ_PER_DAY paid answers a day.
 import { noteStat } from '../../game/stats';
 import { useMemo, useState } from 'react';
 import { useApp } from '../store';
@@ -63,7 +64,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
           {q.kind === 'cry' && !chosen ? <button className="btn" onClick={() => playCry(q.mon)}>🔊 다시 듣기</button>
             : <div style={{ filter: hidden ? 'brightness(0)' : undefined, transition: 'filter .4s' }}><Sprite species={q.mon} size={110} /></div>}
         </div>
-        <div className="grid" data-numkeys style={{ gridTemplateColumns: '1fr 1fr', width: '100%', gap: 6 }}>
+        <div className="grid" data-numkeys={chosen ? undefined : true} style={{ gridTemplateColumns: '1fr 1fr', width: '100%', gap: 6 }}>
           {q.choices.map(c => (
             <button key={c} className={'btn' + (chosen && c === q.answer ? ' primary' : '')} style={{ opacity: chosen && c !== q.answer && c !== chosen ? 0.5 : 1, textDecoration: chosen === c && c !== q.answer ? 'line-through' : undefined }} onClick={() => answer(c)}>
               {q.kind === 'type' ? <TypeBadge type={c} /> : label(c)}
@@ -71,7 +72,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         {chosen && <b>{chosen === q.answer ? `정답! ${paidNow ? `+${QUIZ_WON} TP` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
-        {chosen && <button className="btn primary" onClick={() => { setChosen(null); setN(n + 1); }}>다음 문제</button>}
+        {chosen && <button className="btn primary" data-numkeys onClick={() => { setChosen(null); setN(n + 1); }}><Kbd k="1" />다음 문제</button>}
         <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {earned * QUIZ_WON}/{QUIZ_PER_DAY * QUIZ_WON} TP</span>
       </div>
     </Modal>

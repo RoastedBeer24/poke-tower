@@ -17,6 +17,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   - `src/ui/screens/` screens. `Town.tsx` (canvas engine) + `TownUI.tsx` (joystick/XYAB, dialogue,
     menus) + `TownLobby.tsx` (who stands where, X/Y menus) = the lobby town.
   - `src/ui/multi/` co-op (host-authoritative `coop.ts`), versus, facility rooms.
+    Co-op: when the partner drops, 「혼자 계속」 (intent `solo`, `CoopState.away`) lets votes / events / ready go on with the
+    present player (`present()`); any intent from the away player brings them back. Versus: the rival battle is kept in
+    `run.pending` (`type: 'rival'`), `Run.rivalDone` = that stage's rival battle is over (no replay, no second reward).
   - `public/town/` generated town assets (maps, characters, follower sprites).
   - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
     Opt-in reports: `TPBAL=1` `tests/tpEconomy.test.ts` (what every TP source pays, `docs/tp-economy.md`), `MEGABAL=1`

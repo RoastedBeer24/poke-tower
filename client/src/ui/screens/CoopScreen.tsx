@@ -270,12 +270,13 @@ export function CoopScreen() {
         <div className="box col" style={{ gap: 10 }}>
           <div className="spread"><h2>프렌들리숍</h2><span className="chip" style={{ color: '#fff' }}>공동 자금 {won(run.money)}</span></div>
           {c.stock.map(k => {
-            const price = Math.round(shopPrice(k, run.options.ascension));
+            const onSale = (c.sale ?? []).includes(k);
+            const price = Math.round(shopPrice(k, run.options.ascension) * (onSale ? 0.5 : 1));
             return (
               <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap' }}>
                 <ItemIcon id={k} />
                 <div className="col grow" style={{ gap: 0 }}><span style={{ fontSize: 13 }}>{itemName(k)}{run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span><span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span></div>
-                <span className="num" style={{ fontSize: 12 }}>{won(price)}</span>
+                <span className="num" style={{ fontSize: 12 }}>{onSale && <span className="chip warn" style={{ fontSize: 10, marginRight: 4 }}>반값</span>}{won(price)}</span>
                 <button className="btn small primary" disabled={run.money < price} onClick={() => send({ k: 'buy', key: k })}>사기</button>
               </div>
             );
@@ -325,7 +326,8 @@ export function CoopScreen() {
           <span className="chip">{node ? `${node.row + 1}층` : '입구'} · {BIOMES[biome]?.name}</span>
           <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
           {!connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중...</span>}
-          {connected && partner && !members.includes(partner) && <span className="chip" style={{ color: 'var(--bad)' }}>{partner} 연결 끊김, 돌아오기를 기다리는 중</span>}
+          {connected && partner && !members.includes(partner) && <span className="chip" style={{ color: 'var(--bad)' }}>{partner} 연결 끊김{st.away?.includes(partner) ? ' · 혼자 진행 중' : ', 돌아오기를 기다리는 중'}</span>}
+          {connected && partner && !members.includes(partner) && !st.away?.includes(partner) && <button className="btn small" onClick={() => { if (confirm(`${partner}의 선택을 기다리지 않고 혼자 계속할까요? 돌아오면 다시 함께 정해요.`)) send({ k: 'solo', away: partner }); }}>혼자 계속</button>}
         </div>
         {st.players.map(p => <PartyStrip key={p} mons={ownParty(run, p)} label={p} />)}
         {run.aug && st.players.map(p => <AugBar key={'a' + p} keys={run.aug!.owned[p] ?? []} label={`${p} 증강`} />)}

@@ -175,9 +175,12 @@ export function RunScreen() {
     if (v.res.stageClear || (v.battle.kind === 'boss' && v.outcome.won)) {
       const name = v.battle.trainer?.name ?? '';
       if (versus) {
+        const pos = run!.pos!;
         resolveNode(run!);
+        const rv = { k: 'rival' as const, stage: run!.stage >= 10 ? FINAL : run!.stage, name: run!.stage === 9 ? '사천왕' : name };
+        run!.pending = { nodeId: pos, kind: 'boss', data: { type: 'rival', stage: rv.stage, name: rv.name } }; // a reload comes back to the rival battle
         commit();
-        setView({ k: 'rival', stage: run!.stage >= 10 ? FINAL : run!.stage, name: run!.stage === 9 ? '사천왕' : name });
+        setView(rv);
         return;
       }
       stageClear(name, v.battle.trainer?.sprite);
@@ -354,6 +357,8 @@ export function toOutcome(o: ControllerOutcome, party: Mon[], enemy: Mon[]): Bat
 function initialView(run?: Run): View {
   if (run?.pending?.after) return { k: 'after', ...run.pending.after };
   if (!run?.pending?.data) return { k: 'map' };
+  const rival = run.pending.data as { type?: string; stage?: number; name?: string };
+  if (rival.type === 'rival') return { k: 'rival', stage: rival.stage ?? run.stage, name: rival.name ?? '' };
   const content = run.pending.data as NodeContent;
   if (content.type === 'battle') return { k: 'battle', battle: content.battle, nodeType: run.pending.kind };
   if (content.type === 'eventResult') return { k: 'eventResult', result: content.result };

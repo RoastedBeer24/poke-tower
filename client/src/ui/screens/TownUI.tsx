@@ -9,6 +9,7 @@ import { useBackdrop } from '../components/bits';
 import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
 import { actionOf, keyOf } from '../keymap';
+import { pressBack } from '../keys';
 
 export type Btn = 'A' | 'B' | 'X' | 'Y' | 'up' | 'down' | 'left' | 'right';
 export interface Choice { label: string; run: () => void; disabled?: boolean; note?: string }
@@ -325,7 +326,7 @@ export function PadNav({ onBack }: { onBack: () => void }) {
       const b = pcKey(keyOf(e));
       if (!b) return;
       // A window over the screen: Esc / B close it (keys.ts), not the screen; arrows move within it.
-      if (b === 'B' && document.querySelector('.overlay')) return;
+      if (b === 'B' && document.querySelector('.overlay')) { if (keyOf(e) !== 'Escape') pressBack(); return; } // Esc itself goes to keys.ts
       e.preventDefault();
       pressRef.current(b);
     };
@@ -347,7 +348,7 @@ export function PadNav({ onBack }: { onBack: () => void }) {
 
 /** Moves focus to the nearest enabled button / input in a direction (simple spatial navigation). */
 export function focusMove(dir: 'up' | 'down' | 'left' | 'right') {
-  const top = [...document.querySelectorAll<HTMLElement>('.overlay')].filter(o => o.offsetParent !== null).pop();
+  const top = [...document.querySelectorAll<HTMLElement>('.overlay')].filter(o => o.getClientRects().length > 0).pop(); // fixed: no offsetParent
   const els = [...(top ?? document).querySelectorAll<HTMLElement>('button:not([disabled]), [role=button], a[href]')]
     .filter(el => el.offsetParent !== null && !el.closest('.xyab, .stick, .pad-edit-bar'));
   if (!els.length) return;

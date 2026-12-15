@@ -1,5 +1,4 @@
 // 배틀하우스 with a friend: lobby (2 Pokemon each from the external box), the streak hub, the battles.
-import { eul } from '../../game/battle/josa';
 import { addTp } from '../../game/tp';
 import { BgmButton } from '../components/BgmPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -36,8 +35,11 @@ export function HouseRoomScreen() {
     if (!st || !code || !st.wins || !st.lastBp) return;
     const seen = currentSlot().meta.houseSeen?.[`${code}:${st.seed}`] ?? 0;
     if (st.wins <= seen) return;
+    // Every win since the last one this save saw (a guest offline meanwhile gets the ones it missed).
+    let pay = 0;
+    for (let w = seen + 1; w <= st.wins; w++) pay += w === st.wins ? st.lastBp : winBp(FACILITIES.house, w);
     updateSlot(s => {
-      addTp(s.meta, st.lastBp!, 'facility');
+      addTp(s.meta, pay, 'facility');
       (s.meta.houseSeen ??= {})[`${code}:${st.seed}`] = st.wins;
       noteBattle(s.meta, 'house', st.teams[me] ?? [], true, st.wins);
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });
@@ -49,7 +51,7 @@ export function HouseRoomScreen() {
       // Ribbons for my own two (the stored ones).
       if (bi >= 0) for (const m of st.teams[me] ?? []) { const t = storageOf(s.meta).mons.find(x => x.uid === m.uid); if (t) addRibbon(t, `배틀하우스 ${bi ? '금' : '은'} 상징`); }
     });
-    toast(`${eul(`${(st.lastBp).toLocaleString()} TP`)} 받았다!`);
+    toast(`${pay.toLocaleString()} TP를 받았다!`);
   }, [st?.wins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A lost streak counts once in 모드별 통계.

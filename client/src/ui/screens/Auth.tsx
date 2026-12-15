@@ -17,6 +17,7 @@ export function Auth() {
     e.preventDefault();
     setError('');
     if (!/^[a-zA-Z0-9_가-힣]{3,16}$/.test(username)) return setError('아이디는 3~16자의 한글, 영문, 숫자, _만 쓸 수 있어요.');
+    if (mode === 'signup' && username.toLowerCase() === 'offline') return setError('이 아이디는 쓸 수 없어요.');
     if (password.length < 6) return setError('비밀번호는 6자 이상이어야 해요.');
     if (mode === 'signup' && password !== password2) return setError('비밀번호가 서로 달라요.');
     setBusy(true);
