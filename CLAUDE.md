@@ -182,7 +182,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   the catch meter beside it), treasures now and then (`TREASURES`: pearls / nuggets as item icons, caught inside the bar,
   the meter never falls meanwhile, paid with the catch), a perfect catch (never slipped out) = x1.25 and bigger; a pond
   pool with night-only Chinchou / Lanturn, sizes from the Pokedex height, records `meta.fishDex` (saveSync count / max /
-  or); GAMES 'fishing'; the bar's look is CSS `sv-*`, the bobber a Poke Ball sprite.
+  or); GAMES 'fishing'; the bar's look is CSS `sv-*`, the bobber a Poke Ball sprite. Eased in 2026-12 (owner: too hard with
+  Space): softer bar physics, `ZONE` 28 + `GRACE`, slower darters, bite window 1.3 s. Effects `mini` fish_cast / bite / bubble /
+  catch / perfect / snap / treasure (pixelfx water/*), sounds splash / snap / reelin / reel (loop) from ElevenLabs.
+  게임 설명 (owner's call: every minigame can be explained): `game/games/howto.ts` `HOWTO` (sections of lines per game,
+  incl. slots / quiz / dig / vein / forge / forgegame / market); `bits.tsx` `Modal` prop `help` = a 「❓ 설명」 button and
+  the `HowTo` window over it (opens by itself the first time, `pt:howto:<id>` in localStorage, not with `?e2e`; while open
+  the game gets no keys, Space / Enter / U close it). GameFrame passes its id. Update the text when a game's rules change.
   The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made

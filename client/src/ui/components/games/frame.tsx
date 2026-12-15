@@ -60,7 +60,7 @@ export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose
     return () => { overlay = null; };
   });
   return (
-    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose}>
+    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id}>
       <div ref={fx.box} className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch', position: 'relative' }}>
         {fx.layer}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

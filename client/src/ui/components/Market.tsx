@@ -340,7 +340,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
   const allIdx = price(FUNDS.find(f => f.id === 'fund:all')!, tick), allDay = price(FUNDS.find(f => f.id === 'fund:all')!, tick - TICKS_PER_DAY);
 
   return (
-    <Modal title="포켓 증권" onClose={onClose}>
+    <Modal title="포켓 증권" onClose={onClose} help="market">
       <div className="col mk" style={{ gap: 8 }}>
         <div className="mk-head">
           <span>가진 돈 <b className="num">{tpText(tpOf(meta))}</b></span>

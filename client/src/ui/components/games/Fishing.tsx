@@ -8,13 +8,14 @@ import { koSpecies, species } from '../../../game/dex';
 import { isNight } from '../../../game/daylight';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
-  biteDelay, BITE_WINDOW, castPower, drawFish, drawTreasure, fishPay, FISH, MOTION_KO, newReel, noteCatch, reelStep, rollSize, SHINY_FISH, ZONE,
+  biteDelay, BITE_WINDOW, castPower, drawFish, drawTreasure, fishPay, FISH, GRACE, MOTION_KO, newReel, noteCatch, reelStep, rollSize, SHINY_FISH, ZONE,
   type Fish, type Reel, type Treasure,
 } from '../../../game/games/fishing';
 import { arena, itemSrcs, monIcon7 } from '../../assets';
 import { Sprite } from '../Sprite';
 import { eul } from '../../../game/battle/josa';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
+import { mini, buzz, useFxOverlay } from '../../miniFx';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
 const BOBBER = import.meta.env.BASE_URL + 'balls/pokeball.png';
@@ -35,7 +36,16 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   const power = useRef(0);
   const treasure = useRef<Treasure | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const landT = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(landT.current); }, []);
+  // pixelfx effects over the pond (splashes, bubbles in the bar, the catch) and the reel's sound
+  const fx = useFxOverlay(mini);
+  const fishEl = useRef<HTMLImageElement>(null), chestEl = useRef<HTMLDivElement>(null);
+  /** The bobber's spot in the pond's pixels. */
+  const bobAt = (): [number, number] => {
+    const b = fx.box.current;
+    return b ? [b.clientWidth / 2, b.clientHeight * (74 - power.current * 46) / 100] : [0, 0];
+  };
   // a cast in the water can't be left by the window: reel it in or let it go (nothing is staked)
   useSeat('fishing', phase === 'wait' || phase === 'bite' || phase === 'reel' ? 0 : null);
   const night = isNight();
@@ -55,8 +65,12 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     setFish(f); setPhase('wait');
     setMsg(power.current > 0.9 ? '쭉 뻗어 나갔다! 최고의 투척!' : power.current > 0.55 ? '멀리 던졌다. 기다려 보자…' : '…');
     sfx('select');
+    // the bobber flies out and lands with a splash
+    clearTimeout(landT.current);
+    landT.current = setTimeout(() => { const [x, y] = bobAt(); fx.play('fish_cast', x, y, 1.6); mini.sound('splash', 0.45); }, 330);
     timer.current = setTimeout(() => {
-      setPhase('bite'); setMsg('앗! 입질이 왔다!'); sfx('jump');
+      setPhase('bite'); setMsg('앗! 입질이 왔다! 지금 눌러요!'); sfx('jump');
+      const [x, y] = bobAt(); fx.play('fish_bite', x, y + 4, 1.8); mini.sound('splash'); buzz(40);
       timer.current = setTimeout(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, BITE_WINDOW);
     }, biteDelay());
   };
@@ -65,7 +79,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     if (phase !== 'bite') return;
     clearTimeout(timer.current);
     reel.current = newReel(); hold.current = true; treasure.current = reel.current.chest ? drawTreasure() : null;
-    setPhase('reel'); setMsg(`걸렸다! ${MOTION_KO[fish!.motion]}형 포켓몬이다. 초록 막대 안에 붙잡아 두자!`); sfx('confirm');
+    setPhase('reel'); setMsg(`걸렸다! ${MOTION_KO[fish!.motion]}형 포켓몬이다. 초록 막대 안에 붙잡아 두자!`); sfx('confirm'); buzz(25);
   };
   const giveUp = () => { clearTimeout(timer.current); setPhase('miss'); setMsg('낚싯대를 거뒀다.'); };
 
@@ -89,7 +103,8 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   // the bar
   useEffect(() => {
     if (phase !== 'reel' || !fish) return;
-    let raf = 0, last = performance.now(), acc = 0, alive = true, chestWas = false;
+    let raf = 0, last = performance.now(), acc = 0, alive = true, chestWas = false, bubble = 0;
+    const whir = mini.loop('reel');
     const loop = (now: number) => {
       if (!alive) return;
       acc += Math.min(200, now - last); last = now;
@@ -97,10 +112,17 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         acc -= 1000 / 60;
         const s = reel.current;
         const r = reelStep(s, hold.current, fish.diff, Math.random, fish.motion);
-        if (s.chest?.done && !chestWas) { chestWas = true; sfx('buy'); }
-        if (r === 'lost') { alive = false; setPhase('miss'); setMsg('줄이 끊어졌다… 놓쳐 버렸다!'); cornerResult(0); return; }
+        if (s.chest?.done && !chestWas) { chestWas = true; sfx('buy'); if (chestEl.current) fx.play('fish_treasure', chestEl.current, 0, 1.4); }
+        // bubbles rise from the Pokemon while it is held in the bar
+        const inside = s.fish >= s.zone - GRACE && s.fish <= s.zone + ZONE + GRACE;
+        if (inside && ++bubble % 40 === 0 && fishEl.current) fx.play('fish_bubble', fishEl.current, 0, 1.2);
+        if (r === 'lost') {
+          alive = false; whir.stop(); setPhase('miss'); setMsg('줄이 끊어졌다… 놓쳐 버렸다!');
+          const [x, y] = bobAt(); fx.play('fish_snap', x, y, 1.8); mini.sound('snap'); buzz([40, 30, 40]);
+          return;
+        }
         if (r === 'caught') {
-          alive = false;
+          alive = false; whir.stop();
           const perfect = s.perfect, got = s.chest?.done ? treasure.current : null;
           const { cm, ratio } = rollSize(fish.id, Math.random, power.current, perfect);
           const shiny = Math.random() < SHINY_FISH;
@@ -108,15 +130,20 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
           updateSlot(sl => { record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny); });
           const { paid, free } = payRound('fishing', fishPay(fish, ratio, shiny, perfect) + (got?.tp ?? 0));
           setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); cornerResult(paid, 0, free);
+          const b = fx.box.current, [bx, by] = bobAt();
+          fx.play('fish_catch', bx, by + 10, 1.6); mini.sound('reelin'); buzz(30);
+          if (b && perfect) setTimeout(() => fx.play('fish_perfect', b.clientWidth / 2, b.clientHeight / 2, 2), 250);
+          if (b && shiny) setTimeout(() => fx.play('shiny', b.clientWidth / 2, b.clientHeight / 2, 2), 450);
           setMsg(`${perfect ? '퍼펙트! ' : ''}${shiny ? '✨ 색이 다른 ' : ''}${eul(koSpecies(fish.id))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}${got ? ` · 보물 ${got.name}!` : ''}`);
           return;
         }
       }
+      whir.set(hold.current ? 1 : 0.25);
       force(n => n + 1);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => { alive = false; cancelAnimationFrame(raf); };
+    return () => { alive = false; whir.stop(); cancelAnimationFrame(raf); };
   }, [phase, fish]);
 
   // keys: Space / U / Enter = the same press
@@ -138,16 +165,17 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   // where the bobber sits: a farther cast lands higher up the pond picture
   const far = phase === 'charge' ? 0 : power.current;
   const bob = { left: '50%', top: `${74 - far * 46}%` };
-  const out = phase === 'reel' && !(r.fish >= r.zone - 1 && r.fish <= r.zone + ZONE + 1);
+  const out = phase === 'reel' && !(r.fish >= r.zone - GRACE && r.fish <= r.zone + ZONE + GRACE);
   const chestShown = phase === 'reel' && r.chest && !r.chest.done && r.t >= r.chest.at;
   return (
     <GameFrame id="fishing" onClose={onClose}>
-      <div className="fish-pond" style={{ backgroundImage: `url(${arena('lake').bg})` }}
+      <div ref={fx.box} className="fish-pond" style={{ backgroundImage: `url(${arena('lake').bg})` }}
         onPointerDown={e => { e.preventDefault(); press(); }}
         onPointerUp={release} onPointerLeave={() => { hold.current = false; if (phase === 'charge') cast(); }} onPointerCancel={release}>
+        {fx.layer}
         {(phase === 'wait' || phase === 'bite' || phase === 'reel') && <>
           <div className={'fish-ripple' + (phase !== 'wait' ? ' bite' : '')} style={bob} />
-          <span className={'fish-bobber' + (phase !== 'wait' ? ' pull' : '')} style={{ ...bob, backgroundImage: `url(${BOBBER})` }} />
+          <span className={'fish-bobber' + (phase !== 'wait' ? ' pull' : ' fly')} style={{ ...bob, backgroundImage: `url(${BOBBER})` }} />
         </>}
         {phase === 'bite' && <img className="fish-emote" src={EMOTE} alt="!" style={{ left: '50%', top: `calc(${74 - far * 46}% - 40px)` }} />}
         {phase === 'charge' && (
@@ -156,10 +184,10 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         {phase === 'reel' && fish && (
           <div className={'sv-bar' + (out ? ' shake' : '')}>
             <div className="sv-col">
-              <div className="sv-zone" style={{ bottom: `${r.zone}%`, height: `${ZONE}%` }} />
-              <img className="sv-fish" src={monIcon7(species(fish.id).num)} alt="" style={{ bottom: `calc(${r.fish}% - 14px)` }} />
+              <div className={'sv-zone' + (out ? '' : ' on')} style={{ bottom: `${r.zone}%`, height: `${ZONE}%` }} />
+              <img ref={fishEl} className="sv-fish" src={monIcon7(species(fish.id).num)} alt="" style={{ bottom: `calc(${r.fish}% - 14px)` }} />
               {chestShown && (
-                <div className="sv-chest" style={{ bottom: `calc(${r.chest!.y}% - 12px)` }}>
+                <div ref={chestEl} className="sv-chest" style={{ bottom: `calc(${r.chest!.y}% - 12px)` }}>
                   <img src={itemSrcs(treasure.current?.id ?? 'pearl')[0]} alt="" />
                   <i style={{ width: `${r.chest!.got}%` }} />
                 </div>

@@ -63,7 +63,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
     }, 70);
   };
   return (
-    <Modal title="슬롯머신" onClose={onClose}>
+    <Modal title="슬롯머신" onClose={onClose} help="slots">
       <div ref={fx.box} className="col" style={{ gap: 10, alignItems: 'center', position: 'relative' }}>
         {fx.layer}
         <div className="slot-reels">{reels.map((r, i) => <div key={i} className={'slot-reel' + (rolling[i] ? ' spin' : '')}><Symbol s={r} /></div>)}</div>

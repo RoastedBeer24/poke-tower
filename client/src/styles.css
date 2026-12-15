@@ -838,6 +838,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .fish-emote { position: absolute; width: 32px; margin-left: -16px; image-rendering: pixelated; animation: fish-pop .2s ease-out; }
 @keyframes fish-pop { from { transform: scale(.3); } to { transform: none; } }
 .fish-bobber { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; background-size: 20px 60px; background-position: 0 0; image-rendering: pixelated; animation: fish-bob 1.4s ease-in-out infinite; }
+.fish-bobber.fly { animation: fish-fly .33s cubic-bezier(.3,.0,.6,1) both, fish-bob 1.4s .33s ease-in-out infinite; }
+@keyframes fish-fly { from { transform: translateY(140px) scale(1.6); opacity: .4; } 60% { transform: translateY(-28px) scale(1.1); opacity: 1; } to { transform: none; } }
 .fish-bobber.pull { animation: fish-tug .18s ease-in-out infinite; }
 @keyframes fish-bob { 50% { transform: translateY(2px); } }
 @keyframes fish-tug { 50% { transform: translateY(5px) rotate(-8deg); } }
@@ -850,7 +852,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .sv-bar.shake { animation: sv-shake .12s linear infinite; }
 @keyframes sv-shake { 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
 .sv-col { position: relative; width: 44px; background: linear-gradient(#5fb3d9, #2a6f97 55%, #173f5f); border: 2px solid #3d2314; border-radius: 4px; overflow: hidden; }
-.sv-zone { position: absolute; left: 2px; right: 2px; background: #7ed957bb; border: 2px solid #3f9e2f; border-radius: 3px; box-shadow: 0 0 6px #b6ff9a88 inset; }
+.sv-zone { position: absolute; left: 2px; right: 2px; background: #7ed95799; border: 2px solid #3f9e2f; border-radius: 3px; box-shadow: 0 0 6px #b6ff9a88 inset; transition: background .12s, box-shadow .12s; }
+.sv-zone.on { background: #8ff06acc; box-shadow: 0 0 10px #d8ffb8 inset, 0 0 8px #b6ff9a; }
 .sv-fish { position: absolute; left: 50%; width: 40px; margin-left: -20px; image-rendering: pixelated; filter: brightness(0) drop-shadow(0 0 1px #fff) drop-shadow(0 0 2px #fff); pointer-events: none; }
 .sv-chest { position: absolute; left: 50%; width: 26px; margin-left: -13px; display: flex; flex-direction: column; align-items: center; animation: fish-pop .25s ease-out; }
 .sv-chest img { width: 24px; height: 24px; image-rendering: pixelated; filter: drop-shadow(0 0 3px #fff6); }
@@ -1008,3 +1011,9 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .frame-swatch { width: 100%; height: 26px; border-radius: 6px; padding: 4px; }
 .frame-swatch > i { display: block; height: 100%; border-radius: 3px; background: #1f2a44; }
 .inbox-new { color: #d0562c; font-size: 11px; }
+
+/* 게임 설명 (bits.tsx HowTo) */
+.modal.howto { max-width: 520px; width: min(520px, 94vw); max-height: 86vh; display: flex; flex-direction: column; }
+.howto-body { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.howto-body h3 { margin: 0 0 4px; font-size: 14px; color: #e8a218; }
+.howto-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.5; }

@@ -282,7 +282,7 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
   const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '두드리기', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
   const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
   return (
-    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`}>
+    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`} help="forgegame">
       <div className="col" style={{ gap: 10, userSelect: 'none', width: 'min(440px, 86vw)' }} data-testid="forge-stage">
         <div className="row" style={{ gap: 4, fontSize: 12, justifyContent: 'center' }}>
           {steps.map((s, i) => <span key={s} className="chip" style={{ opacity: i === cur ? 1 : i < cur ? 0.55 : 0.35, fontWeight: i === cur ? 700 : 400 }}>{i + 1}. {s}</span>)}

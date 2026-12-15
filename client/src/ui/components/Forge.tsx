@@ -59,7 +59,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
   }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
-    <Modal title="타워 대장간" onClose={onClose}>
+    <Modal title="타워 대장간" onClose={onClose} help="forge">
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv].endsWith('대장장이') ? LEVEL_NAME[lv] : `${LEVEL_NAME[lv]} 대장장이`}</b>

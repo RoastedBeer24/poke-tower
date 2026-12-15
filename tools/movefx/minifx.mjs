@@ -55,6 +55,29 @@ export const MINI = {
     { fx: 'pickups/loot-beam', opts: { palette: GOLD }, t: 0.05, speed: 1.8, cut: 1.8 },
     { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.3, speed: 1.6 },
   ] },
+  // 낚시터 (Fishing.tsx): the bobber landing, the bite, bubbles in the bar, the catch (+ perfect), a snapped line, a treasure
+  fish_cast: { layers: [{ fx: 'water/splash', opts: { palette: 'water', stone: false }, speed: 1.6, cut: 1.4, scale: 0.55 }] },
+  fish_bite: { layers: [
+    { fx: 'water/splash', opts: { palette: 'water', stone: false, seed: 5 }, speed: 1.8, cut: 1.3, scale: 0.8 },
+    { fx: 'water/ripples', opts: { palette: 'water' }, t: 0.05, speed: 1.4, cut: 1.4, scale: 0.9 },
+  ] },
+  fish_bubble: { layers: [{ fx: 'water/bubbles', opts: { palette: 'water' }, speed: 2.2, cut: 1.8, scale: 0.45 }] },
+  fish_catch: { layers: [
+    { fx: 'water/geyser', opts: { palette: 'water', height: 70 }, t: 0, speed: 3.2, cut: 3.2, scale: 0.75 },
+    { fx: 'pickups/collect-burst', opts: { palette: SHINE }, t: 0.35, scale: 0.9 },
+  ] },
+  fish_perfect: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: GOLD, rays: 10 }, speed: 1.3, cut: 1.4 },
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.1, speed: 1.6, scale: 0.8 },
+  ] },
+  fish_snap: { layers: [
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, speed: 1.2, scale: 0.6 },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false, seed: 8 }, t: 0.05, speed: 2, cut: 1.2, scale: 0.5 },
+  ] },
+  fish_treasure: { layers: [
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD }, scale: 0.6 },
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.05, speed: 1.8, scale: 0.5 },
+  ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
 };

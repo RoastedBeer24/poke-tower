@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
 import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
+import { HOWTO, type HowToId } from '../../game/games/howto';
 
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`type t-${type}`}>{type === 'Status' ? '변화' : koType(type)}</span>;
@@ -62,17 +63,74 @@ export function useBackdrop(fn: (() => void) | undefined) {
 
 /** A window. It closes only with its 닫기 button (or Esc, which presses it), never by a press outside it (owner's call:
  *  outside presses kept cancelling games). No onClose = no way out until the content offers one (a minigame in progress). */
-export function Modal({ children, onClose, title, className }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string }) {
+export function Modal({ children, onClose, title, className, help }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
+  // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
+  const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));
+  const closeHow = () => { setHowOpen(false); if (help) markHowTo(help); };
   return (
     <div className="overlay">
       <div className={'modal box' + (className ? ' ' + className : '')}>
-        {(title || onClose) && (
+        {(title || onClose || help) && (
           <div className="spread" style={{ marginBottom: 10 }}>
             <h2>{title}</h2>
-            {onClose && <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>}
+            <div className="row" style={{ gap: 6 }}>
+              {help && <button className="btn small" onClick={e => { e.currentTarget.blur(); setHowOpen(true); }}>❓ 설명</button>}
+              {onClose && <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>}
+            </div>
           </div>
         )}
         {children}
+      </div>
+      {help && howOpen && <HowTo id={help} title={title} onClose={closeHow} />}
+    </div>
+  );
+}
+const howKey = (id: HowToId) => 'pt:howto:' + id;
+function seenHowTo(id: HowToId): boolean {
+  try { return /[?&]e2e/.test(location.search) || !!localStorage.getItem(howKey(id)); } catch { return true; }
+}
+function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), '1'); } catch { /* private mode */ } }
+
+// While an explanation is open the game behind it gets no keys (its own handlers sit on window too): this listener is
+// added when this module loads, before any game's, so it runs first. Space / Enter / U close the explanation; Esc goes
+// on to keys.ts, which presses its 닫기.
+const howOpen: (() => void)[] = [];
+if (typeof window !== 'undefined') {
+  const stop = (e: KeyboardEvent) => {
+    const top = howOpen[howOpen.length - 1];
+    if (!top || e.key === 'Escape') return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === 'keydown' && !e.repeat && [' ', 'Enter', 'u', 'U'].includes(e.key)) top();
+  };
+  window.addEventListener('keydown', stop, true);
+  window.addEventListener('keyup', stop, true);
+}
+
+/** A game's explanation (game/games/howto.ts), as a window of its own. */
+export function HowTo({ id, title, onClose }: { id: HowToId; title?: string; onClose: () => void }) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const f = () => close.current();
+    howOpen.push(f);
+    return () => { const i = howOpen.indexOf(f); if (i >= 0) howOpen.splice(i, 1); };
+  }, []);
+  return (
+    <div className="overlay">
+      <div className="modal box howto">
+        <div className="spread" style={{ marginBottom: 8 }}>
+          <h2>{title ? `${title} — 설명` : '설명'}</h2>
+          <button className="btn small" data-esc onClick={onClose}><Kbd k="Esc" />닫기</button>
+        </div>
+        <div className="howto-body">
+          {HOWTO[id].map(sec => (
+            <section key={sec.h}>
+              <h3>{sec.h}</h3>
+              <ul>{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            </section>
+          ))}
+        </div>
+        <button className="btn primary" style={{ marginTop: 10, width: '100%' }} onClick={onClose}>알겠어요</button>
       </div>
     </div>
   );

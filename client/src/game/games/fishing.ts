@@ -55,7 +55,7 @@ export const fishPay = (f: Fish, ratio: number, shiny: boolean, perfect = false)
 export const castPower = (heldMs: number) => { const t = (heldMs / 800) % 2; return t < 1 ? t : 2 - t; };
 /** How long it takes to bite (ms) and how long the bite lasts before it lets go. */
 export const biteDelay = (r: () => number = Math.random) => 1500 + r() * 3500;
-export const BITE_WINDOW = 900;
+export const BITE_WINDOW = 1300;
 
 // ---- treasures (found in the bar now and then; paid with the catch) ----
 export interface Treasure { id: string; name: string; tp: number; w: number }
@@ -73,7 +73,9 @@ export function drawTreasure(r: () => number = Math.random): Treasure {
 }
 
 // ---- the bar (60 fps steps on a 0-100 column, 0 = bottom) ----
-export const ZONE = 23;
+export const ZONE = 28;
+/** The Pokemon's icon counts as inside a little past the bar's edges. */
+export const GRACE = 2.5;
 export interface Reel {
   zone: number; zv: number; fish: number; target: number; fv: number; line: number; t: number;
   /** never slipped out of the bar */ perfect: boolean;
@@ -89,28 +91,29 @@ const rand = (r: () => number, a: number, b: number) => a + r() * (b - a);
 export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number = Math.random, motion: Motion = 'mixed'): 'caught' | 'lost' | null {
   s.t++;
   // the bar: pushed up while held, falls otherwise, bounces off the bottom
-  s.zv += hold ? 0.3 : -0.27;
-  s.zv = Math.max(-4.2, Math.min(4.2, s.zv));
+  // (gentler than Stardew's: a tap nudges it, holding climbs steadily, so it can be steered with one key)
+  s.zv += hold ? 0.17 : -0.15;
+  s.zv = Math.max(-2.4, Math.min(2.4, s.zv));
   s.zone += s.zv;
-  if (s.zone < 0) { s.zone = 0; s.zv = Math.abs(s.zv) > 0.8 ? -s.zv * 0.45 : 0; }
-  if (s.zone > 100 - ZONE) { s.zone = 100 - ZONE; s.zv = 0; }
+  if (s.zone < 0) { s.zone = 0; s.zv = Math.abs(s.zv) > 0.6 ? -s.zv * 0.35 : 0; }
+  if (s.zone > 100 - ZONE) { s.zone = 100 - ZONE; s.zv = Math.min(0, s.zv); }
   // the Pokemon (after Stardew's bobber bar): now and then it picks a new depth, as far as its difficulty allows
   const d = 12 + diff * 17; // 29..97
-  const often = motion === 'dart' ? 1.5 : motion === 'smooth' ? 0.6 : 1;
+  const often = motion === 'dart' ? 1.25 : motion === 'smooth' ? 0.6 : 1;
   if (r() < (d * often) / 1000 && (motion !== 'smooth' || s.target < 0)) {
-    const pct = Math.min(0.99, (d + rand(r, 10, 45)) / 100) * (motion === 'dart' ? 1.25 : 1);
+    const pct = Math.min(0.9, (d + rand(r, 5, 35)) / 100) * (motion === 'dart' ? 1.1 : 1);
     s.target = Math.max(0, Math.min(100, s.fish + rand(r, -s.fish, 100 - s.fish) * pct));
   }
   if (s.target >= 0) {
-    const pull = (s.target - s.fish) / (motion === 'smooth' ? 70 : motion === 'dart' ? 14 : 30);
+    const pull = (s.target - s.fish) / (motion === 'smooth' ? 70 : motion === 'dart' ? 24 : 36);
     s.fv += (pull - s.fv) / (motion === 'smooth' ? 12 : 5);
     if (Math.abs(s.target - s.fish) < 2) s.target = -1;
   } else s.fv *= 0.9;
-  if (motion === 'sinker') s.fv -= 0.012 * diff;
-  if (motion === 'floater') s.fv += 0.012 * diff;
+  if (motion === 'sinker') s.fv -= 0.008 * diff;
+  if (motion === 'floater') s.fv += 0.008 * diff;
   s.fish += s.fv;
   if (s.fish < 0 || s.fish > 100) { s.fish = Math.max(0, Math.min(100, s.fish)); s.fv = 0; }
-  const inBar = (y: number) => y >= s.zone - 1 && y <= s.zone + ZONE + 1;
+  const inBar = (y: number) => y >= s.zone - GRACE && y <= s.zone + ZONE + GRACE;
   // the treasure: caught by holding it inside the bar; while it is being caught the catch meter never falls
   let chestIn = false;
   const c = s.chest;
@@ -121,7 +124,7 @@ export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number =
   }
   const on = inBar(s.fish);
   if (!on) s.perfect = false;
-  s.line += on ? 0.3 - diff * 0.015 : chestIn ? 0 : -(0.26 + diff * 0.04);
+  s.line += on ? 0.32 - diff * 0.015 : chestIn ? 0 : -(0.17 + diff * 0.03);
   if (s.line >= 100) { s.line = 100; return 'caught'; }
   if (s.line <= 0) { s.line = 0; return 'lost'; }
   return null;

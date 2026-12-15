@@ -92,7 +92,7 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
   const shaking = performance.now() - hitAt < 160;
   const got = (Object.entries(v.got) as [Ore, number][]).filter(([, n]) => n > 0);
   return (
-    <Modal title={rare ? '광맥 채굴 — 깊은 광맥' : '광맥 채굴'} onClose={v.end ? onClose : undefined}>
+    <Modal title={rare ? '광맥 채굴 — 깊은 광맥' : '광맥 채굴'} onClose={v.end ? onClose : undefined} help="vein">
       <div className="col" style={{ gap: 10 }}>
         <div ref={over.box} className="vein-stage" onPointerDown={e => { e.preventDefault(); strike(); }}
           style={{ backgroundImage: `url(${arena('cave').bg})` }} data-testid="vein-stage">

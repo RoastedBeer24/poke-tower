@@ -30,10 +30,11 @@ describe('낚시터 (Stardew-style)', () => {
     expect(castPower(1200)).toBeCloseTo(0.5);
   });
   it('a steady hand lands calm Pokemon nearly always and wild ones less often; a sloppy one loses them', () => {
-    const easy = rate(1, 'smooth', 0.95), hard = rate(5, 'dart', 0.95), sink = rate(5, 'sinker', 0.95), sloppy = rate(3, 'mixed', 0.3);
+    const easy = rate(1, 'smooth', 0.95), hard = rate(5, 'dart', 0.95), sink = rate(5, 'sinker', 0.95), sloppy = rate(3, 'mixed', 0.12);
     expect(easy).toBeGreaterThan(0.9);
-    expect(hard).toBeGreaterThan(0.2);
-    expect(hard).toBeLessThan(easy);
+    expect(hard).toBeGreaterThan(0.6); // eased in 2026-12 (darters were all but uncatchable): wild ones take longer instead
+    const secs = (d: number, m: Motion) => { const w = Array.from({ length: 80 }, () => play(d, m, 0.95)).filter(x => x.won); return w.reduce((a, x) => a + x.frames, 0) / w.length; };
+    expect(secs(5, 'dart')).toBeGreaterThan(secs(1, 'smooth') * 1.1);
     expect(sink).toBeGreaterThan(0.25);
     expect(sloppy).toBeLessThan(0.5);
     // a catch takes a few seconds, not a minute

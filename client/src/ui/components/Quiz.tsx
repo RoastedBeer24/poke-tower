@@ -55,7 +55,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const label = (c: string) => (q.kind === 'type' ? koType(c) : koSpecies(c));
   const hidden = q.kind === 'silhouette' && !chosen;
   return (
-    <Modal title="포켓몬 퀴즈" onClose={onClose}>
+    <Modal title="포켓몬 퀴즈" onClose={onClose} help="quiz">
       <div ref={fx.box} className="col" style={{ gap: 10, alignItems: 'center', position: 'relative' }}>
         {fx.layer}
         <b>{q.kind === 'silhouette' ? '이 포켓몬은 누구일까?' : q.kind === 'cry' ? '이 울음소리의 주인은?' : `${koSpecies(q.mon)}의 타입 중 하나는?`}</b>
