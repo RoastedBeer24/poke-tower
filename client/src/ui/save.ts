@@ -7,6 +7,7 @@ import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
+import { migrateHome } from '../game/home';
 import { compactSave } from '../game/saveSize';
 import { uploadStats } from './statsUpload';
 
@@ -44,6 +45,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   if (s.facility) cleanLuckAugs(s.facility);
   unMega(s);
   migrateDig(s.meta);
+  migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)
   const hero = /^hero_([mf])(_ms)?$/.exec(s.character?.avatar ?? '')?.[1] as 'm' | 'f' | undefined;
   if (hero) s.meta.townLook = hero;

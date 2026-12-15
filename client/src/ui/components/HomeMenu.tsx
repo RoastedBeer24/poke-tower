@@ -12,11 +12,11 @@ import { tpOf, tpText, carryTotal } from '../../game/tp';
 import {
   CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES, PRICE,
   SHIP_CAP, SPRINKLER_PRICE, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
-  nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, type GoodId, type VisitRule,
+  nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   type DecorCat, type Placed,
 } from '../../game/home';
-import { iga, eul } from '../../game/battle/josa';
+import { iga, eul, ro } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
 import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
@@ -36,7 +36,7 @@ function DecorPic({ id }: { id: string }) {
 }
 const GoodPic = ({ g }: { g: GoodId }) => <img src={goodIcon(g)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 
-export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string> }
+export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string>; visiting?: boolean }
 export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove }) {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
@@ -45,10 +45,10 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
   const tp = tpOf(meta);
   const lv = farmLevel(h.xp), nx = nextLevelXp(h.xp);
   const se = seasonAt(), wx = weatherAt();
-  const buy = (f: (m: typeof meta) => { ok: boolean; why?: string }, done: string): boolean => {
-    let r: { ok: boolean; why?: string } = { ok: false };
+  const buy = (f: (m: typeof meta) => { ok: boolean; why?: string; back?: number }, done: string): boolean => {
+    let r: { ok: boolean; why?: string; back?: number } = { ok: false };
     updateSlot(s => { r = f(s.meta); });
-    if (r.ok) { sfx('buy'); toast(done); } else { sfx('error'); toast(r.why ?? '할 수 없어요.'); }
+    if (r.ok) { sfx('buy'); toast(done + (r.back ? ` 예전 방에 놓았던 가구 ${r.back}개는 다시 놓을 수 있게 돌아왔어요.` : '')); } else { sfx('error'); toast(r.why ?? '할 수 없어요.'); }
     return r.ok;
   };
   return (
@@ -72,7 +72,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                 </div>
                 {i === h.level + 1 && (
                   <button className="btn small primary" disabled={tp < l.price} onClick={() => {
-                    if (!confirm(`${tpText(l.price)}를 내고 집을 「${l.name}」(으)로 늘릴까요?`)) return;
+                    if (!confirm(`${tpText(l.price)}를 내고 집을 「${l.name}」${ro(l.name).slice(l.name.length)} 늘릴까요?`)) return;
                     if (buy(upgradeHouse, `집이 「${l.name}」${iga(l.name).slice(l.name.length)} 됐어요!`)) postFeed([housePost(i, l.name)]);
                   }}>{tpText(l.price)}</button>
                 )}
@@ -119,7 +119,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
   );
 }
 
-type BuyFn = (f: (m: import('../../game/types').Meta) => { ok: boolean; why?: string }, done: string) => void;
+type BuyFn = (f: (m: import('../../game/types').Meta) => { ok: boolean; why?: string; back?: number }, done: string) => void;
 
 function FieldTab({ buy }: { buy: BuyFn }) {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
@@ -128,6 +128,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
   const rows = (h.plots - START_PLOTS) / FIELD_W, plotPrice = PLOT_PRICES[rows];
   const next = CANS[h.can + 1];
   const [pick, setPick] = useState<number | null>(null); // a sprinkler being moved
+  const spare = h.sprSpare ?? 0; // owned but not on the field (from another device's purchase): placed for free
   const tapPlot = (i: number) => {
     if (i >= h.plots) return;
     if (h.sprinklers.includes(i)) { setPick(pick === i ? null : i); return; }
@@ -139,12 +140,12 @@ function FieldTab({ buy }: { buy: BuyFn }) {
     }
     const c = h.field[i]?.c;
     if (c) {
-      if (!confirm(`${CROPS[c].name}을(를) 뽑아 버릴까요? 씨앗은 돌아오지 않아요.`)) return;
-      updateSlot(s => { homeOf(s.meta).field[i] = {}; });
+      if (!confirm(`${eul(CROPS[c].name)} 뽑아 버릴까요? 씨앗은 돌아오지 않아요.`)) return;
+      updateSlot(s => { uproot(s.meta, i); });
       sfx('select');
       return;
     }
-    if (!confirm(`이 칸에 연꽃몬 스프링클러를 놓을까요? (${tpText(SPRINKLER_PRICE)})`)) return;
+    if (!confirm(`이 칸에 연꽃몬 스프링클러를 놓을까요? (${spare ? '남는 스프링클러' : tpText(SPRINKLER_PRICE)})`)) return;
     buy(m => placeSprinkler(m, i), '스프링클러를 놓았어요. 둘레 8칸이 늘 젖어 있어요.');
   };
   return (
@@ -163,12 +164,12 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <b>{CANS[h.can]!.name}</b>
           <span className="muted" style={{ fontSize: 12 }}>바라보는 방향으로 {CANS[h.can]!.reach}칸에 물 주기 · 심기 · 수확{next ? ` → ${next.name}: ${next.reach}칸` : ''}</span>
         </div>
-        {next ? <button className="btn small primary" disabled={tp < next.price} onClick={() => buy(upgradeCan, `${next.name}을(를) 받았어요!`)}>{tpText(next.price)}</button> : <span className="muted">최고</span>}
+        {next ? <button className="btn small primary" disabled={tp < next.price} onClick={() => buy(upgradeCan, `${eul(next.name)} 받았어요!`)}>{tpText(next.price)}</button> : <span className="muted">최고</span>}
       </div>
       <div className="col" style={{ gap: 4 }}>
-        <b>연꽃몬 스프링클러 ({h.sprinklers.length}/{MAX_SPRINKLERS})</b>
+        <b>연꽃몬 스프링클러 ({h.sprinklers.length}/{MAX_SPRINKLERS}){spare ? ` · 남는 것 ${spare}개` : ''}</b>
         <span className="muted" style={{ fontSize: 12 }}>
-          {pick !== null ? '옮길 빈 칸을 누르세요.' : `빈 칸을 눌러 놓아요 (${tpText(SPRINKLER_PRICE)}). 놓인 스프링클러를 누르면 다른 칸으로 옮기고, 작물이 있는 칸을 누르면 뽑을 수 있어요.`}
+          {pick !== null ? '옮길 빈 칸을 누르세요.' : `빈 칸을 눌러 놓아요 (${spare ? '남는 스프링클러는 그냥' : tpText(SPRINKLER_PRICE)}). 놓인 스프링클러를 누르면 다른 칸으로 옮기고, 작물이 있는 칸을 누르면 뽑을 수 있어요.`}
         </span>
         <div className="home-grid" style={{ gridTemplateColumns: `repeat(${FIELD_W}, 1fr)` }}>
           {h.field.map((p, i) => (
@@ -188,7 +189,7 @@ const ARROWS: [string, number, number][] = [['↑', 0, -1], ['←', -1, 0], ['�
 /** The 꾸미기 tab: buy and put furniture by kind, and move what is already put on this map. */
 function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
   const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB>(move.moving ? PLACED_TAB : 'doll');
-  const here = h.placed.filter(p => p.map === move.here);
+  const here = move.visiting ? [] : h.placed.filter(p => p.map === move.here); // at a friend's: their pieces, not yours
   const [busy, setBusy] = useState(false);
   const step = (p: Placed, dx: number, dy: number) => {
     if (busy) return;
@@ -204,7 +205,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
       </div>
       {cat === PLACED_TAB ? (
         <div className="col" style={{ gap: 6 }}>
-          {!here.length && <span className="muted">이 방(또는 농장)에 놓은 가구가 없어요.</span>}
+          {!here.length && <span className="muted">{move.visiting ? '친구 집에서는 내 가구를 옮기거나 치울 수 없어요.' : '이 방(또는 농장)에 놓은 가구가 없어요.'}</span>}
           {here.map(p => {
             const d = DECOR[p.id], on = move.moving && move.moving.x === p.x && move.moving.y === p.y && move.moving.map === p.map;
             return (
@@ -269,7 +270,7 @@ function CraftTab() {
     <div className="col" style={{ gap: 8 }}>
       <span className="muted" style={{ fontSize: 12 }}>거둔 작물을 넣으면 시간이 지나 더 비싼 물건이 돼요(게임을 꺼 둬도 돌아가요). 펠리퍼 택배로 보내거나, 포켓몬 카페에 가져가면 특별 메뉴 재료가 돼요. 가공기는 집이 커지면 늘어나요.</span>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {Array.from({ length: slots }, (_, i) => {
+        {Array.from({ length: Math.max(slots, runs.length) }, (_, i) => {
           const b = runs[i];
           return (
             <div key={i} className="home-machine">
@@ -341,19 +342,20 @@ function PetsTab() {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
   const mons = (meta.storage?.mons ?? []).filter(m => !m.trialDay);
+  const home = h.pets.filter(u => mons.some(m => m.uid === u)); // a Pokemon sent to the ranch no longer counts
   const toggle = (uid: string) => {
-    const cur = h.pets.includes(uid) ? h.pets.filter(u => u !== uid) : [...h.pets, uid];
+    const cur = home.includes(uid) ? home.filter(u => u !== uid) : [...home, uid];
     if (cur.length > MAX_PETS) { sfx('error'); toast(`집에는 ${MAX_PETS}마리까지 데려올 수 있어요.`); return; }
     updateSlot(s => { setPets(s.meta, cur); });
     sfx('select');
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 집에 풀어 둘 수 있어요({h.pets.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
+      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 집에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
       {!mons.length && <span className="muted">박스에 포켓몬이 없어요. 스카우트로 데려오세요.</span>}
       <div className="home-pets">
         {mons.map(m => (
-          <button key={m.uid} type="button" className={'home-pet' + (h.pets.includes(m.uid) ? ' on' : '')} onClick={() => toggle(m.uid)} title={koSpecies(m.species)}>
+          <button key={m.uid} type="button" className={'home-pet' + (home.includes(m.uid) ? ' on' : '')} onClick={() => toggle(m.uid)} title={koSpecies(m.species)}>
             <Sprite species={m.species} size={40} shiny={m.shiny} />
             <span>{m.nickname || koSpecies(m.species)}</span>
           </button>

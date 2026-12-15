@@ -614,7 +614,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} weather={home.weather} />
       {home.windows}
-      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
+      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}

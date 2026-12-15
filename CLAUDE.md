@@ -157,7 +157,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   toasts its time), Q / the HUD chip changes the seed. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
   (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting
   (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
-  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook. Daily caps paid in money (games, shipping) never lose the excess:
+  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook; the uploaded view passes a shape check on both ends (`server/src/home.ts`
+  `checkHomeView`, client `cleanView`; your own home can't be helped), uploads are throttled to one per 30 s.
+  Cloud merge (`game/homeSync.ts` `fixHomeMerge`): plots by their last event (`Plot.e`: plant / water / pick / pull out; the
+  per-minute settle is no event), 가공기 batches by id with `made` tombstones, and whatever both copies did to the same thing
+  counts once (the same pick `Plot.k`, the same batch taken, the same upgrade bought = refunded, a lost planting's seed back;
+  sprinklers bought on both stay, extras as `sprSpare`). Anything that changes growth speed (sprinklers, pets, pulling out)
+  settles first (`tick`); Water pets' watering is replayed hour by hour for time away (7 days at most). An upgrade (or
+  loading a save, `migrateHome`) returns furniture left in a room the house no longer has; ranched Pokemon leave the house. Daily caps paid in money (games, shipping) never lose the excess:
   `tp.ts` `carryTp` keeps it and `settleCarry` pays it after the reset (TownLobby).
   포켓몬 카페 (`games/cafe.ts` rules, `ui/components/games/Cafe.tsx` + `cafe.css`; GAMES 'cafe', cap 10,000 (pay cut to x0.35, owner's call)): one 3:30 shift
   (영업) serving Pokemon customers at 3 seats: put a dish's 1-3 ingredients on the tray (bins 1-0, berries Q-T; order-free) and
