@@ -269,8 +269,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   one chime (`public/minifx/sfx/achieve.mp3`, ElevenLabs, `mini.sound('achieve')`); checks within 350 ms = one presentation
   (5 badges + 「외 N개」); `reduceMotion` / `lowFx` = a plain fade. Never takes a press.
   알림함 (X menu, `game/inbox.ts`, `ui/components/Inbox.tsx`): `meta.inbox` (newest `INBOX_CAP` 100, oldest first; kinds
-  `carry` = `tp.ts` `settleCarry` paid yesterday's cut-off TP, `ach` = each achievement earned) and `meta.inboxRead` (time last
-  opened; newer = unread, the badge on the X row / X button). saveSync rules `inbox` (union by id, by time, capped) / `max`.
+  `carry` = `tp.ts` `settleCarry` paid yesterday's cut-off TP, `ach` = each achievement earned; ids `carry:<day>` / `ach:<id>`, so the same event on two devices is one notice); each
+  notice's `read` (set when the inbox opens; unread = the badge on the X row / X button; `meta.inboxRead` = old saves' last
+  opening). saveSync rule `inbox` (union by id, read = either, by time, capped).
   친구 소식 (Y menu, `game/feed.ts` rules + lines, `ui/feed.ts` `postFeed` fire-and-forget, online only, no queue,
   `ui/components/FriendFeed.tsx`): mutual friends' events from server `/feed` (migration 0010 `feed`; `server/src/feed.ts`
   `checkFeedPost` shape check: kinds `streak` / `ach` / `scout` / `house`, flat short data stored with sorted keys; 30 posts a

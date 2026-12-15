@@ -1,11 +1,12 @@
 // 알림함 (X menu): things that happened while you were looking elsewhere. Two kinds only (owner's call): TP that a daily
 // cap cut off and paid the next day (tp.ts settleCarry), and achievements earned (meta.ts checkAchievements).
-// meta.inbox keeps the newest INBOX_CAP, oldest first; meta.inboxRead = the time the inbox was last opened.
+// meta.inbox keeps the newest INBOX_CAP, oldest first; each notice's `read` = opened (meta.inboxRead: old saves' last opening).
 // Cloud sync (saveSync.ts rule 'inbox'): union by id, by time, capped; inboxRead = max.
 import type { Meta } from './types';
 
 export type InboxKind = 'carry' | 'ach';
-export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number }
+/** `read`: opened in the inbox on some device (kept through merges, so a notice synced in later still counts as new). */
+export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean }
 export const INBOX_CAP = 100;
 
 let seq = 0;
@@ -22,19 +23,20 @@ export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number,
 }
 
 /** Notices newer than the last time the inbox was opened. */
-export const unreadCount = (meta: Meta) => (meta.inbox ?? []).filter(i => i.at > (meta.inboxRead ?? 0)).length;
+export const isUnread = (meta: Meta, i: InboxItem) => !i.read && i.at > (meta.inboxRead ?? 0);
+export const unreadCount = (meta: Meta) => (meta.inbox ?? []).filter(i => isUnread(meta, i)).length;
 
 /** Opening the inbox reads everything in it. */
-export function markInboxRead(meta: Meta, now = Date.now()) {
-  const last = (meta.inbox ?? []).reduce((m, i) => Math.max(m, i.at), 0);
-  meta.inboxRead = Math.max(meta.inboxRead ?? 0, last, now);
+export function markInboxRead(meta: Meta) {
+  for (const i of meta.inbox ?? []) i.read = true;
 }
 
 /** Two devices' inboxes as one: every notice once (by id), oldest first, the newest INBOX_CAP. */
 export function mergeInbox(a: InboxItem[] | undefined, b: InboxItem[] | undefined): InboxItem[] {
   const seen = new Set<string>();
   const out: InboxItem[] = [];
-  for (const i of [...(a ?? []), ...(b ?? [])]) if (i && typeof i.id === 'string' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
+  const read = new Set([...(a ?? []), ...(b ?? [])].filter(i => i?.read).map(i => i.id));
+  for (const i of [...(a ?? []), ...(b ?? [])]) if (i && typeof i.id === 'string' && !seen.has(i.id)) { seen.add(i.id); out.push(read.has(i.id) ? { ...i, read: true } : i); }
   out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   return out.slice(-INBOX_CAP);
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { updateSlot } from '../save';
-import { markInboxRead } from '../../game/inbox';
+import { markInboxRead, isUnread } from '../../game/inbox';
 import { Modal } from './bits';
 
 const when = (at: number) => {
@@ -15,7 +15,7 @@ const when = (at: number) => {
 export function Inbox({ onClose }: { onClose: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta : undefined));
   // What was read before this opening (marked as new in the list).
-  const [readBefore] = useState(() => meta?.inboxRead ?? 0);
+  const [fresh] = useState(() => new Set((meta?.inbox ?? []).filter(i => meta && isUnread(meta, i)).map(i => i.id)));
   useEffect(() => { updateSlot(s => markInboxRead(s.meta)); }, []);
   const list = [...(meta?.inbox ?? [])].reverse();
   return (
@@ -26,7 +26,7 @@ export function Inbox({ onClose }: { onClose: () => void }) {
           <div key={i.id} className="box inbox-row" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px' }}>
             <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : '💰'}</span>
             <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
-              <span>{i.at > readBefore && <b className="inbox-new">새 알림 </b>}{i.text}</span>
+              <span>{fresh.has(i.id) && <b className="inbox-new">새 알림 </b>}{i.text}</span>
               <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}</span>
             </div>
           </div>

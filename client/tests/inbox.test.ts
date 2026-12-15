@@ -28,7 +28,7 @@ describe('알림함', () => {
     addInbox(m, 'carry', 'a', 100, 1000);
     addInbox(m, 'ach', 'b', 0, 2000);
     expect(unreadCount(m)).toBe(2);
-    markInboxRead(m, 2500);
+    markInboxRead(m);
     expect(unreadCount(m)).toBe(0);
     addInbox(m, 'ach', 'c', 0, 3000);
     expect(unreadCount(m)).toBe(1);
