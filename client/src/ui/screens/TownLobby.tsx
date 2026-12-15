@@ -8,6 +8,7 @@ import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/common';
+import { fishLevelOf } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { checkAchievementsNow } from './AchievementsScreen';
@@ -56,6 +57,7 @@ const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem'
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
+const FishDexWindow = lazyOf<Close>(() => import('../components/games/FishDex'), 'FishDexWindow');
 const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), 'PicrossGame');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
@@ -228,7 +230,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = setInterval(pay, 60000);
     return () => clearInterval(t);
   }, []);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
@@ -523,6 +525,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'ach', icon: '🏆', label: '업적 · 칭호', note: `${meta.achievements.length}개 달성`, run: () => go('achievements') },
       { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
+      { id: 'fishdex', icon: '🐟', label: '낚시 도감', note: `${Object.values(meta.fishDex ?? {}).filter(e => e.n).length}종 · 낚시꾼 Lv.${fishLevelOf(meta.angler?.xp ?? 0) + 1}`, run: () => setCorner('fishdex') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
       ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
@@ -628,6 +631,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
+      {corner === 'fishdex' && <FishDexWindow onClose={() => setCorner(null)} />}
       {corner === 'wheel' && <BallRoulette onClose={() => setCorner(null)} />}
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}

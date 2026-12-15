@@ -8,7 +8,8 @@ import { koSpecies, species } from '../../../game/dex';
 import { isNight } from '../../../game/daylight';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
-  biteDelay, BITE_WINDOW, castPower, drawFish, drawTreasure, fishPay, FISH, GRACE, MOTION_KO, newReel, noteCatch, reelStep, rollSize, SHINY_FISH, ZONE,
+  biteDelay, castPower, castWith, drawFish, drawTreasure, fishPay, fishTune, fishXp, fishPoints, gainFishXp, FISH_XP_LOST, FISH_LEVEL_NAME, fishLevelOf,
+  GRACE, MOTION_KO, newReel, noteCatch, reelStep, rollSize,
   type Fish, type Reel, type Treasure,
 } from '../../../game/games/fishing';
 import { arena, itemSrcs, monIcon7 } from '../../assets';
@@ -16,6 +17,8 @@ import { Sprite } from '../Sprite';
 import { eul } from '../../../game/battle/josa';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 import { mini, buzz, useFxOverlay } from '../../miniFx';
+import { toast, currentSlot } from '../../store';
+import { AnglerBar, FishDexWindow, FishSkillWindow } from './FishDex';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
 const BOBBER = import.meta.env.BASE_URL + 'balls/pokeball.png';
@@ -29,6 +32,8 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   const [caught, setCaught] = useState<Caught | null>(null);
   const [msg, setMsg] = useState('누르고 있다가 떼면 낚싯대를 던져요. 멀리 던질수록 크고 귀한 포켓몬이 잘 걸려요.');
   const [dexOpen, setDexOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const tune = fishTune(meta.angler);
   const [, force] = useState(0);
   const reel = useRef<Reel>(newReel());
   const hold = useRef(false);
@@ -59,7 +64,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   };
   const cast = () => {
     if (phase !== 'charge') return;
-    power.current = castPower(performance.now() - chargeAt.current);
+    power.current = castWith(castPower(performance.now() - chargeAt.current), tune);
     updateSlot(s => startPlay(s.meta, 'fishing'));
     const f = drawFish(night, Math.random, power.current);
     setFish(f); setPhase('wait');
@@ -71,15 +76,19 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     timer.current = setTimeout(() => {
       setPhase('bite'); setMsg('앗! 입질이 왔다! 지금 눌러요!'); sfx('jump');
       const [x, y] = bobAt(); fx.play('fish_bite', x, y + 4, 1.8); mini.sound('splash'); buzz(40);
-      timer.current = setTimeout(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, BITE_WINDOW);
-    }, biteDelay());
+      timer.current = setTimeout(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, tune.bite);
+    }, biteDelay() * tune.delay);
   };
   const strike = () => {
     if (phase === 'wait') { clearTimeout(timer.current); setPhase('miss'); setMsg('너무 일찍 당겼다… 아무것도 없다.'); return; }
     if (phase !== 'bite') return;
     clearTimeout(timer.current);
-    reel.current = newReel(); hold.current = true; treasure.current = reel.current.chest ? drawTreasure() : null;
+    reel.current = newReel(Math.random, tune); hold.current = true; treasure.current = reel.current.chest ? drawTreasure() : null;
     setPhase('reel'); setMsg(`걸렸다! ${MOTION_KO[fish!.motion]}형 포켓몬이다. 초록 막대 안에 붙잡아 두자!`); sfx('confirm'); buzz(25);
+  };
+  const levelUp = () => {
+    const a = currentSlot().meta.angler ?? { xp: 0 };
+    sfx('level'); toast(`낚시꾼 등급이 올랐다! Lv.${fishLevelOf(a.xp) + 1} ${FISH_LEVEL_NAME[fishLevelOf(a.xp)]} · 기술 포인트 +1`);
   };
   const giveUp = () => { clearTimeout(timer.current); setPhase('miss'); setMsg('낚싯대를 거뒀다.'); };
 
@@ -114,21 +123,30 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         const r = reelStep(s, hold.current, fish.diff, Math.random, fish.motion);
         if (s.chest?.done && !chestWas) { chestWas = true; sfx('buy'); if (chestEl.current) fx.play('fish_treasure', chestEl.current, 0, 1.4); }
         // bubbles rise from the Pokemon while it is held in the bar
-        const inside = s.fish >= s.zone - GRACE && s.fish <= s.zone + ZONE + GRACE;
+        const inside = s.fish >= s.zone - GRACE && s.fish <= s.zone + s.size + GRACE;
         if (inside && ++bubble % 40 === 0 && fishEl.current) fx.play('fish_bubble', fishEl.current, 0, 1.2);
         if (r === 'lost') {
           alive = false; whir.stop(); setPhase('miss'); setMsg('줄이 끊어졌다… 놓쳐 버렸다!');
+          let up = false;
+          updateSlot(sl => { up = gainFishXp(sl.meta, FISH_XP_LOST); });
+          if (up) levelUp();
           const [x, y] = bobAt(); fx.play('fish_snap', x, y, 1.8); mini.sound('snap'); buzz([40, 30, 40]);
           return;
         }
         if (r === 'caught') {
           alive = false; whir.stop();
           const perfect = s.perfect, got = s.chest?.done ? treasure.current : null;
-          const { cm, ratio } = rollSize(fish.id, Math.random, power.current, perfect);
-          const shiny = Math.random() < SHINY_FISH;
-          let record = false;
-          updateSlot(sl => { record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny); });
-          const { paid, free } = payRound('fishing', fishPay(fish, ratio, shiny, perfect) + (got?.tp ?? 0));
+          const { cm, ratio } = rollSize(fish.id, Math.random, power.current, perfect, tune.size);
+          const shiny = Math.random() < tune.shiny;
+          let record = false, first = false, up = false;
+          updateSlot(sl => {
+            first = !sl.meta.fishDex?.[fish.id]?.n;
+            record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny);
+            up = gainFishXp(sl.meta, fishXp(fish, perfect, !!got));
+          });
+          const bonus = first ? tune.firstMul : record ? tune.recordMul : 1;
+          const { paid, free } = payRound('fishing', Math.round(fishPay(fish, ratio, shiny, perfect, tune.perfectMul, tune.pay) * bonus) + (got?.tp ?? 0));
+          if (up) setTimeout(levelUp, 900);
           setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); cornerResult(paid, 0, free);
           const b = fx.box.current, [bx, by] = bobAt();
           fx.play('fish_catch', bx, by + 10, 1.6); mini.sound('reelin'); buzz(30);
@@ -150,7 +168,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const isKey = (e: KeyboardEvent) => ['u', ' ', 'enter'].includes(e.key.toLowerCase());
     const down = (e: KeyboardEvent) => {
-      if (!isKey(e) || dexOpen) return;
+      if (!isKey(e) || dexOpen || skillsOpen) return;
       e.preventDefault(); e.stopPropagation();
       if (e.repeat && phase !== 'reel') return;
       press();
@@ -161,14 +179,14 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   });
 
   const r = reel.current;
-  const dex = meta.fishDex ?? {};
   // where the bobber sits: a farther cast lands higher up the pond picture
   const far = phase === 'charge' ? 0 : power.current;
   const bob = { left: '50%', top: `${74 - far * 46}%` };
-  const out = phase === 'reel' && !(r.fish >= r.zone - GRACE && r.fish <= r.zone + ZONE + GRACE);
+  const out = phase === 'reel' && !(r.fish >= r.zone - GRACE && r.fish <= r.zone + r.size + GRACE);
   const chestShown = phase === 'reel' && r.chest && !r.chest.done && r.t >= r.chest.at;
   return (
     <GameFrame id="fishing" onClose={onClose}>
+<AnglerBar />
       <div ref={fx.box} className="fish-pond" style={{ backgroundImage: `url(${arena('lake').bg})` }}
         onPointerDown={e => { e.preventDefault(); press(); }}
         onPointerUp={release} onPointerLeave={() => { hold.current = false; if (phase === 'charge') cast(); }} onPointerCancel={release}>
@@ -184,7 +202,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         {phase === 'reel' && fish && (
           <div className={'sv-bar' + (out ? ' shake' : '')}>
             <div className="sv-col">
-              <div className={'sv-zone' + (out ? '' : ' on')} style={{ bottom: `${r.zone}%`, height: `${ZONE}%` }} />
+              <div className={'sv-zone' + (out ? '' : ' on')} style={{ bottom: `${r.zone}%`, height: `${r.size}%` }} />
               <img ref={fishEl} className="sv-fish" src={monIcon7(species(fish.id).num)} alt="" style={{ bottom: `calc(${r.fish}% - 14px)` }} />
               {chestShown && (
                 <div ref={chestEl} className="sv-chest" style={{ bottom: `calc(${r.chest!.y}% - 12px)` }}>
@@ -213,26 +231,15 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
       {phase === 'reel' && <button className="btn small" onClick={giveUp}>포기하기</button>}
       {(phase === 'idle' || phase === 'got' || phase === 'miss' || phase === 'charge') && (
         <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
-          <button className="btn" onClick={() => setDexOpen(v => !v)}>낚시 기록</button>
+          <button className="btn" onClick={() => setDexOpen(true)}>낚시 도감</button>
+          <button className="btn" onClick={() => setSkillsOpen(true)}>낚시 기술{fishPoints(meta.angler ?? { xp: 0 }) > 0 ? ` (+${fishPoints(meta.angler ?? { xp: 0 })})` : ''}</button>
           <button className="btn primary" onPointerDown={e => { e.preventDefault(); beginCharge(); }} onPointerUp={release} onPointerLeave={() => { if (phase === 'charge') cast(); }}>
             {phase === 'charge' ? '떼면 던져요!' : phase === 'idle' ? '낚싯대 던지기' : '다시 던지기'}
           </button>
         </div>
       )}
-      {dexOpen && (
-        <div className="fish-dex">
-          {FISH.map(f => {
-            const e = dex[f.id];
-            return (
-              <div key={f.id} className={'fish-dex-row' + (e ? '' : ' unseen')}>
-                <img src={monIcon7(species(f.id).num)} alt="" />
-                <span>{e ? koSpecies(f.id) : '???'}{f.night === 'only' ? ' 🌙' : ''}{e?.shiny ? ' ✨' : ''}</span>
-                <span className="muted">{e ? `${e.n}마리 · 최고 ${e.best}cm · ${MOTION_KO[f.motion]}형` : ''}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {dexOpen && <FishDexWindow onClose={() => setDexOpen(false)} />}
+      {skillsOpen && <FishSkillWindow onClose={() => setSkillsOpen(false)} />}
     </GameFrame>
   );
 }

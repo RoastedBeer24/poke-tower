@@ -1017,3 +1017,21 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .howto-body { overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .howto-body h3 { margin: 0 0 4px; font-size: 14px; color: #e8a218; }
 .howto-body ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.5; }
+
+/* 낚시꾼 등급 + 낚시 도감 (games/FishDex.tsx) */
+.fish-lv { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.fish-lv b { white-space: nowrap; }
+.fish-lv-bar { flex: 1; height: 7px; border-radius: 4px; background: #0003; overflow: hidden; min-width: 60px; }
+.fish-lv-bar i { display: block; height: 100%; background: linear-gradient(90deg, #36a2e0, #78ccf4); transition: width .4s; }
+.fdex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+.fdex-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 8px; border: 2px solid #0002; background: linear-gradient(#e8f4fb, #cfe6f3); cursor: pointer; font: inherit; color: inherit; }
+.fdex-card.on { border-color: #1c76bc; box-shadow: 0 0 0 2px #36a2e055; }
+.fdex-card img { width: 48px; height: 48px; image-rendering: pixelated; }
+.fdex-card.unseen img, .fdex-pic img.unseen { filter: brightness(0); opacity: .45; }
+.fdex-card.unseen { background: linear-gradient(#e6e6e6, #d2d2d2); }
+.fdex-no { position: absolute; left: 6px; top: 3px; font-size: 10px; opacity: .6; }
+.fdex-name { font-size: 12px; font-weight: 700; }
+.fdex-sub { font-size: 10px; }
+.fdex-detail { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; background: #0000000d; }
+.fdex-pic { width: 100px; height: 100px; display: grid; place-items: center; flex: none; }
+.fdex-pic img.unseen { width: 64px; height: 64px; image-rendering: pixelated; }

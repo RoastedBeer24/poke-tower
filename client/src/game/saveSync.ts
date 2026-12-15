@@ -101,6 +101,7 @@ export const RULES: Tree = {
     houseSeen: { '*': 'max' },
     oddDex: { '*': 'newer' },
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
+    angler: { xp: 'count', skills: 'atomic' }, // 낚시꾼: both devices' catches count; skills learnt on both -> conflict
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     stats: { '*': 'count' }, // game/stats.ts lifetime counters
     useLog: { '*': { '*': 'count' } }, // plays per content by day (game/stats.ts noteUse): both devices' plays count

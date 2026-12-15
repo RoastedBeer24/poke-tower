@@ -185,6 +185,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   or); GAMES 'fishing'; the bar's look is CSS `sv-*`, the bobber a Poke Ball sprite. Eased in 2026-12 (owner: too hard with
   Space): softer bar physics, `ZONE` 28 + `GRACE`, slower darters, bite window 1.3 s. Effects `mini` fish_cast / bite / bubble /
   catch / perfect / snap / treasure (pixelfx water/*), sounds splash / snap / reelin / reel (loop) from ElevenLabs.
+  낚시꾼 등급 · 기술 (owner's call, like the smithy): `fishing.ts` `fishXp` (difficulty + perfect + treasure; a lost fish 1)
+  → `FISH_LEVELS` 1-10, one point each for `FISH_SKILL_BRANCHES` (손맛 / 물가의 눈 / 어시장; `req` prerequisites, reset
+  `FISH_SKILL_RESET_TP`); `fishTune(meta.angler)` = what the skills change (zone, drain, start line, bite window, delay, cast
+  reach, treasure, shiny, size, pay, first-catch / record bonus); `meta.angler` saveSync `xp: count, skills: atomic`.
+  낚시 도감 = its own window (`ui/components/games/FishDex.tsx` `FishDexWindow`, also X menu 「낚시 도감」; `FishSkillWindow`).
   게임 설명 (owner's call: every minigame can be explained): `game/games/howto.ts` `HOWTO` (sections of lines per game,
   incl. slots / quiz / dig / vein / forge / forgegame / market); `bits.tsx` `Modal` prop `help` = a 「❓ 설명」 button and
   the `HowTo` window over it (opens by itself the first time, `pt:howto:<id>` in localStorage, not with `?e2e`; while open

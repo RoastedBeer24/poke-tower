@@ -58,7 +58,7 @@ export const monIcon7 = (num: number) => `${POKEAPI}/pokemon/versions/generation
 export const monStaticNum = (num: number) => `${POKEAPI}/pokemon/${num}.png`;
 
 const EXTRA_ICONS: Record<string, string> = {
-  superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',
+  bigpearl: `${POKEAPI}/items/big-pearl.png`, superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',
   abilitycapsule: 'ability_capsule', expcandyxs: `${POKEAPI}/items/exp-candy-xs.png`, expcandys: `${POKEAPI}/items/exp-candy-s.png`, expcandym: `${POKEAPI}/items/exp-candy-m.png`, expcandyl: `${POKEAPI}/items/exp-candy-l.png`, expcandyxl: `${POKEAPI}/items/exp-candy-xl.png`, fullrestore: 'full_restore', fullheal: 'full_heal', maxether: 'max_ether', maxelixir: 'max_elixir',
 };
 const EXTRA_FALLBACK: Record<string, string> = Object.fromEntries(Object.keys(EXTRA_ICONS).map(k => [k, `${POKEAPI}/items/${EXTRA_ICONS[k].replace(/_/g, '-')}.png`]));
