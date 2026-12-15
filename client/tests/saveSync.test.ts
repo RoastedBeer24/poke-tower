@@ -477,3 +477,16 @@ describe('mergeSaves: audit fixes', () => {
     expect(r.slot.meta.scoutFree).toBe(8);
   });
 });
+
+describe('mergeSaves: achievements earned on both devices', () => {
+  it('a tier earned offline on both pays its TP once', async () => {
+    const { ACHIEVEMENTS, tierTp } = await import('../src/game/achievements');
+    const a = ACHIEVEMENTS.find(x => tierTp(x) > 0)!;
+    const base = save();
+    const one = edit(base, 2000, s => { s.meta.achievements!.push(a.id); s.meta.tp! += tierTp(a); });
+    const two = edit(base, 3000, s => { s.meta.achievements!.push(a.id); s.meta.tp! += tierTp(a); });
+    const r = mergeSaves(base, one, two);
+    expect(r.slot.meta.tp).toBe(100 + tierTp(a));
+    expect(r.slot.meta.achievements).toEqual([a.id]);
+  });
+});

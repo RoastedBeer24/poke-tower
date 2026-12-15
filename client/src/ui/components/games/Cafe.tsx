@@ -32,7 +32,9 @@ function Ing({ id, size = 24, done }: { id: Ingredient; size?: number; done?: bo
     : <span className={'cafe-ing txt' + (done ? ' done' : '')} title={INGREDIENT_KO[id].name} style={{ minWidth: size, height: size }}>{INGREDIENT_KO[id].short}</span>;
 }
 
-export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => void; pantry?: Record<string, number>; onPantryUsed?: (used: Partial<Record<FarmCrop, number>>) => void }) {
+// The pantry is read fresh at every opening (`pantry()`), and each crop leaves the basket the moment its dish is served
+// (`onPantryUsed`), so a reload mid-shift can't hand the same crops out again.
+export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => void; pantry?: () => Record<string, number>; onPantryUsed?: (used: Partial<Record<FarmCrop, number>>) => void }) {
   const meta = useMeta();
   const [phase, setPhase] = useState<Phase>('idle');
   const [result, setResult] = useState<Result | null>(null);
@@ -40,7 +42,8 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
   const [sel, setSel] = useState(0);
   const [pops, setPops] = useState<Pop[]>([]);
   const [, force] = useState(0);
-  const shift = useRef<CafeState>(newShift(1, pantry));
+  const shift = useRef<CafeState>(newShift(1, pantry?.()));
+  const reported = useRef<Partial<Record<FarmCrop, number>>>({});
   const popId = useRef(0);
   const s = shift.current;
   // a shift in progress can't be left by the window (영업 마치기 ends it and pays); a reload pays what was earned
@@ -56,17 +59,27 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     const why = blockedWhy(meta, 'cafe');
     if (why) return setMsg(why);
     updateSlot(sl => startPlay(sl.meta, 'cafe'));
-    shift.current = newShift(undefined, pantry);
+    shift.current = newShift(undefined, pantry?.());
+    reported.current = {};
     setResult(null); setPops([]); setSel(0); setPhase('open');
     setMsg('어서 오세요! 손님이 오면 주문대로 재료를 쟁반에 담아 내주세요.');
     sfx('door');
+  };
+  // Crops served since the last report leave the basket now.
+  const reportUsed = () => {
+    const sh = shift.current, delta: Partial<Record<FarmCrop, number>> = {};
+    for (const [k, n] of Object.entries(sh.used) as [FarmCrop, number][]) {
+      const d = n - (reported.current[k] ?? 0);
+      if (d > 0) { delta[k] = d; reported.current[k] = n; }
+    }
+    if (Object.keys(delta).length) onPantryUsed?.(delta);
   };
   const finish = () => {
     const sh = shift.current;
     if (phase !== 'open') return;
     closeShift(sh);
     const { paid, free } = payRound('cafe', sh.earned);
-    if (Object.keys(sh.used).length) onPantryUsed?.(sh.used);
+    reportUsed();
     setResult({ earned: sh.earned, paid, free, served: sh.served, lost: sh.lost, liked: sh.liked, best: sh.bestCombo, used: sh.used });
     setPhase('done');
     cornerResult(paid, 0, free && sh.earned > 0);
@@ -110,6 +123,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
       force(n => n + 1);
       return;
     }
+    reportUsed();
     const p = r.pay;
     const picky = !!natureTaste(r.c.nature);
     pop(seat, `+${p.total} TP`, p.mood === 'liked' ? 'love' : p.mood === 'disliked' ? 'bad' : 'good',
@@ -161,7 +175,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
 
   const left = Math.max(0, SHIFT_MS - s.t);
   const clock = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`;
-  const crops = Object.entries(pantry ?? {}).filter(([, n]) => n > 0);
+  const crops = Object.entries(phase === 'open' ? s.pantry : pantry?.() ?? {}).filter(([, n]) => n > 0);
 
   return (
     <GameFrame id="cafe" onClose={onClose}>

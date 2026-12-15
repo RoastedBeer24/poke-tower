@@ -35,6 +35,7 @@
 import type { SaveSlot, DiaryEntry } from './types';
 import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
+import { achDef, tierTp } from './achievements';
 
 type Rule = 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
@@ -263,6 +264,13 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   const c: Ctx = { three: !!base, aNewer: (local.updatedAt ?? 0) >= (remote.updatedAt ?? 0), conflicts: [] };
   const slot = clone(merge('', RULES, base, local, remote, c)) as SaveSlot;
   slot.slot = local.slot;
+  // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
+  if (base) {
+    const had = new Set(base.meta?.achievements ?? []), there = new Set(remote.meta?.achievements ?? []);
+    let twice = 0;
+    for (const id of local.meta?.achievements ?? []) if (!had.has(id) && there.has(id)) { const a = achDef(id); if (a) twice += tierTp(a); }
+    if (twice && slot.meta) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - twice);
+  }
   return { slot, clean: c.conflicts.length === 0, conflicts: c.conflicts };
 }
 

@@ -65,7 +65,7 @@ const DittoDice = lazyOf<Close>(() => import('../components/games/Casino'), 'Dit
 const GiratinaCrash = lazyOf<Close>(() => import('../components/games/Casino'), 'GiratinaCrash');
 const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGame');
 // 포켓몬 카페: opened from 마이 하우스's kitchen; the basket's crops come along as the pantry (ui/home/useHome.tsx)
-const CafeGame = lazyOf<Close & { pantry?: Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
+const CafeGame = lazyOf<Close & { pantry?: () => Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -632,7 +632,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}
       {corner === 'toto' && <TotoGame onClose={() => setCorner(null)} />}
-      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} pantry={{ ...(currentSlot().meta.home?.goods ?? {}) } as Record<string, number>}
+      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} pantry={() => ({ ...(currentSlot().meta.home?.goods ?? {}) }) as Record<string, number>}
         onPantryUsed={used => updateSlot(s => { const g = homeOf(s.meta).goods as Record<string, number>; for (const [k, n] of Object.entries(used)) { g[k] = Math.max(0, (g[k] ?? 0) - (n ?? 0)); if (!g[k]) delete g[k]; } })} />}
       {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
