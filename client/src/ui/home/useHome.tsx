@@ -16,7 +16,7 @@ import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, FIELD_W, GOOD_NAME, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, PRICE, harvest, homeOf, plant, plotAt, plotGfx,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, decorFree, placeDecor,
-  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, type CropId, type GoodId, type HomeSave, type HomeView,
+  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
 } from '../../game/home';
 import { Modal } from '../components/bits';
@@ -82,18 +82,23 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   }, [atHome, visit]);
   // Leaving the home maps ends a visit.
   useEffect(() => { if (!atHome && visit) setVisit(null); }, [atHome]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Online: your home is uploaded for visitors when it changes (at most every 30 s), and friends' help comes in.
-  const lastUp = useRef('');
+  // Online: your home is uploaded for visitors when it changes, at most every 30 s (a throttle: changes keep coming
+  // while you farm, and each one must not push the upload back), and friends' help comes in.
+  const lastUp = useRef(''), lastAt = useRef(0), upTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!online || !meta.home) return;
-    const t = setTimeout(() => {
-      const v = JSON.stringify(viewOf(currentSlot().meta));
+    if (!online || !meta.home || upTimer.current) return;
+    upTimer.current = setTimeout(() => {
+      upTimer.current = null;
+      lastAt.current = Date.now();
+      const s = currentSlot();
+      if (!s?.meta.home) return;
+      const v = JSON.stringify(viewOf(s.meta));
       if (v === lastUp.current) return;
       lastUp.current = v;
       void api.homePut(JSON.parse(v) as HomeView).catch(() => { lastUp.current = ''; });
-    }, 30_000);
-    return () => clearTimeout(t);
+    }, Math.max(1000, lastAt.current + 30_000 - Date.now()));
   }, [online, slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (upTimer.current) clearTimeout(upTimer.current); upTimer.current = null; }, [online]);
   useEffect(() => {
     if (!online) return;
     const pull = () => void import('./homeNet').then(m => m.pullHelp());
@@ -173,7 +178,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const v = visit.view, f = v.field[i];
     if (!f) return;
     const can = f.s === 'thirsty' && v.visit !== 'look' ? 'water' : f.s === 'ripe' && v.visit === 'harvest' ? 'harvest' : null;
-    if (!can) return { name: '', text: f.c ? `${CROPS[f.c].name}${f.s === 'ripe' ? '가 다 자랐다.' : '가 자라고 있다.'}${v.visit === 'look' ? '\n\n(이 집은 구경만 할 수 있다.)' : ''}` : '잘 갈아 둔 밭이다.' };
+    if (!can) return { name: '', text: f.c ? `${iga(CROPS[f.c].name)} ${f.s === 'ripe' ? '다 자랐다.' : '자라고 있다.'}${v.visit === 'look' ? '\n\n(이 집은 구경만 할 수 있다.)' : ''}` : '잘 갈아 둔 밭이다.' };
     const plots = line(i, 1);
     void api.homeHelp(visit.owner, can, plots).then(() => {
       sfx(can === 'water' ? 'select' : 'buy');
@@ -211,10 +216,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     setVisitPick(null);
     try {
       const r = await api.homeGet(owner);
-      if (!r.view) { toast(`${owner}의 집은 아직 지어지지 않았어요.`); return; }
-      setVisit({ owner, view: r.view });
+      const view = cleanView(r.view); // whatever the server holds: drawn only once it is sane
+      if (!view) { toast(`${owner}의 집은 아직 지어지지 않았어요.`); return; }
+      setVisit({ owner, view });
       fastTravel(FARM, FARM_ARRIVE);
-      toast(`${owner}의 집에 왔다! ${r.view.visit === 'look' ? '구경만 할 수 있다.' : r.view.visit === 'water' ? '밭에 물을 줄 수 있다.' : '물 주기와 수확을 도울 수 있다.'}`);
+      toast(`${owner}의 집에 왔다! ${view.visit === 'look' ? '구경만 할 수 있다.' : view.visit === 'water' ? '밭에 물을 줄 수 있다.' : '물 주기와 수확을 도울 수 있다.'}`);
     } catch (e) { toast((e as Error).message); }
   };
 
@@ -228,7 +234,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     out.mauville = driver('taxi', PLAZA_TAXI.x, PLAZA_TAXI.y, 'plaza');
     const now = Date.now();
     const v = visit?.view;
-    const h = v ? null : homeNow(meta);
+    // Your own home brought up to now (a copy) only while you are there: elsewhere nobody sees the farm.
+    const h = v ? null : atHome ? homeNow(meta) : homeOf(clone({ home: meta.home }) as Meta);
     const owner = visit?.owner ?? slot.character.name;
     const farm: Spot[] = [...driver('ftaxi', 16, 19, 'farm')];
     const plots = v ? v.plots : h!.plots;
@@ -263,9 +270,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
     const petMap = night ? (v ? HOUSE_MAP[v.level]! : HOUSE_MAP[h!.level]!) : FARM;
     const spotsFor = [[4, 12], [10, 13], [22, 9], [18, 14], [23, 17], [11, 16]] as const;
-    const roomSpots = [[3, 4], [5, 5], [6, 3], [2, 5], [7, 5], [4, 6]] as const;
     pets.forEach((p, i) => {
-      const [x, y] = petMap === FARM ? spotsFor[i]! : roomSpots[i]!;
+      const [x, y] = petMap === FARM ? spotsFor[i]! : (ROOM_SPOTS[petMap] ?? ROOM_SPOTS[HOUSE_MAP[0]!]!)[i]!;
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
       (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
@@ -290,7 +296,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, visit, clock, night, online]);
+  }, [slot, visit, clock, night, online, atHome]);
 
   /** The house door / the old tree lead by the house's level. */
   const alias = (key: string): string | Talk => {
@@ -336,13 +342,22 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return () => removeEventListener('keydown', k);
   }, [here, visit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground, posters on a wall indoors. */
+  /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground away from where
+   * people arrive (warps, the tiles round them, the taxi stand), posters on a real wall indoors. */
   const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed): Promise<string> => {
     const m = await loadWalk(map), d = DECOR[id];
     if (!d) return '없는 가구예요.';
-    if (m.warps.some(w => w.x === x && w.y === y) || y < 0 || x < 0 || y >= m.walk.length || x >= (m.walk[0]?.length ?? 0)) return '그 자리에는 놓을 수 없어요.';
-    if (d.wall) { if (map === FARM || m.walk[y]?.[x] === '1') return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.'; }
-    else if (m.walk[y]?.[x] !== '1') return '앞이 막혀 있어서 놓을 수 없어요.';
+    if (visit) return '친구 집의 가구는 옮길 수 없어요.';
+    const open = (cx: number, cy: number) => m.walk[cy]?.[cx] === '1';
+    if (y < 0 || x < 0 || y >= m.walk.length || x >= (m.walk[0]?.length ?? 0)) return '그 자리에는 놓을 수 없어요.';
+    if (m.warps.some(w => Math.abs(w.x - x) + Math.abs(w.y - y) <= 1) || (map === FARM && Math.abs(FARM_ARRIVE.x - x) + Math.abs(FARM_ARRIVE.y - y) <= 1)) return '드나드는 자리라서 놓을 수 없어요.';
+    if ((m.signs ?? []).some(s => s.x === x && s.y === y)) return '그 자리에는 이미 무언가 있어요.';
+    if (d.wall) {
+      // A wall: blocked all the way up to the top of the map (tables and beds have open floor above them).
+      let wall = map !== FARM && !open(x, y);
+      for (let cy = y - 1; wall && cy >= 0; cy--) if (open(x, cy)) wall = false;
+      if (!wall) return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.';
+    } else if (!open(x, y)) return '앞이 막혀 있어서 놓을 수 없어요.';
     if (map === FARM && plotAt(x, y) >= 0) return '밭에는 놓을 수 없어요.';
     const p = me.current;
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
@@ -363,6 +378,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   };
   /** Move a placed piece one tile (the 꾸미기 tab's arrows). */
   const nudge = async (p: Placed, dx: number, dy: number): Promise<string> => {
+    if (visit) return '친구 집에서는 내 가구를 옮길 수 없어요.';
     const why = await fitsAt(p.id, p.map, p.x + dx, p.y + dy, p);
     if (why) return why;
     let ok = false;
@@ -380,7 +396,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree };
 }
 
-const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[] }>>();
+/** Where house Pokemon rest at night, by room (open floor of each map in public/region/asdal, away from the door). */
+const ROOM_SPOTS: Record<string, readonly (readonly [number, number])[]> = {
+  'asdal/home_cabin': [[3, 4], [5, 5], [6, 3], [2, 5], [7, 5], [8, 6]],
+  'asdal/home_1f': [[3, 3], [5, 5], [6, 3], [2, 5], [7, 5], [6, 7]],
+  'asdal/home_1f2': [[3, 3], [5, 5], [6, 3], [2, 5], [7, 5], [6, 7]],
+};
+const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[]; signs?: { x: number; y: number }[] }>>();
 function loadWalk(key: string) {
   if (!walkCache.has(key)) walkCache.set(key, fetch(`${import.meta.env.BASE_URL}region/${key}.json`).then(r => r.json()));
   return walkCache.get(key)!;

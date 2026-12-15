@@ -2,6 +2,7 @@ import { hashPassword, randomHex, safeEqual } from './auth';
 import { checkFeedPost, FEED_KEEP_MS, FEED_PER_DAY, FEED_READ } from './feed';
 import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
 import { checkDay, sumDays } from './stats';
+import { checkHomeView } from './home';
 export { Room } from './room';
 
 export interface Env {
@@ -256,8 +257,9 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
   // 마이 하우스 (migration 0009): friends look at each other's farm, help when allowed, sign the guestbook.
   if (path === '/home' && method === 'PUT') {
     const b = await body<{ view?: unknown }>(req);
-    const v = JSON.stringify(b?.view ?? null);
-    if (!b?.view || v.length > 30_000) return fail(400, '집 정보가 올바르지 않아요.');
+    const r = checkHomeView(b?.view); // visitors draw it: only a sane shape is stored
+    if ('error' in r) return fail(400, r.error);
+    const v = r.view;
     await env.DB.prepare('INSERT INTO homes (user_id, view, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET view = excluded.view, updated_at = excluded.updated_at').bind(user.id, v, now).run();
     return json({ ok: true });
   }
@@ -282,6 +284,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     const row = await env.DB.prepare('SELECT view FROM homes WHERE user_id = ?').bind(other.id).first<{ view: string }>();
     if (!hm[2] && method === 'GET') return json({ view: row ? JSON.parse(row.view) : null });
     if (hm[2] === 'help' && method === 'POST') {
+      if (other.id === user.id) return fail(400, '내 밭은 직접 돌볼 수 있어요.');
       const b = await body<{ kind?: string; plots?: unknown }>(req);
       const kind = b?.kind === 'harvest' ? 'harvest' : b?.kind === 'water' ? 'water' : null;
       const plots = Array.isArray(b?.plots) ? (b!.plots as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 64).slice(0, 36) : [];

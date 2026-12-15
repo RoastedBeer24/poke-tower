@@ -36,6 +36,7 @@ import type { SaveSlot, DiaryEntry } from './types';
 import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
 import { achDef, tierTp } from './achievements';
+import { fixHomeMerge } from './homeSync';
 
 type Rule = 'tplog' | 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
@@ -71,10 +72,13 @@ export const RULES: Tree = {
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
     scoutSalt: 'newer', // only seeds the daily list
-    // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy.
+    // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy;
+    // field (plot by plot, by its last event), machines / made (the 가공기's batches) and sprSpare are then redone by
+    // game/homeSync.ts fixHomeMerge, which also counts once what both copies did to the same thing (see there).
     home: {
       level: 'max', plots: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
-      field: 'newer', sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer', machines: 'newer', // 가공기 batches
+      field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
+      sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, decor: { '*': 'count' }, petDay: { '*': 'max' },
       ship: 'daily:tp',
     },
@@ -278,6 +282,7 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   const c: Ctx = { three: !!base, aNewer: (local.updatedAt ?? 0) >= (remote.updatedAt ?? 0), conflicts: [] };
   const slot = clone(merge('', RULES, base, local, remote, c)) as SaveSlot;
   slot.slot = local.slot;
+  fixHomeMerge(base, local, remote, slot, c.aNewer);
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
     // Yesterday's carried TP settled on both devices: paid once.

@@ -209,7 +209,14 @@ export interface Plot {
   u?: number; // when g was last brought up to date
   w?: number; // watered until (ms; the end of the stage it was watered in)
   n?: number; // times picked (regrowing crops)
+  /** The plot's last event (planted / watered / picked / pulled out; ms, only ever grows). Growth bookkeeping (g, u)
+   * is not an event: cloud saves keep, plot by plot, the copy with the later event (game/homeSync.ts). */
+  e?: number;
+  s?: number; // when this crop was planted (its event time): with `n` it names one ripe crop
+  k?: PickRec; // the last pick on this plot (kept through replanting), so a crop picked on two devices counts once
 }
+/** One pick: which crop (planted at `s`, picked `n` times before) and what it gave. */
+export interface PickRec { s: number; n: number; g: CropId; q: number; x: number }
 export interface Placed { id: string; map: string; x: number; y: number }
 export type VisitRule = 'look' | 'water' | 'harvest';
 export interface HomeSave {
@@ -231,17 +238,43 @@ export interface HomeSave {
   seed?: CropId; // the seed in hand
   helpSeen?: number; // the newest friend help applied (server id)
   machines?: Batch[]; // the 가공기 batches running or done (not yet taken)
+  made?: string[]; // keys of batches already taken (the newest MADE_KEPT): a batch is taken once on any device
+  sprSpare?: number; // sprinklers owned but not on the field (a merge moved one off a planted plot); placed again for free
 }
-/** One batch in the 가공기: its product and when it is done. */
-export interface Batch { p: ProductId; end: number }
+/** One batch in the 가공기: its product, when it is done and its id (older saves: none, see batchKey). */
+export interface Batch { p: ProductId; end: number; id?: string }
+export const batchKey = (b: Batch) => b.id ?? `${b.p}:${b.end}`;
+export const MADE_KEPT = 40;
 export function newHome(): HomeSave {
   return { level: 0, plots: START_PLOTS, field: Array.from({ length: MAX_PLOTS }, () => ({})), can: 0, sprinklers: [], seeds: { leek: 6, mushroom: 6 }, goods: {}, decor: {}, placed: [], pets: [], petDay: {}, xp: 0, ship: { day: 0, tp: 0 }, visit: 'look' };
 }
 export const homeOf = (meta: Meta): HomeSave => {
   const h = (meta.home ??= newHome());
-  while (h.field.length < MAX_PLOTS) h.field.push({});
+  normalizeHome(h);
   return h;
 };
+/** The maps the house of `level` reaches (the farm, the room of that level, upstairs, the secret base). */
+export function homeMapsAt(level: number): Set<string> {
+  return new Set([FARM, HOUSE_MAP[level] ?? HOUSE_MAP[0]!, ...(level >= 2 ? ['asdal/home_2f'] : []), ...(level >= 3 ? ['asdal/home_base'] : [])]);
+}
+/** Keeps a home consistent (idempotent, cheap; also after a cloud merge): 36 plots, sprinklers only on free plots of
+ * the field (others become spare ones), furniture only on maps the house reaches (others go back unplaced: an
+ * upgrade changes the room). Returns how many placed pieces went back. */
+export function normalizeHome(h: HomeSave): number {
+  while (h.field.length < MAX_PLOTS) h.field.push({});
+  if (h.sprinklers.some((s, k) => !Number.isInteger(s) || s < 0 || s >= h.plots || h.field[s]?.c || h.sprinklers.indexOf(s) !== k)) {
+    const keep = h.sprinklers.filter((s, k) => Number.isInteger(s) && s >= 0 && s < h.plots && !h.field[s]?.c && h.sprinklers.indexOf(s) === k);
+    h.sprSpare = (h.sprSpare ?? 0) + h.sprinklers.length - keep.length;
+    h.sprinklers = keep;
+  }
+  const maps = homeMapsAt(h.level);
+  if (h.placed.some(p => !maps.has(p.map))) {
+    const n = h.placed.length;
+    h.placed = h.placed.filter(p => maps.has(p.map));
+    return n - h.placed.length;
+  }
+  return 0;
+}
 
 // --- growth ---
 const HOUR = 3600_000;
@@ -279,8 +312,10 @@ export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
     u = end;
   }
   if (spr) p.w = undefined;
-  p.g = g; p.u = now;
+  p.g = g; p.u = Math.max(p.u ?? now, now); // never back (a clock set back must not count the same time twice)
 }
+/** Note an event on a plot (see Plot.e). */
+const mark = (p: Plot, now: number) => { p.e = Math.max(now, (p.e ?? 0) + 1); return p.e; };
 export type PlotState = 'locked' | 'empty' | 'thirsty' | 'growing' | 'ripe' | 'sprinkler';
 export function plotState(h: HomeSave, i: number, now: number): PlotState {
   if (i >= h.plots) return 'locked';
@@ -315,12 +350,15 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
   if (plotState(h, i, now) !== 'thirsty') return false;
   const p = h.field[i]!;
   p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp, p.c!, now) + 1;
+  mark(p, now);
   return true;
 }
 export function plant(h: HomeSave, i: number, c: CropId, now: number): boolean {
   if (plotState(h, i, now) !== 'empty' || (h.seeds[c] ?? 0) <= 0) return false;
   h.seeds[c] = (h.seeds[c] ?? 0) - 1;
-  h.field[i] = { c, g: 0, u: now };
+  const was = h.field[i]!, p: Plot = { c, g: 0, u: now, ...(was.e !== undefined ? { e: was.e } : {}), ...(was.k ? { k: was.k } : {}) };
+  p.s = mark(p, now);
+  h.field[i] = p;
   return true;
 }
 /** Pick a ripe crop: goods into the basket, xp; regrowing crops start again from their last stage. */
@@ -334,12 +372,25 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   if (season) n += SEASON_YIELD;
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
   h.xp += d.xp;
-  if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = now; p.w = undefined; p.n = (p.n ?? 0) + 1; }
-  else h.field[i] = {};
+  const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: d.xp };
+  if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
+  else { const q: Plot = { k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
   return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season };
 }
 /** Pull a crop out (nothing back). */
-export function clearPlot(h: HomeSave, i: number) { h.field[i] = {}; }
+export function clearPlot(h: HomeSave, i: number, now = Date.now()) {
+  const p = h.field[i] ?? {}, q: Plot = { ...(p.e !== undefined ? { e: p.e } : {}), ...(p.k ? { k: p.k } : {}) };
+  mark(q, now);
+  h.field[i] = q;
+}
+/** Pull a crop out from the 밭 · 도구 tab: growth is settled first (the plots round it keep what they grew). */
+export function uproot(meta: Meta, i: number, now = Date.now()): boolean {
+  const h = homeOf(meta);
+  if (!h.field[i]?.c) return false;
+  tick(meta, now);
+  clearPlot(h, i, now);
+  return true;
+}
 
 // --- the 가공기 ---
 export const batchesOf = (h: HomeSave) => (h.machines ??= []);
@@ -351,40 +402,60 @@ export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number
   if ((h.goods[from] ?? 0) < r.n) return `${iga(`${GOOD_NAME[from]}${r.n > 1 ? ` ${r.n}개` : ''}`)} 필요해요.`;
   h.goods[from] = (h.goods[from] ?? 0) - r.n;
   if (!h.goods[from]) delete h.goods[from];
-  ms.push({ p: id, end: now + r.hours * HOUR });
+  let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
+  ms.push({ p: id, end: now + r.hours * HOUR, id: key });
   return '';
 }
-/** Take every finished batch into the basket. Returns what came out. */
+/** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
 export function collectBatches(h: HomeSave, now: number): Partial<Record<ProductId, number>> {
   const out: Partial<Record<ProductId, number>> = {};
+  const made = (h.made ??= []);
   h.machines = batchesOf(h).filter(b => {
     if (b.end > now) return true;
+    const key = batchKey(b);
+    if (made.includes(key)) return false; // taken already (a merged copy)
+    made.push(key);
     out[b.p] = (out[b.p] ?? 0) + 1;
     h.goods[b.p] = (h.goods[b.p] ?? 0) + 1;
     return false;
   });
+  if (made.length > MADE_KEPT) h.made = made.slice(-MADE_KEPT);
+  if (!h.made.length) delete h.made;
   return out;
 }
 
-/** Water-type pets water up to 3 thirsty plots each per real hour since they last did. */
+/** How far back pets' watering is replayed (older time passes without it). */
+const PET_REPLAY = 7 * 86400_000;
+/**
+ * Water-type pets water up to 3 thirsty plots each per real hour, also while you are away: the time since they last
+ * did is replayed hour by hour (plots settled to that hour, then watered then), so a crop away from home grows as it
+ * would have. Returns how many plots they watered.
+ */
 export function petsWater(h: HomeSave, now: number, hp: Helpers): number {
-  if (!hp.water) { h.petTick = now; return 0; }
-  const last = h.petTick ?? now;
-  let budget = Math.floor(((now - last) / HOUR) * 3 * hp.water);
-  if (budget <= 0) { if (h.petTick === undefined) h.petTick = now; return 0; }
-  h.petTick = now;
-  let done = 0;
-  for (let i = 0; i < h.plots && budget > 0; i++) {
-    settle(h, i, now, hp);
-    if (plotState(h, i, now) === 'thirsty' && water(h, i, now, hp)) { budget--; done++; }
+  if (!hp.water) { h.petTick = Math.max(h.petTick ?? now, now); return 0; }
+  let last = h.petTick ?? now, done = 0;
+  if (last > now) return 0;
+  if (now - last > PET_REPLAY) last = now - PET_REPLAY;
+  for (let t = last + HOUR; t <= now; t += HOUR) {
+    let budget = 3 * hp.water;
+    for (let i = 0; i < h.plots && budget > 0; i++) {
+      settle(h, i, t, hp);
+      const p = h.field[i]!;
+      // Only plots whose state at `t` is known: nothing happened to them after it.
+      if ((p.e ?? 0) > t || (p.u ?? 0) > t) continue;
+      if (plotState(h, i, t) === 'thirsty' && water(h, i, t, hp)) { budget--; done++; }
+    }
+    h.petTick = t;
   }
+  h.petTick ??= now;
   return done;
 }
-/** Everything up to now: every plot, pets' watering, finished 가공기 batches into the basket (returned). */
+/** Everything up to now: pets' watering (replayed), every plot, finished 가공기 batches into the basket (returned). */
 export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
   const h = homeOf(meta), hp = helpersOf(meta);
-  for (let i = 0; i < h.plots; i++) settle(h, i, now, hp);
   petsWater(h, now, hp);
+  for (let i = 0; i < h.plots; i++) settle(h, i, now, hp);
   return collectBatches(h, now);
 }
 
@@ -419,7 +490,7 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
 }
 export const shipLeft = (meta: Meta) => { const h = homeOf(meta); return h.ship.day === today() ? Math.max(0, SHIP_CAP - h.ship.tp) : SHIP_CAP; };
 
-type Buy = { ok: true } | { ok: false; why: string };
+type Buy = { ok: true; back?: number } | { ok: false; why: string };
 const pay = (meta: Meta, n: number, src: TpSource = 'home'): Buy => {
   if ((meta.tp ?? 0) < n) return { ok: false, why: 'TP가 모자라요.' };
   addTp(meta, -n, src);
@@ -429,8 +500,10 @@ export function upgradeHouse(meta: Meta): Buy {
   const h = homeOf(meta), next = HOUSE_LEVELS[h.level + 1];
   if (!next) return { ok: false, why: '더 늘릴 수 없어요.' };
   const r = pay(meta, next.price);
-  if (r.ok) h.level++;
-  return r;
+  if (!r.ok) return r;
+  h.level++;
+  // The house's room changes (HOUSE_MAP): furniture left in the old one goes back unplaced, to be put again.
+  return { ok: true, back: normalizeHome(h) };
 }
 export function buyPlots(meta: Meta): Buy {
   const h = homeOf(meta), k = (h.plots - START_PLOTS) / FIELD_W, price = PLOT_PRICES[k];
@@ -446,19 +519,27 @@ export function upgradeCan(meta: Meta): Buy {
   if (r.ok) h.can++;
   return r;
 }
-/** Put a sprinkler on an empty plot (it stays there; it can be picked up again). */
-export function placeSprinkler(meta: Meta, i: number): Buy {
-  const h = homeOf(meta);
-  if (h.sprinklers.length >= MAX_SPRINKLERS) return { ok: false, why: `스프링클러는 ${MAX_SPRINKLERS}개까지 놓을 수 있어요.` };
+/** Sprinklers owned: on the field and spare ones (MAX_SPRINKLERS at most are bought). */
+export const sprinklersOwned = (h: HomeSave) => h.sprinklers.length + (h.sprSpare ?? 0);
+/** Put a sprinkler on an empty plot: a spare one for free, else a new one bought. Growth so far is settled first
+ * (with the old layout). */
+export function placeSprinkler(meta: Meta, i: number, now = Date.now()): Buy {
+  const h = homeOf(meta), spare = (h.sprSpare ?? 0) > 0;
+  if (!spare && sprinklersOwned(h) >= MAX_SPRINKLERS) return { ok: false, why: `스프링클러는 ${MAX_SPRINKLERS}개까지 놓을 수 있어요.` };
   if (i >= h.plots || h.field[i]?.c || h.sprinklers.includes(i)) return { ok: false, why: '빈 밭에만 놓을 수 있어요.' };
-  const r = pay(meta, SPRINKLER_PRICE);
-  if (r.ok) h.sprinklers.push(i);
-  return r;
+  if (!spare && (meta.tp ?? 0) < SPRINKLER_PRICE) return { ok: false, why: 'TP가 모자라요.' };
+  tick(meta, now);
+  if (spare) h.sprSpare = (h.sprSpare ?? 0) - 1;
+  else pay(meta, SPRINKLER_PRICE);
+  if (!h.sprSpare) delete h.sprSpare;
+  h.sprinklers.push(i);
+  return { ok: true };
 }
-/** Move a sprinkler to another empty plot (free). */
-export function moveSprinkler(meta: Meta, from: number, to: number): boolean {
+/** Move a sprinkler to another empty plot (free; growth so far settled first). */
+export function moveSprinkler(meta: Meta, from: number, to: number, now = Date.now()): boolean {
   const h = homeOf(meta), k = h.sprinklers.indexOf(from);
   if (k < 0 || to >= h.plots || h.field[to]?.c || h.sprinklers.includes(to)) return false;
+  tick(meta, now);
   h.sprinklers[k] = to;
   return true;
 }
@@ -490,15 +571,28 @@ export function takeDecor(h: HomeSave, map: string, x: number, y: number): boole
 }
 
 // --- house Pokemon ---
-export function setPets(meta: Meta, uids: string[]): string[] {
+export function setPets(meta: Meta, uids: string[], now = Date.now()): string[] {
   const have = new Set((meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => m.uid));
   const h = homeOf(meta);
+  tick(meta, now); // growth so far with the pets that were here (Grass speeds it up, Water waters)
   const was = new Set(h.pets);
   h.pets = [...new Set(uids)].filter(u => have.has(u)).slice(0, MAX_PETS);
   for (const m of meta.storage?.mons ?? []) if (h.pets.includes(m.uid) && !was.has(m.uid)) noteDiary(m, 'home');
   return h.pets;
 }
 export const petsOf = (meta: Meta): Mon[] => { const h = homeOf(meta); return (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)); };
+/** Loading a save (ui/save.ts migrate): furniture stranded in a room the house no longer has goes back unplaced,
+ * sprinklers sit only on free plots, and Pokemon no longer in the box (sent to the ranch) leave the house. */
+export function migrateHome(meta: Meta): void {
+  const h = meta.home;
+  if (!h) return;
+  normalizeHome(h);
+  if (!meta.storage) return;
+  const box = new Set(meta.storage.mons.map(m => m.uid));
+  if (h.pets.some(u => !box.has(u))) h.pets = h.pets.filter(u => box.has(u));
+}
+/** House Pokemon still in the box (one sent to the ranch, or gone, no longer lives here). */
+export const petUids = (meta: Meta): string[] => petsOf(meta).map(m => m.uid);
 /** What a house Pokemon brings once a day (by species / ability), or null. */
 export function petGift(m: Mon, r: () => number = Math.random): GoodId | null {
   const id = species(m.species).baseSpecies?.toLowerCase().replace(/[^a-z]/g, '') ?? m.species;
@@ -529,12 +623,44 @@ export interface HomeView {
   visit: VisitRule;
 }
 export function homeView(meta: Meta, now = Date.now()): HomeView {
-  const h = homeOf(meta);
+  // Growth brought up to now on a copy (the save itself is not written).
+  const m = JSON.parse(JSON.stringify({ home: meta.home ?? newHome(), storage: meta.storage ?? null })) as Meta;
+  if (!m.storage) delete m.storage;
+  tick(m, now);
+  const h = homeOf(m);
   return {
     level: h.level, plots: h.plots, visit: h.visit, placed: h.placed,
     field: h.field.map((p, i) => ({ ...(p.c ? { c: p.c } : {}), s: plotState(h, i, now), gfx: plotGfx(h, i, now) })),
-    pets: petsOf(meta).map(m => ({ species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' })),
+    pets: petsOf(m).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '' })),
   };
+}
+/** Limits of an uploaded view (server/src/home.ts checks the same). */
+export const VIEW_PLACED_MAX = 300, VIEW_NAME_MAX = 20;
+const GFX = /^[a-z0-9_]{1,40}$/, STATES: PlotState[] = ['locked', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
+/** A friend's view as it came from the server, made safe to draw (anything odd is dropped or clamped), or null. */
+export function cleanView(v: unknown): HomeView | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const int = (x: unknown, lo: number, hi: number, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, Math.floor(x))) : d);
+  const level = int(o.level, 0, HOUSE_LEVELS.length - 1, 0);
+  const field = (Array.isArray(o.field) ? o.field : []).slice(0, MAX_PLOTS).map(f => {
+    const x = (f && typeof f === 'object' ? f : {}) as Record<string, unknown>;
+    const c = typeof x.c === 'string' && x.c in CROPS ? (x.c as CropId) : undefined;
+    return { ...(c ? { c } : {}), s: STATES.includes(x.s as PlotState) ? (x.s as PlotState) : 'empty', gfx: typeof x.gfx === 'string' && GFX.test(x.gfx) ? x.gfx : 'berry_dirt' };
+  });
+  const maps = homeMapsAt(level);
+  const placed = (Array.isArray(o.placed) ? o.placed : []).slice(0, VIEW_PLACED_MAX).flatMap(p => {
+    const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+    if (typeof x.id !== 'string' || !DECOR[x.id] || typeof x.map !== 'string' || !maps.has(x.map)) return [];
+    return [{ id: x.id, map: x.map, x: int(x.x, 0, 99, 0), y: int(x.y, 0, 99, 0) }];
+  });
+  const pets = (Array.isArray(o.pets) ? o.pets : []).slice(0, MAX_PETS).flatMap(p => {
+    const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+    if (typeof x.species !== 'string' || !/^[a-z0-9]{1,40}$/.test(x.species)) return [];
+    return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '' }];
+  });
+  const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
+  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, START_PLOTS), field.length), field, placed, pets, visit };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }

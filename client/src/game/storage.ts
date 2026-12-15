@@ -4,6 +4,7 @@ import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
 import { today } from './tp';
 import { noteDiary } from './diary';
+import { tick } from './home';
 import { Dex, species, koSpecies, koMove, koAbility, koNature, koType, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
 import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
@@ -70,6 +71,8 @@ export function toRanch(meta: Meta, uid: string): boolean {
   const st = storageOf(meta);
   const m = st.mons.find(x => x.uid === uid);
   if (!m || m.trialDay !== undefined) return false;
+  // A house Pokemon (마이 하우스) leaves the house too: the farm's growth so far is settled with it still there.
+  if (meta.home?.pets.includes(uid)) { tick(meta); meta.home.pets = meta.home.pets.filter(u => u !== uid); }
   st.mons = st.mons.filter(x => x.uid !== uid);
   delete m.box;
   (st.ranch ??= []).push(m);

@@ -3,7 +3,10 @@ import {
   newHome, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyPlots, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
+  placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
 } from '../src/game/home';
+import { toRanch } from '../src/game/storage';
+import { checkHomeView } from '../../server/src/home';
 import { CAFE_FARM_BONUS, FARM_CROPS, dishOf } from '../src/game/games/cafe';
 import { carryTotal } from '../src/game/tp';
 import type { Meta } from '../src/game/types';
@@ -192,5 +195,74 @@ describe('마이 하우스 furniture', () => {
     expect(moveDecor(h, 'asdal/home_cabin', 3, 4, 4, 4)).toBe(false); // taken
     expect(moveDecor(h, 'asdal/home_cabin', 3, 4, 3, 5)).toBe(true);
     expect(h.placed.find(p => p.id === 'decor_tv')).toMatchObject({ x: 3, y: 5 });
+  });
+});
+
+describe('마이 하우스 audit fixes', () => {
+  it('a sprinkler or a house Pokemon change settles growth first (no growth credited back in time)', () => {
+    const t = dryNoon(2031, 6); const m = meta(1e6); const h = homeOf(m);
+    h.seeds.balm = 1; plant(h, 0, 'balm', t); // never watered (a winter crop: no season speed in June)
+    expect(placeSprinkler(m, 1, t + 5 * H).ok).toBe(true);
+    tick(m, t + 6 * H);
+    expect(h.field[0]!.g).toBeCloseTo(H, -3); // wet from the sprinkler's placing only
+    const g = h.field[0]!.g!;
+    expect(moveSprinkler(m, 1, 11, t + 7 * H)).toBe(true); // away from plot 0: wet until the move only
+    tick(m, t + 9 * H);
+    expect(h.field[0]!.g).toBeCloseTo(g + H, -3);
+  });
+  it('a clock set back never counts the same time twice', () => {
+    const h = newHome(); const t = dryNoon(2031, 6); h.sprinklers = [1]; h.seeds.balm = 1;
+    plant(h, 0, 'balm', t);
+    settle(h, 0, t + 2 * H); const g = h.field[0]!.g!;
+    settle(h, 0, t + H); settle(h, 0, t + 2 * H);
+    expect(h.field[0]!.g).toBe(g);
+    expect(h.field[0]!.u).toBe(t + 2 * H);
+  });
+  it('Water-type pets also water while you are away (replayed hour by hour)', () => {
+    const t = dryNoon(2031, 6); const h = newHome(); h.seeds.leek = 1;
+    plant(h, 0, 'leek', t); h.petTick = t; // leek: 3 hours, out of season in June
+    petsWater(h, t + 10 * H, { water: 1, grass: 0 });
+    settle(h, 0, t + 10 * H);
+    expect(plotState(h, 0, t + 10 * H)).toBe('ripe');
+  });
+  it('furniture left in the old room goes back unplaced on an upgrade (and on loading an old save)', () => {
+    const m = meta(1e6); const h = homeOf(m); h.decor.pikachu_doll = 2;
+    placeDecor(h, 'pikachu_doll', 'asdal/home_cabin', 3, 4);
+    placeDecor(h, 'pikachu_doll', 'asdal/home', 5, 12);
+    const r = upgradeHouse(m);
+    expect(r).toMatchObject({ ok: true, back: 1 });
+    expect(h.placed.map(p => p.map)).toEqual(['asdal/home']);
+    expect(decorFree(h, 'pikachu_doll')).toBe(1);
+    const old = meta(); old.home!.level = 2; old.home!.placed = [{ id: 'pikachu_doll', map: 'asdal/home_1f', x: 2, y: 5 }];
+    migrateHome(old);
+    expect(old.home!.placed).toEqual([]);
+  });
+  it('a Pokemon sent to the ranch leaves the house', () => {
+    const m = meta(); m.storage = { mons: [{ uid: 'u1', species: 'lotad' }, { uid: 'u2', species: 'pikachu' }] } as unknown as Meta['storage'];
+    setPets(m, ['u1', 'u2']);
+    expect(toRanch(m, 'u1')).toBe(true);
+    expect(homeOf(m).pets).toEqual(['u2']);
+    homeOf(m).pets.push('gone');
+    migrateHome(m);
+    expect(homeOf(m).pets).toEqual(['u2']);
+  });
+  it('a visitor only draws a sane view; the server stores only one', () => {
+    const view = homeView(meta());
+    expect(checkHomeView(view)).toHaveProperty('view');
+    expect(cleanView(view)).toEqual(JSON.parse((checkHomeView(view) as { view: string }).view));
+    expect(checkHomeView({ ...view, plots: 1e9 })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, field: Array(100).fill({ s: 'empty', gfx: 'x' }) })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, placed: [{ id: 'pikachu_doll', map: 'mauville', x: 1, y: 1 }] })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, field: [{ s: 'empty', gfx: '../x' }] })).toHaveProperty('error');
+    const bad = cleanView({ level: 99, plots: 1e9, visit: 'all', field: Array(100).fill({ s: 'ripe', gfx: '<b>' }), placed: [{ id: 'nope', map: 'asdal/home', x: 1, y: 1 }], pets: Array(9).fill({ species: 'pikachu', shiny: 1, name: 'x'.repeat(99) }) })!;
+    expect(bad.level).toBe(3); expect(bad.plots).toBe(36); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(36);
+    expect(bad.field[0]!.gfx).toBe('berry_dirt'); expect(bad.placed).toEqual([]); expect(bad.pets.length).toBe(6); expect(bad.pets[0]!.name.length).toBe(20);
+  });
+  it('the view is brought up to now without writing the save', () => {
+    const t = dryNoon(2031, 6); const m = meta(); const h = homeOf(m); h.sprinklers = [1];
+    plant(h, 0, 'mushroom', t);
+    const v = homeView(m, t + 2 * H);
+    expect(v.field[0]!.s).toBe('ripe');
+    expect(h.field[0]!.g).toBe(0);
   });
 });
