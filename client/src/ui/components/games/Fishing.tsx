@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // 낚시터 (the pond of 타워 광장), Stardew Valley style: hold to charge the cast, strike on the bite, then the bar (hold to
 // push the green bar up, let go to sink; keep the Pokemon inside until the meter on the right is full; a treasure may
 // show up too). Rules: game/games/fishing.ts.
@@ -116,7 +117,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     const whir = mini.loop('reel');
     const loop = (now: number) => {
       if (!alive) return;
-      acc += Math.min(200, now - last); last = now;
+      acc += howtoOpen() ? 0 : Math.min(200, now - last); last = now; // paused while its explanation is open
       while (acc >= 1000 / 60) {
         acc -= 1000 / 60;
         const s = reel.current;

@@ -95,10 +95,12 @@ function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), '1'); }
 // added when this module loads, before any game's, so it runs first. Space / Enter / U close the explanation; Esc goes
 // on to keys.ts, which presses its 닫기.
 const howOpen: (() => void)[] = [];
+/** An explanation is open: real-time games hold still meanwhile. */
+export const howtoOpen = () => howOpen.length > 0;
 if (typeof window !== 'undefined') {
   const stop = (e: KeyboardEvent) => {
     const top = howOpen[howOpen.length - 1];
-    if (!top || e.key === 'Escape') return;
+    if (!top || e.key === 'Escape' || e.type === 'keyup') return; // keyups go through: a key held when it opened isn't left down
     e.stopImmediatePropagation(); e.preventDefault();
     if (e.type === 'keydown' && !e.repeat && [' ', 'Enter', 'u', 'U'].includes(e.key)) top();
   };

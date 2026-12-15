@@ -369,8 +369,10 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <span className="muted" style={{ fontSize: 11 }}>스탯 포인트는 1포인트에 {SP_TP} TP예요. 모두 {SP_TOTAL}포인트, 한 능력치에 {SP_MAX}포인트까지 넣을 수 있고, 산 만큼은 언제든 다시 나눌 수 있어요. 개체값은 모두 최고로 고정이에요.</span>
           {spBudget(mon) < SP_TOTAL && (
             <div className="row" style={{ gap: 4 }}>
-              {[1, 8, 32].map(n => <button key={n} className="btn small" disabled={meta.tp < spPrice(Math.min(n, SP_TOTAL - spBudget(mon)))} onClick={() => act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`)}>+{n} ({spPrice(n).toLocaleString()} TP)</button>)}
-              <button className="btn small primary" disabled={meta.tp < SP_TP} onClick={() => act(m => buySp(m, find(m), SP_TOTAL) > 0, `스탯 포인트를 샀다!`)}>최대로 ({spPrice(SP_TOTAL - spBudget(mon)).toLocaleString()} TP)</button>
+              {[...new Set([1, 8, 32].map(n => Math.min(n, SP_TOTAL - spBudget(mon))))].map(n => <button key={n} className="btn small" disabled={meta.tp < spPrice(n)} onClick={() => { if (confirm(`스탯 포인트 ${n}포인트를 ${spPrice(n).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`); }}>+{n} ({spPrice(n).toLocaleString()} TP)</button>)}
+              {(() => { const k = Math.min(SP_TOTAL - spBudget(mon), Math.floor(meta.tp / SP_TP)); return (
+                <button className="btn small primary" disabled={k < 1} onClick={() => { if (confirm(`스탯 포인트 ${k}포인트를 ${spPrice(k).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), k) > 0, `스탯 포인트를 샀다!`); }}>살 수 있는 만큼 (+{Math.max(k, 0)} · {spPrice(Math.max(k, 0)).toLocaleString()} TP)</button>
+              ); })()}
             </div>
           )}
           {spBudget(mon) > 0 && (
@@ -518,7 +520,7 @@ export function BpShop() {
           <b>포켓몬 박스 확장 (+{STORAGE_STEP}칸)</b>
           <span className="muted" style={{ fontSize: 12 }}>지금 {capOf(st)}칸 · 최대 {STORAGE_MAX}칸</span>
         </div>
-        <button className="btn primary" disabled={capOf(st) >= STORAGE_MAX || meta.tp < ePrice} onClick={() => act(m => expand(m), '포켓몬 박스가 넓어졌다!')}>{(ePrice).toLocaleString()} TP</button>
+        <button className="btn primary" disabled={capOf(st) >= STORAGE_MAX || meta.tp < ePrice} onClick={() => { if (confirm(`포켓몬 박스를 ${ePrice.toLocaleString()} TP에 ${STORAGE_STEP}칸 넓힐까요?`)) act(m => expand(m), '포켓몬 박스가 넓어졌다!'); }}>{(ePrice).toLocaleString()} TP</button>
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
         <span className="grow">TP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>
@@ -542,7 +544,7 @@ export function BpShop() {
                 <span style={{ fontSize: 12 }}>{itemName(k)}</span>
                 <span className="muted" style={{ fontSize: 10 }}>보유 {meta.itemBag?.[k] ?? 0}</span>
               </div>
-              <button className="btn small primary" disabled={meta.tp < price} onClick={() => act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`)}>{(price).toLocaleString()} TP</button>
+              <button className="btn small primary" disabled={meta.tp < price} onClick={() => { if (confirm(`${eul(itemName(k))} ${price.toLocaleString()} TP에 살까요?`)) act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`); }}>{(price).toLocaleString()} TP</button>
             </div>
           );
         })}

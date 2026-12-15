@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // 피카츄 배구 (Smart Rotom 게임 app): the original game's court, sprites and sounds (public/pikavolley, tools/pikavolley.py),
 // rules in game/games/volley.ts. You are the left Pikachu; the computer is the right one.
 import { useEffect, useRef, useState } from 'react';
@@ -124,7 +125,7 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
         else { gm.phase = 'fade'; gm.t = 0; }
       } else if (gm.phase === 'fade' && gm.t > 14) {
         resetRally(gm.court, gm.rightServes); gm.phase = 'ready'; gm.t = 0;
-      } else if (gm.phase === 'end' && gm.t > 90) { if (gm.demo) game.current = newGame(true); else finish(gm); return; }
+      } else if (gm.phase === 'end' && gm.t > 90) { if (gm.demo) game.current = newGame(true); else { alive = false; finish(gm); } return; } // paid once: the loop stops here
     };
     const draw = () => {
       const gm = game.current;
@@ -169,7 +170,7 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
       if (!alive) return;
       const gm = game.current;
       const ms = 1000 / (gm?.phase === 'slow' ? 5 : FPS);
-      acc += Math.min(250, now - last); last = now;
+      acc += howtoOpen() ? 0 : Math.min(250, now - last); last = now; // paused while its explanation is open
       while (acc >= ms && alive && game.current) { acc -= ms; tick(); }
       draw();
       raf = requestAnimationFrame(loop);

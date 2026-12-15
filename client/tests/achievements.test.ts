@@ -100,6 +100,9 @@ describe('stats', () => {
     startPlay(m, 'race', 100);
     payOut(m, 'race', BIG_WIN);
     expect(statOf(m, 'play:race')).toBe(1);
+    expect(statOf(m, 'bigwin')).toBe(0); // 4,900 won: the stake coming back doesn't count
+    startPlay(m, 'race', 100);
+    payOut(m, 'race', BIG_WIN + 100);
     expect(statOf(m, 'bigwin')).toBe(1);
   });
 });

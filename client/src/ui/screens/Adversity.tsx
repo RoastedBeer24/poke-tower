@@ -1,3 +1,4 @@
+import { eul } from '../../game/battle/josa';
 // 하나의 난관: the floor screen (doors), rewards after strong trainers, and the team with its HP.
 import { useState } from 'react';
 import { addTp } from '../../game/tp';
@@ -71,7 +72,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
           </div>
         ) : (
           <>
-            <p><b>{koItem(give)}</b>를 지니게 할 포켓몬을 고르세요. 원래 지닌 도구는 사라져요.</p>
+            <p><b>{koItem(give)}</b>{eul(koItem(give)).slice(koItem(give).length)} 지니게 할 포켓몬을 고르세요. 원래 지닌 도구는 사라져요.</p>
             <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
               {st.team.map((m, i) => <MonCard key={m.uid} m={m} onClick={() => { sfx('confirm'); save(s => { s.team[i] = { ...s.team[i], item: give }; s.adv!.reward = undefined; }); setGive(null); }} />)}
             </div>

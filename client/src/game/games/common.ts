@@ -38,7 +38,7 @@ export const gameDay = () => new Date().toDateString();
  * crashed). Kept in the save so a reload settles it (`settleSeat`, called when a game window or the town opens). */
 export interface Seat { id: GameId; back: number; vf?: number } // vf: 볼토리 뒤집기's level if the board is left now
 /** plays: rounds played today (a count only); free: a game whose open round is a practice round. */
-export interface GamesSave { day: string; plays: Partial<Record<GameId, number>>; net: Partial<Record<GameId, number>>; vf?: number; seat?: Seat; free?: GameId }
+export interface GamesSave { day: string; plays: Partial<Record<GameId, number>>; net: Partial<Record<GameId, number>>; vf?: number; seat?: Seat; free?: GameId; stake?: number /** what the open round has staked (a big win is counted net of it) */ }
 
 /** Today's record (a fresh one when the day has turned; 볼토리 뒤집기's level carries over). */
 export function gamesToday(meta: Meta): GamesSave {
@@ -67,6 +67,7 @@ export function startPlay(meta: Meta, id: GameId, stake = 0) {
   noteStat(meta, `play:${id}`);
   if (free) g.free = id; else if (g.free === id) delete g.free;
   if (stake && !free) { addTp(meta, -stake, id); g.net[id] = (g.net[id] ?? 0) - stake; }
+  g.stake = free ? 0 : stake;
 }
 /** Take more TP in the middle of a round (a double, a split, a raise); a practice round takes nothing. */
 export function stakeMore(meta: Meta, id: GameId, n: number): boolean {
@@ -74,6 +75,7 @@ export function stakeMore(meta: Meta, id: GameId, n: number): boolean {
   if ((meta.tp ?? 0) < n) return false;
   const g = edit(meta);
   addTp(meta, -n, id); g.net[id] = (g.net[id] ?? 0) - n;
+  g.stake = (g.stake ?? 0) + n;
   return true;
 }
 /** A round paying this much counts as a big win (업적). */
@@ -86,7 +88,8 @@ export function payOut(meta: Meta, id: GameId, n: number): number {
   const paid = Math.min(want, Math.max(0, GAMES[id].cap - (g.net[id] ?? 0)));
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
   if (want > paid) carryTp(meta, id, want - paid);
-  if (g.free !== id && n >= BIG_WIN) noteStat(meta, 'bigwin');
+  if (g.free !== id && n - (g.stake ?? 0) >= BIG_WIN) noteStat(meta, 'bigwin'); // won, not the stake coming back
+  delete g.stake;
   if (g.seat?.id === id) delete g.seat;
   return paid;
 }

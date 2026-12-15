@@ -115,7 +115,8 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     }
     if (done && last && choices.length && (b === 'up' || b === 'down')) {
       sfx('select');
-      setCursor(c => (c + (b === 'up' ? -1 : 1) + choices.length + 1) % (choices.length + 1)); // the last row is 그만두기
+      const n = choices.length + 1; // the last row is 그만두기; disabled rows are skipped
+      setCursor(c => { let k = c; for (let i = 0; i < n; i++) { k = (k + (b === 'up' ? -1 : 1) + n) % n; if (k === choices.length || !choices[k].disabled) break; } return k; });
     }
   };
   useEffect(() => { bind(handler); return () => bind(null); });
@@ -130,7 +131,9 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
     return () => clearTimeout(t);
   }, [auto, done, page, last, choices.length, full]);
   const toggleAuto = (e: React.MouseEvent) => { e.stopPropagation(); sfx('select'); setState({ settings: { ...getState().settings, talkAuto: !auto } }); };
-  const back = useBackdrop(() => handler('A'));
+  // With choices on screen only the choice buttons choose: a stray press elsewhere must never pick one.
+  const picking = done && last && choices.length > 0;
+  const back = useBackdrop(() => { if (!picking) handler('A'); });
   return (
     <div className="town-talk" role="dialog" {...back}>
       {done && last && choices.length > 0 && (
@@ -143,7 +146,7 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
           <button className={cursor === choices.length ? 'on' : ''} onClick={onClose} onPointerEnter={() => setCursor(choices.length)}><span className="cur">{cursor === choices.length ? '▶' : ''}</span>{cancel}</button>
         </div>
       )}
-      <div className="town-talk-box" onClick={() => handler('A')}>
+      <div className="town-talk-box" onClick={() => { if (!picking) handler('A'); }}>
         <button type="button" className={'town-auto' + (auto ? ' on' : '')} aria-pressed={auto} title="대화 자동 넘김" onClick={toggleAuto}>자동{auto ? ' ▶' : ''}</button>
         {(talk.portrait || talk.gfx) && (
           <div className="town-portrait">
@@ -321,6 +324,8 @@ export function PadNav({ onBack }: { onBack: () => void }) {
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
       const b = pcKey(keyOf(e));
       if (!b) return;
+      // A window over the screen: Esc / B close it (keys.ts), not the screen; arrows move within it.
+      if (b === 'B' && document.querySelector('.overlay')) return;
       e.preventDefault();
       pressRef.current(b);
     };
@@ -341,8 +346,9 @@ export function PadNav({ onBack }: { onBack: () => void }) {
 }
 
 /** Moves focus to the nearest enabled button / input in a direction (simple spatial navigation). */
-function focusMove(dir: 'up' | 'down' | 'left' | 'right') {
-  const els = [...document.querySelectorAll<HTMLElement>('button:not([disabled]), [role=button], a[href]')]
+export function focusMove(dir: 'up' | 'down' | 'left' | 'right') {
+  const top = [...document.querySelectorAll<HTMLElement>('.overlay')].filter(o => o.offsetParent !== null).pop();
+  const els = [...(top ?? document).querySelectorAll<HTMLElement>('button:not([disabled]), [role=button], a[href]')]
     .filter(el => el.offsetParent !== null && !el.closest('.xyab, .stick, .pad-edit-bar'));
   if (!els.length) return;
   const cur = document.activeElement as HTMLElement | null;

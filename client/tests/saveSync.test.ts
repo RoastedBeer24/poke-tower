@@ -585,3 +585,17 @@ describe('mergeSaves: 마이 하우스', () => {
     expect(homeOf(m).sprinklers).toEqual([5, 1]);
   });
 });
+
+describe('audit fixes', () => {
+  it("yesterday's carry settled on both devices, then a new carry: paid once, the new one kept", async () => {
+    const { mergeSaves } = await import('../src/game/saveSync');
+    const mk = (tp: number, carry?: { day: number; by: Record<string, number> }) => ({ slot: 0, updatedAt: 1, meta: { tp, ...(carry ? { tpCarry: carry } : {}) } }) as never;
+    const base = mk(1000, { day: 10, by: { home: 500 } });
+    const a = mk(1500 + 0, { day: 11, by: { fishing: 300 } });
+    const b = mk(1500);
+    const r = mergeSaves(base, a, b);
+    const m = (r.slot as unknown as { meta: { tp: number; tpCarry?: { by: Record<string, number> } } }).meta;
+    expect(m.tp).toBe(1500);
+    expect(m.tpCarry?.by).toEqual({ fishing: 300 });
+  });
+});

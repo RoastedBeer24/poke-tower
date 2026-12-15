@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { iga } from '../../game/battle/josa';
 import { getState, setState, toast } from '../store';
-import { Dialogue, TownMenu, Controls, touchPad, useEditPad, type Btn, type Talk, type MenuItem } from './TownUI';
+import { pressBack } from '../keys';
+import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand';
@@ -331,7 +332,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     inputDir: null as Dir | null, // direction held right now, and since when (a short tap only turns)
     inputSince: 0,
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
-    pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[] },
+    pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[], winStick: null as Dir | null },
     held: [] as Dir[],
     emote: null as null | { a: Actor; until: number },
     /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
@@ -691,7 +692,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const d = keys[k];
       if (d) {
         e.preventDefault();
-        if (busyRef.current) { press(d); return; }
+        if (busyRef.current) { if (!e.repeat || !state.held.includes(d)) press(d); return; }
         state.held = [...state.held.filter(x => x !== d), d];
         state.path = [];
         return;
@@ -829,7 +830,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const tryStepV = (a: Actor, vx: number, vy: number, face: Dir, run = false) => {
       if (!vx || !vy) return tryStep(a, face, run);
       const hx: Dir = vx > 0 ? 'right' : 'left', hy: Dir = vy > 0 ? 'down' : 'up';
-      if (!blocked(a.x + vx, a.y + vy, a) && !blocked(a.x + vx, a.y, a) && !blocked(a.x, a.y + vy, a)) {
+      if (!blocked(a.x + vx, a.y + vy, a) && !blocked(a.x + vx, a.y, a) && !blocked(a.x, a.y + vy, a)
+        && !warpAt(a.x + vx, a.y + vy) && !warpAt(a.x + vx, a.y) && !warpAt(a.x, a.y + vy)) { // doors only straight on
         const ok = tryStep(a, hx, run);
         if (!ok) return false;
         a.y += vy; a.dur = Math.round(a.dur * 1.41); a.dir = face;
@@ -856,6 +858,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const pollPad = () => {
       const gp = navigator.getGamepads?.().find(Boolean);
       if (!gp) return;
+      if (document.querySelector('.overlay')) {
+        // A window is open over the town: the pad works the window (d-pad / stick move focus, A presses, B = Esc), not the town.
+        const ax0 = gp.axes[0] ?? 0, ay0 = gp.axes[1] ?? 0;
+        const stick: Dir | null = Math.hypot(ax0, ay0) > 0.5 ? (Math.abs(ax0) > Math.abs(ay0) ? (ax0 > 0 ? 'right' : 'left') : ay0 > 0 ? 'down' : 'up') : null;
+        const edge = (i: number) => !!gp.buttons[i]?.pressed && !state.pad.buttons[i];
+        if (edge(1)) { const el = document.activeElement as HTMLElement | null; if (el && el !== document.body && el.closest('.overlay')) el.click(); else focusMove('down'); }
+        else if (edge(0)) pressBack();
+        else for (const [i, d] of [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']] as const) if (edge(i)) focusMove(d);
+        if (stick && stick !== state.pad.winStick) focusMove(stick);
+        state.pad.winStick = stick;
+        gp.buttons.forEach((b, i) => { state.pad.buttons[i] = !!b?.pressed; });
+        state.pad.dir = null; state.pad.v = [0, 0]; state.padRun = false;
+        return;
+      }
       const btns: [number, Btn][] = [[1, 'A'], [0, 'B'], [3, 'X'], [2, 'Y'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
       for (const [i, b] of btns) {
         const on = !!gp.buttons[i]?.pressed;
@@ -892,15 +908,18 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const me = state.me;
       if (!me) { raf = requestAnimationFrame(frame); return; }
       const sd = stickDir();
+      const md = sd.dir ?? state.pad.dir; // the menu cursor follows the touch stick or the gamepad stick
       // In menus the stick moves the cursor: once per push, then (held) repeating, faster the longer it is held.
       if (busyRef.current) {
-        if (sd.dir && sd.dir !== state.lastStickDir) { press(sd.dir); state.stickRepeat = { at: now + 380, n: 0 }; }
-        else if (sd.dir && state.stickRepeat && now >= state.stickRepeat.at) {
-          press(sd.dir);
+        const padDpad = !sd.dir && [12, 13, 14, 15].some(i => state.pad.buttons[i]); // the d-pad presses by itself
+        if (padDpad) { /* handled in pollPad */ }
+        else if (md && md !== state.lastStickDir) { press(md); state.stickRepeat = { at: now + 380, n: 0 }; }
+        else if (md && state.stickRepeat && now >= state.stickRepeat.at) {
+          press(md);
           state.stickRepeat = { at: now + Math.max(90, 170 - state.stickRepeat.n * 10), n: state.stickRepeat.n + 1 };
         }
-        state.lastStickDir = sd.dir;
-      } else state.lastStickDir = null;
+        state.lastStickDir = padDpad ? null : md;
+      } else state.lastStickDir = md; // still held when a menu opens = no jump; a fresh push moves the cursor
       if (!me.moving && !busyRef.current && !state.busy) {
         // Movement vector: held keys (latest key decides facing), else stick, else gamepad.
         let vx = 0, vy = 0, dir: Dir | null = null;
@@ -922,7 +941,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           const nxt = state.path[0];
           const d: Dir = nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up';
           if (tryStep(me, d)) state.path.shift();
-          else state.path = [];
+          else { state.path = []; state.afterPath = null; } // blocked on the way: don't talk from afar
           if (!state.path.length && state.afterPath) {
             const f = state.afterPath;
             state.afterPath = null;

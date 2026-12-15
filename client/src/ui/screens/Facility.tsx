@@ -1,4 +1,4 @@
-import { eul, ro } from '../../game/battle/josa';
+import { ro } from '../../game/battle/josa';
 import { BgmButton } from '../components/BgmPicker';
 import { Kbd } from '../components/Kbd';
 // Battle facilities: entry (level, team, partner), the streak hub, battles, the factory swap and results.
@@ -34,7 +34,7 @@ import { AdversityHub } from './Adversity';
 import { advBp } from '../../game/facility/adversity';
 import { celebrateShiny } from '../shinyFx';
 import { PWT_ROUNDS } from '../../game/facility/pwt';
-import { RouletteView, rouletteAfterWin } from './Roulette';
+import { RouletteView, rouletteAfterWin, rouletteMult } from './Roulette';
 
 /** winBattle, and a 친구 소식 post when the win set a record worth telling (game/feed.ts facilityPost). */
 function winShared(f: FacilityState, meta: Meta): number {
@@ -263,7 +263,7 @@ function Hub({ st }: { st: FacilityState }) {
       const luck = st.id === 'luck' ? winStats(st.team, st.augs ?? [], (st.wins + 1) % LUCK_ROUNDS.length === 0, { doubles: !!st.rules?.doubles }) : null;
       updateSlot(x => { if (x.facility) {
         // 하나의 난관: HP, status and PP stay as the battle left them.
-        if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winShared(x.facility, x.meta); if (x.facility.id === 'roulette') rouletteAfterWin(x.facility, x.meta); } });
+        if (x.facility.adv) x.facility.team = x.facility.team.map(m => { const a = after.find(z => z.uid === m.uid); return a ? { ...m, hp: a.hp, status: a.status, moves: a.moves } : m; }); got = winShared(x.facility, x.meta); if (x.facility.id === 'roulette') got += rouletteAfterWin(x.facility, x.meta); } });
       setBp(got);
       if (luck) noteLuck(luck);
       setView('won');
@@ -310,7 +310,7 @@ function Hub({ st }: { st: FacilityState }) {
   if (view === 'roulette') return <RouletteView st={st} onDone={walkover => {
     if (!walkover) return setView('battle');
     let got = 0;
-    updateSlot(x => { if (x.facility) { got = winShared(x.facility, x.meta); rouletteAfterWin(x.facility, x.meta); } });
+    updateSlot(x => { if (x.facility) { got = winShared(x.facility, x.meta); got += rouletteAfterWin(x.facility, x.meta); } });
     setBp(got);
     setView('won');
   }} />;
@@ -319,7 +319,7 @@ function Hub({ st }: { st: FacilityState }) {
       <div className="box col" style={{ gap: 10, alignItems: 'center', textAlign: 'center' }}>
         <h2>{st.wins}연승!</h2>
         {!!TOUR && st.wins % TOUR!.length === 0 && <p style={{ color: 'var(--gold)', fontWeight: 700 }}>🏆 토너먼트 우승! ({st.wins / TOUR!.length}번째)</p>}
-        <p>{(eul(String(bp))).toLocaleString()} TP 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
+        <p>{bp.toLocaleString()} TP를 받았다!{def.bosses.includes(st.wins) ? ' 상징을 손에 넣었다!' : ''}</p>
         <button className="btn primary" onClick={() => setView('hub')}>계속</button>
       </div>
     );
@@ -638,7 +638,7 @@ function FacilityBattle({ st, onEnd }: { st: FacilityState; onEnd: (o: Controlle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The win's TP, as winBattle will pay it (shown in the victory summary).
-  const rewards = () => ({ bp: st.adv ? advBp(st.adv.floor, st.adv.current ?? 'battle') : winBp(FACILITIES[st.id], st.wins + 1) });
+  const rewards = () => ({ bp: st.adv ? advBp(st.adv.floor, st.adv.current ?? 'battle') : winBp(FACILITIES[st.id], st.wins + 1) * (st.id === 'roulette' ? rouletteMult(st) : 1) });
   return <BattleView feed={feed} rewards={rewards} onEnd={o => { if (done.current) return; done.current = true; onEnd(o, side.current, st.id === 'luck' && o.winner === 'p1' ? odd.current.finds(side.current) : []); }} />;
 }
 

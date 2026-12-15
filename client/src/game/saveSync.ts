@@ -37,6 +37,9 @@ import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
 import { achDef, tierTp } from './achievements';
 import { fixHomeMerge } from './homeSync';
+import { LUCK_ACH } from './facility/luckAch';
+import { dexRewards } from './dexRewards';
+import { SP_TOTAL, SP_TP } from './storage';
 
 type Rule = 'tplog' | 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
@@ -226,7 +229,7 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
       return days.map(day => {
         const o = B.get(day) ?? {}, x = A.get(day) ?? {}, y = Bb.get(day) ?? {}, by: Record<string, number> = {};
         for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
-          const v = (x[k] ?? 0) + (y[k] ?? 0) - (o[k] ?? 0);
+          const v = c.three ? (x[k] ?? 0) + (y[k] ?? 0) - (o[k] ?? 0) : Math.max(x[k] ?? 0, y[k] ?? 0); // no base: the copies may share the day
           if (v) by[k] = v;
         }
         return { day, by };
@@ -287,14 +290,46 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
     // Yesterday's carried TP settled on both devices: paid once.
-    if (base.meta?.tpCarry && !local.meta?.tpCarry && !remote.meta?.tpCarry && slot.meta) {
-      const pend = Object.values(base.meta.tpCarry.by ?? {}).reduce((x: number, y) => x + (y ?? 0), 0);
-      if (pend > 0 ) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - pend);
+    // (A side settled it if its carry is gone or is a newer day's, cut off after the settling.)
+    const bc = base.meta?.tpCarry;
+    const settled = (m?: SaveSlot['meta']) => !m?.tpCarry || m.tpCarry.day > (bc?.day ?? 0);
+    if (bc && settled(local.meta) && settled(remote.meta) && slot.meta) {
+      const pend = Object.values(bc.by ?? {}).reduce((x: number, y) => x + (y ?? 0), 0);
+      if (pend > 0) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - pend);
+      // What is left to carry = only the newer days' cut-offs (each made on one device since the base).
+      const fresh = [local.meta?.tpCarry, remote.meta?.tpCarry].filter((x): x is NonNullable<typeof x> => !!x);
+      if (!fresh.length) delete slot.meta.tpCarry;
+      else {
+        const by: Record<string, number> = {};
+        for (const f of fresh) for (const [k, v] of Object.entries(f.by ?? {})) by[k] = (by[k] ?? 0) + (v ?? 0);
+        slot.meta.tpCarry = { day: Math.max(...fresh.map(f => f.day)), by } as typeof slot.meta.tpCarry;
+      }
     }
     const had = new Set(base.meta?.achievements ?? []), there = new Set(remote.meta?.achievements ?? []);
     let twice = 0;
     for (const id of local.meta?.achievements ?? []) if (!had.has(id) && there.has(id)) { const a = achDef(id); if (a) twice += tierTp(a); }
+    // The same for 운빨 achievements and dex rewards (each paid its TP once per device).
+    const both = (get: (m?: SaveSlot['meta']) => string[] | undefined) => {
+      const was = new Set(get(base.meta) ?? []), other = new Set(get(remote.meta) ?? []);
+      return (get(local.meta) ?? []).filter(id => !was.has(id) && other.has(id));
+    };
+    for (const id of both(m => m?.luckAch?.got)) twice += LUCK_ACH.find(a => a.id === id)?.bp ?? 0;
+    const dexTwice = both(m => m?.dexClaims);
+    if (dexTwice.length && slot.meta) {
+      const all = dexRewards(slot.meta), steps = [...all.regions.flatMap(x => x.steps), ...all.shiny.steps];
+      for (const id of dexTwice) twice += steps.find(x => x.id === id)?.bp ?? 0;
+    }
     if (twice && slot.meta) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - twice);
+  }
+  // Stat points bought for the same Pokemon on both devices can pass the 66 a Pokemon may have: the extra is refunded.
+  if (slot.meta) for (const mon of [...(slot.meta.storage?.mons ?? []), ...(slot.meta.storage?.ranch ?? [])]) {
+    const over = (mon.spBought ?? 0) - SP_TOTAL;
+    if (over > 0) { mon.spBought = SP_TOTAL; slot.meta.tp = (slot.meta.tp ?? 0) + over * SP_TP; }
+  }
+  // The quiz's best streak lives in its daily record, which the newer copy wins: keep the best of all copies.
+  if (slot.meta?.quiz) {
+    const best = Math.max(...[base, local, remote].map(x => (x?.meta?.quiz as { best?: number } | undefined)?.best ?? 0));
+    if (best > ((slot.meta.quiz as { best?: number }).best ?? 0)) (slot.meta.quiz as { best?: number }).best = best;
   }
   return { slot, clean: c.conflicts.length === 0, conflicts: c.conflicts };
 }

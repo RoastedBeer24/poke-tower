@@ -23,7 +23,10 @@ const GEN_KO = ['', '1세대 (관동)', '2세대 (성도)', '3세대 (호연)', 
 export function Scout({ onClose }: { onClose: () => void }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
   const [sheet, setSheet] = useState<Mon | null>(null);
-  const [pins, setPins] = useState<string[]>([]);
+  // Pins last the day (a closed window keeps them; they are not part of the save).
+  const pinKey = `pt:scoutPins:${today()}`;
+  const [pins, setPinsRaw] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(pinKey) ?? '[]'); } catch { return []; } });
+  const setPins = (f: (p: string[]) => string[]) => setPinsRaw(p => { const n = f(p); try { localStorage.setItem(pinKey, JSON.stringify(n)); } catch { /* private mode */ } return n; });
   const [type, setType] = useState('');
   useEffect(() => { if (meta.scoutSalt === undefined) updateSlot(s => { s.meta.scoutSalt ??= Math.floor(Math.random() * 2 ** 31); }); }, [meta.scoutSalt]);
   const day = today();
@@ -62,6 +65,11 @@ export function Scout({ onClose }: { onClose: () => void }) {
     return res.ok;
   };
   const busy = (c: ScoutCand) => s.signed.includes(c.mon.uid) || s.tried.includes(c.mon.uid);
+  /** Confirms a paid reroll, warning about shiny / special candidates that would go. */
+  const askReroll = (cost: number) => {
+    const lost = list.filter(c => (c.shiny || c.special) && !busy(c) && !pins.includes(c.mon.uid)).map(c => koSpecies(c.mon.species));
+    return confirm(`${tpText(cost)}에 다시 뽑을까요?` + (lost.length ? `\n고정하지 않은 특별한 후보(${lost.join(', ')})도 바뀌어요.` : ''));
+  };
   const price = rerollPrice(s.rolls);
   const free = freeLeft(meta);
   return (
@@ -101,7 +109,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
                 {signed ? <span style={{ color: 'var(--good)', fontSize: 12, textAlign: 'center' }}>영입함<br /><span className="muted" style={{ fontSize: 10 }}>다시 뽑으면 새 후보로</span></span> : (
                   <>
                     <button className="btn small" disabled={tried} onClick={() => act(x => tryOut(x, c), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{onTrial ? '체험 중' : tried ? '체험함' : '무료 체험'}</button>
-                    <button className="btn small primary" disabled={tp < cost} onClick={() => act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`, c)}>영입 {cost ? tpText(cost) : '(무료)'}</button>
+                    <button className="btn small primary" disabled={tp < cost} onClick={() => { if (!cost || confirm(`${eul(koSpecies(m.species))} ${tpText(cost)}에 영입할까요?`)) act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`, c); }}>영입 {cost ? tpText(cost) : '(무료)'}</button>
                   </>
                 )}
                 {!busy(c) && <button className={'btn small' + (pins.includes(m.uid) ? ' dark' : '')} title="다시 뽑을 때 이 후보는 남겨 둬요" onClick={() => setPins(p => p.includes(m.uid) ? p.filter(u => u !== m.uid) : [...p, m.uid])}>{pins.includes(m.uid) ? '📌 고정됨' : '고정'}</button>}
@@ -112,12 +120,12 @@ export function Scout({ onClose }: { onClose: () => void }) {
         })}
         <div className="box col" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 6 }}>
-            <button className="btn primary" disabled={tp < price} onClick={() => act(x => reroll(x, pins), '새 후보들이 찾아왔다!')}>다시 뽑기 {tpText(price)}</button>
+            <button className="btn primary" disabled={tp < price} onClick={() => { if (askReroll(price)) act(x => reroll(x, pins), '새 후보들이 찾아왔다!'); }}>다시 뽑기 {tpText(price)}</button>
             <select id="scout-type" value={type} onChange={e => setType(e.target.value)}>
               <option value="">타입 지명…</option>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
-            <button className="btn" disabled={!type || tp < price + TYPE_TP} onClick={() => act(x => reroll(x, pins, type), `${koType(type)} 타입 후보들이 찾아왔다!`)}>지명해서 뽑기 {tpText(price + TYPE_TP)}</button>
+            <button className="btn" disabled={!type || tp < price + TYPE_TP} onClick={() => { if (askReroll(price + TYPE_TP)) act(x => reroll(x, pins, type), `${koType(type)} 타입 후보들이 찾아왔다!`); }}>지명해서 뽑기 {tpText(price + TYPE_TP)}</button>
           </div>
           <span className="muted" style={{ fontSize: 11 }}>고정한 후보와 체험·영입한 후보는 남고 나머지가 바뀌어요. 다시 뽑을수록 값이 오르다가 {tpText(rerollPrice(99))}에서 멈춰요. 지명하면 그 타입 포켓몬만 나와요. 값은 매일 처음으로 돌아가요.</span>
         </div>

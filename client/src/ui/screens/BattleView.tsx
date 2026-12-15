@@ -169,6 +169,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   const [gimmick, setGimmick] = useState<'mega' | 'ultra' | 'zmove' | 'dynamax' | 'terastallize'>();
   const [pendingItem, setPendingItem] = useState<string | null>(null);
   const [sheet, setSheet] = useState<{ m: Mon; hp: [number, number] } | null>(null);
+  useEffect(() => { setSheet(null); }, [phase]); // an info sheet belongs to the screen it was opened from
   const [pendingMove, setPendingMove] = useState<number | null>(null);
   const [chosen, setChosen] = useState<number[]>([]); // doubles: slots already chosen this turn (can be taken back)
   // The battle log opens on its newest line (whichever box scrolls: the list or the window around it).
@@ -824,7 +825,7 @@ export function BattleView({ feed, onEnd, rewards }: {
   const allySlot = slot === 0 ? 1 : 0;
   const allyAlive = doubles && !!view.me[allySlot] && view.me[allySlot]!.hp > 0;
   function targetsFor(moveIdx: number): { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] {
-    const t = Dex.moves.get(act!.moves[moveIdx].id).target;
+    const t = shownMove(moveIdx).mv.target; // a Z-Move / Max Move aims like itself, not like the base move
     const out: { target: number; who: 'foe' | 'ally' | 'self'; v: SlotView }[] = [];
     const hidden = slot !== undefined ? req?.noTarget?.[slot] ?? [] : []; // 여왕의광채: foes it can't choose
     if (['normal', 'any', 'adjacentFoe'].includes(t)) for (const [v, i] of foesAlive) if (!hidden.includes(i)) out.push({ target: i + 1, who: 'foe', v: v! });
@@ -833,7 +834,7 @@ export function BattleView({ feed, onEnd, rewards }: {
     return out;
   }
   function pickMove(i: number) {
-    const t = Dex.moves.get(act!.moves[i].id).target;
+    const t = shownMove(i).mv.target;
     const opts = doubles ? targetsFor(i) : [];
     // Ask only when there is a real choice; a move that only targets the partner goes straight to it.
     if (opts.length > 1 && t !== 'adjacentAlly') {
@@ -908,13 +909,13 @@ export function BattleView({ feed, onEnd, rewards }: {
       const t = e.target as HTMLElement;
       if (t?.tagName === 'INPUT' || t?.tagName === 'SELECT' || t?.tagName === 'TEXTAREA' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const k = keyOf(e);
-      if (showLog || inspect) return; // the open window handles Esc itself
+      if (showLog || inspect || sheet) return; // the open window handles Esc itself
       if (k === ' ' || k === 'Enter' || k === keyFor('A')) {
         if (skipRef.current) { e.preventDefault(); skipRef.current(); }
         return;
       }
       if (k === 'Escape' || k === keyFor('B') || k === 'Backspace') {
-        if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setHl([]); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }
+        if (phase !== 'command' && phase !== 'idle' && phase !== 'end' && !req?.forceSwitch) { e.preventDefault(); sfx('select'); setHl([]); setPhase(phase === 'bagTarget' ? 'bag' : phase === 'target' || phase === 'allyWarn' ? 'fight' : 'command'); }
         else if (phase === 'command' && chosen.length) { e.preventDefault(); undoChoice(); }
         return;
       }
@@ -1122,7 +1123,7 @@ export function BattleView({ feed, onEnd, rewards }: {
                   );
                 })}
               </div>
-              <button className="btn small dark" onClick={() => setPhase('fight')}>뒤로</button>
+              <button className="btn small dark" onClick={() => setPhase('fight')}><Kbd k="Esc" />뒤로</button>
             </div>
           )}
           {phase === 'bag' && (

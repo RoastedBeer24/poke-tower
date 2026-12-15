@@ -193,7 +193,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   게임 설명 (owner's call: every minigame can be explained): `game/games/howto.ts` `HOWTO` (sections of lines per game,
   incl. slots / quiz / dig / vein / forge / forgegame / market); `bits.tsx` `Modal` prop `help` = a 「❓ 설명」 button and
   the `HowTo` window over it (opens by itself the first time, `pt:howto:<id>` in localStorage, not with `?e2e`; while open
-  the game gets no keys, Space / Enter / U close it). GameFrame passes its id. Update the text when a game's rules change.
+  the game gets no keys, Space / Enter / U close it). GameFrame passes its id. Update the text when a game's rules change. Real-time games hold still while it is open (`bits.tsx`
+  `howtoOpen()`: Volley, Cafe, Picross, Crash, Fishing, Athlon, ForgeGame loops skip time); keyups pass through.
   The corner's stock terminals and the stock clerk are gone: stocks are only in the phone.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
@@ -544,6 +545,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
   `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.
+  Number keys press the topmost `[data-numkeys]` list's buttons (inside the top `.overlay` when a window is open); a lone
+  `<button data-numkeys>` is 1. A gamepad works the top window when one covers the town (d-pad / stick move focus, A presses,
+  B = Esc: `Town.tsx` `pollPad`). Every paid change asks first (`confirm` with the price).
   Touch running: only with B (held by default; `settings.touchRun = 'toggle'` makes each press switch it), never by pushing the stick.
 - Never paste tokens or secrets in chat or commits.
 

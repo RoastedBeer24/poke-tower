@@ -79,10 +79,14 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
 }
 
 /** After a win: TP multipliers, then a fresh board for the next battle. */
-export function rouletteAfterWin(st: FacilityState, meta: Meta) {
-  const mult = Math.max(1, ...active(st).map(e => e.bpMult ?? 1));
-  if (mult > 1) addTp(meta, winBp(FACILITIES.roulette, st.wins) * (mult - 1), 'facility');
+/** After a roulette win: pays the TP bonus of the effects in play (returned, to show it) and draws the next board. */
+export function rouletteAfterWin(st: FacilityState, meta: Meta): number {
+  const mult = rouletteMult(st);
+  const extra = mult > 1 ? winBp(FACILITIES.roulette, st.wins) * (mult - 1) : 0;
+  if (extra) addTp(meta, extra, 'facility');
   st.roulette = { board: makeBoard(new Rng(st.seed + st.wins * 31), st.wins) };
+  return extra;
 }
+export const rouletteMult = (st: FacilityState) => Math.max(1, ...active(st).map(e => e.bpMult ?? 1));
 
 export const ROULETTE_EFFECT_COUNT = EFFECTS.length;

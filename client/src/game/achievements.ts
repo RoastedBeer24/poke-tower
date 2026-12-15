@@ -60,7 +60,7 @@ const facMax = (m: Meta, ids: string[], k: 'best' | 'floor') => Math.max(0, ...O
 const fishCaught = (m: Meta) => Object.values(m.fishDex ?? {}).reduce((a, e) => a + e.n, 0);
 const scouted = (m: Meta) => Math.max(statOf(m, 'scout'), allMons(m).filter(x => x.rec?.from === '스카우트').length);
 const CORNER_GAMES = GAME_IDS.filter(id => !GAMES[id].machine && id !== 'fishing');
-const cornerRounds = (m: Meta) => CORNER_GAMES.reduce((a, id) => a + statOf(m, `play:${id}`), 0) + (m.corner?.spins ?? 0);
+const cornerRounds = (m: Meta) => CORNER_GAMES.filter(id => id !== 'cafe').reduce((a, id) => a + statOf(m, `play:${id}`), 0) + (m.corner?.spins ?? 0);
 /** Every Game Corner table / arcade game: 50 rounds = 단골. */
 const GAME_REGULAR = 50;
 const SYM: [string, string, string][] = [['tower', '배틀타워', '타워'], ['house', '배틀하우스', '하우스'], ['factory', '배틀팩토리', '팩토리'], ['roulette', '배틀룰렛', '룰렛']];

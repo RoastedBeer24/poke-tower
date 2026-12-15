@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // Game Corner chance tables: 몬스터볼 룰렛, 메타몽 주사위 and the 기라티나 하강 machine (rules in game/games/wheel.ts,
 // sicbo.ts, crash.ts).
 import { useEffect, useRef, useState } from 'react';
@@ -228,7 +229,7 @@ export function GiratinaCrash({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [bet, setBet] = useState<number>(CRASH_BETS[1]);
   const [auto, setAuto] = useState<number>(0);
-  const [round, setRound] = useState<{ point: number; stake: number; at: number; auto: number } | null>(null);
+  const [round, setRound] = useState<{ point: number; stake: number; at: number; auto: number; seen?: number } | null>(null);
   const [mult, setMult] = useState(1);
   const [end, setEnd] = useState<{ point: number; out?: number } | null>(null);
   const [hist, setHist] = useState<number[]>([]);
@@ -255,7 +256,10 @@ export function GiratinaCrash({ onClose }: { onClose: () => void }) {
   const tick = () => {
     const r = live.current;
     if (!r) return;
-    const m = multAt(performance.now() - r.at);
+    const nowT = performance.now();
+    if (howtoOpen()) r.at += nowT - (r.seen ?? nowT); // paused while its explanation is open
+    r.seen = nowT;
+    const m = multAt(nowT - r.at);
     if (r.auto && m >= r.auto && r.point >= r.auto) return finish(r, r.auto);
     if (m >= r.point) return finish(r, null);
     setMult(m);

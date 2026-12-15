@@ -596,7 +596,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Remember where we were (saved now and then, and when leaving the town).
   const saveAt = useRef(0);
   const savePos = () => { const p = me.current; if (p) updateSlot(s => { s.meta.townPos = p; }); };
-  useEffect(() => () => savePos(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // A reload or a closed tab doesn't unmount: keep the place then too.
+    const hide = () => { if (document.visibilityState === 'hidden') savePos(); };
+    addEventListener('pagehide', savePos); document.addEventListener('visibilitychange', hide);
+    return () => { removeEventListener('pagehide', savePos); document.removeEventListener('visibilitychange', hide); savePos(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onMove = (p: TownPos) => {
     const mapChanged = me.current?.map !== p.map;
     if (mapChanged) setHere(p.map);

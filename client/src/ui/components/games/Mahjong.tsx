@@ -101,6 +101,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     setRon(null); setS(x); settle(x);
   };
   const discard = (x0: MjState, tile: number, riichi = false) => {
+    clearTimeout(timer.current); // a riichi auto-discard waiting must not discard a second time
     const x = clone(x0);
     mjDiscard(x, tile, riichi);
     setRiichiMode(false);
@@ -155,7 +156,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
               <Tile key={i} t={t} onClick={myTurn && s.riichi[0] === null && (!riichiMode || riichiOk.includes(t)) ? () => discard(s, t, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(t)} />
             ))}
             {s.drawn !== null && s.turn === 0 && !s.over && (
-              <span className="mj-drawn"><Tile t={s.drawn} sel onClick={myTurn && (!riichiMode || riichiOk.includes(s.drawn)) ? () => discard(s, s.drawn!, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(s.drawn)} /></span>
+              <span className="mj-drawn"><Tile t={s.drawn} sel onClick={myTurn && s.riichi[0] === null && (!riichiMode || riichiOk.includes(s.drawn)) ? () => discard(s, s.drawn!, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(s.drawn)} /></span>
             )}
           </div>
           {s.over?.info && (

@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // 포켓슬론 (Smart Rotom 게임 app): three box Pokemon, three events. Rules and numbers: game/games/athlon.ts.
 // Props are pokeemerald's own field objects (public/athlon: the Cut tree as hurdles, the Rock Smash rock as blocks),
 // the balls are the battle ball sprites, the runners the town's follower sprites, the backdrop PokeRogue's arenas.
@@ -75,11 +76,15 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
     setPts({ hurdle: 0, smash: 0, disc: 0 }); setPaid(0);
     setPhase('hurdle'); setSub('intro');
   };
+  const countT = useRef<ReturnType<typeof setInterval>>();
+  useEffect(() => () => clearInterval(countT.current), []);
   const begin = () => {
     setSub('count'); setCount(3);
     let n = 3;
-    const t = setInterval(() => { n--; setCount(n); sfx('select'); if (n <= 0) { clearInterval(t); setSub('run'); sfx('confirm'); } }, 600);
+    clearInterval(countT.current);
+    countT.current = setInterval(() => { n--; setCount(n); sfx('select'); if (n <= 0) { clearInterval(countT.current); setSub('run'); sfx('confirm'); } }, 600);
   };
+  const quit = () => { if (!confirm('포켓슬론을 그만둘까요? 이번 판은 보상 없이 끝나요.')) return; clearInterval(countT.current); setPhase('idle'); setSub('intro'); setMsg('그만두었어요. 다시 나가려면 팀을 고르세요.'); };
   const doneEvent = (ev: Ev, p: number) => {
     setPts(x => ({ ...x, [ev]: p })); setSub('done'); cornerCard();
   };
@@ -132,6 +137,7 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
           {sub === 'intro' && <><b style={{ textAlign: 'center' }}>{ev.name}</b><span className="muted" style={{ textAlign: 'center', fontSize: 12 }}>{ev.rule}<br />{ev.keys}</span>
             <button className="btn primary" data-numkeys onClick={begin}>준비 완료</button></>}
           {sub === 'done' && <><b style={{ textAlign: 'center' }}>{ev.name} {pts[ev.id]}점!</b><button className="btn primary" data-numkeys onClick={next}>{phase === 'disc' ? '결과 보기' : '다음 종목'}</button></>}
+          <button className="btn small dark" style={{ alignSelf: 'center' }} onClick={quit}>그만두기</button>
         </div>
       )}
       {phase === 'result' && (
@@ -166,7 +172,7 @@ function useLoop(live: boolean, tick: () => boolean | void, draw: () => void) {
     let raf = 0, last = performance.now(), acc = 0, alive = true;
     const loop = (now: number) => {
       if (!alive) return;
-      acc += Math.min(200, now - last); last = now;
+      acc += howtoOpen() ? 0 : Math.min(200, now - last); last = now; // paused while its explanation is open
       while (live && acc >= 1000 / 60) { acc -= 1000 / 60; if (t.current()) { alive = false; break; } }
       if (!live) acc = 0;
       d.current();
@@ -238,12 +244,15 @@ function Smash({ team, stars, live, onDone }: EvProps) {
   const r = useRef({ who: 0, tired: [0, 0, 0], hp: BLOCK_HP, broken: 0, done: false });
   useEffect(() => {
     if (!live) return;
-    const t0 = performance.now();
+    let t0 = performance.now(), was = t0;
     const t = setInterval(() => {
+      const nowT = performance.now();
+      if (howtoOpen()) t0 += nowT - was; // paused while its explanation is open
+      was = nowT;
       const s = r.current;
       s.tired = s.tired.map((v, i) => (i === s.who ? v : Math.max(0, v - SMASH_REST / 10)));
       setTired(s.tired.slice());
-      const l = Math.max(0, SMASH_TIME - (performance.now() - t0) / 1000);
+      const l = Math.max(0, SMASH_TIME - (nowT - t0) / 1000);
       setLeft(l);
       if (l <= 0 && !s.done) { s.done = true; clearInterval(t); onDone(smashPoints(s.broken)); }
     }, 100);

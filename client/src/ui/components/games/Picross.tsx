@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // 포켓몬 피크로스 (the Game Corner's 게임기): colour nonograms drawn from the Pokemon's own icon. Rules: game/games/picross.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
@@ -38,7 +39,7 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (state !== 'play') return;
-    const t = setInterval(() => setLeft(l => l - 1), 1000);
+    const t = setInterval(() => setLeft(l => (howtoOpen() ? l : l - 1)), 1000); // paused while its explanation is open
     return () => clearInterval(t);
   }, [state]);
   useEffect(() => {

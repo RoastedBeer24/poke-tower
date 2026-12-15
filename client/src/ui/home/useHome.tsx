@@ -1,3 +1,4 @@
+import { actionOf } from '../keymap';
 // 마이 하우스 in the town (game/home.ts): the Corviknight taxi (plaza and farm), the farm's plots, the house's furniture and
 // Pokemon, 펠리퍼 택배, the seed seller; also a friend's home when visiting (read-only unless they allow help).
 // TownLobby merges `spots` into its world and passes `alias` (the house door leads to the room of the house's level) and
@@ -337,7 +338,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   });
   useEffect(() => {
     if (here !== FARM || visit) return;
-    const k = (e: KeyboardEvent) => { if ((e.key === 'q' || e.key === 'Q') && !document.querySelector('.overlay')) cycleSeed(); };
+    const k = (e: KeyboardEvent) => { if ((e.key === 'q' || e.key === 'Q') && !e.repeat && !actionOf(e.key.toLowerCase()) && !document.querySelector('.overlay, .town-talk, .town-menu-wrap')) cycleSeed(); };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [here, visit]); // eslint-disable-line react-hooks/exhaustive-deps

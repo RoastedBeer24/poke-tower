@@ -1,3 +1,4 @@
+import { howtoOpen } from '../bits';
 // 포켓몬 카페: one shift (영업) at the counter. Customers sit down with an order; put its ingredients on the tray (bins:
 // tap or keys 1-0, berries Q-T) and serve (tap the customer, or Space/Enter = the customer the tray fits). A berry of the
 // flavour the customer's nature likes earns a bigger tip. Rules: game/games/cafe.ts. Opened from the house kitchen (and
@@ -76,7 +77,9 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     }
     if (Object.keys(delta).length) onPantryUsed?.(delta);
   };
+  const endedAt = useRef(0);
   const finish = () => {
+    endedAt.current = performance.now();
     const sh = shift.current;
     if (phase !== 'open') return;
     closeShift(sh);
@@ -93,7 +96,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     if (phase !== 'open') return;
     let raf = 0, last = performance.now(), shown = 0;
     const loop = (now: number) => {
-      const dt = Math.min(250, now - last); last = now;
+      const dt = howtoOpen() ? 0 : Math.min(250, now - last); last = now; // paused while its explanation is open
       const sh = shift.current;
       for (const e of tick(sh, dt)) {
         if (e.kind === 'arrive') sfx('select');
@@ -167,7 +170,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
         else if (k === ' ' || k === 'Enter') { if (!e.repeat) serveBest(); }
         else if (k === 'Backspace' || k === 'Delete') clear();
         else used = false;
-      } else if ((k === ' ' || k === 'Enter') && !e.repeat && !(document.activeElement instanceof HTMLButtonElement)) open();
+      } else if ((k === ' ' || k === 'Enter') && !e.repeat && !(document.activeElement instanceof HTMLButtonElement) && performance.now() - endedAt.current > 1500) open(); // not the serving press that ran over the end
       else used = false;
       if (used) { e.preventDefault(); e.stopPropagation(); }
     };

@@ -1,3 +1,4 @@
+import { howtoOpen } from './bits';
 // 대장일 미니게임 (game/forgeGame.ts has the rules): the fire, the anvil, the trough and the grindstone, drawn on one
 // canvas from the smithy props (public/forge/props, redrawn with PixelLab from the smithy sheet; the billet and the
 // hammer generated with PixelLab in the same style), the metal tinted by its heat, pixelfx effects on top and
@@ -131,7 +132,7 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
     const off = document.createElement('canvas'); off.width = PW; off.height = PH;
     let raf = 0, last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = howtoOpen() ? 0 : Math.min(0.05, (now - last) / 1000); last = now; // paused while its explanation is open
       const R = run.current;
       // a hammer blow holds the moment for a few frames (hitstop): the marker waits, the fire keeps burning
       step(R, k, R.phase === 'forge' && now < hitstop.current ? 0 : dt);
