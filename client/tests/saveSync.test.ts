@@ -523,6 +523,15 @@ describe('mergeSaves: 마이 하우스', () => {
     expect(h.field[2]!.c).toBe('leek');
     expect(h.seeds.leek).toBe(5);
   });
+  it('a house Pokemon talked to on both devices the same day: its gift once', () => {
+    const base = withHome();
+    const put = (s: typeof base, g: 'honey' | 'pearl', d: number) => { const h = homeOf(s.meta); h.pets = ['p1']; h.petDay = { p1: d }; h.petGot = { p1: g }; h.goods[g] = (h.goods[g] ?? 0) + 1; };
+    const a = edit(base, 2000, s => put(s, 'pearl', 500));
+    const b = edit(base, 3000, s => put(s, 'honey', 500));
+    const h = mergeSaves(base, a, b).slot.meta.home!;
+    expect(h.goods.honey).toBe(1); // the newer copy's gift
+    expect(h.goods.pearl ?? 0).toBe(0);
+  });
   it('the same plot planted on both: the later planting stays, the other seed comes back', () => {
     const base = withHome();
     const a = edit(base, 2000, s => { plant(homeOf(s.meta), 2, 'leek', t0); });

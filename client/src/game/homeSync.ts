@@ -104,6 +104,12 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
       const k = batchKey(x);
       if (madeA.has(k) && madeB.has(k) && !made0.has(k)) take(x.p, 1);
     }
+    // A house Pokemon talked to on both copies the same day since the base: its gift came twice (keep the newer copy's).
+    for (const [u, d] of Object.entries(a.petDay ?? {})) {
+      if (b.petDay?.[u] !== d || o?.petDay?.[u] === d) continue;
+      const g = (aNewer ? b : a).petGot?.[u];
+      if (g) take(g, 1);
+    }
     // Upgrades bought on both copies: the merged level is the higher one, the steps both bought are paid back once.
     const lv0 = o?.level ?? 0, pl0 = o?.plots ?? START_PLOTS, can0 = o?.can ?? 0;
     for (let l = lv0; l < Math.min(a.level, b.level); l++) refund += HOUSE_LEVELS[l + 1]?.price ?? 0;

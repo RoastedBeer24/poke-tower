@@ -231,6 +231,7 @@ export interface HomeSave {
   placed: Placed[];
   pets: string[]; // box Pokemon uids living here (max 6)
   petDay: Record<string, number>; // a pet's last day talked to (its gift and friendship once a day)
+  petGot?: Record<string, GoodId>; // the gift each pet gave on its petDay (a cloud merge gives back one of a gift taken on both devices)
   petTick?: number; // the last time Water-type pets watered
   xp: number;
   ship: { day: number; tp: number }; // TP paid by shipping today (the cap)
@@ -610,6 +611,9 @@ export function petTalk(meta: Meta, uid: string, r: () => number = Math.random):
   m.friendship = Math.min(255, (m.friendship ?? 70) + 3);
   const gift = petGift(m, r);
   if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + 1;
+  const got = Object.fromEntries(Object.entries(h.petGot ?? {}).filter(([u]) => u !== uid && h.pets.includes(u)));
+  if (gift) got[uid] = gift;
+  if (Object.keys(got).length) h.petGot = got; else delete h.petGot;
   return { first: true, gift };
 }
 
