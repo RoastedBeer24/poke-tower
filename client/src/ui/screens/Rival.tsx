@@ -11,7 +11,7 @@ import { eul } from '../../game/battle/josa';
 import { Sprite } from '../components/Sprite';
 import { koSpecies } from '../../game/dex';
 
-interface MatchMsg { id: string; stage: number; side: 'p1' | 'p2'; opponent: string; mine: Mon[]; theirs: Mon[] }
+interface MatchMsg { id: string; stage: number; side: 'p1' | 'p2'; opponent: string; mine: Mon[]; theirs: Mon[]; r?: number } // r: picked up again after the host's reload
 
 /** Waits for the rival pairing, plays the PvP battle and reports the result. */
 export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number; onDone: (won: boolean | null, champion?: string) => void; commit: () => void }) {
@@ -73,7 +73,7 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
     };
   }, [match]);
 
-  if (feed && match) return <BattleView key={match.id} feed={feed} onEnd={() => setMatch(null)} />;
+  if (feed && match) return <BattleView key={`${match.id}:${match.r ?? 0}`} feed={feed} onEnd={() => setMatch(null)} />;
   const watchMatch = watching ? vs?.matches.find(m => m.id === watching && !m.winner) : null;
   if (watchMatch && !result) return <WatchMatch key={watchMatch.id} id={watchMatch.id} a={watchMatch.a} b={watchMatch.b} onClose={() => setWatching(null)} />;
   if (result) {

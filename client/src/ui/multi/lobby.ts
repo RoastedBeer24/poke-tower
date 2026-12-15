@@ -6,7 +6,7 @@ import { api } from '../../net/api';
 import { getMulti, setMulti, newRoomState, type Profile, type RoomState } from './store';
 import type { Mon } from '../../game/types';
 import { CoopHost, loadCoop, saveCoop } from './coop';
-import { VersusHost } from './versus';
+import { VersusHost, loadVersus, saveVersus } from './versus';
 import { setCoopHost, getCoopHost } from '../screens/CoopScreen';
 import type { CoopSnapshot } from './coop';
 import { setVersusHost, versusHost, wireVersus, unwireVersus } from './versusClient';
@@ -44,6 +44,15 @@ export function enterRoom(code: string, me: string, p: Profile, mode?: 'coop' | 
         setCoopHost(new CoopHost(room, coop.state.players, saved.options, saved.seed, {}, coop));
         publishRoom(saved);
         go('coop');
+        return;
+      }
+      const vs = saved?.phase !== 'lobby' && saved?.mode === 'versus' ? loadVersus(room.code) : null;
+      if (saved && vs) {
+        // The race goes on: players, results and the battles in progress (from the start of their last turn).
+        setVersusHost(new VersusHost(room, [], saved.options.gimmicks, vs.state, vs.live));
+        wireVersus();
+        versusHost()?.members(members);
+        publishRoom(saved);
         return;
       }
       const st = newRoomState(mode ?? saved?.mode ?? 'coop');
@@ -184,6 +193,7 @@ export function leave() {
   const code = getRoom()?.code;
   if (code) {
     saveCoop(code, null);
+    saveVersus(code, null);
     try {
       localStorage.removeItem(roomKey(code));
       localStorage.removeItem('pt:lastRoom');

@@ -82,3 +82,60 @@ describe('versus host', () => {
     vi.useRealTimers();
   });
 });
+
+describe('versus host reload', () => {
+  it('a reloaded host goes on with the race and the battle in progress from its last turn', async () => {
+    vi.useFakeTimers();
+    const store: Record<string, string> = {};
+    (globalThis as unknown as { localStorage: Storage }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; }, removeItem: (k: string) => { delete store[k]; } } as Storage;
+    const { loadVersus } = await import('../src/ui/multi/versus');
+    const rng = new Rng(4);
+    const team = () => [createMon('pikachu', { level: 30, rng }), createMon('eevee', { level: 30, rng })];
+    const mk = () => { const f = fakeRoom(); (f.room as unknown as { code: string }).code = 'ROOM'; return f; };
+    const r1 = mk();
+    const h1 = new VersusHost(r1.room, ['a', 'b'], { mega: false, z: false, dmax: false, tera: false });
+    h1.handle('a', { t: 'vs-ready', stage: 1, team: team() } as never);
+    r1.deliver('b', { t: 'vs-ready', stage: 1, team: team() } as never);
+    vi.advanceTimersByTime(2000);
+    const id = h1.state.matches[0].id;
+    // Both pick their first usable move (or switch in the next healthy one when forced).
+    const act = (r: SideRequest) => (r.forceSwitch ? { kind: 'switch' as const, to: r.team.findIndex(t => !t.fainted && !t.active) } : { kind: 'move' as const, slot: r.active![0].moves.findIndex(mv => !mv.disabled && mv.pp > 0) });
+    let reqA: SideRequest | null = null;
+    const watchA = (host: VersusHost) => host.subscribeLocal(id, evs => { for (const e of evs) if (e.t === 'request' && e.req) reqA = e.req; });
+    watchA(h1);
+    const play = (host: VersusHost, f: ReturnType<typeof mk>, turns: number) => {
+      for (let k = 0; k < turns * 4; k++) {
+        const reqB = (f.inbox.b ?? []).flatMap(m => (m.t === 'vs-ev' ? (m.evs as FeedEvent[]) : [])).filter(e => e.t === 'request' && e.req).pop();
+        f.inbox.b = [];
+        if (reqB && reqB.t === 'request' && reqB.req!.slots.length) f.deliver('b', { t: 'vs-choose', id, slot: 0, action: act(reqB.req!) } as never);
+        const ra = reqA as SideRequest | null;
+        if (ra && ra.slots.length) { reqA = null; host.chooseLocal(id, 0, act(ra)); }
+        vi.advanceTimersByTime(500);
+      }
+    };
+    play(h1, r1, 1);
+    const snap = loadVersus('ROOM')!;
+    expect(snap.live[id]).toBeTruthy();
+    expect(snap.state.matches.find(m => m.id === id)?.winner).toBeUndefined();
+    // The page reloads: the old host is gone, a new one starts from what was kept.
+    h1.stop();
+    store['pt:vs:ROOM'] = JSON.stringify(snap);
+    const r2 = mk();
+    const h2 = new VersusHost(r2.room, [], snap.state.gimmicks, snap.state, snap.live);
+    const local: Record<string, unknown>[] = [];
+    h2.localMsg = m => local.push(m);
+    reqA = null;
+    watchA(h2);
+    vi.advanceTimersByTime(400);
+    const again = (r2.inbox.b ?? []).find(m => m.t === 'vs-match');
+    expect(again?.id).toBe(id);
+    expect(again?.r).toBeTruthy();
+    expect(local.some(m => m.t === 'vs-match' && m.id === id)).toBe(true);
+    vi.advanceTimersByTime(2000);
+    const evs = (r2.inbox.b ?? []).flatMap(m => (m.t === 'vs-ev' ? (m.evs as FeedEvent[]) : []));
+    expect(evs.some(e => e.t === 'msg' && e.text.includes('이어 간다'))).toBe(true);
+    for (let i = 0; i < 40 && !h2.state.matches[0].winner; i++) play(h2, r2, 1);
+    expect(h2.state.matches[0].winner).toBeTruthy();
+    vi.useRealTimers();
+  });
+});

@@ -20,6 +20,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
     Co-op: when the partner drops, 「혼자 계속」 (intent `solo`, `CoopState.away`) lets votes / events / ready go on with the
     present player (`present()`); any intent from the away player brings them back. Versus: the rival battle is kept in
     `run.pending` (`type: 'rival'`), `Run.rivalDone` = that stage's rival battle is over (no replay, no second reward).
+    The versus host keeps `pt:vs:<code>` (`saveVersus`: race state + each live battle's teams and turn-start save); a reloaded
+    host (`lobby.ts`) goes on from it and resends `vs-match` with `r`, so the players' battle screens restart from the save.
   - `public/town/` generated town assets (maps, characters, follower sprites).
   - `tests/` vitest. `BALANCE=1` / `AUGBAL=1` enable the slow balance sims.
     Opt-in reports: `TPBAL=1` `tests/tpEconomy.test.ts` (what every TP source pays, `docs/tp-economy.md`), `MEGABAL=1`
