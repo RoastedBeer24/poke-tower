@@ -7,7 +7,7 @@ import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koNature } from '../../../game/dex';
 import { eul } from '../../../game/battle/josa';
-import { blockedWhy, startPlay } from '../../../game/games/common';
+import { blockedWhy, startPlay, isPractice } from '../../../game/games/common';
 import {
   addToTray, bestSeatFor, BASE_INGREDIENTS, BERRIES, BERRY_FLAVOR, clearTray, closeShift, dishOf, FLAVOR_BERRY, FLAVOR_KO, ICONED, INGREDIENT_KO,
   isBerry, natureTaste, newShift, serve, SHIFT_MS, tick, trayTowards, trayFits, type CafeState, type FarmCrop, type Ingredient,
@@ -16,6 +16,7 @@ import { Sprite } from '../Sprite';
 import { Kbd } from '../Kbd';
 import { mini, buzz } from '../../miniFx';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
+import { currentSlot } from '../../store';
 import './cafe.css';
 
 const ICON = (id: Ingredient) => `${import.meta.env.BASE_URL}cafe/${id}.png`;
@@ -59,7 +60,8 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     const why = blockedWhy(meta, 'cafe');
     if (why) return setMsg(why);
     updateSlot(sl => startPlay(sl.meta, 'cafe'));
-    shift.current = newShift(undefined, pantry?.());
+    // A practice shift (past today's cap) pays nothing, so the farm's goods stay in the basket.
+    shift.current = newShift(undefined, isPractice(currentSlot().meta, 'cafe') ? undefined : pantry?.());
     reported.current = {};
     setResult(null); setPops([]); setSel(0); setPhase('open');
     setMsg('어서 오세요! 손님이 오면 주문대로 재료를 쟁반에 담아 내주세요.');
@@ -265,7 +267,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
         <div className="cafe-intro">
           <b className="cafe-total">{result.free ? `번 TP ${result.earned.toLocaleString()}${PRACTICE}` : `+${result.paid.toLocaleString()} TP`}</b>
           <span>서빙 {result.served}명 · 놓친 손님 {result.lost}명 · 최고 {result.best}연속 · 좋아하는 맛 {result.liked}번</span>
-          {!result.free && result.paid < result.earned && <span className="muted">오늘 벌 수 있는 TP를 넘은 만큼은 받지 못했어요.</span>}
+          {!result.free && result.paid < result.earned && <span className="muted">오늘 상한을 넘긴 만큼은 내일 들어와요.</span>}
           {Object.keys(result.used).length > 0 && <span className="cafe-crops">쓴 재료: {Object.entries(result.used).map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop].name} ${n}개`).join(', ')}</span>}
         </div>
       )}

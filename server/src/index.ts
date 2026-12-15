@@ -59,7 +59,8 @@ const TEST_ACCOUNT_MS = 2 * 864e5;
 async function pruneTestAccounts(env: Env) {
   const old = await env.DB.prepare('SELECT id FROM users WHERE is_test = 1 AND created_at < ?').bind(Date.now() - TEST_ACCOUNT_MS).all<{ id: number }>();
   for (const { id } of old.results) {
-    for (const t of ['sessions', 'slot_backups', 'slots', 'profiles', 'homes', 'ghosts', 'daily_stats', 'friends']) await env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(id).run();
+    for (const t of ['sessions', 'slot_backups', 'slots', 'profiles', 'homes', 'ghosts', 'daily_stats', 'friends', 'feed']) await env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(id).run();
+    for (const [t, c] of [['ghost_fights', 'ghost_user'], ['ghost_fights', 'by_user'], ['home_help', 'owner_id'], ['home_book', 'owner_id']]) await env.DB.prepare(`DELETE FROM ${t} WHERE ${c} = ?`).bind(id).run();
     await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
   }
 }
