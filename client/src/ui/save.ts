@@ -277,7 +277,9 @@ async function reconcile(i: number, r: SlotConflict) {
     try { baseData = localStorage.getItem(PEND_KEY(u, i)); } catch { baseData = null; }
   }
   const base = baseData ? parseSlot(baseData, i) : null;
-  const res = mergeSaves(base, local, remote);
+  // The base and the server copy went through migrate (compactSave): the local copy is compacted the same way, so a
+  // finished climb dropped there isn't taken for a change made here.
+  const res = mergeSaves(base, compactSave(structuredClone(local)), remote);
   if (!res.clean) {
     console.warn(`slot ${i}: copies differ in`, res.conflicts.slice(0, 20));
     const prev = getState().saveConflict;

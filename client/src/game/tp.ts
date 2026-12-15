@@ -50,7 +50,7 @@ export function settleCarry(meta: Meta, day = today()): number {
   let total = 0;
   for (const [k, v] of Object.entries(c.by)) if (v && v > 0) { addTp(meta, v, k as TpSource); total += v; }
   delete meta.tpCarry;
-  if (total > 0) addInbox(meta, 'carry', `하루 상한을 넘겨 벌어 둔 ${tpText(total)}가 들어왔어요.`, total);
+  if (total > 0) addInbox(meta, 'carry', `하루 상한을 넘겨 벌어 둔 ${tpText(total)}가 들어왔어요.`, total, Date.now(), String(c.day));
   return total;
 }
 /** Pay `n` TP if there is enough. */

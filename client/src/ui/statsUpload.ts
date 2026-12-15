@@ -1,6 +1,6 @@
 // Sends this save's daily summaries (game/dailyStats.ts) to the server for the admin stats: after saves, at most every
 // UPLOAD_EVERY, only the days that changed since they were last sent (remembered per account in local storage).
-import { api } from '../net/api';
+import { ApiError, api } from '../net/api';
 import { getState } from './store';
 import { summariesToSend, summaryPrint } from '../game/dailyStats';
 import { today } from '../game/tp';
@@ -33,10 +33,13 @@ export async function uploadStats(force = false): Promise<void> {
   try {
     const sent = readSent(acc.username);
     for (const s of summariesToSend(slot.meta, sent)) {
-      await api.statsDay(s);
+      try { await api.statsDay(s); } catch (e) {
+        // A day the server refuses for good (bad shape / too big) is marked sent, so it never blocks the later days.
+        if (!(e instanceof ApiError && (e.status === 400 || e.status === 413))) break;
+      }
       sent[s.day] = summaryPrint(s);
+      writeSent(acc.username, sent);
     }
-    writeSent(acc.username, sent);
   } catch { /* the next save tries again */ } finally {
     busy = false;
   }

@@ -99,7 +99,7 @@ export function checkAchievements(meta: Meta, run?: Run): string[] {
       got.push(a.id);
       const tp = tierTp(a);
       if (tp) addTp(meta, tp, 'ach');
-      addInbox(meta, 'ach', `업적 달성: 「${a.name}」${a.tier ? ` (${TIER_KO[a.tier]})` : ''}`, tp);
+      addInbox(meta, 'ach', `업적 달성: 「${a.name}」${a.tier ? ` (${TIER_KO[a.tier]})` : ''}`, tp, Date.now(), a.id);
     }
   }
   if (got.length) for (const f of achListeners) f(got);

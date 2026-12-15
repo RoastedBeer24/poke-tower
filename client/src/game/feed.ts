@@ -6,7 +6,8 @@
 import { ACHIEVEMENTS, TIER_KO } from './achievements';
 import { FACILITIES, recordKey, type FacilityState, type FacilityRecord } from './facility/facility';
 import { isRare } from './passives';
-import { koSpecies } from './dex';
+import { koSpecies, species } from './dex';
+import { HOUSE_LEVELS } from './home';
 import { eul, ro } from './battle/josa';
 import type { ScoutCand } from './scout';
 
@@ -42,7 +43,7 @@ export function achPosts(ids: string[]): FeedPost[] {
     if (!a || a.legacy || (a.tier && a.tier < 3)) continue;
     out.push({ kind: 'ach', data: { id: a.id.slice(0, 40), nm: a.name.slice(0, 40), ...(a.tier ? { t: a.tier } : {}) } });
   }
-  return out.slice(-FEED_ACH_PER_BATCH); // the highest tiers come last
+  return out.sort((x, y) => num(x.data.t || 9) - num(y.data.t || 9)).slice(-FEED_ACH_PER_BATCH); // the highest tiers (and single ones) last
 }
 
 /** A signed scout candidate → a post if it is rare (shiny, special individual, a rare class). */
@@ -72,9 +73,10 @@ export function feedText(e: FeedEvent): string | null {
       return `${who}이 ${name}${lv} ${n}연승을 달성했어요!`;
     }
     case 'ach': {
+      // Only what this version knows is shown: a friend's post never puts its own words in a system line.
       const a = ACHIEVEMENTS.find(x => x.id === d.id);
-      const nm = a?.name ?? str(d.nm);
-      if (!nm) return null;
+      if (!a) return null;
+      const nm = a.name;
       const t = num(d.t);
       return t && TIER_KO[t] ? `${who}이 업적 「${nm}」${eul(`(${TIER_KO[t]})`)} 달성했어요!` : `${who}이 업적 ${quote(nm, eul)} 달성했어요!`;
     }
@@ -82,12 +84,12 @@ export function feedText(e: FeedEvent): string | null {
       const s = str(d.s);
       if (!s) return null;
       let name: string;
-      try { name = koSpecies(s); } catch { return null; }
+      try { if (!species(s).exists) return null; name = koSpecies(s); } catch { return null; }
       const what = [d.sh ? '이로치' : '', d.sp ? '특별한 개체' : d.r ? '희귀한' : ''].filter(Boolean).join(' ');
       return `${who}이 ${what ? `${what} ` : ''}${eul(name)} 영입했어요!`;
     }
     case 'house': {
-      const nm = str(d.nm);
+      const nm = HOUSE_LEVELS[num(d.lv)]?.name;
       return nm ? `${who}의 집이 ${quote(nm, ro)} 커졌어요!` : null;
     }
   }

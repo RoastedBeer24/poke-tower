@@ -10,8 +10,11 @@ export const INBOX_CAP = 100;
 
 let seq = 0;
 /** Adds a notice (the oldest ones drop past INBOX_CAP). */
-export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number, at = Date.now()): InboxItem {
-  const item: InboxItem = { id: `${kind}:${at.toString(36)}:${(seq++ % 1296).toString(36)}${Math.random().toString(36).slice(2, 6)}`, at, kind, text, ...(tp ? { tp } : {}) };
+/** `key` = what the notice is about (an achievement id, a carry day): the same thing noted on two devices is one notice. */
+export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number, at = Date.now(), key?: string): InboxItem {
+  const id = key ? `${kind}:${key}` : `${kind}:${at.toString(36)}:${(seq++ % 1296).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const item: InboxItem = { id, at, kind, text, ...(tp ? { tp } : {}) };
+  if (key && meta.inbox?.some(i => i.id === id)) return item;
   const list = (meta.inbox ??= []);
   list.push(item);
   if (list.length > INBOX_CAP) list.splice(0, list.length - INBOX_CAP);

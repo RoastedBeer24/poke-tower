@@ -43,7 +43,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   const taken = m.works?.mine?.taken;
   if (taken) for (const [spot, t] of Object.entries(taken)) if (!(now - t < respawnOf(spot))) delete taken[spot];
   // 마이 하우스: the day each pet was last talked to, only for Pokemon that still live there.
-  if (m.home?.petDay) for (const uid of Object.keys(m.home.petDay)) if (!m.home.pets?.includes(uid)) delete m.home.petDay[uid];
+  if (m.home?.petDay) for (const uid of Object.keys(m.home.petDay)) if (!m.home.pets?.includes(uid) && m.home.petDay[uid]! < day) delete m.home.petDay[uid];
   // 배틀하우스 rooms already paid: the latest ones (keys are kept in the order they were first written).
   if (m.houseSeen) {
     const keys = Object.keys(m.houseSeen);

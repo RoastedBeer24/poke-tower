@@ -37,7 +37,7 @@ import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
 import { achDef, tierTp } from './achievements';
 
-type Rule = 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
+type Rule = 'tplog' | 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
 
 /** Box Pokemon (Mon) fields. */
@@ -79,7 +79,7 @@ export const RULES: Tree = {
       ship: 'daily:tp',
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
-    tpLog: 'newer', // TP 수첩 (a record only)
+    tpLog: 'tplog', // TP 수첩: both devices' TP of a day add up (per source)
     inbox: 'inbox', inboxRead: 'max', // 알림함 (game/inbox.ts)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
@@ -213,6 +213,20 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
       return all.sort((x, y) => y.endedAt - x.endedAt).slice(0, HISTORY_CAP);
     }
     case 'diary': return mergeDiary(a as DiaryEntry[] | undefined, b as DiaryEntry[] | undefined);
+    case 'tplog': {
+      type Log = { day: number; by: Record<string, number> }[];
+      const at = (l: unknown) => new Map(((l ?? []) as Log).map(r => [r.day, r.by ?? {}]));
+      const B = at(c.three ? base : undefined), A = at(a), Bb = at(b);
+      const days = [...new Set([...A.keys(), ...Bb.keys()])].sort((x, y) => x - y);
+      return days.map(day => {
+        const o = B.get(day) ?? {}, x = A.get(day) ?? {}, y = Bb.get(day) ?? {}, by: Record<string, number> = {};
+        for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+          const v = (x[k] ?? 0) + (y[k] ?? 0) - (o[k] ?? 0);
+          if (v) by[k] = v;
+        }
+        return { day, by };
+      });
+    }
     case 'inbox': return mergeInbox(a as InboxItem[] | undefined, b as InboxItem[] | undefined);
     case 'mons': return mergeMons(path, base as Mon[] | undefined, (a ?? []) as Mon[], (b ?? []) as Mon[], c);
     default: {
@@ -266,6 +280,11 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   slot.slot = local.slot;
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
+    // Yesterday's carried TP settled on both devices: paid once.
+    if (base.meta?.tpCarry && !local.meta?.tpCarry && !remote.meta?.tpCarry && slot.meta) {
+      const pend = Object.values(base.meta.tpCarry.by ?? {}).reduce((x: number, y) => x + (y ?? 0), 0);
+      if (pend > 0 ) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - pend);
+    }
     const had = new Set(base.meta?.achievements ?? []), there = new Set(remote.meta?.achievements ?? []);
     let twice = 0;
     for (const id of local.meta?.achievements ?? []) if (!had.has(id) && there.has(id)) { const a = achDef(id); if (a) twice += tierTp(a); }
