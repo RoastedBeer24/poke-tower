@@ -12,6 +12,7 @@ import {
   sellsLeft, sellsPerDay, heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
+  TOOL_BASE_ICON,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -80,7 +81,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
   }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
-    <Modal title={place === 'home' ? SMITHIES[Math.max(0, homeSmithy(meta) - 1)]!.name : '타워 대장간'} onClose={onClose} help="forge">
+    <Modal title={place === 'home' ? SMITHIES[Math.max(0, homeSmithy(meta) - 1)]!.name : '타워 대장간'} onClose={onClose} help="forge" className="wide">
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv].endsWith('대장장이') ? LEVEL_NAME[lv] : `${LEVEL_NAME[lv]} 대장장이`}</b>
@@ -100,7 +101,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         {tab === 'make' && <div className="row" style={{ gap: 6 }}>
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
-        {tab === 'make' && RECIPES.filter(r => (kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor)).map(r => {
+        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => (kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor)).map(r => {
           const where = placeBlock(meta, r, place), locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
@@ -115,7 +116,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
               </button>
             </div>
           );
-        })}
+        })}</div>}
         {tab === 'ore' && (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => (
           <div key={o} className="row" style={{ gap: 8 }}>
             <Pic k={ORE_PIC[o]} scale={1} />
@@ -147,7 +148,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           const tier = toolTier(meta, t), d = TOOLS[t], nx = d.tiers[tier], block = toolBlock(meta, t), r = toolRecipe(t, tier + 1);
           return (
             <div key={t} className="row" style={{ gap: 8, alignItems: 'center' }}>
-              <img src={productSrc(r ?? toolRecipe(t, d.tiers.length)!)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
+              <img src={`${import.meta.env.BASE_URL}forge/goods/${tier ? d.tiers[tier - 1]!.icon : TOOL_BASE_ICON[t]}.png`} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                 <span><b>{tier ? d.tiers[tier - 1]!.name : d.base}</b> <span className="muted" style={{ fontSize: 12 }}>{tier + 1}/{d.tiers.length + 1}단계</span></span>
                 {nx ? <>

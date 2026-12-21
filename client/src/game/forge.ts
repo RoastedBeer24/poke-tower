@@ -113,12 +113,14 @@ export const RECIPES: Recipe[] = [
 // --- tools: the smith upgrades the player's own tools (owner's call, 2026-12). Each upgrade is a forging of its own
 // (any grade does), paid in TP and ore. 곡괭이: the mine (veins and walls); 물뿌리개: 마이 하우스 (game/home.ts CANS). ---
 export type ToolId = 'pickaxe' | 'can' | 'hoe' | 'reel';
+/** The icon of each tool before any upgrade (the one the 노점 sells; the reel is the rod's own). */
+export const TOOL_BASE_ICON: Record<ToolId, string> = { pickaxe: 't_pickaxe', can: 't_can', hoe: 't_hoe', reel: 't_reel' };
 export interface ToolTier { name: string; needs: Recipe['needs']; tp: number; level: number; heat: [number, number]; strikes: number; icon: string; what: string }
 export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier[] }> = {
   pickaxe: { name: '곡괭이', base: '낡은 곡괭이', tiers: [
-    { name: '강철 곡괭이', needs: { iron: 5, coal: 3 }, tp: 3000, level: 3, heat: [58, 76], strikes: 9, icon: 't_pickaxe', what: '광맥의 맞는 구간이 넓어지고, 벽을 덜 무너뜨린다' },
-    { name: '금 곡괭이', needs: { gold: 2, iron: 4, coal: 3 }, tp: 9000, level: 7, heat: [48, 64], strikes: 11, icon: 't_pickaxe', what: '광맥이 끝날 때 광석을 하나 더 캔다' },
-    { name: '명장의 곡괭이', needs: { gem: 2, gold: 3, silver: 2, coal: 4 }, tp: 20000, level: 12, heat: [42, 56], strikes: 13, icon: 't_pickaxe', what: '광맥이 한 번 더 버티고, 벽을 훨씬 덜 무너뜨린다' },
+    { name: '강철 곡괭이', needs: { iron: 5, coal: 3 }, tp: 3000, level: 3, heat: [58, 76], strikes: 9, icon: 't_pickaxe2', what: '광맥의 맞는 구간이 넓어지고, 벽을 덜 무너뜨린다' },
+    { name: '금 곡괭이', needs: { gold: 2, iron: 4, coal: 3 }, tp: 9000, level: 7, heat: [48, 64], strikes: 11, icon: 't_pickaxe3', what: '광맥이 끝날 때 광석을 하나 더 캔다' },
+    { name: '명장의 곡괭이', needs: { gem: 2, gold: 3, silver: 2, coal: 4 }, tp: 20000, level: 12, heat: [42, 56], strikes: 13, icon: 't_pickaxe4', what: '광맥이 한 번 더 버티고, 벽을 훨씬 덜 무너뜨린다' },
   ] },
   can: { name: '물뿌리개', base: '물뿌리개', tiers: [
     { name: '코덕물뿌리개', needs: { copper: 4, coal: 2 }, tp: 6000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },

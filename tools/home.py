@@ -159,7 +159,7 @@ def own(meta):
     for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store']:
         own_icon(name).save(os.path.join(PUB, 'home', 'items', name + '.png'))
     own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
-    for name in ['t_hoe', 't_hoe2', 't_hoe3']:
+    for name in ['t_hoe', 't_hoe2', 't_hoe3', 't_pickaxe', 't_pickaxe2', 't_pickaxe3', 't_pickaxe4']:
         own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
     # The farm buildings (game/homeLots.ts BUILDINGS: w tiles wide). The town draws a picture centred on its spot, so a
     # building an even number of tiles wide gets one empty tile on its right: its spot is then x0 + w // 2.
