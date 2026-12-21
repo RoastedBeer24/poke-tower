@@ -106,6 +106,7 @@ export const RULES: Tree = {
     oddDex: { '*': 'newer' },
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
     angler: { xp: 'count' }, // 낚시꾼: both devices' catches count
+    tackle: { rod: 'max', bait: { '*': 'spend' }, baitOn: 'newer', gear: 'set', use: 'newer', boss: { '*': 'max' } }, // 낚시 장비 (bought on each device)
     skills: { v: 'max', '*': 'atomic' }, // 직업 기술 (game/skills.ts): a tree changed on both devices -> conflict
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     stats: { '*': 'count' }, // game/stats.ts lifetime counters

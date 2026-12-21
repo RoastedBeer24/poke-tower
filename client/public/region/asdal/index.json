@@ -1,4 +1,45 @@
 {
+ "asdal/beach": {
+  "name": "낚시 해변",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 28,
+    "y": 5,
+    "text": "낚시의 집\n\n낚싯대와 미끼, 낚시 도구를 팝니다."
+   },
+   {
+    "x": 15,
+    "y": 9,
+    "text": "고요 호수\n\n호수와 강, 바다에는 저마다 다른 포켓몬이 산다."
+   },
+   {
+    "x": 32,
+    "y": 16,
+    "text": "물빛 해변\n\n파도가 거친 날에는 깊은 바다의 주인이 모습을 드러낸다고 한다…"
+   }
+  ],
+  "arena": "sea"
+ },
+ "asdal/fishhouse": {
+  "name": "낚시의 집",
+  "outdoor": false,
+  "npcs": [
+   {
+    "id": "fish_shop",
+    "x": 6,
+    "y": 3,
+    "gfx": "fisherman",
+    "name": "낚시의 집 주인",
+    "text": "…",
+    "story": true,
+    "face": "down"
+   }
+  ],
+  "signs": [],
+  "sec": "ROUTE_104"
+ },
  "asdal/home": {
   "name": "마이 하우스",
   "outdoor": true,

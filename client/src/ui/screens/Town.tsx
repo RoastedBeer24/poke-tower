@@ -268,7 +268,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   /** Field weather on this map (rain, fog, snow, sandstorm), or null. */
   weather?: (mapKey: string) => Weather | null;
   /** Facing water with nothing to talk to: fishing (what happens is up to the caller). */
-  fish?: (mapKey: string) => Talk;
+  fish?: (mapKey: string, x: number, y: number) => Talk;
   /** 파도타기: may the player ride out onto deep water (map `surf` cells)? */
   canSurf?: boolean;
   /** Checking a PC (Pokémon Centers). */
@@ -545,7 +545,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     if (state.busy || !state.me || state.me.moving || !map) return;
     if (onItem?.(mapKey) !== 'fish') return;
     const [dx, dy] = DIRS[state.me.dir];
-    if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1' && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+    if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1' && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey, state.me.x + dx - map.pad, state.me.y + dy - map.pad)); }
     else setTalk({ name: '', text: '여기서는 낚싯대를 쓸 수 없다. 물을 바라보고 써 보자.' });
   };
   const press = (b: Btn) => {
@@ -567,10 +567,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           sfx('select'); state.path = [];
           setTalk({ name: '', text: '물이 깊고 푸르다.\n\n파도타기를 쓸까?', choices: [
             { label: '파도타기', run: () => { const me = state.me!; if (follower?.species) setCutin({ species: follower.species, n: Date.now() }); setTimeout(() => { state.surfing = true; sfx('confirm'); tryStepRef.current?.(me, me.dir, false, true); }, follower?.species ? 900 : 0); } },
-            ...(water && fish ? [{ label: '낚시하기', run: () => setTalk(fish(mapKey)) }] : []),
+            ...(water && fish ? [{ label: '낚시하기', run: () => setTalk(fish(mapKey, tx - map.pad, ty - map.pad)) }] : []),
             { label: '그만두기', run: () => undefined },
           ] });
-        } else if (water && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey)); }
+        } else if (water && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey, tx - map.pad, ty - map.pad)); }
         else if (deep) { sfx('select'); setTalk({ name: '', text: '물이 깊고 푸르다.\n\n포켓몬의 힘을 빌리면 건너갈 수 있을 것 같다. (물보라 배지)' }); }
       }
     }

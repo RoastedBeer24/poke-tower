@@ -119,6 +119,8 @@ export const SD_TRAINERS = new Set(['silver', 'n', 'tateandliza', 'hop', 'ilima'
 export const trainerAtlas = (sprite: string) => (SD_TRAINERS.has(sprite) ? `${import.meta.env.BASE_URL}trainers/sd/${sprite}`
   : isLocalTrainer(sprite) ? `${import.meta.env.BASE_URL}trainers/${heroSprite(sprite)}` : `${PR}/trainer/${trainerKey(sprite)}`);
 
+/** Fishing icons (PokeAPI item sprites in public/fish): bait, tackle, rods, treasures (games/fishing.ts). */
+export const fishIcon = (id: string) => import.meta.env.BASE_URL + 'fish/' + id + '.png';
 export function arena(biome: string) {
   const k = biome.replace(/-/g, '_');
   const key = arenaSet.has(k) ? k : 'plains';

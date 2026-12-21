@@ -216,6 +216,7 @@ export interface Meta {
   corner?: { profit?: number; jackpots?: number; spins?: number }; // lifetime: stock profit (TP), 7-7-7s, slot spins
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
+  tackle?: import('./games/fishing').TackleState; // 낚시의 집: rod, bait, tackle, bosses landed today
   angler?: import('./games/fishing').AnglerState; // 낚시꾼 등급: experience and the skill tree
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
   uniqueSeen?: string[]; // 고유 요소 도감: keys seen in battle ('m:<move>', 'a:<ability>', 's:<species>'...; game/uniqueDex.ts)

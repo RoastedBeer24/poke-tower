@@ -76,7 +76,7 @@ export const RECIPES: Recipe[] = [
 
 // --- tools: the smith upgrades the player's own tools (owner's call, 2026-12). Each upgrade is a forging of its own
 // (any grade does), paid in TP and ore. 곡괭이: the mine (veins and walls); 물뿌리개: 마이 하우스 (game/home.ts CANS). ---
-export type ToolId = 'pickaxe' | 'can';
+export type ToolId = 'pickaxe' | 'can' | 'reel';
 export interface ToolTier { name: string; needs: Recipe['needs']; tp: number; level: number; heat: [number, number]; strikes: number; icon: string; what: string }
 export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier[] }> = {
   pickaxe: { name: '곡괭이', base: '낡은 곡괭이', tiers: [
@@ -87,6 +87,12 @@ export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier
   can: { name: '물뿌리개', base: '물뿌리개', tiers: [
     { name: '코덕물뿌리개', needs: { copper: 4, coal: 2 }, tp: 6000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },
     { name: '골덕물뿌리개', needs: { gold: 2, copper: 3, coal: 3 }, tp: 18000, level: 6, heat: [44, 60], strikes: 11, icon: 't_can2', what: '앞으로 5칸에 물 주기 · 심기 · 수확' },
+  ] },
+  // 낚싯대 릴 (games/fishing.ts gearTune): read by the fishing bar
+  reel: { name: '낚싯대 릴', base: '기본 릴', tiers: [
+    { name: '강철 릴', needs: { iron: 4, copper: 2, coal: 2 }, tp: 4000, level: 3, heat: [56, 72], strikes: 9, icon: 't_reel', what: '초록 막대가 조금 커지고, 놓쳤을 때 게이지가 덜 준다' },
+    { name: '금 릴', needs: { gold: 2, iron: 3, coal: 3 }, tp: 12000, level: 7, heat: [48, 64], strikes: 11, icon: 't_reel', what: '초록 막대가 더 커지고, 게이지가 더 버틴다' },
+    { name: '명장의 릴', needs: { gem: 1, gold: 2, silver: 2, coal: 3 }, tp: 24000, level: 11, heat: [42, 56], strikes: 13, icon: 't_reel', what: '초록 막대가 더욱 커지고, 더 멀리 던진다' },
   ] },
 };
 export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
@@ -106,6 +112,7 @@ export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
   if (!r) return '가장 좋은 것이에요.';
   if (t === 'pickaxe' && !(meta.works?.flags ?? []).includes('pickaxe')) return '먼저 곡괭이를 받아야 해요.';
+  if (t === 'reel' && !meta.tackle?.rod) return '먼저 낚시의 집에서 낚싯대를 사야 해요.';
   if (levelOf(f.xp) < r.level) return `대장장이 레벨 ${r.level + 1}부터 만들 수 있어요.`;
   if (!canMake(f, r)) return '광석이 모자라요.';
   if ((meta.tp ?? 0) < TOOLS[t].tiers[tier - 1]!.tp) return 'TP가 모자라요.';

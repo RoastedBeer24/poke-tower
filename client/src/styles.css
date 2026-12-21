@@ -866,6 +866,13 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .fish-perfect { position: absolute; top: 16%; left: 50%; transform: translateX(-50%); color: #ffd166; font-size: 22px; letter-spacing: 1px; text-shadow: 0 2px 0 #7a4b00, 0 0 8px #000; animation: fish-pop .4s ease-out; }
 .fish-treasure { position: absolute; right: 24%; bottom: 22%; width: 36px; image-rendering: pixelated; animation: fish-pop .5s ease-out; filter: drop-shadow(0 0 4px #fff); }
 .fish-got { position: absolute; inset: 0; display: grid; place-items: center; animation: fish-pop .3s ease-out; }
+.fish-pond.quake { animation: fish-quake .45s ease-out; }
+@keyframes fish-quake { 15% { transform: translate(-5px, 2px); } 35% { transform: translate(5px, -2px); } 55% { transform: translate(-3px, 1px); } 75% { transform: translate(2px, 0); } }
+.fish-pond.storm::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0a1530aa, #0a153055), repeating-linear-gradient(105deg, transparent 0 9px, #cfe6ff33 9px 10px); }
+.sv-fish.boss { width: 48px; margin-left: -24px; filter: brightness(0) drop-shadow(0 0 2px #ff5a5a) drop-shadow(0 0 3px #ffb0b0); transition: opacity .12s; }
+.sv-fish.school { width: 56px; margin-left: -28px; }
+.sv-ally { position: absolute; left: 50%; width: 30px; margin-left: -2px; image-rendering: pixelated; filter: brightness(0) drop-shadow(0 0 1px #ffd166); pointer-events: none; }
+.fish-baits img { width: 18px; height: 18px; image-rendering: pixelated; vertical-align: middle; }
 .fish-hud { position: absolute; left: 8px; top: 8px; background: #000a; color: #fff; font-size: 12px; padding: 1px 8px; border-radius: 4px; }
 .fish-dex { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-height: 220px; overflow-y: auto; font-size: 12px; }
 .fish-dex-row { display: flex; align-items: center; gap: 4px; }
@@ -1042,3 +1049,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
   box-shadow: 0 2px 12px rgba(0, 0, 0, .4); animation: beat-in .28s ease-out; text-align: center; max-width: 86%; }
 @keyframes beat-in { from { opacity: 0; transform: scale(.85) translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .beat-banner b { animation: none; } }
+.fshop-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: #0001; font-size: 13px; }
+.fshop-row.owned { background: #4caf5022; }
+.fshop-row img { width: 30px; height: 30px; image-rendering: pixelated; flex: none; }
+.fshop-row .muted { font-size: 11px; }

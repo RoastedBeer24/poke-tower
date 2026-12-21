@@ -136,6 +136,9 @@ export function weatherOfDay(d: number): FarmWeather {
   return s === 'winter' && u < RAIN_RATE.winter + SNOW_RATE ? 'snow' : null;
 }
 export const weatherAt = (t = Date.now()) => weatherOfDay(dayOf(t));
+/** 폭풍우: some rain days (about two in five) are storms at the beach: the day 가이오가 can be met (game/games/fishing.ts).
+ *  A pure function of the day, like the rain, so every device agrees. */
+export const stormOfDay = (d: number) => weatherOfDay(d) === 'rain' && dayHash(d * 31 + 7) < 0.4;
 export const rainyAt = (t: number) => weatherAt(t) === 'rain';
 
 // --- the 가공기 (processing machine): crops -> goods, in real time ---

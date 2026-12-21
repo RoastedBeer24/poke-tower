@@ -9,6 +9,7 @@ import { statOf } from './stats';
 import { GAMES, GAME_IDS, type GameId } from './games/common';
 import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
+const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
 import { eul } from './battle/josa';
 import { profLevel } from './skills';
 /** Farm level from xp (game/skills.ts; home.ts's imports stay out of this file). */
@@ -206,7 +207,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['fish-50', 50, '낚시 애호가', '낚시터에서 포켓몬 50마리를 낚는다.'],
     ['fish-200', 200, '낚시왕', '낚시터에서 포켓몬 200마리를 낚는다.'],
   ]),
-  goal('fish-all', '연못 박사', '낚시터의 포켓몬을 모든 종류 낚는다.', 'works', '🐟', m => FISH.filter(f => (m.fishDex?.[f.id]?.n ?? 0) > 0).length, FISH.length),
+  goal('fish-all', '연못 박사', '낚시로 만나는 포켓몬을 모든 종류 낚는다. (주인 제외)', 'works', '🐟', m => NORMAL_FISH.filter(f => (m.fishDex?.[f.id]?.n ?? 0) > 0).length, NORMAL_FISH.length),
+  goal('fish-boss', '물의 주인들', '호수 · 강 · 바다의 주인을 모두 낚는다. (가이오가 제외)', 'works', '🐉', m => BOSS_FISH.filter(f => (m.fishDex?.[f.id]?.n ?? 0) > 0).length, BOSS_FISH.length),
+  goal('fish-kyogre', '바다의 화신', '폭풍우 치는 날 가이오가를 낚는다.', 'works', '🌊', m => m.fishDex?.boss_kyogre?.n ?? 0, 1),
   goal('fish-shiny', '빛나는 월척', '낚시터에서 색이 다른 포켓몬을 낚는다.', 'works', '🌈', m => Object.values(m.fishDex ?? {}).filter(e => e.shiny).length, 1),
   ...tiered('quiz', 'works', '❓', m => statOf(m, 'quiz'), [
     ['quiz-50', 50, '퀴즈 입문', '포켓몬 퀴즈를 50번 맞힌다.'],

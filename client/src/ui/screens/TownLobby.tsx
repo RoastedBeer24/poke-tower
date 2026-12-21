@@ -8,7 +8,7 @@ import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/common';
-import { fishLevelOf } from '../../game/games/fishing';
+import { fishLevelOf, tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { checkAchievementsNow } from './AchievementsScreen';
@@ -38,7 +38,7 @@ import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '.
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, HOME_MAPS, homeOf } from '../../game/home';
+import { FARM, HOME_MAPS, homeOf, weatherAt } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -57,7 +57,8 @@ const Blackjack = lazyOf<Close>(() => import('../components/games/Cards'), 'Blac
 const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem');
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
-const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
+const FishingGame = lazyOf<Close & { pool: Pool }>(() => import('../components/games/Fishing'), 'FishingGame');
+const FishShop = lazyOf<Close>(() => import('../components/FishShop'), 'FishShop');
 const FishDexWindow = lazyOf<Close>(() => import('../components/games/FishDex'), 'FishDexWindow');
 const SkillWindow = lazyOf<Close>(() => import('../components/SkillWindow'), 'SkillWindow');
 const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), 'PicrossGame');
@@ -91,7 +92,9 @@ const PORTRAIT: Record<string, string> = {
 };
 
 /** Region-built maps of the town (tools/region/maps): the smithy and the dig. */
-const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground';
+const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground', BEACH = 'asdal/beach', FISHHOUSE = 'asdal/fishhouse';
+/** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
+const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
 /** Up from the dig site: the road just above the mine's edge in front of the smithy (padded mauville tiles). */
 const MINE_ROAD = { x: 43, y: 46, dir: 'up' as const };
@@ -178,12 +181,13 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === 'mauville') return { name: '타워 광장', theme: 'marble' };
   if (key === UNDERGROUND) return { name: '지하 발굴장', theme: 'stone' };
   if (key === FARM) return { name: '마이 하우스', theme: 'wood' };
+  if (key === BEACH) return { name: '물빛 해변', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
-  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave',
+  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach',
 };
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
@@ -232,7 +236,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = setInterval(pay, 60000);
     return () => clearInterval(t);
   }, []);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | 'fishshop' | GameId | null>(null);
+  const [fishAt, setFishAt] = useState<Pool>('pond');
+  /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
+  const goFish = (pool: Pool, what: string): Talk => {
+    const m = currentSlot().meta;
+    if (!tackleOf(m).rod) return { name: '', text: `${what}\n\n낚싯대가 있으면 낚시를 할 수 있을 것 같다. (물빛 해변의 낚시의 집)` };
+    return { name: '', text: `${what}${winLeft(m, 'fishing') ? '' : '\n\n(오늘 낚시로 벌 수 있는 TP는 다 벌었다. 지금은 연습 삼아 낚을 수 있다.)'}`,
+      choices: [{ label: `낚시한다 (${RODS[tackleOf(m).rod]!.name})`, run: () => { setFishAt(pool); setCorner('fishing'); } }, { label: '그만둔다', run: () => undefined }] };
+  };
+  const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.' };
+  const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
@@ -352,10 +366,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'smithysign', kind: 'sign', x: 37, y: 27, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
         { id: 'minesign', kind: 'sign', x: 31, y: 31, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 타워 대장간에서 받을 수 있습니다.' }) },
         { id: 'labsign', kind: 'sign', x: 12, y: 27, talk: () => ({ name: '표지판', text: '도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.' }) },
-        { id: 'pondsign', kind: 'sign', x: 18, y: 31, talk: () => ({ name: '표지판', text: '낚시터\n연못가에서 물을 보고 말을 걸면 낚시를 할 수 있습니다.\n밤에만 나오는 포켓몬도 있다고 합니다.' }) },
-        // 낚시터: the pond south-west of the square (tools/town/plaza.py PLAN '~': x 10-17, y 31-34)
-        ...[10, 11, 12, 13, 14, 15, 16, 17].flatMap(x => [31, 32, 33, 34].map(y => ({ id: `pond${x}-${y}`, kind: 'sign' as const, x, y, label: x === 13 && y === 31 ? '낚시터' : undefined,
-          talk: () => ({ name: '연못', text: `잔잔한 연못이다. 포켓몬이 사는 것 같다.${winLeft(currentSlot().meta, 'fishing') ? '' : '\n\n(오늘 낚시로 벌 수 있는 TP는 다 벌었다. 지금은 연습 삼아 낚을 수 있다.)'}`, choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) }))),
+        { id: 'pondsign', kind: 'sign', x: 18, y: 31, talk: () => ({ name: '표지판', text: '광장 연못\n← 낚시는 서쪽 길 끝의 물빛 해변에서!\n호수, 강, 바다에 저마다 다른 포켓몬이 삽니다.' }) },
         { id: 'board', kind: 'sign', x: 19, y: 15, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
         // Who is out depends on the hour: kids go home at night, night owls come out.
         ...(night ? [] : [
@@ -438,6 +449,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         }
         return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
+      // 낚시의 집 주인: rods, bait and tackle (ui/components/FishShop.tsx)
+      fish_shop: n => {
+        const t = tackleOf(meta);
+        return talk(n.gfx, n.name, !t.rod
+          ? '어서 오게, 낚시의 집일세. 낚싯대가 없구먼? 낡은 낚싯대부터 시작해 보게. 호수, 강, 바다마다 사는 포켓몬이 다르다네.\n\n물을 바라보고 말을 걸면 낚시를 할 수 있지. 낚은 포켓몬은 도감에 기록하고 놓아주는 게 이곳 규칙이야.'
+          : `왔는가. ${RODS[t.rod]!.name}라… 좋지. 미끼를 달면 귀한 녀석들이 잘 물고, 좋은 낚싯대엔 도구도 달 수 있네.\n\n물마다 주인이 하나씩 있다는 얘기는 들었나? 실력이 늘면 녀석들이 모습을 드러낼 걸세. 폭풍우 치는 날 바다에선… 아니, 그건 직접 보게.`,
+          [{ label: '물건 보기', run: () => setCorner('fishshop') }, { label: '그만두기', run: () => undefined }]);
+      },
       ug_guide: n => {
         // How the mine is doing: spots open now, and the next one to grow back.
         const spots = region?.[UNDERGROUND]?.npcs.filter(x => x.dig || x.ore) ?? [];
@@ -493,7 +512,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };
     // The farm pond: fishing like the plaza's (tools/region/maps/home.py POND).
     if (!home.visiting) all[FARM] = [...(all[FARM] ?? []), ...[4, 5, 6, 7, 8, 9].flatMap(x => [15, 16, 17, 18].map(y => ({ id: `fpond${x}-${y}`, kind: 'sign' as const, x, y,
-      talk: () => ({ name: '연못', text: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', choices: [{ label: '낚시한다', run: () => setCorner('fishing') }, { label: '그만둔다', run: () => undefined }] }) })))];
+      talk: () => goFish('pond', POOL_LOOK.pond) })))];
     for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -630,7 +649,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} weather={home.weather} />
+      <Town world={world} player={look} follower={follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
@@ -645,7 +664,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}
       {corner === 'mahjong' && <Mahjong onClose={() => setCorner(null)} />}
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
-      {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
+      {corner === 'fishing' && <FishingGame pool={fishAt} onClose={() => setCorner(null)} />}
+      {corner === 'fishshop' && <FishShop onClose={() => setCorner(null)} />}
       {corner === 'fishdex' && <FishDexWindow onClose={() => setCorner(null)} />}
       {corner === 'skills' && <SkillWindow onClose={() => setCorner(null)} />}
       {corner === 'wheel' && <BallRoulette onClose={() => setCorner(null)} />}

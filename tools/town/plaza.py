@@ -10,7 +10,7 @@ PLAN below is the town as text, one character per 16 px cell (unpadded coordinat
   Game Corner, Mart, House 1 = 도감 연구소, House 2 = 타워 대장간)
 Buildings are copied block for block from MauvilleCity's own layout, so doors, roofs and walls are the game's.
 The town keeps Mauville's warp ids (other maps point at them): 0-2 closed placeholders, 3 mart, 4 house 1, 5 game
-corner, 6 smithy, 7 tower, 8-10 the mine road's last row.
+corner, 6 smithy, 7 tower, 8-10 the mine road's last row, 11-12 the west road's last column (to the beach).
 """
 import json
 import os
@@ -46,8 +46,8 @@ PLAN = [
     '##.b..GGGGGGG..,,...=====...,,...MMMM.,,,b..##',  # 17
     '##....GGGGGGG.....o.=====.o......MMMM.......##',  # 18
     '##...===================================....##',  # 19
-    '##...===================================....##',  # 20
-    '##...===================================....##',  # 21
+    '========================================....##',  # 20
+    '========================================....##',  # 21
     '##...===================================....##',  # 22
     '##....b..b...b..b...=====...b..b...b..b.....##',  # 23
     '##.....LLLLL........=====........SSSS.......##',  # 24
@@ -132,6 +132,11 @@ def compose():
         if c == '=':
             for y in range(H + PAD, H + PAD + 3):
                 cls[y][x + PAD] = '='
+    # the beach road runs on west into the wood past the map edge (the edge column is the warp)
+    for y, r in enumerate(PLAN):
+        if r[0] == '=':
+            for x in range(0, PAD):
+                cls[y + PAD][x] = '='
     at = lambda x, y: cls[y][x] if 0 <= x < TW and 0 <= y < TH else '#'
     grid = [[None] * TW for _ in range(TH)]
     put = lambda x, y, t, c=None: grid[y].__setitem__(x, (t, coll.get(t, 0) if c is None else c))
@@ -155,7 +160,7 @@ def compose():
                 u, d, l, r = road(x, y - 1), road(x, y + 1), road(x - 1, y), road(x + 1, y)
                 assert (l or r) and (u or d), f'road one cell wide at {x - PAD},{y - PAD}'
                 k = ('t' if not u else 'b' if not d else '') + ('l' if not l else 'r' if not r else '')
-                put(x, y, ROAD[k or 'c'], 0 if y < H + PAD else 1)
+                put(x, y, ROAD[k or 'c'], 0 if PAD <= x and y < H + PAD else 1)
             elif c == '~':
                 u, l, r = water(x, y - 1), water(x - 1, y), water(x + 1, y)
                 k = ('t' if not u else '') + ('l' if not l else 'r' if not r else '')
@@ -333,6 +338,10 @@ def build_plaza(piece_imgs):
         {'x': tower_door[0], 'y': tower_door[1], 'to': R.TOWER_LOBBY, 'id': 0},
     ] + [{'x': x + PAD, 'y': y + PAD, 'to': R.MINE_WARP_TO[0], 'id': R.MINE_WARP_TO[1], 'dir': 'up'} for x, y in mine]
     assert len(data['warps']) == 11, 'the mine road is 3 wide'
+    # 11-12: the west road's last column, to the beach (tools/region/maps/beach.py warps 1-2)
+    beach = [y for y, r in enumerate(PLAN) if r[0] == '=']
+    assert len(beach) == 2, 'the beach road is 2 wide'
+    data['warps'] += [{'x': PAD, 'y': y + PAD, 'to': 'asdal/beach', 'id': 1 + i, 'dir': 'right'} for i, y in enumerate(beach)]
     data['npcs'] = []
     data['signs'] = [{'x': x + PAD, 'y': y + PAD} for x, y in signs]
     # Doors and the mine road are walkable; every door must be reachable from the tower's.

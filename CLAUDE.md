@@ -185,8 +185,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `CafeGame({ pantry, onPantryUsed })` → `CAFE_FARM_BONUS` premium dishes (x1.8, at most 2 crops a shift, used up when served).
   Opened from 마이 하우스's kitchen (단층집 and up; the pantry = the basket's crops / honey / milk). Tests `tests/cafe.test.ts`
   (`CAFEBAL=1` = pay by skill, `docs/tp-economy.md`).
-  낚시터: the plaza's pond south-west of the square (PLAN '~', x 10-17, y 31-34; `TownLobby` pond
-  spots → `Fishing.tsx`, rules `games/fishing.ts`), Stardew Valley's fishing (owner's call): hold and let go to cast
+  낚시 (2026-12 overhaul, owner's call): 물빛 해변 `asdal/beach` west of the plaza (walk off the plaza's west road: `plaza.py`
+  warps 11-12 ↔ the beach's east edge, warps 1-2), drawn FROM SCRATCH by `tools/region/maps/beach.py` (owner's call: never
+  pasted together from other maps' pieces): `PLAN` text, every cell laid by fixed rules (`piece`) with Emerald's own pieces
+  (pond edges on water cells, the beach's sand-edge / inner-corner pieces on sand cells, the sand-patch edges against grass);
+  a lake (north-west), a river into the sea, the sea with rocks; 낚시의 집 = General's red-roof house → `asdal/fishhouse`
+  (Mr. Briney's cottage, NPC `fish_shop` → `ui/components/FishShop.tsx`). Facing water there calls `Town` `fish(mapKey, x, y)`
+  → `TownLobby` `beachPool` (lake / river / sea); the farm pond is pool 'pond'; the plaza pond is scenery now. Fishing needs a
+  rod. Gear `meta.tackle` (`tackleOf`; saveSync rod max, bait spend, gear set, boss max): rods `RODS` (낡은 / 좋은 / 대단한, by
+  level; old anglers start with the old rod), bait `BAITS` (used per cast, `takeBait`; rare / boss odds, bite delay), tackle
+  `GEARS` (good rod 1 slot, super rod 2), the smithy's reel (`forge.ts` TOOLS 'reel') → `gearTune`. ~60 Pokemon in `FISH`
+  with `pools` and `rod`; bosses (`BOSSES`, `boss_<x>` dex keys, each once a day: `meta.tackle.boss`) fight by `Trait`
+  (`reelStep(..., trait)`: school / quake / intimidate / flash / grace / frenzy / heavy / lunge / kyogre; the line fills
+  slower, the bar is `BOSS_BAR` of its size); 가이오가 = storm day (`home.ts` `stormOfDay`, a subset of rain days) + super rod +
+  심해 미끼 + angler level 15, three phases. Caught Pokemon never go to the box. Icons: PokeAPI item sprites in `public/fish`
+  (`assets.ts` `fishIcon`). The rest below (the bar) is unchanged:
+  `Fishing.tsx`, rules `games/fishing.ts`, Stardew Valley's fishing (owner's call): hold and let go to cast
   (`castPower`; farther = rarer kinds up to x2 and bigger), the bite window, then the bar (hold = up, let go = sink,
   bounces off the bottom; the Pokemon swims by its `Motion`: mixed / dart / smooth / sinker / floater, Stardew's kinds;
   the catch meter beside it), treasures now and then (`TREASURES`: pearls / nuggets as item icons, caught inside the bar,
@@ -301,7 +315,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   saved at once). No TP reward (owner's call): wins count in the record and the achievements only (TP source 'ghost' stays
   for old TP 수첩 entries). Fuzz case in
   `tests/fuzzFacilities.test.ts`, tests `tests/ghost.test.ts`.
-  업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 148 across all content in
+  업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 150 across all content in
   8 categories (`ACH_CATS`), many in tiers (`group` / `tier`: 동 은 금 (백금); each tier pays `TIER_TP` with source 'ach'), each a
   title; `progress(meta) → [now, goal]` reads existing records first (fishDex, works.dig / mine, facilities, pvp, box `rec`,
   market) and `game/stats.ts` counters for the rest (`noteStat(meta, key)` → `meta.stats`, saveSync `count`: climbRuns, forge,
