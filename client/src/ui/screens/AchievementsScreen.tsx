@@ -93,7 +93,7 @@ export function Achievements() {
   const setTitle = (id: string) => { sfx('select'); updateSlot(s => { s.meta.title = s.meta.title === id ? undefined : id; }); };
   const count = (c: AchCat) => { const l = visible.filter(a => (a.cat ?? 'climb') === c); return `${l.filter(a => meta.achievements.includes(a.id)).length}/${l.length}`; };
   return (
-    <div className="col" style={{ gap: 10, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
+    <div className="col" style={{ gap: 10, maxWidth: 1160, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>업적 · 칭호</h1><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       <div className="box spread" style={{ gap: 8 }}>
         <div className="col" style={{ gap: 2 }}>
@@ -110,7 +110,7 @@ export function Achievements() {
         <button className={'tab' + (cat === 'all' ? ' on' : '')} onClick={() => setCat('all')}>전체 {have}/{visible.length}</button>
         {ACH_CATS.map(([c, name, icon]) => <button key={c} className={'tab' + (cat === c ? ' on' : '')} onClick={() => setCat(c)}>{icon} {name} {count(c)}</button>)}
       </div>
-      <div className="col" style={{ gap: 6 }}>
+      <div className="pc-grid2" style={{ gap: 6 }}>
         {rows.map(r => <AchRow key={r.key} row={r} meta={meta} onTitle={setTitle} />)}
       </div>
     </div>
