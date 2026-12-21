@@ -27,6 +27,10 @@ ITEMS = {
     'honey': ('honey', None), 'milk': ('moomoo_milk', None), 'nugget': ('nugget', None),
     'pearl': ('pearl', None), 'bigroot': ('big_root', None),
 }
+# 마이 하우스 berry trees (game/home.ts BERRY_KINDS): their own bag icons; a ripe tree is berries.py's berry_<kind>.png
+for _k in ['cheri', 'chesto', 'pecha', 'rawst', 'aspear', 'leppa', 'oran', 'persim', 'razz', 'wepear', 'figy', 'mago',
+           'aguav', 'iapapa', 'lum', 'sitrus', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato']:
+    ITEMS[_k + 'berry'] = (_k + '_berry', None)
 
 
 def fetch(path):

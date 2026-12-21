@@ -14,6 +14,7 @@ import {
   SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
+  HUTS, GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyHut, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   type DecorCat, type Placed, FERTS, COMPOST, buyFert, compost, shipValue, starsOf, type FertId,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
@@ -21,8 +22,9 @@ import { bookNow, onBook, pullHelp } from '../home/homeNet';
 import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
 import type { HomeTab } from '../home/useHome';
+import type { Meta } from '../../game/types';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
 /** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
@@ -78,6 +80,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                 )}
               </div>
             ))}
+            <FarmBuildings h={h} tp={tp} lv={lv} buy={buy} />
             <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고, 밤에는 옆의 포켓몬 오두막에서 쉬어요.</span>
           </div>
         )}
@@ -87,6 +90,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
             <span className="muted" style={{ fontSize: 12 }}>물을 주면 그 단계가 끝날 때까지 자라요. 세 번 물을 주면 다 자라요. (♻ = 거둔 뒤에도 다시 열려요)</span>
             <FertBox />
             <span style={{ fontSize: 12 }}>지금은 <b>{SEASON_KO[se]}</b>{wx === 'rain' ? ' · 오늘은 비가 와서 밭이 하루 종일 젖어 있어요' : wx === 'snow' ? ' · 오늘은 눈이 와요' : ''}. <span className="home-season">제철</span> 작물은 25% 빨리 자라고 수확할 때 하나 더 열려요. 제철이 아니어도 키울 수 있어요.</span>
+            <span className="muted" style={{ fontSize: 12 }}>열매 나무는 몇 번이고 다시 열려요. 짝이 맞는 두 나무를 바로 옆(상하좌우)에 심으면 가끔 새 열매가 함께 열려요(변이). 거둔 열매는 바구니에서 심을 수도 있어요.</span>
             {CROP_IDS.map(c => {
               const d = CROPS[c], locked = lv < d.level, ripe = inSeason(c, se);
               return (
@@ -98,7 +102,10 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                       {timeText(d.hours * 3600_000)} · {d.yield[0] === d.yield[1] ? d.yield[0] : `${d.yield[0]}~${d.yield[1]}`}개 · 개당 {tpText(shipPrice(meta, c))}{d.regrow ? ` · ♻ ${timeText(d.regrow * 3600_000)}마다` : ''}
                     </span>
                   </div>
-                  {locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : [1, 6].map(n => (
+                  {d.berry && (h.goods[c] ?? 0) > 0 && (
+                    <button className="btn small" onClick={() => { updateSlot(s => { berryToSeed(homeOf(s.meta), c as BerryId); }); sfx('select'); }}>바구니 열매 심기용으로 ({h.goods[c]})</button>
+                  )}
+                  {d.mutant ? <span className="muted" style={{ fontSize: 12 }}>변이로만</span> : locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : [1, 6].map(n => (
                     <button key={n} className="btn small" disabled={tp < seedPrice(meta, c) * n} onClick={() => {
                       if (seedPrice(meta, c) * n >= 1000 && !confirm(`${tpText(seedPrice(meta, c) * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
                       let why = '';
@@ -112,6 +119,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
           </div>
         )}
         {tab === 'ship' && <ShipTab />}
+        {tab === 'dex' && <ShipDex />}
         {tab === 'decor' && <DecorTab h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
@@ -345,6 +353,11 @@ function ShipTab() {
           <button className="btn small" disabled={!(pick[g] ?? 0)} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) - 1 }))}>−</button>
           <b style={{ minWidth: 40, textAlign: 'center' }}>{pick[g] ?? 0}/{h.goods[g]}</b>
           <button className="btn small" disabled={(pick[g] ?? 0) >= h.goods[g]!} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) + 1 }))}>+</button>
+          {isBerry(g) && <button className="btn small" disabled={!(pick[g] ?? 0)} title="고른 만큼 아이템 가방으로 (박스 포켓몬에게 지니게 할 수 있어요)" onClick={() => {
+            let k = 0;
+            updateSlot(s => { k = toBag(s.meta, g, pick[g] ?? 0); });
+            if (k) { sfx('confirm'); toast(`${GOOD_NAME[g]} ${k}개를 아이템 가방에 넣었어요.`); }
+          }}>가방으로</button>}
         </div>
       ))}
       {have.length > 0 && (
@@ -353,6 +366,59 @@ function ShipTab() {
           <button className="btn primary" data-numkeys disabled={!total} onClick={send}><Kbd k="1" />{tpText(total)}어치 보내기</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 포켓몬 오두막 / 온실 / 양봉통 (the house tab). */
+function FarmBuildings({ h, tp, lv, buy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean }) {
+  const hut = h.hut ?? 0, next = HUTS[hut + 1], hives = h.hives ?? 0;
+  const row = (name: string, note: string, price: number | null, level: number, run: () => void) => (
+    <div className="row" style={{ gap: 8 }}>
+      <div className="col grow" style={{ gap: 0 }}><b>{name}</b><span className="muted" style={{ fontSize: 12 }}>{note}</span></div>
+      {price !== null && (lv < level ? <span className="muted" style={{ fontSize: 12 }}>레벨 {level}</span>
+        : <button className="btn small primary" disabled={tp < price} onClick={run}>{tpText(price)}</button>)}
+    </div>
+  );
+  return (
+    <div className="col home-fert" style={{ gap: 6 }}>
+      {row(`${HUTS[hut]!.name}${next ? ` → ${next.name}` : ' (최고)'}`, '고칠 때마다 물 타입은 한 시간에 한 칸 더 물을 주고, 풀 타입은 작물을 조금 더 빨리 키워요.', next ? next.price : null, next?.level ?? 0, () => {
+        if (!next || !confirm(`${tpText(next.price)}를 내고 오두막을 「${next.name}」${ro(next.name).slice(next.name.length)} 고칠까요?`)) return;
+        buy(buyHut, `오두막이 「${next.name}」${iga(next.name).slice(next.name.length)} 됐어요!`);
+      })}
+      {row(h.green ? '온실 (지음)' : '온실', '첫 밭(집 오른쪽 6×6)이 계절과 상관없이 늘 제철이 돼요.', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
+        if (!confirm(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`)) return;
+        buy(buyGreenhouse, '온실을 지었어요! 첫 밭은 이제 늘 제철이에요.');
+      })}
+      {row(`양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
+        if (!confirm(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`)) return;
+        buy(buyHive, '양봉통을 놓았어요! 내일부터 꿀이 쌓여요.');
+      })}
+    </div>
+  );
+}
+
+/** 출하 도감: every good, how many were ever shipped; rewards by kinds. */
+function ShipDex() {
+  const meta = useApp(s => s.slots[s.slot!]!.meta);
+  const h = homeOf(structuredClone({ home: meta.home }) as typeof meta), n = shippedKinds(h);
+  const hint = (g: GoodId) => { const m = MUTATIONS.find(x => x[2] === g); return m ? `${GOOD_NAME[m[0]]} + ${GOOD_NAME[m[1]]}의 변이` : ''; };
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <span style={{ fontSize: 12 }}>보낸 적 있는 것 <b>{n}</b> / {GOOD_IDS.length}종 · 보상: {SHIPDEX_GIFTS.map(([k, tp]) => <span key={k} className={n >= k ? '' : 'muted'}>{k}종 {tpText(tp)}{n >= k ? ' ✓' : ''} </span>)}</span>
+      <span className="muted" style={{ fontSize: 12 }}>보상은 알림함으로 와요.</span>
+      <div className="home-dex">
+        {GOOD_IDS.map(g => {
+          const k = h.shipped?.[g] ?? 0;
+          return (
+            <div key={g} className={'home-dex-cell' + (k ? '' : ' unknown')} title={k ? `${GOOD_NAME[g]} · ${k}개 보냄` : hint(g) || '아직 보낸 적 없어요'}>
+              <GoodPic g={g} />
+              <span>{k ? GOOD_NAME[g] : '???'}</span>
+              {k > 0 && <span className="muted">{k}개</span>}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

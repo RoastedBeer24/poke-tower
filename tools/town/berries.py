@@ -11,7 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sprites import fetch, read_pal, OUT  # noqa: E402
 
 KINDS = ['oran', 'sitrus', 'cheri', 'pecha', 'rawst', 'chesto', 'lum',
-         'aspear', 'razz', 'wepear', 'persim', 'figy', 'mago', 'aguav']   # the second row: 공중정원 텃밭 (game/garden.ts)
+         'aspear', 'razz', 'wepear', 'persim', 'figy', 'mago', 'aguav',   # the second row: 공중정원 텃밭 (game/garden.ts)
+         # 마이 하우스 berry trees (game/home.ts BERRIES): more to buy, and the ones only a mutation makes
+         'leppa', 'iapapa', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato']
 
 
 def palette(slot):
@@ -35,7 +37,9 @@ def main():
     for k in KINDS:
         table = re.search(r'\[ITEM_%s_BERRY - FIRST_BERRY_INDEX\] = gBerryTreePaletteSlotTable_(\w+)' % k.upper(), tables).group(1)
         slots = [int(v) for v in re.search(r'gBerryTreePaletteSlotTable_%s\[\] = \{([^}]*)\}' % table, tables).group(1).split(',')]
-        sheet = Image.open(fetch(f'graphics/object_events/pics/berry_trees/{k}.png'))
+        # some trees share another berry's pictures (Watmel = Rabuta's, Qualot = Wepear's...)
+        pic = re.search(r'\[ITEM_%s_BERRY - FIRST_BERRY_INDEX\]\s*= sPicTable_(\w+)BerryTree' % k.upper(), tables).group(1).lower()
+        sheet = Image.open(fetch(f'graphics/object_events/pics/berry_trees/{pic}.png'))
         # pic frames: 0-1 grown, 2-3 flowering, 4-5 with berries (stages 3, 4, 5 = slots[2], [3], [4])
         frame(sheet, 4, palette(slots[4])).save(os.path.join(OUT, f'berry_{k}.png'))
         frame(sheet, 0, palette(slots[2])).save(os.path.join(OUT, f'berry_{k}_bare.png'))

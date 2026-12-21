@@ -4,7 +4,7 @@ import {
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
-  starOdds, starsOf, buyFert, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
+  starOdds, starsOf, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyHut, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, HUTS, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
 /** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
@@ -91,7 +91,7 @@ describe('마이 하우스 farm', () => {
   it('every crop sells for more than its seed and unlocks by level', () => {
     for (const c of CROP_IDS) {
       const d = CROPS[c];
-      expect(PRICE[c] * d.yield[0] * (d.regrow ? 2 : 1)).toBeGreaterThan(d.seed);
+      expect(PRICE[c] * d.yield[0] * (d.regrow ? (d.berry ? 3 : 2) : 1)).toBeGreaterThan(d.seed);
       expect(d.level).toBeLessThanOrEqual(10);
     }
     expect(farmLevel(0)).toBe(1); expect(farmLevel(1e9)).toBe(20);
@@ -328,10 +328,56 @@ describe('마이 하우스 audit fixes', () => {
     expect(compost(m, 'potato')).toBe('');
     expect(h.goods.potato).toBe(1); expect(h.fert!.basic).toBe(1);
   });
-  it('every crop is a café premium ingredient', () => {
-    for (const c of CROP_IDS) {
+  it('every crop (not the berry trees) is a café premium ingredient', () => {
+    for (const c of CROP_IDS.filter(c => !CROPS[c].berry)) {
       expect((FARM_CROPS as readonly string[]).includes(c)).toBe(true);
       expect(dishOf(CAFE_FARM_BONUS.dish[c as typeof FARM_CROPS[number]]).crop).toBe(c);
     }
+  });
+  it('berry trees: regrow, mutate next to the right partner, go to the bag or back into the ground', () => {
+    const m = meta(), h = homeOf(m), t = dryNoon(2031, 6);
+    const [a, b, child] = MUTATIONS[0]!;
+    h.seeds[a] = 1; h.seeds[b] = 1;
+    expect(plant(h, 0, a, t)).toBe(true); expect(plant(h, 1, b, t)).toBe(true); // side by side
+    expect(mutationAt(h, 0)).toBe(child);
+    expect(mutationAt(h, 1)).toBe(child);
+    h.field[0]!.g = totalMs(a);
+    expect(plotGfx(h, 0, t)).toBe(`berry_${CROPS[a].tree}`);
+    const r = harvest(h, 0, t, () => MUTATE_CHANCE / 2)!;
+    expect(r.mutant).toBe(child); expect(h.goods[child]).toBe(1);
+    expect(h.field[0]!.c).toBe(a); // the tree stays
+    expect(CROPS[child].mutant).toBe(true);
+    expect(berryToSeed(h, child)).toBe(1); expect(h.seeds[child]).toBe(1); expect(h.goods[child]).toBeUndefined();
+    expect(toBag(m, a, 2)).toBe(2); expect(m.itemBag?.[a]).toBe(2);
+    // not side by side: no mutation
+    const h2 = rawHome(); h2.field.forEach(p => { p.t = 1; }); h2.seeds[a] = 1; h2.seeds[b] = 1;
+    plant(h2, 0, a, t); plant(h2, 7, b, t); // diagonal
+    expect(mutationAt(h2, 0)).toBeNull();
+  });
+  it('hut, greenhouse and hives', () => {
+    const m = meta(1e6), h = homeOf(m);
+    expect(buyHut(m).ok).toBe(false); // farm level
+    h.xp = 1e6;
+    expect(buyHut(m).ok).toBe(true); expect(h.hut).toBe(1); expect(m.tp).toBe(1e6 - HUTS[1]!.price);
+    expect(helpersOf(m).perPet).toBeGreaterThan(3);
+    expect(inGreen(h, 0)).toBe(false);
+    expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, 0)).toBe(true); expect(inGreen(h, 40)).toBe(false);
+    expect(buyGreenhouse(m).ok).toBe(false);
+    for (let i = 0; i < HIVES.max; i++) expect(buyHive(m).ok).toBe(true);
+    expect(buyHive(m).ok).toBe(false);
+    const d0 = h.hiveDay!, now = (d0 + 2) * D + 12 * H + new Date().getTimezoneOffset() * 60000;
+    h.goods.honey = 0;
+    expect(hiveHoney(h, now)).toBe(HIVES.max * 2); expect(hiveHoney(h, now)).toBe(0);
+    expect(GREENHOUSE.price).toBeGreaterThan(0);
+  });
+  it('the 출하 도감 counts kinds ever shipped and pays its rewards once', () => {
+    const m = meta(), h = homeOf(m);
+    for (const g of GOOD_IDS.slice(0, 6)) h.goods[g] = 1;
+    ship(m, Object.fromEntries(GOOD_IDS.slice(0, 6).map(g => [g, 1])));
+    expect(shippedKinds(h)).toBe(6);
+    expect(m.inbox?.find(i => i.id === 'gift:shipdex:5')?.gift).toBe(SHIPDEX_GIFTS[0]![1]);
+    h.goods[GOOD_IDS[0]!] = 1; ship(m, { [GOOD_IDS[0]!]: 1 });
+    expect(m.inbox?.filter(i => i.id === 'gift:shipdex:5').length).toBe(1);
+    for (const g of GOOD_IDS) expect(goodIcon(g)).toContain(g);
   });
 });

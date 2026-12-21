@@ -28,7 +28,7 @@ export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
 
-export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'visit';
+export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'dex' | 'visit';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 37, y: 30 }; // unpadded plaza coordinates (tools/town/plaza.py)
@@ -145,15 +145,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
         let lv = false, season = false, k = 0;
-        const stars = [0, 0, 0];
+        const stars = [0, 0, 0], mutants: string[] = [];
         for (const j of line(i, reach)) {
           const r = harvest(h, j, now, Math.random, farmSkills(s.meta));
           if (!r) continue;
-          got[r.good] = (got[r.good] ?? 0) + r.n; stars[r.star]! += r.n; lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
+          got[r.good] = (got[r.good] ?? 0) + r.n; stars[r.star]! += r.n; if (r.mutant) mutants.push(GOOD_NAME[r.mutant]); lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
           const at = plotXY(j);
           townPop(FARM, at.x, at.y, goodIcon(r.good), 90 * k++);
         }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
         mini.sound('find', 0.8);
         if (lv) sfx('level');
       } else if (st === 'thirsty') {

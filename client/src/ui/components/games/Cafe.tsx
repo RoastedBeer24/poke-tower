@@ -12,6 +12,7 @@ import { blockedWhy, startPlay, isPractice } from '../../../game/games/common';
 import {
   addToTray, bestSeatFor, BASE_INGREDIENTS, BERRIES, BERRY_FLAVOR, clearTray, closeShift, dishOf, FLAVOR_BERRY, FLAVOR_KO, ICONED, INGREDIENT_KO,
   isBerry, natureTaste, newShift, serve, SHIFT_MS, tick, trayTowards, trayFits, type CafeState, type FarmCrop, type Ingredient,
+  isCrop,
 } from '../../../game/games/cafe';
 import { Sprite } from '../Sprite';
 import { Kbd } from '../Kbd';
@@ -180,7 +181,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
 
   const left = Math.max(0, SHIFT_MS - s.t);
   const clock = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`;
-  const crops = Object.entries(phase === 'open' ? s.pantry : pantry?.() ?? {}).filter(([, n]) => n > 0);
+  const crops = Object.entries(phase === 'open' ? s.pantry : pantry?.() ?? {}).filter(([k, n]) => n > 0 && isCrop(k));
 
   return (
     <GameFrame id="cafe" onClose={onClose}>

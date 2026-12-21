@@ -18,15 +18,22 @@
 // time, finishes offline), shipped like anything else and taken by the café as premium ingredients.
 import { noteStat } from './stats';
 import type { Meta, Mon } from './types';
-import { species } from './dex';
+import { species, koItem } from './dex';
 import { noteDiary } from './diary';
 import { addTp, carryTp, today, type TpSource } from './tp';
 import { addGift } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 
+/** Berry trees (pokeemerald's own trees and bag icons): planted from bought berries, picked again and again; the last
+ *  six come only from a mutation (two neighbouring trees, XY's pairs: MUTATIONS). Picked berries are goods with the
+ *  item's id, so they ship, or go into the item bag (`toBag`) as held items. */
+export const BERRY_KINDS = ['cheri', 'chesto', 'pecha', 'rawst', 'aspear', 'leppa', 'oran', 'persim', 'razz', 'wepear', 'figy', 'mago',
+  'aguav', 'iapapa', 'lum', 'sitrus', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato'] as const;
+export type BerryKind = typeof BERRY_KINDS[number];
+export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
-  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry';
+  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | BerryId;
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
 export type GoodId = CropId | ProductId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -43,6 +50,12 @@ export interface CropDef {
   level: number; // farm level that unlocks it
   xp: number;
   seasons: Season[]; // in season: grows x SEASON_SPEED, +SEASON_YIELD
+  /** a berry tree (ripe = berry_<tree>.png, its own bag icon) */
+  berry?: true;
+  /** not sold: only a mutation brings it */
+  mutant?: true;
+  /** a berry's ship price (PRICE) */
+  price?: number;
 }
 /** Balance (docs/tp-economy.md 마이 하우스): about 150-300 TP a plot a day for a player who checks in a few times. */
 export const CROPS: Record<CropId, CropDef> = {
@@ -65,7 +78,32 @@ export const CROPS: Record<CropId, CropDef> = {
   basil: { id: 'basil', name: '바질', tree: 'wepear', seed: 200, hours: 10, yield: [1, 1], level: 5, xp: 12, seasons: ['summer'] },
   pepper: { id: 'pepper', name: '파프리카', tree: 'razz', seed: 400, hours: 12, regrow: 8, yield: [2, 2], level: 7, xp: 9, seasons: ['summer', 'autumn'] },
   strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 600, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
+  ...berryDefs(),
 };
+/** Berry tree numbers: [kind, seed price, hours, regrow hours, yield, farm level, ship price, season]; mutants have no seed price. */
+function berryDefs(): Record<BerryId, CropDef> {
+  const B: [BerryKind, number, number, number, [number, number], number, number, Season][] = [
+    ['cheri', 150, 12, 10, [3, 4], 1, 22, 'summer'], ['chesto', 150, 12, 10, [3, 4], 1, 22, 'winter'], ['pecha', 150, 12, 10, [3, 4], 1, 22, 'spring'],
+    ['rawst', 150, 12, 10, [3, 4], 1, 22, 'autumn'], ['aspear', 150, 12, 10, [3, 4], 1, 22, 'winter'], ['leppa', 220, 16, 12, [3, 4], 2, 30, 'autumn'],
+    ['oran', 200, 14, 10, [3, 4], 2, 26, 'spring'], ['persim', 220, 16, 12, [3, 4], 2, 30, 'autumn'], ['razz', 260, 16, 12, [3, 4], 3, 34, 'summer'],
+    ['wepear', 260, 16, 12, [3, 4], 3, 34, 'spring'], ['figy', 400, 20, 14, [3, 4], 5, 45, 'summer'], ['mago', 400, 20, 14, [3, 4], 5, 45, 'autumn'],
+    ['aguav', 400, 20, 14, [3, 4], 5, 45, 'winter'], ['iapapa', 400, 20, 14, [3, 4], 5, 45, 'spring'], ['lum', 450, 24, 16, [2, 3], 6, 90, 'summer'],
+    ['sitrus', 450, 24, 16, [2, 3], 6, 90, 'autumn'], ['cornn', 700, 30, 20, [3, 5], 9, 100, 'autumn'], ['watmel', 900, 36, 24, [2, 3], 9, 190, 'summer'],
+    ['pomeg', 0, 24, 16, [2, 3], 1, 260, 'autumn'], ['kelpsy', 0, 24, 16, [2, 3], 1, 260, 'spring'], ['qualot', 0, 24, 16, [2, 3], 1, 260, 'summer'],
+    ['hondew', 0, 24, 16, [2, 3], 1, 260, 'winter'], ['grepa', 0, 24, 16, [2, 3], 1, 260, 'autumn'], ['tamato', 0, 24, 16, [2, 3], 1, 260, 'summer'],
+  ];
+  return Object.fromEntries(B.map(([k, seed, hours, regrow, y, level, price, se]) => {
+    const id = `${k}berry` as BerryId;
+    return [id, { id, name: koItem(id), tree: k, seed, hours, regrow, yield: y, level, xp: Math.round(hours / 2), seasons: [se], berry: true, price, ...(seed ? {} : { mutant: true }) } as CropDef];
+  })) as Record<BerryId, CropDef>;
+}
+export const isBerry = (g: string): g is BerryId => g.endsWith('berry') && (CROPS as Record<string, CropDef>)[g]?.berry === true;
+/** XY's berry mutations: a tree picked next to (4 sides) the other parent may bear one of the child as well. */
+export const MUTATIONS: [BerryId, BerryId, BerryId][] = [
+  ['iapapaberry', 'magoberry', 'pomegberry'], ['chestoberry', 'persimberry', 'kelpsyberry'], ['oranberry', 'pechaberry', 'qualotberry'],
+  ['aspearberry', 'leppaberry', 'hondewberry'], ['aguavberry', 'figyberry', 'grepaberry'], ['lumberry', 'sitrusberry', 'tamatoberry'],
+];
+export const MUTATE_CHANCE = 0.15;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What a good sells for at 펠리퍼 택배. */
 export const PRICE: Record<GoodId, number> = {
@@ -73,6 +111,7 @@ export const PRICE: Record<GoodId, number> = {
   lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200,
   honey: 150, milk: 120, nugget: 500, pearl: 70, bigroot: 200,
   pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080,
+  ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
@@ -303,6 +342,15 @@ export interface HomeSave {
   /** fertilizer owned, and the kind put in when planting ('' = none) */
   fert?: Partial<Record<FertId, number>>;
   fertOn?: FertId | '';
+  /** 포켓몬 오두막 upgrades (HUTS, 0-2): the farm Pokemon help more */
+  hut?: number;
+  /** 온실 built (the first field is always in season) */
+  green?: 1;
+  /** 양봉통 bought (HIVES) and the last local day their honey was taken */
+  hives?: number;
+  hiveDay?: number;
+  /** 출하 도감: how many of each good were ever shipped */
+  shipped?: Partial<Record<GoodId, number>>;
   field: Plot[]; // MAX_PLOTS long
   can: number; // watering can tier
   sprinklers: number[]; // plot indices holding a 연꽃몬 스프링클러
@@ -372,15 +420,18 @@ const HOUR = 3600_000;
 export const totalMs = (c: CropId) => CROPS[c].hours * HOUR;
 /** Water-type house Pokemon count / Grass-type speed-up, from the box; the farmer's skills: `grow` (비옥한 손 ranks),
  *  `perPet` (plots each Water pet waters an hour, 포켓몬 친구). */
-export interface Helpers { water: number; grass: number; grow?: number; perPet?: number }
+export interface Helpers { water: number; grass: number; grow?: number; perPet?: number; hut?: number }
 export function helpersOf(meta: Meta): Helpers {
   const h = homeOf(meta), sk = farmSkills(meta);
   const mons = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid));
   const types = mons.map(m => species(m.species).types ?? []);
-  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) };
+  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) + (h.hut ?? 0), hut: h.hut ?? 0 };
 }
 /** Growth speed: Grass-type pets +10% each (up to 30%), 비옥한 손 +5% a rank, in season x SEASON_SPEED (by the season at `t`). */
-const speedOf = (hp: Helpers | undefined, c: CropId, t: number) => (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
+const speedOf = (hp: Helpers | undefined, c: CropId, t: number, green = false) =>
+  (1 + Math.min(0.3 + 0.075 * (hp?.hut ?? 0), (0.1 + 0.025 * (hp?.hut ?? 0)) * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (green || inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
+/** 온실: the first field is always in season once it is built. */
+export const inGreen = (h: HomeSave, i: number) => !!h.green && i >= 0 && i < FIELDS[0]!.w * FIELDS[0]!.h;
 /** Stage ends (ms grown) of a crop: three equal parts. */
 const stageEnd = (c: CropId, g: number) => Math.min(totalMs(c), (Math.floor(g / (totalMs(c) / 3)) + 1) * (totalMs(c) / 3));
 export const sprinkled = (h: HomeSave, i: number) => { const a = plotXY(i); return h.sprinklers.some(s => { const b = plotXY(s); return s !== i && Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1; }); };
@@ -391,7 +442,7 @@ export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
   const total = totalMs(p.c), spr = sprinkled(h, i);
   let u = p.u ?? now, g = p.g ?? 0;
   for (let k = 0; u < now && g < total && k < 5000; k++) {
-    const end = Math.min(now, Math.max(u + 1, dayEnd(u))), sp = speedOf(hp, p.c, u);
+    const end = Math.min(now, Math.max(u + 1, dayEnd(u))), sp = speedOf(hp, p.c, u, inGreen(h, i));
     if (spr || rainyAt(u)) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
     // Watered: grows until the end of the stage it was watered in.
     while (p.w && p.w > u && g < total && u < end) {
@@ -424,13 +475,13 @@ export function plotGfx(h: HomeSave, i: number, now: number): string {
   if (st === 'locked' || st === 'untilled') return 'none';
   if (st === 'sprinkler') return 'lotad_doll';
   if (!p.c) return 'berry_dirt';
-  if (st === 'ripe') return `crop_${p.c}`;
+  if (st === 'ripe') return CROPS[p.c].berry ? `berry_${CROPS[p.c].tree}` : `crop_${p.c}`;
   const f = (p.g ?? 0) / totalMs(p.c);
   const tree = CROPS[p.c].tree;
   return f < 1 / 3 ? 'berry_sprout' : f < 2 / 3 ? `berry_${tree}_bare` : `berry_${tree}_bloom`;
 }
 /** Time left until ripe if it stays watered (ms). */
-export const timeLeft = (p: Plot, hp?: Helpers, now = Date.now()) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp, p.c, now)) : 0);
+export const timeLeft = (p: Plot, hp?: Helpers, now = Date.now(), green = false) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp, p.c, now, green)) : 0);
 export function timeText(ms: number): string {
   const m = Math.ceil(ms / 60000);
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
@@ -441,7 +492,7 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
   settle(h, i, now, hp);
   if (plotState(h, i, now) !== 'thirsty') return false;
   const p = h.field[i]!;
-  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp, p.c!, now) + 1;
+  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp, p.c!, now, inGreen(h, i)) + 1;
   mark(p, now);
   return true;
 }
@@ -462,22 +513,37 @@ export function starOdds(lv: number, sk: Ranks = {}, f?: FertId): [number, numbe
   const fe = f ? FERTS[f] : null;
   return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0)), Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0))];
 }
-export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean; star: number } | null {
+/** The mutation a berry tree at plot i may bear (a neighbour on one of its 4 sides is the other parent), if any. */
+export function mutationAt(h: HomeSave, i: number): BerryId | null {
+  const c = h.field[i]?.c;
+  if (!c || !CROPS[c].berry) return null;
+  const at = plotXY(i);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    const j = plotAt(at.x + dx, at.y + dy), o = j === null || j === undefined || j < 0 ? undefined : h.field[j]?.c;
+    if (!o) continue;
+    const m = MUTATIONS.find(([a, b]) => (a === c && b === o) || (a === o && b === c));
+    if (m) return m[2];
+  }
+  return null;
+}
+export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean; star: number; mutant?: BerryId } | null {
   if (plotState(h, i, now) !== 'ripe') return null;
   const p = h.field[i]!, d = CROPS[p.c!];
   const lv = farmLevel(h.xp);
   let n = d.yield[0] + Math.floor(r() * (d.yield[1] - d.yield[0] + 1));
   if (r() < 0.02 * (Math.min(lv, 10) - 1) + 0.1 * (sk.bounty ?? 0)) n++; // a skilled farmer's extra one (풍작)
-  const season = inSeason(d.id, seasonAt(now));
+  const season = inGreen(h, i) || inSeason(d.id, seasonAt(now));
   if (season) n += SEASON_YIELD + (sk.season ?? 0);
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
+  const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE ? mut : undefined;
+  if (mutant) h.goods[mutant] = (h.goods[mutant] ?? 0) + 1;
   const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
   if (star) { const st = ((h.stars ??= {})[d.id] ??= [0, 0]); st[star - 1] += n; }
   h.xp += d.xp;
   const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: d.xp };
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
   else { const q: Plot = { t: 1, k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
-  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star };
+  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star, ...(mutant ? { mutant } : {}) };
 }
 /** Till grass into a plot (the hoe). */
 export function till(h: HomeSave, i: number, now: number): boolean {
@@ -569,6 +635,7 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
   const h = homeOf(meta), hp = helpersOf(meta);
   petsWater(h, now, hp);
   for (let i = 0; i < MAX_PLOTS; i++) if (h.field[i]?.c) settle(h, i, now, hp);
+  hiveHoney(h, now);
   return collectBatches(h, now);
 }
 
@@ -599,9 +666,11 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
     h.goods[g] = (h.goods[g] ?? 0) - k;
     if (!h.goods[g]) delete h.goods[g];
     if (h.stars?.[g]) { if (st[0] - sv || st[1] - gd) h.stars[g] = [st[0] - sv, st[1] - gd]; else delete h.stars[g]; }
+    (h.shipped ??= {})[g] = (h.shipped[g] ?? 0) + k;
     total += Math.round(shipPrice(meta, g) * (k - gd - sv + sv * STAR_PAY[1]! + gd * STAR_PAY[2]!));
   }
   if (total) noteStat(meta, 'shipTp', total);
+  shipDexGifts(meta);
   const d = today();
   if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
   const now = Math.min(total, Math.max(0, shipCap(meta) - h.ship.tp));
@@ -639,6 +708,80 @@ export function compost(meta: Meta, g: CropId): string {
   return '';
 }
 export const shipLeft = (meta: Meta) => { const h = homeOf(meta), cap = shipCap(meta); return h.ship.day === today() ? Math.max(0, cap - h.ship.tp) : cap; };
+
+// --- 포켓몬 오두막 · 온실 · 양봉통 · 출하 도감 · 열매 ---
+/** 포켓몬 오두막 upgrades: each lets a Water pet water one more plot an hour and Grass pets grow crops a little more. */
+export const HUTS = [
+  { name: '포켓몬 오두막', price: 0, level: 0 },
+  { name: '넓은 오두막', price: 20000, level: 5 },
+  { name: '아늑한 오두막', price: 60000, level: 10 },
+];
+export const GREENHOUSE = { price: 150000, level: 12 };
+export const HIVES = { price: 8000, level: 4, max: 3 };
+/** 출하 도감 rewards: kinds ever shipped -> TP (the inbox, once each). */
+export const SHIPDEX_GIFTS: [number, number][] = [[5, 3000], [10, 5000], [20, 10000], [30, 15000], [40, 20000], [50, 30000]];
+export const shippedKinds = (h: HomeSave) => GOOD_IDS.filter(g => (h.shipped?.[g] ?? 0) > 0).length;
+function shipDexGifts(meta: Meta) {
+  const n = shippedKinds(homeOf(meta));
+  for (const [k, tp] of SHIPDEX_GIFTS) if (n >= k) addGift(meta, `shipdex:${k}`, `출하 도감 ${k}종 달성 보상`, tp);
+}
+/** Honey from the 양봉통: one a hive a local day (at most a week of days away). */
+export function hiveHoney(h: HomeSave, now: number): number {
+  if (!h.hives) return 0;
+  const d = dayOf(now), last = h.hiveDay ?? d;
+  h.hiveDay = Math.max(last, d);
+  const days = Math.min(7, Math.max(0, d - last)), n = days * h.hives;
+  if (n) h.goods.honey = (h.goods.honey ?? 0) + n;
+  return n;
+}
+export function buyHut(meta: Meta): Buy {
+  const h = homeOf(meta), next = HUTS[(h.hut ?? 0) + 1];
+  if (!next) return { ok: false, why: '더 고칠 수 없어요.' };
+  if (farmLevel(h.xp) < next.level) return { ok: false, why: `농사 레벨 ${next.level}부터 고칠 수 있어요.` };
+  tick(meta);
+  const r = pay(meta, next.price);
+  if (r.ok) h.hut = (h.hut ?? 0) + 1;
+  return r;
+}
+export function buyGreenhouse(meta: Meta): Buy {
+  const h = homeOf(meta);
+  if (h.green) return { ok: false, why: '이미 지었어요.' };
+  if (farmLevel(h.xp) < GREENHOUSE.level) return { ok: false, why: `농사 레벨 ${GREENHOUSE.level}부터 지을 수 있어요.` };
+  tick(meta);
+  const r = pay(meta, GREENHOUSE.price);
+  if (r.ok) h.green = 1;
+  return r;
+}
+export function buyHive(meta: Meta): Buy {
+  const h = homeOf(meta);
+  if ((h.hives ?? 0) >= HIVES.max) return { ok: false, why: `양봉통은 ${HIVES.max}개까지예요.` };
+  if (farmLevel(h.xp) < HIVES.level) return { ok: false, why: `농사 레벨 ${HIVES.level}부터 놓을 수 있어요.` };
+  tick(meta);
+  const r = pay(meta, HIVES.price);
+  if (r.ok) { h.hives = (h.hives ?? 0) + 1; h.hiveDay ??= dayOf(Date.now()); }
+  return r;
+}
+/** Picked berries into the item bag (held items for the box), ordinary ones first. */
+export function toBag(meta: Meta, g: BerryId, n: number): number {
+  const h = homeOf(meta), k = Math.min(n, h.goods[g] ?? 0);
+  if (k <= 0) return 0;
+  h.goods[g] = (h.goods[g] ?? 0) - k;
+  if (!h.goods[g]) delete h.goods[g];
+  normalizeHome(h);
+  const bag = (meta.itemBag ??= {});
+  bag[g] = (bag[g] ?? 0) + k;
+  return k;
+}
+/** Plant a picked berry: one berry from the basket becomes one to plant (as in the games). */
+export function berryToSeed(h: HomeSave, g: BerryId, n = 1): number {
+  const k = Math.min(n, h.goods[g] ?? 0);
+  if (k <= 0) return 0;
+  h.goods[g] = (h.goods[g] ?? 0) - k;
+  if (!h.goods[g]) delete h.goods[g];
+  normalizeHome(h);
+  h.seeds[g] = (h.seeds[g] ?? 0) + k;
+  return k;
+}
 
 type Buy = { ok: true; back?: number } | { ok: false; why: string };
 const pay = (meta: Meta, n: number, src: TpSource = 'home'): Buy => {
