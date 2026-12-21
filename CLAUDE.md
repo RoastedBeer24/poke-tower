@@ -55,7 +55,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   converted results are committed).
 - Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
   plants, Game Corner sofas, slot-row caps); the plaza's from `plaza.py` (each metatile's usual collision). Emerald trees are two metatiles wide: `plaza.py`
-  gives even padded columns the left halves and odd ones the right (a column with no partner becomes a bush), and draws
+  gives even padded columns the left halves and odd ones the right (build check, owner's call: a tree half without its partner fails the build in `plaza.py`, `beach.py` and `home.py`; so a wood starts on an even column and ends on an odd one, and a 3-wide road through a wood keeps a grass verge), and draws
   every tree / bush entirely in the lower layer (town people are 32 px wide and tall, so Emerald's covering layer cut
   off whoever stood beside or below a wood). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept).
 - Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
@@ -237,7 +237,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   낚시 도감 = its own window (`ui/components/games/FishDex.tsx` `FishDexWindow`, also X menu 「낚시 도감」).
   직업 기술 (owner's call, 2026-12 remake): `game/skills.ts` = four professions 대장장이 `smith` / 채광 `miner` / 낚시
   `angler` / 농사 `farmer`, levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
-  `TREES` of three branches (`req` prerequisites, `lv` = level a skill opens at; more ranks than points), reset `RESET_TP`.
+  `TREES` of four branches (`req` prerequisites, `lv` = level a skill opens at; ~1.7-1.9x as many ranks as the 19 points; `excl` = two Lv.15 skills
+  of which only one may be learnt: 장인의 혼 / 대상인, 광맥의 주인 / 고고학자, 폭풍의 낚시꾼 / 그물질 장인, 대농 / 가공 장인), reset `RESET_TP`;
+  `pruneSkills` (every load) drops ranks of removed skills (낚시's 수집가 → 미끼 아끼기), above a max or of the second exclusive one.
   Experience stays where it was (`works.forge.xp`, `works.mine.xp` (new: veins `mine.ts` `veinXp`, walls `dig.ts` `digXp`),
   `angler.xp`, `home.xp`); ranks in `meta.skills` (saveSync `v` max, each tree atomic). `migrateSkills` (ui/save.ts
   `migrate`, before the defaults) cleared the old smithy / angler trees once, seeded mining experience from the records and

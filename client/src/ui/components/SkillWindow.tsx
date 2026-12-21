@@ -1,5 +1,5 @@
 // 직업 기술 (플레이어 창, X menu; also from the smithy, the fishing pond and the farm): the four professions' levels and
-// skill trees (game/skills.ts). Each tab: the level line, points left, three branches, and a paid reset.
+// skill trees (game/skills.ts). Each tab: the level line, points left, four branches (a gold edge = one of two exclusive skills), and a paid reset.
 import { useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
@@ -11,7 +11,7 @@ import { tick } from '../../game/home';
 import type { Meta } from '../../game/types';
 import {
   PROFS, PROF_NAME, PROF_ICON, TREES, MAX_LEVEL, RESET_TP, cantLearn, clearTree, learnSkill, levelIn, pointsIn, profNextAt,
-  profLevelStart, profTitle, profXp, rankIn, spentIn, skillDef, type Prof,
+  profLevelStart, profTitle, profXp, rankIn, spentIn, type Prof,
 } from '../../game/skills';
 
 const useMetaOrNull = (): Meta | null => useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta ?? null : null));
@@ -43,24 +43,26 @@ export function SkillTree({ prof }: { prof: Prof }) {
   const meta = useMetaOrNull();
   if (!meta) return null;
   const pts = pointsIn(meta, prof), lv = levelIn(meta, prof);
+  const total = TREES[prof].reduce((a, b) => a + b.skills.reduce((c, x) => c + x.max, 0), 0);
   // Farming skills change growth: plots are settled up to now first (game/home.ts tick), like a pet joining.
   const settleFarm = (m: Meta) => { if (prof === 'farmer' && m.home) tick(m); };
   return (
     <div className="col" style={{ gap: 10 }}>
       <ProfBar prof={prof} />
-      <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 레벨이 오를 때마다 1포인트 (최대 Lv.{MAX_LEVEL}, 지금까지 {lv - 1}포인트)</span></span>
+      <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 레벨이 오를 때마다 1포인트 (최대 Lv.{MAX_LEVEL}, 지금까지 {lv - 1}포인트 · 기술은 모두 {total}단계라 다 배울 수 없어요. 금색 줄은 둘 중 하나만)</span></span>
       <span className="muted" style={{ fontSize: 11 }}>{XP_HOW[prof]}</span>
+      <div className="skill-branches">
       {TREES[prof].map(b => (
         <div key={b.name} className="col" style={{ gap: 6 }}>
           <b style={{ fontSize: 13 }}>{b.name}</b>
           {b.skills.map(s => {
             const r = rankIn(meta, prof, s.id), why = cantLearn(meta, prof, s);
-            const locked = !!s.lv && lv < s.lv || (s.req ?? []).some(q => rankIn(meta, prof, q) === 0);
+            const locked = !!why && why !== '포인트가 없어요.' && why !== '다 익혔어요.';
             return (
-              <div key={s.id} className="row" style={{ gap: 8, opacity: locked && !r ? 0.55 : 1, paddingLeft: s.req ? 14 : 0 }}>
+              <div key={s.id} className="row" style={{ gap: 8, opacity: locked && !r ? 0.55 : 1, paddingLeft: s.req ? 14 : 0, ...(s.excl ? { borderLeft: '3px solid var(--gold, #c8901c)', paddingLeft: 8 } : {}) }}>
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <span><b>{s.name}</b> <span style={{ color: 'var(--gold, #c8901c)' }}>{'●'.repeat(r)}{'○'.repeat(s.max - r)}</span>{s.lv ? <span className="muted" style={{ fontSize: 11 }}> · Lv.{s.lv}</span> : null}</span>
-                  <span className="muted" style={{ fontSize: 11 }}>{s.desc}{locked && !r ? ` (${(s.req ?? []).filter(q => !rankIn(meta, prof, q)).length ? '먼저: ' + (s.req ?? []).filter(q => !rankIn(meta, prof, q)).map(q => skillDef(prof, q)?.name).join(', ') : `Lv.${s.lv}부터`})` : ''}</span>
+                  <span className="muted" style={{ fontSize: 11 }}>{s.desc}{locked && !r ? ` (${why})` : ''}</span>
                 </div>
                 <button className="btn small primary" disabled={!!why} title={why || undefined} onClick={() => {
                   let done = false;
@@ -72,6 +74,7 @@ export function SkillTree({ prof }: { prof: Prof }) {
           })}
         </div>
       ))}
+      </div>
       <button className="btn small" style={{ alignSelf: 'flex-start' }} disabled={!spentIn(meta, prof) || (meta.tp ?? 0) < RESET_TP} onClick={() => {
         if (!confirm(`${tpText(RESET_TP)}를 내고 배운 ${PROF_NAME[prof]} 기술을 모두 되돌릴까요? 포인트는 그대로 돌려받아요.`)) return;
         let done = false;
@@ -92,8 +95,8 @@ export function SkillWindow({ prof = 'smith', onClose }: { prof?: Prof; onClose:
   const meta = useMetaOrNull();
   const [tab, setTab] = useState<Prof>(prof);
   return (
-    <Modal title="직업 기술" onClose={onClose}>
-      <div className="col" style={{ gap: 10, width: 'min(560px, 92vw)' }}>
+    <Modal title="직업 기술" onClose={onClose} className="wide">
+      <div className="col" style={{ gap: 10 }}>
         <div className="tabs" role="tablist" data-numkeys>
           {PROFS.map(p => {
             const n = meta ? pointsIn(meta, p) : 0;

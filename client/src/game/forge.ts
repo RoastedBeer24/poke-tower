@@ -286,6 +286,8 @@ export function tuning(sk: Ranks, fac: Fac = {}) {
     quenchPad: 3 * rank(sk, 'quench') + 2 * (fac.trough ?? 0), airCool: 1 - 0.1 * rank(sk, 'quench'), grindPad: 0.03 * rank(sk, 'whet'),
     edgeHeat: 1 - 0.15 * (fac.wheel ?? 0),
     masterAt: 85 - 4 * rank(sk, 'master'),
+    /** 장인의 혼: every grade line 5 points lower (added to the score before grading) */
+    qBonus: rank(sk, 'artisan') ? 5 : 0,
   };
 }
 /** The minigame's knobs for this save: skills, and the smithy's upgrades when working in the private smithy. */
@@ -299,7 +301,7 @@ const MULT = [0.7, 1, 1.4, 2];
 export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
 /** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
 export const COUNTER_CUT = 0.35;
-export const salePrice = (r: Recipe, g: number, sk: Ranks = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle')));
+export const salePrice = (r: Recipe, g: number, sk: Ranks = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle') + (rank(sk, 'tycoon') ? 0.2 : 0)));
 /** Goods the counter buys a day (ten times the first numbers, owner's call). */
 export const SELL_PER_DAY = 60;
 export const SELL_PER_REGULARS = 30;
@@ -349,8 +351,13 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   const f = forgeOf(meta), sk = smithSkills(meta);
   delete f.pending;
   const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(sk, 'thrifty') + (place === 'home' ? 0.1 * (f.fac?.store ?? 0) : 0);
-  for (const [o, n] of Object.entries(r.needs)) if (!(o === 'coal' && savedCoal)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
-  const g = gradeOf(q, tuning(sk).masterAt);
+  const save = 0.08 * rank(sk, 'oresave');   // 광석 아끼기: one ore of a kind less now and then (no roll without the skill)
+  for (const [o, n] of Object.entries(r.needs)) {
+    if (o === 'coal' && savedCoal) continue;
+    const less = o !== 'coal' && save > 0 && (n ?? 0) > 1 && rnd() < save ? 1 : 0;
+    f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0) + less;
+  }
+  const tu = tuning(sk), g = gradeOf(q + tu.qBonus, tu.masterAt);
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');

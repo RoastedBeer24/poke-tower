@@ -15,6 +15,28 @@ const oldSave = (): Meta => ({
 } as unknown as Meta);
 
 describe('직업 기술', () => {
+  it('four branches a tree, about twice the ranks of the points, exclusive pairs both ways', () => {
+    for (const p of PROFS) {
+      expect(TREES[p], p).toHaveLength(4);
+      const all = TREES[p].flatMap(b => b.skills), ranks = all.reduce((a, s) => a + s.max, 0);
+      expect(ranks, p).toBeGreaterThanOrEqual(30);
+      const ex = all.filter(s => s.excl);
+      expect(ex.length, p).toBeGreaterThanOrEqual(2);
+      for (const s of ex) expect(skillDef(p, s.excl!)?.excl, `${p}.${s.id}`).toBe(s.id);
+    }
+    expect(skillDef('angler', 'collector')).toBeUndefined();
+  });
+  it('an exclusive skill shuts its partner out; old and doubled ranks are pruned', () => {
+    const m = { tp: 0, works: { forge: { ore: {}, xp: 0, goods: [] } } } as unknown as Meta;
+    gainXp(m, 'smith', 1e6);
+    expect(learnSkill(m, 'smith', 'artisan')).toBe(true);
+    expect(cantLearn(m, 'smith', skillDef('smith', 'tycoon')!)).toMatch(/장인의 혼을 배워서/);
+    expect(learnSkill(m, 'smith', 'tycoon')).toBe(false);
+    const o = { tp: 0, skills: { v: SKILLS_VERSION, angler: { collector: 1, reel: 9 }, smith: { artisan: 1, tycoon: 1 } } } as unknown as Meta;
+    migrateSkills(o, () => {});
+    expect(o.skills!.angler).toEqual({ reel: 3 });
+    expect(o.skills!.smith).toEqual({ artisan: 1 });
+  });
   it('trees are well formed: ids unique, prerequisites in the same tree, more ranks than points', () => {
     for (const p of PROFS) {
       const all = TREES[p].flatMap(b => b.skills);

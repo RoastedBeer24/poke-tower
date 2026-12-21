@@ -262,7 +262,7 @@ export const RECIPES: Record<ProductId, Recipe> = {
 };
 export const PRODUCT_IDS = Object.keys(RECIPES) as ProductId[];
 /** Machines by house level (오두막 2 ... 비밀기지 4). */
-export const machineSlots = (level: number) => [2, 2, 3, 4][level] ?? 4;
+export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 2, 3, 4][level] ?? 4) + (sk.craftfarm ? 1 : 0);   // 가공 장인 +1
 
 // --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
 // the decorations' own metatiles, tools/town/decor.py) ---
@@ -550,13 +550,15 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   if (r() < 0.02 * (Math.min(lv, 10) - 1) + 0.1 * (sk.bounty ?? 0)) n++; // a skilled farmer's extra one (풍작)
   const season = inGreen(h, i) || inSeason(d.id, seasonAt(now));
   if (season) n += SEASON_YIELD + (sk.season ?? 0);
+  if (sk.bigfarm) n++;   // 대농
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
   const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE ? mut : undefined;
   if (mutant) h.goods[mutant] = (h.goods[mutant] ?? 0) + 1;
   const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
   if (star) { const st = ((h.stars ??= {})[d.id] ??= [0, 0]); st[star - 1] += n; }
-  h.xp += d.xp;
-  const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: d.xp };
+  const xp = Math.round(d.xp * (1 + 0.2 * (sk.farmxp ?? 0)));   // 흙의 수련
+  h.xp += xp;
+  const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: xp };
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
   else { const q: Plot = { t: 1, k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
   return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star, ...(mutant ? { mutant } : {}) };
@@ -590,7 +592,7 @@ export const batchesOf = (h: HomeSave) => (h.machines ??= []);
 export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number, sk: Ranks = {}, rnd: () => number = Math.random): string {
   const r = RECIPES[id], ms = batchesOf(h);
   if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
-  if (ms.length >= machineSlots(h.level)) return '가공기가 모두 돌아가고 있어요.';
+  if (ms.length >= machineSlots(h.level, sk)) return '가공기가 모두 돌아가고 있어요.';
   if ((h.goods[from] ?? 0) < r.n) return `${iga(`${GOOD_NAME[from]}${r.n > 1 ? ` ${r.n}개` : ''}`)} 필요해요.`;
   h.goods[from] = (h.goods[from] ?? 0) - r.n;
   if (!h.goods[from]) delete h.goods[from];
@@ -651,7 +653,7 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
   const h = homeOf(meta), hp = helpersOf(meta);
   petsWater(h, now, hp);
   for (let i = 0; i < MAX_PLOTS; i++) if (h.field[i]?.c) settle(h, i, now, hp);
-  hiveHoney(h, now);
+  hiveHoney(h, now, farmSkills(meta).hive ?? 0);
   return collectBatches(h, now);
 }
 
@@ -713,11 +715,13 @@ export function buyFert(meta: Meta, f: FertId, n: number): string {
   (h.fert ??= {})[f] = (h.fert[f] ?? 0) + n;
   return '';
 }
-/** 퇴비통: COMPOST crops (ordinary ones first) -> one 기본 비료. */
+/** Crops the 퇴비통 takes for one 기본 비료 (퇴비 장인: 3). */
+export const compostNeed = (meta: Meta) => (farmSkills(meta).compostpro ? 3 : COMPOST);
+/** 퇴비통: compostNeed crops (ordinary ones first) -> one 기본 비료. */
 export function compost(meta: Meta, g: CropId): string {
-  const h = homeOf(meta);
-  if ((h.goods[g] ?? 0) < COMPOST) return `${iga(GOOD_NAME[g])} ${COMPOST}개 있어야 해요.`;
-  h.goods[g] = (h.goods[g] ?? 0) - COMPOST;
+  const h = homeOf(meta), need = compostNeed(meta);
+  if ((h.goods[g] ?? 0) < need) return `${iga(GOOD_NAME[g])} ${need}개 있어야 해요.`;
+  h.goods[g] = (h.goods[g] ?? 0) - need;
   if (!h.goods[g]) delete h.goods[g];
   normalizeHome(h);
   (h.fert ??= {}).basic = (h.fert.basic ?? 0) + 1;
@@ -762,11 +766,11 @@ function shipDexGifts(meta: Meta) {
   for (const [k, tp] of SHIPDEX_GIFTS) if (n >= k) addGift(meta, `shipdex:${k}`, `출하 도감 ${k}종 달성 보상`, tp);
 }
 /** Honey from the 양봉통: one a hive a local day (at most a week of days away). */
-export function hiveHoney(h: HomeSave, now: number): number {
+export function hiveHoney(h: HomeSave, now: number, hive = 0): number {
   if (!h.hives) return 0;
   const d = dayOf(now), last = h.hiveDay ?? d;
   h.hiveDay = Math.max(last, d);
-  const days = Math.min(7, Math.max(0, d - last)), n = days * h.hives;
+  const days = Math.min(7, Math.max(0, d - last)), n = Math.floor(days * h.hives * (1 + 0.5 * hive));   // 양봉가: +50% a rank
   if (n) h.goods.honey = (h.goods.honey ?? 0) + n;
   return n;
 }

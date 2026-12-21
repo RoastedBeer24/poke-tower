@@ -54,11 +54,12 @@ export interface Vein {
   crackMax?: number;
 }
 /** The 채광 skills a vein reads (game/skills.ts tree 'miner'). */
-export interface VeinOpts { aim?: number; calm?: number; tough?: number; haul?: number; gold?: number; rhythm?: number; sift?: number }
+export interface VeinOpts { aim?: number; calm?: number; tough?: number; haul?: number; gold?: number; rhythm?: number; sift?: number; gem?: number }
 export const veinSkills = (meta: Meta): VeinOpts => {
   const r = ranksOf(meta, 'miner'), pick = pickTier(meta);
   // the smithy's pickaxes (forge.ts TOOLS): 강철 = a wider band, 금 = one more ore at the end, 명장 = one more crack
-  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + (pick >= 3 ? 1 : 0), haul: (r.haul ?? 0) + (pick >= 2 ? 1 : 0), gold: r.gold ?? 0, rhythm: r.rhythm ?? 0, sift: r.sift ?? 0 };
+  const lord = r.veinlord ? 1 : 0;   // 광맥의 주인: one crack more and one more in the last haul
+  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + lord + (pick >= 3 ? 1 : 0), haul: (r.haul ?? 0) + lord + (pick >= 2 ? 1 : 0), gold: r.gold ?? 0, rhythm: r.rhythm ?? 0, sift: r.sift ?? 0, gem: r.gem ?? 0 };
 };
 /** The pickaxe's tier made at the smithy (0 = the one 투발 장인 gave). */
 export const pickTier = (meta: Meta) => meta.works?.forge?.tools?.pickaxe ?? 0;
@@ -110,6 +111,8 @@ export function strikeVein(v: Vein, pos: number, opts: VeinOpts = {}, rnd: () =>
     v.end = 'out';
     for (let i = 0; i < 1 + (opts.haul ?? 0); i++) ores.push(pickOre(v, opts.gold ?? 0, rnd));   // the last haul
   } else if (v.cracks >= cracksOf(v)) v.end = 'cracked';
+  // 원석 감별: now and then an ore comes loose twice (no roll without the skill).
+  if (opts.gem) for (const o of [...ores]) if (rnd() < 0.08 * opts.gem) ores.push(o);
   for (const o of ores) add(v, o);
   // The band moves on and narrows a little; the needle speeds up.
   if (!v.end) v.zone = { c: 0.15 + rnd() * 0.7, w: Math.max(v.rare ? 0.06 : 0.07, v.zone.w * 0.96) };

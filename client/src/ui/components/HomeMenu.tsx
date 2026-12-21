@@ -15,7 +15,7 @@ import {
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   HUTS, GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyHut, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
-  type DecorCat, type Placed, FERTS, COMPOST, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap,
+  type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
@@ -301,7 +301,7 @@ function CraftTab() {
     const t = setInterval(take, 15_000);
     return () => clearInterval(t);
   }, []);
-  const now = Date.now(), slots = machineSlots(h.level), runs = h.machines ?? [];
+  const now = Date.now(), slots = machineSlots(h.level, farmSkills(meta)), runs = h.machines ?? [];
   const start = (id: (typeof PRODUCT_IDS)[number], from: (typeof RECIPES)[keyof typeof RECIPES]['from'][number]) => {
     let why = '';
     updateSlot(s => { why = startBatch(homeOf(s.meta), id, from, Date.now(), farmSkills(s.meta)); });
@@ -459,7 +459,7 @@ function StarNote({ st }: { st: [number, number] }) {
 function FertBox() {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta), tp = tpOf(meta), on = h.fertOn ?? '';
-  const crops = CROP_IDS.filter(c => (h.goods[c] ?? 0) >= COMPOST);
+  const need = compostNeed(meta), crops = CROP_IDS.filter(c => (h.goods[c] ?? 0) >= need);
   const set = (f: FertId | '') => { updateSlot(s => { homeOf(s.meta).fertOn = f; }); sfx('select'); };
   return (
     <div className="col home-fert" style={{ gap: 4 }}>
@@ -480,15 +480,15 @@ function FertBox() {
           }}>{FERTS[f].name} {n}개 {tpText(FERTS[f].price * n)}</button>
         )))}
       </div>
-      <span className="muted" style={{ fontSize: 12 }}>퇴비통: 작물 {COMPOST}개(보통 품질부터)로 기본 비료 1개를 만들어요.{crops.length ? '' : ' 지금은 넣을 작물이 모자라요.'}</span>
+      <span className="muted" style={{ fontSize: 12 }}>퇴비통: 작물 {need}개(보통 품질부터)로 기본 비료 1개를 만들어요.{crops.length ? '' : ' 지금은 넣을 작물이 모자라요.'}</span>
       {crops.length > 0 && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {crops.map(c => (
             <button key={c} className="btn small" onClick={() => {
               let why = '';
               updateSlot(s => { why = compost(s.meta, c); });
-              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${GOOD_NAME[c]} ${COMPOST}개로 기본 비료를 만들었어요.`); }
-            }}>{GOOD_NAME[c]} {COMPOST}개 넣기</button>
+              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${GOOD_NAME[c]} ${need}개로 기본 비료를 만들었어요.`); }
+            }}>{GOOD_NAME[c]} {need}개 넣기</button>
           ))}
         </div>
       )}

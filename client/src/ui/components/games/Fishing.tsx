@@ -88,7 +88,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
     if (phase !== 'charge') return;
     power.current = castWith(castPower(performance.now() - chargeAt.current), tune);
     let bait: BaitId | null = null;
-    updateSlot(s => { startPlay(s.meta, 'fishing'); bait = takeBait(s.meta); });
+    updateSlot(s => { startPlay(s.meta, 'fishing'); bait = takeBait(s.meta, tune.baitKeep); });
     const f = drawFish({ pool, night, power: power.current, rod: tk.rod, bait, lv: levelIn(meta, 'angler'), storm, done: bossesDone(meta, day) });
     setFish(f); setPhase('wait'); setSchool(false); setAlly(false);
     setMsg(power.current > 0.9 ? '쭉 뻗어 나갔다! 최고의 투척!' : power.current > 0.55 ? '멀리 던졌다. 기다려 보자…' : '…');
@@ -185,8 +185,8 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
             up = gainFishXp(sl.meta, fishXp(fish, perfect, !!got));
             if (fish.boss) tackleOf(sl.meta).boss[fish.id] = day;   // each boss once a day
           });
-          const bonus = first ? Math.max(tune.firstMul, tune.recordMul) : record ? tune.recordMul : 1; // a first catch is also a record
-          const { paid, free } = payRound('fishing', Math.round(fishPay(fish, ratio, shiny, perfect, tune.perfectMul, tune.pay) * bonus) + Math.round((got?.tp ?? 0) * tune.treasurePay * (fish.boss?.trait === 'heavy' ? 2 : 1)));
+          const bonus = first || record ? tune.recordMul : 1; // a first catch is also a record
+          const { paid, free } = payRound('fishing', Math.round(fishPay(fish, ratio, shiny, perfect, tune.perfectMul, tune.pay * (fish.boss ? tune.bossPay : tune.plainPay)) * bonus) + Math.round((got?.tp ?? 0) * tune.treasurePay * (fish.boss?.trait === 'heavy' ? 2 : 1)));
           if (up) setTimeout(levelUp, 900);
           setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); beat.start(BEAT.result, perfect ? '퍼펙트!' : '낚았다!'); cornerResult(paid, 0, free);
           const b = fx.box.current, [bx, by] = bobAt();

@@ -88,11 +88,11 @@ export const objectAt = (w: DigWall, x: number, y: number) => w.objs.find(o => c
 /** A fresh wall (mining.c Mining_GenerateGameLayout + Mining_RandomizeDirtLayers). first: the very first dig has
  * exactly three treasures and no rocks, like the game's tutorial wall. */
 /** The 채광 skills a wall reads (game/skills.ts tree 'miner'): 보물 감각 (an extra treasure), 깊은 곳의 눈, 조심스러운 손. */
-export interface DigOpts { sense?: number; deep?: number; care?: number }
+export interface DigOpts { sense?: number; deep?: number; care?: number; relic?: number }
 export const digSkills = (m: Meta): DigOpts => {
   const r = ranksOf(m, 'miner'), pick = m.works?.forge?.tools?.pickaxe ?? 0;
   // a better pickaxe from the smithy shakes the wall less (강철 +1, 명장 +2)
-  return { sense: r.sense ?? 0, deep: r.deep ?? 0, care: (r.care ?? 0) + (pick >= 3 ? 2 : pick >= 1 ? 1 : 0) };
+  return { sense: r.sense ?? 0, deep: r.deep ?? 0, relic: r.relic ?? 0, care: (r.care ?? 0) + (pick >= 3 ? 2 : pick >= 1 ? 1 : 0) };
 };
 export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false, o: DigOpts = {}): DigWall {
   const r = (n: number) => Math.floor(rnd() * n);
@@ -132,7 +132,7 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
   };
   // A wall deep in the mine (rare): one treasure more, and the valuable finds (treasures worth 250 TP or more, pale and
   // prism spheres, gem ores) three times as likely.
-  let items = first ? 3 : 2 + r(3) + (rare ? 1 : 0);
+  let items = first ? 3 : 2 + r(3) + (rare ? 1 : 0) + (o.relic ? 1 : 0);   // 고고학자: one treasure more
   if (!first) for (let i = 0; i < (o.sense ?? 0); i++) if (rnd() < 0.35) items++;
   const weight = (f: Find) => f.weight * (isPrecious(f) ? (rare ? 3 : 1) * (o.deep ? 1.5 : 1) : 1);
   const total = FINDS.reduce((s, f) => s + weight(f), 0);
@@ -222,7 +222,7 @@ export function collect(meta: Meta, ids: string[]): string[] {
 }
 /** What the guide pays for every treasure held (감정사 adds 10% a rank). */
 export function treasureWorth(meta: Meta): number {
-  const appraise = 1 + 0.1 * (ranksOf(meta, 'miner').appraise ?? 0);
+  const sk = ranksOf(meta, 'miner'), appraise = 1 + 0.1 * (sk.appraise ?? 0) + (sk.relic ? 0.15 : 0);
   let sum = 0;
   for (const [id, n] of Object.entries(digOf(meta).treasure ?? {})) {
     const r = find(id).reward;

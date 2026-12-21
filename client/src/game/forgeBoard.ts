@@ -116,7 +116,9 @@ export function boardAt(now = Date.now()): BoardOrder[] {
 // --- this save's side ---
 const rank = (meta: Meta, id: string) => ranksOf(meta, 'smith')[id] ?? 0;
 /** What an order pays this save (the 입소문 skill). */
-export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * (1 + 0.12 * rank(meta, 'word')));
+export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * (1 + 0.12 * rank(meta, 'word') + (rank(meta, 'tycoon') ? 0.1 : 0)));
+/** Commissions a day for this save (의뢰 전문가: 5 more a rank). */
+export const boardPerDay = (meta: Meta) => BOARD_PER_DAY + 5 * rank(meta, 'boardpro');
 /** Commissions finished today. */
 export const doneToday = (f: ForgeState) => (f.board?.day === today() ? f.board.n : 0);
 /** TP the board paid today. */
@@ -143,7 +145,7 @@ export function deliverBlock(meta: Meta, o: BoardOrder, now = Date.now()): strin
   const f = forgeOf(meta);
   if (now >= o.ends) return '내려갔어요';
   if (isTaken(f, o.id)) return '완료';
-  if (doneToday(f) >= BOARD_PER_DAY || paidToday(f) >= BOARD_TP_CAP) return '오늘은 그만';
+  if (doneToday(f) >= boardPerDay(meta) || paidToday(f) >= BOARD_TP_CAP) return '오늘은 그만';
   if (o.kind === 'repair') return o.lv > levelOf(f.xp) ? `Lv.${o.lv + 1}부터` : null;
   return o.lines.every(l => haveLine(meta, l)) ? null : '물건 없음';
 }
@@ -175,7 +177,7 @@ export function finishJob(meta: Meta, id: string, q: number): { pay: number; ok:
   const f = forgeOf(meta), o = orderById(id);
   if (f.pending?.job === id) delete f.pending;
   if (!o || o.kind !== 'repair' || isTaken(f, id)) return { pay: 0, ok: false };
-  const g = gradeOf(q, tuning(smithSkills(meta)).masterAt), min = o.lines[0]!.min, ok = g >= min;
+  const tu = tuning(smithSkills(meta)), g = gradeOf(q + tu.qBonus, tu.masterAt), min = o.lines[0]!.min, ok = g >= min;
   const pay = ok ? Math.round(payOf(meta, o) * MULT[g]! / MULT[min]!) : Math.round(payOf(meta, o) * 0.4);
   markDone(meta, id, pay);
   if (ok) gainXp(meta, 'smith', 1);

@@ -193,10 +193,10 @@ export function toggleGear(meta: Meta, id: GearId): boolean {
   return true;
 }
 /** The bait for the next cast, used up now (null = none left / none chosen). */
-export function takeBait(meta: Meta): BaitId | null {
+export function takeBait(meta: Meta, keep = 0, rnd: () => number = Math.random): BaitId | null {
   const t = tackleOf(meta), id = t.baitOn;
   if (!id || !(t.bait[id]! > 0)) return null;
-  t.bait[id] = t.bait[id]! - 1;
+  if (!(keep > 0 && rnd() < keep)) t.bait[id] = t.bait[id]! - 1;   // 미끼 아끼기 keeps it now and then
   return id;
 }
 
@@ -296,7 +296,7 @@ export interface Reel {
 /** A boss squeezes the bar to this much of its size (가이오가's primal phase squeezes it further). */
 export const BOSS_BAR = 0.85;
 export const newReel = (r: () => number = Math.random, t: FishTune = BASE_TUNE, trait?: Trait): Reel => ({
-  size: trait ? t.zone * BOSS_BAR : t.zone, base: trait ? t.zone * BOSS_BAR : t.zone, drain: t.drain,
+  size: trait ? t.zone * Math.min(1, BOSS_BAR + t.bossBar) : t.zone, base: trait ? t.zone * Math.min(1, BOSS_BAR + t.bossBar) : t.zone, drain: t.drain,
   zone: 0, zv: 0, fish: 20 + r() * 30, target: -1, fv: 0, line: t.startLine, t: 0, perfect: true,
   chest: trait === 'heavy' ? { y: 8 + r() * 30, got: 0, at: 60 + Math.floor(r() * 120), done: false }
     : r() < t.treasure ? { y: 12 + r() * 76, got: 0, at: 90 + Math.floor(r() * 150), done: false } : null,
@@ -420,21 +420,25 @@ export const gainFishXp = (meta: Meta, n: number): boolean => gainXp(meta, 'angl
 export interface FishTune {
   zone: number; drain: number; startLine: number; treasure: number;
   bite: number; delay: number; castBonus: number; shiny: number; size: number;
-  perfectMul: number; pay: number; firstMul: number; recordMul: number; treasurePay: number;
+  perfectMul: number; pay: number; recordMul: number; treasurePay: number;
+  /** 대어 제압: what a boss squeezes off the bar is this much smaller; pay of bosses / of the others (폭풍의 낚시꾼 / 그물질 장인) */
+  bossBar: number; bossPay: number; plainPay: number;
+  /** 미끼 아끼기: chance a cast keeps its bait */ baitKeep: number;
 }
 export const BASE_TUNE: FishTune = {
   zone: ZONE, drain: 1, startLine: 28, treasure: TREASURE_CHANCE, bite: BITE_WINDOW, delay: 1, castBonus: 0, shiny: SHINY_FISH, size: 0,
-  perfectMul: 1.25, pay: 1, firstMul: 1, recordMul: 1, treasurePay: 1,
+  perfectMul: 1.25, pay: 1, recordMul: 1, treasurePay: 1, bossBar: 0, bossPay: 1, plainPay: 1, baitKeep: 0,
 };
 /** The angler's knobs from the learnt ranks (game/skills.ts ranksOf(meta, 'angler')). */
 export function fishTune(sk: Ranks | undefined): FishTune {
   const r = (id: string) => sk?.[id] ?? 0;
   return {
     zone: ZONE + 3 * r('reel'), drain: 1 - 0.12 * r('drag'), startLine: 28 + 10 * r('line'),
-    treasure: TREASURE_CHANCE + 0.06 * r('treasure'), bite: BITE_WINDOW + 400 * r('hook'), delay: 1 - 0.15 * r('patience'),
+    treasure: TREASURE_CHANCE + 0.06 * r('treasure') + (r('netter') ? 0.05 : 0), bite: BITE_WINDOW + 400 * r('hook'), delay: 1 - 0.15 * r('patience'),
     castBonus: 0.15 * r('cast'), shiny: SHINY_FISH * (1 + 0.5 * r('shiny')), size: 0.04 * r('trophy'),
-    perfectMul: r('king') ? 1.5 : 1.25, pay: 1 + 0.08 * r('market'), firstMul: r('collector') ? 2 : 1, recordMul: r('record') ? 1.5 : 1,
+    perfectMul: r('king') ? 1.5 : 1.25, pay: 1 + 0.08 * r('market'), recordMul: r('record') ? 1.5 : 1,
     treasurePay: 1 + 0.15 * r('appraise'),
+    bossBar: 0.05 * r('bossbar'), bossPay: r('storm') ? 1.5 : 1, plainPay: r('netter') ? 1.15 : 1, baitKeep: 0.2 * r('baitsave'),
   };
 }
 /** How far a cast went once 멀리 던지기 adds to it (0-1). */

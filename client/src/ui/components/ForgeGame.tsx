@@ -278,7 +278,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     if (R.phase !== 'done' || settled.current) return;
     settled.current = true;
     onDone(sc.q);
-    const gr = gradeOf(sc.q, tune.masterAt);
+    const gr = gradeOf(sc.q + (tune.qBonus ?? 0), tune.masterAt);
     setTimeout(() => { play(`grade${gr}` as FxName, 220, 90, gr >= 3 ? 1 : 0.9); if (gr >= 2) forgeSound('jingle'); else if (gr >= 1) forgeSound('clank', 0.5); }, BEAT.result - 200);
     if (gr >= 3) setTimeout(() => buzz([30, 40, 60]), BEAT.result - 200);
   });
@@ -395,7 +395,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     grind: '숫돌: 누르고 있으면 숫돌에 댑니다. ↑↓로 각도를 초록 구간에 맞추고, ←→로 옮겨 가며 날의 모든 칸을 고르게 가세요. 한 곳만 오래 갈면 타요.',
     done: '완성!',
   }[R.phase];
-  const gr = gradeOf(sc.q, tune.masterAt);
+  const gr = gradeOf(sc.q + (tune.qBonus ?? 0), tune.masterAt);
   const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '두드리기', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
   const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
   // touch: hold-to-move buttons for the hammer / the piece and the angle (the stage itself also follows a finger)
