@@ -26,10 +26,10 @@ PAD = 10
 PLAN = [
     # 0         1         2         3         4
     # 0123456789012345678901234567890123456789012345
-    '##############WWWWWWWWWWWWWWWWW###############',  # 0
-    '##############WWWWWWWWWWWWWWWWW###############',  # 1
-    '##############WWWWWWWWWWWWWWWWW###############',  # 2
-    '##############WWWWWWWWWWWWWWWWW###############',  # 3
+    '##############WWWWWWWWWWWWWWWWW.##############',  # 0
+    '##############WWWWWWWWWWWWWWWWW.##############',  # 1
+    '##############WWWWWWWWWWWWWWWWW.##############',  # 2
+    '##############WWWWWWWWWWWWWWWWW.##############',  # 3
     '####........##WWWWWWWWWWWWWWWWW===========####',  # 4
     '####........##WWWWWWWWWWWWWWWWW===========####',  # 5
     '####ffffffff..WWWWWWWWWWWWWWWWW===========####',  # 6
@@ -62,8 +62,8 @@ PLAN = [
     '##.,,,.b..~~~~~~~~..............===.##......##',  # 33
     '##.,,,....~~~~~~~~..b...b.......===.##...b..##',  # 34
     '##.,,,....________..............===.........##',  # 35
-    '################################===###########',  # 36
-    '################################===###########',  # 37
+    '################################===.##########',  # 36
+    '################################===.##########',  # 37
 ]
 W, H = len(PLAN[0]), len(PLAN)
 
@@ -132,6 +132,11 @@ def compose():
         if c == '=':
             for y in range(H + PAD, H + PAD + 3):
                 cls[y][x + PAD] = '='
+    # a grass verge on an edge row / column runs on past it too (a wood's edge must fall between two tree halves)
+    for x, c in enumerate(PLAN[H - 1]):
+        if c == '.':
+            for y in range(H + PAD, H + PAD + 3):
+                cls[y][x + PAD] = '.'
     # the beach road runs on west into the wood past the map edge (the edge column is the warp)
     for y, r in enumerate(PLAN):
         if r[0] == '=':
@@ -148,9 +153,9 @@ def compose():
             c = cls[y][x]
             if c == '#':
                 half = x % 2  # even padded columns = left halves, so every tree is whole
-                if at(x - half + (1 - half), y) != '#':
-                    put(x, y, BUSH, 1)  # a lone half-tree column: a bush instead of a tree cut in two
-                elif at(x, y - 1) not in '#W':
+                # build check (owner's call: no tree cut in two): every tree half has its partner beside it
+                assert at(x - half + (1 - half), y) == '#', f'half a tree at padded {x},{y} (plan {x - PAD},{y - PAD}): a wood must start on an even column and end on an odd one'
+                if at(x, y - 1) not in '#W':
                     put(x, y, TREE_TOP[half], 1)
                 elif at(x, y + 1) != '#':
                     put(x, y, TREE_BOTTOM[half], 1)

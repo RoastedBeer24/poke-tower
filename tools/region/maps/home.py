@@ -87,8 +87,8 @@ def piece(x, y):
     c = at(x, y)
     if c == '#':
         half = x % 2
-        if at(x - half + (1 - half), y) != '#':
-            return BUSH, True
+        # build check (owner's call: no tree cut in two): a wood starts on an even column and ends on an odd one
+        assert at(x - half + (1 - half), y) == '#', f'half a tree at {x},{y}'
         if at(x, y - 1) != '#':
             return TREE_TOP[half], True
         if at(x, y + 1) != '#':
