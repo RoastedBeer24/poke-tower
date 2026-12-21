@@ -5,9 +5,10 @@ same rules as the beach: tools/region/maps/beach.py), with only the buildings st
   '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges)
   '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
   '~' the pond (fishing, pool 'pond')   'T' the old tree with the secret base (Emerald's tree base entrance)
-  'H' the house (Brendan's house, block for block)   'P' 포켓몬 오두막 (General's red-roof house; the farm Pokemon's home)
-  'E' the 온실 (greenhouse) site, 'S' the 창고 (shed) site, 'B' the 사설 대장간 (private smithy) site: grass where the game draws the building once it is bought
-      (PixelLab buildings, ui/home/useHome.tsx); the greenhouse door (warp 3) leads to 'asdal/home_green'
+  'H' the house (Brendan's house, block for block)
+  'P' 포켓몬 오두막, 'E' the 온실 (greenhouse), 'S' the 창고 (shed), 'B' the 사설 대장간 (private smithy): grass where each
+      building stands at first; the player can move them all (game/homeLots.ts; the hut = General's red-roof house as a
+      picture, tools/home_icons/bld_hut.png; the others PixelLab). Warps 2 / 3 = the hut / greenhouse doors, moved with them
   'F' 'G' 'J' 'K' farmland (grass the hoe tills; plots are drawn by the game): F = the start, G / J / K = the three
       areas the farm expands into (game/home.ts FIELDS / LANDS), each behind the woods
   '1' '2' '3' the way into an expansion area: a path where a cut tree / boulder stands until it is bought (the game
@@ -73,8 +74,6 @@ POND = {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192}           
 PATH = 0x121
 PATCH = {'n': 0x119, 's': 0x129, 'w': 0x120, 'e': 0x122,                          # path cells with grass beside
          'nw': 0x118, 'ne': 0x11a, 'sw': 0x128, 'se': 0x12a}
-HUT = [[0x008, 0x009, 0x009, 0x00a], [0x010, 0x011, 0x011, 0x012],
-       [0x018, 0x019, 0x00b, 0x01a], [0x020, 0x021, 0x013, 0x022]]                 # door = row 3, column 1
 PATHY = ':123'
 
 
@@ -137,15 +136,26 @@ assert ROWS[door[1] + 1][door[0]] == ':', 'the house door opens on the path'
 farm.warp(door[0], door[1], 'asdal/home_in', 0)                  # warp 0: the house door
 tx, ty, n = box('T'); assert n == 4 and tx % 2 == 0
 farm.warp(tx, ty + 1, 'asdal/home_base', 0)                       # warp 1: the old tree (the secret base)
+# 포켓몬 오두막 and the 온실 are buildings the player places (game/homeLots.ts, drawn by ui/home/useHome.tsx): their
+# warps here are only where they stand at first; the game moves them with the building (Town `warpFix`).
 px, py, n = box('P'); assert n == 16
-for j in range(4):
-    for i in range(4):
-        farm.cells[(py + j) * W + px + i] = HUT[j][i] | (0 if (i, j) == (1, 3) else 1 << 10)
-assert ROWS[py + 4][px + 1] == ':', 'the hut door opens on the path'
-farm.warp(px + 1, py + 3, 'asdal/home_hut', 0)                    # warp 2: 포켓몬 오두막
+farm.warp(px + 1, py + 3, 'asdal/home_hut', 0)                    # warp 2: 포켓몬 오두막's door
 ex, ey, n = box('E'); assert n == 20
 farm.warp(ex + 2, ey + 3, 'asdal/home_green', 0)                  # warp 3: the greenhouse door (bottom middle)
 assert ROWS[ey + 4][ex + 2] == '.', 'the greenhouse door opens on grass'
+# Where buildings may stand (client/src/data/farmground.json for game/homeLots.ts): 'b' open grass, '.' walkable
+# ground that must stay clear (paths, farmland, the tiles in front of the fixed doors), '#' solid.
+fixed = [(w['x'], w['y'] + 1) for w in farm.warps[:2]]
+ground = []
+for y in range(H):
+    r = ''
+    for x in range(W):
+        c = ROWS[y][x]
+        solid = bool(farm.cells[y * W + x] & (1 << 10))
+        r += '#' if solid or c == '~' else 'b' if c in '.,PESB' and (x, y) not in fixed else '.'
+    ground.append(r)
+import json as _json
+_json.dump({'w': W, 'h': H, 'rows': ground}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
 TEXTS = {
     'm': '우편함\n\nX 메뉴의 「마이 하우스」에서 방명록과 방문 설정을 볼 수 있다.',
 }

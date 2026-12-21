@@ -361,6 +361,8 @@ export interface HomeSave {
   /** 양봉통 bought (HIVES) and the last local day their honey was taken */
   hives?: number;
   hiveDay?: number;
+  /** where each farm building stands (game/homeLots.ts; missing = its first place) */
+  lots?: Partial<Record<string, [number, number]>>;
   /** 창고 level (STORES, 0 = the basket alone): how many goods the basket holds */
   store?: number;
   /** 출하 도감: how many of each good were ever shipped */
@@ -963,6 +965,9 @@ export interface HomeView {
   store?: number;
   /** the private smithy's level (game/forge.ts SMITHIES; 0 = none) */
   smithy?: number;
+  /** 양봉통 count and where every building stands (game/homeLots.ts lotsOf) */
+  hives?: number;
+  lots?: Partial<Record<string, [number, number]>>;
 }
 export function homeView(meta: Meta, now = Date.now()): HomeView {
   // Growth brought up to now on a copy (the save itself is not written).
@@ -972,6 +977,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   const h = homeOf(m);
   return {
     level: h.level, plots: MAX_PLOTS, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0, smithy: Math.min(3, Math.max(0, (meta.works?.forge?.home ?? 0) | 0)),
+    hives: Math.min(3, h.hives ?? 0), lots: h.lots ?? {},
     field: h.field.slice(0, MAX_PLOTS).map((p, i) => ({ ...(p.c ? { c: p.c } : {}), s: plotState(h, i, now), gfx: plotGfx(h, i, now) })),
     pets: petsOf(m).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '' })),
   };
@@ -979,6 +985,16 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
 /** Limits of an uploaded view (server/src/home.ts checks the same). */
 export const VIEW_PLACED_MAX = 300, VIEW_NAME_MAX = 20;
 const GFX = /^[a-z0-9_]{1,40}$/, STATES: PlotState[] = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
+const LOT_IDS = ['hut', 'green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2'];
+function cleanLots(v: unknown): Partial<Record<string, [number, number]>> {
+  const out: Partial<Record<string, [number, number]>> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const id of LOT_IDS) {
+    const p = (v as Record<string, unknown>)[id];
+    if (Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= 0 && n < 100)) out[id] = [p[0] as number, p[1] as number];
+  }
+  return out;
+}
 /** A friend's view as it came from the server, made safe to draw (anything odd is dropped or clamped), or null. */
 export function cleanView(v: unknown): HomeView | null {
   if (!v || typeof v !== 'object') return null;
@@ -1002,7 +1018,8 @@ export function cleanView(v: unknown): HomeView | null {
     return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '' }];
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
-  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0) };
+  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0),
+    hives: int(o.hives, 0, 3, 0), lots: cleanLots(o.lots) };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }

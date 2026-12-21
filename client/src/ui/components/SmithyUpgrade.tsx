@@ -9,7 +9,7 @@ import { SMITHIES, homeSmithy, smithyBlock, buySmithy } from '../../game/forge';
 import type { Meta } from '../../game/types';
 
 /** The private smithy's next step (SMITHIES): bigger work and one more step of each upgrade. */
-export function SmithyUpgrade({ meta }: { meta: Meta }) {
+export function SmithyUpgrade({ meta, onBuilt }: { meta: Meta; onBuilt?: () => void }) {
   const k = homeSmithy(meta), d = SMITHIES[k], block = smithyBlock(meta);
   return (
     <div className="card col" style={{ gap: 4, padding: 10 }}>
@@ -20,7 +20,7 @@ export function SmithyUpgrade({ meta }: { meta: Meta }) {
           if (!confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 지을까요?`)) return;
           let ok = false;
           updateSlot(s => { ok = buySmithy(s.meta); });
-          if (ok) { sfx('level'); toast(`${d.name} 완성! 더 좋은 물건을 만들 수 있다.`); }
+          if (ok) { sfx('level'); toast(k ? `${d.name} 완성! 더 좋은 물건을 만들 수 있다.` : `${d.name} 완성! 지을 자리를 골라 주세요.`); if (!k) onBuilt?.(); }
         }}>{block && block !== 'TP가 모자라요.' ? block : tpText(d.price)}</button>
       </div> : <span className="muted" style={{ fontSize: 12 }}>가장 큰 대장간이에요.</span>}
     </div>

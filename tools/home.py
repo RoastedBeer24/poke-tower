@@ -161,12 +161,20 @@ def own(meta):
     own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
     for name in ['t_hoe', 't_hoe2', 't_hoe3']:
         own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
-    for name in ['greenhouse', 'shed', 'smithy']:
+    # The farm buildings (game/homeLots.ts BUILDINGS: w tiles wide). The town draws a picture centred on its spot, so a
+    # building an even number of tiles wide gets one empty tile on its right: its spot is then x0 + w // 2.
+    for name, tiles in [('greenhouse', 5), ('shed', 3), ('smithy', 4), ('hut', 4)]:
         im = Image.open(os.path.join(OWN, f'bld_{name}.png')).convert('RGBA')
-        if name == 'smithy':   # trimmed to its picture (64 wide: four tiles, drawn centred on its spot)
-            im = im.crop(im.getbbox()); pad = Image.new('RGBA', (64, im.height), (0, 0, 0, 0)); pad.alpha_composite(im, ((64 - im.width) // 2, 0)); im = pad
-        im.save(os.path.join(CHARS, f'home_{name}.png'))
-        meta[f'home_{name}'] = {'w': im.width, 'h': im.height, 'frames': 1}
+        if name in ('smithy',):   # trimmed to its picture, centred in its four tiles
+            im = im.crop(im.getbbox())
+        out = Image.new('RGBA', ((tiles + 1 - tiles % 2) * 16, im.height), (0, 0, 0, 0))
+        out.alpha_composite(im, ((tiles * 16 - im.width) // 2, 0))
+        out.save(os.path.join(CHARS, f'home_{name}.png'))
+        meta[f'home_{name}'] = {'w': out.width, 'h': out.height, 'frames': 1}
+    hive = Image.open(os.path.join(OWN, 'hive.png')).convert('RGBA')   # 양봉통: its menu icon, one tile on the farm
+    hive = hive.crop(hive.getbbox())
+    hive.save(os.path.join(CHARS, 'home_hive.png'))
+    meta['home_hive'] = {'w': hive.width, 'h': hive.height, 'frames': 1}
 
 
 def main():

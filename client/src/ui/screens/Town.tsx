@@ -251,7 +251,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -285,6 +285,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   hud?: React.ReactNode;
   /** Where a warp to this key really goes (the player's house by its level), or a Talk = it is shut for now. */
   alias?: (key: string) => string | Talk;
+  /** warps that move (마이 하우스's buildings): map key -> warp index -> where it is now (unpadded), null = shut */
+  warpFix?: (key: string) => Record<number, [number, number] | null> | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -367,7 +369,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const mk = (x: number, y: number, dir: Dir = 'down', spot?: Spot): Actor => ({ x, y, fx: x, fy: y, dir, step: 0, t: 0, dur: WALK_MS, moving: false, home: { x, y }, spot, nextWander: performance.now() + 1500 + Math.random() * 3000 });
 
   const signAt = (x: number, y: number) => (map ? spots.find(s => s.kind === 'sign' && s.x + map.pad === x && s.y + map.pad === y) : undefined);
-  const warpAt = (x: number, y: number) => map?.warps.find(w => w.x === x && w.y === y);
+  /** A map's warps with the moved ones where they are now (padded, as the map's own). */
+  const warpsOf = (key: string, m: MapData) => {
+    const fix = warpFix?.(key);
+    if (!fix) return m.warps;
+    return m.warps.flatMap((w, i) => { const f = fix[i]; return f === undefined ? [w] : f === null ? [] : [{ ...w, x: f[0] + m.pad, y: f[1] + m.pad }]; });
+  };
+  const warpAt = (x: number, y: number) => (map ? warpsOf(mapKey, map) : undefined)?.find(w => w.x === x && w.y === y);
   const ledgeAt = (x: number, y: number) => map?.ledges?.find(l => l[0] === x && l[1] === y)?.[2];
   const doorAt = (x: number, y: number) => map?.doors?.find(d => d.x === x && d.y === y);
   const escalatorAt = (x: number, y: number) => !!map?.escalators?.some(e => e[0] === x && e[1] === y);
@@ -657,7 +665,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     sfx('confirm');
     setFade(true);
     loadMap(dest).then(m => {
-      const t = m.warps[w.id] ?? m.warps[0];
+      const fix = warpFix?.(dest)?.[w.id];
+      const t0 = m.warps[w.id] ?? m.warps[0];
+      const t = fix ? { ...t0, x: fix[0] + m.pad, y: fix[1] + m.pad } : t0;
       // Map edges say which way you walk in; doors drop you below (outside) or above (rooms); an animated door
       // opens and you step out of it; off an escalator you step onto the floor beside it.
       const free = (x: number, y: number) => m.walk[y]?.[x] === '1' && !m.warps.some(o => o.x === x && o.y === y);

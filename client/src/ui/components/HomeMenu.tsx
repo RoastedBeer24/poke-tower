@@ -23,6 +23,7 @@ import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
 import type { HomeTab } from '../home/useHome';
 import { SmithyUpgrade } from './SmithyUpgrade';
+import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['dex', '출하 도감'], ['visit', '방문']];
@@ -42,7 +43,7 @@ const HomeIcon = ({ id, size = 24 }: { id: string; size?: number }) => <img src=
 const GoodPic = ({ g }: { g: GoodId }) => <img src={goodIcon(g)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 
 export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string>; visiting?: boolean }
-export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove }) {
+export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlace }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove; onPlace?: (id: BuildingId) => void }) {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
@@ -83,8 +84,8 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                 )}
               </div>
             ))}
-            <FarmBuildings h={h} tp={tp} lv={lv} buy={buy} />
-            <SmithyUpgrade meta={meta} />
+            <FarmBuildings h={h} tp={tp} lv={lv} buy={buy} onPlace={onPlace} smithy={meta.works?.forge?.home ?? 0} />
+            <SmithyUpgrade meta={meta} onBuilt={() => onPlace?.('smithy')} />
             <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고, 밤에는 옆의 포켓몬 오두막에서 쉬어요.</span>
           </div>
         )}
@@ -385,7 +386,7 @@ function ShipTab() {
 }
 
 /** 포켓몬 오두막 / 온실 / 양봉통 (the house tab). */
-function FarmBuildings({ h, tp, lv, buy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean }) {
+function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean; onPlace?: (id: BuildingId) => void; smithy: number }) {
   const hut = h.hut ?? 0, next = HUTS[hut + 1], hives = h.hives ?? 0;
   const store = h.store ?? 0, nextStore = STORES[store + 1];
   const row = (icon: string, name: string, note: string, price: number | null, level: number, run: () => void) => (
@@ -396,23 +397,28 @@ function FarmBuildings({ h, tp, lv, buy }: { h: ReturnType<typeof homeOf>; tp: n
         : <button className="btn small primary" disabled={tp < price} onClick={run}>{tpText(price)}</button>)}
     </div>
   );
+  const built = builtOf(h, smithy);
   return (
     <div className="col home-fert" style={{ gap: 6 }}>
+      {onPlace && <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
+        <b style={{ fontSize: 13 }}>건물 배치</b><span className="muted" style={{ fontSize: 12 }}>빈 풀밭 어디로든 옮길 수 있어요 (무료).</span>
+        {built.map(id => <button key={id} className="btn small" onClick={() => onPlace(id)}>{BUILDINGS[id].name}{id.startsWith('hive') ? ` ${Number(id.slice(4)) + 1}` : ''} 옮기기</button>)}
+      </div>}
       {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `바구니에 ${basketCap(h).toLocaleString()}개까지 담아요 (지금 ${basketCount(h).toLocaleString()}개). 가득 차면 수확할 수 없어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, () => {
         if (!nextStore || !confirm(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`)) return;
-        buy(buyStore, `「${nextStore.name}」${iga(nextStore.name).slice(nextStore.name.length)} 생겼어요! 바구니에 ${nextStore.cap.toLocaleString()}개까지 담을 수 있어요.`);
+        if (buy(buyStore, `「${nextStore.name}」${iga(nextStore.name).slice(nextStore.name.length)} 생겼어요! 바구니에 ${nextStore.cap.toLocaleString()}개까지 담을 수 있어요.`) && !store) onPlace?.('shed');
       })}
       {row('hut', `${HUTS[hut]!.name}${next ? ` → ${next.name}` : ' (최고)'}`, '고칠 때마다 물 타입은 한 시간에 한 칸 더 물을 주고, 풀 타입은 작물을 조금 더 빨리 키워요.', next ? next.price : null, next?.level ?? 0, () => {
         if (!next || !confirm(`${tpText(next.price)}를 내고 오두막을 「${next.name}」${ro(next.name).slice(next.name.length)} 고칠까요?`)) return;
         buy(buyHut, `오두막이 「${next.name}」${iga(next.name).slice(next.name.length)} 됐어요!`);
       })}
-      {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장 북쪽에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
+      {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장의 빈 풀밭에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
         if (!confirm(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`)) return;
-        buy(buyGreenhouse, '온실을 지었어요! 농장 북쪽 온실 안의 밭은 늘 제철이에요.');
+        if (buy(buyGreenhouse, '온실을 지었어요! 지을 자리를 골라 주세요. 온실 안의 밭은 늘 제철이에요.')) onPlace?.('green');
       })}
       {row('hive', `양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
         if (!confirm(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`)) return;
-        buy(buyHive, '양봉통을 놓았어요! 내일부터 꿀이 쌓여요.');
+        if (buy(buyHive, '양봉통을 샀어요! 놓을 자리를 골라 주세요. 내일부터 꿀이 쌓여요.')) onPlace?.(`hive${hives}` as BuildingId);
       })}
     </div>
   );

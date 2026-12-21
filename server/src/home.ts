@@ -12,6 +12,7 @@ const GFX = /^[a-z0-9_]{1,40}$/, ID = /^[a-z0-9]{1,40}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 
+const LOT_IDS = ['hut', 'green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2'];
 /** The view as JSON to store (only the known fields), or the reason it is refused. */
 export function checkHomeView(v: unknown): { view: string } | { error: string } {
   const bad = { error: '집 정보가 올바르지 않아요.' };
@@ -21,6 +22,15 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
   if (v.green !== undefined && typeof v.green !== 'boolean') return bad;
   if (v.store !== undefined && !int(v.store, 0, HOME_STORES - 1)) return bad;
   if (v.smithy !== undefined && !int(v.smithy, 0, 3)) return bad;
+  if (v.hives !== undefined && !int(v.hives, 0, 3)) return bad;
+  const lots: Record<string, [number, number]> = {};
+  if (v.lots !== undefined) {
+    if (!isObj(v.lots)) return bad;
+    for (const [k, p] of Object.entries(v.lots)) {
+      if (!LOT_IDS.includes(k) || !Array.isArray(p) || p.length !== 2 || !int(p[0], 0, 99) || !int(p[1], 0, 99)) return bad;
+      lots[k] = [p[0] as number, p[1] as number];
+    }
+  }
   if (typeof v.visit !== 'string' || !VISIT.includes(v.visit)) return bad;
   if (!Array.isArray(v.field) || v.field.length > HOME_PLOTS) return bad;
   const field = [];
@@ -43,7 +53,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
     if (typeof p.name !== 'string') return bad;
     pets.push({ species: p.species, shiny: p.shiny, name: p.name.slice(0, 20) });
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0 });
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, lots });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

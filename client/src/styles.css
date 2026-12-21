@@ -1064,3 +1064,5 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .home-dex { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
 .home-dex-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: rgba(0,0,0,0.05); font-size: 11px; text-align: center; }
 .home-dex-cell.unknown img { filter: brightness(0) opacity(0.35); }
+/* 건물 배치 (ui/home/BuildingPlacer.tsx): the farm from above, as big as the window allows */
+.placer-map { width: min(88vw, calc(70vh * 1.2), 1152px); aspect-ratio: 48 / 40; image-rendering: pixelated; cursor: crosshair; border-radius: 6px; touch-action: none; }

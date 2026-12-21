@@ -16,7 +16,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, GREENHOUSE, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -25,6 +25,8 @@ import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
 import { SMITHIES } from '../../game/forge';
+import { BUILDINGS, BUILDING_WARPS, FARM_W, buildable, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
+import { BuildingPlacer } from './BuildingPlacer';
 export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
@@ -67,6 +69,21 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const [clock, setClock] = useState(0);
   const [moving, setMoving] = useState<Placed | null>(null); // a placed piece being moved (꾸미기 tab)
   const atHome = HOME_MAPS.has(here);
+  // Where the farm's buildings stand now (yours, or the friend's you visit); furniture on the farm keeps its tile.
+  const [placing, setPlacing] = useState<BuildingId | null>(null);
+  const lotsNow = useMemo(() => {
+    const vv = visit?.view;
+    if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
+    const hh = homeOf(clone({ home: meta.home }) as Meta);
+    return lotsOf(hh, meta.works?.forge?.home ?? 0, farmTaken(hh.placed));
+  }, [slot, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The hut's / greenhouse's door warps where those buildings stand (none = shut). */
+  const warpFix = (key: string): Record<number, [number, number] | null> | undefined => {
+    if (key !== FARM) return undefined;
+    const out: Record<number, [number, number] | null> = {};
+    for (const [id, w] of Object.entries(BUILDING_WARPS) as [BuildingId, number][]) { const at = lotsNow[id]; out[w] = at ? doorAt(id, at) : null; }
+    return out;
+  };
   // The taxi's Corviknight, 펠리퍼 and the house Pokemon walk as follower sprites.
   useEffect(() => { void loadFollowers().catch(() => undefined); }, []);
   // While at home: the plots grow (redrawn every 20 s) and the save catches up every minute (pets' watering).
@@ -261,40 +278,37 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const { x, y, map } = plotXY(i);
       (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
     }
-    // The farm's buildings (PixelLab, tools/home.py): the greenhouse north of the field (its door = the map's warp 3 at
-    // (20, 7), tools/region/maps/home.py; the building is drawn flat so whoever stands in the doorway shows over it, and
-    // its other tiles are blocked by invisible spots) and the shed by the road (its door is the spot that talks).
-    const green = v ? !!v.green : !!h!.green, store = v ? v.store ?? 0 : h!.store ?? 0;
-    const block = (id: string, x0: number, y0: number, w: number, hgt: number, skip: [number, number] | null, talk: () => Talk) => {
-      for (let y = y0; y < y0 + hgt; y++) for (let x = x0; x < x0 + w; x++) if (!skip || skip[0] !== x || skip[1] !== y) farm.push({ id: `${id}${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: 'none', face: 'down', talk });
-    };
-    const greenTalk = (): Talk => ({ name: '', text: '유리 온실이다. 안의 밭은 계절과 상관없이 늘 제철이다.' });
-    if (green) {
-      farm.push({ id: 'greenhouse', kind: 'npc', x: 20, y: 7, gfx: 'home_greenhouse', face: 'down', flat: true, hint: 'none', talk: greenTalk });
-      block('gh', 18, 3, 5, 5, [20, 7], greenTalk);
-    } else farm.push({ id: 'greensite', kind: 'npc', x: 20, y: 7, gfx: 'none', hint: 'check', face: 'down', talk: () => ({
-      name: '', text: `온실을 지을 만한 빈터다.${v ? '' : `\n\n농사 레벨 ${GREENHOUSE.level}부터 「마이 하우스」의 집 탭에서 지을 수 있다.`}`,
-      choices: v ? undefined : [{ label: '집 탭 보기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] }) });
-    if (store) {
-      const shedTalk = (): Talk => {
+    // The farm's buildings stand where the player put them (game/homeLots.ts): a picture drawn on its spot (centred,
+    // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The hut's and the
+    // greenhouse's doors are warps that move with them (`warpFix`); the shed's and the smithy's door is the talking spot.
+    const smithy = v ? v.smithy ?? 0 : meta.works?.forge?.home ?? 0;
+    const store = v ? v.store ?? 0 : h!.store ?? 0;
+    const lots = lotsNow;
+    const moveChoice = (id: BuildingId) => (v ? [] : [{ label: '옮기기', run: () => setPlacing(id) }]);
+    const talkOf: Record<BuildingId, () => Talk> = {
+      hut: () => ({ name: '', text: `포켓몬 오두막이다. 밤이면 농장의 포켓몬들이 여기서 쉰다.`, choices: v ? undefined : [...moveChoice('hut'), { label: '그만두기', run: () => undefined }] }),
+      green: () => ({ name: '', text: '유리 온실이다. 안의 밭은 계절과 상관없이 늘 제철이다.', choices: v ? undefined : [...moveChoice('green'), { label: '그만두기', run: () => undefined }] }),
+      shed: () => {
         if (v) return { name: '', text: `${owner}의 ${STORES[store]!.name}다.` };
         const hh = homeOf(currentSlot().meta);
-        return { name: STORES[store]!.name, text: `거둔 것을 쌓아 두는 창고다.\n\n바구니 ${basketCount(hh).toLocaleString()} / ${basketCap(hh).toLocaleString()}개`, choices: [{ label: '골라서 보내기', run: () => openMenu('ship') }, { label: '창고 늘리기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] };
-      };
-      farm.push({ id: 'shed', kind: 'npc', x: 19, y: 23, gfx: 'home_shed', face: 'down', hint: 'check', talk: shedTalk });
-      block('shed', 18, 21, 3, 3, [19, 23], shedTalk);
+        return { name: STORES[store]!.name, text: `거둔 것을 쌓아 두는 창고다.\n\n바구니 ${basketCount(hh).toLocaleString()} / ${basketCap(hh).toLocaleString()}개`, choices: [{ label: '골라서 보내기', run: () => openMenu('ship') }, { label: '창고 늘리기', run: () => openMenu('house') }, ...moveChoice('shed'), { label: '그만두기', run: () => undefined }] };
+      },
+      smithy: () => (v ? { name: '', text: `${owner}의 ${SMITHIES[smithy - 1]!.name}다. 화덕이 따뜻하다.` }
+        : { name: SMITHIES[smithy - 1]!.name, text: '내 대장간이다. 화덕에 불이 살아 있다.', choices: [{ label: '대장일 하기', run: () => openForge() }, ...moveChoice('smithy'), { label: '그만두기', run: () => undefined }] }),
+      hive0: () => hiveTalk('hive0'), hive1: () => hiveTalk('hive1'), hive2: () => hiveTalk('hive2'),
+    };
+    const hiveTalk = (id: BuildingId): Talk => ({ name: '', text: '양봉통이다. 벌들이 부지런히 꿀을 모으고 있다. 꿀은 하루에 한 통씩 바구니에 쌓인다.', choices: v ? undefined : [...moveChoice(id), { label: '그만두기', run: () => undefined }] });
+    for (const [id, at] of Object.entries(lots) as [BuildingId, [number, number]][]) {
+      const b = BUILDINGS[id], talk = talkOf[id], [px, py] = picSpot(id, at), door = doorAt(id, at);
+      const warp = BUILDING_WARPS[id] !== undefined;
+      const talks = !warp && door ? door : null;   // the shed / smithy door (= its picture's spot)
+      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, face: 'down', hint: talks || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
+      for (const c of lotCells(id, at)) {
+        const x = c % FARM_W, y = (c - x) / FARM_W;
+        if ((x === px && y === py && (talks || b.w === 1)) || (warp && door && door[0] === x && door[1] === y)) continue;
+        farm.push({ id: `bld:${id}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: 'none', face: 'down', talk });
+      }
     }
-    // The private smithy (game/forge.ts SMITHIES; PixelLab building) south-west of the pond: any of its tiles opens it.
-    const smithy = v ? v.smithy ?? 0 : meta.works?.forge?.home ?? 0;
-    if (smithy) {
-      const smithyTalk = (): Talk => (v ? { name: '', text: `${owner}의 ${SMITHIES[smithy - 1]!.name}다. 화덕이 따뜻하다.` }
-        : { name: SMITHIES[smithy - 1]!.name, text: '내 대장간이다. 화덕에 불이 살아 있다.', choices: [{ label: '대장일 하기', run: () => openForge() }, { label: '그만두기', run: () => undefined }] });
-      farm.push({ id: 'smithy', kind: 'npc', x: 7, y: 31, gfx: 'none', face: 'down', hint: 'check', talk: smithyTalk });
-      farm.push({ id: 'smithypic', kind: 'npc', x: 6, y: 31, gfx: 'home_smithy', face: 'down', flat: true, hint: 'none', talk: smithyTalk });
-      block('smithy', 5, 28, 4, 4, null, smithyTalk);
-    } else if (!v) farm.push({ id: 'smithysite', kind: 'npc', x: 6, y: 31, gfx: 'none', hint: 'check', face: 'down', talk: () => ({
-      name: '', text: `대장간을 지을 만한 빈터다.\n\n대장장이 레벨 ${SMITHIES[0]!.level + 1}부터 「마이 하우스」의 집 탭에서 사설 대장간을 지을 수 있다. (${tpText(SMITHIES[0]!.price)})`,
-      choices: [{ label: '집 탭 보기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] }) });
     // The ways into the areas not opened yet: a cut tree / boulder on the path (땅 넓히기).
     LANDS.forEach((l, k) => {
       if (k <= land) return;
@@ -330,8 +344,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
     const petMap = night ? HUT : FARM;
     const spotsFor = petMap === FARM ? [[10, 13], [11, 22], [22, 26], [18, 29], [8, 30], [10, 3]] as const : HUT_SPOTS;
+    const covered = new Set((Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => lotCells(id, at)));
     pets.forEach((p, i) => {
-      const [x, y] = spotsFor[i]!;
+      let [x, y] = spotsFor[i]! as readonly number[] as [number, number];
+      if (petMap === FARM && covered.has(y * FARM_W + x)) [x, y] = freeNear(x, y, covered);
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
       (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
@@ -356,13 +372,12 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, visit, clock, night, online, atHome]);
+  }, [slot, visit, clock, night, online, atHome, lotsNow]);
 
   /** The house door / the old tree lead by the house's level. */
   const alias = (key: string): string | Talk => {
     const level = visit ? visit.view.level : homeOf(meta).level;
     if (key === HOUSE_IN) return HOUSE_MAP[level]!;
-    if (key === GREEN && !(visit ? visit.view.green : homeOf(meta).green)) return { name: '', text: '온실을 지을 만한 빈터다.' };
     if (key === 'asdal/home_base' && level < 3) return { name: '', text: '오래된 나무다. 줄기에 덩굴로 가려진 구멍이 있다.\n\n(집을 「비밀기지」까지 늘리면 들어갈 수 있다.)' };
     return key;
   };
@@ -420,6 +435,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       if (!wall) return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.';
     } else if (!open(x, y)) return '앞이 막혀 있어서 놓을 수 없어요.';
     if (plotAt(x, y, map) >= 0) return '밭에는 놓을 수 없어요.';
+    if (map === FARM && (Object.entries(lotsNow) as [BuildingId, [number, number]][]).some(([bid, at]) => {
+      const f = doorFront(bid, at);
+      return lotCells(bid, at).includes(y * FARM_W + x) || (f && f[0] === x && Math.abs(f[1] - y) <= 0);
+    })) return '건물이나 건물 문 앞에는 놓을 수 없어요.';
     const p = me.current;
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
     if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && s.id !== (self ? `decor:${self.map}:${self.x},${self.y}` : ''))) return '그 자리에는 이미 무언가 있어요.';
@@ -451,12 +470,29 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const weather = (key: string): Weather | null => (key === FARM ? weatherAt() : null);
 
   const windows = <>
+    {placing && lotsNow[placing] && <BuildingPlacer id={placing} lots={lotsNow} taken={farmTaken(homeOf(clone({ home: meta.home }) as Meta).placed)} onClose={() => setPlacing(null)} onDone={at => {
+      const id = placing;
+      let ok = false;
+      updateSlot(s => { const hh = homeOf(s.meta); ok = moveBuilding(hh, s.meta.works?.forge?.home ?? 0, id, at, farmTaken(hh.placed)); });
+      setPlacing(null);
+      if (ok) { sfx('confirm'); toast(`${eul(BUILDINGS[id].name)} 옮겼어요.`); } else { sfx('error'); toast('그 자리에는 지을 수 없어요.'); }
+    }} />}
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree };
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id) };
 }
 
+/** Farm furniture's tiles (buildings never cover them). */
+const farmTaken = (placed: Placed[]) => new Set(placed.filter(p => p.map === FARM).map(p => p.y * FARM_W + p.x));
+/** The nearest open grass to (x, y) not under a building (a farm Pokemon's spot moved off one). */
+function freeNear(x: number, y: number, covered: Set<number>): [number, number] {
+  for (let r = 1; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && buildable(nx, ny) && !covered.has(ny * FARM_W + nx)) return [nx, ny];
+  }
+  return [x, y];
+}
 /** Where the farm Pokemon rest at night in 포켓몬 오두막 (open floor of public/region/asdal/home_hut, away from the door). */
 const HUT_SPOTS = [[5, 5], [7, 6], [8, 4], [4, 7], [6, 4], [10, 7]] as const;
 const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[]; signs?: { x: number; y: number }[] }>>();

@@ -142,11 +142,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
   plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
-  `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house and
-  General's red-roof house (포켓몬 오두막 `asdal/home_hut` = the Route 117 Day Care room) stamped whole; PLAN 'E' / 'S' = the sites of
-  the 온실 and the 창고, buildings no game has, so made with PixelLab (owner's call, `tools/home_icons/bld_*` → `chars/home_greenhouse`
-  80x72 / `home_shed` 48x56 by `tools/home.py`) and drawn by `useHome` once bought (the greenhouse flat with invisible blocking spots,
-  its door = farm warp 3 → 온실 `asdal/home_green` = Route 104's flower shop with its middle planters cleared for an 8x4 field); house rooms by level `HOUSE_MAP`:
+  `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house stamped whole;
+  every farm building stands where the player puts it (owner's call, 2026-12: `game/homeLots.ts`): 포켓몬 오두막 (General's
+  red-roof house cut out as a picture, `tools/home_icons/bld_hut.png`; inside `asdal/home_hut` = the Route 117 Day Care room), 온실,
+  창고, 사설 대장간 (PixelLab, owner's call) and up to 3 양봉통 (their icon), pictures `chars/home_<x>` by `tools/home.py` (even
+  widths padded a tile on the right so the picture centres on `picSpot`); `BUILDINGS` (footprint, door, first place = PLAN
+  'P' / 'E' / 'S' / 'B'), `HomeSave.lots` (saveSync 'newer'), `lotsOf` (saved lot if it still fits, else its first place, else
+  the first free spot: the same on every device), `lotProblem` (only open grass from `client/src/data/farmground.json`, which
+  `home.py` writes; no overlap, door fronts open, nothing cut off from the taxi: a flood fill), `moveBuilding`; window
+  `ui/home/BuildingPlacer.tsx` (the farm from above, mouse / arrows + Enter), opened from a building's 「옮기기」, the house tab's
+  건물 배치 row, and right after buying one; the hut's and greenhouse's doors are farm warps 2 / 3 moved by `Town` prop `warpFix`
+  (null = shut; 온실 `asdal/home_green` = Route 104's flower shop with its middle planters cleared for an 8x4 field); farm Pokemon
+  and furniture keep off buildings (`freeNear`, `fitsAt`); house rooms by level `HOUSE_MAP`:
   오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the farm's old tree; the door
   warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
   farm Pokemon are outside by day and in 포켓몬 오두막 at night. Fields (owner's call: no plots at first): `FIELDS` = the farmland
