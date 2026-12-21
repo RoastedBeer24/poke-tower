@@ -6,7 +6,8 @@ import {
 import { giveSkillGift, claimGift, isGiftWaiting, unreadCount, mergeInbox, SKILL_GIFT_TP, addInbox, INBOX_CAP } from '../src/game/inbox';
 import { mergeSaves } from '../src/game/saveSync';
 import { newVein, strikeVein, cracksOf, CRACKS } from '../src/game/mine';
-import { newHome, plant, harvest, totalMs, ship, shipCap, SHIP_CAP, startBatch, collectBatches, RECIPES, PRICE } from '../src/game/home';
+import { newHome as rawHome, plant, harvest, totalMs, ship, shipCap, SHIP_CAP, startBatch, collectBatches, RECIPES, PRICE } from '../src/game/home';
+const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
 
 const oldSave = (): Meta => ({
   tp: 100, works: { forge: { ore: {}, xp: 40, goods: [], skills: { bellows: 2 } }, mine: { veins: 5 }, dig: { count: 2 } },
@@ -88,7 +89,7 @@ describe('직업 기술', () => {
     expect(haul(2)).toBe(haul(0) + 2);
   });
   it('farming skills: seeds kept, extra crops, quicker and doubled batches, better shipping', () => {
-    const h = newHome(); h.plots = 2; h.seeds = { leek: 2 };
+    const h = newHome(); h.seeds = { leek: 2 };
     expect(plant(h, 0, 'leek', 0, { seedsave: 2 }, () => 0)).toBe(true);
     expect(h.seeds.leek).toBe(2); // kept
     h.field[0]!.g = totalMs('leek');

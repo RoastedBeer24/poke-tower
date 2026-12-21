@@ -966,8 +966,9 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .home-hud button.chip { cursor: pointer; }
 .home-menu { width: min(560px, 96vw); }
 .home-grid { display: grid; gap: 3px; max-width: 280px; }
-.home-cell { aspect-ratio: 1; border-radius: 4px; border: 1px solid #7a5a3a; background: #9c7048; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.home-cell { aspect-ratio: 1; border-radius: 4px; border: 1px solid #5e7a3a; background: #7a9a4e; display: grid; place-items: center; padding: 0; cursor: pointer; }
 .home-cell:disabled { background: #555; border-color: #444; opacity: 0.4; cursor: default; }
+.home-cell.tilled { background: #9c7048; border-color: #7a5a3a; }
 .home-cell.crop { background: #6e8a3a; }
 .home-cell.spr { background: #3a6e9a; }
 .home-cell.on { outline: 2px solid #ffd84a; }

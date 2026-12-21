@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  newHome, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyPlots, sprinkled, petsWater, applyHelp, plotGfx,
+  newHome as rawHome, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
 } from '../src/game/home';
+
+/** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
+const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
 import { toRanch } from '../src/game/storage';
 import { checkHomeView } from '../../server/src/home';
 import { CAFE_FARM_BONUS, FARM_CROPS, dishOf } from '../src/game/games/cafe';
@@ -65,9 +68,13 @@ describe('마이 하우스 farm', () => {
     expect(now).toBe(SHIP_CAP); expect(later).toBe(20 * PRICE.balm - SHIP_CAP);
     expect(carryTotal(m)).toBe(later);
   });
-  it('plot and house purchases', () => {
+  it('land and house purchases', () => {
     const m = meta(1e6);
-    expect(buyPlots(m).ok).toBe(true); expect(homeOf(m).plots).toBe(18);
+    expect(buyLand(m).ok).toBe(false); // farm level 1
+    homeOf(m).xp = 1e6;
+    for (let i = 1; i < LANDS.length; i++) expect(buyLand(m).ok).toBe(true);
+    expect(buyLand(m).ok).toBe(false); expect(homeOf(m).land).toBe(LANDS.length - 1);
+    expect(m.tp).toBe(1e6 - LANDS.reduce((a, l) => a + l.price, 0));
     for (let i = 1; i < HOUSE_LEVELS.length; i++) expect(upgradeHouse(m).ok).toBe(true);
     expect(upgradeHouse(m).ok).toBe(false);
   });
@@ -251,11 +258,11 @@ describe('마이 하우스 audit fixes', () => {
     expect(checkHomeView(view)).toHaveProperty('view');
     expect(cleanView(view)).toEqual(JSON.parse((checkHomeView(view) as { view: string }).view));
     expect(checkHomeView({ ...view, plots: 1e9 })).toHaveProperty('error');
-    expect(checkHomeView({ ...view, field: Array(100).fill({ s: 'empty', gfx: 'x' }) })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, field: Array(MAX_PLOTS + 1).fill({ s: 'empty', gfx: 'x' }) })).toHaveProperty('error');
     expect(checkHomeView({ ...view, placed: [{ id: 'pikachu_doll', map: 'mauville', x: 1, y: 1 }] })).toHaveProperty('error');
     expect(checkHomeView({ ...view, field: [{ s: 'empty', gfx: '../x' }] })).toHaveProperty('error');
     const bad = cleanView({ level: 99, plots: 1e9, visit: 'all', field: Array(100).fill({ s: 'ripe', gfx: '<b>' }), placed: [{ id: 'nope', map: 'asdal/home', x: 1, y: 1 }], pets: Array(9).fill({ species: 'pikachu', shiny: 1, name: 'x'.repeat(99) }) })!;
-    expect(bad.level).toBe(3); expect(bad.plots).toBe(36); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(36);
+    expect(bad.level).toBe(3); expect(bad.plots).toBe(100); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(100);
     expect(bad.field[0]!.gfx).toBe('berry_dirt'); expect(bad.placed).toEqual([]); expect(bad.pets.length).toBe(6); expect(bad.pets[0]!.name.length).toBe(20);
   });
   it('the view is brought up to now without writing the save', () => {
@@ -264,5 +271,30 @@ describe('마이 하우스 audit fixes', () => {
     const v = homeView(m, t + 2 * H);
     expect(v.field[0]!.s).toBe('ripe');
     expect(h.field[0]!.g).toBe(0);
+  });
+  it('the hoe tills grass into plots; only tilled ones take seeds; plots and the map agree', () => {
+    const h = rawHome(), t = 1e12;
+    expect(plotState(h, 0, t)).toBe('untilled');
+    expect(plant(h, 0, 'leek', t)).toBe(false);
+    expect(till(h, 0, t)).toBe(true); expect(till(h, 0, t)).toBe(false);
+    expect(plant(h, 0, 'leek', t)).toBe(true);
+    // an expansion area stays locked until bought
+    const far = MAX_PLOTS - 1;
+    expect(plotState(h, far, t)).toBe('locked'); expect(till(h, far, t)).toBe(false);
+    h.land = 3; expect(plotState(h, far, t)).toBe('untilled');
+    for (let i = 0; i < MAX_PLOTS; i++) { const p = plotXY(i); expect(plotAt(p.x, p.y)).toBe(i); }
+    // the first field keeps the old layout (old saves' plot indices)
+    expect(plotXY(7)).toEqual({ x: plotXY(0).x + 1, y: plotXY(0).y + 1 });
+  });
+  it('an old save keeps its open plots tilled and gets the rows it bought paid back once', () => {
+    const m = { tp: 0, home: rawHome() } as unknown as Meta, h = homeOf(m);
+    delete h.v; h.plots = 24; delete h.land;
+    migrateHome(m);
+    expect(h.field[23]!.t).toBe(1); expect(h.field[24]!.t).toBeUndefined();
+    expect(h.v).toBe(2); expect(h.plots).toBeUndefined();
+    const gift = m.inbox?.find(i => i.id === 'gift:farmland');
+    expect(gift?.gift).toBe(5000 + 7500);
+    migrateHome(m);
+    expect(m.inbox?.filter(i => i.id === 'gift:farmland').length).toBe(1);
   });
 });

@@ -2,9 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mergeSaves, summarize, progressScore, same } from '../src/game/saveSync';
 import type { Meta, Mon, SaveSlot } from '../src/game/types';
 import {
-  newHome, plant, harvest, tick, homeOf, totalMs, CROPS, startBatch, applyHelp, upgradeHouse, buyPlots, placeSprinkler, sprinklersOwned,
-  weatherAt, HOUSE_LEVELS, PLOT_PRICES, SPRINKLER_PRICE, type HomeSave,
+  newHome as rawHome, plant, harvest, tick, homeOf, totalMs, CROPS, startBatch, applyHelp, upgradeHouse, buyLand, placeSprinkler, sprinklersOwned,
+  weatherAt, HOUSE_LEVELS, LANDS, SPRINKLER_PRICE, type HomeSave,
 } from '../src/game/home';
+
+/** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
+const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
 
 // ---------------------------------------------------------------------------------------------------
 // Pure merge rules
@@ -580,13 +583,13 @@ describe('mergeSaves: 마이 하우스', () => {
   });
   it('the same upgrade bought on both devices is paid once; sprinklers bought on both are all kept', () => {
     const base = withHome();
-    const a = edit(base, 2000, s => { upgradeHouse(s.meta); buyPlots(s.meta); placeSprinkler(s.meta, 0, t0); });
+    const a = edit(base, 2000, s => { upgradeHouse(s.meta); s.meta.home!.xp = 1e6; buyLand(s.meta); placeSprinkler(s.meta, 0, t0); });
     const b = edit(base, 3000, s => { upgradeHouse(s.meta); placeSprinkler(s.meta, 5, t0); });
     const r = mergeSaves(base, a, b);
     expect(r.clean).toBe(true);
     const h = r.slot.meta.home!;
-    expect(h.level).toBe(1); expect(h.plots).toBe(18);
-    expect(r.slot.meta.tp).toBe(100000 - HOUSE_LEVELS[1]!.price - PLOT_PRICES[0]! - 2 * SPRINKLER_PRICE);
+    expect(h.level).toBe(1); expect(h.land).toBe(1);
+    expect(r.slot.meta.tp).toBe(100000 - HOUSE_LEVELS[1]!.price - LANDS[1]!.price - 2 * SPRINKLER_PRICE);
     expect(sprinklersOwned(h)).toBe(2);
     expect(h.sprinklers).toEqual([5]); // the newer copy's layout; the other one is spare, placed again for free
     const m = { ...r.slot.meta, tp: 0 } as Meta;

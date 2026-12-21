@@ -8,11 +8,11 @@
 //  afterwards (fixHomeMerge, on the merged save): what both copies did to the same thing counts once:
 //            the same ripe crop picked on both (same PickRec) -> its goods and xp once; the same finished batch taken
 //            on both -> its product once; a planting lost to the other copy's plot -> its seed back; the same house /
-//            field / can upgrade bought on both -> the second payment back; sprinklers bought on both all kept
+//            land / can upgrade bought on both -> the second payment back; sprinklers bought on both all kept
 //            (the newer copy's layout, the others spare, at most MAX_SPRINKLERS, any beyond refunded).
 import type { Meta } from './types';
 import {
-  CANS, FIELD_W, HOUSE_LEVELS, MAX_SPRINKLERS, MADE_KEPT, PLOT_PRICES, SPRINKLER_PRICE, START_PLOTS, batchKey, newHome, normalizeHome, sprinklersOwned,
+  CANS, HOUSE_LEVELS, LANDS, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
 } from './home';
 
@@ -111,9 +111,9 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
       if (g) take(g, 1);
     }
     // Upgrades bought on both copies: the merged level is the higher one, the steps both bought are paid back once.
-    const lv0 = o?.level ?? 0, pl0 = o?.plots ?? START_PLOTS, can0 = o?.can ?? 0;
+    const lv0 = o?.level ?? 0, land0 = o?.land ?? 0, can0 = o?.can ?? 0;
     for (let l = lv0; l < Math.min(a.level, b.level); l++) refund += HOUSE_LEVELS[l + 1]?.price ?? 0;
-    for (let p = pl0; p < Math.min(a.plots, b.plots); p += FIELD_W) refund += PLOT_PRICES[(p - START_PLOTS) / FIELD_W] ?? 0;
+    for (let l = land0; l < Math.min(a.land ?? 0, b.land ?? 0); l++) refund += LANDS[l + 1]?.price ?? 0;
     for (let c = can0; c < Math.min(a.can, b.can); c++) refund += CANS[c + 1]?.price ?? 0;
   }
   // Sprinklers: every one bought on either copy stays (the layout is the newer copy's, the rest are spare).

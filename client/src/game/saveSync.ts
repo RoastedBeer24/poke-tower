@@ -80,7 +80,7 @@ export const RULES: Tree = {
     // field (plot by plot, by its last event), machines / made (the 가공기's batches) and sprSpare are then redone by
     // game/homeSync.ts fixHomeMerge, which also counts once what both copies did to the same thing (see there).
     home: {
-      level: 'max', plots: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
+      level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',

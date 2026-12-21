@@ -1,49 +1,168 @@
 """마이 하우스 (game/home.ts): the player's own farm and house, reached by the Corviknight taxi from 타워 광장.
-The farm is laid out here on Littleroot's own tilesets (General + Petalburg): Brendan's house stamped block for block,
-a sandy field (its plots are drawn by the game: tilled soil and crops are berry-tree sprites), a pond with fish, and an
-old tree with a secret base in it (Emerald's tree base entrance, opened by the last house upgrade).
+The farm is drawn here from scratch (owner's call: never pasted together from pieces of other maps) on Littleroot's own
+tilesets (General + Petalburg): PLAN is the map as text, every cell laid by FIXED rules from its neighbours (`piece`, the
+same rules as the beach: tools/region/maps/beach.py), with only the buildings stamped whole:
+  '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges)
+  '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
+  '~' the pond (fishing, pool 'pond')   'T' the old tree with the secret base (Emerald's tree base entrance)
+  'H' the house (Brendan's house, block for block)   'P' 포켓몬 오두막 (General's red-roof house; the farm Pokemon's home)
+  'F' 'G' 'J' 'K' farmland (grass the hoe tills; plots are drawn by the game): F = the start, G / J / K = the three
+      areas the farm expands into (game/home.ts FIELDS / LANDS), each behind the woods
+  '1' '2' '3' the way into an expansion area: a path where a cut tree / boulder stands until it is bought (the game
+      draws it, ui/home/useHome.tsx)
 Rooms, by house level (the farm door's warp names 'asdal/home_in'; ui/screens/TownLobby.tsx picks the room):
-  0 오두막 = LAYOUT_HOUSE_WITH_BED, 1 단층집 = Brendan's 1F (stairs shut), 2 2층집 = 1F + 2F, 3 = + the secret base
-  (LAYOUT_SECRET_BASE_SHRUB4)."""
+  0 오두막 = LAYOUT_HOUSE_WITH_BED with only its bed left (owner's call), 1 단층집 = Brendan's 1F (stairs shut),
+  2 2층집 = 1F + 2F, 3 = + the secret base (LAYOUT_SECRET_BASE_SHRUB4). 포켓몬 오두막 inside = the Route 117 Day Care."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
 
-W, H = 30, 24
-FIELD = (13, 4, 8, 8)   # the sandy field (x, y, w, h); plots are its inner 6 x 6 (game/home.ts PLOT_AT)
-POND_TL, POND = 0x188, {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192, 'c': 0x170}
-TREE_TOP = (0x00e, 0x00f)
+PLAN = """
+################################################
+################################################
+##...............b......####................b.##
+##......................####..................##
+##..HHHHH.,,.......,,,..####..KKKKKKKKKK......##
+##..HHHHH....PPPP.......####..KKKKKKKKKK......##
+##..HHHHH....PPPP.......####.,KKKKKKKKKK......##
+##..HHHHH....PPPP.......####.,KKKKKKKKKK......##
+##..HHHHHm...PPPP.......####..KKKKKKKKKK......##
+##....::......::.FFFFFF.####..KKKKKKKKKK......##
+##.,,.::..,,..::.FFFFFF.####........::....,,..##
+##....::......::.FFFFFF.####........::........##
+##....::......::.FFFFFF.####........::........##
+##....::......::.FFFFFF.############::##########
+##....::......::.FFFFFF.############33##########
+##.,,.::......::.FFFFFF.####........::.GGGGGG.##
+##....::......::.FFFFFF.####........::.GGGGGG.##
+##....::......::s.......####........::.GGGGGG.##
+##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
+##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
+##............::........####........::.GGGGGG.##
+##b...........::...,,,..####........::.GGGGGG.##
+##............::........####..,,....::.GGGGGG.##
+##..~~~~~~....::........####........::........##
+##..~~~~~~..b.::......b.####........::......b.##
+##..~~~~~~....::........############22##########
+##..~~~~~~....::....TT..############::##########
+##..~~~~~~....::....TT..####........::........##
+##............::........####b.......::......b.##
+##............::........####........::........##
+##............::........####....JJJJJJJJ......##
+##..,,......s.::........####....JJJJJJJJ......##
+##.........::::::::.....####....JJJJJJJJ......##
+##.........::::::::.,,..####.,..JJJJJJJJ......##
+##.........::::::::.....####.,..JJJJJJJJ......##
+##.......,,.............####....JJJJJJJJ...,,.##
+##b...................b.####b.................##
+##......................####..................##
+################################################
+################################################
+"""
+ROWS = PLAN.strip('\n').split('\n')
+W, H = len(ROWS[0]), len(ROWS)
+assert all(len(r) == W for r in ROWS), [len(r) for r in ROWS]
+
+# Pieces (General metatile ids; Hoenn's signboard is also its houses' name board = the mailbox), as on the beach.
+GRASS, SHORE, BUSH, SIGN, FLOWERS, MAILBOX = 0x001, 0x002, 0x025, 0x003, 0x004, 0x003
+TREE_TOP, TREE_BOTTOM, TREE_IN = (0x00e, 0x00f), (0x016, 0x017), (0x0c6, 0x0c7)
 BASE_TREE = (0x036, 0x037)   # MB_SECRET_BASE_SPOT_TREE_LEFT/RIGHT_OPEN: the trunk with the hole
+WATER = 0x170
+POND = {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192}            # water cells with grass beside
+PATH = 0x121
+PATCH = {'n': 0x119, 's': 0x129, 'w': 0x120, 'e': 0x122,                          # path cells with grass beside
+         'nw': 0x118, 'ne': 0x11a, 'sw': 0x128, 'se': 0x12a}
+HUT = [[0x008, 0x009, 0x009, 0x00a], [0x010, 0x011, 0x011, 0x012],
+       [0x018, 0x019, 0x00b, 0x01a], [0x020, 0x021, 0x013, 0x022]]                 # door = row 3, column 1
+PATHY = ':123'
+
+
+def at(x, y):
+    """The plan's cell; off the map the woods go on."""
+    return ROWS[y][x] if 0 <= x < W and 0 <= y < H else '#'
+
+
+def piece(x, y):
+    """(metatile, solid) for the plan cell at (x, y)."""
+    c = at(x, y)
+    if c == '#':
+        half = x % 2
+        if at(x - half + (1 - half), y) != '#':
+            return BUSH, True
+        if at(x, y - 1) != '#':
+            return TREE_TOP[half], True
+        if at(x, y + 1) != '#':
+            return TREE_BOTTOM[half], True
+        return TREE_IN[half], True
+    if c == 'T':
+        half = x % 2
+        return (TREE_TOP[half] if at(x, y - 1) != 'T' else BASE_TREE[half]), True
+    if c == '~':
+        k = '' if at(x, y - 1) == '~' else 't'
+        k += 'l' if at(x - 1, y) != '~' else 'r' if at(x + 1, y) != '~' else ''
+        return (POND[k] if k else WATER), False
+    if c in PATHY:
+        g = lambda dx, dy: at(x + dx, y + dy) not in PATHY
+        N, S, Wd, E = g(0, -1), g(0, 1), g(-1, 0), g(1, 0)
+        assert not (N and S) and not (Wd and E), f'path one cell wide at {x},{y}'
+        k = ('n' if N else 's' if S else '') + ('w' if Wd else 'e' if E else '')
+        return (PATCH[k] if k else PATH), False
+    if c == ',':
+        return FLOWERS, False
+    if c == 'b':
+        return BUSH, True
+    if c == 's':
+        return SIGN, True
+    if c == 'm':
+        return MAILBOX, True
+    if c in '.HPFGJK':
+        return (SHORE if at(x, y - 1) == '~' else GRASS), False
+    raise ValueError(c)
+
+
+def box(ch):
+    cells = [(x, y) for y in range(H) for x in range(W) if ROWS[y][x] == ch]
+    return min(p[0] for p in cells), min(p[1] for p in cells), len(cells)
+
 
 farm = Map('asdal/home', W, H, 'LittlerootTown', (9, 3), name='마이 하우스')
-# A wood all round.
-farm.fill('tree', 0, 0, W, 2); farm.fill('tree', 0, H - 2, W, 2)
-farm.fill('tree', 0, 2, 2, H - 4); farm.fill('tree', W - 2, 2, 2, H - 4)
-door = farm.place('lr_house_a', 4, 3)
-farm.warp(door[0], door[1], 'asdal/home_in', 0)                 # warp 0: the house door
-fx, fy, fw, fh = FIELD
-farm.fill('path', fx, fy, fw, fh)
-farm.fill('path', 7, 8, 1, 4); farm.fill('path', 8, 11, 5, 1)    # house -> field
-farm.fill('path', 14, 12, 2, 8)                                  # field -> taxi stand
-for x, y in [(3, 9), (4, 9), (9, 9), (10, 9), (22, 4), (23, 4), (22, 11), (23, 11), (3, 13), (24, 20), (25, 20)]:
-    farm.put('flowers', x, y)
-# The pond (General's pond pieces, as on the plaza).
-px, py, pw, ph = 4, 15, 6, 4
-for y in range(py, py + ph):
-    for x in range(px, px + pw):
-        k = ('t' if y == py else 'c') if x not in (px, px + pw - 1) else ('tl' if x == px else 'tr') if y == py else ('l' if x == px else 'r')
-        farm.tile(POND[k], x, y, walk=False)
-# The old tree with the secret base (warp 1).
-farm.tile(TREE_TOP[0], 24, 14, walk=False); farm.tile(TREE_TOP[1], 25, 14, walk=False)
-farm.tile(BASE_TREE[0], 24, 15, walk=False); farm.tile(BASE_TREE[1], 25, 15, walk=False)
-farm.warp(24, 15, 'asdal/home_base', 0)
-farm.put('sign', 8, 8); farm.put('sign', 13, 19)
-farm.sign(8, 8, '마이 하우스\n\nX 메뉴의 「마이 하우스」에서 집과 밭을 돌볼 수 있다.')
-farm.sign(13, 19, '택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다.')
-farm.spawn = (15, 18)
+for y in range(H):
+    for x in range(W):
+        mid, solid = piece(x, y)
+        farm.cells[y * W + x] = mid | (1 << 10 if solid else 0)
+hx, hy, n = box('H'); assert n == 25
+door = farm.place('lr_house_a', hx, hy)
+assert ROWS[door[1] + 1][door[0]] == ':', 'the house door opens on the path'
+farm.warp(door[0], door[1], 'asdal/home_in', 0)                  # warp 0: the house door
+tx, ty, n = box('T'); assert n == 4 and tx % 2 == 0
+farm.warp(tx, ty + 1, 'asdal/home_base', 0)                       # warp 1: the old tree (the secret base)
+px, py, n = box('P'); assert n == 16
+for j in range(4):
+    for i in range(4):
+        farm.cells[(py + j) * W + px + i] = HUT[j][i] | (0 if (i, j) == (1, 3) else 1 << 10)
+assert ROWS[py + 4][px + 1] == ':', 'the hut door opens on the path'
+farm.warp(px + 1, py + 3, 'asdal/home_hut', 0)                    # warp 2: 포켓몬 오두막
+TEXTS = {
+    'm': '우편함\n\nX 메뉴의 「마이 하우스」에서 방명록과 방문 설정을 볼 수 있다.',
+}
+for y in range(H):
+    for x in range(W):
+        if ROWS[y][x] == 's':
+            farm.sign(x, y, {(16, 17): '밭\n\n괭이로 풀밭을 갈아 밭을 만든다. 숲 너머의 땅은 원예 할머니에게 넓혀 달라고 하자.',
+                             (12, 31): '택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다.'}[(x, y)])
+farm.spawn = (14, 33)
 farm.save()
 
-# 0 오두막
+# 0 오두막: only the bed (owner's call: furniture is bought and placed); the shelf, the plant, the table and chairs
+# give way to floor and wall.
 cabin = Map.from_layout('asdal/home_cabin', 'LAYOUT_HOUSE_WITH_BED', name='마이 하우스')
+WALL, WALL_LOW, FLOOR_SHADE, FLOOR = 0x205, 0x20d, 0x224, 0x223
+for x, y, mid in [(0, 0, WALL), (1, 0, WALL), (8, 0, WALL), (9, 0, WALL), (0, 1, WALL_LOW), (1, 1, WALL_LOW),
+                  (8, 1, WALL_LOW), (9, 1, WALL_LOW)]:
+    cabin.tile(mid, x, y, walk=False)
+for x, y in [(0, 2), (1, 2), (8, 2), (9, 2)]:
+    cabin.tile(FLOOR_SHADE, x, y, walk=True)
+for x, y in [(9, 3), (8, 4), (9, 4), (7, 5), (8, 5), (9, 5)]:
+    cabin.tile(FLOOR, x, y, walk=True)
 cabin.warp(3, 7, 'asdal/home', 0); cabin.warp(4, 7, 'asdal/home', 0)
 cabin.save()
 # 1 단층집 (the stairs lead nowhere yet) and 2 2층집
@@ -69,3 +188,7 @@ for i, c in enumerate(base.cells):
         base.cells[i] = 0x20a          # floor: walkable
 base.warp(11, 9, 'asdal/home', 1)
 base.save()
+# 포켓몬 오두막: the Route 117 Day Care's room, whole (the farm Pokemon sleep here at night).
+hut = Map.copy('asdal/home_hut', 'Route117_PokemonDayCare', name='포켓몬 오두막')
+hut.warp(2, 8, 'asdal/home', 2); hut.warp(3, 8, 'asdal/home', 2)
+hut.save()

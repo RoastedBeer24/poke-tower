@@ -76,7 +76,7 @@ export const RECIPES: Recipe[] = [
 
 // --- tools: the smith upgrades the player's own tools (owner's call, 2026-12). Each upgrade is a forging of its own
 // (any grade does), paid in TP and ore. 곡괭이: the mine (veins and walls); 물뿌리개: 마이 하우스 (game/home.ts CANS). ---
-export type ToolId = 'pickaxe' | 'can' | 'reel';
+export type ToolId = 'pickaxe' | 'can' | 'hoe' | 'reel';
 export interface ToolTier { name: string; needs: Recipe['needs']; tp: number; level: number; heat: [number, number]; strikes: number; icon: string; what: string }
 export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier[] }> = {
   pickaxe: { name: '곡괭이', base: '낡은 곡괭이', tiers: [
@@ -87,6 +87,11 @@ export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier
   can: { name: '물뿌리개', base: '물뿌리개', tiers: [
     { name: '코덕물뿌리개', needs: { copper: 4, coal: 2 }, tp: 6000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },
     { name: '골덕물뿌리개', needs: { gold: 2, copper: 3, coal: 3 }, tp: 18000, level: 6, heat: [44, 60], strikes: 11, icon: 't_can2', what: '앞으로 5칸에 물 주기 · 심기 · 수확' },
+  ] },
+  // 괭이 (home.ts HOES): tills farmland in a line; its tier lives in the house (home.ts `hoe`). The icon borrows the pickaxe's.
+  hoe: { name: '괭이', base: '괭이', tiers: [
+    { name: '구리괭이', needs: { copper: 4, coal: 2 }, tp: 5000, level: 2, heat: [52, 68], strikes: 8, icon: 't_pickaxe', what: '앞으로 3칸을 한 번에 간다' },
+    { name: '황금괭이', needs: { gold: 2, copper: 3, coal: 3 }, tp: 15000, level: 6, heat: [44, 60], strikes: 11, icon: 't_pickaxe', what: '앞으로 5칸을 한 번에 간다' },
   ] },
   // 낚싯대 릴 (games/fishing.ts gearTune): read by the fishing bar
   reel: { name: '낚싯대 릴', base: '기본 릴', tiers: [
@@ -99,6 +104,7 @@ export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
 /** The tier a tool is at (0 = the one you start with). The can's tier lives in the house (home.ts `can`). */
 export function toolTier(meta: Meta, t: ToolId): number {
   if (t === 'can') return meta.home?.can ?? 0;
+  if (t === 'hoe') return meta.home?.hoe ?? 0;
   return forgeOf(meta).tools?.[t] ?? 0;
 }
 /** The forging that makes tier `tier` (1-based) of a tool. */
@@ -131,6 +137,9 @@ function applyTool(meta: Meta, r: Recipe) {
   if (r.tool === 'can') {
     const h = homeOf(meta);
     h.can = Math.max(h.can, r.tier);
+  } else if (r.tool === 'hoe') {
+    const h = homeOf(meta);
+    h.hoe = Math.max(h.hoe ?? 0, r.tier);
   } else {
     const f = forgeOf(meta);
     f.tools = { ...(f.tools ?? {}), [r.tool]: Math.max(f.tools?.[r.tool] ?? 0, r.tier) };

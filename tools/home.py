@@ -6,6 +6,8 @@ one is its bloom with the crop's icon over it -> public/town/chars/crop_<id>.png
 Processed goods (the house's 가공기, game/home.ts RECIPES): real bag icons from PokeAPI's item sprites (Scarlet/Violet's
 Jam and Pickle shrunk to 48 px, FireRed's Tea, Sword/Shield's Mixed Mushrooms, Berry Juice) -> public/home/items/<id>.png
 and public/cafe/<id>.png (the café takes them as premium ingredients, game/games/cafe.ts FARM_CROPS).
+The way into a farm area not yet opened (game/home.ts LANDS gate): pokeemerald's Cut tree and Rock Smash rock, first
+frames of tools/athlon.py's sheets -> public/town/chars/cut_tree.png, smash_rock.png.
 Run: python3 tools/home.py"""
 import io, json, os, urllib.request
 from PIL import Image
@@ -116,6 +118,9 @@ def main():
         out.alpha_composite(ic, (0, 0))
         out.save(os.path.join(CHARS, f'crop_{cid}.png'))
         meta[f'crop_{cid}'] = {'w': 24, 'h': 40, 'frames': 1}
+    for src, dst in (('tree', 'cut_tree'), ('rock', 'smash_rock')):
+        Image.open(os.path.join(PUB, 'athlon', src + '.png')).convert('RGBA').crop((0, 0, 16, 16)).save(os.path.join(CHARS, dst + '.png'))
+        meta[dst] = {'w': 16, 'h': 16, 'frames': 1}
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
     processed()
     print('ok', len(ITEMS), len(PROCESSED))

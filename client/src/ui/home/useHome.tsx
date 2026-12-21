@@ -16,7 +16,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, FIELD_W, GOOD_NAME, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, harvest, homeOf, plant, plotAt, plotGfx,
+  CROPS, CANS, DECOR, FARM, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, shipPrice, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -24,13 +24,13 @@ import {
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
-export { HOUSE_LEVELS, FIELD_W };
+export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
 
 export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'visit';
 /** Where you land: the farm's taxi stand, the plaza's. */
-export const FARM_ARRIVE = { x: 15, y: 18, dir: 'up' as const };
+export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 37, y: 30 }; // unpadded plaza coordinates (tools/town/plaza.py)
 const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 10, y: PLAZA_TAXI.y + 11, dir: 'down' as const }; // padded (pad 10)
 const HOUSE_IN = 'asdal/home_in';
@@ -136,6 +136,12 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const h = homeOf(s.meta), hp = helpersOf(s.meta), now = Date.now();
       tick(s.meta, now);
       const st = plotState(h, i, now), reach = CANS[h.can]!.reach;
+      if (st === 'untilled') {
+        let n = 0;
+        for (const j of line(i, HOES[h.hoe ?? 0]!.reach)) if (till(h, j, now)) n++;
+        if (n) { sfx('confirm'); note = n > 1 ? `괭이로 ${n}칸을 갈았다.` : '괭이로 땅을 갈았다.'; }
+        return;
+      }
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
         let lv = false, season = false, k = 0;
@@ -180,6 +186,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const v = visit.view, f = v.field[i];
     if (!f) return;
     const can = f.s === 'thirsty' && v.visit !== 'look' ? 'water' : f.s === 'ripe' && v.visit === 'harvest' ? 'harvest' : null;
+    if (f.s === 'untilled' || f.s === 'locked') return;
     if (!can) return { name: '', text: f.c ? `${iga(CROPS[f.c].name)} ${f.s === 'ripe' ? '다 자랐다.' : '자라고 있다.'}${v.visit === 'look' ? '\n\n(이 집은 구경만 할 수 있다.)' : ''}` : '잘 갈아 둔 밭이다.' };
     const plots = line(i, 1);
     void api.homeHelp(visit.owner, can, plots).then(() => {
@@ -239,26 +246,36 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     // Your own home brought up to now (a copy) only while you are there: elsewhere nobody sees the farm.
     const h = v ? null : atHome ? homeNow(meta) : homeOf(clone({ home: meta.home }) as Meta);
     const owner = visit?.owner ?? slot.character.name;
-    const farm: Spot[] = [...driver('ftaxi', 16, 19, 'farm')];
-    const plots = v ? v.plots : h!.plots;
-    for (let i = 0; i < plots; i++) {
+    const farm: Spot[] = [...driver('ftaxi', 16, 32, 'farm')];
+    const land = v ? v.land ?? 0 : h!.land ?? 0;
+    for (let i = 0; i < MAX_PLOTS; i++) {
+      const st = v ? v.field[i]?.s ?? 'locked' : plotState(h!, i, now);
+      if (st === 'locked') continue;
       const { x, y } = plotXY(i);
-      farm.push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'berry_dirt' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
+      farm.push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
     }
+    // The ways into the areas not opened yet: a cut tree / boulder on the path (땅 넓히기).
+    LANDS.forEach((l, k) => {
+      if (k <= land) return;
+      for (const [x, y] of l.gate) farm.push({ id: `gate${k}-${x}-${y}`, kind: 'npc', x, y, gfx: l.gfx, face: 'down', hint: 'check', talk: () => ({
+        name: '', text: `${l.gfx === 'cut_tree' ? '나무가 길을 막고 있다.' : '큰 바위가 길을 막고 있다.'} 너머에 「${l.name}」이 있다.${v ? '' : `\n\n원예 할머니에게 땅을 넓혀 달라고 하면 열린다. (농사 레벨 ${l.level} · ${tpText(l.price)})`}`,
+        choices: v ? undefined : [{ label: '땅 넓히기', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }],
+      }) });
+    });
     if (!v) {
-      farm.push({ id: 'pelipper', kind: 'mon', x: 21, y: 7, species: 'pelipper', face: 'left', talk: () => {
+      farm.push({ id: 'pelipper', kind: 'mon', x: 23, y: 10, species: 'pelipper', face: 'left', talk: () => {
         playCry('pelipper');
         const hh = homeOf(currentSlot().meta);
         const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g, n]) => a + shipPrice(currentSlot().meta, g) * n, 0);
         return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.\n\n오늘 바로 받을 수 있는 TP: ${tpText(shipLeft(currentSlot().meta))} (넘는 만큼은 내일 자동으로 들어온다)` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
-      farm.push({ id: 'gardener', kind: 'npc', x: 11, y: 6, gfx: 'old_woman', face: 'right', talk: () => ({ name: '원예 할머니', text: `어서 오렴. 씨앗이며 밭 일이며 다 나한테 물어보렴.\n\n농사 레벨 ${farmLevel(homeOf(currentSlot().meta).xp)} · 물뿌리개: ${CANS[homeOf(currentSlot().meta).can]!.name}`, choices: [
-        { label: '씨앗 사기', run: () => openMenu('seeds') }, { label: '밭 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }) });
-      farm.push({ id: 'mailbox', kind: 'sign', x: 8, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집\n\n방명록과 방문 설정은 X 메뉴의 「마이 하우스」에서 볼 수 있다.`, choices: [{ label: '방명록 · 방문 설정', run: () => openMenu('visit') }, { label: '닫기', run: () => undefined }] }) });
+      farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
+        { label: '씨앗 사기', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });
+      farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집\n\n방명록과 방문 설정은 X 메뉴의 「마이 하우스」에서 볼 수 있다.`, choices: [{ label: '방명록 · 방문 설정', run: () => openMenu('visit') }, { label: '닫기', run: () => undefined }] }) });
     } else {
-      farm.push({ id: 'mailbox', kind: 'sign', x: 8, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집`, choices: [{ label: '방명록 남기기', disabled: !online, run: () => setWriting(owner) }, { label: '닫기', run: () => undefined }] }) });
+      farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집`, choices: [{ label: '방명록 남기기', disabled: !online, run: () => setWriting(owner) }, { label: '닫기', run: () => undefined }] }) });
     }
-    // Furniture where it was put; house Pokemon outside by day, inside at night.
+    // Furniture where it was put; the farm Pokemon outside by day, in 포켓몬 오두막 at night (never in the house).
     const placed = v ? v.placed : h!.placed;
     for (const p of placed) {
       const d = DECOR[p.id];
@@ -270,10 +287,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           { label: '그대로 두기', run: () => undefined }] }) });
     }
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
-    const petMap = night ? (v ? HOUSE_MAP[v.level]! : HOUSE_MAP[h!.level]!) : FARM;
-    const spotsFor = [[4, 12], [10, 13], [22, 9], [18, 14], [23, 17], [11, 16]] as const;
+    const petMap = night ? HUT : FARM;
+    const spotsFor = petMap === FARM ? [[10, 13], [11, 22], [20, 23], [18, 29], [8, 30], [20, 6]] as const : HUT_SPOTS;
     pets.forEach((p, i) => {
-      const [x, y] = petMap === FARM ? spotsFor[i]! : (ROOM_SPOTS[petMap] ?? ROOM_SPOTS[HOUSE_MAP[0]!]!)[i]!;
+      const [x, y] = spotsFor[i]!;
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
       (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
@@ -314,7 +331,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span>{weatherAt() === 'rain' && <span className="chip">☔ 오늘은 비</span>}</div>;
     const h = homeNow(meta), now = Date.now();
     let thirsty = 0, ripe = 0;
-    for (let i = 0; i < h.plots; i++) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
+    for (let i = 0; i < MAX_PLOTS; i++) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
     const seed = seedInHand(h);
     const basket = Object.values(h.goods).reduce((a, b) => a + (b ?? 0), 0);
     const se = seasonAt(now), wx = weatherAt(now);
@@ -398,12 +415,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree };
 }
 
-/** Where house Pokemon rest at night, by room (open floor of each map in public/region/asdal, away from the door). */
-const ROOM_SPOTS: Record<string, readonly (readonly [number, number])[]> = {
-  'asdal/home_cabin': [[3, 4], [5, 5], [6, 3], [2, 5], [7, 5], [8, 6]],
-  'asdal/home_1f': [[3, 3], [5, 5], [6, 3], [2, 5], [7, 5], [6, 7]],
-  'asdal/home_1f2': [[3, 3], [5, 5], [6, 3], [2, 5], [7, 5], [6, 7]],
-};
+/** Where the farm Pokemon rest at night in 포켓몬 오두막 (open floor of public/region/asdal/home_hut, away from the door). */
+const HUT_SPOTS = [[5, 5], [7, 6], [8, 4], [4, 7], [6, 4], [10, 7]] as const;
 const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[]; signs?: { x: number; y: number }[] }>>();
 function loadWalk(key: string) {
   if (!walkCache.has(key)) walkCache.set(key, fetch(`${import.meta.env.BASE_URL}region/${key}.json`).then(r => r.json()));

@@ -10,8 +10,8 @@ import { sfx } from '../audio';
 import { koSpecies } from '../../game/dex';
 import { tpOf, tpText, carryTotal } from '../../game/tp';
 import {
-  CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES,
-  SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
+  CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELDS, GOOD_IDS, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS, plotAt, plotState,
+  SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   type DecorCat, type Placed,
@@ -22,7 +22,7 @@ import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
 import type { HomeTab } from '../home/useHome';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '밭 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
 /** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
@@ -78,7 +78,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                 )}
               </div>
             ))}
-            <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 밤에는 집 포켓몬들이 집 안에서 쉬어요.</span>
+            <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고, 밤에는 옆의 포켓몬 오두막에서 쉬어요.</span>
           </div>
         )}
         {tab === 'field' && <FieldTab buy={buy} />}
@@ -125,18 +125,18 @@ type BuyFn = (f: (m: import('../../game/types').Meta) => { ok: boolean; why?: st
 function FieldTab({ buy }: { buy: BuyFn }) {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
-  const tp = tpOf(meta);
-  const rows = (h.plots - START_PLOTS) / FIELD_W, plotPrice = PLOT_PRICES[rows];
-  const next = CANS[h.can + 1];
+  const tp = tpOf(meta), now = Date.now(), lv = farmLevel(h.xp);
+  const land = h.land ?? 0, nextLand = LANDS[land + 1];
+  const next = CANS[h.can + 1], hoe = HOES[h.hoe ?? 0]!, nextHoe = HOES[(h.hoe ?? 0) + 1];
   const [pick, setPick] = useState<number | null>(null); // a sprinkler being moved
   const spare = h.sprSpare ?? 0; // owned but not on the field (from another device's purchase): placed for free
   const tapPlot = (i: number) => {
-    if (i >= h.plots) return;
+    if (plotState(h, i, now) === 'locked') return;
     if (h.sprinklers.includes(i)) { setPick(pick === i ? null : i); return; }
     if (pick !== null) {
       let ok = false;
       updateSlot(s => { ok = moveSprinkler(s.meta, pick, i); });
-      if (ok) { sfx('confirm'); setPick(null); } else { sfx('error'); toast('빈 밭으로만 옮길 수 있어요.'); }
+      if (ok) { sfx('confirm'); setPick(null); } else { sfx('error'); toast('빈 땅으로만 옮길 수 있어요.'); }
       return;
     }
     const c = h.field[i]?.c;
@@ -153,12 +153,19 @@ function FieldTab({ buy }: { buy: BuyFn }) {
     <div className="col" style={{ gap: 10 }}>
       <div className="row" style={{ gap: 8 }}>
         <div className="col grow" style={{ gap: 0 }}>
-          <b>밭 넓히기</b>
-          <span className="muted" style={{ fontSize: 12 }}>지금 {h.plots}칸 · 한 줄(6칸)씩 늘어나요</span>
+          <b>땅 넓히기{nextLand ? ` → ${nextLand.name}` : ''}</b>
+          <span className="muted" style={{ fontSize: 12 }}>{nextLand ? `숲 너머의 농장 구역을 열어요. 길을 막은 ${nextLand.gfx === 'cut_tree' ? '나무' : '바위'}를 치우고 새 밭 자리가 생겨요. (농사 레벨 ${nextLand.level}부터)` : '농장 구역을 모두 열었어요.'}</span>
         </div>
-        {plotPrice !== undefined
-          ? <button className="btn small primary" disabled={tp < plotPrice} onClick={() => { if (confirm(`${tpText(plotPrice)}를 내고 밭을 한 줄 넓힐까요?`)) buy(buyPlots, '밭이 한 줄 넓어졌어요!'); }}>{tpText(plotPrice)}</button>
+        {nextLand
+          ? <button className="btn small primary" disabled={tp < nextLand.price || lv < nextLand.level} onClick={() => { if (confirm(`${tpText(nextLand.price)}를 내고 「${nextLand.name}」을 열까요?`)) buy(buyLand, `「${nextLand.name}」이 열렸어요!`); }}>{lv < nextLand.level ? `Lv.${nextLand.level}` : tpText(nextLand.price)}</button>
           : <span className="muted">최대</span>}
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <div className="col grow" style={{ gap: 0 }}>
+          <b>{hoe.name}</b>
+          <span className="muted" style={{ fontSize: 12 }}>바라보는 방향으로 {hoe.reach}칸의 풀밭을 갈아요{nextHoe ? ` → ${nextHoe.name}: ${nextHoe.reach}칸` : ''}</span>
+        </div>
+        {nextHoe ? <span className="muted" style={{ fontSize: 11, maxWidth: 120, textAlign: 'right' }}>대장간의 「도구 강화」에서 만들어요</span> : <span className="muted">최고</span>}
       </div>
       <div className="row" style={{ gap: 8 }}>
         <div className="col grow" style={{ gap: 0 }}>
@@ -170,17 +177,27 @@ function FieldTab({ buy }: { buy: BuyFn }) {
       <div className="col" style={{ gap: 4 }}>
         <b>연꽃몬 스프링클러 ({h.sprinklers.length}/{MAX_SPRINKLERS}){spare ? ` · 남는 것 ${spare}개` : ''}</b>
         <span className="muted" style={{ fontSize: 12 }}>
-          {pick !== null ? '옮길 빈 칸을 누르세요.' : `빈 칸을 눌러 놓아요 (${spare ? '남는 스프링클러는 그냥' : tpText(SPRINKLER_PRICE)}). 놓인 스프링클러를 누르면 다른 칸으로 옮기고, 작물이 있는 칸을 누르면 뽑을 수 있어요.`}
+          {pick !== null ? '옮길 빈 칸을 누르세요.' : `빈 칸을 눌러 놓아요 (${spare ? '남는 스프링클러는 그냥' : tpText(SPRINKLER_PRICE)}). 놓인 스프링클러를 누르면 다른 칸으로 옮기고, 작물이 있는 칸을 누르면 뽑을 수 있어요. 갈아 둔 칸은 밝게 보여요.`}
         </span>
-        <div className="home-grid" style={{ gridTemplateColumns: `repeat(${FIELD_W}, 1fr)` }}>
-          {h.field.map((p, i) => (
-            <button key={i} type="button" disabled={i >= h.plots} className={'home-cell' + (h.sprinklers.includes(i) ? ' spr' : p.c ? ' crop' : '') + (pick === i ? ' on' : '')} onClick={() => tapPlot(i)}>
-              {h.sprinklers.includes(i) ? <DecorPic id="lotad_doll" /> : p.c ? <img src={goodIcon(p.c)} alt="" width={20} height={20} /> : ''}
-            </button>
-          ))}
-        </div>
+        {LANDS.slice(0, land + 1).map((l, k) => (
+          <div key={k} className="col" style={{ gap: 2 }}>
+            <span className="muted" style={{ fontSize: 11 }}>{l.name}</span>
+            {FIELDS.filter(f => f.land === k).map((f, j) => (
+              <div key={j} className="home-grid" style={{ gridTemplateColumns: `repeat(${f.w}, 1fr)` }}>
+                {Array.from({ length: f.w * f.h }, (_, q) => plotAt(f.x + (q % f.w), f.y + Math.floor(q / f.w))).map(i => {
+                  const p = h.field[i] ?? {};
+                  return (
+                    <button key={i} type="button" className={'home-cell' + (h.sprinklers.includes(i) ? ' spr' : p.c ? ' crop' : p.t ? ' tilled' : '') + (pick === i ? ' on' : '')} onClick={() => tapPlot(i)}>
+                      {h.sprinklers.includes(i) ? <DecorPic id="lotad_doll" /> : p.c ? <img src={goodIcon(p.c)} alt="" width={20} height={20} /> : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
-      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 집에 데려올 수 있어요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 농장에 데려올 수 있어요. 밤에는 포켓몬 오두막에서 쉬어요.</span>
     </div>
   );
 }
@@ -346,13 +363,13 @@ function PetsTab() {
   const home = h.pets.filter(u => mons.some(m => m.uid === u)); // a Pokemon sent to the ranch no longer counts
   const toggle = (uid: string) => {
     const cur = home.includes(uid) ? home.filter(u => u !== uid) : [...home, uid];
-    if (cur.length > MAX_PETS) { sfx('error'); toast(`집에는 ${MAX_PETS}마리까지 데려올 수 있어요.`); return; }
+    if (cur.length > MAX_PETS) { sfx('error'); toast(`농장에는 ${MAX_PETS}마리까지 데려올 수 있어요.`); return; }
     updateSlot(s => { setPets(s.meta, cur); });
     sfx('select');
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 집에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
+      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요(낮에는 농장, 밤에는 포켓몬 오두막)({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
       {!mons.length && <span className="muted">박스에 포켓몬이 없어요. 스카우트로 데려오세요.</span>}
       <div className="home-pets">
         {mons.map(m => (

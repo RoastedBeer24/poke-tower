@@ -141,15 +141,23 @@ right away (then reported). Ask only real design decisions with no clear answer.
   허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
-  plaza (37,30), farm (16,19)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (`asdal/home` farm on
-  Littleroot's tilesets, house rooms by level `HOUSE_MAP`: 오두막 cabin, 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the
-  farm's old tree; the door warps to `asdal/home_in`, resolved by `Town` prop `alias`). Rules `game/home.ts` (tests `tests/home.test.ts`):
+  plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
+  `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house and
+  General's red-roof house (포켓몬 오두막 `asdal/home_hut` = the Route 117 Day Care room) stamped whole; house rooms by level `HOUSE_MAP`:
+  오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the farm's old tree; the door
+  warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
+  farm Pokemon are outside by day and in 포켓몬 오두막 at night. Fields (owner's call: no plots at first): `FIELDS` = the farmland
+  rectangles in plot order (the first = the old 6x6, so old indices keep their place), grass until the hoe tills it (`till`, `Plot.t`;
+  `HOES` 1 / 3 / 5 in the facing line, `home.hoe` upgraded at the smithy, forge.ts TOOLS 'hoe'); 땅 넓히기 = `LANDS`: three areas
+  behind the woods (`home.land`, TP + farm level), each path in blocked by a cut tree / boulder spot (`gate`, `chars/cut_tree`,
+  `smash_rock` by `tools/home.py`) until bought. `migrateHome` (save `v` 2) keeps old open plots tilled and pays back the rows they
+  bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
   tree frames); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
-  gifts; outside by day, in the house at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
-  (`carryTp`); everything is bought with TP (house, plots by rows, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
+  gifts; outside by day, in 포켓몬 오두막 at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
+  (`carryTp`); everything is bought with TP (house, land, sprinklers, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
   dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
   tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
   move with the 꾸미기 tab's 「놓은 가구」 arrows (`moveDecor`, talking to one offers 옮기기 / 치우기)).
