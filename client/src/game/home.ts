@@ -529,13 +529,7 @@ export function buyPlots(meta: Meta): Buy {
   if (r.ok) h.plots += FIELD_W;
   return r;
 }
-export function upgradeCan(meta: Meta): Buy {
-  const h = homeOf(meta), next = CANS[h.can + 1];
-  if (!next) return { ok: false, why: '가장 좋은 물뿌리개예요.' };
-  const r = pay(meta, next.price);
-  if (r.ok) h.can++;
-  return r;
-}
+// The watering can is upgraded at the smithy (forge.ts TOOLS.can).
 /** Sprinklers owned: on the field and spare ones (MAX_SPRINKLERS at most are bought). */
 export const sprinklersOwned = (h: HomeSave) => h.sprinklers.length + (h.sprSpare ?? 0);
 /** Put a sprinkler on an empty plot: a spare one for free, else a new one bought. Growth so far is settled first

@@ -89,7 +89,11 @@ export const objectAt = (w: DigWall, x: number, y: number) => w.objs.find(o => c
  * exactly three treasures and no rocks, like the game's tutorial wall. */
 /** The 채광 skills a wall reads (game/skills.ts tree 'miner'): 보물 감각 (an extra treasure), 깊은 곳의 눈, 조심스러운 손. */
 export interface DigOpts { sense?: number; deep?: number; care?: number }
-export const digSkills = (m: Meta): DigOpts => { const r = ranksOf(m, 'miner'); return { sense: r.sense ?? 0, deep: r.deep ?? 0, care: r.care ?? 0 }; };
+export const digSkills = (m: Meta): DigOpts => {
+  const r = ranksOf(m, 'miner'), pick = m.works?.forge?.tools?.pickaxe ?? 0;
+  // a better pickaxe from the smithy shakes the wall less (강철 +1, 명장 +2)
+  return { sense: r.sense ?? 0, deep: r.deep ?? 0, care: (r.care ?? 0) + (pick >= 3 ? 2 : pick >= 1 ? 1 : 0) };
+};
 export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false, o: DigOpts = {}): DigWall {
   const r = (n: number) => Math.floor(rnd() * n);
   const dirt = Array.from({ length: DIG_H }, () => Array<number>(DIG_W).fill(2));

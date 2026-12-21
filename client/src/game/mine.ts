@@ -56,9 +56,12 @@ export interface Vein {
 /** The 채광 skills a vein reads (game/skills.ts tree 'miner'). */
 export interface VeinOpts { aim?: number; calm?: number; tough?: number; haul?: number; gold?: number; rhythm?: number; sift?: number }
 export const veinSkills = (meta: Meta): VeinOpts => {
-  const r = ranksOf(meta, 'miner');
-  return { aim: r.aim ?? 0, calm: r.calm ?? 0, tough: r.tough ?? 0, haul: r.haul ?? 0, gold: r.gold ?? 0, rhythm: r.rhythm ?? 0, sift: r.sift ?? 0 };
+  const r = ranksOf(meta, 'miner'), pick = pickTier(meta);
+  // the smithy's pickaxes (forge.ts TOOLS): 강철 = a wider band, 금 = one more ore at the end, 명장 = one more crack
+  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + (pick >= 3 ? 1 : 0), haul: (r.haul ?? 0) + (pick >= 2 ? 1 : 0), gold: r.gold ?? 0, rhythm: r.rhythm ?? 0, sift: r.sift ?? 0 };
 };
+/** The pickaxe's tier made at the smithy (0 = the one 투발 장인 gave). */
+export const pickTier = (meta: Meta) => meta.works?.forge?.tools?.pickaxe ?? 0;
 export const cracksOf = (v: Vein) => v.crackMax ?? CRACKS;
 const DAMAGE: Record<Quality, number> = { perfect: 30, good: 20, ok: 10, miss: 0 };
 /** Of the band's half width: inside PERFECT x w = perfect, inside w = good, inside OK x w = ok. */
@@ -67,7 +70,7 @@ export const PERFECT = 0.3, OK = 1.7;
 export function newVein(kinds: Ore[], rare: boolean, rnd: () => number = Math.random, o: VeinOpts = {}): Vein {
   const max = rare ? 130 : 100;
   const w = (rare ? 0.09 : 0.11) * (1 + 0.08 * (o.aim ?? 0)), speed = (rare ? 0.9 : 0.75) * (1 - 0.1 * (o.calm ?? 0));
-  return { kinds, rare, hp: max, max, cracks: 0, combo: 0, best: 0, strikes: 0, zone: { c: 0.25 + rnd() * 0.5, w }, speed, got: {}, ...(o.tough ? { crackMax: CRACKS + 1 } : {}) };
+  return { kinds, rare, hp: max, max, cracks: 0, combo: 0, best: 0, strikes: 0, zone: { c: 0.25 + rnd() * 0.5, w }, speed, got: {}, ...(o.tough ? { crackMax: CRACKS + o.tough } : {}) };
 }
 /** The needle's place (0-1) t seconds after the sweep began: back and forth, starting at the left. */
 export function needleAt(speed: number, t: number): number {

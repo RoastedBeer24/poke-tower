@@ -72,3 +72,62 @@ describe('forge skill tree', () => {
     expect(settleForge(meta)).toBeNull(); // finished normally: nothing left
   });
 });
+
+describe('smithy 2026-12: tools, facilities, furniture, the commission board', () => {
+  it('upgrades the pickaxe: fee now, ores and the tier when the forging ends; the vein feels it', async () => {
+    const { startTool, toolTier, toolBlock, findRecipe } = await import('../src/game/forge');
+    const { veinSkills } = await import('../src/game/mine');
+    const m = meta(30, 10000);
+    expect(toolBlock(m, 'pickaxe')).toMatch(/곡괭이/);
+    m.works!.flags = ['pickaxe'];
+    expect(toolBlock(m, 'pickaxe')).toMatch(/광석/);
+    forgeOf(m).ore = { iron: 5, coal: 3 };
+    const r = startTool(m, 'pickaxe')!;
+    expect(m.tp).toBe(7000);
+    expect(forgeOf(m).pending?.recipe).toBe('t_pickaxe_1');
+    expect(findRecipe('t_pickaxe_1')?.tool).toBe('pickaxe');
+    const before = veinSkills(m).aim!;
+    finishCraft(m, r, 10);
+    expect(toolTier(m, 'pickaxe')).toBe(1);
+    expect(forgeOf(m).ore.iron).toBe(0);
+    expect(veinSkills(m).aim).toBe(before + 1);
+  });
+  it('a reload mid-upgrade still finishes it', async () => {
+    const { startTool, toolTier } = await import('../src/game/forge');
+    const m = meta(30, 10000);
+    forgeOf(m).ore = { copper: 4, coal: 2 };
+    startTool(m, 'can');
+    expect(settleForge(m)).toMatch(/코덕물뿌리개/);
+    expect(toolTier(m, 'can')).toBe(1);
+  });
+  it('furniture goes to the house', () => {
+    const m = meta(30);
+    forgeOf(m).ore = { iron: 2, coal: 1 };
+    finishCraft(m, recipe('d_solid_board'), 50);
+    expect(m.home?.decor.decor_solid_board).toBe(1);
+  });
+  it('smithy upgrades cost TP, need the level and change the knobs', async () => {
+    const { buyFac, facBlock, smithTuning, sellsPerDay } = await import('../src/game/forge');
+    const m = meta(0, 50000);
+    expect(facBlock(m, 'anvil')).toMatch(/레벨/);
+    expect(buyFac(m, 'bellows')).toBe(true);
+    expect(m.tp).toBe(47000);
+    expect(smithTuning(m).heatUp).toBeGreaterThan(tuning({}).heatUp);
+    forgeOf(m).xp = 100;
+    expect(buyFac(m, 'shelf')).toBe(true);
+    expect(sellsPerDay({}, forgeOf(m).fac)).toBe(SELL_PER_DAY + 15);
+  });
+  it('the commission board pays once every line is delivered, then posts the next', async () => {
+    const { bigNow, bigDeliver } = await import('../src/game/forge');
+    const m = meta(30, 0);
+    const b = bigNow(m);
+    expect(b.lines.length).toBeGreaterThanOrEqual(1);
+    for (const l of b.lines) for (let k = 0; k < l.n; k++) forgeOf(m).goods.push({ id: l.recipe, g: 3 });
+    let paid = 0;
+    b.lines.forEach((l, i) => { for (let k = 0; k < l.n; k++) paid += bigDeliver(m, i).done; });
+    expect(paid).toBe(b.pay);
+    expect(m.tp).toBe(b.pay);
+    expect(forgeOf(m).big?.seq).toBe(1);
+    expect(forgeOf(m).goods.length).toBe(0);
+  });
+});

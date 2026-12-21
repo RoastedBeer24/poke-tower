@@ -12,7 +12,7 @@ import { tpOf, tpText, carryTotal } from '../../game/tp';
 import {
   CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES,
   SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
-  nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
+  nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   type DecorCat, type Placed,
 } from '../../game/home';
@@ -165,7 +165,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <b>{CANS[h.can]!.name}</b>
           <span className="muted" style={{ fontSize: 12 }}>바라보는 방향으로 {CANS[h.can]!.reach}칸에 물 주기 · 심기 · 수확{next ? ` → ${next.name}: ${next.reach}칸` : ''}</span>
         </div>
-        {next ? <button className="btn small primary" disabled={tp < next.price} onClick={() => { if (confirm(`${tpText(next.price)}를 내고 ${eul(next.name)} 살까요?`)) buy(upgradeCan, `${eul(next.name)} 받았어요!`); }}>{tpText(next.price)}</button> : <span className="muted">최고</span>}
+        {next ? <span className="muted" style={{ fontSize: 11, maxWidth: 120, textAlign: 'right' }}>대장간의 「도구 강화」에서 만들어요</span> : <span className="muted">최고</span>}
       </div>
       <div className="col" style={{ gap: 4 }}>
         <b>연꽃몬 스프링클러 ({h.sprinklers.length}/{MAX_SPRINKLERS}){spare ? ` · 남는 것 ${spare}개` : ''}</b>
