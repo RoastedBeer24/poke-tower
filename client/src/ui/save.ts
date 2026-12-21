@@ -11,6 +11,7 @@ import { migrateSkills, SKILLS_VERSION } from '../game/skills';
 import { giveSkillGift } from '../game/inbox';
 import { migrateHome } from '../game/home';
 import { migrateForge } from '../game/forge';
+import { migrateTools, TOOLS_MARK } from '../game/bazaar';
 import { compactSave } from '../game/saveSize';
 import { uploadStats } from './statsUpload';
 
@@ -44,6 +45,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   const v = s.version ?? 0;
   // before the defaults below fill meta.skills: a save from before the skill remake has none
   if (s.meta) migrateSkills(s.meta, giveSkillGift);
+  migrateTools(s.meta); // tools became paid: saves that farmed keep their hoe and can
   s.meta = { ...emptyMeta(), ...s.meta };
   s.slot = 0;
   cleanAugments(s.run);
@@ -183,7 +185,7 @@ export function restoreLocalBackup(index: number, at: number): boolean {
 }
 
 export function emptyMeta(): Meta {
-  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, skills: { v: SKILLS_VERSION } };
+  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, skills: { v: SKILLS_VERSION }, works: { flags: [TOOLS_MARK] } };
 }
 
 function readLocal(user: string): (SaveSlot | null)[] {

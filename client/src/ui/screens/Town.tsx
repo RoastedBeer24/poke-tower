@@ -47,6 +47,8 @@ export interface Spot {
   hint?: 'talk' | 'check' | 'none';
   /** Lies on the ground (a crop, a plot of soil): walked over, drawn under everyone. */
   flat?: boolean;
+  /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
+  z?: number;
   /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
   use?: () => Talk | void;
 }
@@ -1159,12 +1161,12 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         // scene walks over it).
         ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
-      all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy - q.a.fy);
+      all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       const fx = getState().settings;
       for (const d of all) {
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
-        if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !d.a.spot?.flat && !fx.lowFx) {
+        if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !d.a.spot?.flat && !d.a.spot?.z && !fx.lowFx) {
           g.fillStyle = 'rgba(0,0,0,.25)';
           g.beginPath();
           g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);

@@ -145,6 +145,8 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     const m = meta(30, 10000);
     forgeOf(m).ore = { copper: 4, coal: 2 };
     forgeOf(m).home = 1;
+    expect(startTool(m, 'can')).toBeNull(); // the can is bought at 노점 거리 first
+    m.works!.flags = ['can'];
     startTool(m, 'can');
     expect(settleForge(m)).toMatch(/코덕물뿌리개/);
     expect(toolTier(m, 'can')).toBe(1);

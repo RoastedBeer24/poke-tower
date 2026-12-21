@@ -1,3 +1,4 @@
+import { hasTool } from '../../game/bazaar';
 import { Kbd } from '../components/Kbd';
 import { actionOf } from '../keymap';
 // 마이 하우스 in the town (game/home.ts): the Corviknight taxi (plaza and farm), the farm's plots, the house's furniture and
@@ -155,6 +156,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       tick(s.meta, now);
       const st = plotState(h, i, now), reach = CANS[h.can]!.reach;
       if (st === 'untilled') {
+        if (!hasTool(s.meta, 'hoe')) { sfx('error'); out = { name: '', text: '풀밭이다. 괭이가 있으면 갈아서 밭으로 만들 수 있다.\n\n(괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)' }; return; }
         let n = 0;
         for (const j of line(i, HOES[h.hoe ?? 0]!.reach)) if (till(h, j, now)) n++;
         if (n) { sfx('confirm'); note = n > 1 ? `괭이로 ${n}칸을 갈았다.` : '괭이로 땅을 갈았다.'; }
@@ -180,6 +182,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         mini.sound('find', 0.8);
         if (lv) sfx('level');
       } else if (st === 'thirsty') {
+        if (!hasTool(s.meta, 'can')) { sfx('error'); out = { name: '', text: '흙이 말라 있다. 물뿌리개가 있으면 물을 줄 수 있다.\n\n(물뿌리개는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)' }; return; }
         let n = 0;
         for (const j of line(i, reach)) if (water(h, j, now, hp)) n++;
         sfx('select');
@@ -324,7 +327,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g]) => a + goodWorth(currentSlot().meta, g), 0);
         return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.\n\n오늘 바로 받을 수 있는 TP: ${tpText(shipLeft(currentSlot().meta))} (넘는 만큼은 내일 자동으로 들어온다)` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
-      farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
+      farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.${hasTool(currentSlot().meta, 'hoe') && hasTool(currentSlot().meta, 'can') ? '' : '\n\n괭이와 물뿌리개가 없으면 타워 광장 동쪽의 노점 거리에 가 보렴. 도구 노점에서 판단다.'}\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
         { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });
       farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집\n\n방명록과 방문 설정은 X 메뉴의 「마이 하우스」에서 볼 수 있다.`, choices: [{ label: '방명록 · 방문 설정', run: () => openMenu('visit') }, { label: '닫기', run: () => undefined }] }) });
     } else {

@@ -309,7 +309,7 @@ describe('cloud sync between devices', () => {
     await as(A, m => m.syncAll());
     const r = remote0();
     expect(r.meta.tp).toBe(120); // 100 + 50 - 30
-    expect(new Set(r.meta.works!.flags)).toEqual(new Set(['woke', 'pc_flag', 'phone_flag']));
+    expect(new Set(r.meta.works!.flags)).toEqual(new Set(['woke', 'pc_flag', 'phone_flag', 'tools2']));
     expect(r.meta.caught).toContain('pidgey');
     expect(slot0(A).meta.tp).toBe(120);
     expect(A.state.saveConflict ?? null).toBe(null);
