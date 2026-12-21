@@ -5,6 +5,7 @@
 // Rods and fishing gear stay at 낚시의 집 (owner's call).
 import type { Meta } from './types';
 import { addTp, today } from './tp';
+import { addGift } from './inbox';
 import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, seedPrice, type CropId, type FertId } from './home';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -51,11 +52,12 @@ export const TOOL_PRICE: Record<ToolFlag, { name: string; price: number; icon: s
   hoe: { name: '낡은 괭이', price: 1500, icon: 't_hoe', note: '마이 하우스의 풀밭을 갈아 밭으로 만든다.' },
   can: { name: '물뿌리개', price: 1500, icon: 't_can', note: '마이 하우스의 밭에 물을 준다.' },
 };
-export const hasTool = (meta: Meta, t: ToolFlag) => (meta.works?.flags ?? []).includes(t);
-export function giveTool(meta: Meta, t: ToolFlag) {
-  const w = (meta.works ??= {});
-  w.flags = [...new Set([...(w.flags ?? []), t])];
-}
+/** Owned tools are flags `tool:<t>` (2026-12): the old bare flags were given away free and are taken back (migrateTools),
+ *  and under new names a device still holding the old ones can't bring them back through the flags' union merge. */
+export const toolFlag = (t: ToolFlag) => `tool:${t}`;
+export const hasTool = (meta: Meta, t: ToolFlag) => (meta.works?.flags ?? []).includes(toolFlag(t));
+const addFlag = (meta: Meta, f: string) => { const w = (meta.works ??= {}); w.flags = [...new Set([...(w.flags ?? []), f])]; };
+export const giveTool = (meta: Meta, t: ToolFlag) => addFlag(meta, toolFlag(t));
 export function buyTool(meta: Meta, t: ToolFlag): string {
   if (hasTool(meta, t)) return '이미 가지고 있어요.';
   const p = TOOL_PRICE[t].price;
@@ -64,14 +66,23 @@ export function buyTool(meta: Meta, t: ToolFlag): string {
   giveTool(meta, t);
   return '';
 }
-/** Tools became paid (2026-12): saves that already farmed keep their hoe and can (the pickaxe was always a flag).
- *  Runs before the defaults fill the save (ui/save.ts migrate); new saves start with the marker (emptyMeta). */
-export const TOOLS_MARK = 'tools2';
+/** No tools at the start (owner's call, 2026-12): saves from before take back the old free / given tools (bare flags
+ *  `pickaxe` / `hoe` / `can`). What the TP 수첩 shows was spent at the stalls (up to the price of the tools taken) comes
+ *  back as an inbox gift, so a tool bought at the stalls is never lost. Upgrade tiers stay. Runs before the defaults
+ *  (ui/save.ts migrate); new saves start with the marker (emptyMeta). */
+export const TOOLS_MARK = 'tools3';
+const OLD_TOOLS: ToolFlag[] = ['pickaxe', 'hoe', 'can'];
 export function migrateTools(meta: Meta | undefined) {
-  if (!meta || (meta.works?.flags ?? []).includes(TOOLS_MARK)) return;
-  if (meta.home) { giveTool(meta, 'hoe'); giveTool(meta, 'can'); }
-  if ((meta.works?.flags ?? []).includes('pickaxe')) giveTool(meta, 'smithhi' as ToolFlag); // 투발 장인's welcome ore was paid with the old free pickaxe
-  giveTool(meta, TOOLS_MARK as ToolFlag);
+  if (!meta) return;
+  const flags = meta.works?.flags ?? [];
+  if (flags.includes(TOOLS_MARK)) return;
+  const had = OLD_TOOLS.filter(t => flags.includes(t));
+  if (had.includes('pickaxe') && !flags.includes('tools2')) addFlag(meta, 'smithhi'); // 투발 장인's welcome ore came with the old pickaxe
+  if (meta.works) meta.works.flags = (meta.works.flags ?? []).filter(f => !(OLD_TOOLS as string[]).includes(f));
+  const spent = -(meta.tpLog ?? []).reduce((a, r) => a + Math.min(0, r.by.bazaar ?? 0), 0);
+  const back = Math.min(spent, had.reduce((a, t) => a + TOOL_PRICE[t].price, 0));
+  if (back > 0) addGift(meta, 'toolsback', `도구는 이제 처음부터 주지 않고 노점 거리에서 사도록 바뀌어, 가지고 있던 도구(${had.map(t => TOOL_PRICE[t].name).join(', ')})를 거두었어요. 노점에서 쓴 ${back.toLocaleString()} TP를 돌려드려요. (대장간에서 강화한 단계는 그대로 남아요.)`, back);
+  addFlag(meta, TOOLS_MARK);
 }
 
 const forgeIcon = (k: string): WareIcon => ({ src: `${import.meta.env.BASE_URL}forge/goods/${k}.png` });

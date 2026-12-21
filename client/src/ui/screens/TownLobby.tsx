@@ -461,7 +461,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           setFlag('smithhi');
           updateSlot(s => { const fo = forgeOf(s.meta); fo.ore.iron = (fo.ore.iron ?? 0) + 2; fo.ore.coal = (fo.ore.coal ?? 0) + 2; });
           sfx('buy');
-          return talk(n.gfx, n.name, `대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n자, 첫 손님에게 주는 걸세. (철광석 2개, 석탄 2개를 받았다.)\n\n${flags.has('pickaxe') ? '곡괭이도 있군. 지하 발굴장의 광맥을 캐 오게.' : '광석을 직접 캐려면 곡괭이가 있어야 하네. 광장 동쪽 노점 거리의 도구 노점에서 팔지.'} 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.`,
+          return talk(n.gfx, n.name, `대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n자, 첫 손님에게 주는 걸세. (철광석 2개, 석탄 2개를 받았다.)\n\n${flags.has('tool:pickaxe') ? '곡괭이도 있군. 지하 발굴장의 광맥을 캐 오게.' : '광석을 직접 캐려면 곡괭이가 있어야 하네. 광장 동쪽 노점 거리의 도구 노점에서 팔지.'} 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.`,
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
         return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. X 메뉴의 「직업 기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
@@ -514,7 +514,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           spot.hint = 'check';
           spot.talk = () => {
             const look = isRare(n.id) ? '금빛 줄무늬가 도는 광맥이다. 단단해 보인다.' : '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.';
-            if (!flags.has('pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (곡괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)` };
+            if (!flags.has('tool:pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (곡괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)` };
             return { name: '', text: look, choices: [
               { label: '곡괭이로 캔다', run: () => void workSpot(n.id, () => setVeinSpot({ spot: n.id, kinds, rare: isRare(n.id) })) },
               { label: '그만둔다', run: () => undefined },

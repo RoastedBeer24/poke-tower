@@ -10,7 +10,7 @@ import { Kbd } from './Kbd';
 import { keyFor, keyOf } from '../keymap';
 import { smithTuning, gradeOf, GRADES, type Recipe, type Place } from '../../game/forge';
 import { currentSlot } from '../store';
-import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, moveTo, tiltTo, segsOf, sectionAt, angleOff, BURN, COLD, SOAK, THIN_AT, type Run } from '../../game/forgeGame';
+import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, moveTo, segsOf, BURN, COLD, SOAK, SCORCH_AT, type Run } from '../../game/forgeGame';
 import { itemSrcs } from '../assets';
 import { useBeat, BEAT } from '../beat';
 import { BeatBanner } from './BeatBanner';
@@ -105,8 +105,6 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
   const PIECE_FORGE = { x: 220, y: 55, s: 2.4, top: 55 + 10 * 2.4 };
   /** The bar's span on the anvil (stage px): the hammer's place 0-1 maps onto it. */
   const barL = PIECE_FORGE.x - (PW / 2) * PIECE_FORGE.s, barW = PW * PIECE_FORGE.s;
-  /** On the wheel: the piece slides across GRIND_L..+GRIND_W, the angle shows as its tilt. */
-  const GRIND_L = 110, GRIND_W = 160, WHEEL_X = 186;
   const prod = productOf(r);
   const hitstop = useRef(0);         // ms until which the hammer's hit holds everything still
   const flash = useRef<{ seg: number; t: number } | null>(null);
@@ -134,9 +132,6 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.top + 6); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
     else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.top + 6); msg.current = repair ? '모양이 잡혔다. 이제 숫돌에 갈자' : '모양이 잡혔다! 이제 담금질'; }
     else if (e.k === 'flip') { forgeSound('clank', 0.6); flipAt.current = performance.now(); msg.current = e.auto ? '이쪽 면은 다 폈다! 뒤집어서 반대쪽' : '쇠를 뒤집었다'; }
-    else if (e.k === 'scorch') { forgeSound('burn', 0.6); play('scorch', WHEEL_X, 62, 0.8); buzz(15); msg.current = '한 곳만 오래 갈았다! 날이 탄다'; }
-    else if (e.k === 'roll') { forgeSound('ping', 0.4); msg.current = '각도가 틀어졌다! 날이 뭉개진다'; buzz(10); }
-    else if (e.k === 'edgeDone') { forgeSound('ping', 0.3); }
     else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
     else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = e.q >= 0.95 ? '치익— 딱 좋은 때에 담갔다!' : e.q >= 0.6 ? '치익— 괜찮은 때에 담갔다' : '쉬익… 때를 놓쳤다'; }
     else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = e.q >= 0.9 ? '담금질 완벽! 숫돌에 갈자' : '조금 일찍 꺼냈다… 숫돌에 갈자'; }
@@ -160,7 +155,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       if (fade.current.phase !== R.phase) {
         // A new step: let go of whatever was held, and give it a moment (a press must start anew afterwards).
         if (fade.current.phase) {
-          R.bellows = false; R.press = false; R.move = 0; R.tilt = 0; held.current.clear();
+          R.bellows = false; R.press = false; R.move = 0; held.current.clear();
           beat.start(R.phase === 'done' ? BEAT.result : BEAT.step, STEP_BANNER[R.phase]);
         }
         fade.current = { phase: R.phase, t: fade.current.phase ? now : 0 };
@@ -168,18 +163,14 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       // loops follow the game
       fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
       soak.set(R.phase === 'quench' && R.dipped && R.press ? 1 : 0);
-      press.set(R.phase === 'grind' && R.press ? 0.5 + Math.min(0.5, R.edgeHeat[sectionAt(R)]! * 0.5) : 0);
+      press.set(R.phase === 'grind' && R.press ? 0.3 + R.pressure * 0.7 : 0);
       const F = fx.current;
       // the fire burns while the piece is in it; bubbles while it soaks
       const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped && R.press ? 'bubbles' : null;
       if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 111 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
       if (!want) F.loop = null;
       if (F.loop && want === 'fire') { F.loop.k = 0.45 + R.temp * 0.5; F.loop.alpha = R.bellows ? 1 : 0.7; }
-      if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) {
-        lastSpark.current = now;
-        const hot = R.edgeHeat[sectionAt(R)]!;
-        play(hot >= 1 ? 'scorch' : 'grind', WHEEL_X - 4 + Math.random() * 8, 62, 0.5 + Math.min(0.6, hot * 0.6));
-      }
+      if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) { lastSpark.current = now; play(R.pressure > SCORCH_AT ? 'scorch' : 'grind', 180 + Math.random() * 12, 62, 0.5 + R.pressure * 0.6); }
 
       const c = cv.current, g = c?.getContext('2d'), fc = fxc.current?.getContext('2d'), lc = lcv.current?.getContext('2d');
       if (c && g && fc && lc) {
@@ -248,12 +239,10 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
           drawPiece(220, 34 + sink * 100, 2);
           prop('trough', 126, 90, 3);
         } else if (R.phase === 'grind') {
-          // the piece slides along the top of the turning wheel; its tilt is the grinding angle
+          // held against the top of the turning wheel; pressing pushes it down (and it trembles)
           prop('grindstone', 128, 58, 3.5);
           const jit = R.press ? (Math.random() - 0.5) * 1.5 : 0;
-          // the wheel's top stays put: moving the piece slides another part of its edge onto it
-          g.save(); g.translate(WHEEL_X + jit, 62); g.rotate((R.angle - 0.5) * 1.1);
-          drawPiece((0.5 - R.pos) * PW * 1.5, -28 + (R.press ? 2 : 0), 1.5); g.restore();
+          drawPiece(186 + jit, 36 + R.pressure * 4, 1.5);
         } else {
           drawPiece(220, 74, 3.6);
         }
@@ -298,8 +287,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     else if (P.phase === 'forge') act(P, k, 'reheat');
   };
   const flip = () => { if (!beat.busy() && run.current.phase === 'forge') act(run.current, k, 'flip'); };
-  /** The pointer on the stage: on the anvil it moves the hammer (a press strikes there); on the wheel it moves the
-   *  piece along (x) and sets the angle (y: higher = steeper), and holding presses it to the wheel. */
+  /** The pointer on the stage: on the anvil it moves the hammer (a press strikes there); elsewhere it is the main button. */
   const stageAt = (e: React.PointerEvent) => {
     const el = stage.current; if (!el) return null;
     const b = el.getBoundingClientRect();
@@ -313,12 +301,6 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       if (kind === 'move' && e.pointerType !== 'mouse' && !e.buttons) return;
       moveTo(P, (at.x - barL) / barW);
       if (kind === 'down') { e.preventDefault(); main(true); }
-    } else if (P.phase === 'grind') {
-      if (kind === 'move' && !e.buttons && e.pointerType !== 'mouse') return;
-      moveTo(P, (at.x - GRIND_L) / GRIND_W);
-      if (kind !== 'up' && (kind === 'down' || e.buttons)) tiltTo(P, 1 - at.y / H);
-      if (kind === 'down') { e.preventDefault(); (e.target as Element).setPointerCapture?.(e.pointerId); main(true); }
-      if (kind === 'up') main(false);
     } else if (kind === 'down') { e.preventDefault(); main(true); }
     else if (kind === 'up') main(false);
   };
@@ -340,15 +322,13 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       if (isMain(e)) { e.preventDefault(); mainRef.current(false); }
       else if (DIRS[e.key]) { held.current.delete(e.key); steer(); }
     };
-    // ←→ / A D move the hammer or the piece, ↑↓ / W S tilt it on the wheel (held keys add up)
-    const DIRS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], a: [-1, 0], d: [1, 0], A: [-1, 0], D: [1, 0],
-      ArrowUp: [0, 1], ArrowDown: [0, -1], w: [0, 1], s: [0, -1], W: [0, 1], S: [0, -1] };
+    // ←→ / A D move the hammer (held keys add up)
+    const DIRS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1, A: -1, D: 1 };
     const steer = () => {
-      let mx = 0, my = 0;
-      held.current.forEach(key => { const d = DIRS[key]; if (d) { mx += d[0]; my += d[1]; } });
+      let mx = 0;
+      held.current.forEach(key => { mx += DIRS[key] ?? 0; });
       const P = run.current;
-      if (beatRef.current.busy()) { P.move = 0; P.tilt = 0; return; }
-      P.move = Math.sign(mx); P.tilt = Math.sign(my);
+      P.move = beatRef.current.busy() ? 0 : Math.sign(mx);
     };
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
@@ -361,29 +341,11 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       {mark !== undefined && <div style={{ position: 'absolute', left: `calc(${mark * 100}% - 1px)`, width: 2, top: 0, bottom: 0, background: '#9ad' }} />}
     </div>
   );
-  /** The grinding angle: the right one in green, where the piece is held as a needle (red when it rolls the edge). */
-  const angleBar = () => {
-    const off = angleOff(R, k);
-    return (
-      <div style={{ position: 'relative', height: 14, background: 'rgba(0,0,0,.3)', borderRadius: 4, overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', left: k.grindBand[0] * 100 + '%', width: (k.grindBand[1] - k.grindBand[0]) * 100 + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.55)' }} />
-        <div style={{ position: 'absolute', left: `calc(${R.angle * 100}% - 2px)`, width: 4, top: 0, bottom: 0, background: off >= 0.16 ? '#e0503a' : off > 0 ? '#f0c05a' : '#fff' }} />
-        <span style={{ position: 'absolute', left: 4, top: -1, fontSize: 10, opacity: 0.7 }}>각도</span>
-      </div>
-    );
-  };
-  /** The edge's sections: how sharp each is, a red glow when it is hot, the one on the wheel marked. */
-  const edgeRow = () => (
-    <div className="row" style={{ gap: 3, width: '100%' }}>
-      {R.edge.map((e, i) => {
-        const hot = R.edgeHeat[i]!, here = i === sectionAt(R);
-        return (
-          <div key={i} style={{ flex: 1, height: 14, borderRadius: 3, position: 'relative', overflow: 'hidden', background: 'rgba(0,0,0,.35)', outline: here ? '2px solid #fff' : undefined }}>
-            <div style={{ position: 'absolute', left: 0, bottom: 0, top: 0, width: Math.min(100, e * 100) + '%', background: e >= THIN_AT ? '#7a8ab0' : e >= 1 ? '#e8f0ff' : '#9aa4b0' }} />
-            {hot > 0.05 && <div style={{ position: 'absolute', inset: 0, background: `rgba(255,${hot >= 1 ? 60 : 120},40,${Math.min(0.75, hot * 0.6)})` }} />}
-          </div>
-        );
-      })}
+  /** The pressure on the wheel: the right one in green (red when it burns). */
+  const bar = (v: number, band: [number, number], color: string) => (
+    <div style={{ position: 'relative', height: 14, background: 'rgba(0,0,0,.3)', borderRadius: 4, overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: band[0] * 100 + '%', width: (band[1] - band[0]) * 100 + '%', top: 0, bottom: 0, background: 'rgba(90,200,110,.5)' }} />
+      <div style={{ position: 'absolute', left: 0, width: Math.min(100, v * 100) + '%', top: 0, bottom: 0, background: color, opacity: 0.85 }} />
     </div>
   );
   const steps = repair ? ['가열', '단조', '연마'] : ['가열', '단조', '담금질', '연마'];
@@ -392,13 +354,13 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,
     forge: `모루: 망치를 ←→(마우스 · 손가락)로 옮겨 불룩 솟은 곳 한가운데를 두드리세요. 이음매를 치면 힘이 나뉘고, 다 된 곳을 치면 얇아져요. ${heatName(COLD)}보다 식으면 금이 가요. 한 면이 끝나면 뒤집혀요.`,
     quench: R.dipped ? `물속에 담근 채로 버튼을 계속 누르고 있다가 거품이 잦아들면 떼세요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 쇠가 식어 띠의 테두리 안 색(체리색)이 될 때 담그세요.',
-    grind: '숫돌: 누르고 있으면 숫돌에 댑니다. ↑↓로 각도를 초록 구간에 맞추고, ←→로 옮겨 가며 날의 모든 칸을 고르게 가세요. 한 곳만 오래 갈면 타요.',
+    grind: '숫돌: 누르고 있으면 숫돌에 댑니다. 누르는 힘을 초록 구간에 맞추세요. 너무 세면 쇠가 타요.',
     done: '완성!',
   }[R.phase];
   const gr = gradeOf(sc.q + (tune.qBonus ?? 0), tune.masterAt);
   const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '두드리기', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
   const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
-  // touch: hold-to-move buttons for the hammer / the piece and the angle (the stage itself also follows a finger)
+  // touch: hold-to-move buttons for the hammer (the stage itself also follows a finger)
   const hold = (key: string) => ({
     onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); held.current.add(key); window.dispatchEvent(new KeyboardEvent('keydown', { key })); },
     onPointerUp: () => { held.current.delete(key); window.dispatchEvent(new KeyboardEvent('keyup', { key })); },
@@ -412,7 +374,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
         </div>
         <span style={{ fontSize: 12, minHeight: 50 }}>{help}</span>
         <div ref={stage} onPointerDown={e => onStage(e, 'down')} onPointerMove={e => onStage(e, 'move')} onPointerUp={e => onStage(e, 'up')} onPointerCancel={e => onStage(e, 'up')}
-          style={{ position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`, borderRadius: 8, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 85%, #4a3324 0%, #2a1d16 55%, #17110d 100%)', isolation: 'isolate', touchAction: 'none', cursor: R.phase === 'forge' || R.phase === 'grind' ? 'crosshair' : undefined }}>
+          style={{ position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`, borderRadius: 8, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 85%, #4a3324 0%, #2a1d16 55%, #17110d 100%)', isolation: 'isolate', touchAction: 'none', cursor: R.phase === 'forge' ? 'crosshair' : undefined }}>
           {[cv, fxc, lcv].map((ref, i) => <canvas key={i} ref={ref} width={W} height={H} aria-hidden="true"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated', pointerEvents: 'none', ...(i === 2 ? { mixBlendMode: 'plus-lighter' as const } : {}) }} />)}
           <BeatBanner beat={beat} />
@@ -420,11 +382,11 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
         {/* every step keeps the same rows, so the buttons never move under a finger */}
         <div style={{ minHeight: 14 }}>
           {R.phase === 'heat' ? strip(k.band) : R.phase === 'quench' && !R.dipped ? strip(k.quenchBand)
-            : R.phase === 'grind' ? angleBar()
+            : R.phase === 'grind' ? bar(R.pressure, k.grindBand, R.pressure > SCORCH_AT ? '#e0503a' : '#f0c05a')
             : R.phase === 'forge' ? strip(undefined, COLD) : null}
         </div>
         <div className="col" style={{ gap: 2, minHeight: 40, alignItems: 'center', textAlign: 'center' }}>
-          {R.phase === 'grind' && edgeRow()}
+          {R.phase === 'grind' && <span className="muted" style={{ fontSize: 12 }}>{r.id === 'sickle' ? '날 세우기' : '광내기'} {Math.min(100, Math.round(R.sharp * 100))}%</span>}
           {R.phase === 'forge' && <span className="muted" style={{ fontSize: 12 }}>쇠 색: {heatName(R.temp)} · {R.face ? '뒷면' : '앞면'} {segsOf(R).filter(s => s > 0).length}군데 · {R.face ? '앞면' : '뒷면'} {R.faces[1 - R.face]!.filter(s => s > 0).length}군데 남음{R.cracks ? ` · 금 ${R.cracks}` : ''}</span>}
           {R.phase === 'heat' && R.temp >= BURN && <span style={{ fontSize: 12, color: '#ff8a6a' }}>쇠가 타고 있어요!</span>}
           {msg.current && <b>{msg.current}</b>}
@@ -434,11 +396,9 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
           // 받기 only takes a press that STARTS on it (the tap that finished the piece must not take it too)
           ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
             disabled={beat.busy()} onPointerDown={() => { armed.current = !beat.busy(); }} onClick={() => { if (armed.current && !beat.busy()) onExit(); }}><Kbd k="U" />받기</button>
-          : <>{(R.phase === 'forge' || R.phase === 'grind') && <div className="row" style={{ gap: 6 }}>
+          : <>{R.phase === 'forge' && <div className="row" style={{ gap: 6 }}>
             <button className="btn small grow" disabled={beat.busy()} {...hold('ArrowLeft')}><Kbd k="←" />◀</button>
-            {R.phase === 'grind' && <button className="btn small grow" disabled={beat.busy()} {...hold('ArrowDown')}><Kbd k="↓" />각도 ▽</button>}
-            {R.phase === 'grind' && <button className="btn small grow" disabled={beat.busy()} {...hold('ArrowUp')}><Kbd k="↑" />각도 △</button>}
-            {R.phase === 'forge' && <button className="btn small grow" disabled={beat.busy()} onClick={flip}><Kbd k="F" />뒤집기</button>}
+            <button className="btn small grow" disabled={beat.busy()} onClick={flip}><Kbd k="F" />뒤집기</button>
             <button className="btn small grow" disabled={beat.busy()} {...hold('ArrowRight')}><Kbd k="→" />▶</button>
           </div>}
           <div className="row" style={{ gap: 8 }}>

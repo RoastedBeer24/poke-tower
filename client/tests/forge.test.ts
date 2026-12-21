@@ -127,7 +127,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(toolBlock(m, 'pickaxe')).toMatch(/사설 대장간/);
     forgeOf(m).home = 1;
     expect(toolBlock(m, 'pickaxe')).toMatch(/곡괭이/);
-    m.works!.flags = ['pickaxe'];
+    m.works!.flags = ['tool:pickaxe'];
     expect(toolBlock(m, 'pickaxe')).toMatch(/광석/);
     forgeOf(m).ore = { iron: 5, coal: 3 };
     const r = startTool(m, 'pickaxe')!;
@@ -146,7 +146,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     forgeOf(m).ore = { copper: 4, coal: 2 };
     forgeOf(m).home = 1;
     expect(startTool(m, 'can')).toBeNull(); // the can is bought at 노점 거리 first
-    m.works!.flags = ['can'];
+    m.works!.flags = ['tool:can'];
     startTool(m, 'can');
     expect(settleForge(m)).toMatch(/코덕물뿌리개/);
     expect(toolTier(m, 'can')).toBe(1);

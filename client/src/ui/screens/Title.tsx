@@ -5,6 +5,17 @@ import { Sprite } from '../components/Sprite';
 import { sfx } from '../audio';
 import { usePwa, checkBuild, updateNow, canInstall, promptInstall, isStandalone, isDesktopApp } from '../pwa';
 
+/** The title's three Pokemon, drawn anew each time the game opens (owner's call): the middle one stands larger. */
+const TITLE_MONS = ['charizard', 'rayquaza', 'lucario', 'garchomp', 'gengar', 'dragonite', 'tyranitar', 'metagross', 'salamence',
+  'mewtwo', 'lugia', 'hooh', 'groudon', 'kyogre', 'dialga', 'palkia', 'giratina', 'arceus', 'zekrom', 'reshiram', 'greninja',
+  'mimikyu', 'blaziken', 'infernape', 'gardevoir', 'pikachu', 'eevee', 'snorlax', 'gyarados', 'umbreon', 'sylveon', 'flygon',
+  'zoroark', 'darkrai', 'aegislash', 'dragapult', 'koraidon', 'miraidon', 'ceruledge', 'meowscarada', 'zacian'];
+function pickTitleMons(): [string, string, string] {
+  const pool = [...new Set(TITLE_MONS)];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
+  return [pool[0]!, pool[1]!, pool[2]!];
+}
+
 // Set VITE_RELEASES_URL (e.g. https://github.com/<owner>/<repo>/releases/latest) to show the PC download link.
 const RELEASES = import.meta.env.VITE_RELEASES_URL as string | undefined;
 
@@ -12,6 +23,7 @@ export function Title() {
   usePwa();
   const account = useApp(s => s.account);
   const [waiting, setWaiting] = useState(false);
+  const [mons] = useState(pickTitleMons);
   // A kept login opens the save at once; otherwise (offline, or a server too slow to answer in 3 s) the login screen.
   const start = async () => {
     sfx('confirm');
@@ -27,9 +39,9 @@ export function Title() {
   return (
     <div className="col" style={{ alignItems: 'center', justifyContent: 'center', flex: 1, gap: 24, textAlign: 'center', paddingBlock: 40 }}>
       <div className="row" style={{ justifyContent: 'center', gap: 0 }}>
-        <Sprite species="charizard" size={120} />
-        <Sprite species="rayquaza" size={140} />
-        <Sprite species="lucario" size={120} />
+        <Sprite species={mons[0]} size={120} />
+        <Sprite species={mons[1]} size={140} />
+        <Sprite species={mons[2]} size={120} />
       </div>
       <div className="col" style={{ gap: 6 }}>
         <h1 style={{ fontSize: 40, color: 'var(--gold)', textShadow: '0 3px 0 #000' }}>포켓몬 타워</h1>

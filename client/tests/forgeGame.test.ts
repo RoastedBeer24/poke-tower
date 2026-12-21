@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { RECIPES, tuning, repairRecipe, gradeOf } from '../src/game/forge';
-import { knobs, newRun, step, act, scoreOf, moveTo, segsOf, sectionAt, angleOff, COLD, SOAK, type Run, type Knobs } from '../src/game/forgeGame';
+import { knobs, newRun, step, act, scoreOf, moveTo, segsOf, COLD, SOAK, type Run, type Knobs } from '../src/game/forgeGame';
 
 const DT = 1 / 60;
 
 /** A careful smith: pulls at the middle of the band, aims at the middle of a segment that still bulges, reheats in
- *  time, dips in the band, holds the angle on the wheel and moves on before a spot overheats. */
+ *  time, dips in the band and grinds in the band. */
 function playWell(run: Run, k: Knobs, limit = 120) {
   const mid = (k.band[0] + k.band[1]) / 2;
   let wait = 0;
@@ -23,15 +23,7 @@ function playWell(run: Run, k: Knobs, limit = 120) {
       if (!run.dipped && run.temp <= mq) act(run, k, 'press');
       if (run.dipped && !run.press) act(run, k, 'press');
     } else if (run.phase === 'grind') {
-      const am = (k.grindBand[0] + k.grindBand[1]) / 2;
-      run.tilt = Math.abs(am - run.angle) < 0.02 ? 0 : Math.sign(am - run.angle);
-      const cur = sectionAt(run);
-      if (!run.press || run.edge[cur]! >= 1 || run.edgeHeat[cur]! > 0.85) {
-        act(run, k, 'release');
-        let best = -1;
-        run.edge.forEach((e, j) => { if (e < 1 && run.edgeHeat[j]! < 0.4 && (best < 0 || e < run.edge[best]!)) best = j; });
-        if (best >= 0) { moveTo(run, (best + 0.5) / run.edge.length); act(run, k, 'press'); }
-      }
+      act(run, k, run.pressure < (k.grindBand[0] + k.grindBand[1]) / 2 ? 'press' : 'release');
     }
     step(run, k, DT);
   }
@@ -118,17 +110,13 @@ describe('forge minigame rules', () => {
     moveTo(run, 0.1); act(run, k, 'strike');
     expect(run.phase).toBe('quench');
   });
-  it('grinding one spot too long burns it; a wrong angle rolls the edge', () => {
+  it('pressing the wheel too hard burns the edge', () => {
     const r = RECIPES[2]!, k = knobs(r, tuning({}));
     const run = newRun(r);
     run.phase = 'grind';
-    run.angle = (k.grindBand[0] + k.grindBand[1]) / 2;
     act(run, k, 'press');
-    for (let i = 0; i < 2 / DT; i++) { run.angle = (k.grindBand[0] + k.grindBand[1]) / 2; step(run, k, DT); }
+    for (let i = 0; i < 2 / DT && run.phase === 'grind'; i++) step(run, k, DT);
     expect(run.scorch).toBeGreaterThan(0);
-    run.angle = k.grindBand[1] + 0.3;
-    expect(angleOff(run, k)).toBeGreaterThan(0.16);
-    step(run, k, 0.5);
-    expect(run.rolled).toBeGreaterThan(0);
   });
+
 });

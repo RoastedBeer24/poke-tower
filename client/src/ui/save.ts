@@ -45,7 +45,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   const v = s.version ?? 0;
   // before the defaults below fill meta.skills: a save from before the skill remake has none
   if (s.meta) migrateSkills(s.meta, giveSkillGift);
-  migrateTools(s.meta); // tools became paid: saves that farmed keep their hoe and can
+  migrateTools(s.meta); // no tools at the start: the old free ones are taken back (stall purchases refunded)
   s.meta = { ...emptyMeta(), ...s.meta };
   s.slot = 0;
   cleanAugments(s.run);

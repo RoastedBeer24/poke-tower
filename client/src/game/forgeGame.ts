@@ -7,9 +7,8 @@
 //     that segment, one on a seam splits between the two. Hot metal moves 2, warm 1, cold metal cracks; striking a
 //     finished spot thins it. A finished face turns over by itself (or 뒤집기 any time). Back to the fire whenever.
 //  3. 담금질 (trough): the piece cools in the air; dip it at a cherry red and keep it under until the bubbling stops.
-//  4. 연마 (grindstone): the edge is in sections. Hold the piece to the wheel at the right angle (↑↓ / the finger's
-//     height; it wanders while you grind) and move it along (←→) so every section gets sharp. One spot held too long
-//     overheats and burns, a wrong angle rolls the edge, grinding a sharp section further wears it thin.
+//  4. 연마 (grindstone): hold to press the piece on the wheel; keep the pressure in the band until it is sharp. Too
+//     hard burns the edge (owner's call, 2026-12: back to this from the sectioned edge with an angle).
 // A repair (수리 의뢰) is heat + a short forging + grinding, no quench. Quality 0-100 sets the grade (forge.ts gradeOf).
 import type { Recipe, Tuning } from './forge';
 
@@ -18,13 +17,13 @@ export interface Knobs {
   band: [number, number];     // the colour to pull the metal out at (0-1)
   scatter: number;            // how far a blow can land from where it was aimed (fraction of the bar)
   seam: number;               // the part of a segment at each side where a blow splits with the neighbour
-  moveSpeed: number;          // hammer / grinding position change per second while ←→ is held
+  moveSpeed: number;          // hammer position change per second while ←→ is held
   quenchBand: [number, number];
   airCool: number;            // cooling per second out of the fire
-  grindBand: [number, number]; // the right grinding angle (0-1)
+  grindBand: [number, number]; // the right pressure on the wheel (0-1)
   heatUp?: number;            // bellows heating, times (불의 명인)
   anvilCool?: number;         // cooling on the anvil, times (달군 쇠)
-  edgeHeat?: number;          // how fast a ground spot heats, times (숫돌 바퀴)
+  edgeHeat?: number;          // how fast too hard a press burns the edge, times (물 숫돌)
 }
 export interface Run {
   phase: Phase; repair: boolean; t: number;
@@ -37,9 +36,8 @@ export interface Run {
   strikes: number; cracks: number; over: number; reheats: number; seams: number; flips: number;
   dipped: boolean; dipQ: number; soak: number; quenchQ: number;
   press: boolean;
-  /** The grinding angle 0-1 (`tilt` = ↑↓ held), each edge section's sharpness (1 = sharp) and heat (1 = burning). */
-  angle: number; tilt: number; edge: number[]; edgeHeat: number[];
-  scorch: number; rolled: number; thin: number; grindT: number; grindQ: number;
+  /** The grinding: how hard the piece is pressed (0-1), how sharp it is (1 = done), time burnt. */
+  pressure: number; sharp: number; scorch: number; grindT: number; grindQ: number;
   rnd: () => number;
   /** What the last action did, for the picture and the sound (the UI clears it). */
   event: ForgeEvent | null;
@@ -47,22 +45,19 @@ export interface Run {
 export type ForgeEvent =
   | { k: 'pull'; q: number } | { k: 'burn' } | { k: 'strike'; seg: number; x: number; power: 0 | 1 | 2; over: boolean; seam: boolean }
   | { k: 'crack'; seg: number; x: number } | { k: 'flip'; auto: boolean } | { k: 'shaped' } | { k: 'reheat' }
-  | { k: 'dip'; q: number } | { k: 'soaked'; q: number } | { k: 'scorch'; sec: number } | { k: 'roll'; sec: number }
-  | { k: 'edgeDone'; sec: number } | { k: 'sharp'; q: number };
+  | { k: 'dip'; q: number } | { k: 'soaked'; q: number } | { k: 'sharp'; q: number };
 
 export const BURN = 0.93;          // white heat: the metal burns
 export const COLD = 0.3;           // below this a strike cracks the metal
 export const SOAK = 1.2;           // seconds under water for a full quench
 const HEAT_UP = 0.42, HEAT_IDLE = 0.07, STRIKE_COOL = 0.025, ANVIL_COOL = 0.06, FLIP_COOL = 0.02;
-/** Grinding: sharpening per second at the right angle / just off it / far off; heat per second on the spot ground, cooling. */
-const SHARPEN = 0.6, SHARPEN_NEAR = 0.25, SHARPEN_FAR = 0.04, EDGE_HEAT = 0.75, EDGE_COOL = 0.55, ANGLE_SPEED = 0.55;
-/** Past this sharpness a section only wears thin. */
-export const THIN_AT = 1.3;
+/** Pressing harder than this burns the edge. */
+export const SCORCH_AT = 0.88;
 
 /** The minigame's knobs from the recipe and the smith's skills and smithy (forge.ts tuning). */
 export function knobs(r: Recipe, tune: Pick<Tuning, 'heatPad' | 'hammerSpeed' | 'hitTol' | 'quenchPad' | 'airCool'> & Partial<Tuning>): Knobs {
   const lo = Math.max(0.3, (r.heat[0] - tune.heatPad) / 100 + 0.12), hi = Math.min(BURN - 0.02, (r.heat[1] + tune.heatPad) / 100 + 0.12);
-  const g = tune.grindPad ?? 0, mid = 0.5 + ((r.strikes * 7) % 5 - 2) * 0.05;   // each piece has its own angle
+  const g = tune.grindPad ?? 0;
   return {
     band: [lo, hi],
     scatter: (0.012 + r.strikes * 0.0015) * tune.hammerSpeed,
@@ -70,7 +65,7 @@ export function knobs(r: Recipe, tune: Pick<Tuning, 'heatPad' | 'hammerSpeed' | 
     moveSpeed: 0.75,
     quenchBand: [0.44 - tune.quenchPad / 100, 0.58 + tune.quenchPad / 100],
     airCool: tune.airCool * 0.13,
-    grindBand: [mid - 0.09 - g, mid + 0.09 + g],
+    grindBand: [0.45 - g, 0.75 + g],
     heatUp: tune.heatUp ?? 1, anvilCool: tune.anvilCool ?? 1, edgeHeat: tune.edgeHeat ?? 1,
   };
 }
@@ -91,23 +86,17 @@ export function newRun(r: Recipe, repair = false, rnd = Math.random): Run {
     return need;
   };
   const need = [spread(front), spread(back)];
-  const m = repair ? 4 : r.strikes >= 10 ? 6 : 5;
   return {
     phase: 'heat', repair, t: 0, temp: 0.12, bellows: false, burn: 0, pulls: [],
     faces: need.map(a => [...a]), need, face: 0, pos: 0.5, move: 0,
     strikes: 0, cracks: 0, over: 0, reheats: 0, seams: 0, flips: 0,
     dipped: false, dipQ: 0, soak: 0, quenchQ: 0, press: false,
-    angle: 0.5, tilt: 0, edge: Array.from({ length: m }, () => 0), edgeHeat: Array.from({ length: m }, () => 0),
-    scorch: 0, rolled: 0, thin: 0, grindT: 0, grindQ: 0, rnd, event: null,
+    pressure: 0, sharp: 0, scorch: 0, grindT: 0, grindQ: 0, rnd, event: null,
   };
 }
 /** The face that is up. */
 export const segsOf = (run: Run) => run.faces[run.face]!;
 const faceDone = (a: number[]) => a.every(s => s <= 0);
-/** The edge section under the wheel. */
-export const sectionAt = (run: Run) => Math.min(run.edge.length - 1, Math.floor(run.pos * run.edge.length));
-/** How far the grinding angle is from the right one (0 = in the band). */
-export const angleOff = (run: Run, k: Knobs) => run.angle < k.grindBand[0] ? k.grindBand[0] - run.angle : run.angle > k.grindBand[1] ? run.angle - k.grindBand[1] : 0;
 
 /** The colour of hot metal at temperature `t` (0-1): dark steel, dull red, cherry, orange, yellow, white. */
 export function heatColor(t: number): [number, number, number] {
@@ -147,24 +136,12 @@ export function step(run: Run, k: Knobs, dt: number) {
     }
   } else if (run.phase === 'grind') {
     run.grindT += dt;
-    run.pos = Math.max(0, Math.min(1, run.pos + run.move * k.moveSpeed * 0.8 * dt));
-    // the hand wanders while the wheel bites: the angle drifts and must be held (↑↓)
-    const drift = run.press ? Math.sin(run.t * 1.9) * 0.09 + Math.sin(run.t * 0.7 + 1) * 0.05 : 0;
-    run.angle = Math.max(0, Math.min(1, run.angle + (run.tilt * ANGLE_SPEED + drift) * dt));
-    const s = sectionAt(run);
-    for (let i = 0; i < run.edge.length; i++) if (!(run.press && i === s)) run.edgeHeat[i] = Math.max(0, run.edgeHeat[i]! - EDGE_COOL * dt);
-    if (run.press) {
-      const off = angleOff(run, k), was = run.edge[s]!, hot = run.edgeHeat[s]!;
-      run.edge[s] = Math.min(THIN_AT + 0.2, was + (off === 0 ? SHARPEN : off < 0.1 ? SHARPEN_NEAR : SHARPEN_FAR) * dt);
-      if (was < 1 && run.edge[s]! >= 1) run.event = { k: 'edgeDone', sec: s };
-      if (was >= THIN_AT) run.thin += dt;
-      run.edgeHeat[s] = Math.min(1.2, hot + EDGE_HEAT * (k.edgeHeat ?? 1) * dt);
-      if (run.edgeHeat[s]! >= 1) { if (hot < 1) run.event = { k: 'scorch', sec: s }; run.scorch += dt; }
-      if (off >= 0.16) { if (Math.floor(run.rolled * 2) !== Math.floor((run.rolled + dt) * 2) || run.rolled === 0) run.event = { k: 'roll', sec: s }; run.rolled += dt; }
-    }
-    if (run.edge.every(e => e >= 1)) {
-      const slow = Math.max(0, run.grindT - (4 + run.edge.length * 2.2));
-      run.grindQ = Math.max(0, 1 - Math.min(0.6, run.scorch * 0.35) - Math.min(0.5, run.rolled * 0.3) - Math.min(0.3, run.thin * 0.25) - Math.min(0.3, slow * 0.04));
+    run.pressure = Math.max(0, Math.min(1, run.pressure + (run.press ? 0.85 : -1.3) * dt));
+    const [lo, hi] = k.grindBand;
+    if (run.press) run.sharp += (run.pressure >= lo && run.pressure <= hi ? 0.36 : run.pressure > hi ? 0.22 : 0.06) * dt;
+    if (run.pressure > SCORCH_AT) run.scorch += dt * (k.edgeHeat ?? 1);
+    if (run.sharp >= 1) {
+      run.grindQ = Math.max(0, 1 - Math.min(0.8, run.scorch * 0.5) - Math.min(0.3, Math.max(0, run.grindT - 3.6) * 0.06));
       run.event = { k: 'sharp', q: run.grindQ };
       run.press = false;
       run.phase = 'done';
@@ -244,10 +221,8 @@ export function act(run: Run, k: Knobs, a: Action) {
     else if (a === 'release') run.press = false;
   }
 }
-/** Hold ←→ (dir -1 / 0 / 1), or put the hammer / the piece at a place (the mouse, a finger). */
-export const moveTo = (run: Run, x: number) => { if (run.phase === 'forge' || run.phase === 'grind') run.pos = Math.max(0, Math.min(1, x)); };
-/** Hold ↑↓ on the wheel (dir), or set the angle (a finger's height). */
-export const tiltTo = (run: Run, a: number) => { if (run.phase === 'grind') run.angle = Math.max(0, Math.min(1, a)); };
+/** Put the hammer at a place (the mouse, a finger). */
+export const moveTo = (run: Run, x: number) => { if (run.phase === 'forge') run.pos = Math.max(0, Math.min(1, x)); };
 
 /** The scores of the steps (0-1) and the quality (0-100). */
 export function scoreOf(run: Run) {

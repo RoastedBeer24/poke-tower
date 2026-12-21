@@ -7,7 +7,7 @@ import { newHome } from '../src/game/home';
 const meta = (o: Partial<Meta> = {}) => ({ seen: [], caught: [], starters: [], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, ...o }) as Meta;
 
 describe('노점 거리', () => {
-  it('tools are bought once; old farmers keep their hoe and can', () => {
+  it('tools are bought once', () => {
     const m = meta({ tp: 10_000, works: { flags: [TOOLS_MARK] } });
     expect(hasTool(m, 'hoe')).toBe(false);
     expect(buyWare(m, 'tools', 'hoe', 1)).toBe('');
@@ -19,13 +19,26 @@ describe('노점 거리', () => {
     expect(buyWare(poor, 'tools', 'can', 1)).toMatch(/TP/);
     expect(hasTool(poor, 'can')).toBe(false);
 
-    const old = meta({ home: newHome(), works: { flags: ['pickaxe'] } });
+  });
+  it('old saves give back the free tools; stall purchases come back as a gift', () => {
+    // given free (no stall spending): taken back, nothing to refund
+    const old = meta({ home: newHome(), works: { flags: ['pickaxe', 'hoe', 'can', 'tools2', 'woke'] } });
     migrateTools(old);
-    expect(['hoe', 'can', 'pickaxe', 'smithhi'].every(t => (old.works!.flags ?? []).includes(t))).toBe(true);
-    const fresh = meta();
-    migrateTools(fresh);
-    expect(hasTool(fresh, 'hoe')).toBe(false);
-    // idempotent: a later farm visit does not hand tools out
+    expect((['pickaxe', 'hoe', 'can'] as const).some(t => hasTool(old, t))).toBe(false);
+    expect(old.works!.flags).not.toContain('hoe');
+    expect(old.works!.flags).toContain('woke');
+    expect(old.inbox ?? []).toHaveLength(0);
+    // bought at the stalls: refunded up to the price of the tools taken (seeds bought there don't count past it)
+    const buyer = meta({ works: { flags: ['tools2', 'hoe'] }, tpLog: [{ day: 1, by: { bazaar: -2_500 } }] });
+    migrateTools(buyer);
+    expect(hasTool(buyer, 'hoe')).toBe(false);
+    expect(buyer.inbox?.[0]?.gift).toBe(1_500);
+    // once only, and never for a new save
+    buyer.works!.flags!.push('hoe');
+    migrateTools(buyer);
+    expect(buyer.works!.flags).toContain('hoe');
+    expect(buyer.inbox).toHaveLength(1);
+    const fresh = meta({ works: { flags: [TOOLS_MARK] } });
     fresh.home = newHome();
     migrateTools(fresh);
     expect(hasTool(fresh, 'can')).toBe(false);

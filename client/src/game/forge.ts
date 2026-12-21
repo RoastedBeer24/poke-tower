@@ -156,7 +156,7 @@ export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
   if (!r) return '가장 좋은 것이에요.';
   if (!homeSmithy(meta)) return '사설 대장간에서 해요.';
-  if (t !== 'reel' && !(meta.works?.flags ?? []).includes(t)) return `먼저 노점 거리에서 ${t === 'pickaxe' ? '곡괭이를' : t === 'hoe' ? '괭이를' : '물뿌리개를'} 사야 해요.`;
+  if (t !== 'reel' && !(meta.works?.flags ?? []).includes(`tool:${t}`)) return `먼저 노점 거리에서 ${t === 'pickaxe' ? '곡괭이를' : t === 'hoe' ? '괭이를' : '물뿌리개를'} 사야 해요.`;
   if (t === 'reel' && !meta.tackle?.rod) return '먼저 낚시의 집에서 낚싯대를 사야 해요.';
   if (levelOf(f.xp) < r.level) return `대장장이 레벨 ${r.level + 1}부터 만들 수 있어요.`;
   if (!canMake(f, r)) return '광석이 모자라요.';
