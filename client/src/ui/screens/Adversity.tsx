@@ -2,6 +2,7 @@ import { eul } from '../../game/battle/josa';
 // 하나의 난관: the floor screen (doors), rewards after strong trainers, and the team with its HP.
 import { useState } from 'react';
 import { addTp } from '../../game/tp';
+const ADV_TP_REWARD = 400; // a strong trainer's TP reward choice (x4 with the battle pay, 2026-12)
 import { go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -55,7 +56,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
         if (r === 'heal') fullHeal(s.team);
         s.adv!.reward = undefined;
       });
-      if (r === 'bp') { updateSlot(x => { addTp(x.meta, 100, 'facility'); }); toast('100 TP를 받았다!'); }
+      if (r === 'bp') { updateSlot(x => { addTp(x.meta, ADV_TP_REWARD, 'facility'); }); toast(`${ADV_TP_REWARD} TP를 받았다!`); }
     };
     return (
       <div className="col" style={{ gap: 12 }}>
@@ -66,7 +67,7 @@ export function AdversityHub({ st, onFight, onQuit }: { st: FacilityState; onFig
               <button key={r} className="card" style={{ color: 'var(--ink)', padding: 14, alignItems: 'flex-start', textAlign: 'left' }} onClick={() => take(r)}>
                 {r.startsWith('item:') ? <><div className="row"><ItemIcon id={r.slice(5)} /><b>{koItem(r.slice(5))}</b></div><span className="muted" style={{ fontSize: 12 }}>{itemDesc(r.slice(5))}</span></>
                   : r === 'heal' ? <><b>💊 전체 회복</b><span className="muted" style={{ fontSize: 12 }}>모든 포켓몬의 HP·PP·상태이상을 회복한다 (기절한 포켓몬도).</span></>
-                  : <><b>🪙 100 TP</b><span className="muted" style={{ fontSize: 12 }}>100 TP를 받는다.</span></>}
+                  : <><b>🪙 {ADV_TP_REWARD} TP</b><span className="muted" style={{ fontSize: 12 }}>{ADV_TP_REWARD} TP를 받는다.</span></>}
               </button>
             ))}
           </div>

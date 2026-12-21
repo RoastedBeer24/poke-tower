@@ -6,7 +6,8 @@ import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import type { Mon } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koType, species, TYPES } from '../../game/dex';
-import { candidates, scoutOf, tryOut, sign, reroll, rerollPrice, signPrice, freeLeft, featuredGen, TYPE_TP, SCOUT_FREE, type ScoutCand, type ScoutResult } from '../../game/scout';
+import { ticketsOf, piecesOf, PIECES_PER_TICKET } from '../../game/tickets';
+import { candidates, scoutOf, tryOut, sign, reroll, rerollPrice, signPrice, ticketExtra, freeLeft, featuredGen, TYPE_TP, SCOUT_FREE, type ScoutCand, type ScoutResult } from '../../game/scout';
 import { storageOf } from '../../game/storage';
 import { banned } from '../../game/facility/rules';
 import { tpText, today } from '../../game/tp';
@@ -71,7 +72,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
     return confirm(`${tpText(cost)}에 다시 뽑을까요?` + (lost.length ? `\n고정하지 않은 특별한 후보(${lost.join(', ')})도 바뀌어요.` : ''));
   };
   const price = rerollPrice(s.rolls);
-  const free = freeLeft(meta);
+  const free = freeLeft(meta), tickets = ticketsOf(meta), pieces = piecesOf(meta);
   return (
     <Modal title="스카우트" onClose={onClose}>
       <div ref={fx.box} className="col" style={{ gap: 8, maxWidth: 600, position: 'relative' }}>
@@ -82,6 +83,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
         <div className="row" style={{ gap: 6, fontSize: 12 }}>
           <span className="chip">보유 {tpText(tp)}</span>
           {free > 0 && <span className="chip" style={{ color: 'var(--good)' }}>무료 영입 {free}/{SCOUT_FREE}회 남음</span>}
+          <span className="chip" title="탑 등반 클리어·시설 브레인·토너먼트 우승 등으로 티켓을, 스테이지·연승·라운드 승리로 조각을 얻어요. 조각 10개 = 티켓 1장. 티켓 한 장으로 후보 한 마리를 영입해요(이로치·숨겨진 특성·특별 개체는 차액 TP 추가).">🎫 스카우트 티켓 {tickets}장 · 조각 {pieces}/{PIECES_PER_TICKET}</span>
           <span className="chip" title="이번 주에는 이 세대 포켓몬이 더 자주 나오고, 이로치·특별 개체 확률도 조금 올라가요.">이번 주 주목: {GEN_KO[featuredGen(day)]}</span>
         </div>
         {list.map(c => {
@@ -110,6 +112,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
                   <>
                     <button className="btn small" disabled={tried} onClick={() => act(x => tryOut(x, c), `${eul(koSpecies(m.species))} 오늘 하루 체험해 본다!`)}>{onTrial ? '체험 중' : tried ? '체험함' : '무료 체험'}</button>
                     <button className="btn small primary" disabled={tp < cost} onClick={() => { if (!cost || confirm(`${eul(koSpecies(m.species))} ${tpText(cost)}에 영입할까요?`)) act(x => sign(x, c), `${eul(koSpecies(m.species))} 영입했다!`, c); }}>영입 {cost ? tpText(cost) : '(무료)'}</button>
+                    {cost > 0 && tickets > 0 && <button className="btn small primary" disabled={tp < ticketExtra(c)} onClick={() => { if (confirm(`스카우트 티켓 1장${ticketExtra(c) ? `과 ${tpText(ticketExtra(c))}로` : '으로'} ${eul(koSpecies(m.species))} 영입할까요?`)) act(x => sign(x, c, true), `${eul(koSpecies(m.species))} 티켓으로 영입했다!`, c); }}>🎫 티켓{ticketExtra(c) ? ` + ${tpText(ticketExtra(c))}` : ''}</button>}
                   </>
                 )}
                 {!busy(c) && <button className={'btn small' + (pins.includes(m.uid) ? ' dark' : '')} title="다시 뽑을 때 이 후보는 남겨 둬요" onClick={() => setPins(p => p.includes(m.uid) ? p.filter(u => u !== m.uid) : [...p, m.uid])}>{pins.includes(m.uid) ? '📌 고정됨' : '고정'}</button>}

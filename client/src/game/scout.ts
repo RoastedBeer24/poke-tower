@@ -12,6 +12,7 @@ import { banned, limited } from './facility/rules';
 import { storageOf, deposit, boxFull, ownsUid } from './storage';
 import { today, payTp } from './tp';
 import { noteStat } from './stats';
+import { spendTicket, ticketsOf } from './tickets';
 import { noteDiary } from './diary';
 import { ALL_SPECIES, species, isLegendary, TYPES } from './dex';
 
@@ -59,6 +60,8 @@ export interface ScoutState { day: number; rolls: number; list: ScoutCand[]; sig
 export const candPrice = (c: ScoutCand) => (c.special ? 10000 : SCOUT_TP) + (c.shiny ? 2500 : 0) + (c.hidden ? 1500 : 0);
 export const freeLeft = (meta: Meta) => Math.max(0, SCOUT_FREE - (meta.scoutFree ?? 0));
 export const signPrice = (meta: Meta, c: ScoutCand) => (freeLeft(meta) ? 0 : candPrice(c));
+/** TP on top of a 스카우트 티켓 (game/tickets.ts): the ticket stands for the standard price, dearer candidates pay the rest. */
+export const ticketExtra = (c: ScoutCand) => Math.max(0, candPrice(c) - SCOUT_TP);
 
 /** One candidate for slot `i`. */
 function draw(rng: Rng, i: number, day: number, taken: string[], type?: string): ScoutCand {
@@ -139,7 +142,8 @@ export function tryOut(meta: Meta, c: ScoutCand): ScoutResult {
 }
 
 /** Sign a candidate for good. A trial copy in the box becomes the signed one (keeping what was done with it). */
-export function sign(meta: Meta, c: ScoutCand): ScoutResult {
+/** Sign a candidate: free while free signings last, else with a ticket (`ticket`: plus ticketExtra TP) or for candPrice. */
+export function sign(meta: Meta, c: ScoutCand, ticket = false): ScoutResult {
   const s = scoutOf(meta);
   if (s.signed.includes(c.mon.uid)) return { ok: false, why: '이미 영입한 포켓몬이에요.' };
   const st = storageOf(meta);
@@ -148,7 +152,12 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
   if (ownsUid(st, c.mon.uid)) { s.signed.push(c.mon.uid); return { ok: false, why: '이미 영입한 포켓몬이에요.' }; }
   if (boxFull(st)) return { ok: false, why: '박스가 가득 찼어요. 박스에서 목장으로 보내 자리를 만들어 주세요.' }; // (a trial takes no place: signing it needs one)
   const free = freeLeft(meta) > 0;
-  if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };
+  if (!free && ticket) {
+    if (ticketsOf(meta) <= 0) return { ok: false, why: '스카우트 티켓이 없어요.' };
+    if ((meta.tp ?? 0) < ticketExtra(c)) return { ok: false, why: 'TP가 모자라요.' };
+    spendTicket(meta);
+    if (ticketExtra(c)) payTp(meta, ticketExtra(c));
+  } else if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };
   if (free) meta.scoutFree = (meta.scoutFree ?? 0) + 1;
   if (trial) { delete trial.trialDay; noteDiary(trial, 'met', trial.rec?.from); }
   else deposit(meta, [structuredClone(c.mon)]);
@@ -159,10 +168,10 @@ export function sign(meta: Meta, c: ScoutCand): ScoutResult {
 }
 
 /** Sign the trial Pokemon `uid` from the box (as it is now). */
-export function signTrial(meta: Meta, uid: string): ScoutResult {
+export function signTrial(meta: Meta, uid: string, ticket = false): ScoutResult {
   const s = scoutOf(meta);
   const c = s.list.find(x => `${x.mon.uid}-t` === uid);
   const trial = storageOf(meta).mons.find(x => x.uid === uid && x.trialDay !== undefined);
   if (!trial || !c) return { ok: false, why: '체험 기간이 끝났어요.' };
-  return sign(meta, c);
+  return sign(meta, c, ticket);
 }

@@ -1,5 +1,6 @@
 import type { Mon, NodeType, RegionId, Run, RunOptions, Meta, RunRecord } from './types';
 import { addTp } from './tp';
+import { addPieces, addTickets } from './tickets';
 import { noteStat } from './stats';
 import { noteBattle } from './growth';
 import { Rng, uid } from './rng';
@@ -326,8 +327,12 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 /** Meta rewards when a run ends. */
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
-  const bp = Math.round((stagesCleared * 200 + (run.status === 'won' ? 1000 : 0)) * ascensionBp(run.options.ascension));
+  // x6 the first doubled numbers (owner's call, 2026-12: about 100 TP a minute)
+  const bp = Math.round((stagesCleared * 1200 + (run.status === 'won' ? 6000 : 0)) * ascensionBp(run.options.ascension));
   addTp(meta, bp, 'climb');
+  // 스카우트 티켓: a piece a stage, a ticket for the clear
+  addPieces(meta, stagesCleared, '탑 등반');
+  if (run.status === 'won') addTickets(meta, 1, '탑 등반 클리어');
   noteBattle(meta, 'climb', run.party, run.status === 'won');
   noteStat(meta, 'climbRuns');
   meta.bestStage = Math.max(meta.bestStage, run.status === 'won' ? lastStage(run) + 1 : run.stage);

@@ -18,7 +18,8 @@ import { UpdateGate } from './ui/components/UpdateGate';
 import { AchieveFx } from './ui/components/AchieveFx';
 import { music } from './ui/audio';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
-import { setState } from './ui/store';
+import { setState, toast, getState } from './ui/store';
+import { onTickets, ticketsOf, piecesOf, PIECES_PER_TICKET } from './game/tickets';
 
 // Screens past the lobby load when first opened, so the first visit downloads less.
 const lazyOf = <M, K extends keyof M>(load: () => Promise<M>, key: K) => lazy(() => load().then(m => ({ default: m[key] as unknown as React.ComponentType })));
@@ -59,6 +60,20 @@ export default function App() {
   const toastMsg = useApp(s => s.toast);
   const needsSlot = useApp(s => s.slot === null || !s.slots[s.slot]);
   usePwa();
+  // 스카우트 티켓 / 조각 earned (game/tickets.ts): gathered for a moment, then one toast.
+  useEffect(() => {
+    let t = 0, n = 0, p = 0, why = '';
+    return onTickets(g => {
+      n += g.tickets; p += g.pieces; why = g.why || why;
+      clearTimeout(t);
+      t = window.setTimeout(() => {
+        const st = getState(), meta = st.slot !== null ? st.slots[st.slot]?.meta : undefined;
+        const parts = [p ? `조각 +${p}` : '', n ? `티켓 +${n}` : ''].filter(Boolean).join(' · ');
+        if (parts) toast(`🎫 스카우트 ${parts}${why ? ` (${why})` : ''}${meta ? ` · 보유 ${ticketsOf(meta)}장, 조각 ${piecesOf(meta)}/${PIECES_PER_TICKET}` : ''}`);
+        n = 0; p = 0; why = '';
+      }, 600);
+    });
+  }, []);
 
   useEffect(() => {
     if (['title', 'auth', 'slots', 'create'].includes(screen)) music('title');

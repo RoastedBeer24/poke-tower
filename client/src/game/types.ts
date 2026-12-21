@@ -188,6 +188,7 @@ export interface Meta {
   tpCarry?: import('./tp').TpCarry; // TP a daily cap cut off, paid at the next reset
   tpLog?: { day: number; by: Partial<Record<import('./tp').TpSource, number>> }[]; // TP 수첩: net TP by source, last 14 days
   usage?: Partial<Record<import('./growth').StatMode, Record<string, import('./growth').Usage>>>; // species used per mode
+  scoutTicket?: import('./tickets').TicketSave; // 스카우트 티켓: earned / pieces / used (game/tickets.ts)
   scoutFree?: number; // free signings used (the first SCOUT_FREE are free)
   scoutSalt?: number; // seeds this save's daily scout candidates
   pvp?: { wins: number; losses: number; streak?: number };

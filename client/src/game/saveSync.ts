@@ -74,6 +74,7 @@ export const RULES: Tree = {
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
+    scoutTicket: { got: 'count', pieces: 'count', used: 'count' }, // 스카우트 티켓 (game/tickets.ts): both devices' count
     scoutSalt: 'newer', // only seeds the daily list
     // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy;
     // field (plot by plot, by its last event), machines / made (the 가공기's batches) and sprSpare are then redone by

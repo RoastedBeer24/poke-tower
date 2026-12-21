@@ -17,7 +17,7 @@ import { TeamPresets } from '../components/TeamPresets';
 import { banned } from '../../game/facility/rules';
 import { storageOf } from '../../game/storage';
 import { addRibbon } from '../../game/mon';
-import { FACILITIES, isBossBattle, recordKey, winBp } from '../../game/facility/facility';
+import { FACILITIES, isBossBattle, recordKey, winBp, streakTickets } from '../../game/facility/facility';
 import { useHouse, createHouseRoom, enterHouseRoom, leaveHouseRoom, houseSend, isHouseHost, houseProblem, houseSubscribe, houseChoose, type HouseState } from '../multi/house';
 
 export function HouseRoomScreen() {
@@ -40,6 +40,7 @@ export function HouseRoomScreen() {
     for (let w = seen + 1; w <= st.wins; w++) pay += w === st.wins ? st.lastBp : winBp(FACILITIES.house, w);
     updateSlot(s => {
       addTp(s.meta, pay, 'facility');
+      for (let w = seen + 1; w <= st.wins; w++) streakTickets(s.meta, FACILITIES.house, w);
       (s.meta.houseSeen ??= {})[`${code}:${st.seed}`] = st.wins;
       noteBattle(s.meta, 'house', st.teams[me] ?? [], true, st.wins);
       const rec = ((s.meta.facilities ??= {})[recordKey('house', st.level)] ??= { best: 0 });

@@ -1,6 +1,7 @@
 // Battle facilities: streak state, opponents per battle, bosses and rewards.
 import type { Mon, Meta } from '../types';
 import { addTp } from '../tp';
+import { addPieces, addTickets } from '../tickets';
 import { noteBattle } from '../growth';
 import { Rng } from '../rng';
 import type { ControllerOutcome, ControllerSave } from '../battle/controller';
@@ -171,7 +172,7 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
 
 /** TP for a win: grows with the streak; Frontier Brains pay a big bonus. */
 export function winBp(def: FacilityDef, wins: number): number {
-  return 20 * winPoints(def, wins); // x2 (owner's call, 2026-12: battles paid least of all TP sources)
+  return 80 * winPoints(def, wins); // x8 the first numbers (owner's call, 2026-12: battles to about 100-150 TP a minute)
 }
 function winPoints(def: FacilityDef, wins: number): number {
   if (def.id === 'pwt') return 4 + (wins % PWT_ROUNDS.length === 0 ? 20 + Math.min(20, (wins / PWT_ROUNDS.length) * 4) : 0);
@@ -179,6 +180,13 @@ function winPoints(def: FacilityDef, wins: number): number {
   const base = 2 + Math.min(8, setIndex(wins - 1));
   const boss = def.bosses.indexOf(wins);
   return base + (boss === 0 ? 20 : boss === 1 || isRematch(def, wins - 1) ? 50 : 0);
+}
+
+/** 스카우트 티켓 for win number `wins` of a streak facility (tower, house, factory, roulette): a ticket for a Frontier
+ *  Brain (and each rematch), two pieces for every 7 wins. Tournaments and 하나의 난관 are counted in winBattle. */
+export function streakTickets(meta: Meta, def: FacilityDef, wins: number) {
+  if (def.bosses.includes(wins) || isRematch(def, wins - 1)) addTickets(meta, 1, `${def.name} 브레인 격파`);
+  if (wins % 7 === 0) addPieces(meta, 2, `${def.name} ${wins}연승`);
 }
 
 export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], partnerIdx = 0, seed = Math.floor(Math.random() * 2 ** 30), mode: AdvMode = 'black', doubles = false): FacilityState {
@@ -219,6 +227,13 @@ export function winBattle(s: FacilityState, meta: Meta): number {
   const rounds = s.id === 'luck' ? LUCK_ROUNDS.length : s.id === 'pwt' ? PWT_ROUNDS.length : 0;
   if (rounds && s.wins % rounds === 0) rec.titles = (rec.titles ?? 0) + 1;
   if (s.adv) rec.floor = Math.max(rec.floor ?? 0, s.adv.floor + 1);
+  // 스카우트 티켓: tournaments (a piece a round, a ticket for the cup), 하나의 난관 (a piece a strong trainer, a ticket every
+  // 10 floors), the streak facilities (streakTickets)
+  if (rounds) { addPieces(meta, 1, `${def.name} 라운드 승리`); if (s.wins % rounds === 0) addTickets(meta, 1, `${def.name} 우승`); }
+  else if (s.adv) {
+    if (s.adv.current === 'elite' || s.adv.current === 'boss') addPieces(meta, 1, '하나의 난관 강자');
+    if ((s.adv.floor + 1) % 10 === 0) addTickets(meta, 1, `하나의 난관 ${s.adv.floor + 1}층 돌파`);
+  } else streakTickets(meta, def, s.wins);
   // Ribbons for your own Pokemon (never rentals): symbols, tournament titles, every 10 floors of 하나의 난관.
   const ribbon = bi === 0 ? `${def.name} 은 상징` : bi === 1 ? `${def.name} 금 상징`
     : rounds && s.wins % rounds === 0 && s.id === 'pwt' ? '월드 토너먼트 우승'

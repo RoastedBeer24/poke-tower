@@ -262,6 +262,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   The first `SCOUT_FREE` (10) signings are free (`meta.scoutFree`). Each can be tried free for the day (`Mon.trialDay`:
   a box Pokemon that `storageOf` drops the next day; TP can't be spent on it (the box locks its tabs), can't be traded;
   a reminder after 22:00) or signed.
+  스카우트 티켓 (`game/tickets.ts`, `meta.scoutTicket` = got / pieces / used, saveSync count): battle content pays TP AND tickets
+  (owner's call, 2026-12: climb / facility / tournament TP x4 = `winBp` 80 per point, `advBp`, climb 1,200 a stage + 6,000 a clear,
+  rooms 240 / PWT 320 / champion 3,200); clears give a ticket (a won climb, a Frontier Brain win `streakTickets`, a tournament won,
+  every 10th 하나의 난관 floor), performance gives pieces (10 = a ticket: a piece per climb stage cleared, per tournament round,
+  per elite / boss floor, 2 per 7 streak wins). A ticket signs one candidate (`sign(meta, c, true)`); dearer ones (`candPrice` above
+  `SCOUT_TP`) pay the difference in TP (`ticketExtra`). Earnings toast via `onTickets` (App.tsx). Tests `tests/tickets.test.ts`.
   The box is Pokemon Champions-style (`storage.ts`): 30 places (`STORAGE_BASE`), +10 for 2,500 TP up to 80 (`capOf`;
   `Storage.capacity` counts expansions from the old base 8 so devices' purchases add up), scout trials take no place, and
   nothing is let go: 「목장으로 보내기」 moves box Pokemon to the unlimited ranch (`Storage.ranch`, `toRanch` / `fromRanch`,

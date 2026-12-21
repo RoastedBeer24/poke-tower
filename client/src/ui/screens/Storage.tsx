@@ -5,7 +5,8 @@ import { CARD_THEMES } from '../../game/cardThemes';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
-import { signTrial, signPrice, candidates } from '../../game/scout';
+import { signTrial, signPrice, candidates, ticketExtra } from '../../game/scout';
+import { ticketsOf } from '../../game/tickets';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -300,6 +301,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
         <div className="box row" style={{ gap: 8, justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12 }}>스카우트에서 오늘 하루 체험 중인 포켓몬이에요. 내일이 되면 돌아가요. 영입하면 스탯 포인트·기술·도구를 정할 수 있어요.</span>
           {trialCand && <button className="btn small primary" disabled={(meta.tp ?? 0) < signPrice(meta, trialCand)} onClick={() => { if (act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>영입 {signPrice(meta, trialCand) ? `${signPrice(meta, trialCand).toLocaleString()} TP` : '(무료)'}</button>}
+          {trialCand && signPrice(meta, trialCand) > 0 && ticketsOf(meta) > 0 && <button className="btn small primary" disabled={(meta.tp ?? 0) < ticketExtra(trialCand)} onClick={() => { if (!confirm(`스카우트 티켓 1장${ticketExtra(trialCand) ? `과 ${ticketExtra(trialCand).toLocaleString()} TP로` : '으로'} 영입할까요?`)) return; if (act(m => signTrial(m, mon.uid, true).ok, `${eul(koSpecies(mon.species))} 티켓으로 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>🎫 티켓{ticketExtra(trialCand) ? ` + ${ticketExtra(trialCand).toLocaleString()} TP` : ''}</button>}
         </div>
       )}
       <div className="tabs">
