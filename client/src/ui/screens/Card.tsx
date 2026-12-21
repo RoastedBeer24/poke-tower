@@ -7,7 +7,7 @@ import type { Meta, SaveSlot } from '../../game/types';
 import { storageOf } from '../../game/storage';
 import { koSpecies, ALL_SPECIES, species } from '../../game/dex';
 import { TITLES } from '../../game/meta';
-import { cardTheme, symbolCount, cardFrame, CARD_FRAMES, frameOpen } from '../../game/cardThemes';
+import { cardTheme, symbolCount, cardFrame, CARD_FRAMES, CARD_THEMES, frameOpen } from '../../game/cardThemes';
 import { achDef, achIcon, ACHIEVEMENTS, type AchievementDef } from '../../game/achievements';
 import { AchBadge } from '../components/AchBadge';
 import { Sprite, TrainerSprite } from '../components/Sprite';
@@ -140,6 +140,7 @@ export function CardScreen() {
       </div>
       <div className="box"><CardView card={card} /></div>
       <CardDecor meta={slot.meta} save={save} onPick={setPick} />
+      <CardThemes meta={slot.meta} save={save} />
       {pick === 'lead' && (
         <Modal title="대표 포켓몬 고르기" onClose={() => setPick(null)}>
           <div className="col" style={{ gap: 8 }}>
@@ -231,6 +232,41 @@ function CardDecor({ meta, save, onPick }: { meta: Meta; save: (fn: (m: Meta) =>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Trainer card backgrounds: buy with TP, then use one (friends see it on your card). */
+function CardThemes({ meta, save }: { meta: Meta; save: (fn: (m: Meta) => void) => void }) {
+  const owned = new Set(['default', ...(meta.cardThemes ?? [])]);
+  const cur = meta.card?.theme ?? 'default';
+  const [locked, setLocked] = useState(false); // show the achievement backgrounds not earned yet
+  const achAll = CARD_THEMES.filter(t => t.ach), achOpen = achAll.filter(t => t.ok!(meta));
+  return (
+    <div className="box col" style={{ gap: 6 }}>
+      <b>카드 배경</b>
+      {[['TP로 사는 배경', CARD_THEMES.filter(t => !t.ach)], [`업적 배경 (${achOpen.length}/${achAll.length} · 업적을 달성하면 열려요)`, locked ? achAll : achOpen]].map(([title, list]) => (
+      <div key={title as string} className="col" style={{ gap: 4 }}>
+      <span className="muted" style={{ fontSize: 12 }}>{title as string}</span>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
+        {(list as typeof CARD_THEMES).map(t => {
+          const locked = t.ok && !t.ok(meta);
+          const have = owned.has(t.id) || (!!t.ach && !locked);
+          return (
+            <div key={t.id} className="card" style={{ cursor: 'default', gap: 4, opacity: locked ? 0.55 : 1 }}>
+              <div style={{ height: 36, borderRadius: 6, background: t.bg, outline: cur === t.id ? '2px solid var(--gold)' : undefined }} />
+              <span style={{ fontSize: 12 }}>{t.name}</span>
+              {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
+              {have ? <button className="btn small" disabled={cur === t.id} onClick={() => { sfx('select'); save(m => { m.card!.theme = t.id; }); }}>{cur === t.id ? '사용 중' : '사용'}</button>
+                : locked ? <span className="muted" style={{ fontSize: 11 }}>🔒 조건을 달성하면 열려요</span>
+                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={() => { if (!confirm(`${t.name} 배경을 ${t.price.toLocaleString()} TP에 살까요?`)) return; save(m => { if (m.tp < t.price) return; m.tp -= t.price; (m.cardThemes ??= []).push(t.id); m.card!.theme = t.id; }); toast(`${t.name} 배경을 샀다!`); }}>{t.price.toLocaleString()} TP</button>}
+            </div>
+          );
+        })}
+      </div>
+      </div>
+      ))}
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setLocked(v => !v)}>{locked ? '잠긴 업적 배경 숨기기' : `잠긴 업적 배경 보기 (${achAll.length - achOpen.length}개)`}</button>
     </div>
   );
 }

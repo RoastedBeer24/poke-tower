@@ -509,17 +509,30 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         if (!want(which === 'o' ? 'xmenu' : 'ymenu')) continue;
         await page.keyboard.press(which);
         await page.waitForSelector('.town-menu');
-        const labels = await page.locator('.town-menu button .lab').evaluateAll(els => els.map(e => e.firstChild?.textContent ?? e.textContent));
+        // Rows (with the submenu rows: a row marked data-sub opens a submenu in place).
+        const rowsHere = () => page.locator('.town-menu button[role=menuitem]').evaluateAll(els => els.map(e => ({ lab: e.querySelector('.lab').firstChild?.textContent ?? '', sub: e.hasAttribute('data-sub') })));
+        const paths = [];
+        const rowAt = lab => page.evaluate(l => [...document.querySelectorAll('.town-menu button[role=menuitem]')].findIndex(e => (e.querySelector('.lab').firstChild?.textContent ?? '') === l), lab);
+        const clickRow = async lab => { const i = await rowAt(lab); if (i < 0) throw new Error('no menu row ' + lab); await page.locator('.town-menu button[role=menuitem]').nth(i).click(); };
+        for (const r of await rowsHere()) {
+          if (!r.sub) { paths.push([r.lab]); continue; }
+          await clickRow(r.lab);
+          await wait(200);
+          for (const c of await rowsHere()) paths.push([r.lab, c.lab]);
+          await page.keyboard.press('Escape'); // back to the top list
+          await wait(200);
+        }
         await page.keyboard.press('Escape');
         await wait(300);
-        for (const lab of labels) {
+        for (const path of paths) {
+          const lab = path[path.length - 1];
           if (/관리자|조작 버튼|주인공:/.test(lab)) continue;
-          await check(`${which === 'o' ? 'X' : 'Y'} menu "${lab}": opens and Esc/닫기 leads out`, async () => {
+          await check(`${which === 'o' ? 'X' : 'Y'} menu "${path.join(' › ')}": opens and Esc/닫기 leads out`, async () => {
             await home();
             await page.keyboard.press(which);
             await page.waitForSelector('.town-menu');
-            await page.locator('.town-menu button', { hasText: lab }).first().click();
-            await wait(1200);
+            for (const l of path) { await clickRow(l); await wait(200); }
+            await wait(1000);
             if ((await text()).length < 10) throw new Error('blank');
             const scr = await S();
             for (let i = 0; i < 5; i++) {

@@ -15,6 +15,7 @@ import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
 import { unreadCount } from '../../game/inbox';
+import { RANKED_OPEN } from '../../game/rank';
 import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
@@ -533,39 +534,51 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
     const away = !account || account.offline;
+    const fishN = Object.values(meta.fishDex ?? {}).filter(e => e.n).length;
+    // Grouped like the games' start menu: my Pokemon and things / life in the plaza / books and records / me.
     const x: MenuItem[] = [
-      { id: 'settings', icon: '⚙', label: '설정', run: () => go('settings') },
-      { id: 'inbox', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
-      ...(TRAVEL_ON ? [{ id: 'travel', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) }] : []),
-      ...(touchPad() ? [{ id: 'pad', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
-      { id: 'dex', icon: '📕', label: '도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
-      { id: 'mons', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
-      { id: 'bag', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
-      { id: 'passive', icon: '✦', label: '패시브 해금', run: () => go('passives') },
-      { id: 'home', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
-      { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
-      { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
-      { id: 'card', icon: '🪪', label: myName, note: '트레이너 카드', run: () => go('card') },
-      { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
-      { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
-      { id: 'ach', icon: '🏆', label: '업적 · 칭호', note: `${meta.achievements.length}개 달성`, run: () => go('achievements') },
-      { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
-      { id: 'skills', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
-      { id: 'fishdex', icon: '🐟', label: '낚시 도감', note: `${Object.values(meta.fishDex ?? {}).filter(e => e.n).length}종 · 낚시꾼 Lv.${fishLevelOf(meta.angler?.xp ?? 0) + 1}`, run: () => setCorner('fishdex') },
-      { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
-      { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
-      ...(admin ? [{ id: 'admin', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
+      { id: 'inbox', group: '포켓몬 · 소지품', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
+      { id: 'mons', group: '포켓몬 · 소지품', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
+      { id: 'bag', group: '포켓몬 · 소지품', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
+      { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
+      { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
+      { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
+      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
+        { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
+        { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
+        { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
+        { id: 'fishdex', icon: '🐟', label: '낚시 도감', note: `${fishN}종 · 낚시꾼 Lv.${fishLevelOf(meta.angler?.xp ?? 0) + 1}`, run: () => setCorner('fishdex') },
+        { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
+      ] },
+      { id: 'logs', group: '도감 · 기록', icon: '🏆', label: '업적 · 기록', note: `업적 ${meta.achievements.length}개 · 등반 · 통계`, sub: [
+        { id: 'ach', icon: '🏆', label: '업적 · 칭호', note: `${meta.achievements.length}개 달성`, run: () => go('achievements') },
+        { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
+        { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
+      ] },
+      { id: 'me', group: '나', icon: '🪪', label: myName, note: '트레이너 카드 · 아바타', sub: [
+        { id: 'card', icon: '🪪', label: '트레이너 카드', note: '대표 포켓몬 · 배지 · 테두리 · 배경', run: () => go('card') },
+        { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
+      ] },
+      { id: 'settings', group: '나', icon: '⚙', label: '설정', run: () => go('settings') },
+      ...(TRAVEL_ON ? [{ id: 'travel', group: '나', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) }] : []),
+      ...(touchPad() ? [{ id: 'pad', group: '나', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
+      ...(admin ? [{ id: 'admin', group: '나', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [
-      { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
-      { id: 'feed', icon: '📰', label: '친구 소식', note: away ? '온라인 전용' : '친구들의 기록 · 업적 · 영입', run: () => setPanel('feed') },
-      { id: 'multi', icon: '🔗', label: '협동 · 대전 방', run: () => go('multi') },
-      { id: 'ranked', icon: '🏆', label: '랭크 배틀', note: '추후 업데이트', run: () => go('ranked') },
-      { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
-      { id: 'ghost', icon: '👻', label: '고스트 배틀', note: slot.ghostBattle ? '도전 중' : `${meta.ghost?.wins ?? 0}승 ${meta.ghost?.losses ?? 0}패`, run: () => go('ghost') },
+      { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || '친구 목록 · 친구 소식', sub: [
+        { id: 'friendlist', icon: '👥', label: '친구 목록', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
+        { id: 'feed', icon: '📰', label: '친구 소식', note: away ? '온라인 전용' : '친구들의 기록 · 업적 · 영입', run: () => setPanel('feed') },
+      ] },
+      { id: 'multi', icon: '🔗', label: '협동 · 대전 방', note: '친구와 등반 · 시설 · 대전', run: () => go('multi') },
+      { id: 'battle', icon: '⚔', label: '대전', note: `PvP ${meta.pvp?.wins ?? 0}승 · 고스트 ${meta.ghost?.wins ?? 0}승`, sub: [
+        { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
+        { id: 'ghost', icon: '👻', label: '고스트 배틀', note: slot.ghostBattle ? '도전 중' : `${meta.ghost?.wins ?? 0}승 ${meta.ghost?.losses ?? 0}패`, run: () => go('ghost') },
+        ...(RANKED_OPEN ? [{ id: 'ranked', icon: '🏆', label: '랭크 배틀', run: () => go('ranked') }] : []),
+      ] },
       { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
     ];
-    const lit = (l: MenuItem[]) => badgesOn && l.some(i => (typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));
+    const lit = (l: MenuItem[]): boolean => badgesOn && l.some(i => (i.sub ? lit(i.sub) : typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));
     return { x, y, yBadge: lit(y), xBadge: lit(x) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, admin, invites, badgesOn, dexReady, requests, account]);

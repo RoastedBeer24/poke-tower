@@ -585,7 +585,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   16 companies in 6 sectors + funds, prices a pure function of a 10-minute tick moved by events, news + rumors,
   shorts, reserved orders, dividends; no cap on TP put in, shares held or orders (owner's call). Online battles have turn timers (`ui/multi/turnTimer.ts`);
   a refused AI choice or a simulator error never stalls a battle (`controller.ts` `safely`, `engine.autoChoose`).
-- Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk.
+- Lobby town: functions live in the X menu (your things) and Y menu (online); NPCs mostly just talk. The old 전체 메뉴
+  (a grid of every screen beside the town) is gone (owner's call): the lobby screen is the town. Menu rows (`TownUI.tsx`
+  `MenuItem`) may carry `group` (a section header) and `sub` (a submenu opened in place, B / 뒤로 goes back, its badge =
+  `subBadge` of its rows); X: 포켓몬 · 소지품 / 광장 생활 / 도감 · 기록 (도감 and 업적 · 기록 submenus) / 나 (card + avatar
+  submenu, settings); Y: 친구 (목록 · 소식), 협동 · 대전 방, 대전 (PvP · 고스트, 랭크 only when `RANKED_OPEN`), 교환.
+  Card backgrounds (`meta.card.theme`) are bought and chosen in the trainer card's 카드 배경 section, not the shop.
   Exceptions: Battle Tower lobby desks (start a climb), the scout, the smithy, the dig site, the quiz. Controls: fixed joystick
   (side/height in settings), Switch-style XYAB, keyboard, gamepad, optional tap-to-walk.
   Dialogue portraits: real busts (Pokémon Masters EX icons, `tools/town/portraits.py` → `public/portraits/npc`, `'npc:<name>'`

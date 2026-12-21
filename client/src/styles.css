@@ -266,6 +266,9 @@ body:has(.overlay) > .stick, body:has(.overlay) > .xyab { display: none; }
 .town-menu-title { color: #2f6fb0; padding: 2px 12px 6px; font-size: 13px; }
 .town-menu .ico { width: 24px; text-align: center; }
 .town-menu .lab { display: flex; flex-direction: column; }
+.town-menu .more { margin-left: auto; padding-left: 8px; color: #8a96b4; font-size: 16px; }
+.town-menu-group { font-size: 11px; color: #4a5c88; font-weight: bold; padding: 6px 12px 2px; border-top: 1px dashed #c9d0e0; margin-top: 2px; }
+.town-menu-group:first-of-type { border-top: none; margin-top: 0; }
 .town-portrait { order: 2; }
 /* Moving the on-screen controls: dashed outlines, and a bar with 기본 위치 / 완료. */
 .stick.editing, .xyab.editing { outline: 3px dashed #ffe08a; outline-offset: 4px; border-radius: 50%; cursor: grab; z-index: 30; }

@@ -2,7 +2,7 @@
 // for the lobby town. Every input source (touch, keyboard, gamepad) ends up as the same
 // "buttons": up/down/left/right for menus, A, B, X, Y.
 import { heroBust, type Hero } from '../avatars';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useBackdrop } from '../components/bits';
@@ -22,7 +22,15 @@ export interface Talk {
   then?: () => void; // run once the box is closed (a trainer's challenge -> the battle)
 }
 /** badge: a dot (true) or a count (number > 0) on the entry; the caller leaves it off when 설정 turns badges off. */
-export interface MenuItem { id: string; label: string; icon: string; note?: string; run: () => void; badge?: boolean | number }
+/** A row of the X / Y menu. `sub` = a submenu opened in place (B goes back); `group` = a section header shown above
+ *  the first row of each group. A row with `sub` needs no `run`. */
+export interface MenuItem { id: string; label: string; icon: string; note?: string; run?: () => void; badge?: boolean | number; sub?: MenuItem[]; group?: string }
+/** A submenu's badge: the sum (or any) of its rows'. */
+export const subBadge = (l: MenuItem[]): number | boolean | undefined => {
+  let n = 0, dot = false;
+  for (const i of l) { if (typeof i.badge === 'number') n += i.badge; else if (i.badge) dot = true; }
+  return n || dot || undefined;
+};
 
 const BASE = import.meta.env.BASE_URL + 'town/';
 const CHAR_MS = { slow: 45, normal: 24, fast: 10, instant: 0 } as const;
@@ -165,32 +173,51 @@ export function Dialogue({ talk, onClose, bind }: { talk: Talk; onClose: () => v
   );
 }
 
-/** X menu / Y menu: a list on the right like the games' start menu. */
+/** X menu / Y menu: a list on the right like the games' start menu. Rows with `sub` open a submenu in place. */
 export function TownMenu({ title, items, onClose, bind }: { title: string; items: MenuItem[]; onClose: () => void; bind: (h: ((b: Btn) => void) | null) => void }) {
+  const [path, setPath] = useState<{ item: MenuItem; cursor: number }[]>([]); // open submenus, with the parent's cursor
   const [cursor, setCursor] = useState(0);
-  const pick = (i: number) => { sfx('confirm'); onClose(); items[i].run(); };
+  const top = path.length ? path[path.length - 1].item : null;
+  const list = top ? top.sub! : items;
+  const back = () => { sfx('select'); const p = path[path.length - 1]; setPath(path.slice(0, -1)); setCursor(p.cursor); };
+  const pick = (i: number) => {
+    const it = list[i];
+    if (!it) return;
+    if (it.sub) { sfx('confirm'); setPath([...path, { item: it, cursor: i }]); setCursor(0); return; }
+    sfx('confirm'); onClose(); it.run?.();
+  };
   const handler = (b: Btn) => {
-    if (b === 'up' || b === 'down') { sfx('select'); setCursor(c => (c + (b === 'up' ? -1 : 1) + items.length) % items.length); }
+    if (b === 'up' || b === 'down') { sfx('select'); setCursor(c => (c + (b === 'up' ? -1 : 1) + list.length) % list.length); }
     else if (b === 'A') pick(cursor);
+    else if (b === 'B' && path.length) back();
     else if (b === 'B' || b === 'X' || b === 'Y') { sfx('select'); onClose(); }
   };
   useEffect(() => { bind(handler); return () => bind(null); });
   // The list scrolls with the cursor (long menus on small screens).
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { (box.current?.querySelectorAll('button')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor]);
+  useEffect(() => { (box.current?.querySelectorAll('button[role=menuitem]')[cursor] as HTMLElement | undefined)?.scrollIntoView({ block: 'nearest' }); }, [cursor, path.length]);
+  const badgeOf = (it: MenuItem) => (it.sub ? subBadge(it.sub) : it.badge);
   return (
     <div className="town-menu-wrap">
       <div className="town-menu" role="menu" ref={box}>
-        <b className="town-menu-title">{title}</b>
-        {items.map((it, i) => (
-          <button key={it.id} role="menuitem" className={i === cursor ? 'on' : ''} onClick={() => pick(i)} onPointerEnter={() => setCursor(i)}>
-            <span className="cur">{i === cursor ? '▶' : ''}</span>
-            <span className="ico">{it.icon}</span>
-            <span className="lab">{it.label}{it.note && <small>{it.note}</small>}</span>
-            {typeof it.badge === 'number' ? it.badge > 0 && <i className="count">{it.badge > 9 ? '9+' : it.badge}</i> : it.badge && <i className="dot" />}
-          </button>
-        ))}
-        <button onClick={onClose}><span className="cur" /><span className="ico">✕</span><span className="lab">닫기</span></button>
+        <b className="town-menu-title">{top ? `${title} › ${top.label}` : title}</b>
+        {list.map((it, i) => {
+          const badge = badgeOf(it);
+          return (
+            <Fragment key={it.id}>
+              {it.group && it.group !== list[i - 1]?.group && <span className="town-menu-group">{it.group}</span>}
+              <button role="menuitem" data-sub={it.sub ? '' : undefined} className={i === cursor ? 'on' : ''} onClick={() => pick(i)} onPointerEnter={() => setCursor(i)}>
+                <span className="cur">{i === cursor ? '▶' : ''}</span>
+                <span className="ico">{it.icon}</span>
+                <span className="lab">{it.label}{it.note && <small>{it.note}</small>}</span>
+                {typeof badge === 'number' ? badge > 0 && <i className="count">{badge > 9 ? '9+' : badge}</i> : badge && <i className="dot" />}
+                {it.sub && <span className="more">›</span>}
+              </button>
+            </Fragment>
+          );
+        })}
+        {path.length ? <button className="back" onClick={back}><span className="cur" /><span className="ico">←</span><span className="lab">뒤로</span></button>
+          : <button onClick={onClose}><span className="cur" /><span className="ico">✕</span><span className="lab">닫기</span></button>}
       </div>
     </div>
   );
