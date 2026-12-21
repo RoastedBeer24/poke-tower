@@ -4,7 +4,7 @@
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
 // The counter buys a limited number of goods a day (SELL_PER_DAY), so bought ore can't be turned into TP without end.
 import type { Meta } from './types';
-import { addTp, today, tpText } from './tp';
+import { addTp, today } from './tp';
 import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
@@ -37,6 +37,19 @@ export const RECIPES: Recipe[] = [
   { id: 'silverbell', name: '은방울', desc: '발굴장에서 캔 은으로 만든 방울. 소리가 오래 남는다.', needs: { silver: 2, coal: 1 }, price: 320, level: 1, heat: [48, 66], strikes: 7 },
   { id: 'hairpin', name: '보석 비녀', desc: '은 비녀에 보석을 박는다. 손이 떨리면 보석이 깨진다.', needs: { silver: 1, gem: 1, coal: 1 }, price: 650, level: 2, heat: [44, 60], strikes: 9 },
   { id: 'jewel', name: '금 장신구', desc: '금과 구리를 엮은 장신구. 가장 섬세한 일이다.', needs: { gold: 1, copper: 1, coal: 1 }, price: 800, level: 3, heat: [40, 58], strikes: 10 },
+  // 2026-12: more goods, spread over the smith levels (the higher ones need the enlarged private smithy).
+  { id: 'coppercoin', name: '구리 동전', desc: '광장 축제 때 나눠 줄 기념 동전. 테두리를 고르게 눌러야 한다.', needs: { copper: 1, coal: 1 }, price: 90, level: 0, heat: [48, 66], strikes: 5 },
+  { id: 'bottlecap', name: '은 병뚜껑', desc: '은을 얇게 펴 누른 병뚜껑. 모으는 사람이 많다.', needs: { silver: 1, coal: 1 }, price: 280, level: 1, heat: [46, 64], strikes: 6 },
+  { id: 'lock', name: '쇠 자물쇠', desc: '창고 문에 거는 튼튼한 자물쇠. 걸쇠가 꼭 맞아야 한다.', needs: { iron: 2, copper: 1, coal: 1 }, price: 300, level: 2, heat: [56, 74], strikes: 8 },
+  { id: 'target', name: '구리 과녁', desc: '배틀 연습장에 거는 둥근 과녁.', needs: { copper: 3, iron: 1, coal: 1 }, price: 380, level: 2, heat: [50, 68], strikes: 8 },
+  { id: 'kettle', name: '쇠 주전자', desc: '카페에서 쓰는 무쇠 주전자. 주둥이를 매끈하게 뽑아야 한다.', needs: { iron: 3, coal: 2 }, price: 420, level: 3, heat: [58, 76], strikes: 9 },
+  { id: 'silvercoin', name: '은화', desc: '배틀 시설 기념 은화. 무늬가 또렷해야 값이 나간다.', needs: { silver: 2, coal: 1 }, price: 520, level: 3, heat: [46, 62], strikes: 8 },
+  { id: 'vase', name: '청동 항아리', desc: '도감 연구소 로비에 둘 커다란 항아리.', needs: { copper: 4, coal: 2 }, price: 600, level: 4, heat: [50, 66], strikes: 10 },
+  { id: 'sword', name: '강철 검', desc: '장식용이지만 날은 진짜다. 오래 두드려야 한다.', needs: { iron: 4, coal: 3 }, price: 900, level: 5, heat: [62, 80], strikes: 12 },
+  { id: 'goldcoin', name: '금화', desc: '게임코너 우수 고객에게 주는 금화.', needs: { gold: 1, coal: 1 }, price: 700, level: 6, heat: [42, 56], strikes: 9 },
+  { id: 'shield', name: '강철 방패', desc: '징을 박은 둥근 방패. 배틀타워 장식으로 인기다.', needs: { iron: 5, copper: 1, coal: 2 }, price: 1000, level: 6, heat: [60, 78], strikes: 12 },
+  { id: 'statue', name: '청동 석상', desc: '보석 눈을 박은 작은 석상. 광장 분수대에 둘 것이다.', needs: { copper: 5, gem: 1, coal: 2 }, price: 1300, level: 7, heat: [48, 64], strikes: 13 },
+  { id: 'goldcap', name: '금 병뚜껑', desc: '금을 눌러 만든 병뚜껑. 트레이너들이 탐내는 물건.', needs: { gold: 2, coal: 1 }, price: 1500, level: 9, heat: [40, 54], strikes: 11 },
   { id: 'crown', name: '금관', desc: '배틀 시설 우승 기념 금관. 금과 보석, 그리고 명장의 손이 있어야 한다.', needs: { gold: 2, gem: 2, silver: 1, coal: 2 }, price: 1800, level: 4, heat: [42, 56], strikes: 12 },
   // Held items (지닌 물건 단조): into the item bag, HELD_COUNT[grade] of them.
   { id: 'f_hardstone', name: '딱딱한돌', desc: '쇠를 품은 단단한 돌. 바위 기술의 위력이 오른다.', needs: { iron: 2, coal: 1 }, price: 0, level: 1, heat: [58, 76], strikes: 7, held: 'hardstone' },
@@ -60,6 +73,23 @@ export const RECIPES: Recipe[] = [
     ['protectivepads', '쇠 비늘을 엮은 보호대. 접촉해도 상대 특성·도구의 효과를 받지 않는다.', { iron: 2, silver: 1, coal: 1 }, 4, [52, 68], 10],
     ['bindingband', '구리로 감은 조임 띠. 조이기 기술의 피해가 커진다.', { copper: 3, coal: 1 }, 3, [50, 66], 9],
     ['metalpowder', '은과 쇠를 곱게 간 가루. 메타몽의 방어가 오른다.', { iron: 1, silver: 1, coal: 1 }, 2, [50, 66], 8],
+    ['twistedspoon', '은을 비틀어 만든 숟가락. 에스퍼 기술의 위력이 오른다.', { silver: 2, coal: 1 }, 2, [46, 62], 8],
+    ['poisonbarb', '쇠끝에 은을 입힌 가시. 독 기술의 위력이 오른다.', { iron: 1, silver: 1, coal: 1 }, 2, [52, 68], 8],
+    ['quickclaw', '보석을 박은 가벼운 손톱. 먼저 움직일 때가 있다.', { iron: 2, gem: 1, coal: 1 }, 3, [50, 66], 9],
+    ['gripclaw', '갈고리처럼 휜 쇠 손톱. 조이기 기술이 오래간다.', { iron: 3, coal: 1 }, 3, [58, 76], 9],
+    ['ejectbutton', '구리 스프링을 넣은 단추. 공격을 받으면 교체된다.', { copper: 2, iron: 1, coal: 1 }, 3, [50, 66], 9],
+    ['blackglasses', '보석을 검게 그을려 끼운 안경. 악 기술의 위력이 오른다.', { gem: 1, iron: 1, copper: 1, coal: 1 }, 4, [48, 62], 10],
+    ['zoomlens', '구리 통에 보석을 갈아 끼운 렌즈. 늦게 움직이면 명중률이 오른다.', { gem: 1, copper: 2, coal: 1 }, 4, [46, 60], 10],
+    ['punchingglove', '쇠와 구리로 감싼 장갑. 펀치 기술이 세지고 접촉하지 않는다.', { iron: 2, copper: 2, coal: 1 }, 5, [54, 70], 11],
+    ['razorclaw', '보석으로 날을 세운 손톱. 급소에 맞히기 쉬워진다.', { iron: 3, gem: 1, coal: 1 }, 5, [54, 70], 11],
+    ['ironplate', '두드려 편 강철 판. 강철 기술의 위력이 오른다.', { iron: 5, coal: 2 }, 6, [60, 78], 12],
+    ['stoneplate', '보석 가루를 굳혀 입힌 판. 바위 기술의 위력이 오른다.', { iron: 2, gem: 2, coal: 2 }, 6, [52, 68], 12],
+    ['utilityumbrella', '쇠 살에 은을 입힌 우산. 비와 햇살의 영향을 받지 않는다.', { iron: 2, copper: 2, silver: 1, coal: 1 }, 6, [50, 66], 12],
+    ['shellbell', '은방울에 보석 조개를 단 방울. 준 피해의 일부만큼 회복한다.', { silver: 2, gem: 1, coal: 1 }, 7, [44, 58], 12],
+    ['protector', '쇠와 은을 겹친 단단한 보호대.', { iron: 4, silver: 2, coal: 2 }, 7, [56, 72], 13],
+    ['loadeddice', '금과 구리로 무게를 맞춘 주사위. 여러 번 치는 기술이 많이 맞는다.', { gold: 1, copper: 1, coal: 1 }, 7, [42, 56], 12],
+    ['metronome', '구리 추에 금을 단 메트로놈. 같은 기술을 이어 쓰면 세진다.', { copper: 3, gold: 1, coal: 1 }, 8, [44, 58], 13],
+    ['assaultvest', '쇠사슬을 은으로 엮은 조끼. 특수방어가 오르지만 공격 기술만 쓸 수 있다.', { iron: 4, silver: 2, coal: 2 }, 9, [54, 70], 14],
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([held, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'f_' + held, name: itemName(held), desc, needs, price: 0, level, heat, strikes, held })),
   // Furniture for 마이 하우스 (the secret base decorations that look forged): into the house's furniture.
@@ -70,6 +100,12 @@ export const RECIPES: Recipe[] = [
     ['small_desk', '쇠 테두리를 두른 작은 책상.', { iron: 3, copper: 1, coal: 2 }, 4, [54, 70], 10],
     ['solid_board', '쇠띠로 묶은 튼튼한 판자.', { iron: 2, coal: 1 }, 1, [58, 76], 7],
     ['brick_chair', '불에 구운 벽돌을 쇠로 엮은 의자.', { iron: 2, copper: 2, coal: 2 }, 5, [60, 78], 10],
+    ['red_brick', '불에 구워 쇠띠를 두른 빨간 벽돌.', { copper: 2, coal: 2 }, 1, [62, 80], 6],
+    ['yellow_brick', '불에 구워 쇠띠를 두른 노란 벽돌.', { copper: 2, coal: 2 }, 1, [62, 80], 6],
+    ['blue_brick', '불에 구워 쇠띠를 두른 파란 벽돌.', { copper: 2, coal: 2 }, 2, [62, 80], 6],
+    ['tv', '구리선을 감고 보석 화면을 끼운 TV.', { copper: 3, iron: 2, gem: 1, coal: 1 }, 6, [48, 64], 12],
+    ['round_tv', '둥근 쇠 틀에 보석 화면을 끼운 TV.', { copper: 3, iron: 2, gem: 1, coal: 1 }, 7, [48, 64], 12],
+    ['cute_tv', '은으로 귀엽게 꾸민 작은 TV.', { copper: 2, silver: 2, gem: 1, coal: 1 }, 8, [46, 62], 12],
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([k, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
 ];
@@ -117,6 +153,7 @@ export function toolRecipe(t: ToolId, tier: number): Recipe | null {
 export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
   if (!r) return '가장 좋은 것이에요.';
+  if (!homeSmithy(meta)) return '사설 대장간에서 해요.';
   if (t === 'pickaxe' && !(meta.works?.flags ?? []).includes('pickaxe')) return '먼저 곡괭이를 받아야 해요.';
   if (t === 'reel' && !meta.tackle?.rod) return '먼저 낚시의 집에서 낚싯대를 사야 해요.';
   if (levelOf(f.xp) < r.level) return `대장장이 레벨 ${r.level + 1}부터 만들 수 있어요.`;
@@ -129,7 +166,7 @@ export function startTool(meta: Meta, t: ToolId): Recipe | null {
   if (toolBlock(meta, t)) return null;
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier)!;
   addTp(meta, -TOOLS[t].tiers[tier - 1]!.tp, 'forge');
-  startCraft(meta, r);
+  startCraft(meta, r, undefined, 'home');
   return r;
 }
 function applyTool(meta: Meta, r: Recipe) {
@@ -169,6 +206,7 @@ export const facOf = (meta: Meta): Fac => forgeOf(meta).fac ?? {};
 export function facBlock(meta: Meta, id: FacId): string | null {
   const lv = facOf(meta)[id] ?? 0, d = FACILITIES[id];
   if (lv >= d.prices.length) return '다 고쳤어요.';
+  if (lv >= homeSmithy(meta)) return homeSmithy(meta) ? `${SMITHIES[lv]!.name}부터` : '사설 대장간부터';
   if (levelOf(forgeOf(meta).xp) < d.level[lv]!) return `대장장이 레벨 ${d.level[lv]! + 1}부터`;
   if ((meta.tp ?? 0) < d.prices[lv]!) return 'TP가 모자라요.';
   return null;
@@ -180,6 +218,53 @@ export function buyFac(meta: Meta, id: FacId): boolean {
   f.fac = { ...(f.fac ?? {}), [id]: lv + 1 };
   return true;
 }
+
+// --- where the work is done (owner's call, 2026-12): the plaza's 타워 대장간 makes only the basic pieces (recipe level up to
+// TOWN_MAX_LEVEL, no tool upgrades) and has no upgrades; the 사설 대장간 at 마이 하우스 (bought, then enlarged: SMITHIES)
+// makes the rest, and the smithy upgrades (FACILITIES) are fitted there, one step per smithy level, and only work there. ---
+export type Place = 'town' | 'home';
+export const TOWN_MAX_LEVEL = 2;
+export const SMITHIES = [
+  { name: '사설 대장간', desc: '마이 하우스에 내 대장간을 짓는다. 중급 물건과 도구 강화, 시설 1단계.', price: 20000, level: 2, maxLevel: 5 },
+  { name: '대장간 증축', desc: '화덕과 작업대를 늘린다. 상급 물건, 시설 2단계.', price: 60000, level: 5, maxLevel: 8 },
+  { name: '명장의 대장간', desc: '무엇이든 만들 수 있는 대장간. 시설 3단계.', price: 150000, level: 9, maxLevel: 99 },
+];
+export const homeSmithy = (meta: Meta): number => forgeOf(meta).home ?? 0;
+/** The highest recipe level that can be made here. */
+export const placeMaxLevel = (meta: Meta, place: Place) => (place === 'town' ? TOWN_MAX_LEVEL : homeSmithy(meta) ? SMITHIES[homeSmithy(meta) - 1]!.maxLevel : -1);
+/** Why recipe r can't be made here (the place's limit), or null. Tools are upgraded only at home. */
+export function placeBlock(meta: Meta, r: Recipe, place: Place): string | null {
+  if (r.tool && place === 'town') return '도구 강화는 사설 대장간에서';
+  if (r.level > placeMaxLevel(meta, place)) {
+    if (place === 'town') return '사설 대장간에서';
+    const k = SMITHIES.findIndex(d => d.maxLevel >= r.level);
+    return `${SMITHIES[k]!.name}부터`;
+  }
+  return null;
+}
+/** Why the next smithy step can't be bought, or null. */
+export function smithyBlock(meta: Meta): string | null {
+  const k = homeSmithy(meta), d = SMITHIES[k];
+  if (!d) return '다 지었어요.';
+  if (levelOf(forgeOf(meta).xp) < d.level) return `대장장이 레벨 ${d.level + 1}부터`;
+  if ((meta.tp ?? 0) < d.price) return 'TP가 모자라요.';
+  return null;
+}
+export function buySmithy(meta: Meta): boolean {
+  if (smithyBlock(meta)) return false;
+  const f = forgeOf(meta), k = f.home ?? 0;
+  addTp(meta, -SMITHIES[k]!.price, 'forge');
+  f.home = k + 1;
+  return true;
+}
+/** Old saves fitted the upgrades in the plaza's smithy: they get the private smithy those steps need, free. */
+export function migrateForge(meta: Meta) {
+  const f = meta.works?.forge;
+  if (!f || f.home !== undefined) return;
+  const top = Math.max(0, ...Object.values(f.fac ?? {}).map(n => n ?? 0));
+  f.home = Math.min(SMITHIES.length, top);
+}
+
 export const recipe = (id: string) => RECIPES.find(r => r.id === id)!;
 /** How many held items one forging gives, by grade. */
 export const HELD_COUNT = [1, 1, 2, 3];
@@ -203,8 +288,8 @@ export function tuning(sk: Ranks, fac: Fac = {}) {
     masterAt: 85 - 4 * rank(sk, 'master'),
   };
 }
-/** The minigame's knobs for this save: skills and the smithy's upgrades. */
-export const smithTuning = (meta: Meta) => tuning(smithSkills(meta), facOf(meta));
+/** The minigame's knobs for this save: skills, and the smithy's upgrades when working in the private smithy. */
+export const smithTuning = (meta: Meta, place: Place = 'home') => tuning(smithSkills(meta), place === 'home' ? facOf(meta) : {});
 export type Tuning = ReturnType<typeof tuning>;
 
 export const GRADES = ['보통', '좋음', '훌륭함', '명품'];
@@ -228,9 +313,13 @@ export interface ForgeState {
   sold?: { day: number; n: number };
   /** A piece on the anvil (set when the minigame starts): a reload before it is settled finishes it at the lowest quality,
    *  so reloading can never re-roll a grade (settleForge). */
-  pending?: { recipe: string; repair?: number; day: number };
+  pending?: { recipe: string; repair?: number; job?: string; day: number; at?: Place };
   /** Tool tiers made here (the can's is the house's), the smithy's upgrades, the big commission (CommissionState). */
-  tools?: Partial<Record<ToolId, number>>; fac?: Fac; big?: BigState;
+  tools?: Partial<Record<ToolId, number>>; fac?: Fac; big?: unknown;
+  /** The shared commission board (game/forgeBoard.ts): orders this save finished, commissions done today. */
+  taken?: string[]; board?: { day: number; n: number; tp?: number };
+  /** The private smithy at 마이 하우스 (SMITHIES steps built; undefined = not migrated yet). */
+  home?: number;
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});
@@ -239,30 +328,27 @@ export function forgeOf(meta: Meta): ForgeState {
 export const canMake = (f: ForgeState, r: Recipe) => Object.entries(r.needs).every(([o, n]) => (f.ore[o as Ore] ?? 0) >= (n ?? 0));
 
 /** The minigame starts: note the piece (settled at the lowest quality if the page goes away before it ends). */
-export function startCraft(meta: Meta, r: Recipe, repair?: number) {
-  forgeOf(meta).pending = { recipe: r.id, ...(repair !== undefined ? { repair } : {}), day: today() };
+export function startCraft(meta: Meta, r: Recipe, repair?: number, place: Place = 'town') {
+  forgeOf(meta).pending = { recipe: r.id, ...(repair !== undefined ? { repair } : {}), day: today(), at: place };
 }
 /** A piece left on the anvil by a reload or a crash: finished at the lowest quality (a repair: that day only). */
 export function settleForge(meta: Meta): string | null {
   const f = forgeOf(meta), p = f.pending;
   if (!p) return null;
+  if (p.job) return null;                       // a board repair: game/forgeBoard.ts settleJob
   delete f.pending;
-  if (p.repair !== undefined) {
-    if (p.day !== today()) return null;
-    const { pay } = finishRepair(meta, p.repair, 0);
-    return pay ? `중단된 수리를 마무리했다. 사례로 ${tpText(pay)}를 받았다.` : null;
-  }
+  if (p.repair !== undefined) return null;      // an old daily repair (the daily orders are gone)
   const r = findRecipe(p.recipe);
   if (!r || !canMake(f, r) || (r.key && (meta.works?.flags ?? []).includes(r.id))) return null;
-  finishCraft(meta, r, 0, () => 1);
+  finishCraft(meta, r, 0, () => 1, p.at ?? 'town');
   return `중단된 ${r.name} 작업을 마무리했다. (${GRADES[0]})`;
 }
 
 /** Take the ores, add the result (a tool sets its flag instead), gain experience. */
-export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random): { g: number; levelUp: boolean; savedCoal: boolean; n: number } {
+export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random, place: Place = 'home'): { g: number; levelUp: boolean; savedCoal: boolean; n: number } {
   const f = forgeOf(meta), sk = smithSkills(meta);
   delete f.pending;
-  const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(sk, 'thrifty') + 0.1 * (f.fac?.store ?? 0);
+  const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(sk, 'thrifty') + (place === 'home' ? 0.1 * (f.fac?.store ?? 0) : 0);
   for (const [o, n] of Object.entries(r.needs)) if (!(o === 'coal' && savedCoal)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
   const g = gradeOf(q, tuning(sk).masterAt);
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
@@ -294,79 +380,8 @@ export function sell(meta: Meta, i: number): number {
   return p;
 }
 
-/** Today's three orders and two repair jobs from the townsfolk (the same for everyone on a day; better pay than the counter). */
-const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '배틀 시설 접수원', '게임코너 사장', '연구소 조수', '마트 점원'];
-/** repair: bring-your-own-blade jobs (수리 의뢰) done at the grindstone, no goods needed. */
-export interface Order { recipe: string; min: number; reward: number; client: string; repair?: boolean }
-const REPAIRABLE = ['nails', 'sickle', 'bell', 'mirror', 'silverbell'];
-export function ordersFor(day: number, level: number): Order[] {
-  const pool = RECIPES.filter(r => !r.key && !r.held && r.level <= Math.max(1, level));
-  let s = day * 2654435761 >>> 0;
-  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
-  return [0, 1, 2].map(() => {
-    const r = pool[Math.floor(rnd() * pool.length)];
-    const min = Math.floor(rnd() * 3);
-    return { recipe: r.id, min, reward: Math.round((Math.round(worth(r, min)) * 1.8 + 30)), client: CLIENTS[Math.floor(rnd() * CLIENTS.length)] };
-  }).concat([0, 1].map(() => {
-    const ids = REPAIRABLE.filter(id => recipe(id).level <= Math.max(1, level));
-    const r = recipe(ids[Math.floor(rnd() * ids.length)]);
-    const min = 1 + Math.floor(rnd() * 2);
-    return { recipe: r.id, min, reward: Math.round(r.price * 0.6 + 40), client: CLIENTS[Math.floor(rnd() * CLIENTS.length)], repair: true };
-  }));
-}
-/** A repair job: grind the edge, a few hammer blows. Short of the grade asked, the client pays less. */
+/** A repair job: grind the edge, a few hammer blows. */
 export const repairRecipe = (r: Recipe): Recipe => ({ ...r, strikes: Math.max(3, Math.ceil(r.strikes / 2)) });
-export function finishRepair(meta: Meta, i: number, q: number): { pay: number; ok: boolean } {
-  const f = forgeOf(meta), sk = smithSkills(meta);
-  const p = f.pending;
-  // A repair started before midnight is the job taken then (its day's list), not the new day's job at that place.
-  if (p && p.day !== today() && p.repair === i) {
-    delete f.pending;
-    const old = ordersFor(p.day, levelOf(f.xp))[i];
-    if (!old?.repair) return { pay: 0, ok: false };
-    const g = gradeOf(q, tuning(sk).masterAt), ok = g >= old.min;
-    const pay = ok ? orderPay(sk, old, g) : Math.round(orderPay(sk, old) * 0.4);
-    if (ok) gainXp(meta, 'smith', 1);
-    if (ok) noteStat(meta, 'orders');
-    addTp(meta, pay, 'forge');
-    return { pay, ok };
-  }
-  const { list, done } = ordersToday(meta);
-  const o = list[i];
-  delete f.pending;
-  if (!o?.repair || done.includes(i)) return { pay: 0, ok: false };
-  const g = gradeOf(q, tuning(sk).masterAt), ok = g >= o.min;
-  const pay = ok ? orderPay(sk, o, g) : Math.round(orderPay(sk, o) * 0.4);
-  f.orders!.done.push(i);
-  if (ok) gainXp(meta, 'smith', 1);
-  if (ok) noteStat(meta, 'orders');
-  addTp(meta, pay, 'forge');
-  return { pay, ok };
-}
-export function ordersToday(meta: Meta) {
-  const f = forgeOf(meta), day = today();
-  if (f.orders?.day !== day) f.orders = { day, done: [] };
-  return { list: ordersFor(day, levelOf(f.xp)), done: f.orders.done };
-}
-/** Deliver a good for order i: of grade `g` if given (it must meet the order), else the lowest that does. */
-export function deliver(meta: Meta, i: number, g?: number): number {
-  const f = forgeOf(meta);
-  const { list, done } = ordersToday(meta);
-  const o = list[i];
-  if (!o || o.repair || done.includes(i)) return 0;
-  const k = f.goods.map((x, j) => ({ x, j })).filter(({ x }) => x.id === o.recipe && x.g >= o.min && (g === undefined || x.g === g))
-    .sort((a, b) => a.x.g - b.x.g)[0];
-  if (!k) return 0;
-  f.goods.splice(k.j, 1);
-  f.orders!.done.push(i);
-  const pay = orderPay(smithSkills(meta), o, k.x.g);
-  addTp(meta, pay, 'forge');
-  noteStat(meta, 'orders');
-  return pay;
-}
-/** What order o pays for a piece of grade g (the grade asked by default): its reward scales with the quality like the
- *  counter's prices do (MULT), so a better piece always pays more. */
-export const orderPay = (sk: Ranks, o: Order, g = o.min) => Math.round(o.reward * MULT[g] / MULT[o.min] * (1 + 0.12 * rank(sk, 'word')));
 export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   const f = forgeOf(meta), price = oreCost(smithSkills(meta), o);
   if (!price || (meta.tp ?? 0) < price * n) return false;
@@ -374,49 +389,3 @@ export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   f.ore[o] = (f.ore[o] ?? 0) + n;
   return true;
 };
-
-// --- 의뢰 게시판: one big commission at a time (several pieces of a grade), no deadline; the next one comes when it is
-// delivered. The same list for everyone (by its number), sized to the smith's level when it is posted. ---
-export interface BigLine { recipe: string; min: number; n: number }
-export interface BigState { seq: number; lv: number; got: number[] }
-const BIG_CLIENTS = ['배틀타워 관리인', '광장 축제 위원회', '도감 연구소', '게임코너 사장', '스카우트 담당자', '광산 안내인'];
-export function bigFor(seq: number, lv: number): { client: string; lines: BigLine[]; pay: number } {
-  let s = (seq + 1) * 2246822519 >>> 0;
-  const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
-  const pool = RECIPES.filter(r => !r.key && !r.held && !r.decor && r.level <= Math.max(1, lv));
-  const k = 2 + (lv >= 4 && rnd() < 0.5 ? 1 : 0);
-  const lines: BigLine[] = [];
-  for (let i = 0; i < k; i++) {
-    const r = pool[Math.floor(rnd() * pool.length)]!;
-    if (lines.some(l => l.recipe === r.id)) continue;
-    lines.push({ recipe: r.id, min: Math.min(2, Math.floor(rnd() * 2) + (lv >= 6 ? 1 : 0)), n: 2 + Math.floor(rnd() * 3) });
-  }
-  const pay = Math.round(lines.reduce((a, l) => a + worth(recipe(l.recipe), l.min) * l.n, 0) * 2.2 + 500);
-  return { client: BIG_CLIENTS[Math.floor(rnd() * BIG_CLIENTS.length)]!, lines, pay };
-}
-/** The commission on the board (posted the first time it is looked at). */
-export function bigNow(meta: Meta) {
-  const f = forgeOf(meta);
-  f.big ??= { seq: 0, lv: levelOf(f.xp), got: [] };
-  const b = bigFor(f.big.seq, f.big.lv);
-  return { ...b, got: b.lines.map((_, i) => f.big!.got[i] ?? 0) };
-}
-/** Hand over one piece for line i (the lowest grade that meets it). Returns the TP paid if that finished the commission. */
-export function bigDeliver(meta: Meta, i: number): { ok: boolean; done: number } {
-  const f = forgeOf(meta), b = bigNow(meta), l = b.lines[i];
-  if (!l || b.got[i]! >= l.n) return { ok: false, done: 0 };
-  const k = f.goods.map((x, j) => ({ x, j })).filter(({ x }) => x.id === l.recipe && x.g >= l.min).sort((a, c) => a.x.g - c.x.g)[0];
-  if (!k) return { ok: false, done: 0 };
-  f.goods.splice(k.j, 1);
-  const got = [...b.got]; got[i] = got[i]! + 1;
-  f.big = { ...f.big!, got };
-  if (b.lines.every((ln, j) => got[j]! >= ln.n)) {
-    const pay = Math.round(b.pay * (1 + 0.12 * rank(smithSkills(meta), 'word')));
-    addTp(meta, pay, 'forge');
-    gainXp(meta, 'smith', 3);
-    noteStat(meta, 'orders');
-    f.big = { seq: f.big.seq + 1, lv: levelOf(f.xp), got: [] };
-    return { ok: true, done: pay };
-  }
-  return { ok: true, done: 0 };
-}

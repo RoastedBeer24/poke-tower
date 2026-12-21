@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair, startCraft, settleForge, canMake } from '../src/game/forge';
+import { forgeOf, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, SELL_PER_DAY, startCraft, settleForge, canMake } from '../src/game/forge';
 import { learnSkill, pointsIn, clearTree } from '../src/game/skills';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
@@ -17,22 +17,68 @@ describe('forge skill tree', () => {
     expect(clearTree(m, 'smith')).toBe(true);
     expect(pointsIn(m, 'smith')).toBe(2);
   });
-  it('orders and repairs pay by the quality handed over', () => {
-    const m = meta(130);
-    const f = forgeOf(m);
-    const { list } = ordersToday(m);
-    const i = list.findIndex(o => !o.repair && o.min < 3);
-    const o = list[i];
-    for (const g of [0, 1, 2, 3]) f.goods.push({ id: o.recipe, g });
-    for (let g = o.min; g < 3; g++) expect(orderPay(smithSkills(m), o, g + 1)).toBeGreaterThan(orderPay(smithSkills(m), o, g));
-    const tp = m.tp ?? 0;
-    expect(deliver(m, i, 3)).toBe(orderPay(smithSkills(m), o, 3));          // the 명품 one, chosen
-    expect(m.tp).toBe(tp + orderPay(smithSkills(m), o, 3));
-    expect(f.goods.some(x => x.id === o.recipe && x.g === 3)).toBe(false);
-    expect(deliver(m, i)).toBe(0);                               // done
-    const r = list.findIndex(x => x.repair);
-    const low = finishRepair(m, r, 100).pay;                     // a perfect repair pays the 명품 rate
-    expect(low).toBe(orderPay(smithSkills(m), list[r], 3));
+  it('the shared board: the same orders for everyone, staggered, paid by the grade handed over', async () => {
+    const { boardAt, orderById, deliverOrder, deliverBlock, finishJob, payOf, BOARD, KINDS, BOARD_PER_DAY } = await import('../src/game/forgeBoard');
+    const t = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const b = boardAt(t);
+    expect(b.length).toBe(KINDS.reduce((a, k) => a + BOARD[k].slots, 0));
+    expect(b.length).toBeGreaterThanOrEqual(15);
+    for (const o of b) {
+      expect(orderById(o.id)).toEqual(o);                        // the id says it all (devices and the server agree)
+      expect(o.ends).toBeGreaterThan(t);
+      expect(o.ends - t).toBeLessThanOrEqual(BOARD[o.kind].every * 60_000);
+      expect(o.pay).toBeGreaterThan(0);
+    }
+    expect(b.filter(o => o.kind === 'repair').every(o => o.ends - t <= 60_000)).toBe(true);
+    expect(Math.max(...KINDS.map(k => BOARD[k].every))).toBeLessThanOrEqual(30);
+    // A minute later only some orders changed.
+    const later = boardAt(t + 60_000), same = later.filter(o => b.some(x => x.id === o.id)).length;
+    expect(same).toBeGreaterThan(0);
+    expect(same).toBeLessThan(b.length);
+    expect(orderById('order:99:1')).toBeNull();
+    expect(orderById('nope:0:1')).toBeNull();
+    // Deliver an ordinary order with a 명품 piece: pays more than the grade asked.
+    const m = meta(130, 0);
+    const o = b.find(x => x.kind === 'order' && x.lines[0]!.min < 3)!;
+    expect(deliverBlock(m, o, t)).toBe('물건 없음');
+    forgeOf(m).goods.push({ id: o.lines[0]!.recipe!, g: 3 });
+    const pay = deliverOrder(m, o, t);
+    expect(pay).toBeGreaterThan(payOf(m, o));
+    expect(m.tp).toBe(pay);
+    expect(deliverOrder(m, o, t)).toBe(0);                        // once
+    expect(deliverBlock(m, o, t)).toBe('완료');
+    expect(deliverBlock(m, o, o.ends)).toBe('내려갔어요');
+    // A repair: a perfect one pays the 명품 rate, a poor one 40%.
+    const r = b.find(x => x.kind === 'repair')!;
+    const good = finishJob(m, r.id, 100);
+    expect(good.ok).toBe(true);
+    expect(finishJob(m, r.id, 100).pay).toBe(0);
+    const r2 = b.filter(x => x.kind === 'repair')[1]!;
+    expect(finishJob(m, r2.id, 0).pay).toBe(Math.round(payOf(m, r2) * 0.4));
+    // The daily cap.
+    forgeOf(m).board = { day: forgeOf(m).board!.day, n: BOARD_PER_DAY };
+    const o2 = b.find(x => x.kind === 'ore')!;
+    forgeOf(m).ore[o2.lines[0]!.ore!] = 99;
+    expect(deliverBlock(m, o2, t)).toBe('오늘은 그만');
+  });
+  it('held items and furniture orders take them from the bag / the house', async () => {
+    const { orderById, deliverOrder } = await import('../src/game/forgeBoard');
+    let held = null, decor = null;
+    for (let e = 1; e < 400 && (!held || !decor); e++) {
+      held ??= orderById(`held:0:${e}`)?.lines[0]!.recipe ? orderById(`held:0:${e}`) : null;
+      decor ??= orderById(`decor:0:${e}`);
+    }
+    const m = meta(130, 0) as Meta;
+    const hr = recipe(held!.lines[0]!.recipe!);
+    m.itemBag = { [hr.held!]: held!.lines[0]!.n };
+    expect(deliverOrder(m, held!, 0)).toBeGreaterThan(0);
+    expect(m.itemBag[hr.held!]).toBe(0);
+    const dr = recipe(decor!.lines[0]!.recipe!);
+    const { newHome } = await import('../src/game/home');
+    (m as { home: unknown }).home = { ...newHome(), decor: { [dr.decor!]: 1 }, placed: [{ id: dr.decor! }] } as never;
+    expect(deliverOrder(m, decor!, 0)).toBe(0);                  // the placed one isn't handed over
+    m.home!.decor[dr.decor!] = 2;
+    expect(deliverOrder(m, decor!, 0)).toBeGreaterThan(0);
   });
   it('the counter buys a limited number of goods a day', () => {
     const m = meta();
@@ -78,6 +124,8 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     const { startTool, toolTier, toolBlock, findRecipe } = await import('../src/game/forge');
     const { veinSkills } = await import('../src/game/mine');
     const m = meta(30, 10000);
+    expect(toolBlock(m, 'pickaxe')).toMatch(/사설 대장간/);
+    forgeOf(m).home = 1;
     expect(toolBlock(m, 'pickaxe')).toMatch(/곡괭이/);
     m.works!.flags = ['pickaxe'];
     expect(toolBlock(m, 'pickaxe')).toMatch(/광석/);
@@ -96,6 +144,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     const { startTool, toolTier } = await import('../src/game/forge');
     const m = meta(30, 10000);
     forgeOf(m).ore = { copper: 4, coal: 2 };
+    forgeOf(m).home = 1;
     startTool(m, 'can');
     expect(settleForge(m)).toMatch(/코덕물뿌리개/);
     expect(toolTier(m, 'can')).toBe(1);
@@ -109,25 +158,36 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
   it('smithy upgrades cost TP, need the level and change the knobs', async () => {
     const { buyFac, facBlock, smithTuning, sellsPerDay } = await import('../src/game/forge');
     const m = meta(0, 50000);
+    expect(facBlock(m, 'bellows')).toMatch(/사설 대장간/);
+    forgeOf(m).home = 1;
     expect(facBlock(m, 'anvil')).toMatch(/레벨/);
     expect(buyFac(m, 'bellows')).toBe(true);
     expect(m.tp).toBe(47000);
     expect(smithTuning(m).heatUp).toBeGreaterThan(tuning({}).heatUp);
+    expect(smithTuning(m, 'town').heatUp).toBe(tuning({}).heatUp);   // the upgrades work only at home
+    expect(buyFac(m, 'bellows')).toBe(false);                         // step 2 needs the enlarged smithy
     forgeOf(m).xp = 100;
     expect(buyFac(m, 'shelf')).toBe(true);
     expect(sellsPerDay({}, forgeOf(m).fac)).toBe(SELL_PER_DAY + 15);
   });
-  it('the commission board pays once every line is delivered, then posts the next', async () => {
-    const { bigNow, bigDeliver } = await import('../src/game/forge');
-    const m = meta(30, 0);
-    const b = bigNow(m);
-    expect(b.lines.length).toBeGreaterThanOrEqual(1);
-    for (const l of b.lines) for (let k = 0; k < l.n; k++) forgeOf(m).goods.push({ id: l.recipe, g: 3 });
-    let paid = 0;
-    b.lines.forEach((l, i) => { for (let k = 0; k < l.n; k++) paid += bigDeliver(m, i).done; });
-    expect(paid).toBe(b.pay);
-    expect(m.tp).toBe(b.pay);
-    expect(forgeOf(m).big?.seq).toBe(1);
-    expect(forgeOf(m).goods.length).toBe(0);
+  it('the plaza makes the basics only; the private smithy is bought and enlarged; old upgrades bring it', async () => {
+    const { placeBlock, buySmithy, smithyBlock, migrateForge, SMITHIES, TOWN_MAX_LEVEL } = await import('../src/game/forge');
+    const m = meta(100, 500000);
+    const basic = RECIPES.find(r => r.level <= TOWN_MAX_LEVEL)!, fine = RECIPES.find(r => r.level > TOWN_MAX_LEVEL && r.level <= SMITHIES[0]!.maxLevel)!;
+    const top = RECIPES.find(r => r.level > SMITHIES[0]!.maxLevel)!;
+    expect(placeBlock(m, basic, 'town')).toBeNull();
+    expect(placeBlock(m, fine, 'town')).toMatch(/사설 대장간/);
+    expect(placeBlock(m, fine, 'home')).toMatch(/사설 대장간/);
+    expect(buySmithy(m)).toBe(true);
+    expect(m.tp).toBe(500000 - SMITHIES[0]!.price);
+    expect(placeBlock(m, fine, 'home')).toBeNull();
+    expect(placeBlock(m, top, 'home')).toMatch(/증축|명장/);
+    expect(meta(0, 1e6).works && smithyBlock(meta(0, 1e6))).toMatch(/레벨/);
+    const old = meta(30, 0);
+    forgeOf(old).fac = { bellows: 2, anvil: 1 };
+    migrateForge(old);
+    expect(forgeOf(old).home).toBe(2);
+    migrateForge(old);
+    expect(forgeOf(old).home).toBe(2);
   });
 });

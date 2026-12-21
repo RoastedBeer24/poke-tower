@@ -961,6 +961,8 @@ export interface HomeView {
   /** the farm's buildings (drawn for visitors): the greenhouse, the shed's level */
   green?: boolean;
   store?: number;
+  /** the private smithy's level (game/forge.ts SMITHIES; 0 = none) */
+  smithy?: number;
 }
 export function homeView(meta: Meta, now = Date.now()): HomeView {
   // Growth brought up to now on a copy (the save itself is not written).
@@ -969,7 +971,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   tick(m, now);
   const h = homeOf(m);
   return {
-    level: h.level, plots: MAX_PLOTS, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0,
+    level: h.level, plots: MAX_PLOTS, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0, smithy: Math.min(3, Math.max(0, (meta.works?.forge?.home ?? 0) | 0)),
     field: h.field.slice(0, MAX_PLOTS).map((p, i) => ({ ...(p.c ? { c: p.c } : {}), s: plotState(h, i, now), gfx: plotGfx(h, i, now) })),
     pets: petsOf(m).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '' })),
   };
@@ -1000,7 +1002,7 @@ export function cleanView(v: unknown): HomeView | null {
     return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '' }];
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
-  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0) };
+  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0) };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }

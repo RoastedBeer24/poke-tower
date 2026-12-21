@@ -6,7 +6,7 @@ same rules as the beach: tools/region/maps/beach.py), with only the buildings st
   '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
   '~' the pond (fishing, pool 'pond')   'T' the old tree with the secret base (Emerald's tree base entrance)
   'H' the house (Brendan's house, block for block)   'P' 포켓몬 오두막 (General's red-roof house; the farm Pokemon's home)
-  'E' the 온실 (greenhouse) site, 'S' the 창고 (shed) site: grass where the game draws the building once it is bought
+  'E' the 온실 (greenhouse) site, 'S' the 창고 (shed) site, 'B' the 사설 대장간 (private smithy) site: grass where the game draws the building once it is bought
       (PixelLab buildings, ui/home/useHome.tsx); the greenhouse door (warp 3) leads to 'asdal/home_green'
   'F' 'G' 'J' 'K' farmland (grass the hoe tills; plots are drawn by the game): F = the start, G / J / K = the three
       areas the farm expands into (game/home.ts FIELDS / LANDS), each behind the woods
@@ -47,10 +47,10 @@ PLAN = """
 ##..~~~~~~....::........############22##########
 ##..~~~~~~....::....TT..############::##########
 ##..~~~~~~....::....TT..####........::........##
-##............::........####b.......::......b.##
-##............::........####........::........##
-##............::........####....JJJJJJJJ......##
-##..,,......s.::........####....JJJJJJJJ......##
+##...BBBB.....::........####b.......::......b.##
+##...BBBB.....::........####........::........##
+##...BBBB.....::........####....JJJJJJJJ......##
+##..,BBBB...s.::........####....JJJJJJJJ......##
 ##.........::::::::.....####....JJJJJJJJ......##
 ##.........::::::::.,,..####.,..JJJJJJJJ......##
 ##.........::::::::.....####.,..JJJJJJJJ......##
@@ -116,7 +116,7 @@ def piece(x, y):
         return SIGN, True
     if c == 'm':
         return MAILBOX, True
-    if c in '.HPFGJKES':
+    if c in '.HPFGJKESB':
         return (SHORE if at(x, y - 1) == '~' else GRASS), False
     raise ValueError(c)
 

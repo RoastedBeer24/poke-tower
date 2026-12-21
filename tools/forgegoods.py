@@ -17,8 +17,18 @@ REAL = {
     'mirror': ('reveal-glass', False),  # 청동 거울
     'jewel': ('relic-band', True),      # 금 장신구
     'crown': ('relic-crown', True),     # 금관
+    # the 2026-12 goods (Gen 5+ bag icons at 30 px)
+    'bottlecap': ('bottle-cap', False),       # 은 병뚜껑
+    'goldcap': ('gold-bottle-cap', False),    # 금 병뚜껑
+    'coppercoin': ('relic-copper', False),    # 구리 동전
+    'silvercoin': ('relic-silver', False),    # 은화
+    'goldcoin': ('relic-gold', False),        # 금화
+    'statue': ('relic-statue', False),        # 청동 석상
+    'vase': ('relic-vase', False),            # 청동 항아리
+    'lock': ('lock-capsule', False),          # 쇠 자물쇠
+    'target': ('ring-target', False),         # 구리 과녁
 }
-OWN = ['nails', 'hairpin']
+OWN = ['nails', 'hairpin', 'sword', 'shield', 'kettle']   # sword / shield / kettle: PixelLab, the same way (2026-12)
 
 
 def gold(im: Image.Image) -> Image.Image:

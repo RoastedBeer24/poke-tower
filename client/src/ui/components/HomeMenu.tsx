@@ -22,6 +22,7 @@ import { bookNow, onBook, pullHelp } from '../home/homeNet';
 import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
 import type { HomeTab } from '../home/useHome';
+import { SmithyUpgrade } from './SmithyUpgrade';
 import type { Meta } from '../../game/types';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['dex', '출하 도감'], ['visit', '방문']];
@@ -83,6 +84,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
               </div>
             ))}
             <FarmBuildings h={h} tp={tp} lv={lv} buy={buy} />
+            <SmithyUpgrade meta={meta} />
             <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고, 밤에는 옆의 포켓몬 오두막에서 쉬어요.</span>
           </div>
         )}

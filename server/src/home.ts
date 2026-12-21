@@ -20,6 +20,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
   if (v.land !== undefined && !int(v.land, 0, HOME_LANDS - 1)) return bad;
   if (v.green !== undefined && typeof v.green !== 'boolean') return bad;
   if (v.store !== undefined && !int(v.store, 0, HOME_STORES - 1)) return bad;
+  if (v.smithy !== undefined && !int(v.smithy, 0, 3)) return bad;
   if (typeof v.visit !== 'string' || !VISIT.includes(v.visit)) return bad;
   if (!Array.isArray(v.field) || v.field.length > HOME_PLOTS) return bad;
   const field = [];
@@ -42,7 +43,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
     if (typeof p.name !== 'string') return bad;
     pets.push({ species: p.species, shiny: p.shiny, name: p.name.slice(0, 20) });
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0 });
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0 });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

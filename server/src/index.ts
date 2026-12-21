@@ -159,6 +159,9 @@ function currentSave(data: string): boolean {
 const MINE_SPOT = /^(dig|ore)_r?\d{1,2}$/;
 const MINE_CLAIM_MS = 6 * 60_000;   // a claim left by someone who closed the game lapses after this
 const mineRespawn = (spot: string) => (/_r\d+$/.test(spot) ? 60 : 10) * 60_000;
+const FORGE_ID = /^[a-z]{2,8}:\d{1,2}:\d{1,9}$/;
+const FORGE_CLAIM_MS = 4 * 60_000;      // a repair left by someone who closed the game frees up after this
+const FORGE_KEEP_MS = 3 * 3600_000;     // orders leave the board within 30 minutes; rows are kept a while longer
 interface MineRow { spot: string; taken_at: number; claim_user: number | null; claim_until: number }
 const mineView = (r: MineRow, me: number, now: number) => ({ takenAt: r.taken_at, busy: r.claim_until > now && r.claim_user !== me });
 
@@ -463,7 +466,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed') && method !== 'GET');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || path.startsWith('/forge/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed') && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);
@@ -618,6 +621,32 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     // Done: taken now (it grows back from here). Only the one who claimed it.
     await env.DB.prepare('UPDATE mine_spots SET taken_at = ?, claim_user = NULL, claim_until = 0 WHERE spot = ? AND claim_user = ?').bind(now, spot, user.id).run();
     return json({ ok: true, now });
+  }
+  // 대장간 의뢰 게시판 (migration 0012; client game/forgeBoard.ts): first come first served.
+  if (path === '/forge' && method === 'GET') {
+    const now = Date.now();
+    if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM forge_board WHERE (done_at > 0 AND done_at < ?) OR (done_at = 0 AND claim_until < ?)').bind(now - FORGE_KEEP_MS, now - FORGE_KEEP_MS).run();
+    const rows = await env.DB.prepare('SELECT id, user_id, claim_until, done_at FROM forge_board WHERE done_at > ? OR claim_until > ?').bind(now - FORGE_KEEP_MS, now).all<{ id: string; user_id: number; claim_until: number; done_at: number }>();
+    return json({
+      now,
+      done: rows.results.filter(r => r.done_at).map(r => r.id),
+      busy: rows.results.filter(r => !r.done_at && r.claim_until > now && r.user_id !== user.id).map(r => r.id),
+    });
+  }
+  const forgeMatch = /^\/forge\/(claim|take)$/.exec(path);
+  if (forgeMatch && method === 'POST') {
+    const b = await body<{ id?: string }>(req);
+    const id = String(b?.id ?? '');
+    if (!FORGE_ID.test(id)) return fail(400, '알 수 없는 의뢰예요.');
+    const now = Date.now();
+    const claim = forgeMatch[1] === 'claim';
+    // Free (not done, nobody else working it) or already mine: a claim holds it while a repair is worked; take = done.
+    const r = await env.DB.prepare(
+      'INSERT INTO forge_board (id, user_id, claim_until, done_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET user_id = excluded.user_id, claim_until = excluded.claim_until, done_at = excluded.done_at WHERE forge_board.done_at = 0 AND (forge_board.claim_until <= ? OR forge_board.user_id = excluded.user_id)',
+    ).bind(id, user.id, claim ? now + FORGE_CLAIM_MS : 0, claim ? 0 : now, now).run();
+    if (r.meta.changes) return json({ ok: true, now });
+    const cur = await env.DB.prepare('SELECT done_at FROM forge_board WHERE id = ?').bind(id).first<{ done_at: number }>();
+    return json({ error: cur?.done_at ? '다른 사람이 먼저 맡았어요.' : '다른 사람이 지금 하고 있어요.', now }, 409);
   }
   if (path === '/rooms' && method === 'POST') {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

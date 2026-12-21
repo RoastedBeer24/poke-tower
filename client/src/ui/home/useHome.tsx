@@ -24,6 +24,7 @@ import {
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
+import { SMITHIES } from '../../game/forge';
 export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
@@ -58,8 +59,8 @@ async function friendList(): Promise<string[]> {
   try { return (await api.friends()).friends.filter(f => f.status === 'friend').map(f => f.username); } catch { return []; }
 }
 
-export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; online: boolean }) {
-  const { here, me, night, openMenu, openCafe, online } = opts;
+export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; online: boolean }) {
+  const { here, me, night, openMenu, openCafe, openForge, online } = opts;
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -283,6 +284,17 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       farm.push({ id: 'shed', kind: 'npc', x: 19, y: 23, gfx: 'home_shed', face: 'down', hint: 'check', talk: shedTalk });
       block('shed', 18, 21, 3, 3, [19, 23], shedTalk);
     }
+    // The private smithy (game/forge.ts SMITHIES; PixelLab building) south-west of the pond: any of its tiles opens it.
+    const smithy = v ? v.smithy ?? 0 : meta.works?.forge?.home ?? 0;
+    if (smithy) {
+      const smithyTalk = (): Talk => (v ? { name: '', text: `${owner}의 ${SMITHIES[smithy - 1]!.name}다. 화덕이 따뜻하다.` }
+        : { name: SMITHIES[smithy - 1]!.name, text: '내 대장간이다. 화덕에 불이 살아 있다.', choices: [{ label: '대장일 하기', run: () => openForge() }, { label: '그만두기', run: () => undefined }] });
+      farm.push({ id: 'smithy', kind: 'npc', x: 7, y: 31, gfx: 'none', face: 'down', hint: 'check', talk: smithyTalk });
+      farm.push({ id: 'smithypic', kind: 'npc', x: 6, y: 31, gfx: 'home_smithy', face: 'down', flat: true, hint: 'none', talk: smithyTalk });
+      block('smithy', 5, 28, 4, 4, null, smithyTalk);
+    } else if (!v) farm.push({ id: 'smithysite', kind: 'npc', x: 6, y: 31, gfx: 'none', hint: 'check', face: 'down', talk: () => ({
+      name: '', text: `대장간을 지을 만한 빈터다.\n\n대장장이 레벨 ${SMITHIES[0]!.level + 1}부터 「마이 하우스」의 집 탭에서 사설 대장간을 지을 수 있다. (${tpText(SMITHIES[0]!.price)})`,
+      choices: [{ label: '집 탭 보기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] }) });
     // The ways into the areas not opened yet: a cut tree / boulder on the path (땅 넓히기).
     LANDS.forEach((l, k) => {
       if (k <= land) return;

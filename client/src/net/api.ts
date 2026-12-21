@@ -119,6 +119,10 @@ export const api = {
   homeHelp: (user: string, kind: 'water' | 'harvest', plots: number[]) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/help`, { kind, plots }),
   homeBook: (user: string, text: string) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/book`, { text }),
   homeInbox: () => call<{ helps: import('../game/home').Help[]; book: { from: string; text: string; at: number }[] }>('GET', '/home-inbox'),
+  /** 대장간 의뢰 게시판 (game/forgeBoard.ts): orders done by anyone / being repaired by someone else; claim a repair; take = done. */
+  forgeBoard: () => call<{ now: number; done: string[]; busy: string[] }>('GET', '/forge'),
+  forgeClaim: (id: string) => call<{ ok: true; now: number }>('POST', '/forge/claim', { id }),
+  forgeTake: (id: string) => call<{ ok: true; now: number }>('POST', '/forge/take', { id }),
   mineClaim: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/claim', { spot }),
   mineDone: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/done', { spot }),
   /** 고스트 배틀: upload my ghost team, my ghost's record, a random opponent ghost (not mine, not `skip`), a fight's result. */

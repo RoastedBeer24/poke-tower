@@ -57,7 +57,7 @@ const HighLow = lazyOf<Close>(() => import('../components/games/Arcade'), 'HighL
 const Blackjack = lazyOf<Close>(() => import('../components/games/Cards'), 'Blackjack');
 const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem');
 const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahjong');
-const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
+const Forge = lazyOf<Close & { place?: 'town' | 'home' }>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close & { pool: Pool }>(() => import('../components/games/Fishing'), 'FishingGame');
 const FishShop = lazyOf<Close>(() => import('../components/FishShop'), 'FishShop');
 const FishDexWindow = lazyOf<Close>(() => import('../components/games/FishDex'), 'FishDexWindow');
@@ -237,7 +237,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = setInterval(pay, 60000);
     return () => clearInterval(t);
   }, []);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | 'fishshop' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | 'fishshop' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -337,7 +337,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe') });
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge') });
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -448,7 +448,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥을 캘 수 있네. 캐 간 광맥은 잠시 뒤 다시 자라나지. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
-        return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
+        return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. X 메뉴의 「직업 기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
       // 낚시의 집 주인: rods, bait and tackle (ui/components/FishShop.tsx)
       fish_shop: n => {
@@ -691,6 +691,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}
       {corner === 'tpbook' && <TpBook onClose={() => setCorner(null)} />}
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
+      {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}

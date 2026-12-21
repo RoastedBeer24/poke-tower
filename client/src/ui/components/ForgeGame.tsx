@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { keyFor, keyOf } from '../keymap';
-import { smithTuning, gradeOf, GRADES, type Recipe } from '../../game/forge';
+import { smithTuning, gradeOf, GRADES, type Recipe, type Place } from '../../game/forge';
 import { currentSlot } from '../store';
 import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, moveTo, tiltTo, segsOf, sectionAt, angleOff, BURN, COLD, SOAK, THIN_AT, type Run } from '../../game/forgeGame';
 import { itemSrcs } from '../assets';
@@ -80,8 +80,8 @@ function paintPiece(off: HTMLCanvasElement, run: Run, shaped: boolean, prod: HTM
   }
 }
 
-export function ForgeGame({ r, repair, onDone, onExit }: { r: Recipe; repair?: boolean; onDone: (q: number) => void; onExit: () => void }) {
-  const [tune] = useState(() => smithTuning(currentSlot().meta));
+export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Recipe; repair?: boolean; place?: Place; onDone: (q: number) => void; onExit: () => void }) {
+  const [tune] = useState(() => smithTuning(currentSlot().meta, place));
   const [k] = useState(() => knobs(r, tune));
   const run = useRef<Run>(newRun(r, !!repair));
   const beat = useBeat(); // a pause between the steps: no input, the metal waits

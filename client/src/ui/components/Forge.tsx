@@ -8,38 +8,47 @@ import { Modal } from './bits';
 import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
-  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, finishRepair, startCraft, settleForge, repairRecipe, sell, ordersToday, deliver, buyOre, recipe, salePrice,
-  sellsLeft, sellsPerDay, heldCount, oreCost, orderPay, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
-  FACILITIES, FAC_IDS, facBlock, buyFac, bigNow, bigDeliver, type ToolId,
-  type Ore, type Recipe, type ForgeState, type Order,
+  RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, startCraft, settleForge, repairRecipe, sell, buyOre, recipe, salePrice,
+  sellsLeft, sellsPerDay, heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
+  FACILITIES, FAC_IDS, facBlock, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
+  type Ore, type Recipe, type ForgeState,
 } from '../../game/forge';
-import type { Meta } from '../../game/types';
+import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
+import { ForgeBoard } from './ForgeBoard';
+import { api } from '../../net/api';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { Pic, ORE_PIC } from './orePic';
 import { ForgeGame, productSrc } from './ForgeGame';
-import { SkillTree } from './SkillWindow';
-import { levelUpText, pointsIn, type Ranks } from '../../game/skills';
+import { SmithyUpgrade } from './SmithyUpgrade';
+import { levelUpText, pointsIn } from '../../game/skills';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
 
-export function Forge({ onClose }: { onClose: () => void }) {
+type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt';
+/** The plaza's 타워 대장간 (`town`: basic pieces, orders, the counter, ore) or the private smithy at 마이 하우스 (`home`:
+ *  everything the smithy level allows, tool upgrades, the smithy's upgrades). */
+export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?: Place }) {
   const meta = useMeta();
-  const [tab, setTab] = useState<'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt' | 'skill'>('make');
+  const [tab, setTab] = useState<Tab>('make');
   const [kind, setKind] = useState<'goods' | 'held' | 'decor'>('goods');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
-  const [repair, setRepair] = useState<{ i: number; o: ReturnType<typeof ordersToday>['list'][number] } | null>(null); // the job as taken (a repair over midnight keeps it)
+  const [repair, setRepair] = useState<BoardOrder | null>(null); // a board repair being worked
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp), sk = smithSkills(meta);
   // A piece a reload left on the anvil is finished at the lowest quality (no re-rolling a grade by reloading).
   useEffect(() => {
     let msg: string | null = null;
-    updateSlot(s => { msg = settleForge(s.meta); });
+    updateSlot(s => { msg = settleForge(s.meta) ?? settleJob(s.meta); });
     if (msg) toast(msg);
   }, []);
-  const startRepair = (i: number) => { let o = null as ReturnType<typeof ordersToday>['list'][number] | null; updateSlot(s => { o = ordersToday(s.meta).list[i]; startCraft(s.meta, recipe(o.recipe), i); }); if (o) setRepair({ i, o }); };
-  const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r)); setCrafting(r); };
+  // A board repair (already claimed on the server when online): note it as the piece on the grindstone, then the minigame.
+  const startRepair = (o: BoardOrder) => {
+    updateSlot(s => { startCraft(s.meta, findRecipe(o.lines[0]!.recipe!)!, undefined, 'town'); s.meta.works!.forge!.pending!.job = o.id; });
+    setRepair(o);
+  };
+  const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r, undefined, place)); setCrafting(r); };
   const upgradeTool = (t: ToolId) => {
     const tier = toolTier(meta, t) + 1, d = TOOLS[t].tiers[tier - 1]!;
     if (!confirm(`${tpText(d.tp)}와 재료(${needsText(toolRecipe(t, tier)!)})로 ${eul(d.name)} 만들까요?\n수수료는 지금 내고, 대장일을 마치면 완성돼요.`)) return;
@@ -48,17 +57,18 @@ export function Forge({ onClose }: { onClose: () => void }) {
     if (r) { sfx('confirm'); setCrafting(r); }
   };
   if (repair !== null) {
-    const { o } = repair;
-    return <ForgeGame r={repairRecipe(recipe(o.recipe))} repair onExit={() => setRepair(null)} onDone={q => {
+    const o = repair;
+    return <ForgeGame r={repairRecipe(findRecipe(o.lines[0]!.recipe!)!)} repair onExit={() => setRepair(null)} onDone={q => {
       let res = { pay: 0, ok: false };
-      updateSlot(s => { res = finishRepair(s.meta, repair.i, q); });
+      updateSlot(s => { res = finishJob(s.meta, o.id, q); });
+      void api.forgeTake(o.id).catch(() => undefined);   // done for everyone (only if this account claimed it)
       sfx(res.ok ? 'buy' : 'weak');
       toast(res.ok ? `${o.client}: "새것 같네요!" 사례로 ${tpText(res.pay)}를 받았다.` : `${o.client}: "음… 이 정도면 쓰긴 하겠네요." ${tpText(res.pay)}를 받았다.`);
     }} />;
   }
-  if (crafting) return <ForgeGame r={crafting} onExit={() => setCrafting(null)} onDone={q => {
+  if (crafting) return <ForgeGame r={crafting} place={place} onExit={() => setCrafting(null)} onDone={q => {
     let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
-    updateSlot(s => { res = finishCraft(s.meta, crafting, q); });
+    updateSlot(s => { res = finishCraft(s.meta, crafting, q, Math.random, place); });
     sfx(res.g === 3 ? 'level' : 'confirm');
     toast(crafting.tool ? `${eul(crafting.name)} 완성했다! 이제부터 쓸 수 있다. (${GRADES[res.g]})`
       : crafting.decor ? `${crafting.name} 완성! 마이 하우스 가구로 들어갔다. (${GRADES[res.g]})`
@@ -70,18 +80,20 @@ export function Forge({ onClose }: { onClose: () => void }) {
   }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
   return (
-    <Modal title="타워 대장간" onClose={onClose} help="forge">
+    <Modal title={place === 'home' ? SMITHIES[Math.max(0, homeSmithy(meta) - 1)]!.name : '타워 대장간'} onClose={onClose} help="forge">
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <b>{LEVEL_NAME[lv].endsWith('대장장이') ? LEVEL_NAME[lv] : `${LEVEL_NAME[lv]} 대장장이`}</b>
           <span className="muted" style={{ fontSize: 12 }}>Lv.{lv + 1} · 경험 {f.xp}{next !== undefined ? ` / 다음 레벨 ${next}` : ''} · 보유 {tpText(tpOf(meta))}</span>
-          {pointsIn(meta, 'smith') > 0 && <button className="chip" style={{ cursor: 'pointer' }} onClick={() => setTab('skill')}>기술 포인트 {pointsIn(meta, 'smith')}</button>}
+          {pointsIn(meta, 'smith') > 0 && <span className="chip" title="X 메뉴 「직업 기술」에서 배울 수 있어요">기술 포인트 {pointsIn(meta, 'smith')}</span>}
         </div>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           {(Object.keys(ORES) as Ore[]).map(o => <span key={o} className="row" style={{ gap: 4 }}><Pic k={ORE_PIC[o]} scale={1} />{ORES[o].name} <b>{f.ore[o] ?? 0}</b></span>)}
         </div>
         <div className="tabs">
-          {([['make', '대장일'], ['tool', '도구 강화'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${f.goods.length})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설'], ['skill', '기술']] as const).map(([k, l]) => (
+          {(place === 'home'
+            ? [['make', '대장일'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
+            : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${f.goods.length})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -89,17 +101,17 @@ export function Forge({ onClose }: { onClose: () => void }) {
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
         {tab === 'make' && RECIPES.filter(r => (kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor)).map(r => {
-          const locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
+          const where = placeBlock(meta, r, place), locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
           return (
-            <div key={r.id} className="row" style={{ gap: 8, opacity: locked ? 0.5 : 1, alignItems: 'center' }}>
+            <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                 <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
-              <button className="btn small primary" disabled={locked || made || !ok} onClick={() => { sfx('confirm'); startPiece(r); }}>
-                {locked ? `Lv.${r.level + 1}부터` : made ? '이미 만듦' : ok ? '만들기' : '재료 부족'}
+              <button className="btn small primary" disabled={!!where || locked || made || !ok} onClick={() => { sfx('confirm'); startPiece(r); }}>
+                {locked ? `Lv.${r.level + 1}부터` : where ?? (made ? '이미 만듦' : ok ? '만들기' : '재료 부족')}
               </button>
             </div>
           );
@@ -130,8 +142,7 @@ export function Forge({ onClose }: { onClose: () => void }) {
             }}>{tpText(salePrice(recipe(g.id), g.g, sk))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
-        {tab === 'order' && <Commission meta={meta} />}
-        {tab === 'order' && <Orders meta={meta} onRepair={startRepair} />}
+        {tab === 'order' && <ForgeBoard meta={meta} onRepair={startRepair} />}
         {tab === 'tool' && TOOL_IDS.map(t => {
           const tier = toolTier(meta, t), d = TOOLS[t], nx = d.tiers[tier], block = toolBlock(meta, t), r = toolRecipe(t, tier + 1);
           return (
@@ -149,6 +160,8 @@ export function Forge({ onClose }: { onClose: () => void }) {
           );
         })}
         {tab === 'tool' && <span className="muted" style={{ fontSize: 11 }}>도구를 강화하면 대장일 한 판으로 만들어 줘요. 품질과 상관없이 완성돼요. (괭이·낚싯대 부품은 곧 추가돼요)</span>}
+        {tab === 'make' && place === 'town' && <span className="muted" style={{ fontSize: 11 }}>광장 대장간에서는 기본 물건(Lv.{TOWN_MAX_LEVEL + 1}까지)만 만들 수 있어요. 더 좋은 물건과 도구 강화는 마이 하우스의 사설 대장간에서 해요.</span>}
+        {tab === 'fac' && <SmithyUpgrade meta={meta} />}
         {tab === 'fac' && FAC_IDS.map(id => {
           const d = FACILITIES[id], at = meta.works?.forge?.fac?.[id] ?? 0, block = facBlock(meta, id), price = d.prices[at];
           return (
@@ -168,22 +181,28 @@ export function Forge({ onClose }: { onClose: () => void }) {
             </div>
           );
         })}
-        {tab === 'skill' && <><SkillTree prof="smith" /><span className="muted" style={{ fontSize: 11 }}>채광·낚시·농사 기술은 X 메뉴 「직업 기술」에서 볼 수 있어요.</span></>}
         {tab === 'melt' && (
           <>
-            <span className="muted" style={{ fontSize: 12 }}>지하대동굴에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <span className="muted grow" style={{ fontSize: 12 }}>지하 발굴장에서 캔 구슬을 용광로에 녹이면 광석이 된다. 빨강 → 구리, 파랑 → 철, 초록 → 석탄 2, 펄 → 은, 프리즘 → 금.</span>
+              <button className="btn small primary" disabled={!(Object.keys(SPHERES) as Sphere[]).some(c => (meta.works?.dig?.spheres?.[c] ?? 0) > 0)} onClick={() => {
+                const got: string[] = [];
+                updateSlot(s => { for (const c of Object.keys(SPHERES) as Sphere[]) { const n = s.meta.works?.dig?.spheres?.[c] ?? 0; const k = n ? melt(s.meta, c, n) : 0; if (k) got.push(`${ORES[SPHERES[c].ore].name} ${k}`); } });
+                if (got.length) { sfx('hit'); toast(`구슬을 모두 녹였다: ${got.join(', ')}`); }
+              }}>전부 녹이기</button>
+            </div>
             {(Object.keys(SPHERES) as Sphere[]).map(c => {
               const have = meta.works?.dig?.spheres?.[c] ?? 0;
               return (
                 <div key={c} className="row" style={{ gap: 8, alignItems: 'center' }}>
                   <Pic k={`dig:small_${c}_sphere`} scale={1} />
                   <span className="grow">{SPHERES[c].name} <b>{have}</b> <span className="muted" style={{ fontSize: 12 }}>→ {ORES[SPHERES[c].ore].name} {SPHERES[c].per}개씩</span></span>
-                  {[1, 5].map(n => (
+                  {([1, 5, 0] as const).map(n => (
                     <button key={n} className="btn small" disabled={have < 1} onClick={() => {
                       let got = 0;
-                      updateSlot(s => { got = melt(s.meta, c, n); });
-                      if (got) { sfx('hit'); toast(`${SPHERES[c].name}을 녹여 ${ORES[SPHERES[c].ore].name} ${got}개를 얻었다.`); }
-                    }}>×{n}</button>
+                      updateSlot(s => { got = melt(s.meta, c, n || (s.meta.works?.dig?.spheres?.[c] ?? 0)); });
+                      if (got) { sfx('hit'); toast(`${eul(SPHERES[c].name)} 녹여 ${ORES[SPHERES[c].ore].name} ${got}개를 얻었다.`); }
+                    }}>{n ? `×${n}` : `모두 (${have})`}</button>
                   ))}
                 </div>
               );
@@ -192,76 +211,5 @@ export function Forge({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </Modal>
-  );
-}
-
-/** An order's pay from the grade it asks for up to 명품. */
-const payRange = (sk: Ranks, o: Order) => `${orderPay(sk, o).toLocaleString()}~${tpText(orderPay(sk, o, 3))}`;
-
-function Orders({ meta, onRepair }: { meta: Meta; onRepair: (i: number) => void }) {
-  const { list, done } = ordersToday(structuredClone(meta));
-  const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
-  const goods = f.goods;
-  return (
-    <div className="col" style={{ gap: 8 }}>
-      {list.map((o, i) => {
-        const r = recipe(o.recipe), fin = done.includes(i);
-        const grades = [...new Set(goods.filter(g => g.id === o.recipe && g.g >= o.min).map(g => g.g))].sort((a, b) => a - b);
-        if (o.repair) return (
-          <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
-            <div className="col grow" style={{ gap: 0 }}>
-              <span><b>{o.client}</b>: 무뎌진 {r.name} 수리 <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(smithSkills(meta), o)} · 숫돌에 갈고 다시 두드린다</span>
-            </div>
-            <button className="btn small primary" disabled={fin} onClick={() => { sfx('confirm'); onRepair(i); }}>{fin ? '완료' : '수리하기'}</button>
-          </div>
-        );
-        return (
-          <div key={i} className="row" style={{ gap: 8, opacity: fin ? 0.5 : 1 }}>
-            <div className="col grow" style={{ gap: 0 }}>
-              <span><b>{o.client}</b>: {r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[o.min]} 이상</span></span>
-              <span className="muted" style={{ fontSize: 11 }}>사례 {payRange(smithSkills(meta), o)}</span>
-            </div>
-            {fin || !grades.length
-              ? <button className="btn small primary" disabled>{fin ? '완료' : '물건 없음'}</button>
-              : <div className="col" style={{ gap: 4 }}>{grades.map(g => (
-                <button key={g} className="btn small primary" onClick={() => {
-                  let p = 0;
-                  updateSlot(s => { p = deliver(s.meta, i, g); });
-                  if (p) { sfx('buy'); toast(`${o.client}에게 ${GRADES[g]} ${eul(r.name)} 건넸다. 사례로 ${tpText(p)}를 받았다.`); }
-                }}>{GRADES[g]} 건네기 {tpText(orderPay(smithSkills(meta), o, g))}</button>
-              ))}</div>}
-          </div>
-        );
-      })}
-      <span className="muted" style={{ fontSize: 11 }}>주문은 날마다 바뀌어요. 사례는 건네는 물건의 품질에 따라 달라져요(명품일수록 많이). 수리도 솜씨만큼 사례가 오르고, 조건에 못 미치면 줄어요.</span>
-    </div>
-  );
-}
-
-/** 의뢰 게시판: the big commission (several pieces, no deadline). */
-function Commission({ meta }: { meta: Meta }) {
-  const b = bigNow(structuredClone(meta));
-  const goods = meta.works?.forge?.goods ?? [];
-  return (
-    <div className="col card" style={{ gap: 6, padding: 10 }}>
-      <span><b>📜 큰 의뢰 · {b.client}</b> <span className="muted" style={{ fontSize: 12 }}>기한 없음 · 다 건네면 {tpText(b.pay)}~</span></span>
-      {b.lines.map((l, i) => {
-        const r = recipe(l.recipe), got = b.got[i]!, have = goods.filter(g => g.id === l.recipe && g.g >= l.min).length;
-        return (
-          <div key={i} className="row" style={{ gap: 8, alignItems: 'center' }}>
-            <img src={productSrc(r)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', objectFit: 'contain' }} />
-            <span className="grow">{r.name} <span className="muted" style={{ fontSize: 12 }}>{GRADES[l.min]} 이상</span> <b>{got}/{l.n}</b></span>
-            <button className="btn small primary" disabled={got >= l.n || !have} onClick={() => {
-              let res = { ok: false, done: 0 };
-              updateSlot(s => { res = bigDeliver(s.meta, i); });
-              if (!res.ok) return;
-              sfx(res.done ? 'level' : 'buy');
-              toast(res.done ? `${b.client}의 큰 의뢰를 마쳤다! 사례로 ${tpText(res.done)}를 받았다.` : `${eul(r.name)} 건넸다. (${got + 1}/${l.n})`);
-            }}>{got >= l.n ? '완료' : have ? '건네기' : '물건 없음'}</button>
-          </div>
-        );
-      })}
-    </div>
   );
 }

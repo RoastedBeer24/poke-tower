@@ -119,6 +119,12 @@ async function main() {
   await call('GET', '/friends');
   await call('GET', '/invites');
   await call('GET', '/mine');
+  // 대장간 의뢰 게시판: a made-up order id (no real kind, so nobody's board shows it) taken once, then refused.
+  await call('GET', '/forge');
+  const fid = `smoke:0:${Math.floor(Date.now() / 1000) % 1e9}`;
+  await call('POST', '/forge/take', { body: { id: fid } });
+  await call('POST', '/forge/take', { body: { id: fid }, expect: 409 });
+  await call('POST', '/forge/claim', { body: { id: 'bad id' }, expect: 400 });
   await call('GET', '/events');
   await call('POST', '/stats/day', { body: { day: Math.floor(Date.now() / 864e5), tp: { climb: 1 }, use: { smoke: 1 } } });
   await call('POST', '/stats/day', { body: { day: 1, tp: {}, use: {} }, expect: 400 });

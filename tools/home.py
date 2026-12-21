@@ -10,7 +10,7 @@ The way into a farm area not yet opened (game/home.ts LANDS gate): pokeemerald's
 frames of tools/athlon.py's sheets -> public/town/chars/cut_tree.png, smash_rock.png.
 Icons the games don't have (owner's call, 2026-12: made with PixelLab in the bag icons' style, sources in tools/home_icons/):
 the pumpkin, fertilizers, the farm buildings' menu icons (hut, greenhouse, hive, store = the 창고), the hoes
-(-> public/forge/goods/t_hoe*.png) and the farm's greenhouse / shed buildings (bld_* -> public/town/chars/home_<x>.png).
+(-> public/forge/goods/t_hoe*.png) and the farm's greenhouse / shed / private smithy buildings (bld_* -> public/town/chars/home_<x>.png).
 Run: python3 tools/home.py"""
 import io, json, os, urllib.request
 from PIL import Image
@@ -161,8 +161,10 @@ def own(meta):
     own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
     for name in ['t_hoe', 't_hoe2', 't_hoe3']:
         own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
-    for name in ['greenhouse', 'shed']:
+    for name in ['greenhouse', 'shed', 'smithy']:
         im = Image.open(os.path.join(OWN, f'bld_{name}.png')).convert('RGBA')
+        if name == 'smithy':   # trimmed to its picture (64 wide: four tiles, drawn centred on its spot)
+            im = im.crop(im.getbbox()); pad = Image.new('RGBA', (64, im.height), (0, 0, 0, 0)); pad.alpha_composite(im, ((64 - im.width) // 2, 0)); im = pad
         im.save(os.path.join(CHARS, f'home_{name}.png'))
         meta[f'home_{name}'] = {'w': im.width, 'h': im.height, 'frames': 1}
 
