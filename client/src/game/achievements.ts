@@ -231,7 +231,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   ]),
   goal('farm-10', '재배의 달인', '농사 레벨 10이 된다.', 'home', '🧑\u200d🌾', m => farmLv(m.home?.xp ?? 0), 10),
   goal('farm-20', '전설의 농부', '농사 레벨 20이 된다.', 'home', '🌾', m => farmLv(m.home?.xp ?? 0), 20),
-  goal('house-3', '비밀기지의 주인', '집을 「비밀기지」까지 늘린다.', 'home', '🌳', m => m.home?.level ?? 0, 3),
+  { id: 'house-3', name: '비밀기지의 주인', desc: '집을 「비밀기지」까지 늘렸다. (지금은 얻을 수 없는 업적)', cat: 'home', icon: '🌳', legacy: true, check: () => false },
+  goal('house-2', '2층집의 주인', '집을 「2층집」까지 늘린다.', 'home', '🏡', m => m.home?.level ?? 0, 2),
   goal('home-pets', '북적이는 집', '집에 포켓몬 6마리를 풀어 둔다.', 'home', '🐾', m => m.home?.pets.length ?? 0, 6),
   goal('home-decor', '인형 수집가', '가구와 인형을 20개 놓는다.', 'home', '🧸', m => m.home?.placed.length ?? 0, 20),
   ...tiered('cafe', 'home', '☕', m => statOf(m, 'play:cafe'), [

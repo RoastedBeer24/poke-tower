@@ -163,7 +163,7 @@ def own(meta):
         own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
     # The farm buildings (game/homeLots.ts BUILDINGS: w tiles wide). The town draws a picture centred on its spot, so a
     # building an even number of tiles wide gets one empty tile on its right: its spot is then x0 + w // 2.
-    for name, tiles in [('greenhouse', 5), ('shed', 3), ('smithy', 4), ('hut', 4)]:
+    for name, tiles in [('greenhouse', 5), ('shed', 3), ('smithy', 4)]:
         im = Image.open(os.path.join(OWN, f'bld_{name}.png')).convert('RGBA')
         if name in ('smithy',):   # trimmed to its picture, centred in its four tiles
             im = im.crop(im.getbbox())

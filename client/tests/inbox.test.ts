@@ -110,7 +110,8 @@ describe('친구 소식', () => {
     const gold = ACHIEVEMENTS.find(a => a.tier === 3)!;
     expect(feedText(e('ach', { id: gold.id, nm: gold.name, t: 3 }))).toBe(`레드님이 업적 「${gold.name}」(금)을 달성했어요!`);
     expect(feedText(e('house', housePost(1, '단층집').data))).toBe('레드님의 집이 「단층집」으로 커졌어요!');
-    expect(feedText(e('house', housePost(3, '비밀기지').data))).toBe('레드님의 집이 「비밀기지」로 커졌어요!');
+    expect(feedText(e('house', housePost(2, '2층집').data))).toBe('레드님의 집이 「2층집」으로 커졌어요!');
+    expect(feedText(e('house', housePost(3, '비밀기지').data))).toBeNull();   // the secret base is gone
     expect(feedText(e('scout', { s: 'pikachu', sh: 1 }))).toBe('레드님이 이로치 피카츄를 영입했어요!');
     expect(readableFeed([e('future', { a: 1 }), e('streak', { f: 'nope', n: 3 })])).toEqual([]);
   });

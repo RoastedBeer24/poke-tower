@@ -4,18 +4,18 @@ tilesets (General + Petalburg): PLAN is the map as text, every cell laid by FIXE
 same rules as the beach: tools/region/maps/beach.py), with only the buildings stamped whole:
   '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges)
   '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
-  '~' the pond (fishing, pool 'pond')   'T' the old tree with the secret base (Emerald's tree base entrance)
+  '~' the pond (fishing, pool 'pond')
   'H' the house (Brendan's house, block for block)
-  'P' 포켓몬 오두막, 'E' the 온실 (greenhouse), 'S' the 창고 (shed), 'B' the 사설 대장간 (private smithy): grass where each
-      building stands at first; the player can move them all (game/homeLots.ts; the hut = General's red-roof house as a
-      picture, tools/home_icons/bld_hut.png; the others PixelLab). Warps 2 / 3 = the hut / greenhouse doors, moved with them
+  'E' the 온실 (greenhouse), 'S' the 창고 (shed), 'B' the 사설 대장간 (private smithy): grass where each building stands
+      at first; the player can move them all (game/homeLots.ts; pictures by PixelLab). Warp 3 = the greenhouse door,
+      moved with it; warps 1 / 2 are inert placeholders (the old secret base / 포켓몬 오두막, removed 2026-12)
   'F' 'G' 'J' 'K' farmland (grass the hoe tills; plots are drawn by the game): F = the start, G / J / K = the three
       areas the farm expands into (game/home.ts FIELDS / LANDS), each behind the woods
   '1' '2' '3' the way into an expansion area: a path where a cut tree / boulder stands until it is bought (the game
       draws it, ui/home/useHome.tsx)
 Rooms, by house level (the farm door's warp names 'asdal/home_in'; ui/screens/TownLobby.tsx picks the room):
   0 오두막 = LAYOUT_HOUSE_WITH_BED with only its bed left (owner's call), 1 단층집 = Brendan's 1F (stairs shut),
-  2 2층집 = 1F + 2F, 3 = + the secret base (LAYOUT_SECRET_BASE_SHRUB4). 포켓몬 오두막 inside = the Route 117 Day Care."""
+  2 2층집 = 1F + 2F. No half-tree secret base and no 포켓몬 오두막 (owner's call): farm Pokemon always stay outside."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import Map
 
@@ -25,19 +25,19 @@ PLAN = """
 ##...............b.,,...####................b.##
 ##.........,,...........####..................##
 ##..HHHHH.........EEEEE.####..KKKKKKKKKK......##
-##..HHHHH....PPPP.EEEEE.####..KKKKKKKKKK......##
-##..HHHHH....PPPP.EEEEE.####.,KKKKKKKKKK......##
-##..HHHHH....PPPP.EEEEE.####.,KKKKKKKKKK......##
-##..HHHHHm...PPPP.......####..KKKKKKKKKK......##
-##....::......::.FFFFFF.####..KKKKKKKKKK......##
-##.,,.::..,,..::.FFFFFF.####........::....,,..##
-##....::......::.FFFFFF.####........::........##
-##....::......::.FFFFFF.####........::........##
-##....::......::.FFFFFF.############::##########
-##....::......::.FFFFFF.############33##########
-##.,,.::......::.FFFFFF.####........::.GGGGGG.##
-##....::......::.FFFFFF.####........::.GGGGGG.##
-##....::......::s.......####........::.GGGGGG.##
+##..HHHHH.........EEEEE.####..KKKKKKKKKK......##
+##..HHHHH.........EEEEE.####.,KKKKKKKKKK......##
+##..HHHHH.........EEEEE.####.,KKKKKKKKKK......##
+##..HHHHHm..............####..KKKKKKKKKK......##
+##....::.........FFFFFF.####..KKKKKKKKKK......##
+##.,,.::..,,.....FFFFFF.####........::....,,..##
+##....::.........FFFFFF.####........::........##
+##....::.........FFFFFF.####........::........##
+##....::.........FFFFFF.############::##########
+##....::.........FFFFFF.############33##########
+##.,,.::.........FFFFFF.####........::.GGGGGG.##
+##....::.........FFFFFF.####........::.GGGGGG.##
+##....::........s.......####........::.GGGGGG.##
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##............::........####........::.GGGGGG.##
@@ -46,8 +46,8 @@ PLAN = """
 ##..~~~~~~....::..SSS...####........::........##
 ##..~~~~~~..b.::......b.####........::......b.##
 ##..~~~~~~....::........############22##########
-##..~~~~~~....::....TT..############::##########
-##..~~~~~~....::....TT..####........::........##
+##..~~~~~~....::........############::##########
+##..~~~~~~....::........####........::........##
 ##...BBBB.....::........####b.......::......b.##
 ##...BBBB.....::........####........::........##
 ##...BBBB.....::........####....JJJJJJJJ......##
@@ -68,7 +68,6 @@ assert all(len(r) == W for r in ROWS), [len(r) for r in ROWS]
 # Pieces (General metatile ids; Hoenn's signboard is also its houses' name board = the mailbox), as on the beach.
 GRASS, SHORE, BUSH, SIGN, FLOWERS, MAILBOX = 0x001, 0x002, 0x025, 0x003, 0x004, 0x003
 TREE_TOP, TREE_BOTTOM, TREE_IN = (0x00e, 0x00f), (0x016, 0x017), (0x0c6, 0x0c7)
-BASE_TREE = (0x036, 0x037)   # MB_SECRET_BASE_SPOT_TREE_LEFT/RIGHT_OPEN: the trunk with the hole
 WATER = 0x170
 POND = {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192}            # water cells with grass beside
 PATH = 0x121
@@ -94,9 +93,6 @@ def piece(x, y):
         if at(x, y + 1) != '#':
             return TREE_BOTTOM[half], True
         return TREE_IN[half], True
-    if c == 'T':
-        half = x % 2
-        return (TREE_TOP[half] if at(x, y - 1) != 'T' else BASE_TREE[half]), True
     if c == '~':
         k = '' if at(x, y - 1) == '~' else 't'
         k += 'l' if at(x - 1, y) != '~' else 'r' if at(x + 1, y) != '~' else ''
@@ -115,7 +111,7 @@ def piece(x, y):
         return SIGN, True
     if c == 'm':
         return MAILBOX, True
-    if c in '.HPFGJKESB':
+    if c in '.HFGJKESB':
         return (SHORE if at(x, y - 1) == '~' else GRASS), False
     raise ValueError(c)
 
@@ -134,25 +130,25 @@ hx, hy, n = box('H'); assert n == 25
 door = farm.place('lr_house_a', hx, hy)
 assert ROWS[door[1] + 1][door[0]] == ':', 'the house door opens on the path'
 farm.warp(door[0], door[1], 'asdal/home_in', 0)                  # warp 0: the house door
-tx, ty, n = box('T'); assert n == 4 and tx % 2 == 0
-farm.warp(tx, ty + 1, 'asdal/home_base', 0)                       # warp 1: the old tree (the secret base)
-# 포켓몬 오두막 and the 온실 are buildings the player places (game/homeLots.ts, drawn by ui/home/useHome.tsx): their
-# warps here are only where they stand at first; the game moves them with the building (Town `warpFix`).
-px, py, n = box('P'); assert n == 16
-farm.warp(px + 1, py + 3, 'asdal/home_hut', 0)                    # warp 2: 포켓몬 오두막's door
+# Warps 1 / 2 were the old tree's secret base and 포켓몬 오두막 (both gone, owner's call 2026-12): warp ids are list
+# positions, so they stay as closed placeholders inside the border wood (never reached).
+farm.warp(0, 0, 'asdal/home', 0)                                  # warp 1: placeholder
+farm.warp(1, 0, 'asdal/home', 0)                                  # warp 2: placeholder
+# The 온실 is a building the player places (game/homeLots.ts, drawn by ui/home/useHome.tsx): its warp here is only where
+# it stands at first; the game moves it with the building (Town `warpFix`).
 ex, ey, n = box('E'); assert n == 20
 farm.warp(ex + 2, ey + 3, 'asdal/home_green', 0)                  # warp 3: the greenhouse door (bottom middle)
 assert ROWS[ey + 4][ex + 2] == '.', 'the greenhouse door opens on grass'
 # Where buildings may stand (client/src/data/farmground.json for game/homeLots.ts): 'b' open grass, '.' walkable
 # ground that must stay clear (paths, farmland, the tiles in front of the fixed doors), '#' solid.
-fixed = [(w['x'], w['y'] + 1) for w in farm.warps[:2]]
+fixed = [(w['x'], w['y'] + 1) for w in farm.warps[:1]]
 ground = []
 for y in range(H):
     r = ''
     for x in range(W):
         c = ROWS[y][x]
         solid = bool(farm.cells[y * W + x] & (1 << 10))
-        r += '#' if solid or c == '~' else 'b' if c in '.,PESB' and (x, y) not in fixed else '.'
+        r += '#' if solid or c == '~' else 'b' if c in '.,ESB' and (x, y) not in fixed else '.'
     ground.append(r)
 import json as _json
 _json.dump({'w': W, 'h': H, 'rows': ground}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
@@ -194,19 +190,7 @@ up = Map.copy('asdal/home_2f', 'LittlerootTown_BrendansHouse_2F', name='마이 �
 up.warp(7, 1, 'asdal/home_1f2', 2)
 up.autodir = True
 up.save()
-# 3 비밀기지 (the tree on the farm)
-base = Map.from_layout('asdal/home_base', 'LAYOUT_SECRET_BASE_SHRUB4', name='비밀기지')
-for i, c in enumerate(base.cells):
-    if c & 0x3FF in (0x222, 0x223):    # the hole Emerald leaves for a base's ladder
-        base.cells[i] = 0x20a
-    if base.cells[i] & 0x3FF == 0x20a:
-        base.cells[i] = 0x20a          # floor: walkable
-base.warp(11, 9, 'asdal/home', 1)
-base.save()
-# 포켓몬 오두막: the Route 117 Day Care's room, whole (the farm Pokemon sleep here at night).
-hut = Map.copy('asdal/home_hut', 'Route117_PokemonDayCare', name='포켓몬 오두막')
-hut.warp(2, 8, 'asdal/home', 2); hut.warp(3, 8, 'asdal/home', 2)
-hut.save()
+
 # 온실 inside: Route 104's Pretty Petal flower shop, whole, with its middle planters cleared to floor for the greenhouse
 # field (game/home.ts FIELDS, map 'asdal/home_green': x 3-10, y 4-7).
 green = Map.copy('asdal/home_green', 'Route104_PrettyPetalFlowerShop', name='온실')

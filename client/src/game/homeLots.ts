@@ -6,7 +6,7 @@
 import ground from '../data/farmground.json';
 import type { HomeSave } from './home';
 
-export type BuildingId = 'hut' | 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2';
+export type BuildingId = 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2';
 export interface Building {
   name: string;
   /** footprint in tiles */
@@ -18,7 +18,6 @@ export interface Building {
   at?: [number, number];
 }
 export const BUILDINGS: Record<BuildingId, Building> = {
-  hut: { name: '포켓몬 오두막', w: 4, h: 4, door: [1, 3], gfx: 'home_hut', at: [13, 5] },
   green: { name: '온실', w: 5, h: 5, door: [2, 4], gfx: 'home_greenhouse', at: [18, 3] },
   shed: { name: '창고', w: 3, h: 3, door: [1, 2], gfx: 'home_shed', at: [18, 21] },
   smithy: { name: '사설 대장간', w: 4, h: 4, door: [2, 3], gfx: 'home_smithy', at: [5, 28] },
@@ -26,8 +25,8 @@ export const BUILDINGS: Record<BuildingId, Building> = {
   hive1: { name: '양봉통', w: 1, h: 1, door: null, gfx: 'home_hive', at: [12, 2] },
   hive2: { name: '양봉통', w: 1, h: 1, door: null, gfx: 'home_hive', at: [14, 2] },
 };
-/** The farm's warps that belong to a building (tools/region/maps/home.py: warp 2 = the hut, 3 = the greenhouse). */
-export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { hut: 2, green: 3 };
+/** The farm's warps that belong to a building (tools/region/maps/home.py: warp 3 = the greenhouse). */
+export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { green: 3 };
 /** Tiles kept clear of buildings: the taxi and where it drops you, the gardener, Pelipper, the mailbox's front. */
 const RESERVED: [number, number][] = [[16, 32], [17, 32], [14, 33], [15, 33], [16, 33], [17, 33], [13, 33], [16, 12], [15, 12], [17, 12], [23, 10], [22, 10], [9, 9]];
 
@@ -39,9 +38,9 @@ const reserved = new Set(RESERVED.map(([x, y]) => y * G.w + x));
 export const buildable = (x: number, y: number) => cell(x, y) === 'b' && !reserved.has(y * G.w + x);
 const walkable = (x: number, y: number) => cell(x, y) !== '#';
 
-/** The buildings this home has (the hut always; the rest once bought). */
+/** The buildings this home has (once bought). */
 export function builtOf(h: HomeSave, smithy: number): BuildingId[] {
-  const out: BuildingId[] = ['hut'];
+  const out: BuildingId[] = [];
   if (h.green) out.push('green');
   if (h.store) out.push('shed');
   if (smithy > 0) out.push('smithy');

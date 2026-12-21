@@ -146,20 +146,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
   plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
   `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house stamped whole;
-  every farm building stands where the player puts it (owner's call, 2026-12: `game/homeLots.ts`): 포켓몬 오두막 (General's
-  red-roof house cut out as a picture, `tools/home_icons/bld_hut.png`; inside `asdal/home_hut` = the Route 117 Day Care room), 온실,
+  every farm building stands where the player puts it (owner's call, 2026-12: `game/homeLots.ts`): 온실,
   창고, 사설 대장간 (PixelLab, owner's call) and up to 3 양봉통 (their icon), pictures `chars/home_<x>` by `tools/home.py` (even
   widths padded a tile on the right so the picture centres on `picSpot`); `BUILDINGS` (footprint, door, first place = PLAN
   'P' / 'E' / 'S' / 'B'), `HomeSave.lots` (saveSync 'newer'), `lotsOf` (saved lot if it still fits, else its first place, else
   the first free spot: the same on every device), `lotProblem` (only open grass from `client/src/data/farmground.json`, which
   `home.py` writes; no overlap, door fronts open, nothing cut off from the taxi: a flood fill), `moveBuilding`; window
   `ui/home/BuildingPlacer.tsx` (the farm from above, mouse / arrows + Enter), opened from a building's 「옮기기」, the house tab's
-  건물 배치 row, and right after buying one; the hut's and greenhouse's doors are farm warps 2 / 3 moved by `Town` prop `warpFix`
+  건물 배치 row, and right after buying one; the greenhouse's door is farm warp 3, moved by `Town` prop `warpFix` (warps 1 / 2 = inert placeholders of the removed secret base / hut)
   (null = shut; 온실 `asdal/home_green` = Route 104's flower shop with its middle planters cleared for an 8x4 field); farm Pokemon
   and furniture keep off buildings (`freeNear`, `fitsAt`); house rooms by level `HOUSE_MAP`:
-  오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the farm's old tree; the door
+  오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house (no 비밀기지 and no 포켓몬 오두막 since the 2026-12 reset, owner's call: never use the half-looking
+  secret base tree); the door
   warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
-  farm Pokemon are outside by day and in 포켓몬 오두막 at night. Fields (owner's call: no plots at first): `FIELDS` = the farmland
+  farm Pokemon always roam the farm. Reset (owner's call, 2026-12): `HOME_V` 3; `migrateHome` turns an older home into `newHome()` and
+  refunds `homeWorth` (house, land, buildings, sprinklers, cans, furniture) as inbox gift `homereset`; `fixHomeMerge` never mixes a
+  pre-reset copy with a reset one (the reset copy wins). The private smithy (`forge.home`) and the bought tools were kept. Fields (owner's call: no plots at first): `FIELDS` = the farmland
   rectangles in plot order (the first = the old 6x6, so old indices keep their place), grass until the hoe tills it (`till`, `Plot.t`;
   `HOES` 1 / 3 / 5 in the facing line, `home.hoe` upgraded at the smithy, forge.ts TOOLS 'hoe'); 땅 넓히기 = `LANDS`: three areas
   behind the woods (`home.land`, TP + farm level), each path in blocked by a cut tree / boulder spot (`gate`, `chars/cut_tree`,
@@ -170,10 +172,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`, the pickaxes `t_pickaxe` / `t_pickaxe2-4` = 낡은 / 강철 / 금 / 명장 (`tools/pickaxe_pl.py` drafts in the hoes' style)) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
   `FIELDS` carry their `map` (`plotXY` → x, y, map; `plotAt(x, y, map)`; the greenhouse field `green`, locked until `h.green`, under glass:
   rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
-  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 포켓몬 오두막 upgrades `HUTS` (`h.hut`: +1 plot a Water pet waters, Grass bonus up), 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
+  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
-  gifts; outside by day, in 포켓몬 오두막 at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
+  gifts; always outside); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
   (`carryTp`); everything is bought with TP (house, land, sprinklers, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
   dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
   tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces

@@ -14,7 +14,7 @@ import {
   SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
-  HUTS, GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyHut, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
+  GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
@@ -86,7 +86,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
             ))}
             <FarmBuildings h={h} tp={tp} lv={lv} buy={buy} onPlace={onPlace} smithy={meta.works?.forge?.home ?? 0} />
             <SmithyUpgrade meta={meta} onBuilt={() => onPlace?.('smithy')} />
-            <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고, 밤에는 옆의 포켓몬 오두막에서 쉬어요.</span>
+            <span className="muted" style={{ fontSize: 12 }}>집은 농장 왼쪽 위의 문으로 들어가요. 농장 포켓몬은 집 안에 들이지 않고 늘 농장에서 지내요.</span>
           </div>
         )}
         {tab === 'field' && <FieldTab buy={buy} />}
@@ -206,7 +206,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           </div>
         ))}
       </div>
-      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 농장에 데려올 수 있어요. 밤에는 포켓몬 오두막에서 쉬어요.</span>
+      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 농장에 데려올 수 있어요.</span>
     </div>
   );
   function plotGrid(f: typeof FIELDS[number], key: number) {
@@ -385,9 +385,9 @@ function ShipTab() {
   );
 }
 
-/** 포켓몬 오두막 / 온실 / 양봉통 (the house tab). */
+/** 창고 / 온실 / 양봉통 (the house tab). */
 function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean; onPlace?: (id: BuildingId) => void; smithy: number }) {
-  const hut = h.hut ?? 0, next = HUTS[hut + 1], hives = h.hives ?? 0;
+  const hives = h.hives ?? 0;
   const store = h.store ?? 0, nextStore = STORES[store + 1];
   const row = (icon: string, name: string, note: string, price: number | null, level: number, run: () => void) => (
     <div className="row" style={{ gap: 8 }}>
@@ -407,10 +407,6 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
       {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `바구니에 ${basketCap(h).toLocaleString()}개까지 담아요 (지금 ${basketCount(h).toLocaleString()}개). 가득 차면 수확할 수 없어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, () => {
         if (!nextStore || !confirm(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`)) return;
         if (buy(buyStore, `「${nextStore.name}」${iga(nextStore.name).slice(nextStore.name.length)} 생겼어요! 바구니에 ${nextStore.cap.toLocaleString()}개까지 담을 수 있어요.`) && !store) onPlace?.('shed');
-      })}
-      {row('hut', `${HUTS[hut]!.name}${next ? ` → ${next.name}` : ' (최고)'}`, '고칠 때마다 물 타입은 한 시간에 한 칸 더 물을 주고, 풀 타입은 작물을 조금 더 빨리 키워요.', next ? next.price : null, next?.level ?? 0, () => {
-        if (!next || !confirm(`${tpText(next.price)}를 내고 오두막을 「${next.name}」${ro(next.name).slice(next.name.length)} 고칠까요?`)) return;
-        buy(buyHut, `오두막이 「${next.name}」${iga(next.name).slice(next.name.length)} 됐어요!`);
       })}
       {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장의 빈 풀밭에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
         if (!confirm(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`)) return;
@@ -509,7 +505,7 @@ function PetsTab() {
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요(낮에는 농장, 밤에는 포켓몬 오두막)({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
+      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
       {!mons.length && <span className="muted">박스에 포켓몬이 없어요. 스카우트로 데려오세요.</span>}
       <div className="home-pets">
         {mons.map(m => (

@@ -8,7 +8,7 @@ describe('마이 하우스 건물 배치', () => {
   it('every building of a full farm gets its own place, its first place when free', () => {
     const h = full(), lots = lotsOf(h, 2);
     expect(Object.keys(lots).sort()).toEqual(builtOf(h, 2).sort());
-    for (const id of ['hut', 'green', 'shed', 'smithy'] as BuildingId[]) expect(lots[id]).toEqual(BUILDINGS[id].at);
+    for (const id of ['green', 'shed', 'smithy'] as BuildingId[]) expect(lots[id]).toEqual(BUILDINGS[id].at);
     const seen = new Set<number>();
     for (const [id, at] of Object.entries(lots) as [BuildingId, [number, number]][]) for (const c of lotCells(id, at)) { expect(seen.has(c)).toBe(false); seen.add(c); }
     // the same on another device
@@ -16,9 +16,9 @@ describe('마이 하우스 건물 배치', () => {
   });
   it('refuses paths, farmland, overlaps and door fronts; allows open grass', () => {
     const h = full(), lots = lotsOf(h, 2);
-    const { hut: _, ...others } = lots;
-    expect(lotProblem('hut', [17, 9], others)).toMatch(/길이나 밭/);           // the first field
-    expect(lotProblem('hut', [17, 3], others)).toMatch(/겹쳐요/);               // the greenhouse
+    const { shed: _, ...others } = lots;
+    expect(lotProblem('shed', [17, 9], others)).toMatch(/길이나 밭/);           // the first field
+    expect(lotProblem('shed', [18, 3], others)).toMatch(/겹쳐요/);              // the greenhouse
     const f = doorFront('shed', lots.shed)!;
     expect(lotProblem('hive0', f, { ...lots, hive0: undefined })).toMatch(/문 앞/);
     const { smithy: __, ...rest } = lots;

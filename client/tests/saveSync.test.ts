@@ -30,6 +30,17 @@ const edit = (s: SaveSlot, at: number, fn: (s: SaveSlot) => void): SaveSlot => {
   return c;
 };
 
+describe('mergeSaves: the 마이 하우스 reset', () => {
+  it('a home from before the reset never mixes with a reset one', () => {
+    const old = { ...newHome(), v: 2, level: 3, xp: 900 };
+    const base = save({ home: structuredClone(old) });
+    const a = edit(base, 2000, s => { s.meta.home = newHome(); s.meta.home.xp = 10; });   // this device reset
+    const b = edit(base, 3000, s => { s.meta.home!.xp = 950; });                         // the other played on
+    const r = mergeSaves(base, a, b).slot.meta.home!;
+    expect(r.v).toBe(3); expect(r.level).toBe(0); expect(r.xp).toBe(10);
+  });
+});
+
 describe('mergeSaves: daily caps', () => {
   it('both devices playing on the same day add up; a new day takes the newer copy', () => {
     const base = save({ games: { day: 'D1', plays: { blackjack: 2 }, net: { blackjack: 100 }, vf: 3 }, quiz: { day: 'D1', bp: 1 } });

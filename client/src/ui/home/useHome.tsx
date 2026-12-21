@@ -17,7 +17,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -78,7 +78,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const hh = homeOf(clone({ home: meta.home }) as Meta);
     return lotsOf(hh, meta.works?.forge?.home ?? 0, farmTaken(hh.placed));
   }, [slot, visit]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** The hut's / greenhouse's door warps where those buildings stand (none = shut). */
+  /** The greenhouse's door warp where those buildings stand (none = shut). */
   const warpFix = (key: string): Record<number, [number, number] | null> | undefined => {
     if (key !== FARM) return undefined;
     const out: Record<number, [number, number] | null> = {};
@@ -282,14 +282,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
     }
     // The farm's buildings stand where the player put them (game/homeLots.ts): a picture drawn on its spot (centred,
-    // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The hut's and the
-    // greenhouse's doors are warps that move with them (`warpFix`); the shed's and the smithy's door is the talking spot.
+    // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The
+    // greenhouse's door is a warp that move with them (`warpFix`); the shed's and the smithy's door is the talking spot.
     const smithy = v ? v.smithy ?? 0 : meta.works?.forge?.home ?? 0;
     const store = v ? v.store ?? 0 : h!.store ?? 0;
     const lots = lotsNow;
     const moveChoice = (id: BuildingId) => (v ? [] : [{ label: '옮기기', run: () => setPlacing(id) }]);
     const talkOf: Record<BuildingId, () => Talk> = {
-      hut: () => ({ name: '', text: `포켓몬 오두막이다. 밤이면 농장의 포켓몬들이 여기서 쉰다.`, choices: v ? undefined : [...moveChoice('hut'), { label: '그만두기', run: () => undefined }] }),
       green: () => ({ name: '', text: '유리 온실이다. 안의 밭은 계절과 상관없이 늘 제철이다.', choices: v ? undefined : [...moveChoice('green'), { label: '그만두기', run: () => undefined }] }),
       shed: () => {
         if (v) return { name: '', text: `${owner}의 ${STORES[store]!.name}다.` };
@@ -333,7 +332,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     } else {
       farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집`, choices: [{ label: '방명록 남기기', disabled: !online, run: () => setWriting(owner) }, { label: '닫기', run: () => undefined }] }) });
     }
-    // Furniture where it was put; the farm Pokemon outside by day, in 포켓몬 오두막 at night (never in the house).
+    // Furniture where it was put; the farm Pokemon always out on the farm, wandering (never in a building, owner's call).
     const placed = v ? v.placed : h!.placed;
     for (const p of placed) {
       const d = DECOR[p.id];
@@ -345,15 +344,14 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           { label: '그대로 두기', run: () => undefined }] }) });
     }
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
-    const petMap = night ? HUT : FARM;
-    const spotsFor = petMap === FARM ? [[10, 13], [11, 22], [22, 26], [18, 29], [8, 30], [10, 3]] as const : HUT_SPOTS;
+    const spotsFor = [[10, 13], [11, 22], [22, 26], [18, 29], [8, 30], [10, 3]] as const;
     const covered = new Set((Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => lotCells(id, at)));
     pets.forEach((p, i) => {
       let [x, y] = spotsFor[i]! as readonly number[] as [number, number];
-      if (petMap === FARM && covered.has(y * FARM_W + x)) [x, y] = freeNear(x, y, covered);
+      if (covered.has(y * FARM_W + x)) [x, y] = freeNear(x, y, covered);
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
-      (petMap === FARM ? farm : (out[petMap] ??= [])).push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 2, talk: () => {
+      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 3, talk: () => {
         playCry(p.species);
         if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다.` }; }
         const play = (k: keyof typeof PLAY) => {
@@ -377,11 +375,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, visit, clock, night, online, atHome, lotsNow]);
 
-  /** The house door / the old tree lead by the house's level. */
+  /** The house door leads by the house's level. */
   const alias = (key: string): string | Talk => {
     const level = visit ? visit.view.level : homeOf(meta).level;
-    if (key === HOUSE_IN) return HOUSE_MAP[level]!;
-    if (key === 'asdal/home_base' && level < 3) return { name: '', text: '오래된 나무다. 줄기에 덩굴로 가려진 구멍이 있다.\n\n(집을 「비밀기지」까지 늘리면 들어갈 수 있다.)' };
+    if (key === HOUSE_IN) return HOUSE_MAP[Math.min(level, HOUSE_MAP.length - 1)]!;
     return key;
   };
 
@@ -496,8 +493,6 @@ function freeNear(x: number, y: number, covered: Set<number>): [number, number] 
   }
   return [x, y];
 }
-/** Where the farm Pokemon rest at night in 포켓몬 오두막 (open floor of public/region/asdal/home_hut, away from the door). */
-const HUT_SPOTS = [[5, 5], [7, 6], [8, 4], [4, 7], [6, 4], [10, 7]] as const;
 const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[]; signs?: { x: number; y: number }[] }>>();
 function loadWalk(key: string) {
   if (!walkCache.has(key)) walkCache.set(key, fetch(`${import.meta.env.BASE_URL}region/${key}.json`).then(r => r.json()));

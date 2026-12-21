@@ -191,13 +191,10 @@ export const HOUSE_LEVELS = [
   { name: '오두막', price: 0, note: '침대 하나만 놓인 작은 집. 가구는 사서 놓는다.' },
   { name: '단층집', price: 25000, note: '부엌과 식탁이 있는 집. 부엌에서 포켓몬 카페를 열 수 있다.' },
   { name: '2층집', price: 60000, note: '계단을 놓아 위층 방이 생긴다.' },
-  { name: '비밀기지', price: 100000, note: '농장의 오래된 나무 속에 비밀기지를 만든다.' },
 ];
 /** The house's rooms by level (tools/region/maps/home.py). */
-export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_1f2'];
-export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut', 'asdal/home_green']);
-/** 포켓몬 오두막: where the farm Pokemon sleep at night (no Pokemon in the house, owner's call). */
-export const HUT = 'asdal/home_hut';
+export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2'];
+export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green']);
 export const CANS = [
   { name: '물뿌리개', price: 0, reach: 1 },
   { name: '코덕물뿌리개', price: 6000, reach: 3 },
@@ -261,8 +258,8 @@ export const RECIPES: Record<ProductId, Recipe> = {
   driedmush: { id: 'driedmush', name: '말린버섯', from: ['bigmushroom'], n: 2, hours: 3 },
 };
 export const PRODUCT_IDS = Object.keys(RECIPES) as ProductId[];
-/** Machines by house level (오두막 2 ... 비밀기지 4). */
-export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 2, 3, 4][level] ?? 4) + (sk.craftfarm ? 1 : 0);   // 가공 장인 +1
+/** Machines by house level (오두막 2, 단층집 3, 2층집 4). */
+export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 3, 4][level] ?? 4) + (sk.craftfarm ? 1 : 0);   // 가공 장인 +1
 
 // --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
 // the decorations' own metatiles, tools/town/decor.py) ---
@@ -354,8 +351,6 @@ export interface HomeSave {
   /** fertilizer owned, and the kind put in when planting ('' = none) */
   fert?: Partial<Record<FertId, number>>;
   fertOn?: FertId | '';
-  /** 포켓몬 오두막 upgrades (HUTS, 0-2): the farm Pokemon help more */
-  hut?: number;
   /** 온실 built (the first field is always in season) */
   green?: 1;
   /** 양봉통 bought (HIVES) and the last local day their honey was taken */
@@ -393,16 +388,16 @@ export interface Batch { p: ProductId; end: number; id?: string; n?: number }
 export const batchKey = (b: Batch) => b.id ?? `${b.p}:${b.end}`;
 export const MADE_KEPT = 40;
 export function newHome(): HomeSave {
-  return { v: 2, level: 0, land: 0, hoe: 0, field: Array.from({ length: MAX_PLOTS }, () => ({})), can: 0, sprinklers: [], seeds: { leek: 6, mushroom: 6 }, goods: {}, decor: {}, placed: [], pets: [], petDay: {}, xp: 0, ship: { day: 0, tp: 0 }, visit: 'look' };
+  return { v: HOME_V, level: 0, land: 0, hoe: 0, field: Array.from({ length: MAX_PLOTS }, () => ({})), can: 0, sprinklers: [], seeds: { leek: 6, mushroom: 6 }, goods: {}, decor: {}, placed: [], pets: [], petDay: {}, xp: 0, ship: { day: 0, tp: 0 }, visit: 'look' };
 }
 export const homeOf = (meta: Meta): HomeSave => {
   const h = (meta.home ??= newHome());
   normalizeHome(h);
   return h;
 };
-/** The maps the house of `level` reaches (the farm, the room of that level, upstairs, the secret base). */
+/** The maps the house of `level` reaches (the farm, the greenhouse, the room of that level, upstairs). */
 export function homeMapsAt(level: number): Set<string> {
-  return new Set([FARM, HUT, GREEN, HOUSE_MAP[level] ?? HOUSE_MAP[0]!, ...(level >= 2 ? ['asdal/home_2f'] : []), ...(level >= 3 ? ['asdal/home_base'] : [])]);
+  return new Set([FARM, GREEN, HOUSE_MAP[level] ?? HOUSE_MAP[0]!, ...(level >= 2 ? ['asdal/home_2f'] : [])]);
 }
 /** Keeps a home consistent (idempotent, cheap; also after a cloud merge): 36 plots, sprinklers only on free plots of
  * the field (others become spare ones), furniture only on maps the house reaches (others go back unplaced: an
@@ -436,16 +431,16 @@ const HOUR = 3600_000;
 export const totalMs = (c: CropId) => CROPS[c].hours * HOUR;
 /** Water-type house Pokemon count / Grass-type speed-up, from the box; the farmer's skills: `grow` (비옥한 손 ranks),
  *  `perPet` (plots each Water pet waters an hour, 포켓몬 친구). */
-export interface Helpers { water: number; grass: number; grow?: number; perPet?: number; hut?: number }
+export interface Helpers { water: number; grass: number; grow?: number; perPet?: number }
 export function helpersOf(meta: Meta): Helpers {
   const h = homeOf(meta), sk = farmSkills(meta);
   const mons = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid));
   const types = mons.map(m => species(m.species).types ?? []);
-  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) + (h.hut ?? 0), hut: h.hut ?? 0 };
+  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) };
 }
 /** Growth speed: Grass-type pets +10% each (up to 30%), 비옥한 손 +5% a rank, in season x SEASON_SPEED (by the season at `t`). */
 const speedOf = (hp: Helpers | undefined, c: CropId, t: number, green = false) =>
-  (1 + Math.min(0.3 + 0.075 * (hp?.hut ?? 0), (0.1 + 0.025 * (hp?.hut ?? 0)) * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (green || inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
+  (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (green || inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
 /** 온실: its own field (inside the greenhouse) is always in season. */
 export const inGreen = (h: HomeSave, i: number) => !!h.green && i >= 0 && i < MAX_PLOTS && greenPlot(i);
 /** Stage ends (ms grown) of a crop: three equal parts. */
@@ -729,13 +724,7 @@ export function compost(meta: Meta, g: CropId): string {
 }
 export const shipLeft = (meta: Meta) => { const h = homeOf(meta), cap = shipCap(meta); return h.ship.day === today() ? Math.max(0, cap - h.ship.tp) : cap; };
 
-// --- 포켓몬 오두막 · 온실 · 양봉통 · 출하 도감 · 열매 ---
-/** 포켓몬 오두막 upgrades: each lets a Water pet water one more plot an hour and Grass pets grow crops a little more. */
-export const HUTS = [
-  { name: '포켓몬 오두막', price: 0, level: 0 },
-  { name: '넓은 오두막', price: 20000, level: 5 },
-  { name: '아늑한 오두막', price: 60000, level: 10 },
-];
+// --- 온실 · 양봉통 · 출하 도감 · 열매 ---
 export const GREENHOUSE = { price: 150000, level: 12 };
 export const HIVES = { price: 8000, level: 4, max: 3 };
 /** 창고 (owner's call): the basket holds `cap` goods; a full basket stops harvesting until goods are shipped or used.
@@ -773,15 +762,6 @@ export function hiveHoney(h: HomeSave, now: number, hive = 0): number {
   const days = Math.min(7, Math.max(0, d - last)), n = Math.floor(days * h.hives * (1 + 0.5 * hive));   // 양봉가: +50% a rank
   if (n) h.goods.honey = (h.goods.honey ?? 0) + n;
   return n;
-}
-export function buyHut(meta: Meta): Buy {
-  const h = homeOf(meta), next = HUTS[(h.hut ?? 0) + 1];
-  if (!next) return { ok: false, why: '더 고칠 수 없어요.' };
-  if (farmLevel(h.xp) < next.level) return { ok: false, why: `농사 레벨 ${next.level}부터 고칠 수 있어요.` };
-  tick(meta);
-  const r = pay(meta, next.price);
-  if (r.ok) h.hut = (h.hut ?? 0) + 1;
-  return r;
 }
 export function buyGreenhouse(meta: Meta): Buy {
   const h = homeOf(meta);
@@ -912,20 +892,35 @@ export function setPets(meta: Meta, uids: string[], now = Date.now()): string[] 
 export const petsOf = (meta: Meta): Mon[] => { const h = homeOf(meta); return (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)); };
 /** Loading a save (ui/save.ts migrate): furniture stranded in a room the house no longer has goes back unplaced,
  * sprinklers sit only on free plots, and Pokemon no longer in the box (sent to the ranch) leave the house. */
+/** Save shape of a home. 3 = the 2026-12 reset (owner's call: 마이 하우스 started over once for everyone, the hut and the
+ *  secret base gone): an older home is replaced by a new one and what its upgrades cost comes back by the inbox. */
+export const HOME_V = 3;
+/** What a home's upgrades cost (the reset's refund): the house, land, the old hut, greenhouse, hives, store, sprinklers,
+ *  the watering can, furniture, and the old 밭 넓히기 rows. */
+export function homeWorth(h: HomeSave & { hut?: number; plots?: number }): number {
+  const OLD_HOUSE = [0, 25000, 60000, 100000], OLD_HUT = [0, 20000, 60000];
+  let tp = 0;
+  for (let l = 1; l <= Math.min(3, h.level ?? 0); l++) tp += OLD_HOUSE[l]!;
+  for (let l = 1; l <= Math.min(LANDS.length - 1, h.land ?? 0); l++) tp += LANDS[l]!.price;
+  for (let l = 1; l <= Math.min(2, h.hut ?? 0); l++) tp += OLD_HUT[l]!;
+  if (h.green) tp += GREENHOUSE.price;
+  tp += Math.min(HIVES.max, h.hives ?? 0) * HIVES.price;
+  for (let l = 1; l <= Math.min(STORES.length - 1, h.store ?? 0); l++) tp += STORES[l]!.price;
+  tp += Math.min(MAX_SPRINKLERS, (h.sprinklers?.length ?? 0) + (h.sprSpare ?? 0)) * SPRINKLER_PRICE;
+  for (let l = 1; l <= Math.min(CANS.length - 1, h.can ?? 0); l++) tp += CANS[l]!.price;
+  for (const [id, n] of Object.entries(h.decor ?? {})) tp += (DECOR[id]?.price ?? 0) * Math.max(0, n ?? 0);
+  const old = Math.min(36, Math.max(OLD_START_PLOTS, h.plots ?? OLD_START_PLOTS));
+  for (let k = 0; k < (old - OLD_START_PLOTS) / 6; k++) tp += OLD_PLOT_PRICES[k] ?? 0;
+  return tp;
+}
 export function migrateHome(meta: Meta): void {
-  const h = meta.home;
-  if (!h) return;
-  if ((h.v ?? 1) < 2) {
-    // The remake: the old field's open plots stay tilled where they were (indices 0-35 = the first field), and the
-    // rows bought for them are paid back once, by the inbox (ids make it once on every device).
-    const old = Math.min(36, Math.max(OLD_START_PLOTS, h.plots ?? OLD_START_PLOTS));
-    for (let i = 0; i < old; i++) { const p = (h.field[i] ??= {}); if (!h.sprinklers.includes(i)) p.t = 1; }
-    let back = 0;
-    for (let k = 0; k < (old - OLD_START_PLOTS) / 6; k++) back += OLD_PLOT_PRICES[k] ?? 0;
-    if (back) addGift(meta, 'farmland', `마이 하우스 농사가 새로 바뀌었어요. 예전에 넓힌 밭 값 ${back.toLocaleString()} TP를 돌려드려요. 이제 밭은 괭이로 직접 갈고, 「땅 넓히기」는 숲 너머의 농장 구역을 열어요.`, back);
-    delete h.plots;
-    h.land ??= 0; h.hoe ??= 0; h.v = 2;
+  if (!meta.home) return;
+  if ((meta.home.v ?? 1) < HOME_V) {
+    const back = homeWorth(meta.home);
+    meta.home = newHome();
+    if (back > 0) addGift(meta, 'homereset', `마이 하우스를 새로 시작하게 되었어요. 포켓몬 오두막과 비밀기지는 없어지고, 농장의 포켓몬은 늘 밖에서 지내요. 그동안 집·땅·건물·가구에 쓴 ${back.toLocaleString()} TP를 돌려드려요.`, back);
   }
+  const h = meta.home;
   normalizeHome(h);
   if (!meta.storage) return;
   const box = new Set(meta.storage.mons.map(m => m.uid));
@@ -989,7 +984,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
 /** Limits of an uploaded view (server/src/home.ts checks the same). */
 export const VIEW_PLACED_MAX = 300, VIEW_NAME_MAX = 20;
 const GFX = /^[a-z0-9_]{1,40}$/, STATES: PlotState[] = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
-const LOT_IDS = ['hut', 'green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2'];
+const LOT_IDS = ['green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2'];
 function cleanLots(v: unknown): Partial<Record<string, [number, number]>> {
   const out: Partial<Record<string, [number, number]>> = {};
   if (!v || typeof v !== 'object') return out;

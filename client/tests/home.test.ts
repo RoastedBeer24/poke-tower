@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  newHome as rawHome, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
+  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
-  starOdds, starsOf, GREEN, FARM, greenPlot, STORES, buyStore, basketCap, basketFull, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyHut, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, HUTS, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
+  starOdds, starsOf, GREEN, FARM, greenPlot, STORES, buyStore, basketCap, basketFull, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
 /** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
@@ -242,7 +242,7 @@ describe('마이 하우스 audit fixes', () => {
     expect(h.placed.map(p => p.map)).toEqual(['asdal/home']);
     expect(decorFree(h, 'pikachu_doll')).toBe(1);
     const old = meta(); old.home!.level = 2; old.home!.placed = [{ id: 'pikachu_doll', map: 'asdal/home_1f', x: 2, y: 5 }];
-    migrateHome(old);
+    normalizeHome(old.home!);
     expect(old.home!.placed).toEqual([]);
   });
   it('a Pokemon sent to the ranch leaves the house', () => {
@@ -263,7 +263,7 @@ describe('마이 하우스 audit fixes', () => {
     expect(checkHomeView({ ...view, placed: [{ id: 'pikachu_doll', map: 'mauville', x: 1, y: 1 }] })).toHaveProperty('error');
     expect(checkHomeView({ ...view, field: [{ s: 'empty', gfx: '../x' }] })).toHaveProperty('error');
     const bad = cleanView({ level: 99, plots: 1e9, visit: 'all', field: Array(100).fill({ s: 'ripe', gfx: '<b>' }), placed: [{ id: 'nope', map: 'asdal/home', x: 1, y: 1 }], pets: Array(9).fill({ species: 'pikachu', shiny: 1, name: 'x'.repeat(99) }) })!;
-    expect(bad.level).toBe(3); expect(bad.plots).toBe(100); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(100);
+    expect(bad.level).toBe(2); expect(bad.plots).toBe(100); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(100);
     expect(bad.field[0]!.gfx).toBe('berry_dirt'); expect(bad.placed).toEqual([]); expect(bad.pets.length).toBe(6); expect(bad.pets[0]!.name.length).toBe(20);
   });
   it('the view is brought up to now without writing the save', () => {
@@ -292,16 +292,18 @@ describe('마이 하우스 audit fixes', () => {
     // the first field keeps the old layout (old saves' plot indices)
     expect(plotXY(7)).toEqual({ x: plotXY(0).x + 1, y: plotXY(0).y + 1, map: FARM });
   });
-  it('an old save keeps its open plots tilled and gets the rows it bought paid back once', () => {
-    const m = { tp: 0, home: rawHome() } as unknown as Meta, h = homeOf(m);
-    delete h.v; h.plots = 24; delete h.land;
+  it('a home from before the 2026-12 reset starts over, its upgrades paid back once', () => {
+    const m = { tp: 0, home: rawHome() } as unknown as Meta, h = m.home as HomeSave & { hut?: number; plots?: number };
+    h.v = 2; h.level = 3; h.land = 1; h.hut = 1; h.can = 1; h.decor = { pikachu_doll: 2 }; h.xp = 500; h.plots = 24;
+    h.field[0] = { t: 1, c: 'leek', g: 1 };
     migrateHome(m);
-    expect(h.field[23]!.t).toBe(1); expect(h.field[24]!.t).toBeUndefined();
-    expect(h.v).toBe(2); expect(h.plots).toBeUndefined();
-    const gift = m.inbox?.find(i => i.id === 'gift:farmland');
-    expect(gift?.gift).toBe(5000 + 7500);
+    expect(m.home!.v).toBe(3); expect(m.home!.level).toBe(0); expect(m.home!.xp).toBe(0); expect(m.home!.field[0]!.t).toBeUndefined();
+    const gift = m.inbox?.find(i => i.id === 'gift:homereset');
+    expect(gift?.gift).toBe(25000 + 60000 + 100000 + LANDS[1]!.price + 20000 + CANS[1]!.price + 2000 + 5000 + 7500);
     migrateHome(m);
-    expect(m.inbox?.filter(i => i.id === 'gift:farmland').length).toBe(1);
+    expect(m.inbox?.filter(i => i.id === 'gift:homereset').length).toBe(1);
+    const fresh = { tp: 0, home: rawHome() } as unknown as Meta;
+    migrateHome(fresh); expect(fresh.inbox ?? []).toEqual([]);
   });
   it('quality stars: rolled at harvest, raised by fertilizer, shipped best first, used ordinary first', () => {
     const m = meta(10000), h = homeOf(m), t = dryNoon(2031, 6);
@@ -359,12 +361,11 @@ describe('마이 하우스 audit fixes', () => {
     plant(h2, 0, a, t); plant(h2, 7, b, t); // diagonal
     expect(mutationAt(h2, 0)).toBeNull();
   });
-  it('hut, greenhouse and hives', () => {
+  it('greenhouse and hives', () => {
     const m = meta(1e6), h = homeOf(m);
-    expect(buyHut(m).ok).toBe(false); // farm level
+    expect(buyGreenhouse(m).ok).toBe(false); // farm level
     h.xp = 1e6;
-    expect(buyHut(m).ok).toBe(true); expect(h.hut).toBe(1); expect(m.tp).toBe(1e6 - HUTS[1]!.price);
-    expect(helpersOf(m).perPet).toBeGreaterThan(3);
+    expect(helpersOf(m).perPet).toBe(3);
     const gh = plotAt(5, 5, GREEN);
     expect(inGreen(h, gh)).toBe(false);
     expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, gh)).toBe(true); expect(inGreen(h, 0)).toBe(false);
