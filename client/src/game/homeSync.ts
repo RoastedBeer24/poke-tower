@@ -8,11 +8,11 @@
 //  afterwards (fixHomeMerge, on the merged save): what both copies did to the same thing counts once:
 //            the same ripe crop picked on both (same PickRec) -> its goods and xp once; the same finished batch taken
 //            on both -> its product once; a planting lost to the other copy's plot -> its seed back; the same house /
-//            land / can upgrade bought on both -> the second payment back; sprinklers bought on both all kept
+//            land / can / hut / store / hive / greenhouse upgrade bought on both -> the second payment back; sprinklers bought on both all kept
 //            (the newer copy's layout, the others spare, at most MAX_SPRINKLERS, any beyond refunded).
 import type { Meta } from './types';
 import {
-  CANS, HOUSE_LEVELS, LANDS, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
+  CANS, GREENHOUSE, HIVES, HOUSE_LEVELS, HUTS, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
 } from './home';
 
@@ -115,6 +115,10 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
     for (let l = lv0; l < Math.min(a.level, b.level); l++) refund += HOUSE_LEVELS[l + 1]?.price ?? 0;
     for (let l = land0; l < Math.min(a.land ?? 0, b.land ?? 0); l++) refund += LANDS[l + 1]?.price ?? 0;
     for (let c = can0; c < Math.min(a.can, b.can); c++) refund += CANS[c + 1]?.price ?? 0;
+    for (let k = o?.hut ?? 0; k < Math.min(a.hut ?? 0, b.hut ?? 0); k++) refund += HUTS[k + 1]?.price ?? 0;
+    for (let k = o?.store ?? 0; k < Math.min(a.store ?? 0, b.store ?? 0); k++) refund += STORES[k + 1]?.price ?? 0;
+    for (let k = o?.hives ?? 0; k < Math.min(a.hives ?? 0, b.hives ?? 0); k++) refund += HIVES.price;
+    if (!o?.green && a.green && b.green) refund += GREENHOUSE.price;
   }
   // Sprinklers: every one bought on either copy stays (the layout is the newer copy's, the rest are spare).
   const own0 = o ? sprinklersOwned(o) : 0, ownA = sprinklersOwned(a), ownB = sprinklersOwned(b);

@@ -4,14 +4,14 @@ import {
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
-  starOdds, starsOf, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyHut, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, HUTS, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
+  starOdds, starsOf, GREEN, FARM, greenPlot, STORES, buyStore, basketCap, basketFull, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyHut, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, HUTS, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
 /** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
 const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
 import { toRanch } from '../src/game/storage';
 import { checkHomeView } from '../../server/src/home';
-import { CAFE_FARM_BONUS, FARM_CROPS, dishOf } from '../src/game/games/cafe';
+import { CAFE_FARM_BONUS, FARM_CROPS, MENU, dishOf } from '../src/game/games/cafe';
 import { carryTotal } from '../src/game/tp';
 import type { Meta } from '../src/game/types';
 
@@ -280,12 +280,17 @@ describe('마이 하우스 audit fixes', () => {
     expect(till(h, 0, t)).toBe(true); expect(till(h, 0, t)).toBe(false);
     expect(plant(h, 0, 'leek', t)).toBe(true);
     // an expansion area stays locked until bought
-    const far = MAX_PLOTS - 1;
+    const far = plotAt(39, 9);
     expect(plotState(h, far, t)).toBe('locked'); expect(till(h, far, t)).toBe(false);
     h.land = 3; expect(plotState(h, far, t)).toBe('untilled');
-    for (let i = 0; i < MAX_PLOTS; i++) { const p = plotXY(i); expect(plotAt(p.x, p.y)).toBe(i); }
+    // the greenhouse field (its own map) stays locked until the greenhouse is built
+    const gh = plotAt(3, 4, GREEN);
+    expect(greenPlot(gh)).toBe(true); expect(plotState(h, gh, t)).toBe('locked');
+    h.green = 1; expect(plotState(h, gh, t)).toBe('untilled');
+    expect(plotAt(3, 4)).toBe(-1); // the same tile on the farm is no plot
+    for (let i = 0; i < MAX_PLOTS; i++) { const p = plotXY(i); expect(plotAt(p.x, p.y, p.map)).toBe(i); }
     // the first field keeps the old layout (old saves' plot indices)
-    expect(plotXY(7)).toEqual({ x: plotXY(0).x + 1, y: plotXY(0).y + 1 });
+    expect(plotXY(7)).toEqual({ x: plotXY(0).x + 1, y: plotXY(0).y + 1, map: FARM });
   });
   it('an old save keeps its open plots tilled and gets the rows it bought paid back once', () => {
     const m = { tp: 0, home: rawHome() } as unknown as Meta, h = homeOf(m);
@@ -360,8 +365,14 @@ describe('마이 하우스 audit fixes', () => {
     h.xp = 1e6;
     expect(buyHut(m).ok).toBe(true); expect(h.hut).toBe(1); expect(m.tp).toBe(1e6 - HUTS[1]!.price);
     expect(helpersOf(m).perPet).toBeGreaterThan(3);
-    expect(inGreen(h, 0)).toBe(false);
-    expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, 0)).toBe(true); expect(inGreen(h, 40)).toBe(false);
+    const gh = plotAt(5, 5, GREEN);
+    expect(inGreen(h, gh)).toBe(false);
+    expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, gh)).toBe(true); expect(inGreen(h, 0)).toBe(false);
+    // under glass: a rain day does not water it (the farm's plots it does)
+    let rain = 0; while (weatherOfDay(rain) !== 'rain') rain++;
+    const rt = rain * D + 12 * H + new Date(rain * D).getTimezoneOffset() * 60000;
+    h.field[gh] = { t: 1, c: 'leek', g: 0, u: rt }; h.field[0] = { t: 1, c: 'leek', g: 0, u: rt };
+    expect(plotState(h, gh, rt)).toBe('thirsty'); expect(plotState(h, 0, rt)).toBe('growing');
     expect(buyGreenhouse(m).ok).toBe(false);
     for (let i = 0; i < HIVES.max; i++) expect(buyHive(m).ok).toBe(true);
     expect(buyHive(m).ok).toBe(false);
@@ -369,6 +380,26 @@ describe('마이 하우스 audit fixes', () => {
     h.goods.honey = 0;
     expect(hiveHoney(h, now)).toBe(HIVES.max * 2); expect(hiveHoney(h, now)).toBe(0);
     expect(GREENHOUSE.price).toBeGreaterThan(0);
+  });
+  it('the basket holds what the 창고 allows; a full one stops harvesting, nothing is lost', () => {
+    const m = meta(1e6), h = homeOf(m), t = 1e12;
+    expect(basketCap(h)).toBe(STORES[0]!.cap);
+    h.goods.leek = STORES[0]!.cap;
+    expect(basketFull(h)).toBe(true);
+    h.field[0] = { t: 1, c: 'mushroom', g: totalMs('mushroom'), u: t };
+    expect(plotState(h, 0, t)).toBe('ripe');
+    expect(harvest(h, 0, t)).toBeNull(); expect(plotState(h, 0, t)).toBe('ripe');
+    expect(buyStore(m).ok).toBe(false); // farm level
+    h.xp = 1e6;
+    expect(buyStore(m).ok).toBe(true); expect(basketCap(h)).toBe(STORES[1]!.cap); expect(m.tp).toBe(1e6 - STORES[1]!.price);
+    expect(harvest(h, 0, t)).not.toBeNull(); expect(h.goods.leek).toBe(STORES[0]!.cap);
+    while ((h.store ?? 0) < STORES.length - 1) expect(buyStore(m).ok).toBe(true);
+    expect(buyStore(m).ok).toBe(false);
+  });
+  it('the pumpkin grows in autumn, sells for more than its seed, and the café takes it', () => {
+    expect(CROPS.pumpkin.seasons).toEqual(['autumn']);
+    expect(PRICE.pumpkin).toBeGreaterThan(CROPS.pumpkin.seed);
+    expect(MENU.some(d => d.crop === 'pumpkin')).toBe(true);
   });
   it('the 출하 도감 counts kinds ever shipped and pays its rewards once', () => {
     const m = meta(), h = homeOf(m);

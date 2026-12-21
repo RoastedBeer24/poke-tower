@@ -143,7 +143,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
   plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
   `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house and
-  General's red-roof house (포켓몬 오두막 `asdal/home_hut` = the Route 117 Day Care room) stamped whole; house rooms by level `HOUSE_MAP`:
+  General's red-roof house (포켓몬 오두막 `asdal/home_hut` = the Route 117 Day Care room) stamped whole; PLAN 'E' / 'S' = the sites of
+  the 온실 and the 창고, buildings no game has, so made with PixelLab (owner's call, `tools/home_icons/bld_*` → `chars/home_greenhouse`
+  80x72 / `home_shed` 48x56 by `tools/home.py`) and drawn by `useHome` once bought (the greenhouse flat with invisible blocking spots,
+  its door = farm warp 3 → 온실 `asdal/home_green` = Route 104's flower shop with its middle planters cleared for an 8x4 field); house rooms by level `HOUSE_MAP`:
   오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the farm's old tree; the door
   warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
   farm Pokemon are outside by day and in 포켓몬 오두막 at night. Fields (owner's call: no plots at first): `FIELDS` = the farmland
@@ -153,7 +156,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `smash_rock` by `tools/home.py`) until bought. `migrateHome` (save `v` 2) keeps old open plots tilled and pays back the rows they
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
-  tree frames; the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish); quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 포켓몬 오두막 upgrades `HUTS` (`h.hut`: +1 plot a Water pet waters, Grass bonus up), 온실 `GREENHOUSE` (`h.green`: the first field always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
+  tree frames; the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
+  hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
+  `FIELDS` carry their `map` (`plotXY` → x, y, map; `plotAt(x, y, map)`; the greenhouse field `green`, locked until `h.green`, under glass:
+  rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
+  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 포켓몬 오두막 upgrades `HUTS` (`h.hut`: +1 plot a Water pet waters, Grass bonus up), 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
   gifts; outside by day, in 포켓몬 오두막 at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
@@ -588,7 +595,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   results in, never draws. PixelLab (`tools/town/pixellab.py`, API key injected by the session proxy, never stored) may be
   used by Claude (owner's call), but only to dress REAL game sprites (outfit transfer keeps their proportions and frames)
   with an owner-supplied picture as the look; never its free-proportioned characters (they don't match the original style). Exception: the owner's own Megas, drawn new
-  from the original Pokemon's sprite as reference (see Fan-made Megas).
+  from the original Pokemon's sprite as reference (see Fan-made Megas); and 마이 하우스 icons / buildings no game has (owner's call, 2026-12:
+  in the bag icons' / Emerald houses' style, `tools/home_icons/`).
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
 - PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.

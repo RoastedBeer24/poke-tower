@@ -16,7 +16,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
+  CROPS, CANS, DECOR, FARM, GREEN, GREENHOUSE, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
   plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -119,8 +119,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const p = me.current, out = [i];
     if (!p) return out;
     const [dx, dy] = DIRS[p.dir];
-    const { x, y } = plotXY(i);
-    for (let k = 1; k < reach; k++) { const j = plotAt(x + dx * k, y + dy * k); if (j < 0) break; out.push(j); }
+    const { x, y, map } = plotXY(i);
+    for (let k = 1; k < reach; k++) { const j = plotAt(x + dx * k, y + dy * k, map); if (j < 0) break; out.push(j); }
     return out;
   };
   const choose = (h: HomeSave): Talk => {
@@ -142,6 +142,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         if (n) { sfx('confirm'); note = n > 1 ? `괭이로 ${n}칸을 갈았다.` : '괭이로 땅을 갈았다.'; }
         return;
       }
+      if (st === 'ripe' && basketFull(h)) {
+        sfx('error');
+        out = { name: '', text: `바구니가 가득 찼다! (${basketCount(h).toLocaleString()} / ${basketCap(h).toLocaleString()}개)\n\n펠리퍼 택배로 보내거나, 창고를 지어(늘려) 더 담을 수 있게 하자.`, choices: [{ label: '골라서 보내기', run: () => openMenu('ship') }, { label: '창고', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] };
+        return;
+      }
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
         let lv = false, season = false, k = 0;
@@ -151,9 +156,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           if (!r) continue;
           got[r.good] = (got[r.good] ?? 0) + r.n; stars[r.star]! += r.n; if (r.mutant) mutants.push(GOOD_NAME[r.mutant]); lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
           const at = plotXY(j);
-          townPop(FARM, at.x, at.y, goodIcon(r.good), 90 * k++);
+          townPop(at.map, at.x, at.y, goodIcon(r.good), 90 * k++);
         }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '') + (basketFull(h) ? ' 바구니가 가득 찼다!' : '');
         mini.sound('find', 0.8);
         if (lv) sfx('level');
       } else if (st === 'thirsty') {
@@ -252,8 +257,31 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (let i = 0; i < MAX_PLOTS; i++) {
       const st = v ? v.field[i]?.s ?? 'locked' : plotState(h!, i, now);
       if (st === 'locked') continue;
-      const { x, y } = plotXY(i);
-      farm.push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
+      const { x, y, map } = plotXY(i);
+      (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
+    }
+    // The farm's buildings (PixelLab, tools/home.py): the greenhouse north of the field (its door = the map's warp 3 at
+    // (20, 7), tools/region/maps/home.py; the building is drawn flat so whoever stands in the doorway shows over it, and
+    // its other tiles are blocked by invisible spots) and the shed by the road (its door is the spot that talks).
+    const green = v ? !!v.green : !!h!.green, store = v ? v.store ?? 0 : h!.store ?? 0;
+    const block = (id: string, x0: number, y0: number, w: number, hgt: number, skip: [number, number] | null, talk: () => Talk) => {
+      for (let y = y0; y < y0 + hgt; y++) for (let x = x0; x < x0 + w; x++) if (!skip || skip[0] !== x || skip[1] !== y) farm.push({ id: `${id}${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: 'none', face: 'down', talk });
+    };
+    const greenTalk = (): Talk => ({ name: '', text: '유리 온실이다. 안의 밭은 계절과 상관없이 늘 제철이다.' });
+    if (green) {
+      farm.push({ id: 'greenhouse', kind: 'npc', x: 20, y: 7, gfx: 'home_greenhouse', face: 'down', flat: true, hint: 'none', talk: greenTalk });
+      block('gh', 18, 3, 5, 5, [20, 7], greenTalk);
+    } else farm.push({ id: 'greensite', kind: 'npc', x: 20, y: 7, gfx: 'none', hint: 'check', face: 'down', talk: () => ({
+      name: '', text: `온실을 지을 만한 빈터다.${v ? '' : `\n\n농사 레벨 ${GREENHOUSE.level}부터 「마이 하우스」의 집 탭에서 지을 수 있다.`}`,
+      choices: v ? undefined : [{ label: '집 탭 보기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] }) });
+    if (store) {
+      const shedTalk = (): Talk => {
+        if (v) return { name: '', text: `${owner}의 ${STORES[store]!.name}다.` };
+        const hh = homeOf(currentSlot().meta);
+        return { name: STORES[store]!.name, text: `거둔 것을 쌓아 두는 창고다.\n\n바구니 ${basketCount(hh).toLocaleString()} / ${basketCap(hh).toLocaleString()}개`, choices: [{ label: '골라서 보내기', run: () => openMenu('ship') }, { label: '창고 늘리기', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] };
+      };
+      farm.push({ id: 'shed', kind: 'npc', x: 19, y: 23, gfx: 'home_shed', face: 'down', hint: 'check', talk: shedTalk });
+      block('shed', 18, 21, 3, 3, [19, 23], shedTalk);
     }
     // The ways into the areas not opened yet: a cut tree / boulder on the path (땅 넓히기).
     LANDS.forEach((l, k) => {
@@ -289,7 +317,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     }
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
     const petMap = night ? HUT : FARM;
-    const spotsFor = petMap === FARM ? [[10, 13], [11, 22], [20, 23], [18, 29], [8, 30], [20, 6]] as const : HUT_SPOTS;
+    const spotsFor = petMap === FARM ? [[10, 13], [11, 22], [22, 26], [18, 29], [8, 30], [10, 3]] as const : HUT_SPOTS;
     pets.forEach((p, i) => {
       const [x, y] = spotsFor[i]!;
       const name = p.name || koSpecies(p.species);
@@ -322,19 +350,20 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const alias = (key: string): string | Talk => {
     const level = visit ? visit.view.level : homeOf(meta).level;
     if (key === HOUSE_IN) return HOUSE_MAP[level]!;
+    if (key === GREEN && !(visit ? visit.view.green : homeOf(meta).green)) return { name: '', text: '온실을 지을 만한 빈터다.' };
     if (key === 'asdal/home_base' && level < 3) return { name: '', text: '오래된 나무다. 줄기에 덩굴로 가려진 구멍이 있다.\n\n(집을 「비밀기지」까지 늘리면 들어갈 수 있다.)' };
     return key;
   };
 
   // The farm's HUD: the seed in hand (tap or Q to change) and what needs doing.
   const hud = useMemo(() => {
-    if (here !== FARM) return null;
+    if (here !== FARM && here !== GREEN) return null;
     if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span>{weatherAt() === 'rain' && <span className="chip">☔ 오늘은 비</span>}</div>;
     const h = homeNow(meta), now = Date.now();
     let thirsty = 0, ripe = 0;
     for (let i = 0; i < MAX_PLOTS; i++) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
     const seed = seedInHand(h);
-    const basket = Object.values(h.goods).reduce((a, b) => a + (b ?? 0), 0);
+    const basket = basketCount(h);
     const se = seasonAt(now), wx = weatherAt(now);
     return (
       <div className="home-hud">
@@ -342,7 +371,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         <button className="chip" onClick={() => cycleSeed()} title="씨앗 바꾸기 (Q)"><Kbd k="Q" />🌱 {seed ? `${CROPS[seed].name} ×${h.seeds[seed]}` : '씨앗 없음'}</button>
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
-        {basket > 0 && <span className="chip">바구니 {basket}</span>}
+        {basket > 0 && <span className={'chip' + (basketFull(h) ? ' warn' : '')} title="창고를 지으면 더 담을 수 있어요">🧺 바구니 {basket}/{basketCap(h)}</span>}
       </div>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -356,7 +385,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     sfx('select');
   });
   useEffect(() => {
-    if (here !== FARM || visit) return;
+    if ((here !== FARM && here !== GREEN) || visit) return;
     const k = (e: KeyboardEvent) => { if ((e.key === 'q' || e.key === 'Q') && !e.repeat && !actionOf(e.key.toLowerCase()) && !document.querySelector('.overlay, .town-talk, .town-menu-wrap')) cycleSeed(); };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
@@ -378,7 +407,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       for (let cy = y - 1; wall && cy >= 0; cy--) if (open(x, cy)) wall = false;
       if (!wall) return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.';
     } else if (!open(x, y)) return '앞이 막혀 있어서 놓을 수 없어요.';
-    if (map === FARM && plotAt(x, y) >= 0) return '밭에는 놓을 수 없어요.';
+    if (plotAt(x, y, map) >= 0) return '밭에는 놓을 수 없어요.';
     const p = me.current;
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
     if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && s.id !== (self ? `decor:${self.map}:${self.x},${self.y}` : ''))) return '그 자리에는 이미 무언가 있어요.';

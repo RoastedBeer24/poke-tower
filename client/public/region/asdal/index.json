@@ -117,6 +117,13 @@
   "npcs": [],
   "signs": []
  },
+ "asdal/home_green": {
+  "name": "온실",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "sec": "ROUTE_104"
+ },
  "asdal/home_hut": {
   "name": "포켓몬 오두막",
   "outdoor": false,

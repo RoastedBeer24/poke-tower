@@ -6,6 +6,8 @@ same rules as the beach: tools/region/maps/beach.py), with only the buildings st
   '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
   '~' the pond (fishing, pool 'pond')   'T' the old tree with the secret base (Emerald's tree base entrance)
   'H' the house (Brendan's house, block for block)   'P' 포켓몬 오두막 (General's red-roof house; the farm Pokemon's home)
+  'E' the 온실 (greenhouse) site, 'S' the 창고 (shed) site: grass where the game draws the building once it is bought
+      (PixelLab buildings, ui/home/useHome.tsx); the greenhouse door (warp 3) leads to 'asdal/home_green'
   'F' 'G' 'J' 'K' farmland (grass the hoe tills; plots are drawn by the game): F = the start, G / J / K = the three
       areas the farm expands into (game/home.ts FIELDS / LANDS), each behind the woods
   '1' '2' '3' the way into an expansion area: a path where a cut tree / boulder stands until it is bought (the game
@@ -19,12 +21,12 @@ from mapkit import Map
 PLAN = """
 ################################################
 ################################################
-##...............b......####................b.##
-##......................####..................##
-##..HHHHH.,,.......,,,..####..KKKKKKKKKK......##
-##..HHHHH....PPPP.......####..KKKKKKKKKK......##
-##..HHHHH....PPPP.......####.,KKKKKKKKKK......##
-##..HHHHH....PPPP.......####.,KKKKKKKKKK......##
+##...............b.,,...####................b.##
+##.........,,...........####..................##
+##..HHHHH.........EEEEE.####..KKKKKKKKKK......##
+##..HHHHH....PPPP.EEEEE.####..KKKKKKKKKK......##
+##..HHHHH....PPPP.EEEEE.####.,KKKKKKKKKK......##
+##..HHHHH....PPPP.EEEEE.####.,KKKKKKKKKK......##
 ##..HHHHHm...PPPP.......####..KKKKKKKKKK......##
 ##....::......::.FFFFFF.####..KKKKKKKKKK......##
 ##.,,.::..,,..::.FFFFFF.####........::....,,..##
@@ -38,9 +40,9 @@ PLAN = """
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##............::........####........::.GGGGGG.##
-##b...........::...,,,..####........::.GGGGGG.##
-##............::........####..,,....::.GGGGGG.##
-##..~~~~~~....::........####........::........##
+##b...........::..SSS,,.####........::.GGGGGG.##
+##............::..SSS...####..,,....::.GGGGGG.##
+##..~~~~~~....::..SSS...####........::........##
 ##..~~~~~~..b.::......b.####........::......b.##
 ##..~~~~~~....::........############22##########
 ##..~~~~~~....::....TT..############::##########
@@ -114,7 +116,7 @@ def piece(x, y):
         return SIGN, True
     if c == 'm':
         return MAILBOX, True
-    if c in '.HPFGJK':
+    if c in '.HPFGJKES':
         return (SHORE if at(x, y - 1) == '~' else GRASS), False
     raise ValueError(c)
 
@@ -141,6 +143,9 @@ for j in range(4):
         farm.cells[(py + j) * W + px + i] = HUT[j][i] | (0 if (i, j) == (1, 3) else 1 << 10)
 assert ROWS[py + 4][px + 1] == ':', 'the hut door opens on the path'
 farm.warp(px + 1, py + 3, 'asdal/home_hut', 0)                    # warp 2: 포켓몬 오두막
+ex, ey, n = box('E'); assert n == 20
+farm.warp(ex + 2, ey + 3, 'asdal/home_green', 0)                  # warp 3: the greenhouse door (bottom middle)
+assert ROWS[ey + 4][ex + 2] == '.', 'the greenhouse door opens on grass'
 TEXTS = {
     'm': '우편함\n\nX 메뉴의 「마이 하우스」에서 방명록과 방문 설정을 볼 수 있다.',
 }
@@ -192,3 +197,15 @@ base.save()
 hut = Map.copy('asdal/home_hut', 'Route117_PokemonDayCare', name='포켓몬 오두막')
 hut.warp(2, 8, 'asdal/home', 2); hut.warp(3, 8, 'asdal/home', 2)
 hut.save()
+# 온실 inside: Route 104's Pretty Petal flower shop, whole, with its middle planters cleared to floor for the greenhouse
+# field (game/home.ts FIELDS, map 'asdal/home_green': x 3-10, y 4-7).
+green = Map.copy('asdal/home_green', 'Route104_PrettyPetalFlowerShop', name='온실')
+SHOP_FLOOR = 0x201
+for y in range(4, 8):
+    for x in range(3, 11):
+        green.tile(SHOP_FLOOR, x, y, walk=True)
+for x in range(5, 10):
+    green.tile(SHOP_FLOOR, x, 8, walk=True)   # the planters' shadows
+green.warp(2, 8, 'asdal/home', 3); green.warp(3, 8, 'asdal/home', 3)
+green.autodir = True
+green.save()

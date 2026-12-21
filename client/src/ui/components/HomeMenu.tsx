@@ -15,7 +15,7 @@ import {
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   HUTS, GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyHut, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
-  type DecorCat, type Placed, FERTS, COMPOST, buyFert, compost, shipValue, starsOf, type FertId,
+  type DecorCat, type Placed, FERTS, COMPOST, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
@@ -36,6 +36,8 @@ function DecorPic({ id }: { id: string }) {
     </span>
   );
 }
+/** One of the farm's own icons (public/home/items: fertilizers, buildings; PixelLab, tools/home.py). */
+const HomeIcon = ({ id, size = 24 }: { id: string; size?: number }) => <img src={`${BASE}home/items/${id}.png`} alt="" width={size} height={size} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 const GoodPic = ({ g }: { g: GoodId }) => <img src={goodIcon(g)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 
 export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string>; visiting?: boolean }
@@ -191,9 +193,23 @@ function FieldTab({ buy }: { buy: BuyFn }) {
         {LANDS.slice(0, land + 1).map((l, k) => (
           <div key={k} className="col" style={{ gap: 2 }}>
             <span className="muted" style={{ fontSize: 11 }}>{l.name}</span>
-            {FIELDS.filter(f => f.land === k).map((f, j) => (
-              <div key={j} className="home-grid" style={{ gridTemplateColumns: `repeat(${f.w}, 1fr)` }}>
-                {Array.from({ length: f.w * f.h }, (_, q) => plotAt(f.x + (q % f.w), f.y + Math.floor(q / f.w))).map(i => {
+            {FIELDS.filter(f => f.land === k && !f.green).map((f, j) => plotGrid(f, j))}
+          </div>
+        ))}
+        {h.green && FIELDS.filter(f => f.green).map((f, j) => (
+          <div key={`g${j}`} className="col" style={{ gap: 2 }}>
+            <span className="muted" style={{ fontSize: 11 }}>온실 (늘 제철, 비가 들지 않아요)</span>
+            {plotGrid(f, 0)}
+          </div>
+        ))}
+      </div>
+      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 농장에 데려올 수 있어요. 밤에는 포켓몬 오두막에서 쉬어요.</span>
+    </div>
+  );
+  function plotGrid(f: typeof FIELDS[number], key: number) {
+    return (
+              <div key={key} className="home-grid" style={{ gridTemplateColumns: `repeat(${f.w}, 1fr)` }}>
+                {Array.from({ length: f.w * f.h }, (_, q) => plotAt(f.x + (q % f.w), f.y + Math.floor(q / f.w), f.map)).map(i => {
                   const p = h.field[i] ?? {};
                   return (
                     <button key={i} type="button" className={'home-cell' + (h.sprinklers.includes(i) ? ' spr' : p.c ? ' crop' : p.t ? ' tilled' : '') + (pick === i ? ' on' : '')} onClick={() => tapPlot(i)}>
@@ -202,13 +218,8 @@ function FieldTab({ buy }: { buy: BuyFn }) {
                   );
                 })}
               </div>
-            ))}
-          </div>
-        ))}
-      </div>
-      <span className="muted" style={{ fontSize: 12 }}>물포켓몬은 한 시간에 세 칸씩 물을 주고, 풀포켓몬은 작물을 10%씩 빨리 키워요(최대 30%). 「포켓몬」 탭에서 농장에 데려올 수 있어요. 밤에는 포켓몬 오두막에서 쉬어요.</span>
-    </div>
-  );
+    );
+  }
 }
 
 const PLACED_TAB = 'placed' as const;
@@ -345,6 +356,7 @@ function ShipTab() {
   return (
     <div className="col" style={{ gap: 6 }}>
       <span className="muted" style={{ fontSize: 12 }}>오늘 바로 받을 수 있는 TP {tpText(left)} / {tpText(shipCap(meta))} · 넘는 만큼은 다음 날 자동으로 들어와요.{carry ? ` (내일 들어올 몫 ${tpText(carry)})` : ''}</span>
+      <span className="muted" style={{ fontSize: 12 }}>바구니 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개{basketCount(h) >= basketCap(h) ? ' · 가득 차서 수확할 수 없어요. 보내거나 창고를 늘려 주세요.' : ''}</span>
       {!have.length && <span className="muted">바구니가 비어 있어요. 다 자란 작물을 거둬 오세요.</span>}
       {have.map(g => (
         <div key={g} className="row" style={{ gap: 8 }}>
@@ -373,8 +385,10 @@ function ShipTab() {
 /** 포켓몬 오두막 / 온실 / 양봉통 (the house tab). */
 function FarmBuildings({ h, tp, lv, buy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean }) {
   const hut = h.hut ?? 0, next = HUTS[hut + 1], hives = h.hives ?? 0;
-  const row = (name: string, note: string, price: number | null, level: number, run: () => void) => (
+  const store = h.store ?? 0, nextStore = STORES[store + 1];
+  const row = (icon: string, name: string, note: string, price: number | null, level: number, run: () => void) => (
     <div className="row" style={{ gap: 8 }}>
+      <HomeIcon id={icon} />
       <div className="col grow" style={{ gap: 0 }}><b>{name}</b><span className="muted" style={{ fontSize: 12 }}>{note}</span></div>
       {price !== null && (lv < level ? <span className="muted" style={{ fontSize: 12 }}>레벨 {level}</span>
         : <button className="btn small primary" disabled={tp < price} onClick={run}>{tpText(price)}</button>)}
@@ -382,15 +396,19 @@ function FarmBuildings({ h, tp, lv, buy }: { h: ReturnType<typeof homeOf>; tp: n
   );
   return (
     <div className="col home-fert" style={{ gap: 6 }}>
-      {row(`${HUTS[hut]!.name}${next ? ` → ${next.name}` : ' (최고)'}`, '고칠 때마다 물 타입은 한 시간에 한 칸 더 물을 주고, 풀 타입은 작물을 조금 더 빨리 키워요.', next ? next.price : null, next?.level ?? 0, () => {
+      {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `바구니에 ${basketCap(h).toLocaleString()}개까지 담아요 (지금 ${basketCount(h).toLocaleString()}개). 가득 차면 수확할 수 없어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, () => {
+        if (!nextStore || !confirm(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`)) return;
+        buy(buyStore, `「${nextStore.name}」${iga(nextStore.name).slice(nextStore.name.length)} 생겼어요! 바구니에 ${nextStore.cap.toLocaleString()}개까지 담을 수 있어요.`);
+      })}
+      {row('hut', `${HUTS[hut]!.name}${next ? ` → ${next.name}` : ' (최고)'}`, '고칠 때마다 물 타입은 한 시간에 한 칸 더 물을 주고, 풀 타입은 작물을 조금 더 빨리 키워요.', next ? next.price : null, next?.level ?? 0, () => {
         if (!next || !confirm(`${tpText(next.price)}를 내고 오두막을 「${next.name}」${ro(next.name).slice(next.name.length)} 고칠까요?`)) return;
         buy(buyHut, `오두막이 「${next.name}」${iga(next.name).slice(next.name.length)} 됐어요!`);
       })}
-      {row(h.green ? '온실 (지음)' : '온실', '첫 밭(집 오른쪽 6×6)이 계절과 상관없이 늘 제철이 돼요.', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
+      {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장 북쪽에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
         if (!confirm(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`)) return;
-        buy(buyGreenhouse, '온실을 지었어요! 첫 밭은 이제 늘 제철이에요.');
+        buy(buyGreenhouse, '온실을 지었어요! 농장 북쪽 온실 안의 밭은 늘 제철이에요.');
       })}
-      {row(`양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
+      {row('hive', `양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
         if (!confirm(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`)) return;
         buy(buyHive, '양봉통을 놓았어요! 내일부터 꿀이 쌓여요.');
       })}
@@ -441,7 +459,7 @@ function FertBox() {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className={'btn small' + (on === '' ? ' primary' : '')} onClick={() => set('')}>안 넣기</button>
         {(Object.keys(FERTS) as FertId[]).map(f => (
-          <button key={f} className={'btn small' + (on === f ? ' primary' : '')} onClick={() => set(f)}>{FERTS[f].name} {h.fert?.[f] ?? 0}개</button>
+          <button key={f} className={'btn small' + (on === f ? ' primary' : '')} onClick={() => set(f)}><HomeIcon id={`fert_${f}`} size={18} /> {FERTS[f].name} {h.fert?.[f] ?? 0}개</button>
         ))}
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

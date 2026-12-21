@@ -38,7 +38,7 @@ import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '.
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, HOME_MAPS, homeOf, weatherAt } from '../../game/home';
+import { FARM, GREEN, HOME_MAPS, homeOf, weatherAt } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -192,7 +192,7 @@ const PLACE_BGM: Record<string, string> = {
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
  *  = "Welcome to the World of Pokémon!". */
-const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
+const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM || key === GREEN ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
 
 // Things the townspeople say.
 const TIPS = [

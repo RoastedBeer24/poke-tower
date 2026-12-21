@@ -4,8 +4,8 @@
 // list on the home maps, at most six pets.
 
 export const HOME_MAX_BYTES = 30_000;
-export const HOME_PLOTS = 204, HOME_PLOTS_MIN = 0, HOME_LANDS = 4, HOME_LEVELS = 4, HOME_PETS = 6, HOME_PLACED = 300;
-export const HOME_MAPS = ['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut'];
+export const HOME_PLOTS = 236, HOME_PLOTS_MIN = 0, HOME_LANDS = 4, HOME_LEVELS = 4, HOME_PETS = 6, HOME_PLACED = 300, HOME_STORES = 4;
+export const HOME_MAPS = ['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut', 'asdal/home_green'];
 const STATES = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
 const VISIT = ['look', 'water', 'harvest'];
 const GFX = /^[a-z0-9_]{1,40}$/, ID = /^[a-z0-9]{1,40}$/;
@@ -18,6 +18,8 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
   if (!isObj(v)) return bad;
   if (!int(v.level, 0, HOME_LEVELS - 1) || !int(v.plots, HOME_PLOTS_MIN, HOME_PLOTS)) return bad;
   if (v.land !== undefined && !int(v.land, 0, HOME_LANDS - 1)) return bad;
+  if (v.green !== undefined && typeof v.green !== 'boolean') return bad;
+  if (v.store !== undefined && !int(v.store, 0, HOME_STORES - 1)) return bad;
   if (typeof v.visit !== 'string' || !VISIT.includes(v.visit)) return bad;
   if (!Array.isArray(v.field) || v.field.length > HOME_PLOTS) return bad;
   const field = [];
@@ -40,7 +42,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
     if (typeof p.name !== 'string') return bad;
     pets.push({ species: p.species, shiny: p.shiny, name: p.name.slice(0, 20) });
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets });
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0 });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

@@ -88,10 +88,10 @@ export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier
     { name: '코덕물뿌리개', needs: { copper: 4, coal: 2 }, tp: 6000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },
     { name: '골덕물뿌리개', needs: { gold: 2, copper: 3, coal: 3 }, tp: 18000, level: 6, heat: [44, 60], strikes: 11, icon: 't_can2', what: '앞으로 5칸에 물 주기 · 심기 · 수확' },
   ] },
-  // 괭이 (home.ts HOES): tills farmland in a line; its tier lives in the house (home.ts `hoe`). The icon borrows the pickaxe's.
+  // 괭이 (home.ts HOES): tills farmland in a line; its tier lives in the house (home.ts `hoe`). Icons: PixelLab (tools/home.py).
   hoe: { name: '괭이', base: '괭이', tiers: [
-    { name: '구리괭이', needs: { copper: 4, coal: 2 }, tp: 5000, level: 2, heat: [52, 68], strikes: 8, icon: 't_pickaxe', what: '앞으로 3칸을 한 번에 간다' },
-    { name: '황금괭이', needs: { gold: 2, copper: 3, coal: 3 }, tp: 15000, level: 6, heat: [44, 60], strikes: 11, icon: 't_pickaxe', what: '앞으로 5칸을 한 번에 간다' },
+    { name: '구리괭이', needs: { copper: 4, coal: 2 }, tp: 5000, level: 2, heat: [52, 68], strikes: 8, icon: 't_hoe2', what: '앞으로 3칸을 한 번에 간다' },
+    { name: '황금괭이', needs: { gold: 2, copper: 3, coal: 3 }, tp: 15000, level: 6, heat: [44, 60], strikes: 11, icon: 't_hoe3', what: '앞으로 5칸을 한 번에 간다' },
   ] },
   // 낚싯대 릴 (games/fishing.ts gearTune): read by the fishing bar
   reel: { name: '낚싯대 릴', base: '기본 릴', tiers: [

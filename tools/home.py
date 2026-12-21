@@ -8,6 +8,9 @@ Jam and Pickle shrunk to 48 px, FireRed's Tea, Sword/Shield's Mixed Mushrooms, B
 and public/cafe/<id>.png (the café takes them as premium ingredients, game/games/cafe.ts FARM_CROPS).
 The way into a farm area not yet opened (game/home.ts LANDS gate): pokeemerald's Cut tree and Rock Smash rock, first
 frames of tools/athlon.py's sheets -> public/town/chars/cut_tree.png, smash_rock.png.
+Icons the games don't have (owner's call, 2026-12: made with PixelLab in the bag icons' style, sources in tools/home_icons/):
+the pumpkin, fertilizers, the farm buildings' menu icons (hut, greenhouse, hive, store = the 창고), the hoes
+(-> public/forge/goods/t_hoe*.png) and the farm's greenhouse / shed buildings (bld_* -> public/town/chars/home_<x>.png).
 Run: python3 tools/home.py"""
 import io, json, os, urllib.request
 from PIL import Image
@@ -139,11 +142,37 @@ def processed():
         im.save(os.path.join(PUB, 'cafe', gid + '.png'))
 
 
+OWN = os.path.join(HERE, 'home_icons')
+OWN_CROPS = {'pumpkin': 'watmel'}   # crop id -> berry tree it grows through
+
+
+def own_icon(name, side=24):
+    im = Image.open(os.path.join(OWN, name + '.png')).convert('RGBA')
+    im = im.crop(im.getbbox())
+    assert max(im.size) <= side, (name, im.size)
+    out = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    out.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
+    return out
+
+
+def own(meta):
+    for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store']:
+        own_icon(name).save(os.path.join(PUB, 'home', 'items', name + '.png'))
+    own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
+    for name in ['t_hoe', 't_hoe2', 't_hoe3']:
+        own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
+    for name in ['greenhouse', 'shed']:
+        im = Image.open(os.path.join(OWN, f'bld_{name}.png')).convert('RGBA')
+        im.save(os.path.join(CHARS, f'home_{name}.png'))
+        meta[f'home_{name}'] = {'w': im.width, 'h': im.height, 'frames': 1}
+
+
 def main():
     os.makedirs(os.path.join(PUB, 'home', 'items'), exist_ok=True)
     meta = json.load(open(os.path.join(CHARS, 'chars.json')))
     crops = [(cid, icon(name), tree) for cid, (name, tree) in ITEMS.items()]
     crops += [(cid, api_icon(name), tree) for cid, (name, tree) in API_CROPS.items()]
+    crops += [(cid, own_icon(cid), tree) for cid, tree in OWN_CROPS.items()]
     for cid, ic, tree in crops:
         ic.save(os.path.join(PUB, 'home', 'items', cid + '.png'))
         if cid in API_CROPS:   # the café takes them too (game/games/cafe.ts FARM_CROPS)
@@ -160,6 +189,7 @@ def main():
     for src, dst in (('tree', 'cut_tree'), ('rock', 'smash_rock')):
         Image.open(os.path.join(PUB, 'athlon', src + '.png')).convert('RGBA').crop((0, 0, 16, 16)).save(os.path.join(CHARS, dst + '.png'))
         meta[dst] = {'w': 16, 'h': 16, 'frames': 1}
+    own(meta)
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
     processed()
     print('ok', len(crops), len(PROCESSED))

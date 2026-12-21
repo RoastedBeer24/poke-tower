@@ -33,7 +33,7 @@ export const BERRY_KINDS = ['cheri', 'chesto', 'pecha', 'rawst', 'aspear', 'lepp
 export type BerryKind = typeof BERRY_KINDS[number];
 export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
-  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | BerryId;
+  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | BerryId;
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
 export type GoodId = CropId | ProductId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -78,6 +78,8 @@ export const CROPS: Record<CropId, CropDef> = {
   basil: { id: 'basil', name: '바질', tree: 'wepear', seed: 200, hours: 10, yield: [1, 1], level: 5, xp: 12, seasons: ['summer'] },
   pepper: { id: 'pepper', name: '파프리카', tree: 'razz', seed: 400, hours: 12, regrow: 8, yield: [2, 2], level: 7, xp: 9, seasons: ['summer', 'autumn'] },
   strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 600, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
+  // the pumpkin: a slow, valuable autumn crop (its icon made with PixelLab, tools/home_icons/pumpkin.png)
+  pumpkin: { id: 'pumpkin', name: '호박', tree: 'watmel', seed: 700, hours: 30, yield: [1, 1], level: 9, xp: 30, seasons: ['autumn'] },
   ...berryDefs(),
 };
 /** Berry tree numbers: [kind, seed price, hours, regrow hours, yield, farm level, ship price, season]; mutants have no seed price. */
@@ -108,7 +110,7 @@ export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What a good sells for at 펠리퍼 택배. */
 export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
-  lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200,
+  lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200, pumpkin: 1400,
   honey: 150, milk: 120, nugget: 500, pearl: 70, bigroot: 200,
   pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
@@ -138,26 +140,37 @@ export function starsOf(h: HomeSave, g: GoodId): [number, number] {
 }
 export const goodIcon = (g: GoodId) => `${import.meta.env.BASE_URL}home/items/${g}.png`;
 
-/** The farmland on the farm map (tools/region/maps/home.py PLAN 'F' / 'G' / 'J' / 'K'), as rectangles in plot order.
- *  The first is the old 6 x 6 field (plot indices 0-35 keep their meaning for older saves). `land` = the expansion
- *  that opens it (0 = from the start). */
-export const FIELDS = [
-  { x: 17, y: 9, w: 6, h: 6, land: 0 }, { x: 17, y: 15, w: 6, h: 2, land: 0 },
-  { x: 39, y: 15, w: 6, h: 8, land: 1 }, { x: 32, y: 30, w: 8, h: 6, land: 2 }, { x: 30, y: 4, w: 10, h: 6, land: 3 },
-] as const;
+export const FARM = 'asdal/home';
+/** 온실 inside (tools/region/maps/home.py: the flower shop room with its own field). */
+export const GREEN = 'asdal/home_green';
+/** The farmland (tools/region/maps/home.py PLAN 'F' / 'G' / 'J' / 'K' on the farm; the greenhouse's floor), as rectangles
+ *  in plot order. The first is the old 6 x 6 field (plot indices 0-35 keep their meaning for older saves); new fields
+ *  only ever go at the end. `land` = the expansion that opens it (0 = from the start); `green` = the greenhouse field
+ *  (opened by building it, always in season, under glass: rain does not water it). */
+export const FIELDS: readonly { x: number; y: number; w: number; h: number; land: number; map: string; green?: true }[] = [
+  { x: 17, y: 9, w: 6, h: 6, land: 0, map: FARM }, { x: 17, y: 15, w: 6, h: 2, land: 0, map: FARM },
+  { x: 39, y: 15, w: 6, h: 8, land: 1, map: FARM }, { x: 32, y: 30, w: 8, h: 6, land: 2, map: FARM }, { x: 30, y: 4, w: 10, h: 6, land: 3, map: FARM },
+  { x: 3, y: 4, w: 8, h: 4, land: 0, map: GREEN, green: true },
+];
 const FIELD_START = FIELDS.reduce<number[]>((a, _f, k) => [...a, k ? a[k - 1]! + FIELDS[k - 1]!.w * FIELDS[k - 1]!.h : 0], []);
 export const MAX_PLOTS = FIELDS.reduce((a, f) => a + f.w * f.h, 0);
 const fieldOf = (i: number) => { let k = FIELDS.length - 1; while (k > 0 && FIELD_START[k]! > i) k--; return k; };
-export const plotXY = (i: number) => { const k = fieldOf(i), f = FIELDS[k]!, j = i - FIELD_START[k]!; return { x: f.x + (j % f.w), y: f.y + Math.floor(j / f.w) }; };
-export const plotAt = (x: number, y: number): number => {
+export const plotXY = (i: number) => { const k = fieldOf(i), f = FIELDS[k]!, j = i - FIELD_START[k]!; return { x: f.x + (j % f.w), y: f.y + Math.floor(j / f.w), map: f.map }; };
+/** The plot at tile (x, y) of `map`, or -1. */
+export const plotAt = (x: number, y: number, map = FARM): number => {
   for (let k = 0; k < FIELDS.length; k++) {
     const f = FIELDS[k]!, dx = x - f.x, dy = y - f.y;
+    if (f.map !== map) continue;
     if (dx >= 0 && dx < f.w && dy >= 0 && dy < f.h) return FIELD_START[k]! + dy * f.w + dx;
   }
   return -1;
 };
 /** The expansion a plot belongs to. */
 export const plotLand = (i: number) => FIELDS[fieldOf(i)]!.land;
+/** A plot of the greenhouse field. */
+export const greenPlot = (i: number) => !!FIELDS[fieldOf(i)]!.green;
+/** A plot the player can use: its area bought (and the greenhouse built for its field). */
+const plotOpen = (h: HomeSave, i: number) => i >= 0 && i < MAX_PLOTS && plotLand(i) <= (h.land ?? 0) && (!greenPlot(i) || !!h.green);
 /** 땅 넓히기: the farm's areas behind the woods (each opened by TP, from a farm level); `gate` = the path tiles where a
  *  cut tree / boulder stands until then (ui/home/useHome.tsx draws them). */
 export const LANDS = [
@@ -182,8 +195,7 @@ export const HOUSE_LEVELS = [
 ];
 /** The house's rooms by level (tools/region/maps/home.py). */
 export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_1f2'];
-export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut']);
-export const FARM = 'asdal/home';
+export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut', 'asdal/home_green']);
 /** 포켓몬 오두막: where the farm Pokemon sleep at night (no Pokemon in the house, owner's call). */
 export const HUT = 'asdal/home_hut';
 export const CANS = [
@@ -349,6 +361,8 @@ export interface HomeSave {
   /** 양봉통 bought (HIVES) and the last local day their honey was taken */
   hives?: number;
   hiveDay?: number;
+  /** 창고 level (STORES, 0 = the basket alone): how many goods the basket holds */
+  store?: number;
   /** 출하 도감: how many of each good were ever shipped */
   shipped?: Partial<Record<GoodId, number>>;
   field: Plot[]; // MAX_PLOTS long
@@ -386,14 +400,14 @@ export const homeOf = (meta: Meta): HomeSave => {
 };
 /** The maps the house of `level` reaches (the farm, the room of that level, upstairs, the secret base). */
 export function homeMapsAt(level: number): Set<string> {
-  return new Set([FARM, HUT, HOUSE_MAP[level] ?? HOUSE_MAP[0]!, ...(level >= 2 ? ['asdal/home_2f'] : []), ...(level >= 3 ? ['asdal/home_base'] : [])]);
+  return new Set([FARM, HUT, GREEN, HOUSE_MAP[level] ?? HOUSE_MAP[0]!, ...(level >= 2 ? ['asdal/home_2f'] : []), ...(level >= 3 ? ['asdal/home_base'] : [])]);
 }
 /** Keeps a home consistent (idempotent, cheap; also after a cloud merge): 36 plots, sprinklers only on free plots of
  * the field (others become spare ones), furniture only on maps the house reaches (others go back unplaced: an
  * upgrade changes the room). Returns how many placed pieces went back. */
 export function normalizeHome(h: HomeSave): number {
   while (h.field.length < MAX_PLOTS) h.field.push({});
-  const ok = (s: number, k: number) => Number.isInteger(s) && s >= 0 && s < MAX_PLOTS && plotLand(s) <= (h.land ?? 0) && !h.field[s]?.c && h.sprinklers.indexOf(s) === k;
+  const ok = (s: number, k: number) => Number.isInteger(s) && plotOpen(h, s) && !h.field[s]?.c && h.sprinklers.indexOf(s) === k;
   if (h.sprinklers.some((s, k) => !ok(s, k))) {
     const keep = h.sprinklers.filter(ok);
     h.sprSpare = (h.sprSpare ?? 0) + h.sprinklers.length - keep.length;
@@ -430,11 +444,11 @@ export function helpersOf(meta: Meta): Helpers {
 /** Growth speed: Grass-type pets +10% each (up to 30%), 비옥한 손 +5% a rank, in season x SEASON_SPEED (by the season at `t`). */
 const speedOf = (hp: Helpers | undefined, c: CropId, t: number, green = false) =>
   (1 + Math.min(0.3 + 0.075 * (hp?.hut ?? 0), (0.1 + 0.025 * (hp?.hut ?? 0)) * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (green || inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
-/** 온실: the first field is always in season once it is built. */
-export const inGreen = (h: HomeSave, i: number) => !!h.green && i >= 0 && i < FIELDS[0]!.w * FIELDS[0]!.h;
+/** 온실: its own field (inside the greenhouse) is always in season. */
+export const inGreen = (h: HomeSave, i: number) => !!h.green && i >= 0 && i < MAX_PLOTS && greenPlot(i);
 /** Stage ends (ms grown) of a crop: three equal parts. */
 const stageEnd = (c: CropId, g: number) => Math.min(totalMs(c), (Math.floor(g / (totalMs(c) / 3)) + 1) * (totalMs(c) / 3));
-export const sprinkled = (h: HomeSave, i: number) => { const a = plotXY(i); return h.sprinklers.some(s => { const b = plotXY(s); return s !== i && Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1; }); };
+export const sprinkled = (h: HomeSave, i: number) => { const a = plotXY(i); return h.sprinklers.some(s => { const b = plotXY(s); return s !== i && a.map === b.map && Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1; }); };
 /** Bring a plot up to `now`, a local day at a time: it grows while watered (a sprinkler or a rain day keeps it wet). */
 export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
   const p = h.field[i]!;
@@ -443,7 +457,7 @@ export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
   let u = p.u ?? now, g = p.g ?? 0;
   for (let k = 0; u < now && g < total && k < 5000; k++) {
     const end = Math.min(now, Math.max(u + 1, dayEnd(u))), sp = speedOf(hp, p.c, u, inGreen(h, i));
-    if (spr || rainyAt(u)) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
+    if (spr || (rainyAt(u) && !greenPlot(i))) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
     // Watered: grows until the end of the stage it was watered in.
     while (p.w && p.w > u && g < total && u < end) {
       const se = stageEnd(p.c, g);
@@ -461,12 +475,12 @@ export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
 const mark = (p: Plot, now: number) => { p.e = Math.max(now, (p.e ?? 0) + 1); return p.e; };
 export type PlotState = 'locked' | 'untilled' | 'empty' | 'thirsty' | 'growing' | 'ripe' | 'sprinkler';
 export function plotState(h: HomeSave, i: number, now: number): PlotState {
-  if (i < 0 || i >= MAX_PLOTS || plotLand(i) > (h.land ?? 0)) return 'locked';
+  if (!plotOpen(h, i)) return 'locked';
   if (h.sprinklers.includes(i)) return 'sprinkler';
   const p = h.field[i]!;
   if (!p.c) return p.t ? 'empty' : 'untilled';
   if ((p.g ?? 0) >= totalMs(p.c)) return 'ripe';
-  if (sprinkled(h, i) || (p.w && p.w > now) || rainyAt(now)) return 'growing';
+  if (sprinkled(h, i) || (p.w && p.w > now) || (rainyAt(now) && !greenPlot(i))) return 'growing';
   return 'thirsty';
 }
 /** The sprite for a plot (public/town/chars). */
@@ -519,7 +533,7 @@ export function mutationAt(h: HomeSave, i: number): BerryId | null {
   if (!c || !CROPS[c].berry) return null;
   const at = plotXY(i);
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-    const j = plotAt(at.x + dx, at.y + dy), o = j === null || j === undefined || j < 0 ? undefined : h.field[j]?.c;
+    const j = plotAt(at.x + dx, at.y + dy, at.map), o = j === null || j === undefined || j < 0 ? undefined : h.field[j]?.c;
     if (!o) continue;
     const m = MUTATIONS.find(([a, b]) => (a === c && b === o) || (a === o && b === c));
     if (m) return m[2];
@@ -527,7 +541,7 @@ export function mutationAt(h: HomeSave, i: number): BerryId | null {
   return null;
 }
 export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean; star: number; mutant?: BerryId } | null {
-  if (plotState(h, i, now) !== 'ripe') return null;
+  if (plotState(h, i, now) !== 'ripe' || basketFull(h)) return null;
   const p = h.field[i]!, d = CROPS[p.c!];
   const lv = farmLevel(h.xp);
   let n = d.yield[0] + Math.floor(r() * (d.yield[1] - d.yield[0] + 1));
@@ -718,6 +732,26 @@ export const HUTS = [
 ];
 export const GREENHOUSE = { price: 150000, level: 12 };
 export const HIVES = { price: 8000, level: 4, max: 3 };
+/** 창고 (owner's call): the basket holds `cap` goods; a full basket stops harvesting until goods are shipped or used.
+ *  Nothing is ever lost: pets' gifts, honey, 가공기 batches and mutant berries still come in past the cap. Built on the
+ *  farm (the shed, ui/home/useHome.tsx) and enlarged in the house tab. */
+export const STORES = [
+  { name: '바구니', price: 0, level: 0, cap: 300 },
+  { name: '작은 창고', price: 12000, level: 3, cap: 800 },
+  { name: '창고', price: 40000, level: 7, cap: 2000 },
+  { name: '큰 창고', price: 100000, level: 12, cap: 5000 },
+];
+export const basketCount = (h: HomeSave) => Object.values(h.goods).reduce<number>((a, b) => a + (b ?? 0), 0);
+export const basketCap = (h: HomeSave) => STORES[Math.min(Math.max(0, h.store ?? 0), STORES.length - 1)]!.cap;
+export const basketFull = (h: HomeSave) => basketCount(h) >= basketCap(h);
+export function buyStore(meta: Meta): Buy {
+  const h = homeOf(meta), next = STORES[(h.store ?? 0) + 1];
+  if (!next) return { ok: false, why: '더 늘릴 수 없어요.' };
+  if (farmLevel(h.xp) < next.level) return { ok: false, why: `농사 레벨 ${next.level}부터 지을 수 있어요.` };
+  const r = pay(meta, next.price);
+  if (r.ok) h.store = (h.store ?? 0) + 1;
+  return r;
+}
 /** 출하 도감 rewards: kinds ever shipped -> TP (the inbox, once each). */
 export const SHIPDEX_GIFTS: [number, number][] = [[5, 3000], [10, 5000], [20, 10000], [30, 15000], [40, 20000], [50, 30000]];
 export const shippedKinds = (h: HomeSave) => GOOD_IDS.filter(g => (h.shipped?.[g] ?? 0) > 0).length;
@@ -924,6 +958,9 @@ export interface HomeView {
   placed: Placed[];
   pets: { species: string; shiny: boolean; name: string }[];
   visit: VisitRule;
+  /** the farm's buildings (drawn for visitors): the greenhouse, the shed's level */
+  green?: boolean;
+  store?: number;
 }
 export function homeView(meta: Meta, now = Date.now()): HomeView {
   // Growth brought up to now on a copy (the save itself is not written).
@@ -932,7 +969,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   tick(m, now);
   const h = homeOf(m);
   return {
-    level: h.level, plots: MAX_PLOTS, land: h.land ?? 0, visit: h.visit, placed: h.placed,
+    level: h.level, plots: MAX_PLOTS, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0,
     field: h.field.slice(0, MAX_PLOTS).map((p, i) => ({ ...(p.c ? { c: p.c } : {}), s: plotState(h, i, now), gfx: plotGfx(h, i, now) })),
     pets: petsOf(m).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '' })),
   };
@@ -963,7 +1000,7 @@ export function cleanView(v: unknown): HomeView | null {
     return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '' }];
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
-  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit };
+  return { level, plots: Math.min(int(o.plots, 0, MAX_PLOTS, 0), field.length), land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0) };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }
