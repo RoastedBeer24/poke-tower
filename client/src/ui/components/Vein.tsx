@@ -14,6 +14,8 @@ import { mini, buzz, useFxOverlay } from '../miniFx';
 import { Pic, ORE_PIC } from './orePic';
 import { ORES, type Ore } from '../../game/forge';
 import { newVein, needleAt, strikeVein, bankOres, noteVein, veinSkills, PERFECT, OK, CRACKS, type Vein as VeinState, type Quality } from '../../game/mine';
+import { holdInput } from '../inputGuard';
+import { BEAT } from '../beat';
 
 const ROCK = import.meta.env.BASE_URL + 'athlon/rock.png';
 const SAY: Record<Quality, string> = { perfect: '완벽해!', good: '좋아!', ok: '아슬아슬…', miss: '헛쳤다! 광맥에 금이 갔다' };
@@ -69,6 +71,7 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
     if (nv.end) {
       updateSlot(s => noteVein(s.meta, nv));
       onEnd?.();
+      holdInput(BEAT.result); // the haul shows before 닫기 or another press
       setTimeout(() => {
         if (nv.end === 'out') { over.play('win', w / 2, h / 2, 1.2); sfx('level'); }
         else { over.play('dig_collapse', w / 2, h / 2, 1.3); mini.sound('collapse'); sfx('weak'); }

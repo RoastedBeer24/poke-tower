@@ -26,8 +26,11 @@ export function useSeat(id: GameId, back: number | null, vf?: number) {
 
 // The open game window's effects layer (one game window at a time): cornerResult / cornerCard play on it.
 let overlay: ((name: string) => void) | null = null;
-/** A round's result: coins for a win, a burst with confetti for a big one (4x the stake or 300 TP+), a puff for nothing. */
+/** A round's result: coins for a win, a burst with confetti for a big one (4x the stake or 300 TP+), a puff for nothing. */import { holdInput } from '../../inputGuard';
+import { BEAT } from '../../beat';
+
 export function cornerResult(paid: number, stake = 0, practiceWin = false) {
+  holdInput(BEAT.step); // the result stays a moment: the press that ended the round can't start the next one
   if (practiceWin) { overlay?.('win'); mini.sound('coin', 0.5); return; } // a won practice round: the joy, no coins
   if (paid <= 0) { overlay?.('lose'); mini.sound('lose'); return; }
   if (paid >= Math.max(300, stake * 4)) { overlay?.('bigwin'); mini.sound('jackpot'); buzz([30, 40, 60]); return; }

@@ -20,6 +20,8 @@ import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from '.
 import { mini, buzz, useFxOverlay } from '../../miniFx';
 import { toast, currentSlot } from '../../store';
 import { AnglerBar, FishDexWindow, FishSkillWindow } from './FishDex';
+import { useBeat, BEAT } from '../../beat';
+import { BeatBanner } from '../BeatBanner';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
 const BOBBER = import.meta.env.BASE_URL + 'balls/pokeball.png';
@@ -36,6 +38,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
   const [skillsOpen, setSkillsOpen] = useState(false);
   const tune = fishTune(meta.angler);
   const [, force] = useState(0);
+  const beat = useBeat(); // a pause between the steps (hooked, caught, lost): no input meanwhile
   const reel = useRef<Reel>(newReel());
   const hold = useRef(false);
   const chargeAt = useRef(0);
@@ -58,6 +61,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
 
   const beginCharge = () => {
     if (phase !== 'idle' && phase !== 'got' && phase !== 'miss') return;
+    if (beat.busy()) return;
     const why = blockedWhy(meta, 'fishing');
     if (why) return setMsg(why);
     chargeAt.current = performance.now(); power.current = 0;
@@ -83,24 +87,27 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     later(() => {
       setPhase('bite'); setMsg('앗! 입질이 왔다! 지금 눌러요!'); sfx('jump');
       const [x, y] = bobAt(); fx.play('fish_bite', x, y + 4, 1.8); mini.sound('splash'); buzz(40);
-      later(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); }, tune.bite);
+      later(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); beat.start(BEAT.step, '도망쳤다…'); }, tune.bite);
     }, biteDelay() * tune.delay);
   };
   const strike = () => {
-    if (phase === 'wait') { clearTimeout(timer.current); setPhase('miss'); setMsg('너무 일찍 당겼다… 아무것도 없다.'); return; }
+    if (phase === 'wait') { clearTimeout(timer.current); setPhase('miss'); setMsg('너무 일찍 당겼다… 아무것도 없다.'); beat.start(BEAT.step, '아무것도 없다…'); return; }
     if (phase !== 'bite') return;
     clearTimeout(timer.current);
-    reel.current = newReel(Math.random, tune); hold.current = true; treasure.current = reel.current.chest ? drawTreasure() : null;
+    reel.current = newReel(Math.random, tune); hold.current = false;
+    treasure.current = reel.current.chest ? drawTreasure() : null;
+    beat.start(BEAT.short, '걸렸다!'); // the line goes tight before the bar starts
     setPhase('reel'); setMsg(`걸렸다! ${MOTION_KO[fish!.motion]}형 포켓몬이다. 초록 막대 안에 붙잡아 두자!`); sfx('confirm'); buzz(25);
   };
   const levelUp = () => {
     const a = currentSlot().meta.angler ?? { xp: 0 };
     sfx('level'); toast(`낚시꾼 등급이 올랐다! Lv.${fishLevelOf(a.xp) + 1} ${FISH_LEVEL_NAME[fishLevelOf(a.xp)]} · 기술 포인트 +1`);
   };
-  const giveUp = () => { clearTimeout(timer.current); setPhase('miss'); setMsg('낚싯대를 거뒀다.'); };
+  const giveUp = () => { clearTimeout(timer.current); setPhase('miss'); setMsg('낚싯대를 거뒀다.'); beat.start(BEAT.short); };
 
   // one press: charge or strike or hold the bar; letting go casts or lowers the bar
   const press = () => {
+    if (beat.busy()) return;
     if (phase === 'reel') hold.current = true;
     else if (phase === 'wait' || phase === 'bite') strike();
     else beginCharge();
@@ -123,7 +130,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
     const whir = mini.loop('reel');
     const loop = (now: number) => {
       if (!alive) return;
-      acc += howtoOpen() ? 0 : Math.min(200, now - last); last = now; // paused while its explanation is open
+      acc += howtoOpen() || beat.busy() ? 0 : Math.min(200, now - last); last = now; // paused while its explanation is open
       while (acc >= 1000 / 60) {
         acc -= 1000 / 60;
         const s = reel.current;
@@ -133,7 +140,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         const inside = s.fish >= s.zone - GRACE && s.fish <= s.zone + s.size + GRACE;
         if (inside && ++bubble % 40 === 0 && fishEl.current) fx.play('fish_bubble', fishEl.current, 0, 1.2);
         if (r === 'lost') {
-          alive = false; whir.stop(); setPhase('miss'); setMsg('줄이 끊어졌다… 놓쳐 버렸다!');
+          alive = false; whir.stop(); hold.current = false; setPhase('miss'); setMsg('줄이 끊어졌다… 놓쳐 버렸다!'); beat.start(BEAT.result, '줄이 끊어졌다!');
           let up = false;
           updateSlot(sl => { up = gainFishXp(sl.meta, FISH_XP_LOST); });
           if (up) levelUp();
@@ -141,7 +148,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
           return;
         }
         if (r === 'caught') {
-          alive = false; whir.stop();
+          alive = false; whir.stop(); hold.current = false;
           const perfect = s.perfect, got = s.chest?.done ? treasure.current : null;
           const { cm, ratio } = rollSize(fish.id, Math.random, power.current, perfect, tune.size);
           const shiny = Math.random() < tune.shiny;
@@ -154,7 +161,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
           const bonus = first ? Math.max(tune.firstMul, tune.recordMul) : record ? tune.recordMul : 1; // a first catch is also a record
           const { paid, free } = payRound('fishing', Math.round(fishPay(fish, ratio, shiny, perfect, tune.perfectMul, tune.pay) * bonus) + (got?.tp ?? 0));
           if (up) setTimeout(levelUp, 900);
-          setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); cornerResult(paid, 0, free);
+          setCaught({ cm, shiny, paid, record, free, perfect, treasure: got }); setPhase('got'); beat.start(BEAT.result, perfect ? '퍼펙트!' : '낚았다!'); cornerResult(paid, 0, free);
           const b = fx.box.current, [bx, by] = bobAt();
           fx.play('fish_catch', bx, by + 10, 1.6); mini.sound('reelin'); buzz(30);
           if (b && perfect) setTimeout(() => fx.play('fish_perfect', b.clientWidth / 2, b.clientHeight / 2, 2), 250);
@@ -198,6 +205,7 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
         onPointerDown={e => { e.preventDefault(); press(); }}
         onPointerUp={release} onPointerLeave={() => { hold.current = false; if (phase === 'charge') cast(); }} onPointerCancel={release}>
         {fx.layer}
+        <BeatBanner beat={beat} />
         {(phase === 'wait' || phase === 'bite' || phase === 'reel') && <>
           <div className={'fish-ripple' + (phase !== 'wait' ? ' bite' : '')} style={bob} />
           <span className={'fish-bobber' + (phase !== 'wait' ? ' pull' : ' fly')} style={{ ...bob, backgroundImage: `url(${BOBBER})` }} />
@@ -230,17 +238,17 @@ export function FishingGame({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <span className="fish-hud">{night ? '🌙 밤' : '☀ 낮'}</span>
-        {(phase === 'idle' || phase === 'got' || phase === 'miss') && <span className="fish-hint">누르고 있다가 떼서 던지기</span>}
+        {(phase === 'idle' || phase === 'got' || phase === 'miss') && !beat.busy() && <span className="fish-hint">누르고 있다가 떼서 던지기</span>}
         {phase === 'reel' && <span className="fish-hint">누르면 막대가 올라가요</span>}
       </div>
       <b style={{ textAlign: 'center' }}>{msg}{caught ? (caught.free ? PRACTICE : ` (+${caught.paid.toLocaleString()} TP)`) : ''}</b>
-      {(phase === 'wait' || phase === 'bite') && <button className="btn primary" onClick={strike}>당기기!</button>}
-      {phase === 'reel' && <button className="btn small" onClick={giveUp}>포기하기</button>}
+      {(phase === 'wait' || phase === 'bite') && <button className="btn primary" disabled={beat.busy()} onClick={strike}>당기기!</button>}
+      {phase === 'reel' && <button className="btn small" disabled={beat.busy()} onClick={giveUp}>포기하기</button>}
       {(phase === 'idle' || phase === 'got' || phase === 'miss' || phase === 'charge') && (
         <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
           <button className="btn" onClick={() => setDexOpen(true)}>낚시 도감</button>
           <button className="btn" onClick={() => setSkillsOpen(true)}>낚시 기술{fishPoints(meta.angler ?? { xp: 0 }) > 0 ? ` (+${fishPoints(meta.angler ?? { xp: 0 })})` : ''}</button>
-          <button className="btn primary" onPointerDown={e => { e.preventDefault(); beginCharge(); }} onPointerUp={release} onPointerLeave={() => { if (phase === 'charge') cast(); }}>
+          <button className="btn primary" disabled={beat.busy()} onPointerDown={e => { e.preventDefault(); beginCharge(); }} onPointerUp={release} onPointerLeave={() => { if (phase === 'charge') cast(); }}>
             {phase === 'charge' ? '떼면 던져요!' : phase === 'idle' ? '낚싯대 던지기' : '다시 던지기'}
           </button>
         </div>

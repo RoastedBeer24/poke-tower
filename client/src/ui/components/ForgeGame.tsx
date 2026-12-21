@@ -11,6 +11,11 @@ import { keyFor, keyOf } from '../keymap';
 import { tuning, gradeOf, GRADES, type Recipe, type ForgeState } from '../../game/forge';
 import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, BURN, COLD, SOAK, type Run } from '../../game/forgeGame';
 import { itemSrcs } from '../assets';
+import { useBeat, BEAT } from '../beat';
+import { BeatBanner } from './BeatBanner';
+
+/** The caption of the beat into each step. */
+const STEP_BANNER: Record<Run['phase'], string> = { heat: '다시 화로로', forge: '모루 위로!', quench: '이제 담금질', grind: '숫돌 앞으로', done: '완성!' };
 import { preloadForgeFx, fxIndex, drawFx, forgeSound, forgeLoop, buzz, type Playing, type FxName } from '../forgeFx';
 
 const W = 440, H = 180;
@@ -76,6 +81,7 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
   const [tune] = useState(() => tuning(f));
   const [k] = useState(() => knobs(r, tune));
   const run = useRef<Run>(newRun(r, !!repair));
+  const beat = useBeat(); // a pause between the steps: no input, the metal waits
   const [, force] = useState(0);
   const cv = useRef<HTMLCanvasElement>(null), fxc = useRef<HTMLCanvasElement>(null), lcv = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -135,9 +141,16 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
       const dt = howtoOpen() ? 0 : Math.min(0.05, (now - last) / 1000); last = now; // paused while its explanation is open
       const R = run.current;
       // a hammer blow holds the moment for a few frames (hitstop): the marker waits, the fire keeps burning
-      step(R, k, R.phase === 'forge' && now < hitstop.current ? 0 : dt);
+      step(R, k, beat.busy() || (R.phase === 'forge' && now < hitstop.current) ? 0 : dt);
       react();
-      if (fade.current.phase !== R.phase) fade.current = { phase: R.phase, t: fade.current.phase ? now : 0 };
+      if (fade.current.phase !== R.phase) {
+        // A new step: let go of whatever was held, and give it a moment (a press must start anew afterwards).
+        if (fade.current.phase) {
+          R.bellows = false; R.press = false;
+          beat.start(R.phase === 'done' ? BEAT.result : BEAT.step, STEP_BANNER[R.phase]);
+        }
+        fade.current = { phase: R.phase, t: fade.current.phase ? now : 0 };
+      }
       // loops follow the game
       fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
       soak.set(R.phase === 'quench' && R.dipped && R.press ? 1 : 0);
@@ -227,29 +240,32 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
     settled.current = true;
     onDone(sc.q);
     const gr = gradeOf(sc.q, tune.masterAt);
-    setTimeout(() => { play(`grade${gr}` as FxName, 220, 90, gr >= 3 ? 1 : 0.9); if (gr >= 2) forgeSound('jingle'); else if (gr >= 1) forgeSound('clank', 0.5); }, 300);
-    if (gr >= 3) buzz([30, 40, 60]);
+    setTimeout(() => { play(`grade${gr}` as FxName, 220, 90, gr >= 3 ? 1 : 0.9); if (gr >= 2) forgeSound('jingle'); else if (gr >= 1) forgeSound('clank', 0.5); }, BEAT.result - 200);
+    if (gr >= 3) setTimeout(() => buzz([30, 40, 60]), BEAT.result - 200);
   });
 
   const main = (down: boolean) => {
     const P = run.current;
     if (P.phase === 'done') return;
+    if (beat.busy()) { if (!down) act(P, k, 'release'); return; }
     if (P.phase === 'forge') { if (down) { swing.current = performance.now(); act(P, k, 'strike'); } return; }
     if (down && P.phase === 'heat') forgeSound('bellows', 0.7);
     act(P, k, down ? 'press' : 'release');
   };
   const second = () => {
     const P = run.current;
+    if (beat.busy()) return;
     if (P.phase === 'heat') act(P, k, 'pull');
     else if (P.phase === 'forge') act(P, k, 'reheat');
   };
   const mainRef = useRef(main), secondRef = useRef(second), exitRef = useRef(onExit);
+  const beatRef = useRef(beat);
   mainRef.current = main; secondRef.current = second; exitRef.current = onExit;
   useEffect(() => {
     const isMain = (e: KeyboardEvent) => e.key === ' ' || keyOf(e) === keyFor('A') || e.key === 'Enter';
     const kd = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (isMain(e)) { e.preventDefault(); if (run.current.phase === 'done') exitRef.current(); else mainRef.current(true); }
+      if (isMain(e)) { e.preventDefault(); if (run.current.phase === 'done') { if (!beatRef.current.busy()) exitRef.current(); } else mainRef.current(true); }
       else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); secondRef.current(); }
     };
     const ku = (e: KeyboardEvent) => { if (isMain(e)) { e.preventDefault(); mainRef.current(false); } };
@@ -292,6 +308,7 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
         <div ref={stage} style={{ position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`, borderRadius: 8, overflow: 'hidden', background: 'radial-gradient(ellipse at 50% 85%, #4a3324 0%, #2a1d16 55%, #17110d 100%)', isolation: 'isolate' }}>
           {[cv, fxc, lcv].map((ref, i) => <canvas key={i} ref={ref} width={W} height={H} aria-hidden="true"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', imageRendering: 'pixelated', pointerEvents: 'none', ...(i === 2 ? { mixBlendMode: 'plus-lighter' as const } : {}) }} />)}
+          <BeatBanner beat={beat} />
         </div>
         {/* every step keeps the same rows, so the buttons never move under a finger */}
         <div style={{ minHeight: 14 }}>
@@ -304,18 +321,18 @@ export function ForgeGame({ r, f, repair, onDone, onExit }: { r: Recipe; f: Forg
           {R.phase === 'forge' && <span className="muted" style={{ fontSize: 12 }}>쇠 색: {heatName(R.temp)} · 남은 곳 {R.segs.filter(s => s > 0).length}군데{R.cracks ? ` · 금 ${R.cracks}` : ''}</span>}
           {R.phase === 'heat' && R.temp >= BURN && <span style={{ fontSize: 12, color: '#ff8a6a' }}>쇠가 타고 있어요!</span>}
           {msg.current && <b>{msg.current}</b>}
-          {R.phase === 'done' && <span>품질 {sc.q}점 · <b>{GRADES[gr]}</b> {stars(gr)}</span>}
+          {R.phase === 'done' && !beat.busy() && <span>품질 {sc.q}점 · <b>{GRADES[gr]}</b> {stars(gr)}</span>}
         </div>
         {R.phase === 'done'
           // 받기 only takes a press that STARTS on it (the tap that finished the piece must not take it too)
           ? <button className="btn primary" style={{ padding: '18px 0', fontSize: 18 }}
-            onPointerDown={() => { armed.current = true; }} onClick={() => { if (armed.current) onExit(); }}><Kbd k="U" />받기</button>
+            disabled={beat.busy()} onPointerDown={() => { armed.current = !beat.busy(); }} onClick={() => { if (armed.current && !beat.busy()) onExit(); }}><Kbd k="U" />받기</button>
           : <div className="row" style={{ gap: 8 }}>
-            <button className="btn primary grow" style={{ padding: '18px 0', fontSize: 17, flex: 2 }}
+            <button className="btn primary grow" style={{ padding: '18px 0', fontSize: 17, flex: 2 }} disabled={beat.busy()}
               onPointerDown={e => { e.preventDefault(); main(true); }} onPointerUp={() => main(false)} onPointerLeave={() => main(false)} onPointerCancel={() => main(false)}>
               <Kbd k="Space" />{mainLabel}
             </button>
-            <button className="btn" style={{ padding: '18px 0', fontSize: 15, flex: 1 }} disabled={!secondLabel} onClick={second}>
+            <button className="btn" style={{ padding: '18px 0', fontSize: 15, flex: 1 }} disabled={!secondLabel || beat.busy()} onClick={second}>
               <Kbd k="E" />{secondLabel || '—'}
             </button>
           </div>}

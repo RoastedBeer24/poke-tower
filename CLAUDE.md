@@ -64,6 +64,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `GameFrame`; the games' own cash-out / stand-up buttons still work). `useBackdrop` (a press that also started on the
   backdrop) is left only for the town dialogue box's tap-to-advance. The touch pad hides under any `.overlay` (styles.css) and
   ordinary screens have no touch pad (`PadNav` = keyboard / gamepad only).
+- Step changes in minigames (owner's call: nothing jumps straight on): `ui/beat.ts` `useBeat` = a pause between two steps
+  (`BEAT` short / step / result ms; no input meanwhile, buttons disabled, a caption by `BeatBanner`), and `ui/inputGuard.ts`
+  `holdInput(ms)` (imported first in main.tsx) swallows every new key / pointer press window-wide for a moment (key-ups pass), so
+  the press that ended a step never takes the next one. Every result calls it (`frame.tsx` `cornerResult`, dig / vein ends, quiz
+  answers, Athlon events); the forge and fishing use `useBeat` at each step. Key handlers ignore `e.repeat`.
 - Town people: the town runs walk frames step / stand / other step and the run frames back and forth once per tile, keeping
   the run pose between steps. Owner-supplied town people: `tools/town/npcs.py` (sources in `npc_src/`: a 4x5
   walk sheet on black + a portrait on white) → `chars/hg/<gfx>.png` (64 px cells) + bust `portraits/npc/<gfx>.png`

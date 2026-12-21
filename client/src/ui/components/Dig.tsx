@@ -10,6 +10,8 @@ import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, co
 import { keyFor } from '../keymap';
 import { gwa } from '../../game/battle/josa';
 import { mini, buzz, useFxOverlay } from '../miniFx';
+import { holdInput } from '../inputGuard';
+import { BEAT } from '../beat';
 
 const BASE = import.meta.env.BASE_URL + 'dig/';
 interface Sheet { fx: Record<string, [number, number, number, number]>; objects: Record<string, ObjMeta> }
@@ -60,6 +62,7 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
     const lines = banked.current;
     const caved = w.wall === 0 && got.length < treasures(w).length;
     onEnd?.();
+    holdInput(700 + BEAT.result); // the wall's end shows before anything else can be pressed
     if (caved) { fxAt('dig_collapse', 104, 112, 1.6); mini.sound('collapse'); buzz([40, 30, 80]); }
     setTimeout(() => {
       sfx(got.length ? 'level' : 'weak');

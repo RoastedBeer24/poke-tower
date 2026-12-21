@@ -16,6 +16,8 @@ import { arena, monStatic } from '../../assets';
 import { followerSprite, loadFollowers } from '../../follow';
 import { Sprite } from '../Sprite';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound } from './frame';
+import { holdInput } from '../../inputGuard';
+import { BEAT } from '../../beat';
 
 const ATH = import.meta.env.BASE_URL + 'athlon/';
 const BALLS = import.meta.env.BASE_URL + 'balls/';
@@ -86,7 +88,7 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
   };
   const quit = () => { if (!confirm('포켓슬론을 그만둘까요? 이번 판은 보상 없이 끝나요.')) return; clearInterval(countT.current); setPhase('idle'); setSub('intro'); setMsg('그만두었어요. 다시 나가려면 팀을 고르세요.'); };
   const doneEvent = (ev: Ev, p: number) => {
-    setPts(x => ({ ...x, [ev]: p })); setSub('done'); cornerCard();
+    setPts(x => ({ ...x, [ev]: p })); setSub('done'); cornerCard(); holdInput(BEAT.step); // the event's score stays a moment
   };
   const next = () => {
     const order: Ev[] = ['hurdle', 'smash', 'disc'];

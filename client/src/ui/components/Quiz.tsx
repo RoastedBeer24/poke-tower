@@ -10,6 +10,8 @@ import { ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
 import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { addTp } from '../../game/tp';
+import { holdInput } from '../inputGuard';
+import { BEAT } from '../beat';
 
 export const QUIZ_PER_DAY = 100; // paid answers a day (ten times the first number, owner's call); then it goes on unpaid
 export const QUIZ_WON = 10;
@@ -43,6 +45,7 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const fx = useFxOverlay(mini);
   const answer = (c: string) => {
     if (chosen) return;
+    holdInput(BEAT.short); // the answer shows before 다음 문제 can be pressed
     setPaidNow(earned < QUIZ_PER_DAY);
     setChosen(c);
     if (q.kind !== 'type') playCry(q.mon);

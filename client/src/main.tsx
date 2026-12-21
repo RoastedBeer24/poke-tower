@@ -1,3 +1,4 @@
+import './ui/inputGuard'; // first: its listeners run before every other one
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
