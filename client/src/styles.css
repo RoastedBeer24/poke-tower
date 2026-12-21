@@ -1054,3 +1054,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .fshop-row.owned { background: #4caf5022; }
 .fshop-row img { width: 30px; height: 30px; image-rendering: pixelated; flex: none; }
 .fshop-row .muted { font-size: 11px; }
+.home-star { font-weight: 700; font-size: 11px; }
+.home-star.gold { color: #e0b030; }
+.home-star.silver { color: #b8c4d0; }
+.home-fert { padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,0.05); }

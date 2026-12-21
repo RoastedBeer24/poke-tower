@@ -4,6 +4,7 @@ import {
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
+  starOdds, starsOf, buyFert, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
 /** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
@@ -296,5 +297,41 @@ describe('마이 하우스 audit fixes', () => {
     expect(gift?.gift).toBe(5000 + 7500);
     migrateHome(m);
     expect(m.inbox?.filter(i => i.id === 'gift:farmland').length).toBe(1);
+  });
+  it('quality stars: rolled at harvest, raised by fertilizer, shipped best first, used ordinary first', () => {
+    const m = meta(10000), h = homeOf(m), t = dryNoon(2031, 6);
+    expect(starOdds(1, {}, 'deluxe')[1]).toBeGreaterThan(starOdds(1)[1]);
+    expect(buyFert(m, 'deluxe', 2)).toBe(''); expect(m.tp).toBe(10000 - FERTS.deluxe.price * 2);
+    h.fertOn = 'deluxe'; h.seeds.lettuce = 2;
+    expect(plant(h, 0, 'lettuce', t)).toBe(true);
+    expect(h.field[0]!.f).toBe('deluxe'); expect(h.fert!.deluxe).toBe(1);
+    h.field[0]!.g = totalMs('lettuce');
+    const r = harvest(h, 0, t, () => 0)!; // the lowest roll = gold
+    expect(r.star).toBe(2); expect(starsOf(h, 'lettuce')).toEqual([0, r.n]);
+    h.goods.lettuce = 3; h.stars = { lettuce: [1, 1] };
+    const p = PRICE.lettuce;
+    expect(shipValue(m, 'lettuce', 1)).toBe(Math.round(p * 1.5));
+    expect(goodWorth(m, 'lettuce')).toBe(Math.round(p * (1 + 1.25 + 1.5)));
+    // the café / processing take ordinary ones first: the stars stay while ordinary ones last
+    h.goods.lettuce = 2; expect(starsOf(h, 'lettuce')).toEqual([1, 1]);
+    h.goods.lettuce = 1; expect(starsOf(h, 'lettuce')).toEqual([0, 1]);
+    normalizeHome(h); expect(h.stars!.lettuce).toEqual([0, 1]);
+    h.goods.lettuce = 3; h.stars = { lettuce: [1, 1] };
+    ship(m, { lettuce: 2 });
+    expect(h.goods.lettuce).toBe(1); expect(h.stars?.lettuce).toBeUndefined();
+  });
+  it('the compost bin turns crops into basic fertilizer', () => {
+    const m = meta(), h = homeOf(m);
+    h.goods.potato = COMPOST - 1;
+    expect(compost(m, 'potato')).not.toBe('');
+    h.goods.potato = COMPOST + 1;
+    expect(compost(m, 'potato')).toBe('');
+    expect(h.goods.potato).toBe(1); expect(h.fert!.basic).toBe(1);
+  });
+  it('every crop is a café premium ingredient', () => {
+    for (const c of CROP_IDS) {
+      expect((FARM_CROPS as readonly string[]).includes(c)).toBe(true);
+      expect(dishOf(CAFE_FARM_BONUS.dish[c as typeof FARM_CROPS[number]]).crop).toBe(c);
+    }
   });
 });

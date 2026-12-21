@@ -24,7 +24,7 @@ export const FLAVOR_BERRY = Object.fromEntries(Object.entries(BERRY_FLAVOR).map(
 /** Home-grown crops (마이 하우스's field, game/home.ts CROPS ids) and the 가공기's goods (game/home.ts RECIPES): bring some
  *  to the shift and a few premium dishes open up. */
 export const FARM_CROPS = ['mushroom', 'leek', 'bamboo', 'root', 'bigmushroom', 'tartapple', 'sweetapple', 'herb', 'balm', 'syrupyapple',
-  'pickle', 'jam', 'juice', 'tea', 'driedmush'] as const;
+  'pickle', 'jam', 'juice', 'tea', 'driedmush', 'lettuce', 'potato', 'onion', 'cucumber', 'tomato', 'basil', 'pepper', 'strawberry'] as const;
 export type BaseIngredient = typeof BASE_INGREDIENTS[number];
 export type Berry = typeof BERRIES[number];
 export type FarmCrop = typeof FARM_CROPS[number];
@@ -44,6 +44,9 @@ export const INGREDIENT_KO: Record<Ingredient, { name: string; short: string }> 
   syrupyapple: { name: '꿀맛사과', short: '꿀맛사과' },
   pickle: { name: '대파절임', short: '대파절임' }, jam: { name: '사과잼', short: '사과잼' }, juice: { name: '꿀사과주스', short: '주스' },
   tea: { name: '허브차', short: '허브차' }, driedmush: { name: '말린버섯', short: '말린버섯' },
+  lettuce: { name: '양상추', short: '양상추' }, potato: { name: '감자', short: '감자' }, onion: { name: '양파', short: '양파' },
+  cucumber: { name: '오이', short: '오이' }, tomato: { name: '토마토', short: '토마토' }, basil: { name: '바질', short: '바질' },
+  pepper: { name: '파프리카', short: '파프리카' }, strawberry: { name: '딸기', short: '딸기' },
 };
 export const isBerry = (i: string): i is Berry => (BERRIES as readonly string[]).includes(i);
 export const isCrop = (i: string): i is FarmCrop => (FARM_CROPS as readonly string[]).includes(i);
@@ -103,6 +106,15 @@ export const MENU: Dish[] = [
   { id: 'applefloat', name: '사과크림소다', recipe: ['juice', 'cream'], crop: 'juice' },
   { id: 'milktea', name: '허브밀크티', recipe: ['tea', 'milk', 'honey'], crop: 'tea' },
   { id: 'mushrisotto', name: '말린버섯리소토', recipe: ['driedmush', 'cheese', 'milk'], crop: 'driedmush' },
+  // 2026-12 vegetables
+  { id: 'lettucesand', name: '양상추치즈샌드', recipe: ['bread', 'lettuce', 'cheese'], crop: 'lettuce' },
+  { id: 'potatosoup', name: '감자수프', recipe: ['milk', 'potato'], crop: 'potato' },
+  { id: 'onioncurry', name: '양파카레', recipe: ['spice', 'onion', 'sausage'], crop: 'onion' },
+  { id: 'cucumbersand', name: '오이샌드', recipe: ['bread', 'cucumber'], crop: 'cucumber' },
+  { id: 'tomatostew', name: '토마토스튜', recipe: ['tomato', 'sausage', 'egg'], crop: 'tomato' },
+  { id: 'basiltoast', name: '바질치즈토스트', recipe: ['bread', 'basil', 'cheese'], crop: 'basil' },
+  { id: 'pepperfry', name: '파프리카볶음', recipe: ['pepper', 'sausage'], crop: 'pepper' },
+  { id: 'strawcake', name: '딸기케이크', recipe: ['bread', 'cream', 'strawberry'], crop: 'strawberry' },
 ];
 export const dishOf = (id: string) => MENU.find(d => d.id === id)!;
 /** Home-grown crops: each opens one premium dish that pays `mult` times a dish of its size, and is used up when served.

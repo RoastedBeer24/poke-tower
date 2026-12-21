@@ -25,7 +25,8 @@ import { addGift } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 
-export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple';
+export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
+  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry';
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
 export type GoodId = CropId | ProductId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -55,11 +56,21 @@ export const CROPS: Record<CropId, CropDef> = {
   herb: { id: 'herb', name: '부활초', tree: 'oran', seed: 160, hours: 16, yield: [1, 1], level: 6, xp: 16, seasons: ['spring', 'summer'] },
   balm: { id: 'balm', name: '향기버섯', tree: 'mago', seed: 260, hours: 24, yield: [1, 1], level: 8, xp: 24, seasons: ['winter'] },
   syrupyapple: { id: 'syrupyapple', name: '꿀맛사과', tree: 'sitrus', seed: 1200, hours: 24, regrow: 16, yield: [2, 2], level: 10, xp: 24, seasons: ['summer', 'autumn'] },
+  // 2026-12: ordinary vegetables (Scarlet / Violet's sandwich ingredients and Sword / Shield's potatoes as icons, tools/home.py API_CROPS)
+  lettuce: { id: 'lettuce', name: '양상추', tree: 'aguav', seed: 30, hours: 2, yield: [1, 1], level: 1, xp: 2, seasons: ['spring', 'autumn'] },
+  potato: { id: 'potato', name: '감자', tree: 'rawst', seed: 40, hours: 4, yield: [1, 2], level: 2, xp: 4, seasons: ['spring', 'autumn'] },
+  onion: { id: 'onion', name: '양파', tree: 'aspear', seed: 50, hours: 5, yield: [1, 1], level: 2, xp: 5, seasons: ['spring', 'winter'] },
+  cucumber: { id: 'cucumber', name: '오이', tree: 'lum', seed: 250, hours: 8, regrow: 5, yield: [2, 2], level: 4, xp: 6, seasons: ['summer'] },
+  tomato: { id: 'tomato', name: '토마토', tree: 'figy', seed: 300, hours: 10, regrow: 6, yield: [2, 3], level: 4, xp: 7, seasons: ['summer'] },
+  basil: { id: 'basil', name: '바질', tree: 'wepear', seed: 200, hours: 10, yield: [1, 1], level: 5, xp: 12, seasons: ['summer'] },
+  pepper: { id: 'pepper', name: '파프리카', tree: 'razz', seed: 400, hours: 12, regrow: 8, yield: [2, 2], level: 7, xp: 9, seasons: ['summer', 'autumn'] },
+  strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 600, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
 };
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What a good sells for at 펠리퍼 택배. */
 export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
+  lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200,
   honey: 150, milk: 120, nugget: 500, pearl: 70, bigroot: 200,
   pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080,
 };
@@ -69,6 +80,23 @@ export const GOOD_NAME: Record<GoodId, string> = {
   pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
+/** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
+ *  (`HomeSave.stars`): shipping sends the best first; any other use takes ordinary ones first. */
+export const STAR_PAY = [1, 1.25, 1.5];
+export const STAR_NAME = ['', '은별', '금별'];
+/** 비료: bought from the gardener or made at the 퇴비통 (COMPOST crops of any kind -> one 기본 비료); put into the soil when
+ *  planting (`HomeSave.fertOn`), they raise that planting's chance of silver / gold stars. */
+export type FertId = 'basic' | 'deluxe';
+export const FERTS: Record<FertId, { name: string; price: number; silver: number; gold: number }> = {
+  basic: { name: '기본 비료', price: 120, silver: 0.25, gold: 0.05 },
+  deluxe: { name: '고급 비료', price: 450, silver: 0.3, gold: 0.2 },
+};
+export const COMPOST = 5;
+/** [silver, gold] among `n` of a good (stars beyond what is left were used up, ordinary ones first). */
+export function starsOf(h: HomeSave, g: GoodId): [number, number] {
+  const n = h.goods[g] ?? 0, st = h.stars?.[g] ?? [0, 0], gd = Math.min(n, Math.max(0, st[1]));
+  return [Math.min(n - gd, Math.max(0, st[0])), gd];
+}
 export const goodIcon = (g: GoodId) => `${import.meta.env.BASE_URL}home/items/${g}.png`;
 
 /** The farmland on the farm map (tools/region/maps/home.py PLAN 'F' / 'G' / 'J' / 'K'), as rectangles in plot order.
@@ -243,6 +271,8 @@ export const DECOR_IDS = Object.keys(DECOR);
 export interface Plot {
   /** tilled (the hoe): only tilled plots take seeds */
   t?: 1;
+  /** the fertilizer put in with this planting */
+  f?: FertId;
   c?: CropId;
   g?: number; // ms grown
   u?: number; // when g was last brought up to date
@@ -268,6 +298,11 @@ export interface HomeSave {
   hoe?: number;
   /** save shape: 2 = tilled plots (migrateHome) */
   v?: number;
+  /** silver / gold stars among `goods` (STAR_PAY) */
+  stars?: Partial<Record<GoodId, [number, number]>>;
+  /** fertilizer owned, and the kind put in when planting ('' = none) */
+  fert?: Partial<Record<FertId, number>>;
+  fertOn?: FertId | '';
   field: Plot[]; // MAX_PLOTS long
   can: number; // watering can tier
   sprinklers: number[]; // plot indices holding a 연꽃몬 스프링클러
@@ -315,6 +350,13 @@ export function normalizeHome(h: HomeSave): number {
     const keep = h.sprinklers.filter(ok);
     h.sprSpare = (h.sprSpare ?? 0) + h.sprinklers.length - keep.length;
     h.sprinklers = keep;
+  }
+  if (h.stars) for (const g of Object.keys(h.stars) as GoodId[]) {
+    const st = h.stars[g]!, have = h.goods[g] ?? 0;
+    let [sv, gd] = [Math.max(0, st[0] | 0), Math.max(0, st[1] | 0)];
+    if (gd > have) gd = have;
+    if (sv + gd > have) sv = have - gd;
+    if (!sv && !gd) delete h.stars[g]; else if (sv !== st[0] || gd !== st[1]) h.stars[g] = [sv, gd];
   }
   const maps = homeMapsAt(h.level);
   if (h.placed.some(p => !maps.has(p.map))) {
@@ -407,13 +449,20 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
 export function plant(h: HomeSave, i: number, c: CropId, now: number, sk: Ranks = {}, r: () => number = Math.random): boolean {
   if (plotState(h, i, now) !== 'empty' || (h.seeds[c] ?? 0) <= 0) return false;
   if (!(r() < 0.15 * (sk.seedsave ?? 0))) h.seeds[c] = (h.seeds[c] ?? 0) - 1;
-  const was = h.field[i]!, p: Plot = { t: 1, c, g: 0, u: now, ...(was.e !== undefined ? { e: was.e } : {}), ...(was.k ? { k: was.k } : {}) };
+  const f = h.fertOn && (h.fert?.[h.fertOn] ?? 0) > 0 ? h.fertOn : undefined;
+  if (f) h.fert![f] = h.fert![f]! - 1;
+  const was = h.field[i]!, p: Plot = { t: 1, c, g: 0, u: now, ...(f ? { f } : {}), ...(was.e !== undefined ? { e: was.e } : {}), ...(was.k ? { k: was.k } : {}) };
   p.s = mark(p, now);
   h.field[i] = p;
   return true;
 }
 /** Pick a ripe crop: goods into the basket, xp; regrowing crops start again from their last stage. */
-export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean } | null {
+/** The chance of a silver / gold star for a pick (farm level, 좋은 흙, the plot's fertilizer). */
+export function starOdds(lv: number, sk: Ranks = {}, f?: FertId): [number, number] {
+  const fe = f ? FERTS[f] : null;
+  return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0)), Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0))];
+}
+export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean; star: number } | null {
   if (plotState(h, i, now) !== 'ripe') return null;
   const p = h.field[i]!, d = CROPS[p.c!];
   const lv = farmLevel(h.xp);
@@ -422,11 +471,13 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   const season = inSeason(d.id, seasonAt(now));
   if (season) n += SEASON_YIELD + (sk.season ?? 0);
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
+  const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
+  if (star) { const st = ((h.stars ??= {})[d.id] ??= [0, 0]); st[star - 1] += n; }
   h.xp += d.xp;
   const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: d.xp };
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
   else { const q: Plot = { t: 1, k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
-  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season };
+  return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star };
 }
 /** Till grass into a plot (the hoe). */
 export function till(h: HomeSave, i: number, now: number): boolean {
@@ -544,9 +595,11 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
   for (const [g, n] of Object.entries(goods) as [GoodId, number][]) {
     const k = Math.min(n ?? 0, h.goods[g] ?? 0);
     if (k <= 0) continue;
+    const st = starsOf(h, g), gd = Math.min(k, st[1]), sv = Math.min(k - gd, st[0]);
     h.goods[g] = (h.goods[g] ?? 0) - k;
     if (!h.goods[g]) delete h.goods[g];
-    total += k * shipPrice(meta, g);
+    if (h.stars?.[g]) { if (st[0] - sv || st[1] - gd) h.stars[g] = [st[0] - sv, st[1] - gd]; else delete h.stars[g]; }
+    total += Math.round(shipPrice(meta, g) * (k - gd - sv + sv * STAR_PAY[1]! + gd * STAR_PAY[2]!));
   }
   if (total) noteStat(meta, 'shipTp', total);
   const d = today();
@@ -556,6 +609,34 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
   if (now) addTp(meta, now, 'home');
   if (total > now) carryTp(meta, 'home', total - now);
   return [now, total - now];
+}
+/** What k of a good ship for now (the best stars go first, as `ship` sends them). */
+export function shipValue(meta: Meta, g: GoodId, k: number): number {
+  const h = homeOf(meta), st = starsOf(h, g);
+  k = Math.min(k, h.goods[g] ?? 0);
+  const gd = Math.min(k, st[1]), sv = Math.min(k - gd, st[0]);
+  return Math.round(shipPrice(meta, g) * (k - gd - sv + sv * STAR_PAY[1]! + gd * STAR_PAY[2]!));
+}
+/** What all of a good in the basket ships for now (stars counted). */
+export const goodWorth = (meta: Meta, g: GoodId) => shipValue(meta, g, homeOf(meta).goods[g] ?? 0);
+/** Buy fertilizer from the gardener. */
+export function buyFert(meta: Meta, f: FertId, n: number): string {
+  const cost = FERTS[f].price * n;
+  if ((meta.tp ?? 0) < cost) return 'TP가 모자라요.';
+  addTp(meta, -cost, 'home');
+  const h = homeOf(meta);
+  (h.fert ??= {})[f] = (h.fert[f] ?? 0) + n;
+  return '';
+}
+/** 퇴비통: COMPOST crops (ordinary ones first) -> one 기본 비료. */
+export function compost(meta: Meta, g: CropId): string {
+  const h = homeOf(meta);
+  if ((h.goods[g] ?? 0) < COMPOST) return `${iga(GOOD_NAME[g])} ${COMPOST}개 있어야 해요.`;
+  h.goods[g] = (h.goods[g] ?? 0) - COMPOST;
+  if (!h.goods[g]) delete h.goods[g];
+  normalizeHome(h);
+  (h.fert ??= {}).basic = (h.fert.basic ?? 0) + 1;
+  return '';
 }
 export const shipLeft = (meta: Meta) => { const h = homeOf(meta), cap = shipCap(meta); return h.ship.day === today() ? Math.max(0, cap - h.ship.tp) : cap; };
 

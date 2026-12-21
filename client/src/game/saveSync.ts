@@ -83,7 +83,7 @@ export const RULES: Tree = {
       level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
-      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
+      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)

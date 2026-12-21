@@ -17,7 +17,7 @@ import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, HUT, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
-  plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, shipPrice, decorFree, placeDecor,
+  plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
 } from '../../game/home';
@@ -126,8 +126,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const choose = (h: HomeSave): Talk => {
     const owned = (Object.keys(h.seeds) as CropId[]).filter(c => (h.seeds[c] ?? 0) > 0);
     return owned.length
-      ? { name: '', text: '어떤 씨앗을 심을까?', choices: [...owned.map(c => ({ label: `${CROPS[c].name} 씨앗 (${h.seeds[c]}개)`, run: () => updateSlot(s => { homeOf(s.meta).seed = c; }) })), { label: '씨앗 사기', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] }
-      : { name: '', text: '씨앗이 없다. 원예 할머니에게 사 오자.', choices: [{ label: '씨앗 사기', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] };
+      ? { name: '', text: '어떤 씨앗을 심을까?', choices: [...owned.map(c => ({ label: `${CROPS[c].name} 씨앗 (${h.seeds[c]}개)`, run: () => updateSlot(s => { homeOf(s.meta).seed = c; }) })), { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] }
+      : { name: '', text: '씨앗이 없다. 원예 할머니에게 사 오자.', choices: [{ label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] };
   };
   const work = (i: number): Talk | void => {
     let out: Talk | void = undefined;
@@ -145,14 +145,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
         let lv = false, season = false, k = 0;
+        const stars = [0, 0, 0];
         for (const j of line(i, reach)) {
           const r = harvest(h, j, now, Math.random, farmSkills(s.meta));
           if (!r) continue;
-          got[r.good] = (got[r.good] ?? 0) + r.n; lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
+          got[r.good] = (got[r.good] ?? 0) + r.n; stars[r.star]! += r.n; lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
           const at = plotXY(j);
           townPop(FARM, at.x, at.y, goodIcon(r.good), 90 * k++);
         }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
         mini.sound('find', 0.8);
         if (lv) sfx('level');
       } else if (st === 'thirsty') {
@@ -266,11 +267,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       farm.push({ id: 'pelipper', kind: 'mon', x: 23, y: 10, species: 'pelipper', face: 'left', talk: () => {
         playCry('pelipper');
         const hh = homeOf(currentSlot().meta);
-        const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g, n]) => a + shipPrice(currentSlot().meta, g) * n, 0);
+        const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g]) => a + goodWorth(currentSlot().meta, g), 0);
         return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.\n\n오늘 바로 받을 수 있는 TP: ${tpText(shipLeft(currentSlot().meta))} (넘는 만큼은 내일 자동으로 들어온다)` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
       farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
-        { label: '씨앗 사기', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });
+        { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });
       farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집\n\n방명록과 방문 설정은 X 메뉴의 「마이 하우스」에서 볼 수 있다.`, choices: [{ label: '방명록 · 방문 설정', run: () => openMenu('visit') }, { label: '닫기', run: () => undefined }] }) });
     } else {
       farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집`, choices: [{ label: '방명록 남기기', disabled: !online, run: () => setWriting(owner) }, { label: '닫기', run: () => undefined }] }) });

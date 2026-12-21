@@ -14,7 +14,7 @@ import {
   SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
-  type DecorCat, type Placed,
+  type DecorCat, type Placed, FERTS, COMPOST, buyFert, compost, shipValue, starsOf, type FertId,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
@@ -85,6 +85,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
         {tab === 'seeds' && (
           <div className="col" style={{ gap: 6 }}>
             <span className="muted" style={{ fontSize: 12 }}>물을 주면 그 단계가 끝날 때까지 자라요. 세 번 물을 주면 다 자라요. (♻ = 거둔 뒤에도 다시 열려요)</span>
+            <FertBox />
             <span style={{ fontSize: 12 }}>지금은 <b>{SEASON_KO[se]}</b>{wx === 'rain' ? ' · 오늘은 비가 와서 밭이 하루 종일 젖어 있어요' : wx === 'snow' ? ' · 오늘은 눈이 와요' : ''}. <span className="home-season">제철</span> 작물은 25% 빨리 자라고 수확할 때 하나 더 열려요. 제철이 아니어도 키울 수 있어요.</span>
             {CROP_IDS.map(c => {
               const d = CROPS[c], locked = lv < d.level, ripe = inSeason(c, se);
@@ -324,7 +325,7 @@ function ShipTab() {
   const have = GOOD_IDS.filter(g => (h.goods[g] ?? 0) > 0);
   const [pick, setPick] = useState<Partial<Record<GoodId, number>>>({});
   useEffect(() => setPick(Object.fromEntries(have.map(g => [g, h.goods[g]!]))), [meta.home?.goods]); // eslint-disable-line react-hooks/exhaustive-deps
-  const total = have.reduce((a, g) => a + (pick[g] ?? 0) * shipPrice(meta, g), 0);
+  const total = have.reduce((a, g) => a + shipValue(meta, g, pick[g] ?? 0), 0);
   const left = shipLeft(meta), carry = carryTotal(meta);
   const send = () => {
     let r: [number, number] = [0, 0];
@@ -340,7 +341,7 @@ function ShipTab() {
       {have.map(g => (
         <div key={g} className="row" style={{ gap: 8 }}>
           <GoodPic g={g} />
-          <span className="grow">{GOOD_NAME[g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(shipPrice(meta, g))}</span></span>
+          <span className="grow">{GOOD_NAME[g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(shipPrice(meta, g))}<StarNote st={starsOf(h, g)} /></span></span>
           <button className="btn small" disabled={!(pick[g] ?? 0)} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) - 1 }))}>−</button>
           <b style={{ minWidth: 40, textAlign: 'center' }}>{pick[g] ?? 0}/{h.goods[g]}</b>
           <button className="btn small" disabled={(pick[g] ?? 0) >= h.goods[g]!} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) + 1 }))}>+</button>
@@ -350,6 +351,53 @@ function ShipTab() {
         <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
           <button className="btn small" onClick={() => setPick({})}>모두 빼기</button>
           <button className="btn primary" data-numkeys disabled={!total} onClick={send}><Kbd k="1" />{tpText(total)}어치 보내기</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 은별 / 금별 among a good (shipped first, x1.25 / x1.5). */
+function StarNote({ st }: { st: [number, number] }) {
+  if (!st[0] && !st[1]) return null;
+  return <> · {st[1] ? <span className="home-star gold">★금별 {st[1]}</span> : null}{st[1] && st[0] ? ' ' : ''}{st[0] ? <span className="home-star silver">★은별 {st[0]}</span> : null}</>;
+}
+
+/** 비료 (fertilizer): bought, made at the compost bin, put in with each planting. */
+function FertBox() {
+  const meta = useApp(s => s.slots[s.slot!]!.meta);
+  const h = homeOf(structuredClone({ home: meta.home }) as typeof meta), tp = tpOf(meta), on = h.fertOn ?? '';
+  const crops = CROP_IDS.filter(c => (h.goods[c] ?? 0) >= COMPOST);
+  const set = (f: FertId | '') => { updateSlot(s => { homeOf(s.meta).fertOn = f; }); sfx('select'); };
+  return (
+    <div className="col home-fert" style={{ gap: 4 }}>
+      <span style={{ fontSize: 12 }}><b>비료</b> <span className="muted">심을 때 함께 넣으면 거둔 작물이 은별(×1.25)·금별(×1.5)일 확률이 올라요.</span></span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <button className={'btn small' + (on === '' ? ' primary' : '')} onClick={() => set('')}>안 넣기</button>
+        {(Object.keys(FERTS) as FertId[]).map(f => (
+          <button key={f} className={'btn small' + (on === f ? ' primary' : '')} onClick={() => set(f)}>{FERTS[f].name} {h.fert?.[f] ?? 0}개</button>
+        ))}
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {(Object.keys(FERTS) as FertId[]).map(f => [1, 5].map(n => (
+          <button key={f + n} className="btn small" disabled={tp < FERTS[f].price * n} onClick={() => {
+            if (!confirm(`${tpText(FERTS[f].price * n)}를 내고 ${FERTS[f].name} ${n}개를 살까요?`)) return;
+            let why = '';
+            updateSlot(s => { why = buyFert(s.meta, f, n); });
+            if (why) { sfx('error'); toast(why); } else sfx('buy');
+          }}>{FERTS[f].name} {n}개 {tpText(FERTS[f].price * n)}</button>
+        )))}
+      </div>
+      <span className="muted" style={{ fontSize: 12 }}>퇴비통: 작물 {COMPOST}개(보통 품질부터)로 기본 비료 1개를 만들어요.{crops.length ? '' : ' 지금은 넣을 작물이 모자라요.'}</span>
+      {crops.length > 0 && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {crops.map(c => (
+            <button key={c} className="btn small" onClick={() => {
+              let why = '';
+              updateSlot(s => { why = compost(s.meta, c); });
+              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${GOOD_NAME[c]} ${COMPOST}개로 기본 비료를 만들었어요.`); }
+            }}>{GOOD_NAME[c]} {COMPOST}개 넣기</button>
+          ))}
         </div>
       )}
     </div>

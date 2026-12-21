@@ -153,7 +153,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `smash_rock` by `tools/home.py`) until bought. `migrateHome` (save `v` 2) keeps old open plots tilled and pays back the rows they
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
-  tree frames); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
+  tree frames; the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish); quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
   gifts; outside by day, in 포켓몬 오두막 at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day

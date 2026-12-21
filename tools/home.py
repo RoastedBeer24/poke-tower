@@ -83,6 +83,38 @@ API = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/{}
 PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed-mushrooms', 'juice': 'berry-juice'}
 
 
+# New ordinary crops (2026-12): Scarlet/Violet's sandwich-ingredient bag icons (PokeAPI), shrunk into a 24 px box like
+# the Gen 3 ones. crop id -> (PokeAPI item name, berry tree it grows through).
+API_CROPS = {
+    'lettuce': ('lettuce', 'aguav'), 'potato': ('pack-of-potatoes', 'rawst'), 'onion': ('onion', 'aspear'),
+    'cucumber': ('cucumber', 'lum'), 'tomato': ('tomato', 'figy'), 'basil': ('basil', 'wepear'),
+    'pepper': ('red-bell-pepper', 'razz'), 'strawberry': ('strawberry', 'pecha'),
+}
+
+
+def api_png(name):
+    f = os.path.join(CACHE, 'api_' + name + '.png')
+    if not os.path.exists(f):
+        os.makedirs(CACHE, exist_ok=True)
+        with urllib.request.urlopen(API.format(name), timeout=60) as r:
+            open(f, 'wb').write(r.read())
+    im = Image.open(f)
+    if im.mode == 'P' and 'transparency' not in im.info:
+        im.info['transparency'] = 0
+    im = im.convert('RGBA')
+    box = im.getbbox()
+    return im.crop(box) if box else im
+
+
+def api_icon(name, side=24):
+    im = api_png(name)
+    k = side / max(im.size)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    out = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    out.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
+    return out
+
+
 def processed():
     for gid, name in PROCESSED.items():
         f = os.path.join(CACHE, 'api_' + name + '.png')
@@ -106,9 +138,12 @@ def processed():
 def main():
     os.makedirs(os.path.join(PUB, 'home', 'items'), exist_ok=True)
     meta = json.load(open(os.path.join(CHARS, 'chars.json')))
-    for cid, (name, tree) in ITEMS.items():
-        ic = icon(name)
+    crops = [(cid, icon(name), tree) for cid, (name, tree) in ITEMS.items()]
+    crops += [(cid, api_icon(name), tree) for cid, (name, tree) in API_CROPS.items()]
+    for cid, ic, tree in crops:
         ic.save(os.path.join(PUB, 'home', 'items', cid + '.png'))
+        if cid in API_CROPS:   # the café takes them too (game/games/cafe.ts FARM_CROPS)
+            ic.save(os.path.join(PUB, 'cafe', cid + '.png'))
         if not tree:
             continue
         # The ripe crop: the plant in bloom with its crop held up over it (24x40, drawn centred on its tile).
@@ -123,7 +158,7 @@ def main():
         meta[dst] = {'w': 16, 'h': 16, 'frames': 1}
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
     processed()
-    print('ok', len(ITEMS), len(PROCESSED))
+    print('ok', len(crops), len(PROCESSED))
 
 
 if __name__ == '__main__':
