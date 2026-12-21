@@ -226,6 +226,7 @@ export interface Meta {
   inbox?: import('./inbox').InboxItem[]; // 알림함: carried-over TP paid, achievements earned (newest INBOX_CAP, oldest first)
   inboxRead?: number; // 알림함: old saves' last opening (ms); notices now carry their own `read`
   useLog?: Record<string, Record<string, number>>; // plays per content by local day, last 7 days (game/stats.ts noteUse; admin stats)
+  skills?: import('./skills').SkillsSave; // 직업 기술 (game/skills.ts): learnt ranks per profession, v = remake version
   playMs?: number; // time played on this save (all devices; counted by ui/save.ts persistSlot)
 }
 

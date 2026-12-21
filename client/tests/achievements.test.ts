@@ -6,7 +6,6 @@ import { startPlay, payOut, BIG_WIN } from '../src/game/games/common';
 import { CARD_FRAMES, cardFrame, frameOpen } from '../src/game/cardThemes';
 import { mergeSaves } from '../src/game/saveSync';
 import type { Meta, SaveSlot } from '../src/game/types';
-import { LEVEL_NAME } from '../src/game/forge';
 
 const fresh = (): Meta => ({ seen: [], caught: [], starters: [], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 1, dexRewards: 0 });
 
@@ -72,8 +71,8 @@ describe('achievements', () => {
     expect(achievementText(['jackpot'])).toBe('업적 달성: 「잭팟!」');
     expect(achievementText(['jackpot', 'champion', 'half', 'elite'])).toBe('업적 달성: 「잭팟!」 「챔피언」 「탑의 중턱」 외 1개 (+2,200 TP)');
   });
-  it('smith ranks named in the texts are the smithy\'s own', () => {
-    for (const a of groupOf('smith')) expect(a.desc).toContain(`「${LEVEL_NAME[a.progress!(fresh())[1] - 1]}」`);
+  it('profession level achievements name the level they need', () => {
+    for (const g of ['smith', 'miner-lv', 'angler-lv']) for (const a of groupOf(g)) expect(a.desc).toContain(`레벨 ${a.progress!(fresh())[1]}`);
   });
   it('climb achievements still read the climb in progress', () => {
     const m = fresh();

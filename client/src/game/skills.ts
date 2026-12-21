@@ -1,0 +1,211 @@
+// 직업 기술 (owner's call, 2026-12 remake): four professions — 대장장이 / 채광 / 낚시 / 농사 — each with levels 1-20 from
+// its own experience, one skill point per level past the first (19 in all), and a tree of three branches like the old
+// smithy's: each rank costs a point, `req` = skills that need a rank first, `lv` = the profession level a skill opens at.
+// The trees hold more ranks than there are points, so a player chooses. Resetting a tree costs RESET_TP.
+// Experience stays where it always was (meta.works.forge.xp, meta.works.mine.xp, meta.angler.xp, meta.home.xp);
+// the learnt ranks live in meta.skills (saveSync: v max, each tree atomic). No imports from the feature modules, so
+// achievements.ts and the trees' users can read it cheaply.
+import type { Meta } from './types';
+
+export type Prof = 'smith' | 'miner' | 'angler' | 'farmer';
+export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer'];
+export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사' };
+export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱' };
+export const MAX_LEVEL = 20;
+export const RESET_TP = 1000;
+
+/** Experience needed for levels 1-20 (index = level - 1). The first ten steps are the old tables, so nobody loses a level. */
+export const LEVEL_XP: Record<Prof, number[]> = {
+  smith: [0, 3, 8, 15, 25, 38, 55, 75, 100, 130, 165, 205, 250, 300, 360, 430, 510, 600, 700, 820],
+  miner: [0, 10, 25, 45, 70, 100, 140, 190, 250, 320, 400, 490, 590, 700, 820, 950, 1100, 1260, 1430, 1620],
+  angler: [0, 20, 50, 100, 170, 260, 380, 530, 720, 950, 1200, 1480, 1800, 2150, 2550, 3000, 3500, 4050, 4650, 5300],
+  farmer: [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500, 4800, 6300, 8000, 10000, 12500, 15500, 19000, 23000, 27500, 32500],
+};
+/** The profession's level (1-20) from experience. */
+export const profLevel = (p: Prof, xp: number) => Math.max(1, LEVEL_XP[p].filter(t => xp >= t).length);
+/** Experience at which the next level comes (undefined at 20). */
+export const profNextAt = (p: Prof, xp: number) => LEVEL_XP[p].find(t => t > xp);
+export const profLevelStart = (p: Prof, xp: number) => LEVEL_XP[p][profLevel(p, xp) - 1]!;
+
+export const PROF_TITLES: Record<Prof, string[]> = {
+  smith: ['견습', '풋내기', '일꾼', '장인', '명장', '고참 명장', '대장 명장', '불의 명인', '쇠의 달인', '전설의 대장장이',
+    '쇠를 읽는 자', '불꽃 조련사', '모루의 주인', '강철 장인', '명검 장인', '쇠의 현자', '불과 쇠의 대가', '대장간의 별', '천하제일 대장장이', '투발의 후계자'],
+  miner: ['초보 광부', '곡괭이 잡이', '갱도 일꾼', '광맥 탐색가', '숙련 광부', '발굴꾼', '보석 사냥꾼', '굴의 주인', '광산 명인', '지하의 달인',
+    '바위를 읽는 자', '금맥 사냥꾼', '심층 탐사가', '고대 발굴가', '광산 장인', '대지의 현자', '광석의 대가', '지하 왕국의 별', '천하제일 광부', '전설의 광부'],
+  angler: ['초보 낚시꾼', '물가 단골', '찌 읽는 사람', '손맛 아는 사람', '연못지기', '숙련 낚시꾼', '월척 사냥꾼', '물의 명인', '전설의 강태공', '낚시왕',
+    '물결을 읽는 자', '바다의 단골', '심해 사냥꾼', '대어 장인', '폭풍의 낚시꾼', '물의 현자', '낚시의 대가', '바다의 별', '천하제일 강태공', '해신의 낚시꾼'],
+  farmer: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '숙련 농부', '풍작 장인', '흙의 명인', '농장 경영자', '재배의 달인',
+    '계절을 읽는 자', '들판의 주인', '수확 장인', '열매 박사', '농장 장인', '대지의 현자', '농사의 대가', '들녘의 별', '천하제일 농부', '전설의 농부'],
+};
+export const profTitle = (p: Prof, xp: number) => PROF_TITLES[p][profLevel(p, xp) - 1]!;
+
+export interface SkillDef { id: string; name: string; desc: string; max: number; req?: string[]; lv?: number }
+export interface Branch { name: string; skills: SkillDef[] }
+
+export const TREES: Record<Prof, Branch[]> = {
+  smith: [
+    { name: '불 다루기', skills: [
+      { id: 'bellows', name: '풀무 숙련', desc: '꺼내기 좋은 쇠의 빛깔 구간이 단계마다 넓어진다.', max: 3 },
+      { id: 'keepheat', name: '달군 쇠', desc: '모루 위에서 쇠가 단계마다 15% 느리게 식는다.', max: 2 },
+      { id: 'quench', name: '담금질 감각', desc: '담금질하기 좋은 빛깔 구간이 넓어지고, 꺼낸 쇠가 단계마다 10% 천천히 식는다.', max: 2 },
+      { id: 'blaze', name: '불의 명인', desc: '풀무질로 쇠가 25% 빨리 달아오른다.', max: 1, req: ['bellows'], lv: 10 },
+    ] },
+    { name: '망치와 숫돌', skills: [
+      { id: 'steady', name: '안정된 손', desc: '망치질이 단계마다 12% 차분해져 맞히기 쉬워진다.', max: 2 },
+      { id: 'eye', name: '매의 눈', desc: '조금 빗나간 망치질도 단계마다 더 넓게 제자리에 들어간다.', max: 2, req: ['steady'] },
+      { id: 'whet', name: '고른 숫돌', desc: '숫돌에 대는 알맞은 힘의 폭이 단계마다 넓어진다.', max: 2 },
+      { id: 'master', name: '명품의 손', desc: '명품 기준이 85점에서 단계마다 4점씩 내려간다.', max: 2, req: ['eye'], lv: 8 },
+    ] },
+    { name: '장사', skills: [
+      { id: 'haggle', name: '흥정', desc: '가게에 파는 값이 단계마다 8% 오른다.', max: 3 },
+      { id: 'regulars', name: '단골손님', desc: '가게가 하루에 사 주는 물건이 단계마다 30개 늘어난다.', max: 2 },
+      { id: 'word', name: '입소문', desc: '주문·수리 사례가 단계마다 12% 늘어난다.', max: 2, req: ['haggle'] },
+      { id: 'discount', name: '도매 거래', desc: '재료를 단계마다 10% 싸게 산다.', max: 2 },
+      { id: 'thrifty', name: '알뜰한 불', desc: '만들 때 단계마다 25% 확률로 석탄을 쓰지 않는다.', max: 2 },
+      { id: 'bulk', name: '대량 단조', desc: '지닌 물건을 만들면 1개 더 나온다.', max: 1, req: ['thrifty'], lv: 10 },
+    ] },
+  ],
+  miner: [
+    { name: '광맥', skills: [
+      { id: 'aim', name: '정확한 타격', desc: '광맥의 밝은 구간이 단계마다 8% 넓어진다.', max: 2 },
+      { id: 'calm', name: '침착함', desc: '바늘이 단계마다 10% 느리게 움직이고 덜 빨라진다.', max: 2 },
+      { id: 'tough', name: '단단한 곡괭이', desc: '광맥이 금 네 번에 무너진다(원래 세 번).', max: 1, req: ['aim'] },
+      { id: 'haul', name: '광맥 감각', desc: '광맥을 끝까지 캐내면 마지막에 광석이 단계마다 1개 더 나온다.', max: 2 },
+      { id: 'gold', name: '금맥 찾기', desc: '광맥에서 금광석이 나올 확률이 단계마다 50% 늘어난다.', max: 2, req: ['haul'], lv: 6 },
+      { id: 'rhythm', name: '연타의 리듬', desc: '연속 타격 중에는 「좋음」도 광석을 반드시 떨어뜨린다.', max: 1, req: ['calm'], lv: 8 },
+    ] },
+    { name: '발굴', skills: [
+      { id: 'care', name: '조심스러운 손', desc: '벽이 단계마다 12% 덜 무너진다.', max: 2 },
+      { id: 'sense', name: '보물 감각', desc: '벽마다 단계마다 35% 확률로 보물이 하나 더 묻혀 있다.', max: 2 },
+      { id: 'deep', name: '깊은 곳의 눈', desc: '얕은 벽에서도 값진 보물이 1.5배 잘 나온다.', max: 1, req: ['sense'], lv: 10 },
+      { id: 'appraise', name: '감정사', desc: '발굴장 안내원이 보물을 단계마다 10% 비싸게 사 준다.', max: 2 },
+    ] },
+    { name: '제련', skills: [
+      { id: 'smelt', name: '제련 비법', desc: '구슬을 녹이면 두 개마다 광석이 단계마다 1개 더 나온다.', max: 2 },
+      { id: 'sift', name: '광석 고르기', desc: '「좋음」「괜찮음」 타격에서 광석이 떨어질 확률이 단계마다 10%p 오른다.', max: 2 },
+      { id: 'veteran', name: '광산 베테랑', desc: '채광 경험치를 25% 더 얻는다.', max: 1, lv: 5 },
+    ] },
+  ],
+  angler: [
+    { name: '손맛', skills: [
+      { id: 'reel', name: '릴 숙련', desc: '초록 막대가 단계마다 조금씩 길어진다.', max: 3 },
+      { id: 'drag', name: '드래그 조절', desc: '포켓몬이 막대 밖에 있을 때 게이지가 단계마다 12% 덜 줄어든다.', max: 3 },
+      { id: 'line', name: '튼튼한 줄', desc: '걸었을 때 게이지가 단계마다 더 차 있는 채로 시작한다.', max: 2, req: ['reel'] },
+      { id: 'hook', name: '챔질 감각', desc: '입질이 왔을 때 당길 수 있는 시간이 단계마다 0.4초 늘어난다.', max: 2 },
+      { id: 'king', name: '낚시왕의 손', desc: '퍼펙트로 낚으면 TP가 1.25배가 아니라 1.5배가 된다.', max: 1, req: ['drag', 'hook'], lv: 10 },
+    ] },
+    { name: '물가의 눈', skills: [
+      { id: 'cast', name: '멀리 던지기', desc: '같은 힘으로 던져도 단계마다 더 멀리 날아가 귀한 포켓몬이 잘 문다.', max: 2 },
+      { id: 'patience', name: '기다림의 미학', desc: '입질이 오기까지의 시간이 단계마다 15% 짧아진다.', max: 2 },
+      { id: 'treasure', name: '보물 사냥', desc: '보물이 나타날 확률이 단계마다 6%p 오른다.', max: 3 },
+      { id: 'shiny', name: '반짝이는 물결', desc: '색이 다른 포켓몬이 걸릴 확률이 단계마다 50% 늘어난다.', max: 2, req: ['cast'], lv: 6 },
+      { id: 'trophy', name: '월척의 기운', desc: '낚은 포켓몬이 단계마다 4%씩 더 크게 자라 있다.', max: 2, req: ['treasure'] },
+    ] },
+    { name: '어시장', skills: [
+      { id: 'market', name: '어시장 거래', desc: '낚은 포켓몬으로 받는 TP가 단계마다 8% 오른다.', max: 3 },
+      { id: 'appraise', name: '보물 감정', desc: '낚아 올린 보물로 받는 TP가 단계마다 15% 오른다.', max: 2 },
+      { id: 'collector', name: '수집가', desc: '도감에 처음 오르는 포켓몬을 낚으면 TP가 두 배가 된다.', max: 1 },
+      { id: 'record', name: '기록 사냥', desc: '최고 크기 기록을 새로 세우면 TP가 1.5배가 된다.', max: 1, req: ['market'], lv: 8 },
+    ] },
+  ],
+  farmer: [
+    { name: '재배', skills: [
+      { id: 'grow', name: '비옥한 손', desc: '작물이 단계마다 5% 빨리 자란다.', max: 3 },
+      { id: 'bounty', name: '풍작', desc: '거둘 때 단계마다 10% 확률로 하나 더 나온다.', max: 3 },
+      { id: 'season', name: '제철 농부', desc: '제철 작물을 거두면 하나 더 나온다.', max: 1, req: ['bounty'], lv: 8 },
+      { id: 'seedsave', name: '씨앗 아끼기', desc: '심을 때 단계마다 15% 확률로 씨앗이 줄지 않는다.', max: 2 },
+    ] },
+    { name: '가공', skills: [
+      { id: 'quick', name: '장인의 솜씨', desc: '가공기가 단계마다 15% 빨리 끝난다.', max: 2 },
+      { id: 'fine', name: '명품 가공', desc: '가공품을 보낼 때 받는 TP가 단계마다 10% 오른다.', max: 2 },
+      { id: 'double', name: '넉넉한 가공', desc: '가공할 때 20% 확률로 두 개가 나온다.', max: 1, req: ['quick'], lv: 10 },
+    ] },
+    { name: '농장 살림', skills: [
+      { id: 'ship', name: '펠리퍼 단골', desc: '작물을 보낼 때 받는 TP가 단계마다 6% 오른다.', max: 3 },
+      { id: 'seeds', name: '씨앗 도매', desc: '씨앗을 단계마다 10% 싸게 산다.', max: 2 },
+      { id: 'pets', name: '포켓몬 친구', desc: '물 타입 포켓몬이 한 시간에 물을 주는 밭이 단계마다 1칸 늘어난다.', max: 2 },
+      { id: 'manage', name: '농장 경영', desc: '펠리퍼 택배의 하루 상한이 2,000 TP 늘어난다.', max: 1, req: ['ship'], lv: 12 },
+    ] },
+  ],
+};
+export const skillDef = (p: Prof, id: string) => TREES[p].flatMap(b => b.skills).find(s => s.id === id);
+
+export type Ranks = Record<string, number>;
+export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks }
+export const SKILLS_VERSION = 2;
+
+/** Experience of a profession, read where it has always been kept. */
+export function profXp(meta: Meta, p: Prof): number {
+  switch (p) {
+    case 'smith': return meta.works?.forge?.xp ?? 0;
+    case 'miner': return meta.works?.mine?.xp ?? 0;
+    case 'angler': return meta.angler?.xp ?? 0;
+    case 'farmer': return meta.home?.xp ?? 0;
+  }
+}
+export const levelIn = (meta: Meta, p: Prof) => profLevel(p, profXp(meta, p));
+export const ranksOf = (meta: Meta, p: Prof): Ranks => meta.skills?.[p] ?? {};
+export const rankIn = (meta: Meta, p: Prof, id: string) => ranksOf(meta, p)[id] ?? 0;
+export const spentIn = (meta: Meta, p: Prof) => Object.values(ranksOf(meta, p)).reduce((a, n) => a + (n ?? 0), 0);
+export const pointsIn = (meta: Meta, p: Prof) => levelIn(meta, p) - 1 - spentIn(meta, p);
+/** Why a skill can't be learnt now ('' = it can). */
+export function cantLearn(meta: Meta, p: Prof, s: SkillDef): string {
+  if (rankIn(meta, p, s.id) >= s.max) return '다 익혔어요.';
+  if (s.lv && levelIn(meta, p) < s.lv) return `${PROF_NAME[p]} Lv.${s.lv}부터`;
+  const miss = (s.req ?? []).filter(r => rankIn(meta, p, r) === 0);
+  if (miss.length) return `먼저: ${miss.map(r => skillDef(p, r)?.name ?? r).join(', ')}`;
+  if (pointsIn(meta, p) <= 0) return '포인트가 없어요.';
+  return '';
+}
+export function learnSkill(meta: Meta, p: Prof, id: string): boolean {
+  const s = skillDef(p, id);
+  if (!s || cantLearn(meta, p, s)) return false;
+  const all = (meta.skills ??= { v: SKILLS_VERSION });
+  (all[p] ??= {})[id] = rankIn(meta, p, id) + 1;
+  return true;
+}
+/** Every rank of a tree back for RESET_TP (the caller takes the TP: tp.ts would make this file import the world). */
+export function clearTree(meta: Meta, p: Prof): boolean {
+  if (!spentIn(meta, p)) return false;
+  (meta.skills ??= { v: SKILLS_VERSION })[p] = {};
+  return true;
+}
+/** Points waiting in any tree (the X menu's badge). */
+export const unspentTotal = (meta: Meta) => PROFS.reduce((a, p) => a + Math.max(0, pointsIn(meta, p)), 0);
+
+/** Adds experience; returns the new level when it went up (else 0). Mining's 광산 베테랑 adds a quarter. */
+export function gainXp(meta: Meta, p: Prof, n: number): number {
+  if (n <= 0) return 0;
+  const before = levelIn(meta, p);
+  if (p === 'miner') n = Math.round(n * (1 + 0.25 * rankIn(meta, 'miner', 'veteran')));
+  switch (p) {
+    case 'smith': { const w = (meta.works ??= {}); (w.forge ??= { ore: {}, xp: 0, goods: [] }).xp += n; break; }
+    case 'miner': { const w = (meta.works ??= {}); const m = (w.mine ??= {}); m.xp = (m.xp ?? 0) + n; break; }
+    case 'angler': { const a = (meta.angler ??= { xp: 0 }); a.xp += n; break; }
+    case 'farmer': { if (meta.home) meta.home.xp += n; break; }
+  }
+  const after = levelIn(meta, p);
+  return after > before ? after : 0;
+}
+
+/**
+ * The 2026-12 remake: the old trees (the smithy's, the angler's) are gone, so every learnt rank is cleared once, mining
+ * gets its own experience from what was already mined, and the inbox holds a 5,000 TP gift (game/inbox.ts) to claim.
+ * Idempotent (meta.skills.v); every copy of a save runs it the same way, so the cloud merge sees no change from it.
+ */
+export function migrateSkills(meta: Meta, addGift: (meta: Meta) => void) {
+  if ((meta.skills?.v ?? 0) >= SKILLS_VERSION) return;
+  const w = meta.works as (Meta['works'] & { forge?: { skills?: unknown } }) | undefined;
+  const hadOld = !!(w?.forge && 'skills' in w.forge) || !!(meta.angler && 'skills' in meta.angler);
+  if (w?.forge) delete w.forge.skills;
+  if (meta.angler) delete (meta.angler as { skills?: unknown }).skills;
+  // Mining experience from the records: 4 a vein cleared, 3 a wall dug.
+  const mine = meta.works?.mine, dug = meta.works?.dig?.count ?? 0;
+  if (mine && mine.xp === undefined) mine.xp = (mine.veins ?? 0) * 4 + dug * 3;
+  else if (!mine && dug && meta.works) meta.works.mine = { xp: dug * 3 };
+  meta.skills = { ...(meta.skills ?? {}), v: SKILLS_VERSION };
+  // The gift goes to everyone who played before the remake (a brand-new save has nothing to make up for).
+  if (hadOld || (meta.works?.forge?.xp ?? 0) > 0 || (meta.angler?.xp ?? 0) > 0 || (meta.home?.xp ?? 0) > 0 || dug > 0 || (meta.tp ?? 0) > 0) addGift(meta);
+}
+/** 「채광 레벨이 올랐다! Lv.5 숙련 광부 · 기술 포인트 +1」 */
+export const levelUpText = (p: Prof, lv: number) => `${PROF_NAME[p]} 레벨이 올랐다! Lv.${lv} ${PROF_TITLES[p][lv - 1]} · 기술 포인트 +1`;

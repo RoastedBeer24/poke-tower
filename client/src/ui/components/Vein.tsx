@@ -4,7 +4,7 @@
 // sounds the dig's (ui/miniFx.ts). Every strike's ore goes to the smithy at once; no way out until the vein is done.
 import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../save';
-import { getState } from '../store';
+import { getState, toast } from '../store';
 import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
@@ -13,7 +13,8 @@ import { arena } from '../assets';
 import { mini, buzz, useFxOverlay } from '../miniFx';
 import { Pic, ORE_PIC } from './orePic';
 import { ORES, type Ore } from '../../game/forge';
-import { newVein, needleAt, strikeVein, bankOres, noteVein, veinSkills, PERFECT, OK, CRACKS, type Vein as VeinState, type Quality } from '../../game/mine';
+import { newVein, needleAt, strikeVein, bankOres, noteVein, veinSkills, cracksOf, PERFECT, OK, type Vein as VeinState, type Quality } from '../../game/mine';
+import { levelUpText } from '../../game/skills';
 import { holdInput } from '../inputGuard';
 import { BEAT } from '../beat';
 
@@ -23,7 +24,7 @@ const COLOR: Record<Quality, string> = { perfect: '#ffe066', good: '#9be37a', ok
 interface Chip { id: number; ore: Ore; dx: number; t: number }
 
 export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boolean; onEnd?: () => void; onClose: () => void }) {
-  const [v, setV] = useState<VeinState>(() => newVein(kinds, !!rare));
+  const [v, setV] = useState<VeinState>(() => newVein(kinds, !!rare, Math.random, veinSkills(getState().slots[getState().slot!]!.meta)));
   const [say, setSay] = useState<{ q: Quality; at: number } | null>(null);
   const [chips, setChips] = useState<Chip[]>([]);
   const [hitAt, setHitAt] = useState(0);
@@ -69,7 +70,9 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
     setHitAt(performance.now());
     setV(nv);
     if (nv.end) {
-      updateSlot(s => noteVein(s.meta, nv));
+      let lv = 0;
+      updateSlot(s => { lv = noteVein(s.meta, nv); });
+      if (lv) setTimeout(() => { sfx('level'); toast(levelUpText('miner', lv)); }, BEAT.result);
       onEnd?.();
       holdInput(BEAT.result); // the haul shows before 닫기 or another press
       setTimeout(() => {
@@ -118,12 +121,12 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
             </div>
             <div className="row" style={{ gap: 12, fontSize: 13, flexWrap: 'wrap' }}>
               <span className="grow">광맥 <span className="vein-hp"><span style={{ width: `${(v.hp / v.max) * 100}%` }} /></span></span>
-              <span>금 {'●'.repeat(v.cracks)}{'○'.repeat(CRACKS - v.cracks)}</span>
+              <span>금 {'●'.repeat(v.cracks)}{'○'.repeat(cracksOf(v) - v.cracks)}</span>
               <span>콤보 <b>{v.combo}</b></span>
             </div>
             <button className="btn primary" onClick={strike}><Kbd k="Space" />내리치기</button>
             <div className="muted" style={{ fontSize: 12 }}>
-              바늘이 빛나는 칸에 들어왔을 때 내리친다. 가운데일수록 광석이 잘 떨어지고, 빗나가면 광맥에 금이 간다. 금이 {CRACKS}번 가면 무너진다.
+              바늘이 빛나는 칸에 들어왔을 때 내리친다. 가운데일수록 광석이 잘 떨어지고, 빗나가면 광맥에 금이 간다. 금이 {cracksOf(v)}번 가면 무너진다.
             </div>
           </>
         )}

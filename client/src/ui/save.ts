@@ -7,6 +7,8 @@ import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
+import { migrateSkills, SKILLS_VERSION } from '../game/skills';
+import { giveSkillGift } from '../game/inbox';
 import { migrateHome } from '../game/home';
 import { compactSave } from '../game/saveSize';
 import { uploadStats } from './statsUpload';
@@ -39,6 +41,8 @@ const BACKUPS_KEPT = 3;
 /** Bring an older save up to the current format (and fill fields older builds never wrote). */
 export function migrate(s: SaveSlot): SaveSlot {
   const v = s.version ?? 0;
+  // before the defaults below fill meta.skills: a save from before the skill remake has none
+  if (s.meta) migrateSkills(s.meta, giveSkillGift);
   s.meta = { ...emptyMeta(), ...s.meta };
   s.slot = 0;
   cleanAugments(s.run);
@@ -177,7 +181,7 @@ export function restoreLocalBackup(index: number, at: number): boolean {
 }
 
 export function emptyMeta(): Meta {
-  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0 };
+  return { seen: [], caught: [], starters: [...STARTERS], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, skills: { v: SKILLS_VERSION } };
 }
 
 function readLocal(user: string): (SaveSlot | null)[] {

@@ -10,9 +10,9 @@ import { GAMES, GAME_IDS, type GameId } from './games/common';
 import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
 import { eul } from './battle/josa';
-/** Farm level from xp (same table as game/home.ts farmLevel; kept here so home.ts's imports stay out of this file). */
-const FARM_XP = [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500];
-const farmLv = (xp: number) => FARM_XP.filter(t => xp >= t).length;
+import { profLevel } from './skills';
+/** Farm level from xp (game/skills.ts; home.ts's imports stay out of this file). */
+const farmLv = (xp: number) => profLevel('farmer', xp);
 
 export type AchCat = 'climb' | 'facility' | 'growth' | 'dex' | 'works' | 'home' | 'corner' | 'machine' | 'stocks';
 export const ACH_CATS: [AchCat, string, string][] = [
@@ -169,9 +169,20 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('scout-shiny', '빛나는 영입', '스카우트에서 색이 다른 포켓몬을 영입한다.', 'works', '🌟', m => Math.max(statOf(m, 'scoutShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '스카우트').length), 1),
   // (goal = the rank's place in forge.ts LEVEL_NAME, counted from 1)
   ...tiered('smith', 'works', '🔨', m => (m.works?.forge ? levelOf(m.works.forge.xp) + 1 : 0), [
-    ['smith-3', 3, '견습 대장장이', '대장장이 등급 「일꾼」에 오른다.'],
-    ['smith-6', 6, '숙련 대장장이', '대장장이 등급 「고참 명장」에 오른다.'],
-    ['smith-10', 10, '투발의 후계자', '대장장이 등급 「전설의 대장장이」에 오른다.'],
+    ['smith-3', 3, '견습 대장장이', '대장장이 레벨 3이 된다.'],
+    ['smith-6', 6, '숙련 대장장이', '대장장이 레벨 6이 된다.'],
+    ['smith-10', 10, '투발의 후계자', '대장장이 레벨 10이 된다.'],
+    ['smith-20', 20, '천하제일 대장장이', '대장장이 레벨 20이 된다.'],
+  ]),
+  ...tiered('miner-lv', 'works', '⛏', m => profLevel('miner', m.works?.mine?.xp ?? 0), [
+    ['miner-5', 5, '숙련 광부', '채광 레벨 5가 된다.'],
+    ['miner-10', 10, '지하의 달인', '채광 레벨 10이 된다.'],
+    ['miner-20', 20, '전설의 광부', '채광 레벨 20이 된다.'],
+  ]),
+  ...tiered('angler-lv', 'works', '🎣', m => profLevel('angler', m.angler?.xp ?? 0), [
+    ['angler-5', 5, '연못지기', '낚시 레벨 5가 된다.'],
+    ['angler-10', 10, '낚시의 왕', '낚시 레벨 10이 된다.'],
+    ['angler-20', 20, '해신의 낚시꾼', '낚시 레벨 20이 된다.'],
   ]),
   ...tiered('forge', 'works', '⚒', m => statOf(m, 'forge'), [
     ['forge-10', 10, '망치질 입문', '대장간에서 물건 10개를 만든다.'],
@@ -215,7 +226,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['ship-100k', 100000, '농장 경영인', '펠리퍼 택배로 모두 100,000 TP어치를 보낸다.'],
     ['ship-1m', 1000000, '농업 재벌', '펠리퍼 택배로 모두 1,000,000 TP어치를 보낸다.'],
   ]),
-  goal('farm-10', '재배의 달인', '재배 레벨 10이 된다.', 'home', '🧑\u200d🌾', m => farmLv(m.home?.xp ?? 0), 10),
+  goal('farm-10', '재배의 달인', '농사 레벨 10이 된다.', 'home', '🧑\u200d🌾', m => farmLv(m.home?.xp ?? 0), 10),
+  goal('farm-20', '전설의 농부', '농사 레벨 20이 된다.', 'home', '🌾', m => farmLv(m.home?.xp ?? 0), 20),
   goal('house-3', '비밀기지의 주인', '집을 「비밀기지」까지 늘린다.', 'home', '🌳', m => m.home?.level ?? 0, 3),
   goal('home-pets', '북적이는 집', '집에 포켓몬 6마리를 풀어 둔다.', 'home', '🐾', m => m.home?.pets.length ?? 0, 6),
   goal('home-decor', '인형 수집가', '가구와 인형을 20개 놓는다.', 'home', '🧸', m => m.home?.placed.length ?? 0, 20),

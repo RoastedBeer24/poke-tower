@@ -1,8 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { RECIPES, tuning, repairRecipe, gradeOf, type ForgeState } from '../src/game/forge';
+import { RECIPES, tuning, repairRecipe, gradeOf } from '../src/game/forge';
 import { knobs, newRun, step, act, scoreOf, COLD, SOAK, type Run, type Knobs } from '../src/game/forgeGame';
 
-const f0: ForgeState = { ore: {}, xp: 0, goods: [] };
 const DT = 1 / 60;
 
 /** A careful smith: pulls at the middle of the band, strikes only over work, reheats in time, dips in the band, grinds in the band. */
@@ -32,7 +31,7 @@ function playWell(run: Run, k: Knobs, limit = 120) {
 describe('forge minigame rules', () => {
   it('careful play makes a fine piece for every recipe', () => {
     for (const r of RECIPES) {
-      const k = knobs(r, tuning(f0));
+      const k = knobs(r, tuning({}));
       const run = playWell(newRun(r, false, () => 0.5), k);
       expect(run.phase, r.id).toBe('done');
       const s = scoreOf(run);
@@ -41,7 +40,7 @@ describe('forge minigame rules', () => {
     }
   });
   it('striking cold metal cracks it', () => {
-    const r = RECIPES[0]!, k = knobs(r, tuning(f0));
+    const r = RECIPES[0]!, k = knobs(r, tuning({}));
     const run = newRun(r, false, () => 0);
     act(run, k, 'pull');                     // straight out of a cold fire
     expect(run.phase).toBe('forge');
@@ -51,7 +50,7 @@ describe('forge minigame rules', () => {
     expect(scoreOf(run).heat).toBeLessThan(0.7);
   });
   it('white-hot metal burns', () => {
-    const r = RECIPES[0]!, k = knobs(r, tuning(f0));
+    const r = RECIPES[0]!, k = knobs(r, tuning({}));
     const run = newRun(r);
     act(run, k, 'press');
     for (let i = 0; i < 6 / DT; i++) step(run, k, DT);
@@ -60,7 +59,7 @@ describe('forge minigame rules', () => {
     expect(run.pulls[0]).toBeLessThan(1);
   });
   it('a quench left too long goes in cold and scores low', () => {
-    const r = RECIPES[0]!, k = knobs(r, tuning(f0));
+    const r = RECIPES[0]!, k = knobs(r, tuning({}));
     const run = newRun(r);
     run.phase = 'quench'; run.temp = 0.7;
     for (let i = 0; i < 20 / DT && !run.dipped; i++) step(run, k, DT);
@@ -72,7 +71,7 @@ describe('forge minigame rules', () => {
   });
   it('a repair skips the quench', () => {
     const r = repairRecipe(RECIPES[RECIPES.length - 1]!);
-    const k = knobs(r, tuning(f0));
+    const k = knobs(r, tuning({}));
     const run = newRun(r, true, () => 0.5);
     expect(run.segs.length).toBe(4);
     let sawQuench = false;
@@ -83,11 +82,12 @@ describe('forge minigame rules', () => {
   });
   it('skills widen the bands', () => {
     const r = RECIPES[0]!;
-    const plain = knobs(r, tuning(f0));
-    const skilled = knobs(r, tuning({ ...f0, skills: { bellows: 2, steady: 2, eye: 1, quench: 1 } }));
+    const plain = knobs(r, tuning({}));
+    const skilled = knobs(r, tuning({ bellows: 2, steady: 2, eye: 1, quench: 1, whet: 1 }));
     expect(skilled.band[1] - skilled.band[0]).toBeGreaterThan(plain.band[1] - plain.band[0]);
     expect(skilled.markerSpeed).toBeLessThan(plain.markerSpeed);
     expect(skilled.hitTol).toBeGreaterThan(plain.hitTol);
     expect(skilled.airCool).toBeLessThan(plain.airCool);
+    expect(skilled.grindBand[1] - skilled.grindBand[0]).toBeGreaterThan(plain.grindBand[1] - plain.grindBand[0]);
   });
 });

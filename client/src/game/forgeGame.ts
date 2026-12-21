@@ -9,7 +9,7 @@
 //  4. 연마 (grindstone): hold to press the piece on the wheel; keep the pressure in the band until it is sharp. Too
 //     hard burns the edge.
 // A repair (수리 의뢰) is heat + a short forging + grinding, no quench. Quality 0-100 sets the grade (forge.ts gradeOf).
-import type { Recipe } from './forge';
+import type { Recipe, Tuning } from './forge';
 
 export type Phase = 'heat' | 'forge' | 'quench' | 'grind' | 'done';
 export interface Knobs {
@@ -19,6 +19,8 @@ export interface Knobs {
   quenchBand: [number, number];
   airCool: number;            // cooling per second out of the fire
   grindBand: [number, number];
+  heatUp?: number;            // bellows heating, times (불의 명인)
+  anvilCool?: number;         // cooling on the anvil, times (달군 쇠)
 }
 export interface Run {
   phase: Phase; repair: boolean; t: number;
@@ -42,15 +44,16 @@ export const SOAK = 1.2;           // seconds under water for a full quench
 const HEAT_UP = 0.42, HEAT_IDLE = 0.07, STRIKE_COOL = 0.025, ANVIL_COOL = 0.06;
 
 /** The minigame's knobs from the recipe and the smith's skills (forge.ts tuning). */
-export function knobs(r: Recipe, tune: { heatPad: number; hammerSpeed: number; perfect: number; quenchPad: number; quenchRate: number }): Knobs {
+export function knobs(r: Recipe, tune: Pick<Tuning, 'heatPad' | 'hammerSpeed' | 'hitTol' | 'quenchPad' | 'airCool'> & Partial<Tuning>): Knobs {
   const lo = Math.max(0.3, (r.heat[0] - tune.heatPad) / 100 + 0.12), hi = Math.min(BURN - 0.02, (r.heat[1] + tune.heatPad) / 100 + 0.12);
   return {
     band: [lo, hi],
     markerSpeed: (0.55 + r.strikes * 0.025) * tune.hammerSpeed,
-    hitTol: tune.perfect > 0.06 ? 0.3 : 0.18,
+    hitTol: tune.hitTol,
     quenchBand: [0.44 - tune.quenchPad / 100, 0.58 + tune.quenchPad / 100],
-    airCool: tune.quenchRate / 38 * 0.13,
-    grindBand: [0.45, 0.75],
+    airCool: tune.airCool * 0.13,
+    grindBand: [0.45 - (tune.grindPad ?? 0), 0.75 + (tune.grindPad ?? 0)],
+    heatUp: tune.heatUp ?? 1, anvilCool: tune.anvilCool ?? 1,
   };
 }
 
@@ -104,10 +107,10 @@ export function step(run: Run, k: Knobs, dt: number) {
   if (run.phase === 'done') return;
   run.t += dt;
   if (run.phase === 'heat') {
-    run.temp = Math.min(1, run.temp + (run.bellows ? HEAT_UP : HEAT_IDLE) * dt);
+    run.temp = Math.min(1, run.temp + (run.bellows ? HEAT_UP * (k.heatUp ?? 1) : HEAT_IDLE) * dt);
     if (run.temp >= BURN) { if (run.burn === 0 || Math.floor(run.burn * 2) !== Math.floor((run.burn + dt) * 2)) run.event = { k: 'burn' }; run.burn += dt; }
   } else if (run.phase === 'forge') {
-    run.temp = Math.max(0, run.temp - ANVIL_COOL * dt);
+    run.temp = Math.max(0, run.temp - ANVIL_COOL * (k.anvilCool ?? 1) * dt);
     run.marker += run.dir * k.markerSpeed * dt;
     if (run.marker > 1) { run.marker = 2 - run.marker; run.dir = -1; } else if (run.marker < 0) { run.marker = -run.marker; run.dir = 1; }
   } else if (run.phase === 'quench') {

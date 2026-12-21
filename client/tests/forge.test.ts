@@ -1,21 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, learn, skillPoints, resetSkills, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair, startCraft, settleForge, canMake } from '../src/game/forge';
+import { forgeOf, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, SELL_PER_DAY, ordersToday, deliver, orderPay, finishRepair, startCraft, settleForge, canMake } from '../src/game/forge';
+import { learnSkill, pointsIn, clearTree } from '../src/game/skills';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
 
 describe('forge skill tree', () => {
   it('gives one point per level and checks prerequisites', () => {
-    const m = meta(8); // level 2
-    expect(skillPoints(forgeOf(m))).toBe(2);
-    expect(learn(m, 'eye')).toBe(false);          // needs 안정된 손
-    expect(learn(m, 'steady')).toBe(true);
-    expect(learn(m, 'eye')).toBe(true);
-    expect(learn(m, 'bellows')).toBe(false);      // no points left
-    expect(tuning(forgeOf(m)).perfect).toBeGreaterThan(0.06);
-    expect(resetSkills(m)).toBe(true);
-    expect(skillPoints(forgeOf(m))).toBe(2);
-    expect(m.tp).toBe(4000);
+    const m = meta(8); // Lv.3
+    expect(pointsIn(m, 'smith')).toBe(2);
+    expect(learnSkill(m, 'smith', 'eye')).toBe(false);          // needs 안정된 손
+    expect(learnSkill(m, 'smith', 'steady')).toBe(true);
+    expect(learnSkill(m, 'smith', 'eye')).toBe(true);
+    expect(learnSkill(m, 'smith', 'bellows')).toBe(false);      // no points left
+    expect(tuning(smithSkills(m)).hitTol).toBeGreaterThan(tuning({}).hitTol);
+    expect(clearTree(m, 'smith')).toBe(true);
+    expect(pointsIn(m, 'smith')).toBe(2);
   });
   it('orders and repairs pay by the quality handed over', () => {
     const m = meta(130);
@@ -24,15 +24,15 @@ describe('forge skill tree', () => {
     const i = list.findIndex(o => !o.repair && o.min < 3);
     const o = list[i];
     for (const g of [0, 1, 2, 3]) f.goods.push({ id: o.recipe, g });
-    for (let g = o.min; g < 3; g++) expect(orderPay(f, o, g + 1)).toBeGreaterThan(orderPay(f, o, g));
+    for (let g = o.min; g < 3; g++) expect(orderPay(smithSkills(m), o, g + 1)).toBeGreaterThan(orderPay(smithSkills(m), o, g));
     const tp = m.tp ?? 0;
-    expect(deliver(m, i, 3)).toBe(orderPay(f, o, 3));          // the 명품 one, chosen
-    expect(m.tp).toBe(tp + orderPay(f, o, 3));
+    expect(deliver(m, i, 3)).toBe(orderPay(smithSkills(m), o, 3));          // the 명품 one, chosen
+    expect(m.tp).toBe(tp + orderPay(smithSkills(m), o, 3));
     expect(f.goods.some(x => x.id === o.recipe && x.g === 3)).toBe(false);
     expect(deliver(m, i)).toBe(0);                               // done
     const r = list.findIndex(x => x.repair);
     const low = finishRepair(m, r, 100).pay;                     // a perfect repair pays the 명품 rate
-    expect(low).toBe(orderPay(f, list[r], 3));
+    expect(low).toBe(orderPay(smithSkills(m), list[r], 3));
   });
   it('the counter buys a limited number of goods a day', () => {
     const m = meta();
@@ -41,19 +41,19 @@ describe('forge skill tree', () => {
     let n = 0;
     while (sell(m, 0)) n++;
     expect(n).toBe(SELL_PER_DAY);
-    expect(sellsLeft(f)).toBe(0);
+    expect(sellsLeft(f, smithSkills(m))).toBe(0);
   });
   it('bulk adds held items, discount cheapens ore, thrifty may keep coal', () => {
     const m = meta(130);
     const f = forgeOf(m);
-    f.skills = { thrifty: 2, bulk: 1, discount: 1 };
+    m.skills = { v: 2, smith: { thrifty: 2, bulk: 1, discount: 2 } };
     f.ore = { coal: 4 };
     const r = finishCraft(m, recipe('f_charcoal'), 90, () => 0);
     expect(r.savedCoal).toBe(true);
     expect(f.ore.coal).toBe(4);
     expect(m.itemBag?.charcoal).toBe(4);
     buyOre(m, 'iron', 5);
-    expect(m.tp).toBe(5000 - 100);
+    expect(m.tp).toBe(5000 - 5 * Math.round(25 * 0.8));
   });
   it('held recipes are named from the item table', () => {
     for (const r of RECIPES.filter(r => r.held)) expect(r.name).not.toMatch(/^[a-z]/);

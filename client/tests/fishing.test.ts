@@ -74,28 +74,26 @@ describe('낚시터 (Stardew-style)', () => {
 });
 
 describe('낚시꾼 등급 · 기술', () => {
-  it('levels give points, skills need prerequisites, reset costs TP and gives the points back', async () => {
+  it('levels give points, skills need prerequisites, the knobs follow the ranks', async () => {
     const f = await import('../src/game/games/fishing');
+    const sk = await import('../src/game/skills');
     const meta = { tp: 5000 } as unknown as import('../src/game/types').Meta;
-    expect(f.fishPoints(f.anglerOf(meta))).toBe(0);
-    expect(f.learnFish(meta, 'reel')).toBe(false);
+    expect(sk.pointsIn(meta, 'angler')).toBe(0);
+    expect(sk.learnSkill(meta, 'angler', 'reel')).toBe(false);
     expect(f.gainFishXp(meta, 50)).toBe(true); // Lv.3 = 2 points
-    expect(f.fishPoints(meta.angler!)).toBe(2);
-    expect(f.learnFish(meta, 'line')).toBe(false); // needs 릴 숙련
-    expect(f.learnFish(meta, 'reel')).toBe(true);
-    expect(f.learnFish(meta, 'line')).toBe(true);
-    expect(f.learnFish(meta, 'drag')).toBe(false); // out of points
-    const t = f.fishTune(meta.angler);
+    expect(sk.pointsIn(meta, 'angler')).toBe(2);
+    expect(sk.learnSkill(meta, 'angler', 'line')).toBe(false); // needs 릴 숙련
+    expect(sk.learnSkill(meta, 'angler', 'reel')).toBe(true);
+    expect(sk.learnSkill(meta, 'angler', 'line')).toBe(true);
+    expect(sk.learnSkill(meta, 'angler', 'drag')).toBe(false); // out of points
+    const t = f.fishTune(sk.ranksOf(meta, 'angler'));
     expect(t.zone).toBe(f.ZONE + 3);
     expect(t.startLine).toBeGreaterThan(f.BASE_TUNE.startLine);
     expect(f.newReel(Math.random, t).size).toBe(t.zone);
-    expect(f.resetFishSkills(meta)).toBe(true);
-    expect(meta.tp).toBe(5000 - f.FISH_SKILL_RESET_TP);
-    expect(f.fishPoints(meta.angler!)).toBe(2);
     expect(f.fishTune(undefined)).toEqual(f.BASE_TUNE);
     // a looser drag keeps a wild one on the line longer
     const hold = (drain: number) => { const s = f.newReel(() => 0.5, { ...f.BASE_TUNE, drain }); s.fish = 95; let k = 0; while (!f.reelStep(s, false, 5, () => 0.99, 'smooth')) k++; return k; };
     expect(hold(0.7)).toBeGreaterThan(hold(1));
-    expect(f.castWith(0.5, f.fishTune({ xp: 999, skills: { cast: 2 } }))).toBeGreaterThan(0.5);
+    expect(f.castWith(0.5, f.fishTune({ cast: 2 }))).toBeGreaterThan(0.5);
   });
 });

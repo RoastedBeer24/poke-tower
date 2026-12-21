@@ -7,6 +7,7 @@ import type { Meta } from './types';
 import { addTp, today, tpText } from './tp';
 import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
+import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem';
@@ -59,59 +60,22 @@ export const HELD_COUNT = [1, 1, 2, 3];
 
 /** Smith level from experience: what you may make, and one skill point per level. */
 export { levelOf, nextLevelAt } from './forgeLevel'; // (own file: achievements.ts reads it without loading the recipes)
-export const LEVEL_NAME = ['견습', '풋내기', '일꾼', '장인', '명장', '고참 명장', '대장 명장', '불의 명인', '쇠의 달인', '전설의 대장장이'];
+export const LEVEL_NAME = PROF_TITLES.smith;
 
-// The skill tree. Each rank costs one point; `req` = skills that must have at least one rank first.
-export type SkillId = 'bellows' | 'steady' | 'eye' | 'quench' | 'master' | 'vein' | 'goldvein' | 'thrifty' | 'smelt' | 'bulk' | 'haggle' | 'regulars' | 'word' | 'discount';
-export interface Skill { id: SkillId; name: string; desc: string; max: number; req?: SkillId[] }
-export const SKILL_BRANCHES: { name: string; skills: Skill[] }[] = [
-  { name: '불과 망치', skills: [
-    { id: 'bellows', name: '풀무 숙련', desc: '꺼내기 좋은 쇠의 빛깔 구간이 단계마다 넓어진다.', max: 2 },
-    { id: 'steady', name: '안정된 손', desc: '모루 위 망치 표시가 단계마다 12% 느리게 움직인다.', max: 2 },
-    { id: 'eye', name: '매의 눈', desc: '정확한 타격 판정 범위가 넓어진다.', max: 1, req: ['steady'] },
-    { id: 'quench', name: '담금질 감각', desc: '담금질하기 좋은 온도 구간이 넓어지고 꺼낸 쇠가 천천히 식는다.', max: 1 },
-    { id: 'master', name: '명품의 손', desc: '명품 기준이 85점에서 78점으로 내려간다.', max: 1, req: ['eye', 'quench'] },
-  ] },
-  { name: '광맥과 제련', skills: [
-    { id: 'vein', name: '광맥 감각', desc: '광맥을 끝까지 캐내면 마지막에 광석이 단계마다 1개 더 나온다.', max: 2 },
-    { id: 'goldvein', name: '금맥 찾기', desc: '광맥에서 금광석이 나올 확률이 두 배가 된다.', max: 1, req: ['vein'] },
-    { id: 'thrifty', name: '알뜰한 불', desc: '만들 때 단계마다 25% 확률로 석탄을 쓰지 않는다.', max: 2 },
-    { id: 'smelt', name: '제련 비법', desc: '구슬을 한 번에 여러 개 녹이면 두 개마다 광석이 1개 더 나온다.', max: 1 },
-    { id: 'bulk', name: '대량 단조', desc: '지닌 물건을 만들면 1개 더 나온다.', max: 1, req: ['thrifty'] },
-  ] },
-  { name: '장사', skills: [
-    { id: 'haggle', name: '흥정', desc: '가게에 파는 값이 단계마다 10% 오른다.', max: 2 },
-    { id: 'regulars', name: '단골손님', desc: '가게가 하루에 사 주는 물건이 단계마다 30개 늘어난다.', max: 2 },
-    { id: 'word', name: '입소문', desc: '주문·수리 사례가 25% 늘어난다.', max: 1, req: ['haggle'] },
-    { id: 'discount', name: '도매 거래', desc: '재료를 20% 싸게 산다.', max: 1 },
-  ] },
-];
-export const SKILLS: Skill[] = SKILL_BRANCHES.flatMap(b => b.skills);
-export const SKILL_RESET_TP = 1000;
-export const rank = (f: ForgeState, id: SkillId) => f.skills?.[id] ?? 0;
-export const spentPoints = (f: ForgeState) => Object.values(f.skills ?? {}).reduce((a, n) => a + (n ?? 0), 0);
-export const skillPoints = (f: ForgeState) => levelOf(f.xp) - spentPoints(f);
-export const canLearn = (f: ForgeState, s: Skill) => skillPoints(f) > 0 && rank(f, s.id) < s.max && (s.req ?? []).every(r => rank(f, r) > 0);
-export function learn(meta: Meta, id: SkillId): boolean {
-  const f = forgeOf(meta), s = SKILLS.find(k => k.id === id);
-  if (!s || !canLearn(f, s)) return false;
-  (f.skills ??= {})[id] = rank(f, id) + 1;
-  return true;
-}
-export function resetSkills(meta: Meta): boolean {
-  const f = forgeOf(meta);
-  if (!spentPoints(f) || (meta.tp ?? 0) < SKILL_RESET_TP) return false;
-  addTp(meta, -SKILL_RESET_TP, 'forge');
-  f.skills = {};
-  return true;
-}
+// The smithy's skills live in game/skills.ts (tree 'smith'); `Ranks` = what was learnt there.
+const rank = (sk: Ranks, id: string) => sk[id] ?? 0;
+/** The smith's ranks (game/skills.ts). */
+export const smithSkills = (meta: Meta): Ranks => ranksOf(meta, 'smith');
 /** The minigame's knobs after skills. */
-export function tuning(f: ForgeState) {
+export function tuning(sk: Ranks) {
   return {
-    heatPad: 3 * rank(f, 'bellows'), hammerSpeed: 1 - 0.12 * rank(f, 'steady'), perfect: rank(f, 'eye') ? 0.09 : 0.06,
-    quenchPad: rank(f, 'quench') ? 4 : 0, quenchRate: rank(f, 'quench') ? 30 : 38, masterAt: rank(f, 'master') ? 78 : 85,
+    heatPad: 3 * rank(sk, 'bellows'), heatUp: rank(sk, 'blaze') ? 1.25 : 1, anvilCool: 1 - 0.15 * rank(sk, 'keepheat'),
+    hammerSpeed: 1 - 0.12 * rank(sk, 'steady'), hitTol: 0.18 + 0.06 * rank(sk, 'eye'),
+    quenchPad: 3 * rank(sk, 'quench'), airCool: 1 - 0.1 * rank(sk, 'quench'), grindPad: 0.04 * rank(sk, 'whet'),
+    masterAt: 85 - 4 * rank(sk, 'master'),
   };
 }
+export type Tuning = ReturnType<typeof tuning>;
 
 export const GRADES = ['보통', '좋음', '훌륭함', '명품'];
 export const gradeOf = (q: number, masterAt = 85) => (q >= masterAt ? 3 : q >= 65 ? 2 : q >= 40 ? 1 : 0);
@@ -120,17 +84,18 @@ const MULT = [0.7, 1, 1.4, 2];
 export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
 /** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
 export const COUNTER_CUT = 0.35;
-export const salePrice = (r: Recipe, g: number, f?: ForgeState) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.1 * (f ? rank(f, 'haggle') : 0)));
+export const salePrice = (r: Recipe, g: number, sk: Ranks = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle')));
 /** Goods the counter buys a day (ten times the first numbers, owner's call). */
 export const SELL_PER_DAY = 60;
 export const SELL_PER_REGULARS = 30;
-export const sellsLeft = (f: ForgeState) => SELL_PER_DAY + SELL_PER_REGULARS * rank(f, 'regulars') - (f.sold?.day === today() ? f.sold.n : 0);
-export const heldCount = (f: ForgeState, g: number) => HELD_COUNT[g] + rank(f, 'bulk');
-export const oreCost = (f: ForgeState, o: Ore) => Math.round((ORES[o].price ?? 0) * (rank(f, 'discount') ? 0.8 : 1));
+export const sellsPerDay = (sk: Ranks) => SELL_PER_DAY + SELL_PER_REGULARS * rank(sk, 'regulars');
+export const sellsLeft = (f: ForgeState, sk: Ranks) => sellsPerDay(sk) - (f.sold?.day === today() ? f.sold.n : 0);
+export const heldCount = (sk: Ranks, g: number) => HELD_COUNT[g] + rank(sk, 'bulk');
+export const oreCost = (sk: Ranks, o: Ore) => Math.round((ORES[o].price ?? 0) * (1 - 0.1 * rank(sk, 'discount')));
 
 export interface ForgeState {
   ore: Partial<Record<Ore, number>>; xp: number; goods: { id: string; g: number }[]; orders?: { day: number; done: number[] };
-  skills?: Partial<Record<SkillId, number>>; sold?: { day: number; n: number };
+  sold?: { day: number; n: number };
   /** A piece on the anvil (set when the minigame starts): a reload before it is settled finishes it at the lowest quality,
    *  so reloading can never re-roll a grade (settleForge). */
   pending?: { recipe: string; repair?: number; day: number };
@@ -163,13 +128,12 @@ export function settleForge(meta: Meta): string | null {
 
 /** Take the ores, add the result (a tool sets its flag instead), gain experience. */
 export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random): { g: number; levelUp: boolean; savedCoal: boolean; n: number } {
-  const f = forgeOf(meta);
+  const f = forgeOf(meta), sk = smithSkills(meta);
   delete f.pending;
-  const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(f, 'thrifty');
+  const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(sk, 'thrifty');
   for (const [o, n] of Object.entries(r.needs)) if (!(o === 'coal' && savedCoal)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
-  const g = gradeOf(q, tuning(f).masterAt);
-  const before = levelOf(f.xp);
-  f.xp += 1 + g;
+  const g = gradeOf(q, tuning(sk).masterAt);
+  const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
   if (r.key) {
@@ -177,16 +141,16 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random)
     a.flags = [...new Set([...(a.flags ?? []), r.id])];
   } else if (r.held) {
     const bag = (meta.itemBag ??= {});
-    bag[r.held] = (bag[r.held] ?? 0) + heldCount(f, g);
+    bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g);
   } else f.goods.push({ id: r.id, g });
-  return { g, levelUp: levelOf(f.xp) > before, savedCoal, n: r.held ? heldCount(f, g) : 1 };
+  return { g, levelUp, savedCoal, n: r.held ? heldCount(sk, g) : 1 };
 }
 
 export function sell(meta: Meta, i: number): number {
-  const f = forgeOf(meta);
+  const f = forgeOf(meta), sk = smithSkills(meta);
   const it = f.goods[i];
-  if (!it || sellsLeft(f) <= 0) return 0;
-  const p = salePrice(recipe(it.id), it.g, f);
+  if (!it || sellsLeft(f, sk) <= 0) return 0;
+  const p = salePrice(recipe(it.id), it.g, sk);
   f.goods.splice(i, 1);
   const day = today();
   f.sold = { day, n: (f.sold?.day === day ? f.sold.n : 0) + 1 };
@@ -217,16 +181,16 @@ export function ordersFor(day: number, level: number): Order[] {
 /** A repair job: grind the edge, a few hammer blows. Short of the grade asked, the client pays less. */
 export const repairRecipe = (r: Recipe): Recipe => ({ ...r, strikes: Math.max(3, Math.ceil(r.strikes / 2)) });
 export function finishRepair(meta: Meta, i: number, q: number): { pay: number; ok: boolean } {
-  const f = forgeOf(meta);
+  const f = forgeOf(meta), sk = smithSkills(meta);
   const p = f.pending;
   // A repair started before midnight is the job taken then (its day's list), not the new day's job at that place.
   if (p && p.day !== today() && p.repair === i) {
     delete f.pending;
     const old = ordersFor(p.day, levelOf(f.xp))[i];
     if (!old?.repair) return { pay: 0, ok: false };
-    const g = gradeOf(q, tuning(f).masterAt), ok = g >= old.min;
-    const pay = ok ? orderPay(f, old, g) : Math.round(orderPay(f, old) * 0.4);
-    f.xp += ok ? 1 : 0;
+    const g = gradeOf(q, tuning(sk).masterAt), ok = g >= old.min;
+    const pay = ok ? orderPay(sk, old, g) : Math.round(orderPay(sk, old) * 0.4);
+    if (ok) gainXp(meta, 'smith', 1);
     if (ok) noteStat(meta, 'orders');
     addTp(meta, pay, 'forge');
     return { pay, ok };
@@ -235,10 +199,10 @@ export function finishRepair(meta: Meta, i: number, q: number): { pay: number; o
   const o = list[i];
   delete f.pending;
   if (!o?.repair || done.includes(i)) return { pay: 0, ok: false };
-  const g = gradeOf(q, tuning(f).masterAt), ok = g >= o.min;
-  const pay = ok ? orderPay(f, o, g) : Math.round(orderPay(f, o) * 0.4);
+  const g = gradeOf(q, tuning(sk).masterAt), ok = g >= o.min;
+  const pay = ok ? orderPay(sk, o, g) : Math.round(orderPay(sk, o) * 0.4);
   f.orders!.done.push(i);
-  f.xp += ok ? 1 : 0;
+  if (ok) gainXp(meta, 'smith', 1);
   if (ok) noteStat(meta, 'orders');
   addTp(meta, pay, 'forge');
   return { pay, ok };
@@ -259,16 +223,16 @@ export function deliver(meta: Meta, i: number, g?: number): number {
   if (!k) return 0;
   f.goods.splice(k.j, 1);
   f.orders!.done.push(i);
-  const pay = orderPay(f, o, k.x.g);
+  const pay = orderPay(smithSkills(meta), o, k.x.g);
   addTp(meta, pay, 'forge');
   noteStat(meta, 'orders');
   return pay;
 }
 /** What order o pays for a piece of grade g (the grade asked by default): its reward scales with the quality like the
  *  counter's prices do (MULT), so a better piece always pays more. */
-export const orderPay = (f: ForgeState, o: Order, g = o.min) => Math.round(o.reward * MULT[g] / MULT[o.min] * (rank(f, 'word') ? 1.25 : 1));
+export const orderPay = (sk: Ranks, o: Order, g = o.min) => Math.round(o.reward * MULT[g] / MULT[o.min] * (1 + 0.12 * rank(sk, 'word')));
 export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
-  const f = forgeOf(meta), price = oreCost(f, o);
+  const f = forgeOf(meta), price = oreCost(smithSkills(meta), o);
   if (!price || (meta.tp ?? 0) < price * n) return false;
   addTp(meta, -price * n, 'forge');
   f.ore[o] = (f.ore[o] ?? 0) + n;

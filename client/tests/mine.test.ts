@@ -67,7 +67,7 @@ describe('광맥 채굴 (timing strike)', () => {
     for (const vein of [0, 2]) {
       const v = newVein(['iron', 'copper'], false, seeded(3)), rnd = seeded(9);
       let n = 0, ores = 0;
-      while (!v.end && n < 50) { const r = strikeVein(v, v.zone.c, { vein }, rnd); expect(r.q).toBe('perfect'); ores += r.ores.length; n++; }
+      while (!v.end && n < 50) { const r = strikeVein(v, v.zone.c, { haul: vein }, rnd); expect(r.q).toBe('perfect'); ores += r.ores.length; n++; }
       expect(v.end).toBe('out');
       expect(v.cracks).toBe(0);
       expect(n).toBeLessThanOrEqual(4);
@@ -96,17 +96,17 @@ describe('광맥 채굴 (timing strike)', () => {
     expect(v.speed).toBeGreaterThan(s);
     expect(v.zone.w).toBeLessThan(w);
   });
-  it('gold: now and then in common veins, often in deep ones, twice as often with 금맥 찾기', () => {
+  it('gold: now and then in common veins, often in deep ones, twice as often with 금맥 찾기 at rank 2', () => {
     const rate = (rare: boolean, goldvein: boolean) => {
       const v = newVein(['gold', 'silver'], rare), rnd = seeded(rare ? 7 : 8);
       let g = 0;
-      for (let i = 0; i < 20000; i++) if (pickOre(v, goldvein, rnd) === 'gold') g++;
+      for (let i = 0; i < 20000; i++) if (pickOre(v, goldvein ? 2 : 0, rnd) === 'gold') g++;
       return g / 20000;
     };
     expect(rate(false, false)).toBeCloseTo(0.12, 1);
     expect(rate(true, false)).toBeCloseTo(0.3, 1);
     expect(rate(true, true)).toBeCloseTo(0.6, 1);
-    expect(pickOre(newVein(['gold'], true), false)).toBe('gold');
+    expect(pickOre(newVein(['gold'], true), 0)).toBe('gold');
   });
   it('ores go to the smithy, finished veins are counted', () => {
     const m = meta();

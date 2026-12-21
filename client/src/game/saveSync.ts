@@ -104,14 +104,15 @@ export const RULES: Tree = {
     houseSeen: { '*': 'max' },
     oddDex: { '*': 'newer' },
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
-    angler: { xp: 'count', skills: 'atomic' }, // 낚시꾼: both devices' catches count; skills learnt on both -> conflict
+    angler: { xp: 'count' }, // 낚시꾼: both devices' catches count
+    skills: { v: 'max', '*': 'atomic' }, // 직업 기술 (game/skills.ts): a tree changed on both devices -> conflict
     luckAch: { stats: { '*': 'count' }, got: 'set' },
     stats: { '*': 'count' }, // game/stats.ts lifetime counters
     useLog: { '*': { '*': 'count' } }, // plays per content by day (game/stats.ts noteUse): both devices' plays count
     facilities: { '*': { best: 'max', silver: 'or', gold: 'or', total: 'count', titles: 'count', floor: 'max' } },
     augStats: { '*': { picked: 'count', cleared: 'count' } },
     works: {
-      flags: 'set', mine: { taken: { '*': 'max' }, veins: 'count', best: 'max' },
+      flags: 'set', mine: { taken: { '*': 'max' }, veins: 'count', best: 'max', xp: 'count' },
       // inventories with their own internal bookkeeping: both changed -> conflict
       forge: 'atomic', dig: 'atomic',
     },
@@ -289,6 +290,10 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   fixHomeMerge(base, local, remote, slot, c.aNewer);
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
+    // An inbox gift claimed on both devices since the base: its TP counted once.
+    const claimed = (m: SaveSlot['meta'] | undefined, id: string) => !!m?.inbox?.some(i => i.id === id && i.got);
+    for (const g of slot.meta?.inbox ?? []) if (g.gift && g.got && !claimed(base.meta, g.id) && claimed(local.meta, g.id) && claimed(remote.meta, g.id))
+      slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - g.gift);
     // Yesterday's carried TP settled on both devices: paid once.
     // (A side settled it if its carry is gone or is a newer day's, cut off after the settling.)
     const bc = base.meta?.tpCarry;

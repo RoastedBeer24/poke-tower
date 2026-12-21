@@ -10,8 +10,8 @@ import { sfx } from '../audio';
 import { koSpecies } from '../../game/dex';
 import { tpOf, tpText, carryTotal } from '../../game/tp';
 import {
-  CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES, PRICE,
-  SHIP_CAP, SPRINKLER_PRICE, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
+  CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELD_W, GOOD_IDS, GOOD_NAME, HOUSE_LEVELS, MAX_PETS, MAX_SPRINKLERS, PLOT_PRICES,
+  SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, START_PLOTS, buyDecor, buyPlots, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
   nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeCan, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   type DecorCat, type Placed,
@@ -56,7 +56,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
           <b>{HOUSE_LEVELS[h.level]!.name}</b>
-          <span className="muted">재배 레벨 {lv}{nx !== null ? ` (경험 ${h.xp} / ${nx})` : ' (최고)'}</span>
+          <span className="muted">농사 레벨 {lv}{nx !== null ? ` (경험 ${h.xp} / ${nx})` : ' (최고)'}</span>
           <span className="muted">보유 {tpText(tp)}</span>
         </div>
         <div className="tabs" role="tablist">
@@ -94,16 +94,16 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move }: { ta
                   <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                     <span><b>{d.name}</b> {ripe && <span className="home-season">제철</span>} <span className="muted" style={{ fontSize: 12 }}>가진 씨앗 {h.seeds[c] ?? 0} · 제철 {d.seasons.map(x => SEASON_KO[x]).join('·')}</span></span>
                     <span className="muted" style={{ fontSize: 11 }}>
-                      {timeText(d.hours * 3600_000)} · {d.yield[0] === d.yield[1] ? d.yield[0] : `${d.yield[0]}~${d.yield[1]}`}개 · 개당 {tpText(PRICE[c])}{d.regrow ? ` · ♻ ${timeText(d.regrow * 3600_000)}마다` : ''}
+                      {timeText(d.hours * 3600_000)} · {d.yield[0] === d.yield[1] ? d.yield[0] : `${d.yield[0]}~${d.yield[1]}`}개 · 개당 {tpText(shipPrice(meta, c))}{d.regrow ? ` · ♻ ${timeText(d.regrow * 3600_000)}마다` : ''}
                     </span>
                   </div>
                   {locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : [1, 6].map(n => (
-                    <button key={n} className="btn small" disabled={tp < d.seed * n} onClick={() => {
-                      if (d.seed * n >= 1000 && !confirm(`${tpText(d.seed * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
+                    <button key={n} className="btn small" disabled={tp < seedPrice(meta, c) * n} onClick={() => {
+                      if (seedPrice(meta, c) * n >= 1000 && !confirm(`${tpText(seedPrice(meta, c) * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
                       let why = '';
                       updateSlot(s => { why = buySeeds(s.meta, c, n); });
                       if (why) { sfx('error'); toast(why); } else sfx('buy');
-                    }}>{n}개 {tpText(d.seed * n)}</button>
+                    }}>{n}개 {tpText(seedPrice(meta, c) * n)}</button>
                   ))}
                 </div>
               );
@@ -264,7 +264,7 @@ function CraftTab() {
   const now = Date.now(), slots = machineSlots(h.level), runs = h.machines ?? [];
   const start = (id: (typeof PRODUCT_IDS)[number], from: (typeof RECIPES)[keyof typeof RECIPES]['from'][number]) => {
     let why = '';
-    updateSlot(s => { why = startBatch(homeOf(s.meta), id, from, Date.now()); });
+    updateSlot(s => { why = startBatch(homeOf(s.meta), id, from, Date.now(), farmSkills(s.meta)); });
     if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(RECIPES[id].name)} 만들기 시작했어요. ${timeText(RECIPES[id].hours * 3600_000)} 뒤에 바구니에 들어가요.`); }
   };
   return (
@@ -287,7 +287,7 @@ function CraftTab() {
             <GoodPic g={id} />
             <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
               <b>{r.name}</b>
-              <span className="muted" style={{ fontSize: 11 }}>{r.from.map(c => GOOD_NAME[c]).join(' 또는 ')} {r.n}개 → {timeText(r.hours * 3600_000)} · 개당 {tpText(PRICE[id])} (재료 {tpText(PRICE[r.from[0]!] * r.n)})</span>
+              <span className="muted" style={{ fontSize: 11 }}>{r.from.map(c => GOOD_NAME[c]).join(' 또는 ')} {r.n}개 → {timeText(r.hours * 3600_000)} · 개당 {tpText(shipPrice(meta, id))} (재료 {tpText(shipPrice(meta, r.from[0]!) * r.n)})</span>
             </div>
             {r.from.map(c => (
               <button key={c} className="btn small" disabled={runs.length >= slots || (h.goods[c] ?? 0) < r.n} onClick={() => start(id, c)} title={`${iga(GOOD_NAME[c])} ${h.goods[c] ?? 0}개 있어요`}>
@@ -307,7 +307,7 @@ function ShipTab() {
   const have = GOOD_IDS.filter(g => (h.goods[g] ?? 0) > 0);
   const [pick, setPick] = useState<Partial<Record<GoodId, number>>>({});
   useEffect(() => setPick(Object.fromEntries(have.map(g => [g, h.goods[g]!]))), [meta.home?.goods]); // eslint-disable-line react-hooks/exhaustive-deps
-  const total = have.reduce((a, g) => a + (pick[g] ?? 0) * PRICE[g], 0);
+  const total = have.reduce((a, g) => a + (pick[g] ?? 0) * shipPrice(meta, g), 0);
   const left = shipLeft(meta), carry = carryTotal(meta);
   const send = () => {
     let r: [number, number] = [0, 0];
@@ -318,12 +318,12 @@ function ShipTab() {
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>오늘 바로 받을 수 있는 TP {tpText(left)} / {tpText(SHIP_CAP)} · 넘는 만큼은 다음 날 자동으로 들어와요.{carry ? ` (내일 들어올 몫 ${tpText(carry)})` : ''}</span>
+      <span className="muted" style={{ fontSize: 12 }}>오늘 바로 받을 수 있는 TP {tpText(left)} / {tpText(shipCap(meta))} · 넘는 만큼은 다음 날 자동으로 들어와요.{carry ? ` (내일 들어올 몫 ${tpText(carry)})` : ''}</span>
       {!have.length && <span className="muted">바구니가 비어 있어요. 다 자란 작물을 거둬 오세요.</span>}
       {have.map(g => (
         <div key={g} className="row" style={{ gap: 8 }}>
           <GoodPic g={g} />
-          <span className="grow">{GOOD_NAME[g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(PRICE[g])}</span></span>
+          <span className="grow">{GOOD_NAME[g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(shipPrice(meta, g))}</span></span>
           <button className="btn small" disabled={!(pick[g] ?? 0)} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) - 1 }))}>−</button>
           <b style={{ minWidth: 40, textAlign: 'center' }}>{pick[g] ?? 0}/{h.goods[g]}</b>
           <button className="btn small" disabled={(pick[g] ?? 0) >= h.goods[g]!} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) + 1 }))}>+</button>

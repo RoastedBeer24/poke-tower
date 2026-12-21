@@ -6,6 +6,7 @@ import type { Meta } from './types';
 import { addTp } from './tp';
 import { noteUse } from './stats';
 import { forgeOf, ORES, type Ore } from './forge';
+import { gainXp, ranksOf } from './skills';
 
 export const DIG_W = 13, DIG_H = 10, WALL = 196;
 export type Tool = 'hammer' | 'pick';
@@ -86,7 +87,10 @@ export const objectAt = (w: DigWall, x: number, y: number) => w.objs.find(o => c
 
 /** A fresh wall (mining.c Mining_GenerateGameLayout + Mining_RandomizeDirtLayers). first: the very first dig has
  * exactly three treasures and no rocks, like the game's tutorial wall. */
-export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false): DigWall {
+/** The 채광 skills a wall reads (game/skills.ts tree 'miner'): 보물 감각 (an extra treasure), 깊은 곳의 눈, 조심스러운 손. */
+export interface DigOpts { sense?: number; deep?: number; care?: number }
+export const digSkills = (m: Meta): DigOpts => { const r = ranksOf(m, 'miner'); return { sense: r.sense ?? 0, deep: r.deep ?? 0, care: r.care ?? 0 }; };
+export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false, o: DigOpts = {}): DigWall {
   const r = (n: number) => Math.floor(rnd() * n);
   const dirt = Array.from({ length: DIG_H }, () => Array<number>(DIG_W).fill(2));
   const L4 = ['00444400', '04444440', '44444400', '44444400', '44444400', '44444400', '04444440', '00444400'];
@@ -124,8 +128,9 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
   };
   // A wall deep in the mine (rare): one treasure more, and the valuable finds (treasures worth 250 TP or more, pale and
   // prism spheres, gem ores) three times as likely.
-  const items = first ? 3 : 2 + r(3) + (rare ? 1 : 0);
-  const weight = (f: Find) => f.weight * (rare && isPrecious(f) ? 3 : 1);
+  let items = first ? 3 : 2 + r(3) + (rare ? 1 : 0);
+  if (!first) for (let i = 0; i < (o.sense ?? 0); i++) if (rnd() < 0.35) items++;
+  const weight = (f: Find) => f.weight * (isPrecious(f) ? (rare ? 3 : 1) * (o.deep ? 1.5 : 1) : 1);
   const total = FINDS.reduce((s, f) => s + weight(f), 0);
   for (let tries = 0; objs.length < items && tries < 500; tries++) {
     let k = r(total), f = FINDS[0];
@@ -142,7 +147,7 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
 
 /** One blow at (x, y) (mining.c Mining_RemoveDirt): two layers off the cell, one off its neighbours (the hammer: two,
  * and one off the diagonals too). Striking bare rock does nothing but shake the wall. */
-export function strike(w: DigWall, x: number, y: number, tool: Tool, assist = 0, rnd: () => number = Math.random): { rock: boolean; found: boolean } {
+export function strike(w: DigWall, x: number, y: number, tool: Tool, assist = 0, rnd: () => number = Math.random, care = 0): { rock: boolean; found: boolean } {
   const d = w.dirt;
   const dig = (X: number, Y: number, n: number) => { if (X >= 0 && X < DIG_W && Y >= 0 && Y < DIG_H) d[Y][X] = Math.max(0, d[Y][X] - n); };
   const before = done(w);
@@ -159,7 +164,9 @@ export function strike(w: DigWall, x: number, y: number, tool: Tool, assist = 0,
     const [dx, dy] = [[0, 1], [0, -1], [-1, 0], [1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]][Math.floor(rnd() * 8)];
     dig(x + dx, y + dy, 1);
   }
-  w.wall = Math.max(0, w.wall - Math.max(2, (tool === 'hammer' ? 8 : 4) - Math.min(2, assist)));
+  // 조심스러운 손: the wall takes 12% less a rank (kept as a fraction so the wall still falls in whole steps on average)
+  const blow = Math.max(2, (tool === 'hammer' ? 8 : 4) - Math.min(2, assist)) * (1 - 0.12 * care);
+  w.wall = Math.max(0, w.wall - (Math.floor(blow) + (rnd() < blow % 1 ? 1 : 0)));
   return { rock, found: done(w).length > before.length };
 }
 /** Treasures with every cell uncovered. */
@@ -173,6 +180,8 @@ export interface DigSave { spheres?: Partial<Record<Sphere, number>>; count?: nu
 export function digOf(meta: Meta): DigSave { const a = (meta.works ??= {}); return (a.dig ??= {}); }
 /** One more wall dug (the very first one is the tutorial wall). */
 export function countDig(meta: Meta) { const d = digOf(meta); d.count = (d.count ?? 0) + 1; noteUse(meta, 'dig'); }
+/** 채광 experience for a wall: 2, +1 per treasure dug out. Returns the new level if it went up (else 0). */
+export const digXp = (meta: Meta, found: number) => gainXp(meta, 'miner', 2 + found);
 /** Saves from before the remake: fossils (once revived by the fossil researcher, now gone) become treasures the guide
  *  buys, and the old once-a-day records go. */
 export function migrateDig(meta: Meta) {
@@ -207,14 +216,19 @@ export function collect(meta: Meta, ids: string[]): string[] {
   }
   return lines;
 }
+/** What the guide pays for every treasure held (감정사 adds 10% a rank). */
+export function treasureWorth(meta: Meta): number {
+  const appraise = 1 + 0.1 * (ranksOf(meta, 'miner').appraise ?? 0);
+  let sum = 0;
+  for (const [id, n] of Object.entries(digOf(meta).treasure ?? {})) {
+    const r = find(id).reward;
+    if ('sell' in r) sum += Math.round(r.sell * appraise) * n;
+  }
+  return sum;
+}
 /** Sell every treasure to the guide. */
 export function sellTreasures(meta: Meta): number {
-  const d = digOf(meta);
-  let sum = 0;
-  for (const [id, n] of Object.entries(d.treasure ?? {})) {
-    const r = find(id).reward;
-    if ('sell' in r) sum += r.sell * n;
-  }
+  const d = digOf(meta), sum = treasureWorth(meta);
   d.treasure = {};
   addTp(meta, sum, 'dig');
   return sum;
@@ -226,7 +240,7 @@ export function melt(meta: Meta, c: Sphere, n: number): number {
   if (k <= 0) return 0;
   d.spheres![c] = have - k;
   const f = forgeOf(meta), o = SPHERES[c].ore;
-  const got = k * SPHERES[c].per + (f.skills?.smelt ? Math.floor(k / 2) : 0);
+  const got = k * SPHERES[c].per + Math.floor(k / 2) * (ranksOf(meta, 'miner').smelt ?? 0);
   f.ore[o] = (f.ore[o] ?? 0) + got;
   return got;
 }

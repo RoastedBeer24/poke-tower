@@ -1,12 +1,13 @@
-// 알림함 (X menu): things that happened while you were looking elsewhere. Two kinds only (owner's call): TP that a daily
-// cap cut off and paid the next day (tp.ts settleCarry), and achievements earned (meta.ts checkAchievements).
+// 알림함 (X menu): things that happened while you were looking elsewhere: TP that a daily cap cut off and paid the next
+// day (tp.ts settleCarry), achievements earned (meta.ts checkAchievements), and gifts (`gift` TP attached, claimed with
+// the notice's 받기 button: `got`; an unclaimed gift is never dropped by the cap and keeps the badge lit).
 // meta.inbox keeps the newest INBOX_CAP, oldest first; each notice's `read` = opened (meta.inboxRead: old saves' last opening).
 // Cloud sync (saveSync.ts rule 'inbox'): union by id, by time, capped; inboxRead = max.
 import type { Meta } from './types';
 
-export type InboxKind = 'carry' | 'ach';
+export type InboxKind = 'carry' | 'ach' | 'gift';
 /** `read`: opened in the inbox on some device (kept through merges, so a notice synced in later still counts as new). */
-export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean }
+export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean }
 export const INBOX_CAP = 100;
 
 let seq = 0;
@@ -18,12 +19,38 @@ export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number,
   if (key && meta.inbox?.some(i => i.id === id)) return item;
   const list = (meta.inbox ??= []);
   list.push(item);
-  if (list.length > INBOX_CAP) list.splice(0, list.length - INBOX_CAP);
+  meta.inbox = capInbox(list);
   return item;
+}
+/** An unclaimed gift. */
+export const isGiftWaiting = (i: InboxItem) => !!i.gift && !i.got;
+/** The newest INBOX_CAP notices, but unclaimed gifts always stay. */
+function capInbox(list: InboxItem[]): InboxItem[] {
+  let drop = list.length - INBOX_CAP;
+  if (drop <= 0) return list;
+  return list.filter(i => (drop > 0 && !isGiftWaiting(i) ? (drop--, false) : true));
+}
+/** A gift with TP to claim: `key` makes it once per save (both devices make the same one). */
+export function addGift(meta: Meta, key: string, text: string, tp: number, at = Date.now()) {
+  const item = addInbox(meta, 'gift', text, undefined, at, key);
+  const kept = meta.inbox?.find(i => i.id === item.id);
+  if (kept && kept.gift === undefined) kept.gift = tp;
+}
+/** The skill remake's apology gift (game/skills.ts migrateSkills). */
+export const SKILL_GIFT_TP = 5000;
+export const giveSkillGift = (meta: Meta) =>
+  addGift(meta, 'skills2', `직업 기술이 새로 바뀌어 배운 기술을 모두 되돌렸어요. 대장장이·채광·낚시·농사 기술을 플레이어 창(X 메뉴 「직업 기술」)에서 다시 골라 주세요. 미안한 마음을 담아 ${SKILL_GIFT_TP.toLocaleString()} TP를 보내요.`, SKILL_GIFT_TP);
+/** Claim a gift: returns its TP (the caller pays it: tp.ts imports this file), 0 if there is none to claim. */
+export function claimGift(meta: Meta, id: string): number {
+  const i = meta.inbox?.find(x => x.id === id);
+  if (!i || !isGiftWaiting(i)) return 0;
+  i.got = true;
+  i.read = true;
+  return i.gift!;
 }
 
 /** Notices newer than the last time the inbox was opened. */
-export const isUnread = (meta: Meta, i: InboxItem) => !i.read && i.at > (meta.inboxRead ?? 0);
+export const isUnread = (meta: Meta, i: InboxItem) => isGiftWaiting(i) || (!i.read && i.at > (meta.inboxRead ?? 0));
 export const unreadCount = (meta: Meta) => (meta.inbox ?? []).filter(i => isUnread(meta, i)).length;
 
 /** Opening the inbox reads everything in it. */
@@ -36,7 +63,11 @@ export function mergeInbox(a: InboxItem[] | undefined, b: InboxItem[] | undefine
   const seen = new Set<string>();
   const out: InboxItem[] = [];
   const read = new Set([...(a ?? []), ...(b ?? [])].filter(i => i?.read).map(i => i.id));
-  for (const i of [...(a ?? []), ...(b ?? [])]) if (i && typeof i.id === 'string' && !seen.has(i.id)) { seen.add(i.id); out.push(read.has(i.id) ? { ...i, read: true } : i); }
+  const got = new Set([...(a ?? []), ...(b ?? [])].filter(i => i?.got).map(i => i.id));
+  for (const i of [...(a ?? []), ...(b ?? [])]) if (i && typeof i.id === 'string' && !seen.has(i.id)) {
+    seen.add(i.id);
+    out.push(read.has(i.id) || got.has(i.id) ? { ...i, ...(read.has(i.id) ? { read: true } : {}), ...(got.has(i.id) ? { got: true } : {}) } : i);
+  }
   out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  return out.slice(-INBOX_CAP);
+  return capInbox(out);
 }

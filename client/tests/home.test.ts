@@ -86,7 +86,7 @@ describe('마이 하우스 farm', () => {
       expect(PRICE[c] * d.yield[0] * (d.regrow ? 2 : 1)).toBeGreaterThan(d.seed);
       expect(d.level).toBeLessThanOrEqual(10);
     }
-    expect(farmLevel(0)).toBe(1); expect(farmLevel(1e9)).toBe(10);
+    expect(farmLevel(0)).toBe(1); expect(farmLevel(1e9)).toBe(20);
   });
 });
 

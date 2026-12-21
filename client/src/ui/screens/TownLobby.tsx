@@ -31,8 +31,9 @@ import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
 import { heroOf } from '../avatars';
 import { iga } from '../../game/battle/josa';
-import { forgeOf, skillPoints, type Ore } from '../../game/forge';
-import { find as digFind, sellTreasures } from '../../game/dig';
+import { forgeOf, type Ore } from '../../game/forge';
+import { pointsIn, unspentTotal } from '../../game/skills';
+import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
@@ -58,6 +59,7 @@ const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahj
 const Forge = lazyOf<Close>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close>(() => import('../components/games/Fishing'), 'FishingGame');
 const FishDexWindow = lazyOf<Close>(() => import('../components/games/FishDex'), 'FishDexWindow');
+const SkillWindow = lazyOf<Close>(() => import('../components/SkillWindow'), 'SkillWindow');
 const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), 'PicrossGame');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
@@ -230,7 +232,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = setInterval(pay, 60000);
     return () => clearInterval(t);
   }, []);
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | GameId | null>(null);
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
@@ -423,7 +425,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     };
 
     // The smithy and the dig (region maps): people by id, dig walls and ore rocks.
-    const treasureWorth = () => Object.entries(meta.works?.dig?.treasure ?? {}).reduce((sum, [id, k]) => { const r = digFind(id).reward; return sum + ('sell' in r ? r.sell * k : 0); }, 0);
+    const treasureWorth = () => digWorth(meta);
     const special: Record<string, (n: RegionNpc) => Talk> = {
       // 투발 장인: the first visit gives the 곡괭이 and a little ore; then the forge (ui/components/Forge.tsx).
       smith: n => {
@@ -434,7 +436,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           return talk(n.gfx, n.name, '대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n이 곡괭이를 가져가게. 지하 발굴장의 광맥을 캘 수 있네. 캐 간 광맥은 잠시 뒤 다시 자라나지. 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n(곡괭이를 받았다! 철광석 2개, 석탄 2개도 받았다.)\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.',
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
-        return talk(n.gfx, n.name, meta.works?.forge && skillPoints(meta.works.forge) > 0 ? '솜씨가 늘었군. 등급이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
+        return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. 대장일 창의 「기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
       },
       ug_guide: n => {
         // How the mine is doing: spots open now, and the next one to grow back.
@@ -532,6 +534,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'rotom', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'ach', icon: '🏆', label: '업적 · 칭호', note: `${meta.achievements.length}개 달성`, run: () => go('achievements') },
       { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
+      { id: 'skills', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'fishdex', icon: '🐟', label: '낚시 도감', note: `${Object.values(meta.fishDex ?? {}).filter(e => e.n).length}종 · 낚시꾼 Lv.${fishLevelOf(meta.angler?.xp ?? 0) + 1}`, run: () => setCorner('fishdex') },
       { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
@@ -644,6 +647,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'fishing' && <FishingGame onClose={() => setCorner(null)} />}
       {corner === 'fishdex' && <FishDexWindow onClose={() => setCorner(null)} />}
+      {corner === 'skills' && <SkillWindow onClose={() => setCorner(null)} />}
       {corner === 'wheel' && <BallRoulette onClose={() => setCorner(null)} />}
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}

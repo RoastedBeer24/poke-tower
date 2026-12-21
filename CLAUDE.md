@@ -145,7 +145,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Littleroot's tilesets, house rooms by level `HOUSE_MAP`: 오두막 cabin, 단층집 / 2층집 Brendan's house, 비밀기지 = a secret base in the
   farm's old tree; the door warps to `asdal/home_in`, resolved by `Town` prop `alias`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
-  tree frames); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level 1-10 unlocks crops;
+  tree frames); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
   gifts; outside by day, in the house at night); 펠리퍼 택배 ships goods for TP, 10,000 a day (`SHIP_CAP`), the rest the next day
@@ -195,11 +195,21 @@ right away (then reported). Ask only real design decisions with no clear answer.
   or); GAMES 'fishing'; the bar's look is CSS `sv-*`, the bobber a Poke Ball sprite. Eased in 2026-12 (owner: too hard with
   Space): softer bar physics, `ZONE` 28 + `GRACE`, slower darters, bite window 1.3 s. Effects `mini` fish_cast / bite / bubble /
   catch / perfect / snap / treasure (pixelfx water/*), sounds splash / snap / reelin / reel (loop) from ElevenLabs.
-  낚시꾼 등급 · 기술 (owner's call, like the smithy): `fishing.ts` `fishXp` (difficulty + perfect + treasure; a lost fish 1)
-  → `FISH_LEVELS` 1-10, one point each for `FISH_SKILL_BRANCHES` (손맛 / 물가의 눈 / 어시장; `req` prerequisites, reset
-  `FISH_SKILL_RESET_TP`); `fishTune(meta.angler)` = what the skills change (zone, drain, start line, bite window, delay, cast
-  reach, treasure, shiny, size, pay, first-catch / record bonus); `meta.angler` saveSync `xp: count, skills: atomic`.
-  낚시 도감 = its own window (`ui/components/games/FishDex.tsx` `FishDexWindow`, also X menu 「낚시 도감」; `FishSkillWindow`).
+  낚시 레벨 · 기술: `fishing.ts` `fishXp` (difficulty + perfect + treasure; a lost fish 1) → profession 'angler' of
+  `game/skills.ts` (below); `fishTune(ranksOf(meta, 'angler'))` = what the skills change (zone, drain, start line, bite
+  window, delay, cast reach, treasure chance / pay, shiny, size, pay, first-catch / record bonus); `meta.angler.xp` saveSync count.
+  낚시 도감 = its own window (`ui/components/games/FishDex.tsx` `FishDexWindow`, also X menu 「낚시 도감」).
+  직업 기술 (owner's call, 2026-12 remake): `game/skills.ts` = four professions 대장장이 `smith` / 채광 `miner` / 낚시
+  `angler` / 농사 `farmer`, levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
+  `TREES` of three branches (`req` prerequisites, `lv` = level a skill opens at; more ranks than points), reset `RESET_TP`.
+  Experience stays where it was (`works.forge.xp`, `works.mine.xp` (new: veins `mine.ts` `veinXp`, walls `dig.ts` `digXp`),
+  `angler.xp`, `home.xp`); ranks in `meta.skills` (saveSync `v` max, each tree atomic). `migrateSkills` (ui/save.ts
+  `migrate`, before the defaults) cleared the old smithy / angler trees once, seeded mining experience from the records and
+  left an inbox gift (`inbox.ts` `giveSkillGift`, 5,000 TP). Window `ui/components/SkillWindow.tsx` (X menu 「직업 기술」,
+  the smithy's 기술 tab, the pond's 낚시 기술 button; `SkillTree`, `ProfBar`); level-ups `levelUpText`.
+  Skills read by: `forge.ts` `tuning(smithSkills(meta))` (→ `forgeGame.ts` `knobs`), prices; `mine.ts` `veinSkills` /
+  `dig.ts` `digSkills` / `treasureWorth` / `melt`; `fishTune`; `home.ts` `helpersOf` (growth, pets), `harvest` / `plant` /
+  `startBatch(…, sk)`, `shipPrice`, `seedPrice`, `shipCap`. Farming skills that change growth settle first (`tick`). Tests `tests/skills.test.ts`.
   게임 설명 (owner's call: every minigame can be explained): `game/games/howto.ts` `HOWTO` (sections of lines per game,
   incl. slots / quiz / dig / vein / forge / forgegame / market); `bits.tsx` `Modal` prop `help` = a 「❓ 설명」 button and
   the `HowTo` window over it (opens by itself the first time, `pt:howto:<id>` in localStorage, not with `?e2e`; while open
@@ -209,7 +219,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives the pickaxe (flag in `meta.works.flags`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: 10 smith levels, one skill point each for the skill tree `SKILL_BRANCHES` (불과 망치 = minigame `tuning`, 광맥과 제련, 장사; `req` prerequisites, reset for `SKILL_RESET_TP`), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(f, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (the piece turns slice by slice from the bar into the thing being made: its own
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: smith levels and skills from `game/skills.ts` (`levelOf` 0-based in `forgeLevel.ts`; tree 불 다루기 / 망치와 숫돌 = minigame `tuning`, 장사), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys `SELL_PER_DAY` goods a day so bought ore can't farm TP; counter prices, order rewards and repair pay all scale with the piece's grade (`MULT`; `orderPay(sk, o, g)`, the player picks which grade to hand over); tests `tests/forge.test.ts`; the minigame (2026-12 remake, Kingdom Come 2 style, owner's call: read the metal's colour, not a gauge) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 = segments on the anvil, a swinging hammer marker, hot metal moves 2 / warm 1 / below `COLD` cracks, back to the fire any time, striking a finished part thins it; 담금질 = dip at cherry red, hold under until the bubbling stops; 연마 = keep the wheel pressure in the band; a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (the piece turns slice by slice from the bar into the thing being made: its own
   icon (owner's call), `public/forge/goods/<recipe>.png` from `tools/forgegoods.py` (real bag icons: Clear Bell = 청동 방울,
   Soothe Bell = 은방울, Razor Claw = 쇠 낫, Reveal Glass = 청동 거울, the Gen 5 Relic Band / Crown tinted gold = 금 장신구 /
   금관; the nails and the hairpin made with PixelLab in that icon style, sources in `tools/forgegoods/`), a held item's
@@ -231,7 +241,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   walls `m.dig(...)` open the Platinum mining minigame `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` →
   `public/dig`; a deep wall holds one treasure more and valuable finds x3), ore veins `m.ore(...)` (Rock Smash rocks, need
   the pickaxe) open 광맥 채굴 `ui/components/Vein.tsx` (timing strike: a needle sweeps the gauge, perfect / good / ok bands,
-  a miss cracks the vein, 3 cracks = it crumbles; combos, a last haul when worn out (+ 광맥 감각), gold odds x2 with 금맥 찾기;
+  a miss cracks the vein, 3 cracks = it crumbles; combos, a last haul when worn out; 채광 skills `VeinOpts` (band, needle, one more crack, haul, gold odds, sift, rhythm);
   ores bank per strike; rock = `public/athlon/rock.png`, backdrop + plate = PokeRogue's cave arena, effects / sounds = `mini`).
   No daily limits: a spot worked is gone and grows back (10 min; ids with `_r` = the deep rooms, 1 hour). Online they are
   shared: `server/src/index.ts` `/mine` (D1 `mine_spots`, migration 0007): claim when starting (others then can't; a claim
@@ -285,7 +295,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   saved at once). No TP reward (owner's call): wins count in the record and the achievements only (TP source 'ghost' stays
   for old TP 수첩 entries). Fuzz case in
   `tests/fuzzFacilities.test.ts`, tests `tests/ghost.test.ts`.
-  업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 124 across all content in
+  업적 · 칭호 (`game/achievements.ts`, re-exported by `meta.ts` with `checkAchievements` / `TITLES`): 148 across all content in
   8 categories (`ACH_CATS`), many in tiers (`group` / `tier`: 동 은 금 (백금); each tier pays `TIER_TP` with source 'ach'), each a
   title; `progress(meta) → [now, goal]` reads existing records first (fishDex, works.dig / mine, facilities, pvp, box `rec`,
   market) and `game/stats.ts` counters for the rest (`noteStat(meta, key)` → `meta.stats`, saveSync `count`: climbRuns, forge,
@@ -298,9 +308,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   one chime (`public/minifx/sfx/achieve.mp3`, ElevenLabs, `mini.sound('achieve')`); checks within 350 ms = one presentation
   (5 badges + 「외 N개」); `reduceMotion` / `lowFx` = a plain fade. Never takes a press.
   알림함 (X menu, `game/inbox.ts`, `ui/components/Inbox.tsx`): `meta.inbox` (newest `INBOX_CAP` 100, oldest first; kinds
-  `carry` = `tp.ts` `settleCarry` paid yesterday's cut-off TP, `ach` = each achievement earned; ids `carry:<day>` / `ach:<id>`, so the same event on two devices is one notice); each
+  `carry` = `tp.ts` `settleCarry` paid yesterday's cut-off TP, `ach` = each achievement earned, `gift` = TP to claim with 받기
+  (`addGift` / `claimGift`, `got`; TP source 'gift'; an unclaimed gift is never capped away and stays unread); ids `carry:<day>` /
+  `ach:<id>` / `gift:<key>`, so the same event on two devices is one notice); each
   notice's `read` (set when the inbox opens; unread = the badge on the X row / X button; `meta.inboxRead` = old saves' last
-  opening). saveSync rule `inbox` (union by id, read = either, by time, capped).
+  opening). saveSync rule `inbox` (union by id, read / got = either, by time, capped); `mergeSaves` takes back a gift's TP claimed on both devices.
   친구 소식 (Y menu, `game/feed.ts` rules + lines, `ui/feed.ts` `postFeed` fire-and-forget, online only, no queue,
   `ui/components/FriendFeed.tsx`): mutual friends' events from server `/feed` (migration 0010 `feed`; `server/src/feed.ts`
   `checkFeedPost` shape check: kinds `streak` / `ach` / `scout` / `house`, flat short data stored with sorted keys; 30 posts a

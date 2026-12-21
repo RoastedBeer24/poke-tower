@@ -7,7 +7,7 @@ import { spinsToday, today as cornerDay } from '../../game/corner';
 import { QUIZ_PER_DAY, QUIZ_WON } from './Quiz';
 import { Modal } from './bits';
 import { GAMES, GAME_IDS, winLeft } from '../../game/games/common';
-import { sellsLeft } from '../../game/forge';
+import { sellsLeft, smithSkills } from '../../game/forge';
 
 const RANGES: [number, string][] = [[1, '오늘'], [7, '7일'], [14, '14일']];
 
@@ -46,7 +46,7 @@ export function TpBook({ onClose }: { onClose: () => void }) {
           <span>퀴즈 상금 {(QUIZ_PER_DAY - quiz) * QUIZ_WON} TP 남음 ({quiz}/{QUIZ_PER_DAY}문제)</span>
           <span>슬롯 {spinsToday() - spins}/{spinsToday()}번 남음</span>
           {meta.home && <span>펠리퍼 택배 {tpText(shipLeft(meta))} 남음</span>}
-          {meta.works?.forge && <span>대장간 가게 {Math.max(0, sellsLeft(meta.works.forge))}개 더 사 줌</span>}
+          {meta.works?.forge && <span>대장간 가게 {Math.max(0, sellsLeft(meta.works.forge, smithSkills(meta)))}개 더 사 줌</span>}
           {GAME_IDS.map(id => <span key={id}>{GAMES[id].name} · 더 벌 수 있는 TP {winLeft(meta, id).toLocaleString()}{winLeft(meta, id) ? '' : ' (연습 판만)'}</span>)}
           <span className="muted">발굴 벽과 광맥은 하루 제한이 없어요. 캔 자리는 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>
         </div>

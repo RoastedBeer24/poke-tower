@@ -20,6 +20,7 @@ import { species } from './dex';
 import { noteDiary } from './diary';
 import { addTp, carryTp, today, type TpSource } from './tp';
 import { iga } from './battle/josa';
+import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple';
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
@@ -96,10 +97,13 @@ export const CANS = [
 export const SPRINKLER_PRICE = 8000, MAX_SPRINKLERS = 4;
 export const MAX_PETS = 6;
 export const SHIP_CAP = 10000;
-/** Farm level from xp (1-10). */
-const LEVEL_XP = [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500];
-export const farmLevel = (xp: number) => LEVEL_XP.filter(t => xp >= t).length;
-export const nextLevelXp = (xp: number) => LEVEL_XP.find(t => t > xp) ?? null;
+/** Farm level from xp (1-20, game/skills.ts profession 'farmer'). */
+export const farmLevel = (xp: number) => profLevel('farmer', xp);
+export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
+/** The farmer's ranks (game/skills.ts). */
+export const farmSkills = (meta: Meta): Ranks => ranksOf(meta, 'farmer');
+/** Today's shipping cap (농장 경영 adds 2,000). */
+export const shipCap = (meta: Meta) => SHIP_CAP + 2000 * (farmSkills(meta).manage ?? 0);
 
 // --- seasons and weather (the real local calendar; game/tp.ts today() counts the same local days) ---
 const DAY = 86400_000;
@@ -243,7 +247,8 @@ export interface HomeSave {
   sprSpare?: number; // sprinklers owned but not on the field (a merge moved one off a planted plot); placed again for free
 }
 /** One batch in the 가공기: its product, when it is done and its id (older saves: none, see batchKey). */
-export interface Batch { p: ProductId; end: number; id?: string }
+/** n: how many it makes (넉넉한 가공 rolls 2 when the batch starts). */
+export interface Batch { p: ProductId; end: number; id?: string; n?: number }
 export const batchKey = (b: Batch) => b.id ?? `${b.p}:${b.end}`;
 export const MADE_KEPT = 40;
 export function newHome(): HomeSave {
@@ -280,16 +285,17 @@ export function normalizeHome(h: HomeSave): number {
 // --- growth ---
 const HOUR = 3600_000;
 export const totalMs = (c: CropId) => CROPS[c].hours * HOUR;
-/** Water-type house Pokemon count / Grass-type speed-up, from the box. */
-export interface Helpers { water: number; grass: number }
+/** Water-type house Pokemon count / Grass-type speed-up, from the box; the farmer's skills: `grow` (비옥한 손 ranks),
+ *  `perPet` (plots each Water pet waters an hour, 포켓몬 친구). */
+export interface Helpers { water: number; grass: number; grow?: number; perPet?: number }
 export function helpersOf(meta: Meta): Helpers {
-  const h = homeOf(meta);
+  const h = homeOf(meta), sk = farmSkills(meta);
   const mons = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid));
   const types = mons.map(m => species(m.species).types ?? []);
-  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length };
+  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) };
 }
-/** Growth speed: Grass-type pets +10% each (up to 30%), in season x SEASON_SPEED (by the season at `t`). */
-const speedOf = (hp: Helpers | undefined, c: CropId, t: number) => (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0))) * (inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
+/** Growth speed: Grass-type pets +10% each (up to 30%), 비옥한 손 +5% a rank, in season x SEASON_SPEED (by the season at `t`). */
+const speedOf = (hp: Helpers | undefined, c: CropId, t: number) => (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
 /** Stage ends (ms grown) of a crop: three equal parts. */
 const stageEnd = (c: CropId, g: number) => Math.min(totalMs(c), (Math.floor(g / (totalMs(c) / 3)) + 1) * (totalMs(c) / 3));
 export const sprinkled = (h: HomeSave, i: number) => h.sprinklers.some(s => s !== i && Math.abs((s % FIELD_W) - (i % FIELD_W)) <= 1 && Math.abs(Math.floor(s / FIELD_W) - Math.floor(i / FIELD_W)) <= 1);
@@ -354,23 +360,24 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
   mark(p, now);
   return true;
 }
-export function plant(h: HomeSave, i: number, c: CropId, now: number): boolean {
+/** Plant a seed (씨앗 아끼기: 15% a rank to keep it). */
+export function plant(h: HomeSave, i: number, c: CropId, now: number, sk: Ranks = {}, r: () => number = Math.random): boolean {
   if (plotState(h, i, now) !== 'empty' || (h.seeds[c] ?? 0) <= 0) return false;
-  h.seeds[c] = (h.seeds[c] ?? 0) - 1;
+  if (!(r() < 0.15 * (sk.seedsave ?? 0))) h.seeds[c] = (h.seeds[c] ?? 0) - 1;
   const was = h.field[i]!, p: Plot = { c, g: 0, u: now, ...(was.e !== undefined ? { e: was.e } : {}), ...(was.k ? { k: was.k } : {}) };
   p.s = mark(p, now);
   h.field[i] = p;
   return true;
 }
 /** Pick a ripe crop: goods into the basket, xp; regrowing crops start again from their last stage. */
-export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random): { good: CropId; n: number; levelUp: boolean; season: boolean } | null {
+export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}): { good: CropId; n: number; levelUp: boolean; season: boolean } | null {
   if (plotState(h, i, now) !== 'ripe') return null;
   const p = h.field[i]!, d = CROPS[p.c!];
   const lv = farmLevel(h.xp);
   let n = d.yield[0] + Math.floor(r() * (d.yield[1] - d.yield[0] + 1));
-  if (r() < 0.03 * (lv - 1)) n++; // a skilled farmer's extra one
+  if (r() < 0.02 * (Math.min(lv, 10) - 1) + 0.1 * (sk.bounty ?? 0)) n++; // a skilled farmer's extra one (풍작)
   const season = inSeason(d.id, seasonAt(now));
-  if (season) n += SEASON_YIELD;
+  if (season) n += SEASON_YIELD + (sk.season ?? 0);
   h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
   h.xp += d.xp;
   const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: d.xp };
@@ -396,7 +403,7 @@ export function uproot(meta: Meta, i: number, now = Date.now()): boolean {
 // --- the 가공기 ---
 export const batchesOf = (h: HomeSave) => (h.machines ??= []);
 /** Start a batch from `from` (one of the recipe's crops). Returns why not, or ''. */
-export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number): string {
+export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number, sk: Ranks = {}, rnd: () => number = Math.random): string {
   const r = RECIPES[id], ms = batchesOf(h);
   if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
   if (ms.length >= machineSlots(h.level)) return '가공기가 모두 돌아가고 있어요.';
@@ -405,7 +412,8 @@ export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number
   if (!h.goods[from]) delete h.goods[from];
   let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
   while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
-  ms.push({ p: id, end: now + r.hours * HOUR, id: key });
+  const two = !!sk.double && rnd() < 0.2;
+  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0))), id: key, ...(two ? { n: 2 } : {}) });
   return '';
 }
 /** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
@@ -417,8 +425,9 @@ export function collectBatches(h: HomeSave, now: number): Partial<Record<Product
     const key = batchKey(b);
     if (made.includes(key)) return false; // taken already (a merged copy)
     made.push(key);
-    out[b.p] = (out[b.p] ?? 0) + 1;
-    h.goods[b.p] = (h.goods[b.p] ?? 0) + 1;
+    const n = b.n ?? 1;
+    out[b.p] = (out[b.p] ?? 0) + n;
+    h.goods[b.p] = (h.goods[b.p] ?? 0) + n;
     return false;
   });
   if (made.length > MADE_KEPT) h.made = made.slice(-MADE_KEPT);
@@ -439,7 +448,7 @@ export function petsWater(h: HomeSave, now: number, hp: Helpers): number {
   if (last > now) return 0;
   if (now - last > PET_REPLAY) last = now - PET_REPLAY;
   for (let t = last + HOUR; t <= now; t += HOUR) {
-    let budget = 3 * hp.water;
+    let budget = (hp.perPet ?? 3) * hp.water;
     for (let i = 0; i < h.plots && budget > 0; i++) {
       settle(h, i, t, hp);
       const p = h.field[i]!;
@@ -461,9 +470,16 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
 }
 
 // --- money ---
+/** A seed's price (씨앗 도매: 10% off a rank). */
+export const seedPrice = (meta: Meta, c: CropId) => Math.round(CROPS[c].seed * (1 - 0.1 * (farmSkills(meta).seeds ?? 0)));
+/** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods). */
+export function shipPrice(meta: Meta, g: GoodId): number {
+  const sk = farmSkills(meta);
+  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0))));
+}
 export function buySeeds(meta: Meta, c: CropId, n: number): string {
-  const h = homeOf(meta), cost = CROPS[c].seed * n;
-  if (farmLevel(h.xp) < CROPS[c].level) return `재배 레벨 ${CROPS[c].level}부터 살 수 있어요.`;
+  const h = homeOf(meta), cost = seedPrice(meta, c) * n;
+  if (farmLevel(h.xp) < CROPS[c].level) return `농사 레벨 ${CROPS[c].level}부터 살 수 있어요.`;
   if ((meta.tp ?? 0) < cost) return 'TP가 모자라요.';
   addTp(meta, -cost, 'home');
   h.seeds[c] = (h.seeds[c] ?? 0) + n;
@@ -478,18 +494,18 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
     if (k <= 0) continue;
     h.goods[g] = (h.goods[g] ?? 0) - k;
     if (!h.goods[g]) delete h.goods[g];
-    total += k * PRICE[g];
+    total += k * shipPrice(meta, g);
   }
   if (total) noteStat(meta, 'shipTp', total);
   const d = today();
   if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
-  const now = Math.min(total, Math.max(0, SHIP_CAP - h.ship.tp));
+  const now = Math.min(total, Math.max(0, shipCap(meta) - h.ship.tp));
   h.ship.tp += now;
   if (now) addTp(meta, now, 'home');
   if (total > now) carryTp(meta, 'home', total - now);
   return [now, total - now];
 }
-export const shipLeft = (meta: Meta) => { const h = homeOf(meta); return h.ship.day === today() ? Math.max(0, SHIP_CAP - h.ship.tp) : SHIP_CAP; };
+export const shipLeft = (meta: Meta) => { const h = homeOf(meta), cap = shipCap(meta); return h.ship.day === today() ? Math.max(0, cap - h.ship.tp) : cap; };
 
 type Buy = { ok: true; back?: number } | { ok: false; why: string };
 const pay = (meta: Meta, n: number, src: TpSource = 'home'): Buy => {

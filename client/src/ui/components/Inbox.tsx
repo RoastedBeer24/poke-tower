@@ -1,9 +1,11 @@
-// 알림함 (X menu, game/inbox.ts): carried-over TP paid and achievements earned, newest first. Opening it reads them all;
+// 알림함 (X menu, game/inbox.ts): carried-over TP paid, achievements earned and gifts to claim (받기), newest first. Opening it reads them all;
 // the ones new since the last look are marked.
 import { useEffect, useState } from 'react';
-import { useApp } from '../store';
+import { useApp, toast } from '../store';
+import { sfx } from '../audio';
+import { addTp, tpText } from '../../game/tp';
 import { updateSlot } from '../save';
-import { markInboxRead, isUnread } from '../../game/inbox';
+import { markInboxRead, isUnread, isGiftWaiting, claimGift } from '../../game/inbox';
 import { Modal } from './bits';
 
 const when = (at: number) => {
@@ -24,11 +26,16 @@ export function Inbox({ onClose }: { onClose: () => void }) {
         {!list.length && <span className="muted">아직 알림이 없어요. 업적을 달성하거나, 하루 상한을 넘겨 벌어 둔 TP가 다음 날 들어오면 여기에 남아요.</span>}
         {list.map(i => (
           <div key={i.id} className="box inbox-row" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px' }}>
-            <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : '💰'}</span>
+            <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : '💰'}</span>
             <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
               <span>{fresh.has(i.id) && <b className="inbox-new">새 알림 </b>}{i.text}</span>
-              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}</span>
+              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift ? ` · 선물 ${tpText(i.gift)}${i.got ? ' (받음)' : ''}` : ''}</span>
             </div>
+            {isGiftWaiting(i) && <button className="btn small primary" onClick={() => {
+              let got = 0;
+              updateSlot(s => { got = claimGift(s.meta, i.id); if (got) addTp(s.meta, got, 'gift'); });
+              if (got) { sfx('buy'); toast(`선물 ${tpText(got)}를 받았다!`); }
+            }}>받기</button>}
           </div>
         ))}
         {list.length > 0 && <span className="muted" style={{ fontSize: 11 }}>최근 {list.length}개까지 보관돼요 (최대 100개).</span>}

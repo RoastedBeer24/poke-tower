@@ -3,10 +3,12 @@
 // pickaxe (blue). Keys: arrows / WASD move the cursor, Space / Enter / U strike, Q / E or 1 / 2 pick the tool.
 import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../save';
+import { toast, currentSlot } from '../store';
+import { levelUpText } from '../../game/skills';
 import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
-import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, countDig, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
+import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, countDig, digSkills, digXp, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
 import { keyFor } from '../keymap';
 import { gwa } from '../../game/battle/josa';
 import { mini, buzz, useFxOverlay } from '../miniFx';
@@ -48,7 +50,7 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
   useEffect(() => {
     loadSheet().then(s => {
       setMeta(s);
-      setWall(newWall(s.objects, Math.random, first, rare));
+      setWall(newWall(s.objects, Math.random, first, rare, digSkills(currentSlot().meta)));
       // The wall is used up the moment you start digging (the town marks it taken before opening this).
       updateSlot(sv => countDig(sv.meta));
     });
@@ -61,6 +63,9 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
     const got = done(w).map(o => o.id);
     const lines = banked.current;
     const caved = w.wall === 0 && got.length < treasures(w).length;
+    let lv = 0;
+    updateSlot(sv => { lv = digXp(sv.meta, got.length); });
+    if (lv) setTimeout(() => toast(levelUpText('miner', lv)), 700 + BEAT.result);
     onEnd?.();
     holdInput(700 + BEAT.result); // the wall's end shows before anything else can be pressed
     if (caved) { fxAt('dig_collapse', 104, 112, 1.6); mini.sound('collapse'); buzz([40, 30, 80]); }
@@ -74,7 +79,7 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
   const hit = (x: number, y: number) => {
     if (!wall || result || finished(wall)) return;
     const before = done(wall).length;
-    const r = strike(wall, x, y, tool, helpers.length);
+    const r = strike(wall, x, y, tool, helpers.length, Math.random, digSkills(currentSlot().meta).care);
     fx.current.push({ x, y, tool, rock: r.rock, t: performance.now() });
     shake.current = performance.now();
     const cx = x * 16 + 8, cy = TOP + y * 16 + 8;

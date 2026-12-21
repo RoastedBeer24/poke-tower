@@ -1,18 +1,11 @@
-// 낚시 도감 (its own window: from the fishing window and the X menu) and the 낚시꾼 skill tree window.
+// 낚시 도감 (its own window: from the fishing window and the X menu). The skill tree is ui/components/SkillWindow.tsx.
 // Rules / data: game/games/fishing.ts (FISH, meta.fishDex, meta.angler).
 import { useState } from 'react';
 import { Modal } from '../bits';
 import { Sprite } from '../Sprite';
-import { updateSlot } from '../../save';
-import { sfx } from '../../audio';
-import { toast } from '../../store';
 import { koSpecies, species } from '../../../game/dex';
-import { eul } from '../../../game/battle/josa';
-import { tpText } from '../../../game/tp';
-import {
-  FISH, MOTION_KO, TREASURES, FISH_SKILL_BRANCHES, FISH_SKILL_RESET_TP, FISH_LEVEL_NAME, fishLevelOf, fishNextAt, fishLevelStart,
-  fishPoints, fishSpent, fishRank, canLearnFish, learnFish, resetFishSkills, type Fish,
-} from '../../../game/games/fishing';
+import { FISH, MOTION_KO, TREASURES, type Fish } from '../../../game/games/fishing';
+import { ProfBar } from '../SkillWindow';
 import { itemSrcs, monIcon7 } from '../../assets';
 import { useMeta } from './frame';
 
@@ -26,20 +19,8 @@ const MOTION_DESC: Record<Fish['motion'], string> = {
 const WHEN = (f: Fish) => (f.night === 'only' ? '🌙 밤에만' : f.night === 'more' ? '☀🌙 밤에 더 자주' : '☀🌙 언제나');
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
-/** A level line: 등급 name, Lv, experience bar. */
-export function AnglerBar() {
-  const meta = useMeta();
-  const a = meta.angler ?? { xp: 0 };
-  const lv = fishLevelOf(a.xp), next = fishNextAt(a.xp), start = fishLevelStart(a.xp);
-  const pct = next ? ((a.xp - start) / (next - start)) * 100 : 100;
-  return (
-    <div className="fish-lv" title={next ? `다음 등급까지 ${next - a.xp} 경험치` : '최고 등급'}>
-      <b>Lv.{lv + 1} {FISH_LEVEL_NAME[lv]}</b>
-      <span className="fish-lv-bar"><i style={{ width: `${pct}%` }} /></span>
-      <span className="muted">{next ? `${a.xp - start}/${next - start}` : 'MAX'}</span>
-    </div>
-  );
-}
+/** The angler's level line (game/skills.ts). */
+export const AnglerBar = () => <ProfBar prof="angler" />;
 
 export function FishDexWindow({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
@@ -89,48 +70,6 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {TREASURES.map(t => <span key={t.id} className="chip"><img src={itemSrcs(t.id)[0]} alt="" style={{ width: 20, height: 20, imageRendering: 'pixelated', verticalAlign: 'middle' }} /> {t.name} {t.tp} TP</span>)}
         </div>
-      </div>
-    </Modal>
-  );
-}
-
-export function FishSkillWindow({ onClose }: { onClose: () => void }) {
-  const meta = useMeta();
-  const a = meta.angler ?? { xp: 0 };
-  const pts = fishPoints(a);
-  return (
-    <Modal title="🎣 낚시 기술" onClose={onClose}>
-      <div className="col" style={{ gap: 10, width: 'min(520px, 92vw)' }}>
-        <AnglerBar />
-        <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 낚시꾼 등급이 오를 때마다 1포인트 (지금까지 {fishSpent(a) + pts}포인트)</span></span>
-        <span className="muted" style={{ fontSize: 11 }}>경험치: 낚을 때마다 난이도만큼(퍼펙트·보물 +1씩), 놓쳐도 1.</span>
-        {FISH_SKILL_BRANCHES.map(b => (
-          <div key={b.name} className="col" style={{ gap: 6 }}>
-            <b style={{ fontSize: 13 }}>{b.name}</b>
-            {b.skills.map(s => {
-              const r = fishRank(a, s.id), ok = canLearnFish(a, s), locked = (s.req ?? []).some(q => fishRank(a, q) === 0);
-              return (
-                <div key={s.id} className="row" style={{ gap: 8, opacity: locked ? 0.55 : 1, paddingLeft: s.req ? 14 : 0 }}>
-                  <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                    <span><b>{s.name}</b> <span style={{ color: 'var(--gold, #c8901c)' }}>{'●'.repeat(r)}{'○'.repeat(s.max - r)}</span></span>
-                    <span className="muted" style={{ fontSize: 11 }}>{s.desc}{locked ? ` (먼저: ${s.req!.map(q => b.skills.find(k => k.id === q)!.name).join(', ')})` : ''}</span>
-                  </div>
-                  <button className="btn small primary" disabled={!ok} onClick={() => {
-                    let done = false;
-                    updateSlot(sl => { done = learnFish(sl.meta, s.id); });
-                    if (done) { sfx('level'); toast(`${eul(s.name)} 익혔다!`); }
-                  }}>{r >= s.max ? '완료' : '배우기'}</button>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-        <button className="btn small" style={{ alignSelf: 'flex-start' }} disabled={!fishSpent(a) || (meta.tp ?? 0) < FISH_SKILL_RESET_TP} onClick={() => {
-          if (!confirm(`${tpText(FISH_SKILL_RESET_TP)}를 내고 배운 낚시 기술을 모두 되돌릴까요? 포인트는 그대로 돌려받아요.`)) return;
-          let done = false;
-          updateSlot(sl => { done = resetFishSkills(sl.meta); });
-          if (done) { sfx('confirm'); toast('낚시 기술을 모두 되돌렸다.'); }
-        }}>기술 초기화 ({tpText(FISH_SKILL_RESET_TP)})</button>
       </div>
     </Modal>
   );
