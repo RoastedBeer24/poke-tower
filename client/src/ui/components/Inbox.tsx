@@ -22,7 +22,7 @@ export function Inbox({ onClose }: { onClose: () => void }) {
   const list = [...(meta?.inbox ?? [])].reverse();
   return (
     <Modal title="알림함" onClose={onClose}>
-      <div className="col" style={{ gap: 6, maxWidth: 520, minWidth: 'min(420px, 80vw)' }}>
+      <div className="col" style={{ gap: 6, maxWidth: 760, minWidth: 'min(560px, 86vw)' }}>
         {!list.length && <span className="muted">아직 알림이 없어요. 업적을 달성하거나, 하루 상한을 넘겨 벌어 둔 TP가 다음 날 들어오면 여기에 남아요.</span>}
         {list.map(i => (
           <div key={i.id} className="box inbox-row" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px' }}>

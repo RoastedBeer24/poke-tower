@@ -20,7 +20,7 @@ export function FriendFeed({ onClose }: { onClose: () => void }) {
   const rows = events ? readableFeed(events) : [];
   return (
     <Modal title="친구 소식" onClose={onClose}>
-      <div className="col" style={{ gap: 6, maxWidth: 520, minWidth: 'min(420px, 80vw)' }}>
+      <div className="col" style={{ gap: 6, maxWidth: 760, minWidth: 'min(560px, 86vw)' }}>
         {offline ? <span className="muted">친구 소식은 온라인에서만 볼 수 있어요. 로그인해서 플레이하면 서로 친구인 사람들의 소식이 여기에 모여요.</span>
           : err ? <span className="muted">{err}</span>
           : !events ? <span className="muted">불러오는 중...</span>

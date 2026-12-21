@@ -26,7 +26,7 @@ export function SmartRotom({ onClose, start }: { onClose: () => void; start?: Ap
           <img src={monStatic('rotom')} alt="" width={56} height={56} style={{ imageRendering: 'pixelated' }} />
           <span className="muted" style={{ fontSize: 12 }}>로토! 무엇을 열까로토?<br />보유 {tpText(tp)}</span>
         </div>
-        <div className="col" data-numkeys style={{ gap: 6 }}>
+        <div className="pc-grid2" data-numkeys>
         {APPS.map(a => (
           <button key={a.id} className="btn" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setApp(a.id)}>
             <span style={{ fontSize: 20, marginRight: 8 }}>{a.icon}</span>

@@ -41,7 +41,7 @@ export function FishShop({ onClose }: { onClose: () => void }) {
   };
   return (
     <Modal title="🎣 낚시의 집" onClose={onClose}>
-      <div className="col fshop" style={{ gap: 10, width: 'min(520px, 92vw)' }}>
+      <div className="col fshop" style={{ gap: 10 }}>
         <AnglerBar />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">{RODS[t.rod]!.name}</span>

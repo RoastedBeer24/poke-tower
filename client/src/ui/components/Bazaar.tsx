@@ -35,13 +35,13 @@ export function Bazaar({ stall, onClose }: { stall: string; onClose: () => void 
     if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(n > 1 ? `${name} ${n}개를 샀다!` : `${eul(name)} 샀다!`); }
   };
   return (
-    <Modal title={`🏪 ${st.name}`} onClose={onClose}>
-      <div className="col fshop" style={{ gap: 8, width: 'min(560px, 92vw)' }}>
+    <Modal title={`🏪 ${st.name}`} onClose={onClose} className="wide">
+      <div className="col fshop" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 6, alignItems: 'center' }}>
           <span className="muted grow" style={{ fontSize: 12 }}>{st.greet}</span>
           <span className="chip">{tpText(tp)}</span>
         </div>
-        <div className="col" style={{ gap: 6, maxHeight: '62vh', overflowY: 'auto' }}>
+        <div className="ware-grid" style={{ maxHeight: '66vh', overflowY: 'auto' }}>
           {wares.length ? wares.map(w => (
             <div key={w.id} className={'fshop-row' + (w.owned ? ' owned' : '')}>
               <Icon i={w.icon} />

@@ -39,7 +39,7 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
   const name = (x: Fish) => fishTitle(x, koSpecies);
   return (
     <Modal title="🐟 낚시 도감" onClose={onClose}>
-      <div className="col" style={{ gap: 10, width: 'min(560px, 92vw)' }}>
+      <div className="col" style={{ gap: 10 }}>
         <AnglerBar />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">도감 {seen}/{FISH.length}</span>

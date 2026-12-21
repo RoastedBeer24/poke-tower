@@ -74,8 +74,8 @@ export function Scout({ onClose }: { onClose: () => void }) {
   const price = rerollPrice(s.rolls);
   const free = freeLeft(meta), tickets = ticketsOf(meta), pieces = piecesOf(meta);
   return (
-    <Modal title="스카우트" onClose={onClose}>
-      <div ref={fx.box} className="col" style={{ gap: 8, maxWidth: 600, position: 'relative' }}>
+    <Modal title="스카우트" onClose={onClose} className="wide">
+      <div ref={fx.box} className="col" style={{ gap: 8, position: 'relative' }}>
         {fx.layer}
         <span className="muted" style={{ fontSize: 12 }}>
           오늘의 후보예요. 하루 동안 무료로 체험해 보거나, TP를 내고 정식으로 영입할 수 있어요. 체험 포켓몬은 박스 칸을 차지하지 않고 다음 날 돌아가요. 영입한 후보 자리는 다시 뽑으면 새 후보로 바뀌어요.
@@ -86,6 +86,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
           <span className="chip" title="탑 등반 클리어·시설 브레인·토너먼트 우승 등으로 티켓을, 스테이지·연승·라운드 승리로 조각을 얻어요. 조각 10개 = 티켓 1장. 티켓 한 장으로 후보 한 마리를 영입해요(이로치·숨겨진 특성·특별 개체는 차액 TP 추가).">🎫 스카우트 티켓 {tickets}장 · 조각 {pieces}/{PIECES_PER_TICKET}</span>
           <span className="chip" title="이번 주에는 이 세대 포켓몬이 더 자주 나오고, 이로치·특별 개체 확률도 조금 올라가요.">이번 주 주목: {GEN_KO[featuredGen(day)]}</span>
         </div>
+        <div className="pc-grid2">
         {list.map(c => {
           const m = c.mon;
           const sp = species(m.species);
@@ -121,6 +122,7 @@ export function Scout({ onClose }: { onClose: () => void }) {
             </div>
           );
         })}
+        </div>
         <div className="box col" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 6 }}>
             <button className="btn primary" disabled={tp < price} onClick={() => { if (askReroll(price)) act(x => reroll(x, pins), '새 후보들이 찾아왔다!'); }}>다시 뽑기 {tpText(price)}</button>
