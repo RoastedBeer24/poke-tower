@@ -259,7 +259,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -300,6 +300,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   useTile?: (mapKey: string, x: number, y: number, water: boolean) => Talk | void | false;
   /** The tiles the item in hand would work from the tile in front (drawn as a frame on the ground), or null. */
   target?: (mapKey: string, x: number, y: number, dir: Dir) => { tiles: [number, number][]; ok: boolean } | null;
+  /** A mouse click never walks (마이 하우스, Stardew style): it turns toward the clicked tile and presses A there. */
+  clickTool?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -745,12 +747,21 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
-    if (!map || !state.me || busyRef.current || state.busy || settings.townTap === false) return;
+    if (!map || !state.me || busyRef.current || state.busy || (settings.townTap === false && !(clickTool && e.pointerType === 'mouse'))) return;
     const r = e.currentTarget.getBoundingClientRect();
     const z = state.zoom;
     const tx = Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE);
     const ty = Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE);
     const me = state.me;
+    if (clickTool && e.pointerType === 'mouse') {
+      if (me.moving) return;
+      const dx = tx - me.x, dy = ty - me.y;
+      const dir: Dir | null = !dx && !dy ? null : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      state.path = []; state.afterPath = null;
+      if (dir && dir !== me.dir) { me.dir = dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
+      press('A');
+      return;
+    }
     const npc = state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
     const sign = signAt(tx, ty);
     const spot = npc?.spot ?? sign;
@@ -1392,7 +1403,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {hud && map && !busyUi && !popup && <div className="town-hud">{hud}</div>}
-      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))}{menus.xBadge && <i className="town-kdot" aria-label="알림" />} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
+      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))}{menus.xBadge && <i className="town-kdot" aria-label="알림" />} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · {clickTool ? '클릭 = 도구 사용' : '마우스 클릭'}</div>}
       {showPad && (
         <Controls badgeY={menus.yBadge} badgeX={menus.xBadge} hintA={hintA} editing={padEdit} onDoneEditing={() => setPadEdit(false)} running={runOn}
           onStick={v => { state.stick = v; }}
