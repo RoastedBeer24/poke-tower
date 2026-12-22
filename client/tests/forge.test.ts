@@ -180,8 +180,11 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(placeBlock(m, basic, 'town')).toBeNull();
     expect(placeBlock(m, fine, 'town')).toMatch(/사설 대장간/);
     expect(placeBlock(m, fine, 'home')).toMatch(/사설 대장간/);
+    expect(smithyBlock(m)).toBe('광석이 모자라요.');                  // the first one costs ore, not TP
+    forgeOf(m).ore = { copper: 60, iron: 50, coal: 50 };
     expect(buySmithy(m)).toBe(true);
-    expect(m.tp).toBe(500000 - SMITHIES[0]!.price);
+    expect(m.tp).toBe(500000);
+    expect(forgeOf(m).ore).toMatchObject({ copper: 10, iron: 0, coal: 0 });
     expect(placeBlock(m, fine, 'home')).toBeNull();
     expect(placeBlock(m, top, 'home')).toMatch(/증축|명장/);
     expect(meta(0, 1e6).works && smithyBlock(meta(0, 1e6))).toMatch(/레벨/);

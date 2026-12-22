@@ -242,9 +242,10 @@ export function buyFac(meta: Meta, id: FacId): boolean {
 export type Place = 'town' | 'home';
 export const TOWN_MAX_LEVEL = 2;
 export const SMITHIES = [
-  { name: '사설 대장간', desc: '마이 하우스에 내 대장간을 짓는다. 중급 물건과 도구 강화, 시설 1단계.', price: 20000, level: 2, maxLevel: 5 },
-  { name: '대장간 증축', desc: '화덕과 작업대를 늘린다. 상급 물건, 시설 2단계.', price: 60000, level: 5, maxLevel: 8 },
-  { name: '명장의 대장간', desc: '무엇이든 만들 수 있는 대장간. 시설 3단계.', price: 150000, level: 9, maxLevel: 99 },
+  // The first one costs ore, not TP (owner's call, 2026-12).
+  { name: '사설 대장간', desc: '마이 하우스에 내 대장간을 짓는다. 중급 물건과 도구 강화, 시설 1단계.', price: 0, ores: { copper: 50, iron: 50, coal: 50 } as Partial<Record<Ore, number>>, level: 2, maxLevel: 5 },
+  { name: '대장간 증축', desc: '화덕과 작업대를 늘린다. 상급 물건, 시설 2단계.', price: 60000, ores: undefined, level: 5, maxLevel: 8 },
+  { name: '명장의 대장간', desc: '무엇이든 만들 수 있는 대장간. 시설 3단계.', price: 150000, ores: undefined, level: 9, maxLevel: 99 },
 ];
 export const homeSmithy = (meta: Meta): number => forgeOf(meta).home ?? 0;
 /** The highest recipe level that can be made here. */
@@ -265,12 +266,17 @@ export function smithyBlock(meta: Meta): string | null {
   if (!d) return '다 지었어요.';
   if (levelOf(forgeOf(meta).xp) < d.level) return `대장장이 레벨 ${d.level + 1}부터`;
   if ((meta.tp ?? 0) < d.price) return 'TP가 모자라요.';
+  if (d.ores && !Object.entries(d.ores).every(([o, n]) => (forgeOf(meta).ore[o as Ore] ?? 0) >= (n ?? 0))) return '광석이 모자라요.';
   return null;
 }
+/** What a smithy step costs, in words (TP and / or ore). */
+export const smithyCost = (d: (typeof SMITHIES)[number]) =>
+  [d.price ? `${d.price.toLocaleString()} TP` : '', ...Object.entries(d.ores ?? {}).map(([o, n]) => `${ORES[o as Ore].name} ${n}개`)].filter(Boolean).join(' · ');
 export function buySmithy(meta: Meta): boolean {
   if (smithyBlock(meta)) return false;
-  const f = forgeOf(meta), k = f.home ?? 0;
-  addTp(meta, -SMITHIES[k]!.price, 'forge');
+  const f = forgeOf(meta), k = f.home ?? 0, d = SMITHIES[k]!;
+  if (d.price) addTp(meta, -d.price, 'forge');
+  for (const [o, n] of Object.entries(d.ores ?? {})) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
   f.home = k + 1;
   return true;
 }
