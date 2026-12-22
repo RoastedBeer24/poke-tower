@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { RECIPES, tuning, repairRecipe, gradeOf } from '../src/game/forge';
-import { knobs, newRun, step, act, scoreOf, moveTo, segsOf, COLD, SOAK, type Run, type Knobs } from '../src/game/forgeGame';
+import { knobs, newRun, step, act, scoreOf, moveTo, segsOf, beatOff, shapeOf, COLD, SOAK, BEAT_T, CHARGE_RATE, type Run, type Knobs } from '../src/game/forgeGame';
+
+const CHARGE = [0, 0.2, 0.56, 0.9];   // a charge for each power
 
 const DT = 1 / 60;
 
@@ -14,9 +16,10 @@ function playWell(run: Run, k: Knobs, limit = 120) {
       if (run.temp < mid) act(run, k, 'press'); else act(run, k, 'pull');
     } else if (run.phase === 'forge') {
       if (run.temp < k.band[0] - 0.05) act(run, k, 'reheat');
-      else if (--wait <= 0) {
+      else if (--wait <= 0 && beatOff(run) * BEAT_T < 0.02) {
+        // on the beat, as hard as the spot still needs
         const segs = segsOf(run), s = segs.findIndex(x => x > 0);
-        if (s >= 0) { moveTo(run, (s + 0.5) / segs.length); act(run, k, 'strike'); wait = 15; }
+        if (s >= 0) { moveTo(run, (s + 0.5) / segs.length); run.charge = CHARGE[Math.min(3, segs[s]!)]!; act(run, k, 'strike'); wait = 10; }
       }
     } else if (run.phase === 'quench') {
       const mq = (k.quenchBand[0] + k.quenchBand[1]) / 2;
@@ -99,7 +102,7 @@ describe('forge minigame rules', () => {
     run.faces = [[2, 2, 0, 0, 0], [1, 0, 0, 0, 0]];
     moveTo(run, 0.2);                       // the seam between segments 0 and 1
     run.rnd = () => 0.5;                    // no scatter
-    act(run, k, 'strike');
+    run.charge = CHARGE[2]!; act(run, k, 'strike');
     expect(run.seams).toBe(1);
     expect(run.faces[0]).toEqual([1, 1, 0, 0, 0]);
     moveTo(run, 0.1); act(run, k, 'strike');
@@ -109,6 +112,51 @@ describe('forge minigame rules', () => {
     expect(run.over).toBe(1);
     moveTo(run, 0.1); act(run, k, 'strike');
     expect(run.phase).toBe('quench');
+  });
+  it('the raised power decides the blow, and too hard a blow thins the spot', () => {
+    const r = RECIPES[0]!, k = knobs(r, tuning({}));
+    const run = newRun(r, false, () => 0.5);
+    run.phase = 'forge'; run.temp = 0.8;
+    run.faces = [[3, 1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0]];
+    moveTo(run, 0.5 / 7);
+    act(run, k, 'press');
+    for (let i = 0; i < 0.6 / CHARGE_RATE / DT; i++) step(run, k, DT);   // raised to about 0.6 = 중
+    act(run, k, 'release');
+    expect(run.faces[0]![0]).toBe(1);
+    moveTo(run, 1.5 / 7); run.charge = CHARGE[3]!; act(run, k, 'strike');  // 강 on a spot that needed 1
+    expect(run.faces[0]![1]).toBe(-1);
+    expect(run.over).toBe(2);
+    run.temp = k.band[0] - 0.15;           // warm metal: one less
+    moveTo(run, 0.5 / 7); run.charge = CHARGE[2]!; act(run, k, 'strike');
+    expect(run.faces[0]![0]).toBe(0);
+  });
+  it('blows on the beat build a combo and keep the heat', () => {
+    const r = RECIPES[0]!, k = knobs(r, tuning({}));
+    const run = newRun(r, false, () => 0.5);
+    run.phase = 'forge'; run.temp = 0.8;
+    run.faces = [[5, 5, 5, 5, 5, 5, 5], [1, 0, 0, 0, 0, 0, 0]];
+    for (let b = 0; b < 3; b++) { run.beat = b * BEAT_T; moveTo(run, 0.5 / 7); act(run, k, 'strike'); }
+    expect(run.combo).toBe(3);
+    const t = run.temp;
+    run.beat = 3 * BEAT_T; act(run, k, 'strike');
+    expect(run.temp).toBe(t);               // in rhythm: no cooling from the blow
+    run.beat = 3.5 * BEAT_T; act(run, k, 'strike');
+    expect(run.combo).toBe(0);
+    expect(run.temp).toBeLessThan(t);
+    expect(scoreOf(run).rhythm).toBeCloseTo(4 / 5);
+  });
+  it('the work is laid out by what is made', () => {
+    const sword = RECIPES.find(r => r.id === 'sword')!, coin = RECIPES.find(r => r.id === 'goldcoin')!, nails = RECIPES[0]!;
+    expect(shapeOf(sword)).toBe('blade'); expect(shapeOf(coin)).toBe('disc'); expect(shapeOf(nails)).toBe('fine');
+    let tip = 0, hilt = 0, mid = 0, rim = 0;
+    for (let i = 0; i < 40; i++) {
+      const a = newRun(sword), b = newRun(coin), c = newRun(nails);
+      tip += a.need[0]![5]! + a.need[1]![5]!; hilt += a.need[0]![0]! + a.need[1]![0]!;
+      mid += b.need[0]![2]! + b.need[0]![3]!; rim += b.need[0]![0]! + b.need[0]![5]!;
+      expect(Math.max(...c.need.flat())).toBeLessThanOrEqual(2);
+    }
+    expect(tip).toBeGreaterThan(hilt * 2);
+    expect(mid).toBeGreaterThan(rim * 2);
   });
   it('pressing the wheel too hard burns the edge', () => {
     const r = RECIPES[2]!, k = knobs(r, tuning({}));

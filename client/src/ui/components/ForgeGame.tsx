@@ -10,7 +10,7 @@ import { Kbd } from './Kbd';
 import { keyFor, keyOf } from '../keymap';
 import { smithTuning, gradeOf, GRADES, type Recipe, type Place } from '../../game/forge';
 import { currentSlot } from '../store';
-import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, moveTo, segsOf, BURN, COLD, SOAK, SCORCH_AT, type Run } from '../../game/forgeGame';
+import { newRun, knobs, step, act, scoreOf, heatColor, glowOf, heatName, moveTo, segsOf, beatOff, powerOf, BURN, COLD, SOAK, SCORCH_AT, BEAT_T, POWER_AT, SHAPES, type Run } from '../../game/forgeGame';
 import { itemSrcs } from '../assets';
 import { useBeat, BEAT } from '../beat';
 import { BeatBanner } from './BeatBanner';
@@ -91,6 +91,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
   const fx = useRef<{ list: Playing[]; loop: Playing | null; ix: Record<string, { layers: Playing['layers'] }> | null }>({ list: [], loop: null, ix: null });
   const swing = useRef(0);          // ms of the last strike (the hammer's swing)
   const lastSpark = useRef(0);
+  const lastBeat = useRef(-1), beatAt = useRef(0);
   const msg = useRef('');
   const settled = useRef(false);
   const armed = useRef(false);
@@ -123,11 +124,15 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     else if (e.k === 'burn') { forgeSound('burn', 0.8); play('burn', 112, 132, 0.9); msg.current = '쇠가 타고 있다! 어서 꺼내자!'; }
     else if (e.k === 'strike') {
       const x = atX(e.x), y = PIECE_FORGE.top + 6;
-      if (e.over) { forgeSound('ping', 0.6); play('over', x, y, 0.9); msg.current = '다 된 곳을 또 쳤다… 쇠가 얇아진다'; buzz(10); }
-      else if (e.seam) { forgeSound('thud', 0.7); play('warm', x, y, 0.8); buzz(15); msg.current = '이음매를 쳤다… 힘이 양쪽으로 나뉜다'; }
-      else if (e.power === 2) { forgeSound('thud'); play('hot', x, y); shake(); buzz(30); msg.current = '쾅! 쇠가 쭉 펴진다'; }
-      else { forgeSound('thud', 0.6); forgeSound('ping', 0.35); play('warm', x, y); buzz(15); msg.current = '쇠가 식어 간다… 덜 펴진다'; }
-      hitstop.current = performance.now() + (e.power === 2 ? 70 : 45);
+      const beatTxt = e.onBeat ? (e.combo >= 2 ? ` · 박자 콤보 ${e.combo}!` : ' · 박자 딱!') : '';
+      if (e.over) { forgeSound('ping', 0.6); play('over', x, y, 0.9); msg.current = '너무 세게 쳤다… 쇠가 얇아진다'; buzz(10); }
+      else if (e.seam) { forgeSound('thud', 0.7); play('warm', x, y, 0.8); buzz(15); msg.current = '이음매를 쳤다… 힘이 양쪽으로 나뉜다' + beatTxt; }
+      else if (e.warm) { forgeSound('thud', 0.6); forgeSound('ping', 0.35); play('warm', x, y); buzz(15); msg.current = '쇠가 식어 간다… 덜 펴진다' + beatTxt; }
+      else if (e.power >= 3) { forgeSound('thud'); forgeSound('clang', 0.5); play('hot', x, y, 1.15); shake(); buzz(35); msg.current = '쾅!! 힘껏 내리쳤다' + beatTxt; }
+      else if (e.power === 2) { forgeSound('thud'); play('hot', x, y); shake(); buzz(25); msg.current = '쾅! 쇠가 쭉 펴진다' + beatTxt; }
+      else { forgeSound('thud', 0.55); play('warm', x, y, 0.8); buzz(12); msg.current = '톡, 살살 다듬었다' + beatTxt; }
+      if (e.onBeat && e.combo >= 2) forgeSound('tick', 0.5);
+      hitstop.current = performance.now() + (e.power >= 2 ? 70 : 45);
       flash.current = { seg: e.seg, t: performance.now() };
     } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.top + 6); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
     else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.top + 6); msg.current = repair ? '모양이 잡혔다. 이제 숫돌에 갈자' : '모양이 잡혔다! 이제 담금질'; }
@@ -159,6 +164,11 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
           beat.start(R.phase === 'done' ? BEAT.result : BEAT.step, STEP_BANNER[R.phase]);
         }
         fade.current = { phase: R.phase, t: fade.current.phase ? now : 0 };
+      }
+      // the anvil's beat: a tick each beat while forging
+      if (R.phase === 'forge') {
+        const b = Math.floor(R.beat / BEAT_T);
+        if (b !== lastBeat.current) { lastBeat.current = b; beatAt.current = now; forgeSound('tick', 0.22); }
       }
       // loops follow the game
       fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
@@ -212,10 +222,13 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
           segs.forEach((left, i) => {
             const x0 = barL + (i * barW) / n + 1, w = barW / n - 2;
             if (left > 0) {
+              // one block per blow-unit of work still left: count them to choose the power
               const h = left * 5;
               g.shadowColor = rgb(hc, 0.9); g.shadowBlur = 6 + glow * 8;
               g.fillStyle = rgb(hc, 0.85); g.fillRect(x0, top - h, w, h);
               g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x0, top - h, w, 1);
+              g.fillStyle = 'rgba(40,16,8,.55)';
+              for (let u = 1; u < left; u++) g.fillRect(x0 + 1, top - u * 5, w - 2, 1);
               g.strokeStyle = 'rgba(40,16,8,.8)'; g.strokeRect(x0 + 0.5, top - h + 0.5, w - 1, h - 1);
             } else if (left < 0) { g.fillStyle = '#5a8ac0'; g.fillRect(x0, top + 1, w, 2); }
             if (i > 0) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(barL + (i * barW) / n - 0.5, top - 22, 1, 20); }
@@ -228,9 +241,17 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
             // held up over the bar (so the bulges stay in sight), dropped onto it by a strike
             const t = (now - swing.current) / 200;
             const d = t < 0.3 ? t / 0.3 : t < 1 ? 1 - (t - 0.3) / 0.7 : 0;
-            g.save(); g.translate(hx + 48, top - 6 - 34 * (1 - d)); g.rotate(-0.9 * d);
+            const lift = R.charging ? R.charge * 0.7 : 0;   // raised higher the harder the blow will be
+            g.save(); g.translate(hx + 48, top - 6 - 34 * (1 - d) - lift * 8); g.rotate(-0.9 * d + lift * 0.6);
             g.drawImage(hm, -58, -56, 60, 58); g.restore();
           }
+          // the beat: a ring closing in on the spot, a flash when the anvil rings
+          const off2 = beatOff(R), ph = (R.beat % BEAT_T) / BEAT_T, toNext = 1 - ph;
+          g.strokeStyle = `rgba(255,230,150,${0.25 + 0.6 * (1 - toNext)})`; g.lineWidth = 1.5;
+          g.beginPath(); g.arc(hx, top - 4, 5 + 22 * toNext, 0, Math.PI * 2); g.stroke();
+          const bf = 1 - (now - beatAt.current) / 160;
+          if (bf > 0) { g.fillStyle = `rgba(255,240,190,${0.35 * bf})`; g.beginPath(); g.arc(hx, top - 4, 7, 0, Math.PI * 2); g.fill(); }
+          if (R.combo >= 2) { g.fillStyle = '#ffe08a'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText(`콤보 ${R.combo}`, hx, top - 34 - (off2 < 0.1 ? 2 : 0)); g.textAlign = 'start'; }
           g.fillStyle = 'rgba(255,240,180,.75)'; g.fillRect(hx - 1, top - 26, 2, 6);
           g.beginPath(); g.moveTo(hx - 4, top - 26); g.lineTo(hx + 4, top - 26); g.lineTo(hx, top - 21); g.fill();
         } else if (R.phase === 'quench') {
@@ -276,7 +297,8 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     const P = run.current;
     if (P.phase === 'done') return;
     if (beat.busy()) { if (!down) act(P, k, 'release'); return; }
-    if (P.phase === 'forge') { if (down) { swing.current = performance.now(); act(P, k, 'strike'); } return; }
+    // the anvil: hold to raise the hammer, let go to strike
+    if (P.phase === 'forge') { if (!down && P.charging) swing.current = performance.now(); act(P, k, down ? 'press' : 'release'); return; }
     if (down && P.phase === 'heat') forgeSound('bellows', 0.7);
     act(P, k, down ? 'press' : 'release');
   };
@@ -297,7 +319,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     const P = run.current, at = stageAt(e);
     if (!at || P.phase === 'done' || beat.busy()) { if (kind === 'up') main(false); return; }
     if (P.phase === 'forge') {
-      if (kind === 'up') return;
+      if (kind === 'up') { main(false); return; }
       if (kind === 'move' && e.pointerType !== 'mouse' && !e.buttons) return;
       moveTo(P, (at.x - barL) / barW);
       if (kind === 'down') { e.preventDefault(); main(true); }
@@ -348,17 +370,29 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       <div style={{ position: 'absolute', left: 0, width: Math.min(100, v * 100) + '%', top: 0, bottom: 0, background: color, opacity: 0.85 }} />
     </div>
   );
+  /** The raised hammer's power: 약 / 중 / 강 zones and where the swing is. */
+  const powerBar = () => {
+    const c = R.charging ? R.charge : 0, pw = powerOf(c);
+    const zones: [number, number, string, string][] = [[0, POWER_AT[0], '약 (1)', '#7fb0d8'], [POWER_AT[0], POWER_AT[1], '중 (2)', '#e0b050'], [POWER_AT[1], 1, '강 (3)', '#e0603a']];
+    return (
+      <div style={{ position: 'relative', height: 14, borderRadius: 4, overflow: 'hidden', background: 'rgba(0,0,0,.35)', fontSize: 10, lineHeight: '14px' }}>
+        {zones.map(([a, b, t, col], i) => <div key={t} style={{ position: 'absolute', left: a * 100 + '%', width: (b - a) * 100 + '%', top: 0, bottom: 0, background: col, opacity: R.charging && pw === i + 1 ? 0.9 : 0.35, textAlign: 'center', color: '#111', fontWeight: 700 }}>{t}</div>)}
+        {R.charging && <div style={{ position: 'absolute', left: `calc(${c * 100}% - 2px)`, width: 4, top: 0, bottom: 0, background: '#fff', boxShadow: '0 0 4px #000' }} />}
+      </div>
+    );
+  };
+  const sh = SHAPES[R.shape];
   const steps = repair ? ['가열', '단조', '연마'] : ['가열', '단조', '담금질', '연마'];
   const cur = { heat: 0, forge: 1, quench: 2, grind: repair ? 2 : 3, done: 9 }[R.phase];
   const help = {
     heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,
-    forge: `모루: 망치를 ←→(마우스 · 손가락)로 옮겨 불룩 솟은 곳 한가운데를 두드리세요. 이음매를 치면 힘이 나뉘고, 다 된 곳을 치면 얇아져요. ${heatName(COLD)}보다 식으면 금이 가요. 한 면이 끝나면 뒤집혀요.`,
+    forge: `모루(${sh.name}: ${sh.tip}): 망치를 ←→(마우스 · 손가락)로 옮기고, 누르고 있으면 망치를 들어 올려요. 남은 칸 수만큼의 힘(약 1 · 중 2 · 강 3)에서 떼면 내리쳐요. 더 세게 치면 얇아지고, 모루가 울리는 박자에 맞추면 콤보! ${heatName(COLD)}보다 식으면 금이 가요.`,
     quench: R.dipped ? `물속에 담근 채로 버튼을 계속 누르고 있다가 거품이 잦아들면 떼세요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 쇠가 식어 띠의 테두리 안 색(체리색)이 될 때 담그세요.',
     grind: '숫돌: 누르고 있으면 숫돌에 댑니다. 누르는 힘을 초록 구간에 맞추세요. 너무 세면 쇠가 타요.',
     done: '완성!',
   }[R.phase];
   const gr = gradeOf(sc.q + (tune.qBonus ?? 0), tune.masterAt);
-  const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '두드리기', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
+  const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '망치 들기 (누르고 떼기)', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
   const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
   // touch: hold-to-move buttons for the hammer (the stage itself also follows a finger)
   const hold = (key: string) => ({
@@ -383,11 +417,11 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
         <div style={{ minHeight: 14 }}>
           {R.phase === 'heat' ? strip(k.band) : R.phase === 'quench' && !R.dipped ? strip(k.quenchBand)
             : R.phase === 'grind' ? bar(R.pressure, k.grindBand, R.pressure > SCORCH_AT ? '#e0503a' : '#f0c05a')
-            : R.phase === 'forge' ? strip(undefined, COLD) : null}
+            : R.phase === 'forge' ? powerBar() : null}
         </div>
         <div className="col" style={{ gap: 2, minHeight: 40, alignItems: 'center', textAlign: 'center' }}>
           {R.phase === 'grind' && <span className="muted" style={{ fontSize: 12 }}>{r.id === 'sickle' ? '날 세우기' : '광내기'} {Math.min(100, Math.round(R.sharp * 100))}%</span>}
-          {R.phase === 'forge' && <span className="muted" style={{ fontSize: 12 }}>쇠 색: {heatName(R.temp)} · {R.face ? '뒷면' : '앞면'} {segsOf(R).filter(s => s > 0).length}군데 · {R.face ? '앞면' : '뒷면'} {R.faces[1 - R.face]!.filter(s => s > 0).length}군데 남음{R.cracks ? ` · 금 ${R.cracks}` : ''}</span>}
+          {R.phase === 'forge' && <span className="muted" style={{ fontSize: 12 }}>쇠 색: {heatName(R.temp)} · {R.face ? '뒷면' : '앞면'} {segsOf(R).filter(s => s > 0).length}군데 · {R.face ? '앞면' : '뒷면'} {R.faces[1 - R.face]!.filter(s => s > 0).length}군데 남음{R.cracks ? ` · 금 ${R.cracks}` : ''}{R.strikes ? ` · 박자 ${R.onBeat}/${R.strikes}` : ''}</span>}
           {R.phase === 'heat' && R.temp >= BURN && <span style={{ fontSize: 12, color: '#ff8a6a' }}>쇠가 타고 있어요!</span>}
           {msg.current && <b>{msg.current}</b>}
           {R.phase === 'done' && !beat.busy() && <span>품질 {sc.q}점 · <b>{GRADES[gr]}</b> {stars(gr)}</span>}
