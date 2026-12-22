@@ -7,6 +7,7 @@ import { Modal } from './bits';
 import { eul } from '../../game/battle/josa';
 import { tpText } from '../../game/tp';
 import { levelIn } from '../../game/skills';
+import { costText, type Ore } from '../../game/forge';
 import { BAITS, BAIT_IDS, GEARS, GEAR_IDS, RODS, buyBait, buyGear, buyRod, rodBlock, tackleOf, toggleGear, type BaitId } from '../../game/games/fishing';
 import { fishIcon } from '../assets';
 import { useMeta } from './games/frame';
@@ -19,7 +20,7 @@ export function FishShop({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'rod' | 'bait' | 'gear'>(t.rod ? 'bait' : 'rod');
   const next = RODS[t.rod + 1], why = rodBlock(meta, lv), slots = RODS[t.rod]!.slots;
   const rod = () => {
-    if (!next || why || !confirm(`${tpText(next.tp)}를 내고 ${eul(next.name)} 살까요?`)) return;
+    if (!next || why || !confirm(`${costText(next.tp, next.ores as Partial<Record<Ore, number>>)}를 써서 ${eul(next.name)} 살까요?`)) return;
     let ok = false;
     updateSlot(s => { ok = buyRod(s.meta, lv); });
     if (ok) { sfx('buy'); toast(`${next.name}를 샀다!`); }
@@ -59,10 +60,10 @@ export function FishShop({ onClose }: { onClose: () => void }) {
               <img src={fishIcon(ROD_ICON[i + 1]!)} alt="" />
               <div className="col" style={{ gap: 1, flex: 1, minWidth: 0 }}>
                 <b>{r.name}</b>
-                <span className="muted">{r.what} 낚시 레벨 {r.lv}부터.</span>
+                <span className="muted">{r.what} 낚시 레벨 {r.lv}부터.{r.ores ? ' 광석은 대장간 광석 창고에서 써요.' : ''}</span>
               </div>
               {t.rod > i ? <span className="chip">가지고 있음</span>
-                : t.rod === i ? <button className="btn small primary" disabled={!!why} title={why} onClick={rod}>{tpText(r.tp)}</button>
+                : t.rod === i ? <button className="btn small primary" disabled={!!why} title={why} onClick={rod}>{costText(r.tp, r.ores as Partial<Record<Ore, number>>)}</button>
                   : <span className="muted">앞 단계 먼저</span>}
             </div>
           ))}

@@ -11,7 +11,7 @@ import { tpText, tpOf } from '../../game/tp';
 import {
   RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, startCraft, settleForge, repairRecipe, sell, buyOre, recipe, salePrice,
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
-  FACILITIES, FAC_IDS, facBlock, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
+  FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
   TOOL_BASE_ICON,
 } from '../../game/forge';
@@ -94,7 +94,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         </div>
         <div className="tabs">
           {(place === 'home'
-            ? [['make', '대장일'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
+            ? [['make', '대장일'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
             : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${f.goods.length})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
@@ -174,11 +174,11 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
               </div>
               {price !== undefined
                 ? <button className="btn small primary" disabled={!!block} onClick={() => {
-                  if (!confirm(`${tpText(price)}를 내고 ${d.name} ${at + 1}단계로 고칠까요?`)) return;
+                  if (!confirm(`${costText(price, d.ores[at])}를 써서 ${d.name} ${at + 1}단계로 고칠까요?`)) return;
                   let ok = false;
                   updateSlot(s => { ok = buyFac(s.meta, id); });
                   if (ok) { sfx('buy'); toast(`${d.name}${at ? ` ${at + 1}단계` : ''}! 대장간이 좋아졌다.`); }
-                }}>{block && block !== 'TP가 모자라요.' ? block : tpText(price)}</button>
+                }}>{block && block !== 'TP가 모자라요.' && block !== '광석이 모자라요.' ? block : costText(price, d.ores[at])}</button>
                 : <span className="muted">완료</span>}
             </div>
           );

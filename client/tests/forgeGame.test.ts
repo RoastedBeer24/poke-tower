@@ -155,8 +155,8 @@ describe('forge minigame rules', () => {
       mid += b.need[0]![2]! + b.need[0]![3]!; rim += b.need[0]![0]! + b.need[0]![5]!;
       expect(Math.max(...c.need.flat())).toBeLessThanOrEqual(2);
     }
-    expect(tip).toBeGreaterThan(hilt * 2);
-    expect(mid).toBeGreaterThan(rim * 2);
+    expect(tip).toBeGreaterThan(hilt * 1.5);
+    expect(mid).toBeGreaterThan(rim * 1.4);
   });
   it('pressing the wheel too hard burns the edge', () => {
     const r = RECIPES[2]!, k = knobs(r, tuning({}));

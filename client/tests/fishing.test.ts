@@ -98,7 +98,10 @@ describe('낚시터 (Stardew-style)', () => {
     expect(buyRod(meta, 1)).toBe(false);                 // 좋은 낚싯대 needs level 4
     expect(buyGear(meta, 'float')).toBe(false);          // tackle from the good rod
     expect(buyBait(meta, 'abyss', 1)).toBe(false);       // 심해 미끼 for the super rod
+    expect(rodBlock(meta, 4)).toBe('광석이 모자란다.');    // TP + ore from the smithy (2026-12)
+    (meta as unknown as { works: unknown }).works = { forge: { ore: { iron: 8, copper: 6, coal: 4 }, xp: 0, goods: [] } };
     expect(buyRod(meta, 4)).toBe(true);
+    expect((meta as unknown as { works: { forge: { ore: Record<string, number> } } }).works.forge.ore.iron).toBe(0);
     expect(buyGear(meta, 'float')).toBe(true);
     expect(buyGear(meta, 'grip')).toBe(true);
     expect(tackleOf(meta).use).toEqual(['float']);        // one slot

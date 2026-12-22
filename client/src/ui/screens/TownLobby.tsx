@@ -277,7 +277,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place };
   }, []);
   // Its lines and moods by place, time and weather (game/followerTalk.ts).
   const petAt = (at: { map: string; surfing: boolean }): PetAt => ({ ...at, phase: skyTint().phase, weather: weatherAt() });

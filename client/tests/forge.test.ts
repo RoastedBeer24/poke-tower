@@ -129,9 +129,9 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(toolBlock(m, 'pickaxe')).toMatch(/곡괭이/);
     m.works!.flags = ['tool:pickaxe'];
     expect(toolBlock(m, 'pickaxe')).toMatch(/광석/);
-    forgeOf(m).ore = { iron: 5, coal: 3 };
+    forgeOf(m).ore = { iron: 10, coal: 6 };
     const r = startTool(m, 'pickaxe')!;
-    expect(m.tp).toBe(7000);
+    expect(m.tp).toBe(9000);
     expect(forgeOf(m).pending?.recipe).toBe('t_pickaxe_1');
     expect(findRecipe('t_pickaxe_1')?.tool).toBe('pickaxe');
     const before = veinSkills(m).aim!;
@@ -143,7 +143,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
   it('a reload mid-upgrade still finishes it', async () => {
     const { startTool, toolTier } = await import('../src/game/forge');
     const m = meta(30, 10000);
-    forgeOf(m).ore = { copper: 4, coal: 2 };
+    forgeOf(m).ore = { copper: 8, coal: 4 };
     forgeOf(m).home = 1;
     expect(startTool(m, 'can')).toBeNull(); // the can is bought at 노점 거리 first
     m.works!.flags = ['tool:can'];
@@ -163,8 +163,11 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(facBlock(m, 'bellows')).toMatch(/사설 대장간/);
     forgeOf(m).home = 1;
     expect(facBlock(m, 'anvil')).toMatch(/레벨/);
+    expect(facBlock(m, 'bellows')).toBe('광석이 모자라요.');             // TP + ore (2026-12)
+    forgeOf(m).ore = { copper: 20, iron: 10, coal: 10 };
     expect(buyFac(m, 'bellows')).toBe(true);
-    expect(m.tp).toBe(47000);
+    expect(m.tp).toBe(49000);
+    expect(forgeOf(m).ore).toMatchObject({ copper: 10, coal: 0 });
     expect(smithTuning(m).heatUp).toBeGreaterThan(tuning({}).heatUp);
     expect(smithTuning(m, 'town').heatUp).toBe(tuning({}).heatUp);   // the upgrades work only at home
     expect(buyFac(m, 'bellows')).toBe(false);                         // step 2 needs the enlarged smithy

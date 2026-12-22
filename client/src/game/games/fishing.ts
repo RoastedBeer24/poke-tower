@@ -138,13 +138,13 @@ export const GEARS: Record<GearId, Gear> = {
   baitbox: { id: 'baitbox', name: '구리 미끼통', tp: 0, icon: 'baitbox', what: '미끼를 25% 확률로 아낀다 (대장간에서 만든다)', forged: true },
 };
 export const GEAR_IDS = Object.keys(GEARS) as GearId[];
-export interface Rod { name: string; tp: number; lv: number; zone: number; icon: string; slots: number; what: string }
+export interface Rod { name: string; tp: number; ores?: Partial<Record<string, number>>; lv: number; zone: number; icon: string; slots: number; what: string }
 /** Index = tier (0 = none). lv = the angler level needed to buy it. */
 export const RODS: Rod[] = [
   { name: '낚싯대 없음', tp: 0, lv: 0, zone: 0, icon: '', slots: 0, what: '' },
   { name: '낡은 낚싯대', tp: 1000, lv: 1, zone: 0, icon: 'oldrod', slots: 0, what: '흔한 포켓몬이 문다.' },
-  { name: '좋은 낚싯대', tp: 12000, lv: 4, zone: 1, icon: 'goodrod', slots: 1, what: '귀한 포켓몬과 주인들이 문다. 도구 1칸.' },
-  { name: '대단한 낚싯대', tp: 40000, lv: 10, zone: 2, icon: 'superrod', slots: 2, what: '가장 귀한 포켓몬까지 문다. 도구 2칸.' },
+  { name: '좋은 낚싯대', tp: 4000, ores: { iron: 8, copper: 6, coal: 4 }, lv: 4, zone: 1, icon: 'goodrod', slots: 1, what: '귀한 포켓몬과 주인들이 문다. 도구 1칸.' },
+  { name: '대단한 낚싯대', tp: 12000, ores: { iron: 12, silver: 4, gold: 3, coal: 6 }, lv: 10, zone: 2, icon: 'superrod', slots: 2, what: '가장 귀한 포켓몬까지 문다. 도구 2칸.' },
 ];
 export interface TackleState {
   rod: number;
@@ -162,12 +162,18 @@ export function rodBlock(meta: Meta, lv: number): string {
   if (!next) return '가장 좋은 낚싯대를 가지고 있다.';
   if (lv < next.lv) return `낚시 레벨 ${next.lv}부터 살 수 있다.`;
   if ((meta.tp ?? 0) < next.tp) return 'TP가 모자란다.';
+  // ore from the smithy's store (owner's call, 2026-12: rods cost TP + resources)
+  const ore = (meta.works?.forge?.ore ?? {}) as Record<string, number>;
+  if (Object.entries(next.ores ?? {}).some(([o, n]) => (ore[o] ?? 0) < (n ?? 0))) return '광석이 모자란다.';
   return '';
 }
 export function buyRod(meta: Meta, lv: number): boolean {
   if (rodBlock(meta, lv)) return false;
   const t = tackleOf(meta);
-  payFor(meta, RODS[t.rod + 1]!.tp);
+  const next = RODS[t.rod + 1]!;
+  payFor(meta, next.tp);
+  const ore = meta.works?.forge?.ore as Record<string, number> | undefined;
+  if (ore) for (const [o, n] of Object.entries(next.ores ?? {})) ore[o] = (ore[o] ?? 0) - (n ?? 0);
   t.rod++;
   return true;
 }

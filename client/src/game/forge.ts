@@ -133,24 +133,24 @@ export const TOOL_BASE_ICON: Record<ToolId, string> = { pickaxe: 't_pickaxe', ca
 export interface ToolTier { name: string; needs: Recipe['needs']; tp: number; level: number; heat: [number, number]; strikes: number; icon: string; what: string }
 export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier[] }> = {
   pickaxe: { name: '곡괭이', base: '낡은 곡괭이', tiers: [
-    { name: '강철 곡괭이', needs: { iron: 5, coal: 3 }, tp: 3000, level: 3, heat: [58, 76], strikes: 9, icon: 't_pickaxe2', what: '광맥의 맞는 구간이 넓어지고, 벽을 덜 무너뜨린다' },
-    { name: '금 곡괭이', needs: { gold: 2, iron: 4, coal: 3 }, tp: 9000, level: 7, heat: [48, 64], strikes: 11, icon: 't_pickaxe3', what: '광맥이 끝날 때 광석을 하나 더 캔다' },
-    { name: '명장의 곡괭이', needs: { gem: 2, gold: 3, silver: 2, coal: 4 }, tp: 20000, level: 12, heat: [42, 56], strikes: 13, icon: 't_pickaxe4', what: '광맥이 한 번 더 버티고, 벽을 훨씬 덜 무너뜨린다' },
+    { name: '강철 곡괭이', needs: { iron: 10, coal: 6 }, tp: 1000, level: 3, heat: [58, 76], strikes: 9, icon: 't_pickaxe2', what: '광맥의 맞는 구간이 넓어지고, 벽을 덜 무너뜨린다' },
+    { name: '금 곡괭이', needs: { gold: 4, iron: 8, coal: 6 }, tp: 3000, level: 7, heat: [48, 64], strikes: 11, icon: 't_pickaxe3', what: '광맥이 끝날 때 광석을 하나 더 캔다' },
+    { name: '명장의 곡괭이', needs: { gem: 2, gold: 6, silver: 4, coal: 8 }, tp: 6500, level: 12, heat: [42, 56], strikes: 13, icon: 't_pickaxe4', what: '광맥이 한 번 더 버티고, 벽을 훨씬 덜 무너뜨린다' },
   ] },
   can: { name: '물뿌리개', base: '물뿌리개', tiers: [
-    { name: '코덕물뿌리개', needs: { copper: 4, coal: 2 }, tp: 6000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },
-    { name: '골덕물뿌리개', needs: { gold: 2, copper: 3, coal: 3 }, tp: 18000, level: 6, heat: [44, 60], strikes: 11, icon: 't_can2', what: '앞으로 5칸에 물 주기 · 심기 · 수확' },
+    { name: '코덕물뿌리개', needs: { copper: 8, coal: 4 }, tp: 2000, level: 2, heat: [50, 66], strikes: 8, icon: 't_can', what: '앞으로 3칸에 물 주기 · 심기 · 수확' },
+    { name: '골덕물뿌리개', needs: { gold: 4, copper: 6, coal: 6 }, tp: 6000, level: 6, heat: [44, 60], strikes: 11, icon: 't_can2', what: '앞으로 5칸에 물 주기 · 심기 · 수확' },
   ] },
   // 괭이 (home.ts HOES): tills farmland in a line; its tier lives in the house (home.ts `hoe`). Icons: PixelLab (tools/home.py).
   hoe: { name: '괭이', base: '괭이', tiers: [
-    { name: '구리괭이', needs: { copper: 4, coal: 2 }, tp: 5000, level: 2, heat: [52, 68], strikes: 8, icon: 't_hoe2', what: '앞으로 3칸을 한 번에 간다' },
-    { name: '황금괭이', needs: { gold: 2, copper: 3, coal: 3 }, tp: 15000, level: 6, heat: [44, 60], strikes: 11, icon: 't_hoe3', what: '앞으로 5칸을 한 번에 간다' },
+    { name: '구리괭이', needs: { copper: 8, coal: 4 }, tp: 1500, level: 2, heat: [52, 68], strikes: 8, icon: 't_hoe2', what: '앞으로 3칸을 한 번에 간다' },
+    { name: '황금괭이', needs: { gold: 4, copper: 6, coal: 6 }, tp: 5000, level: 6, heat: [44, 60], strikes: 11, icon: 't_hoe3', what: '앞으로 5칸을 한 번에 간다' },
   ] },
   // 낚싯대 릴 (games/fishing.ts gearTune): read by the fishing bar
   reel: { name: '낚싯대 릴', base: '기본 릴', tiers: [
-    { name: '강철 릴', needs: { iron: 4, copper: 2, coal: 2 }, tp: 4000, level: 3, heat: [56, 72], strikes: 9, icon: 't_reel', what: '초록 막대가 조금 커지고, 놓쳤을 때 게이지가 덜 준다' },
-    { name: '금 릴', needs: { gold: 2, iron: 3, coal: 3 }, tp: 12000, level: 7, heat: [48, 64], strikes: 11, icon: 't_reel', what: '초록 막대가 더 커지고, 게이지가 더 버틴다' },
-    { name: '명장의 릴', needs: { gem: 1, gold: 2, silver: 2, coal: 3 }, tp: 24000, level: 11, heat: [42, 56], strikes: 13, icon: 't_reel', what: '초록 막대가 더욱 커지고, 더 멀리 던진다' },
+    { name: '강철 릴', needs: { iron: 8, copper: 4, coal: 4 }, tp: 1500, level: 3, heat: [56, 72], strikes: 9, icon: 't_reel', what: '초록 막대가 조금 커지고, 놓쳤을 때 게이지가 덜 준다' },
+    { name: '금 릴', needs: { gold: 4, iron: 6, coal: 6 }, tp: 4000, level: 7, heat: [48, 64], strikes: 11, icon: 't_reel', what: '초록 막대가 더 커지고, 게이지가 더 버틴다' },
+    { name: '명장의 릴', needs: { gem: 1, gold: 4, silver: 4, coal: 6 }, tp: 8000, level: 11, heat: [42, 56], strikes: 13, icon: 't_reel', what: '초록 막대가 더욱 커지고, 더 멀리 던진다' },
   ] },
 };
 export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
@@ -208,14 +208,21 @@ export function findRecipe(id: string): Recipe | undefined {
 
 // --- the smithy itself: upgrades bought with TP (owner's call, 2026-12), each with a few steps ---
 export type FacId = 'bellows' | 'anvil' | 'wheel' | 'trough' | 'shelf' | 'store';
-export const FACILITIES: Record<FacId, { name: string; desc: string; prices: number[]; level: number[] }> = {
-  bellows: { name: '가죽 풀무', desc: '바람이 세져 쇠가 빨리 달궈진다', prices: [3000, 8000, 20000], level: [0, 4, 8] },
-  anvil: { name: '큰 모루', desc: '모루가 열을 품어 쇠가 천천히 식는다', prices: [4000, 10000, 24000], level: [2, 5, 9] },
-  wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [4000, 10000, 24000], level: [2, 5, 9] },
-  trough: { name: '큰 물통', desc: '담금질 때 맞출 색이 넓어진다', prices: [3000, 9000], level: [0, 6] },
-  shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [5000, 12000, 30000], level: [2, 6, 10] },
-  store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [5000, 15000], level: [3, 8] },
+// Facilities cost some TP AND ore (owner's call, 2026-12: cheaper, TP + resources): `ores[step]`.
+type OreCost = Partial<Record<Ore, number>>;
+const FAC_ORE: OreCost[] = [{ copper: 10, coal: 10 }, { iron: 15, copper: 10, coal: 15 }, { gold: 3, iron: 20, coal: 20 }];
+export const FACILITIES: Record<FacId, { name: string; desc: string; prices: number[]; ores: OreCost[]; level: number[] }> = {
+  bellows: { name: '가죽 풀무', desc: '바람이 세져 쇠가 빨리 달궈진다', prices: [1000, 3000, 7000], ores: FAC_ORE, level: [0, 4, 8] },
+  anvil: { name: '큰 모루', desc: '모루가 열을 품어 쇠가 천천히 식는다', prices: [1500, 3500, 8000], ores: [{ iron: 12, coal: 8 }, { iron: 20, coal: 15 }, { iron: 25, silver: 4, coal: 20 }], level: [2, 5, 9] },
+  wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [1500, 3500, 8000], ores: FAC_ORE, level: [2, 5, 9] },
+  trough: { name: '큰 물통', desc: '담금질 때 맞출 색이 넓어진다', prices: [1000, 3000], ores: [{ copper: 12, coal: 6 }, { copper: 15, iron: 10, coal: 10 }], level: [0, 6] },
+  shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [2000, 4000, 10000], ores: [{ copper: 10, iron: 5 }, { iron: 15, silver: 3 }, { silver: 6, gold: 3, iron: 15 }], level: [2, 6, 10] },
+  store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [2000, 5000], ores: [{ copper: 15, coal: 10 }, { iron: 20, coal: 20 }], level: [3, 8] },
 };
+/** Whether the smithy's ore holds `c`; take it; and a price in words ("1,000 TP · 구리광석 10개"). */
+export const hasOres = (meta: Meta, c: OreCost = {}) => Object.entries(c).every(([o, n]) => (forgeOf(meta).ore[o as Ore] ?? 0) >= (n ?? 0));
+export function takeOres(meta: Meta, c: OreCost = {}) { const f = forgeOf(meta); for (const [o, n] of Object.entries(c)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0); }
+export const costText = (tp: number, c: OreCost = {}) => [tp ? `${tp.toLocaleString()} TP` : '', ...Object.entries(c).map(([o, n]) => `${ORES[o as Ore].name} ${n}개`)].filter(Boolean).join(' · ');
 export const FAC_IDS = Object.keys(FACILITIES) as FacId[];
 export type Fac = Partial<Record<FacId, number>>;
 export const facOf = (meta: Meta): Fac => forgeOf(meta).fac ?? {};
@@ -226,12 +233,14 @@ export function facBlock(meta: Meta, id: FacId): string | null {
   if (lv >= homeSmithy(meta)) return homeSmithy(meta) ? `${SMITHIES[lv]!.name}부터` : '사설 대장간부터';
   if (levelOf(forgeOf(meta).xp) < d.level[lv]!) return `대장장이 레벨 ${d.level[lv]! + 1}부터`;
   if ((meta.tp ?? 0) < d.prices[lv]!) return 'TP가 모자라요.';
+  if (!hasOres(meta, d.ores[lv])) return '광석이 모자라요.';
   return null;
 }
 export function buyFac(meta: Meta, id: FacId): boolean {
   if (facBlock(meta, id)) return false;
   const f = forgeOf(meta), lv = f.fac?.[id] ?? 0;
   addTp(meta, -FACILITIES[id].prices[lv]!, 'forge');
+  takeOres(meta, FACILITIES[id].ores[lv]);
   f.fac = { ...(f.fac ?? {}), [id]: lv + 1 };
   return true;
 }
@@ -244,8 +253,8 @@ export const TOWN_MAX_LEVEL = 2;
 export const SMITHIES = [
   // The first one costs ore, not TP (owner's call, 2026-12).
   { name: '사설 대장간', desc: '마이 하우스에 내 대장간을 짓는다. 중급 물건과 도구 강화, 시설 1단계.', price: 0, ores: { copper: 50, iron: 50, coal: 50 } as Partial<Record<Ore, number>>, level: 2, maxLevel: 5 },
-  { name: '대장간 증축', desc: '화덕과 작업대를 늘린다. 상급 물건, 시설 2단계.', price: 60000, ores: undefined, level: 5, maxLevel: 8 },
-  { name: '명장의 대장간', desc: '무엇이든 만들 수 있는 대장간. 시설 3단계.', price: 150000, ores: undefined, level: 9, maxLevel: 99 },
+  { name: '대장간 증축', desc: '화덕과 작업대를 늘린다. 상급 물건, 시설 2단계.', price: 15000, ores: { iron: 40, copper: 30, silver: 8, coal: 40 } as Partial<Record<Ore, number>>, level: 5, maxLevel: 8 },
+  { name: '명장의 대장간', desc: '무엇이든 만들 수 있는 대장간. 시설 3단계.', price: 40000, ores: { iron: 60, silver: 15, gold: 10, gem: 3, coal: 60 } as Partial<Record<Ore, number>>, level: 9, maxLevel: 99 },
 ];
 export const homeSmithy = (meta: Meta): number => forgeOf(meta).home ?? 0;
 /** The highest recipe level that can be made here. */
@@ -270,8 +279,7 @@ export function smithyBlock(meta: Meta): string | null {
   return null;
 }
 /** What a smithy step costs, in words (TP and / or ore). */
-export const smithyCost = (d: (typeof SMITHIES)[number]) =>
-  [d.price ? `${d.price.toLocaleString()} TP` : '', ...Object.entries(d.ores ?? {}).map(([o, n]) => `${ORES[o as Ore].name} ${n}개`)].filter(Boolean).join(' · ');
+export const smithyCost = (d: (typeof SMITHIES)[number]) => costText(d.price, d.ores);
 export function buySmithy(meta: Meta): boolean {
   if (smithyBlock(meta)) return false;
   const f = forgeOf(meta), k = f.home ?? 0, d = SMITHIES[k]!;

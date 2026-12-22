@@ -27,7 +27,8 @@ import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
 import { SMITHIES } from '../../game/forge';
-import { BUILDINGS, BUILDING_WARPS, FARM_W, buildable, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
+import farmGround from '../../data/farmground.json';
+import { BUILDINGS, BUILDING_WARPS, FARM_H, FARM_W, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
 export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
@@ -73,6 +74,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const atHome = HOME_MAPS.has(here);
   // Where the farm's buildings stand now (yours, or the friend's you visit); furniture on the farm keeps its tile.
   const [placing, setPlacing] = useState<BuildingId | null>(null);
+  const petAt = useRef(new Map<string, [number, number]>());   // where each farm Pokemon started this visit
   const lotsNow = useMemo(() => {
     const vv = visit?.view;
     if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
@@ -490,14 +492,26 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           { label: '그대로 두기', run: () => undefined }] }) });
     }
     const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '' }));
-    const spotsFor = [[10, 13], [11, 22], [22, 26], [18, 29], [8, 30], [10, 3]] as const;
+    // Each farm Pokemon starts on a random open tile of the opened land (owner's call: no fixed places), kept for the
+    // visit so a redraw doesn't move it, and roams far from there.
     const covered = new Set((Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => lotCells(id, at)));
+    for (const sp of farm) if (!sp.flat) covered.add(sp.y * FARM_W + sp.x);
+    for (const sp of plotSpots) { const q = plotXY(sp.i); if (q.map === FARM) covered.add(q.y * FARM_W + q.x); }
+    const open = (x: number, y: number) => petGround(x, y, land) && !covered.has(y * FARM_W + x);
     pets.forEach((p, i) => {
-      let [x, y] = spotsFor[i]! as readonly number[] as [number, number];
-      if (covered.has(y * FARM_W + x)) [x, y] = freeNear(x, y, covered);
+      const key = `${v ? visit!.owner : ''}:${p.uid}`;
+      let at = petAt.current.get(key);
+      if (!at || !open(at[0], at[1])) {
+        const all: [number, number][] = [];
+        for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y)) all.push([x, y]);
+        at = all[Math.floor(Math.random() * all.length)] ?? [16, 30];
+        petAt.current.set(key, at);
+      }
+      const [x, y] = at;
+      covered.add(y * FARM_W + x);
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
-      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 3, talk: () => {
+      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 10, talk: () => {
         playCry(p.species);
         if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다.` }; }
         const play = (k: keyof typeof PLAY) => {
@@ -689,13 +703,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
 
 /** Farm furniture's tiles (buildings never cover them). */
 const farmTaken = (placed: Placed[]) => new Set(placed.filter(p => p.map === FARM).map(p => p.y * FARM_W + p.x));
-/** The nearest open grass to (x, y) not under a building (a farm Pokemon's spot moved off one). */
-function freeNear(x: number, y: number, covered: Set<number>): [number, number] {
-  for (let r = 1; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const nx = x + dx, ny = y + dy;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && buildable(nx, ny) && !covered.has(ny * FARM_W + nx)) return [nx, ny];
-  }
-  return [x, y];
+/** Ground a farm Pokemon may start on: grass or path of the front yard or of land already opened (farmground.json). */
+function petGround(x: number, y: number, land: number) {
+  const g = farmGround as { rows: string[]; till: string[] };
+  const c = g.rows[y]?.[x], t = g.till[y]?.[x];
+  if (c !== 'b' && c !== '.') return false;
+  if (reservedTile(x, y)) return false;
+  return t === undefined || t === '-' ? x < 26 : Number(t) <= land;   // the lands behind the woods are x >= 28
 }
 const walkCache = new Map<string, Promise<{ walk: string[]; warps: { x: number; y: number }[]; signs?: { x: number; y: number }[] }>>();
 function loadWalk(key: string) {

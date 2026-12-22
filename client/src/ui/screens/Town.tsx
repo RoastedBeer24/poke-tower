@@ -541,7 +541,14 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     // People come and go with the story: keep the ones still here (where they stand), add the new ones.
     const here = spots.filter(s => s.kind !== 'sign');
     state.npcs = state.npcs.filter(a => here.some(s => s.id === a.spot?.id));
-    for (const a of state.npcs) a.spot = here.find(s => s.id === a.spot?.id) ?? a.spot;
+    for (const a of state.npcs) {
+      const s = here.find(t => t.id === a.spot?.id);
+      // a spot that was moved (a building put elsewhere, furniture) goes there at once; wanderers keep walking
+      if (s && a.spot && !s.wander && (s.x !== a.spot.x || s.y !== a.spot.y) && !a.moving) {
+        a.x = a.fx = a.home.x = s.x + map.pad; a.y = a.fy = a.home.y = s.y + map.pad;
+      }
+      if (s) a.spot = s;
+    }
     for (const s of here) if (!state.npcs.some(a => a.spot?.id === s.id)) state.npcs.push(mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [world]);
