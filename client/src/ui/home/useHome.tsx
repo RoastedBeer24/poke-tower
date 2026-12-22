@@ -17,7 +17,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, till,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, till,
   plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -341,7 +341,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     void api.homeHelp(visit.owner, can, plots).then(() => {
       sfx(can === 'water' ? 'select' : 'buy');
       toast(can === 'water' ? `${visit.owner}의 밭에 물을 줬다. 다음에 들어오면 반영된다.` : `${visit.owner}의 작물을 거둬 창고에 넣어 줬다.`);
-      setVisit(x => x && { ...x, view: { ...x.view, field: x.view.field.map(p => (plots.includes(p.i) ? { ...p, s: can === 'water' ? 'growing' : 'empty', gfx: can === 'water' ? p.gfx : 'berry_dirt' } : p)) } });
+      setVisit(x => x && { ...x, view: { ...x.view, field: x.view.field.map(p => (plots.includes(p.i) ? { ...p, s: can === 'water' ? 'growing' : 'empty', gfx: can === 'water' ? p.gfx : 'none' } : p)) } });
     }, e => toast((e as Error).message));
   };
 
@@ -397,13 +397,16 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const owner = visit?.owner ?? slot.character.name;
     const farm: Spot[] = [...driver('ftaxi', 16, 32, 'farm')];
     const land = v ? v.land ?? 0 : h!.land ?? 0;
-    const plotSpots = v ? v.field.map(f => ({ i: f.i, gfx: f.gfx })) : [...plotIds(h!), ...h!.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
-      const st = plotState(h!, i, now);
-      return st === 'locked' || st === 'untilled' ? [] : [{ i, gfx: plotGfx(h!, i, now) }];
-    });
-    for (const { i, gfx } of plotSpots) {
+    // A friend's uploaded view: old ones name the berry patch for bare soil; the soil is wet while it grows.
+    const plotSpots: { i: number; gfx: string; soil?: 'dry' | 'wet' }[] = v
+      ? v.field.map(f => ({ i: f.i, gfx: f.gfx === 'berry_dirt' ? 'none' : f.gfx, soil: f.s === 'growing' ? 'wet' as const : 'dry' as const }))
+      : [...plotIds(h!), ...h!.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
+        const st = plotState(h!, i, now);
+        return st === 'locked' || st === 'untilled' ? [] : [{ i, gfx: plotGfx(h!, i, now), soil: plotSoil(h!, i, now) }];
+      });
+    for (const { i, gfx, soil } of plotSpots) {
       const { x, y, map } = plotXY(i);
-      (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
+      (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx, ...(soil ? { soil } : {}), face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
     }
     // The farm's buildings stand where the player put them (game/homeLots.ts): a picture drawn on its spot (centred,
     // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The

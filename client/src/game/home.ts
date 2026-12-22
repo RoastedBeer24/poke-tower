@@ -685,11 +685,21 @@ export function plotGfx(h: HomeSave, i: number, now: number): string {
   const st = plotState(h, i, now), p = h.field[i] ?? {};
   if (st === 'locked' || st === 'untilled') return 'none';
   if (st === 'sprinkler') return 'lotad_doll';
-  if (!p.c) return 'berry_dirt';
+  if (!p.c) return 'none';   // bare tilled soil: the soil layer alone (plotSoil)
   if (st === 'ripe') return CROPS[p.c].berry ? `berry_${CROPS[p.c].tree}` : `crop_${p.c}`;
   const f = (p.g ?? 0) / totalMs(p.c);
   const tree = CROPS[p.c].tree;
-  return f < 1 / 3 ? 'berry_sprout' : f < 2 / 3 ? `berry_${tree}_bare` : `berry_${tree}_bloom`;
+  // Berry trees grow like Emerald's; every other crop has its own young / grown plant (tools/crops_pl.py).
+  if (CROPS[p.c].berry) return f < 1 / 3 ? 'berry_sprout' : f < 2 / 3 ? `berry_${tree}_bare` : `berry_${tree}_bloom`;
+  return f < 1 / 3 ? `crop_${p.c}_young` : `crop_${p.c}_grown`;
+}
+/** The soil under a plot: wet while it is watered (rain, a sprinkler, the can, the greenhouse), else dry; none untilled. */
+export function plotSoil(h: HomeSave, i: number, now: number): 'dry' | 'wet' | undefined {
+  const st = plotState(h, i, now);
+  if (st === 'locked' || st === 'untilled' || st === 'sprinkler') return st === 'sprinkler' ? 'wet' : undefined;
+  if (st === 'growing') return 'wet';
+  const p = h.field[i];
+  return (p?.w && p.w > now) || (rainyAt(now) && !greenPlot(i)) || sprinkled(h, i) ? 'wet' : 'dry';
 }
 /** Time left until ripe if it stays watered (ms). */
 export const timeLeft = (p: Plot, hp?: Helpers, now = Date.now(), green = false) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp, p.c, now, green)) : 0);

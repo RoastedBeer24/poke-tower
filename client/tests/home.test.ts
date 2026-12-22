@@ -402,7 +402,7 @@ describe('마이 하우스 audit fixes', () => {
     h.xp = 1e6;
     expect(buyStore(m).ok).toBe(true); expect(basketCap(h)).toBe(STORES[1]!.cap); expect(m.tp).toBe(1e6 - STORES[1]!.price);
     h.bag[0] = null;
-    expect(harvest(h, P(0), t)).not.toBeNull(); expect(h.goods.leek).toBe(STORES[0]!.cap); expect(bagCount(h, 'good:mushroom')).toBeGreaterThan(0);
+    expect(harvest(h, P(0), t)).not.toBeNull(); expect(h.goods.leek).toBe(STORES[0]!.cap); expect(bagCount(h, 'good:mushroom') + (h.goods.mushroom ?? 0)).toBeGreaterThan(0);   // a starred one goes to the shed
     while ((h.store ?? 0) < STORES.length - 1) expect(buyStore(m).ok).toBe(true);
     expect(buyStore(m).ok).toBe(false);
   });

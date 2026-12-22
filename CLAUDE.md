@@ -177,12 +177,16 @@ right away (then reported). Ask only real design decisions with no clear answer.
   down (`placeSprinklerAt`), furniture goes on the tile; ripe crops are picked by hand whatever is in hand, and a full bag leaves them on
   the plant (stars go to the shed). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
   ground (`target`): white = works, red = blocked. Hotbar / bag UI `ui/home/Hotbar.tsx` (keys 1-0 - =, wheel, E = 가방 · 창고, drag and
-  drop; howto 'farm'). Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
+  drop; howto 'farm'). On the home maps a mouse click never walks (owner's call): `Town` prop `clickTool` turns toward the clicked tile
+  and presses A (touch taps still walk). Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
   seeds / fertilizer / spare sprinklers into the bag; a merge never mixes versions (`homeSync.ts` upgrades all copies first, `mergeBag`
   applies per-id deltas). `migrateHome` (save `v` 2) kept old open plots tilled and paid back the rows they
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
-  ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
-  tree frames; the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
+  ordinary crops (item icons by `tools/home.py` → `public/home/items`; field plants drawn with PixelLab (owner's call, 2026-12) by
+  `tools/crops_pl.py`: drafts → the chosen `tools/crops/<id>_<young|grown|ripe>.png` (16x16 / 16x24 / 16x32 canvases so the stages grow)
+  → `python3 tools/crops_pl.py build` → `chars/crop_<id>_young|grown.png` and `crop_<id>.png` (ripe), `home.ts` `plotGfx`; berry crops
+  keep Emerald's berry tree frames; tilled soil = `tools/crops/soil_patch.png` cut into 3x3 pieces `chars/soil.png` / `soil_wet.png`
+  (watered = darker), drawn by `Town` under every `Spot.soil` tile in 8 px quarters joined to its neighbours (`plotSoil`); the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
   hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`, the pickaxes `t_pickaxe` / `t_pickaxe2-4` = 낡은 / 강철 / 금 / 명장 (`tools/pickaxe_pl.py` drafts in the hoes' style)) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
   `FIELDS` carry their `map` (`plotXY` → x, y, map; `plotAt(x, y, map)`; the greenhouse field `green`, locked until `h.green`, under glass:
   rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
@@ -642,7 +646,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   in the bag icons' / Emerald houses' style, `tools/home_icons/`), and the 노점 거리 stalls (owner's call: `tools/stalls/`).
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
-- PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk.
+- PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk (마이 하우스: click = use the item in hand).
   Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
   `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.

@@ -47,6 +47,8 @@ export interface Spot {
   hint?: 'talk' | 'check' | 'none';
   /** Lies on the ground (a crop, a plot of soil): walked over, drawn under everyone. */
   flat?: boolean;
+  /** Tilled soil under it (마이 하우스 plots): drawn on the ground before anyone, joined to its soil neighbours. */
+  soil?: 'dry' | 'wet';
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
   z?: number;
   /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
@@ -1210,6 +1212,25 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         g.restore();
       }
       };
+      // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
+      // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
+      const soilAt = new Map<number, 'dry' | 'wet'>();
+      for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
+      if (soilAt.size) {
+        const ims = { dry: img(BASE + 'chars/soil.png'), wet: img(BASE + 'chars/soil_wet.png') };
+        const has = (x: number, y: number) => soilAt.has(y * 4096 + x);
+        for (const [k, kind] of soilAt) {
+          const x = k % 4096, y = Math.floor(k / 4096), im = ims[kind];
+          if (!im.complete || !im.naturalWidth) continue;
+          for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+            const sx = qx ? 1 : -1, sy = qy ? 1 : -1;
+            const h = has(x + sx, y), v = has(x, y + sy);
+            // Column / row of the 3x3 piece: 0 = left / top edge, 1 = middle, 2 = right / bottom edge.
+            const col = h ? 1 : qx ? 2 : 0, row = v ? 1 : qy ? 2 : 0;
+            g.drawImage(im, col * 16 + qx * 8, row * 16 + qy * 8, 8, 8, x * TILE + qx * 8, y * TILE + qy * 8, 8, 8);
+          }
+        }
+      }
       let targetDone = false;
       for (const d of all) {
         if (!targetDone && !d.a.spot?.flat) { targetDone = true; drawTarget(); }

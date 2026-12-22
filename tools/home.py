@@ -189,6 +189,9 @@ def main():
             ic.save(os.path.join(PUB, 'cafe', cid + '.png'))
         if not tree:
             continue
+        # Crops drawn with PixelLab (tools/crops_pl.py) have their own young / grown / ripe plants: built there.
+        if os.path.exists(os.path.join(HERE, 'crops', f'{cid}_ripe.png')):
+            continue
         # The ripe crop: the plant in bloom with its crop held up over it (24x40, drawn centred on its tile).
         bloom = Image.open(os.path.join(CHARS, f'berry_{tree}_bloom.png')).convert('RGBA')
         out = Image.new('RGBA', (24, 40), (0, 0, 0, 0))
