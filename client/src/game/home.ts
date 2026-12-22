@@ -199,9 +199,9 @@ export function oldPlotId(i: number): number {
  *  cut tree / boulder stands until then (ui/home/useHome.tsx draws them). */
 export const LANDS = [
   { name: '농장 앞마당', price: 0, level: 1, gate: [] as [number, number][], gfx: '' },
-  { name: '동쪽 숲 밭', price: 15000, level: 3, gate: [[25, 18], [25, 19]] as [number, number][], gfx: 'cut_tree' },
+  { name: '동쪽 숲 밭', price: 15000, level: 3, gate: [[25, 18], [25, 19]] as [number, number][], gfx: 'fallen_log' },
   { name: '남쪽 바위 밭', price: 40000, level: 6, gate: [[36, 25], [37, 25]] as [number, number][], gfx: 'smash_rock' },
-  { name: '북쪽 숲 밭', price: 90000, level: 10, gate: [[36, 14], [37, 14]] as [number, number][], gfx: 'cut_tree' },
+  { name: '북쪽 숲 밭', price: 90000, level: 10, gate: [[36, 14], [37, 14]] as [number, number][], gfx: 'fallen_log' },
 ];
 /** 괭이 (hoe) tiers: tiles tilled in a line. Upgraded at the smithy (forge.ts TOOLS 'hoe'). */
 export const HOES = [
@@ -700,6 +700,24 @@ export function plotSoil(h: HomeSave, i: number, now: number): 'dry' | 'wet' | u
   if (st === 'growing') return 'wet';
   const p = h.field[i];
   return (p?.w && p.w > now) || (rainyAt(now) && !greenPlot(i)) || sprinkled(h, i) ? 'wet' : 'dry';
+}
+/** The note shown when the mouse is over a plot (Town hoverTip): the crop, a rough stage (or, with 작물 감정 `exact`, the
+ *  percentage and the time left), water and season. Null for a tile with nothing to say. */
+export function plotTip(h: HomeSave, i: number, now: number, hp: Helpers | undefined, exact: boolean): string | null {
+  const st = plotState(h, i, now);
+  if (st === 'locked' || st === 'untilled') return null;
+  if (st === 'sprinkler') return '연꽃몬 스프링클러\n주변 8칸에 물을 준다.';
+  const p = h.field[i]!;
+  const wet = plotSoil(h, i, now) === 'wet';
+  if (!p.c) return `갈아 둔 밭 · ${wet ? '촉촉함' : '마름'}`;
+  const d = CROPS[p.c], green = greenPlot(i), f = Math.min(1, (p.g ?? 0) / totalMs(p.c));
+  const lines = [d.name];
+  if (st === 'ripe') lines.push('수확할 수 있다!');
+  else if (exact) lines.push(`${Math.floor(f * 100)}% 자람 · 수확까지 ${timeText(timeLeft(p, hp, now, green))}`);
+  else lines.push(f < 1 / 3 ? '이제 막 싹이 텄다' : f < 2 / 3 ? '쑥쑥 자라는 중' : '거의 다 자랐다');
+  if (st !== 'ripe') lines.push(st === 'thirsty' ? '💧 목말라요 (물을 주면 자라요)' : '촉촉해요');
+  if (!green && inSeason(p.c, seasonAt(now))) lines.push('제철 · 빨리 자라요');
+  return lines.join('\n');
 }
 /** Time left until ripe if it stays watered (ms). */
 export const timeLeft = (p: Plot, hp?: Helpers, now = Date.now(), green = false) => (p.c ? Math.max(0, (totalMs(p.c) - (p.g ?? 0)) / speedOf(hp, p.c, now, green)) : 0);

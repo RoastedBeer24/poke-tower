@@ -261,7 +261,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -304,6 +304,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   target?: (mapKey: string, x: number, y: number, dir: Dir) => { tiles: [number, number][]; ok: boolean } | null;
   /** A mouse click never walks (마이 하우스, Stardew style): it turns toward the clicked tile and presses A there. */
   clickTool?: boolean;
+  /** A note shown beside the mouse over a tile (마이 하우스: how far a crop has grown); null = nothing there. */
+  hoverTip?: (mapKey: string, x: number, y: number) => string | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -733,6 +735,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         return;
       }
       const b = btnKeys[k];
+      // 마이 하우스 (owner's call): Space never talks or uses the item in hand there (click / A do); in a dialogue it still advances.
+      if (b === 'A' && e.key === ' ' && clickTool && !busyRef.current && !state.busy) { e.preventDefault(); return; }
       if (b && !e.repeat) { e.preventDefault(); press(b); }
     };
     const up = (e: KeyboardEvent) => {
@@ -746,6 +750,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     window.addEventListener('blur', blur);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
   });
+
+  // The tile under the mouse (hoverTip): kept while the pointer stays on one tile, re-read every second for the time left.
+  const [hover, setHover] = useState<{ x: number; y: number; px: number; py: number } | null>(null);
+  const [, setHoverTick] = useState(0);
+  useEffect(() => { if (!hover) return; const t = setInterval(() => setHoverTick(n => n + 1), 1000); return () => clearInterval(t); }, [hover]);
+  const onHover = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!hoverTip || e.pointerType !== 'mouse' || !map) { if (hover) setHover(null); return; }
+    const r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
+    const tx = Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE) - map.pad;
+    const ty = Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE) - map.pad;
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    setHover(h => (h && h.x === tx && h.y === ty && Math.abs(h.px - px) < 24 && Math.abs(h.py - py) < 24 ? h : { x: tx, y: ty, px, py }));
+  };
+  const tipText = hover && hoverTip && !busyUi ? hoverTip(mapKey, hover.x, hover.y) : null;
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
@@ -1416,7 +1434,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const lowFx = !!getState().settings.lowFx;
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
-      <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} />
+      <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => setHover(null)} />
+      {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}

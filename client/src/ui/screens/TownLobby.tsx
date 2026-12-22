@@ -422,24 +422,27 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
       ],
-      // The Game Corner: slot machines and arcade games on the left, card and mahjong tables on the right (game/games/).
+      // The Game Corner (owner's call, 2026-12: each game at a fitting piece of Emerald's room): slots and arcade / mahjong
+      // machines on the left, the counter = the 배틀 토토 betting window + the card dealer, the two green tables = roulette
+      // and dice (a dealer beside each), the sofas at the top right are only for a rest.
       corner: [
-        npc('r1', 16, 5, 'gentleman', '신사', '여기 게임은 하나하나 하루에 딸 수 있는 TP에 한도가 있다네. 적당히 즐기는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
+        npc('r1', 16, 5, 'gentleman', '신사', '게임은 언제든 즐길 수 있지만, 판돈은 늘 감당할 만큼만 거는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
         npc('r2', 6, 8, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
-        npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작은 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
-        // Emerald's machine banks: the slots (left) and the arcade games (right of them); the tables: cards and mahjong.
+        npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작 기계는 오락기 줄 맨 아래에 있어. 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
         ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
-        ...[[7, 6], [7, 7], [7, 9], [8, 6], [8, 7], [8, 9]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']) })),
-        // The old prize counter: the roulette wheel on the left, the dice on the right (dealers behind it).
-        ...[9, 10, 11].map(x => ({ id: `wheel${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) })),
-        { id: 'casino12', kind: 'sign' as const, x: 12, y: 3, talk: () => gameMenu('테이블', '룰렛과 주사위 테이블이다.', ['wheel', 'sicbo']) },
-        ...[13, 14, 15].map(x => ({ id: `sicbo${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) })),
-        npc('d1', 10, 2, 'beauty', '룰렛 딜러', '어서 오세요! 볼이 어디에 멈출지 맞혀 보세요.', undefined, { face: 'down' }),
-        npc('d2', 14, 2, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', undefined, { face: 'down' }),
-        // The sofa booth at the top right: the 배틀 토토 screens.
-        ...[18, 19, 20, 21].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 관전석', 'AI 트레이너들의 토너먼트가 화면에 중계되고 있다. 누가 이길까?', ['toto']) })),
-        ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `cards${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('카드 테이블', '딜러가 기다리는 카드 테이블이다.', ['blackjack', 'holdem']) }))),
-        ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 테이블', '세 사람이 마작패를 섞으며 기다리고 있다. 한 판 칠까?', ['mahjong']) }))),
+        ...[[7, 6], [7, 7], [8, 6], [8, 7]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']) })),
+        ...[[7, 9], [8, 9]].map(([x, y]) => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다.', ['mahjong']) })),
+        // The counter: the betting window (the tournament runs on the screens behind it) and the card dealer.
+        ...[9, 10, 11].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),
+        ...[12, 13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('카드 카운터', '딜러가 카드를 섞으며 기다리고 있다.', ['blackjack', 'holdem']) })),
+        npc('d1', 10, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
+        npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭과 텍사스 홀덤, 어느 쪽으로 하시겠어요?', () => gameMenu('카드 카운터', '', ['blackjack', 'holdem']).choices, { face: 'down' }),
+        // The two green tables: the roulette wheel (left) and Ditto's dice (right).
+        ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `wheel${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) }))),
+        ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `sicbo${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) }))),
+        npc('d3', 16, 7, 'beauty', '룰렛 딜러', '볼이 어디에 멈출지 맞혀 보세요!', () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']).choices, { face: 'left' }),
+        npc('d4', 20, 7, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']).choices, { face: 'left' }),
+        ...[18, 19, 20, 21].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
         // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
         ...[0, 1].map(x => ({ id: `machine${x}`, kind: 'sign' as const, x, y: 2, talk: () => gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES) })),
         npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
@@ -676,7 +679,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

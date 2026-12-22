@@ -135,6 +135,7 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'season', name: '제철 농부', desc: '제철 작물을 거두면 하나 더 나온다.', max: 1, req: ['bounty'], lv: 8 },
       { id: 'quality', name: '좋은 흙', desc: '거둔 작물이 은별·금별일 확률이 단계마다 오른다.', max: 2, req: ['grow'], lv: 5 },
       { id: 'seedsave', name: '씨앗 아끼기', desc: '심을 때 단계마다 15% 확률로 씨앗이 줄지 않는다.', max: 3 },
+      { id: 'appraise', name: '작물 감정', desc: '작물에 마우스를 올리면 자란 정도를 정확한 %와 수확까지 남은 시간으로 볼 수 있다. (배우기 전에는 대략적인 단계만 보인다)', max: 1, lv: 3 },
     ] },
     { name: '가공', skills: [
       { id: 'quick', name: '장인의 솜씨', desc: '가공기가 단계마다 15% 빨리 끝난다.', max: 2 },

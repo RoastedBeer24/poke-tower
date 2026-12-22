@@ -109,9 +109,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   No daily cap (`GAMES` `cap` = the old numbers, reports only) and no limit on plays. `startPlay` / `stakeMore` / `payOut`; state
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
-  Where: the corner map's left machine banks = slots (x2-3) and arcade games (x7-8, incl. 기라티나 하강), right tables = cards (x14-15) and
-  mahjong (x18-19), the old prize counter (x9-15, y3; dealers behind it) = 몬스터볼 룰렛 / 메타몽 주사위, the sofa booth at the top
-  right (x18-21, y3) = 포켓몬 배틀 토토. Tests `tests/cornerGames.test.ts`.
+  Where (owner's call, 2026-12: each game at a fitting piece of Emerald's room, `TownLobby` corner): the left machine banks =
+  slots (x2-3) and arcade games (x7-8, rows 6-7, incl. 기라티나 하강) with the mahjong machines in their bottom row (y9); the counter
+  (y3) = 배틀 토토 창구 (x9-11, clerk behind) and the card dealer (x12-15, 블랙잭 / 홀덤); the two green tables = 몬스터볼 룰렛 (x14-15)
+  and 메타몽 주사위 (x18-19), a dealer beside each; the sofas at the top right (x18-21, y3) are only a rest. Tests `tests/cornerGames.test.ts`.
   Chance games (`ui/components/games/Casino.tsx`, chips on a board, 같은 베팅): 몬스터볼 룰렛 (`games/wheel.ts`: single-zero roulette,
   pocket 0 = Master Ball, the 18 balls twice on 1-36, a ball bet covers its two numbers x18; edge 1/37), 메타몽 주사위 (`games/sicbo.ts`:
   Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: crash point drawn at the start, P(>= x) = 0.97 / x; auto cash-out; a reload pays
@@ -141,7 +142,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`WIN_SCORE`, owner's call); `Volley.tsx` draws
   the original sprite sheet, sounds and BGM from `tools/pikavolley.py` → `public/pikavolley`, CPU-vs-CPU demo behind the
   start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
-  허들 대시 / 블록 스매시 / 볼 캐치; props = pokeemerald's Cut tree and Rock Smash rock via `tools/athlon.py` →
+  허들 대시 / 블록 스매시 / 볼 캐치; props = a PixelLab fallen log (`tools/home_icons/fallen_log.png` → `public/athlon/log.png`; never Emerald's Cut tree, owner's call: it reads as half a tree) and the Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
   plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
@@ -166,7 +167,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   flood fill: '0' front yard, '1'-'3' = `LANDS` behind the woods, '-' never) says which grass can be tilled; buildings, door fronts, placed
   furniture, reserved tiles (`homeLots.ts` `reservedTile`) are blocked by the caller (`useHome` `blockedOn`); untilled grass entries are dropped after
   14 days. 땅 넓히기 = `LANDS`: three areas
-  behind the woods (`home.land`, TP + farm level), each path in blocked by a cut tree / boulder spot (`gate`, `chars/cut_tree`,
+  behind the woods (`home.land`, TP + farm level), each path in blocked by a fallen log / boulder spot (`gate`, `chars/fallen_log` (PixelLab; the Cut tree is banned everywhere, a test checks),
   `smash_rock` by `tools/home.py`) until bought. Bag (Stardew): `HomeSave.bag` = slots of `ItemId` (`tool:hoe|can|pickaxe`, `seed:<crop>`,
   `good:<g>`, `fert:<f>`, `spr`, `decor:<id>`; `itemKind` / `itemName`), `HOTBAR` 12 = the first row, 24 slots, 36 for `BAG_PRICE` (`buyBag`,
   `bagLv`); `bagAdd` / `bagTake` / `bagMove`; the shed (창고) = the old `seeds` / `goods` / `fert` / `decor` / `sprSpare` counts (`toShed` /

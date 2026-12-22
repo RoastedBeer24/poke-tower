@@ -148,7 +148,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
       <div className="row" style={{ gap: 8 }}>
         <div className="col grow" style={{ gap: 0 }}>
           <b>땅 넓히기{nextLand ? ` → ${nextLand.name}` : ''}</b>
-          <span className="muted" style={{ fontSize: 12 }}>{nextLand ? `숲 너머의 농장 구역을 열어요. 길을 막은 ${nextLand.gfx === 'cut_tree' ? '나무' : '바위'}를 치우고 새 밭 자리가 생겨요. (농사 레벨 ${nextLand.level}부터)` : '농장 구역을 모두 열었어요.'}</span>
+          <span className="muted" style={{ fontSize: 12 }}>{nextLand ? `숲 너머의 농장 구역을 열어요. 길을 막은 ${nextLand.gfx === 'fallen_log' ? '통나무' : '바위'}를 치우고 새 밭 자리가 생겨요. (농사 레벨 ${nextLand.level}부터)` : '농장 구역을 모두 열었어요.'}</span>
         </div>
         {nextLand
           ? <button className="btn small primary" disabled={tp < nextLand.price || lv < nextLand.level} onClick={() => { if (confirm(`${tpText(nextLand.price)}를 내고 「${nextLand.name}」을 열까요?`)) buy(buyLand, `「${nextLand.name}」이 열렸어요!`); }}>{lv < nextLand.level ? `Lv.${nextLand.level}` : tpText(nextLand.price)}</button>

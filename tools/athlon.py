@@ -7,7 +7,7 @@ CACHE = os.path.join(HERE, 'town', 'cache', 'ath')
 OUT = os.path.join(HERE, '..', 'client', 'public', 'athlon')
 RAW = 'https://raw.githubusercontent.com/pret/pokeemerald/master/graphics/object_events/pics/misc/{}.png'
 os.makedirs(CACHE, exist_ok=True); os.makedirs(OUT, exist_ok=True)
-for src, name in (('breakable_rock', 'rock'), ('cuttable_tree', 'tree')):
+for src, name in (('breakable_rock', 'rock'),):   # hurdles = home_icons/fallen_log.png (never the Cut tree)
     c = os.path.join(CACHE, src + '.png')
     if not os.path.exists(c):
         with urllib.request.urlopen(RAW.format(src), timeout=60) as r: open(c, 'wb').write(r.read())

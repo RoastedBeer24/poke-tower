@@ -7,7 +7,7 @@ Processed goods (the house's 가공기, game/home.ts RECIPES): real bag icons fr
 Jam and Pickle shrunk to 48 px, FireRed's Tea, Sword/Shield's Mixed Mushrooms, Berry Juice) -> public/home/items/<id>.png
 and public/cafe/<id>.png (the café takes them as premium ingredients, game/games/cafe.ts FARM_CROPS).
 The way into a farm area not yet opened (game/home.ts LANDS gate): pokeemerald's Cut tree and Rock Smash rock, first
-frames of tools/athlon.py's sheets -> public/town/chars/cut_tree.png, smash_rock.png.
+frames of tools/athlon.py's sheets -> public/town/chars/smash_rock.png; the fallen log (home_icons) -> fallen_log.png.
 Icons the games don't have (owner's call, 2026-12: made with PixelLab in the bag icons' style, sources in tools/home_icons/):
 the pumpkin, fertilizers, the farm buildings' menu icons (hut, greenhouse, hive, store = the 창고), the hoes
 (-> public/forge/goods/t_hoe*.png) and the farm's greenhouse / shed / private smithy buildings (bld_* -> public/town/chars/home_<x>.png).
@@ -199,8 +199,12 @@ def main():
         out.alpha_composite(ic, (0, 0))
         out.save(os.path.join(CHARS, f'crop_{cid}.png'))
         meta[f'crop_{cid}'] = {'w': 24, 'h': 40, 'frames': 1}
-    for src, dst in (('tree', 'cut_tree'), ('rock', 'smash_rock')):
-        Image.open(os.path.join(PUB, 'athlon', src + '.png')).convert('RGBA').crop((0, 0, 16, 16)).save(os.path.join(CHARS, dst + '.png'))
+    # Paths into the farm's closed areas are blocked by a boulder or a fallen log (PixelLab, tools/home_icons/fallen_log.png).
+    # Never Emerald's Cut tree: on the map it reads as half a tree (owner's call).
+    Image.open(os.path.join(PUB, 'athlon', 'rock.png')).convert('RGBA').crop((0, 0, 16, 16)).save(os.path.join(CHARS, 'smash_rock.png'))
+    Image.open(os.path.join(HERE, 'home_icons', 'fallen_log.png')).convert('RGBA').save(os.path.join(CHARS, 'fallen_log.png'))
+    meta.pop('cut_tree', None)
+    for dst in ('smash_rock', 'fallen_log'):
         meta[dst] = {'w': 16, 'h': 16, 'frames': 1}
     own(meta)
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))

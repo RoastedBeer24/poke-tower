@@ -1,6 +1,6 @@
 import { howtoOpen } from '../bits';
 // 포켓슬론 (Smart Rotom 게임 app): three box Pokemon, three events. Rules and numbers: game/games/athlon.ts.
-// Props are pokeemerald's own field objects (public/athlon: the Cut tree as hurdles, the Rock Smash rock as blocks),
+// Props are pokeemerald's own field objects (public/athlon: a fallen log as hurdles (PixelLab, never the Cut tree), the Rock Smash rock as blocks),
 // the balls are the battle ball sprites, the runners the town's follower sprites, the backdrop PokeRogue's arenas.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
@@ -66,7 +66,7 @@ export function AthlonGame({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState('박스 포켓몬 셋이 세 종목에 나가요. 종족값이 높을수록 별(능력)이 많아요.');
   const [paid, setPaid] = useState(0);
   useSeat('athlon', phase !== 'idle' && phase !== 'team' && phase !== 'result' ? 0 : null);
-  useEffect(() => { void loadFollowers(); for (const s of ['rock.png', 'tree.png']) img(ATH + s); for (const b of ['pokeball', 'greatball', 'ultraball', 'masterball']) img(BALLS + b + '.png'); }, []);
+  useEffect(() => { void loadFollowers(); for (const s of ['rock.png', 'log.png']) img(ATH + s); for (const b of ['pokeball', 'greatball', 'ultraball', 'masterball']) img(BALLS + b + '.png'); }, []);
   const stars = useMemo(() => team.map(starsOf), [team]);
 
   const toggle = (id: string) => setTeam(t => (t.includes(id) ? t.filter(x => x !== id) : t.length < 3 ? [...t, id] : t));
@@ -219,12 +219,16 @@ function Hurdle({ team, stars, live, onDone }: EvProps) {
     g.imageSmoothingEnabled = false;
     drawBg(g, 'plains', s.x, W, H);
     const ground = H - 24, camX = s.x - 90;
-    const tree = img(ATH + 'tree.png');
+    const log = img(ATH + 'log.png');
     for (const hx of s.hs) {
       const sx = hx - camX; if (sx < -60 || sx > W + 20) continue;
+      // A log you crashed into rolls away and fades.
       const since = s.cut.has(hx) ? s.frame - s.cut.get(hx)! : -1;
-      const fr = since < 0 ? 0 : Math.min(3, 1 + Math.floor(since / 6));
-      if (ok(tree)) g.drawImage(tree, fr * 16, 0, 16, 16, sx - 20, ground - 40, 40, 40);
+      if (since > 24 || !ok(log)) continue;
+      g.save();
+      if (since >= 0) { g.globalAlpha = 1 - since / 24; g.translate(sx + since * 2, ground - 20); g.rotate(since * 0.12); g.translate(-sx, -(ground - 20)); }
+      g.drawImage(log, sx - 20, ground - 40, 40, 40);
+      g.restore();
     }
     for (let l = 1; l <= 3; l++) { const fx = l * HURDLE_LEG - camX; if (fx > -4 && fx < W) { g.fillStyle = l === 3 ? '#e63946' : '#ffffffaa'; g.fillRect(fx, ground - 70, 3, 70); } }
     const S = stars[leg()]!, h = hurdleJump(S), up = s.air > 0 ? Math.sin(Math.PI * (1 - s.air / h)) : 0;

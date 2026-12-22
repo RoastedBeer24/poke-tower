@@ -17,7 +17,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, till,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
   plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -442,7 +442,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     LANDS.forEach((l, k) => {
       if (k <= land) return;
       for (const [x, y] of l.gate) farm.push({ id: `gate${k}-${x}-${y}`, kind: 'npc', x, y, gfx: l.gfx, face: 'down', hint: 'check', talk: () => ({
-        name: '', text: `${l.gfx === 'cut_tree' ? '나무가 길을 막고 있다.' : '큰 바위가 길을 막고 있다.'} 너머에 「${l.name}」이 있다.${v ? '' : `\n\n원예 할머니에게 땅을 넓혀 달라고 하면 열린다. (농사 레벨 ${l.level} · ${tpText(l.price)})`}`,
+        name: '', text: `${l.gfx === 'fallen_log' ? '쓰러진 통나무가 길을 막고 있다.' : '큰 바위가 길을 막고 있다.'} 너머에 「${l.name}」이 있다.${v ? '' : `\n\n원예 할머니에게 땅을 넓혀 달라고 하면 열린다. (농사 레벨 ${l.level} · ${tpText(l.price)})`}`,
         choices: v ? undefined : [{ label: '땅 넓히기', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }],
       }) });
     });
@@ -559,6 +559,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   /** The frame on the ground (Town `target`): the tiles the item in hand would work. */
   const snap = useMemo(() => (atHome && !visit ? homeNow(meta) : null), [slot, clock, atHome, visit]); // eslint-disable-line react-hooks/exhaustive-deps
   const blockedSnap = useMemo(() => (snap ? { [FARM]: blockedOn(FARM, snap), [GREEN]: blockedOn(GREEN, snap) } : null), [snap, lotsNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hoverTip = (map: string, x: number, y: number): string | null => {
+    if (!snap || !FIELD_MAPS.has(map)) return null;
+    const i = plotAt(x, y, map);
+    return i < 0 ? null : plotTip(snap, i, Date.now(), helpersOf(meta), !!farmSkills(meta).appraise);
+  };
   const target = (map: string, x: number, y: number): { tiles: [number, number][]; ok: boolean } | null => {
     if (!snap || !blockedSnap || !FIELD_MAPS.has(map)) return null;
     const i = plotAt(x, y, map);
@@ -647,7 +652,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit };
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit, hoverTip };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */
