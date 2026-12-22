@@ -49,7 +49,7 @@ export const TREES: Record<Prof, Branch[]> = {
     { name: '불 다루기', skills: [
       { id: 'bellows', name: '풀무 숙련', desc: '꺼내기 좋은 쇠의 빛깔 구간이 단계마다 넓어진다.', max: 3 },
       { id: 'keepheat', name: '달군 쇠', desc: '모루 위에서 쇠가 단계마다 15% 느리게 식는다.', max: 2 },
-      { id: 'quench', name: '담금질 감각', desc: '담금질하기 좋은 빛깔 구간이 넓어지고, 꺼낸 쇠가 단계마다 10% 천천히 식는다.', max: 2 },
+      { id: 'quench', name: '단단한 담금질', desc: '담금질로 쇠가 단단해져, 만든 물건의 품질이 단계마다 3점 오른다.', max: 2 },
       { id: 'blaze', name: '불의 명인', desc: '풀무질로 쇠가 25% 빨리 달아오른다.', max: 1, req: ['bellows'], lv: 10 },
     ] },
     { name: '망치와 숫돌', skills: [

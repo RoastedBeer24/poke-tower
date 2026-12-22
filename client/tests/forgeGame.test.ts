@@ -90,7 +90,8 @@ describe('forge minigame rules', () => {
     expect(skilled.band[1] - skilled.band[0]).toBeGreaterThan(plain.band[1] - plain.band[0]);
     expect(skilled.scatter).toBeLessThan(plain.scatter);
     expect(skilled.seam).toBeLessThan(plain.seam);
-    expect(skilled.airCool).toBeLessThan(plain.airCool);
+    expect(tuning({ quench: 2 }).qBonus).toBe(6);                 // 단단한 담금질: quality, not a band
+    expect(tuning({}, { trough: 1 }).qBonus).toBe(2);
     expect(skilled.grindBand[1] - skilled.grindBand[0]).toBeGreaterThan(plain.grindBand[1] - plain.grindBand[0]);
   });
   it('a blow on a seam splits, and a finished face turns over', () => {

@@ -215,7 +215,7 @@ export const FACILITIES: Record<FacId, { name: string; desc: string; prices: num
   bellows: { name: '가죽 풀무', desc: '바람이 세져 쇠가 빨리 달궈진다', prices: [1000, 3000, 7000], ores: FAC_ORE, level: [0, 4, 8] },
   anvil: { name: '큰 모루', desc: '모루가 열을 품어 쇠가 천천히 식는다', prices: [1500, 3500, 8000], ores: [{ iron: 36, coal: 24 }, { iron: 60, coal: 45 }, { iron: 75, silver: 4, coal: 60 }], level: [2, 5, 9] },
   wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [1500, 3500, 8000], ores: FAC_ORE, level: [2, 5, 9] },
-  trough: { name: '큰 물통', desc: '담금질 때 맞출 색이 넓어진다', prices: [1000, 3000], ores: [{ copper: 36, coal: 18 }, { copper: 45, iron: 30, coal: 30 }], level: [0, 6] },
+  trough: { name: '큰 물통', desc: '담금질한 쇠가 단단해져 품질이 단계마다 2점 오른다', prices: [1000, 3000], ores: [{ copper: 36, coal: 18 }, { copper: 45, iron: 30, coal: 30 }], level: [0, 6] },
   shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [2000, 4000, 10000], ores: [{ copper: 30, iron: 15 }, { iron: 45, silver: 3 }, { silver: 6, gold: 3, iron: 45 }], level: [2, 6, 10] },
   store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [2000, 5000], ores: [{ copper: 45, coal: 30 }, { iron: 60, coal: 60 }], level: [3, 8] },
 };
@@ -343,11 +343,11 @@ export function tuning(sk: Ranks, fac: Fac = {}) {
     heatPad: 3 * rank(sk, 'bellows'), heatUp: (rank(sk, 'blaze') ? 1.25 : 1) * (1 + 0.12 * (fac.bellows ?? 0)),
     anvilCool: (1 - 0.15 * rank(sk, 'keepheat')) * (1 - 0.1 * (fac.anvil ?? 0)),
     hammerSpeed: 1 - 0.15 * rank(sk, 'steady'), hitTol: 0.18 + 0.06 * rank(sk, 'eye'),
-    quenchPad: 3 * rank(sk, 'quench') + 2 * (fac.trough ?? 0), airCool: 1 - 0.1 * rank(sk, 'quench'), grindPad: 0.03 * rank(sk, 'whet'),
+    quenchPad: 0, airCool: 1, /* the quench is one press now (owner's call): its skill / facility raise the quality */ grindPad: 0.03 * rank(sk, 'whet'),
     edgeHeat: 1 - 0.15 * (fac.wheel ?? 0),
     masterAt: 85 - 4 * rank(sk, 'master'),
-    /** 장인의 혼: every grade line 5 points lower (added to the score before grading) */
-    qBonus: rank(sk, 'artisan') ? 5 : 0,
+    /** added to the score before grading: 장인의 혼 5, 단단한 담금질 3 a rank, the 큰 물통 2 a step (private smithy) */
+    qBonus: (rank(sk, 'artisan') ? 5 : 0) + 3 * rank(sk, 'quench') + 2 * (fac.trough ?? 0),
   };
 }
 /** The minigame's knobs for this save: skills, and the smithy's upgrades when working in the private smithy. */
@@ -413,7 +413,7 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     const less = o !== 'coal' && save > 0 && (n ?? 0) > 1 && rnd() < save ? 1 : 0;
     f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0) + less;
   }
-  const tu = tuning(sk), g = gradeOf(q + tu.qBonus, tu.masterAt);
+  const tu = tuning(sk, place === 'home' ? facOf(meta) : {}), g = gradeOf(q + tu.qBonus, tu.masterAt);
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
