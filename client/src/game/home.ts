@@ -176,7 +176,52 @@ export const plotLand = (i: number) => {
 export const greenPlot = (i: number) => i >= GREEN_BASE;
 /** A tile the player may till: its ground is farmland grass, its area bought (and the greenhouse built for its field).
  *  Buildings, furniture and the people standing about are the caller's to keep off (till's `blocked`). */
-export const plotOpen = (h: HomeSave, i: number) => { const l = plotLand(i); return l >= 0 && l <= (h.land ?? 0) && (!greenPlot(i) || !!h.green); };
+export const plotOpen = (h: HomeSave, i: number) => { const l = plotLand(i) >= 0 ? plotLand(i) : h.mown?.includes(i) ? bloomLand(i) : -1; return l >= 0 && l <= (h.land ?? 0) && (!greenPlot(i) || !!h.green); };
+
+// --- 낫 (owner's call, 2026-12): flower beds and weeds ---
+/** The farm's flower cells (farmground.json `bloom`, the land each belongs to): cut with the sickle (`HomeSave.mown`),
+ *  they till like any grass. */
+const BLOOM = (farmground as { bloom?: string[] }).bloom ?? [];
+export const bloomLand = (i: number) => {
+  if (!validId(i) || greenPlot(i)) return -1;
+  const { x, y } = plotXY(i), c = BLOOM[y]?.[x] ?? '-';
+  return c >= '0' && c <= '9' ? +c : -1;
+};
+/** A flower cell still standing (in an area bought). */
+export const bloomAt = (h: HomeSave, i: number) => { const l = bloomLand(i); return l >= 0 && l <= (h.land ?? 0) && !h.mown?.includes(i); };
+/** Weeds come up on untilled farm grass every WEED_DAYS days (a fresh set each time, the same on every device: tile +
+ *  cycle seeded); a weed cut stays cut for its cycle (`HomeSave.weeds[tile]` = the cycle it was cut in). The hoe can't
+ *  till a weed's tile. */
+export const WEED_DAYS = 3, WEED_RATE = 0.03;
+export const weedCycle = (day = today()) => Math.floor(day / WEED_DAYS);
+const weedRoll = (i: number, c: number) => { let s = (Math.imul(i + 1, 2654435761) ^ Math.imul(c + 7, 40503)) >>> 0; s = Math.imul(s ^ (s >>> 15), 2246822519) >>> 0; return ((s ^ (s >>> 13)) >>> 0) / 2 ** 32; };
+export function weedAt(h: HomeSave, i: number, day = today()): boolean {
+  if (greenPlot(i)) return false;
+  const l = plotLand(i);
+  if (l < 0 || l > (h.land ?? 0)) return false;
+  const p = h.field[i];
+  if (p?.t || p?.c || h.sprinklers.includes(i)) return false;
+  const c = weedCycle(day);
+  return (h.weeds?.[i] ?? -1) < c && weedRoll(i, c) < WEED_RATE;
+}
+/** Every weed standing today. */
+export function weedsOn(h: HomeSave, day = today()): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < FARM_W * FARM_H; i++) if (weedAt(h, i, day)) out.push(i);
+  return out;
+}
+/** The sickle on tile i: a weed or a flower cell goes (1 farm experience each). '' = nothing to cut there. */
+export function cutAt(h: HomeSave, i: number, day = today()): 'weed' | 'bloom' | '' {
+  if (weedAt(h, i, day)) {
+    const c = weedCycle(day), w = (h.weeds ??= {});
+    for (const k of Object.keys(w)) if (w[k]! < c) delete w[k];
+    w[i] = c;
+    h.xp += 1;
+    return 'weed';
+  }
+  if (bloomAt(h, i)) { h.mown = [...(h.mown ?? []), i]; h.xp += 1; return 'bloom'; }
+  return '';
+}
 /** Every plot the field has an entry for. */
 export const plotIds = (h: HomeSave): number[] => Object.keys(h.field).map(Number).filter(validId);
 /** Before the 2026-12 Stardew remake the field was fixed rectangles in plot order; old indices (saves, friends' views,
@@ -420,6 +465,9 @@ export interface HomeSave {
   machines?: Batch[]; // the 가공기 batches running or done (not yet taken)
   made?: string[]; // keys of batches already taken (the newest MADE_KEPT): a batch is taken once on any device
   sprSpare?: number; // sprinklers owned but not on the field (a merge moved one off a planted plot); placed again for free
+  /** 낫: flower cells cut (bloomLand) and weeds cut (tile -> the weed cycle it was cut in) */
+  mown?: number[];
+  weeds?: Record<string, number>;
 }
 /** One batch in the 가공기: its product, when it is done and its id (older saves: none, see batchKey). */
 /** n: how many it makes (넉넉한 가공 rolls 2 when the batch starts). */
@@ -437,7 +485,7 @@ export function newHome(): HomeSave {
 export type ItemId = string;
 export interface BagSlot { id: ItemId; n: number }
 export const HOTBAR = 12, BAG_SIZES = [24, 36], BAG_PRICE = 30000, STACK = 999;
-export const BAG_TOOLS = ['hoe', 'can', 'pickaxe'] as const;
+export const BAG_TOOLS = ['hoe', 'can', 'pickaxe', 'sickle'] as const;
 export type BagTool = typeof BAG_TOOLS[number];
 export type ItemKind = 'tool' | 'seed' | 'good' | 'fert' | 'spr' | 'decor';
 export function itemKind(id: ItemId): { kind: ItemKind; key: string } | null {
@@ -450,7 +498,7 @@ export function itemKind(id: ItemId): { kind: ItemKind; key: string } | null {
   if (kind === 'decor') return key in DECOR ? { kind, key } : null;
   return null;
 }
-const TOOL_NAME: Record<BagTool, string> = { hoe: '괭이', can: '물뿌리개', pickaxe: '곡괭이' };
+const TOOL_NAME: Record<BagTool, string> = { hoe: '괭이', can: '물뿌리개', pickaxe: '곡괭이', sickle: '낫' };
 export function itemName(id: ItemId, h?: HomeSave): string {
   const it = itemKind(id);
   if (!it) return '?';

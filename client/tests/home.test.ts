@@ -501,3 +501,26 @@ describe('바닥 · 벽지 and turning furniture', () => {
     expect(h.placed[0]!.f).toBeUndefined();
   });
 });
+
+describe('낫: weeds and flower beds', () => {
+  it('weeds come up on open grass, block nothing once cut, and come back next cycle; flowers cut open the ground', async () => {
+    const H = await import('../src/game/home');
+    const h = H.newHome(), day = 30000;
+    const ws = H.weedsOn(h, day);
+    expect(ws.length).toBeGreaterThan(3);
+    const w = ws[0]!;
+    expect(H.cutAt(h, w, day)).toBe('weed');
+    expect(H.weedAt(h, w, day)).toBe(false);
+    expect(H.weedsOn(h, day).length).toBe(ws.length - 1);
+    expect(H.weedsOn(h, day + H.WEED_DAYS).length).toBeGreaterThan(0);
+    expect(h.xp).toBe(1);
+    const b = Array.from({ length: H.FARM_W * H.FARM_H }, (_, i) => i).find(i => H.bloomAt(h, i))!;
+    expect(b).toBeDefined();
+    expect(H.plotOpen(h, b)).toBe(false);
+    expect(H.cutAt(h, b, day)).toBe('bloom');
+    expect(H.plotOpen(h, b)).toBe(true);
+    expect(H.till(h, b, Date.now())).toBe(true);
+    expect(H.weedAt(h, b, day)).toBe(false);
+    expect(H.itemName('tool:sickle')).toBe('낫');
+  });
+});

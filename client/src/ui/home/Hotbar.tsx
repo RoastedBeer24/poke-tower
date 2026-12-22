@@ -19,7 +19,8 @@ const BASE = import.meta.env.BASE_URL;
 /** Hotbar keys: 1-9, 0, -, =. */
 export const HOT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
 
-export function toolIcon(meta: Meta, t: ToolId): string {
+export function toolIcon(meta: Meta, t: ToolId | 'sickle'): string {
+  if (t === 'sickle') return `${BASE}forge/goods/sickle.png`;
   const tier = toolTier(meta, t);
   return `${BASE}forge/goods/${(tier > 0 ? TOOLS[t].tiers[tier - 1]?.icon : undefined) ?? TOOL_BASE_ICON[t]}.png`;
 }

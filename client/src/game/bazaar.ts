@@ -46,11 +46,12 @@ export interface Stall {
 }
 
 // --- tools: bought once, then upgraded at the private smithy (forge.ts TOOLS) ---
-export type ToolFlag = 'pickaxe' | 'hoe' | 'can';
+export type ToolFlag = 'pickaxe' | 'hoe' | 'can' | 'sickle';
 export const TOOL_PRICE: Record<ToolFlag, { name: string; price: number; icon: string; note: string }> = {
   pickaxe: { name: '낡은 곡괭이', price: 2000, icon: 't_pickaxe', note: '지하 발굴장의 광맥을 캘 수 있다.' },
   hoe: { name: '낡은 괭이', price: 1500, icon: 't_hoe', note: '마이 하우스의 풀밭을 갈아 밭으로 만든다.' },
   can: { name: '물뿌리개', price: 1500, icon: 't_can', note: '마이 하우스의 밭에 물을 준다.' },
+  sickle: { name: '낫', price: 1000, icon: 'sickle', note: '마이 하우스의 잡초와 꽃을 베어 밭을 갈 수 있는 땅으로 만든다.' },
 };
 /** Owned tools are flags `tool:<t>` (2026-12): the old bare flags were given away free and are taken back (migrateTools),
  *  and under new names a device still holding the old ones can't bring them back through the flags' union merge. */

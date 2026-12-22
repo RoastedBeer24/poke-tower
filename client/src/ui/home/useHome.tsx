@@ -21,6 +21,7 @@ import {
   plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
+  weedsOn, weedAt, bloomAt, cutAt,
 } from '../../game/home';
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
@@ -183,7 +184,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (st === 'ripe') return true;
     if (!it) return false;
     switch (it.kind) {
-      case 'tool': return it.key === 'hoe' ? st === 'untilled' && !blocked.has(i) : it.key === 'can' ? st === 'thirsty' : st === 'empty' || st === 'sprinkler' || st === 'growing' || st === 'thirsty';
+      case 'tool': return it.key === 'sickle' ? weedAt(h, i) || bloomAt(h, i) : it.key === 'hoe' ? st === 'untilled' && !blocked.has(i) && !weedAt(h, i) : it.key === 'can' ? st === 'thirsty' : st === 'empty' || st === 'sprinkler' || st === 'growing' || st === 'thirsty';
       case 'seed': return st === 'empty';
       case 'fert': return st === 'empty' && !h.field[i]?.f;
       case 'spr': return (st === 'empty' || (st === 'untilled' && !blocked.has(i)));
@@ -249,6 +250,21 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         if (lv) sfx('level');
         return;
       }
+      if (it?.kind === 'tool' && it.key === 'sickle') {
+        let w = 0, b = 0, lv = farmLevel(h.xp);
+        for (const j of lineFrom(here, plotXY(i).x, plotXY(i).y, h.wide ? 3 : 1)) {
+          if (blocked.has(j)) continue;
+          const r = cutAt(h, j);
+          if (r) { r === 'weed' ? w++ : b++; fx.push([j, 'dig_pick']); }
+        }
+        if (w || b) {
+          mini.sound('pick', 0.5);
+          note = [w ? `잡초 ${w}포기` : '', b ? `꽃 ${b}칸` : ''].filter(Boolean).join('와 ') + '를 베었다.' + (b ? ' 이제 괭이로 갈 수 있다.' : '') + (farmLevel(h.xp) > lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
+          if (farmLevel(h.xp) > lv) sfx('level');
+        } else if (st === 'untilled' || st === 'locked') { out = false; }
+        else note = '여기에는 벨 것이 없다.';
+        return;
+      }
       if (st === 'locked') {
         if (!holding) { out = false; return; }
         if (plotLand(i) > (h.land ?? 0)) { sfx('error'); toast('아직 열지 않은 땅이다. 원예 할머니에게 땅을 넓혀 달라고 하자.'); return; }
@@ -271,6 +287,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         case 'tool':
           if (it.key === 'hoe') {
             if (st !== 'untilled') { note = st === 'empty' ? '이미 갈아 둔 밭이다.' : ''; return; }
+            if (weedAt(h, i)) { sfx('error'); note = '잡초가 우거져 있다. 낫으로 먼저 베자.'; return; }
+            for (const j of line(reachOf(h, id))) if (weedAt(h, j)) blocked.add(j);
             let n = 0;
             for (const j of line(reachOf(h, id))) if (till(h, j, now, blocked)) { n++; const at = plotXY(j); fx.push([j, 'dig_pick']); void at; }
             if (n) mini.sound('pick', 0.6); else { sfx('error'); note = blocked.has(i) ? '여기는 갈 수 없다.' : ''; }
@@ -453,7 +471,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g]) => a + goodWorth(currentSlot().meta, g), 0);
         return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
-      farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.${hasTool(currentSlot().meta, 'hoe') && hasTool(currentSlot().meta, 'can') ? '' : '\n\n괭이와 물뿌리개가 없으면 타워 광장 동쪽의 노점 거리에 가 보렴. 도구 노점에서 판단다.'}\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
+      farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.${hasTool(currentSlot().meta, 'hoe') && hasTool(currentSlot().meta, 'can') ? '\n\n풀밭에 잡초가 돋거나 꽃이 자리를 차지하면 낫으로 베렴.' : '\n\n괭이와 물뿌리개, 낫이 없으면 타워 광장 동쪽의 노점 거리에 가 보렴. 도구 노점에서 판단다.'}\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
         { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });
       farm.push({ id: 'mailbox', kind: 'sign', x: 9, y: 8, label: '우편함', talk: () => ({ name: '우편함', text: `${owner}의 집\n\n방명록과 방문 설정은 X 메뉴의 「마이 하우스」에서 볼 수 있다.`, choices: [{ label: '방명록 · 방문 설정', run: () => openMenu('visit') }, { label: '닫기', run: () => undefined }] }) });
     } else {
@@ -496,6 +514,17 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         ] };
       } });
     });
+    // 낫: flower cells cut back to grass, and today's weeds (not where a building, a person or furniture stands)
+    if (h) {
+      const taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
+      for (const p of h.placed) if (p.map === FARM) taken.add(p.y * FARM_W + p.x);
+      for (const i of h.mown ?? []) { const { x, y } = plotXY(i); farm.push({ id: `plotmown${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'none', ground: 'farm_grass', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
+      for (const i of weedsOn(h)) {
+        if (taken.has(i)) continue;
+        const { x, y } = plotXY(i);
+        farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
+      }
+    }
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });

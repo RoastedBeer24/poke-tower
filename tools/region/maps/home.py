@@ -155,6 +155,7 @@ for y in range(H):
     ground.append(r)
 GRASSY = '.FGJKESB'
 land = [['-'] * W for _ in range(H)]
+bloom = [['-'] * W for _ in range(H)]
 def fill(starts, k):
     todo = list(starts)
     seen = set(todo)
@@ -163,6 +164,8 @@ def fill(starts, k):
         c = ROWS[y][x]
         if c in GRASSY and ground[y][x] == 'b':
             land[y][x] = str(k)
+        elif c == ',':
+            bloom[y][x] = str(k)   # a flower cell: the sickle cuts it (game/home.ts mowable), then it tills like grass
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             q = (x + dx, y + dy)
             if q in seen or not (0 <= q[0] < W and 0 <= q[1] < H):
@@ -178,7 +181,7 @@ for k in (1, 2, 3):
 for k in '0123':
     assert any(k in row for row in land), f'land {k} has no tillable ground'
 import json as _json
-_json.dump({'w': W, 'h': H, 'rows': ground, 'till': [''.join(r) for r in land]}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
+_json.dump({'w': W, 'h': H, 'rows': ground, 'till': [''.join(r) for r in land], 'bloom': [''.join(r) for r in bloom]}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
 TEXTS = {
     'm': '우편함\n\nX 메뉴의 「마이 하우스」에서 방명록과 방문 설정을 볼 수 있다.',
 }

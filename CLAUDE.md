@@ -203,6 +203,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
   tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
   move with the 꾸미기 tab's 「놓은 가구」 arrows (`moveDecor`, talking to one offers 옮기기 / 치우기)).
+  낫 (owner's call, 2026-12): `tool:sickle` (도구 노점 1,000 TP, icon `forge/goods/sickle`) cuts weeds and flower cells (`cutAt`, 1 farm
+  experience each; Q = 3 tiles). Flower cells: `farmground.json` `bloom` (home.py: the land each ',' cell belongs to), cut ones in
+  `HomeSave.mown` ('set') till like grass (`plotOpen`), drawn with `Spot.ground` 'farm_grass'. Weeds: `weedsOn` / `weedAt` = untilled farm
+  grass, a fresh seeded set every `WEED_DAYS` (3) days (same on every device), a cut one stays cut for its cycle (`HomeSave.weeds`
+  tile → cycle, `{'*': 'max'}`); the hoe can't till a weed. Pictures by `tools/region/farmbits.py` (run after build.py): Route 101's tall
+  grass metatile → `chars/farm_weed.png`, a plain farm grass cell → `chars/farm_grass.png`. Space on the home maps talks only to people /
+  Pokemon (`Town` keydown: kind 'mon', or an npc with no check / use).
   바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` (run after maps/home.py) cuts real floors (Pokemon Center, Mart, Sootopolis,
   Game Corner, Fan Club, Dept Store, Devon, the six secret base materials) and walls (Pokemon Center, Sootopolis, Contest curtain,
   Game Corner sky mural, Dept Store, Fortree wood) out of Emerald's rooms → `public/region/asdal/home_skins.png` + `data/homeskins.json`

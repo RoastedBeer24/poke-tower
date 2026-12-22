@@ -52,6 +52,8 @@ export interface Spot {
   mirror?: boolean;
   /** Tilled soil under it (마이 하우스 plots): drawn on the ground before anyone, joined to its soil neighbours. */
   soil?: 'dry' | 'wet';
+  /** A 16 px ground picture (chars/<ground>.png) laid on its tile before the soil (마이 하우스: a flower cell cut back to grass). */
+  ground?: string;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
   z?: number;
   /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
@@ -1330,6 +1332,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       };
       // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
       // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
+      for (const a of state.npcs) if (a.spot?.ground) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) g.drawImage(im, a.x * TILE, a.y * TILE); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
       if (soilAt.size) {
