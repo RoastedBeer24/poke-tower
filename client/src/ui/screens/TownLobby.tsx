@@ -581,7 +581,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'bag', group: '포켓몬 · 소지품', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
-      { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '농장의 핫바 · 가방 · 창고 (E)', run: () => home.openBag() },
+      { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [

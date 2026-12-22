@@ -13,7 +13,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON,
+  TOOL_BASE_ICON, madeGoods, madeCount,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -95,7 +95,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         <div className="tabs">
           {(place === 'home'
             ? [['make', '대장일'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
-            : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${f.goods.length})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
+            : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${madeCount(meta)})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -133,13 +133,14 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           </div>
         ))}
         {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 캔 광맥은 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>}
-        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게는 만든 물건을 몇 개든 사 줘요. 의뢰에 건네도 돼요.</span>}
-        {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
-          <div key={i} className="row" style={{ gap: 8 }}>
-            <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>
+        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>만든 물건은 가방(Tab)에 들어가고, 가방이 차면 마이 하우스 창고로 가요. 가게는 몇 개든 사 줘요. 의뢰에 건네도 돼요.</span>}
+        {tab === 'sell' && (madeGoods(meta).length ? madeGoods(meta).map(g => (
+          <div key={`${g.id}:${g.g}`} className="row" style={{ gap: 8 }}>
+            <img src={productSrc(recipe(g.id))} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
+            <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span>{g.n > 1 && <b> ×{g.n}</b>}</span>
             <button className="btn small" onClick={() => {
               let p = 0;
-              updateSlot(s => { p = sell(s.meta, i); });
+              updateSlot(s => { p = sell(s.meta, g.id, g.g); });
               if (p) { sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`); }
             }}>{tpText(salePrice(recipe(g.id), g.g, sk, f.fac))}에 팔기</button>
           </div>

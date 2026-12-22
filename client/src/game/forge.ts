@@ -8,7 +8,7 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem } from './home';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon';
@@ -290,6 +290,7 @@ export function buySmithy(meta: Meta): boolean {
 }
 /** Old saves fitted the upgrades in the plaza's smithy: they get the private smithy those steps need, free. */
 export function migrateForge(meta: Meta) {
+  migrateForgeGoods(meta);
   const f = meta.works?.forge;
   if (!f || f.home !== undefined) return;
   const top = Math.max(0, ...Object.values(f.fac ?? {}).map(n => n ?? 0));
@@ -297,6 +298,34 @@ export function migrateForge(meta: Meta) {
 }
 
 export const recipe = (id: string) => RECIPES.find(r => r.id === id)!;
+
+// --- 제작품 = items (owner's call, 2026-12): made pieces live in the bag (가방, Tab) and the shed, 'forge:<recipe>:<grade>' ---
+export const forgedId = (id: string, g: number) => `forge:${id}:${g}`;
+FORGED.name = key => { const [id, g] = key.split(':'); const r = findRecipe(id!); return r ? `${r.name} (${GRADES[+g!] ?? ''})` : '제작품'; };
+FORGED.icon = key => { const r = findRecipe(key.split(':')[0]!); return `${import.meta.env.BASE_URL}forge/goods/${r?.icon ?? r?.id ?? 'nail'}.png`; };
+/** Every made piece held (bag + shed), by recipe and grade. */
+export function madeGoods(meta: Meta): { id: string; g: number; n: number }[] {
+  const h = homeOf(meta), keys = new Set<string>();
+  for (const x of bagOf(h)) if (x?.id.startsWith('forge:')) keys.add(x.id.slice(6));
+  for (const [k, n] of Object.entries(h.forged ?? {})) if (n > 0) keys.add(k);
+  return [...keys].map(k => { const [id, g] = k.split(':'); return { id: id!, g: +g!, n: heldItem(h, `forge:${k}`) }; })
+    .filter(x => x.n > 0 && findRecipe(x.id)).sort((a, b) => a.id.localeCompare(b.id) || a.g - b.g);
+}
+export const madeCount = (meta: Meta) => madeGoods(meta).reduce((a, x) => a + x.n, 0);
+/** Take one piece of the recipe at grade >= min, the lowest such grade first; returns its grade (-1 = none). */
+export function takeMade(meta: Meta, id: string, min: number): number {
+  const h = homeOf(meta);
+  for (let g = min; g < GRADES.length; g++) if (heldItem(h, forgedId(id, g)) > 0 && spendItem(h, forgedId(id, g), 1)) return g;
+  return -1;
+}
+/** Old saves kept made pieces in forge.goods: they go to the shed (runs on every load, idempotent). */
+export function migrateForgeGoods(meta: Meta) {
+  const f = meta.works?.forge;
+  if (!f?.goods?.length) return;
+  const h: HomeSave = homeOf(meta);
+  for (const x of f.goods) if (findRecipe(x.id)) { const k = `${x.id}:${Math.max(0, Math.min(GRADES.length - 1, x.g | 0))}`; (h.forged ??= {})[k] = (h.forged[k] ?? 0) + 1; }
+  f.goods = [];
+}
 /** How many held items one forging gives, by grade. */
 export const HELD_COUNT = [1, 1, 2, 3];
 
@@ -403,16 +432,15 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   } else if (r.held) {
     const bag = (meta.itemBag ??= {});
     bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g);
-  } else f.goods.push({ id: r.id, g });
+  } else giveItem(homeOf(meta), forgedId(r.id, g), 1);
   return { g, levelUp, savedCoal, n: r.held ? heldCount(sk, g) : 1 };
 }
 
-export function sell(meta: Meta, i: number): number {
-  const f = forgeOf(meta), sk = smithSkills(meta);
-  const it = f.goods[i];
-  if (!it) return 0;
-  const p = salePrice(recipe(it.id), it.g, sk, f.fac);
-  f.goods.splice(i, 1);
+/** Sell one made piece (recipe id, grade): from the shed first, then the bag. Returns the TP paid. */
+export function sell(meta: Meta, id: string, g: number): number {
+  const f = forgeOf(meta), sk = smithSkills(meta), r = findRecipe(id);
+  if (!r || spendItem(homeOf(meta), forgedId(id, g), 1) !== 1) return 0;
+  const p = salePrice(r, g, sk, f.fac);
   const day = today();
   f.sold = { day, n: (f.sold?.day === day ? f.sold.n : 0) + 1 };
   addTp(meta, p, 'forge');

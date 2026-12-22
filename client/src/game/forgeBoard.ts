@@ -11,7 +11,7 @@ import { noteStat } from './stats';
 import { gainXp, ranksOf } from './skills';
 import { homeOf, decorFree } from './home';
 import {
-  RECIPES, ORES, GRADES, findRecipe, forgeOf, gradeOf, tuning, smithSkills, levelOf, type Ore, type Recipe, type ForgeState,
+  RECIPES, ORES, GRADES, findRecipe, forgeOf, madeGoods, takeMade, gradeOf, tuning, smithSkills, levelOf, type Ore, type Recipe, type ForgeState,
 } from './forge';
 
 export type Kind = 'repair' | 'order' | 'rush' | 'bulk' | 'held' | 'ore' | 'coal' | 'decor' | 'fine' | 'big';
@@ -137,7 +137,7 @@ function haveLine(meta: Meta, l: Line): boolean {
   const r = findRecipe(l.recipe!)!;
   if (r.held) return (meta.itemBag?.[r.held] ?? 0) >= l.n;
   if (r.decor) return (meta.home ? decorFree(meta.home, r.decor) : 0) >= l.n;
-  return f.goods.filter(g => g.id === r.id && g.g >= l.min).length >= l.n;
+  return madeGoods(meta).filter(g => g.id === r.id && g.g >= l.min).reduce((a, g) => a + g.n, 0) >= l.n;
 }
 /** Why order o can't be handed over by this save now, or null. */
 export function deliverBlock(meta: Meta, o: BoardOrder, now = Date.now()): string | null {
@@ -158,9 +158,8 @@ export function deliverOrder(meta: Meta, o: BoardOrder, now = Date.now()): numbe
     if (r.held) { meta.itemBag![r.held] = meta.itemBag![r.held]! - l.n; continue; }
     if (r.decor) { const h = homeOf(meta); h.decor[r.decor] = (h.decor[r.decor] ?? 0) - l.n; continue; }
     for (let k = 0; k < l.n; k++) {
-      const j = f.goods.map((x, i) => ({ x, i })).filter(({ x }) => x.id === r.id && x.g >= l.min).sort((a, b) => a.x.g - b.x.g)[0]!;
-      f.goods.splice(j.i, 1);
-      ratio += MULT[j.x.g]! / MULT[l.min]!; pieces++;
+      const g = takeMade(meta, r.id, l.min);
+      ratio += MULT[Math.max(l.min, g)]! / MULT[l.min]!; pieces++;
     }
   }
   // A better piece than asked pays more, like the counter (the pay scales by the grade handed over).

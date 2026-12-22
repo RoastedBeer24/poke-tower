@@ -24,7 +24,6 @@ function playWell(run: Run, k: Knobs, limit = 120) {
     } else if (run.phase === 'quench') {
       const mq = (k.quenchBand[0] + k.quenchBand[1]) / 2;
       if (!run.dipped && run.temp <= mq) act(run, k, 'press');
-      if (run.dipped && !run.press) act(run, k, 'press');
     } else if (run.phase === 'grind') {
       act(run, k, run.pressure < (k.grindBand[0] + k.grindBand[1]) / 2 ? 'press' : 'release');
     }
@@ -63,14 +62,13 @@ describe('forge minigame rules', () => {
     act(run, k, 'pull');
     expect(run.pulls[0]).toBeLessThan(1);
   });
-  it('a quench left too long goes in cold and scores low', () => {
+  it('the quench is one press and cools by itself (no timing)', () => {
     const r = RECIPES[0]!, k = knobs(r, tuning({}));
     const run = newRun(r);
-    run.phase = 'quench'; run.temp = 0.7;
-    for (let i = 0; i < 20 / DT && !run.dipped; i++) step(run, k, DT);
-    expect(run.dipped).toBe(true);
-    expect(run.dipQ).toBeLessThan(0.7);
+    run.phase = 'quench'; run.temp = 0.9;
     act(run, k, 'press');
+    expect(run.dipped).toBe(true);
+    expect(run.dipQ).toBe(1);
     for (let i = 0; i < (SOAK + 0.2) / DT && run.phase === 'quench'; i++) step(run, k, DT);
     expect(run.phase).toBe('grind');
   });

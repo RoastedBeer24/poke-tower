@@ -10,7 +10,7 @@
 //     A blow on a seam splits between the two. The anvil rings in a steady beat (`BEAT_T`): blows on the beat build a
 //     combo (no cooling from the blow, a better score), off the beat it breaks. A finished face turns over by itself
 //     (or 뒤집기 any time). Back to the fire whenever.
-//  3. 담금질 (trough): the piece cools in the air; dip it at a cherry red and keep it under until the bubbling stops.
+//  3. 담금질 (trough): one press dips the piece and it cools by itself (owner's call, 2026-12: no timing, no holding).
 //  4. 연마 (grindstone): hold to press the piece on the wheel; keep the pressure in the band until it is sharp. Too
 //     hard burns the edge (owner's call, 2026-12: back to this from the sectioned edge with an angle).
 // A repair (수리 의뢰) is heat + a short forging + grinding, no quench. Quality 0-100 sets the grade (forge.ts gradeOf).
@@ -171,7 +171,7 @@ export function step(run: Run, k: Knobs, dt: number) {
       if (run.temp < 0.2) dip(run, k);   // left too long: it goes in cold
     } else {
       run.temp = Math.max(0, run.temp - 0.5 * dt);
-      if (run.press) run.soak += dt;
+      run.soak += dt;
       if (run.soak >= SOAK) endQuench(run);
     }
   } else if (run.phase === 'grind') {
@@ -189,15 +189,13 @@ export function step(run: Run, k: Knobs, dt: number) {
   }
 }
 
-function dip(run: Run, k: Knobs) {
-  const [lo, hi] = k.quenchBand;
-  const d = run.temp < lo ? lo - run.temp : run.temp > hi ? run.temp - hi : 0;
-  run.dipQ = Math.max(0.1, 1 - d * 5);
+function dip(run: Run, _k: Knobs) {
+  run.dipQ = 1;
   run.dipped = true;
   run.event = { k: 'dip', q: run.dipQ };
 }
 function endQuench(run: Run) {
-  run.quenchQ = run.dipQ * (0.4 + 0.6 * Math.min(1, run.soak / SOAK));
+  run.quenchQ = 1;
   run.event = { k: 'soaked', q: run.quenchQ };
   run.phase = 'grind';
   run.pos = 0.5; run.move = 0;
@@ -266,9 +264,7 @@ export function act(run: Run, k: Knobs, a: Action) {
     else if (a === 'release') { if (run.charging) strike(run, k); }
     else if (a === 'strike') strike(run, k);
   } else if (run.phase === 'quench') {
-    if (a === 'press' && !run.dipped) { dip(run, k); run.press = true; }
-    else if (a === 'press') run.press = true;
-    else if (a === 'release' && run.dipped) { run.press = false; if (run.soak > 0) endQuench(run); }
+    if ((a === 'press' || a === 'strike') && !run.dipped) dip(run, k);
   } else if (run.phase === 'grind') {
     if (a === 'press') run.press = true;
     else if (a === 'release') run.press = false;

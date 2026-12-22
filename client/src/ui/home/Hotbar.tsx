@@ -10,8 +10,9 @@ import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import {
   BAG_SIZES, CANS, CROP_IDS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, HOES, HOTBAR, bagMove, bagOf, basketCap, basketCount, canCap, fromShed, goodIcon,
-  homeOf, itemKind, itemName, shedCount, starsOf, toShed, waterOf, type BagSlot, type FertId, type HomeSave, type ItemId,
+  homeOf, itemKind, FORGED, itemName, shedCount, starsOf, toShed, waterOf, type BagSlot, type FertId, type HomeSave, type ItemId,
 } from '../../game/home';
+import '../../game/forge'; // fills FORGED (made pieces' names and icons)
 import { TOOLS, TOOL_BASE_ICON, toolTier, type ToolId } from '../../game/forge';
 import type { Meta } from '../../game/types';
 
@@ -28,6 +29,7 @@ export function toolIcon(meta: Meta, t: ToolId | 'sickle'): string {
 export function ItemPic({ id, meta, size = 32 }: { id: ItemId; meta: Meta; size?: number }) {
   const it = itemKind(id);
   if (!it) return null;
+  if (it.kind === 'forge') return <img src={FORGED.icon(it.key)} alt="" width={size} height={size} draggable={false} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />;
   if (it.kind === 'decor' || it.kind === 'spr') {
     const key = it.kind === 'spr' ? 'lotad_doll' : it.key, d = DECOR[key], w = d?.w ?? 16, hh = d?.h ?? 16, frames = d?.frames ?? 9, k = Math.min(2, size / Math.max(w, hh));
     return (
@@ -85,9 +87,10 @@ const SHED_GROUPS: [string, (h: HomeSave) => ItemId[]][] = [
   ['비료 · 스프링클러', () => [...(Object.keys(FERTS) as FertId[]).map(f => `fert:${f}`), 'spr']],
   ['거둔 것', () => GOOD_IDS.map(g => `good:${g}`)],
   ['가구', () => DECOR_IDS.map(d => `decor:${d}`)],
+  ['대장간 제작품', h => Object.keys(h.forged ?? {}).sort().map(k => `forge:${k}`)],
 ];
 /** The bag and the shed side by side. */
-export function BagWindow({ onClose }: { onClose: () => void }) {
+export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atHome?: boolean }) {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as Meta), bag = bagOf(h);
   const [pick, setPick] = useState<number | null>(null);
@@ -97,13 +100,16 @@ export function BagWindow({ onClose }: { onClose: () => void }) {
     if (pick !== k) { updateSlot(x => bagMove(homeOf(x.meta), pick, k)); sfx('select'); }
     setPick(null);
   };
+  const away = () => { sfx('error'); toast('창고는 마이 하우스에서 쓸 수 있어요.'); };
   const store = () => {
     if (pick === null) return;
+    if (!atHome) return away();
     let n = 0;
     updateSlot(x => { n = toShed(homeOf(x.meta), pick); });
     if (n) { sfx('confirm'); setPick(null); } else { sfx('error'); toast(bag[pick]?.id.startsWith('tool:') ? '도구는 가방에 넣고 다녀요.' : '창고가 가득 찼어요. 창고를 늘리거나 펠리퍼 택배로 보내세요.'); }
   };
   const take = (id: ItemId) => {
+    if (!atHome) return away();
     let n = 0;
     updateSlot(x => { n = fromShed(homeOf(x.meta), id); });
     if (n) sfx('select'); else { sfx('error'); toast('가방에 빈 칸이 없어요.'); }
@@ -114,7 +120,7 @@ export function BagWindow({ onClose }: { onClose: () => void }) {
       <div className="bag-layout">
         <div className="col" style={{ gap: 6 }}>
           <b>가방 ({bag.filter(Boolean).length}/{BAG_SIZES[h.bagLv ?? 0]}칸)</b>
-          <span className="muted" style={{ fontSize: 12 }}>칸을 끌어다 놓거나, 한 칸을 누르고 다른 칸을 눌러 자리를 바꿔요. 맨 윗줄이 핫바예요.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Tab으로 열고 닫아요. 칸을 끌어다 놓거나, 한 칸을 누르고 다른 칸을 눌러 자리를 바꿔요. 맨 윗줄이 핫바예요. 대장간에서 만든 물건도 여기 들어와요.</span>
           <div className="bag-grid">
             {bag.map((s, k) => <SlotBox key={k} s={s} k={k} meta={meta} on={k === pick} hot={k < HOTBAR ? HOT_KEYS[k] : undefined} onClick={() => click(k)}
               onDrop={f => { updateSlot(x => bagMove(homeOf(x.meta), f, k)); setPick(null); }} />)}
@@ -129,7 +135,7 @@ export function BagWindow({ onClose }: { onClose: () => void }) {
         </div>
         <div className="col" style={{ gap: 6 }}>
           <b>창고 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>거둔 것 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개</span></b>
-          <span className="muted" style={{ fontSize: 12 }}>누르면 가방으로 꺼내요. 별이 붙은 작물은 창고에 두고 택배·가공에 바로 써요.</span>
+          <span className="muted" style={{ fontSize: 12 }}>{atHome ? '누르면 가방으로 꺼내요. 별이 붙은 작물은 창고에 두고 택배·가공에 바로 써요.' : '창고는 마이 하우스에서만 넣고 꺼낼 수 있어요. 여기서는 보기만 해요.'}</span>
           {SHED_GROUPS.map(([label, ids]) => {
             const list = ids(h).filter(id => shedCount(h, id) > 0);
             if (!list.length) return null;

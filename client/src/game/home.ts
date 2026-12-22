@@ -453,6 +453,8 @@ export interface HomeSave {
   tileAt?: number;
   seeds: Partial<Record<CropId, number>>;
   goods: Partial<Record<GoodId, number>>;
+  /** 대장간 제작품 in the shed (owner's call, 2026-12: made pieces are items): 'forge:<recipe>:<grade>' key -> count */
+  forged?: Record<string, number>;
   decor: Partial<Record<string, number>>; // bought (placed ones included)
   placed: Placed[];
   /** 바닥 · 벽지 (개선안 19): the ones bought ('floor:<id>' / 'wall:<id>') and the chosen ones (data/homeskins.json). */
@@ -486,13 +488,17 @@ export function newHome(): HomeSave {
 
 // --- 가방 · 핫바 (Stardew Valley style, owner's call 2026-12) ---
 /** An item: `tool:hoe|can|pickaxe`, `seed:<crop>`, `good:<good>` (ordinary ones: stars stay in the shed), `fert:<kind>`,
- *  `spr` (연꽃몬 스프링클러) or `decor:<furniture>`. */
+ *  `spr` (연꽃몬 스프링클러), `decor:<furniture>` or `forge:<recipe>:<grade>` (대장간 제작품; names / icons from game/forge.ts
+ *  through FORGED, so this file never imports the recipes). */
 export type ItemId = string;
 export interface BagSlot { id: ItemId; n: number }
 export const HOTBAR = 12, BAG_SIZES = [24, 36], BAG_PRICE = 30000, STACK = 999;
 export const BAG_TOOLS = ['hoe', 'can', 'pickaxe', 'sickle'] as const;
 export type BagTool = typeof BAG_TOOLS[number];
-export type ItemKind = 'tool' | 'seed' | 'good' | 'fert' | 'spr' | 'decor';
+export type ItemKind = 'tool' | 'seed' | 'good' | 'fert' | 'spr' | 'decor' | 'forge';
+/** Filled in by game/forge.ts: a made piece's name and picture ('<recipe>:<grade>' key). */
+export const FORGED: { name: (key: string) => string; icon: (key: string) => string } = { name: () => '제작품', icon: () => '' };
+export const isForged = (id: ItemId) => id.startsWith('forge:');
 export function itemKind(id: ItemId): { kind: ItemKind; key: string } | null {
   if (id === 'spr') return { kind: 'spr', key: '' };
   const k = id.indexOf(':'), kind = id.slice(0, k) as ItemKind, key = id.slice(k + 1);
@@ -501,6 +507,7 @@ export function itemKind(id: ItemId): { kind: ItemKind; key: string } | null {
   if (kind === 'good') return key in GOOD_NAME ? { kind, key } : null;
   if (kind === 'fert') return key in FERTS ? { kind, key } : null;
   if (kind === 'decor') return key in DECOR ? { kind, key } : null;
+  if (kind === 'forge') return /^[a-z0-9_]+:[0-3]$/.test(key) ? { kind, key } : null;
   return null;
 }
 const TOOL_NAME: Record<BagTool, string> = { hoe: '괭이', can: '물뿌리개', pickaxe: '곡괭이', sickle: '낫' };
@@ -514,6 +521,7 @@ export function itemName(id: ItemId, h?: HomeSave): string {
     case 'fert': return FERTS[it.key as FertId].name;
     case 'spr': return '연꽃몬 스프링클러';
     case 'decor': return DECOR[it.key]!.name;
+    case 'forge': return FORGED.name(it.key);
   }
 }
 /** The bag (its slots made BAG_SIZES[bagLv] long). */
@@ -569,6 +577,7 @@ export function shedCount(h: HomeSave, id: ItemId): number {
     case 'fert': return h.fert?.[it.key as FertId] ?? 0;
     case 'spr': return h.sprSpare ?? 0;
     case 'decor': return decorFree(h, it.key);
+    case 'forge': return h.forged?.[it.key] ?? 0;
     default: return 0;
   }
 }
@@ -581,7 +590,16 @@ function shedAdd(h: HomeSave, id: ItemId, n: number) {
     case 'fert': add((h.fert ??= {}), it.key as FertId); break;
     case 'spr': h.sprSpare = (h.sprSpare ?? 0) + n; if (!h.sprSpare) delete h.sprSpare; break;
     case 'decor': add(h.decor, it.key); break;
+    case 'forge': add((h.forged ??= {}), it.key); break;
   }
+}
+/** Everything of `id` held: the bag and the shed. */
+export const heldItem = (h: HomeSave, id: ItemId) => bagCount(h, id) + shedCount(h, id);
+/** Take n of `id` from the shed first, then the bag; returns how many came out. */
+export function spendItem(h: HomeSave, id: ItemId, n: number): number {
+  const s = Math.min(n, shedCount(h, id));
+  if (s > 0) shedAdd(h, id, -s);
+  return s + bagTake(h, id, n - s);
 }
 /** Bag slot -> the shed (tools stay in the bag; goods only while the shed has room). Returns how many moved. */
 export function toShed(h: HomeSave, slot: number, n = Infinity): number {

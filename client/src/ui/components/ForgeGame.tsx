@@ -138,8 +138,8 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.top + 6); msg.current = repair ? '모양이 잡혔다. 이제 숫돌에 갈자' : '모양이 잡혔다! 이제 담금질'; }
     else if (e.k === 'flip') { forgeSound('clank', 0.6); flipAt.current = performance.now(); msg.current = e.auto ? '이쪽 면은 다 폈다! 뒤집어서 반대쪽' : '쇠를 뒤집었다'; }
     else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
-    else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = e.q >= 0.95 ? '치익— 딱 좋은 때에 담갔다!' : e.q >= 0.6 ? '치익— 괜찮은 때에 담갔다' : '쉬익… 때를 놓쳤다'; }
-    else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = e.q >= 0.9 ? '담금질 완벽! 숫돌에 갈자' : '조금 일찍 꺼냈다… 숫돌에 갈자'; }
+    else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = '치익— 물속에서 식는 중…'; }
+    else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = '담금질 끝! 숫돌에 갈자'; }
     else if (e.k === 'sharp') msg.current = e.q >= 0.9 ? (r.id === 'sickle' ? '날이 시퍼렇게 섰다!' : '반짝반짝 광이 난다!') : '갈기는 했지만 군데군데 탔다';
   };
 
@@ -172,11 +172,11 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       }
       // loops follow the game
       fire.set(R.phase === 'heat' ? 0.3 + R.temp * 0.7 : R.phase === 'forge' ? 0.15 : 0);
-      soak.set(R.phase === 'quench' && R.dipped && R.press ? 1 : 0);
+      soak.set(R.phase === 'quench' && R.dipped ? 1 : 0);
       press.set(R.phase === 'grind' && R.press ? 0.3 + R.pressure * 0.7 : 0);
       const F = fx.current;
       // the fire burns while the piece is in it; bubbles while it soaks
-      const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped && R.press ? 'bubbles' : null;
+      const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped ? 'bubbles' : null;
       if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 111 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
       if (!want) F.loop = null;
       if (F.loop && want === 'fire') { F.loop.k = 0.45 + R.temp * 0.5; F.loop.alpha = R.bellows ? 1 : 0.7; }
@@ -387,12 +387,12 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
   const help = {
     heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,
     forge: `모루(${sh.name}: ${sh.tip}): 망치를 ←→(마우스 · 손가락)로 옮기고, 누르고 있으면 망치를 들어 올려요. 남은 칸 수만큼의 힘(약 1 · 중 2 · 강 3)에서 떼면 내리쳐요. 더 세게 치면 얇아지고, 모루가 울리는 박자에 맞추면 콤보! ${heatName(COLD)}보다 식으면 금이 가요.`,
-    quench: R.dipped ? `물속에 담근 채로 버튼을 계속 누르고 있다가 거품이 잦아들면 떼세요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 쇠가 식어 띠의 테두리 안 색(체리색)이 될 때 담그세요.',
+    quench: R.dipped ? `물속에서 알아서 식고 있어요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 담그기를 누르면 알아서 식혀요.',
     grind: '숫돌: 누르고 있으면 숫돌에 댑니다. 누르는 힘을 초록 구간에 맞추세요. 너무 세면 쇠가 타요.',
     done: '완성!',
   }[R.phase];
   const gr = gradeOf(sc.q + (tune.qBonus ?? 0), tune.masterAt);
-  const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '망치 들기 (누르고 떼기)', quench: R.dipped ? '담근 채 버티기 (누르고 있기)' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
+  const mainLabel = { heat: '풀무질 (누르고 있기)', forge: '망치 들기 (누르고 떼기)', quench: R.dipped ? '식히는 중…' : '담그기', grind: '숫돌에 대기 (누르고 있기)', done: '받기' }[R.phase];
   const secondLabel = R.phase === 'heat' ? '꺼내기' : R.phase === 'forge' ? '화로로' : '';
   // touch: hold-to-move buttons for the hammer (the stage itself also follows a finger)
   const hold = (key: string) => ({
@@ -415,7 +415,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
         </div>
         {/* every step keeps the same rows, so the buttons never move under a finger */}
         <div style={{ minHeight: 14 }}>
-          {R.phase === 'heat' ? strip(k.band) : R.phase === 'quench' && !R.dipped ? strip(k.quenchBand)
+          {R.phase === 'heat' ? strip(k.band)
             : R.phase === 'grind' ? bar(R.pressure, k.grindBand, R.pressure > SCORCH_AT ? '#e0503a' : '#f0c05a')
             : R.phase === 'forge' ? powerBar() : null}
         </div>

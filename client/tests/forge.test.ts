@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, sell, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, salePrice, startCraft, settleForge, canMake } from '../src/game/forge';
+import { forgeOf, sell, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, salePrice, startCraft, settleForge, canMake, madeGoods, migrateForgeGoods, forgedId } from '../src/game/forge';
+import { homeOf, giveItem, bagCount } from '../src/game/home';
 import { learnSkill, pointsIn, clearTree } from '../src/game/skills';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
@@ -41,7 +42,7 @@ describe('forge skill tree', () => {
     const m = meta(130, 0);
     const o = b.find(x => x.kind === 'order' && x.lines[0]!.min < 3)!;
     expect(deliverBlock(m, o, t)).toBe('물건 없음');
-    forgeOf(m).goods.push({ id: o.lines[0]!.recipe!, g: 3 });
+    giveItem(homeOf(m), forgedId(o.lines[0]!.recipe!, 3), 1);
     const pay = deliverOrder(m, o, t);
     expect(pay).toBeGreaterThan(payOf(m, o));
     expect(m.tp).toBe(pay);
@@ -84,9 +85,14 @@ describe('forge skill tree', () => {
     const m = meta();
     const f = forgeOf(m);
     for (let i = 0; i < 200; i++) f.goods.push({ id: 'nails', g: 1 });
+    migrateForgeGoods(m);                                         // old saves' pieces go to the shed
+    expect(f.goods).toEqual([]);
+    expect(madeGoods(m)).toEqual([{ id: 'nails', g: 1, n: 200 }]);
+    giveItem(homeOf(m), forgedId('nails', 1), 5);                  // and some in the bag
     let n = 0;
-    while (sell(m, 0)) n++;
-    expect(n).toBe(200);
+    while (sell(m, 'nails', 1)) n++;
+    expect(n).toBe(205);
+    expect(bagCount(homeOf(m), forgedId('nails', 1))).toBe(0);
     expect(smithSkills(m)).toBeDefined();
   });
   it('bulk adds held items, discount cheapens ore, thrifty may keep coal', () => {
@@ -110,7 +116,8 @@ describe('forge skill tree', () => {
     const r = RECIPES.find(x => !x.key && !x.held && x.level <= 0 && canMake(meta.works!.forge!, x))!;
     startCraft(meta, r);
     expect(settleForge(meta)).toMatch(/마무리/);
-    expect(meta.works!.forge!.goods).toEqual([{ id: r.id, g: 0 }]);
+    expect(madeGoods(meta)).toEqual([{ id: r.id, g: 0, n: 1 }]);
+    expect(bagCount(homeOf(meta), forgedId(r.id, 0))).toBe(1);     // made pieces go into the bag
     expect(meta.works!.forge!.pending).toBeUndefined();
     expect(settleForge(meta)).toBeNull();
     startCraft(meta, r);

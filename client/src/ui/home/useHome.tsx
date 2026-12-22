@@ -570,6 +570,23 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, slot, clock, visit]);
+  // Tab = the bag (가방 · 창고) anywhere in town (owner's call, 2026-12); Tab again closes it. E stays at home.
+  useEffect(() => {
+    if (visit) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA') return;
+      if (bagOpen) {
+        if (document.querySelectorAll('.overlay').length > 1) return;   // something over the bag (a confirm, help)
+        e.preventDefault(); setBagOpen(false); return;
+      }
+      if (!free()) return;
+      e.preventDefault(); sfx('select'); setBagOpen(true);
+    };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [visit, bagOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // The hotbar's keys while at home with nothing open: 1-0 - = pick a slot, the wheel turns through them, Q 넓게 쓰기,
   // E the bag. Number keys are taken before keys.ts's numbered lists (there are none in the open town).
   const free = () => !document.querySelector('.overlay, .town-talk, .town-menu-wrap');
@@ -614,7 +631,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (i < 0) return null;
     const id = bagOf(snap)[sel]?.id, it = id ? itemKind(id) : null, st = plotState(snap, i, Date.now());
     if (!it && st !== 'ripe') return null;
-    if (it && (it.kind === 'good' || it.kind === 'decor') && st !== 'ripe') return null;
+    if (it && (it.kind === 'good' || it.kind === 'decor' || it.kind === 'forge') && st !== 'ripe') return null;
     if (st === 'locked' && it?.kind !== 'tool') return null;
     const now = Date.now(), b = blockedSnap[map as typeof FARM] ?? new Set<number>();
     const line = st === 'ripe' || (it && it.kind !== 'spr' && !(it.kind === 'tool' && it.key === 'pickaxe')) ? lineFrom(map, x, y, reachOf(snap, id)) : [i];
@@ -692,7 +709,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       if (ok) { sfx('confirm'); toast(`${eul(BUILDINGS[id].name)} 옮겼어요.`); } else { sfx('error'); toast('그 자리에는 지을 수 없어요.'); }
     }} />}
     {atHome && !visit && <Hotbar sel={sel} onSelect={k => { select(k); sfx('select'); }} wide={!!h0.wide} onWide={toggleWide} onOpen={() => { sfx('select'); setBagOpen(true); }} />}
-    {bagOpen && <BagWindow onClose={() => setBagOpen(false)} />}
+    {bagOpen && <BagWindow atHome={atHome} onClose={() => setBagOpen(false)} />}
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
