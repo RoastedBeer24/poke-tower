@@ -81,7 +81,7 @@ function paintPiece(off: HTMLCanvasElement, run: Run, shaped: boolean, prod: HTM
 }
 
 export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Recipe; repair?: boolean; place?: Place; onDone: (q: number) => void; onExit: () => void }) {
-  const [tune] = useState(() => smithTuning(currentSlot().meta, place));
+  const [tune] = useState(() => smithTuning(currentSlot().meta, place, !repair && !r.tool));
   const [k] = useState(() => knobs(r, tune));
   const run = useRef<Run>(newRun(r, !!repair));
   const beat = useBeat(); // a pause between the steps: no input, the metal waits
@@ -387,7 +387,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
   const help = {
     heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,
     forge: `모루(${sh.name}: ${sh.tip}): 망치를 ←→(마우스 · 손가락)로 옮기고, 누르고 있으면 망치를 들어 올려요. 남은 칸 수만큼의 힘(약 1 · 중 2 · 강 3)에서 떼면 내리쳐요. 더 세게 치면 얇아지고, 모루가 울리는 박자에 맞추면 콤보! ${heatName(COLD)}보다 식으면 금이 가요.`,
-    quench: R.dipped ? `물속에서 알아서 식고 있어요. (${Math.min(SOAK, R.soak).toFixed(1)}/${SOAK}초)` : '물통: 담그기를 누르면 알아서 식혀요.',
+    quench: R.dipped ? `물속에서 알아서 식고 있어요. (${Math.min(k.soak ?? SOAK, R.soak).toFixed(1)}/${k.soak ?? SOAK}초)` : '물통: 담그기를 누르면 알아서 식혀요.',
     grind: '숫돌: 누르고 있으면 숫돌에 댑니다. 누르는 힘을 초록 구간에 맞추세요. 너무 세면 쇠가 타요.',
     done: '완성!',
   }[R.phase];

@@ -207,4 +207,30 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     migrateForge(old);
     expect(forgeOf(old).home).toBe(2);
   });
+  it('담금질액, the oil trough, 담금질의달인 and the board cut', async () => {
+    const { buyLiquid, chooseLiquid, liquidCount, brewHerbal, smithTuning, finishCraft: fc } = await import('../src/game/forge');
+    const { BOARD_CUT } = await import('../src/game/forgeBoard');
+    expect(BOARD_CUT).toBeLessThan(1);
+    const m = { tp: 10000, works: { forge: { ore: { iron: 99, coal: 99, copper: 99 }, xp: 0, goods: [], home: 3, fac: { trough: 3 } } } } as unknown as Meta;
+    const base = smithTuning(m, 'home');
+    expect(base.soak).toBeLessThan(0.5);                          // the oil trough: a short quench
+    expect(base.masterAt).toBe(83);                               // and the 명품 line 2 lower
+    expect(smithTuning(m, 'town').soak).toBe(1.2);                // the town smithy has no trough
+    expect(buyLiquid(m, 'salt', 2)).toBe(true);
+    expect(m.tp).toBe(10000 - 100);
+    chooseLiquid(m, 'salt');
+    expect(smithTuning(m, 'home', true).qBonus).toBe(base.qBonus + 3);
+    const r = RECIPES.find(x => !x.key && !x.held && !x.decor && !x.tool && x.level <= 0)!;
+    expect(fc(m, r, 50, () => 0.5, 'home').liquid).toBe('salt');
+    expect(liquidCount(m, 'salt')).toBe(1);
+    expect(brewHerbal(m)).toBe(false);                            // no basil yet
+    giveItem(homeOf(m), 'good:basil', 3);
+    expect(brewHerbal(m)).toBe(true);
+    expect(liquidCount(m, 'herbal')).toBe(1);
+    m.skills = { v: 2, smith: { quench: 2, quenchmaster: 1 } } as never;
+    const res = fc(m, r, 100, () => 0, 'home');                   // a 명품 and the roll comes up
+    expect(res.g).toBe(3);
+    expect(res.twice).toBe(true);
+    expect(madeGoods(m).find(x => x.id === r.id && x.g === 3)?.n).toBe(2);
+  });
 });

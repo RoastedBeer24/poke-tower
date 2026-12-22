@@ -117,7 +117,9 @@ export function boardAt(now = Date.now()): BoardOrder[] {
 // --- this save's side ---
 const rank = (meta: Meta, id: string) => ranksOf(meta, 'smith')[id] ?? 0;
 /** What an order pays this save (the 입소문 / 의뢰 전문가 skills). */
-export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * (1 + 0.12 * rank(meta, 'word') + 0.06 * rank(meta, 'boardpro') + (rank(meta, 'tycoon') ? 0.1 : 0)));
+/** The board's pay was cut to 70% (owner's call, 2026-12). */
+export const BOARD_CUT = 0.7;
+export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * BOARD_CUT * (1 + 0.12 * rank(meta, 'word') + 0.06 * rank(meta, 'boardpro') + (rank(meta, 'tycoon') ? 0.1 : 0)));
 /** Commissions finished today. */
 export const doneToday = (f: ForgeState) => (f.board?.day === today() ? f.board.n : 0);
 /** TP the board paid today. */

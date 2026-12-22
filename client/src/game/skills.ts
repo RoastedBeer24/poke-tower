@@ -51,6 +51,7 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'keepheat', name: '달군 쇠', desc: '모루 위에서 쇠가 단계마다 15% 느리게 식는다.', max: 2 },
       { id: 'quench', name: '단단한 담금질', desc: '담금질로 쇠가 단단해져, 만든 물건의 품질이 단계마다 3점 오른다.', max: 2 },
       { id: 'blaze', name: '불의 명인', desc: '풀무질로 쇠가 25% 빨리 달아오른다.', max: 1, req: ['bellows'], lv: 10 },
+      { id: 'quenchmaster', name: '담금질의달인', desc: '명품이 나오면 25% 확률로 하나 더 나온다. (물건 · 지닌 물건 · 가구)', max: 1, req: ['quench'], lv: 15 },
     ] },
     { name: '망치와 숫돌', skills: [
       { id: 'steady', name: '안정된 손', desc: '망치질이 단계마다 12% 차분해져 맞히기 쉬워진다.', max: 2 },

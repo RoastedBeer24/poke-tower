@@ -29,6 +29,7 @@ export interface Knobs {
   anvilCool?: number;         // cooling on the anvil, times (달군 쇠)
   edgeHeat?: number;          // how fast too hard a press burns the edge, times (물 숫돌)
   beatWin?: number;           // seconds either side of the anvil's beat that count as on it
+  soak?: number;              // seconds the quench takes (the trough's steps)
 }
 /** How the work is laid out along the bar (by what is being made). */
 export type ShapeId = 'blade' | 'disc' | 'hollow' | 'fine' | 'block';
@@ -99,6 +100,7 @@ export function knobs(r: Recipe, tune: Pick<Tuning, 'heatPad' | 'hammerSpeed' | 
     heatUp: tune.heatUp ?? 1, anvilCool: tune.anvilCool ?? 1,
     edgeHeat: tune.edgeHeat ?? 1,
     beatWin: 0.08 + tune.hitTol * 0.25,
+    soak: tune.soak ?? SOAK,
   };
 }
 
@@ -172,7 +174,7 @@ export function step(run: Run, k: Knobs, dt: number) {
     } else {
       run.temp = Math.max(0, run.temp - 0.5 * dt);
       run.soak += dt;
-      if (run.soak >= SOAK) endQuench(run);
+      if (run.soak >= (k.soak ?? SOAK)) endQuench(run);
     }
   } else if (run.phase === 'grind') {
     run.grindT += dt;

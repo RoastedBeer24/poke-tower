@@ -13,7 +13,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON, madeGoods, madeCount,
+  TOOL_BASE_ICON, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -23,6 +23,8 @@ import { Pic, ORE_PIC } from './orePic';
 import { ForgeGame, productSrc } from './ForgeGame';
 import { SmithyUpgrade } from './SmithyUpgrade';
 import { levelUpText, pointsIn } from '../../game/skills';
+import { homeOf, haveGood } from '../../game/home';
+import type { Meta } from '../../game/types';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
@@ -69,7 +71,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
     }} />;
   }
   if (crafting) return <ForgeGame r={crafting} place={place} onExit={() => setCrafting(null)} onDone={q => {
-    let res = { g: 0, levelUp: false, savedCoal: false, n: 1 };
+    let res: ReturnType<typeof finishCraft> = { g: 0, levelUp: false, savedCoal: false, n: 1 };
     updateSlot(s => { res = finishCraft(s.meta, crafting, q, Math.random, place); });
     sfx(res.g === 3 ? 'level' : 'confirm');
     toast(crafting.tool ? `${eul(crafting.name)} 완성했다! 이제부터 쓸 수 있다. (${GRADES[res.g]})`
@@ -78,6 +80,8 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
       : crafting.held ? `${crafting.name} ${res.n}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
       : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
     if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
+    if (res.twice) toast('담금질의 달인! 명품이 하나 더 나왔다.');
+    if (res.liquid) toast(`${LIQUIDS[res.liquid].name}에 담금질했다. (남은 것 ${liquidCount(getState().slots[getState().slot!]!.meta, res.liquid)}개)`);
     if (res.levelUp) { const s = getState(); toast(levelUpText('smith', levelOf(s.slots[s.slot!]!.meta.works?.forge?.xp ?? 0) + 1)); }
   }} />;
   const has = (flag: string) => (meta.works?.flags ?? []).includes(flag);
@@ -99,6 +103,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
+        {tab === 'make' && <LiquidBar meta={meta} />}
         {tab === 'make' && <div className="row" style={{ gap: 6 }}>
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
@@ -214,5 +219,41 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         )}
       </div>
     </Modal>
+  );
+}
+
+/** 담금질액: the one used for the next pieces (one each), buying salt water / olive oil, brewing the herbal one from basil. */
+function LiquidBar({ meta }: { meta: Meta }) {
+  const on = liquidOn(meta), basil = meta.home ? haveGood(homeOf(structuredClone({ home: meta.home }) as Meta), 'basil') : 0;
+  const buy = (l: LiquidId, n: number) => {
+    const price = LIQUIDS[l].price! * n;
+    if (!confirm(`${tpText(price)}를 내고 ${LIQUIDS[l].name} ${n}개를 살까요?`)) return;
+    let ok = false;
+    updateSlot(s => { ok = buyLiquid(s.meta, l, n); });
+    if (ok) { sfx('buy'); toast(`${LIQUIDS[l].name} ${n}개를 샀다.`); } else { sfx('error'); toast('TP가 모자라요.'); }
+  };
+  const brew = () => {
+    let ok = false;
+    updateSlot(s => { ok = brewHerbal(s.meta); });
+    if (ok) { sfx('confirm'); toast('바질 3개로 허브 담금질액을 만들었다.'); } else { sfx('error'); toast('바질이 3개 필요해요. 마이 하우스에서 길러 보세요.'); }
+  };
+  return (
+    <div className="col" style={{ gap: 4, padding: '6px 8px', border: '1px solid var(--line, #c9b38a)', borderRadius: 8 }}>
+      <span style={{ fontSize: 13 }}><b>담금질액</b> <span className="muted" style={{ fontSize: 11 }}>고른 액을 담금질할 때마다 1개씩 써요 (수리 · 도구 강화에는 안 써요).</span></span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <button className={'chip' + (!on ? ' on' : '')} style={{ cursor: 'pointer' }} onClick={() => updateSlot(s => chooseLiquid(s.meta, null))}>맹물</button>
+        {LIQUID_IDS.map(l => {
+          const n = liquidCount(meta, l);
+          return <button key={l} className={'chip' + (on === l ? ' on' : '')} style={{ cursor: n ? 'pointer' : 'default', opacity: n ? 1 : 0.55 }} disabled={!n}
+            title={LIQUIDS[l].desc} onClick={() => { updateSlot(s => chooseLiquid(s.meta, l)); sfx('select'); }}>{LIQUIDS[l].name} ×{n} <span className="muted" style={{ fontSize: 11 }}>{LIQUIDS[l].desc.split(' · ')[0]}</span></button>;
+        })}
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {LIQUID_IDS.filter(l => LIQUIDS[l].price).map(l => [1, 5].map(n => (
+          <button key={l + n} className="btn small" disabled={tpOf(meta) < LIQUIDS[l].price! * n} onClick={() => buy(l, n)}>{LIQUIDS[l].name} ×{n} {tpText(LIQUIDS[l].price! * n)}</button>
+        )))}
+        <button className="btn small" disabled={basil < 3} onClick={brew}>허브 담금질액 만들기 (바질 {basil}/3)</button>
+      </div>
+    </div>
   );
 }

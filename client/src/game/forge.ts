@@ -8,7 +8,7 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, type HomeSave } from './home';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon';
@@ -215,7 +215,7 @@ export const FACILITIES: Record<FacId, { name: string; desc: string; prices: num
   bellows: { name: '가죽 풀무', desc: '바람이 세져 쇠가 빨리 달궈진다', prices: [1000, 3000, 7000], ores: FAC_ORE, level: [0, 4, 8] },
   anvil: { name: '큰 모루', desc: '모루가 열을 품어 쇠가 천천히 식는다', prices: [1500, 3500, 8000], ores: [{ iron: 36, coal: 24 }, { iron: 60, coal: 45 }, { iron: 75, silver: 4, coal: 60 }], level: [2, 5, 9] },
   wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [1500, 3500, 8000], ores: FAC_ORE, level: [2, 5, 9] },
-  trough: { name: '큰 물통', desc: '담금질한 쇠가 단단해져 품질이 단계마다 2점 오른다', prices: [1000, 3000], ores: [{ copper: 36, coal: 18 }, { copper: 45, iron: 30, coal: 30 }], level: [0, 6] },
+  trough: { name: '물통', desc: '큰 물통 → 기름 물통. 단계마다 품질 +2점, 담금질이 빨라진다. 3단계 기름 물통은 명품 기준도 2점 낮아진다', prices: [1000, 3000, 8000], ores: [{ copper: 36, coal: 18 }, { copper: 45, iron: 30, coal: 30 }, { copper: 60, silver: 4, coal: 45 }], level: [0, 6, 10] },
   shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [2000, 4000, 10000], ores: [{ copper: 30, iron: 15 }, { iron: 45, silver: 3 }, { silver: 6, gold: 3, iron: 45 }], level: [2, 6, 10] },
   store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [2000, 5000], ores: [{ copper: 45, coal: 30 }, { iron: 60, coal: 60 }], level: [3, 8] },
 };
@@ -345,13 +345,50 @@ export function tuning(sk: Ranks, fac: Fac = {}) {
     hammerSpeed: 1 - 0.15 * rank(sk, 'steady'), hitTol: 0.18 + 0.06 * rank(sk, 'eye'),
     quenchPad: 0, airCool: 1, /* the quench is one press now (owner's call): its skill / facility raise the quality */ grindPad: 0.03 * rank(sk, 'whet'),
     edgeHeat: 1 - 0.15 * (fac.wheel ?? 0),
-    masterAt: 85 - 4 * rank(sk, 'master'),
+    masterAt: 85 - 4 * rank(sk, 'master') - ((fac.trough ?? 0) >= 3 ? 2 : 0),
+    /** seconds the quench takes (the trough's steps shorten it) */
+    soak: SOAK_BY_TROUGH[Math.min(SOAK_BY_TROUGH.length - 1, fac.trough ?? 0)]!,
     /** added to the score before grading: 장인의 혼 5, 단단한 담금질 3 a rank, the 큰 물통 2 a step (private smithy) */
     qBonus: (rank(sk, 'artisan') ? 5 : 0) + 3 * rank(sk, 'quench') + 2 * (fac.trough ?? 0),
   };
 }
-/** The minigame's knobs for this save: skills, and the smithy's upgrades when working in the private smithy. */
-export const smithTuning = (meta: Meta, place: Place = 'home') => tuning(smithSkills(meta), place === 'home' ? facOf(meta) : {});
+const SOAK_BY_TROUGH = [1.2, 0.8, 0.5, 0.2];
+/** The minigame's knobs for this save: skills, and the smithy's upgrades when working in the private smithy; with
+ *  `liquid`, the chosen 담금질액 too (a piece that is quenched; never a repair). */
+export function smithTuning(meta: Meta, place: Place = 'home', liquid = false) {
+  const t = tuning(smithSkills(meta), place === 'home' ? facOf(meta) : {});
+  const l = liquid ? liquidOn(meta) : null;
+  if (l) { t.qBonus += LIQUIDS[l].q ?? 0; t.masterAt -= LIQUIDS[l].master ?? 0; }
+  return t;
+}
+
+// --- 담금질액 (owner's call, 2026-12): one used per piece that is quenched, chosen before making ---
+export type LiquidId = 'salt' | 'oil' | 'herbal';
+export const LIQUIDS: Record<LiquidId, { name: string; desc: string; q?: number; master?: number; price?: number; basil?: number }> = {
+  salt: { name: '소금물', desc: '품질 +3점', q: 3, price: 50 },
+  oil: { name: '올리브 기름', desc: '명품 기준 4점 낮아짐', master: 4, price: 150 },
+  herbal: { name: '허브 담금질액', desc: '품질 +5점 · 마이 하우스의 바질 3개로 만든다', q: 5, basil: 3 },
+};
+export const LIQUID_IDS = Object.keys(LIQUIDS) as LiquidId[];
+export const liquidCount = (meta: Meta, l: LiquidId) => forgeOf(meta).liquid?.[l] ?? 0;
+/** The liquid that the next piece will use (the chosen one, while there is any left). */
+export const liquidOn = (meta: Meta): LiquidId | null => { const l = forgeOf(meta).useLiquid; return l && l in LIQUIDS && liquidCount(meta, l) > 0 ? l : null; };
+export function chooseLiquid(meta: Meta, l: LiquidId | null) { const f = forgeOf(meta); if (l) f.useLiquid = l; else delete f.useLiquid; }
+export function buyLiquid(meta: Meta, l: LiquidId, n: number): boolean {
+  const price = LIQUIDS[l].price;
+  if (!price || (meta.tp ?? 0) < price * n) return false;
+  addTp(meta, -price * n, 'forge');
+  const f = forgeOf(meta); (f.liquid ??= {})[l] = (f.liquid[l] ?? 0) + n;
+  return true;
+}
+/** 허브 담금질액 from home-grown basil (the shed's and the bag's). */
+export function brewHerbal(meta: Meta, n = 1): boolean {
+  const need = LIQUIDS.herbal.basil! * n, h = homeOf(meta);
+  if (haveGood(h, 'basil') < need) return false;
+  takeGood(h, 'basil', need);
+  const f = forgeOf(meta); (f.liquid ??= {}).herbal = (f.liquid.herbal ?? 0) + n;
+  return true;
+}
 export type Tuning = ReturnType<typeof tuning>;
 
 export const GRADES = ['보통', '좋음', '훌륭함', '명품'];
@@ -378,6 +415,8 @@ export interface ForgeState {
   taken?: string[]; board?: { day: number; n: number; tp?: number };
   /** The private smithy at 마이 하우스 (SMITHIES steps built; undefined = not migrated yet). */
   home?: number;
+  /** 담금질액 held, and the one chosen for the next pieces. */
+  liquid?: Partial<Record<LiquidId, number>>; useLiquid?: LiquidId;
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});
@@ -403,7 +442,7 @@ export function settleForge(meta: Meta): string | null {
 }
 
 /** Take the ores, add the result (a tool sets its flag instead), gain experience. */
-export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random, place: Place = 'home'): { g: number; levelUp: boolean; savedCoal: boolean; n: number } {
+export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random, place: Place = 'home'): { g: number; levelUp: boolean; savedCoal: boolean; n: number; twice?: boolean; liquid?: LiquidId | null } {
   const f = forgeOf(meta), sk = smithSkills(meta);
   delete f.pending;
   const savedCoal = !!r.needs.coal && rnd() < 0.25 * rank(sk, 'thrifty') + (place === 'home' ? 0.1 * (f.fac?.store ?? 0) : 0);
@@ -413,14 +452,17 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     const less = o !== 'coal' && save > 0 && (n ?? 0) > 1 && rnd() < save ? 1 : 0;
     f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0) + less;
   }
-  const tu = tuning(sk, place === 'home' ? facOf(meta) : {}), g = gradeOf(q + tu.qBonus, tu.masterAt);
+  const liq = r.tool ? null : liquidOn(meta), tu = smithTuning(meta, place, !!liq), g = gradeOf(q + tu.qBonus, tu.masterAt);
+  if (liq) f.liquid![liq] = liquidCount(meta, liq) - 1;
+  // 담금질의 달인: a 명품 now and then comes out twice (goods, held items, furniture)
+  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && rnd() < 0.25;
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
   if (r.tool) applyTool(meta, r);
   else if (r.decor) {
     const h = homeOf(meta);
-    h.decor[r.decor] = (h.decor[r.decor] ?? 0) + 1;
+    h.decor[r.decor] = (h.decor[r.decor] ?? 0) + (twice ? 2 : 1);
   } else if (r.spr) {
     giveItem(homeOf(meta), 'spr', 1);
   } else if (r.gear) {
@@ -431,9 +473,9 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     a.flags = [...new Set([...(a.flags ?? []), r.id])];
   } else if (r.held) {
     const bag = (meta.itemBag ??= {});
-    bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g);
-  } else giveItem(homeOf(meta), forgedId(r.id, g), 1);
-  return { g, levelUp, savedCoal, n: r.held ? heldCount(sk, g) : 1 };
+    bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g) * (twice ? 2 : 1);
+  } else giveItem(homeOf(meta), forgedId(r.id, g), twice ? 2 : 1);
+  return { g, levelUp, savedCoal, n: (r.held ? heldCount(sk, g) : 1) * (twice ? 2 : 1), twice, liquid: liq };
 }
 
 /** Sell one made piece (recipe id, grade): from the shed first, then the bag. Returns the TP paid. */
