@@ -1,0 +1,95 @@
+// Talking to the follower (HGSS style, 개선안 15): what it does depends on where you are, the time of day, the day's
+// weather and its own types. Pure: Town passes the map, TownLobby the rest. Emotions = emote_follow.png's balloons
+// (pokeemerald-expansion's FOLLOWER_EMOTION_*).
+import { eun, iga } from './battle/josa';
+import { species } from './dex';
+
+export const EMO = { happy: 0, neutral: 1, sad: 2, upset: 3, angry: 4, pensive: 5, love: 6, surprise: 7, curious: 8, music: 9 } as const;
+export type Phase = 'dawn' | 'day' | 'dusk' | 'night';
+export interface PetAt { map: string; surfing: boolean; phase: Phase; weather: 'rain' | 'snow' | null }
+interface Line { t: string; e: number }
+
+/** Which kind of place a map is. */
+export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 'lab' | 'smithy' | 'mine' | 'beach' | 'fishhouse' | 'other' {
+  if (map === 'mauville') return 'plaza';
+  if (map === 'towerlobby') return 'tower';
+  if (map === 'corner') return 'corner';
+  if (map === 'mart') return 'shop';
+  if (map === 'house1') return 'lab';
+  if (map === 'asdal/smithy') return 'smithy';
+  if (map === 'asdal/underground') return 'mine';
+  if (map === 'asdal/beach') return 'beach';
+  if (map === 'asdal/fishhouse') return 'fishhouse';
+  return 'other';
+}
+
+/** The candidate lines for a follower here; `n` = its name. */
+export function petLines(sp: string, n: string, at: PetAt): Line[] {
+  const types = species(sp).types as string[];
+  const has = (t: string) => types.includes(t);
+  const out: Line[] = [];
+  const add = (e: number, ...ts: string[]) => { for (const t of ts) out.push({ t, e }); };
+  const place = placeKind(at.map), outdoor = place === 'plaza' || place === 'beach';
+  // Where you are.
+  switch (place) {
+    case 'plaza': add(EMO.happy, `${iga(n)} 광장 구경에 신이 났다.`, `${iga(n)} 지나가는 사람들을 흥미롭게 바라보고 있다.`); add(EMO.curious, `${iga(n)} 노점 쪽에서 나는 냄새에 코를 킁킁거린다.`); break;
+    case 'tower': add(EMO.pensive, `${iga(n)} 배틀 타워를 올려다보며 각오를 다지고 있다.`); add(EMO.happy, `${iga(n)} 빨리 배틀하고 싶어서 몸이 근질근질한 것 같다.`); break;
+    case 'corner': add(EMO.surprise, `${iga(n)} 반짝이는 기계 소리에 깜짝 놀랐다.`); add(EMO.music, `${iga(n)} 슬롯머신 소리에 맞춰 몸을 흔들고 있다.`); break;
+    case 'shop': add(EMO.curious, `${iga(n)} 진열대의 물건을 하나하나 살펴보고 있다.`); break;
+    case 'lab': add(EMO.curious, `${iga(n)} 도감 연구원의 책상을 궁금한 듯 들여다본다.`); break;
+    case 'smithy':
+      if (has('Fire') || has('Steel')) add(EMO.happy, `${iga(n)} 화덕의 열기가 마음에 드는 모양이다.`, `${iga(n)} 망치 소리에 맞춰 신나게 꼬리를 흔든다.`);
+      else if (has('Water') || has('Ice') || has('Grass')) add(EMO.sad, `${iga(n)} 화덕의 열기에 조금 지친 것 같다.`);
+      else add(EMO.surprise, `${iga(n)} 망치 소리가 울릴 때마다 움찔한다.`);
+      break;
+    case 'mine':
+      if (has('Rock') || has('Ground') || has('Steel')) add(EMO.happy, `${iga(n)} 동굴 냄새가 고향처럼 느껴지는 모양이다.`, `${iga(n)} 반짝이는 벽을 앞발로 톡톡 두드리고 있다.`);
+      else if (has('Dark') || has('Ghost')) add(EMO.happy, `${iga(n)} 어두컴컴한 동굴이 편안한 것 같다.`);
+      else if (has('Flying') || has('Fire')) add(EMO.sad, `${iga(n)} 좁고 어두운 동굴이 조금 답답한 것 같다.`);
+      else add(EMO.curious, `${iga(n)} 동굴 안쪽을 조심스레 살피고 있다.`);
+      break;
+    case 'beach':
+      if (at.surfing) add(EMO.happy, `${iga(n)} 파도를 가르며 신나게 헤엄치고 있다.`);
+      if (has('Water')) add(EMO.happy, `${iga(n)} 바닷바람에 기분이 아주 좋아 보인다.`, `${iga(n)} 당장이라도 바다에 뛰어들고 싶어 한다.`);
+      else if (has('Fire') || has('Rock') || has('Ground')) add(EMO.upset, `${iga(n)} 파도가 밀려올 때마다 슬금슬금 뒤로 물러난다.`);
+      else add(EMO.happy, `${iga(n)} 모래사장에 발자국을 남기며 즐거워한다.`);
+      add(EMO.curious, `${iga(n)} 바닷속에 뭔가 있는 걸 알아챈 것 같다.`);
+      break;
+    case 'fishhouse': add(EMO.curious, `${iga(n)} 벽에 걸린 낚싯대를 신기하게 보고 있다.`); break;
+    default: add(EMO.happy, `${iga(n)} 이쪽을 바라보며 웃고 있다.`);
+  }
+  // Time of day (outdoors).
+  if (outdoor) {
+    if (at.phase === 'night') {
+      if (has('Ghost') || has('Dark')) add(EMO.happy, `${iga(n)} 밤이 되자 오히려 기운이 넘친다.`);
+      else add(EMO.pensive, `${iga(n)} 졸린 듯 눈을 비비고 있다.`, `${iga(n)} 밤하늘의 별을 올려다보고 있다.`);
+    } else if (at.phase === 'dawn') add(EMO.happy, `${iga(n)} 아침 공기를 크게 들이마신다.`);
+    else if (at.phase === 'dusk') add(EMO.pensive, `${iga(n)} 붉게 물든 하늘을 바라보고 있다.`);
+    else if (has('Grass') || has('Fire')) add(EMO.happy, `${iga(n)} 따스한 햇볕을 듬뿍 쬐고 있다.`);
+  }
+  // Weather (outdoors).
+  if (outdoor && at.weather === 'rain') {
+    if (has('Water') || has('Grass')) add(EMO.music, `${iga(n)} 빗방울을 맞으며 콧노래를 부르고 있다.`, `${iga(n)} 물웅덩이에서 첨벙첨벙 놀고 있다.`);
+    else if (has('Fire')) add(EMO.sad, `${iga(n)} 비를 피해 몸을 잔뜩 웅크렸다.`);
+    else add(EMO.neutral, `${iga(n)} 몸을 부르르 떨어 빗물을 털어 냈다.`);
+  }
+  if (outdoor && at.weather === 'snow') {
+    if (has('Ice')) add(EMO.happy, `${iga(n)} 눈 내리는 날이 너무 좋은 모양이다.`);
+    else if (has('Fire')) add(EMO.happy, `${iga(n)} 주위의 눈을 녹이며 걷고 있다.`);
+    else add(EMO.surprise, `${iga(n)} 코끝에 내려앉은 눈송이에 깜짝 놀랐다.`);
+  }
+  return out;
+}
+
+/** One line (seeded by `r` in [0, 1)). */
+export function petTalk(sp: string, n: string, at: PetAt, r = Math.random()): { text: string; emotion: number } {
+  const ls = petLines(sp, n, at);
+  const l = ls[Math.min(ls.length - 1, Math.floor(r * ls.length))] ?? { t: `${eun(n)} 기분이 좋아 보인다.`, e: EMO.happy };
+  return { text: l.t, emotion: l.e };
+}
+
+/** A balloon on its own now and then: the mood of a random line here (or null, most of the time). */
+export function petIdle(sp: string, n: string, at: PetAt, r = Math.random()): number | null {
+  if (r > 0.35) return null;
+  return petTalk(sp, n, at, r / 0.35).emotion;
+}

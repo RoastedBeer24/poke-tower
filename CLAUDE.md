@@ -423,6 +423,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`<move>-<i>.png`: colour frames on top, additive light frames below; `index.json`). `battleAnim.ts` `playFxMove` plays
   them before any PokeRogue file (light on its own `plus-lighter` canvas); not precached, cached on first use (`vite.config.ts`).
   Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격, 퀸즈힐, 결전대비 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
+  Town life (개선안 13/15/37/38): the plaza shares the farm's weather (`weatherAt`; rain / snow drawn there too); rain days send
+  the plaza's kids indoors and change people's lines (`TownLobby` `rain` / `snow`, a rain guest in the Game Corner); the follower
+  talks and shows balloons by place, time, weather and its types (`game/followerTalk.ts` `petTalk` / `petIdle`; none on the home maps);
+  `Town` draws night light (`nightLight`, a `.town-lights` canvas over the sky tint, screen blend: every inner door's warm spill and
+  the stalls' lanterns) and on rain days puddle rings + eave drips over doors (`drawRainGround`; not in 가벼운 모드 / 움직임 줄이기).
+  Umbrellas for town people need sprites from the owner (sprite rule), not done.
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),

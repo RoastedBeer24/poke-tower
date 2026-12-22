@@ -13,6 +13,8 @@ import { fishLevelOf, tackleOf, RODS, type Pool } from '../../game/games/fishing
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { homeNews } from '../../game/home';
+import { petTalk, petIdle, type PetAt } from '../../game/followerTalk';
+import { skyTint } from '../../game/daylight';
 import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
@@ -277,12 +279,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (!new URLSearchParams(location.search).has('e2e')) return;
     (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel };
   }, []);
-  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName } : undefined);
+  // Its lines and moods by place, time and weather (game/followerTalk.ts).
+  const petAt = (at: { map: string; surfing: boolean }): PetAt => ({ ...at, phase: skyTint().phase, weather: weatherAt() });
+  const petBase = (sp: string, name: string) => ({ talk: (at: { map: string; surfing: boolean }) => petTalk(sp, name, petAt(at)), idle: (at: { map: string; surfing: boolean }) => petIdle(sp, name, petAt(at)) });
+  const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) } : undefined);
   useEffect(() => {
     let live = true;
     if (!lead) { setFollower(undefined); return; }
-    setFollower({ icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName });
-    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName }); }, () => undefined);
+    setFollower({ icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) });
+    loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) }); }, () => undefined);
     return () => { live = false; };
   }, [lead, leadMon?.shiny]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -291,6 +296,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { if (!regionCache) fetch(import.meta.env.BASE_URL + 'region/asdal/index.json').then(r => r.json()).then((j: RegionIndex) => { regionCache = j; setRegion(j); }, () => undefined); }, []);
   const dayPhase = useDayPhase();
   const night = dayPhase === 'night';
+  // The day's weather (game/home.ts weatherOfDay, the same on every device): rain sends the kids indoors, people talk about it.
+  const wxToday = weatherAt(), rain = wxToday === 'rain', snow = wxToday === 'snow';
   const [here, setHere] = useState<string>(() => meta.townPos?.map ?? 'mauville');
   useEffect(() => { music(placeTrack(here, night)); }, [night, here]);
 
@@ -397,17 +404,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           ];
         }),
         { id: 'bazaarsign', kind: 'sign', x: 41, y: 15, talk: () => ({ name: '표지판', text: '↑ 노점 거리\n도구 · 씨앗과 비료 · 광석 · 오늘의 가구\n낚시 도구는 서쪽 물빛 해변의 낚시의 집에서.' }) },
-        // Who is out depends on the hour: kids go home at night, night owls come out.
-        ...(night ? [] : [
+        // Who is out depends on the hour and the weather: kids go home at night and on rain days, night owls come out.
+        ...(night || rain ? [] : [
           npc('w0', 9, 13, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
           npc('w2', 30, 20, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
           npc('w7', 42, 9, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         ]),
-        dayPhase === 'evening' ? npc('w1', 13, 21, 'woman_4', '아주머니', '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
-          : night ? null : npc('w1', 14, 20, 'woman_4', '아주머니', tip(0), undefined, { wander: 2 }),
-        npc('w3', 25, 31, 'maniac', '마니아', night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
+        dayPhase === 'evening' ? npc('w1', 13, 21, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
+          : night ? null : npc('w1', 14, 20, 'woman_4', '아주머니', rain ? '어머, 비가 오네. 빨래 걷으러 가야 하는데…\n\n너도 감기 걸리지 않게 조심하렴.' : snow ? '눈이 오니까 동네가 다 하얘졌네. 길 미끄러우니 조심하렴!' : tip(0), undefined, { wander: rain ? 1 : 2 }),
+        npc('w3', 25, 31, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
         night ? npc('w5', 3, 13, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 13, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
-        npc('w8', 41, 24, 'old_man', '할아버지', dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
+        npc('w8', 41, 24, 'old_man', '할아버지', rain ? '허허, 비 오는 날엔 무릎이 쑤신다네. 그래도 빗소리 듣는 건 좋아하지.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
         ...(night ? [npc('n1', 36, 8, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
       towerlobby: [
@@ -457,6 +464,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...[18, 19, 20, 21].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
         // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
         ...[0, 1].map(x => ({ id: `machine${x}`, kind: 'sign' as const, x, y: 2, talk: () => gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES) })),
+        ...(rain ? [npc('rain1', 12, 9, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
         npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
       ],
       // The first house is the dex lab: the quiz (TP, capped a day) and the researcher's verdict.
@@ -691,7 +699,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} weather={k => (k === BEACH || k === 'mauville' ? weatherAt() : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

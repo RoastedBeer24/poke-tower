@@ -209,6 +209,45 @@ const loadMap = (key: string) => {
 // are 64x64 tiles scrolling over the map (fog half see-through). Positions are kept on the screen, in map pixels.
 type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
+// Night lights (개선안 37): warm light spilling from every building door and the stalls' lanterns, drawn on a canvas over
+// the sky tint (screen blend) so it lifts the dark instead of being darkened by it. Strength follows the sky's alpha.
+let skyCache = { t: 0, sky: skyTint() };
+const skyNow = () => { const t = performance.now(); if (t - skyCache.t > 2000) skyCache = { t, sky: skyTint() }; return skyCache.sky; };
+export const nightLight = (sky: { a: number; phase: string }) => (sky.phase === 'day' ? 0 : Math.max(0, Math.min(1, (sky.a - 0.22) / 0.4)));
+function drawGlow(g: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, rgb = '255,196,110') {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+// Rain on the ground (개선안 38): rings spreading on puddles across the open ground, and drips falling off the eaves over
+// each door. Deterministic per slot so nothing is stored; skipped under 움직임 줄이기 / 가벼운 모드.
+function drawRainGround(g: CanvasRenderingContext2D, map: { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number }[] }, cx: number, cy: number, w: number, h: number) {
+  const now = performance.now();
+  const x0 = Math.floor(cx / TILE), y0 = Math.floor(cy / TILE), x1 = Math.ceil((cx + w) / TILE), y1 = Math.ceil((cy + h) / TILE);
+  g.lineWidth = 1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (map.walk[y]?.[x] !== '1') continue;
+    const hsh = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+    if (hsh % 5) continue;                         // a puddle on about one walkable tile in five
+    const period = 900 + (hsh % 700), t = ((now + (hsh % 997)) % period) / period;
+    const px = x * TILE + 3 + (hsh % 10), py = y * TILE + 5 + ((hsh >> 4) % 8);
+    g.fillStyle = 'rgba(120,150,200,0.18)';
+    g.beginPath(); g.ellipse(px, py, 5, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = `rgba(220,235,255,${0.55 * (1 - t)})`;
+    g.beginPath(); g.ellipse(px, py, 1 + t * 5, 0.5 + t * 2.2, 0, 0, Math.PI * 2); g.stroke();
+  }
+  for (const d of map.warps) {
+    if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
+    for (const off of [-5, 4]) {
+      const per = 700 + ((d.x * 31 + off * 7) & 255), t = ((now + d.y * 97 + off * 40) % per) / per;
+      const px = d.x * TILE + 8 + off, top = (d.y - 1) * TILE + 12, py = top + t * 14;
+      g.fillStyle = 'rgba(210,228,255,0.8)';
+      if (t < 0.85) g.fillRect(px, py, 1, 2);
+      else { g.strokeStyle = `rgba(220,235,255,${(1 - t) * 4})`; g.beginPath(); g.ellipse(px, top + 14, 2 + (t - 0.85) * 20, 1, 0, 0, Math.PI * 2); g.stroke(); }
+    }
+  }
+}
+
 function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number, still: boolean) {
   // 움직임 줄이기: only the weather's tint and a still fog / sand layer, nothing falling or blowing.
   const now = still ? 0 : performance.now(), F = 1000 / 60;
@@ -308,6 +347,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   hoverTip?: (mapKey: string, x: number, y: number) => string | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const lightCv = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
@@ -1421,7 +1461,27 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       for (const s of spots) if (s.kind === 'sign' && s.label) tag(g, s.label, (s.x + map.pad) * TILE + 8, (s.y + map.pad) * TILE - 2, '#9fd4ff');
       // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.
       const wx = weather?.(mapKey);
+      if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
       if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
+      // Night lights on their own canvas over the sky tint.
+      const lc = lightCv.current;
+      if (lc) {
+        if (lc.width !== c.width || lc.height !== c.height) { lc.width = c.width; lc.height = c.height; }
+        const lg = lc.getContext('2d')!;
+        lg.setTransform(1, 0, 0, 1, 0, 0);
+        lg.clearRect(0, 0, lc.width, lc.height);
+        const k = isOutdoor(mapKey, map) && !fx.lowFx ? nightLight(skyNow()) : 0;
+        if (k > 0) {
+          lg.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
+          const flick = fx.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 170);
+          for (const d of warpsOf(mapKey, map)) {
+            if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
+            drawGlow(lg, d.x * TILE + 8, d.y * TILE + 2, 44, 0.42 * k);
+            drawGlow(lg, d.x * TILE + 8, d.y * TILE + 6, 14, 0.7 * k, '255,226,160');
+          }
+          for (const sp of spots) if (sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
+        }
+      }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -1437,6 +1497,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => setHover(null)} />
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
+      {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
