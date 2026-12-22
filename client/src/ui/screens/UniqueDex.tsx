@@ -1,6 +1,7 @@
 // 고유 요소 도감: a reference book of everything unique to this game and the originals it changed (game/uniqueDex.ts).
 // Every entry is open from the start; one gets a ✓ once it was seen in battle (meta.uniqueSeen) or a box Pokemon has it.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTab } from '../remember';
 import { useApp, go } from '../store';
 import { Kbd } from '../components/Kbd';
 import { Sprite } from '../components/Sprite';
@@ -32,7 +33,7 @@ function useNarrow() {
 export function UniqueDex() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const book = useMemo(() => uniqueDex(), []);
-  const [tab, setTab] = useState<UTab>('move');
+  const [tab, setTab] = useTab<UTab>('uniquedex', 'move', v => (UTABS as string[]).includes(v));
   const [q, setQ] = useState('');
   const [type, setType] = useState('');
   const [origin, setOrigin] = useState('');

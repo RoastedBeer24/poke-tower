@@ -1,6 +1,7 @@
 // 포켓 증권 board: market list by sector, funds, news, and the account (holdings, shorts, reserved orders, profit
 // history, 증권 업적). Rules and prices in game/market.ts; everything here is in TP.
 import { useEffect, useMemo, useState } from 'react';
+import { useTab } from '../remember';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { checkAchievements, achievementText } from '../../game/meta';
@@ -308,7 +309,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const tick = tickNow(now);
   const left = Math.ceil(((tick + 1) * TICK_MS - now) / 1000);
-  const [tab, setTab] = useState<Tab>('list');
+  const [tab, setTab] = useTab<Tab>('market', 'list', v => ['list', 'funds', 'news', 'account'].includes(v));
   const [sector, setSector] = useState<SectorId | 'all' | 'mine'>('all');
   const [sel, setSel] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);

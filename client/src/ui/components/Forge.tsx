@@ -1,6 +1,7 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
 import { useEffect, useState } from 'react';
+import { useTab } from '../remember';
 import { useApp, toast, getState } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -32,7 +33,7 @@ type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt';
  *  everything the smithy level allows, tool upgrades, the smithy's upgrades). */
 export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?: Place }) {
   const meta = useMeta();
-  const [tab, setTab] = useState<Tab>('make');
+  const [tab, setTab] = useTab<Tab>('forge:' + place, 'make', v => ['make', 'tool', 'fac', 'ore', 'sell', 'order', 'melt'].includes(v));
   const [kind, setKind] = useState<'goods' | 'held' | 'decor'>('goods');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const [repair, setRepair] = useState<BoardOrder | null>(null); // a board repair being worked

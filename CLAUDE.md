@@ -61,6 +61,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,
   styles.css `.modal.wide`) for windows with long lists, and `.pc-grid2` = two to a row on a wide screen, one under 760 px
   (forge recipes, scout candidates, the phone's apps, 노점 wares `.ware-grid`, the skill trees' branches `.skill-branches`).
+- Windows remember (개선안 34, per device in localStorage, `ui/remember.ts`): `useTab(key, init, ok)` = the last tab (smithy per
+  place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
+  (`useWinSize`, `pt:win:<title>`). Team pickers (facilities, PvP, ghost) show `TeamTypeChart` (팀 상성 점검: weak / resist / immune
+  counts per attacking type, holes marked); rental pickers / swaps show types, real stats and type-coloured moves (`Facility.tsx` `MoveList`).
+  알림함 kind `note` = farm news (`home.ts` `homeNews`, checked each minute in town on a copy: ripe crops once a day, each finished 가공기 batch).
 - Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
   call: `bits.tsx` `Modal`, the town X/Y menu, `Starter`). A minigame in progress has no 닫기 at all (owner's call): the forge
   minigame until the piece is done, digging until the wall ends, a Game Corner round while its seat is noted (`frame.tsx`

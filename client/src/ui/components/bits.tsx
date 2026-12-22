@@ -1,4 +1,5 @@
 import { Kbd } from './Kbd';
+import { useWinSize } from '../remember';
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
 import { useEffect, useRef, useState } from 'react';
@@ -67,9 +68,12 @@ export function Modal({ children, onClose, title, className, help }: { children:
   // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
   const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));
   const closeHow = () => { setHowOpen(false); if (help) markHowTo(help); };
+  // Wide windows (PC) can be resized from their corner, and keep the size the player gave them (ui/remember.ts).
+  const wide = !!className?.split(' ').includes('wide');
+  const box = useWinSize(wide && title ? title : undefined);
   return (
     <div className="overlay">
-      <div className={'modal box' + (className ? ' ' + className : '')}>
+      <div ref={box} className={'modal box' + (className ? ' ' + className : '')}>
         {(title || onClose || help) && (
           <div className="spread" style={{ marginBottom: 10 }}>
             <h2>{title}</h2>

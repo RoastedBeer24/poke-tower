@@ -7,14 +7,15 @@ import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { sfx, music, battleTrack, encounterTrack, cheer } from '../audio';
 import type { Mon, Meta } from '../../game/types';
-import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType, setLuckText } from '../../game/dex';
+import { koSpecies, koItem, koItemDesc, koMove, koAbility, koAbilityDesc, abilityTip, species, koType, setLuckText, moveType, Dex } from '../../game/dex';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { createPortal } from 'react-dom';
 import { useLongPress } from '../components/longPress';
-import { Modal } from '../components/bits';
+import { Modal, TypeBadge } from '../components/bits';
 import { PR } from '../assets';
 import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
+import { TeamTypeChart } from '../components/TeamTypeChart';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
 import { facilityPost, facilityRecKey } from '../../game/feed';
@@ -207,6 +208,7 @@ function Entry({ id }: { id: FacilityId }) {
             <div className="row"><button className="btn" onClick={() => go('houseroom')}>친구와 함께 도전 (방 만들기·참가)</button><span className="muted" style={{ fontSize: 11 }}>NPC 대신 친구가 파트너가 돼요.</span></div>
           </>
         )}
+        {!def.rental && team.length > 0 && <TeamTypeChart mons={team} />}
         {problem && picked.length > 0 && <p style={{ color: 'var(--bad)' }}>{problem}</p>}
         <button className="btn primary" disabled={!!problem} onClick={start}>{id === 'luck' ? '혼자 도전 (32강부터)' : '도전 시작'}</button>
       </div>
@@ -473,8 +475,18 @@ export function CoinFlip({ flip, augs, onThrow, onDone }: { flip: Flip; augs: st
   );
 }
 
+/** A rental's details at a glance (no need to open its sheet): types, real stats at this level (the nature's ↑ / ↓ marked)
+ *  and its moves coloured by type. */
 export function MoveList({ m }: { m: Mon }) {
-  return <span className="muted" style={{ fontSize: 10, textAlign: 'center' }}>{m.moves.map(x => koMove(x.id)).join(' · ')}</span>;
+  const st = calcStats(m), sp = species(m.species), n = Dex.natures.get(m.nature);
+  const LAB: [keyof typeof st, string][] = [['hp', 'H'], ['atk', 'A'], ['def', 'B'], ['spa', 'C'], ['spd', 'D'], ['spe', 'S']];
+  return (
+    <div className="rent-detail">
+      <div className="row" style={{ gap: 3, justifyContent: 'center' }}>{sp.types.map(t => <TypeBadge key={t} type={t} />)}</div>
+      <div className="rent-stats">{LAB.map(([k, l]) => <span key={k} className={n.plus === k ? 'up' : n.minus === k ? 'down' : ''}><i>{l}</i>{st[k]}</span>)}</div>
+      <div className="rent-moves">{m.moves.map(x => <span key={x.id} className={'type t-' + moveType(x.id)}>{koMove(x.id)}</span>)}</div>
+    </div>
+  );
 }
 
 export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number, theirs: number) => void }) {
@@ -484,14 +496,14 @@ export function Swap({ st, onDone }: { st: FacilityState; onDone: (mine: number,
       <h1>포켓몬 교환</h1>
       <p className="muted">방금 이긴 상대의 포켓몬 1마리와 교환할 수 있어요.</p>
       <h3>상대의 포켓몬</h3>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
-        {st.swapOffer!.map((m, i) => <MonCard key={m.uid} m={m} on={theirs === i} onClick={() => setTheirs(i)} />)}
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        {st.swapOffer!.map((m, i) => <div key={m.uid} className="col" style={{ gap: 2 }}><MonCard m={m} on={theirs === i} onClick={() => setTheirs(i)} /><MoveList m={m} /></div>)}
       </div>
       {theirs !== null && (
         <>
           <h3>내보낼 포켓몬</h3>
-          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
-            {st.team.map((m, i) => <MonCard key={m.uid} m={m} onClick={() => { sfx('confirm'); onDone(i, theirs); }} />)}
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+            {st.team.map((m, i) => <div key={m.uid} className="col" style={{ gap: 2 }}><MonCard m={m} onClick={() => { sfx('confirm'); onDone(i, theirs); }} /><MoveList m={m} /></div>)}
           </div>
         </>
       )}

@@ -12,6 +12,7 @@ import { GAMES, MACHINE_GAMES, type GameId } from '../../game/games/common';
 import { fishLevelOf, tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
+import { homeNews } from '../../game/home';
 import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
@@ -230,6 +231,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const n = (meta.storage?.mons ?? []).filter(m => m.trialDay === today()).length;
     if (n && new Date().getHours() >= 22) toast(`체험 중인 포켓몬 ${n}마리는 자정이 지나면 돌아가요. 마음에 들면 박스에서 영입하세요.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 알림함 news from the farm (crops ripe, 가공기 done): checked on a copy every minute, saved only when there is something new.
+  useEffect(() => {
+    const check = () => {
+      const m = currentSlot().meta;
+      const probe = { ...m, inbox: (m.inbox ?? []).map(i => ({ ...i })) } as typeof m;
+      if (homeNews(probe)) updateSlot(s => { homeNews(s.meta); });
+    };
+    check();
+    const t = setInterval(check, 60000);
+    return () => clearInterval(t);
+  }, []);
   // A Game Corner round left open by a reload or crash: settle it now (game/games/common.ts seat).
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // TP the daily caps cut off is paid once they reset (game/tp.ts carry): on arrival and at midnight while here.

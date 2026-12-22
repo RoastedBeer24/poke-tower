@@ -1,6 +1,7 @@
 // 고스트 배틀: register a 고스트 팀 (box Pokemon, uploaded for others to fight while you are away), see its record, and
 // fight other players' ghosts (the AI plays them) with your own team. Rules: game/ghost.ts. Offline, or with no ghost on
 // the server, an NPC trainer with a strong facility team stands in (labelled as such).
+import { TeamTypeChart } from '../components/TeamTypeChart';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
@@ -226,6 +227,7 @@ function Editor({ initial, box, onSave, onCancel }: { initial: string[]; box: Mo
           return <MonCard key={m.uid} m={m} on={i >= 0} note={i === 0 ? '선두' : i > 0 ? `${i + 1}번` : undefined} onClick={() => { sfx('select'); setPicked(i >= 0 ? picked.filter(u => u !== m.uid) : picked.length < GHOST_MAX ? [...picked, m.uid] : picked); }} />;
         })}
       </div>
+      <TeamTypeChart mons={mons} />
       {err && <span style={{ color: 'var(--bad)', fontSize: 12 }}>{err}</span>}
       <button className="btn primary" disabled={!mons.length || !!err} onClick={() => onSave(picked)}>이 팀으로 등록</button>
     </div>

@@ -5,7 +5,8 @@
 // Cloud sync (saveSync.ts rule 'inbox'): union by id, by time, capped; inboxRead = max.
 import type { Meta } from './types';
 
-export type InboxKind = 'carry' | 'ach' | 'gift';
+/** `note` = 마이 하우스 news (crops ripe, a 가공기 batch done: game/home.ts homeNews). */
+export type InboxKind = 'carry' | 'ach' | 'gift' | 'note';
 /** `read`: opened in the inbox on some device (kept through merges, so a notice synced in later still counts as new). */
 export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean }
 export const INBOX_CAP = 100;

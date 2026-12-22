@@ -462,3 +462,18 @@ describe('마이 하우스 bag, tools and tiles (2026-12)', () => {
     const again = structuredClone(n); migrateHome({ home: again } as unknown as Meta); expect(again.field[P(0)]).toEqual(n.field[P(0)]);
   });
 });
+
+describe('마이 하우스 news in the inbox', () => {
+  it('ripe crops: one notice a day; a finished batch: one notice each, nothing twice', async () => {
+    const { homeNews, homeOf, batchesOf, oldPlotId } = await import('../src/game/home');
+    const m = { home: undefined } as unknown as Parameters<typeof homeOf>[0];
+    const h = homeOf(m), t = Date.now();
+    const i = oldPlotId(0);
+    h.field[i] = { t: 1, c: 'mushroom', g: 1e12, u: t };
+    batchesOf(h).push({ p: 'jam', end: t - 1000, id: 'b1' });
+    expect(homeNews(m, t)).toBe(true);
+    expect(m.inbox!.filter(x => x.kind === 'note').length).toBe(2);
+    expect(homeNews(m, t + 60000)).toBe(false);
+    expect(m.inbox!.some(x => x.text.includes('사과잼'))).toBe(true);
+  });
+});

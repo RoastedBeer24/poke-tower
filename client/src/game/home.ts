@@ -20,7 +20,7 @@ import type { Meta, Mon } from './types';
 import { species, koItem } from './dex';
 import { noteDiary } from './diary';
 import { addTp, today, type TpSource } from './tp';
-import { addGift } from './inbox';
+import { addGift, addInbox } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 import farmground from '../data/farmground.json';
@@ -909,6 +909,26 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
   for (const i of plotIds(h)) if (h.field[i]?.c) settle(h, i, now, hp);
   hiveHoney(h, now, farmSkills(meta).hive ?? 0);
   return collectBatches(h, now);
+}
+
+/** 알림함 news from the farm (called now and then while you are anywhere in town): a notice once a day when crops are ripe
+ *  (with how many), and one for each 가공기 batch that finished. Read off a settled copy: the save's own home is untouched
+ *  apart from the notices. Ids are keyed (the day, the batch), so two devices make the same notice once. */
+export function homeNews(meta: Meta, now = Date.now()): boolean {
+  if (!meta.home) return false;
+  const had = new Set((meta.inbox ?? []).map(i => i.id));
+  const copy = JSON.parse(JSON.stringify({ home: meta.home })) as Meta;
+  const h = homeOf(copy), hp = helpersOf(meta);
+  petsWater(h, now, hp);
+  for (const i of plotIds(h)) if (h.field[i]?.c) settle(h, i, now, hp);
+  const ripe = plotIds(h).filter(i => plotState(h, i, now) === 'ripe').length;
+  if (ripe) addInbox(meta, 'note', `🌾 마이 하우스 밭에 수확할 작물이 ${ripe}칸 있어요.`, undefined, now, `farm:ripe:${today()}`);
+  for (const b of batchesOf(h)) {
+    if (b.end > now || (h.made ?? []).includes(batchKey(b))) continue;
+    const name = GOOD_NAME[b.p];
+    addInbox(meta, 'note', `⚙️ 가공기에서 ${iga(name)} ${b.n ?? 1}개 완성됐어요. 마이 하우스에 가면 창고에 들어가요.`, undefined, b.end, `farm:made:${batchKey(b)}`);
+  }
+  return (meta.inbox ?? []).some(i => !had.has(i.id));
 }
 
 // --- money ---

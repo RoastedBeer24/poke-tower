@@ -1070,6 +1070,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 
 /* A wide window for PC-first content (lists side by side); phones keep the full width. */
 .modal.wide { max-width: 1100px; }
+/* A wide window can be resized on a PC (ui/remember.ts keeps the size). */
+@media (pointer: fine) and (min-width: 900px) { .modal.wide { resize: both; overflow: auto; max-width: calc(100vw - 16px); min-width: 520px; } }
 /* 직업 기술: the four branches side by side on a PC, one column on a phone */
 .skill-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 26px; align-items: start; }
 @media (max-width: 760px) { .skill-branches { grid-template-columns: 1fr; } }
@@ -1109,3 +1111,22 @@ button.mj-tile:hover { transform: translateY(-4px); }
 }
 /* the farm's hotbar keeps the bottom: toasts float above it (on a phone it sits at the top) */
 @media (min-width: 761px) and (pointer: fine) { body:has(.hotbar) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
+
+/* Rental details under each card (Facility.tsx MoveList). */
+.rent-detail { display: flex; flex-direction: column; gap: 3px; align-items: center; font-size: 10.5px; }
+.rent-stats { display: grid; grid-template-columns: repeat(6, auto); gap: 0 5px; font-variant-numeric: tabular-nums; }
+.rent-stats span { display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.rent-stats i { font-style: normal; font-size: 9px; opacity: .6; }
+.rent-stats .up { color: #ff8a7a; } .rent-stats .down { color: #7ab8ff; }
+.rent-moves { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+.rent-moves .type { font-size: 10px; padding: 0 5px; }
+/* 팀 상성 점검표 (TeamTypeChart). */
+.type-chart { background: rgba(255,255,255,.04); border: 1px solid #2c3650; border-radius: 10px; padding: 8px 10px; }
+.type-chart summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.tc-warn { color: var(--bad); font-weight: 700; }
+.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; margin-top: 8px; }
+.tc-cell { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 4px; border-radius: 6px; }
+.tc-cell.hole { background: rgba(255, 90, 90, .16); outline: 1px solid rgba(255, 90, 90, .5); }
+.tc-n { display: flex; gap: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tc-n b { min-width: 10px; text-align: center; }
+.tc-n .w, .tc-w { color: #ff7d6e; } .tc-n .r, .tc-r { color: #7ab8ff; } .tc-n .i, .tc-i { color: #c9a8ff; }

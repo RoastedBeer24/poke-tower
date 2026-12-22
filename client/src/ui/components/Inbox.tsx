@@ -26,7 +26,7 @@ export function Inbox({ onClose }: { onClose: () => void }) {
         {!list.length && <span className="muted">아직 알림이 없어요. 업적을 달성하거나 선물이 오면 여기에 남아요.</span>}
         {list.map(i => (
           <div key={i.id} className="box inbox-row" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px' }}>
-            <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : '💰'}</span>
+            <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : i.kind === 'note' ? '🏡' : '💰'}</span>
             <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
               <span>{fresh.has(i.id) && <b className="inbox-new">새 알림 </b>}{i.text}</span>
               <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift ? ` · 선물 ${tpText(i.gift)}${i.got ? ' (받음)' : ''}` : ''}</span>

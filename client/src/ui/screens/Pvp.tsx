@@ -1,4 +1,5 @@
 import { TeamPresets } from '../components/TeamPresets';
+import { TeamTypeChart } from '../components/TeamTypeChart';
 import { applyPassives } from '../../game/passives';
 import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useMemo, useState } from 'react';
@@ -169,6 +170,7 @@ function TeamSelect({ st, me, isHost }: { st: PvpState; me: string; isHost: bool
             </button>
           ))}
         </div>
+        <TeamTypeChart mons={team.map(u => stored.find(m => m.uid === u)!).filter(Boolean)} />
         {locked ? (
           <div className="row"><span>팀 등록 완료! 상대를 기다리는 중...</span><button className="btn small dark" onClick={() => pvpSend({ t: 'pvp-unteam' })}>다시 고르기</button></div>
         ) : (
