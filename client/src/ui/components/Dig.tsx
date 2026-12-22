@@ -78,7 +78,7 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
 
   const hit = (x: number, y: number) => {
     if (!wall || result || finished(wall)) return;
-    const before = done(wall).length;
+    const before = new Set(done(wall)); // which ones were already out (done() lists them in wall order, not in the order dug)
     const r = strike(wall, x, y, tool, helpers.length, Math.random, digSkills(currentSlot().meta).care);
     fx.current.push({ x, y, tool, rock: r.rock, t: performance.now() });
     shake.current = performance.now();
@@ -87,7 +87,7 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
     else if (tool === 'hammer') { fxAt('dig_hammer', cx, cy); mini.sound('hammer'); buzz(20); }
     else { fxAt('dig_pick', cx, cy); mini.sound('pick'); }
     if (r.found) {
-      const fresh = done(wall).slice(before);
+      const fresh = done(wall).filter(o => !before.has(o));
       updateSlot(sv => { banked.current.push(...collect(sv.meta, fresh.map(o => o.id))); });
       fresh.forEach(o => { shine.current[wall.objs.indexOf(o)] = performance.now(); fxAt('dig_find', (o.x + o.w / 2) * 16, TOP + (o.y + o.h / 2) * 16); });
       setTimeout(() => mini.sound('find'), 120);
