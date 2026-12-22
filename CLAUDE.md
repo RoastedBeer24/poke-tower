@@ -203,6 +203,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
   tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
   move with the 꾸미기 tab's 「놓은 가구」 arrows (`moveDecor`, talking to one offers 옮기기 / 치우기)).
+  바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` (run after maps/home.py) cuts real floors (Pokemon Center, Mart, Sootopolis,
+  Game Corner, Fan Club, Dept Store, Devon, the six secret base materials) and walls (Pokemon Center, Sootopolis, Contest curtain,
+  Game Corner sky mural, Dept Store, Fortree wood) out of Emerald's rooms → `public/region/asdal/home_skins.png` + `data/homeskins.json`
+  (per room: the plain floor / wall colours and which cells are floor, shaded floor, upper / lower wall); `Town` `roomSkin` →
+  `skinnedBelow` swaps only those colours on those cells (furniture untouched, shadow cells x0.8). Bought once in the 꾸미기 tab
+  「바닥 · 벽지」 (`buySkin`, `HomeSave.skins` 'set', chosen `skin` 'newer'), all rooms at once; friends' visits show plain rooms.
+  Placed furniture can be turned (`Placed.f`, `flipDecor`, 「좌우 반전」 in the 놓은 가구 list and when talking to it; `Spot.mirror`).
   Seasons (real local month, `seasonAt`; each crop's `seasons`): in season x1.25 growth and +1 yield (HUD chip, 「제철」 badge in
   the seeds tab). Rain days (`weatherOfDay(day number)`, the same on every device; ~20%, winter 6% + 15% snow days that only look
   white): `settle` walks local days and a rain day keeps every planted plot wet (no save field: idempotent); the farm shows the

@@ -1,6 +1,7 @@
 // The lobby as a small town (Mauville City from Emerald) with its buildings. One canvas draws the
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
+import homeSkins from '../../data/homeskins.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { iga } from '../../game/battle/josa';
@@ -47,6 +48,8 @@ export interface Spot {
   hint?: 'talk' | 'check' | 'none';
   /** Lies on the ground (a crop, a plot of soil): walked over, drawn under everyone. */
   flat?: boolean;
+  /** Drawn mirrored left-right (마이 하우스 furniture turned with 「좌우 반전」). */
+  mirror?: boolean;
   /** Tilled soil under it (마이 하우스 plots): drawn on the ground before anyone, joined to its soil neighbours. */
   soil?: 'dry' | 'wet';
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
@@ -96,6 +99,49 @@ export const MAP_KEY: Record<string, string> = {
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
 /** Region maps (아스달) have keys like "asdal/solmoe" and live in public/region; their warps name the key itself. */
 const isRegionKey = (k: string) => k.includes('/');
+// 마이 하우스 floors and wallpapers (개선안 19, tools/region/homeskins.py): the room's own floor / wall colours swapped
+// pixel for pixel with a real Emerald texture (data/homeskins.json says which colours and cells; the floor's shadow
+// cells stay darker). Built once per room and choice, from the loaded below layer.
+export interface RoomSkin { floor?: number; wall?: number }
+const skinCache = new Map<string, HTMLCanvasElement>();
+const rgbKey = (h: string) => parseInt(h.slice(1), 16);
+function skinnedBelow(key: string, below: HTMLImageElement, sk: RoomSkin | null | undefined): CanvasImageSource {
+  const room = (homeSkins.rooms as Record<string, { w: number; floor: string[]; floorCells: number[]; shadeCells: number[]; wallTop: string[]; wallLow: string[]; topCells: number[]; lowCells: number[] }>)[key];
+  if (!sk || !room || (sk.floor === undefined && sk.wall === undefined) || !below.complete || !below.naturalWidth) return below;
+  const sheet = img(import.meta.env.BASE_URL + 'region/asdal/home_skins.png');
+  if (!sheet.complete || !sheet.naturalWidth) return below;
+  const ck = `${key}:${sk.floor ?? '-'}:${sk.wall ?? '-'}`;
+  const hit = skinCache.get(ck);
+  if (hit) return hit;
+  const W = below.naturalWidth, H = below.naturalHeight;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d')!; g.drawImage(below, 0, 0);
+  const d = g.getImageData(0, 0, W, H), px = d.data;
+  const sc = document.createElement('canvas'); sc.width = sheet.naturalWidth; sc.height = sheet.naturalHeight;
+  const sg = sc.getContext('2d')!; sg.drawImage(sheet, 0, 0);
+  const tex = sg.getImageData(0, 0, sc.width, sc.height).data, TW = sc.width;
+  const floor = new Set(room.floor.map(rgbKey)), top = new Set(room.wallTop.map(rgbKey)), low = new Set(room.wallLow.map(rgbKey));
+  // each cell's role: 1 floor, 2 shaded floor, 3 wall (upper row), 4 wall (lower row)
+  const role = new Map<number, number>();
+  for (const c of room.floorCells) role.set(c, 1);
+  for (const c of room.shadeCells) role.set(c, 2);
+  for (const c of room.topCells) role.set(c, 3);
+  for (const c of room.lowCells) role.set(c, 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const o = (y * W + x) * 4, r = role.get((y >> 4) * room.w + (x >> 4));
+    if (!r || !px[o + 3]) continue;
+    const c = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2];
+    let t = -1;
+    if (r <= 2 && sk.floor !== undefined && floor.has(c)) t = ((y & 15) * TW + sk.floor * 16 + (x & 15)) * 4;
+    else if (r === 3 && sk.wall !== undefined && top.has(c)) t = ((16 + (y & 15)) * TW + sk.wall * 16 + (x & 15)) * 4;
+    else if (r === 4 && sk.wall !== undefined && low.has(c)) t = ((32 + (y & 15)) * TW + sk.wall * 16 + (x & 15)) * 4;
+    const k = r === 2 ? 0.8 : 1;
+    if (t >= 0 && tex[t + 3]) { px[o] = tex[t] * k; px[o + 1] = tex[t + 1] * k; px[o + 2] = tex[t + 2] * k; }
+  }
+  g.putImageData(d, 0, 0);
+  skinCache.set(ck, cv);
+  return cv;
+}
 const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + key : BASE + key);
 const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) || MAP_VALUES.has(to) ? to : undefined);
 const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
@@ -300,10 +346,12 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
+  /** 마이 하우스: the floor / wallpaper chosen for a room (indexes into data/homeskins.json), or null. */
+  roomSkin?: (mapKey: string) => RoomSkin | null;
   visitors?: Visitor[];
   onMove?: (p: TownPos) => void;
   start?: TownPos;
@@ -1141,8 +1189,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       }
       const fh = im.naturalHeight;
       const fw = charMeta[sprite]?.w ?? 16;
+      const mirror = !!a.spot?.mirror;   // 마이 하우스 furniture turned the other way
       if (fw > 16) {   // a big field object (a legendary): its first frame, centred on its tile
+        if (mirror) { g.save(); g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
         g.drawImage(im, FRAME[a.dir === 'right' ? 'left' : a.dir] * fw, 0, fw, fh, x + 8 - fw / 2, y + 16 - fh, fw, fh);
+        if (mirror) g.restore();
         return;
       }
       const hasRun = im.naturalWidth >= 16 * 18;
@@ -1153,7 +1204,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const still = im.naturalWidth <= 16 || fh <= 16 || sprite === 'dig_sparkle';
       if (still) f = sprite === 'dig_sparkle' ? Math.floor(performance.now() / 170) % 6 : 0;   // a diggable wall's glint loops
       g.save();
-      if (a.dir === 'right' && !still) { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
+      if ((a.dir === 'right' && !still) || (still && mirror)) { g.translate(x + 16, 0); g.scale(-1, 1); g.drawImage(im, f * 16, 0, 16, fh, 0, y + 16 - fh, 16, fh); }
       else g.drawImage(im, f * 16, 0, 16, fh, x, y + 16 - fh, 16, fh);
       g.restore();
     };
@@ -1217,7 +1268,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const pat = bi.complete && bi.naturalWidth ? g.createPattern(bi, 'repeat') : null;
         if (pat) { g.fillStyle = pat; g.fillRect(state.cam.x - TILE, state.cam.y - TILE, viewW + TILE * 2, viewH + TILE * 2); }
       }
-      if (below.complete) g.drawImage(below, 0, 0);
+      if (below.complete) g.drawImage(skinnedBelow(mapKey, below, roomSkin?.(mapKey)), 0, 0);
       // Footprints (pokeemerald's sand footprints: frame 0 up/down, frame 1 left/right).
       const fp = prints?.(mapKey);
       if (fp?.length) {

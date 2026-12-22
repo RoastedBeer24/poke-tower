@@ -20,7 +20,7 @@ import {
   CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
   plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
-  type Placed, type ProductId,
+  type Placed, type ProductId, flipDecor, roomSkinOf,
 } from '../../game/home';
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
@@ -464,9 +464,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (const p of placed) {
       const d = DECOR[p.id];
       if (!d) continue;
-      (out[p.map] ??= []).push({ id: `decor:${p.map}:${p.x},${p.y}`, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), talk: () => (v ? { name: '', text: `${ida(d.name)}.` }
+      (out[p.map] ??= []).push({ id: `decor:${p.map}:${p.x},${p.y}`, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), talk: () => (v ? { name: '', text: `${ida(d.name)}.` }
         : { name: '', text: `${ida(d.name)}.`, choices: [
           { label: '옮기기', run: () => { setMoving(p); openMenu('decor'); } },
+          { label: '좌우 반전', run: () => { updateSlot(s => { flipDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
           { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
           { label: '그대로 두기', run: () => undefined }] }) });
     }
@@ -652,7 +653,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit, hoverTip };
+  // 바닥 · 벽지 in the house rooms (yours; a friend's house shows its own floors).
+  const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit, hoverTip, roomSkin };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */

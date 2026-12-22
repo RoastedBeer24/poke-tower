@@ -11,7 +11,7 @@ import { koSpecies } from '../../game/dex';
 import { tpOf, tpText } from '../../game/tp';
 import {
   CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
-  SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
+  SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, flipDecor, SKINS, buySkin, setSkin, ownsSkin, type SkinKind, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
@@ -192,10 +192,47 @@ function FieldTab({ buy }: { buy: BuyFn }) {
 }
 
 const PLACED_TAB = 'placed' as const;
+const SKIN_TAB = 'skin' as const;
 const ARROWS: [string, number, number][] = [['↑', 0, -1], ['←', -1, 0], ['→', 1, 0], ['↓', 0, 1]];
 /** The 꾸미기 tab: buy and put furniture by kind, and move what is already put on this map. */
+/** 바닥 · 벽지: real Emerald floors and walls for every room of the house (game/home.ts SKINS). */
+function SkinPicker({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn }) {
+  const sheet = import.meta.env.BASE_URL + 'region/asdal/home_skins.png';
+  const row = (kind: SkinKind, label: string) => (
+    <div className="col" style={{ gap: 6 }}>
+      <b style={{ fontSize: 13 }}>{label}</b>
+      <div className="skin-grid">
+        <button className={'skin-card' + (!h.skin?.[kind] ? ' on' : '')} onClick={() => { updateSlot(s => { setSkin(homeOf(s.meta), kind, null); }); sfx('select'); }}>
+          <span className="skin-pic plain">기본</span><span>원래대로</span>
+        </button>
+        {SKINS[kind].map(d => {
+          const own = ownsSkin(h, kind, d.id), on = h.skin?.[kind] === d.id;
+          return (
+            <button key={d.id} className={'skin-card' + (on ? ' on' : '')} disabled={!own && tp < d.price} onClick={() => {
+              if (own) { updateSlot(s => { setSkin(homeOf(s.meta), kind, d.id); }); sfx('select'); return; }
+              const what = kind === 'floor' ? '바닥을' : '벽을';
+              if (confirm(`${tpText(d.price)}를 내고 ${what} ${ro(d.name)} 바꿀까요?`)) buy(m => buySkin(m, kind, d.id), `${what} ${ro(d.name)} 바꿨어요.`);
+            }}>
+              <span className="skin-pic" style={{ backgroundImage: `url(${sheet})`, backgroundPosition: kind === 'floor' ? `-${d.i * 48}px 0` : `-${d.i * 48}px -48px`, height: kind === 'floor' ? 48 : 96 }} />
+              <span>{d.name}</span>
+              <span className="muted" style={{ fontSize: 11 }}>{on ? '사용 중' : own ? '가지고 있음' : tpText(d.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <span className="muted" style={{ fontSize: 12 }}>집 안의 모든 방 바닥과 벽을 바꿔요. 한 번 산 것은 언제든 다시 고를 수 있어요.</span>
+      {row('floor', '바닥')}
+      {row('wall', '벽지')}
+    </div>
+  );
+}
+
 function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
-  const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB>(move.moving ? PLACED_TAB : 'doll');
+  const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB | typeof SKIN_TAB>(move.moving ? PLACED_TAB : 'doll');
   const here = move.visiting ? [] : h.placed.filter(p => p.map === move.here); // at a friend's: their pieces, not yours
   const [busy, setBusy] = useState(false);
   const step = (p: Placed, dx: number, dy: number) => {
@@ -209,8 +246,9 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
       <div className="tabs" role="tablist">
         {DECOR_CATS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={cat === k} className={'tab' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{l}</button>)}
         <button type="button" role="tab" aria-selected={cat === PLACED_TAB} className={'tab' + (cat === PLACED_TAB ? ' on' : '')} onClick={() => setCat(PLACED_TAB)}>놓은 가구 ({here.length})</button>
+        <button type="button" role="tab" aria-selected={cat === SKIN_TAB} className={'tab' + (cat === SKIN_TAB ? ' on' : '')} onClick={() => setCat(SKIN_TAB)}>바닥 · 벽지</button>
       </div>
-      {cat === PLACED_TAB ? (
+      {cat === SKIN_TAB ? <SkinPicker h={h} tp={tp} buy={buy} /> : cat === PLACED_TAB ? (
         <div className="col" style={{ gap: 6 }}>
           {!here.length && <span className="muted">{move.visiting ? '친구 집에서는 내 가구를 옮기거나 치울 수 없어요.' : '이 방(또는 농장)에 놓은 가구가 없어요.'}</span>}
           {here.map(p => {
@@ -220,6 +258,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 <DecorPic id={p.id} />
                 <span className="grow" style={{ fontSize: 13 }}>{d?.name ?? p.id}</span>
                 {ARROWS.map(([l, dx, dy]) => <button key={l} className="btn small" disabled={busy} aria-label={`${l} 옮기기`} onClick={() => { move.setMoving(p); step(p, dx, dy); }}>{l}</button>)}
+                <button className="btn small" aria-pressed={!!p.f} onClick={() => { updateSlot(s => { flipDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); }}>좌우 반전</button>
                 <button className="btn small" onClick={() => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); move.setMoving(null); sfx('select'); }}>치우기</button>
               </div>
             );

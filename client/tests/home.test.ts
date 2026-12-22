@@ -477,3 +477,27 @@ describe('마이 하우스 news in the inbox', () => {
     expect(m.inbox!.some(x => x.text.includes('사과잼'))).toBe(true);
   });
 });
+
+describe('바닥 · 벽지 and turning furniture', () => {
+  it('buys once, chooses, goes back to the plain room; flip toggles', async () => {
+    const { buySkin, setSkin, roomSkinOf, homeOf, SKINS, flipDecor } = await import('../src/game/home');
+    const { addTp } = await import('../src/game/tp');
+    const m = { home: undefined } as unknown as Parameters<typeof homeOf>[0];
+    const h = homeOf(m);
+    expect(roomSkinOf(h)).toBeNull();
+    const f = SKINS.floor[0]!;
+    expect(buySkin(m, 'floor', f.id).ok).toBe(false);          // no TP
+    addTp(m, 100000, 'gift');
+    expect(buySkin(m, 'floor', f.id).ok).toBe(true);
+    expect(buySkin(m, 'floor', f.id).ok).toBe(false);          // owned already
+    expect(roomSkinOf(h)).toEqual({ floor: f.i });
+    expect(setSkin(h, 'wall', SKINS.wall[0]!.id)).toBe(false); // not bought
+    expect(setSkin(h, 'floor', null)).toBe(true);
+    expect(roomSkinOf(h)).toBeNull();
+    h.placed.push({ id: 'RED_PLANT', map: 'asdal/home_1f', x: 2, y: 3 });
+    expect(flipDecor(h, 'asdal/home_1f', 2, 3)).toBe(true);
+    expect(h.placed[0]!.f).toBe(true);
+    flipDecor(h, 'asdal/home_1f', 2, 3);
+    expect(h.placed[0]!.f).toBeUndefined();
+  });
+});

@@ -24,6 +24,7 @@ import { addGift, addInbox } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 import farmground from '../data/farmground.json';
+import homeSkins from '../data/homeskins.json';
 
 /** Berry trees (pokeemerald's own trees and bag icons): planted from bought berries, picked again and again; the last
  *  six come only from a mutation (two neighbouring trees, XY's pairs: MUTATIONS). Picked berries are goods with the
@@ -355,7 +356,8 @@ export interface Plot {
 }
 /** One pick: which crop (planted at `s`, picked `n` times before) and what it gave. */
 export interface PickRec { s: number; n: number; g: CropId; q: number; x: number }
-export interface Placed { id: string; map: string; x: number; y: number }
+/** `f`: turned left-right (「좌우 반전」). */
+export interface Placed { id: string; map: string; x: number; y: number; f?: boolean }
 export type VisitRule = 'look' | 'water' | 'harvest';
 export interface HomeSave {
   level: number; // house level 0-3
@@ -403,6 +405,9 @@ export interface HomeSave {
   goods: Partial<Record<GoodId, number>>;
   decor: Partial<Record<string, number>>; // bought (placed ones included)
   placed: Placed[];
+  /** 바닥 · 벽지 (개선안 19): the ones bought ('floor:<id>' / 'wall:<id>') and the chosen ones (data/homeskins.json). */
+  skins?: string[];
+  skin?: { floor?: string; wall?: string };
   pets: string[]; // box Pokemon uids living here (max 6)
   petDay: Record<string, number>; // a pet's last day talked to (its gift and friendship once a day)
   petGot?: Record<string, GoodId>; // the gift each pet gave on its petDay (a cloud merge gives back one of a gift taken on both devices)
@@ -1142,6 +1147,40 @@ export function moveDecor(h: HomeSave, map: string, x: number, y: number, nx: nu
   if (!p || h.placed.some(q => q.map === map && q.x === nx && q.y === ny)) return false;
   p.x = nx; p.y = ny;
   return true;
+}
+/** Turn a placed piece the other way (left-right). */
+export function flipDecor(h: HomeSave, map: string, x: number, y: number): boolean {
+  const p = h.placed.find(q => q.map === map && q.x === x && q.y === y);
+  if (!p) return false;
+  if (p.f) delete p.f; else p.f = true;
+  return true;
+}
+
+// --- 바닥 · 벽지: real Emerald floors / walls for the house rooms (tools/region/homeskins.py) ---
+export type SkinKind = 'floor' | 'wall';
+export interface SkinDef { id: string; name: string; price: number; i: number }
+export const SKINS: Record<SkinKind, SkinDef[]> = { floor: homeSkins.floors, wall: homeSkins.walls };
+export const skinDef = (kind: SkinKind, id: string | undefined) => (id ? SKINS[kind].find(d => d.id === id) : undefined);
+export const ownsSkin = (h: HomeSave, kind: SkinKind, id: string) => (h.skins ?? []).includes(`${kind}:${id}`);
+export function buySkin(meta: Meta, kind: SkinKind, id: string): Buy {
+  const d = skinDef(kind, id), h = homeOf(meta);
+  if (!d) return { ok: false, why: '없는 바닥재예요.' };
+  if (ownsSkin(h, kind, id)) return { ok: false, why: '이미 가지고 있어요.' };
+  const r = pay(meta, d.price);
+  if (r.ok) { h.skins = [...(h.skins ?? []), `${kind}:${id}`]; (h.skin ??= {})[kind] = id; }
+  return r;
+}
+/** Use one you own (null = the room's own floor / wall). */
+export function setSkin(h: HomeSave, kind: SkinKind, id: string | null): boolean {
+  if (id && !ownsSkin(h, kind, id)) return false;
+  const sk = (h.skin ??= {});
+  if (id) sk[kind] = id; else delete sk[kind];
+  return true;
+}
+/** What Town draws for a house room (indexes into the texture sheet). */
+export function roomSkinOf(h: Pick<HomeSave, 'skin'> | undefined): { floor?: number; wall?: number } | null {
+  const f = skinDef('floor', h?.skin?.floor), w = skinDef('wall', h?.skin?.wall);
+  return f || w ? { ...(f ? { floor: f.i } : {}), ...(w ? { wall: w.i } : {}) } : null;
 }
 export function takeDecor(h: HomeSave, map: string, x: number, y: number): boolean {
   const k = h.placed.findIndex(p => p.map === map && p.x === x && p.y === y);
