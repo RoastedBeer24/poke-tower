@@ -122,19 +122,19 @@ export const fishTitle = (x: Fish, ko: (id: string) => string) => x.boss?.title 
 export type BaitId = 'honey' | 'lure' | 'superlure' | 'abyss';
 export interface Bait { id: BaitId; name: string; tp: number; icon: string; rare: number; boss: number; delay: number; rod: number; what: string }
 export const BAITS: Record<BaitId, Bait> = {
-  honey: { id: 'honey', name: '달콤한 꿀 미끼', tp: 30, icon: 'honey', rare: 1, boss: 1, delay: 0.7, rod: 1, what: '입질이 빨리 온다.' },
-  lure: { id: 'lure', name: '반짝 루어', tp: 150, icon: 'lure', rare: 1.6, boss: 1.5, delay: 0.85, rod: 1, what: '귀한 포켓몬이 잘 문다.' },
-  superlure: { id: 'superlure', name: '황금 루어', tp: 600, icon: 'superlure', rare: 2.4, boss: 2, delay: 0.85, rod: 2, what: '귀한 포켓몬과 주인이 훨씬 잘 문다.' },
-  abyss: { id: 'abyss', name: '심해 미끼', tp: 2500, icon: 'deepseascale', rare: 3, boss: 3, delay: 1, rod: 3, what: '가장 귀한 미끼. 바다의 화신을 부를 수 있다고 한다.' },
+  honey: { id: 'honey', name: '달콤한 꿀 미끼', tp: 15, icon: 'honey', rare: 1, boss: 1, delay: 0.7, rod: 1, what: '입질이 빨리 온다.' },
+  lure: { id: 'lure', name: '반짝 루어', tp: 60, icon: 'lure', rare: 1.6, boss: 1.5, delay: 0.85, rod: 1, what: '귀한 포켓몬이 잘 문다.' },
+  superlure: { id: 'superlure', name: '황금 루어', tp: 250, icon: 'superlure', rare: 2.4, boss: 2, delay: 0.85, rod: 2, what: '귀한 포켓몬과 주인이 훨씬 잘 문다.' },
+  abyss: { id: 'abyss', name: '심해 미끼', tp: 1000, icon: 'deepseascale', rare: 3, boss: 3, delay: 1, rod: 3, what: '가장 귀한 미끼. 바다의 화신을 부를 수 있다고 한다.' },
 };
 export const BAIT_IDS = Object.keys(BAITS) as BaitId[];
 export type GearId = 'dowsing' | 'float' | 'quickhook' | 'grip' | 'baitbox';
 export interface Gear { id: GearId; name: string; tp: number; icon: string; what: string; /** made at the private smithy (forge.ts 'baitbox'), never sold */ forged?: boolean }
 export const GEARS: Record<GearId, Gear> = {
-  dowsing: { id: 'dowsing', name: '보물 탐지기', tp: 6000, icon: 'dowsingmachine', what: '보물이 걸릴 확률 +12%p' },
-  float: { id: 'float', name: '가벼운 찌', tp: 5000, icon: 'floatstone', what: '초록 막대가 조금 커진다' },
-  quickhook: { id: 'quickhook', name: '재빠른 바늘', tp: 4000, icon: 'quickclaw', what: '입질이 빨리 오고 0.5초 더 기다려 준다' },
-  grip: { id: 'grip', name: '꽉 잡는 갈고리', tp: 7000, icon: 'gripclaw', what: '포켓몬이 빠져나가도 게이지가 30% 덜 준다' },
+  dowsing: { id: 'dowsing', name: '보물 탐지기', tp: 2000, icon: 'dowsingmachine', what: '보물이 걸릴 확률 +12%p' },
+  float: { id: 'float', name: '가벼운 찌', tp: 1500, icon: 'floatstone', what: '초록 막대가 조금 커진다' },
+  quickhook: { id: 'quickhook', name: '재빠른 바늘', tp: 1200, icon: 'quickclaw', what: '입질이 빨리 오고 0.5초 더 기다려 준다' },
+  grip: { id: 'grip', name: '꽉 잡는 갈고리', tp: 2500, icon: 'gripclaw', what: '포켓몬이 빠져나가도 게이지가 30% 덜 준다' },
   baitbox: { id: 'baitbox', name: '구리 미끼통', tp: 0, icon: 'baitbox', what: '미끼를 25% 확률로 아낀다 (대장간에서 만든다)', forged: true },
 };
 export const GEAR_IDS = Object.keys(GEARS) as GearId[];
@@ -143,8 +143,8 @@ export interface Rod { name: string; tp: number; ores?: Partial<Record<string, n
 export const RODS: Rod[] = [
   { name: '낚싯대 없음', tp: 0, lv: 0, zone: 0, icon: '', slots: 0, what: '' },
   { name: '낡은 낚싯대', tp: 1000, lv: 1, zone: 0, icon: 'oldrod', slots: 0, what: '흔한 포켓몬이 문다.' },
-  { name: '좋은 낚싯대', tp: 4000, ores: { iron: 8, copper: 6, coal: 4 }, lv: 4, zone: 1, icon: 'goodrod', slots: 1, what: '귀한 포켓몬과 주인들이 문다. 도구 1칸.' },
-  { name: '대단한 낚싯대', tp: 12000, ores: { iron: 12, silver: 4, gold: 3, coal: 6 }, lv: 10, zone: 2, icon: 'superrod', slots: 2, what: '가장 귀한 포켓몬까지 문다. 도구 2칸.' },
+  { name: '좋은 낚싯대', tp: 4000, ores: { iron: 25, copper: 20, coal: 20 }, lv: 4, zone: 1, icon: 'goodrod', slots: 1, what: '귀한 포켓몬과 주인들이 문다. 도구 1칸.' },
+  { name: '대단한 낚싯대', tp: 12000, ores: { iron: 40, silver: 4, gold: 3, coal: 30 }, lv: 10, zone: 2, icon: 'superrod', slots: 2, what: '가장 귀한 포켓몬까지 문다. 도구 2칸.' },
 ];
 export interface TackleState {
   rod: number;

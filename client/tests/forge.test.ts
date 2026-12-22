@@ -129,7 +129,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(toolBlock(m, 'pickaxe')).toMatch(/곡괭이/);
     m.works!.flags = ['tool:pickaxe'];
     expect(toolBlock(m, 'pickaxe')).toMatch(/광석/);
-    forgeOf(m).ore = { iron: 10, coal: 6 };
+    forgeOf(m).ore = { iron: 20, coal: 12 };
     const r = startTool(m, 'pickaxe')!;
     expect(m.tp).toBe(9000);
     expect(forgeOf(m).pending?.recipe).toBe('t_pickaxe_1');
@@ -143,7 +143,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
   it('a reload mid-upgrade still finishes it', async () => {
     const { startTool, toolTier } = await import('../src/game/forge');
     const m = meta(30, 10000);
-    forgeOf(m).ore = { copper: 8, coal: 4 };
+    forgeOf(m).ore = { copper: 16, coal: 8 };
     forgeOf(m).home = 1;
     expect(startTool(m, 'can')).toBeNull(); // the can is bought at 노점 거리 first
     m.works!.flags = ['tool:can'];
@@ -164,7 +164,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     forgeOf(m).home = 1;
     expect(facBlock(m, 'anvil')).toMatch(/레벨/);
     expect(facBlock(m, 'bellows')).toBe('광석이 모자라요.');             // TP + ore (2026-12)
-    forgeOf(m).ore = { copper: 20, iron: 10, coal: 10 };
+    forgeOf(m).ore = { copper: 40, iron: 10, coal: 30 };
     expect(buyFac(m, 'bellows')).toBe(true);
     expect(m.tp).toBe(49000);
     expect(forgeOf(m).ore).toMatchObject({ copper: 10, coal: 0 });
@@ -172,6 +172,8 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(smithTuning(m, 'town').heatUp).toBe(tuning({}).heatUp);   // the upgrades work only at home
     expect(buyFac(m, 'bellows')).toBe(false);                         // step 2 needs the enlarged smithy
     forgeOf(m).xp = 100;
+    expect(buyFac(m, 'shelf')).toBe(false);                          // ore again
+    forgeOf(m).ore = { copper: 30, iron: 15 };
     expect(buyFac(m, 'shelf')).toBe(true);
     expect(salePrice(recipe('nails'), 1, {}, forgeOf(m).fac)).toBeGreaterThan(salePrice(recipe('nails'), 1));
   });
