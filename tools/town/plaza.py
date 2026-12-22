@@ -5,7 +5,7 @@ PLAN below is the town as text, one character per 16 px cell (unpadded coordinat
   '#' trees (a wood: its top row gets the canopy edge, its bottom row the trunk edge)
   '.' grass      ',' flowers (Mauville's flower beds, mixed)     '=' paved road (soft edges, 2+ wide)
   '~' pond (shore pieces round it)   '_' the pond's near shore
-  'f' a wooden fence   'o' a planter box   'b' a round bush   's' a signpost   'n' the notice board
+  'f' a wooden fence   'o' a planter box   's' a signpost   'n' the notice board
   'W' the Battle Tower (cut from Battle Frontier, rows 0-14)   'G' 'M' 'L' 'S' buildings (stamped from Mauville:
   Game Corner, Mart, House 1 = 도감 연구소, House 2 = 타워 대장간)
 Buildings are copied block for block from MauvilleCity's own layout, so doors, roofs and walls are the game's.
@@ -34,22 +34,22 @@ PLAN = [
     '####........##WWWWWWWWWWWWWWWWW===========####',  # 5
     '####ffffffff..WWWWWWWWWWWWWWWWW===========####',  # 6
     '##..f,,,,,,f..WWWWWWWWWWWWWWWWW=============##',  # 7
-    '##..f,,,,,,fb.WWWWWWWWWWWWWWWWW=============##',  # 8
-    '##.bf,,,,,,f..WWWWWWWWWWWWWWWWW=============##',  # 9
+    '##..f,,,,,,f,.WWWWWWWWWWWWWWWWW=============##',  # 8
+    '##.,f,,,,,,f..WWWWWWWWWWWWWWWWW=============##',  # 9
     '##..f,,,,,,f..WWWWWWWWWWWWWWWWW=============##',  # 10
-    '##..fff..fffb.WWWWWWWWWWWWWWWWW=============##',  # 11
-    '##.b..........WWWWWWWWWWWWWWWWW=============##',  # 12
+    '##..fff..fff,.WWWWWWWWWWWWWWWWW=============##',  # 11
+    '##.,..........WWWWWWWWWWWWWWWWW=============##',  # 12
     '##..,,........WWWWWWWWWWWWWWWWW=============##',  # 13
     '##..,,........WWWWWWWWWWWWWWWWW=============##',  # 14
-    '##....GGGGGGG..b...n=====....b...MMMM....s==##',  # 15
+    '##....GGGGGGG..,...n=====....,...MMMM....s==##',  # 15
     '##....GGGGGGG..,,...=====...,,...MMMM.,,,.==##',  # 16
-    '##.b..GGGGGGG..,,...=====...,,...MMMM.,,,b==##',  # 17
+    '##.,..GGGGGGG..,,...=====...,,...MMMM.,,,,==##',  # 17
     '##....GGGGGGG.....o.=====.o......MMMM.....==##',  # 18
     '##...=======================================##',  # 19
     '============================================##',  # 20
     '============================================##',  # 21
     '##...=======================================##',  # 22
-    '##....b..b...b..b...=====...b..b...b..b.....##',  # 23
+    '##....,..,...,..,...=====...,..,...,..,.....##',  # 23
     '##.....LLLLL........=====........SSSS.......##',  # 24
     '##.....LLLLL..,,,...=====...,,,..SSSS.......##',  # 25
     '##.....LLLLL..,,,...=====...,,,..SSSS.......##',  # 26
@@ -57,10 +57,10 @@ PLAN = [
     '##...===================================....##',  # 28
     '##...===================================....##',  # 29
     '##..............................===.........##',  # 30
-    '##..b.....~~~~~~~~s...,,,,,....s===...,,,,..##',  # 31
-    '##........~~~~~~~~....,,,,,.b...===.##,,,,..##',  # 32
-    '##.,,,.b..~~~~~~~~..............===.##......##',  # 33
-    '##.,,,....~~~~~~~~..b...b.......===.##...b..##',  # 34
+    '##..,.....~~~~~~~~s...,,,,,....s===...,,,,..##',  # 31
+    '##........~~~~~~~~....,,,,,.,...===.##,,,,..##',  # 32
+    '##.,,,.,..~~~~~~~~..............===.##......##',  # 33
+    '##.,,,....~~~~~~~~..,...,.......===.##...,..##',  # 34
     '##.,,,....________..............===.........##',  # 35
     '################################===.##########',  # 36
     '################################===.##########',  # 37
@@ -127,6 +127,12 @@ def compose():
     for y, r in enumerate(PLAN):
         for x, c in enumerate(r):
             cls[y + PAD][x + PAD] = c
+    # above the top row: the tower's columns are the tower (its facade is repeated up there, so no tree half may hide under
+    # it), and a grass verge on the top row runs on up (a wood's edge must fall between two tree halves)
+    for x, c in enumerate(PLAN[0]):
+        if c in 'W.':
+            for y in range(PAD):
+                cls[y][x + PAD] = c
     # the mine road runs on into the wood below the map edge (seen, not walked: the edge row is the warp)
     for x, c in enumerate(PLAN[H - 1]):
         if c == '=':
@@ -155,6 +161,9 @@ def compose():
                 half = x % 2  # even padded columns = left halves, so every tree is whole
                 # build check (owner's call: no tree cut in two): every tree half has its partner beside it
                 assert at(x - half + (1 - half), y) == '#', f'half a tree at padded {x},{y} (plan {x - PAD},{y - PAD}): a wood must start on an even column and end on an odd one'
+                # ...and both halves have their canopy top and trunk on the same rows (a single trunk sticking out = half a tree)
+                pX = x - half + (1 - half)
+                assert (at(x, y - 1) in '#W') == (at(pX, y - 1) in '#W') and (at(x, y + 1) == '#') == (at(pX, y + 1) == '#'), f'half a tree at padded {x},{y} (plan {x - PAD},{y - PAD}): its partner column ends on another row'
                 if at(x, y - 1) not in '#W':
                     put(x, y, TREE_TOP[half], 1)
                 elif at(x, y + 1) != '#':
@@ -191,8 +200,6 @@ def compose():
                 put(x, y, FLOWERS[h(x, y) % len(FLOWERS)], 0)
             elif c == 'o':
                 put(x, y, PLANTER, 1)
-            elif c == 'b':
-                put(x, y, BUSH, 1)
             elif c == 's':
                 put(x, y, SIGN, 1)
             elif c == 'n':
@@ -222,6 +229,8 @@ def compose():
         put(x + PAD, y + PAD, GRASS, 1)
     signs = [(x, y) for y, r in enumerate(PLAN) for x, c in enumerate(r) if c in 'sn']
     mine = [(x, H - 1) for x, c in enumerate(PLAN[H - 1]) if c == '=']
+    # build check (owner's call): 0x025 is half of an Emerald tree, never drawn on its own
+    assert not any(c and c[0] == BUSH for row in grid for c in row), 'half a tree (0x025) in the plaza'
     return grid, doors, tower_at, signs, mine
 
 

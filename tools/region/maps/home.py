@@ -3,7 +3,7 @@ The farm is drawn here from scratch (owner's call: never pasted together from pi
 tilesets (General + Petalburg): PLAN is the map as text, every cell laid by FIXED rules from its neighbours (`piece`, the
 same rules as the beach: tools/region/maps/beach.py), with only the buildings stamped whole:
   '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges)
-  '.' grass   ',' flowers   'b' a bush   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
+  '.' grass   ',' flowers   's' a signpost   'm' the mailbox   ':' a dirt path (the sand-patch pieces)
   '~' the pond (fishing, pool 'pond')
   'H' the house (Brendan's house, block for block)
   'E' the 온실 (greenhouse), 'S' the 창고 (shed), 'B' the 사설 대장간 (private smithy): grass where each building stands
@@ -22,7 +22,7 @@ from mapkit import Map
 PLAN = """
 ################################################
 ################################################
-##...............b.,,...####................b.##
+##...............,.,,...####................,.##
 ##.........,,...........####..................##
 ##..HHHHH.........EEEEE.####..KKKKKKKKKK......##
 ##..HHHHH.........EEEEE.####..KKKKKKKKKK......##
@@ -41,14 +41,14 @@ PLAN = """
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##..:::::::::::::::::::::1::::::::::::.GGGGGG.##
 ##............::........####........::.GGGGGG.##
-##b...........::..SSS,,.####........::.GGGGGG.##
+##,...........::..SSS,,.####........::.GGGGGG.##
 ##............::..SSS...####..,,....::.GGGGGG.##
 ##..~~~~~~....::..SSS...####........::........##
-##..~~~~~~..b.::......b.####........::......b.##
+##..~~~~~~..,.::......,.####........::......,.##
 ##..~~~~~~....::........############22##########
 ##..~~~~~~....::........############::##########
 ##..~~~~~~....::........####........::........##
-##...BBBB.....::........####b.......::......b.##
+##...BBBB.....::........####,.......::......,.##
 ##...BBBB.....::........####........::........##
 ##...BBBB.....::........####....JJJJJJJJ......##
 ##..,BBBB...s.::........####....JJJJJJJJ......##
@@ -56,7 +56,7 @@ PLAN = """
 ##.........::::::::.,,..####.,..JJJJJJJJ......##
 ##.........::::::::.....####.,..JJJJJJJJ......##
 ##.......,,.............####....JJJJJJJJ...,,.##
-##b...................b.####b.................##
+##,...................,.####,.................##
 ##......................####..................##
 ################################################
 ################################################
@@ -88,6 +88,9 @@ def piece(x, y):
         half = x % 2
         # build check (owner's call: no tree cut in two): a wood starts on an even column and ends on an odd one
         assert at(x - half + (1 - half), y) == '#', f'half a tree at {x},{y}'
+        # ...and both halves have their canopy top and trunk on the same rows (a single trunk sticking out = half a tree)
+        pX = x - half + (1 - half)
+        assert (at(x, y - 1) == '#') == (at(pX, y - 1) == '#') and (at(x, y + 1) == '#') == (at(pX, y + 1) == '#'), f'half a tree at {x},{y}: its partner column ends on another row'
         if at(x, y - 1) != '#':
             return TREE_TOP[half], True
         if at(x, y + 1) != '#':
@@ -105,8 +108,6 @@ def piece(x, y):
         return (PATCH[k] if k else PATH), False
     if c == ',':
         return FLOWERS, False
-    if c == 'b':
-        return BUSH, True
     if c == 's':
         return SIGN, True
     if c == 'm':
@@ -187,6 +188,8 @@ for y in range(H):
             farm.sign(x, y, {(16, 17): '밭\n\n괭이로 풀밭을 갈아 밭을 만든다. 숲 너머의 땅은 원예 할머니에게 넓혀 달라고 하자.',
                              (12, 31): '택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다.'}[(x, y)])
 farm.spawn = (14, 33)
+# build check (owner's call): 0x025 is half of an Emerald tree, never drawn on its own
+assert not any((c & 0x3FF) == BUSH for c in farm.cells), 'half a tree (0x025) on the farm'
 farm.save()
 
 # 0 오두막: only the bed (owner's call: furniture is bought and placed); the shelf, the plant, the table and chairs

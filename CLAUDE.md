@@ -55,7 +55,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   converted results are committed).
 - Town collision: Emerald's own, plus `tools/town/render.py` `SOLID` for furniture it lets you walk on (lobby sofa, potted
   plants, Game Corner sofas, slot-row caps); the plaza's from `plaza.py` (each metatile's usual collision). Emerald trees are two metatiles wide: `plaza.py`
-  gives even padded columns the left halves and odd ones the right (build check, owner's call: a tree half without its partner fails the build in `plaza.py`, `beach.py` and `home.py`; so a wood starts on an even column and ends on an odd one, and a 3-wide road through a wood keeps a grass verge), and draws
+  gives even padded columns the left halves and odd ones the right (build check, owner's call: a tree half without its partner, or whose partner column ends on another row (a lone trunk sticking out), fails the build in `plaza.py`, `beach.py` and `home.py`; Emerald's one-metatile 「bush」 0x025 is half a tree too and is never drawn (also a build check); so a wood starts on an even column and ends on an odd one, and a 3-wide road through a wood keeps a grass verge), and draws
   every tree / bush entirely in the lower layer (town people are 32 px wide and tall, so Emerald's covering layer cut
   off whoever stood beside or below a wood). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept).
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,

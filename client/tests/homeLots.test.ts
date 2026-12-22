@@ -25,10 +25,14 @@ describe('마이 하우스 건물 배치', () => {
     expect(lotProblem('smithy', [2, 30], rest)).toBe('');
   });
   it('never cuts ground off', () => {
-    // a hive in the one-tile gap between the bush (2,21) wall and ... : any placement that leaves a pocket is refused
+    // a hive in a narrow gap between another building and the wood: any placement that leaves a pocket is refused
     const h = newHome(), lots = lotsOf(h, 0);
     let pockets = 0;
-    for (let y = 0; y < 40; y++) for (let x = 0; x < 48; x++) { const why = lotProblem('smithy', [x, y], lots); if (/갈 수 없는/.test(why)) pockets++; }
+    for (let sy = 0; sy < 40 && !pockets; sy++) for (let sx = 0; sx < 48 && !pockets; sx++) {
+      if (lotProblem('smithy', [sx, sy], lots)) continue;
+      const at = { ...lots, smithy: [sx, sy] as [number, number] };
+      for (let y = sy - 3; y < sy + 6 && !pockets; y++) for (let x = sx - 3; x < sx + 7; x++) if (/갈 수 없는/.test(lotProblem('hive0', [x, y], at))) { pockets++; break; }
+    }
     expect(pockets).toBeGreaterThan(0);
   });
   it('moves a building and keeps the others where they were', () => {

@@ -823,8 +823,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         return;
       }
       const b = btnKeys[k];
-      // 마이 하우스 (owner's call): Space never talks or uses the item in hand there (click / A do); in a dialogue it still advances.
-      if (b === 'A' && e.key === ' ' && clickTool && !busyRef.current && !state.busy) { e.preventDefault(); return; }
+      // 마이 하우스 (owner's call): Space never uses the item in hand there (click / A do); in a dialogue it still advances.
+      // People and Pokemon (kind 'mon', or an npc with no check / use) still answer Space there (owner's call).
+      if (b === 'A' && e.key === ' ' && clickTool && !busyRef.current && !state.busy) {
+        e.preventDefault();
+        if (e.repeat || ui.current || !state.me || state.me.moving) return;
+        const a = ahead(), sp = a?.spot;
+        if (sp && (sp.kind === 'mon' || (sp.kind === 'npc' && !sp.use && !sp.flat && (sp.hint ?? 'talk') === 'talk' && sp.gfx !== 'none'))) open(sp, a!.actor);
+        return;
+      }
       if (b && !e.repeat) { e.preventDefault(); press(b); }
     };
     const up = (e: KeyboardEvent) => {

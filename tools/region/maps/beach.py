@@ -3,7 +3,7 @@ scratch (owner's call: never pasted together from pieces of other maps) on Mauvi
 PLAN is the map as text and every cell is laid by FIXED rules from which of its neighbours are what (`piece`), with the
 pieces Emerald itself uses for those shapes (read off Route 117 / 118 / 109):
   '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges like the plaza)
-  '.' grass   ',' flowers   'b' a bush   's' a signpost   '=' paved road (2+ wide)
+  '.' grass   ',' flowers   's' a signpost   '=' paved road (2+ wide)
   '~' water: the lake (north-west), the river (from the lake to the sea) and the sea (south), told apart by POOLS
   ':' sand (the beach)      'R' a rock in the sea (2x2)     'H' the fishing house (General's own red-roof house, 4x4)
 Water meets grass with the pond pieces on the water cells (top / sides) and the grass cell below it (the near shore);
@@ -17,18 +17,18 @@ PLAN = """
 ##############################################
 ##................####..........,,,.......####
 ##..~~~~~~~~~~~...####.HHHH....,,,........####
-##..~~~~~~~~~~~...##...HHHH.........b.....####
+##..~~~~~~~~~~~...##...HHHH.........,.....####
 ##..~~~~~~~~~~~........HHHH.s...####......####
 ##..~~~~~~~~~~~........HHHH.....####..,,,...##
-##..~~~~~~~~~~~...b......==.....####..,,,...##
+##..~~~~~~~~~~~...,......==.....####..,,,...##
 ##.....~~~~..............==.................##
-##...,,~~~~....s.........==.....b...........##
+##...,,~~~~....s.........==.....,...........##
 ##.....~~~~..............==.................##
-##..b..~~~~...,,,........=====================
+##..,..~~~~...,,,........=====================
 ##.....~~~~...,,,........=====================
-##.....~~~~..........b...........,,,....b...##
-##.....~~~~.....b................,,,........##
-####...~~~~...........,,,....b..............##
+##.....~~~~..........,...........,,,....,...##
+##.....~~~~.....,................,,,........##
+####...~~~~...........,,,....,..............##
 ####...~~~~...........,,,.......s.........####
 ####...~~~~.....:::::.......:::::.........####
 ::::::::~~::::::::::::::::::::::::::::::::::::
@@ -91,6 +91,9 @@ def piece(x, y):
         half = x % 2
         # build check (owner's call: no tree cut in two): a wood starts on an even column and ends on an odd one
         assert at(x - half + (1 - half), y) == '#', f'half a tree at {x},{y}'
+        # ...and both halves have their canopy top and trunk on the same rows (a single trunk sticking out = half a tree)
+        pX = x - half + (1 - half)
+        assert (at(x, y - 1) == '#') == (at(pX, y - 1) == '#') and (at(x, y + 1) == '#') == (at(pX, y + 1) == '#'), f'half a tree at {x},{y}: its partner column ends on another row'
         if at(x, y - 1) != '#':
             return TREE_TOP[half], True
         if at(x, y + 1) != '#':
@@ -130,8 +133,6 @@ def piece(x, y):
         return ROAD[k or 'c'], False
     if c == ',':
         return FLOWERS[(x * 73856093 ^ y * 19349663) % len(FLOWERS)], False
-    if c == 'b':
-        return BUSH, True
     if c == 's':
         return SIGN, True
     if c in '.H':
@@ -172,6 +173,8 @@ for p in signs:
     m.sign(p[0], p[1], TEXTS[p])
 m.spawn = (W - 2, east[0])
 m.arena = 'sea'
+# build check (owner's call): 0x025 is half of an Emerald tree, never drawn on its own
+assert not any((c & 0x3FF) == BUSH for c in m.cells), 'half a tree (0x025) on the beach'
 m.save()
 
 # 낚시의 집: Mr. Briney's seaside cottage, whole.
