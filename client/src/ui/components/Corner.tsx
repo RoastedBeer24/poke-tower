@@ -73,7 +73,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
           <div className="tabs">{BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
           <button className="btn primary" data-numkeys onClick={go} disabled={rolling.some(Boolean)}>레버 당기기</button>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>{(meta.tp ?? 0).toLocaleString()} TP · {used >= spinsToday() ? '오늘 횟수를 다 써서 지금은 연습 (걸지도 받지도 않아요)' : `오늘 남은 횟수 ${spinsToday() - used}/${spinsToday()}`}</span>
+        <span className="muted" style={{ fontSize: 12 }}>{(meta.tp ?? 0).toLocaleString()} TP · 오늘 {used}번 돌렸어요</span>
         <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>배당: 7 7 7 ×100 · BAR ×30 · 피카츄 ×15 · 마릴 ×8 · 뚜벅쵸 ×5 · 버치열매 ×4<br />왼쪽부터 버치열매 2개 ×5 · 1개 ×2</span>
       </div>
     </Modal>

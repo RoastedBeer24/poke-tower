@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, SHIP_CAP, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
+  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
@@ -62,12 +62,12 @@ describe('마이 하우스 farm', () => {
     h.petTick = t0;
     expect(petsWater(h, t0 + H, { water: 1, grass: 0 })).toBe(2);
   });
-  it('shipping pays up to 10,000 TP a day and the rest the next day', () => {
+  it('shipping pays everything at once (no daily cap)', () => {
     const m = meta();
     homeOf(m).goods.balm = 20; // 14,000
     const [now, later] = ship(m, { balm: 20 });
-    expect(now).toBe(SHIP_CAP); expect(later).toBe(20 * PRICE.balm - SHIP_CAP);
-    expect(carryTotal(m)).toBe(later);
+    expect(now).toBe(20 * PRICE.balm); expect(later).toBe(0);
+    expect(carryTotal(m)).toBe(0);
   });
   it('land and house purchases', () => {
     const m = meta(1e6);
@@ -182,7 +182,6 @@ describe('마이 하우스 가공기', () => {
     expect(tick(m, t0 + 3 * H)).toEqual({ tea: 2 });
     const [now] = ship(m, { tea: 2 });
     expect(now).toBe(2 * PRICE.tea);
-    expect(SHIP_CAP).toBe(10000);
   });
   it('every processed good is a café premium ingredient with its own dish', () => {
     for (const id of PRODUCT_IDS) {

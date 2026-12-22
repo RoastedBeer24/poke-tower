@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { forgeOf, sell, sellsLeft, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, SELL_PER_DAY, startCraft, settleForge, canMake } from '../src/game/forge';
+import { forgeOf, sell, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, salePrice, startCraft, settleForge, canMake } from '../src/game/forge';
 import { learnSkill, pointsIn, clearTree } from '../src/game/skills';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
@@ -18,7 +18,7 @@ describe('forge skill tree', () => {
     expect(pointsIn(m, 'smith')).toBe(2);
   });
   it('the shared board: the same orders for everyone, staggered, paid by the grade handed over', async () => {
-    const { boardAt, orderById, deliverOrder, deliverBlock, finishJob, payOf, BOARD, KINDS, BOARD_PER_DAY } = await import('../src/game/forgeBoard');
+    const { boardAt, orderById, deliverOrder, deliverBlock, finishJob, payOf, BOARD, KINDS } = await import('../src/game/forgeBoard');
     const t = Date.UTC(2026, 11, 21, 12, 0, 0);
     const b = boardAt(t);
     expect(b.length).toBe(KINDS.reduce((a, k) => a + BOARD[k].slots, 0));
@@ -55,11 +55,11 @@ describe('forge skill tree', () => {
     expect(finishJob(m, r.id, 100).pay).toBe(0);
     const r2 = b.filter(x => x.kind === 'repair')[1]!;
     expect(finishJob(m, r2.id, 0).pay).toBe(Math.round(payOf(m, r2) * 0.4));
-    // The daily cap.
-    forgeOf(m).board = { day: forgeOf(m).board!.day, n: BOARD_PER_DAY };
+    // No daily cap (owner's call, 2026-12).
+    forgeOf(m).board = { day: forgeOf(m).board!.day, n: 999 };
     const o2 = b.find(x => x.kind === 'ore')!;
     forgeOf(m).ore[o2.lines[0]!.ore!] = 99;
-    expect(deliverBlock(m, o2, t)).toBe('오늘은 그만');
+    expect(deliverBlock(m, o2, t)).toBeNull();
   });
   it('held items and furniture orders take them from the bag / the house', async () => {
     const { orderById, deliverOrder } = await import('../src/game/forgeBoard');
@@ -80,14 +80,14 @@ describe('forge skill tree', () => {
     m.home!.decor[dr.decor!] = 2;
     expect(deliverOrder(m, decor!, 0)).toBeGreaterThan(0);
   });
-  it('the counter buys a limited number of goods a day', () => {
+  it('the counter buys any number of goods (no daily cap)', () => {
     const m = meta();
     const f = forgeOf(m);
-    for (let i = 0; i < SELL_PER_DAY + 2; i++) f.goods.push({ id: 'nails', g: 1 });
+    for (let i = 0; i < 200; i++) f.goods.push({ id: 'nails', g: 1 });
     let n = 0;
     while (sell(m, 0)) n++;
-    expect(n).toBe(SELL_PER_DAY);
-    expect(sellsLeft(f, smithSkills(m))).toBe(0);
+    expect(n).toBe(200);
+    expect(smithSkills(m)).toBeDefined();
   });
   it('bulk adds held items, discount cheapens ore, thrifty may keep coal', () => {
     const m = meta(130);
@@ -158,7 +158,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(m.home?.decor.decor_solid_board).toBe(1);
   });
   it('smithy upgrades cost TP, need the level and change the knobs', async () => {
-    const { buyFac, facBlock, smithTuning, sellsPerDay } = await import('../src/game/forge');
+    const { buyFac, facBlock, smithTuning } = await import('../src/game/forge');
     const m = meta(0, 50000);
     expect(facBlock(m, 'bellows')).toMatch(/사설 대장간/);
     forgeOf(m).home = 1;
@@ -170,7 +170,7 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(buyFac(m, 'bellows')).toBe(false);                         // step 2 needs the enlarged smithy
     forgeOf(m).xp = 100;
     expect(buyFac(m, 'shelf')).toBe(true);
-    expect(sellsPerDay({}, forgeOf(m).fac)).toBe(SELL_PER_DAY + 15);
+    expect(salePrice(recipe('nails'), 1, {}, forgeOf(m).fac)).toBeGreaterThan(salePrice(recipe('nails'), 1));
   });
   it('the plaza makes the basics only; the private smithy is bought and enlarged; old upgrades bring it', async () => {
     const { placeBlock, buySmithy, smithyBlock, migrateForge, SMITHIES, TOWN_MAX_LEVEL } = await import('../src/game/forge');

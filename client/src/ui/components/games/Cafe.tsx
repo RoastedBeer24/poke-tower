@@ -271,7 +271,6 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
         <div className="cafe-intro">
           <b className="cafe-total">{result.free ? `번 TP ${result.earned.toLocaleString()}${PRACTICE}` : `+${result.paid.toLocaleString()} TP`}</b>
           <span>서빙 {result.served}명 · 놓친 손님 {result.lost}명 · 최고 {result.best}연속 · 좋아하는 맛 {result.liked}번</span>
-          {!result.free && result.paid < result.earned && <span className="muted">오늘 상한을 넘긴 만큼은 내일 들어와요.</span>}
           {Object.keys(result.used).length > 0 && <span className="cafe-crops">쓴 재료: {Object.entries(result.used).map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop].name} ${n}개`).join(', ')}</span>}
         </div>
       )}

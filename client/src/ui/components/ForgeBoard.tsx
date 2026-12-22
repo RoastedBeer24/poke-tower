@@ -9,7 +9,7 @@ import { tpText } from '../../game/tp';
 import { api, ApiError } from '../../net/api';
 import type { Meta } from '../../game/types';
 import { findRecipe, type ForgeState } from '../../game/forge';
-import { BOARD, boardPerDay, BOARD_TP_CAP, paidToday, KINDS, boardAt, deliverBlock, deliverOrder, doneToday, lineText, payOf, type BoardOrder, type Kind } from '../../game/forgeBoard';
+import { BOARD, paidToday, KINDS, boardAt, deliverBlock, deliverOrder, doneToday, lineText, payOf, type BoardOrder, type Kind } from '../../game/forgeBoard';
 import { productSrc } from './ForgeGame';
 import { Pic, ORE_PIC } from './orePic';
 
@@ -59,7 +59,7 @@ export function ForgeBoard({ meta, onRepair }: { meta: Meta; onRepair: (o: Board
     <div className="col" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="muted grow" style={{ fontSize: 12 }}>
-          {online ? '광장 모두가 함께 보는 게시판이에요. 먼저 맡는 사람이 임자!' : '오프라인: 혼자 보는 게시판이에요.'} 오늘 <b>{done}</b> / {boardPerDay(meta)}건 · 사례 {tpText(paidToday(f))} / {tpText(BOARD_TP_CAP)}
+          {online ? '광장 모두가 함께 보는 게시판이에요. 먼저 맡는 사람이 임자!' : '오프라인: 혼자 보는 게시판이에요.'} 오늘 <b>{done}</b>건 · 사례 {tpText(paidToday(f))}
         </span>
       </div>
       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
@@ -99,7 +99,7 @@ export function ForgeBoard({ meta, onRepair }: { meta: Meta; onRepair: (o: Board
           );
         })}
       </div>
-      <span className="muted" style={{ fontSize: 11 }}>의뢰는 종류마다 1~30분마다 바뀌어요(수리는 1분). 더 좋은 품질로 건네면 사례가 늘고, 수리는 솜씨만큼 받아요. 하루에 {boardPerDay(meta)}건, 사례 {tpText(BOARD_TP_CAP)}까지 맡을 수 있어요(넘기는 의뢰는 다 받아요).</span>
+      <span className="muted" style={{ fontSize: 11 }}>의뢰는 종류마다 1~30분마다 바뀌어요(수리는 1분). 더 좋은 품질로 건네면 사례가 늘고, 수리는 솜씨만큼 받아요.</span>
     </div>
   );
 }

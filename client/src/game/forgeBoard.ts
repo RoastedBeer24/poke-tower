@@ -4,7 +4,7 @@
 // id names its kind, slot and posting (`kind:slot:epoch`), so every device and the server agree on what it asks and pays.
 // Taking one: the server (server/src/index.ts /forge*) records who took it first (a repair is claimed while it is worked);
 // offline and when the server can't be reached the local list `ForgeState.taken` keeps the same rules for this save.
-// A daily cap (BOARD_PER_DAY) on commissions done, so bought ore can't be turned into TP without end.
+// No daily cap (owner's call, 2026-12).
 import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { noteStat } from './stats';
@@ -29,10 +29,6 @@ export const BOARD: Record<Kind, KindDef> = {
   big: { name: '큰 의뢰', slots: 1, every: 30, mult: 2.2, desc: '여러 물건을 한꺼번에. 다 갖추면 넉넉히 받아요.' },
 };
 export const KINDS = Object.keys(BOARD) as Kind[];
-/** Commissions one save may finish a day (repairs included), and the TP they may pay in a day (the order that crosses it
- *  still pays in full); the board itself never runs dry. */
-export const BOARD_PER_DAY = 40;
-export const BOARD_TP_CAP = 20000;
 
 /** A line of an order: goods of a grade (recipe), held items (recipe with `held`), furniture (recipe with `decor`) or ore. */
 export interface Line { recipe?: string; ore?: Ore; min: number; n: number }
@@ -115,10 +111,8 @@ export function boardAt(now = Date.now()): BoardOrder[] {
 
 // --- this save's side ---
 const rank = (meta: Meta, id: string) => ranksOf(meta, 'smith')[id] ?? 0;
-/** What an order pays this save (the 입소문 skill). */
-export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * (1 + 0.12 * rank(meta, 'word') + (rank(meta, 'tycoon') ? 0.1 : 0)));
-/** Commissions a day for this save (의뢰 전문가: 5 more a rank). */
-export const boardPerDay = (meta: Meta) => BOARD_PER_DAY + 5 * rank(meta, 'boardpro');
+/** What an order pays this save (the 입소문 / 의뢰 전문가 skills). */
+export const payOf = (meta: Meta, o: BoardOrder) => Math.round(o.pay * (1 + 0.12 * rank(meta, 'word') + 0.06 * rank(meta, 'boardpro') + (rank(meta, 'tycoon') ? 0.1 : 0)));
 /** Commissions finished today. */
 export const doneToday = (f: ForgeState) => (f.board?.day === today() ? f.board.n : 0);
 /** TP the board paid today. */
@@ -145,7 +139,6 @@ export function deliverBlock(meta: Meta, o: BoardOrder, now = Date.now()): strin
   const f = forgeOf(meta);
   if (now >= o.ends) return '내려갔어요';
   if (isTaken(f, o.id)) return '완료';
-  if (doneToday(f) >= boardPerDay(meta) || paidToday(f) >= BOARD_TP_CAP) return '오늘은 그만';
   if (o.kind === 'repair') return o.lv > levelOf(f.xp) ? `Lv.${o.lv + 1}부터` : null;
   return o.lines.every(l => haveLine(meta, l)) ? null : '물건 없음';
 }

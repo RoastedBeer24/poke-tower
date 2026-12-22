@@ -218,7 +218,7 @@ describe('cafe and the Game Corner', () => {
     expect(m.tp).toBe(640);
     expect(m.games!.seat).toBeUndefined();
   });
-  it('closing early pays what was earned; past the cap it is a practice shift', () => {
+  it('closing early pays what was earned; no daily cap', () => {
     const s = newShift(9);
     s.seats[0] = cust('milk');
     addToTray(s, 'milk');
@@ -230,6 +230,6 @@ describe('cafe and the Game Corner', () => {
     expect(payOut(m, 'cafe', s.earned)).toBe(s.earned);
     m.games!.net.cafe = GAMES.cafe.cap;
     startPlay(m, 'cafe');
-    expect(payOut(m, 'cafe', 500)).toBe(0);
+    expect(payOut(m, 'cafe', 500)).toBe(500);
   });
 });

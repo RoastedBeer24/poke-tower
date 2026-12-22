@@ -6,7 +6,7 @@ import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel } from '../src/game/g
 import { makeRace, runRace } from '../src/game/games/race';
 import { judge, hlPot, statOf } from '../src/game/games/highlow';
 import { memDeck } from '../src/game/games/memory';
-import { blockedWhy, payOut, startPlay, GAMES, winLeft, stakeMore } from '../src/game/games/common';
+import { blockedWhy, payOut, startPlay, winLeft } from '../src/game/games/common';
 import type { PCard } from '../src/game/games/cards';
 import type { Meta } from '../src/game/types';
 
@@ -147,23 +147,17 @@ describe('볼토리 뒤집기 / 레이스 / 하이로우 / 짝 맞추기', () =>
     expect(d).toHaveLength(20);
     expect(new Set(d).size).toBe(10);
   });
-  it('daily caps', () => {
+  it('no daily caps (owner\'s call, 2026-12); a practice round an old save left open pays nothing', () => {
     const meta = { tp: 1000 } as Meta;
     expect(blockedWhy(meta, 'blackjack', 50)).toBe('');
     startPlay(meta, 'blackjack', 50);
     expect(meta.tp).toBe(950);
-    expect(payOut(meta, 'blackjack', 99999)).toBe(GAMES.blackjack.cap + 50);
-    expect(winLeft(meta, 'blackjack')).toBe(0);
-    // Past the cap the game goes on as practice: nothing staked, nothing paid, even with no TP.
+    expect(payOut(meta, 'blackjack', 99999)).toBe(99999);
+    expect(winLeft(meta, 'blackjack')).toBe(Infinity);
     meta.tp = 0;
-    expect(blockedWhy(meta, 'blackjack', 50)).toBe('');
-    startPlay(meta, 'blackjack', 50);
-    expect(meta.tp).toBe(0);
-    expect(stakeMore(meta, 'blackjack', 50)).toBe(true);
-    expect(meta.tp).toBe(0);
-    expect(payOut(meta, 'blackjack', 500)).toBe(0);
-    // A new round of a game still under its cap is a paid one again.
     expect(blockedWhy(meta, 'race', 50)).toBe('TP가 모자라요.');
+    meta.games!.free = 'race';
+    expect(payOut(meta, 'race', 500)).toBe(0);
     meta.tp = 100;
     startPlay(meta, 'race', 50);
     expect(meta.tp).toBe(50);
@@ -201,16 +195,14 @@ describe('open rounds (seat) and furiten after a pass', () => {
 });
 
 describe('cap carry-over', () => {
-  it('pays the part a cap cut off at the next reset', async () => {
-    const { payOut, GAMES } = await import('../src/game/games/common');
-    const { settleCarry, carryTotal, today } = await import('../src/game/tp');
+  it('TP an old cap held back is paid at the next reset', async () => {
+    const { settleCarry, carryTotal, carryTp, today } = await import('../src/game/tp');
     const meta = { tp: 0 } as unknown as import('../src/game/types').Meta;
-    const cap = GAMES.memory.cap;
-    expect(payOut(meta, 'memory', cap + 500)).toBe(cap);
+    carryTp(meta, 'memory', 500);
     expect(carryTotal(meta)).toBe(500);
     expect(settleCarry(meta)).toBe(0); // not before the reset
     expect(settleCarry(meta, today() + 1)).toBe(500);
-    expect(meta.tp).toBe(cap + 500);
+    expect(meta.tp).toBe(500);
     expect(meta.tpCarry).toBeUndefined();
   });
 });

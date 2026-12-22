@@ -18,7 +18,7 @@ import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
-  plotState, plotXY, petTalk, petsOf, settle, shipLeft, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
+  plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
 } from '../../game/home';
@@ -241,7 +241,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     updateSlot(s => { r = ship(s.meta, { ...homeOf(s.meta).goods }); });
     if (!r[0] && !r[1]) return;
     sfx('buy');
-    toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.${r[1] ? ` 오늘 상한을 넘은 ${tpText(r[1])}는 내일 자동으로 들어와요.` : ''}`);
+    toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.`);
   };
   const goVisit = async () => {
     const list = await friendList();
@@ -324,7 +324,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         playCry('pelipper');
         const hh = homeOf(currentSlot().meta);
         const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g]) => a + goodWorth(currentSlot().meta, g), 0);
-        return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.\n\n오늘 바로 받을 수 있는 TP: ${tpText(shipLeft(currentSlot().meta))} (넘는 만큼은 내일 자동으로 들어온다)` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
+        return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
       farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.${hasTool(currentSlot().meta, 'hoe') && hasTool(currentSlot().meta, 'can') ? '' : '\n\n괭이와 물뿌리개가 없으면 타워 광장 동쪽의 노점 거리에 가 보렴. 도구 노점에서 판단다.'}\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
         { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '땅 넓히기 · 도구', run: () => openMenu('field') }, { label: '그만두기', run: () => undefined }] }; } });

@@ -7,8 +7,7 @@
 // real time, but only while watered: each of a crop's three stages needs water once (the soil dries when a stage ends);
 // an unwatered crop waits and never dies. Ripe ones are picked (regrowing crops grow back). Water comes from the watering
 // can (its tier waters / plants / picks 1, 3 or 5 plots in a line), 연꽃몬 스프링클러 (the eight plots round it stay wet)
-// and Water-type house Pokemon. Goods go to 펠리퍼 택배 (shipping) for TP: a 10,000 TP daily cap, what it cuts off is paid
-// the next day (game/tp.ts carryTp, owner's rule for every cap).
+// and Water-type house Pokemon. Goods go to 펠리퍼 택배 (shipping) for TP (no daily cap).
 // The house: four levels bought with TP (오두막 -> 단층집 -> 2층집 -> + 비밀기지), furniture (Emerald's secret base dolls and
 // cushions) placed where you stand facing, up to six box Pokemon living there (they help on the farm and give goods).
 // Friends can visit (server/src/index.ts /home): they only look, unless you allow watering or watering + picking.
@@ -20,7 +19,7 @@ import { noteStat } from './stats';
 import type { Meta, Mon } from './types';
 import { species, koItem } from './dex';
 import { noteDiary } from './diary';
-import { addTp, carryTp, today, type TpSource } from './tp';
+import { addTp, today, type TpSource } from './tp';
 import { addGift } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
@@ -202,14 +201,11 @@ export const CANS = [
 ];
 export const SPRINKLER_PRICE = 8000, MAX_SPRINKLERS = 4;
 export const MAX_PETS = 6;
-export const SHIP_CAP = 10000;
 /** Farm level from xp (1-20, game/skills.ts profession 'farmer'). */
 export const farmLevel = (xp: number) => profLevel('farmer', xp);
 export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
 /** The farmer's ranks (game/skills.ts). */
 export const farmSkills = (meta: Meta): Ranks => ranksOf(meta, 'farmer');
-/** Today's shipping cap (농장 경영 adds 2,000). */
-export const shipCap = (meta: Meta) => SHIP_CAP + 2000 * (farmSkills(meta).manage ?? 0);
 
 // --- seasons and weather (the real local calendar; game/tp.ts today() counts the same local days) ---
 const DAY = 86400_000;
@@ -655,10 +651,10 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
 // --- money ---
 /** A seed's price (씨앗 도매: 10% off a rank). */
 export const seedPrice = (meta: Meta, c: CropId) => Math.round(CROPS[c].seed * (1 - 0.1 * (farmSkills(meta).seeds ?? 0)));
-/** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods). */
+/** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods, 농장 경영 on all). */
 export function shipPrice(meta: Meta, g: GoodId): number {
   const sk = farmSkills(meta);
-  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0))));
+  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0)));
 }
 export function buySeeds(meta: Meta, c: CropId, n: number): string {
   const h = homeOf(meta), cost = seedPrice(meta, c) * n;
@@ -668,7 +664,7 @@ export function buySeeds(meta: Meta, c: CropId, n: number): string {
   h.seeds[c] = (h.seeds[c] ?? 0) + n;
   return '';
 }
-/** Ship goods: TP now up to today's cap, the rest the next day. Returns [paid now, held for tomorrow]. */
+/** Ship goods for TP (no daily cap since 2026-12, owner's call). Returns [paid, 0]. */
 export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [number, number] {
   const h = homeOf(meta);
   let total = 0;
@@ -686,11 +682,9 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
   shipDexGifts(meta);
   const d = today();
   if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
-  const now = Math.min(total, Math.max(0, shipCap(meta) - h.ship.tp));
-  h.ship.tp += now;
-  if (now) addTp(meta, now, 'home');
-  if (total > now) carryTp(meta, 'home', total - now);
-  return [now, total - now];
+  h.ship.tp += total;
+  if (total) addTp(meta, total, 'home');
+  return [total, 0];
 }
 /** What k of a good ship for now (the best stars go first, as `ship` sends them). */
 export function shipValue(meta: Meta, g: GoodId, k: number): number {
@@ -722,7 +716,6 @@ export function compost(meta: Meta, g: CropId): string {
   (h.fert ??= {}).basic = (h.fert.basic ?? 0) + 1;
   return '';
 }
-export const shipLeft = (meta: Meta) => { const h = homeOf(meta), cap = shipCap(meta); return h.ship.day === today() ? Math.max(0, cap - h.ship.tp) : cap; };
 
 // --- 온실 · 양봉통 · 출하 도감 · 열매 ---
 export const GREENHOUSE = { price: 150000, level: 12 };

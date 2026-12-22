@@ -2,7 +2,6 @@
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
-// The counter buys a limited number of goods a day (SELL_PER_DAY), so bought ore can't be turned into TP without end.
 import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { noteStat } from './stats';
@@ -198,7 +197,7 @@ export const FACILITIES: Record<FacId, { name: string; desc: string; prices: num
   anvil: { name: '큰 모루', desc: '모루가 열을 품어 쇠가 천천히 식는다', prices: [4000, 10000, 24000], level: [2, 5, 9] },
   wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [4000, 10000, 24000], level: [2, 5, 9] },
   trough: { name: '큰 물통', desc: '담금질 때 맞출 색이 넓어진다', prices: [3000, 9000], level: [0, 6] },
-  shelf: { name: '진열대', desc: '판매대가 하루에 15개씩 더 사 준다', prices: [5000, 12000, 30000], level: [2, 6, 10] },
+  shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [5000, 12000, 30000], level: [2, 6, 10] },
   store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [5000, 15000], level: [3, 8] },
 };
 export const FAC_IDS = Object.keys(FACILITIES) as FacId[];
@@ -303,12 +302,8 @@ const MULT = [0.7, 1, 1.4, 2];
 export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
 /** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
 export const COUNTER_CUT = 0.35;
-export const salePrice = (r: Recipe, g: number, sk: Ranks = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle') + (rank(sk, 'tycoon') ? 0.2 : 0)));
-/** Goods the counter buys a day (ten times the first numbers, owner's call). */
-export const SELL_PER_DAY = 60;
-export const SELL_PER_REGULARS = 30;
-export const sellsPerDay = (sk: Ranks, fac: Fac = {}) => SELL_PER_DAY + SELL_PER_REGULARS * rank(sk, 'regulars') + 15 * (fac.shelf ?? 0);
-export const sellsLeft = (f: ForgeState, sk: Ranks) => sellsPerDay(sk, f.fac) - (f.sold?.day === today() ? f.sold.n : 0);
+/** The counter's price: skills 흥정 / 대상인 / 단골손님 and the 진열대 facility raise it. No daily limit (owner's call, 2026-12). */
+export const salePrice = (r: Recipe, g: number, sk: Ranks = {}, fac: Fac = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle') + (rank(sk, 'tycoon') ? 0.2 : 0) + 0.05 * rank(sk, 'regulars') + 0.04 * (fac.shelf ?? 0)));
 export const heldCount = (sk: Ranks, g: number) => HELD_COUNT[g] + rank(sk, 'bulk');
 export const oreCost = (sk: Ranks, o: Ore) => Math.round((ORES[o].price ?? 0) * (1 - 0.1 * rank(sk, 'discount')));
 
@@ -380,8 +375,8 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
 export function sell(meta: Meta, i: number): number {
   const f = forgeOf(meta), sk = smithSkills(meta);
   const it = f.goods[i];
-  if (!it || sellsLeft(f, sk) <= 0) return 0;
-  const p = salePrice(recipe(it.id), it.g, sk);
+  if (!it) return 0;
+  const p = salePrice(recipe(it.id), it.g, sk, f.fac);
   f.goods.splice(i, 1);
   const day = today();
   f.sold = { day, n: (f.sold?.day === day ? f.sold.n : 0) + 1 };

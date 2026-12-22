@@ -60,7 +60,7 @@ export const TREES: Record<Prof, Branch[]> = {
     ] },
     { name: '장사', skills: [
       { id: 'haggle', name: '흥정', desc: '가게에 파는 값이 단계마다 8% 오른다.', max: 3 },
-      { id: 'regulars', name: '단골손님', desc: '가게가 하루에 사 주는 물건이 단계마다 30개 늘어난다.', max: 2 },
+      { id: 'regulars', name: '단골손님', desc: '가게가 단계마다 5% 더 비싸게 사 준다.', max: 2 },
       { id: 'word', name: '입소문', desc: '주문·수리 사례가 단계마다 12% 늘어난다.', max: 2, req: ['haggle'] },
       { id: 'discount', name: '도매 거래', desc: '재료를 단계마다 10% 싸게 산다.', max: 2 },
       { id: 'thrifty', name: '알뜰한 불', desc: '만들 때 단계마다 25% 확률로 석탄을 쓰지 않는다.', max: 2 },
@@ -69,7 +69,7 @@ export const TREES: Record<Prof, Branch[]> = {
     { name: '명장의 길', skills: [
       { id: 'smithxp', name: '수련의 나날', desc: '대장장이 경험치를 단계마다 20% 더 얻는다.', max: 2 },
       { id: 'oresave', name: '광석 아끼기', desc: '만들 때 2개 이상 드는 광석(석탄 말고)을 종류마다 단계마다 8% 확률로 1개 덜 쓴다.', max: 2, lv: 6 },
-      { id: 'boardpro', name: '의뢰 전문가', desc: '공용 의뢰를 하루에 단계마다 5건 더 맡을 수 있다.', max: 2, lv: 8 },
+      { id: 'boardpro', name: '의뢰 전문가', desc: '공용 의뢰의 사례가 단계마다 6% 늘어난다.', max: 2, lv: 8 },
       { id: 'artisan', name: '장인의 혼', desc: '모든 품질 기준이 5점 내려간다. (대상인과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'tycoon' },
       { id: 'tycoon', name: '대상인', desc: '가게에 파는 값이 20%, 의뢰 사례가 10% 오른다. (장인의 혼과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'artisan' },
     ] },
@@ -145,7 +145,7 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'ship', name: '펠리퍼 단골', desc: '작물을 보낼 때 받는 TP가 단계마다 6% 오른다.', max: 3 },
       { id: 'seeds', name: '씨앗 도매', desc: '씨앗을 단계마다 10% 싸게 산다.', max: 2 },
       { id: 'pets', name: '포켓몬 친구', desc: '물 타입 포켓몬이 한 시간에 물을 주는 밭이 단계마다 1칸 늘어난다.', max: 3 },
-      { id: 'manage', name: '농장 경영', desc: '펠리퍼 택배의 하루 상한이 2,000 TP 늘어난다.', max: 1, req: ['ship'], lv: 12 },
+      { id: 'manage', name: '농장 경영', desc: '펠리퍼 택배로 보내는 모든 물건 값이 5% 오른다.', max: 1, req: ['ship'], lv: 12 },
     ] },
     { name: '농부의 길', skills: [
       { id: 'farmxp', name: '흙의 수련', desc: '농사 경험치를 단계마다 20% 더 얻는다.', max: 2 },

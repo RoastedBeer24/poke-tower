@@ -1,5 +1,4 @@
 // Game Corner: a slot machine paid in TP. 포켓 증권 (stocks in TP) is in game/market.ts and re-exported below.
-import { effectOn } from './market';
 
 // ---- Slots ----
 export type Reel = 'seven' | 'bar' | 'pikachu' | 'marill' | 'oddish' | 'cherry';
@@ -32,7 +31,7 @@ export function slotReturn(): number {
 }
 export const today = () => new Date().toDateString();
 /** Spins a day; 에테르재단 crashing keeps the corner open longer. */
-export const spinsToday = () => SPINS_PER_DAY + (effectOn('aether') ? 100 : 0);
+export const spinsToday = () => Infinity;   // no daily limit any more (owner's call, 2026-12)
 
 // ---- Stocks: 포켓 증권 lives in game/market.ts (re-exported here for older imports) ----
 export * from './market';

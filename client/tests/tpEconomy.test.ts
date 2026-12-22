@@ -5,10 +5,11 @@ import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel, vfTp } from '../src/
 import { memDeck, memPrize, MEM_STAKE } from '../src/game/games/memory';
 import { hlPot, HL_MAX, HL_STAKE, randomMon, randomStat, statOf, STATS, type Stat } from '../src/game/games/highlow';
 import { GAMES } from '../src/game/games/common';
-import { slotReturn, SPINS_PER_DAY, BETS } from '../src/game/corner';
+import { slotReturn, BETS } from '../src/game/corner';
 import { FINDS } from '../src/game/dig';
-import { RECIPES, salePrice, SELL_PER_DAY } from '../src/game/forge';
-import { BOARD_TP_CAP } from '../src/game/forgeBoard';
+import { RECIPES, salePrice } from '../src/game/forge';
+// No daily caps since 2026-12 (owner's call): these are a day's typical play, as the old caps were.
+const SPINS_PER_DAY = 300, SELL_PER_DAY = 60, BOARD_TP_CAP = 20000;
 const QUIZ_PER_DAY = 100, QUIZ_WON = 10; // ui/components/Quiz.tsx (a UI module: not importable here)
 import { FACILITIES, winBp } from '../src/game/facility/facility';
 import { ALL_SPECIES, species } from '../src/game/dex';
@@ -128,7 +129,7 @@ run('TP economy', () => {
         const cost = (r: (typeof RECIPES)[number]) => Object.entries(r.needs).reduce((a, [o, n]) => a + BUY[o]! * (n ?? 0), 0) * (perks ? 0.8 : 1);
         const best = buyable.filter(r => r.level <= lv).map(r => ({ r, net: salePrice(r, g) * (1 + 0.1 * perks) - cost(r) })).sort((a, b) => b.net - a.net)[0]!;
         const sells = SELL_PER_DAY + 30 * perks;
-        const ord = BOARD_TP_CAP;   // the shared board's daily cap (game/forgeBoard.ts)
+        const ord = BOARD_TP_CAP;   // a day's worth of board orders
         rows.push([`대장간 (${name})`, `판매 ${sells} + 의뢰 상한`, sells * best.net + ord, (sells + 5) * 1.2, `판매대 ${best.r.name} 개당 순이익 ${best.net.toFixed(0)} (산 광석)`]);
       }
     }

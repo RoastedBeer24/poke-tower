@@ -8,7 +8,7 @@ import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { startPractice, type PracticeFoe } from './Practice';
-import { GAMES, MACHINE_GAMES, winLeft, type GameId } from '../../game/games/common';
+import { GAMES, MACHINE_GAMES, type GameId } from '../../game/games/common';
 import { fishLevelOf, tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
@@ -234,7 +234,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { if (meta.games?.seat) settleLeftover(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // TP the daily caps cut off is paid once they reset (game/tp.ts carry): on arrival and at midnight while here.
   useEffect(() => {
-    const pay = () => { let n = 0; if (currentSlot().meta.tpCarry) updateSlot(s => { n = settleCarry(s.meta); }); if (n) toast(`어제 하루 상한을 넘겨 벌어 둔 ${tpText(n)}가 들어왔어요.`); };
+    const pay = () => { let n = 0; if (currentSlot().meta.tpCarry) updateSlot(s => { n = settleCarry(s.meta); }); if (n) toast(`예전 하루 상한으로 미뤄 둔 ${tpText(n)}가 들어왔어요.`); };
     pay();
     const t = setInterval(pay, 60000);
     return () => clearInterval(t);
@@ -246,12 +246,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const goFish = (pool: Pool, what: string): Talk => {
     const m = currentSlot().meta;
     if (!tackleOf(m).rod) return { name: '', text: `${what}\n\n낚싯대가 있으면 낚시를 할 수 있을 것 같다. (물빛 해변의 낚시의 집)` };
-    return { name: '', text: `${what}${winLeft(m, 'fishing') ? '' : '\n\n(오늘 낚시로 벌 수 있는 TP는 다 벌었다. 지금은 연습 삼아 낚을 수 있다.)'}`,
+    return { name: '', text: what,
       choices: [{ label: `낚시한다 (${RODS[tackleOf(m).rod]!.name})`, run: () => { setFishAt(pool); setCorner('fishing'); } }, { label: '그만둔다', run: () => undefined }] };
   };
   const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.' };
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
-  const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name + (winLeft(currentSlot().meta, id) ? '' : ' (연습 판)'), run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
+  const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);

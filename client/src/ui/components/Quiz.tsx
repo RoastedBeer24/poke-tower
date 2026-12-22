@@ -1,5 +1,5 @@
 import { Kbd } from './Kbd';
-// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. TP per right answer, QUIZ_PER_DAY paid answers a day.
+// 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. TP per right answer, every right answer pays.
 import { noteStat } from '../../game/stats';
 import { useMemo, useState } from 'react';
 import { useApp } from '../store';
@@ -13,7 +13,7 @@ import { addTp } from '../../game/tp';
 import { holdInput } from '../inputGuard';
 import { BEAT } from '../beat';
 
-export const QUIZ_PER_DAY = 100; // paid answers a day (ten times the first number, owner's call); then it goes on unpaid
+export const QUIZ_PER_DAY = Infinity; // no daily limit any more (owner's call, 2026-12)
 export const QUIZ_WON = 10;
 type Kind = 'silhouette' | 'cry' | 'type';
 interface Q { kind: Kind; answer: string; choices: string[]; mon: string }
@@ -41,12 +41,10 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const q = useMemo(makeQuestion, [n]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
-  const [paidNow, setPaidNow] = useState(false); // this answer paid (read before the save counts it)
   const fx = useFxOverlay(mini);
   const answer = (c: string) => {
     if (chosen) return;
     holdInput(BEAT.short); // the answer shows before 다음 문제 can be pressed
-    setPaidNow(earned < QUIZ_PER_DAY);
     setChosen(c);
     if (q.kind !== 'type') playCry(q.mon);
     if (c === q.answer) {
@@ -74,9 +72,9 @@ export function Quiz({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
-        {chosen && <b>{chosen === q.answer ? `정답! ${paidNow ? `+${QUIZ_WON} TP` : '(오늘 상금은 다 받았어요)'}` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
+        {chosen && <b>{chosen === q.answer ? `정답! +${QUIZ_WON} TP` : `아쉬워요! 정답은 ${label(q.answer)}`}</b>}
         {chosen && <button className="btn primary" data-numkeys onClick={() => { setChosen(null); setN(n + 1); }}><Kbd k="1" />다음 문제</button>}
-        <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {earned * QUIZ_WON}/{QUIZ_PER_DAY * QUIZ_WON} TP</span>
+        <span className="muted" style={{ fontSize: 12 }}>연속 정답 {streak} · 최고 {Math.max(meta.quiz?.best ?? 0, streak)} · 오늘 받은 상금 {(earned * QUIZ_WON).toLocaleString()} TP</span>
       </div>
     </Modal>
   );

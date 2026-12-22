@@ -23,7 +23,7 @@ export function Inbox({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="알림함" onClose={onClose}>
       <div className="col" style={{ gap: 6, maxWidth: 760, minWidth: 'min(560px, 86vw)' }}>
-        {!list.length && <span className="muted">아직 알림이 없어요. 업적을 달성하거나, 하루 상한을 넘겨 벌어 둔 TP가 다음 날 들어오면 여기에 남아요.</span>}
+        {!list.length && <span className="muted">아직 알림이 없어요. 업적을 달성하거나 선물이 오면 여기에 남아요.</span>}
         {list.map(i => (
           <div key={i.id} className="box inbox-row" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px' }}>
             <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : '💰'}</span>

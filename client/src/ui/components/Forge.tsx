@@ -9,7 +9,7 @@ import { eul } from '../../game/battle/josa';
 import { tpText, tpOf } from '../../game/tp';
 import {
   RECIPES, ORES, GRADES, LEVEL_NAME, levelOf, nextLevelAt, canMake, finishCraft, startCraft, settleForge, repairRecipe, sell, buyOre, recipe, salePrice,
-  sellsLeft, sellsPerDay, heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
+  heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
   TOOL_BASE_ICON,
@@ -107,7 +107,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
@@ -132,15 +132,15 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           </div>
         ))}
         {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 캔 광맥은 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>}
-        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게가 오늘 더 사 줄 수 있는 물건: <b>{Math.max(0, sellsLeft(f, sk))}</b>개 (하루 {sellsPerDay(sk, f.fac)}개). 남은 물건은 주문에 건네도 돼요.</span>}
+        {tab === 'sell' && <span className="muted" style={{ fontSize: 12 }}>가게는 만든 물건을 몇 개든 사 줘요. 의뢰에 건네도 돼요.</span>}
         {tab === 'sell' && (f.goods.length ? f.goods.map((g, i) => (
           <div key={i} className="row" style={{ gap: 8 }}>
             <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span></span>
-            <button className="btn small" disabled={sellsLeft(f, sk) <= 0} onClick={() => {
+            <button className="btn small" onClick={() => {
               let p = 0;
               updateSlot(s => { p = sell(s.meta, i); });
               if (p) { sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`); }
-            }}>{tpText(salePrice(recipe(g.id), g.g, sk))}에 팔기</button>
+            }}>{tpText(salePrice(recipe(g.id), g.g, sk, f.fac))}에 팔기</button>
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
         {tab === 'order' && <ForgeBoard meta={meta} onRepair={startRepair} />}

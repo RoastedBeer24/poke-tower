@@ -1,16 +1,16 @@
-// The Game Corner's table and arcade games (besides the slots), the pond and the Game Corner's game machines: each one pays TP, with a
-// daily cap on the TP it can win (net: payouts minus stakes) in one day. There is no limit on plays (owner's call): once
-// the cap is reached a game goes on as practice rounds (연습 판: nothing staked, nothing paid). State: `meta.games`
+// The Game Corner's table and arcade games (besides the slots), the pond and the Game Corner's game machines: each one pays TP.
+// No daily caps (owner's call, 2026-12: `cap` is kept only as a note of the old numbers); practice rounds stay only for a
+// round an old save left open as one (`free`). State: `meta.games`
 // (today only; the newer day wins).
 import type { Meta } from '../types';
-import { addTp, carryTp } from '../tp';
+import { addTp } from '../tp';
 import { noteStat } from '../stats';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
 export type MachineGameId = 'picross' | 'shuffle' | 'volley' | 'athlon';
 export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true }
-/** cap = most TP it can win a day (ten times the first numbers, owner's call). */
+/** cap = the old daily cap on TP won (no longer applied since 2026-12; kept for reports). */
 export const GAMES: Record<GameId, GameInfo> = {
   voltorb: { id: 'voltorb', name: '볼토리 뒤집기', icon: '⚡', cap: 20000, note: '1·2·3 카드를 뒤집어 배수를 곱해 간다. 찌리리공을 뒤집으면 끝!' },
   memory: { id: 'memory', name: '짝 맞추기', icon: '🃏', cap: 12000, note: '뒤집힌 포켓몬 카드의 짝을 맞춘다. 덜 틀릴수록 상금이 크다.' },
@@ -49,9 +49,9 @@ const edit = (meta: Meta) => (meta.games = gamesToday(meta));
 
 export const playsToday = (meta: Meta, id: GameId) => gamesToday(meta).plays[id] ?? 0;
 /** TP this game can still pay out today. */
-export const winLeft = (meta: Meta, id: GameId) => Math.max(0, GAMES[id].cap - (gamesToday(meta).net[id] ?? 0));
+export const winLeft = (_meta: Meta, _id: GameId) => Infinity;   // no daily caps any more (owner's call, 2026-12)
 /** The next round would be a practice round (today's cap is reached). */
-export const practiceNow = (meta: Meta, id: GameId) => winLeft(meta, id) <= 0;
+export const practiceNow = (_meta: Meta, _id: GameId) => false;
 /** The open (or last) round of this game is a practice round. */
 export const isPractice = (meta: Meta, id: GameId) => meta.games?.free === id;
 /** Why the game can't start now ('' = it can). A practice round stakes nothing, so it always can. */
@@ -80,14 +80,12 @@ export function stakeMore(meta: Meta, id: GameId, n: number): boolean {
 }
 /** A round paying this much counts as a big win (업적). */
 export const BIG_WIN = 5000;
-/** Pay out (cut so that today's net never passes the cap; nothing for a practice round). Returns what was paid now; the
- * part the cap cut off is paid when the cap resets (`carryTp`, owner's call). */
+/** Pay out (nothing for a practice round left open by an old save). Returns what was paid. */
 export function payOut(meta: Meta, id: GameId, n: number): number {
   const g = edit(meta);
   const want = g.free === id ? 0 : Math.max(0, Math.round(n));
-  const paid = Math.min(want, Math.max(0, GAMES[id].cap - (g.net[id] ?? 0)));
+  const paid = want;
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
-  if (want > paid) carryTp(meta, id, want - paid);
   if (g.free !== id && n - (g.stake ?? 0) >= BIG_WIN) noteStat(meta, 'bigwin'); // won, not the stake coming back
   delete g.stake;
   if (g.seat?.id === id) delete g.seat;

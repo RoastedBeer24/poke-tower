@@ -8,11 +8,11 @@ import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { koSpecies } from '../../game/dex';
-import { tpOf, tpText, carryTotal } from '../../game/tp';
+import { tpOf, tpText } from '../../game/tp';
 import {
   CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, FIELDS, GOOD_IDS, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS, plotAt, plotState,
-  SPRINKLER_PRICE, shipCap, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
-  nextLevelXp, placeSprinkler, setPets, ship, shipLeft, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
+  SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf, moveSprinkler,
+  nextLevelXp, placeSprinkler, setPets, ship, upgradeHouse, timeText, uproot, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap,
@@ -348,17 +348,15 @@ function ShipTab() {
   const [pick, setPick] = useState<Partial<Record<GoodId, number>>>({});
   useEffect(() => setPick(Object.fromEntries(have.map(g => [g, h.goods[g]!]))), [meta.home?.goods]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = have.reduce((a, g) => a + shipValue(meta, g, pick[g] ?? 0), 0);
-  const left = shipLeft(meta), carry = carryTotal(meta);
   const send = () => {
     let r: [number, number] = [0, 0];
     updateSlot(s => { r = ship(s.meta, pick); });
     if (!r[0] && !r[1]) return;
     sfx('buy');
-    toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.${r[1] ? ` 오늘 상한을 넘은 ${tpText(r[1])}는 내일 자동으로 들어와요.` : ''}`);
+    toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.`);
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>오늘 바로 받을 수 있는 TP {tpText(left)} / {tpText(shipCap(meta))} · 넘는 만큼은 다음 날 자동으로 들어와요.{carry ? ` (내일 들어올 몫 ${tpText(carry)})` : ''}</span>
       <span className="muted" style={{ fontSize: 12 }}>바구니 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개{basketCount(h) >= basketCap(h) ? ' · 가득 차서 수확할 수 없어요. 보내거나 창고를 늘려 주세요.' : ''}</span>
       {!have.length && <span className="muted">바구니가 비어 있어요. 다 자란 작물을 거둬 오세요.</span>}
       {have.map(g => (

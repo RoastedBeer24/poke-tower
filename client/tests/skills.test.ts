@@ -6,7 +6,7 @@ import {
 import { giveSkillGift, claimGift, isGiftWaiting, unreadCount, mergeInbox, SKILL_GIFT_TP, addInbox, INBOX_CAP } from '../src/game/inbox';
 import { mergeSaves } from '../src/game/saveSync';
 import { newVein, strikeVein, cracksOf, CRACKS } from '../src/game/mine';
-import { newHome as rawHome, plant, harvest, totalMs, ship, shipCap, SHIP_CAP, startBatch, collectBatches, RECIPES, PRICE } from '../src/game/home';
+import { newHome as rawHome, plant, harvest, totalMs, ship, startBatch, collectBatches, RECIPES, PRICE } from '../src/game/home';
 const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
 
 const oldSave = (): Meta => ({
@@ -122,8 +122,7 @@ describe('직업 기술', () => {
     expect(h.machines![0]!.end).toBeLessThan(RECIPES.pickle.hours * 3600_000);
     expect(collectBatches(h, 1e12).pickle).toBe(2);
     const meta = { tp: 0, home: newHome(), skills: { v: 2, farmer: { manage: 1, ship: 3 } } } as unknown as Meta;
-    expect(shipCap(meta)).toBe(SHIP_CAP + 2000);
     meta.home!.goods = { leek: 1 };
-    expect(ship(meta, { leek: 1 })[0]).toBe(Math.round(PRICE.leek * 1.18));
+    expect(ship(meta, { leek: 1 })[0]).toBe(Math.round(PRICE.leek * 1.23));
   });
 });
