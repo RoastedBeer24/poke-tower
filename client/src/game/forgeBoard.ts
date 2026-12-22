@@ -14,7 +14,7 @@ import {
   RECIPES, ORES, GRADES, findRecipe, forgeOf, gradeOf, tuning, smithSkills, levelOf, type Ore, type Recipe, type ForgeState,
 } from './forge';
 
-export type Kind = 'repair' | 'order' | 'rush' | 'bulk' | 'held' | 'ore' | 'decor' | 'fine' | 'big';
+export type Kind = 'repair' | 'order' | 'rush' | 'bulk' | 'held' | 'ore' | 'coal' | 'decor' | 'fine' | 'big';
 export interface KindDef { name: string; slots: number; every: number; mult: number; desc: string }
 /** The kinds of commission: how many on the board, how often each is re-posted (minutes) and what it pays. */
 export const BOARD: Record<Kind, KindDef> = {
@@ -22,6 +22,7 @@ export const BOARD: Record<Kind, KindDef> = {
   rush: { name: '급한 주문', slots: 2, every: 5, mult: 2.4, desc: '지금 당장 필요하대요. 금방 내려가요.' },
   order: { name: '주문', slots: 4, every: 10, mult: 1.8, desc: '물건 하나를 원해요.' },
   ore: { name: '광석 납품', slots: 2, every: 10, mult: 1.6, desc: '캔 광석을 그대로 넘겨요.' },
+  coal: { name: '석탄 납품', slots: 1, every: 15, mult: 2.2, desc: '공방과 목욕탕에서 땔 석탄을 한 짐 가득.' },
   held: { name: '지닌 물건 주문', slots: 2, every: 15, mult: 1.6, desc: '트레이너가 포켓몬에게 지닐 물건을 찾아요.' },
   bulk: { name: '묶음 주문', slots: 2, every: 20, mult: 2.0, desc: '같은 물건 여러 개를 한꺼번에.' },
   decor: { name: '가구 주문', slots: 1, every: 20, mult: 2.0, desc: '마이 하우스 가구로 만든 것을 넘겨요.' },
@@ -37,7 +38,7 @@ export interface BoardOrder { id: string; kind: Kind; client: string; lines: Lin
 const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '배틀 시설 접수원', '게임코너 사장', '연구소 조수', '마트 점원', '원예 할머니',
   '낚시의 집 주인', '광산 안내인', '스카우트 담당자', '카페 점장', '광장 축제 위원회', '도감 연구소', '배틀타워 관리인', '여행하는 트레이너'];
 /** What a raw ore is worth to a client (silver, gold and gems aren't sold in the shop). */
-export const ORE_VALUE: Record<Ore, number> = { iron: 25, copper: 30, coal: 10, silver: 60, gold: 120, gem: 150 };
+export const ORE_VALUE: Record<Ore, number> = { iron: 25, copper: 30, coal: 10, silver: 60, gold: 120, gem: 150, magma: 140, moon: 220 };
 const MULT = [0.7, 1, 1.4, 2];
 /** A piece's worth to a client at grade g (held items and furniture, which the counter doesn't buy, by their ores). */
 export const pieceWorth = (r: Recipe, g: number) =>
@@ -56,7 +57,7 @@ const MIN = 60_000;
 const offsetOf = (k: Kind, i: number) => (hash(`${k}#${i}`) % (BOARD[k].every * 60)) * 1000;
 const epochAt = (k: Kind, i: number, now: number) => Math.floor((now + offsetOf(k, i)) / (BOARD[k].every * MIN));
 
-const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool);
+const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool && !r.spr && !r.gear);
 const helds = RECIPES.filter(r => !!r.held);
 const decors = RECIPES.filter(r => !!r.decor);
 
@@ -75,9 +76,13 @@ export function orderById(id: string): BoardOrder | null {
     const r = findRecipe(pick(rnd, REPAIRABLE))!;
     lines = [{ recipe: r.id, min: 1 + Math.floor(rnd() * 2), n: 1 }];
     pay = Math.round(r.price * 0.6 + 40);
+  } else if (kind === 'coal') {
+    const n = 10 + Math.floor(rnd() * 11);
+    lines = [{ ore: 'coal', min: 0, n }];
+    pay = Math.round(ORE_VALUE.coal * n * d.mult);
   } else if (kind === 'ore') {
     const o = pick(rnd, Object.keys(ORES) as Ore[]);
-    const n = o === 'gold' || o === 'gem' ? 1 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 6);
+    const n = ORE_VALUE[o] >= 120 ? 1 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 6);
     lines = [{ ore: o, min: 0, n }];
     pay = Math.round(ORE_VALUE[o] * n * d.mult);
   } else if (kind === 'big') {
@@ -94,7 +99,7 @@ export function orderById(id: string): BoardOrder | null {
     const n = kind === 'bulk' ? 3 + Math.floor(rnd() * 4) : kind === 'held' ? 1 + Math.floor(rnd() * 3) : 1;
     lines = [{ recipe: r.id, min: kind === 'fine' ? 3 : kind === 'held' || kind === 'decor' ? 0 : grade(), n }];
   }
-  if (kind !== 'repair' && kind !== 'ore') {
+  if (kind !== 'repair' && kind !== 'ore' && kind !== 'coal') {
     pay += lines.reduce((a, l) => a + pieceWorth(findRecipe(l.recipe!)!, l.min) * l.n, 0) * d.mult + (kind === 'order' || kind === 'rush' ? 30 : 0);
   }
   const lv = Math.max(0, ...lines.map(l => (l.recipe ? findRecipe(l.recipe)!.level : 0)));

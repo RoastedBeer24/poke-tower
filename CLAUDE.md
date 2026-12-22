@@ -210,6 +210,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   tile → cycle, `{'*': 'max'}`); the hoe can't till a weed. Pictures by `tools/region/farmbits.py` (run after build.py): Route 101's tall
   grass metatile → `chars/farm_weed.png`, a plain farm grass cell → `chars/farm_grass.png`. Space on the home maps talks only to people /
   Pokemon (`Town` keydown: kind 'mon', or an npc with no check / use).
+  광물 확장 (owner's call, 2026-12): the deep rooms' veins now and then give 화산석 `magma` / 월장석 `moon` (`mine.ts` `DEEP_ORE`;
+  뜨거운바위 in a wall too), used by held-item recipes (heatrock / lightclay / flameorb / brightpowder / flameplate); all 16 Platinum
+  plates can be dug up. Coal: 가공기 「석탄 넣기」 (`home.ts` `COAL_FUEL`, one coal from `forge.ore` per batch) and the board's
+  `coal` kind (10-20 coal). Copper: 「스프링클러 조립」 (`Recipe.spr` → a 연꽃몬 sprinkler in the bag), 구리 미끼통 (`Recipe.gear`,
+  fishing `GEARS.baitbox` `forged`: never sold, bait kept 25%), smithy-only furniture 구리 등불 / 구리 풍향계 (`DecorDef.forged`,
+  not in the 가구 노점 or the 꾸미기 tab's buy). Pictures by PixelLab `tools/minecraft_pl.py` (3-4 drafts, chosen ones in
+  `tools/minecraft/`, `build` copies them; ore pictures `public/forge/ores`, `orePic.tsx` `img:`).
   바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` (run after maps/home.py) cuts real floors (Pokemon Center, Mart, Sootopolis,
   Game Corner, Fan Club, Dept Store, Devon, the six secret base materials) and walls (Pokemon Center, Sootopolis, Contest curtain,
   Game Corner sky mural, Dept Store, Fortree wood) out of Emerald's rooms → `public/region/asdal/home_skins.png` + `data/homeskins.json`

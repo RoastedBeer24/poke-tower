@@ -97,8 +97,8 @@ export function FishShop({ onClose }: { onClose: () => void }) {
                   <b>{g.name}{on ? ' · 장착 중' : ''}</b>
                   <span className="muted">{g.what}</span>
                 </div>
-                <button className={'btn small' + (on ? '' : own ? ' primary' : '')} disabled={t.rod < 2 || (!own && (meta.tp ?? 0) < g.tp)} onClick={() => gear(id)}>
-                  {own ? (on ? '빼기' : '달기') : tpText(g.tp)}
+                <button className={'btn small' + (on ? '' : own ? ' primary' : '')} disabled={t.rod < 2 || (!own && (!!g.forged || (meta.tp ?? 0) < g.tp))} onClick={() => gear(id)}>
+                  {own ? (on ? '빼기' : '달기') : g.forged ? '대장간 제작' : tpText(g.tp)}
                 </button>
               </div>
             );

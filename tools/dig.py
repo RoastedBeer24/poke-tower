@@ -159,6 +159,8 @@ OBJECTS = {
     'old_amber': ('old_amber', None, [0, 90]),
     'flame_plate': ('plate', 'flame_plate', [0]), 'splash_plate': ('plate', 'splash_plate', [0]), 'zap_plate': ('plate', 'zap_plate', [0]),
     'meadow_plate': ('plate', 'meadow_plate', [0]), 'icicle_plate': ('plate', 'icicle_plate', [0]), 'iron_plate': ('plate', 'iron_plate', [0]),
+    'draco_plate': ('plate', 'draco_plate', [0]), 'dread_plate': ('plate', 'dread_plate', [0]), 'earth_plate': ('plate', 'earth_plate', [0]), 'fist_plate': ('plate', 'fist_plate', [0]), 'insect_plate': ('plate', 'insect_plate', [0]),
+    'mind_plate': ('plate', 'mind_plate', [0]), 'sky_plate': ('plate', 'sky_plate', [0]), 'spooky_plate': ('plate', 'spooky_plate', [0]), 'stone_plate': ('plate', 'stone_plate', [0]), 'toxic_plate': ('plate', 'toxic_plate', [0]),
     'rock_line': ('rock_horizontal_line', 'rock', [0, 90]), 'rock_square': ('rock_square', 'rock', [0]),
     'rock_t': ('rock_T_shape', 'rock', [0, 90, 180, 270]), 'rock_z': ('rock_z_shape', 'rock', [0, 90]),
     'rock_s': ('rock_s_shape', 'rock', [0, 90]), 'rock_big': ('rock_large_square', 'rock', [0]),

@@ -91,7 +91,7 @@ const homeIcon = (k: string): WareIcon => ({ src: goodIcon(k as CropId) });
 
 /** 오늘의 가구: a few pieces of furniture a day, the same on every device (day number seeded). */
 export function decorOfDay(day = today(), n = 8): string[] {
-  const ids = [...DECOR_IDS];
+  const ids = DECOR_IDS.filter(id => !DECOR[id]!.forged);
   let s = (day * 2654435761) >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j]!, ids[i]!]; }

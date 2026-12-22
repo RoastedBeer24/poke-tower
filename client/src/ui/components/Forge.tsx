@@ -103,12 +103,12 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
         {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => (kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor)).map(r => {
-          const where = placeBlock(meta, r, place), locked = r.level > lv, made = r.key && has(r.id), ok = canMake(f, r);
+          const where = placeBlock(meta, r, place), locked = r.level > lv, made = (r.key && has(r.id)) || (!!r.gear && (meta.tackle?.gear ?? []).includes(r.gear)), ok = canMake(f, r);
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>

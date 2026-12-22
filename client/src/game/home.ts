@@ -341,6 +341,8 @@ export interface DecorDef {
   flat?: boolean;
   /** hangs on a wall (posters): put on the wall tile you face, indoors */
   wall?: boolean;
+  /** only made at the smithy (forge.ts d_<id>), never sold */
+  forged?: boolean;
 }
 const DOLLS: [string, string][] = [
   ['pichu', '피츄'], ['pikachu', '피카츄'], ['marill', '마릴'], ['togepi', '토게피'], ['cyndaquil', '브케인'], ['chikorita', '치코리타'],
@@ -380,6 +382,9 @@ export const DECOR: Record<string, DecorDef> = Object.fromEntries([
   ...CUSHIONS.map(([k, n]) => [`${k}_cushion`, { id: `${k}_cushion`, name: n, price: 500, cat: 'cushion', w: 16, h: 16, frames: 9 }]),
   ...BASE_DECOR.map(([k, n, price, cat, w, h]) => [`decor_${k}`, { id: `decor_${k}`, name: n, price, cat, w: w * 16, h: h * 16, frames: 1, ...(cat === 'mat' ? { flat: true } : {}), ...(cat === 'poster' ? { wall: true } : {}) }]),
 ] as [string, DecorDef][]);
+// Copper pieces made only at the smithy (2026-12; pictures by tools/minecraft_pl.py, PixelLab).
+for (const [k, name] of [['copper_lantern', '구리 등불'], ['weathervane', '구리 풍향계']] as const)
+  DECOR[`decor_${k}`] = { id: `decor_${k}`, name, price: 0, cat: 'ornament', w: 16, h: 32, frames: 1, forged: true };
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---
@@ -896,7 +901,9 @@ export function uproot(meta: Meta, i: number, now = Date.now()): boolean {
 // --- the 가공기 ---
 export const batchesOf = (h: HomeSave) => (h.machines ??= []);
 /** Start a batch from `from` (one of the recipe's crops). Returns why not, or ''. */
-export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number, sk: Ranks = {}, rnd: () => number = Math.random): string {
+/** 석탄 넣기: a batch started with one coal from the smithy's ore runs this much of its time. */
+export const COAL_FUEL = 0.6;
+export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number, sk: Ranks = {}, rnd: () => number = Math.random, fuel = false): string {
   const r = RECIPES[id], ms = batchesOf(h);
   if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
   if (ms.length >= machineSlots(h.level, sk)) return '가공기가 모두 돌아가고 있어요.';
@@ -905,7 +912,7 @@ export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number
   let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
   while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
   const two = !!sk.double && rnd() < 0.2;
-  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0))), id: key, ...(two ? { n: 2 } : {}) });
+  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
   return '';
 }
 /** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
@@ -1176,6 +1183,7 @@ export function buySprinkler(meta: Meta): Buy {
 export function buyDecor(meta: Meta, id: string, n = 1): Buy {
   const d = DECOR[id];
   if (!d) return { ok: false, why: '없는 가구예요.' };
+  if (d.forged) return { ok: false, why: '대장간에서 만드는 가구예요.' };
   const r = pay(meta, d.price * n);
   if (r.ok) giveItem(homeOf(meta), `decor:${id}`, n);
   return r;

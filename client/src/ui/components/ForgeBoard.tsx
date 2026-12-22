@@ -14,7 +14,7 @@ import { productSrc } from './ForgeGame';
 import { Pic, ORE_PIC } from './orePic';
 
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const KIND_COLOR: Record<Kind, string> = { repair: '#6b8bb8', rush: '#d8453b', order: '#4a8a5c', ore: '#8a6a3c', held: '#7a5cb0', bulk: '#c07a2c', decor: '#3c8a8a', fine: '#c8901c', big: '#b03c7a' };
+const KIND_COLOR: Record<Kind, string> = { repair: '#6b8bb8', rush: '#d8453b', order: '#4a8a5c', ore: '#8a6a3c', coal: '#4a4a52', held: '#7a5cb0', bulk: '#c07a2c', decor: '#3c8a8a', fine: '#c8901c', big: '#b03c7a' };
 
 export function ForgeBoard({ meta, onRepair }: { meta: Meta; onRepair: (o: BoardOrder) => void }) {
   const online = useApp(s => !!(s.account && !s.account.offline));

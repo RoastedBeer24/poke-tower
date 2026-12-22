@@ -10,7 +10,7 @@ import { sfx } from '../audio';
 import { koSpecies } from '../../game/dex';
 import { tpOf, tpText } from '../../game/tp';
 import {
-  CANS, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
+  CANS, COAL_FUEL, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
   SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, flipDecor, SKINS, buySkin, setSkin, ownsSkin, type SkinKind, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
@@ -274,11 +274,11 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 <DecorPic id={id} />
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <span style={{ fontSize: 13 }}>{d.name}</span>
-                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : tpText(d.price)}</span>
+                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : tpText(d.price)}</span>
                 </div>
                 {free > 0
                   ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                  : <button className="btn small" disabled={tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
+                  : <button className="btn small" disabled={d.forged || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
               </div>
             );
           })}
@@ -293,6 +293,8 @@ function CraftTab() {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
   const [, setT] = useState(0);
+  const [fuel, setFuel] = useState(false);
+  const coal = meta.works?.forge?.ore.coal ?? 0;
   useEffect(() => {
     // Finished batches go into the basket as soon as the tab is open, and the timers tick.
     const take = () => {
@@ -309,12 +311,19 @@ function CraftTab() {
   const now = Date.now(), slots = machineSlots(h.level, farmSkills(meta)), runs = h.machines ?? [];
   const start = (id: (typeof PRODUCT_IDS)[number], from: (typeof RECIPES)[keyof typeof RECIPES]['from'][number]) => {
     let why = '';
-    updateSlot(s => { why = startBatch(homeOf(s.meta), id, from, Date.now(), farmSkills(s.meta)); });
-    if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(RECIPES[id].name)} 만들기 시작했어요. ${timeText(RECIPES[id].hours * 3600_000)} 뒤에 바구니에 들어가요.`); }
+    let burnt = false, end = 0;
+    updateSlot(s => {
+      const ore = s.meta.works?.forge?.ore, burn = fuel && (ore?.coal ?? 0) > 0;
+      why = startBatch(homeOf(s.meta), id, from, Date.now(), farmSkills(s.meta), Math.random, burn);
+      if (!why && burn) { ore!.coal = ore!.coal! - 1; burnt = true; }
+      if (!why) end = homeOf(s.meta).machines!.at(-1)!.end;
+    });
+    if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(RECIPES[id].name)} 만들기 시작했어요${burnt ? ' (석탄 1개를 땠어요)' : ''}. ${timeText(end - Date.now())} 뒤에 바구니에 들어가요.`); }
   };
   return (
     <div className="col" style={{ gap: 8 }}>
       <span className="muted" style={{ fontSize: 12 }}>거둔 작물을 넣으면 시간이 지나 더 비싼 물건이 돼요(게임을 꺼 둬도 돌아가요). 펠리퍼 택배로 보내거나, 포켓몬 카페에 가져가면 특별 메뉴 재료가 돼요. 가공기는 집이 커지면 늘어나요.</span>
+      <label className="row" style={{ gap: 6, fontSize: 13 }}><input type="checkbox" checked={fuel && coal > 0} disabled={!coal} onChange={e => setFuel(e.target.checked)} /> 석탄 넣기: 한 번에 석탄 1개로 가공 시간 {Math.round((1 - COAL_FUEL) * 100)}% 단축 (가진 석탄 {coal}개)</label>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {Array.from({ length: Math.max(slots, runs.length) }, (_, i) => {
           const b = runs[i];

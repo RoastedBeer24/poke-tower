@@ -8,13 +8,16 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf } from './home';
+import { DECOR, homeOf, giveItem } from './home';
+import { tackleOf, type GearId } from './games/fishing';
 
-export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem';
+export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon';
 /** Silver and gems come only from digging in the 지하 발굴장 (game/dig.ts). */
 export const ORES: Record<Ore, { name: string; price?: number }> = {
   iron: { name: '철광석', price: 25 }, copper: { name: '구리광석', price: 30 }, coal: { name: '석탄', price: 10 }, gold: { name: '금광석' },
   silver: { name: '은광석' }, gem: { name: '보석 원석' },
+  // 2026-12: the deep rooms' veins now and then (mine.ts pickOre); pictures by tools/minecraft_pl.py (PixelLab)
+  magma: { name: '화산석' }, moon: { name: '월장석' },
 };
 
 export interface Recipe {
@@ -23,6 +26,8 @@ export interface Recipe {
   heat: [number, number];   // the temperature band to hold (0-100)
   strikes: number;           // hammer blows
   key?: boolean;             // a tool for you, made once (not sold)
+  spr?: boolean;             // a sprinkler for 마이 하우스 (the bag, else the shed)
+  gear?: GearId;             // a fishing tackle (meta.tackle.gear), made once
   held?: string;             // a held item for your box Pokémon (goes to the item bag; better work, more of them)
   decor?: string;            // a piece of furniture for 마이 하우스 (game/home.ts DECOR; goes to the house's furniture)
   tool?: ToolId; tier?: number; // a tool upgrade (TOOLS), made only from the 도구 tab
@@ -88,6 +93,12 @@ export const RECIPES: Recipe[] = [
     ['protector', '쇠와 은을 겹친 단단한 보호대.', { iron: 4, silver: 2, coal: 2 }, 7, [56, 72], 13],
     ['loadeddice', '금과 구리로 무게를 맞춘 주사위. 여러 번 치는 기술이 많이 맞는다.', { gold: 1, copper: 1, coal: 1 }, 7, [42, 56], 12],
     ['metronome', '구리 추에 금을 단 메트로놈. 같은 기술을 이어 쓰면 세진다.', { copper: 3, gold: 1, coal: 1 }, 8, [44, 58], 13],
+    // 2026-12: the deep rooms' 화산석 / 월장석
+    ['heatrock', '화산석을 통째로 달궈 식힌 바위. 쾌청이 오래간다.', { magma: 2, coal: 1 }, 3, [64, 82], 9],
+    ['lightclay', '월장석 가루를 구리 틀에 굳힌 점토. 벽 기술이 오래간다.', { moon: 1, copper: 2, coal: 1 }, 4, [46, 60], 10],
+    ['flameorb', '화산석의 불씨를 보석에 가둔 구슬. 지니면 화상을 입는다.', { magma: 2, gem: 1, coal: 1 }, 5, [62, 80], 11],
+    ['brightpowder', '월장석을 곱게 갈아 은과 섞은 가루. 상대의 명중률이 떨어진다.', { moon: 1, silver: 1, coal: 1 }, 5, [44, 58], 11],
+    ['flameplate', '화산석을 녹여 쇠에 입힌 판. 불꽃 기술의 위력이 오른다.', { magma: 3, iron: 1, coal: 1 }, 6, [64, 82], 12],
     ['assaultvest', '쇠사슬을 은으로 엮은 조끼. 특수방어가 오르지만 공격 기술만 쓸 수 있다.', { iron: 4, silver: 2, coal: 2 }, 9, [54, 70], 14],
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([held, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'f_' + held, name: itemName(held), desc, needs, price: 0, level, heat, strikes, held })),
@@ -104,9 +115,14 @@ export const RECIPES: Recipe[] = [
     ['blue_brick', '불에 구워 쇠띠를 두른 파란 벽돌.', { copper: 2, coal: 2 }, 2, [62, 80], 6],
     ['tv', '구리선을 감고 보석 화면을 끼운 TV.', { copper: 3, iron: 2, gem: 1, coal: 1 }, 6, [48, 64], 12],
     ['round_tv', '둥근 쇠 틀에 보석 화면을 끼운 TV.', { copper: 3, iron: 2, gem: 1, coal: 1 }, 7, [48, 64], 12],
+    ['copper_lantern', '구리 갓 속에 불을 밝히는 등불.', { copper: 3, coal: 2 }, 2, [52, 68], 8],
+    ['weathervane', '구리 수탉이 바람을 따라 도는 풍향계.', { copper: 4, iron: 1, coal: 1 }, 3, [52, 68], 9],
     ['cute_tv', '은으로 귀엽게 꾸민 작은 TV.', { copper: 2, silver: 2, gem: 1, coal: 1 }, 8, [46, 62], 12],
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([k, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
+  // 2026-12: copper for the farm and the pond
+  { id: 'copperspr', name: '스프링클러 조립', desc: '구리 관을 구부려 연꽃몬 스프링클러를 하나 짠다. 마이 하우스 밭의 둘레 8칸에 물을 준다.', needs: { copper: 4, iron: 1, coal: 1 }, price: 0, level: 2, heat: [50, 66], strikes: 9, spr: true },
+  { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
 ];
 
 // --- tools: the smith upgrades the player's own tools (owner's call, 2026-12). Each upgrade is a forging of its own
@@ -362,6 +378,11 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   else if (r.decor) {
     const h = homeOf(meta);
     h.decor[r.decor] = (h.decor[r.decor] ?? 0) + 1;
+  } else if (r.spr) {
+    giveItem(homeOf(meta), 'spr', 1);
+  } else if (r.gear) {
+    const t = tackleOf(meta);
+    if (!t.gear.includes(r.gear)) t.gear.push(r.gear);
   } else if (r.key) {
     const a = (meta.works ??= {});
     a.flags = [...new Set([...(a.flags ?? []), r.id])];

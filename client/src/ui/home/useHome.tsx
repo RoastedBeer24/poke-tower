@@ -259,7 +259,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         }
         if (w || b) {
           mini.sound('pick', 0.5);
-          note = [w ? `잡초 ${w}포기` : '', b ? `꽃 ${b}칸` : ''].filter(Boolean).join('와 ') + '를 베었다.' + (b ? ' 이제 괭이로 갈 수 있다.' : '') + (farmLevel(h.xp) > lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
+          note = eul([w ? `잡초 ${w}포기` : '', b ? `꽃 ${b}칸` : ''].filter(Boolean).join('와 ')) + ' 베었다.' + (b ? ' 이제 괭이로 갈 수 있다.' : '') + (farmLevel(h.xp) > lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '');
           if (farmLevel(h.xp) > lv) sfx('level');
         } else if (st === 'untilled' || st === 'locked') { out = false; }
         else note = '여기에는 벨 것이 없다.';

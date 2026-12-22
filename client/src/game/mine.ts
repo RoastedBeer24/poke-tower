@@ -84,10 +84,19 @@ export function quality(v: Vein, pos: number): Quality {
 }
 /** Which ore comes loose: gold only now and then where there is any (more often in the deep rooms, and half as often
  *  again per rank of 금맥 찾기), else any of the vein's other kinds. */
+/** How often a deep-room vein's strike knocks loose a 화산석 / 월장석 instead of its own kinds. */
+export const DEEP_ORE = { magma: 0.1, moon: 0.04 };
 export function pickOre(v: Vein, goldRank: number, rnd: () => number = Math.random): Ore {
   const pool = v.kinds.filter(k => k !== 'gold');
   const gold = (v.rare ? 0.3 : 0.12) * (1 + 0.5 * goldRank);
-  if (v.kinds.includes('gold') && (!pool.length || rnd() < gold)) return 'gold';
+  const hasGold = v.kinds.includes('gold');
+  const u = hasGold && pool.length ? rnd() : -1;
+  if (hasGold && (!pool.length || u < gold)) return 'gold';
+  if (v.rare) {   // the deep rooms: 화산석 and 월장석 now and then, whatever the vein holds (the same draw, so the rest keep their odds)
+    const r = u >= 0 ? (u - gold) / (1 - gold) : rnd();
+    if (r < DEEP_ORE.magma) return 'magma';
+    if (r < DEEP_ORE.magma + DEEP_ORE.moon) return 'moon';
+  }
   return pool[Math.floor(rnd() * pool.length)];
 }
 const add = (v: Vein, o: Ore, n = 1) => { v.got[o] = (v.got[o] ?? 0) + n; };

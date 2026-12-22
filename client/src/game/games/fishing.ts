@@ -128,13 +128,14 @@ export const BAITS: Record<BaitId, Bait> = {
   abyss: { id: 'abyss', name: '심해 미끼', tp: 2500, icon: 'deepseascale', rare: 3, boss: 3, delay: 1, rod: 3, what: '가장 귀한 미끼. 바다의 화신을 부를 수 있다고 한다.' },
 };
 export const BAIT_IDS = Object.keys(BAITS) as BaitId[];
-export type GearId = 'dowsing' | 'float' | 'quickhook' | 'grip';
-export interface Gear { id: GearId; name: string; tp: number; icon: string; what: string }
+export type GearId = 'dowsing' | 'float' | 'quickhook' | 'grip' | 'baitbox';
+export interface Gear { id: GearId; name: string; tp: number; icon: string; what: string; /** made at the private smithy (forge.ts 'baitbox'), never sold */ forged?: boolean }
 export const GEARS: Record<GearId, Gear> = {
   dowsing: { id: 'dowsing', name: '보물 탐지기', tp: 6000, icon: 'dowsingmachine', what: '보물이 걸릴 확률 +12%p' },
   float: { id: 'float', name: '가벼운 찌', tp: 5000, icon: 'floatstone', what: '초록 막대가 조금 커진다' },
   quickhook: { id: 'quickhook', name: '재빠른 바늘', tp: 4000, icon: 'quickclaw', what: '입질이 빨리 오고 0.5초 더 기다려 준다' },
   grip: { id: 'grip', name: '꽉 잡는 갈고리', tp: 7000, icon: 'gripclaw', what: '포켓몬이 빠져나가도 게이지가 30% 덜 준다' },
+  baitbox: { id: 'baitbox', name: '구리 미끼통', tp: 0, icon: 'baitbox', what: '미끼를 25% 확률로 아낀다 (대장간에서 만든다)', forged: true },
 };
 export const GEAR_IDS = Object.keys(GEARS) as GearId[];
 export interface Rod { name: string; tp: number; lv: number; zone: number; icon: string; slots: number; what: string }
@@ -179,7 +180,7 @@ export function buyBait(meta: Meta, id: BaitId, n: number): boolean {
 }
 export function buyGear(meta: Meta, id: GearId): boolean {
   const t = tackleOf(meta);
-  if (t.gear.includes(id) || t.rod < 2 || !payFor(meta, GEARS[id].tp)) return false;
+  if (t.gear.includes(id) || t.rod < 2 || GEARS[id].forged || !payFor(meta, GEARS[id].tp)) return false;
   t.gear.push(id);
   if (t.use.length < RODS[t.rod]!.slots) t.use.push(id);
   return true;
@@ -452,6 +453,7 @@ export function gearTune(t: FishTune, rod: number, reel: number, use: GearId[], 
     zone: t.zone + (RODS[rod]?.zone ?? 0) + 1.5 * reel + (has('float') ? 3 : 0),
     drain: t.drain * (1 - 0.06 * reel) * (has('grip') ? 0.7 : 1),
     treasure: t.treasure + (has('dowsing') ? 0.12 : 0),
+    baitKeep: Math.min(0.9, t.baitKeep + (has('baitbox') ? 0.25 : 0)),
     bite: t.bite + (has('quickhook') ? 500 : 0),
     delay: t.delay * (has('quickhook') ? 0.85 : 1) * (bait ? BAITS[bait].delay : 1),
     castBonus: t.castBonus + (reel >= 3 ? 0.1 : 0),
