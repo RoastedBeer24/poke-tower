@@ -140,7 +140,9 @@ ex, ey, n = box('E'); assert n == 20
 farm.warp(ex + 2, ey + 3, 'asdal/home_green', 0)                  # warp 3: the greenhouse door (bottom middle)
 assert ROWS[ey + 4][ex + 2] == '.', 'the greenhouse door opens on grass'
 # Where buildings may stand (client/src/data/farmground.json for game/homeLots.ts): 'b' open grass, '.' walkable
-# ground that must stay clear (paths, farmland, the tiles in front of the fixed doors), '#' solid.
+# ground that must stay clear (paths, the tiles in front of the fixed doors), '#' solid.
+# `till`: where the hoe works (Stardew Valley style, owner's call 2026-12: anywhere on open grass): the land it belongs to
+# ('0' the front yard, '1'-'3' the areas behind the gates of LANDS, game/home.ts), '-' never (paths, flowers, water, woods).
 fixed = [(w['x'], w['y'] + 1) for w in farm.warps[:1]]
 ground = []
 for y in range(H):
@@ -148,10 +150,34 @@ for y in range(H):
     for x in range(W):
         c = ROWS[y][x]
         solid = bool(farm.cells[y * W + x] & (1 << 10))
-        r += '#' if solid or c == '~' else 'b' if c in '.,ESB' and (x, y) not in fixed else '.'
+        r += '#' if solid or c == '~' else 'b' if c in '.,FGJKESB' and (x, y) not in fixed else '.'
     ground.append(r)
+GRASSY = '.FGJKESB'
+land = [['-'] * W for _ in range(H)]
+def fill(starts, k):
+    todo = list(starts)
+    seen = set(todo)
+    while todo:
+        x, y = todo.pop()
+        c = ROWS[y][x]
+        if c in GRASSY and ground[y][x] == 'b':
+            land[y][x] = str(k)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            q = (x + dx, y + dy)
+            if q in seen or not (0 <= q[0] < W and 0 <= q[1] < H):
+                continue
+            cq = ROWS[q[1]][q[0]]
+            if cq in '#~bsmH123' or land[q[1]][q[0]] != '-':
+                continue
+            seen.add(q)
+            todo.append(q)
+fill([(door[0], door[1] + 1)], 0)
+for k in (1, 2, 3):
+    fill([(x, y) for y in range(H) for x in range(W) if ROWS[y][x] == str(k)], k)
+for k in '0123':
+    assert any(k in row for row in land), f'land {k} has no tillable ground'
 import json as _json
-_json.dump({'w': W, 'h': H, 'rows': ground}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
+_json.dump({'w': W, 'h': H, 'rows': ground, 'till': [''.join(r) for r in land]}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'client', 'src', 'data', 'farmground.json'), 'w'))
 TEXTS = {
     'm': '우편함\n\nX 메뉴의 「마이 하우스」에서 방명록과 방문 설정을 볼 수 있다.',
 }

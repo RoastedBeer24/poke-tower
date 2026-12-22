@@ -158,12 +158,18 @@ export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir })
 export type SpotMotion = 'hop' | 'spin';
 const reactions = new Map<string, { e: number; motion: SpotMotion; t0: number }>();
 export const spotReact = (id: string, emotion: number, motion: SpotMotion) => { reactions.set(id, { e: emotion, motion, t0: performance.now() }); };
-const pops: { map: string; x: number; y: number; icon: string; t0: number }[] = [];
-let popFx: FxLayer[] | null = null;
+const pops: { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }[] = [];
+const popFx = new Map<string, FxLayer[]>();
+const loadPopFx = (name: string) => { if (!popFx.has(name)) { popFx.set(name, []); void mini.fxIndex().then(ix => { popFx.set(name, ix?.[name]?.layers ?? []); }); } };
 /** A picked crop's icon jumps up out of tile (x, y) of `map` (unpadded) and fades. */
 export const townPop = (map: string, x: number, y: number, icon: string, delay = 0) => {
-  pops.push({ map, x, y, icon, t0: performance.now() + delay });
-  if (!popFx) void mini.fxIndex().then(ix => { popFx = ix?.win?.layers ?? []; });
+  pops.push({ map, x, y, icon, t0: performance.now() + delay, fx: 'win', k: 0.4 });
+  loadPopFx('win');
+};
+/** A minigame effect (ui/miniFx.ts: dig_pick dust, fish_bubble splash...) on tile (x, y) of `map`, no icon. */
+export const townFx = (map: string, x: number, y: number, fx: string, delay = 0, scale = 0.3) => {
+  pops.push({ map, x, y, icon: '', t0: performance.now() + delay, fx, k: scale });
+  loadPopFx(fx);
 };
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
@@ -253,7 +259,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -289,6 +295,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   alias?: (key: string) => string | Talk;
   /** warps that move (마이 하우스's buildings): map key -> warp index -> where it is now (unpadded), null = shut */
   warpFix?: (key: string) => Record<number, [number, number] | null> | undefined;
+  /** A on the tile in front (unpadded; `water` = it is water) before anything else: the farm's tools (마이 하우스).
+   *  false = nothing to do there, go on as usual (talk to what stands there, fish...). */
+  useTile?: (mapKey: string, x: number, y: number, water: boolean) => Talk | void | false;
+  /** The tiles the item in hand would work from the tile in front (drawn as a frame on the ground), or null. */
+  target?: (mapKey: string, x: number, y: number, dir: Dir) => { tiles: [number, number][]; ok: boolean } | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -310,6 +321,9 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const busyRef = useRef(false);
   const bikeRef = useRef(bike);
   bikeRef.current = bike;
+  // The farm's handlers change every render (the item in hand, the field): read them through refs.
+  const useTileRef = useRef(useTile); useTileRef.current = useTile;
+  const targetRef = useRef(target); targetRef.current = target;
   busyRef.current = busyUi;
   const spots = world[mapKey] ?? [];
   const settings = getState().settings;
@@ -566,6 +580,11 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       // A PC right in front (the Pokémon Center's, a room's): before any sign on the same tile.
       const [fx, fy] = DIRS[state.me.dir];
       if (pc && map?.pcs?.some(q => q[0] === state.me!.x + fx && q[1] === state.me!.y + fy)) { sfx('select'); state.path = []; setTalk(pc()); return; }
+      if (useTileRef.current && map) {
+        const tx = state.me.x + fx, ty = state.me.y + fy;
+        const r = useTileRef.current(mapKey, tx - map.pad, ty - map.pad, map.water?.[ty]?.[tx] === '1');
+        if (r !== false) { state.path = []; if (r) setTalk(r); return; }
+      }
       const a = ahead();
       if (a) open(a.spot, a.actor);
       else if (map) {
@@ -1164,7 +1183,25 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       const fx = getState().settings;
+      // The item in hand's target (마이 하우스): a frame on the tiles it would work, under everyone.
+      const tg = targetRef.current && !busyRef.current && !state.busy ? targetRef.current(mapKey, me.x + DIRS[me.dir][0] - map.pad, me.y + DIRS[me.dir][1] - map.pad, me.dir) : null;
+      const drawTarget = () => {
+      if (tg) {
+        const pulse = 0.55 + 0.25 * Math.sin(performance.now() / 220);
+        g.save();
+        g.lineWidth = 1;
+        for (const [k, [tx, ty]] of tg.tiles.entries()) {
+          g.strokeStyle = tg.ok ? `rgba(255,255,255,${k ? pulse * 0.6 : pulse})` : `rgba(255,96,96,${pulse})`;
+          g.fillStyle = tg.ok ? 'rgba(255,255,255,0.10)' : 'rgba(255,64,64,0.10)';
+          g.fillRect((tx + map.pad) * TILE, (ty + map.pad) * TILE, TILE, TILE);
+          g.strokeRect((tx + map.pad) * TILE + 0.5, (ty + map.pad) * TILE + 0.5, TILE - 1, TILE - 1);
+        }
+        g.restore();
+      }
+      };
+      let targetDone = false;
       for (const d of all) {
+        if (!targetDone && !d.a.spot?.flat) { targetDone = true; drawTarget(); }
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
         if (!(d.a === me && state.surfing) && d.sprite !== 'none' && !d.a.spot?.flat && !d.a.spot?.z && !fx.lowFx) {
           g.fillStyle = 'rgba(0,0,0,.25)';
@@ -1242,20 +1279,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (p.map !== mapKey || t > 900) { pops.splice(k, 1); continue; }
         if (t < 0) continue;
         const cx = (p.x + map.pad) * TILE + 8, cy = (p.y + map.pad) * TILE + 4;
-        if (popFx && !fx.lowFx) for (const L of popFx) {
+        if (!fx.lowFx) for (const L of popFx.get(p.fx) ?? []) {
           const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
           if (ft < 0 || fr >= L.n) continue;
           const im = mini.fxImage(L.img);
           if (!im.complete || !im.naturalWidth) continue;
-          const k2 = 0.4 * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
+          const k2 = p.k * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
           g.save();
           g.drawImage(im, sx, sy, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
           g.globalCompositeOperation = 'lighter';
           g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
           g.restore();
         }
-        const ic = img(p.icon), up = Math.sin(Math.min(1, t / 500) * Math.PI / 2) * 18;
-        if (ic.complete && ic.naturalWidth) {
+        const ic = p.icon ? img(p.icon) : null, up = Math.sin(Math.min(1, t / 500) * Math.PI / 2) * 18;
+        if (ic && ic.complete && ic.naturalWidth) {
           g.save();
           g.globalAlpha = t < 550 ? 1 : Math.max(0, 1 - (t - 550) / 350);
           const s = 16 / Math.max(ic.naturalWidth, ic.naturalHeight);

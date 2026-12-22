@@ -1,5 +1,4 @@
 import { hasTool } from '../../game/bazaar';
-import { Kbd } from '../components/Kbd';
 import { actionOf } from '../keymap';
 // 마이 하우스 in the town (game/home.ts): the Corviknight taxi (plaza and farm), the farm's plots, the house's furniture and
 // Pokemon, 펠리퍼 택배, the seed seller; also a friend's home when visiting (read-only unless they allow help).
@@ -7,7 +6,8 @@ import { actionOf } from '../keymap';
 // `hud` (the farm's seed in hand and what needs doing).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
-import { fastTravel, spotReact, townPop } from '../screens/Town';
+import { fastTravel, spotReact, townFx, townPop } from '../screens/Town';
+import { BagWindow, HOT_KEYS, Hotbar } from './Hotbar';
 import { mini } from '../miniFx';
 import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
@@ -17,7 +17,7 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, basketFull, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, MAX_PLOTS, harvest, homeOf, plant, plotAt, plotGfx, till,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, till,
   plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId,
@@ -26,7 +26,7 @@ import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
 import { SMITHIES } from '../../game/forge';
-import { BUILDINGS, BUILDING_WARPS, FARM_W, buildable, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
+import { BUILDINGS, BUILDING_WARPS, FARM_W, buildable, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
 export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
@@ -78,6 +78,12 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const hh = homeOf(clone({ home: meta.home }) as Meta);
     return lotsOf(hh, meta.works?.forge?.home ?? 0, farmTaken(hh.placed));
   }, [slot, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Where a building can't be moved to: furniture and the field (tilled soil, sprinklers). */
+  const buildTaken = (hh: HomeSave) => {
+    const t = farmTaken(hh.placed);
+    for (const i of [...plotIds(hh).filter(j => hh.field[j]?.t), ...hh.sprinklers]) { const p = plotXY(i); if (p.map === FARM) t.add(p.y * FARM_W + p.x); }
+    return t;
+  };
   /** The greenhouse's door warp where those buildings stand (none = shut). */
   const warpFix = (key: string): Record<number, [number, number] | null> | undefined => {
     if (key !== FARM) return undefined;
@@ -128,81 +134,198 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return () => clearInterval(t);
   }, [online]);
 
-  // --- actions on the farm ---
-  const seedInHand = (h: HomeSave): CropId | null => {
-    const s = h.seed && (h.seeds[h.seed] ?? 0) > 0 ? h.seed : (Object.keys(h.seeds) as CropId[]).find(c => (h.seeds[c] ?? 0) > 0);
-    return s ?? null;
-  };
-  /** The plots a tool reaches from the one in front: the can's tier, in the way you face. */
-  const line = (i: number, reach: number): number[] => {
-    const p = me.current, out = [i];
-    if (!p) return out;
-    const [dx, dy] = DIRS[p.dir];
-    const { x, y, map } = plotXY(i);
-    for (let k = 1; k < reach; k++) { const j = plotAt(x + dx * k, y + dy * k, map); if (j < 0) break; out.push(j); }
+  // --- the bag in hand (Stardew Valley style): the hotbar's slot, used on the tile in front ---
+  const [bagOpen, setBagOpen] = useState(false);
+  const h0 = homeOf(clone({ home: meta.home }) as Meta);
+  const sel = Math.min(HOTBAR - 1, Math.max(0, h0.sel ?? 0));
+  const select = (k: number) => updateSlot(s => { homeOf(s.meta).sel = k; });
+  const toggleWide = () => { updateSlot(s => { const hh = homeOf(s.meta); hh.wide = !hh.wide; }); sfx('select'); };
+  // Owned tools are always in the bag (bought at the bazaar: works.flags).
+  const toolKey = BAG_TOOLS.filter(t => hasTool(meta, t)).join();
+  useEffect(() => {
+    if (!atHome || visit) return;
+    let moved: string[] = [];
+    updateSlot(s => { moved = ensureTools(homeOf(s.meta), BAG_TOOLS.filter(t => hasTool(s.meta, t))); });
+    if (moved.length) toast(`가방이 가득 차서 ${moved.join(', ')}을(를) 창고로 옮겼어요.`);
+  }, [atHome, visit, toolKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Tiles where nothing may be tilled / put: buildings and their door fronts, furniture, the farm's people and gates. */
+  const blockedOn = (map: string, h: HomeSave): Set<number> => {
+    const out = new Set<number>();
+    if (map !== FARM) { for (const p of h.placed) if (p.map === map) out.add(plotAt(p.x, p.y, map)); return out; }
+    for (const [id, at] of Object.entries(lotsNow) as [BuildingId, [number, number]][]) {
+      for (const c of lotCells(id, at)) out.add(c);
+      const f = doorFront(id, at);
+      if (f) out.add(f[1] * FARM_W + f[0]);
+    }
+    for (const p of h.placed) if (p.map === FARM) out.add(p.y * FARM_W + p.x);
+    for (const sp of spots[FARM] ?? []) if (!sp.id.startsWith('plot') && !sp.wander) out.add(sp.y * FARM_W + sp.x);
+    for (let y = 0; y < 40; y++) for (let x = 0; x < FARM_W; x++) if (reservedTile(x, y)) out.add(y * FARM_W + x);
+    out.add(FARM_ARRIVE.y * FARM_W + FARM_ARRIVE.x);
     return out;
   };
-  const choose = (h: HomeSave): Talk => {
-    const owned = (Object.keys(h.seeds) as CropId[]).filter(c => (h.seeds[c] ?? 0) > 0);
-    return owned.length
-      ? { name: '', text: '어떤 씨앗을 심을까?', choices: [...owned.map(c => ({ label: `${CROPS[c].name} 씨앗 (${h.seeds[c]}개)`, run: () => updateSlot(s => { homeOf(s.meta).seed = c; }) })), { label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] }
-      : { name: '', text: '씨앗이 없다. 원예 할머니에게 사 오자.', choices: [{ label: '씨앗 · 비료', run: () => openMenu('seeds') }, { label: '그만두기', run: () => undefined }] };
+  const FIELD_MAPS = new Set([FARM, GREEN]);
+  /** The tiles from (x, y) on in the way you face: `reach` of them (wide) or the one. */
+  const lineFrom = (map: string, x: number, y: number, reach: number): number[] => {
+    const p = me.current, out: number[] = [];
+    if (!p) return out;
+    const [dx, dy] = DIRS[p.dir];
+    for (let k = 0; k < reach; k++) { const j = plotAt(x + dx * k, y + dy * k, map); if (j < 0) break; out.push(j); }
+    return out;
   };
-  const work = (i: number): Talk | void => {
-    let out: Talk | void = undefined;
+  const reachOf = (h: HomeSave, id: string | undefined) => {
+    if (!h.wide) return 1;
+    return id === 'tool:hoe' ? HOES[h.hoe ?? 0]!.reach : CANS[h.can]!.reach;
+  };
+  /** What the item in hand does at plot i (the target frame's colour; work() does it). */
+  const canUse = (h: HomeSave, id: string | undefined, i: number, now: number, blocked: Set<number>): boolean => {
+    const st = plotState(h, i, now), it = id ? itemKind(id) : null;
+    if (st === 'ripe') return true;
+    if (!it) return false;
+    switch (it.kind) {
+      case 'tool': return it.key === 'hoe' ? st === 'untilled' && !blocked.has(i) : it.key === 'can' ? st === 'thirsty' : st === 'empty' || st === 'sprinkler' || st === 'growing' || st === 'thirsty';
+      case 'seed': return st === 'empty';
+      case 'fert': return st === 'empty' && !h.field[i]?.f;
+      case 'spr': return (st === 'empty' || (st === 'untilled' && !blocked.has(i)));
+      default: return false;
+    }
+  };
+  /** A on the tile in front (Town `useTile`). false = not the farm's business: Town talks / fishes as usual. */
+  const useTile = (map: string, x: number, y: number, isWater: boolean): Talk | void | false => {
+    if (!HOME_MAPS.has(map)) return false;
+    // Whoever / whatever stands there (people, buildings, furniture, Pokemon) is talked to first.
+    if ((spots[map] ?? []).some(sp => sp.x === x && sp.y === y && !sp.id.startsWith('plot'))) return false;
+    if (visit) { const i = plotAt(x, y, map); return FIELD_MAPS.has(map) && i >= 0 && visit.view.field.some(f => f.i === i) ? helpAt(i) : false; }
+    const cur = bagOf(homeOf(clone({ home: currentSlot().meta.home }) as Meta))[sel];
+    const id = cur?.id, it = id ? itemKind(id) : null;
+    if (it?.kind === 'decor') { void placeHere(it.key, map, x, y); return; }
+    if (!FIELD_MAPS.has(map)) return false;
+    if (isWater) {
+      if (id === 'tool:can') { refill(); return; }
+      return false;
+    }
+    const i = plotAt(x, y, map);
+    if (i < 0) return false;
+    return work(i, id, it?.kind === 'tool' || it?.kind === 'seed' || it?.kind === 'fert' || it?.kind === 'spr');
+  };
+  const refill = () => {
+    updateSlot(s => { const hh = homeOf(s.meta); hh.water = CANS[hh.can]!.cap; });
+    mini.sound('splash', 0.7);
+    const p = me.current;
+    if (p) { const [dx, dy] = DIRS[p.dir]; townFx(p.map, p.x + dx, p.y + dy, 'fish_bubble'); }
+    toast('물뿌리개에 물을 가득 채웠다.');
+  };
+  /** Use the item in hand on plot i (and the line after it when 넓게 쓰기 is on). `holding` = something meant for the
+   *  ground is in hand (a tool, seeds, fertilizer, a sprinkler): grass in front then says why nothing happens. */
+  const work = (i: number, id: string | undefined, holding: boolean): Talk | void | false => {
+    let out: Talk | void | false = undefined;
     let note = '';
+    const fx: [number, string][] = [];
     updateSlot(s => {
-      const h = homeOf(s.meta), hp = helpersOf(s.meta), now = Date.now();
+      const h = homeOf(s.meta), hp = helpersOf(s.meta), now = Date.now(), sk = farmSkills(s.meta);
       tick(s.meta, now);
-      const st = plotState(h, i, now), reach = CANS[h.can]!.reach;
-      if (st === 'untilled') {
-        if (!hasTool(s.meta, 'hoe')) { sfx('error'); out = { name: '', text: '풀밭이다. 괭이가 있으면 갈아서 밭으로 만들 수 있다.\n\n(괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)' }; return; }
-        let n = 0;
-        for (const j of line(i, HOES[h.hoe ?? 0]!.reach)) if (till(h, j, now)) n++;
-        if (n) { sfx('confirm'); note = n > 1 ? `괭이로 ${n}칸을 갈았다.` : '괭이로 땅을 갈았다.'; }
-        return;
-      }
-      if (st === 'ripe' && basketFull(h)) {
-        sfx('error');
-        out = { name: '', text: `바구니가 가득 찼다! (${basketCount(h).toLocaleString()} / ${basketCap(h).toLocaleString()}개)\n\n펠리퍼 택배로 보내거나, 창고를 지어(늘려) 더 담을 수 있게 하자.`, choices: [{ label: '골라서 보내기', run: () => openMenu('ship') }, { label: '창고', run: () => openMenu('house') }, { label: '그만두기', run: () => undefined }] };
-        return;
-      }
+      const st = plotState(h, i, now), it = id ? itemKind(id) : null, here = plotXY(i).map;
+      const blocked = blockedOn(here, h);
+      // A ripe crop is picked by hand whatever is in hand (Stardew).
       if (st === 'ripe') {
         const got: Partial<Record<GoodId, number>> = {};
-        let lv = false, season = false, k = 0;
+        let lv = false, season = false, k = 0, full = false;
         const stars = [0, 0, 0], mutants: string[] = [];
-        for (const j of line(i, reach)) {
-          const r = harvest(h, j, now, Math.random, farmSkills(s.meta));
-          if (!r) continue;
+        for (const j of lineFrom(here, plotXY(i).x, plotXY(i).y, reachOf(h, id))) {
+          if (plotState(h, j, now) !== 'ripe') continue;
+          const r = harvest(h, j, now, Math.random, sk);
+          if (!r) { full = true; break; }
           got[r.good] = (got[r.good] ?? 0) + r.n; stars[r.star]! += r.n; if (r.mutant) mutants.push(GOOD_NAME[r.mutant]); lv ||= r.levelUp; season ||= r.season; noteStat(s.meta, 'harvest');
           const at = plotXY(j);
           townPop(at.map, at.x, at.y, goodIcon(r.good), 90 * k++);
         }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '') + (basketFull(h) ? ' 바구니가 가득 찼다!' : '');
+        if (!Object.keys(got).length) {
+          sfx('error');
+          out = { name: '', text: '가방이 가득 찼다! 작물은 그대로 밭에 남아 있다.\n\n가방의 물건을 창고에 넣거나 펠리퍼 택배로 보내자.', choices: [{ label: '가방 · 창고', run: () => setBagOpen(true) }, { label: '그만두기', run: () => undefined }] };
+          return;
+        }
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '') + (full ? ' 가방이 가득 찼다!' : '');
         mini.sound('find', 0.8);
         if (lv) sfx('level');
-      } else if (st === 'thirsty') {
-        if (!hasTool(s.meta, 'can')) { sfx('error'); out = { name: '', text: '흙이 말라 있다. 물뿌리개가 있으면 물을 줄 수 있다.\n\n(물뿌리개는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)' }; return; }
-        let n = 0;
-        for (const j of line(i, reach)) if (water(h, j, now, hp)) n++;
-        sfx('select');
-        note = n > 1 ? `${n}칸에 물을 줬다.` : '물을 줬다.';
-      } else if (st === 'empty') {
-        const c = seedInHand(h);
-        if (!c) { out = choose(h); return; }
-        let n = 0;
-        for (const j of line(i, reach)) if ((h.seeds[c] ?? 0) > 0 && plant(h, j, c, now, farmSkills(s.meta))) n++;
-        h.seed = c;
-        sfx('confirm');
-        if (n) note = `${CROPS[c].name} 씨앗을 ${n}개 심었다. (남은 씨앗 ${h.seeds[c] ?? 0}개)`;
-      } else if (st === 'growing') {
-        const p = h.field[i]!;
-        settle(h, i, now, hp);
-        note = `${iga(CROPS[p.c!].name)} 자라는 중 · 다 자라기까지 약 ${timeText(timeLeft(p, hp, now))} (${weatherAt(now) === 'rain' ? '오늘은 비가 와서 물을 안 줘도 돼요' : '목마르면 물을 주세요'})`;
-      } else if (st === 'sprinkler') {
-        out = { name: '', text: '연꽃몬 스프링클러다. 둘레 8칸의 밭이 늘 젖어 있다.' };
+        return;
+      }
+      if (st === 'locked') {
+        if (!holding) { out = false; return; }
+        if (plotLand(i) > (h.land ?? 0)) { sfx('error'); toast('아직 열지 않은 땅이다. 원예 할머니에게 땅을 넓혀 달라고 하자.'); return; }
+        if (greenPlot(i) && plotLand(i) < 0) { out = false; return; }
+        out = false;
+        return;
+      }
+      const line = (reach: number) => lineFrom(here, plotXY(i).x, plotXY(i).y, reach);
+      if (!it) {
+        if (st === 'untilled') { out = false; return; }
+        if (st === 'growing' || st === 'thirsty') {
+          const p = h.field[i]!;
+          settle(h, i, now, hp);
+          note = `${iga(CROPS[p.c!].name)} 자라는 중 · 다 자라기까지 약 ${timeText(timeLeft(p, hp, now, greenPlot(i)))}${st === 'thirsty' ? ' · 흙이 말랐다! 물뿌리개로 물을 주자' : ''}`;
+        } else if (st === 'empty') note = '갈아 둔 밭이다. 핫바에서 씨앗을 골라 심자.';
+        else if (st === 'sprinkler') note = '연꽃몬 스프링클러다. 둘레 8칸의 밭이 늘 젖어 있다. (곡괭이로 거둘 수 있다)';
+        return;
+      }
+      switch (it.kind) {
+        case 'tool':
+          if (it.key === 'hoe') {
+            if (st !== 'untilled') { note = st === 'empty' ? '이미 갈아 둔 밭이다.' : ''; return; }
+            let n = 0;
+            for (const j of line(reachOf(h, id))) if (till(h, j, now, blocked)) { n++; const at = plotXY(j); fx.push([j, 'dig_pick']); void at; }
+            if (n) mini.sound('pick', 0.6); else { sfx('error'); note = blocked.has(i) ? '여기는 갈 수 없다.' : ''; }
+          } else if (it.key === 'can') {
+            if (st !== 'thirsty') { note = st === 'growing' ? '흙이 아직 촉촉하다.' : st === 'empty' ? '씨앗을 심은 뒤에 물을 주자.' : ''; return; }
+            const free = greenPlot(i); // the greenhouse has its own tap
+            if (!free && waterOf(h) <= 0) { sfx('error'); note = '물뿌리개가 비었다! 농장의 연못을 바라보고 A를 눌러 물을 채우자.'; return; }
+            let n = 0;
+            for (const j of line(reachOf(h, id))) {
+              if (!free && waterOf(h) <= 0) break;
+              if (water(h, j, now, hp)) { n++; fx.push([j, 'fish_bubble']); if (!free) h.water = waterOf(h) - 1; }
+            }
+            if (n) mini.sound('splash', 0.45);
+            if (!free && waterOf(h) <= 0) note = '물뿌리개가 비었다. 연못에서 채우자.';
+          } else if (it.key === 'pickaxe') {
+            if (st === 'growing' || st === 'thirsty') {
+              const c = h.field[i]!.c!;
+              out = { name: '', text: `${eul(CROPS[c].name)} 뽑아 버릴까? 씨앗은 돌아오지 않는다.`, choices: [
+                { label: '뽑기', run: () => { updateSlot(x => { uproot(x.meta, i); }); sfx('select'); } },
+                { label: '그만두기', run: () => undefined }] };
+              return;
+            }
+            const r = untill(h, i, now);
+            if (r === 'spr') { sfx('select'); note = '스프링클러를 거둬 가방에 넣었다.'; }
+            else if (r === 'grass') { mini.sound('rock', 0.5); fx.push([i, 'dig_rock']); }
+            else if (st === 'untilled') { out = false; return; }
+          }
+          return;
+        case 'seed': {
+          const c = it.key as CropId;
+          if (st !== 'empty') { note = st === 'untilled' ? '괭이로 먼저 땅을 갈자.' : ''; if (st === 'untilled') sfx('error'); return; }
+          let n = 0;
+          for (const j of line(reachOf(h, id))) if (plant(h, j, c, now, sk, Math.random, sel)) n++;
+          if (n) { sfx('confirm'); note = `${CROPS[c].name} ${CROPS[c].berry ? '열매' : '씨앗'}을 ${n}개 심었다. (가방에 ${bagCount(h, id!)}개)`; }
+          return;
+        }
+        case 'fert': {
+          if (st !== 'empty') { note = st === 'untilled' ? '괭이로 먼저 땅을 갈자.' : '비료는 씨앗을 심기 전의 빈 밭에 뿌린다.'; return; }
+          let n = 0;
+          for (const j of line(reachOf(h, id))) if (fertilize(h, j, it.key as FertId, now, sel)) n++;
+          if (n) { sfx('confirm'); note = `${FERTS[it.key as FertId].name}를 ${n}칸에 뿌렸다. 이제 씨앗을 심자.`; } else note = '이미 비료를 뿌린 밭이다.';
+          return;
+        }
+        case 'spr': {
+          if (blocked.has(i)) { sfx('error'); note = '여기에는 놓을 수 없다.'; return; }
+          const why = placeSprinklerAt(s.meta, i, now, sel);
+          if (why) { sfx('error'); note = why; } else { sfx('confirm'); note = '연꽃몬 스프링클러를 놓았다. 둘레 8칸이 늘 젖어 있다.'; }
+          return;
+        }
+        default:
+          if (st === 'untilled') { out = false; return; }
+          note = st === 'empty' ? '갈아 둔 밭이다.' : '';
       }
     });
+    for (const [j, name] of fx) { const at = plotXY(j); townFx(at.map, at.x, at.y, name); }
     if (note) toast(note);
     return out;
   };
@@ -210,16 +333,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   // --- what a visitor may do ---
   const helpAt = (i: number): Talk | void => {
     if (!visit) return;
-    const v = visit.view, f = v.field[i];
+    const v = visit.view, f = v.field.find(x => x.i === i);
     if (!f) return;
     const can = f.s === 'thirsty' && v.visit !== 'look' ? 'water' : f.s === 'ripe' && v.visit === 'harvest' ? 'harvest' : null;
-    if (f.s === 'untilled' || f.s === 'locked') return;
     if (!can) return { name: '', text: f.c ? `${iga(CROPS[f.c].name)} ${f.s === 'ripe' ? '다 자랐다.' : '자라고 있다.'}${v.visit === 'look' ? '\n\n(이 집은 구경만 할 수 있다.)' : ''}` : '잘 갈아 둔 밭이다.' };
-    const plots = line(i, 1);
+    const plots = [i];
     void api.homeHelp(visit.owner, can, plots).then(() => {
       sfx(can === 'water' ? 'select' : 'buy');
       toast(can === 'water' ? `${visit.owner}의 밭에 물을 줬다. 다음에 들어오면 반영된다.` : `${visit.owner}의 작물을 거둬 창고에 넣어 줬다.`);
-      setVisit(x => x && { ...x, view: { ...x.view, field: x.view.field.map((p, j) => (plots.includes(j) ? { ...p, s: can === 'water' ? 'growing' : 'empty', gfx: can === 'water' ? p.gfx : 'berry_dirt' } : p)) } });
+      setVisit(x => x && { ...x, view: { ...x.view, field: x.view.field.map(p => (plots.includes(p.i) ? { ...p, s: can === 'water' ? 'growing' : 'empty', gfx: can === 'water' ? p.gfx : 'berry_dirt' } : p)) } });
     }, e => toast((e as Error).message));
   };
 
@@ -275,11 +397,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const owner = visit?.owner ?? slot.character.name;
     const farm: Spot[] = [...driver('ftaxi', 16, 32, 'farm')];
     const land = v ? v.land ?? 0 : h!.land ?? 0;
-    for (let i = 0; i < MAX_PLOTS; i++) {
-      const st = v ? v.field[i]?.s ?? 'locked' : plotState(h!, i, now);
-      if (st === 'locked') continue;
+    const plotSpots = v ? v.field.map(f => ({ i: f.i, gfx: f.gfx })) : [...plotIds(h!), ...h!.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
+      const st = plotState(h!, i, now);
+      return st === 'locked' || st === 'untilled' ? [] : [{ i, gfx: plotGfx(h!, i, now) }];
+    });
+    for (const { i, gfx } of plotSpots) {
       const { x, y, map } = plotXY(i);
-      (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: v ? v.field[i]?.gfx ?? 'none' : plotGfx(h!, i, now), face: 'down', talk: () => ({ name: '', text: '' }), use: () => (v ? helpAt(i) : work(i)) });
+      (map === FARM ? farm : (out[map] ??= [])).push({ id: `plot${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
     }
     // The farm's buildings stand where the player put them (game/homeLots.ts): a picture drawn on its spot (centred,
     // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The
@@ -388,35 +512,65 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span>{weatherAt() === 'rain' && <span className="chip">☔ 오늘은 비</span>}</div>;
     const h = homeNow(meta), now = Date.now();
     let thirsty = 0, ripe = 0;
-    for (let i = 0; i < MAX_PLOTS; i++) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
-    const seed = seedInHand(h);
-    const basket = basketCount(h);
+    for (const i of plotIds(h)) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
     const se = seasonAt(now), wx = weatherAt(now);
     return (
       <div className="home-hud">
         <span className="chip" title="제철 작물은 빨리 자라고 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
-        <button className="chip" onClick={() => cycleSeed()} title="씨앗 바꾸기 (Q)"><Kbd k="Q" />🌱 {seed ? `${CROPS[seed].name} ×${h.seeds[seed]}` : '씨앗 없음'}</button>
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
-        {basket > 0 && <span className={'chip' + (basketFull(h) ? ' warn' : '')} title="창고를 지으면 더 담을 수 있어요">🧺 바구니 {basket}/{basketCap(h)}</span>}
       </div>
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, slot, clock, visit]);
-  const cycleSeed = () => updateSlot(s => {
-    const h = homeOf(s.meta);
-    const owned = (Object.keys(h.seeds) as CropId[]).filter(c => (h.seeds[c] ?? 0) > 0);
-    if (!owned.length) { toast('씨앗이 없어요. 원예 할머니에게 사 오세요.'); return; }
-    const cur = seedInHand(h);
-    h.seed = owned[(owned.indexOf(cur!) + 1) % owned.length];
-    sfx('select');
-  });
+  // The hotbar's keys while at home with nothing open: 1-0 - = pick a slot, the wheel turns through them, Q 넓게 쓰기,
+  // E the bag. Number keys are taken before keys.ts's numbered lists (there are none in the open town).
+  const free = () => !document.querySelector('.overlay, .town-talk, .town-menu-wrap');
   useEffect(() => {
-    if ((here !== FARM && here !== GREEN) || visit) return;
-    const k = (e: KeyboardEvent) => { if ((e.key === 'q' || e.key === 'Q') && !e.repeat && !actionOf(e.key.toLowerCase()) && !document.querySelector('.overlay, .town-talk, .town-menu-wrap')) cycleSeed(); };
+    if (!atHome || visit) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || !free()) return;
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA') return;
+      const n = HOT_KEYS.indexOf(e.key);
+      if (n >= 0) { e.preventDefault(); select(n); return; }
+      const key = e.key.toLowerCase();
+      if (actionOf(key)) return;
+      if (key === 'q') { e.preventDefault(); toggleWide(); }
+      else if (key === 'e') { e.preventDefault(); sfx('select'); setBagOpen(true); }
+    };
+    let last = 0;
+    const wheel = (e: WheelEvent) => {
+      if (!free() || (e.target as HTMLElement)?.closest?.('.modal, .hotbar')) return;
+      const now = performance.now();
+      if (now - last < 90) return;
+      last = now;
+      const cur = homeOf(currentSlot().meta).sel ?? 0;
+      select((cur + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR);
+    };
     addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
-  }, [here, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+    addEventListener('wheel', wheel, { passive: true });
+    return () => { removeEventListener('keydown', k); removeEventListener('wheel', wheel); };
+  }, [atHome, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** The frame on the ground (Town `target`): the tiles the item in hand would work. */
+  const snap = useMemo(() => (atHome && !visit ? homeNow(meta) : null), [slot, clock, atHome, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blockedSnap = useMemo(() => (snap ? { [FARM]: blockedOn(FARM, snap), [GREEN]: blockedOn(GREEN, snap) } : null), [snap, lotsNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const target = (map: string, x: number, y: number): { tiles: [number, number][]; ok: boolean } | null => {
+    if (!snap || !blockedSnap || !FIELD_MAPS.has(map)) return null;
+    const i = plotAt(x, y, map);
+    if (i < 0) return null;
+    const id = bagOf(snap)[sel]?.id, it = id ? itemKind(id) : null, st = plotState(snap, i, Date.now());
+    if (!it && st !== 'ripe') return null;
+    if (it && (it.kind === 'good' || it.kind === 'decor') && st !== 'ripe') return null;
+    if (st === 'locked' && it?.kind !== 'tool') return null;
+    const now = Date.now(), b = blockedSnap[map as typeof FARM] ?? new Set<number>();
+    const line = st === 'ripe' || (it && it.kind !== 'spr' && !(it.kind === 'tool' && it.key === 'pickaxe')) ? lineFrom(map, x, y, reachOf(snap, id)) : [i];
+    const ok = canUse(snap, id, i, now, b);
+    // A red frame only where the thing in hand is meant for that ground (no frame for a can over plain grass).
+    if (!ok && (st === 'untilled' || st === 'locked') && !(it?.kind === 'tool' && it.key === 'hoe') && it?.kind !== 'spr') return null;
+    return { tiles: (ok ? line.filter(j => canUse(snap, id, j, now, b)) : [i]).map(j => { const p = plotXY(j); return [p.x, p.y] as [number, number]; }), ok };
+  };
 
   /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground away from where
    * people arrive (warps, the tiles round them, the taxi stand), posters on a real wall indoors. */
@@ -434,7 +588,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       for (let cy = y - 1; wall && cy >= 0; cy--) if (open(x, cy)) wall = false;
       if (!wall) return '포스터는 집 안의 벽에만 붙일 수 있어요. 벽을 바라보고 놓아 주세요.';
     } else if (!open(x, y)) return '앞이 막혀 있어서 놓을 수 없어요.';
-    if (plotAt(x, y, map) >= 0) return '밭에는 놓을 수 없어요.';
+    { const hh = homeOf(currentSlot().meta), j = plotAt(x, y, map); if (j >= 0 && (hh.field[j]?.t || hh.sprinklers.includes(j))) return '밭에는 놓을 수 없어요.'; }
     if (map === FARM && (Object.entries(lotsNow) as [BuildingId, [number, number]][]).some(([bid, at]) => {
       const f = doorFront(bid, at);
       return lotCells(bid, at).includes(y * FARM_W + x) || (f && f[0] === x && Math.abs(f[1] - y) <= 0);
@@ -443,6 +597,14 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
     if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && s.id !== (self ? `decor:${self.map}:${self.x},${self.y}` : ''))) return '그 자리에는 이미 무언가 있어요.';
     return '';
+  };
+  /** Furniture from the hotbar onto tile (x, y) of `map` (A facing it). */
+  const placeHere = async (id: string, map: string, x: number, y: number) => {
+    const why = await fitsAt(id, map, x, y);
+    if (why) { sfx('error'); toast(why); return; }
+    let ok = false;
+    updateSlot(s => { ok = placeDecor(homeOf(s.meta), id, map, x, y); });
+    if (ok) sfx('confirm'); else { sfx('error'); toast('놓을 수 없어요.'); }
   };
   /** Put furniture on the tile in front of you (from the 꾸미기 tab). */
   const placeAhead = async (id: string): Promise<string> => {
@@ -470,17 +632,19 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const weather = (key: string): Weather | null => (key === FARM ? weatherAt() : null);
 
   const windows = <>
-    {placing && lotsNow[placing] && <BuildingPlacer id={placing} lots={lotsNow} taken={farmTaken(homeOf(clone({ home: meta.home }) as Meta).placed)} onClose={() => setPlacing(null)} onDone={at => {
+    {placing && lotsNow[placing] && <BuildingPlacer id={placing} lots={lotsNow} taken={buildTaken(homeOf(clone({ home: meta.home }) as Meta))} onClose={() => setPlacing(null)} onDone={at => {
       const id = placing;
       let ok = false;
-      updateSlot(s => { const hh = homeOf(s.meta); ok = moveBuilding(hh, s.meta.works?.forge?.home ?? 0, id, at, farmTaken(hh.placed)); });
+      updateSlot(s => { const hh = homeOf(s.meta); ok = moveBuilding(hh, s.meta.works?.forge?.home ?? 0, id, at, buildTaken(hh)); });
       setPlacing(null);
       if (ok) { sfx('confirm'); toast(`${eul(BUILDINGS[id].name)} 옮겼어요.`); } else { sfx('error'); toast('그 자리에는 지을 수 없어요.'); }
     }} />}
+    {atHome && !visit && <Hotbar sel={sel} onSelect={k => { select(k); sfx('select'); }} wide={!!h0.wide} onWide={toggleWide} onOpen={() => { sfx('select'); setBagOpen(true); }} />}
+    {bagOpen && <BagWindow onClose={() => setBagOpen(false)} />}
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id) };
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true) };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */

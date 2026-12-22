@@ -159,13 +159,27 @@ right away (then reported). Ask only real design decisions with no clear answer.
   오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house (no 비밀기지 and no 포켓몬 오두막 since the 2026-12 reset, owner's call: never use the half-looking
   secret base tree); the door
   warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
-  farm Pokemon always roam the farm. Reset (owner's call, 2026-12): `HOME_V` 3; `migrateHome` turns an older home into `newHome()` and
+  farm Pokemon always roam the farm. Reset (owner's call, 2026-12): `RESET_V` 3; `migrateHome` turns an older home into `newHome()` and
   refunds `homeWorth` (house, land, buildings, sprinklers, cans, furniture) as inbox gift `homereset`; `fixHomeMerge` never mixes a
-  pre-reset copy with a reset one (the reset copy wins). The private smithy (`forge.home`) and the bought tools were kept. Fields (owner's call: no plots at first): `FIELDS` = the farmland
-  rectangles in plot order (the first = the old 6x6, so old indices keep their place), grass until the hoe tills it (`till`, `Plot.t`;
-  `HOES` 1 / 3 / 5 in the facing line, `home.hoe` upgraded at the smithy, forge.ts TOOLS 'hoe'); 땅 넓히기 = `LANDS`: three areas
+  pre-reset copy with a reset one (the reset copy wins). The private smithy (`forge.home`) and the bought tools were kept. Fields (2026-12 Stardew remake, owner's call: till any open farm grass): plots are TILES, `h.field` = a record by tile id
+  (farm `y * FARM_W + x`, greenhouse `GREEN_BASE + y * 16 + x`; `plotAt` / `plotXY` / `plotIds`); `farmground.json` `till` (from `home.py`, a
+  flood fill: '0' front yard, '1'-'3' = `LANDS` behind the woods, '-' never) says which grass can be tilled; buildings, door fronts, placed
+  furniture, reserved tiles (`homeLots.ts` `reservedTile`) are blocked by the caller (`useHome` `blockedOn`); untilled grass entries are dropped after
+  14 days. 땅 넓히기 = `LANDS`: three areas
   behind the woods (`home.land`, TP + farm level), each path in blocked by a cut tree / boulder spot (`gate`, `chars/cut_tree`,
-  `smash_rock` by `tools/home.py`) until bought. `migrateHome` (save `v` 2) keeps old open plots tilled and pays back the rows they
+  `smash_rock` by `tools/home.py`) until bought. Bag (Stardew): `HomeSave.bag` = slots of `ItemId` (`tool:hoe|can|pickaxe`, `seed:<crop>`,
+  `good:<g>`, `fert:<f>`, `spr`, `decor:<id>`; `itemKind` / `itemName`), `HOTBAR` 12 = the first row, 24 slots, 36 for `BAG_PRICE` (`buyBag`,
+  `bagLv`); `bagAdd` / `bagTake` / `bagMove`; the shed (창고) = the old `seeds` / `goods` / `fert` / `decor` / `sprSpare` counts (`toShed` /
+  `fromShed`, goods up to `basketCap`); `giveItem` = bag first, then the shed; `haveGood` / `takeGood` / `allGoods` read both; owned tools
+  (bazaar flags) are put in the bag by `ensureTools`. Tools on the tile in front (`Town` props `useTile` / `target` → `useHome`): hoe tills,
+  can waters (`h.water`, 1 a tile, refilled facing water to `CANS[..].cap`; the greenhouse needs none), seeds plant, fertilizer before
+  planting (`fertilize`), the pickaxe turns soil back / takes a sprinkler up (`untill`) / uproots after a confirm, a sprinkler item is put
+  down (`placeSprinklerAt`), furniture goes on the tile; ripe crops are picked by hand whatever is in hand, and a full bag leaves them on
+  the plant (stars go to the shed). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
+  ground (`target`): white = works, red = blocked. Hotbar / bag UI `ui/home/Hotbar.tsx` (keys 1-0 - =, wheel, E = 가방 · 창고, drag and
+  drop; howto 'farm'). Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
+  seeds / fertilizer / spare sprinklers into the bag; a merge never mixes versions (`homeSync.ts` upgrades all copies first, `mergeBag`
+  applies per-id deltas). `migrateHome` (save `v` 2) kept old open plots tilled and paid back the rows they
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`, ripe sprites `chars/crop_<id>.png`, growth stages = Emerald's berry
   tree frames; the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
@@ -189,8 +203,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   쓰다듬기 / 공 던지기 / 간식 주기 (free; friendship still once a day) → an HGSS balloon + hop / spin (`Town` `spotReact`).
   Harvest: the crop's icon pops out of the plot with `mini`'s gold burst and its find sound (`Town` `townPop`). Music: farm
   = PMD Apple Woods (`grass`) by day, Sky Peak Forest (`meadow`) at night, rooms = `menu` (TownLobby `placeTrack`).
-  Controls: A on a plot does the obvious thing (harvest / water / plant the seed in hand along the can's line; a growing plot just
-  toasts its time), Q / the HUD chip changes the seed. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
+  Controls: A uses the hotbar item on the tile in front (see Bag above); a growing plot with nothing in hand toasts its time. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
   (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting
   (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
   `pullHelp`, `applyHelp`, `helpSeen`), a guestbook; the uploaded view passes a shape check on both ends (`server/src/home.ts`

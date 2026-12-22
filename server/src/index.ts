@@ -291,7 +291,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
       if (other.id === user.id) return fail(400, '내 밭은 직접 돌볼 수 있어요.');
       const b = await body<{ kind?: string; plots?: unknown }>(req);
       const kind = b?.kind === 'harvest' ? 'harvest' : b?.kind === 'water' ? 'water' : null;
-      const plots = Array.isArray(b?.plots) ? (b!.plots as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 256).slice(0, 36) : [];
+      const plots = Array.isArray(b?.plots) ? (b!.plots as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 8192).slice(0, 64) : [];
       if (!kind || !plots.length) return fail(400, '도울 밭이 없어요.');
       const rule = row ? (JSON.parse(row.view) as { visit?: string }).visit : 'look';
       if (rule !== 'water' && rule !== 'harvest') return fail(403, '이 집은 구경만 할 수 있어요.');

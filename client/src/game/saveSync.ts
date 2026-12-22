@@ -83,6 +83,7 @@ export const RULES: Tree = {
       level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
+      bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', store: 'max', lots: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },

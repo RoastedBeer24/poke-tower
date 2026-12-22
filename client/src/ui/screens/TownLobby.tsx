@@ -40,7 +40,7 @@ import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '.
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, GREEN, HOME_MAPS, homeOf, weatherAt } from '../../game/home';
+import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -263,7 +263,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel };
   }, []);
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName } : undefined);
   useEffect(() => {
@@ -558,6 +558,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'bag', group: '포켓몬 · 소지품', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
+      { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '농장의 핫바 · 가방 · 창고 (E)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
@@ -675,7 +676,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} weather={k => (k === BEACH ? weatherAt() : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
@@ -699,8 +700,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
       {corner === 'crash' && <GiratinaCrash onClose={() => setCorner(null)} />}
       {corner === 'toto' && <TotoGame onClose={() => setCorner(null)} />}
-      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} pantry={() => ({ ...(currentSlot().meta.home?.goods ?? {}) }) as Record<string, number>}
-        onPantryUsed={used => updateSlot(s => { const g = homeOf(s.meta).goods as Record<string, number>; for (const [k, n] of Object.entries(used)) { g[k] = Math.max(0, (g[k] ?? 0) - (n ?? 0)); if (!g[k]) delete g[k]; } })} />}
+      {corner === 'cafe' && <CafeGame onClose={() => setCorner(null)} pantry={() => allGoods(homeOf(structuredClone(currentSlot().meta))) as Record<string, number>}
+        onPantryUsed={used => updateSlot(s => { const h = homeOf(s.meta); for (const [k, n] of Object.entries(used)) takeGood(h, k as GoodId, n ?? 0); })} />}
       {corner === 'picross' && <PicrossGame onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}

@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, MAX_PLOTS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
+  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
-  placeSprinkler, moveSprinkler, decorFree, migrateHome, setPets, homeView, cleanView,
+  placeSprinklerAt, untill, fertilize, giveItem, bagCount, haveGood, oldPlotId, BAG_SIZES, bagOf, bagMove, toShed, fromShed, ensureTools, buyBag, decorFree, migrateHome, setPets, homeView, cleanView,
   starOdds, starsOf, GREEN, FARM, greenPlot, STORES, buyStore, basketCap, basketFull, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
-/** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
-const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
+/** Old plot index k (the first 6x6 field, then the rest) → its tile id on the coordinate farm. */
+const P = (k: number) => oldPlotId(k);
+/** Till the old first field (the hoe's work), for tests about growing. */
+const tillOld = (h: HomeSave) => { for (let k = 0; k < 36; k++) h.field[P(k)] = { t: 1 }; return h; };
+const newHome = () => tillOld(rawHome());
+const seeds = (h: HomeSave, c: string, n = 1) => giveItem(h, `seed:${c}` as never, n);
 import { toRanch } from '../src/game/storage';
 import { checkHomeView } from '../../server/src/home';
 import { CAFE_FARM_BONUS, FARM_CROPS, MENU, dishOf } from '../src/game/games/cafe';
@@ -27,38 +31,38 @@ function dryNoon(y: number, m: number, d = 1): number {
 describe('마이 하우스 farm', () => {
   it('grows only while watered, one stage per watering', () => {
     const h = newHome(); const t0 = dryNoon(2031, 6) - 8 * H; // June: leek is out of season
-    expect(plant(h, 0, 'leek', t0)).toBe(true);
-    expect(plotState(h, 0, t0)).toBe('thirsty');
-    settle(h, 0, t0 + 5 * H); expect(h.field[0]!.g).toBe(0); // never watered: waits
-    water(h, 0, t0 + 5 * H);
-    settle(h, 0, t0 + 10 * H);
-    expect(h.field[0]!.g).toBeCloseTo(totalMs('leek') / 3, -3); // one stage, then dry
-    expect(plotState(h, 0, t0 + 10 * H)).toBe('thirsty');
-    water(h, 0, t0 + 10 * H); settle(h, 0, t0 + 12 * H);
-    water(h, 0, t0 + 12 * H); settle(h, 0, t0 + 14 * H);
-    expect(plotState(h, 0, t0 + 14 * H)).toBe('ripe');
-    expect(plotGfx(h, 0, t0 + 14 * H)).toBe('crop_leek');
-    const r = harvest(h, 0, t0 + 14 * H, () => 0.99)!;
-    expect(r.good).toBe('leek'); expect(h.goods.leek).toBe(1);
-    expect(plotState(h, 0, t0 + 14 * H)).toBe('empty');
+    expect(plant(h, P(0), 'leek', t0)).toBe(true);
+    expect(plotState(h, P(0), t0)).toBe('thirsty');
+    settle(h, P(0), t0 + 5 * H); expect(h.field[P(0)]!.g).toBe(0); // never watered: waits
+    water(h, P(0), t0 + 5 * H);
+    settle(h, P(0), t0 + 10 * H);
+    expect(h.field[P(0)]!.g).toBeCloseTo(totalMs('leek') / 3, -3); // one stage, then dry
+    expect(plotState(h, P(0), t0 + 10 * H)).toBe('thirsty');
+    water(h, P(0), t0 + 10 * H); settle(h, P(0), t0 + 12 * H);
+    water(h, P(0), t0 + 12 * H); settle(h, P(0), t0 + 14 * H);
+    expect(plotState(h, P(0), t0 + 14 * H)).toBe('ripe');
+    expect(plotGfx(h, P(0), t0 + 14 * H)).toBe('crop_leek');
+    const r = harvest(h, P(0), t0 + 14 * H, () => 0.99)!;
+    expect(r.good).toBe('leek'); expect(haveGood(h, 'leek')).toBe(1);
+    expect(plotState(h, P(0), t0 + 14 * H)).toBe('empty');
   });
   it('regrowing crops come back from their regrow time', () => {
-    const h = newHome(); h.seeds.tartapple = 1; const t0 = 1e12;
-    plant(h, 3, 'tartapple', t0);
-    h.field[3]!.g = totalMs('tartapple');
-    harvest(h, 3, t0);
-    expect(totalMs('tartapple') - h.field[3]!.g!).toBe(CROPS.tartapple.regrow! * H);
+    const h = newHome(); seeds(h, 'tartapple', 1); const t0 = 1e12;
+    plant(h, P(3), 'tartapple', t0);
+    h.field[P(3)]!.g = totalMs('tartapple');
+    harvest(h, P(3), t0);
+    expect(totalMs('tartapple') - h.field[P(3)]!.g!).toBe(CROPS.tartapple.regrow! * H);
   });
   it('a sprinkler keeps the eight plots round it wet', () => {
-    const h = newHome(); h.sprinklers = [7]; const t0 = dryNoon(2031, 6);
-    for (const i of [0, 1, 2, 6, 8, 12, 13, 14]) expect(sprinkled(h, i)).toBe(true);
-    expect(sprinkled(h, 3)).toBe(false);
-    plant(h, 0, 'mushroom', t0); settle(h, 0, t0 + 2 * H);
-    expect(plotState(h, 0, t0 + 2 * H)).toBe('ripe');
+    const h = newHome(); h.sprinklers = [P(7)]; const t0 = dryNoon(2031, 6);
+    for (const i of [0, 1, 2, 6, 8, 12, 13, 14]) expect(sprinkled(h, P(i))).toBe(true);
+    expect(sprinkled(h, P(3))).toBe(false);
+    plant(h, P(0), 'mushroom', t0); settle(h, P(0), t0 + 2 * H);
+    expect(plotState(h, P(0), t0 + 2 * H)).toBe('ripe');
   });
   it('Water-type pets water thirsty plots over time', () => {
     const h = newHome(); const t0 = dryNoon(2031, 6);
-    plant(h, 0, 'leek', t0); plant(h, 1, 'leek', t0);
+    plant(h, P(0), 'leek', t0); plant(h, P(1), 'leek', t0);
     h.petTick = t0;
     expect(petsWater(h, t0 + H, { water: 1, grass: 0 })).toBe(2);
   });
@@ -81,8 +85,8 @@ describe('마이 하우스 farm', () => {
   });
   it('friend help follows the visit rule and is applied once', () => {
     const m = meta(); const h = homeOf(m); const t = dryNoon(2031, 6);
-    plant(h, 0, 'leek', t);
-    const help = [{ id: 5, from: 'a', kind: 'water' as const, plots: [0], at: t }];
+    plant(h, P(0), 'leek', t);
+    const help = [{ id: 5, from: 'a', kind: 'water' as const, plots: [P(0)], at: t }];
     expect(applyHelp(m, help, t).watered).toBe(0); // look only
     h.visit = 'water'; h.helpSeen = 0;
     expect(applyHelp(m, help, t).watered).toBe(1);
@@ -123,33 +127,33 @@ describe('마이 하우스 seasons and rain', () => {
     while (weatherOfDay(d) !== 'rain' || weatherOfDay(d + 1) === 'rain' || weatherOfDay(d - 1) === 'rain') d++;
     const rainNoon = new Date(new Date(d * D).getUTCFullYear(), new Date(d * D).getUTCMonth(), new Date(d * D).getUTCDate(), 12).getTime();
     expect(weatherAt(rainNoon)).toBe('rain');
-    const h = newHome(); h.seeds.balm = 1; // balm: winter crop, so no season speed in April
-    plant(h, 0, 'balm', rainNoon - 14 * H); // planted the day before at 22:00, never watered
-    expect(plotState(h, 0, rainNoon)).toBe('growing');
-    expect(water(h, 0, rainNoon)).toBe(false); // nothing to water
-    settle(h, 0, rainNoon);
-    expect(h.field[0]!.g).toBeCloseTo(12 * H, -3); // wet since midnight
+    const h = newHome(); seeds(h, 'balm', 1); // balm: winter crop, so no season speed in April
+    plant(h, P(0), 'balm', rainNoon - 14 * H); // planted the day before at 22:00, never watered
+    expect(plotState(h, P(0), rainNoon)).toBe('growing');
+    expect(water(h, P(0), rainNoon)).toBe(false); // nothing to water
+    settle(h, P(0), rainNoon);
+    expect(h.field[P(0)]!.g).toBeCloseTo(12 * H, -3); // wet since midnight
     // idempotent: settling again (or from another device's copy) gives the same
-    const g = h.field[0]!.g!; settle(h, 0, rainNoon); expect(h.field[0]!.g).toBe(g);
+    const g = h.field[P(0)]!.g!; settle(h, P(0), rainNoon); expect(h.field[P(0)]!.g).toBe(g);
     // planted at 18:00 on the rain day: wet until midnight only, dry (thirsty) the next day
-    h.seeds.balm = 1; plant(h, 1, 'balm', rainNoon + 6 * H);
-    settle(h, 1, rainNoon + D);
-    expect(h.field[1]!.g).toBeCloseTo(6 * H, -3);
-    expect(plotState(h, 1, rainNoon + D)).toBe('thirsty');
+    seeds(h, 'balm', 1); plant(h, P(1), 'balm', rainNoon + 6 * H);
+    settle(h, P(1), rainNoon + D);
+    expect(h.field[P(1)]!.g).toBeCloseTo(6 * H, -3);
+    expect(plotState(h, P(1), rainNoon + D)).toBe('thirsty');
   });
   it('in season a crop grows faster and yields one more', () => {
     const june = dryNoon(2031, 6), oct = dryNoon(2031, 10);
-    const h = newHome(); h.seeds.herb = 2; // herb: spring and summer
-    plant(h, 0, 'herb', june); water(h, 0, june);
-    settle(h, 0, june + 2 * H);
-    expect(h.field[0]!.g).toBeCloseTo(2 * H * SEASON_SPEED, -3);
-    plant(h, 1, 'herb', oct); water(h, 1, oct);
-    settle(h, 1, oct + 2 * H);
-    expect(h.field[1]!.g).toBeCloseTo(2 * H, -3);
-    expect(timeLeft(h.field[1]!, undefined, oct)).toBeCloseTo(totalMs('herb') - 2 * H, -3);
-    h.field[0]!.g = totalMs('herb'); h.field[1]!.g = totalMs('herb');
-    expect(harvest(h, 0, june, () => 0.99)).toMatchObject({ n: 2, season: true });
-    expect(harvest(h, 1, oct, () => 0.99)).toMatchObject({ n: 1, season: false });
+    const h = newHome(); seeds(h, 'herb', 2); // herb: spring and summer
+    plant(h, P(0), 'herb', june); water(h, P(0), june);
+    settle(h, P(0), june + 2 * H);
+    expect(h.field[P(0)]!.g).toBeCloseTo(2 * H * SEASON_SPEED, -3);
+    plant(h, P(1), 'herb', oct); water(h, P(1), oct);
+    settle(h, P(1), oct + 2 * H);
+    expect(h.field[P(1)]!.g).toBeCloseTo(2 * H, -3);
+    expect(timeLeft(h.field[P(1)]!, undefined, oct)).toBeCloseTo(totalMs('herb') - 2 * H, -3);
+    h.field[P(0)]!.g = totalMs('herb'); h.field[P(1)]!.g = totalMs('herb');
+    expect(harvest(h, P(0), june, () => 0.99)).toMatchObject({ n: 2, season: true });
+    expect(harvest(h, P(1), oct, () => 0.99)).toMatchObject({ n: 1, season: false });
   });
 });
 
@@ -160,10 +164,10 @@ describe('마이 하우스 가공기', () => {
     expect(startBatch(h, 'pickle', 'leek', t0)).toMatch(/대파 3개가 필요해요/);
     expect(startBatch(h, 'jam', 'leek', t0)).not.toBe('');
     expect(startBatch(h, 'jam', 'tartapple', t0)).toBe('');
-    expect(h.goods.tartapple).toBe(1);
+    expect(haveGood(h, 'tartapple')).toBe(1);
     expect(collectBatches(h, t0 + RECIPES.jam.hours * H - 1)).toEqual({});
     expect(collectBatches(h, t0 + RECIPES.jam.hours * H)).toEqual({ jam: 1 });
-    expect(h.goods.jam).toBe(1);
+    expect(haveGood(h, 'jam')).toBe(1);
     expect(h.machines).toEqual([]);
     for (const id of PRODUCT_IDS) {
       const r = RECIPES[id];
@@ -208,29 +212,31 @@ describe('마이 하우스 furniture', () => {
 describe('마이 하우스 audit fixes', () => {
   it('a sprinkler or a house Pokemon change settles growth first (no growth credited back in time)', () => {
     const t = dryNoon(2031, 6); const m = meta(1e6); const h = homeOf(m);
-    h.seeds.balm = 1; plant(h, 0, 'balm', t); // never watered (a winter crop: no season speed in June)
-    expect(placeSprinkler(m, 1, t + 5 * H).ok).toBe(true);
+    seeds(h, 'balm', 1); plant(h, P(0), 'balm', t); // never watered (a winter crop: no season speed in June)
+    giveItem(h, 'spr', 1);
+    expect(placeSprinklerAt(m, P(1), t + 5 * H)).toBe('');
     tick(m, t + 6 * H);
-    expect(h.field[0]!.g).toBeCloseTo(H, -3); // wet from the sprinkler's placing only
-    const g = h.field[0]!.g!;
-    expect(moveSprinkler(m, 1, 11, t + 7 * H)).toBe(true); // away from plot 0: wet until the move only
+    expect(h.field[P(0)]!.g).toBeCloseTo(H, -3); // wet from the sprinkler's placing only
+    const g = h.field[P(0)]!.g!;
+    tick(m, t + 7 * H); expect(untill(h, P(1), t + 7 * H)).toBe('spr'); // taken up: wet until then only
+    expect(placeSprinklerAt(m, P(11), t + 7 * H)).toBe('');
     tick(m, t + 9 * H);
-    expect(h.field[0]!.g).toBeCloseTo(g + H, -3);
+    expect(h.field[P(0)]!.g).toBeCloseTo(g + H, -3);
   });
   it('a clock set back never counts the same time twice', () => {
-    const h = newHome(); const t = dryNoon(2031, 6); h.sprinklers = [1]; h.seeds.balm = 1;
-    plant(h, 0, 'balm', t);
-    settle(h, 0, t + 2 * H); const g = h.field[0]!.g!;
-    settle(h, 0, t + H); settle(h, 0, t + 2 * H);
-    expect(h.field[0]!.g).toBe(g);
-    expect(h.field[0]!.u).toBe(t + 2 * H);
+    const h = newHome(); const t = dryNoon(2031, 6); h.sprinklers = [P(1)]; seeds(h, 'balm', 1);
+    plant(h, P(0), 'balm', t);
+    settle(h, P(0), t + 2 * H); const g = h.field[P(0)]!.g!;
+    settle(h, P(0), t + H); settle(h, P(0), t + 2 * H);
+    expect(h.field[P(0)]!.g).toBe(g);
+    expect(h.field[P(0)]!.u).toBe(t + 2 * H);
   });
   it('Water-type pets also water while you are away (replayed hour by hour)', () => {
-    const t = dryNoon(2031, 6); const h = newHome(); h.seeds.leek = 1;
-    plant(h, 0, 'leek', t); h.petTick = t; // leek: 3 hours, out of season in June
+    const t = dryNoon(2031, 6); const h = newHome(); seeds(h, 'leek', 1);
+    plant(h, P(0), 'leek', t); h.petTick = t; // leek: 3 hours, out of season in June
     petsWater(h, t + 10 * H, { water: 1, grass: 0 });
-    settle(h, 0, t + 10 * H);
-    expect(plotState(h, 0, t + 10 * H)).toBe('ripe');
+    settle(h, P(0), t + 10 * H);
+    expect(plotState(h, P(0), t + 10 * H)).toBe('ripe');
   });
   it('furniture left in the old room goes back unplaced on an upgrade (and on loading an old save)', () => {
     const m = meta(1e6); const h = homeOf(m); h.decor.pikachu_doll = 2;
@@ -258,26 +264,27 @@ describe('마이 하우스 audit fixes', () => {
     expect(checkHomeView(view)).toHaveProperty('view');
     expect(cleanView(view)).toEqual(JSON.parse((checkHomeView(view) as { view: string }).view));
     expect(checkHomeView({ ...view, plots: 1e9 })).toHaveProperty('error');
-    expect(checkHomeView({ ...view, field: Array(MAX_PLOTS + 1).fill({ s: 'empty', gfx: 'x' }) })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, field: Array(1201).fill({ s: 'empty', gfx: 'x' }) })).toHaveProperty('error');
+    expect(checkHomeView({ ...view, field: [{ i: 99999, s: 'empty', gfx: 'x' }] })).toHaveProperty('error');
     expect(checkHomeView({ ...view, placed: [{ id: 'pikachu_doll', map: 'mauville', x: 1, y: 1 }] })).toHaveProperty('error');
     expect(checkHomeView({ ...view, field: [{ s: 'empty', gfx: '../x' }] })).toHaveProperty('error');
     const bad = cleanView({ level: 99, plots: 1e9, visit: 'all', field: Array(100).fill({ s: 'ripe', gfx: '<b>' }), placed: [{ id: 'nope', map: 'asdal/home', x: 1, y: 1 }], pets: Array(9).fill({ species: 'pikachu', shiny: 1, name: 'x'.repeat(99) }) })!;
-    expect(bad.level).toBe(2); expect(bad.plots).toBe(100); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(100);
-    expect(bad.field[0]!.gfx).toBe('berry_dirt'); expect(bad.placed).toEqual([]); expect(bad.pets.length).toBe(6); expect(bad.pets[0]!.name.length).toBe(20);
+    expect(bad.level).toBe(2); expect(bad.plots).toBe(0); expect(bad.visit).toBe('look'); expect(bad.field.length).toBe(100); // an old view: its plots in the old order
+    expect(bad.field[0]!.i).toBe(P(0)); expect(bad.field[0]!.gfx).toBe('berry_dirt'); expect(bad.placed).toEqual([]); expect(bad.pets.length).toBe(6); expect(bad.pets[0]!.name.length).toBe(20);
   });
   it('the view is brought up to now without writing the save', () => {
-    const t = dryNoon(2031, 6); const m = meta(); const h = homeOf(m); h.sprinklers = [1];
-    plant(h, 0, 'mushroom', t);
+    const t = dryNoon(2031, 6); const m = meta(); const h = homeOf(m); h.sprinklers = [P(1)];
+    plant(h, P(0), 'mushroom', t);
     const v = homeView(m, t + 2 * H);
-    expect(v.field[0]!.s).toBe('ripe');
-    expect(h.field[0]!.g).toBe(0);
+    expect(v.field.find(f => f.i === P(0))!.s).toBe('ripe');
+    expect(h.field[P(0)]!.g).toBe(0);
   });
   it('the hoe tills grass into plots; only tilled ones take seeds; plots and the map agree', () => {
     const h = rawHome(), t = 1e12;
-    expect(plotState(h, 0, t)).toBe('untilled');
-    expect(plant(h, 0, 'leek', t)).toBe(false);
-    expect(till(h, 0, t)).toBe(true); expect(till(h, 0, t)).toBe(false);
-    expect(plant(h, 0, 'leek', t)).toBe(true);
+    expect(plotState(h, P(0), t)).toBe('untilled');
+    expect(plant(h, P(0), 'leek', t)).toBe(false);
+    expect(till(h, P(0), t)).toBe(true); expect(till(h, P(0), t)).toBe(false);
+    expect(plant(h, P(0), 'leek', t)).toBe(true);
     // an expansion area stays locked until bought
     const far = plotAt(39, 9);
     expect(plotState(h, far, t)).toBe('locked'); expect(till(h, far, t)).toBe(false);
@@ -286,17 +293,17 @@ describe('마이 하우스 audit fixes', () => {
     const gh = plotAt(3, 4, GREEN);
     expect(greenPlot(gh)).toBe(true); expect(plotState(h, gh, t)).toBe('locked');
     h.green = 1; expect(plotState(h, gh, t)).toBe('untilled');
-    expect(plotAt(3, 4)).toBe(-1); // the same tile on the farm is no plot
-    for (let i = 0; i < MAX_PLOTS; i++) { const p = plotXY(i); expect(plotAt(p.x, p.y, p.map)).toBe(i); }
-    // the first field keeps the old layout (old saves' plot indices)
-    expect(plotXY(7)).toEqual({ x: plotXY(0).x + 1, y: plotXY(0).y + 1, map: FARM });
+    expect(plotAt(3, 4)).not.toBe(gh); // the same tile on the farm is another plot
+    for (const [x, y, map] of [[0, 0, FARM], [47, 39, FARM], [20, 30, FARM], [3, 4, GREEN], [10, 7, GREEN]] as const) { const i = plotAt(x, y, map); expect(i).toBeGreaterThanOrEqual(0); expect(plotXY(i)).toEqual({ x, y, map }); }
+    // old saves' plot indices land on the tiles they stood on
+    expect(plotXY(P(7))).toEqual({ x: plotXY(P(0)).x + 1, y: plotXY(P(0)).y + 1, map: FARM });
   });
   it('a home from before the 2026-12 reset starts over, its upgrades paid back once', () => {
     const m = { tp: 0, home: rawHome() } as unknown as Meta, h = m.home as HomeSave & { hut?: number; plots?: number };
     h.v = 2; h.level = 3; h.land = 1; h.hut = 1; h.can = 1; h.decor = { pikachu_doll: 2 }; h.xp = 500; h.plots = 24;
-    h.field[0] = { t: 1, c: 'leek', g: 1 };
+    h.field[P(0)] = { t: 1, c: 'leek', g: 1 };
     migrateHome(m);
-    expect(m.home!.v).toBe(3); expect(m.home!.level).toBe(0); expect(m.home!.xp).toBe(0); expect(m.home!.field[0]!.t).toBeUndefined();
+    expect(m.home!.v).toBe(4); expect(m.home!.level).toBe(0); expect(m.home!.xp).toBe(0); expect(m.home!.field[P(0)]).toBeUndefined();
     const gift = m.inbox?.find(i => i.id === 'gift:homereset');
     expect(gift?.gift).toBe(25000 + 60000 + 100000 + LANDS[1]!.price + 20000 + CANS[1]!.price + 2000 + 5000 + 7500);
     migrateHome(m);
@@ -308,11 +315,12 @@ describe('마이 하우스 audit fixes', () => {
     const m = meta(10000), h = homeOf(m), t = dryNoon(2031, 6);
     expect(starOdds(1, {}, 'deluxe')[1]).toBeGreaterThan(starOdds(1)[1]);
     expect(buyFert(m, 'deluxe', 2)).toBe(''); expect(m.tp).toBe(10000 - FERTS.deluxe.price * 2);
-    h.fertOn = 'deluxe'; h.seeds.lettuce = 2;
-    expect(plant(h, 0, 'lettuce', t)).toBe(true);
-    expect(h.field[0]!.f).toBe('deluxe'); expect(h.fert!.deluxe).toBe(1);
-    h.field[0]!.g = totalMs('lettuce');
-    const r = harvest(h, 0, t, () => 0)!; // the lowest roll = gold
+    seeds(h, 'lettuce', 2);
+    expect(fertilize(h, P(0), 'deluxe', t)).toBe(true); expect(fertilize(h, P(0), 'deluxe', t)).toBe(false);
+    expect(plant(h, P(0), 'lettuce', t)).toBe(true);
+    expect(h.field[P(0)]!.f).toBe('deluxe'); expect(bagCount(h, 'fert:deluxe')).toBe(1);
+    h.field[P(0)]!.g = totalMs('lettuce');
+    const r = harvest(h, P(0), t, () => 0)!; // the lowest roll = gold
     expect(r.star).toBe(2); expect(starsOf(h, 'lettuce')).toEqual([0, r.n]);
     h.goods.lettuce = 3; h.stars = { lettuce: [1, 1] };
     const p = PRICE.lettuce;
@@ -324,7 +332,7 @@ describe('마이 하우스 audit fixes', () => {
     normalizeHome(h); expect(h.stars!.lettuce).toEqual([0, 1]);
     h.goods.lettuce = 3; h.stars = { lettuce: [1, 1] };
     ship(m, { lettuce: 2 });
-    expect(h.goods.lettuce).toBe(1); expect(h.stars?.lettuce).toBeUndefined();
+    expect(haveGood(h, 'lettuce')).toBe(1); expect(h.stars?.lettuce).toBeUndefined();
   });
   it('the compost bin turns crops into basic fertilizer', () => {
     const m = meta(), h = homeOf(m);
@@ -332,7 +340,7 @@ describe('마이 하우스 audit fixes', () => {
     expect(compost(m, 'potato')).not.toBe('');
     h.goods.potato = COMPOST + 1;
     expect(compost(m, 'potato')).toBe('');
-    expect(h.goods.potato).toBe(1); expect(h.fert!.basic).toBe(1);
+    expect(haveGood(h, 'potato')).toBe(1); expect(bagCount(h, 'fert:basic')).toBe(1);
   });
   it('every crop (not the berry trees) is a café premium ingredient', () => {
     for (const c of CROP_IDS.filter(c => !CROPS[c].berry)) {
@@ -343,22 +351,22 @@ describe('마이 하우스 audit fixes', () => {
   it('berry trees: regrow, mutate next to the right partner, go to the bag or back into the ground', () => {
     const m = meta(), h = homeOf(m), t = dryNoon(2031, 6);
     const [a, b, child] = MUTATIONS[0]!;
-    h.seeds[a] = 1; h.seeds[b] = 1;
-    expect(plant(h, 0, a, t)).toBe(true); expect(plant(h, 1, b, t)).toBe(true); // side by side
-    expect(mutationAt(h, 0)).toBe(child);
-    expect(mutationAt(h, 1)).toBe(child);
-    h.field[0]!.g = totalMs(a);
-    expect(plotGfx(h, 0, t)).toBe(`berry_${CROPS[a].tree}`);
-    const r = harvest(h, 0, t, () => MUTATE_CHANCE / 2)!;
-    expect(r.mutant).toBe(child); expect(h.goods[child]).toBe(1);
-    expect(h.field[0]!.c).toBe(a); // the tree stays
+    seeds(h, a, 1); seeds(h, b, 1);
+    expect(plant(h, P(0), a, t)).toBe(true); expect(plant(h, P(1), b, t)).toBe(true); // side by side
+    expect(mutationAt(h, P(0))).toBe(child);
+    expect(mutationAt(h, P(1))).toBe(child);
+    h.field[P(0)]!.g = totalMs(a);
+    expect(plotGfx(h, P(0), t)).toBe(`berry_${CROPS[a].tree}`);
+    const r = harvest(h, P(0), t, () => MUTATE_CHANCE / 2)!;
+    expect(r.mutant).toBe(child); expect(haveGood(h, child)).toBe(1);
+    expect(h.field[P(0)]!.c).toBe(a); // the tree stays
     expect(CROPS[child].mutant).toBe(true);
-    expect(berryToSeed(h, child)).toBe(1); expect(h.seeds[child]).toBe(1); expect(h.goods[child]).toBeUndefined();
+    expect(berryToSeed(h, child)).toBe(1); expect(bagCount(h, `seed:${child}`)).toBe(1); expect(haveGood(h, child)).toBe(0);
     expect(toBag(m, a, 2)).toBe(2); expect(m.itemBag?.[a]).toBe(2);
     // not side by side: no mutation
-    const h2 = rawHome(); h2.field.forEach(p => { p.t = 1; }); h2.seeds[a] = 1; h2.seeds[b] = 1;
-    plant(h2, 0, a, t); plant(h2, 7, b, t); // diagonal
-    expect(mutationAt(h2, 0)).toBeNull();
+    const h2 = newHome(); seeds(h2, a, 1); seeds(h2, b, 1);
+    plant(h2, P(0), a, t); plant(h2, P(7), b, t); // diagonal
+    expect(mutationAt(h2, P(0))).toBeNull();
   });
   it('greenhouse and hives', () => {
     const m = meta(1e6), h = homeOf(m);
@@ -367,12 +375,12 @@ describe('마이 하우스 audit fixes', () => {
     expect(helpersOf(m).perPet).toBe(3);
     const gh = plotAt(5, 5, GREEN);
     expect(inGreen(h, gh)).toBe(false);
-    expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, gh)).toBe(true); expect(inGreen(h, 0)).toBe(false);
+    expect(buyGreenhouse(m).ok).toBe(true); expect(inGreen(h, gh)).toBe(true); expect(inGreen(h, P(0))).toBe(false);
     // under glass: a rain day does not water it (the farm's plots it does)
     let rain = 0; while (weatherOfDay(rain) !== 'rain') rain++;
     const rt = rain * D + 12 * H + new Date(rain * D).getTimezoneOffset() * 60000;
-    h.field[gh] = { t: 1, c: 'leek', g: 0, u: rt }; h.field[0] = { t: 1, c: 'leek', g: 0, u: rt };
-    expect(plotState(h, gh, rt)).toBe('thirsty'); expect(plotState(h, 0, rt)).toBe('growing');
+    h.field[gh] = { t: 1, c: 'leek', g: 0, u: rt }; h.field[P(0)] = { t: 1, c: 'leek', g: 0, u: rt };
+    expect(plotState(h, gh, rt)).toBe('thirsty'); expect(plotState(h, P(0), rt)).toBe('growing');
     expect(buyGreenhouse(m).ok).toBe(false);
     for (let i = 0; i < HIVES.max; i++) expect(buyHive(m).ok).toBe(true);
     expect(buyHive(m).ok).toBe(false);
@@ -381,18 +389,20 @@ describe('마이 하우스 audit fixes', () => {
     expect(hiveHoney(h, now)).toBe(HIVES.max * 2); expect(hiveHoney(h, now)).toBe(0);
     expect(GREENHOUSE.price).toBeGreaterThan(0);
   });
-  it('the basket holds what the 창고 allows; a full one stops harvesting, nothing is lost', () => {
+  it('a full bag leaves the crop on the plant; the 창고 grows with its upgrades', () => {
     const m = meta(1e6), h = homeOf(m), t = 1e12;
     expect(basketCap(h)).toBe(STORES[0]!.cap);
     h.goods.leek = STORES[0]!.cap;
     expect(basketFull(h)).toBe(true);
-    h.field[0] = { t: 1, c: 'mushroom', g: totalMs('mushroom'), u: t };
-    expect(plotState(h, 0, t)).toBe('ripe');
-    expect(harvest(h, 0, t)).toBeNull(); expect(plotState(h, 0, t)).toBe('ripe');
+    h.bag = Array.from({ length: BAG_SIZES[0]! }, (_, k) => ({ id: `decor:${DECOR_IDS[k]}` as never, n: 1 }));
+    h.field[P(0)] = { t: 1, c: 'mushroom', g: totalMs('mushroom'), u: t };
+    expect(plotState(h, P(0), t)).toBe('ripe');
+    expect(harvest(h, P(0), t)).toBeNull(); expect(plotState(h, P(0), t)).toBe('ripe');
     expect(buyStore(m).ok).toBe(false); // farm level
     h.xp = 1e6;
     expect(buyStore(m).ok).toBe(true); expect(basketCap(h)).toBe(STORES[1]!.cap); expect(m.tp).toBe(1e6 - STORES[1]!.price);
-    expect(harvest(h, 0, t)).not.toBeNull(); expect(h.goods.leek).toBe(STORES[0]!.cap);
+    h.bag[0] = null;
+    expect(harvest(h, P(0), t)).not.toBeNull(); expect(h.goods.leek).toBe(STORES[0]!.cap); expect(bagCount(h, 'good:mushroom')).toBeGreaterThan(0);
     while ((h.store ?? 0) < STORES.length - 1) expect(buyStore(m).ok).toBe(true);
     expect(buyStore(m).ok).toBe(false);
   });
@@ -410,5 +420,45 @@ describe('마이 하우스 audit fixes', () => {
     h.goods[GOOD_IDS[0]!] = 1; ship(m, { [GOOD_IDS[0]!]: 1 });
     expect(m.inbox?.filter(i => i.id === 'gift:shipdex:5').length).toBe(1);
     for (const g of GOOD_IDS) expect(goodIcon(g)).toContain(g);
+  });
+});
+
+describe('마이 하우스 bag, tools and tiles (2026-12)', () => {
+  it('the bag stacks, swaps, merges and lends to the shed; tools stay in the bag', () => {
+    const h = rawHome();
+    expect(bagCount(h, 'seed:leek')).toBe(6);
+    giveItem(h, 'seed:leek', 4); expect(bagCount(h, 'seed:leek')).toBe(10);
+    ensureTools(h, ['hoe', 'can']);
+    expect(bagCount(h, 'tool:hoe')).toBe(1); ensureTools(h, ['hoe', 'can']); expect(bagCount(h, 'tool:hoe')).toBe(1);
+    const k = h.bag!.findIndex(s => s?.id === 'seed:leek'), j = h.bag!.findIndex(s => s?.id === 'tool:hoe');
+    bagMove(h, k, j); expect(h.bag![j]!.id).toBe('seed:leek'); expect(h.bag![k]!.id).toBe('tool:hoe');
+    expect(toShed(h, k)).toBe(0); // a tool
+    expect(toShed(h, j)).toBe(10); expect(bagCount(h, 'seed:leek')).toBe(0);
+    expect(fromShed(h, 'seed:leek', 3)).toBe(3); expect(bagCount(h, 'seed:leek')).toBe(3);
+  });
+  it('the bag grows once for TP', () => {
+    const m = meta(1e6), h = homeOf(m);
+    expect(buyBag(m).ok).toBe(true); expect(bagOf(h).length).toBe(BAG_SIZES[1]); expect(buyBag(m).ok).toBe(false);
+  });
+  it('any open farm grass can be tilled, paths and woods never; pickaxe turns soil back', () => {
+    const h = rawHome(), t = 1e12;
+    const grass = plotAt(20, 7), path = plotAt(6, 9), wood = plotAt(0, 0);
+    expect(till(h, grass, t)).toBe(true); expect(plotState(h, grass, t)).toBe('empty');
+    expect(till(h, path, t)).toBe(false); expect(till(h, wood, t)).toBe(false);
+    expect(untill(h, grass, t)).toBe('grass'); expect(plotState(h, grass, t)).toBe('untilled');
+    expect(till(h, grass, t, new Set([grass]))).toBe(false); // a building / door front stands there
+  });
+  it('an old save keeps its plots where they stood, and its seeds come into the bag', () => {
+    const m = meta(), h = homeOf(m) as HomeSave & Record<string, unknown>;
+    const old = Array.from({ length: 36 }, () => ({}) as Record<string, unknown>);
+    old[0] = { t: 1, c: 'leek', g: 5, u: 1 }; old[7] = { t: 1 };
+    Object.assign(h, { v: 3, field: old, bag: undefined, seeds: { mushroom: 3 }, fert: { basic: 2 }, sprinklers: [7] });
+    migrateHome(m);
+    const n = homeOf(m);
+    expect(n.v).toBe(4);
+    expect(n.field[P(0)]).toMatchObject({ t: 1, c: 'leek', g: 5 });
+    expect(n.sprinklers).toEqual([P(7)]);
+    expect(bagCount(n, 'seed:mushroom')).toBe(3); expect(bagCount(n, 'fert:basic')).toBe(2);
+    const again = structuredClone(n); migrateHome({ home: again } as unknown as Meta); expect(again.field[P(0)]).toEqual(n.field[P(0)]);
   });
 });

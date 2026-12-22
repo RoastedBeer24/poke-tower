@@ -1,6 +1,7 @@
 // 마이 하우스's buildings stand where the player puts them (owner's call: "빈 공간에 자유롭게", every building).
 // The farm's ground comes from tools/region/maps/home.py (client/src/data/farmground.json): 'b' open grass a building
-// may cover, '.' walkable ground that stays clear (paths, farmland, in front of the fixed doors), '#' solid.
+// may cover, '.' walkable ground that stays clear (paths, in front of the fixed doors), '#' solid. Tilled soil is the
+// caller's to pass in `taken` (a building never stands on a plot).
 // A building covers w x h tiles; its door (if any) is a tile of its bottom row, and the tile below the door must stay
 // open. No placement may cut any ground off from the rest (the farm's walkable ground stays one piece).
 import ground from '../data/farmground.json';
@@ -34,6 +35,8 @@ const G = ground as { w: number; h: number; rows: string[] };
 export const FARM_W = G.w, FARM_H = G.h;
 const cell = (x: number, y: number) => G.rows[y]?.[x] ?? '#';
 const reserved = new Set(RESERVED.map(([x, y]) => y * G.w + x));
+/** Tiles kept clear (the taxi, the gardener, Pelipper, the mailbox's front): no building, no tilled soil. */
+export const reservedTile = (x: number, y: number) => reserved.has(y * G.w + x);
 /** Buildable: open grass, not a reserved tile. */
 export const buildable = (x: number, y: number) => cell(x, y) === 'b' && !reserved.has(y * G.w + x);
 const walkable = (x: number, y: number) => cell(x, y) !== '#';

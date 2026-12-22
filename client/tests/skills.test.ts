@@ -6,8 +6,9 @@ import {
 import { giveSkillGift, claimGift, isGiftWaiting, unreadCount, mergeInbox, SKILL_GIFT_TP, addInbox, INBOX_CAP } from '../src/game/inbox';
 import { mergeSaves } from '../src/game/saveSync';
 import { newVein, strikeVein, cracksOf, CRACKS } from '../src/game/mine';
-import { newHome as rawHome, plant, harvest, totalMs, ship, startBatch, collectBatches, RECIPES, PRICE } from '../src/game/home';
-const newHome = () => { const h = rawHome(); h.field.forEach(p => { p.t = 1; }); return h; };
+import { newHome as rawHome, plant, harvest, totalMs, ship, startBatch, collectBatches, RECIPES, PRICE, oldPlotId, bagCount } from '../src/game/home';
+const P0 = oldPlotId(0);
+const newHome = () => { const h = rawHome(); h.field[P0] = { t: 1 }; return h; };
 
 const oldSave = (): Meta => ({
   tp: 100, works: { forge: { ore: {}, xp: 40, goods: [], skills: { bellows: 2 } }, mine: { veins: 5 }, dig: { count: 2 } },
@@ -111,11 +112,11 @@ describe('직업 기술', () => {
     expect(haul(2)).toBe(haul(0) + 2);
   });
   it('farming skills: seeds kept, extra crops, quicker and doubled batches, better shipping', () => {
-    const h = newHome(); h.seeds = { leek: 2 };
-    expect(plant(h, 0, 'leek', 0, { seedsave: 2 }, () => 0)).toBe(true);
-    expect(h.seeds.leek).toBe(2); // kept
-    h.field[0]!.g = totalMs('leek');
-    const n0 = harvest(structuredClone(h), 0, 1, () => 0.99)!.n, n1 = harvest(structuredClone(h), 0, 1, () => 0.01, { bounty: 3 })!.n;
+    const h = newHome(); h.bag = [{ id: 'seed:leek', n: 2 }];
+    expect(plant(h, P0, 'leek', 0, { seedsave: 2 }, () => 0)).toBe(true);
+    expect(bagCount(h, 'seed:leek')).toBe(2); // kept
+    h.field[P0]!.g = totalMs('leek');
+    const n0 = harvest(structuredClone(h), P0, 1, () => 0.99)!.n, n1 = harvest(structuredClone(h), P0, 1, () => 0.01, { bounty: 3 })!.n;
     expect(n1).toBeGreaterThan(n0);
     h.goods = { leek: 10 };
     expect(startBatch(h, 'pickle', 'leek', 0, { quick: 2, double: 1 }, () => 0)).toBe('');

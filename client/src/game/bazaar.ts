@@ -6,7 +6,7 @@
 import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { addGift } from './inbox';
-import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, seedPrice, type CropId, type FertId } from './home';
+import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, type CropId, type FertId } from './home';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
 /** A picture: an image (`src`), the first frame of a sheet (`frames`), or one of the ore pictures (`ore`). */
@@ -112,11 +112,11 @@ export const STALLS: Stall[] = [
     wares: meta => {
       const h = meta.home, lv = h ? farmLevel(h.xp) : 1;
       const seeds: Ware[] = CROP_IDS.filter(c => CROPS[c].seed && !CROPS[c].mutant).map(c => ({
-        id: `seed:${c}`, name: `${CROPS[c].name} 씨앗`, price: seedPrice(meta, c), icon: homeIcon(c), have: h?.seeds[c] ?? 0, lots: [1, 5, 10],
+        id: `seed:${c}`, name: `${CROPS[c].name} 씨앗`, price: seedPrice(meta, c), icon: homeIcon(c), have: h ? bagCount(h, `seed:${c}`) + shedCount(h, `seed:${c}`) : 0, lots: [1, 5, 10],
         note: `농사 Lv.${CROPS[c].level}`, block: lv < CROPS[c].level ? `농사 레벨 ${CROPS[c].level}부터` : '', buy: (m, n) => buySeeds(m, c, n),
       }));
       const ferts: Ware[] = (Object.keys(FERTS) as FertId[]).map(f => ({
-        id: `fert:${f}`, name: FERTS[f].name, price: FERTS[f].price, icon: homeIcon(`fert_${f}`), have: h?.fert?.[f] ?? 0, lots: [1, 5],
+        id: `fert:${f}`, name: FERTS[f].name, price: FERTS[f].price, icon: homeIcon(`fert_${f}`), have: h ? bagCount(h, `fert:${f}`) + shedCount(h, `fert:${f}`) : 0, lots: [1, 5],
         note: '심을 때 넣으면 별이 붙을 확률이 오른다.', buy: (m, n) => buyFert(m, f, n),
       }));
       return [...ferts, ...seeds];

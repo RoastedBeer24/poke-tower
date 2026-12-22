@@ -17,7 +17,7 @@ describe('마이 하우스 건물 배치', () => {
   it('refuses paths, farmland, overlaps and door fronts; allows open grass', () => {
     const h = full(), lots = lotsOf(h, 2);
     const { shed: _, ...others } = lots;
-    expect(lotProblem('shed', [17, 9], others)).toMatch(/길이나 밭/);           // the first field
+    expect(lotProblem('shed', [5, 9], others)).toMatch(/길이나 밭/);            // a path
     expect(lotProblem('shed', [18, 3], others)).toMatch(/겹쳐요/);              // the greenhouse
     const f = doorFront('shed', lots.shed)!;
     expect(lotProblem('hive0', f, { ...lots, hive0: undefined })).toMatch(/문 앞/);

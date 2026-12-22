@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Meta } from '../src/game/types';
 import { STALLS, TOOLS_MARK, buyWare, decorOfDay, hasTool, migrateTools, tentCells, vendorAt } from '../src/game/bazaar';
-import { newHome } from '../src/game/home';
+import { newHome, bagCount } from '../src/game/home';
 
 const meta = (o: Partial<Meta> = {}) => ({ seen: [], caught: [], starters: [], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, ...o }) as Meta;
 
@@ -46,7 +46,7 @@ describe('노점 거리', () => {
   it('seeds respect the farm level, and every stall has wares', () => {
     const m = meta({ tp: 100_000, home: newHome() });
     expect(buyWare(m, 'garden', 'seed:leek', 5)).toBe('');
-    expect(m.home!.seeds.leek).toBe(6 + 5);
+    expect(bagCount(m.home!, 'seed:leek')).toBe(6 + 5);
     expect(buyWare(m, 'garden', 'seed:balm', 1)).toMatch(/레벨/);
     for (const s of STALLS) expect(s.wares(m).length).toBeGreaterThan(0);
     expect(decorOfDay(100)).toEqual(decorOfDay(100));

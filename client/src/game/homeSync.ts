@@ -12,17 +12,38 @@
 //            (the newer copy's layout, the others spare, at most MAX_SPRINKLERS, any beyond refunded).
 import type { Meta } from './types';
 import {
-  CANS, GREENHOUSE, HIVES, HOME_V, HOUSE_LEVELS, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
+  BAG_PRICE, CANS, GREENHOUSE, HIVES, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
 } from './home';
 
 type Rec = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** The field, plot by plot (see above). */
-export function mergeField(a: unknown, b: unknown, aNewer: boolean): Plot[] {
-  const A = (Array.isArray(a) ? a : []) as Plot[], B = (Array.isArray(b) ? b : []) as Plot[];
-  return Array.from({ length: Math.max(A.length, B.length) }, (_, i) => pickPlot(A[i], B[i], aNewer));
+/** The field, plot by plot (see above): plot id -> plot (HOME_V 4; both copies already made tiles: upgradeField). */
+export function mergeField(a: unknown, b: unknown, aNewer: boolean): Record<number, Plot> {
+  const A = (a && typeof a === 'object' ? a : {}) as Record<number, Plot>, B = (b && typeof b === 'object' ? b : {}) as Record<number, Plot>;
+  const out: Record<number, Plot> = {};
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) out[+k] = pickPlot(A[+k], B[+k], aNewer);
+  return out;
+}
+/** The bag: every item's count changes on both copies add up (each pick / purchase / move happened on its device), laid
+ *  out as the newer copy has it; what no longer fits goes to the shed, tools follow the owned flags (ensureTools). */
+export function mergeBag(h: HomeSave, o: HomeSave | undefined, a: HomeSave, b: HomeSave, aNewer: boolean) {
+  const count = (x: HomeSave | undefined) => {
+    const m = new Map<string, number>();
+    for (const s of x?.bag ?? []) if (s && !s.id.startsWith('tool:')) m.set(s.id, (m.get(s.id) ?? 0) + s.n);
+    return m;
+  };
+  const A = count(a), B = count(b), O = count(o);
+  h.bag = structuredClone((aNewer ? a : b).bag ?? []);
+  h.bagLv = Math.max(a.bagLv ?? 0, b.bagLv ?? 0);
+  const lay = count(h);
+  for (const id of new Set([...A.keys(), ...B.keys(), ...O.keys()])) {
+    const want = o ? Math.max(0, (A.get(id) ?? 0) + (B.get(id) ?? 0) - (O.get(id) ?? 0)) : Math.max(A.get(id) ?? 0, B.get(id) ?? 0);
+    const d = want - (lay.get(id) ?? 0);
+    if (d > 0) giveItem(h, id, d);
+    else if (d < 0) bagTake(h, id, -d);
+  }
 }
 function pickPlot(pa: Plot | undefined, pb: Plot | undefined, aNewer: boolean): Plot {
   if (!pa || !pb) return (pa ?? pb ?? {}) as Plot;
@@ -58,15 +79,18 @@ const pickKey = (k: PickRec | undefined) => (k ? `${k.s}:${k.n}` : '');
  * for a two-way merge. Only touches `out.meta.home` and `out.meta.tp`.
  */
 export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out: { meta?: Meta }, aNewer: boolean): void {
-  const h = out.meta?.home, a = homeIn(local), b = homeIn(remote);
-  if (!h || !a || !b || !out.meta) return;
+  const h = out.meta?.home, a0 = homeIn(local), b0 = homeIn(remote);
+  if (!h || !a0 || !b0 || !out.meta) return;
+  // Both copies (and the base) with their field as tiles (HOME_V 4), whatever version each was saved by.
+  const up = (x: HomeSave) => { const c = structuredClone(x); if ((c.v ?? 1) >= RESET_V) upgradeField(c, 0); return c; };
+  const a = up(a0), b = up(b0);
   // The 2026-12 reset (home.ts HOME_V): a copy from before it never mixes with one after it; the reset copy wins whole
   // (both reset: the newer one, as their common base is the old home).
-  const va = (a.v ?? 1) >= HOME_V, vb = (b.v ?? 1) >= HOME_V, vo = (homeIn(base)?.v ?? HOME_V) >= HOME_V;
+  const va = (a.v ?? 1) >= RESET_V, vb = (b.v ?? 1) >= RESET_V, vo = (homeIn(base)?.v ?? HOME_V) >= RESET_V;
   if (va !== vb || (va && vb && !vo)) { out.meta.home = structuredClone(va && (!vb || aNewer) ? a : b); return; }
   const three = !!(base as { meta?: Meta } | null)?.meta;
   // A base from before the home existed: both copies started from newHome() (its starting seeds counted twice).
-  const o = homeIn(base) ?? (three ? newHome() : undefined);
+  const ob = homeIn(base), o = ob ? up(ob) : three ? newHome() : undefined;
   if (three && !homeIn(base)) for (const [c, n] of Object.entries(o!.seeds)) {
     const v = Math.max(0, (h.seeds[c as keyof typeof h.seeds] ?? 0) - (n ?? 0));
     if (v) h.seeds[c as keyof typeof h.seeds] = v; else delete h.seeds[c as keyof typeof h.seeds];
@@ -82,16 +106,20 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
     const v = Math.max(0, ((goods[g] as number) ?? 0) - n);
     if (v) goods[g] = v; else delete goods[g];
   };
+  // The bag (each copy's picks went in it).
+  mergeBag(h, three ? o : undefined, a, b, aNewer);
+  /** A double pick taken back from the bag first (where picks go), then the shed. */
+  const takeBag = (g: string, n: number) => bagTake(h, `good:${g}`, n) === n;
   let refund = 0;
   if (three) {
     // The field: the same crop picked on both copies; a planting that lost to the other copy's plot.
-    const n = Math.max(a.field.length, b.field.length);
-    for (let i = 0; i < n; i++) {
+    for (const k of new Set([...Object.keys(a.field), ...Object.keys(b.field)])) {
+      const i = +k;
       const pa = a.field[i] ?? {}, pb = b.field[i] ?? {}, p0 = o?.field[i] ?? {}, won = h.field[i] ?? {};
       const ka = pickKey(pa.k), kb = pickKey(pb.k);
       if (ka && ka === kb && ka !== pickKey(p0.k)) {
         const q = Math.min(pa.k!.q, pb.k!.q);
-        take(pa.k!.g, q);
+        if (!takeBag(pa.k!.g, q)) take(pa.k!.g, q);
         h.xp = Math.max(0, h.xp - pa.k!.x);
       }
       for (const lost of [pa, pb]) {
@@ -99,7 +127,7 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
         // Planted since the base on that copy, and the merged plot is something else: its seed comes back
         // (unless that same planting was picked meanwhile, which the merged plot's pick record shows).
         if (won.k && won.k.s === lost.s) continue;
-        h.seeds[lost.c] = (h.seeds[lost.c] ?? 0) + 1;
+        giveItem(h, `seed:${lost.c}`, 1);
       }
     }
     // The 가공기: a batch taken on both copies since the base.
@@ -122,13 +150,16 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
     for (let k = o?.store ?? 0; k < Math.min(a.store ?? 0, b.store ?? 0); k++) refund += STORES[k + 1]?.price ?? 0;
     for (let k = o?.hives ?? 0; k < Math.min(a.hives ?? 0, b.hives ?? 0); k++) refund += HIVES.price;
     if (!o?.green && a.green && b.green) refund += GREENHOUSE.price;
+    for (let k = o?.bagLv ?? 0; k < Math.min(a.bagLv ?? 0, b.bagLv ?? 0); k++) refund += BAG_PRICE;
   }
   // Sprinklers: every one bought on either copy stays (the layout is the newer copy's, the rest are spare).
   const own0 = o ? sprinklersOwned(o) : 0, ownA = sprinklersOwned(a), ownB = sprinklersOwned(b);
   let owned = three ? own0 + (ownA - own0) + (ownB - own0) : Math.max(ownA, ownB);
   if (owned > MAX_SPRINKLERS) { refund += (owned - MAX_SPRINKLERS) * SPRINKLER_PRICE; owned = MAX_SPRINKLERS; }
   h.sprinklers = (h.sprinklers ?? []).slice(0, owned);
-  h.sprSpare = owned - h.sprinklers.length;
+  const inBag = bagCount(h, 'spr');
+  h.sprSpare = owned - h.sprinklers.length - inBag;
+  if (h.sprSpare < 0) { bagTake(h, 'spr', -h.sprSpare); h.sprSpare = 0; }
   if (!h.sprSpare) delete h.sprSpare;
   normalizeHome(h);
   if (refund) out.meta.tp = (out.meta.tp ?? 0) + refund;

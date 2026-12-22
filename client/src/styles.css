@@ -1078,3 +1078,33 @@ button.mj-tile:hover { transform: translateY(-4px); }
 /* PC-first lists: two to a row on a wide screen, one on a phone */
 .pc-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; align-items: start; }
 @media (max-width: 760px) { .pc-grid2 { grid-template-columns: 1fr; } }
+
+/* 마이 하우스 bag (ui/home/Hotbar.tsx) */
+.hotbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+.hotbar-label { font-size: 12px; color: #fff; background: rgba(20, 24, 32, 0.78); border-radius: 6px; padding: 2px 8px; display: flex; gap: 6px; align-items: center; }
+.hotbar-label .chip { font-size: 11px; padding: 1px 6px; cursor: pointer; background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
+.hotbar-label .chip.on { background: #3f7d3a; border-color: #8fd18a; }
+.hotbar-row { display: flex; gap: 3px; background: rgba(60, 40, 22, 0.86); border: 2px solid #c79a5a; border-radius: 6px; padding: 4px; }
+.bag-slot { position: relative; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-radius: 4px; border: 2px solid #8a6a3e; background: #e9d3a4; cursor: pointer; }
+.bag-slot.empty { background: #d8bf8c; }
+.bag-slot.on { border-color: #ff4a3a; box-shadow: 0 0 0 1px #ffd84a inset; }
+.bag-slot .bag-n { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.bag-slot .bag-key { position: absolute; left: 2px; top: 0; font-size: 9px; color: #6a4a26; }
+.bag-slot.bag-open { width: auto; padding: 0 8px; font-size: 12px; font-weight: 700; color: #4a2e12; display: flex; gap: 3px; }
+.bag-seed { position: absolute; right: -4px; top: -4px; font-size: 11px; line-height: 12px; }
+.bag-layout { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .bag-layout { grid-template-columns: minmax(0, 1fr); } }
+.bag-grid { display: grid; grid-template-columns: repeat(12, 44px); gap: 3px; background: rgba(60, 40, 22, 0.86); border: 2px solid #c79a5a; border-radius: 6px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; }
+.bag-grid > .bag-slot:nth-child(-n+12) { background-color: #f3e2b8; }
+.shed-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
+.shed-item { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line, #555); background: rgba(255,255,255,0.04); color: inherit; cursor: pointer; text-align: left; font-size: 13px; }
+.shed-item:hover { background: rgba(255,255,255,0.1); }
+@media (max-width: 760px), (pointer: coarse) {
+  .hotbar { bottom: auto; top: 46px; }
+  .bag-slot { width: 34px; height: 34px; }
+  .bag-grid { grid-template-columns: repeat(6, 34px); }
+  .bag-slot .bag-key { display: none; }
+  .hotbar-row { flex-wrap: wrap; max-width: 96vw; justify-content: center; }
+}
+/* the farm's hotbar keeps the bottom: toasts float above it (on a phone it sits at the top) */
+@media (min-width: 761px) and (pointer: fine) { body:has(.hotbar) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }

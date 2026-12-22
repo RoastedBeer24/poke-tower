@@ -3,8 +3,8 @@
 // table sane and a visitor's tab safe: a known house level, at most HOME_PLOTS plots, short sprite names, a bounded furniture
 // list on the home maps, at most six pets.
 
-export const HOME_MAX_BYTES = 30_000;
-export const HOME_PLOTS = 236, HOME_PLOTS_MIN = 0, HOME_LANDS = 4, HOME_LEVELS = 4, HOME_PETS = 6, HOME_PLACED = 300, HOME_STORES = 4;
+export const HOME_MAX_BYTES = 90_000;
+export const HOME_PLOTS = 1200, HOME_PLOTS_MIN = 0, HOME_LANDS = 4, HOME_LEVELS = 4, HOME_PETS = 6, HOME_PLACED = 300, HOME_STORES = 4;
 export const HOME_MAPS = ['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_base', 'asdal/home_hut', 'asdal/home_green'];
 const STATES = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
 const VISIT = ['look', 'water', 'harvest'];
@@ -37,7 +37,9 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
   for (const f of v.field) {
     if (!isObj(f) || typeof f.s !== 'string' || !STATES.includes(f.s) || typeof f.gfx !== 'string' || !GFX.test(f.gfx)) return bad;
     if (f.c !== undefined && (typeof f.c !== 'string' || !ID.test(f.c))) return bad;
-    field.push({ ...(f.c !== undefined ? { c: f.c } : {}), s: f.s, gfx: f.gfx });
+    // `i` = the plot's tile id (2026-12 coordinate farm: y * 48 + x, the greenhouse 4000 + y * 16 + x); old views have none
+    if (f.i !== undefined && !int(f.i, 0, 8191)) return bad;
+    field.push({ ...(f.i !== undefined ? { i: f.i } : {}), ...(f.c !== undefined ? { c: f.c } : {}), s: f.s, gfx: f.gfx });
   }
   if (!Array.isArray(v.placed) || v.placed.length > HOME_PLACED) return bad;
   const placed = [];
