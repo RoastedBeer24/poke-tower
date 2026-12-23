@@ -1,7 +1,7 @@
 // 목격 도감 (game/townLife.ts WILD): the wild Pokemon photographed in the plaza, at the beach and in the dig site. Unseen ones show where
 // and when they come (a hint), seen ones how many photos and since when.
 import { useState } from 'react';
-import { Modal } from './bits';
+import { MaybeModal } from './bits';
 import { Sprite } from './Sprite';
 import { koSpecies, species } from '../../game/dex';
 import { WILD, sightKinds, WILD_PLACE_NAME, type WildDef } from '../../game/townLife';
@@ -24,7 +24,7 @@ export function sightHint(defs: WildDef[]): string {
   ].filter(Boolean).join(' / ')).join('\n');
 }
 
-export function SightDex({ onClose }: { onClose: () => void }) {
+export function SightDex({ onClose, bare }: { onClose: () => void; bare?: boolean }) {
   const meta = useMeta();
   const seen = meta.sightings ?? {};
   const kinds = sightKinds();
@@ -32,7 +32,7 @@ export function SightDex({ onClose }: { onClose: () => void }) {
   const n = kinds.filter(k => seen[k]?.n).length, shinies = kinds.filter(k => seen[k]?.shiny).length, legends = new Set(WILD.filter(w => w.legend).map(w => w.sp)), photos = Object.values(seen).reduce((a, e) => a + e.n, 0);
   const e = pick ? seen[pick] : undefined;
   return (
-    <Modal title="📷 목격 도감" className="wide" help="sightdex" onClose={onClose}>
+    <MaybeModal bare={bare} title="📷 목격 도감" className="wide" help="sightdex" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">목격 {n}/{kinds.length}</span>
@@ -40,7 +40,7 @@ export function SightDex({ onClose }: { onClose: () => void }) {
           <span className="chip">이로치 {shinies}종</span>
           <span className="chip">전설 {kinds.filter(k => legends.has(k) && seen[k]?.n).length}/{legends.size}</span>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>광장 · 해변 · 발굴장에 야생 포켓몬이 20분마다 바뀌어 찾아온다. 말을 걸어 사진을 찍으면 기록된다. 시간 · 날씨 · 계절에 따라 오는 포켓몬이 다르고, 아주 드물게 전설의 포켓몬이나 빛나는 이로치도 나타난다.</span>
+        <span className="muted" style={{ fontSize: 12 }}>야외 곳곳에 야생 포켓몬이 20분마다 바뀌어 찾아온다. 말을 걸어 사진을 찍으면 기록된다. 시간 · 날씨 · 계절에 따라 오는 포켓몬이 다르고, 아주 드물게 전설의 포켓몬이나 빛나는 이로치도 나타난다.</span>
         {pick && (
           <div className="fdex-detail">
             <div className="fdex-pic">{e?.n ? <Sprite species={pick} size={96} shiny={!!e.shiny} /> : <img className="unseen" src={icon(pick)} alt="" />}</div>
@@ -65,6 +65,6 @@ export function SightDex({ onClose }: { onClose: () => void }) {
           })}
         </div>
       </div>
-    </Modal>
+    </MaybeModal>
   );
 }

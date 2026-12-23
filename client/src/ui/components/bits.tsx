@@ -64,6 +64,10 @@ export function useBackdrop(fn: (() => void) | undefined) {
 
 /** A window. It closes only with its 닫기 button (or Esc, which presses it), never by a press outside it (owner's call:
  *  outside presses kept cancelling games). No onClose = no way out until the content offers one (a minigame in progress). */
+/** A window, or only its contents when `bare` (inside another window's tab: 통합 도감). */
+export function MaybeModal({ bare, children, ...p }: { bare?: boolean; children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
+  return bare ? <>{children}</> : <Modal {...p}>{children}</Modal>;
+}
 export function Modal({ children, onClose, title, className, help }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
   // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
   const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));

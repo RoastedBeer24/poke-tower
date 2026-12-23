@@ -175,6 +175,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['catch-50', 50, '포획 명인', '야외에서 포켓몬 50마리를 잡는다.'],
   ]),
   goal('catch-legend', '전설을 손에', '야외에 나타난 전설의 포켓몬을 잡는다.', 'dex', '👑', m => statOf(m, 'catchLegend'), 1),
+  goal('catch-alpha', '우두머리 사냥꾼', '배틀에서 이긴 우두머리 포켓몬을 잡는다.', 'dex', '🔴', m => Math.max(statOf(m, 'catchAlpha'), allMons(m).filter(x => x.alpha).length), 1),
   goal('catch-shiny', '빛나는 포획', '야외에서 색이 다른 포켓몬을 잡는다.', 'dex', '💫', m => Math.max(statOf(m, 'catchShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '야생 포획').length), 1),
   // (goal = the rank's place in forge.ts LEVEL_NAME, counted from 1)
   ...tiered('smith', 'works', '🔨', m => (m.works?.forge ? levelOf(m.works.forge.xp) + 1 : 0), [

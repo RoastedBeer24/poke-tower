@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../net/api';
 import { getState } from '../../store';
 import { bossRec } from '../../../game/feed';
-import { Modal } from '../bits';
+import { MaybeModal } from '../bits';
 import { Sprite } from '../Sprite';
 import { koSpecies, species } from '../../../game/dex';
 import { FISH, MOTION_KO, TREASURES, POOL_KO, RODS, spOf, fishTitle, type Fish, type Pool } from '../../../game/games/fishing';
@@ -28,7 +28,7 @@ const where = (x: Fish) => x.pools.map(p => POOL_KO[p]).join(' · ');
 /** The angler's level line (game/skills.ts). */
 export const AnglerBar = () => <ProfBar prof="angler" />;
 
-export function FishDexWindow({ onClose }: { onClose: () => void }) {
+export function FishDexWindow({ onClose, bare }: { onClose: () => void; bare?: boolean }) {
   const meta = useMeta();
   const dex = meta.fishDex ?? {};
   const [pick, setPick] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
     return [...mine, ...best.values()].sort((a, b) => b.cm - a.cm || (a.secs || 1e9) - (b.secs || 1e9));
   };
   return (
-    <Modal title="🐟 낚시 도감" onClose={onClose}>
+    <MaybeModal bare={bare} title="🐟 낚시 도감" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <AnglerBar />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -113,6 +113,6 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
           {TREASURES.map(t => <span key={t.id} className="chip"><img src={fishIcon(t.id)} alt="" style={{ width: 20, height: 20, imageRendering: 'pixelated', verticalAlign: 'middle' }} /> {t.name} {t.tp} TP</span>)}
         </div>
       </div>
-    </Modal>
+    </MaybeModal>
   );
 }

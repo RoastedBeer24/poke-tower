@@ -1,4 +1,4 @@
-// 직업 기술 (owner's call, 2026-12 remake): four professions — 대장장이 / 채광 / 낚시 / 농사 — each with levels 1-20 from
+// 직업 기술 (owner's call, 2026-12 remake): five professions — 대장장이 / 채광 / 낚시 / 농사 / 탐험가 (owner's pick 8) — each with levels 1-20 from
 // its own experience, one skill point per level past the first (19 in all), and a tree of three branches like the old
 // smithy's: each rank costs a point, `req` = skills that need a rank first, `lv` = the profession level a skill opens at.
 // The trees hold more ranks than there are points, so a player chooses. Resetting a tree costs RESET_TP.
@@ -8,10 +8,10 @@
 import type { Meta } from './types';
 import { eul } from './battle/josa';
 
-export type Prof = 'smith' | 'miner' | 'angler' | 'farmer';
-export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer'];
-export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사' };
-export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱' };
+export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'explorer';
+export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer', 'explorer'];
+export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', explorer: '탐험가' };
+export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', explorer: '🧭' };
 export const MAX_LEVEL = 20;
 export const RESET_TP = 1000;
 
@@ -21,6 +21,7 @@ export const LEVEL_XP: Record<Prof, number[]> = {
   miner: [0, 10, 25, 45, 70, 100, 140, 190, 250, 320, 400, 490, 590, 700, 820, 950, 1100, 1260, 1430, 1620],
   angler: [0, 20, 50, 100, 170, 260, 380, 530, 720, 950, 1200, 1480, 1800, 2150, 2550, 3000, 3500, 4050, 4650, 5300],
   farmer: [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500, 4800, 6300, 8000, 10000, 12500, 15500, 19000, 23000, 27500, 32500],
+  explorer: [0, 15, 40, 80, 140, 220, 320, 450, 610, 800, 1020, 1270, 1550, 1860, 2200, 2580, 3000, 3460, 3960, 4500],
 };
 /** The profession's level (1-20) from experience. */
 export const profLevel = (p: Prof, xp: number) => Math.max(1, LEVEL_XP[p].filter(t => xp >= t).length);
@@ -37,6 +38,8 @@ export const PROF_TITLES: Record<Prof, string[]> = {
     '물결을 읽는 자', '바다의 단골', '심해 사냥꾼', '대어 장인', '폭풍의 낚시꾼', '물의 현자', '낚시의 대가', '바다의 별', '천하제일 강태공', '해신의 낚시꾼'],
   farmer: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '숙련 농부', '풍작 장인', '흙의 명인', '농장 경영자', '재배의 달인',
     '계절을 읽는 자', '들판의 주인', '수확 장인', '열매 박사', '농장 장인', '대지의 현자', '농사의 대가', '들녘의 별', '천하제일 농부', '전설의 농부'],
+  explorer: ['새내기 탐험가', '산책가', '발자국 읽는 사람', '들판의 관찰자', '야생 관찰가', '숙련 탐험가', '포획 장인', '숲의 친구', '우두머리 추적자', '탐험의 달인',
+    '바람을 읽는 자', '야생의 벗', '전설 추적자', '지도 제작자', '탐험 장인', '대자연의 현자', '탐험의 대가', '미지의 별', '천하제일 탐험가', '전설의 탐험가'],
 };
 export const profTitle = (p: Prof, xp: number) => PROF_TITLES[p][profLevel(p, xp) - 1]!;
 
@@ -157,11 +160,39 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'craftfarm', name: '가공 장인', desc: '가공기를 하나 더 돌릴 수 있다. (대농과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'bigfarm' },
     ] },
   ],
+  // 탐험가 (owner's pick 8): experience from photos, catches, 우두머리 and dowsing (EXPLORE_XP); read by game/catch.ts
+  // (exploreTune) and game/townLife.ts (shiny odds, dowsing pay).
+  explorer: [
+    { name: '포획술', skills: [
+      { id: 'grip', name: '능숙한 투구', desc: '야생 포켓몬이 단계마다 6% 더 잘 잡힌다.', max: 3 },
+      { id: 'quiet', name: '조용한 발걸음', desc: '볼에서 빠져나온 포켓몬이 도망칠 확률이 단계마다 15% 줄어든다.', max: 2 },
+      { id: 'stay', name: '끈질긴 추적', desc: '야생 포켓몬이 도망치기 전까지 던질 수 있는 턴이 1 늘어난다.', max: 1, req: ['grip'], lv: 6 },
+      { id: 'curve', name: '커브볼 장인', desc: '커브볼의 포획 보너스가 1.2배에서 1.4배가 된다.', max: 1, req: ['grip'], lv: 8 },
+      { id: 'ballsave', name: '볼 회수', desc: '던진 볼이 단계마다 15% 확률로 줄지 않는다.', max: 2, req: ['quiet'] },
+    ] },
+    { name: '관찰', skills: [
+      { id: 'shinysense', name: '반짝임 감지', desc: '색이 다른 야생 포켓몬이 나타날 확률이 단계마다 25% 늘어난다.', max: 2 },
+      { id: 'photo', name: '사진가', desc: '사진을 찍을 때 탐험 경험치를 두 배로 얻는다.', max: 1 },
+      { id: 'phototp', name: '야생 기록가', desc: '처음 보는 포켓몬을 찍으면 단계마다 150 TP를 받는다.', max: 2, req: ['photo'] },
+      { id: 'alphatrack', name: '우두머리 추적', desc: '우두머리 포켓몬이 나타날 확률이 단계마다 50% 늘어난다.', max: 2, req: ['shinysense'], lv: 10 },
+    ] },
+    { name: '채집', skills: [
+      { id: 'bounty', name: '포획 보상', desc: '야생 포획으로 받는 TP가 단계마다 10% 오른다.', max: 3 },
+      { id: 'berrysave', name: '열매 아끼기', desc: '준 열매가 단계마다 20% 확률로 줄지 않는다.', max: 2 },
+      { id: 'dowse', name: '다우징 고수', desc: '다우징으로 찾은 TP가 단계마다 25% 오른다.', max: 2 },
+      { id: 'markhunt', name: '증표 수집가', desc: '잡은 포켓몬에 증표가 붙을 확률이 단계마다 50% 늘어난다.', max: 2, lv: 5 },
+    ] },
+    { name: '대탐험', skills: [
+      { id: 'expxp', name: '탐험 수련', desc: '탐험 경험치를 단계마다 20% 더 얻는다.', max: 3 },
+      { id: 'legendary', name: '전설의 발자취', desc: '전설의 포켓몬이 1.3배 더 잘 잡힌다. (우두머리 사냥꾼과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'alphamaster' },
+      { id: 'alphamaster', name: '우두머리 사냥꾼', desc: '우두머리 포켓몬이 1.3배 더 잘 잡히고 포획 TP가 1.5배가 된다. (전설의 발자취와 함께 배울 수 없다)', max: 1, lv: 15, excl: 'legendary' },
+    ] },
+  ],
 };
 export const skillDef = (p: Prof, id: string) => TREES[p].flatMap(b => b.skills).find(s => s.id === id);
 
 export type Ranks = Record<string, number>;
-export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks }
+export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; explorer?: Ranks }
 export const SKILLS_VERSION = 2;
 
 /** Experience of a profession, read where it has always been kept. */
@@ -171,6 +202,7 @@ export function profXp(meta: Meta, p: Prof): number {
     case 'miner': return meta.works?.mine?.xp ?? 0;
     case 'angler': return meta.angler?.xp ?? 0;
     case 'farmer': return meta.home?.xp ?? 0;
+    case 'explorer': return meta.explorer?.xp ?? 0;
   }
 }
 export const levelIn = (meta: Meta, p: Prof) => profLevel(p, profXp(meta, p));
@@ -211,11 +243,13 @@ export function gainXp(meta: Meta, p: Prof, n: number): number {
   if (p === 'miner') n = Math.round(n * (1 + 0.25 * rankIn(meta, 'miner', 'veteran')));
   if (p === 'smith') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'smith', 'smithxp')));
   if (p === 'angler') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'angler', 'fishxp')));
+  if (p === 'explorer') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'explorer', 'expxp')) * (meta.meal?.p === 'exp' && meta.meal.until > Date.now() ? 1.5 : 1));   // 탐험 파워 (game/sandwich.ts)
   switch (p) {
     case 'smith': { const w = (meta.works ??= {}); (w.forge ??= { ore: {}, xp: 0, goods: [] }).xp += n; break; }
     case 'miner': { const w = (meta.works ??= {}); const m = (w.mine ??= {}); m.xp = (m.xp ?? 0) + n; break; }
     case 'angler': { const a = (meta.angler ??= { xp: 0 }); a.xp += n; break; }
     case 'farmer': { if (meta.home) meta.home.xp += n; break; }
+    case 'explorer': { const e = (meta.explorer ??= { xp: 0 }); e.xp += n; break; }
   }
   const after = levelIn(meta, p);
   return after > before ? after : 0;
@@ -259,3 +293,28 @@ export function pruneSkills(meta: Meta) {
 }
 /** 「채광 레벨이 올랐다! Lv.5 숙련 광부 · 기술 포인트 +1」 */
 export const levelUpText = (p: Prof, lv: number) => `${PROF_NAME[p]} 레벨이 올랐다! Lv.${lv} ${PROF_TITLES[p][lv - 1]} · 기술 포인트 +1`;
+
+/** 탐험가 experience per deed (game/catch.ts throwBall, game/townLife.ts noteSighting / takeDowse). */
+export const EXPLORE_XP = { photo: 2, newPhoto: 6, catch: 8, rare: 16, legend: 40, alpha: 30, dowse: 4 } as const;
+/** What the 탐험가 tree changes (game/catch.ts, game/townLife.ts). */
+export function exploreTune(meta: Meta) {
+  const r = (id: string) => rankIn(meta, 'explorer', id);
+  return {
+    chance: 1 + 0.06 * r('grip'),
+    flee: 1 - 0.15 * r('quiet'),
+    turns: r('stay'),
+    curve: r('curve') ? 1.4 : 1.2,
+    shiny: 1 + 0.25 * r('shinysense'),
+    photo: r('photo') ? 2 : 1,
+    alpha: 1 + 0.5 * r('alphatrack'),
+    tp: 1 + 0.1 * r('bounty'),
+    berrySave: 0.2 * r('berrysave'),
+    dowseTp: 1 + 0.25 * r('dowse'),
+    ballSave: 0.15 * r('ballsave'),
+    photoTp: 150 * r('phototp'),
+    marks: 1 + 0.5 * r('markhunt'),
+    legend: r('legendary') ? 1.3 : 1,
+    alphaChance: r('alphamaster') ? 1.3 : 1,
+    alphaTp: r('alphamaster') ? 1.5 : 1,
+  };
+}

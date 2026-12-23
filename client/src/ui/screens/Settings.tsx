@@ -69,6 +69,9 @@ export function SettingsPanel() {
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
       <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-minimap" type="checkbox" checked={s.minimap !== false} onChange={e => set({ minimap: e.target.checked })} /> 야외 미니맵 보이기
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
         <input id="set-talkauto" type="checkbox" checked={!!s.talkAuto} onChange={e => set({ talkAuto: e.target.checked })} /> 마을 대화 자동으로 넘기기 (글이 길수록 오래 보여 줌)
       </label>
       <label className="row" style={{ fontSize: 13 }}>

@@ -1,0 +1,46 @@
+/* 진화 사천성 (Shisen.tsx). The board is absolutely laid out cells + an SVG layer for the pipes. */
+.ss-menu { display: flex; flex-direction: column; gap: 10px; align-items: stretch; padding: 4px; }
+.ss-cards { display: grid; gap: 8px; }
+.ss-card { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; padding: 10px; border-radius: 10px;
+  background: rgba(255, 255, 255, .55); border: 1px solid rgba(0, 0, 0, .15); font-size: 13px; }
+.ss-card > b { font-size: 15px; }
+.ss-check { color: #2f9e44; margin-left: 4px; }
+.ss-opt { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; cursor: pointer; }
+.ss-opt input { margin-top: 2px; }
+
+.ss-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.ss-board { position: relative; flex: none; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 8px;
+  background: #dfe9d8; box-shadow: inset 0 0 0 2px #9db58f; cursor: pointer; }
+.ss-board.ss-shake { animation: ss-shake .4s ease-in-out; }
+@keyframes ss-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.ss-cell { position: absolute; width: var(--ss); height: var(--ss); box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; }
+.ss-cell.ss-ring { background: rgba(255, 255, 255, .35); }
+.ss-cell:not(.ss-ring):not(.ss-blk):not(.ss-way) { background: rgba(255, 255, 255, .18); outline: 1px dashed rgba(90, 120, 80, .25); outline-offset: -2px; }
+.ss-cell.ss-blk, .ss-cell.ss-way { border: 1px solid #8a9a7e; border-radius: 6px; background: #fbfdf6; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
+.ss-cell.ss-way { background: #fff4cf; border-color: #c9a640; }
+.ss-cell.ss-on { background: #d7ecff; border-color: #3d8bd9; box-shadow: 0 0 0 2px #3d8bd9 inset; }
+.ss-cell.ss-lit { animation: ss-lit .5s ease-out; }
+@keyframes ss-lit { from { background: #fff7a8; box-shadow: 0 0 12px 4px #ffe066; } to { background: #fbfdf6; } }
+.ss-mon { width: 150%; height: 150%; object-fit: contain; image-rendering: pixelated; pointer-events: none; flex: none; }
+.ss-item { width: 72%; height: 72%; object-fit: contain; image-rendering: pixelated; pointer-events: none; }
+.ss-name { font-size: calc(var(--ss) * .2); line-height: 1.1; text-align: center; word-break: keep-all; padding: 1px; color: #333; }
+.ss-tag { position: absolute; bottom: 0; left: 0; right: 0; font-size: calc(var(--ss) * .17); line-height: 1.1; text-align: center; color: #7a5a00;
+  background: rgba(255, 244, 207, .85); pointer-events: none; }
+.ss-pipes { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.ss-pipe { fill: none; stroke: rgba(61, 139, 217, .72); stroke-linecap: round; stroke-linejoin: round; }
+.ss-pipe.ss-pre { stroke: rgba(61, 139, 217, .45); stroke-dasharray: 4 6; }
+.ss-info { min-height: 1.4em; font-size: 13px; text-align: center; }
+.ss-msg { text-align: center; font-size: 13px; min-height: 1.4em; }
+
+.ss-result { display: flex; flex-direction: column; gap: 6px; align-items: center; width: 100%; }
+.ss-time { font-size: 30px; font-family: var(--font-big, inherit); }
+.ss-best { color: #d9480f; font-size: 16px; }
+.ss-lines { display: flex; flex-direction: column; gap: 3px; width: 100%; max-height: 46vh; overflow: auto; padding: 4px; }
+.ss-line { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.ss-mini { --ss: 30px; position: relative; width: 30px; height: 30px; flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ss-lt { min-width: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-board.ss-shake, .ss-cell.ss-lit { animation: none; }
+}

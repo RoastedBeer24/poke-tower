@@ -39,6 +39,7 @@ const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
 const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomScreen');
 const RecordsScreen = lazyOf(() => import('./ui/screens/Records'), 'RecordsScreen');
 const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeScreen');
+const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
 const HouseRoomScreen = lazyOf(() => import('./ui/screens/HouseRoom'), 'HouseRoomScreen');
 const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
@@ -90,7 +91,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -130,6 +131,7 @@ export default function App() {
       {current === 'pwtroom' && <PwtRoomScreen />}
       {current === 'records' && <RecordsScreen />}
       {current === 'practice' && <PracticeScreen />}
+      {current === 'alpha' && <AlphaScreen />}
       {current === 'houseroom' && <HouseRoomScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}

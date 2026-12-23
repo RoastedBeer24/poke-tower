@@ -286,7 +286,7 @@ export function bgmContent(): string {
     case 'pwtroom': return 'pwt';
     case 'coop': return 'coop';
     case 'ghost': return 'ghost';
-    case 'pvp': case 'multi': case 'practice': return 'pvp';
+    case 'pvp': case 'multi': case 'practice': case 'alpha': return 'pvp';
     default: return 'climb';
   }
 }

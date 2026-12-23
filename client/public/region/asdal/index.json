@@ -30,7 +30,7 @@
    {
     "x": 5,
     "y": 12,
-    "text": "모래바람 사막\n\n모래 속에 숨어 사는 포켓몬이 있다. 바위 그늘도 살펴볼 것.\n서쪽: 초록 숲길"
+    "text": "모래바람 사막\n\n모래 속에 숨어 사는 포켓몬이 있다. 바위 그늘도 살펴볼 것.\n서쪽: 초록 숲길  ·  북동쪽 바위산: 고대 유적"
    }
   ],
   "arena": "desert"
@@ -61,7 +61,7 @@
    {
     "x": 2,
     "y": 13,
-    "text": "초록 숲길\n\n키 큰 풀숲에는 숲에 사는 포켓몬이 숨어 있다.\n북쪽: 불꽃산 기슭  ·  동쪽: 모래바람 사막"
+    "text": "초록 숲길\n\n키 큰 풀숲에는 숲에 사는 포켓몬이 숨어 있다.\n북쪽: 불꽃산 기슭  ·  동쪽: 모래바람 사막\n남쪽: 안개 늪지"
    },
    {
     "x": 16,
@@ -167,6 +167,20 @@
   "signs": [],
   "sec": "ROUTE_117"
  },
+ "asdal/ruins": {
+  "name": "고대 유적",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "arena": "ruins"
+ },
+ "asdal/skypillar": {
+  "name": "하늘기둥 정상",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [],
+  "arena": "mountain"
+ },
  "asdal/smithy": {
   "name": "타워 대장간",
   "outdoor": false,
@@ -228,6 +242,19 @@
     "text": "담금질 물통이다. 달군 쇠를 넣으면 김이 확 오른다."
    }
   ]
+ },
+ "asdal/swamp": {
+  "name": "안개 늪지",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 15,
+    "y": 3,
+    "text": "안개 늪지\n\n물웅덩이와 키 큰 풀 사이로 늪에 사는 포켓몬이 숨어 있다.\n북쪽: 초록 숲길"
+   }
+  ],
+  "arena": "swamp"
  },
  "asdal/underground": {
   "name": "지하 발굴장",

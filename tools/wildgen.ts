@@ -9,16 +9,19 @@ import MORE from '../client/src/data/wildmore.json';
 
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
+const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar';
 const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 const more = new Set(MORE as unknown[]);
 const hand = new Set(WILD.filter(w => !more.has(w)).map(w => w.sp));
 
 /** Where a type lives (Emerald's routes and their likes in later games). */
 const HOME: Record<string, WildPlace[]> = {
-  Water: [B], Ice: [M], Fire: [V], Rock: [D, M], Ground: [D], Steel: [M], Fighting: [V, M], Dragon: [V, D],
-  Grass: [F], Bug: [F], Poison: [F], Fairy: [F, P], Normal: [P, F], Flying: [P, F], Electric: [P], Psychic: [P, F],
-  Ghost: [F, V, P], Dark: [F, P],
+  Water: [B], Ice: [M], Fire: [V], Rock: [D, M, R], Ground: [D], Steel: [M, R], Fighting: [V, M], Dragon: [S, V, D],
+  Grass: [F], Bug: [F], Poison: [SW, F], Fairy: [F, P], Normal: [P, F], Flying: [P, F, S], Electric: [P], Psychic: [R, P, F],
+  Ghost: [R, F, V, P], Dark: [F, P],
 };
+/** Marsh dwellers: water Pokemon that are also ground / poison / grass / bug (Route 120, the Great Marsh). */
+const MARSH = ['Ground', 'Poison', 'Grass', 'Bug'];
 const NIGHT = ['evening', 'night', 'late'] as const;
 const WINTER = [12, 1, 2];
 
@@ -29,7 +32,8 @@ for (const id of ORIGINAL_SPECIES) {
   const types = s.types as string[];
   // a Normal or Flying first type says little (Normal/Flying birds, Normal/Water ...): the second one decides then
   const main = (types[0] === 'Normal' || types[0] === 'Flying') && types[1] && types[1] !== 'Flying' ? types[1] : types[0];
-  const where = [...new Set([...(HOME[main] ?? [P]), ...(types[1] && types[1] !== main && HOME[types[1]] ? [HOME[types[1]][0]] : [])])];
+  const where = [...new Set([...(HOME[main] ?? [P]), ...(types[1] && types[1] !== main && HOME[types[1]] ? [HOME[types[1]][0]] : []),
+    ...(types.includes('Water') && types.some(t => MARSH.includes(t)) ? [SW] : [])])];
   const w: WildDef = { sp: id, where };
   if (types.includes('Ghost') || (types.includes('Dark') && !types.includes('Water'))) w.when = [...NIGHT];
   if (isLegendary(id)) w.legend = true;

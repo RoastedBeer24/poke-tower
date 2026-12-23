@@ -8,8 +8,10 @@ import { noteStat } from '../stats';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
-export type MachineGameId = 'picross' | 'shuffle' | 'volley' | 'athlon';
-export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true }
+export type MachineGameId = 'picross' | 'shuffle' | 'volley' | 'athlon' | QuizGameId;
+/** The Game Corner's 퍼즐 게임기 (the right console; rules from pokequiz.app / cwrush.com, owner's call): free, pays by result. */
+export type QuizGameId = 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict';
+export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true; quiz?: true }
 /** cap = the old daily cap on TP won (no longer applied since 2026-12; kept for reports). */
 export const GAMES: Record<GameId, GameInfo> = {
   voltorb: { id: 'voltorb', name: '볼토리 뒤집기', icon: '⚡', cap: 20000, note: '1·2·3 카드를 뒤집어 배수를 곱해 간다. 찌리리공을 뒤집으면 끝!' },
@@ -29,8 +31,15 @@ export const GAMES: Record<GameId, GameInfo> = {
   shuffle: { id: 'shuffle', name: '포켓몬 셔플', icon: '🔷', cap: 15000, machine: true, note: '같은 포켓몬 3마리 이상을 줄 세워 상대를 공격한다. 남은 횟수 안에 쓰러뜨리면 클리어.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
+  pokepedia: { id: 'pokepedia', name: '포케피디아', icon: '🔎', cap: 0, machine: true, quiz: true, note: '가려진 도감 힌트를 골라 열며 정답 포켓몬을 맞힌다. 힌트와 추측을 적게 쓸수록 좋은 등급.' },
+  typespeed: { id: 'typespeed', name: '상성 스피드 퀴즈', icon: '⚔', cap: 0, machine: true, quiz: true, note: '방어 포켓몬 20마리에게 가장 잘 듣는 공격 타입을 2.5초 안에 고른다.' },
+  pokedoku: { id: 'pokedoku', name: '포케도쿠', icon: '🔢', cap: 0, machine: true, quiz: true, note: '이중 타입 포켓몬으로 칸을 채워 줄마다 타입이 겹치지 않게 만드는 타입 스도쿠.' },
+  pokepips: { id: 'pokepips', name: '포케핍스', icon: '🁫', cap: 0, machine: true, quiz: true, note: '포켓몬 두 마리가 실린 도미노로 판을 채우며 영역마다 붙은 조건을 모두 만족시킨다.' },
+  shisen: { id: 'shisen', name: '진화 사천성', icon: '🧬', cap: 0, machine: true, quiz: true, note: '진화 계통을 첫 모습부터 최종형까지, 진화 도구·통신교환 블록을 거쳐 한 번에 이어 지운다.' },
+  worddict: { id: 'worddict', name: '포켓몬 사전', icon: '📖', cap: 0, machine: true, quiz: true, note: '포켓몬 이름·기술명 사전으로 단어를 교차해 잇는 러시, 이어 지우는 크러시, 초성퀴즈.' },
 };
-export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine) as MachineGameId[];
+export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz) as MachineGameId[];
+export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
 
 export const gameDay = () => new Date().toDateString();

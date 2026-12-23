@@ -13,7 +13,8 @@ from sprites import fetch, read_pal, OUT  # noqa: E402
 KINDS = ['oran', 'sitrus', 'cheri', 'pecha', 'rawst', 'chesto', 'lum',
          'aspear', 'razz', 'wepear', 'persim', 'figy', 'mago', 'aguav',   # the second row: 공중정원 텃밭 (game/garden.ts)
          # 마이 하우스 berry trees (game/home.ts BERRIES): more to buy, and the ones only a mutation makes
-         'leppa', 'iapapa', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato']
+         'leppa', 'iapapa', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato',
+         'nanab', 'pinap']   # 야생 포획's throwing berries (game/catch.ts) with razz
 
 
 def palette(slot):

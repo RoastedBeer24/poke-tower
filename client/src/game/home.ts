@@ -31,7 +31,7 @@ import homeSkins from '../data/homeskins.json';
  *  six come only from a mutation (two neighbouring trees, XY's pairs: MUTATIONS). Picked berries are goods with the
  *  item's id, so they ship, or go into the item bag (`toBag`) as held items. */
 export const BERRY_KINDS = ['cheri', 'chesto', 'pecha', 'rawst', 'aspear', 'leppa', 'oran', 'persim', 'razz', 'wepear', 'figy', 'mago',
-  'aguav', 'iapapa', 'lum', 'sitrus', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato'] as const;
+  'aguav', 'iapapa', 'lum', 'sitrus', 'cornn', 'watmel', 'pomeg', 'kelpsy', 'qualot', 'hondew', 'grepa', 'tamato', 'nanab', 'pinap'] as const;
 export type BerryKind = typeof BERRY_KINDS[number];
 export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
@@ -91,7 +91,7 @@ function berryDefs(): Record<BerryId, CropDef> {
   const B: [BerryKind, number, number, number, [number, number], number, number, Season][] = [
     ['cheri', 150, 12, 10, [3, 4], 1, 22, 'summer'], ['chesto', 150, 12, 10, [3, 4], 1, 22, 'winter'], ['pecha', 150, 12, 10, [3, 4], 1, 22, 'spring'],
     ['rawst', 150, 12, 10, [3, 4], 1, 22, 'autumn'], ['aspear', 150, 12, 10, [3, 4], 1, 22, 'winter'], ['leppa', 220, 16, 12, [3, 4], 2, 30, 'autumn'],
-    ['oran', 200, 14, 10, [3, 4], 2, 26, 'spring'], ['persim', 220, 16, 12, [3, 4], 2, 30, 'autumn'], ['razz', 260, 16, 12, [3, 4], 3, 34, 'summer'],
+    ['oran', 200, 14, 10, [3, 4], 2, 26, 'spring'], ['persim', 220, 16, 12, [3, 4], 2, 30, 'autumn'], ['razz', 260, 16, 12, [3, 4], 3, 34, 'summer'], ['nanab', 220, 14, 10, [3, 4], 2, 28, 'spring'], ['pinap', 300, 18, 12, [3, 4], 4, 38, 'winter'],
     ['wepear', 260, 16, 12, [3, 4], 3, 34, 'spring'], ['figy', 400, 20, 14, [3, 4], 5, 45, 'summer'], ['mago', 400, 20, 14, [3, 4], 5, 45, 'autumn'],
     ['aguav', 400, 20, 14, [3, 4], 5, 45, 'winter'], ['iapapa', 400, 20, 14, [3, 4], 5, 45, 'spring'], ['lum', 450, 24, 16, [2, 3], 6, 90, 'summer'],
     ['sitrus', 450, 24, 16, [2, 3], 6, 90, 'autumn'], ['cornn', 700, 30, 20, [3, 5], 9, 100, 'autumn'], ['watmel', 900, 36, 24, [2, 3], 9, 190, 'summer'],
@@ -281,9 +281,22 @@ export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
 /** The farmer's ranks (game/skills.ts). */
 /** The farmer's ranks, plus the hoe's 각인 (forge.ts ENGRAVES) as hidden keys `_rich` / `_star` read by harvest. */
 export const farmSkills = (meta: Meta): Ranks => {
-  const r = ranksOf(meta, 'farmer'), e = meta.works?.forge?.engrave?.hoe;
-  return e === 'h_rich' ? { ...r, _rich: 1 } : e === 'h_star' ? { ...r, _star: 1 } : r;
+  const r0 = ranksOf(meta, 'farmer'), e = meta.works?.forge?.engrave?.hoe;
+  const r = e === 'h_rich' ? { ...r0, _rich: 1 } : e === 'h_star' ? { ...r0, _star: 1 } : r0;
+  // 농장 포켓몬 일손 (owner's pick 11): Fire pets keep the processor hot (hidden `_fire`)
+  const fire = petJobs(meta).fire;
+  return fire ? { ...r, _fire: fire } : r;
 };
+/** 농장 포켓몬 일손 (owner's pick 11) by type, each counted up to 3: Fire = the processor 10% faster each, Flying = 펠리퍼 택배
+ *  pays 4% more each, Rock / Ground / Steel = ore now and then when talked to (petTalk), Water / Grass as before (helpersOf). */
+export function petJobs(meta: Meta): { fire: number; fly: number; rock: number } {
+  const h = meta.home;
+  if (!h) return { fire: 0, fly: 0, rock: 0 };
+  const types = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)).map(m => species(m.species).types ?? []);
+  const n = (f: (t: string[]) => boolean) => Math.min(3, types.filter(f).length);
+  return { fire: n(t => t.includes('Fire')), fly: n(t => t.includes('Flying')), rock: n(t => t.some(x => x === 'Rock' || x === 'Ground' || x === 'Steel')) };
+}
+export const PET_ORES = ['copper', 'iron', 'coal'] as const;
 /** 물뿌리개 각인 (forge.ts ENGRAVES c_big / c_rain). */
 export const canEngrave = (meta: Meta | undefined) => meta?.works?.forge?.engrave?.can;
 
@@ -948,7 +961,7 @@ export function startBatch(h: HomeSave, id: ProductId, from: GoodId, now: number
   let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
   while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
   const two = !!sk.double && rnd() < 0.2;
-  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
+  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (1 - 0.1 * Math.min(3, sk._fire ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
   return '';
 }
 /** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
@@ -1040,7 +1053,7 @@ export const seedPrice = (meta: Meta, c: CropId) => Math.round(CROPS[c].seed * (
 /** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods, 농장 경영 on all). */
 export function shipPrice(meta: Meta, g: GoodId): number {
   const sk = farmSkills(meta);
-  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0)));
+  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0) + 0.04 * petJobs(meta).fly));
 }
 export function buySeeds(meta: Meta, c: CropId, n: number): string {
   const h = homeOf(meta), cost = seedPrice(meta, c) * n;
@@ -1378,7 +1391,7 @@ export function petGift(m: Mon, r: () => number = Math.random): GoodId | null {
   return null;
 }
 /** Talking to a house Pokemon: once a day +friendship and its gift. */
-export function petTalk(meta: Meta, uid: string, r: () => number = Math.random): { first: boolean; gift: GoodId | null; n?: number } {
+export function petTalk(meta: Meta, uid: string, r: () => number = Math.random): { first: boolean; gift: GoodId | null; n?: number; ore?: { k: string; n: number } } {
   const h = homeOf(meta), d = today();
   const m = (meta.storage?.mons ?? []).find(x => x.uid === uid);
   if (!m || h.petDay[uid] === d) return { first: false, gift: null };
@@ -1388,10 +1401,18 @@ export function petTalk(meta: Meta, uid: string, r: () => number = Math.random):
   // A close friend (친밀도 200+) brings two of its produce now and then.
   const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && (m.friendship ?? 0) >= 200 && r() < 0.3 ? 2 : 1;
   if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + n;
+  // 일손: a Rock / Ground / Steel pet with no produce of its own digs up some ore (into the smithy's ore)
+  let ore: { k: string; n: number } | undefined;
+  if (!gift && (species(m.species).types ?? []).some(t => t === 'Rock' || t === 'Ground' || t === 'Steel')) {
+    ore = { k: PET_ORES[Math.floor(r() * PET_ORES.length)]!, n: 2 + Math.floor(r() * 3) };
+    const w = (meta.works ??= {}), f = (w.forge ??= { ore: {}, xp: 0, goods: [] });
+    const o = f.ore as Record<string, number>;
+    o[ore.k] = (o[ore.k] ?? 0) + ore.n;
+  }
   const got = Object.fromEntries(Object.entries(h.petGot ?? {}).filter(([u]) => u !== uid && h.pets.includes(u)));
   if (gift) got[uid] = gift;
   if (Object.keys(got).length) h.petGot = got; else delete h.petGot;
-  return { first: true, gift, n };
+  return { first: true, gift, n, ...(ore ? { ore } : {}) };
 }
 
 // --- friends' visits (server/src/index.ts /home) ---

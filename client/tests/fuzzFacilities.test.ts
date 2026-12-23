@@ -13,6 +13,7 @@ import { pwtOpponent } from '../src/game/facility/pwt';
 import { upgradeOptions, applyUpgrade } from '../src/game/facility/luckUpgrade';
 import { createMon, maxHp } from '../src/game/mon';
 import { ghostBattle, ghostFromServer, npcGhost, startGhost } from '../src/game/ghost';
+import { alphaBattleConfig } from '../src/game/alphaBattle';
 
 describe('battle fuzz: facilities', () => {
   it('tower, house (multi with the AI partner), factory, adversity, PWT and 운빨 대전, with their bosses', () => {
@@ -51,6 +52,16 @@ describe('battle fuzz: facilities', () => {
     expect(problems).toEqual([]);
   }, 120_000);
 
+  it('우두머리 포켓몬: three box Pokemon against a Lv.68 우두머리 (a wild battle)', () => {
+    const problems: string[] = [];
+    for (let r = 0; r < seeds(2, 8); r++) {
+      const seed = 5200 + r;
+      const mine = makeTeam(new Rng(seed), 1 + (r % 3), 3, 50);
+      const sp = ['gyarados', 'snorlax', 'garchomp', 'scizor', 'tyranitar', 'gengar', 'lapras', 'aggron'][r % 8]!;
+      check(`alpha ${sp}`, { make: () => alphaBattleConfig(clone(mine), { id: `wild:test:${r}`, sp, shiny: r % 5 === 0 }) }, seed, problems);
+    }
+    expect(problems).toEqual([]);
+  }, 60_000);
   it('고스트 배틀: full parties against a player ghost (cleaned like a server team) and the NPC stand-in', () => {
     const problems: string[] = [];
     for (let r = 0; r < seeds(3, 12); r++) {

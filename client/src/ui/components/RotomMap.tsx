@@ -1,0 +1,71 @@
+// 스마트로토무 지도 앱 (owner's pick 19): the outdoor places as a schematic (game/worldMap.ts WORLD), where you are, each
+// place's weather and the wild Pokemon out there right now, with alerts for legends, shinies and 우두머리.
+import { useState } from 'react';
+import { Modal } from './bits';
+import { koSpecies, species } from '../../game/dex';
+import { WORLD, placeOfMap, type MapNode } from '../../game/worldMap';
+import { placeWeather, slotNow } from '../../game/townLife';
+import { monIcon7, monStaticNum } from '../assets';
+import type { WildSeen } from '../screens/useTownLife';
+
+const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
+const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
+const SLOT: Record<string, string> = { late: '새벽', dawn: '이른 아침', morning: '아침', day: '낮', evening: '저녁', night: '밤' };
+const CELL = 112;
+const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${w.shiny ? '✨' : ''}`;
+
+export function RotomMap({ onClose, here, wild }: { onClose: () => void; here: string; wild: WildSeen[] }) {
+  const me = placeOfMap(here);
+  const [pick, setPick] = useState<MapNode | undefined>(me ?? WORLD[0]);
+  const cols = Math.max(...WORLD.map(n => n.col)) + 1, rows = Math.max(...WORLD.map(n => n.row)) + 1;
+  const at = (n: MapNode) => wild.filter(w => w.map === n.key);
+  const alerts = wild.filter(w => w.legend || w.alpha || w.shiny);
+  const center = (n: MapNode) => [n.col * CELL + CELL / 2, n.row * CELL + CELL / 2] as const;
+  const pw = pick ? at(pick) : [];
+  const wx = pick ? placeWeather(pick.key) : null;
+  return (
+    <Modal title="🗺️ 지도" className="wide" onClose={onClose}>
+      <div className="col" style={{ gap: 10 }}>
+        {alerts.length > 0 && (
+          <div className="box" style={{ fontSize: 13, borderColor: '#e8574a' }}>
+            <b>로토! 출몰 알림</b>
+            {alerts.map((w, i) => <div key={i}>{tag(w)} {w.alpha ? '우두머리 ' : w.legend ? '전설의 포켓몬 ' : '빛나는 '}{koSpecies(w.sp)} — {WORLD.find(n => n.key === w.map)?.name}</div>)}
+          </div>
+        )}
+        <div style={{ overflowX: 'auto' }}>
+          <div style={{ position: 'relative', width: cols * CELL, height: rows * CELL, margin: '0 auto' }}>
+            <svg width={cols * CELL} height={rows * CELL} style={{ position: 'absolute', inset: 0 }}>
+              {WORLD.flatMap(n => n.links.filter(l => l > n.key).map(l => {
+                const m = WORLD.find(x => x.key === l);
+                if (!m) return null;
+                const [x1, y1] = center(n), [x2, y2] = center(m);
+                return <line key={n.key + l} x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(255,255,255,.35)" strokeWidth={6} strokeLinecap="round" />;
+              }))}
+            </svg>
+            {WORLD.map(n => {
+              const [x, y] = center(n), k = at(n), hot = k.some(w => w.legend || w.alpha || w.shiny);
+              return (
+                <button key={n.key} className={'btn' + (pick?.key === n.key ? ' primary' : '')} onClick={() => setPick(n)}
+                  style={{ position: 'absolute', left: x - 50, top: y - 36, width: 100, height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 2, fontSize: 11, lineHeight: 1.2, outline: hot ? '2px solid #e8574a' : undefined }}>
+                  <span style={{ fontSize: 20 }}>{n.icon}</span>
+                  <span style={{ whiteSpace: 'nowrap' }}>{n.name}</span>
+                  <span className="muted">{me?.key === n.key ? '📍 여기' : n.wild ? `야생 ${k.length}` : ''}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {pick && (
+          <div className="box col" style={{ gap: 6 }}>
+            <b>{pick.icon} {pick.name}{me?.key === pick.key ? ' · 📍 지금 여기' : ''}</b>
+            <span className="muted" style={{ fontSize: 12 }}>{SLOT[slotNow()]} · {wx ? WX[wx] : '맑음'}{pick.note ? ` · ${pick.note}` : ''}</span>
+            <span style={{ fontSize: 12 }}>이어지는 곳: {pick.links.map(l => WORLD.find(x => x.key === l)?.name).filter(Boolean).join(' · ')}</span>
+            {pick.wild && (pw.length
+              ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{pw.map((w, i) => <span key={i} className="chip row" style={{ gap: 4 }}><img src={icon(w.sp)} alt="" width={32} height={32} />{koSpecies(w.sp)} {tag(w)}</span>)}</div>
+              : <span className="muted" style={{ fontSize: 12 }}>지금은 야생 포켓몬이 보이지 않는다. 20분마다 바뀐다.</span>)}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

@@ -10,7 +10,7 @@ import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
-export type Weather = 'rain' | 'fog' | 'snow' | 'sand';
+export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
 import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
@@ -175,8 +175,9 @@ export function seasonNow(): Season {
   return m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
 /** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
-/** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert has none of them. */
-const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null };
+/** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
+ *  (above the clouds) have none of them. */
+const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null };
 function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
   const se = seasonNow();
   const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
@@ -211,6 +212,10 @@ export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir })
 // of its plot with the minigames' gold burst (ui/miniFx.ts 'win').
 export type SpotMotion = 'hop' | 'spin';
 const reactions = new Map<string, { e: number; motion: SpotMotion; t0: number }>();
+/** When each wild visitor last noticed your partner (cries at most once a minute each). */
+const wildHeard = new Map<string, number>();
+// EMOTIONS indexes (game/followerTalk.ts EMO)
+const EMO_SAD = 2, EMO_ANGRY = 4, EMO_SURPRISE = 7, EMO_CURIOUS = 8;
 export const spotReact = (id: string, emotion: number, motion: SpotMotion) => { reactions.set(id, { e: emotion, motion, t0: performance.now() }); };
 const pops: { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }[] = [];
 const popFx = new Map<string, FxLayer[]>();
@@ -303,6 +308,43 @@ function drawRainGround(g: CanvasRenderingContext2D, map: { w: number; h: number
 function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number, still: boolean) {
   // 움직임 줄이기: only the weather's tint and a still fog / sand layer, nothing falling or blowing.
   const now = still ? 0 : performance.now(), F = 1000 / 60;
+  if (wx === 'heat') {
+    // 쨍쨍한 햇살 (날씨 확장): a warm tint and slow rising shimmer bands, no picture needed.
+    g.fillStyle = 'rgba(255,170,60,.13)';
+    g.fillRect(cx, cy, w, h);
+    if (still) return;
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 5; i++) {
+      const y = cy + ((h + 40) - ((now * 0.02 + i * (h / 5)) % (h + 40))) - 20;
+      const gr = g.createLinearGradient(0, y - 14, 0, y + 14);
+      gr.addColorStop(0, 'rgba(255,230,180,0)'); gr.addColorStop(0.5, 'rgba(255,230,180,.08)'); gr.addColorStop(1, 'rgba(255,230,180,0)');
+      g.fillStyle = gr;
+      g.fillRect(cx, y - 14, w, 28);
+    }
+    g.restore();
+    return;
+  }
+  if (wx === 'aurora') {
+    // 오로라 (설원의 맑은 밤): soft green / violet curtains swaying across the top of the screen.
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    const t = now / 4000;
+    for (let i = 0; i < 3; i++) {
+      const gr = g.createLinearGradient(0, cy, 0, cy + h * 0.55);
+      const c = i === 1 ? '150,110,255' : '90,255,170';
+      gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(0.35, `rgba(${c},.16)`); gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(cx, cy);
+      for (let x = 0; x <= w; x += 16) g.lineTo(cx + x, cy + h * (0.25 + 0.12 * Math.sin(x / 90 + t * (1 + i * 0.4) + i * 2)));
+      g.lineTo(cx + w, cy);
+      g.closePath();
+      g.fill();
+    }
+    g.restore();
+    return;
+  }
   const im = img(BASE + 'weather/' + wx + '.png');
   if (!im.complete || !im.naturalWidth) return;
   if (wx === 'rain') {
@@ -402,6 +444,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lightCv = useRef<HTMLCanvasElement>(null);
+  const miniCv = useRef<HTMLCanvasElement>(null);
+  const miniBase = useRef<{ key: string; img: HTMLCanvasElement; k: number } | null>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const [talk, setTalk] = useState<Talk | null>(null);
@@ -975,6 +1019,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     let raf = 0;
     let last = performance.now();
     let senseAt = 0;
+    let wildCryAt = 0;
     /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
     const followTo = (pet: Actor, x: number, y: number, dur: number) => {
       const ddx = x - pet.x, ddy = y - pet.y;
@@ -986,6 +1031,20 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         const me0 = state.me;
         const e = me0 ? follower.sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad }) : null;
         if (e !== null) { senseAt = performance.now(); state.petEmote = { e, t0: performance.now() }; return; }
+      }
+      // 야생 반응 (owner's pick 24): a wild one a few tiles from you notices your partner: it cries (once a minute at most)
+      // and shows a balloon by its mood (bold '!', shy '…', others '?'; sleepers sleep on), and your partner answers with its own.
+      if (map && !busyRef.current && !state.focus && performance.now() - wildCryAt > 9000) {
+        const me0 = state.me;
+        const near = me0 ? state.npcs.find(n => n.spot?.kind === 'mon' && n.spot.id.startsWith('wild:') && n.spot.temper !== 'sleep' && Math.abs(n.x - me0.x) + Math.abs(n.y - me0.y) <= 3 && performance.now() - (wildHeard.get(n.spot.id) ?? -1e9) > 60000) : undefined;
+        if (near?.spot) {
+          const t = near.spot.temper, nowT = performance.now();
+          wildHeard.set(near.spot.id, nowT); wildCryAt = nowT;
+          spotReact(near.spot.id, t === 'bold' ? EMO_SURPRISE : t === 'shy' ? EMO_SAD : EMO_CURIOUS, 'hop');
+          if (near.spot.species) playCry(near.spot.species);
+          if (!state.petEmote) state.petEmote = { e: t === 'bold' ? EMO_ANGRY : EMO_CURIOUS, t0: nowT };
+          return;
+        }
       }
       // Now and then it shows how it feels on its own (HGSS).
       if (follower?.idle && !busyRef.current && !state.focus && !state.petEmote && Math.random() < 1 / 120) {
@@ -1598,6 +1657,34 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const wx = weather?.(mapKey);
       if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
       if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
+      // 미니맵 (owner's pick 22; 설정 「미니맵」): the map's walkable ground / water, doors, wild Pokemon, you.
+      const mc = miniCv.current;
+      if (mc) {
+        const pad = map.pad, W = map.w - pad * 2, H = map.h - pad * 2;
+        if (miniBase.current?.key !== mapKey) {
+          const k = Math.max(1, Math.min(3, Math.floor(150 / Math.max(W, H))));
+          const img = document.createElement('canvas');
+          img.width = W * k; img.height = H * k;
+          const bg = img.getContext('2d')!;
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            const wet = map.water?.[y + pad]?.[x + pad] === '1' || map.surf?.[y + pad]?.[x + pad] === '1';
+            const walk = map.walk[y + pad]?.[x + pad] === '1';
+            bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? '#7fbf6a' : '#d9cfa8') : '#2c4a33';
+            bg.fillRect(x * k, y * k, k, k);
+          }
+          miniBase.current = { key: mapKey, img, k };
+        }
+        const { img, k } = miniBase.current;
+        if (mc.width !== img.width + 4 || mc.height !== img.height + 4) { mc.width = img.width + 4; mc.height = img.height + 4; }
+        const mg = mc.getContext('2d')!;
+        mg.clearRect(0, 0, mc.width, mc.height);
+        mg.drawImage(img, 2, 2);
+        const dot = (x: number, y: number, col: string, r = k) => { mg.fillStyle = col; mg.fillRect(2 + (x - pad) * k - (r - k) / 2, 2 + (y - pad) * k - (r - k) / 2, r, r); };
+        for (const d of warpsOf(mapKey, map)) dot(d.x, d.y, '#ffd34d', k + 1);
+        for (const a of state.npcs) if (a.spot?.kind === 'mon' && a.spot.id.startsWith('wild:')) dot(Math.round(a.fx), Math.round(a.fy), a.spot.big ? '#ff4040' : '#f07ad0', k + 1);
+        for (const a of state.others.values()) dot(Math.round(a.fx), Math.round(a.fy), '#9fffb0', k + 1);
+        if (state.me && Math.floor(performance.now() / 400) % 3) dot(Math.round(state.me.fx), Math.round(state.me.fy), '#ffffff', k + 2);
+      }
       // Night lights on their own canvas over the sky tint.
       const lc = lightCv.current;
       if (lc) {
@@ -1633,6 +1720,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
+      {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}

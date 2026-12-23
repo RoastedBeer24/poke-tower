@@ -133,10 +133,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (an AI side whose view is still emitted; trainer send-out / winner lines) into `BattleView` with `Feed.spectate` (no hero throw,
   no victory summary), in a portal overlay; a 응원 trainer's matches open by themselves. Not saved: the seat holds what the
   placed bets will pay, so a reload settles them as the matches end.
-  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 포켓 증권 (`StockBoard`) and TP 수첩.
+  스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 지도 (`RotomMap`), 포켓 증권 (`StockBoard`), TP 수첩, 파견 원정.
   게임기 (owner's call: once the phone's 게임 app): the two consoles at the Game Corner's top-left (corner map (0-1, 2),
   `TownLobby` `machine`, each game `lazy` there): free games paying TP by result, `common.ts` `GAMES` with `machine: true`
   (`MACHINE_GAMES`; no daily cap, like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
+  퍼즐 게임기 (the second console, corner 'machine1', `QUIZ_GAMES`; owner's picks, rules from pokequiz.app / cwrush.com; each game's HOWTO
+  text lives in `howto.ts` itself so the game files stay out of the town chunk): 포케피디아 (`games/pokepedia.ts`: 27 hints, fewer opened = better), 상성 스피드 퀴즈
+  (`typespeed.ts`: 20 defenders, the strongest of four types in 2.5 s), 포케도쿠 (`pokedoku.ts`), 포케핍스 (`pokepips.ts`), 진화 사천성 (`shisen.ts`: evolution lines joined by paths with at most
+  two turns, waypoints = trade / items, boards built backwards so every one is clearable, a daily board + free play, progress per device in
+  localStorage `pt:shisen:*`), 포켓몬 사전 (`worddict.ts`: CrossWord Rush's rules on two dictionaries, 포켓몬 이름 / 기술명: 러시 (cross the last word), 크러시 (drag words off a syllable board), 초성퀴즈). Original Pokemon only.
   포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; colour nonograms (owner's call: no silhouettes)
   from `tools/picross.py`: each Gen 7 menu icon pixel for pixel (cropped, never scaled, 12-30 cells a side), colours merged
   to five (outline kept; close ones pulled apart, `spread`), kept only when a colour line solver finishes it;
@@ -499,6 +504,34 @@ right away (then reported). Ask only real design decisions with no clear answer.
   re-run after editing WILD's groups): placed by type (`HOME`: water = beach, fire = volcano, ground / rock = desert, bug / grass / poison =
   forest, steel / ice = the mine, ghost / dark at night...), evolved or BST 500+ = rare, legendaries = legend; a test checks every kind is
   somewhere. `WILD_PLACE_NAME`, dowsing on all six outdoor maps (desert ores, volcano coal / magma).
+  포획 확장 (2026-12, owner's picks): Pokemon GO style. Moods `catch.ts` `TEMPERS` (calm / bold / shy / sleep: sway, flee, ring speed),
+  berries `CATCH_BERRIES` from the bag / shed (라즈 = easier catch, 나나 = calms the sway (owner's call: GO's rule), 파인 = double TP; `feedBerry`,
+  home berry kinds `razz` / `nanab` / `pinap`), sizes and marks (`Mon.scale` 0-255 → `scaleOf` / `sizeKo` XXS-XXL, `Mon.wmark` = `MARKS` by time /
+  weather / rare, `markOf`), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
+  `ALPHA_RATE` 8% of catchable non-legends, x the explorer skill / 우두머리 sandwich), drawn big; talk = 「배틀하기」 → `ui/screens/AlphaBattle.tsx`
+  (screen 'alpha': 3 box Pokemon at Lv.50 vs the alpha at `ALPHA_LEVEL` 68, `game/alphaBattle.ts`, fuzz case) → `beatAlpha` (TriedSave `beat`,
+  per window) → back in town `takeAlphaCatch` opens the throw (`catchBlock` until beaten); caught = `Mon.alpha`, scale 255, TP x`ALPHA_TP`.
+  Place weather (`townLife.ts` `placeWeather` / `wildWx`, `Wx`): plaza / beach = the farm's, forest morning fog, desert heat / sandstorm, volcano
+  heat; `WILD` groups may ask for a `wx`; `Town` draws 'heat' and 'aurora'. Wild reactions: a visitor within 3 tiles balloons and cries
+  (bold = surprise, shy = sad; once a minute each, `wildHeard`), the follower answers. 탐험가 `explorer` (5th profession, `skills.ts` `TREES.explorer`
+  포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive; xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
+  catch.ts `chanceExtra` / throwBall, `noteSighting`, `takeDowse`, useTownLife shiny / alpha odds; `meta.explorer.xp` saveSync count).
+  샌드위치 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`, X menu 광장 생활 and the kitchen): farm goods → a 30-minute `meta.meal`
+  power (catch / sparkle = shiny x2 / encounter = +1 visitor / exp / alpha; saveSync 'newer'; `mealMult`). Farm jobs (`home.ts` `petJobs`):
+  Fire pets speed the 가공기 (-10% each), Flying pets +4% ship price each, Rock / Ground / Steel pets bring copper / iron / coal when talked to
+  (`PET_ORES`); at most 3 of each count. 통합 도감 (`ui/components/UnifiedDex.tsx`, X menu): tabs 장소별 (each place's kinds, `placeProgress`,
+  rewards `PLACE_STEPS` 25 / 50 / 75 / 100% via the inbox `placedex:<place>:<pct>`, paid by `noteSighting`) / 목격 · 포획 / 낚시 / 출하 (the
+  old windows with `bare`, `bits.tsx` `MaybeModal`). 지도 app (`ui/components/RotomMap.tsx`, the phone): `game/worldMap.ts` `WORLD` (a new
+  outdoor map = one entry: col / row / links), where you are (`placeOfMap`), each place's weather and the visitors out now (useTownLife `WildSeen`
+  incl. shiny / legend / alpha) with alerts. Minimap: `Town` `miniCv` on outdoor maps (walk / grass / water from the map JSON, doors, wild
+  Pokemon, other players, you), 설정 「야외 미니맵 보이기」 (`settings.minimap`, default on; hidden on the home maps). Tests `tests/explore.test.ts`.
+  더 깊은 야외 (2026-12): 초록 숲길's south path (x16-17, forest warps 6-7) → 안개 늪지 `asdal/swamp` (`maps/swamp.py`, Route 120's pieces:
+  its 3x3 marsh set meets only grass (build check), 2x2 marsh pools, grass puddles, long grass; the town's rain / snow, else morning / evening
+  fog); 모래바람 사막's Desert Ruins mound (Route 111's real mound, door (31,8) = desert warp 2) → 고대 유적 `asdal/ruins` (`maps/ruins.py`,
+  indoor, Desert Ruins' row kinds with boulder rings), whose carved door (warp 1) → 하늘기둥 정상 `asdal/skypillar` (`maps/skypillar.py`,
+  SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
+  arenas swamp / ruins / mountain; `wildgen.ts` `HOME` sends Poison and water-ground kinds to the swamp, Rock / Steel / Psychic / Ghost to the
+  ruins, Dragon / Flying to the sky pillar. 설원 is NOT made: Gen 3 tilesets have no snowy outdoor ground (owner to decide).
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.

@@ -26,7 +26,7 @@ import {
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
-import { SMITHIES } from '../../game/forge';
+import { SMITHIES, ORES } from '../../game/forge';
 import farmGround from '../../data/farmground.json';
 import { BUILDINGS, BUILDING_WARPS, FARM_H, FARM_W, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
@@ -64,8 +64,8 @@ async function friendList(): Promise<string[]> {
   try { return (await api.friends()).friends.filter(f => f.status === 'friend').map(f => f.username); } catch { return []; }
 }
 
-export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; online: boolean }) {
-  const { here, me, night, openMenu, openCafe, openForge, online } = opts;
+export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; online: boolean }) {
+  const { here, me, night, openMenu, openCafe, openForge, openSandwich, online } = opts;
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -521,7 +521,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           updateSlot(s => { r = petTalk(s.meta, p.uid); });
           spotReact(id, a.emotion, a.motion);
           sfx(k === 'ball' ? 'confirm' : 'select');
-          toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(`${GOOD_NAME[r.gift]}${(r.n ?? 1) > 1 ? ` ${r.n}개` : ''}`)} 가져왔다!` : ''));
+          toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(`${GOOD_NAME[r.gift]}${(r.n ?? 1) > 1 ? ` ${r.n}개` : ''}`)} 가져왔다!` : '') + (r.ore ? ` 땅을 파서 ${ORES[r.ore.k as keyof typeof ORES]?.name ?? r.ore.k} ${r.ore.n}개를 찾아왔다!` : ''));
         };
         return { name, text: `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
           ...(Object.keys(PLAY) as (keyof typeof PLAY)[]).map(k => ({ label: PLAY[k].label, run: () => play(k) })),
@@ -552,7 +552,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     });
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
-    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
+    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 샌드위치나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '샌드위치', run: openSandwich }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, visit, clock, night, online, atHome, lotsNow]);

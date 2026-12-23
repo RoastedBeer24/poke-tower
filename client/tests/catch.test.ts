@@ -83,3 +83,56 @@ describe('야생 포획', () => {
     expect(findRecipe('ball_great')!.needs.bar_silver).toBeGreaterThan(0);
   });
 });
+
+describe('야생 포획 확장 (성격 · 열매 · 크기 · 증표)', () => {
+  it('moods are seeded and change turns and chances', async () => {
+    const { temperOf, TEMPERS, turnsOf } = await import('../src/game/catch');
+    const ids = Array.from({ length: 400 }, (_, i) => `wild:mauville:${i}`);
+    const seen = new Set(ids.map(temperOf));
+    expect(seen.size).toBe(5);
+    expect(temperOf('x1')).toBe(temperOf('x1'));
+    const timid = ids.find(i => temperOf(i) === 'timid')!, curious = ids.find(i => temperOf(i) === 'curious')!;
+    expect(turnsOf('gyarados', 'mauville', timid)).toBe(turnsOf('gyarados', 'mauville') - 1);
+    expect(turnsOf('gyarados', 'mauville', curious)).toBe(turnsOf('gyarados', 'mauville') + 1);
+    expect(TEMPERS.sleepy.chance).toBeGreaterThan(1);
+  });
+  it('a berry is fed without a turn, used up when a ball holds it, and a 파인열매 doubles the reward', async () => {
+    const { feedBerry, fedBerry, throwBall, addBalls, throwsLeft, CATCH_TP, temperOf } = await import('../src/game/catch');
+    const { homeOf, giveItem } = await import('../src/game/home');
+    const m = fresh();
+    addBalls(m, 'poke', 5);
+    const id = Array.from({ length: 200 }, (_, i) => `b${i}`).find(i => temperOf(i) === 'calm')!;
+    expect(feedBerry(m, id, 5, 'razz')).toMatch(/없다/);
+    giveItem(homeOf(m), 'good:razzberry', 1);
+    giveItem(homeOf(m), 'good:pinapberry', 1);
+    const left = throwsLeft(m, id, 5, 'gyarados', 'mauville');
+    expect(feedBerry(m, id, 5, 'razz')).toBeNull();
+    expect(feedBerry(m, id, 5, 'pinap')).toMatch(/이미/);
+    expect(throwsLeft(m, id, 5, 'gyarados', 'mauville')).toBe(left);
+    // a miss keeps the berry
+    throwBall(m, { ...base, id, t: 'miss' }, 0.99, 0.99);
+    expect(fedBerry(m, id, 5)).toBe('razz');
+    // held but broke out: eaten
+    throwBall(m, { ...base, id }, 0.99, 0.99);
+    expect(fedBerry(m, id, 5)).toBeUndefined();
+    expect(feedBerry(m, id, 5, 'pinap')).toBeNull();
+    const tp = m.tp;
+    const r = throwBall(m, { ...base, id }, 0, 0.99, new Date(2026, 5, 1, 13).getTime(), () => 0.99)!;
+    expect(r.kind).toBe('caught');
+    const want = CATCH_TP[catchClass('gyarados', 'mauville')] * 2;
+    expect(r.tp).toBe(want);
+    expect(m.tp - tp).toBe(want);
+    expect(r.mon!.scale).toBeGreaterThanOrEqual(0);
+  });
+  it('sizes and marks', async () => {
+    const { sizeKo, scaleOf, markOf } = await import('../src/game/catch');
+    expect(sizeKo(0)).toBe('XXS');
+    expect(sizeKo(128)).toBe('M');
+    expect(sizeKo(255)).toBe('XXL');
+    expect(scaleOf('abc')).toBe(scaleOf('abc'));
+    expect(markOf(0, 'mauville', Date.now(), () => 0.5)).toBe('mini');
+    expect(markOf(255, 'mauville', Date.now(), () => 0.5)).toBe('jumbo');
+    expect(markOf(100, 'mauville', Date.now(), () => 0)).toBe('rare');
+    expect(markOf(100, 'mauville', Date.now(), () => 0.99)).toBeUndefined();
+  });
+});

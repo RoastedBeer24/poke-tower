@@ -41,6 +41,9 @@ export interface Mon {
   sp?: Partial<Record<StatId, number>>; // external box: stat points per stat (0-32); evs follow them (`storage.ts` spToEv)
   trialDay?: number; // scout trial: a day's loan from the scout desk, gone the next day unless signed
   diary?: DiaryEntry[]; // 포켓몬 일기 (`game/diary.ts`): what happened to it, oldest first
+  scale?: number; // 야생 포획: its size, 0-255 like Scarlet / Violet (game/catch.ts SIZE_KO)
+  alpha?: boolean; // 우두머리 포켓몬으로 잡았다 (game/catch.ts isAlpha)
+  wmark?: string; // 야생 포획: the 증표 it was caught with (game/catch.ts MARKS)
   ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
 
@@ -222,6 +225,8 @@ export interface Meta {
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
   tackle?: import('./games/fishing').TackleState; // 낚시의 집: rod, bait, tackle, bosses landed today
+  explorer?: { xp: number }; // 탐험가 경험치 (game/skills.ts)
+  meal?: import('./sandwich').MealSave; // 샌드위치 식사 파워 (game/sandwich.ts)
   angler?: import('./games/fishing').AnglerState; // 낚시꾼 등급: experience and the skill tree
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
   uniqueSeen?: string[]; // 고유 요소 도감: keys seen in battle ('m:<move>', 'a:<ability>', 's:<species>'...; game/uniqueDex.ts)
@@ -290,6 +295,7 @@ export interface Settings {
   interactHint?: boolean; // a small icon over what you face and can check / talk to (default on)
   talkAuto?: boolean; // field dialogue turns its pages by itself (default off)
   footsteps?: number; // footstep volume 0..1 (default 0.5; 0 = off)
+  minimap?: boolean; // outdoor minimap (default on)
   badges?: boolean; // notification dots / counts on the X / Y menus (default on)
   notes?: Partial<Record<import('./news').NewsKind, boolean>>; // 알림함 news by kind (game/news.ts NEWS; unset = its default)
 }

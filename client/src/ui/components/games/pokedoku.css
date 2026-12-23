@@ -1,0 +1,57 @@
+/* 포케도쿠 (Pokedoku.tsx) */
+.pd-menu { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 8px 4px; text-align: center; }
+.pd-size { display: flex; flex-direction: column; align-items: center; min-width: 96px; gap: 0; }
+.pd-size small { font-size: 11px; font-weight: 400; opacity: .85; }
+.pd-top { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; justify-content: center; }
+.pd-top .chip { background: #e6dcc3; color: #3a3326; border-color: #c4b48f; }
+.pd-top .chip.pd-wonchip { background: #c9efd3; border-color: #43c467; color: #17592b; }
+.pd-filter { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; justify-content: center; font-size: 12px; }
+.pd-fbtn { position: relative; appearance: none; border: 2px solid transparent; background: none; padding: 1px; border-radius: 6px; cursor: pointer; }
+.pd-fbtn.on { border-color: #2a6fdb; background: rgba(42, 111, 219, .12); }
+.pd-done { position: absolute; right: -4px; top: -6px; font-style: normal; font-size: 10px; background: #43c467; color: #fff; border-radius: 999px; width: 13px; height: 13px; line-height: 13px; text-align: center; }
+.pd-quick { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; margin-left: 4px; }
+.pd-main { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+.pd-board { display: grid; border: 3px solid #3a3326; background: #3a3326; gap: 1px; user-select: none; touch-action: manipulation; }
+.pd-cell { position: relative; background: #fbf8ef; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pd-cell.bR { border-right: 3px solid #3a3326; }
+.pd-cell.bB { border-bottom: 3px solid #3a3326; }
+.pd-cell.clue { background: #e6dcc3; }
+.pd-cell.sel { outline: 3px solid #2a6fdb; outline-offset: -3px; z-index: 1; }
+.pd-cell.bad::after { content: ''; position: absolute; inset: 0; border: 3px solid #e2483d; pointer-events: none; }
+.pd-cell.dim > * { opacity: .25; }
+.pd-cell img { width: calc(var(--pd) * 1.15); height: calc(var(--pd) * 1.15); flex: none; object-fit: contain; margin-top: calc(var(--pd) * -0.22); pointer-events: none; }
+.pd-ct { position: absolute; bottom: 1px; left: 0; right: 0; display: flex; gap: 1px; justify-content: center; }
+.pd-marks { display: grid; grid-template-columns: repeat(3, auto); gap: 1px; align-content: center; justify-content: center; }
+.pd-marks .tchip.short { width: calc(var(--pd) * .27); height: calc(var(--pd) * .27); font-size: calc(var(--pd) * .19); line-height: calc(var(--pd) * .27); max-width: 15px; max-height: 15px; }
+.pd-cand { opacity: .55; }
+.pd-conf { outline: 1.5px solid #222; }
+.pd-mdim { opacity: .2; }
+.pd-more { font-style: normal; font-size: 9px; color: #6b6253; align-self: center; }
+.pd-panel { width: 290px; max-width: 100%; display: flex; flex-direction: column; gap: 6px; background: #efe7d2; border: 2px solid #c4b48f; border-radius: 8px; padding: 8px; }
+.pd-clueinfo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.pd-clueinfo img { width: 40px; height: 40px; object-fit: contain; }
+.pd-input { width: 100%; padding: 6px 8px; border: 2px solid #4a4436; border-radius: 6px; background: #fff; color: #222; }
+.pd-results { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.pd-res { display: flex; align-items: center; gap: 6px; appearance: none; border: 1px solid #c4b48f; background: #fbf8ef; border-radius: 6px; padding: 1px 6px; cursor: pointer; text-align: left; color: #2a2620; }
+.pd-res.hi:not(:disabled) { border-color: #2a6fdb; background: #e4eeff; }
+.pd-res:disabled { opacity: .45; cursor: not-allowed; }
+.pd-res img { width: 30px; height: 30px; object-fit: contain; }
+.pd-rname { flex: 1; font-size: 12px; }
+.pd-pencil { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; font-size: 11px; }
+.pd-pbtn { appearance: none; border: 2px solid transparent; border-radius: 5px; background: #fbf8ef; padding: 2px; cursor: pointer; }
+.pd-pbtn.v0 .tchip { opacity: .3; }
+.pd-pbtn.v1 { border-color: #b4a888; }
+.pd-pbtn.v1 .tchip { opacity: .7; }
+.pd-pbtn.v2 { border-color: #222; }
+.pd-keys { font-size: 10px; }
+@media (hover: none) { .pd-keys { display: none; } }
+.pd-card { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); z-index: 5; background: #fffdf6; border: 3px solid #43c467; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); max-width: 92%; max-height: 70%; overflow-y: auto; cursor: pointer; }
+.pd-cardtitle { font-family: var(--font-big); font-size: 26px; color: #1f8a43; }
+.pd-picks { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.pd-pick { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; background: #efe7d2; border-radius: 6px; padding: 0 5px 0 0; }
+.pd-pick img { width: 26px; height: 26px; object-fit: contain; }
+.pd-hints { background: #efe7d2; border: 1px solid #c4b48f; border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.pd-hints summary { cursor: pointer; font-weight: 700; }
+.pd-hints > div { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pd-pair { display: inline-flex; gap: 2px; align-items: center; background: #fbf8ef; border-radius: 5px; padding: 1px 4px; }
+.pd-pair small { font-size: 11px; margin-left: 2px; }
