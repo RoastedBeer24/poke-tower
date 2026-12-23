@@ -20,6 +20,10 @@ KINDS = {
     'ore_moon': (ORE.format(what='moonstone ore: pale grey rock with pale blue-violet glowing crystal facets'), 'coal', (32, 32), 'forge/ores'),
     'decor_copper_lantern': (DEC.format(what='a standing copper lantern on a short post, warm yellow light inside the glass, copper-orange metal'), 'plant', (16, 32), 'town/chars'),
     'decor_weathervane': (DEC.format(what='a small copper weathervane: a rooster on an arrow on top of a thin post with a little base, copper-orange metal with green patina'), 'plant', (16, 32), 'town/chars'),
+    'bar_iron': (ITEM.format(what='a single iron ingot bar, trapezoid metal block seen at an angle, grey steel colour with a light top face'), 'item', (32, 32), 'forge/ores'),
+    'bar_copper': (ITEM.format(what='a single copper ingot bar, trapezoid metal block seen at an angle, warm copper-orange colour with a light top face'), 'item', (32, 32), 'forge/ores'),
+    'bar_silver': (ITEM.format(what='a single silver ingot bar, trapezoid metal block seen at an angle, shiny pale silver-white colour with a light top face'), 'item', (32, 32), 'forge/ores'),
+    'bar_gold': (ITEM.format(what='a single gold ingot bar, trapezoid metal block seen at an angle, bright gold-yellow colour with a light top face'), 'item', (32, 32), 'forge/ores'),
     'baitbox': (ITEM.format(what='a small copper tackle box for fishing bait, hinged lid, a rivet and a latch'), 'item', (32, 32), 'fish'),
 }
 

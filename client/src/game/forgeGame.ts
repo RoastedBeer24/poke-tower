@@ -54,6 +54,8 @@ export const POWER_AT: [number, number] = [0.38, 0.74]; // 약 below, 중 betwee
 export const powerOf = (charge: number): 1 | 2 | 3 => charge < POWER_AT[0] ? 1 : charge < POWER_AT[1] ? 2 : 3;
 export interface Run {
   phase: Phase; repair: boolean; t: number;
+  /** 주괴 두드리기: heat + forging only (no quench, no grindstone) */
+  bar?: boolean;
   temp: number; bellows: boolean;
   burn: number; pulls: number[];
   /** Work left on each face's segments (<0 = worked thin); `face` = the one up. */
@@ -126,7 +128,7 @@ export function newRun(r: Recipe, repair = false, rnd = Math.random): Run {
   };
   const need = [spread(front), spread(back)];
   return {
-    phase: 'heat', repair, t: 0, temp: 0.12, bellows: false, burn: 0, pulls: [],
+    phase: 'heat', repair, bar: !!r.bar, t: 0, temp: 0.12, bellows: false, burn: 0, pulls: [],
     faces: need.map(a => [...a]), need, face: 0, pos: 0.5, move: 0,
     shape, charging: false, swingT: 0, charge: 0, beat: 0, combo: 0, bestCombo: 0, onBeat: 0,
     strikes: 0, cracks: 0, over: 0, reheats: 0, seams: 0, flips: 0,
@@ -237,7 +239,7 @@ function strike(run: Run, k: Knobs) {
     const other = run.faces[1 - run.face]!;
     if (faceDone(other)) {
       run.event = { k: 'shaped' };
-      run.phase = run.repair ? 'grind' : 'quench';
+      run.phase = run.bar ? 'done' : run.repair ? 'grind' : 'quench';
       run.pos = 0.5; run.move = 0;
     } else { run.face = (1 - run.face) as 0 | 1; run.flips++; run.event = { k: 'flip', auto: true }; }
   }
@@ -283,6 +285,6 @@ export function scoreOf(run: Run) {
   const rhythm = run.strikes ? run.onBeat / run.strikes : 0;
   const forge = Math.max(0, Math.min(1, 0.88 + 0.15 * rhythm - run.cracks * 0.15 - run.over * 0.07 - Math.max(0, run.reheats - 2) * 0.04 - left * 0.1));
   const quench = run.quenchQ, grind = run.grindQ;
-  const q = run.repair ? 0.15 * heat + 0.4 * forge + 0.45 * grind : 0.2 * heat + 0.4 * forge + 0.15 * quench + 0.25 * grind;
+  const q = run.bar ? 0.35 * heat + 0.65 * forge : run.repair ? 0.15 * heat + 0.4 * forge + 0.45 * grind : 0.2 * heat + 0.4 * forge + 0.15 * quench + 0.25 * grind;
   return { heat, forge, quench, grind, rhythm, q: Math.round(100 * Math.max(0, Math.min(1, q))) };
 }

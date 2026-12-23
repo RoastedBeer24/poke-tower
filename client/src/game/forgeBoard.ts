@@ -11,7 +11,7 @@ import { noteStat } from './stats';
 import { gainXp, ranksOf } from './skills';
 import { homeOf, decorFree } from './home';
 import {
-  RECIPES, ORES, GRADES, findRecipe, forgeOf, madeGoods, takeMade, gradeOf, tuning, smithSkills, levelOf, type Ore, type Recipe, type ForgeState,
+  RECIPES, ORES, GRADES, isBar, findRecipe, forgeOf, madeGoods, takeMade, gradeOf, tuning, smithSkills, levelOf, type Ore, type Recipe, type ForgeState,
 } from './forge';
 
 export type Kind = 'repair' | 'order' | 'rush' | 'bulk' | 'held' | 'ore' | 'coal' | 'decor' | 'fine' | 'big';
@@ -38,7 +38,8 @@ export interface BoardOrder { id: string; kind: Kind; client: string; lines: Lin
 const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '배틀 시설 접수원', '게임코너 사장', '연구소 조수', '마트 점원', '원예 할머니',
   '낚시의 집 주인', '광산 안내인', '스카우트 담당자', '카페 점장', '광장 축제 위원회', '도감 연구소', '배틀타워 관리인', '여행하는 트레이너'];
 /** What a raw ore is worth to a client (silver, gold and gems aren't sold in the shop). */
-export const ORE_VALUE: Record<Ore, number> = { iron: 25, copper: 30, coal: 10, silver: 60, gold: 120, gem: 150, magma: 140, moon: 220 };
+export const ORE_VALUE: Record<Ore, number> = { iron: 25, copper: 30, coal: 10, silver: 60, gold: 120, gem: 150, magma: 140, moon: 220,
+  bar_iron: 80, bar_copper: 90, bar_silver: 150, bar_gold: 280 };
 const MULT = [0.7, 1, 1.4, 2];
 /** A piece's worth to a client at grade g (held items and furniture, which the counter doesn't buy, by their ores). */
 export const pieceWorth = (r: Recipe, g: number) =>
@@ -57,7 +58,7 @@ const MIN = 60_000;
 const offsetOf = (k: Kind, i: number) => (hash(`${k}#${i}`) % (BOARD[k].every * 60)) * 1000;
 const epochAt = (k: Kind, i: number, now: number) => Math.floor((now + offsetOf(k, i)) / (BOARD[k].every * MIN));
 
-const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool && !r.spr && !r.gear);
+const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool && !r.spr && !r.gear && !r.bar);
 const helds = RECIPES.filter(r => !!r.held);
 const decors = RECIPES.filter(r => !!r.decor);
 
@@ -81,7 +82,7 @@ export function orderById(id: string): BoardOrder | null {
     lines = [{ ore: 'coal', min: 0, n }];
     pay = Math.round(ORE_VALUE.coal * n * d.mult);
   } else if (kind === 'ore') {
-    const o = pick(rnd, Object.keys(ORES) as Ore[]);
+    const o = pick(rnd, (Object.keys(ORES) as Ore[]).filter(x => !isBar(x)));
     const n = ORE_VALUE[o] >= 120 ? 1 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 6);
     lines = [{ ore: o, min: 0, n }];
     pay = Math.round(ORE_VALUE[o] * n * d.mult);

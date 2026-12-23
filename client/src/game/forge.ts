@@ -11,14 +11,35 @@ import { itemName } from './items';
 import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
-export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon';
+export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold';
 /** Silver and gems come only from digging in the 지하 발굴장 (game/dig.ts). */
 export const ORES: Record<Ore, { name: string; price?: number }> = {
   iron: { name: '철광석', price: 25 }, copper: { name: '구리광석', price: 30 }, coal: { name: '석탄', price: 10 }, gold: { name: '금광석' },
   silver: { name: '은광석' }, gem: { name: '보석 원석' },
   // 2026-12: the deep rooms' veins now and then (mine.ts pickOre); pictures by tools/minecraft_pl.py (PixelLab)
   magma: { name: '화산석' }, moon: { name: '월장석' },
+  // 주괴 (개선안 15): smelted at the private smithy's 제련로 (SMELT) or beaten by hand (the `bar_*` recipes); pictures PixelLab
+  bar_iron: { name: '철 주괴' }, bar_copper: { name: '구리 주괴' }, bar_silver: { name: '은 주괴' }, bar_gold: { name: '금 주괴' },
 };
+/** The metals that become bars, and each one's bar. */
+export type Metal = 'iron' | 'copper' | 'silver' | 'gold';
+export const METALS: Metal[] = ['iron', 'copper', 'silver', 'gold'];
+export const BAR_OF: Record<Metal, Ore> = { iron: 'bar_iron', copper: 'bar_copper', silver: 'bar_silver', gold: 'bar_gold' };
+export const isBar = (o: string) => o.startsWith('bar_');
+/** Pieces from this recipe level up ask for bars instead of raw metal (owner's call: the high-grade ones). */
+export const INGOT_LEVEL = 5;
+/** Raw metal per bar (and one coal to smelt it). */
+export const ORE_PER_BAR = 2;
+/** A high-grade recipe's needs: each metal as bars (half, rounded up), coal halved (the smelting already burnt some). */
+export function ingotNeeds(needs: Partial<Record<Ore, number>>): Partial<Record<Ore, number>> {
+  const out: Partial<Record<Ore, number>> = {};
+  for (const [o, n] of Object.entries(needs) as [Ore, number][]) {
+    if ((METALS as string[]).includes(o)) out[BAR_OF[o as Metal]] = (out[BAR_OF[o as Metal]] ?? 0) + Math.ceil(n / ORE_PER_BAR);
+    else if (o === 'coal') out.coal = Math.max(1, Math.ceil(n / 2));
+    else out[o] = n;
+  }
+  return out;
+}
 
 export interface Recipe {
   id: string; name: string; desc: string; needs: Partial<Record<Ore, number>>;
@@ -32,8 +53,9 @@ export interface Recipe {
   decor?: string;            // a piece of furniture for 마이 하우스 (game/home.ts DECOR; goes to the house's furniture)
   tool?: ToolId; tier?: number; // a tool upgrade (TOOLS), made only from the 도구 tab
   icon?: string;             // the picture in public/forge/goods (default: the recipe id)
+  bar?: Ore;                 // 주괴 두드리기: heat + forging only, the bar goes into the ore store (명품 = two)
 }
-export const RECIPES: Recipe[] = [
+const BASE_RECIPES: Recipe[] = [
   { id: 'nails', name: '쇠못 묶음', desc: '집 짓는 데 쓰는 못. 대장일의 첫걸음.', needs: { iron: 1, coal: 1 }, price: 60, level: 0, heat: [55, 75], strikes: 5 },
   { id: 'bell', name: '청동 방울', desc: '광장 축제 때 흔드는 방울. 맑은 소리가 나야 제값을 받는다.', needs: { copper: 2, coal: 1 }, price: 150, level: 0, heat: [45, 65], strikes: 6 },
   { id: 'sickle', name: '쇠 낫', desc: '농사꾼의 낫. 날이 고르게 서야 한다.', needs: { iron: 2, coal: 1 }, price: 220, level: 1, heat: [60, 80], strikes: 7 },
@@ -125,6 +147,16 @@ export const RECIPES: Recipe[] = [
   { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
 ];
 
+/** Beating bars by hand (owner's call: the furnace is the slow way, the anvil the quick one): 2 ore + 1 coal -> a bar. */
+const BAR_RECIPES: Recipe[] = METALS.map((m, i): Recipe => ({
+  id: BAR_OF[m], name: `${ORES[BAR_OF[m]].name} 두드리기`, desc: `${ORES[m].name}을 녹여 붓고 두드려 주괴로 굳힌다. 명품이면 두 개가 나온다.`,
+  needs: { [m]: ORE_PER_BAR, coal: 1 }, price: 0, level: [1, 1, 2, 2][i]!, heat: ([[60, 78], [52, 70], [48, 64], [42, 58]] as [number, number][])[i]!, strikes: 4, bar: BAR_OF[m],
+}));
+export const RECIPES: Recipe[] = [
+  ...BASE_RECIPES.map(r => (r.level >= INGOT_LEVEL ? { ...r, needs: ingotNeeds(r.needs) } : r)),
+  ...BAR_RECIPES,
+];
+
 // --- tools: the smith upgrades the player's own tools (owner's call, 2026-12). Each upgrade is a forging of its own
 // (any grade does), paid in TP and ore. 곡괭이: the mine (veins and walls); 물뿌리개: 마이 하우스 (game/home.ts CANS). ---
 export type ToolId = 'pickaxe' | 'can' | 'hoe' | 'reel';
@@ -164,7 +196,7 @@ export function toolTier(meta: Meta, t: ToolId): number {
 export function toolRecipe(t: ToolId, tier: number): Recipe | null {
   const d = TOOLS[t].tiers[tier - 1];
   if (!d) return null;
-  return { id: `t_${t}_${tier}`, name: d.name, desc: d.what, needs: d.needs, price: 0, level: d.level, heat: d.heat, strikes: d.strikes, tool: t, tier, icon: d.icon };
+  return { id: `t_${t}_${tier}`, name: d.name, desc: d.what, needs: d.level >= INGOT_LEVEL ? ingotNeeds(d.needs) : d.needs, price: 0, level: d.level, heat: d.heat, strikes: d.strikes, tool: t, tier, icon: d.icon };
 }
 /** Why the next tier can't be made now, or null. */
 export function toolBlock(meta: Meta, t: ToolId): string | null {
@@ -207,7 +239,7 @@ export function findRecipe(id: string): Recipe | undefined {
 }
 
 // --- the smithy itself: upgrades bought with TP (owner's call, 2026-12), each with a few steps ---
-export type FacId = 'bellows' | 'anvil' | 'wheel' | 'trough' | 'shelf' | 'store';
+export type FacId = 'bellows' | 'anvil' | 'wheel' | 'trough' | 'shelf' | 'store' | 'furnace';
 // Facilities cost some TP AND ore (owner's call, 2026-12: cheaper, TP + resources): `ores[step]`.
 type OreCost = Partial<Record<Ore, number>>;
 const FAC_ORE: OreCost[] = [{ copper: 30, coal: 30 }, { iron: 45, copper: 30, coal: 45 }, { gold: 3, iron: 60, coal: 60 }];
@@ -217,6 +249,7 @@ export const FACILITIES: Record<FacId, { name: string; desc: string; prices: num
   wheel: { name: '물 숫돌', desc: '숫돌에 물이 흘러 날이 덜 달궈진다', prices: [1500, 3500, 8000], ores: FAC_ORE, level: [2, 5, 9] },
   trough: { name: '물통', desc: '큰 물통 → 기름 물통. 단계마다 품질 +2점, 담금질이 빨라진다. 3단계 기름 물통은 명품 기준도 2점 낮아진다', prices: [1000, 3000, 8000], ores: [{ copper: 36, coal: 18 }, { copper: 45, iron: 30, coal: 30 }, { copper: 60, silver: 4, coal: 45 }], level: [0, 6, 10] },
   shelf: { name: '진열대', desc: '판매대가 단계마다 4% 더 비싸게 사 준다', prices: [2000, 4000, 10000], ores: [{ copper: 30, iron: 15 }, { iron: 45, silver: 3 }, { silver: 6, gold: 3, iron: 45 }], level: [2, 6, 10] },
+  furnace: { name: '제련로', desc: '광석 2개와 석탄 1개를 넣어 두면 시간이 지나 주괴가 된다. 단계마다 칸이 하나 늘고 빨라진다', prices: [1500, 4000, 9000], ores: [{ copper: 40, iron: 30, coal: 30 }, { iron: 60, copper: 40, coal: 50 }, { iron: 80, gold: 3, coal: 80 }], level: [1, 5, 8] },
   store: { name: '석탄 창고', desc: '석탄이 눅눅해지지 않아 아낄 때가 있다 (단계마다 10%)', prices: [2000, 5000], ores: [{ copper: 45, coal: 30 }, { iron: 60, coal: 60 }], level: [3, 8] },
 };
 /** Whether the smithy's ore holds `c`; take it; and a price in words ("1,000 TP · 구리광석 10개"). */
@@ -417,6 +450,8 @@ export interface ForgeState {
   home?: number;
   /** 담금질액 held, and the one chosen for the next pieces. */
   liquid?: Partial<Record<LiquidId, number>>; useLiquid?: LiquidId;
+  /** 제련로 batches: `n` bars of `metal`, put in at `at`, done at `end` (ms). The ores are taken when it starts. */
+  smelt?: { id: string; metal: Metal; n: number; at: number; end: number }[];
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});
@@ -452,14 +487,16 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     const less = o !== 'coal' && save > 0 && (n ?? 0) > 1 && rnd() < save ? 1 : 0;
     f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0) + less;
   }
-  const liq = r.tool ? null : liquidOn(meta), tu = smithTuning(meta, place, !!liq), g = gradeOf(q + tu.qBonus, tu.masterAt);
+  const liq = r.tool || r.bar ? null : liquidOn(meta), tu = smithTuning(meta, place, !!liq), g = gradeOf(q + tu.qBonus, tu.masterAt);
   if (liq) f.liquid![liq] = liquidCount(meta, liq) - 1;
   // 담금질의 달인: a 명품 now and then comes out twice (goods, held items, furniture)
-  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && rnd() < 0.25;
+  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && !r.bar && rnd() < 0.25;
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
+  const bars = r.bar ? (g === GRADES.length - 1 ? 2 : 1) : 0;
   if (r.tool) applyTool(meta, r);
+  else if (r.bar) f.ore[r.bar] = (f.ore[r.bar] ?? 0) + bars;
   else if (r.decor) {
     const h = homeOf(meta);
     h.decor[r.decor] = (h.decor[r.decor] ?? 0) + (twice ? 2 : 1);
@@ -475,7 +512,7 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     const bag = (meta.itemBag ??= {});
     bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g) * (twice ? 2 : 1);
   } else giveItem(homeOf(meta), forgedId(r.id, g), twice ? 2 : 1);
-  return { g, levelUp, savedCoal, n: (r.held ? heldCount(sk, g) : 1) * (twice ? 2 : 1), twice, liquid: liq };
+  return { g, levelUp, savedCoal, n: r.bar ? bars : (r.held ? heldCount(sk, g) : 1) * (twice ? 2 : 1), twice, liquid: liq };
 }
 
 /** Sell one made piece (recipe id, grade): from the shed first, then the bag. Returns the TP paid. */
@@ -498,3 +535,42 @@ export const buyOre = (meta: Meta, o: Ore, n: number): boolean => {
   f.ore[o] = (f.ore[o] ?? 0) + n;
   return true;
 };
+
+// --- 제련로 (개선안 15): the private smithy's furnace turns ore into bars in real time ---
+/** Minutes per bar, by metal, at furnace step 1; each later step is faster (`SMELT_SPEED`). */
+export const SMELT_MIN: Record<Metal, number> = { iron: 2, copper: 2, silver: 4, gold: 6 };
+export const SMELT_SPEED = [1, 0.75, 0.5];
+export const SMELT_MAX = 20;   // bars in one batch
+export const smeltSlots = (meta: Meta) => facOf(meta).furnace ?? 0;
+export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5));
+export const smeltCost = (m: Metal, n: number): Partial<Record<Ore, number>> => ({ [m]: n * ORE_PER_BAR, coal: n });
+/** Why a batch of n bars can't go in now, or null. */
+export function smeltBlock(meta: Meta, m: Metal, n: number): string | null {
+  const slots = smeltSlots(meta);
+  if (!slots) return '제련로를 먼저 들여야 해요. (대장간 시설)';
+  if (n < 1 || n > SMELT_MAX) return `한 번에 1~${SMELT_MAX}개까지 넣을 수 있어요.`;
+  if ((forgeOf(meta).smelt ?? []).length >= slots) return '빈 칸이 없어요.';
+  if (!hasOres(meta, smeltCost(m, n))) return '광석이나 석탄이 모자라요.';
+  return null;
+}
+export function startSmelt(meta: Meta, m: Metal, n: number, now = Date.now()): boolean {
+  if (smeltBlock(meta, m, n)) return false;
+  const f = forgeOf(meta);
+  takeOres(meta, smeltCost(m, n));
+  (f.smelt ??= []).push({ id: `${now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, metal: m, n, at: now, end: now + smeltMs(meta, m, n) });
+  return true;
+}
+/** Take out every finished batch (bars into the ore store). Returns what came out. */
+export function collectSmelt(meta: Meta, now = Date.now()): [Ore, number][] {
+  const f = forgeOf(meta), out: [Ore, number][] = [];
+  if (!f.smelt?.length) return out;
+  f.smelt = f.smelt.filter(b => {
+    if (b.end > now) return true;
+    const o = BAR_OF[b.metal];
+    f.ore[o] = (f.ore[o] ?? 0) + b.n;
+    out.push([o, b.n]);
+    return false;
+  });
+  if (!f.smelt.length) delete f.smelt;
+  return out;
+}

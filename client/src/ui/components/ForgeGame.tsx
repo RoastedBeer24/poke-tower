@@ -34,7 +34,7 @@ const rgb = (c: [number, number, number], a = 1) => `rgba(${c[0]},${c[1]},${c[2]
 
 /** The thing being made: a held item's own bag icon, else the recipe's icon in public/forge/goods. */
 export const productSrc = (r: Recipe) => (r.held ? itemSrcs(r.held)[0]!
-  : r.decor ? `${import.meta.env.BASE_URL}town/chars/${r.decor}.png` : `${import.meta.env.BASE_URL}forge/goods/${r.icon ?? r.id}.png`);
+  : r.decor ? `${import.meta.env.BASE_URL}town/chars/${r.decor}.png` : r.bar ? `${import.meta.env.BASE_URL}forge/ores/${r.bar}.png` : `${import.meta.env.BASE_URL}forge/goods/${r.icon ?? r.id}.png`);
 const products: Record<string, HTMLImageElement> = {};
 function productOf(r: Recipe) {
   let im = products[r.id];
@@ -81,7 +81,7 @@ function paintPiece(off: HTMLCanvasElement, run: Run, shaped: boolean, prod: HTM
 }
 
 export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Recipe; repair?: boolean; place?: Place; onDone: (q: number) => void; onExit: () => void }) {
-  const [tune] = useState(() => smithTuning(currentSlot().meta, place, !repair && !r.tool));
+  const [tune] = useState(() => smithTuning(currentSlot().meta, place, !repair && !r.tool && !r.bar));
   const [k] = useState(() => knobs(r, tune));
   const run = useRef<Run>(newRun(r, !!repair));
   const beat = useBeat(); // a pause between the steps: no input, the metal waits
@@ -135,7 +135,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       hitstop.current = performance.now() + (e.power >= 2 ? 70 : 45);
       flash.current = { seg: e.seg, t: performance.now() };
     } else if (e.k === 'crack') { forgeSound('crack'); play('crack', segX(e.seg), PIECE_FORGE.top + 6); shake(); buzz([20, 30, 20]); msg.current = '쩍! 식은 쇠에 금이 갔다'; }
-    else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.top + 6); msg.current = repair ? '모양이 잡혔다. 이제 숫돌에 갈자' : '모양이 잡혔다! 이제 담금질'; }
+    else if (e.k === 'shaped') { forgeSound('thud'); play('shaped', 220, PIECE_FORGE.top + 6); msg.current = r.bar ? '반듯한 주괴가 됐다!' : repair ? '모양이 잡혔다. 이제 숫돌에 갈자' : '모양이 잡혔다! 이제 담금질'; }
     else if (e.k === 'flip') { forgeSound('clank', 0.6); flipAt.current = performance.now(); msg.current = e.auto ? '이쪽 면은 다 폈다! 뒤집어서 반대쪽' : '쇠를 뒤집었다'; }
     else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
     else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = '치익— 물속에서 식는 중…'; }
@@ -382,7 +382,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     );
   };
   const sh = SHAPES[R.shape];
-  const steps = repair ? ['가열', '단조', '연마'] : ['가열', '단조', '담금질', '연마'];
+  const steps = r.bar ? ['가열', '단조'] : repair ? ['가열', '단조', '연마'] : ['가열', '단조', '담금질', '연마'];
   const cur = { heat: 0, forge: 1, quench: 2, grind: repair ? 2 : 3, done: 9 }[R.phase];
   const help = {
     heat: `화로: 버튼을 누르고 있으면 풀무질. 쇠가 아래 띠의 테두리 안 색이 되면 꺼내세요. 흰빛이 되면 쇠가 타요.`,

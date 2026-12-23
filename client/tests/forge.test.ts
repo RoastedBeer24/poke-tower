@@ -233,4 +233,46 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(res.twice).toBe(true);
     expect(madeGoods(m).find(x => x.id === r.id && x.g === 3)?.n).toBe(2);
   });
+  it('주괴: high-grade recipes ask for bars, the anvil beats them, the furnace smelts them', async () => {
+    const { INGOT_LEVEL, isBar, findRecipe, smeltBlock, startSmelt, collectSmelt, smeltMs, toolRecipe } = await import('../src/game/forge');
+    const { newRun, scoreOf } = await import('../src/game/forgeGame');
+    for (const r of RECIPES) {
+      const metals = Object.keys(r.needs).filter(o => ['iron', 'copper', 'silver', 'gold'].includes(o));
+      if (r.level >= INGOT_LEVEL) expect(metals, r.id).toEqual([]);           // no raw metal in a high-grade piece
+    }
+    expect(recipe('sword').needs).toEqual({ bar_iron: 2, coal: 2 });
+    expect(toolRecipe('pickaxe', 2)!.needs.bar_gold).toBe(2);
+    expect(toolRecipe('pickaxe', 1)!.needs.iron).toBe(20);                 // a low tier keeps raw ore
+    const bar = findRecipe('bar_iron')!;
+    expect(bar.bar && isBar(bar.bar)).toBe(true);
+    const m = { tp: 0, works: { forge: { ore: { iron: 10, coal: 10 }, xp: 0, goods: [] } } } as unknown as Meta;
+    expect(finishCraft(m, bar, 100, () => 0.5, 'town').n).toBe(2);         // a 명품 bar = two
+    expect(forgeOf(m).ore).toMatchObject({ iron: 8, coal: 9, bar_iron: 2 });
+    expect(finishCraft(m, bar, 30, () => 0.5, 'town').n).toBe(1);
+    expect(newRun(bar).bar).toBe(true);
+    expect(scoreOf(newRun(bar)).q).toBeGreaterThanOrEqual(0);
+    // the furnace
+    expect(smeltBlock(m, 'iron', 2)).toContain('제련로');
+    forgeOf(m).home = 1; forgeOf(m).fac = { furnace: 1 };
+    expect(smeltBlock(m, 'iron', 4)).toContain('모자라');                  // 8 iron needed, 6 left
+    expect(startSmelt(m, 'iron', 3, 1000)).toBe(true);
+    expect(forgeOf(m).ore).toMatchObject({ iron: 0, coal: 5 });
+    expect(smeltBlock(m, 'iron', 1)).not.toBeNull();                       // one slot at step 1
+    expect(collectSmelt(m, 1000 + smeltMs(m, 'iron', 3) - 1)).toEqual([]);
+    expect(collectSmelt(m, 1000 + smeltMs(m, 'iron', 3))).toEqual([['bar_iron', 3]]);
+    expect(forgeOf(m).ore.bar_iron).toBe(6);
+    expect(forgeOf(m).smelt).toBeUndefined();
+  });
+});
+
+describe('육성 비교', () => {
+  it('speed benchmarks at Lv.50', async () => {
+    const { speedAt, speedMarks } = await import('../src/game/storage');
+    expect(speedAt(100)).toBe(167);           // 최속 100족
+    expect(speedAt(100, 50, true, false)).toBe(152);
+    expect(speedAt(130)).toBe(200);
+    const m = speedMarks(168);
+    expect(m.fast.beat).toBe(100);
+    expect(m.fast.lose).toBe(102);
+  });
 });

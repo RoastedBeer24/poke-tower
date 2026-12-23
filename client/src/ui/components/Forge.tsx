@@ -13,7 +13,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId,
+  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -30,13 +30,13 @@ const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : nul
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
 
-type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt';
+type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt' | 'smelt';
 /** The plaza's 타워 대장간 (`town`: basic pieces, orders, the counter, ore) or the private smithy at 마이 하우스 (`home`:
  *  everything the smithy level allows, tool upgrades, the smithy's upgrades). */
 export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?: Place }) {
   const meta = useMeta();
-  const [tab, setTab] = useTab<Tab>('forge:' + place, 'make', v => ['make', 'tool', 'fac', 'ore', 'sell', 'order', 'melt'].includes(v));
-  const [kind, setKind] = useState<'goods' | 'held' | 'decor'>('goods');
+  const [tab, setTab] = useTab<Tab>('forge:' + place, 'make', v => ['make', 'tool', 'fac', 'ore', 'sell', 'order', 'melt', 'smelt'].includes(v));
+  const [kind, setKind] = useState<'goods' | 'held' | 'decor' | 'bar'>('goods');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const [repair, setRepair] = useState<BoardOrder | null>(null); // a board repair being worked
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
@@ -60,6 +60,19 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
     updateSlot(s => { r = startTool(s.meta, t); });
     if (r) { sfx('confirm'); setCrafting(r); }
   };
+  // 제련로: finished batches come out by themselves while the window is open (and when it opens)
+  useEffect(() => {
+    const take = () => {
+      const m = getState().slots[getState().slot!]?.meta;
+      if (!m?.works?.forge?.smelt?.some(b => b.end <= Date.now())) return;
+      let got: [Ore, number][] = [];
+      updateSlot(s => { got = collectSmelt(s.meta); });
+      if (got.length) { sfx('buy'); toast(`제련로에서 ${got.map(([o, n]) => `${ORES[o].name} ${n}개`).join(', ')}가 나왔다.`); }
+    };
+    take();
+    const t = setInterval(take, 1000);
+    return () => clearInterval(t);
+  }, []);
   if (repair !== null) {
     const o = repair;
     return <ForgeGame r={repairRecipe(findRecipe(o.lines[0]!.recipe!)!)} repair onExit={() => setRepair(null)} onDone={q => {
@@ -77,6 +90,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
     toast(crafting.tool ? `${eul(crafting.name)} 완성했다! 이제부터 쓸 수 있다. (${GRADES[res.g]})`
       : crafting.decor ? `${crafting.name} 완성! 마이 하우스 가구로 들어갔다. (${GRADES[res.g]})`
       : crafting.key ? `${eul(crafting.name)} 완성했다! (${GRADES[res.g]})`
+      : crafting.bar ? `${ORES[crafting.bar].name} ${res.n}개를 만들었다! ${GRADES[res.g]} ${stars(res.g)}${res.n > 1 ? ' (명품이라 하나 더!)' : ''}`
       : crafting.held ? `${crafting.name} ${res.n}개 완성! ${GRADES[res.g]} ${stars(res.g)} (가방의 지닌 물건으로 들어갔다)`
       : `${crafting.name} 완성! ${GRADES[res.g]} ${stars(res.g)}`);
     if (res.savedCoal) toast('알뜰한 불 덕분에 석탄을 아꼈다.');
@@ -98,22 +112,24 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         </div>
         <div className="tabs">
           {(place === 'home'
-            ? [['make', '대장일'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
+            ? [['make', '대장일'], ['smelt', '제련로'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
             : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${madeCount(meta)})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
-        {tab === 'make' && <LiquidBar meta={meta} />}
+        {tab === 'make' && kind !== 'bar' && <LiquidBar meta={meta} />}
+        {tab === 'smelt' && <Smelter meta={meta} />}
         {tab === 'make' && <div className="row" style={{ gap: 6 }}>
-          {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
+          {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구'], ['bar', '주괴']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
-        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => (kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor)).map(r => {
+        {tab === 'make' && kind === 'bar' && <span className="muted" style={{ fontSize: 12 }}>대장장이 레벨 {INGOT_LEVEL + 1} 이상의 고급품은 광석 대신 주괴가 들어가요. 모루에서 바로 두드리면 빠르고(가열 · 단조만, 명품이면 2개), {place === 'home' ? '「제련로」 탭에 넣어 두면 시간이 지나 저절로 나와요.' : '사설 대장간의 제련로에 넣어 두면 시간이 지나 저절로 나와요.'}</span>}
+        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => (kind === 'bar' ? !!r.bar : kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor && !r.bar)).map(r => {
           const where = placeBlock(meta, r, place), locked = r.level > lv, made = (r.key && has(r.id)) || (!!r.gear && (meta.tackle?.gear ?? []).includes(r.gear)), ok = canMake(f, r);
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
@@ -254,6 +270,51 @@ function LiquidBar({ meta }: { meta: Meta }) {
         )))}
         <button className="btn small" disabled={basil < 3} onClick={brew}>허브 담금질액 만들기 (바질 {basil}/3)</button>
       </div>
+    </div>
+  );
+}
+
+/** 제련로 (개선안 15): put ore and coal in, bars come out in real time; one batch a furnace step. */
+function Smelter({ meta }: { meta: Meta }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);
+  const [n, setN] = useState<Partial<Record<Metal, number>>>({});
+  const slots = smeltSlots(meta), now = Date.now(), batches = meta.works?.forge?.smelt ?? [];
+  const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  if (!slots) return <span className="muted" style={{ fontSize: 13 }}>제련로가 아직 없어요. 「대장간 시설」 탭에서 들일 수 있어요. 그 전에도 「대장일」 탭의 「주괴」에서 모루로 직접 두드려 만들 수 있어요.</span>;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <span className="muted" style={{ fontSize: 12 }}>광석 2개와 석탄 1개가 주괴 1개가 돼요. 칸 {batches.length} / {slots} · 한 번에 {SMELT_MAX}개까지. 다 되면 알아서 꺼내 광석 창고에 넣어요(창을 닫아 두었다면 다음에 열 때).</span>
+      {batches.map(b => {
+        const p = Math.min(1, (now - b.at) / Math.max(1, b.end - b.at));
+        return (
+          <div key={b.id} className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <Pic k={ORE_PIC[BAR_OF[b.metal]]} scale={1} />
+            <span style={{ minWidth: 110 }}>{ORES[BAR_OF[b.metal]].name} × {b.n}</span>
+            <div className="grow" style={{ height: 10, borderRadius: 5, background: 'rgba(0,0,0,.15)', overflow: 'hidden' }}><div style={{ width: `${p * 100}%`, height: '100%', background: 'linear-gradient(90deg,#e0703a,#f0c05a)' }} /></div>
+            <span className="num muted" style={{ width: 80, textAlign: 'right', fontSize: 12 }}>{b.end <= now ? '다 됐어요' : mmss(b.end - now)}</span>
+          </div>
+        );
+      })}
+      <div className="pc-grid2">{METALS.map(m => {
+        const k = n[m] ?? 5, why = smeltBlock(meta, m, k);
+        return (
+          <div key={m} className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <Pic k={ORE_PIC[BAR_OF[m]]} scale={1.4} />
+            <div className="col grow" style={{ gap: 0 }}>
+              <b>{ORES[BAR_OF[m]].name}</b>
+              <span style={{ fontSize: 11 }}>{costText(0, smeltCost(m, k))} · {mmss(smeltMs(meta, m, k))}</span>
+              <span className="muted" style={{ fontSize: 11 }}>가진 것 {meta.works?.forge?.ore[BAR_OF[m]] ?? 0}개</span>
+            </div>
+            <input type="number" min={1} max={SMELT_MAX} value={k} style={{ width: 52 }} onChange={e => setN(x => ({ ...x, [m]: Math.max(1, Math.min(SMELT_MAX, Math.floor(+e.target.value) || 1)) }))} />
+            <button className="btn small primary" disabled={!!why} title={why ?? undefined} onClick={() => {
+              let ok = false;
+              updateSlot(s => { ok = startSmelt(s.meta, m, k); });
+              if (ok) { sfx('confirm'); toast(`제련로에 ${costText(0, smeltCost(m, k))}를 넣었다.`); }
+            }}>{why && why.startsWith('빈 칸') ? '칸 없음' : why ? '재료 부족' : '넣기'}</button>
+          </div>
+        );
+      })}</div>
     </div>
   );
 }

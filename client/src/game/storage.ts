@@ -417,3 +417,21 @@ export function setSp(m: Mon, stat: StatId, value: number) {
   m.evs[stat] = spToEv(v);
   if (stat === 'hp' && m.hp > 0) m.hp = Math.max(1, m.hp + maxHp(m) - max0);
 }
+
+// --- 육성 비교 (개선안 6): Speed benchmarks at Lv.50 (PvP / facilities' default level) ---
+/** A Speed stat at a level: base `b`, 32 stat points (252 EVs) or none, the nature's boost or not. IVs are always 31. */
+export const speedAt = (b: number, level = 50, full = true, plus = true) => {
+  const v = Math.floor(((2 * b + 31 + (full ? 63 : 0)) * level) / 100) + 5;
+  return plus ? Math.floor(v * 1.1) : v;
+};
+export const SPEED_BASES = [30, 40, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 102, 105, 108, 110, 115, 120, 125, 130, 135, 140, 150];
+/** The fastest benchmark `spe` beats (strictly faster) and the first it doesn't, for 최속 (boosting nature, 32 points) and
+ *  준속 (neutral, 32 points) Pokemon of each base Speed. */
+export function speedMarks(spe: number, level = 50) {
+  const one = (plus: boolean) => {
+    const beat = SPEED_BASES.filter(b => spe > speedAt(b, level, true, plus)).pop();
+    const lose = SPEED_BASES.find(b => spe <= speedAt(b, level, true, plus));
+    return { beat, lose, beatAt: beat !== undefined ? speedAt(beat, level, true, plus) : undefined, loseAt: lose !== undefined ? speedAt(lose, level, true, plus) : undefined };
+  };
+  return { fast: one(true), even: one(false) };
+}

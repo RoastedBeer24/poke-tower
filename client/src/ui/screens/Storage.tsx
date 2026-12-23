@@ -13,6 +13,7 @@ import type { Meta, Mon, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, TYPES, moveTip, moveType, abilityTip } from '../../game/dex';
 import { calcStats } from '../../game/mon';
+import { speedMarks } from '../../game/storage';
 import { itemName, itemDesc } from '../../game/items';
 import {
   storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
@@ -278,6 +279,8 @@ export function StorageScreen() {
 function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () => void }) {
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item' | 'diary'>('info');
   const stats = calcStats(mon);
+  // 육성 비교: the stats as they were when this Pokemon was opened, to compare with every change since
+  const [base] = useState(() => calcStats(mon));
   const find = (m: Meta) => storageOf(m).mons.find(x => x.uid === mon.uid)!;
   const trial = mon.trialDay !== undefined;
   const trialCand = trial ? candidates(meta).find(c => `${c.mon.uid}-t` === mon.uid) : undefined;
@@ -351,7 +354,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             </div>
           </label>
           <label className="field">성격 ({(NATURE_BP).toLocaleString()} TP)
-            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => { const n = e.target.value; if (confirm(`성격을 ${ro(koNature(n))} 바꿀까요? (${NATURE_BP.toLocaleString()} TP)`)) act(m => changeNature(m, find(m), n), `성격을 ${ro(koNature(n))} 바꿨다!`); }}>
+            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => { const n = e.target.value; if (confirm(`성격을 ${ro(koNature(n))} 바꿀까요? (${NATURE_BP.toLocaleString()} TP)\n\n${statDiff(stats, calcStats({ ...mon, nature: n }))}`)) act(m => changeNature(m, find(m), n), `성격을 ${ro(koNature(n))} 바꿨다!`); }}>
               {NATURES.map(n => { const d = Dex.natures.get(n); return <option key={n} value={n}>{koNature(n)}{d.plus ? ` (${STAT_KO[d.plus as StatId]}↑ ${STAT_KO[d.minus as StatId]}↓)` : ' (보정 없음)'}</option>; })}
             </select>
           </label>
@@ -391,10 +394,12 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
                 <input id={`sev-${st}`} type="range" min={0} max={SP_MAX} step={1} value={spOf(mon, st)} onChange={e => updateSlot(s => setSp(find(s.meta), st, +e.target.value))} />
                 <span className="num" style={{ width: 32, textAlign: 'right' }}>{spOf(mon, st)}</span>
                 <span className="num muted" style={{ width: 44, textAlign: 'right' }} title="실제 능력치">{stats[st]}</span>
+                <span className="num" style={{ width: 40, textAlign: 'right', fontSize: 11, color: stats[st] > base[st] ? 'var(--good, #2e9e4f)' : stats[st] < base[st] ? 'var(--bad)' : 'transparent' }} title="창을 연 때와 비교">{stats[st] === base[st] ? '±0' : (stats[st] > base[st] ? '+' : '') + (stats[st] - base[st])}</span>
               </label>
             );
           })}
-          <span className="muted" style={{ fontSize: 11 }}>오른쪽 숫자는 실제 능력치예요 (빨강↑ 성격으로 오르는 능력치, 파랑↓ 내리는 능력치).</span>
+          <span className="muted" style={{ fontSize: 11 }}>오른쪽 숫자는 실제 능력치예요 (빨강↑ 성격으로 오르는 능력치, 파랑↓ 내리는 능력치). 그 옆은 이 창을 연 때보다 오르거나 내린 만큼이에요.</span>
+          <SpeedLine mon={mon} />
           <button className="btn small" onClick={() => updateSlot(s => STAT_IDS.forEach(st => setSp(find(s.meta), st, 0)))}>다시 나누기 (모두 0으로)</button>
         </div>
       )}
@@ -402,6 +407,27 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       {tab === 'item' && <ItemEditor mon={mon} meta={meta} find={find} />}
       {tab === 'diary' && <Diary mon={mon} />}
       </fieldset>
+    </div>
+  );
+}
+
+/** 육성 비교: what a change does to the real stats, in one line per changed stat (for the confirm). */
+function statDiff(a: Record<StatId, number>, b: Record<StatId, number>): string {
+  const lines = STAT_IDS.filter(st => a[st] !== b[st]).map(st => `${STAT_KO[st]} ${a[st]} → ${b[st]} (${b[st] > a[st] ? '+' : ''}${b[st] - a[st]})`);
+  return lines.length ? lines.join('\n') : '실제 능력치는 그대로예요.';
+}
+
+/** 육성 비교: where its Speed stands at Lv.50 against 최속 / 준속 Pokemon of each base Speed. */
+function SpeedLine({ mon }: { mon: Mon }) {
+  const spe = calcStats({ ...mon, level: 50 }).spe, m = speedMarks(spe);
+  const part = (x: ReturnType<typeof speedMarks>['fast'], label: string) =>
+    `${label} ${x.beat !== undefined ? `${x.beat}족(${x.beatAt})까지 앞섬` : '모두에게 밀림'}${x.lose !== undefined ? ` · ${x.lose}족(${x.loseAt})부터 밀림` : ''}`;
+  return (
+    <div className="box col" style={{ gap: 2, fontSize: 12, padding: '6px 8px' }}>
+      <b>Lv.50 스피드 {spe}</b>
+      <span>{part(m.fast, '최속')}</span>
+      <span>{part(m.even, '준속')}</span>
+      <span className="muted" style={{ fontSize: 11 }}>최속 = 스피드 올리는 성격에 32포인트, 준속 = 보정 없는 성격에 32포인트. 같으면 반반이라 「밀림」으로 셌어요.</span>
     </div>
   );
 }
