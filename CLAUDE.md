@@ -185,8 +185,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   down (`placeSprinklerAt`), furniture goes on the tile; ripe crops are picked by hand whatever is in hand, and a full bag leaves them on
   the plant (stars go to the shed). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
   ground (`target`): white = works, red = blocked. Hotbar / bag UI `ui/home/Hotbar.tsx` (keys 1-0 - =, wheel, E = 가방 · 창고, drag and
-  drop; howto 'farm'). On the home maps a mouse click never walks (owner's call): `Town` prop `clickTool` turns toward the clicked tile
-  and presses A (touch taps still walk). Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
+  drop; howto 'farm'). On the home maps a mouse click never walks (owner's call): `Town` prop `clickTool`: the mouse aims at any of the
+  8 tiles around the player (`aimTile`, the target frame follows it; a key step clears it), a click there works that tile, farther away it
+  turns that way and works the tile in front; the mouse button / A key held keeps working each NEW tile walked or dragged over
+  (`useHeld`, `lastUseTile`; touch taps still walk). Pond Pokemon (`habitat: 'sea'`) have no shadow or ring: their lower part is clipped at the waterline. Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
   seeds / fertilizer / spare sprinklers into the bag; a merge never mixes versions (`homeSync.ts` upgrades all copies first, `mergeBag`
   applies per-id deltas). `migrateHome` (save `v` 2) kept old open plots tilled and paid back the rows they
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
