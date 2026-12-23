@@ -42,7 +42,7 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
-import { useTownLife } from './useTownLife';
+import { useTownLife, type CatchTarget } from './useTownLife';
 import { RESIDENTS } from '../../game/townLife';
 import { HomeMenu } from '../components/HomeMenu';
 import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
@@ -80,6 +80,7 @@ const GiratinaCrash = lazyOf<Close>(() => import('../components/games/Casino'), 
 const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGame');
 // 포켓몬 카페: opened from 마이 하우스's kitchen; the basket's crops come along as the pantry (ui/home/useHome.tsx)
 const CafeGame = lazyOf<Close & { pantry?: () => Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
+const CatchGame = lazyOf<Close & CatchTarget>(() => import('../components/CatchGame'), 'CatchGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -275,14 +276,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
   // A new version waits until no corner is open (ui/components/UpdateGate.tsx).
-  useEffect(() => { setTownBusy(!!(corner || stall || digSpot || veinSpot || homeOpen.current)); }, [corner, stall, digSpot, veinSpot]);
+  const [catching, setCatching] = useState<CatchTarget | null>(null);
+  useEffect(() => { setTownBusy(!!(corner || stall || digSpot || veinSpot || catching || homeOpen.current)); }, [corner, stall, digSpot, veinSpot, catching]);
   // 업적: checked when the town opens and whenever a corner window closes (its counters may have moved).
-  useEffect(() => { if (!corner && !digSpot && !veinSpot) checkAchievementsNow(500); }, [corner, digSpot, veinSpot]);
+  useEffect(() => { if (!corner && !digSpot && !veinSpot && !catching) checkAchievementsNow(500); }, [corner, digSpot, veinSpot, catching]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild() };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // 다우징: the follower senses the day's hidden items (useTownLife, set once it exists below).
   const lifeRef = useRef<{ hidden: () => unknown; wild: () => unknown } | null>(null);
@@ -367,7 +369,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const life = useTownLife(t => setNotice(t));
+  const life = useTownLife(t => setNotice(t), c => setCatching(c));
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge') });
@@ -766,6 +768,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
+      {catching && <Suspense fallback={null}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}

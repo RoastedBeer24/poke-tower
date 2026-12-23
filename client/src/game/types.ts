@@ -205,6 +205,8 @@ export interface Meta {
   expedition?: import('./expedition').ExpeditionSave; // 포켓몬 파견 원정
   dowse?: import('./townLife').DowseSave; // 다우징: today's hidden items picked up
   sightings?: Record<string, import('./townLife').SightEntry>; // 목격 도감: wild Pokemon seen in the plaza / beach
+  catchBalls?: Partial<Record<import('./catch').BallId, number>>; // 야외용 볼 (game/catch.ts)
+  wildTried?: import('./catch').TriedSave; // this window's catch tries (throws per visitor, the ones gone)
   itemBag?: Record<string, number>; // held items bought with TP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")

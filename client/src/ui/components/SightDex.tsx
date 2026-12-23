@@ -47,7 +47,7 @@ export function SightDex({ onClose }: { onClose: () => void }) {
             <div className="col" style={{ gap: 3, minWidth: 0 }}>
               <b>{e?.n ? koSpecies(pick) : '???'}</b>
               <span className="muted" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{sightHint(WILD.filter(w => w.sp === pick))}</span>
-              {e?.n ? <span style={{ fontSize: 12 }}>사진 {e.n}장 · 처음 본 날 {dayLabel(e.d)}{e.shiny ? ' · ✨ 이로치 목격' : ''}</span> : <span className="muted" style={{ fontSize: 12 }}>아직 본 적이 없다.</span>}
+              {e?.n ? <span style={{ fontSize: 12 }}>사진 {e.n}장 · 처음 본 날 {dayLabel(e.d)}{e.shiny ? ' · ✨ 이로치 목격' : ''}{e.c ? ` · 🎯 ${e.c}마리 포획` : ''}</span> : <span className="muted" style={{ fontSize: 12 }}>아직 본 적이 없다.</span>}
             </div>
           </div>
         )}
@@ -58,7 +58,7 @@ export function SightDex({ onClose }: { onClose: () => void }) {
               <button key={k} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === k ? ' on' : '')} onClick={() => setPick(pick === k ? null : k)}>
                 <span className="fdex-no">{String(i + 1).padStart(2, '0')}</span>
                 <img src={icon(k)} alt="" />
-                <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}{d?.shiny ? ' ✨' : ''}{legends.has(k) ? ' ★' : ''}</span>
+                <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}{d?.shiny ? ' ✨' : ''}{legends.has(k) ? ' ★' : ''}{d?.c ? ' 🎯' : ''}</span>
                 <span className="muted fdex-sub">{d?.n ? `사진 ${d.n}장` : WILD.find(w => w.sp === k)!.where.map(w => PLACE[w]).join(' · ')}</span>
               </button>
             );

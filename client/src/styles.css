@@ -1142,3 +1142,20 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .skin-card:disabled { opacity: .5; cursor: default; }
 .skin-pic { width: 48px; height: 48px; background-size: auto 144px; image-rendering: pixelated; border-radius: 4px; }
 .skin-pic.plain { display: grid; place-items: center; background: #3a3020; font-size: 11px; }
+
+/* 야생 포획 (CatchGame.tsx) */
+.catch-wrap { width: min(440px, 100%); margin: 0 auto; }
+.catch-stage { position: relative; width: 100%; aspect-ratio: 320 / 180; background-size: 100% 100%; background-repeat: no-repeat; border-radius: 8px; overflow: hidden; touch-action: none; user-select: none; container-type: size; image-rendering: pixelated; }
+.catch-plate { position: absolute; width: 100%; aspect-ratio: 320 / 132; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.catch-mon { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+.catch-rings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.catch-ball, .catch-fly { position: absolute; width: 32px; height: 32px; background-size: 32px 96px; background-position: 0 0; image-rendering: pixelated; pointer-events: none; transform: translate(-50%, -50%); }
+.catch-ball.shaking { animation: catch-shake 650ms ease-in-out; }
+@keyframes catch-shake { 0%, 100% { transform: translate(-50%, -50%) rotate(0); } 25% { transform: translate(-50%, -50%) rotate(-22deg); } 60% { transform: translate(-50%, -50%) rotate(18deg); } }
+.catch-fly { left: 50%; top: 100%; animation: catch-fly linear forwards; }
+@keyframes catch-fly { 0% { transform: translate(-50%, -50%) scale(1.3) rotate(0); } 50% { transform: translate(calc(-50% + var(--tx) * 0.5), calc(-50% + var(--ty) * 0.75)) scale(1) rotate(360deg); } 100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.8) rotate(720deg); } }
+.catch-fly.curve { animation-name: catch-curve; }
+@keyframes catch-curve { 0% { transform: translate(-50%, -50%) scale(1.3) rotate(0); } 50% { transform: translate(calc(-50% + var(--tx) * 0.5 + 22cqw), calc(-50% + var(--ty) * 0.7)) scale(1) rotate(-540deg); } 100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.8) rotate(-1080deg); } }
+.catch-stars { position: absolute; left: 0; right: 0; top: 18%; text-align: center; color: #ffe066; font-size: 28px; text-shadow: 0 2px 0 #000; animation: catch-pop 600ms ease-out; pointer-events: none; }
+@keyframes catch-pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.catch-line { white-space: pre-line; text-align: center; min-height: 2.8em; margin: 10px 0 8px; }

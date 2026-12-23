@@ -7,6 +7,7 @@ import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { addGift } from './inbox';
 import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, type CropId, type FertId } from './home';
+import { BALL_PRICE, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
 /** A picture: an image (`src`), the first frame of a sheet (`frames`), or one of the ore pictures (`ore`). */
@@ -101,11 +102,23 @@ export function decorOfDay(day = today(), n = 8): string[] {
 export const STALLS: Stall[] = [
   {
     id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, tent: 'stall_tools', w: 4, h: 4, at: [32, 4], stand: 2,
-    greet: '어서 오게! 일하는 데 쓰는 도구는 여기서 다 판다네. 산 도구는 사설 대장간에서 더 좋게 고쳐 쓸 수 있지.',
-    wares: meta => (Object.keys(TOOL_PRICE) as ToolFlag[]).map(t => ({
-      id: t, name: TOOL_PRICE[t].name, note: TOOL_PRICE[t].note, price: TOOL_PRICE[t].price, icon: forgeIcon(TOOL_PRICE[t].icon),
-      owned: hasTool(meta, t), buy: m => buyTool(m, t),
-    })),
+    greet: '어서 오게! 일하는 데 쓰는 도구는 여기서 다 판다네. 산 도구는 사설 대장간에서 더 좋게 고쳐 쓸 수 있지. 야외용 몬스터볼도 있다네.',
+    wares: meta => [
+      ...(Object.keys(TOOL_PRICE) as ToolFlag[]).map((t): Ware => ({
+        id: t, name: TOOL_PRICE[t].name, note: TOOL_PRICE[t].note, price: TOOL_PRICE[t].price, icon: forgeIcon(TOOL_PRICE[t].icon),
+        owned: hasTool(meta, t), buy: m => buyTool(m, t),
+      })),
+      {
+        id: 'ball:poke', name: '야외용 몬스터볼', note: '광장 · 해변 · 발굴장에 찾아온 포켓몬을 잡을 때 던진다.', price: BALL_PRICE,
+        icon: { src: `${import.meta.env.BASE_URL}catch/pokeball.png` }, have: ballCount(meta, 'poke'), lots: [1, 5, 10],
+        buy: (m, n) => {
+          if ((m.tp ?? 0) < BALL_PRICE * n) return 'TP가 모자라요.';
+          addTp(m, -BALL_PRICE * n, 'bazaar');
+          addBalls(m, 'poke', n);
+          return '';
+        },
+      },
+    ],
   },
   {
     id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, tent: 'stall_garden', w: 4, h: 4, at: [37, 4], stand: 1,

@@ -267,7 +267,7 @@ export function wildNow(place: WildPlace, now: number, wx: Wx, tiles: [number, n
   }
   return out;
 }
-export interface SightEntry { n: number; d: number; w?: number; shiny?: boolean }
+export interface SightEntry { n: number; d: number; w?: number; shiny?: boolean; c?: number }
 /** Note a sighting (once per window per species). Returns true if it is the first ever. */
 export function noteSighting(meta: Meta, sp: string, w: number, day = today(), shiny = false): { first: boolean; counted: boolean; firstShiny: boolean } {
   const s = (meta.sightings ??= {});

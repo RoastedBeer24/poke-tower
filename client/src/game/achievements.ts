@@ -168,6 +168,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['scout-50', 50, '명스카우터', '스카우트에서 포켓몬 50마리를 영입한다.'],
   ]),
   goal('scout-shiny', '빛나는 영입', '스카우트에서 색이 다른 포켓몬을 영입한다.', 'works', '🌟', m => Math.max(statOf(m, 'scoutShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '스카우트').length), 1),
+  // 야생 포획 (game/catch.ts)
+  ...tiered('catch', 'dex', '🎯', m => Math.max(statOf(m, 'catch'), allMons(m).filter(x => x.rec?.from === '야생 포획').length), [
+    ['catch-1', 1, '첫 포획', '광장 · 해변 · 발굴장에 찾아온 포켓몬을 잡는다.'],
+    ['catch-10', 10, '야외 포획꾼', '야외에서 포켓몬 10마리를 잡는다.'],
+    ['catch-50', 50, '포획 명인', '야외에서 포켓몬 50마리를 잡는다.'],
+  ]),
+  goal('catch-legend', '전설을 손에', '야외에 나타난 전설의 포켓몬을 잡는다.', 'dex', '👑', m => statOf(m, 'catchLegend'), 1),
+  goal('catch-shiny', '빛나는 포획', '야외에서 색이 다른 포켓몬을 잡는다.', 'dex', '💫', m => Math.max(statOf(m, 'catchShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '야생 포획').length), 1),
   // (goal = the rank's place in forge.ts LEVEL_NAME, counted from 1)
   ...tiered('smith', 'works', '🔨', m => (m.works?.forge ? levelOf(m.works.forge.xp) + 1 : 0), [
     ['smith-3', 3, '견습 대장장이', '대장장이 레벨 3이 된다.'],

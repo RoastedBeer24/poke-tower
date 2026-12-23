@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { townFx } from './Town';
-import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, type DowseMap } from '../../game/townLife';
+import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
@@ -12,13 +12,15 @@ import { iga, eul } from '../../game/battle/josa';
 import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
+import { canCatch, wildDone } from '../../game/catch';
 import type { Meta } from '../../game/types';
 
 const url = (k: string) => import.meta.env.BASE_URL + (k.includes('/') ? 'region/' : 'town/') + k + '.json';
 const cache = new Map<string, [number, number][]>();
 const LIFE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground'];
 
-export function useTownLife(say: (t: Talk) => void) {
+export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number };
+export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
     for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
@@ -76,7 +78,7 @@ export function useTownLife(say: (t: Talk) => void) {
     if (!t) continue;
     const no = blocked(place);
     for (const m of wildNow(place, now, wx, t.filter(([x, y]) => !no.has(`${x},${y}`)))) {
-      if (!followerSprite(m.sp)) continue;
+      if (!followerSprite(m.sp) || wildDone(meta, m.id, w)) continue;
       wildRef.current.push({ map: place, sp: m.sp, x: m.x, y: m.y });
       const name = koSpecies(m.sp);
       const where = place === 'mauville' ? '광장에 놀러 왔다' : place === 'asdal/beach' ? '해변에 놀러 왔다' : '발굴장에 나타났다';
@@ -95,6 +97,7 @@ export function useTownLife(say: (t: Talk) => void) {
             const extra = r.firstShiny ? ' 빛나는 모습(이로치)도 함께 기록했다!' : '';
             say({ name: '', text: r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!${extra}` : r.counted ? `찰칵! ${name}의 사진을 한 장 더 찍었다.${extra}` : `${name}의 사진은 방금 찍었다. 잠시 뒤 다른 포켓몬이 올지도 모른다.` });
           } },
+          ...(canCatch(m.sp) ? [{ label: '포획하기', run: () => openCatch({ id: m.id, sp: m.sp, shiny: m.shiny, place, w }) }] : []),
           { label: '그냥 둔다', run: () => undefined },
         ] };
       } });

@@ -1,5 +1,6 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
+import { ballCount } from '../../game/catch';
 import { QtyInput } from './QtyInput';
 import { useEffect, useState } from 'react';
 import { useTab } from '../remember';
@@ -14,7 +15,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId, ENGRAVES, ENGRAVE_IDS, engraveBlock, engrave,
+  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, BALL_MADE, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId, ENGRAVES, ENGRAVE_IDS, engraveBlock, engrave,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -130,7 +131,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.ball ? `야외용 볼 ${BALL_MADE[r.ball][0]}~${BALL_MADE[r.ball][3]}개 · 가진 것 ${ballCount(meta, r.ball)}개` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>

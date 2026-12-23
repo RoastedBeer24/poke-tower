@@ -94,7 +94,9 @@ export const RULES: Tree = {
     ranked: 'newer',
     itemBag: { '*': 'spend' },
     dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
-    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or' } }, // 목격 도감
+    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count' } }, // 목격 도감 (c = caught)
+    catchBalls: { '*': 'count' }, // 야외용 볼
+    wildTried: 'newer', // one window's tries: the later copy
     expedition: { trips: { '*': 'newer' }, got: 'set' }, // 파견 원정: a trip collected on either device is gone (got)
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',

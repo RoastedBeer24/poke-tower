@@ -2,6 +2,7 @@
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
+import { addBalls } from './catch';
 import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { noteStat } from './stats';
@@ -28,6 +29,8 @@ export const BAR_OF: Record<Metal, Ore> = { iron: 'bar_iron', copper: 'bar_coppe
 export const isBar = (o: string) => o.startsWith('bar_');
 /** Pieces from this recipe level up ask for bars instead of raw metal (owner's call: the high-grade ones). */
 export const INGOT_LEVEL = 5;
+/** Outdoor balls a forging makes, by grade (보통 / 좋음 / 훌륭함 / 명품). */
+export const BALL_MADE: Record<import('./catch').BallId, number[]> = { poke: [3, 4, 5, 7], great: [2, 3, 4, 5], ultra: [1, 2, 3, 4] };
 /** Raw metal per bar (and one coal to smelt it). */
 export const ORE_PER_BAR = 2;
 /** A high-grade recipe's needs: each metal as bars (half, rounded up), coal halved (the smelting already burnt some). */
@@ -53,6 +56,7 @@ export interface Recipe {
   decor?: string;            // a piece of furniture for 마이 하우스 (game/home.ts DECOR; goes to the house's furniture)
   tool?: ToolId; tier?: number; // a tool upgrade (TOOLS), made only from the 도구 tab
   icon?: string;             // the picture in public/forge/goods (default: the recipe id)
+  ball?: import('./catch').BallId; // 야외용 볼 (game/catch.ts): a few by grade (BALL_MADE), into meta.catchBalls
   bar?: Ore;                 // 주괴 두드리기: heat + forging only, the bar goes into the ore store (명품 = two)
 }
 const BASE_RECIPES: Recipe[] = [
@@ -144,6 +148,10 @@ const BASE_RECIPES: Recipe[] = [
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
   // 2026-12: copper for the farm and the pond
   { id: 'copperspr', name: '스프링클러 조립', desc: '구리 관을 구부려 연꽃몬 스프링클러를 하나 짠다. 마이 하우스 밭의 둘레 8칸에 물을 준다.', needs: { copper: 4, iron: 1, coal: 1 }, price: 0, level: 2, heat: [50, 66], strikes: 9, spr: true },
+  // 2026-12: outdoor balls for catching the town's wild visitors (game/catch.ts)
+  { id: 'ball_poke', name: '몬스터볼 만들기', desc: '구리 껍데기에 쇠 경첩을 단 야외용 몬스터볼. 잘 만들수록 한 번에 여러 개가 나온다.', needs: { copper: 3, iron: 2, coal: 1 }, price: 0, level: 1, heat: [52, 70], strikes: 6, ball: 'poke' },
+  { id: 'ball_great', name: '슈퍼볼 만들기', desc: '은 주괴로 테를 두른 야외용 슈퍼볼. 몬스터볼보다 잘 잡힌다.', needs: { silver: 2, copper: 2, coal: 2 }, price: 0, level: 5, heat: [48, 64], strikes: 8, ball: 'great' },
+  { id: 'ball_ultra', name: '하이퍼볼 만들기', desc: '금 주괴로 무늬를 새긴 야외용 하이퍼볼. 가장 잘 잡힌다.', needs: { gold: 2, silver: 2, coal: 2 }, price: 0, level: 7, heat: [42, 58], strikes: 10, ball: 'ultra' },
   { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
 ];
 
@@ -504,6 +512,8 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     h.decor[r.decor] = (h.decor[r.decor] ?? 0) + (twice ? 2 : 1);
   } else if (r.spr) {
     giveItem(homeOf(meta), 'spr', 1);
+  } else if (r.ball) {
+    addBalls(meta, r.ball, BALL_MADE[r.ball][g]! * (twice ? 2 : 1));
   } else if (r.gear) {
     const t = tackleOf(meta);
     if (!t.gear.includes(r.gear)) t.gear.push(r.gear);
@@ -514,7 +524,7 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     const bag = (meta.itemBag ??= {});
     bag[r.held] = (bag[r.held] ?? 0) + heldCount(sk, g) * (twice ? 2 : 1);
   } else giveItem(homeOf(meta), forgedId(r.id, g), twice ? 2 : 1);
-  return { g, levelUp, savedCoal, n: r.bar ? bars : (r.held ? heldCount(sk, g) : 1) * (twice ? 2 : 1), twice, liquid: liq };
+  return { g, levelUp, savedCoal, n: r.bar ? bars : (r.held ? heldCount(sk, g) : r.ball ? BALL_MADE[r.ball][g]! : 1) * (twice ? 2 : 1), twice, liquid: liq };
 }
 
 /** Sell one made piece (recipe id, grade): from the shed first, then the bag. Returns the TP paid. */

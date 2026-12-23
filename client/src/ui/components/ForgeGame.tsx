@@ -4,6 +4,7 @@ import { howtoOpen } from './bits';
 // hammer generated with PixelLab in the same style), the metal tinted by its heat, pixelfx effects on top and
 // ElevenLabs sounds (forgeFx.ts). The piece turns from a bar into the thing being made: its own icon (public/forge/goods,
 // tools/forgegoods.py; a held item's bag icon). No way out while it runs (owner's call): the window ends only with 받기.
+import { CATCH_BALLS } from '../../game/catch';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
@@ -33,7 +34,7 @@ const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
 const rgb = (c: [number, number, number], a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 /** The thing being made: a held item's own bag icon, else the recipe's icon in public/forge/goods. */
-export const productSrc = (r: Recipe) => (r.held ? itemSrcs(r.held)[0]!
+export const productSrc = (r: Recipe) => (r.held ? itemSrcs(r.held)[0]! : r.ball ? itemSrcs(CATCH_BALLS[r.ball].item)[0]!
   : r.decor ? `${import.meta.env.BASE_URL}town/chars/${r.decor}.png` : r.bar ? `${import.meta.env.BASE_URL}forge/ores/${r.bar}.png` : `${import.meta.env.BASE_URL}forge/goods/${r.icon ?? r.id}.png`);
 const products: Record<string, HTMLImageElement> = {};
 function productOf(r: Recipe) {
