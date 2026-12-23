@@ -8,6 +8,8 @@ import { eul, ro } from './battle/josa';
 import { noteDiary, noteStreak, streakOf, dayOf, dayLabel } from './diary';
 import { today } from './tp';
 import { noteUse } from './stats';
+/** expedition.ts PLACES' names (kept here: growth.ts mustn't import the expedition rules). */
+const TRIP_KO: Record<string, string> = { ridge: '바위 산맥', forest: '깊은 숲', reef: '해저 동굴', sky: '하늘 섬', ruins: '고대 유적' };
 
 export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp' | 'ghost';
 export const MODE_KO: Record<StatMode, string> = {
@@ -67,6 +69,7 @@ export function diaryLines(m: Mon, now = today()): [string, string][] {
       case 'streak': { const [mode, n] = streakOf(e); t = `${MODE_KO[mode as StatMode] ?? '배틀'}에서 ${n}연승을 함께했다.`; break; }
       case 'ribbon': t = `${eul(e.v ?? '리본')} 받았다.`; break;
       case 'home': t = '마이 하우스로 이사해 함께 살기 시작했다.'; break;
+      case 'trip': t = `${ro(TRIP_KO[e.v ?? ''] ?? '먼 곳')} 원정을 다녀왔다.`; break;
       case 'evo': { const [a, b] = String(e.v ?? '').split('>'); t = b ? `${name(a)}에서 ${ro(name(b))} 진화했다!` : '진화했다!'; break; }
       default: t = '';
     }

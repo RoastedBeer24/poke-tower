@@ -14,7 +14,7 @@ import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { koSpecies } from '../../game/dex';
 import { itemName, itemDesc, shopPrice, sellPrice, itemDef } from '../../game/items';
-import { eventDef, type EventResult } from '../../game/events';
+import { eventDef, choiceLabel, type EventResult } from '../../game/events';
 import { checkAchievements } from '../../game/meta';
 import type { GrowthEvent } from '../../game/mon';
 import { MapView, MapLegend, type BossPreview } from './MapView';
@@ -619,7 +619,7 @@ function EventView({ id: firstId, intro: firstIntro, run, commit, onBattle, onRe
       <p>{ev.text(run)}</p>
       <div className="col" style={{ gap: 6 }}>
         {ev.choices.map((c, i) => (
-          <button key={i} className="btn" disabled={c.enabled && !c.enabled(run)} onClick={() => (c.pickMon ? setPickFor(i) : choose(i))}>{c.label}</button>
+          <button key={i} className="btn" disabled={c.enabled && !c.enabled(run)} onClick={() => (c.pickMon ? setPickFor(i) : choose(i))}>{choiceLabel(c, run)}</button>
         ))}
       </div>
       {pickFor !== null && (

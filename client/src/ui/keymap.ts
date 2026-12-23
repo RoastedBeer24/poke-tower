@@ -1,16 +1,17 @@
 // PC key bindings (설정 → 키 바꾸기). Arrows, Space/Enter (A) and Esc/Backspace (B) always work too.
 import { getState } from './store';
 
-export type KeyAction = 'up' | 'down' | 'left' | 'right' | 'A' | 'B' | 'X' | 'Y' | 'run' | 'item' | 'gimmick' | 'log' | 'speed';
+export type KeyAction = 'up' | 'down' | 'left' | 'right' | 'A' | 'B' | 'X' | 'Y' | 'run' | 'item' | 'gimmick' | 'log' | 'speed' | 'wide' | 'bag';
 
 export const KEY_ACTIONS: [KeyAction, string][] = [
   ['up', '위로'], ['down', '아래로'], ['left', '왼쪽으로'], ['right', '오른쪽으로'],
   ['A', 'A (결정, 말 걸기)'], ['B', 'B (취소, 뒤로)'], ['X', 'X (메뉴)'], ['Y', 'Y (통신)'], ['run', '달리기'], ['item', '등록한 도구'],
   ['gimmick', '전투: 기믹 켜기'], ['log', '전투: 기록 보기'], ['speed', '전투: 속도'],
+  ['wide', '마이 하우스: 여러 칸 쓰기'], ['bag', '마이 하우스: 가방 · 창고'],
 ];
 
 export const DEFAULT_KEYS: Record<KeyAction, string> = {
-  up: 'w', down: 's', left: 'a', right: 'd', A: 'u', B: 'i', X: 'o', Y: 'p', run: 'Shift', item: 'r', gimmick: 'g', log: 'l', speed: 'f',
+  up: 'w', down: 's', left: 'a', right: 'd', A: 'u', B: 'i', X: 'o', Y: 'p', run: 'Shift', item: 'r', gimmick: 'g', log: 'l', speed: 'f', wide: 'q', bag: 'e',
 };
 
 /** Keys no binding may take: they keep their fixed meaning everywhere. */

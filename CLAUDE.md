@@ -463,6 +463,24 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `Town` draws night light (`nightLight`, a `.town-lights` canvas over the sky tint, screen blend: every inner door's warm spill and
   the stalls' lanterns) and on rain days puddle rings + eave drips over doors (`drawRainGround`; not in 가벼운 모드 / 움직임 줄이기).
   Umbrellas for town people need sprites from the owner (sprite rule), not done.
+  광장의 하루 · 다우징 · 야생 출몰 (2026-12, `game/townLife.ts`, spots by `ui/screens/useTownLife.ts` `build` inside TownLobby's world;
+  all pure functions of the clock / day / weather, the same on every device): `RESIDENTS` (6 people with a stop per part of the day
+  `slotOf`: late / dawn / morning / day / evening / night, `wet` = rain / snow stops, missing = at home; stops are checked walkable
+  and off doors by tests/round6.test.ts) across the plaza, tower lobby, Game Corner, Mart and lab. 다우징: 3 hidden items a day on
+  the plaza, the beach and the mine (`DOWSE_MAPS`; not the farm: no follower there) from `openTiles` (largest walkable area, off
+  warps) minus every fixed person / sign / vein / resident stop (TownLobby `fixed`), flat invisible spots; A on the tile =
+  `takeDowse` (`meta.dowse` = today's ids, saveSync day max / got set; loot TP / pearls / nuggets / held items / bait / ores, TP
+  source 'dowse'); the follower senses them (`Follower.sense`: '?' within 6 tiles, '!' within 2, every 3 s at most). 야생 출몰:
+  `WILD` (plaza / beach by time slot, weather, real month, rare ones) → `wildNow` 0-2 per 20-minute window as wandering 'mon'
+  spots; 「사진 찍기」 = `noteSighting` (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
+  shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). No catching.
+  파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
+  5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
+  type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
+  Expedition Pokemon still battle (they are only away on paper).
+  등반 이벤트 방 (`events.ts` `ROOMS`): augtrader / crossroad (augment climbs only, `EventDef.when`), riddle (3 type questions from
+  `riddleOf(run.rng)`; labels may be functions: render with `choiceLabel`), fallentrainer, dojo, sealedchest, memoryspring.
+  PC keys: 마이 하우스's Q / E are keymap actions `wide` / `bag` (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),

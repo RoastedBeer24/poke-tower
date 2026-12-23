@@ -46,7 +46,7 @@ export interface Mon {
 
 /** One line of a box Pokemon's diary (`game/diary.ts`): d = local day number (`tp.ts` today()), v = detail:
  *  met = where from, win1 = mode, streak = `${mode}:${wins}`, ribbon = its name, evo = `${from}>${to}`, home = none. */
-export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo';
+export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo' | 'trip';
 export interface DiaryEntry { d: number; k: DiaryKind; v?: string }
 
 /** Lifetime record of one Pokemon. */
@@ -202,6 +202,9 @@ export interface Meta {
   passives?: string[]; // base species whose passive ability is unlocked
   trades?: string[]; // completed trade ids (applied once)
   coopPaid?: string[]; // co-op climb ids whose end rewards were paid (once each; last 20)
+  expedition?: import('./expedition').ExpeditionSave; // 포켓몬 파견 원정
+  dowse?: import('./townLife').DowseSave; // 다우징: today's hidden items picked up
+  sightings?: Record<string, import('./townLife').SightEntry>; // 목격 도감: wild Pokemon seen in the plaza / beach
   itemBag?: Record<string, number>; // held items bought with TP, waiting to be given
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")

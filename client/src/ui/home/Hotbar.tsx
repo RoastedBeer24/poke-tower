@@ -71,12 +71,12 @@ export function Hotbar({ sel, onSelect, wide, onWide, onOpen }: { sel: number; o
       <div className="hotbar-label">
         {cur ? itemName(cur.id, h) : '빈 손'}
         {it?.kind === 'tool' && it.key === 'can' && <span className="muted"> · 물 {waterOf(h, meta)}/{canCap(h, meta)}</span>}
-        {reach > 1 && <button type="button" className={'chip' + (wide ? ' on' : '')} onClick={onWide} title="괭이·물뿌리개를 앞으로 여러 칸 쓰기 (Q)"><Kbd k="Q" />{wide ? `넓게 ${reach}칸` : '한 칸씩'}</button>}
+        {reach > 1 && <button type="button" className={'chip' + (wide ? ' on' : '')} onClick={onWide} title="괭이·물뿌리개를 앞으로 여러 칸 쓰기"><Kbd act="wide" />{wide ? `넓게 ${reach}칸` : '한 칸씩'}</button>}
       </div>
       <div className="hotbar-row">
         {bag.map((s, k) => <SlotBox key={k} s={s} k={k} meta={meta} on={k === sel} hot={HOT_KEYS[k]} onClick={() => onSelect(k)}
           onDrop={f => { updateSlot(x => bagMove(homeOf(x.meta), f, k)); onSelect(k); }} />)}
-        <button type="button" className="bag-slot bag-open" onClick={onOpen} title="가방 · 창고 (E)"><Kbd k="E" />가방</button>
+        <button type="button" className="bag-slot bag-open" onClick={onOpen} title="가방 · 창고"><Kbd act="bag" />가방</button>
       </div>
     </div>
   );

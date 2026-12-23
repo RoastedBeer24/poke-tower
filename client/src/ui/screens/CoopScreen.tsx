@@ -15,7 +15,7 @@ import { BIOMES } from '../../game/biomes';
 import { NODE_LABEL } from '../../game/map';
 import { koSpecies } from '../../game/dex';
 import { itemName, itemDesc, shopPrice, sellPrice } from '../../game/items';
-import { eventDef } from '../../game/events';
+import { eventDef, choiceLabel } from '../../game/events';
 import { runEndRewards, registerDex, battlePay } from '../../game/run';
 import { toOutcome } from './RunScreen';
 import { FloorBanner, StageClearBanner } from '../components/ClimbBanner';
@@ -373,7 +373,7 @@ function CoopEvent({ st, me, evId, intro, send, title }: { st: CoopState; me: st
       <div className="col" style={{ gap: 6 }}>
         {ev.choices.map((c, i) => (
           <button key={i} className={'btn' + (voted?.startsWith(i + ':') ? ' primary' : '')} disabled={!!voted || (c.enabled && !c.enabled(st.run))} onClick={() => (c.pickMon ? setPickFor(i) : send({ k: 'event', choice: i }))}>
-            {c.label} {Object.entries(st.votes).filter(([, x]) => x.startsWith(i + ':')).map(([p]) => `[${p}]`).join(' ')}
+            {choiceLabel(c, st.run)} {Object.entries(st.votes).filter(([, x]) => x.startsWith(i + ':')).map(([p]) => `[${p}]`).join(' ')}
           </button>
         ))}
       </div>

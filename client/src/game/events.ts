@@ -1,9 +1,11 @@
 import type { Run, Mon, RegionId } from './types';
-import type { Rng } from './rng';
-import { rollRewards, TM_POOL, HELD, STONES, MEGA_STONES, Z_CRYSTALS, itemName } from './items';
-import { setLevel, healMon, maxHp, isFainted, createMon, type GrowthEvent } from './mon';
+import { Rng } from './rng';
+import { rollRewards, TM_POOL, HELD, STONES, MEGA_STONES, Z_CRYSTALS, itemName, itemDef } from './items';
+import { setLevel, healMon, maxHp, isFainted, createMon, maxPP, type GrowthEvent } from './mon';
+import { augMode, offerPool } from './augments/run';
+import { augment } from './augments/defs';
 import { makeTrainer, makeRegionNpc, wildLevel, rollWildSpecies, makeWild } from './trainers';
-import { koSpecies, koMove as koMoveName, koNature, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType } from './dex';
+import { koSpecies, koMove as koMoveName, koNature, eggMoves, evolveForLevel, species, isLegendary, ALL_SPECIES, Dex, koType, relearnable, expForLevel } from './dex';
 import { eul, eun, gwa, iga, ro } from './battle/josa';
 import type { BattleContent } from './run';
 import { ascensionDef } from './meta';
@@ -18,7 +20,7 @@ export interface EventResult {
 }
 
 export interface EventChoice {
-  label: string;
+  label: string | ((run: Run) => string); // a function = worked out from the run (the riddle's answers)
   pickMon?: boolean; // ask the player to choose a party member first
   enabled?: (run: Run) => boolean;
   run: (run: Run, rng: Rng, mon?: Mon) => EventResult;
@@ -32,8 +34,10 @@ export interface EventDef {
   weight?: number;
   regions?: RegionId[]; // only appears in these regions
   followUp?: boolean; // only reached through another event's `next`
+  when?: (run: Run) => boolean; // appears only then (the augment ones: Augment Climb)
   choices: EventChoice[];
 }
+export const choiceLabel = (c: EventChoice, run: Run) => (typeof c.label === 'function' ? c.label(run) : c.label);
 
 const give = (run: Run, items: string[]) => {
   for (const k of items) run.bag[k] = (run.bag[k] ?? 0) + 1;
@@ -1102,9 +1106,202 @@ const RISKY: EventDef[] = [
 ];
 EVENTS.push(...RISKY);
 
+// ---------------- 2026-12 event rooms ----------------
+/** A level DOWN (setLevel only goes up): HP keeps its share. */
+function lowerLevel(m: Mon, level: number) {
+  const lv = Math.max(1, Math.min(m.level, level));
+  if (lv === m.level) return;
+  const share = maxHp(m) ? m.hp / maxHp(m) : 1;
+  m.level = lv;
+  m.exp = expForLevel(m.species, lv);
+  if (m.hp > 0) m.hp = Math.max(1, Math.round(maxHp(m) * share));
+}
+const owners = (r: Run) => Object.keys(r.aug?.owned ?? {});
+/** Offer a fresh pick of `tier` to every owner (shown on the map like a stage pick). */
+function offerTier(r: Run, rng: Rng, tier: 1 | 2 | 3) {
+  const aug = r.aug;
+  if (!aug) return;
+  for (const o of owners(r)) {
+    aug.offers[o] = rng.shuffle(offerPool(r.options, tier, aug.owned[o] ?? [])).slice(0, 3);
+    (aug.rerolled ??= {})[o] = aug.offers[o].map(() => false);
+  }
+}
+const tierOf = (k: string) => Number(k.split(':')[1]) as 1 | 2 | 3;
+const HEALS = ['potion', 'superpotion', 'hyperpotion', 'maxpotion', 'fullrestore', 'revive', 'maxrevive'];
+const healIn = (r: Run) => HEALS.find(k => (r.bag[k] ?? 0) > 0);
+
+/** The riddle tablet: a question worked out from the run's rng state (the same on every screen until a choice is made). */
+const RIDDLE_POOL = () => ALL_SPECIES.filter(id => { const s = species(id); return !s.forme && !s.isNonstandard && !s.battleOnly; });
+const typesText = (id: string) => species(id).types.map(t => koType(t)).join(' · ');
+export function riddleOf(state: number): { sp: string; opts: string[]; ok: number } {
+  const rng = new Rng(state ^ 0x5bd1e995), pool = RIDDLE_POOL();
+  const sp = rng.pick(pool), right = typesText(sp), opts = [right];
+  for (let i = 0; opts.length < 4 && i < 200; i++) { const t = typesText(rng.pick(pool)); if (!opts.includes(t)) opts.push(t); }
+  const sh = rng.shuffle(opts);
+  return { sp, opts: sh, ok: sh.indexOf(right) };
+}
+type RiddleState = { n: number; ok: number };
+const riddleState = (r: Run): RiddleState => ((r as Run & { riddle?: RiddleState }).riddle ??= { n: 0, ok: 0 });
+const riddleAnswer = (k: number): EventChoice => ({
+  label: r => riddleOf(r.rng).opts[k] ?? '?',
+  run: (r, rng) => {
+    const q = riddleOf(r.rng), st = riddleState(r), right = q.ok === k;
+    st.n++; if (right) st.ok++;
+    const say = right ? `정답! ${eun(koSpecies(q.sp))} ${q.opts[q.ok]} 타입이다.` : `틀렸다... ${eun(koSpecies(q.sp))} ${q.opts[q.ok]} 타입이었다.`;
+    if (st.n < 3) return { text: say, next: 'riddleq' };
+    const ok = st.ok;
+    delete (r as Run & { riddle?: RiddleState }).riddle;
+    if (ok === 3) { const it = give(r, [...rollRewards(rng, r.stage + 3, r.options, 2, true, r.party.map(m => m.species)), 'rarecandy']); return { text: `${say} 석판이 환하게 빛나며 문이 열렸다! ${it.map(itemName).join(', ')}${eul(itemName(it[it.length - 1])).slice(-1)} 받았다!`, items: it }; }
+    if (ok === 2) { const it = give(r, rollRewards(rng, r.stage + 2, r.options, 1, true, r.party.map(m => m.species))); return { text: `${say} 석판 틈에서 ${iga(itemName(it[0]))} 떨어졌다!`, items: it }; }
+    if (ok === 1) { r.money += 800; return { text: `${say} 석판 아래에서 동전 몇 개를 주웠다. (+800원)` }; }
+    return { text: `${say} 석판은 조용해졌다...` };
+  },
+});
+
+const ROOMS: EventDef[] = [
+  {
+    id: 'augtrader', title: '떠돌이 증강 상인', minStage: 2, when: r => augMode(r) && owners(r).some(o => (r.aug!.owned[o] ?? []).length > 0),
+    text: () => '반짝이는 문양이 잔뜩 새겨진 외투를 입은 상인이다. "그 힘, 나한테 넘기지 않을래? 같은 급의 다른 힘으로 바꿔 줄게."',
+    choices: [
+      {
+        label: '가장 최근 증강을 내놓고, 같은 등급에서 새로 고른다',
+        run: (r, rng) => {
+          const aug = r.aug;
+          if (!aug) return { text: '"뭐야, 넘길 힘이 하나도 없잖아." 상인은 어깨를 으쓱하고 떠났다.' };
+          const gave: string[] = [];
+          for (const o of owners(r)) {
+            const own = aug.owned[o] ?? [];
+            const last = own[own.length - 1];
+            if (!last) continue;
+            aug.owned[o] = own.slice(0, -1);
+            aug.offers[o] = rng.shuffle(offerPool(r.options, tierOf(last), aug.owned[o]).filter(k => k.split(':')[0] !== last.split(':')[0])).slice(0, 3);
+            (aug.rerolled ??= {})[o] = aug.offers[o].map(() => false);
+            gave.push(augment(last)?.name ?? '증강');
+          }
+          if (!gave.length) return { text: '"뭐야, 넘길 힘이 하나도 없잖아." 상인은 어깨를 으쓱하고 떠났다.' };
+          return { text: `「${gave.join('」, 「')}」의 힘이 빠져나갔다. "자, 이 중에서 골라 봐."` };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'crossroad', title: '갈림길의 도박', minStage: 2, when: r => augMode(r),
+    text: () => '두 갈래 길 앞에 낡은 표지판이 서 있다. 「험한 길: 대가를 치른 자에게 더 큰 힘을」',
+    choices: [
+      {
+        label: '험한 길로 간다 (파티 HP -30%, 한 등급 높은 증강 고르기)',
+        run: (r, rng) => {
+          for (const m of r.party) if (!isFainted(m)) m.hp = Math.max(1, Math.floor(m.hp - maxHp(m) * 0.3));
+          if (!r.aug) { r.money += 800; return { text: '가시덤불을 헤치느라 모두 지쳤다. 길 끝에서 누군가 떨어뜨린 800원을 주웠다.' }; }
+          const tier = Math.min(3, (r.aug.tier ?? 1) + 1) as 1 | 2 | 3;
+          offerTier(r, rng, tier);
+          return { text: `가시덤불을 헤치느라 모두 지쳤지만, 길 끝에서 ${['', '실버', '골드', '프리즘'][tier]} 증강의 빛을 찾았다!` };
+        },
+      },
+      { label: '평탄한 길로 간다', run: () => ({ text: '무사히 지나갔다.' }) },
+    ],
+  },
+  {
+    id: 'riddle', title: '수수께끼 석판',
+    text: () => '돌문 앞에 석판이 서 있다. 「세 문제를 맞힌 자에게 문이 열리리라」 포켓몬의 타입을 묻는 문제 같다.',
+    choices: [
+      { label: '석판에 도전한다', run: r => { (r as Run & { riddle?: RiddleState }).riddle = { n: 0, ok: 0 }; return { text: '석판의 글씨가 빛나기 시작했다.', next: 'riddleq' }; } },
+      leave,
+    ],
+  },
+  {
+    id: 'riddleq', title: '수수께끼 석판', followUp: true,
+    text: r => `문제 ${riddleState(r).n + 1}/3: 「${eun(koSpecies(riddleOf(r.rng).sp))} 무슨 타입일까?」`,
+    choices: [0, 1, 2, 3].map(riddleAnswer),
+  },
+  {
+    id: 'fallentrainer', title: '쓰러진 트레이너',
+    text: () => '길가에 지친 트레이너가 주저앉아 있다. 포켓몬도 모두 기절한 것 같다. "회복약... 하나만..."',
+    choices: [
+      {
+        label: r => { const k = healIn(r); return k ? `${eul(itemName(k))} 건넨다` : '1,000원을 건넨다'; },
+        enabled: r => !!healIn(r) || r.money >= 1000,
+        run: r => {
+          const k = healIn(r);
+          if (k) r.bag[k]! -= 1; else r.money -= 1000;
+          return { text: `"고마워... 정말 고마워!" 트레이너는 포켓몬을 돌보고 일어섰다.${k ? '' : ' (-1,000원)'}`, next: 'fallentrainer2' };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'fallentrainer2', title: '쓰러진 트레이너 · 보답', followUp: true,
+    text: () => '"은혜는 갚아야지. 내 가방에서 하나 골라 가!"',
+    choices: [
+      { label: '좋은 도구를 받는다', run: (r, rng) => { const it = give(r, rollRewards(rng, r.stage + 3, r.options, 1, true, r.party.map(m => m.species))); return { text: `${eul(itemName(it[0]))} 받았다!`, items: it }; } },
+      { label: '기술머신을 받는다', run: (r, rng) => { const it = give(r, [rng.pick(TM_POOL)]); return { text: `${eul(itemName(it[0]))} 받았다!`, items: it }; } },
+      { label: '파티를 돌봐 달라고 한다 (모두 회복)', run: r => { for (const m of r.party) healMon(m); return { text: '트레이너가 파티를 정성껏 돌봐 주었다. 모두 기운을 되찾았다!' }; } },
+    ],
+  },
+  {
+    id: 'dojo', title: '수련 도장', minStage: 2,
+    text: () => '"한 녀석을 집중해서 단련해 주지. 대신 나머지 중 하나는 쉬면서 감이 좀 떨어질 거야." 도장 관장이 팔짱을 끼고 있다.',
+    choices: [
+      {
+        label: '한 마리를 맡긴다 (그 포켓몬 레벨 +3, 다른 한 마리 레벨 -2)', pickMon: true, enabled: r => r.party.length >= 2,
+        run: (r, rng, mon) => {
+          if (!mon) return { text: '아무 일도 없었다.' };
+          const others = r.party.filter(m => m.uid !== mon.uid);
+          const down = rng.pick(others.filter(m => !isFainted(m)).length ? others.filter(m => !isFainted(m)) : others);
+          const growth = setLevel(mon, Math.min(100, mon.level + 3));
+          lowerLevel(down, down.level - 2);
+          return { text: `${eun(koSpecies(mon.species))} 혹독한 수련을 마쳤다! 그동안 ${eun(koSpecies(down.species))} 늘어지게 쉬었다... (Lv.${down.level})`, growth };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'sealedchest', title: '봉인된 상자', minStage: 2,
+    text: () => '쇠사슬로 감긴 상자에서 희미한 기운이 새어 나온다. 좋은 것이 들었을까, 나쁜 것이 들었을까...',
+    choices: [
+      {
+        label: r => `봉인을 푼다 (${Math.round(luck(r, 0.6) * 100)}%: 좋은 도구 2개 / 아니면 저주: 파티 HP -30%, 도구 하나 잃음)`,
+        run: (r, rng) => {
+          if (rng.chance(luck(r, 0.6))) { const it = give(r, rollRewards(rng, r.stage + 3, r.options, 2, true, r.party.map(m => m.species))); return { text: `상자 안에는 ${it.map(itemName).join(', ')}${iga(itemName(it[it.length - 1])).slice(-1)} 들어 있었다!`, items: it }; }
+          for (const m of r.party) if (!isFainted(m)) m.hp = Math.max(1, Math.floor(m.hp - maxHp(m) * 0.3));
+          const keys = Object.keys(r.bag).filter(k => (r.bag[k] ?? 0) > 0 && itemDef(k)?.kind !== 'key');
+          if (keys.length) { const k = rng.pick(keys); r.bag[k]! -= 1; return { text: `검은 연기가 솟구쳤다! 파티가 지쳤고, ${iga(itemName(k))} 사라졌다...` }; }
+          return { text: '검은 연기가 솟구쳤다! 파티가 지쳤다...' };
+        },
+      },
+      leave,
+    ],
+  },
+  {
+    id: 'memoryspring', title: '기억의 샘',
+    text: () => '맑은 샘물에 비친 포켓몬이 무언가를 떠올리려는 듯 눈을 감는다.',
+    choices: [
+      {
+        label: '잊었던 기술을 떠올린다 (레벨업 기술 하나)', pickMon: true,
+        run: (_r, rng, mon) => {
+          if (!mon) return { text: '아무 일도 없었다.' };
+          const can = relearnable(mon.species, mon.level).filter(id => !mon.moves.some(m => m.id === id) && Dex.moves.get(id).exists);
+          if (!can.length) return { text: `${eun(koSpecies(mon.species))} 떠올릴 기술이 없는 것 같다.` };
+          const id = rng.pick(can);
+          const weakest = mon.moves.length < 4 ? mon.moves.length : mon.moves.map((m, i) => [Dex.moves.get(m.id).basePower || 0, i] as const).sort((a, b) => a[0] - b[0])[0][1];
+          const old = mon.moves[weakest]?.id;
+          mon.moves[weakest] = { id, pp: maxPP(id) };
+          return { text: `${eun(koSpecies(mon.species))} ${old ? `${eul(koMoveName(old))} 잊고 ` : ''}${eul(koMoveName(id))} 떠올렸다!` };
+        },
+      },
+      { label: '샘물을 마신다 (파티 PP 모두 회복)', run: r => { for (const m of r.party) for (const mv of m.moves) mv.pp = maxPP(mv.id); return { text: '시원한 샘물에 모두 기운이 났다. 기술의 PP가 모두 회복되었다!' }; } },
+      leave,
+    ],
+  },
+];
+EVENTS.push(...ROOMS);
+
 
 export function pickEvent(rng: Rng, run: Run): string {
-  const pool = EVENTS.filter(e => !e.followUp && (e.minStage ?? 1) <= run.stage && (!e.regions || e.regions.includes(run.region)));
+  const pool = EVENTS.filter(e => !e.followUp && (e.minStage ?? 1) <= run.stage && (!e.regions || e.regions.includes(run.region)) && (!e.when || e.when(run)));
   // Regional events are a little more likely so each region feels different.
   return rng.weighted(pool.map(e => [e.id, (e.weight ?? 1) * (e.regions ? 1.5 : 1)] as [string, number]));
 }

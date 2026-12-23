@@ -93,6 +93,9 @@ export const RULES: Tree = {
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
     itemBag: { '*': 'spend' },
+    dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
+    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or' } }, // 목격 도감
+    expedition: { trips: { '*': 'newer' }, got: 'set' }, // 파견 원정: a trip collected on either device is gone (got)
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
     playMs: 'count',

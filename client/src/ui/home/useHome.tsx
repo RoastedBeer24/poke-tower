@@ -610,9 +610,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const n = HOT_KEYS.indexOf(e.key);
       if (n >= 0) { e.preventDefault(); select(n); return; }
       const key = e.key.toLowerCase();
-      if (actionOf(key)) return;
-      if (key === 'q') { e.preventDefault(); toggleWide(); }
-      else if (key === 'e') { e.preventDefault(); sfx('select'); setBagOpen(true); }
+      const act = actionOf(key);
+      if (act === 'wide') { e.preventDefault(); toggleWide(); }
+      else if (act === 'bag') { e.preventDefault(); sfx('select'); setBagOpen(true); }
     };
     let last = 0;
     const wheel = (e: WheelEvent) => {

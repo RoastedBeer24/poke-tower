@@ -7,11 +7,13 @@ import { monStatic } from '../assets';
 import { Modal } from './bits';
 import { StockBoard } from './Market';
 import { TpBook } from './TpBook';
+import { Expedition } from './Expedition';
 
-type App = 'stocks' | 'tpbook';
+type App = 'stocks' | 'tpbook' | 'trip';
 const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
   { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 오늘 남은 벌이' },
+  { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
 ];
 
 export function SmartRotom({ onClose, start }: { onClose: () => void; start?: App }) {
@@ -19,6 +21,7 @@ export function SmartRotom({ onClose, start }: { onClose: () => void; start?: Ap
   const [app, setApp] = useState<App | null>(start ?? null);
   if (app === 'stocks') return <StockBoard onClose={() => setApp(null)} />;
   if (app === 'tpbook') return <TpBook onClose={() => setApp(null)} />;
+  if (app === 'trip') return <Expedition onClose={() => setApp(null)} />;
   return (
     <Modal title="스마트로토무" onClose={onClose}>
       <div className="col rotom-phone" style={{ gap: 8, minWidth: 280 }}>

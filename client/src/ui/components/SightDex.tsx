@@ -1,0 +1,68 @@
+// 목격 도감 (game/townLife.ts WILD): the wild Pokemon photographed in the plaza and at the beach. Unseen ones show where
+// and when they come (a hint), seen ones how many photos and since when.
+import { useState } from 'react';
+import { Modal } from './bits';
+import { Sprite } from './Sprite';
+import { koSpecies, species } from '../../game/dex';
+import { WILD, sightKinds, type WildDef } from '../../game/townLife';
+import { monIcon7, monStaticNum } from '../assets';
+import { useMeta } from './games/frame';
+import { dayLabel } from '../../game/diary';
+
+const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
+const PLACE: Record<string, string> = { mauville: '광장', 'asdal/beach': '해변' };
+const SLOT_KO: Record<string, string> = { late: '새벽', dawn: '이른 아침', morning: '아침', day: '낮', evening: '저녁', night: '밤' };
+const WX_KO: Record<string, string> = { clear: '맑은 날', rain: '비 오는 날', snow: '눈 오는 날' };
+const MONTHS = (m: number[]) => (m.length >= 3 ? `${m[0]}-${m[m.length - 1]}월` : m.map(x => `${x}월`).join(', '));
+export function sightHint(defs: WildDef[]): string {
+  return defs.map(d => [
+    d.where.map(w => PLACE[w]).join(' · '),
+    d.when && d.when.length < 6 ? d.when.map(w => SLOT_KO[w]).join(' · ') : '',
+    d.wx ? d.wx.map(w => WX_KO[w]).join(' · ') : '',
+    d.months ? MONTHS(d.months) : '',
+    d.rare ? '드물게' : '',
+  ].filter(Boolean).join(' / ')).join('\n');
+}
+
+export function SightDex({ onClose }: { onClose: () => void }) {
+  const meta = useMeta();
+  const seen = meta.sightings ?? {};
+  const kinds = sightKinds();
+  const [pick, setPick] = useState<string | null>(null);
+  const n = kinds.filter(k => seen[k]?.n).length, photos = Object.values(seen).reduce((a, e) => a + e.n, 0);
+  const e = pick ? seen[pick] : undefined;
+  return (
+    <Modal title="📷 목격 도감" className="wide" help="sightdex" onClose={onClose}>
+      <div className="col" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <span className="chip">목격 {n}/{kinds.length}</span>
+          <span className="chip">사진 {photos.toLocaleString()}장</span>
+        </div>
+        <span className="muted" style={{ fontSize: 12 }}>광장과 해변에 야생 포켓몬이 20분마다 바뀌어 찾아온다. 말을 걸어 사진을 찍으면 기록된다. 시간 · 날씨 · 계절에 따라 오는 포켓몬이 다르다.</span>
+        {pick && (
+          <div className="fdex-detail">
+            <div className="fdex-pic">{e?.n ? <Sprite species={pick} size={96} /> : <img className="unseen" src={icon(pick)} alt="" />}</div>
+            <div className="col" style={{ gap: 3, minWidth: 0 }}>
+              <b>{e?.n ? koSpecies(pick) : '???'}</b>
+              <span className="muted" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{sightHint(WILD.filter(w => w.sp === pick))}</span>
+              {e?.n ? <span style={{ fontSize: 12 }}>사진 {e.n}장 · 처음 본 날 {dayLabel(e.d)}</span> : <span className="muted" style={{ fontSize: 12 }}>아직 본 적이 없다.</span>}
+            </div>
+          </div>
+        )}
+        <div className="fdex-grid">
+          {kinds.map((k, i) => {
+            const d = seen[k];
+            return (
+              <button key={k} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === k ? ' on' : '')} onClick={() => setPick(pick === k ? null : k)}>
+                <span className="fdex-no">{String(i + 1).padStart(2, '0')}</span>
+                <img src={icon(k)} alt="" />
+                <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}</span>
+                <span className="muted fdex-sub">{d?.n ? `사진 ${d.n}장` : WILD.find(w => w.sp === k)!.where.map(w => PLACE[w]).join(' · ')}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </Modal>
+  );
+}

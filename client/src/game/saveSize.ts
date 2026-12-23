@@ -49,6 +49,9 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
     const keys = Object.keys(m.houseSeen);
     for (const k of keys.slice(0, Math.max(0, keys.length - HOUSE_SEEN_KEPT))) delete m.houseSeen[k];
   }
+  // 파견 원정: collected trip ids, the latest 60 (only needed while another device may still hold the trip).
+  if (m.expedition?.got && m.expedition.got.length > 60) m.expedition.got = m.expedition.got.slice(-60);
+  if (m.dowse?.got && m.dowse.day !== undefined) m.dowse.got = m.dowse.got.filter(id => id.startsWith(`${m.dowse!.day}:`));
   // Counters at zero.
   if (m.stats) for (const [k, v] of Object.entries(m.stats)) if (!v) delete m.stats[k];
   // Box and ranch Pokemon: default values left unset.

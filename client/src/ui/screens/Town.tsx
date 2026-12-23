@@ -68,6 +68,8 @@ export interface Follower {
   talk?: (at: { map: string; surfing: boolean }) => { text: string; emotion: number };
   /** A balloon it shows on its own now and then while you walk (EMOTIONS index), or null. */
   idle?: (at: { map: string; surfing: boolean }) => number | null;
+  /** 다우징: something hidden near (x, y) (unpadded)? A balloon (EMOTIONS index: '?' far, '!' close) or null. */
+  sense?: (at: { map: string; x: number; y: number }) => number | null;
 }
 
 interface MapData {
@@ -926,12 +928,19 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     const above = img(mapUrl(mapKey) + '_above.png');
     let raf = 0;
     let last = performance.now();
+    let senseAt = 0;
     /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
     const followTo = (pet: Actor, x: number, y: number, dur: number) => {
       const ddx = x - pet.x, ddy = y - pet.y;
       pet.dir = ddx > 0 ? 'right' : ddx < 0 ? 'left' : ddy > 0 ? 'down' : 'up';
       pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
       pet.x = x; pet.y = y; pet.moving = true; pet.t = 0; pet.dur = pet.jump ? WALK_MS * 1.8 : dur; pet.step++;
+      // 다우징: it senses a hidden item nearby ('?' a few tiles off, '!' right by it), at most every 3 s.
+      if (follower?.sense && map && !busyRef.current && !state.focus && performance.now() - senseAt > 3000) {
+        const me0 = state.me;
+        const e = me0 ? follower.sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad }) : null;
+        if (e !== null) { senseAt = performance.now(); state.petEmote = { e, t0: performance.now() }; return; }
+      }
       // Now and then it shows how it feels on its own (HGSS).
       if (follower?.idle && !busyRef.current && !state.focus && !state.petEmote && Math.random() < 1 / 120) {
         const e = follower.idle({ map: mapKey, surfing: state.surfing });

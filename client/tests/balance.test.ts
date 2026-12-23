@@ -8,7 +8,7 @@ import { createMon, evolve, isFainted, maxHp } from '../src/game/mon';
 import { BattleSession } from '../src/game/battle/engine';
 import { chooseAI } from '../src/game/battle/ai';
 import { Rng } from '../src/game/rng';
-import { eventDef } from '../src/game/events';
+import { eventDef, choiceLabel } from '../src/game/events';
 import { REGION_IDS } from '../src/game/regions';
 import { STARTER_COSTS } from '../src/game/dex';
 import { itemDef } from '../src/game/items';
@@ -99,7 +99,7 @@ it.skipIf(!process.env.BALANCE)('balance simulation', () => {
           }
         } else if (content.type === 'event') {
           const ev = eventDef(content.event);
-          const ch = ev.choices.find(x => (!x.enabled || x.enabled(run)) && !/도전|승부|막아|기척|레이드|결정|승차|시험|포스터/.test(x.label)) ?? ev.choices.at(-1)!;
+          const ch = ev.choices.find(x => (!x.enabled || x.enabled(run)) && !/도전|승부|막아|기척|레이드|결정|승차|시험|포스터/.test(choiceLabel(x, run))) ?? ev.choices.at(-1)!;
           const res = ch.run(run, rng, ch.pickMon ? run.party[0] : undefined);
           if (res.gotMon && run.party.length < 6) run.party.push(res.gotMon);
         }

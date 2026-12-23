@@ -42,6 +42,8 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
+import { useTownLife } from './useTownLife';
+import { RESIDENTS } from '../../game/townLife';
 import { HomeMenu } from '../components/HomeMenu';
 import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
 
@@ -66,6 +68,7 @@ const FishingGame = lazyOf<Close & { pool: Pool }>(() => import('../components/g
 const FishShop = lazyOf<Close>(() => import('../components/FishShop'), 'FishShop');
 const Bazaar = lazyOf<{ stall: string; onClose: () => void }>(() => import('../components/Bazaar'), 'Bazaar');
 const FishDexWindow = lazyOf<Close>(() => import('../components/games/FishDex'), 'FishDexWindow');
+const SightDex = lazyOf<Close>(() => import('../components/SightDex'), 'SightDex');
 const SkillWindow = lazyOf<Close>(() => import('../components/SkillWindow'), 'SkillWindow');
 const PicrossGame = lazyOf<Close>(() => import('../components/games/Picross'), 'PicrossGame');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
@@ -256,7 +259,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'skills' | 'fishshop' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -279,11 +282,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild() };
   }, []);
+  // 다우징: the follower senses the day's hidden items (useTownLife, set once it exists below).
+  const lifeRef = useRef<{ hidden: () => unknown; wild: () => unknown } | null>(null);
+  const senseRef = useRef<((at: { map: string; x: number; y: number }) => number | null) | null>(null);
   // Its lines and moods by place, time and weather (game/followerTalk.ts).
   const petAt = (at: { map: string; surfing: boolean }): PetAt => ({ ...at, phase: skyTint().phase, weather: weatherAt() });
-  const petBase = (sp: string, name: string) => ({ talk: (at: { map: string; surfing: boolean }) => petTalk(sp, name, petAt(at)), idle: (at: { map: string; surfing: boolean }) => petIdle(sp, name, petAt(at)) });
+  const petBase = (sp: string, name: string) => ({ sense: (at: { map: string; x: number; y: number }) => senseRef.current?.(at) ?? null, talk: (at: { map: string; surfing: boolean }) => petTalk(sp, name, petAt(at)), idle: (at: { map: string; surfing: boolean }) => petIdle(sp, name, petAt(at)) });
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) } : undefined);
   useEffect(() => {
     let live = true;
@@ -361,6 +367,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const life = useTownLife(t => setNotice(t));
+  senseRef.current = life.sense;
+  lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge') });
 
   const world = useMemo((): Record<string, Spot[]> => {
@@ -558,10 +567,23 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       regionSpots[key] = spots;
     }
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };
+    // 광장의 하루 · 다우징 · 야생 출몰 (useTownLife): kept off every fixed person, sign, stall and vein (all of them, open or
+    // not, and every resident's stop at any hour), so the hidden spots are the same on every device all day.
+    const fixed = (map: string) => {
+      const set = new Set<string>();
+      const put = (x: number, y: number) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) set.add(`${x + dx},${y + dy}`); };
+      if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[9, 13], [30, 20], [42, 9], [13, 21], [14, 20], [36, 8], [3, 13]]) put(x, y); }
+      for (const n of region?.[map]?.npcs ?? []) put(n.x, n.y);
+      for (const g of region?.[map]?.signs ?? []) put(g.x, g.y);
+      if (map === UNDERGROUND) for (const [x, y] of RIFT_SPOTS) put(x, y);
+      for (const r of RESIDENTS) for (const st of [...Object.values(r.at), ...Object.values(r.wet ?? {})]) if (st && st.map === map) put(st.x, st.y);
+      return set;
+    };
+    for (const [k, list] of Object.entries(life.build(meta, fixed))) all[k] = [...(all[k] ?? []), ...list];
     for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase, region, mineShared, mineTick, home.spots]);
+  }, [slot, notices, dayPhase, region, mineShared, mineTick, home.spots, life.key]);
 
   const settings = useApp(s => s.settings);
   const badgesOn = settings.badges !== false;
@@ -597,6 +619,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
         { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
         { id: 'fishdex', icon: '🐟', label: '낚시 도감', note: `${fishN}종 · 낚시꾼 Lv.${fishLevelOf(meta.angler?.xp ?? 0) + 1}`, run: () => setCorner('fishdex') },
+        { id: 'sightdex', icon: '📷', label: '목격 도감', note: `광장 · 해변의 야생 포켓몬 ${Object.values(meta.sightings ?? {}).filter(e => e.n).length}종`, run: () => setCorner('sightdex') },
         { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
       ] },
       { id: 'logs', group: '도감 · 기록', icon: '🏆', label: '업적 · 기록', note: `업적 ${meta.achievements.length}개 · 등반 · 통계`, sub: [
@@ -726,6 +749,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'fishshop' && <FishShop onClose={() => setCorner(null)} />}
       {stall && <Bazaar stall={stall} onClose={() => setStall(null)} />}
       {corner === 'fishdex' && <FishDexWindow onClose={() => setCorner(null)} />}
+      {corner === 'sightdex' && <SightDex onClose={() => setCorner(null)} />}
       {corner === 'skills' && <SkillWindow onClose={() => setCorner(null)} />}
       {corner === 'wheel' && <BallRoulette onClose={() => setCorner(null)} />}
       {corner === 'sicbo' && <DittoDice onClose={() => setCorner(null)} />}
