@@ -10,7 +10,7 @@ PLAN below is the town as text, one character per 16 px cell (unpadded coordinat
   Game Corner, Mart, House 1 = 도감 연구소, House 2 = 타워 대장간)
 Buildings are copied block for block from MauvilleCity's own layout, so doors, roofs and walls are the game's.
 The town keeps Mauville's warp ids (other maps point at them): 0-2 closed placeholders, 3 mart, 4 house 1, 5 game
-corner, 6 smithy, 7 tower, 8-10 the mine road's last row, 11-12 the west road's last column (to the beach).
+corner, 6 smithy, 7 tower, 8-10 the mine road's last row, 11-12 the west road's last column (to the beach), 13-14 the east road's last column (to 초록 숲길).
 """
 import json
 import os
@@ -46,8 +46,8 @@ PLAN = [
     '##.,..GGGGGGG..,,...=====...,,...MMMM.,,,,==##',  # 17
     '##....GGGGGGG.....o.=====.o......MMMM.....==##',  # 18
     '##...=======================================##',  # 19
-    '============================================##',  # 20
-    '============================================##',  # 21
+    '==============================================',  # 20
+    '==============================================',  # 21
     '##...=======================================##',  # 22
     '##....,..,...,..,...=====...,..,...,..,.....##',  # 23
     '##.....LLLLL........=====........SSSS.......##',  # 24
@@ -147,6 +147,11 @@ def compose():
     for y, r in enumerate(PLAN):
         if r[0] == '=':
             for x in range(0, PAD):
+                cls[y + PAD][x] = '='
+    # the forest road runs on east into the wood past the map edge (the edge column is the warp)
+    for y, r in enumerate(PLAN):
+        if r[-1] == '=':
+            for x in range(W + PAD, TW):
                 cls[y + PAD][x] = '='
     at = lambda x, y: cls[y][x] if 0 <= x < TW and 0 <= y < TH else '#'
     grid = [[None] * TW for _ in range(TH)]
@@ -356,6 +361,10 @@ def build_plaza(piece_imgs):
     beach = [y for y, r in enumerate(PLAN) if r[0] == '=']
     assert len(beach) == 2, 'the beach road is 2 wide'
     data['warps'] += [{'x': PAD, 'y': y + PAD, 'to': 'asdal/beach', 'id': 1 + i, 'dir': 'right'} for i, y in enumerate(beach)]
+    # 13-14: the east road's last column, to 초록 숲길 (tools/region/maps/forest.py warps 0-1)
+    forest = [y for y, r in enumerate(PLAN) if r[-1] == '=']
+    assert len(forest) == 2, 'the forest road is 2 wide'
+    data['warps'] += [{'x': W - 1 + PAD, 'y': y + PAD, 'to': 'asdal/forest', 'id': i, 'dir': 'left'} for i, y in enumerate(forest)]
     data['npcs'] = []
     data['signs'] = [{'x': x + PAD, 'y': y + PAD} for x, y in signs]
     # Doors and the mine road are walkable; every door must be reachable from the tower's.

@@ -22,6 +22,19 @@
   ],
   "arena": "sea"
  },
+ "asdal/desert": {
+  "name": "모래바람 사막",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 5,
+    "y": 12,
+    "text": "모래바람 사막\n\n모래 속에 숨어 사는 포켓몬이 있다. 바위 그늘도 살펴볼 것.\n서쪽: 초록 숲길"
+   }
+  ],
+  "arena": "desert"
+ },
  "asdal/fishhouse": {
   "name": "낚시의 집",
   "outdoor": false,
@@ -39,6 +52,29 @@
   ],
   "signs": [],
   "sec": "ROUTE_104"
+ },
+ "asdal/forest": {
+  "name": "초록 숲길",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [
+   {
+    "x": 2,
+    "y": 13,
+    "text": "초록 숲길\n\n키 큰 풀숲에는 숲에 사는 포켓몬이 숨어 있다.\n북쪽: 불꽃산 기슭  ·  동쪽: 모래바람 사막"
+   },
+   {
+    "x": 16,
+    "y": 2,
+    "text": "이 앞 북쪽은 불꽃산 기슭\n\n발밑의 재가 뜨거우니 조심할 것."
+   },
+   {
+    "x": 36,
+    "y": 18,
+    "text": "이 앞 동쪽은 모래바람 사막\n\n모래바람이 부는 날에는 앞이 잘 보이지 않는다."
+   }
+  ],
+  "arena": "forest"
  },
  "asdal/home": {
   "name": "마이 하우스",
@@ -525,5 +561,12 @@
   ],
   "signs": [],
   "arena": "cave"
+ },
+ "asdal/volcano": {
+  "name": "불꽃산 기슭",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [],
+  "arena": "volcano"
  }
 }

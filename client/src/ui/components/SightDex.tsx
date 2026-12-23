@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { Modal } from './bits';
 import { Sprite } from './Sprite';
 import { koSpecies, species } from '../../game/dex';
-import { WILD, sightKinds, type WildDef } from '../../game/townLife';
+import { WILD, sightKinds, WILD_PLACE_NAME, type WildDef } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';
 import { useMeta } from './games/frame';
 import { dayLabel } from '../../game/diary';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
-const PLACE: Record<string, string> = { mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장' };
+const PLACE: Record<string, string> = WILD_PLACE_NAME;
 const SLOT_KO: Record<string, string> = { late: '새벽', dawn: '이른 아침', morning: '아침', day: '낮', evening: '저녁', night: '밤' };
 const WX_KO: Record<string, string> = { clear: '맑은 날', rain: '비 오는 날', snow: '눈 오는 날' };
 const MONTHS = (m: number[]) => (m.length >= 3 ? `${m[0]}-${m[m.length - 1]}월` : m.map(x => `${x}월`).join(', '));

@@ -17,8 +17,12 @@ import type { Meta } from '../../game/types';
 
 const url = (k: string) => import.meta.env.BASE_URL + (k.includes('/') ? 'region/' : 'town/') + k + '.json';
 const cache = new Map<string, [number, number][]>();
-const LIFE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground'];
+const LIFE_MAPS: string[] = [...WILD_PLACES];
 
+const WILD_WHERE: Record<WildPlace, string> = {
+  mauville: '광장에 놀러 왔다', 'asdal/beach': '해변에 놀러 왔다', 'asdal/underground': '발굴장에 나타났다',
+  'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
+};
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number };
 export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
@@ -81,7 +85,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       if (!followerSprite(m.sp) || wildDone(meta, m.id, w)) continue;
       wildRef.current.push({ map: place, sp: m.sp, x: m.x, y: m.y });
       const name = koSpecies(m.sp);
-      const where = place === 'mauville' ? '광장에 놀러 왔다' : place === 'asdal/beach' ? '해변에 놀러 왔다' : '발굴장에 나타났다';
+      const where = WILD_WHERE[place];
       add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: m.legend ? 1 : 3, talk: (): Talk => {
         playCry(m.sp);
         const look = m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '';

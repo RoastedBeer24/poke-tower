@@ -1,7 +1,7 @@
 // 야생 포획 (game/catch.ts)
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { canCatch, catchChance, throwOf, throwBall, catchBlock, wildDone, throwsLeft, addBalls, ballCount, wildMon, catchClass, MAX_THROWS, BASE_RATE } from '../src/game/catch';
+import { canCatch, catchChance, throwOf, throwBall, catchBlock, wildDone, throwsLeft, addBalls, ballCount, wildMon, catchClass, BASE_RATE, CATCH_TURNS, turnsOf } from '../src/game/catch';
 import { WILD } from '../src/game/townLife';
 import { storageOf, capOf } from '../src/game/storage';
 import { finishCraft, findRecipe, BALL_MADE } from '../src/game/forge';
@@ -50,12 +50,15 @@ describe('야생 포획', () => {
     expect(wildMon('x:1', 'gyarados', true)).toEqual(wildMon('x:1', 'gyarados', true));
     expect(wildMon('x:1', 'gyarados', true).shiny).toBe(true);
   });
-  it('three throws at most; a break-out may run off', () => {
+  it('a visitor stays a few turns by class, then runs off; a break-out may run off', () => {
     const m = fresh();
     addBalls(m, 'poke', 10);
+    const turns = turnsOf(base.sp, base.place);
+    expect(turns).toBe(CATCH_TURNS[catchClass(base.sp, base.place)]);
     expect(throwBall(m, { id: 'b', ...base }, 0.99, 1)!.kind).toBe('broke');
     expect(throwBall(m, { id: 'b', ...base, t: 'miss' }, 0, 1)!.kind).toBe('miss');
-    expect(throwsLeft(m, 'b', 5)).toBe(MAX_THROWS - 2);
+    expect(throwsLeft(m, 'b', 5, base.sp, base.place)).toBe(turns - 2);
+    for (let i = 2; i < turns - 1; i++) expect(throwBall(m, { id: 'b', ...base }, 0.99, 1)!.kind).toBe('broke');
     expect(throwBall(m, { id: 'b', ...base }, 0.99, 1)!.kind).toBe('out');
     expect(wildDone(m, 'b', 5)).toBe(true);
     expect(throwBall(m, { id: 'c', ...base }, 0.99, 0)!.kind).toBe('fled');

@@ -10,6 +10,7 @@ import { itemName } from './items';
 import { tackleOf, BAITS, type BaitId } from './games/fishing';
 import { HELD } from './items';
 import { noteStat } from './stats';
+import WILD_MORE from '../data/wildmore.json';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 
@@ -101,7 +102,7 @@ export function openTiles(m: MapJson): [number, number][] {
 }
 
 // The farm has no follower to sense them (no follower on the home maps), so the mine takes its place.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -129,6 +130,18 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.88) return { kind: 'ore', key: rng.pick(['gold', 'magma', 'moon']), n: rng.int(1, 2) };
     if (r < 0.96) return { kind: 'item', key: 'good:nugget', n: 1 };
     return { kind: 'ore', key: 'gem', n: 1 };
+  }
+  if (map === 'asdal/volcano') {
+    if (r < 0.45) return { kind: 'ore', key: 'coal', n: rng.int(4, 9) };
+    if (r < 0.8) return { kind: 'ore', key: 'magma', n: rng.int(1, 2) };
+    if (r < 0.95) return { kind: 'tp', n: rng.int(3, 8) * 100 };
+    return { kind: 'item', key: 'good:nugget', n: 1 };
+  }
+  if (map === 'asdal/desert') {
+    if (r < 0.4) return { kind: 'ore', key: rng.pick(['copper', 'iron']), n: rng.int(3, 7) };
+    if (r < 0.65) return { kind: 'ore', key: rng.pick(['silver', 'gold']), n: 1 };
+    if (r < 0.9) return { kind: 'tp', n: rng.int(3, 8) * 100 };
+    return { kind: 'item', key: 'good:nugget', n: 1 };
   }
   if (map === 'asdal/beach') {
     if (r < 0.45) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
@@ -178,13 +191,18 @@ export function takeDowse(meta: Meta, id: string, day = today()): DowseLoot | nu
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano'];
+/** Where each place is, for the sighting dex and the visitor's line. */
+export const WILD_PLACE_NAME: Record<WildPlace, string> = {
+  mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
+};
 type Wx = 'clear' | 'rain' | 'snow';
 /** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/80. */
 export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
+const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
@@ -223,6 +241,22 @@ export const WILD: WildDef[] = [
   // the dig site (a cave)
   ...g([M], 'zubat geodude roggenrola diglett woobat drilbur aron nosepass sableye noibat bronzor mawile rolycoly nacli timburr dwebble glimmet sandshrew cubone onix paras machop makuhita whismur boldore carbink', {}),
   ...g([M], 'larvitar gible axew deino bagon beldum shieldon cranidos archen tyrunt amaura tinkatink orthworm klawf varoom', { rare: true }),
+  // 초록 숲길 (Viridian / Petalburg / Eterna / Ilex / Pinwheel / Lush Jungle style woods; tall grass)
+  ...g([F], 'caterpie metapod weedle kakuna pidgey oddish bellsprout paras pikachu nidoranf nidoranm wurmple silcoon cascoon shroomish seedot slakoth nincada sewaddle swadloon venipede cottonee petilil karrablast shelmet foongus burmy combee cherubi pikipek grubbin fomantis cutiefly dewpider skwovet blipbug gossifleur tarountula nymble smoliv bounsweet morelull exeggcute tangela aipom pineco ledyba hoppip sunkern shuckle', { when: DAYS }),
+  ...g([F], 'butterfree beedrill gloom weepinbell beautifly dustox breloom vigoroth leavanny whirlipede kricketune vespiquen ribombee lurantis passimian oranguru', { when: DAYS, rare: true }),
+  ...g([F], 'hoothoot spinarak venonat oddish gastly phantump stunky seviper zubat shroomish morelull drifloon pumpkaboo trevenant noctowl ariados', { when: NIGHT }),
+  ...g([F], 'scyther pinsir heracross snorlax chansey ditto kangaskhan tauros yanma sudowoodo teddiursa stantler skiploom treecko turtwig snivy chespin rowlet grookey sprigatito bulbasaur chikorita sawsbuck', { rare: true }),
+  ...g([F], 'deerling', { months: [...SPRING, ...AUTUMN] }),
+  ...g([F], 'volbeat illumise', { when: NIGHT, months: SUMMER }),
+  // 모래바람 사막 (Route 111 / Desert Resort / Route 228)
+  ...g([D], 'sandshrew trapinch cacnea baltoy sandile hippopotas skorupi drilbur darumaka dwebble yamask maractus scraggy silicobra helioptile nacli rhyhorn cubone diglett geodude phanpy gligar numel larvesta sigilyph', { when: DAYS }),
+  ...g([D], 'vibrava cacturne krokorok sandslash dugtrio graveler marowak donphan claydol scrafty sandaconda', { rare: true }),
+  ...g([D], 'yamask cacnea sandile gligar trapinch baltoy', { when: NIGHT }),
+  ...g([D], 'gible larvitar axew druddigon anorith lileep archeops cofagrigus', { rare: true }),
+  // 불꽃산 기슭 (Mt. Chimney / Fiery Path / Jagged Pass / Route 113's ash / Wela Volcano)
+  ...g([V], 'numel slugma torkoal magby ponyta vulpix growlithe houndour salandit fletchinder litleo larvesta heatmor charcadet sizzlipede rolycoly spoink machop grimer koffing spinda skarmory', {}),
+  ...g([V], 'camerupt magcargo magmar rapidash arcanine houndoom salazzle pyroar carkol centiskorch machoke grumpig', { rare: true }),
+  ...g([V], 'charmander cyndaquil torchic chimchar tepig fennekin litten scorbunny fuecoco turtonator darmanitan', { rare: true }),
   // 전설급 (owner's call: they turn up now and then)
   ...g([P], 'raikou entei', { when: DARK, legend: true }),
   ...g([B], 'suicune', { wx: ['rain'], legend: true }),
@@ -242,6 +276,14 @@ export const WILD: WildDef[] = [
   ...g([P], 'cobalion virizion terrakion tapukoko zeraora', { legend: true }),
   ...g([M], 'regirock registeel heatran diancie', { legend: true }),
   ...g([M], 'regice', { months: WINTER, legend: true }),
+  ...g([F], 'celebi', { when: ['dawn', 'morning'], legend: true }),
+  ...g([F], 'shaymin', { when: DAYS, months: SPRING, legend: true }),
+  ...g([F], 'virizion zarude', { legend: true }),
+  ...g([D], 'regirock landorus groudon', { when: DAYS, legend: true }),
+  ...g([V], 'heatran entei moltres volcanion groudon', { legend: true }),
+  ...g([V], 'hooh', { when: ['dawn'], legend: true }),
+  // every other Pokemon, placed by type and stage by tools/wildgen.ts (src/data/wildmore.json): all can be met somewhere
+  ...(WILD_MORE as WildDef[]),
 ];
 /** A wild one is shiny 1 time in this many (seeded, the same on every device). */
 export const WILD_SHINY = 128;

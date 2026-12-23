@@ -175,9 +175,11 @@ export function seasonNow(): Season {
   return m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
 /** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
-function SeasonFx({ phase }: { phase: string }) {
+/** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert has none of them. */
+const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null };
+function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
   const se = seasonNow();
-  const kind = se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
+  const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
   const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ l: (i * 37 + 11) % 100, d: 6 + (i * 13) % 7, delay: -((i * 29) % 11), s: 0.6 + ((i * 7) % 5) / 6 })), []);
   if (!kind) return null;
   return <div className={'town-season ' + kind}>{bits.map((b, i) => <i key={i} style={{ left: b.l + '%', animationDuration: b.d + 's', animationDelay: b.delay + 's', transform: `scale(${b.s})` }} />)}</div>;
@@ -1631,7 +1633,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
-      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} />}
+      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />

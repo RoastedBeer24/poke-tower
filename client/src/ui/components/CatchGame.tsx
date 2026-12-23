@@ -18,7 +18,7 @@ import { mini, useFxOverlay } from '../miniFx';
 
 const BALL_IMG = (b: BallId) => `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png`;
 const SHEET = (b: BallId) => `${import.meta.env.BASE_URL}balls/${CATCH_BALLS[b].item}.png`;
-const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave' };
+const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano' };
 const W = 320, H = 180, CX = W / 2, CY = 88, R = 46; // stage size (PokeRogue's arena backdrop), the circle's centre / radius
 const PLATE_Y = 118; // where the foe's plate (and the Pokemon's feet) is
 const RING_MS = 1700, FLY_MS = 480, SHAKE_MS = 650;
@@ -60,7 +60,7 @@ export function CatchGame({ id, sp, shiny, place, w, onClose }: { id: string; sp
   const ring = ringAt(now);
   const monX = CX + swayAt(now, legend);
   const chanceNow = catchChance(cls, ball, 'hit', curve);
-  const left = throwsLeft(meta, id, w);
+  const left = throwsLeft(meta, id, w, sp, place);
 
   const throwAt = (x: number, y: number) => {
     if (phase !== 'aim' || ballCount(meta, ball) <= 0) return;
@@ -83,7 +83,7 @@ export function CatchGame({ id, sp, shiny, place, w, onClose }: { id: string; sp
         holdInput(300);
         sfx('error');
         setLine('볼이 빗나갔다!');
-        if (r.kind === 'out') { setLine(`볼이 빗나갔다… ${iga(name)} 흥미를 잃고 떠나 버렸다.`); setPhase('end'); }
+        if (r.kind === 'out') { setLine(`볼이 빗나갔다… 시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); }
         else setPhase('aim');
         return;
       }
@@ -105,7 +105,7 @@ export function CatchGame({ id, sp, shiny, place, w, onClose }: { id: string; sp
           setPhase('end');
         } else if (r.kind === 'out') {
           sfx('flee');
-          setLine(`${iga(name)} 볼에서 나왔다… 그리고 어디론가 가 버렸다.`);
+          setLine(`${iga(name)} 볼에서 나왔다… 시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`);
           setPhase('end');
         } else {
           sfx('error');
@@ -172,7 +172,7 @@ export function CatchGame({ id, sp, shiny, place, w, onClose }: { id: string; sp
             </div>
             <div className="row" style={{ gap: 8, justifyContent: 'center', marginTop: 8, alignItems: 'center' }}>
               <label className="row" style={{ gap: 4, alignItems: 'center' }}><input type="checkbox" checked={curve} disabled={busy} onChange={e => setCurve(e.target.checked)} /> 커브볼 (C)</label>
-              <span className="muted" style={{ fontSize: 12 }}>남은 볼 던지기 {left}번 · {legend ? '전설' : cls === 'rare' ? '드묾' : '보통'}</span>
+              <span className="muted" style={{ fontSize: 12 }}>남은 턴 {left} · {legend ? '전설' : cls === 'rare' ? '드묾' : '보통'}</span>
             </div>
             <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '6px 0 0' }}>하얀 원 안을 클릭해 던져요. 색 고리가 작을 때 맞히면 더 잘 잡혀요. (Space = 지금 위치로)</p>
           </>

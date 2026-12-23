@@ -480,12 +480,25 @@ right away (then reported). Ask only real design decisions with no clear answer.
   legendary visitors offer 「포획하기」 (`canCatch`); a Pokemon GO throw: click where the ball lands inside the white circle while the visitor
   sways, the coloured ring shrinks / grows (`throwOf` → hit / Nice / Great / Excellent, `THROW_MULT`), 커브볼 = smaller circle x1.2; odds
   `BASE_RATE` 30 / 15 / 3% (common / rare / legend, `catchClass` from WILD) x ball (`CATCH_BALLS` 몬스터볼 1 / 슈퍼볼 1.5 / 하이퍼볼 2) with caps
-  `CAP`; 3 throws per visitor (`MAX_THROWS`), a break-out may run off (`FLEE_RATE`); `throwBall` rolls and saves at once (no re-roll on reload),
+  `CAP`; a visitor stays only `CATCH_TURNS` turns (one throw = one turn: common 5 / rare 4 / legend 3, `turnsOf`, 「남은 턴」 in the window), then runs off and is gone from the outdoors for its window (owner's call); a break-out may run off too (`FLEE_RATE`); `throwBall` rolls and saves at once (no re-roll on reload),
   a catch = `wildMon(id)` (seeded, same on every device, shiny kept, `rec.from` '야생 포획') straight into the box (`deposit`; a full box
   blocks), `SightEntry.c` counts it (🎯 in the dex). Balls `meta.catchBalls` (saveSync count): 도구 노점 sells 몬스터볼 (`BALL_PRICE`), the
   smithy makes all three (`Recipe.ball`, `BALL_MADE` by grade; 슈퍼볼 / 하이퍼볼 are level 5 / 7 = bars, home smithy). `meta.wildTried` (one
   window: throws per visitor, the gone ones; saveSync 'newer') hides a caught / fled visitor for its window. Achievements catch-1/10/50,
   catch-legend, catch-shiny. Ball pictures: PokeAPI item icons `public/catch`, the throw / shake = `public/balls` sheets. The Pokemon quiz plays no music while open (`Quiz.tsx`). Guessing games (quiz, high-low, memory, race) draw from `dex.ts` `ORIGINAL_SPECIES` (no 포모나 forms).
+  야외 사냥터 (owner's call, 2026-12): the plaza's east road (rows 20-21, `plaza.py` warps 13-14) leads to 초록 숲길 `asdal/forest`,
+  whose north path goes to 불꽃산 기슭 `asdal/volcano` and east path to 모래바람 사막 `asdal/desert`; all three drawn FROM SCRATCH by
+  `tools/region/maps/forest.py` / `desert.py` / `volcano.py` on the shared rules of `tools/region/outdoor.py` (`Plan.coarse` = the wood at
+  tree resolution, so a tree is never cut in two; `general` = Emerald's pieces for trees (a one-row wood fails the build), grass, tall grass
+  0x00d, flowers, ponds, roads, Route 111's sand with its grass edge, rectangular deep sand, boulders, rocks; `edge_warps`, `reachable`);
+  the volcano = Mt. Chimney's ash ground, one-wide ash trees, ash ridges and the crater (lava cells with the corner pieces where it narrows,
+  the rock walls / ash bank on the ash beside and below it). Names / music (PokeRogue forest / desert / volcano) / arenas in TownLobby
+  `placeOf` / `PLACE_BGM`, CatchGame `ARENA`; the forest has the town's weather, the desert a sandstorm on rain days, the volcano falling
+  ash (`Town` `SEASON_MAP`). Wild Pokemon: hand-written groups per place in `townLife.ts` `WILD` (original habitats), and EVERY other
+  original Pokemon with a town sprite from `src/data/wildmore.json`, made by `tools/wildgen.ts` (`cd client && npx vite-node ../tools/wildgen.ts`;
+  re-run after editing WILD's groups): placed by type (`HOME`: water = beach, fire = volcano, ground / rock = desert, bug / grass / poison =
+  forest, steel / ice = the mine, ghost / dark at night...), evolved or BST 500+ = rare, legendaries = legend; a test checks every kind is
+  somewhere. `WILD_PLACE_NAME`, dowsing on all six outdoor maps (desert ores, volcano coal / magma).
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.

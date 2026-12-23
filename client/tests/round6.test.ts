@@ -8,9 +8,9 @@ import { Rng } from '../src/game/rng';
 import { createMon } from '../src/game/mon';
 import { DEFAULT_KEYS, KEY_ACTIONS } from '../src/ui/keymap';
 import { tripBlock, startTrip, haulOf, collectTrip, activeTrips, PLACES, type Trip } from '../src/game/expedition';
-import { openTiles, RESIDENTS, residentsOn, slotOf, dowseSpots, takeDowse, dowseLoot, lootText, wildNow, wildPool, noteSighting, WILD, WILD_WINDOW, DOWSE_PER_MAP } from '../src/game/townLife';
+import { openTiles, RESIDENTS, residentsOn, slotOf, dowseSpots, takeDowse, dowseLoot, lootText, wildNow, wildPool, noteSighting, WILD, WILD_WINDOW, WILD_PLACES, DOWSE_PER_MAP } from '../src/game/townLife';
 
-import { species } from '../src/game/dex';
+import { species, ORIGINAL_SPECIES } from '../src/game/dex';
 import { today } from '../src/game/tp';
 
 const meta = (more: Partial<Meta> = {}): Meta => ({ tp: 0, works: { forge: { ore: {}, xp: 0, goods: [] }, flags: [] }, ...more } as unknown as Meta);
@@ -162,6 +162,10 @@ describe('야생 출몰 · 목격 도감', () => {
     for (const w of WILD) expect(!!(follow[species(w.sp).id] ?? follow[species(species(w.sp).baseSpecies).id]), w.sp).toBe(true);
     expect(new Set(WILD.map(w => w.sp)).size).toBeGreaterThan(250);
     expect(WILD.filter(w => w.legend).length).toBeGreaterThan(20);
+    // every original Pokemon with a town sprite turns up somewhere outdoors (owner's call)
+    const kinds = new Set(WILD.map(w => species(w.sp).id));
+    for (const id of ORIGINAL_SPECIES) if (follow[id] && !species(id).battleOnly) expect(kinds.has(id), id).toBe(true);
+    for (const p of WILD_PLACES) expect(WILD.filter(w => w.where.includes(p)).length, p).toBeGreaterThan(40);
   });
   it('legends are rare and shinies show up now and then', () => {
     const big: [number, number][] = Array.from({ length: 200 }, (_, i) => [i % 20, Math.floor(i / 20)]);

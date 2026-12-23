@@ -10,7 +10,7 @@ export interface PetAt { map: string; surfing: boolean; phase: Phase; weather: '
 interface Line { t: string; e: number }
 
 /** Which kind of place a map is. */
-export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 'lab' | 'smithy' | 'mine' | 'beach' | 'fishhouse' | 'other' {
+export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 'lab' | 'smithy' | 'mine' | 'beach' | 'fishhouse' | 'forest' | 'desert' | 'volcano' | 'other' {
   if (map === 'mauville') return 'plaza';
   if (map === 'towerlobby') return 'tower';
   if (map === 'corner') return 'corner';
@@ -20,6 +20,9 @@ export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 
   if (map === 'asdal/underground') return 'mine';
   if (map === 'asdal/beach') return 'beach';
   if (map === 'asdal/fishhouse') return 'fishhouse';
+  if (map === 'asdal/forest') return 'forest';
+  if (map === 'asdal/desert') return 'desert';
+  if (map === 'asdal/volcano') return 'volcano';
   return 'other';
 }
 
@@ -29,7 +32,7 @@ export function petLines(sp: string, n: string, at: PetAt): Line[] {
   const has = (t: string) => types.includes(t);
   const out: Line[] = [];
   const add = (e: number, ...ts: string[]) => { for (const t of ts) out.push({ t, e }); };
-  const place = placeKind(at.map), outdoor = place === 'plaza' || place === 'beach';
+  const place = placeKind(at.map), outdoor = place === 'plaza' || place === 'beach' || place === 'forest' || place === 'desert' || place === 'volcano';
   // Where you are.
   switch (place) {
     case 'plaza': add(EMO.happy, `${iga(n)} 광장 구경에 신이 났다.`, `${iga(n)} 지나가는 사람들을 흥미롭게 바라보고 있다.`); add(EMO.curious, `${iga(n)} 노점 쪽에서 나는 냄새에 코를 킁킁거린다.`); break;
@@ -54,6 +57,24 @@ export function petLines(sp: string, n: string, at: PetAt): Line[] {
       else if (has('Fire') || has('Rock') || has('Ground')) add(EMO.upset, `${iga(n)} 파도가 밀려올 때마다 슬금슬금 뒤로 물러난다.`);
       else add(EMO.happy, `${iga(n)} 모래사장에 발자국을 남기며 즐거워한다.`);
       add(EMO.curious, `${iga(n)} 바닷속에 뭔가 있는 걸 알아챈 것 같다.`);
+      break;
+    case 'forest':
+      if (has('Grass') || has('Bug')) add(EMO.happy, `${iga(n)} 숲 냄새를 맡고 신이 났다.`, `${iga(n)} 풀숲 사이를 폴짝폴짝 뛰어다니고 싶어 한다.`);
+      else if (has('Fire')) add(EMO.pensive, `${iga(n)} 나뭇가지에 불똥이 튀지 않게 조심하고 있다.`);
+      else add(EMO.curious, `${iga(n)} 풀숲이 바스락거릴 때마다 그쪽을 쳐다본다.`);
+      add(EMO.music, `${iga(n)} 숲속 새소리에 귀를 기울이고 있다.`);
+      break;
+    case 'desert':
+      if (has('Ground') || has('Rock') || has('Fire')) add(EMO.happy, `${iga(n)} 뜨끈한 모래가 마음에 드는 모양이다.`);
+      else if (has('Water') || has('Ice') || has('Grass')) add(EMO.sad, `${iga(n)} 메마른 바람에 조금 지친 것 같다.`, `${iga(n)} 물이 마시고 싶은 눈치다.`);
+      else add(EMO.surprise, `${iga(n)} 모래바람에 눈을 질끈 감았다.`);
+      add(EMO.curious, `${iga(n)} 모래 속에서 뭔가 움직인 걸 본 것 같다.`);
+      break;
+    case 'volcano':
+      if (has('Fire')) add(EMO.happy, `${iga(n)} 화산의 열기에 기운이 펄펄 넘친다.`, `${iga(n)} 용암을 보며 고향에 온 듯 눈을 반짝인다.`);
+      else if (has('Water') || has('Ice') || has('Grass') || has('Bug')) add(EMO.upset, `${iga(n)} 뜨거운 땅 위에서 발을 동동 구르고 있다.`);
+      else add(EMO.surprise, `${iga(n)} 발밑에서 올라오는 열기에 깜짝 놀랐다.`);
+      add(EMO.pensive, `${iga(n)} 흩날리는 화산재를 가만히 바라보고 있다.`);
       break;
     case 'fishhouse': add(EMO.curious, `${iga(n)} 벽에 걸린 낚싯대를 신기하게 보고 있다.`); break;
     default: add(EMO.happy, `${iga(n)} 이쪽을 바라보며 웃고 있다.`);

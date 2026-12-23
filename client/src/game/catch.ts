@@ -1,8 +1,9 @@
 // 야생 포획 (owner's call, 2026-12): the town's wild visitors (game/townLife.ts WILD) that are fully evolved, and the
 // 전설급 ones, can be caught with a Pokemon GO style throw (ui/components/CatchGame.tsx). Outdoor balls (몬스터볼 / 슈퍼볼 /
 // 하이퍼볼) are their own stock, `meta.catchBalls`: 몬스터볼 from the 도구 노점, all three from the smithy. A caught one goes
-// straight into the box like a scout signing. Each visitor can be tried once a window: up to MAX_THROWS balls, and it may
-// run off after a ball it broke out of. The roll is made and saved before the animation, so a reload never re-rolls.
+// straight into the box like a scout signing. Each visitor stays only a few turns (one throw = one turn, CATCH_TURNS by
+// class); when they are used up it runs off and is gone from the outdoors for its window. It may also run off after a ball
+// it broke out of. The roll is made and saved before the animation, so a reload never re-rolls.
 import type { Meta, Mon } from './types';
 import { species, isLegendary } from './dex';
 import { makeSet } from './facility/sets';
@@ -22,7 +23,10 @@ export const CATCH_BALLS: Record<BallId, { name: string; mult: number; item: str
 };
 /** The 도구 노점's price for one outdoor 몬스터볼. */
 export const BALL_PRICE = 200;
-export const MAX_THROWS = 3;
+/** Turns (throws) a visitor stays for, by class; then it runs off (owner's call). */
+export const CATCH_TURNS = { common: 5, rare: 4, legend: 3 } as const;
+/** The most any visitor stays (old name). */
+export const MAX_THROWS = CATCH_TURNS.common;
 
 export type Throw = 'miss' | 'hit' | 'nice' | 'great' | 'excellent';
 export const THROW_MULT: Record<Throw, number> = { miss: 0, hit: 1, nice: 1.3, great: 1.6, excellent: 2 };
@@ -80,7 +84,10 @@ const triedOf = (meta: Meta, w: number): TriedSave => {
 };
 /** This visitor is gone for this player (caught, ran off, or out of throws). */
 export const wildDone = (meta: Meta, id: string, w: number) => (meta.wildTried?.w === w && (meta.wildTried.done ?? []).includes(id));
-export const throwsLeft = (meta: Meta, id: string, w: number) => MAX_THROWS - (meta.wildTried?.w === w ? meta.wildTried.n?.[id] ?? 0 : 0);
+export const turnsOf = (sp: string, place: WildPlace) => CATCH_TURNS[catchClass(sp, place)];
+/** Turns this visitor has left (sp / place give its class; without them the most any visitor has). */
+export const throwsLeft = (meta: Meta, id: string, w: number, sp?: string, place?: WildPlace) =>
+  Math.max(0, (sp && place ? turnsOf(sp, place) : MAX_THROWS) - (meta.wildTried?.w === w ? meta.wildTried.n?.[id] ?? 0 : 0));
 export function catchBlock(meta: Meta, id: string, w: number): string | null {
   if (wildDone(meta, id, w)) return '이미 어디론가 가 버렸다.';
   if (boxFull(storageOf(meta))) return '박스가 가득 찼다. 박스에서 목장으로 보내 자리를 만든 뒤에 잡자.';
@@ -98,7 +105,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const used = (tr.n![o.id] = (tr.n![o.id] ?? 0) + 1);
   const cls = catchClass(o.sp, o.place);
   const chance = catchChance(cls, o.ball, o.t, o.curve);
-  const left = used < MAX_THROWS;
+  const left = used < CATCH_TURNS[cls];
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
   if (o.t === 'miss') return left ? end('miss', 0) : end('out', 0);
   if (roll < chance) {
