@@ -1,5 +1,6 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
+import { QtyInput } from './QtyInput';
 import { useEffect, useState } from 'react';
 import { useTab } from '../remember';
 import { useApp, toast, getState } from '../store';
@@ -338,7 +339,7 @@ function Smelter({ meta }: { meta: Meta }) {
               <span style={{ fontSize: 11 }}>{costText(0, smeltCost(m, k))} · {mmss(smeltMs(meta, m, k))}</span>
               <span className="muted" style={{ fontSize: 11 }}>가진 것 {meta.works?.forge?.ore[BAR_OF[m]] ?? 0}개</span>
             </div>
-            <input type="number" min={1} max={SMELT_MAX} value={k} style={{ width: 52 }} onChange={e => setN(x => ({ ...x, [m]: Math.max(1, Math.min(SMELT_MAX, Math.floor(+e.target.value) || 1)) }))} />
+            <QtyInput value={k} set={v => setN(x => ({ ...x, [m]: v }))} max={(() => { let most = SMELT_MAX; while (most > 1 && smeltBlock(meta, m, most) && !smeltBlock(meta, m, 1)) most--; return most; })()} width={44} />
             <button className="btn small primary" disabled={!!why} title={why ?? undefined} onClick={() => {
               let ok = false;
               updateSlot(s => { ok = startSmelt(s.meta, m, k); });

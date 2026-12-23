@@ -1,5 +1,6 @@
 // 포켓 증권 board: market list by sector, funds, news, and the account (holdings, shorts, reserved orders, profit
 // history, 증권 업적). Rules and prices in game/market.ts; everything here is in TP.
+import { QtyInput } from './QtyInput';
 import { useEffect, useMemo, useState } from 'react';
 import { useTab } from '../remember';
 import { useApp, toast } from '../store';
@@ -85,15 +86,6 @@ function NewsLine({ n, onOpen }: { n: NewsItem; onOpen?: (id: string) => void })
   );
 }
 
-function Stepper({ value, set, min = 1, max, step = 1, fmt }: { value: number; set: (n: number) => void; min?: number; max: number; step?: number; fmt?: (n: number) => string }) {
-  return (
-    <div className="mk-stepper">
-      <button type="button" className="btn small" disabled={value <= min} onClick={() => set(Math.max(min, value - step))} aria-label="줄이기">−</button>
-      <b className="num">{fmt ? fmt(value) : value}</b>
-      <button type="button" className="btn small" disabled={value >= max} onClick={() => set(Math.min(max, value + step))} aria-label="늘리기">+</button>
-    </div>
-  );
-}
 
 /** One stock's page: chart, news, trading, short selling and a reserved order. */
 function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: number; act: (f: (m: Meta) => TradeResult, sound?: 'buy' | 'confirm') => void; onBack: () => void }) {
@@ -153,11 +145,7 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
         <div className="mk-trade">
           <div className="mk-qty">
             <span>수량</span>
-            <Stepper value={n} set={setQty} max={maxQty} fmt={v => `${v}주`} />
-            <div className="mk-quick">
-              {[1, 10].map(v => <button key={v} type="button" className="btn small" onClick={() => setQty(v)}>{v}</button>)}
-              <button type="button" className="btn small" onClick={() => setQty(maxQty)}>최대</button>
-            </div>
+            <QtyInput value={n} set={setQty} max={maxQty} unit="주" width={90} />
           </div>
           <div className="mk-actions">
             <button type="button" className="btn primary" onClick={() => { if (bp * n >= 5000 && !confirm(`${tpText(bp * n)}로 ${n}주를 살까요?`)) return; act(m => buy(m, c.id, n, tick), 'buy'); }}>사기<small>{tpText(bp * n)}</small></button>
@@ -181,12 +169,12 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
           </div>
           <div className="mk-qty">
             <span>{side === 'buy' ? '사는 값' : '파는 값'}</span>
-            <Stepper value={limit} set={setLimit} min={1} max={p * 3} step={stepL} fmt={v => `${v.toLocaleString()} TP`} />
+            <QtyInput value={limit} set={setLimit} min={1} max={p * 3} step={stepL} unit="TP" maxButton={false} width={90} />
             <span className="num" style={{ fontSize: 11, color: toneColor(limit - p) }}>지금보다 {signed(pct(limit, side === 'buy' ? bp : sp))}</span>
           </div>
           <div className="mk-qty">
             <span>수량</span>
-            <Stepper value={n} set={setQty} max={side === 'sell' ? Math.max(1, h?.qty ?? 1) : canBuy} fmt={v => `${v}주`} />
+            <QtyInput value={n} set={setQty} max={side === 'sell' ? Math.max(1, h?.qty ?? 1) : canBuy} unit="주" width={90} />
           </div>
           <button type="button" className="btn primary" disabled={side === 'sell' && !h} onClick={() => { if (side === 'buy' && limit * n >= 5000 && !confirm(`${tpText(limit * n)}를 맡기고 예약을 걸까요?`)) return; act(m => placeOrder(m, c.id, side, limit, side === 'sell' ? Math.min(n, h?.qty ?? 0) : n, tick), 'confirm'); }}>
             예약 걸기{side === 'buy' ? ` (${tpText(limit * n)} 맡김)` : ''}

@@ -638,6 +638,8 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .mk-trade { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 0 8px 8px 8px; background: #efe6cf; margin-top: -8px; }
 .mk-qty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; }
 .mk-qty > span:first-child { width: 44px; }
+.qty-input { display: inline-flex; align-items: center; gap: 6px; }
+.qty-input input { text-align: right; font-size: 14px; font-weight: 700; padding: 4px 6px; font-variant-numeric: tabular-nums; }
 .mk-stepper { display: inline-flex; align-items: center; gap: 4px; }
 .mk-stepper b { min-width: 72px; text-align: center; font-size: 14px; }
 .mk-stepper .btn { min-width: 34px; }

@@ -1,4 +1,5 @@
 // 낚시의 집 (the beach's fishing house, NPC fish_shop): rods, bait and tackle for TP. Rules: game/games/fishing.ts.
+import { QtyInput } from './QtyInput';
 import { useState } from 'react';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
@@ -18,6 +19,7 @@ const ROD_ICON = ['', 'rod_old', 'rod_good', 'rod_super'];
 export function FishShop({ onClose }: { onClose: () => void }) {
   const meta = useMeta(), t = tackleOf(meta), lv = levelIn(meta, 'angler');
   const [tab, setTab] = useState<'rod' | 'bait' | 'gear'>(t.rod ? 'bait' : 'rod');
+  const [qty, setQty] = useState<Partial<Record<BaitId, number>>>({});
   const next = RODS[t.rod + 1], why = rodBlock(meta, lv), slots = RODS[t.rod]!.slots;
   const rod = () => {
     if (!next || why || !confirm(`${costText(next.tp, next.ores as Partial<Record<Ore, number>>)}를 써서 ${eul(next.name)} 살까요?`)) return;
@@ -73,6 +75,7 @@ export function FishShop({ onClose }: { onClose: () => void }) {
         {tab === 'bait' && <div className="col" style={{ gap: 6 }}>
           {BAIT_IDS.map(id => {
             const b = BAITS[id], locked = t.rod < b.rod;
+            const most = Math.max(1, Math.min(999, Math.floor((meta.tp ?? 0) / b.tp))), n = Math.min(qty[id] ?? 10, most);
             return (
               <div key={id} className="fshop-row">
                 <img src={fishIcon(b.icon)} alt="" />
@@ -80,8 +83,8 @@ export function FishShop({ onClose }: { onClose: () => void }) {
                   <b>{b.name} <span className="muted">×{t.bait[id] ?? 0}</span></b>
                   <span className="muted">{b.what} 한 번 던질 때마다 하나씩 써요.{locked ? ` (${RODS[b.rod]!.name}부터)` : ''}</span>
                 </div>
-                <button className="btn small" disabled={locked || (meta.tp ?? 0) < b.tp} onClick={() => bait(id, 1)}>1개 {tpText(b.tp)}</button>
-                <button className="btn small" disabled={locked || (meta.tp ?? 0) < b.tp * 10} onClick={() => bait(id, 10)}>10개</button>
+                <QtyInput value={n} set={v => setQty(q => ({ ...q, [id]: v }))} max={most} width={52} />
+                <button className="btn small primary" disabled={locked || (meta.tp ?? 0) < b.tp * n} onClick={() => bait(id, n)}>{tpText(b.tp * n)}</button>
               </div>
             );
           })}

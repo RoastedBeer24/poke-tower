@@ -61,6 +61,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,
   styles.css `.modal.wide`) for windows with long lists, and `.pc-grid2` = two to a row on a wide screen, one under 760 px
   (forge recipes, scout candidates, the phone's apps, 노점 wares `.ware-grid`, the skill trees' branches `.skill-branches`).
+- Amounts (owner's call): every quantity picker is `ui/components/QtyInput.tsx` (type it, mouse wheel / ↑↓ = ±step, Shift = x10, 「최대」 = the most allowed): stocks (amount and order price), 노점 wares with lots, fishing bait, the 제련로. No +/- or 5/10 buttons.
 - Windows remember (개선안 34, per device in localStorage, `ui/remember.ts`): `useTab(key, init, ok)` = the last tab (smithy per
   place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
   (`useWinSize`, `pt:win:<title>`). Team pickers (facilities, PvP, ghost) show `TeamTypeChart` (팀 상성 점검: weak / resist / immune

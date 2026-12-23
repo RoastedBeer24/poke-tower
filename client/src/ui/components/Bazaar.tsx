@@ -1,5 +1,7 @@
 // 노점 거리: one stall's wares (any stall of game/bazaar.ts STALLS). The list is made from the save every render, so a
 // new stall needs no change here.
+import { useState } from 'react';
+import { QtyInput } from './QtyInput';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { toast } from '../store';
@@ -25,6 +27,7 @@ function Icon({ i }: { i?: WareIcon }) {
 
 export function Bazaar({ stall, onClose }: { stall: string; onClose: () => void }) {
   const meta = useMeta(), st = stallById(stall);
+  const [qty, setQty] = useState<Record<string, number>>({});
   if (!st) return null;
   const wares = st.wares(meta), tp = meta.tp ?? 0;
   const buy = (id: string, name: string, price: number, n: number) => {
@@ -50,11 +53,15 @@ export function Bazaar({ stall, onClose }: { stall: string; onClose: () => void 
                 {(w.note || w.block) && <span className="muted">{w.block ? `${w.block} · ` : ''}{w.note}</span>}
               </div>
               {w.owned ? <span className="chip">가지고 있음</span>
-                : (w.lots ?? [1]).map(n => (
-                  <button key={n} className={'btn small' + (n === 1 ? ' primary' : '')} disabled={!!w.block || tp < w.price * n} title={w.block || undefined} onClick={() => buy(w.id, w.name, w.price, n)}>
-                    {n === 1 ? tpText(w.price) : `×${n}`}
-                  </button>
-                ))}
+                : (w.lots ?? [1]).some(n => n > 1) ? (() => {
+                  // Any number (owner's call): typed or scrolled, 「최대」 = as many as the TP buys.
+                  const most = Math.max(1, Math.min(999, Math.floor(tp / w.price))), n = Math.min(qty[w.id] ?? 1, most);
+                  return <>
+                    <QtyInput value={n} set={v => setQty(q => ({ ...q, [w.id]: v }))} max={most} width={52} />
+                    <button className="btn small primary" disabled={!!w.block || tp < w.price * n} title={w.block || undefined} onClick={() => buy(w.id, w.name, w.price, n)}>{tpText(w.price * n)}</button>
+                  </>;
+                })()
+                : <button className="btn small primary" disabled={!!w.block || tp < w.price} title={w.block || undefined} onClick={() => buy(w.id, w.name, w.price, 1)}>{tpText(w.price)}</button>}
             </div>
           )) : <span className="muted">지금은 파는 물건이 없어요. 다음에 다시 와 주세요.</span>}
         </div>
