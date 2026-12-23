@@ -399,10 +399,14 @@ export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number =
   return null;
 }
 
-export interface FishEntry { n: number; best: number; shiny?: boolean }
-export function noteCatch(dex: Record<string, FishEntry>, id: string, cm: number, shiny: boolean): boolean {
+/** `fast` = the quickest landing in seconds (bosses' 도전 기록). */
+export interface FishEntry { n: number; best: number; shiny?: boolean; fast?: number }
+/** Seconds a reel took (the bar runs at 60 steps a second), to a tenth. */
+export const reelSecs = (r: Reel) => Math.round(r.t / 6) / 10;
+export function noteCatch(dex: Record<string, FishEntry>, id: string, cm: number, shiny: boolean, secs?: number): boolean {
   const e = (dex[id] ??= { n: 0, best: 0 });
   e.n++;
+  if (secs !== undefined && secs > 0 && (e.fast === undefined || secs < e.fast)) e.fast = secs;
   if (shiny) e.shiny = true;
   const record = cm > e.best;
   if (record) e.best = cm;
@@ -452,13 +456,14 @@ export function fishTune(sk: Ranks | undefined): FishTune {
 export const castWith = (power: number, t: FishTune) => Math.min(1, power + t.castBonus * (0.5 + power / 2));
 /** The skills' knobs with the gear on top: the rod and the smithy's reel (forge.ts TOOLS 'reel', tier 0-3) widen the bar,
  *  tackle in use adds its own, the bait shortens the wait. */
-export function gearTune(t: FishTune, rod: number, reel: number, use: GearId[], bait?: BaitId | null): FishTune {
+export function gearTune(t: FishTune, rod: number, reel: number, use: GearId[], bait?: BaitId | null, engrave?: string): FishTune {
   const has = (g: GearId) => use.includes(g);
+  // 릴 각인 (forge.ts ENGRAVES): 인내 = the meter drains less, 보물찾기 = more treasure
   return {
     ...t,
     zone: t.zone + (RODS[rod]?.zone ?? 0) + 1.5 * reel + (has('float') ? 3 : 0),
-    drain: t.drain * (1 - 0.06 * reel) * (has('grip') ? 0.7 : 1),
-    treasure: t.treasure + (has('dowsing') ? 0.12 : 0),
+    drain: t.drain * (1 - 0.06 * reel) * (has('grip') ? 0.7 : 1) * (engrave === 'r_calm' ? 0.88 : 1),
+    treasure: t.treasure + (has('dowsing') ? 0.12 : 0) + (engrave === 'r_find' ? 0.06 : 0),
     baitKeep: Math.min(0.9, t.baitKeep + (has('baitbox') ? 0.25 : 0)),
     bite: t.bite + (has('quickhook') ? 500 : 0),
     delay: t.delay * (has('quickhook') ? 0.85 : 1) * (bait ? BAITS[bait].delay : 1),

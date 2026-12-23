@@ -156,9 +156,9 @@ function currentSave(data: string): boolean {
 }
 
 // 지하 발굴장: shared sparkling walls and ore veins (migration 0007). Same rules as the client's game/mine.ts.
-const MINE_SPOT = /^(dig|ore)_r?\d{1,2}$/;
+const MINE_SPOT = /^(dig|ore)_[rx]?\d{1,2}$/;   // _x = 깊은 균열 veins (client game/mine.ts RIFT_SPOTS)
 const MINE_CLAIM_MS = 6 * 60_000;   // a claim left by someone who closed the game lapses after this
-const mineRespawn = (spot: string) => (/_r\d+$/.test(spot) ? 60 : 10) * 60_000;
+const mineRespawn = (spot: string) => (/_r\d+$/.test(spot) ? 60 : /_x\d+$/.test(spot) ? 15 : 10) * 60_000;   // _x: one rift lasts 15 min
 const FORGE_ID = /^[a-z]{2,8}:\d{1,2}:\d{1,9}$/;
 const FORGE_CLAIM_MS = 4 * 60_000;      // a repair left by someone who closed the game frees up after this
 const FORGE_KEEP_MS = 3 * 3600_000;     // orders leave the board within 30 minutes; rows are kept a while longer

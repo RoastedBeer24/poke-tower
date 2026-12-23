@@ -13,7 +13,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId,
+  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId, ENGRAVES, ENGRAVE_IDS, engraveBlock, engrave,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -183,7 +183,8 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
             </div>
           );
         })}
-        {tab === 'tool' && <span className="muted" style={{ fontSize: 11 }}>도구를 강화하면 대장일 한 판으로 만들어 줘요. 품질과 상관없이 완성돼요. (괭이·낚싯대 부품은 곧 추가돼요)</span>}
+        {tab === 'tool' && <span className="muted" style={{ fontSize: 11 }}>도구를 강화하면 대장일 한 판으로 만들어 줘요. 품질과 상관없이 완성돼요.</span>}
+        {tab === 'tool' && <Engraver meta={meta} />}
         {tab === 'make' && place === 'town' && <span className="muted" style={{ fontSize: 11 }}>광장 대장간에서는 기본 물건(Lv.{TOWN_MAX_LEVEL + 1}까지)만 만들 수 있어요. 더 좋은 물건과 도구 강화는 마이 하우스의 사설 대장간에서 해요.</span>}
         {tab === 'fac' && <SmithyUpgrade meta={meta} />}
         {tab === 'fac' && FAC_IDS.map(id => {
@@ -275,6 +276,37 @@ function LiquidBar({ meta }: { meta: Meta }) {
 }
 
 /** 제련로 (개선안 15): put ore and coal in, bars come out in real time; one batch a furnace step. */
+/** 각인: one engraving per tool (forge.ts ENGRAVES), paid with TP and bars; a new one replaces the old. */
+function Engraver({ meta }: { meta: Meta }) {
+  const f = meta.works?.forge;
+  return (
+    <div className="col" style={{ gap: 6, marginTop: 8 }}>
+      <b>도구 각인</b>
+      <span className="muted" style={{ fontSize: 11 }}>도구마다 각인을 하나 새길 수 있어요. 새로 새기면 원래 각인은 지워져요. 주괴는 「제련로」나 「주괴」 대장일로 만들어요.</span>
+      <div className="pc-grid2">{ENGRAVE_IDS.map(id => {
+        const e = ENGRAVES[id], on = f?.engrave?.[e.tool] === id, block = engraveBlock(meta, id);
+        const cost = Object.entries(e.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
+        return (
+          <div key={id} className="row" style={{ gap: 8, alignItems: 'center' }}>
+            <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
+              <span><b>{TOOLS[e.tool].name} · {e.name}</b>{on && <span className="chip on" style={{ marginLeft: 6 }}>새김</span>}</span>
+              <span className="muted" style={{ fontSize: 11 }}>{e.what}</span>
+              <span style={{ fontSize: 11 }}>{cost} · {tpText(e.tp)}</span>
+            </div>
+            {!on && <button className="btn small primary" disabled={!!block} title={block ?? ''} onClick={() => {
+              const old = f?.engrave?.[e.tool];
+              if (!confirm(`${TOOLS[e.tool].name}에 「${e.name}」 각인을 새길까요?\n${cost} · ${tpText(e.tp)}${old ? `\n(원래 「${ENGRAVES[old].name}」 각인은 지워져요)` : ''}`)) return;
+              let ok = false;
+              updateSlot(s => { ok = engrave(s.meta, id); });
+              if (ok) { sfx('buy'); toast(`${TOOLS[e.tool].name}에 「${e.name}」 각인을 새겼다!`); }
+            }}>{block && block.length < 14 ? block : block ? '아직' : '새기기'}</button>}
+          </div>
+        );
+      })}</div>
+    </div>
+  );
+}
+
 function Smelter({ meta }: { meta: Meta }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, []);

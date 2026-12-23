@@ -10,7 +10,7 @@ import { isNight } from '../../../game/daylight';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
   biteDelay, castPower, castWith, drawFish, drawTreasure, fishPay, fishTune, fishXp, gainFishXp, FISH_XP_LOST,
-  GRACE, MOTION_KO, newReel, noteCatch, reelStep, rollSize, gearTune, tackleOf, takeBait, bossesDone, spOf, fishTitle,
+  GRACE, MOTION_KO, newReel, noteCatch, reelSecs, reelStep, rollSize, gearTune, tackleOf, takeBait, bossesDone, spOf, fishTitle,
   BAITS, BAIT_IDS, POOL_KO, RODS,
   type Fish, type Reel, type Treasure, type Pool, type BaitId,
 } from '../../../game/games/fishing';
@@ -28,6 +28,8 @@ import { SkillWindow } from '../SkillWindow';
 import { levelIn, levelUpText, pointsIn, ranksOf } from '../../../game/skills';
 import { useBeat, BEAT } from '../../beat';
 import { BeatBanner } from '../BeatBanner';
+import { postFeed } from '../../feed';
+import { bossPost } from '../../../game/feed';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
 const BG: Record<Pool, string> = { lake: 'lake', pond: 'lake', river: 'swamp', sea: 'sea' };
@@ -50,7 +52,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const [dexOpen, setDexOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const tk = tackleOf(meta), day = today(), storm = stormOfDay(day);
-  const tune = gearTune(fishTune(ranksOf(meta, 'angler')), tk.rod, toolTier(meta, 'reel'), tk.use, tk.baitOn && (tk.bait[tk.baitOn] ?? 0) > 0 ? tk.baitOn : null);
+  const tune = gearTune(fishTune(ranksOf(meta, 'angler')), tk.rod, toolTier(meta, 'reel'), tk.use, tk.baitOn && (tk.bait[tk.baitOn] ?? 0) > 0 ? tk.baitOn : null, meta.works?.forge?.engrave?.reel);
   const [school, setSchool] = useState(false);   // 약어리's school form
   const [ally, setAlly] = useState(false);       // 싸리용 joined 어써러셔
   const [shake, setShake] = useState(0);
@@ -178,10 +180,13 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           const perfect = s.perfect, got = s.chest?.done ? treasure.current : null;
           const { cm, ratio } = rollSize(spOf(fish), Math.random, power.current, perfect, tune.size, !!fish.boss);
           const shiny = !!fish.boss?.shiny || Math.random() < tune.shiny;
-          let record = false, first = false, up = false;
+          let record = false, first = false, up = false, fastest = false;
+          const secs = reelSecs(s);
           updateSlot(sl => {
             first = !sl.meta.fishDex?.[fish.id]?.n;
-            record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny);
+            const was = sl.meta.fishDex?.[fish.id]?.fast;
+            record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny, fish.boss ? secs : undefined);
+            fastest = !!fish.boss && !first && (was === undefined || secs < was);
             up = gainFishXp(sl.meta, fishXp(fish, perfect, !!got));
             if (fish.boss) tackleOf(sl.meta).boss[fish.id] = day;   // each boss once a day
           });
@@ -193,7 +198,8 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           fx.play('fish_catch', bx, by + 10, 1.6); mini.sound('reelin'); buzz(30);
           if (b && perfect) setTimeout(() => fx.play('fish_perfect', b.clientWidth / 2, b.clientHeight / 2, 2), 250);
           if (b && shiny) setTimeout(() => fx.play('shiny', b.clientWidth / 2, b.clientHeight / 2, 2), 450);
-          setMsg(`${perfect ? '퍼펙트! ' : ''}${shiny && !fish.boss?.shiny ? '✨ 색이 다른 ' : ''}${eul(fishTitle(fish, koSpecies))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}${got ? ` · 보물 ${got.name}!` : ''}`);
+          setMsg(`${perfect ? '퍼펙트! ' : ''}${shiny && !fish.boss?.shiny ? '✨ 색이 다른 ' : ''}${eul(fishTitle(fish, koSpecies))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}${fish.boss ? ` · ${secs}초${fastest ? ' (최단 기록!)' : ''}` : ''}${got ? ` · 보물 ${got.name}!` : ''}`);
+          if (fish.boss && (first || record || fastest)) postFeed([bossPost(fish.id, cm, secs)]);
           return;
         }
       }

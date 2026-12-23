@@ -23,6 +23,7 @@ import { addTp, today, type TpSource } from './tp';
 import { addGift, addInbox } from './inbox';
 import { iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
+import { FISH } from './games/fishing';
 import farmground from '../data/farmground.json';
 import homeSkins from '../data/homeskins.json';
 
@@ -35,8 +36,10 @@ export type BerryKind = typeof BERRY_KINDS[number];
 export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
   | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | BerryId;
-export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush';
-export type GoodId = CropId | ProductId | 'honey' | 'milk' | 'nugget' | 'pearl' | 'bigroot';
+export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter';
+export type GoodId = CropId | ProductId | AnimalGood | 'nugget' | 'pearl' | 'bigroot';
+/** 목장 생산물: what house Pokemon bring (petGift), made into dairy at the 가공기. */
+export type AnimalGood = 'honey' | 'milk' | 'egg' | 'wool';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 export const SEASON_KO: Record<Season, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
@@ -112,14 +115,14 @@ export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
   lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200, pumpkin: 1400,
-  honey: 150, milk: 120, nugget: 500, pearl: 70, bigroot: 200,
-  pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080,
+  honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200,
+  pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
-  honey: '달콤한꿀', milk: '모모우유', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
-  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯',
+  honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
+  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 /** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
@@ -276,7 +279,13 @@ export const MAX_PETS = 6;
 export const farmLevel = (xp: number) => profLevel('farmer', xp);
 export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
 /** The farmer's ranks (game/skills.ts). */
-export const farmSkills = (meta: Meta): Ranks => ranksOf(meta, 'farmer');
+/** The farmer's ranks, plus the hoe's 각인 (forge.ts ENGRAVES) as hidden keys `_rich` / `_star` read by harvest. */
+export const farmSkills = (meta: Meta): Ranks => {
+  const r = ranksOf(meta, 'farmer'), e = meta.works?.forge?.engrave?.hoe;
+  return e === 'h_rich' ? { ...r, _rich: 1 } : e === 'h_star' ? { ...r, _star: 1 } : r;
+};
+/** 물뿌리개 각인 (forge.ts ENGRAVES c_big / c_rain). */
+export const canEngrave = (meta: Meta | undefined) => meta?.works?.forge?.engrave?.can;
 
 // --- seasons and weather (the real local calendar; game/tp.ts today() counts the same local days) ---
 const DAY = 86400_000;
@@ -315,7 +324,7 @@ export const stormOfDay = (d: number) => weatherOfDay(d) === 'rain' && dayHash(d
 export const rainyAt = (t: number) => weatherAt(t) === 'rain';
 
 // --- the 가공기 (processing machine): crops -> goods, in real time ---
-export interface Recipe { id: ProductId; name: string; from: CropId[]; n: number; hours: number }
+export interface Recipe { id: ProductId; name: string; from: GoodId[]; n: number; hours: number }
 /** Each pays about x2.25 what its inputs ship for (PRICE). */
 export const RECIPES: Record<ProductId, Recipe> = {
   pickle: { id: 'pickle', name: '대파절임', from: ['leek'], n: 3, hours: 1 },
@@ -323,6 +332,10 @@ export const RECIPES: Record<ProductId, Recipe> = {
   juice: { id: 'juice', name: '꿀사과주스', from: ['syrupyapple'], n: 1, hours: 2 },
   tea: { id: 'tea', name: '허브차', from: ['herb'], n: 1, hours: 3 },
   driedmush: { id: 'driedmush', name: '말린버섯', from: ['bigmushroom'], n: 2, hours: 3 },
+  // 목장 생산물 (house Pokemon's gifts)
+  farmcheese: { id: 'farmcheese', name: '목장치즈', from: ['milk'], n: 2, hours: 3 },
+  mayo: { id: 'mayo', name: '럭키마요', from: ['egg'], n: 2, hours: 2 },
+  butter: { id: 'butter', name: '모모버터', from: ['milk'], n: 3, hours: 4 },
 };
 export const PRODUCT_IDS = Object.keys(RECIPES) as ProductId[];
 /** Machines by house level (오두막 2, 단층집 3, 2층집 4). */
@@ -460,6 +473,8 @@ export interface HomeSave {
   /** 바닥 · 벽지 (개선안 19): the ones bought ('floor:<id>' / 'wall:<id>') and the chosen ones (data/homeskins.json). */
   skins?: string[];
   skin?: { floor?: string; wall?: string };
+  /** 수족관 연못: fish kinds from the 낚시 도감 let into the farm pond (POND_MAX; drawn swimming there) */
+  pond?: string[];
   pets: string[]; // box Pokemon uids living here (max 6)
   petDay: Record<string, number>; // a pet's last day talked to (its gift and friendship once a day)
   petGot?: Record<string, GoodId>; // the gift each pet gave on its petDay (a cloud merge gives back one of a gift taken on both devices)
@@ -656,8 +671,9 @@ export function buyBag(meta: Meta): Buy {
   return r;
 }
 /** Water in the can (full when unknown). */
-export const waterOf = (h: HomeSave) => Math.min(CANS[h.can]!.cap, h.water ?? CANS[h.can]!.cap);
-export const canCap = (h: HomeSave) => CANS[h.can]!.cap;
+/** The can's size (넉넉함 각인 = x1.5) and the water in it. */
+export const canCap = (h: HomeSave, meta?: Meta) => Math.round(CANS[h.can]!.cap * (canEngrave(meta) === 'c_big' ? 1.5 : 1));
+export const waterOf = (h: HomeSave, meta?: Meta) => Math.min(canCap(h, meta), h.water ?? canCap(h, meta));
 export const homeOf = (meta: Meta): HomeSave => {
   const h = (meta.home ??= newHome());
   normalizeHome(h);
@@ -824,7 +840,8 @@ export function plant(h: HomeSave, i: number, c: CropId, now: number, sk: Ranks 
 /** The chance of a silver / gold star for a pick (farm level, 좋은 흙, the plot's fertilizer). */
 export function starOdds(lv: number, sk: Ranks = {}, f?: FertId): [number, number] {
   const fe = f ? FERTS[f] : null;
-  return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0)), Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0))];
+  const rich = sk._rich ? 1 : 0;   // 풍요 각인
+  return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0) + 0.06 * rich), Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0) + 0.03 * rich)];
 }
 /** The mutation a berry tree at plot i may bear (a neighbour on one of its 4 sides is the other parent), if any. */
 export function mutationAt(h: HomeSave, i: number): BerryId | null {
@@ -849,6 +866,7 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   const season = inGreen(h, i) || inSeason(d.id, seasonAt(now));
   if (season) n += SEASON_YIELD + (sk.season ?? 0);
   if (sk.bigfarm) n++;   // 대농
+  if (sk._star && r() < 0.1) n++;   // 다산 각인
   const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE ? mut : undefined;
   const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
   // Ordinary picks go in the bag; starred ones (and whatever the bag can't take) to the shed, which keeps the stars.
@@ -921,7 +939,7 @@ export const batchesOf = (h: HomeSave) => (h.machines ??= []);
 /** Start a batch from `from` (one of the recipe's crops). Returns why not, or ''. */
 /** 석탄 넣기: a batch started with one coal from the smithy's ore runs this much of its time. */
 export const COAL_FUEL = 0.6;
-export function startBatch(h: HomeSave, id: ProductId, from: CropId, now: number, sk: Ranks = {}, rnd: () => number = Math.random, fuel = false): string {
+export function startBatch(h: HomeSave, id: ProductId, from: GoodId, now: number, sk: Ranks = {}, rnd: () => number = Math.random, fuel = false): string {
   const r = RECIPES[id], ms = batchesOf(h);
   if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
   if (ms.length >= machineSlots(h.level, sk)) return '가공기가 모두 돌아가고 있어요.';
@@ -992,7 +1010,9 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
 /** 알림함 news from the farm (called now and then while you are anywhere in town): a notice once a day when crops are ripe
  *  (with how many), and one for each 가공기 batch that finished. Read off a settled copy: the save's own home is untouched
  *  apart from the notices. Ids are keyed (the day, the batch), so two devices make the same notice once. */
-export function homeNews(meta: Meta, now = Date.now()): boolean {
+/** Which news the player wants in the 알림함 (game/news.ts NEWS; Settings.notes). */
+export type NoteOn = (k: 'ripe' | 'machine' | 'pet') => boolean;
+export function homeNews(meta: Meta, now = Date.now(), on: NoteOn = () => true): boolean {
   if (!meta.home) return false;
   const had = new Set((meta.inbox ?? []).map(i => i.id));
   const copy = JSON.parse(JSON.stringify({ home: meta.home })) as Meta;
@@ -1000,11 +1020,16 @@ export function homeNews(meta: Meta, now = Date.now()): boolean {
   petsWater(h, now, hp);
   for (const i of plotIds(h)) if (h.field[i]?.c) settle(h, i, now, hp);
   const ripe = plotIds(h).filter(i => plotState(h, i, now) === 'ripe').length;
-  if (ripe) addInbox(meta, 'note', `🌾 마이 하우스 밭에 수확할 작물이 ${ripe}칸 있어요.`, undefined, now, `farm:ripe:${today()}`);
-  for (const b of batchesOf(h)) {
+  if (ripe && on('ripe')) addInbox(meta, 'note', `🌾 마이 하우스 밭에 수확할 작물이 ${ripe}칸 있어요.`, undefined, now, `farm:ripe:${today()}`);
+  for (const b of on('machine') ? batchesOf(h) : []) {
     if (b.end > now || (h.made ?? []).includes(batchKey(b))) continue;
     const name = GOOD_NAME[b.p];
     addInbox(meta, 'note', `⚙️ 가공기에서 ${iga(name)} ${b.n ?? 1}개 완성됐어요. 마이 하우스에 가면 창고에 들어가요.`, undefined, b.end, `farm:made:${batchKey(b)}`);
+  }
+  // House Pokemon with a gift not yet taken today
+  if (on('pet')) {
+    const d = today(), ready = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid) && h.petDay[m.uid] !== d && petGift(m, () => 0.5)).length;
+    if (ready) addInbox(meta, 'note', `🎁 농장 포켓몬 ${ready}마리가 오늘의 선물을 가지고 기다려요.`, undefined, now, `farm:pet:${d}`);
   }
   return (meta.inbox ?? []).some(i => !had.has(i.id));
 }
@@ -1339,33 +1364,42 @@ export function migrateHome(meta: Meta): void {
 }
 /** House Pokemon still in the box (one sent to the ranch, or gone, no longer lives here). */
 export const petUids = (meta: Meta): string[] => petsOf(meta).map(m => m.uid);
+export const PET_GOODS: { good: AnimalGood; species: string[]; ability?: string }[] = [
+  { good: 'honey', species: ['combee', 'vespiquen'], ability: 'honeygather' },
+  { good: 'milk', species: ['miltank'] },
+  { good: 'egg', species: ['happiny', 'chansey', 'blissey'] },
+  { good: 'wool', species: ['mareep', 'wooloo', 'dubwool', 'cottonee', 'whimsicott'] },
+];
 /** What a house Pokemon brings once a day (by species / ability), or null. */
 export function petGift(m: Mon, r: () => number = Math.random): GoodId | null {
   const id = species(m.species).baseSpecies?.toLowerCase().replace(/[^a-z]/g, '') ?? m.species;
-  if (['combee', 'vespiquen'].includes(id) || m.ability === 'honeygather') return 'honey';
-  if (id === 'miltank') return 'milk';
+  for (const g of PET_GOODS) if (g.species.includes(id) || (g.ability && m.ability === g.ability)) return g.good;
   if (m.ability === 'pickup') return r() < 0.12 ? 'nugget' : r() < 0.5 ? 'bigroot' : 'pearl';
   return null;
 }
 /** Talking to a house Pokemon: once a day +friendship and its gift. */
-export function petTalk(meta: Meta, uid: string, r: () => number = Math.random): { first: boolean; gift: GoodId | null } {
+export function petTalk(meta: Meta, uid: string, r: () => number = Math.random): { first: boolean; gift: GoodId | null; n?: number } {
   const h = homeOf(meta), d = today();
   const m = (meta.storage?.mons ?? []).find(x => x.uid === uid);
   if (!m || h.petDay[uid] === d) return { first: false, gift: null };
   h.petDay[uid] = d;
   m.friendship = Math.min(255, (m.friendship ?? 70) + 3);
   const gift = petGift(m, r);
-  if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + 1;
+  // A close friend (친밀도 200+) brings two of its produce now and then.
+  const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && (m.friendship ?? 0) >= 200 && r() < 0.3 ? 2 : 1;
+  if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + n;
   const got = Object.fromEntries(Object.entries(h.petGot ?? {}).filter(([u]) => u !== uid && h.pets.includes(u)));
   if (gift) got[uid] = gift;
   if (Object.keys(got).length) h.petGot = got; else delete h.petGot;
-  return { first: true, gift };
+  return { first: true, gift, n };
 }
 
 // --- friends' visits (server/src/index.ts /home) ---
 /** What a visitor sees (uploaded when it changes). */
 export interface HomeView {
   level: number; plots: number; land?: number;
+  /** the pond's fish (수족관 연못) */
+  pond?: { species: string; shiny: boolean }[];
   /** tilled plots (`i` = plot id; old views had none: the old fixed plots in order) */
   field: { i: number; c?: CropId; s: PlotState; gfx: string }[];
   placed: Placed[];
@@ -1388,7 +1422,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   const h = homeOf(m);
   return {
     level: h.level, plots: 0, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0, smithy: Math.min(3, Math.max(0, (meta.works?.forge?.home ?? 0) | 0)),
-    hives: Math.min(3, h.hives ?? 0), lots: h.lots ?? {},
+    hives: Math.min(3, h.hives ?? 0), lots: h.lots ?? {}, pond: pondFish(meta),
     field: [...plotIds(h), ...h.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
       const s = plotState(h, i, now), p = h.field[i];
       return s === 'locked' || s === 'untilled' ? [] : [{ i, ...(p?.c ? { c: p.c } : {}), s, gfx: plotGfx(h, i, now) }];
@@ -1438,7 +1472,11 @@ export function cleanView(v: unknown): HomeView | null {
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
   return { level, plots: 0, land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0),
-    hives: int(o.hives, 0, 3, 0), lots: cleanLots(o.lots) };
+    hives: int(o.hives, 0, 3, 0), lots: cleanLots(o.lots),
+    pond: (Array.isArray(o.pond) ? o.pond : []).slice(0, POND_MAX).flatMap(p => {
+      const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+      return typeof x.species === 'string' && /^[a-z0-9]{1,40}$/.test(x.species) ? [{ species: x.species, shiny: x.shiny === true }] : [];
+    }) };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }
@@ -1462,4 +1500,25 @@ export function applyHelp(meta: Meta, helps: Help[], now = Date.now()): { watere
     if (did && !out.from.includes(x.from)) out.from.push(x.from);
   }
   return out;
+}
+
+// --- 수족관 연못: fish from the 낚시 도감 shown swimming in the farm pond ---
+export const POND_MAX = 6;
+/** Kinds that can go in the pond: caught ones from the 낚시 도감, bosses excluded. */
+export const pondCandidates = (meta: Meta): string[] =>
+  FISH.filter(f => !f.boss && (meta.fishDex?.[f.id]?.n ?? 0) > 0).map(f => f.id);
+/** The pond's fish as drawn (species, shiny if one was ever caught shiny). */
+export function pondFish(meta: Meta): { species: string; shiny: boolean }[] {
+  const ok = new Set(pondCandidates(meta));
+  return (meta.home?.pond ?? []).filter(id => ok.has(id)).slice(0, POND_MAX)
+    .map(id => ({ species: FISH.find(f => f.id === id)?.sp ?? id, shiny: !!meta.fishDex?.[id]?.shiny }));
+}
+/** Let a kind into the pond or take it out. Returns '' or why not. */
+export function togglePond(meta: Meta, id: string): string {
+  const h = homeOf(meta), cur = (h.pond ?? []).filter(x => pondCandidates(meta).includes(x));
+  if (cur.includes(id)) { h.pond = cur.filter(x => x !== id); return ''; }
+  if (!pondCandidates(meta).includes(id)) return '낚시 도감에 있는 포켓몬만 풀어 둘 수 있어요.';
+  if (cur.length >= POND_MAX) return `연못에는 ${POND_MAX}마리까지 풀어 둘 수 있어요.`;
+  h.pond = [...cur, id];
+  return '';
 }

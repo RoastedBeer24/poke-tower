@@ -84,7 +84,7 @@ export const RULES: Tree = {
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
-      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
+      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
@@ -105,7 +105,7 @@ export const RULES: Tree = {
     corner: { profit: 'count', jackpots: 'count', spins: 'count' },
     houseSeen: { '*': 'max' },
     oddDex: { '*': 'newer' },
-    fishDex: { '*': { n: 'count', best: 'max', shiny: 'or' } },
+    fishDex: { '*': { n: 'count', best: 'max', shiny: 'or', fast: 'min' } },
     angler: { xp: 'count' }, // 낚시꾼: both devices' catches count
     tackle: { rod: 'max', bait: { '*': 'spend' }, baitOn: 'newer', gear: 'set', use: 'newer', boss: { '*': 'max' } }, // 낚시 장비 (bought on each device)
     skills: { v: 'max', '*': 'atomic' }, // 직업 기술 (game/skills.ts): a tree changed on both devices -> conflict

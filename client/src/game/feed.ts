@@ -9,9 +9,10 @@ import { isRare } from './passives';
 import { koSpecies, species } from './dex';
 import { HOUSE_LEVELS } from './home';
 import { eul, ro } from './battle/josa';
+import { FISH } from './games/fishing';
 import type { ScoutCand } from './scout';
 
-export type FeedKind = 'streak' | 'ach' | 'scout' | 'house';
+export type FeedKind = 'streak' | 'ach' | 'scout' | 'house' | 'boss';
 export interface FeedPost { kind: FeedKind; data: Record<string, string | number> }
 export interface FeedEvent extends FeedPost { user: string; at: number }
 /** Achievements shared from one batch at most (a save that earns many old ones at once doesn't flood friends). */
@@ -56,6 +57,16 @@ export function scoutPost(c: ScoutCand): FeedPost | null {
 /** The house reached level `lv` (game/home.ts HOUSE_LEVELS). */
 export const housePost = (lv: number, name: string): FeedPost => ({ kind: 'house', data: { lv, nm: name.slice(0, 40) } });
 
+/** A boss fish landed for the first time or with a new record (size cm, time s): 보스 물고기 도전 기록. */
+export const bossPost = (id: string, cm: number, secs: number): FeedPost => ({ kind: 'boss', data: { b: id.replace(/^boss_/, '').slice(0, 30), cm: Math.round(cm), s: Math.round(secs * 10) } });
+/** A friend's boss record read back from a post (null if this version doesn't know the boss). */
+export function bossRec(e: FeedEvent): { id: string; cm: number; secs: number } | null {
+  if (e.kind !== 'boss' || typeof e.data.b !== 'string') return null;
+  const id = `boss_${e.data.b}`;
+  if (!FISH.some(f => f.id === id && f.boss)) return null;
+  return { id, cm: num(e.data.cm), secs: num(e.data.s) / 10 };
+}
+
 const quote = (w: string, f: (w: string) => string) => `「${w}」${f(w).slice(w.length)}`;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
@@ -91,6 +102,10 @@ export function feedText(e: FeedEvent): string | null {
     case 'house': {
       const nm = HOUSE_LEVELS[num(d.lv)]?.name;
       return nm ? `${who}의 집이 ${quote(nm, ro)} 커졌어요!` : null;
+    }
+    case 'boss': {
+      const r = bossRec(e), t = r && FISH.find(f => f.id === r.id)?.boss?.title;
+      return r && t ? `${who}이 ${eul(t)} 낚았어요! ${r.cm}cm · ${r.secs}초` : null;
     }
   }
   return null;

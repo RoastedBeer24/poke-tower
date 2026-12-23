@@ -1,6 +1,9 @@
 // 낚시 도감 (its own window: from the fishing window and the X menu). The skill tree is ui/components/SkillWindow.tsx.
 // Rules / data: game/games/fishing.ts (FISH, meta.fishDex, meta.angler).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../../../net/api';
+import { getState } from '../../store';
+import { bossRec } from '../../../game/feed';
 import { Modal } from '../bits';
 import { Sprite } from '../Sprite';
 import { koSpecies, species } from '../../../game/dex';
@@ -37,6 +40,24 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
   const f = pick ? FISH.find(x => x.id === pick)! : null, e = f ? dex[f.id] : undefined;
   const avg = (x: Fish) => Math.round(species(spOf(x)).heightm * 100);
   const name = (x: Fish) => fishTitle(x, koSpecies);
+  // 보스 도전 기록: friends' records come from their 친구 소식 posts (the last 14 days; online only).
+  const [friends, setFriends] = useState<{ user: string; id: string; cm: number; secs: number }[] | null>(null);
+  useEffect(() => {
+    if (tab !== 'boss' || friends) return;
+    const acc = getState().account;
+    if (!acc || acc.offline) { setFriends([]); return; }
+    void api.feed().then(r => setFriends(r.events.flatMap(e => { const b = bossRec(e); return b ? [{ user: e.user, ...b }] : []; })), () => setFriends([]));
+  }, [tab, friends]);
+  const board = (id: string) => {
+    const mine = dex[id]?.n ? [{ user: '나', cm: dex[id]!.best, secs: dex[id]!.fast ?? 0 }] : [];
+    const best = new Map<string, { user: string; cm: number; secs: number }>();
+    for (const r of friends ?? []) {
+      if (r.id !== id) continue;
+      const o = best.get(r.user);
+      best.set(r.user, { user: r.user, cm: Math.max(o?.cm ?? 0, r.cm), secs: o?.secs && o.secs < r.secs ? o.secs : r.secs });
+    }
+    return [...mine, ...best.values()].sort((a, b) => b.cm - a.cm || (a.secs || 1e9) - (b.secs || 1e9));
+  };
   return (
     <Modal title="🐟 낚시 도감" onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
@@ -54,8 +75,19 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
               <span className="muted" style={{ fontSize: 12 }}>{where(f)} · {RODS[f.rod]!.name} · {MOTION_KO[f.motion]}형 · 난이도 {stars(f.diff)} · {WHEN(f)}</span>
               <span style={{ fontSize: 12 }}>{f.boss ? `${f.boss.what} (낚시 레벨 ${f.boss.lv}부터, 하루에 한 번)` : MOTION_DESC[f.motion]}</span>
               {e?.n
-                ? <span style={{ fontSize: 12 }}>{e.n.toLocaleString()}마리 낚음 · 최고 {e.best}cm (평균 {avg(f)}cm) · 기본 {f.tp} TP</span>
+                ? <span style={{ fontSize: 12 }}>{e.n.toLocaleString()}마리 낚음 · 최고 {e.best}cm (평균 {avg(f)}cm){f.boss && e.fast ? ` · 최단 ${e.fast}초` : ''} · 기본 {f.tp} TP</span>
                 : <span className="muted" style={{ fontSize: 12 }}>아직 낚아 본 적이 없다.</span>}
+              {f.boss && (() => {
+                const rows = board(f.id);
+                return (
+                  <div className="col" style={{ gap: 2, marginTop: 4 }}>
+                    <b style={{ fontSize: 12 }}>도전 기록 (크기순 · 나와 친구들)</b>
+                    {friends === null ? <span className="muted" style={{ fontSize: 11 }}>불러오는 중…</span>
+                      : !rows.length ? <span className="muted" style={{ fontSize: 11 }}>아직 기록이 없다. 친구가 최근 14일 안에 낚으면 여기에 나온다.</span>
+                      : rows.slice(0, 8).map((r, k) => <span key={r.user} style={{ fontSize: 12 }}>{k + 1}. <b>{r.user}</b> · {r.cm}cm{r.secs ? ` · ${r.secs}초` : ''}</span>)}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -71,7 +103,7 @@ export function FishDexWindow({ onClose }: { onClose: () => void }) {
                 <span className="fdex-no">{String(i + 1).padStart(2, '0')}</span>
                 <img src={monIcon7(species(spOf(x)).num)} alt="" />
                 <span className="fdex-name">{d?.n || x.boss ? name(x) : '???'}{d?.shiny && !x.boss?.shiny ? '✨' : ''}{x.night === 'only' ? '🌙' : ''}</span>
-                <span className="muted fdex-sub">{d?.n ? `${d.n}마리 · ${d.best}cm` : MOTION_KO[x.motion] + '형'}</span>
+                <span className="muted fdex-sub">{d?.n ? `${d.n}마리 · ${d.best}cm${x.boss && d.fast ? ` · ${d.fast}초` : ''}` : MOTION_KO[x.motion] + '형'}</span>
               </button>
             );
           })}

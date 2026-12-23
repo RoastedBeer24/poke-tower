@@ -1,7 +1,7 @@
 // 친구 소식: the shape check of a feed event a player posts (pure, so tests can run it without the Worker).
 // The client (game/feed.ts) makes the events and writes the Korean lines; here only what keeps the table sane.
 
-export const FEED_KINDS = ['streak', 'ach', 'scout', 'house'] as const;
+export const FEED_KINDS = ['streak', 'ach', 'scout', 'house', 'boss'] as const;
 export type FeedKind = typeof FEED_KINDS[number];
 /** Events one player may post a day (more are answered but dropped), events read, days kept. */
 export const FEED_PER_DAY = 30;

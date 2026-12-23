@@ -1165,6 +1165,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
+            if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           // Shy ones step to the tile farthest from you, bold ones to the nearest (running into you starts the battle).
@@ -1400,9 +1401,13 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           g.save();
+          // A Pokemon swimming in a pond (마이 하우스 수족관): only its top half shows above the water, with a ripple.
+          const swim = d.a.spot?.habitat === 'sea' && !d.a.spot.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
+          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + 10); g.clip(); }
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
-          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, y + 16 - h + (sh.h > 32 ? 4 : 0), w, h);
+          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, y + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
           g.restore();
+          if (swim) { const t = performance.now() / 500; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); g.ellipse(x + 8, y + 10, 8 + Math.sin(t) * 1.5, 3, 0, 0, Math.PI * 2); g.stroke(); }
           // A strong one glows red now and then (the 강한 기운 aura).
           if (d.a.spot?.big && Math.floor(performance.now() / 700) % 2) { g.fillStyle = 'rgba(255,60,40,.18)'; g.beginPath(); g.ellipse(x + 8, y + 10, 12, 8, 0, 0, Math.PI * 2); g.fill(); }
         } else {

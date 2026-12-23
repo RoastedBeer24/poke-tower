@@ -102,7 +102,8 @@ export interface DigOpts { sense?: number; deep?: number; care?: number; relic?:
 export const digSkills = (m: Meta): DigOpts => {
   const r = ranksOf(m, 'miner'), pick = m.works?.forge?.tools?.pickaxe ?? 0;
   // a better pickaxe from the smithy shakes the wall less (강철 +1, 명장 +2)
-  return { sense: r.sense ?? 0, deep: r.deep ?? 0, relic: r.relic ?? 0, care: (r.care ?? 0) + (pick >= 3 ? 2 : pick >= 1 ? 1 : 0) };
+  const luck = m.works?.forge?.engrave?.pickaxe === 'p_luck' ? 1 : 0;   // 행운 각인
+  return { sense: r.sense ?? 0, deep: r.deep ?? 0, relic: (r.relic ?? 0) + luck, care: (r.care ?? 0) + (pick >= 3 ? 2 : pick >= 1 ? 1 : 0) };
 };
 export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.random, first = false, rare = false, o: DigOpts = {}): DigWall {
   const r = (n: number) => Math.floor(rnd() * n);
@@ -142,7 +143,7 @@ export function newWall(meta: Record<string, ObjMeta>, rnd: () => number = Math.
   };
   // A wall deep in the mine (rare): one treasure more, and the valuable finds (treasures worth 250 TP or more, pale and
   // prism spheres, gem ores) three times as likely.
-  let items = first ? 3 : 2 + r(3) + (rare ? 1 : 0) + (o.relic ? 1 : 0);   // 고고학자: one treasure more
+  let items = first ? 3 : 2 + r(3) + (rare ? 1 : 0) + Math.min(2, o.relic ?? 0);   // 고고학자 / 행운 각인: one treasure more each
   if (!first) for (let i = 0; i < (o.sense ?? 0); i++) if (rnd() < 0.35) items++;
   const weight = (f: Find) => f.weight * (isPrecious(f) ? (rare ? 3 : 1) * (o.deep ? 1.5 : 1) : 1);
   const total = FINDS.reduce((s, f) => s + weight(f), 0);

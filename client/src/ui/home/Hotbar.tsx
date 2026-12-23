@@ -70,7 +70,7 @@ export function Hotbar({ sel, onSelect, wide, onWide, onOpen }: { sel: number; o
     <div className="hotbar" onWheel={e => { e.stopPropagation(); onSelect((sel + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR); }}>
       <div className="hotbar-label">
         {cur ? itemName(cur.id, h) : '빈 손'}
-        {it?.kind === 'tool' && it.key === 'can' && <span className="muted"> · 물 {waterOf(h)}/{canCap(h)}</span>}
+        {it?.kind === 'tool' && it.key === 'can' && <span className="muted"> · 물 {waterOf(h, meta)}/{canCap(h, meta)}</span>}
         {reach > 1 && <button type="button" className={'chip' + (wide ? ' on' : '')} onClick={onWide} title="괭이·물뿌리개를 앞으로 여러 칸 쓰기 (Q)"><Kbd k="Q" />{wide ? `넓게 ${reach}칸` : '한 칸씩'}</button>}
       </div>
       <div className="hotbar-row">

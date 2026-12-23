@@ -1,3 +1,4 @@
+import { NEWS, newsOn } from '../../game/news';
 import { Kbd } from '../components/Kbd';
 import { ReportButton } from '../components/Report';
 import { useEffect, useState } from 'react';
@@ -76,6 +77,13 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-badges" type="checkbox" checked={s.badges !== false} onChange={e => set({ badges: e.target.checked })} /> 메뉴 알림 배지 (받을 보상, 초대)
       </label>
+      <h3>알림함에 받을 소식</h3>
+      <span className="muted" style={{ fontSize: 12 }}>마을에 있는 동안 1분마다 확인해서 X 메뉴의 알림함에 넣어 줘요. 이 기기에만 적용돼요.</span>
+      {NEWS.map(n => (
+        <label key={n.id} className="row" style={{ fontSize: 13 }}>
+          <input id={`set-note-${n.id}`} type="checkbox" checked={newsOn(s.notes, n.id)} onChange={e => set({ notes: { ...s.notes, [n.id]: e.target.checked } })} /> {n.name} <span className="muted" style={{ fontSize: 11 }}>({n.what})</span>
+        </label>
+      ))}
       {touchPad() && (
         <label className="row" style={{ fontSize: 13 }}>
           달리기 (B 버튼)

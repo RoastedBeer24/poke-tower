@@ -24,7 +24,7 @@ export const FLAVOR_BERRY = Object.fromEntries(Object.entries(BERRY_FLAVOR).map(
 /** Home-grown crops (마이 하우스's field, game/home.ts CROPS ids) and the 가공기's goods (game/home.ts RECIPES): bring some
  *  to the shift and a few premium dishes open up. */
 export const FARM_CROPS = ['mushroom', 'leek', 'bamboo', 'root', 'bigmushroom', 'tartapple', 'sweetapple', 'herb', 'balm', 'syrupyapple',
-  'pickle', 'jam', 'juice', 'tea', 'driedmush', 'lettuce', 'potato', 'onion', 'cucumber', 'tomato', 'basil', 'pepper', 'strawberry', 'pumpkin'] as const;
+  'pickle', 'jam', 'juice', 'tea', 'driedmush', 'lettuce', 'potato', 'onion', 'cucumber', 'tomato', 'basil', 'pepper', 'strawberry', 'pumpkin', 'farmcheese', 'mayo', 'butter'] as const;
 export type BaseIngredient = typeof BASE_INGREDIENTS[number];
 export type Berry = typeof BERRIES[number];
 export type FarmCrop = typeof FARM_CROPS[number];
@@ -48,6 +48,7 @@ export const INGREDIENT_KO: Record<Ingredient, { name: string; short: string }> 
   cucumber: { name: '오이', short: '오이' }, tomato: { name: '토마토', short: '토마토' }, basil: { name: '바질', short: '바질' },
   pepper: { name: '파프리카', short: '파프리카' }, strawberry: { name: '딸기', short: '딸기' },
   pumpkin: { name: '호박', short: '호박' },
+  farmcheese: { name: '목장치즈', short: '목장치즈' }, mayo: { name: '럭키마요', short: '마요' }, butter: { name: '모모버터', short: '버터' },
 };
 export const isBerry = (i: string): i is Berry => (BERRIES as readonly string[]).includes(i);
 export const isCrop = (i: string): i is FarmCrop => (FARM_CROPS as readonly string[]).includes(i);
@@ -117,6 +118,10 @@ export const MENU: Dish[] = [
   { id: 'pepperfry', name: '파프리카볶음', recipe: ['pepper', 'sausage'], crop: 'pepper' },
   { id: 'strawcake', name: '딸기케이크', recipe: ['bread', 'cream', 'strawberry'], crop: 'strawberry' },
   { id: 'pumpkinsoup', name: '호박수프', recipe: ['milk', 'cream', 'pumpkin'], crop: 'pumpkin' },
+  // 목장 생산물 made at the 가공기
+  { id: 'cheesepizza', name: '목장치즈피자', recipe: ['bread', 'farmcheese', 'sausage'], crop: 'farmcheese' },
+  { id: 'eggmayo', name: '에그마요샌드', recipe: ['bread', 'egg', 'mayo'], crop: 'mayo' },
+  { id: 'honeybutter', name: '허니버터토스트', recipe: ['bread', 'butter', 'honey'], crop: 'butter' },
 ];
 export const dishOf = (id: string) => MENU.find(d => d.id === id)!;
 /** Home-grown crops: each opens one premium dish that pays `mult` times a dish of its size, and is used up when served.

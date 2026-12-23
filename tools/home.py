@@ -87,7 +87,9 @@ def icon(name):
 
 
 API = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/{}.png'
-PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed-mushrooms', 'juice': 'berry-juice'}
+PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed-mushrooms', 'juice': 'berry-juice',
+             # 목장 생산물 (2026-12): house Pokemon's eggs / wool and the dairy made from them, Scarlet/Violet's icons
+             'egg': 'egg', 'wool': 'mareep-wool', 'farmcheese': 'cheese', 'mayo': 'mayonnaise', 'butter': 'butter'}
 
 
 # New ordinary crops (2026-12): Scarlet/Violet's sandwich-ingredient bag icons (PokeAPI), shrunk into a 24 px box like
@@ -139,7 +141,8 @@ def processed():
             k = 48 / max(im.size)
             im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
         im.save(os.path.join(PUB, 'home', 'items', gid + '.png'))
-        im.save(os.path.join(PUB, 'cafe', gid + '.png'))
+        if gid not in ('egg', 'wool'):   # the café has its own 'egg' (boiled) and no wool
+            im.save(os.path.join(PUB, 'cafe', gid + '.png'))
 
 
 OWN = os.path.join(HERE, 'home_icons')

@@ -15,6 +15,7 @@ import {
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
   GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
+  pondCandidates, pondFish, togglePond, POND_MAX,
   type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap, allGoods, haveGood, bagCount,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
@@ -25,6 +26,7 @@ import type { HomeTab } from '../home/useHome';
 import { SmithyUpgrade } from './SmithyUpgrade';
 import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
+import { FISH } from '../../game/games/fishing';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
@@ -515,7 +517,7 @@ function PetsTab() {
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 선물을 가져와요(꿀·우유·물건줍기).</span>
+      <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 목장 생산물을 가져와요: 세꿀버리·비퀸(꿀), 밀탱크(우유), 핑복·럭키·해피너스(럭키알), 메리프·우르·배우르·소미안·엘풍(양털), 물건줍기(물건). 친밀도가 높으면 두 개씩 가져오기도 해요. 우유·알은 가공기에서 치즈·마요·버터로 만들 수 있어요.</span>
       {!mons.length && <span className="muted">박스에 포켓몬이 없어요. 스카우트로 데려오세요.</span>}
       <div className="home-pets">
         {mons.map(m => (
@@ -524,6 +526,34 @@ function PetsTab() {
             <span>{m.nickname || koSpecies(m.species)}</span>
           </button>
         ))}
+      </div>
+      <PondPicker meta={meta} />
+    </div>
+  );
+}
+
+/** 수족관 연못: up to POND_MAX kinds from the 낚시 도감 swim in the farm pond (friends see them on a visit). */
+function PondPicker({ meta }: { meta: Meta }) {
+  const can = pondCandidates(meta), on = pondFish(meta).length, chosen = new Set(meta.home?.pond ?? []);
+  return (
+    <div className="col" style={{ gap: 6, marginTop: 10 }}>
+      <b>수족관 연못 <span className="muted" style={{ fontSize: 12 }}>({on}/{POND_MAX})</span></b>
+      <span className="muted" style={{ fontSize: 12 }}>낚시 도감에 오른 포켓몬을 농장 연못에 {POND_MAX}마리까지 풀어 둘 수 있어요. 낚은 포켓몬이 박스에 들어오는 건 아니고, 연못에서 헤엄치는 모습을 구경해요. 친구가 놀러 오면 친구도 볼 수 있어요. (보스 제외, 빛나는 개체를 낚은 적이 있으면 빛나는 모습)</span>
+      {!can.length && <span className="muted">아직 낚은 포켓몬이 없어요. 물빛 해변이나 농장 연못에서 낚아 보세요.</span>}
+      <div className="home-pets">
+        {can.map(id => {
+          const sp = FISH.find(f => f.id === id)?.sp ?? id;
+          return (
+            <button key={id} type="button" className={'home-pet' + (chosen.has(id) ? ' on' : '')} title={koSpecies(sp)} onClick={() => {
+              let why = '';
+              updateSlot(s => { why = togglePond(s.meta, id); });
+              if (why) { sfx('error'); toast(why); } else sfx('select');
+            }}>
+              <Sprite species={sp} size={40} shiny={!!meta.fishDex?.[id]?.shiny} />
+              <span>{koSpecies(sp)}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

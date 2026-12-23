@@ -286,6 +286,7 @@ export interface Settings {
   talkAuto?: boolean; // field dialogue turns its pages by itself (default off)
   footsteps?: number; // footstep volume 0..1 (default 0.5; 0 = off)
   badges?: boolean; // notification dots / counts on the X / Y menus (default on)
+  notes?: Partial<Record<import('./news').NewsKind, boolean>>; // 알림함 news by kind (game/news.ts NEWS; unset = its default)
 }
 
 /** External box: Pokemon kept between runs. */

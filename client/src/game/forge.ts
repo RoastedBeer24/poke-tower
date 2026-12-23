@@ -452,6 +452,8 @@ export interface ForgeState {
   liquid?: Partial<Record<LiquidId, number>>; useLiquid?: LiquidId;
   /** 제련로 batches: `n` bars of `metal`, put in at `at`, done at `end` (ms). The ores are taken when it starts. */
   smelt?: { id: string; metal: Metal; n: number; at: number; end: number }[];
+  /** 각인: one engraving per tool (ENGRAVES), cut at the private smithy. */
+  engrave?: Partial<Record<ToolId, EngraveId>>;
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});
@@ -573,4 +575,45 @@ export function collectSmelt(meta: Meta, now = Date.now()): [Ore, number][] {
   });
   if (!f.smelt.length) delete f.smelt;
   return out;
+}
+
+// --- 각인 (engraving): one small lasting effect per tool, cut at the private smithy with TP and bars ---
+export type EngraveId = 'p_luck' | 'p_tough' | 'r_calm' | 'r_find' | 'h_rich' | 'h_star' | 'c_big' | 'c_rain';
+export interface Engrave { id: EngraveId; tool: ToolId; name: string; what: string; tp: number; needs: Partial<Record<Ore, number>>; home: number }
+export const ENGRAVES: Record<EngraveId, Engrave> = {
+  p_luck: { id: 'p_luck', tool: 'pickaxe', name: '행운', what: '광맥에서 금이 더 잘 나오고, 발굴 벽에 보물이 하나 더 묻혀 있을 때가 있다', tp: 2500, needs: { bar_silver: 2, bar_gold: 1 }, home: 1 },
+  p_tough: { id: 'p_tough', tool: 'pickaxe', name: '강인', what: '광맥이 금 한 번을 더 버틴다', tp: 2000, needs: { bar_iron: 4 }, home: 1 },
+  r_calm: { id: 'r_calm', tool: 'reel', name: '인내', what: '놓쳤을 때 낚시 게이지가 12% 덜 준다', tp: 2000, needs: { bar_copper: 3, bar_iron: 1 }, home: 1 },
+  r_find: { id: 'r_find', tool: 'reel', name: '보물찾기', what: '보물이 걸릴 확률이 오른다 (+6%p)', tp: 2500, needs: { bar_silver: 2, bar_copper: 1 }, home: 1 },
+  h_rich: { id: 'h_rich', tool: 'hoe', name: '풍요', what: '수확할 때 은별 · 금별 확률이 오른다 (+6%p · +3%p)', tp: 2500, needs: { bar_gold: 1, bar_copper: 2 }, home: 1 },
+  h_star: { id: 'h_star', tool: 'hoe', name: '다산', what: '수확할 때 10% 확률로 하나 더 딴다', tp: 3000, needs: { bar_gold: 2 }, home: 2 },
+  c_big: { id: 'c_big', tool: 'can', name: '넉넉함', what: '물뿌리개에 물이 1.5배 들어간다', tp: 1500, needs: { bar_copper: 3 }, home: 1 },
+  c_rain: { id: 'c_rain', tool: 'can', name: '단비', what: '물을 줄 때 20% 확률로 물이 줄지 않는다', tp: 2000, needs: { bar_copper: 2, bar_silver: 1 }, home: 1 },
+};
+export const ENGRAVE_IDS = Object.keys(ENGRAVES) as EngraveId[];
+export const engraveOf = (meta: Meta | undefined, t: ToolId): EngraveId | undefined => meta?.works?.forge?.engrave?.[t];
+export const engraved = (meta: Meta | undefined, id: EngraveId) => !!meta && engraveOf(meta, ENGRAVES[id].tool) === id;
+/** Does the player have this tool (bought or upgraded)? The reel comes with any rod. */
+function ownsTool(meta: Meta, t: ToolId): boolean {
+  if (t === 'reel') return (meta.tackle?.rod ?? (Object.keys(meta.fishDex ?? {}).length ? 1 : 0)) >= 1;
+  return (meta.works?.flags ?? []).includes(`tool:${t}`);
+}
+export function engraveBlock(meta: Meta, id: EngraveId): string | null {
+  const e = ENGRAVES[id], f = forgeOf(meta);
+  if ((f.home ?? 0) < e.home) return e.home <= 1 ? '사설 대장간에서만 새길 수 있어요.' : `사설 대장간 ${e.home}단계부터 새길 수 있어요.`;
+  if (!ownsTool(meta, e.tool)) return `${TOOLS[e.tool].name}${e.tool === 'reel' ? '(낚싯대)' : ''}부터 있어야 해요.`;
+  if (engraveOf(meta, e.tool) === id) return '이미 새겨져 있어요.';
+  if ((meta.tp ?? 0) < e.tp) return 'TP가 모자라요.';
+  if (!Object.entries(e.needs).every(([o, n]) => (f.ore[o as Ore] ?? 0) >= (n ?? 0))) return '주괴가 모자라요.';
+  return null;
+}
+/** Cut an engraving (replaces the tool's old one). */
+export function engrave(meta: Meta, id: EngraveId): boolean {
+  if (engraveBlock(meta, id)) return false;
+  const e = ENGRAVES[id], f = forgeOf(meta);
+  addTp(meta, -e.tp, 'forge');
+  for (const [o, n] of Object.entries(e.needs)) f.ore[o as Ore] = (f.ore[o as Ore] ?? 0) - (n ?? 0);
+  (f.engrave ??= {})[e.tool] = id;
+  noteStat(meta, 'engrave');
+  return true;
 }

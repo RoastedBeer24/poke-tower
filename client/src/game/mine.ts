@@ -10,8 +10,35 @@ import { noteUse } from './stats';
 
 export const RESPAWN_MS = 10 * 60_000, RARE_RESPAWN_MS = 60 * 60_000;
 /** Spots in the deep rooms: ids with `_r` (tools/region/maps/underground.py). */
-export const isRare = (spot: string) => /_r\d+$/.test(spot);
+export const isRare = (spot: string) => /_[rx]\d+$/.test(spot);
 export const respawnOf = (spot: string) => (isRare(spot) ? RARE_RESPAWN_MS : RESPAWN_MS);
+
+// --- 깊은 균열: now and then (a pure function of the clock, the same for everyone) a rift opens in the middle deep room
+// for RIFT_MS with three rich veins (ids `ore_x<i>`); once its time is up they are gone until the next rift. ---
+export const RIFT_HOUR = 3600_000, RIFT_MS = 15 * 60_000, RIFT_CHANCE = 0.45;
+/** Where its veins stand (tools/region/maps/underground.py: open floor of the middle deep room, off every path). */
+export const RIFT_SPOTS: [number, number][] = [[17, 23], [21, 25], [18, 27]];
+export const RIFT_ORES: Ore[] = ['gold', 'silver', 'silver', 'gem'];   // silver twice: gems a third of the non-gold strikes
+const riftHash = (n: number) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };
+/** The rift of hour `w` (hours since the epoch): when it opens and closes, or null if that hour has none. */
+export function riftOfHour(w: number): { w: number; start: number; end: number } | null {
+  if (riftHash(w * 7 + 3) >= RIFT_CHANCE) return null;
+  const start = w * RIFT_HOUR + Math.floor(riftHash(w * 13 + 5) * (RIFT_HOUR - RIFT_MS));
+  return { w, start, end: start + RIFT_MS };
+}
+/** The rift open at `now`, if any. */
+export function riftAt(now: number) { const r = riftOfHour(Math.floor(now / RIFT_HOUR)); return r && now >= r.start && now < r.end ? r : null; }
+/** The next rift to open after `now`. */
+export function nextRift(now: number) {
+  for (let w = Math.floor(now / RIFT_HOUR); w < Math.floor(now / RIFT_HOUR) + 48; w++) { const r = riftOfHour(w); if (r && r.start > now) return r; }
+  return null;
+}
+/** A rift vein is open while its rift is and nobody took it during this rift (a take counts only inside its window). */
+export function riftVeinOpen(meta: Meta, spot: string, now: number, shared?: SharedSpot): boolean {
+  const r = riftAt(now);
+  if (!r || shared?.busy) return false;
+  return Math.max(meta.works?.mine?.taken?.[spot] ?? 0, shared?.takenAt ?? 0) < r.start;
+}
 
 /** xp = 채광 experience (game/skills.ts). */
 export interface MineSave { taken?: Record<string, number>; veins?: number; best?: number; xp?: number }
@@ -59,7 +86,8 @@ export const veinSkills = (meta: Meta): VeinOpts => {
   const r = ranksOf(meta, 'miner'), pick = pickTier(meta);
   // the smithy's pickaxes (forge.ts TOOLS): 강철 = a wider band, 금 = one more ore at the end, 명장 = one more crack
   const lord = r.veinlord ? 1 : 0;   // 광맥의 주인: one crack more and one more in the last haul
-  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + lord + (pick >= 3 ? 1 : 0), haul: (r.haul ?? 0) + lord + (pick >= 2 ? 1 : 0), gold: r.gold ?? 0, rhythm: r.rhythm ?? 0, sift: r.sift ?? 0, gem: r.gem ?? 0 };
+  const eng = meta.works?.forge?.engrave?.pickaxe;   // 각인 (forge.ts ENGRAVES): 행운 = gold odds, 강인 = one more crack
+  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + lord + (pick >= 3 ? 1 : 0) + (eng === 'p_tough' ? 1 : 0), haul: (r.haul ?? 0) + lord + (pick >= 2 ? 1 : 0), gold: (r.gold ?? 0) + (eng === 'p_luck' ? 1 : 0), rhythm: r.rhythm ?? 0, sift: r.sift ?? 0, gem: r.gem ?? 0 };
 };
 /** The pickaxe's tier made at the smithy (0 = the one 투발 장인 gave). */
 export const pickTier = (meta: Meta) => meta.works?.forge?.tools?.pickaxe ?? 0;

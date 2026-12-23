@@ -5,14 +5,14 @@ import { STALLS, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
 import { setTownBusy } from '../pwa';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
-import { go, useApp, toast, currentSlot } from '../store';
+import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
 import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, MACHINE_GAMES, type GameId } from '../../game/games/common';
 import { fishLevelOf, tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
-import { homeNews } from '../../game/home';
+import { townNews } from '../../game/news';
 import { petTalk, petIdle, type PetAt } from '../../game/followerTalk';
 import { skyTint } from '../../game/daylight';
 import { checkAchievementsNow } from './AchievementsScreen';
@@ -39,7 +39,7 @@ import { iga } from '../../game/battle/josa';
 import { forgeOf, type Ore } from '../../game/forge';
 import { pointsIn, unspentTotal } from '../../game/skills';
 import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
-import { isOpen, isRare, markTaken, readyAt, waitText, type SharedSpot } from '../../game/mine';
+import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { HomeMenu } from '../components/HomeMenu';
@@ -233,12 +233,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const n = (meta.storage?.mons ?? []).filter(m => m.trialDay === today()).length;
     if (n && new Date().getHours() >= 22) toast(`체험 중인 포켓몬 ${n}마리는 자정이 지나면 돌아가요. 마음에 들면 박스에서 영입하세요.`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // 알림함 news from the farm (crops ripe, 가공기 done): checked on a copy every minute, saved only when there is something new.
+  // 알림함 news (game/news.ts: the farm, the 제련로, the mine's rift, storm days; each kind switched in 설정): checked on a
+  // copy every minute, saved only when there is something new.
   useEffect(() => {
     const check = () => {
       const m = currentSlot().meta;
-      const probe = { ...m, inbox: (m.inbox ?? []).map(i => ({ ...i })) } as typeof m;
-      if (homeNews(probe)) updateSlot(s => { homeNews(s.meta); });
+      const probe = structuredClone(m);
+      const notes = getState().settings.notes;
+      if (townNews(probe, notes)) updateSlot(s => { townNews(s.meta, notes); });
     };
     check();
     const t = setInterval(check, 60000);
@@ -502,7 +504,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const spots = region?.[UNDERGROUND]?.npcs.filter(x => x.dig || x.ore) ?? [];
         const now = mineNow(), open = spots.filter(x => isOpen(meta, x.id, now, mineShared[x.id]));
         const next = Math.min(...spots.filter(x => !open.includes(x)).map(x => readyAt(meta, x.id, mineShared[x.id]) - now).filter(t => t > 0));
-        const state = `지금 캘 수 있는 곳은 반짝이는 벽 ${open.filter(x => x.dig).length}곳, 광맥 ${open.filter(x => x.ore).length}곳이에요.${Number.isFinite(next) ? ` 다음 자리는 ${waitText(next)} 뒤에 다시 생겨요.` : ''}`;
+        const rf = riftAt(now), nr = nextRift(now);
+        const riftLine = rf ? `\n\n지금 가운데 깊은 방에 「깊은 균열」이 열렸어요! 은 · 금 · 보석이 섞인 광맥이 ${waitText(rf.end - now)} 뒤에 닫혀요. 서두르세요.` : nr ? `\n\n가끔 가운데 깊은 방에 「깊은 균열」이 열려요. 다음은 ${waitText(nr.start - now)} 뒤쯤일 거예요.` : '';
+        const state = `지금 캘 수 있는 곳은 반짝이는 벽 ${open.filter(x => x.dig).length}곳, 광맥 ${open.filter(x => x.ore).length}곳이에요.${Number.isFinite(next) ? ` 다음 자리는 ${waitText(next)} 뒤에 다시 생겨요.` : ''}${riftLine}`;
         return talk(n.gfx, n.name, `지하 발굴장이에요. 누가 캐 간 자리는 잠시 뒤 다시 생겨요. 보통은 10분, 깊은 방의 모래 바닥 쪽은 1시간쯤 걸리고요.\n\n${state}\n\n화석이나 돌, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.`, [
           { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
           ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
@@ -516,11 +520,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       },
     };
     const regionSpots: Record<string, Spot[]> = {};
+    // 깊은 균열 (game/mine.ts): while one is open, its rich veins stand in the middle deep room.
+    const rift = riftAt(mineNow());
+    const riftNpcs: RegionNpc[] = rift ? RIFT_SPOTS.map(([x, y], i) => ({ id: `ore_x${i}`, x, y, gfx: 'breakable_rock', name: '', text: '', ore: RIFT_ORES })) : [];
     for (const [key, m] of Object.entries(region ?? {})) {
       const spots: Spot[] = [];
-      for (const n of m.npcs) {
+      for (const n of key === UNDERGROUND ? [...m.npcs, ...riftNpcs] : m.npcs) {
         const spot: Spot = { id: n.id, kind: 'npc', x: n.x, y: n.y, gfx: n.gfx, wander: n.wander, face: n.face, talk: () => (special[n.id] ?? (() => talk(n.gfx, n.name, n.text)))(n) };
-        if ((n.dig || n.ore) && !isOpen(meta, n.id, mineNow(), mineShared[n.id])) continue;   // worked: grows back later
+        const riftVein = /_x\d+$/.test(n.id);
+        if (riftVein ? !riftVeinOpen(meta, n.id, mineNow(), mineShared[n.id]) : (n.dig || n.ore) && !isOpen(meta, n.id, mineNow(), mineShared[n.id])) continue;   // worked: grows back later
         if (n.dig) {
           spot.hint = 'check';
           spot.talk = () => talk(undefined, '', isRare(n.id) ? '벽 속 깊은 곳에서 무언가가 눈부시게 반짝인다…' : '벽 속에서 무언가가 반짝인다…', [{ label: '파 본다', run: () => {
@@ -536,7 +544,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           const kinds = n.ore as Ore[];
           spot.hint = 'check';
           spot.talk = () => {
-            const look = isRare(n.id) ? '금빛 줄무늬가 도는 광맥이다. 단단해 보인다.' : '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.';
+            const look = riftVein ? '균열 틈으로 드러난 광맥이다. 은빛과 금빛, 보석 같은 빛이 뒤섞여 있다! 균열이 닫히기 전에 캐자.' : isRare(n.id) ? '금빛 줄무늬가 도는 광맥이다. 단단해 보인다.' : '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.';
             if (!flags.has('tool:pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (곡괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)` };
             return { name: '', text: look, choices: [
               { label: '곡괭이로 캔다', run: () => void workSpot(n.id, () => setVeinSpot({ spot: n.id, kinds, rare: isRare(n.id) })) },

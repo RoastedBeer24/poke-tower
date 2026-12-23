@@ -55,7 +55,16 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
     if (typeof p.name !== 'string') return bad;
     pets.push({ species: p.species, shiny: p.shiny, name: p.name.slice(0, 20) });
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, lots });
+  // 수족관 연못 (optional; old clients send none)
+  const pond = [];
+  if (v.pond !== undefined) {
+    if (!Array.isArray(v.pond) || v.pond.length > HOME_PETS) return bad;
+    for (const p of v.pond) {
+      if (!isObj(p) || typeof p.species !== 'string' || !ID.test(p.species) || typeof p.shiny !== 'boolean') return bad;
+      pond.push({ species: p.species, shiny: p.shiny });
+    }
+  }
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, lots, pond });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

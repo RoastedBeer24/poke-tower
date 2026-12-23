@@ -17,8 +17,8 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
-  plotState, plotXY, petTalk, petsOf, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
+  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
+  plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
   weedsOn, weedAt, bloomAt, cutAt,
@@ -212,7 +212,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return work(i, id, it?.kind === 'tool' || it?.kind === 'seed' || it?.kind === 'fert' || it?.kind === 'spr');
   };
   const refill = () => {
-    updateSlot(s => { const hh = homeOf(s.meta); hh.water = CANS[hh.can]!.cap; });
+    updateSlot(s => { const hh = homeOf(s.meta); hh.water = canCap(hh, s.meta); });
     mini.sound('splash', 0.7);
     const p = me.current;
     if (p) { const [dx, dy] = DIRS[p.dir]; townFx(p.map, p.x + dx, p.y + dy, 'fish_bubble'); }
@@ -297,14 +297,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           } else if (it.key === 'can') {
             if (st !== 'thirsty') { note = st === 'growing' ? '흙이 아직 촉촉하다.' : st === 'empty' ? '씨앗을 심은 뒤에 물을 주자.' : ''; return; }
             const free = greenPlot(i); // the greenhouse has its own tap
-            if (!free && waterOf(h) <= 0) { sfx('error'); note = '물뿌리개가 비었다! 농장의 연못을 바라보고 A를 눌러 물을 채우자.'; return; }
+            if (!free && waterOf(h, s.meta) <= 0) { sfx('error'); note = '물뿌리개가 비었다! 농장의 연못을 바라보고 A를 눌러 물을 채우자.'; return; }
             let n = 0;
             for (const j of line(reachOf(h, id))) {
-              if (!free && waterOf(h) <= 0) break;
-              if (water(h, j, now, hp)) { n++; fx.push([j, 'fish_bubble']); if (!free) h.water = waterOf(h) - 1; }
+              if (!free && waterOf(h, s.meta) <= 0) break;
+              // 단비 각인: now and then a watering costs no water
+              if (water(h, j, now, hp)) { n++; fx.push([j, 'fish_bubble']); if (!free && !(canEngrave(s.meta) === 'c_rain' && Math.random() < 0.2)) h.water = waterOf(h, s.meta) - 1; }
             }
             if (n) mini.sound('splash', 0.45);
-            if (!free && waterOf(h) <= 0) note = '물뿌리개가 비었다. 연못에서 채우자.';
+            if (!free && waterOf(h, s.meta) <= 0) note = '물뿌리개가 비었다. 연못에서 채우자.';
           } else if (it.key === 'pickaxe') {
             if (st === 'growing' || st === 'thirsty') {
               const c = h.field[i]!.c!;
@@ -520,7 +521,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           updateSlot(s => { r = petTalk(s.meta, p.uid); });
           spotReact(id, a.emotion, a.motion);
           sfx(k === 'ball' ? 'confirm' : 'select');
-          toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(GOOD_NAME[r.gift])} 가져왔다!` : ''));
+          toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(`${GOOD_NAME[r.gift]}${(r.n ?? 1) > 1 ? ` ${r.n}개` : ''}`)} 가져왔다!` : ''));
         };
         return { name, text: `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
           ...(Object.keys(PLAY) as (keyof typeof PLAY)[]).map(k => ({ label: PLAY[k].label, run: () => play(k) })),
@@ -539,6 +540,16 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
       }
     }
+    // 수족관 연못: fish from the 낚시 도감 swimming in the farm pond (home.py PLAN's pond: x 4-9, y 23-27; Town keeps
+    // a 'sea' spot on the map's surf cells). A friend's visit shows the friend's pond.
+    (v ? v.pond ?? [] : pondFish(meta)).forEach((p, i) => {
+      const key = `${v ? visit!.owner : ''}:pond${i}:${p.species}`;
+      let at = petAt.current.get(key);
+      if (!at) { at = [4 + Math.floor(Math.random() * 6), 23 + Math.floor(Math.random() * 5)]; petAt.current.set(key, at); }
+      const name = koSpecies(p.species);
+      farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', wander: 8, hint: 'check',
+        talk: () => ({ name: '', text: `${iga(name)} 연못에서 느긋하게 헤엄치고 있다.${v ? '' : '\n\n(연못에 풀어 둘 포켓몬은 X 메뉴 「마이 하우스」의 포켓몬 탭에서 고를 수 있다.)'}` }) });
+    });
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
