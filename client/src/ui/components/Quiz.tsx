@@ -1,12 +1,12 @@
 import { Kbd } from './Kbd';
 // 연구소 조수's Pokemon quiz: silhouette, cry or type questions, four choices. TP per right answer, every right answer pays.
 import { noteStat } from '../../game/stats';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store';
 import { updateSlot } from '../save';
 import { mini, useFxOverlay } from '../miniFx';
-import { sfx, playCry } from '../audio';
-import { ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
+import { sfx, playCry, music, nowPlaying } from '../audio';
+import { ORIGINAL_SPECIES as ALL_SPECIES, koSpecies, koType, species, TYPES } from '../../game/dex';
 import { Modal, TypeBadge } from './bits';
 import { Sprite } from './Sprite';
 import { addTp } from '../../game/tp';
@@ -38,6 +38,8 @@ export function Quiz({ onClose }: { onClose: () => void }) {
   const day = new Date().toDateString();
   const earned = meta.quiz?.day === day ? meta.quiz.bp : 0;
   const [n, setN] = useState(0);
+  // No music while the quiz is open (owner's call: the cries must be heard); the town's comes back on closing.
+  useEffect(() => { const back = nowPlaying(); music(''); return () => { if (back) music(back); }; }, []);
   const q = useMemo(makeQuestion, [n]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);

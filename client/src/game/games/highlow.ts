@@ -1,6 +1,6 @@
 // 도감 하이로우: a Pokemon and one of its stats are shown; guess whether the next Pokemon's is higher or lower.
 // Each right guess grows the pot; cash out any time, a wrong guess loses it. Equal = a free pass.
-import { ALL_SPECIES, species } from '../dex';
+import { ORIGINAL_SPECIES as ALL_SPECIES, species } from '../dex';
 
 export const HL_STAKE = 30;
 export const HL_MULT = [1, 1.5, 2.2, 3.2, 4.5, 6.5, 9, 13, 18, 25, 40];

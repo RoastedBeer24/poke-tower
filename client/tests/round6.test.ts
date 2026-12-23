@@ -155,14 +155,37 @@ describe('야생 출몰 · 목격 도감', () => {
     expect(wildPool('mauville', 'day', 'rain', 6).some(w => w.sp === 'lotad')).toBe(true);
     expect(wildPool('mauville', 'day', 'clear', 4).some(w => w.sp === 'cottonee')).toBe(true);
     expect(wildPool('mauville', 'day', 'clear', 8).some(w => w.sp === 'cottonee')).toBe(false);
-    for (const slot of ['late', 'dawn', 'morning', 'day', 'evening', 'night'] as const) for (const p of ['mauville', 'asdal/beach'] as const) expect(wildPool(p, slot, 'clear', 7).length, `${p} ${slot}`).toBeGreaterThan(1);
+    for (const slot of ['late', 'dawn', 'morning', 'day', 'evening', 'night'] as const) for (const p of ['mauville', 'asdal/beach', 'asdal/underground'] as const) expect(wildPool(p, slot, 'clear', 7).length, `${p} ${slot}`).toBeGreaterThan(1);
     for (const w of WILD) expect(species(w.sp).exists, w.sp).toBe(true);
+    // every kind can be drawn in town (a follower sprite of it or its base form)
+    const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
+    for (const w of WILD) expect(!!(follow[species(w.sp).id] ?? follow[species(species(w.sp).baseSpecies).id]), w.sp).toBe(true);
+    expect(new Set(WILD.map(w => w.sp)).size).toBeGreaterThan(250);
+    expect(WILD.filter(w => w.legend).length).toBeGreaterThan(20);
+  });
+  it('legends are rare and shinies show up now and then', () => {
+    const big: [number, number][] = Array.from({ length: 200 }, (_, i) => [i % 20, Math.floor(i / 20)]);
+    let all = 0, legend = 0, shiny = 0;
+    for (let i = 0; i < 4000; i++) for (const p of ['mauville', 'asdal/beach', 'asdal/underground'] as const) for (const v of wildNow(p, Date.UTC(2026, 3, 1) + i * WILD_WINDOW, 'clear', big)) { all++; if (v.legend) legend++; if (v.shiny) shiny++; }
+    expect(legend / all).toBeLessThan(0.01);
+    expect(legend).toBeGreaterThan(0);
+    expect(shiny / all).toBeGreaterThan(0.003);
+    expect(shiny / all).toBeLessThan(0.02);
   });
   it('a sighting counts once a window', () => {
     const m = meta();
-    expect(noteSighting(m, 'pidgey', 5, 10)).toEqual({ first: true, counted: true });
-    expect(noteSighting(m, 'pidgey', 5, 10)).toEqual({ first: false, counted: false });
-    expect(noteSighting(m, 'pidgey', 6, 11)).toEqual({ first: false, counted: true });
-    expect(m.sightings!.pidgey).toMatchObject({ n: 2, d: 10 });
+    expect(noteSighting(m, 'pidgey', 5, 10)).toEqual({ first: true, counted: true, firstShiny: false });
+    expect(noteSighting(m, 'pidgey', 5, 10)).toEqual({ first: false, counted: false, firstShiny: false });
+    expect(noteSighting(m, 'pidgey', 6, 11, true)).toEqual({ first: false, counted: true, firstShiny: true });
+    expect(noteSighting(m, 'pidgey', 7, 12)).toEqual({ first: false, counted: true, firstShiny: false });
+    expect(m.sightings!.pidgey).toMatchObject({ n: 3, d: 10, shiny: true });
+  });
+});
+
+describe('추측 게임에는 원작 포켓몬만', () => {
+  it('no 포모나 region forms in the quiz / high-low pool', async () => {
+    const { ORIGINAL_SPECIES } = await import('../src/game/dex');
+    expect(ORIGINAL_SPECIES.some(id => id.endsWith('pomona'))).toBe(false);
+    expect(ORIGINAL_SPECIES.length).toBeGreaterThan(1000);
   });
 });

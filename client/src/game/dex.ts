@@ -410,3 +410,5 @@ export const ALL_SPECIES = Dex.species
   .all()
   .filter(s => s.num > 0 && s.num <= 1025 && (!s.forme || REGION_FORM_IDS.includes(s.id)) && s.isNonstandard !== 'CAP' && s.isNonstandard !== 'Custom' && s.isNonstandard !== 'LGPE')
   .map(s => s.id);
+/** Only the original games' Pokemon (no 포모나 region forms): the quiz, high-low and other guessing games. */
+export const ORIGINAL_SPECIES = ALL_SPECIES.filter(id => !REGION_FORM_IDS.includes(id));

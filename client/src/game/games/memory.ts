@@ -1,5 +1,5 @@
 // 짝 맞추기: ten pairs of Pokemon cards face down; flip two at a time. The prize falls with every miss.
-import { ALL_SPECIES, species } from '../dex';
+import { ORIGINAL_SPECIES as ALL_SPECIES, species } from '../dex';
 import { shuffle } from './common';
 
 export const MEM_PAIRS = 10;

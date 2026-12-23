@@ -1,6 +1,6 @@
 // 포켓몬 레이스: five Pokemon run 100 m; bet on the winner at odds fixed before the start (from simulated chances, the
 // house keeping ~12%). Runners are fast-ish fully evolved Pokemon; each has a pace from its Speed and a random form.
-import { ALL_SPECIES, species } from '../dex';
+import { ORIGINAL_SPECIES as ALL_SPECIES, species } from '../dex';
 import { shuffle } from './common';
 
 export const RACE_BETS = [10, 30, 50, 100] as const;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { townFx } from './Town';
-import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, lootText, wildNow, wildWindow, noteSighting, type DowseMap, type WildPlace } from '../../game/townLife';
+import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, type DowseMap } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
@@ -71,7 +71,7 @@ export function useTownLife(say: (t: Talk) => void) {
   // Wild Pokemon (야생 출몰)
   const w = wildWindow(now);
   wildRef.current = [];
-  for (const place of ['mauville', 'asdal/beach'] as WildPlace[]) {
+  for (const place of WILD_PLACES) {
     const t = tiles[place];
     if (!t) continue;
     const no = blocked(place);
@@ -79,15 +79,21 @@ export function useTownLife(say: (t: Talk) => void) {
       if (!followerSprite(m.sp)) continue;
       wildRef.current.push({ map: place, sp: m.sp, x: m.x, y: m.y });
       const name = koSpecies(m.sp);
-      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, wander: 3, talk: (): Talk => {
+      const where = place === 'mauville' ? '광장에 놀러 왔다' : place === 'asdal/beach' ? '해변에 놀러 왔다' : '발굴장에 나타났다';
+      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: m.legend ? 1 : 3, talk: (): Talk => {
         playCry(m.sp);
-        return { name: '', text: `야생 ${iga(name)} ${place === 'mauville' ? '광장' : '해변'}에 놀러 왔다!\n\n가만히 바라보고 있으니 이쪽을 신기한 듯 쳐다본다.`, choices: [
+        const look = m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '';
+        const text = m.legend
+          ? `전설의 포켓몬 ${iga(name)} 모습을 드러냈다!\n\n가만히 이쪽을 바라보고 있다. 곧 사라져 버릴 것 같다…${look}`
+          : `야생 ${iga(name)} ${where}!${look}\n\n가만히 바라보고 있으니 이쪽을 신기한 듯 쳐다본다.`;
+        return { name: '', text, choices: [
           { label: '사진 찍기', run: () => {
-            let r = { first: false, counted: false };
-            updateSlot(s => { r = noteSighting(s.meta, m.sp, w); });
-            sfx(r.first ? 'confirm' : 'select');
-            townFx(place, m.x, m.y, 'sign');
-            say({ name: '', text: r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!` : r.counted ? `찰칵! ${name}의 사진을 한 장 더 찍었다.` : `${name}의 사진은 방금 찍었다. 잠시 뒤 다른 포켓몬이 올지도 모른다.` });
+            let r = { first: false, counted: false, firstShiny: false };
+            updateSlot(s => { r = noteSighting(s.meta, m.sp, w, undefined, m.shiny); });
+            sfx(r.first || r.firstShiny ? 'confirm' : 'select');
+            townFx(place, m.x, m.y, m.shiny || m.legend ? 'shiny' : 'sign');
+            const extra = r.firstShiny ? ' 빛나는 모습(이로치)도 함께 기록했다!' : '';
+            say({ name: '', text: r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!${extra}` : r.counted ? `찰칵! ${name}의 사진을 한 장 더 찍었다.${extra}` : `${name}의 사진은 방금 찍었다. 잠시 뒤 다른 포켓몬이 올지도 모른다.` });
           } },
           { label: '그냥 둔다', run: () => undefined },
         ] };

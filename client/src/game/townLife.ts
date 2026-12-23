@@ -178,61 +178,104 @@ export function takeDowse(meta: Meta, id: string, day = today()): DowseLoot | nu
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach';
-export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: ('clear' | 'rain' | 'snow')[]; months?: number[]; rare?: boolean }
-const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground'];
+type Wx = 'clear' | 'rain' | 'snow';
+/** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/80. */
+export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean }
+const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
+const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
+const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
+/** A group of kinds sharing where / when / weather / months. */
+const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
 export const WILD: WildDef[] = [
-  // the plaza, by day
-  { sp: 'pidgey', where: ['mauville'], when: DAYS }, { sp: 'starly', where: ['mauville'], when: DAYS }, { sp: 'zigzagoon', where: ['mauville'], when: DAYS },
-  { sp: 'lillipup', where: ['mauville'], when: DAYS }, { sp: 'skwovet', where: ['mauville'], when: DAYS }, { sp: 'pikipek', where: ['mauville'], when: DAYS },
-  { sp: 'buneary', where: ['mauville'], when: DAYS }, { sp: 'minccino', where: ['mauville'], when: DAYS }, { sp: 'fletchling', where: ['mauville'], when: DAYS },
-  { sp: 'pichu', where: ['mauville'], when: DAYS, rare: true }, { sp: 'eevee', where: ['mauville'], when: DAYS, rare: true },
+  // the plaza, by day (birds, park and town Pokemon)
+  ...g([P], 'pidgey starly zigzagoon lillipup skwovet pikipek buneary minccino fletchling spearow rattata sentret patrat bidoof wooloo yungoos rookidee tandemaus lechonk pidove taillow wurmple caterpie weedle oddish bellsprout hoppip sunkern budew nincada kricketot scatterbug blipbug nickit fomantis bounsweet morelull smoliv skiddo azurill igglybuff cleffa happiny snubbull smeargle shinx mareep plusle minun pachirisu emolga dedenne togedemaru yamper fidough', { when: DAYS }),
+  ...g([P], 'pichu eevee togepi munchlax riolu chikorita cyndaquil totodile treecko torchic mudkip turtwig chimchar piplup snivy tepig oshawott chespin fennekin froakie rowlet litten popplio grookey scorbunny sobble sprigatito fuecoco quaxly bulbasaur charmander squirtle growlithe ponyta farfetchd chansey kangaskhan tauros scyther pinsir heracross skarmory tropius chatot spinda kecleon audino zangoose seviper', { when: DAYS, rare: true }),
   // the plaza, by night
-  { sp: 'hoothoot', where: ['mauville'], when: NIGHT }, { sp: 'meowth', where: ['mauville'], when: NIGHT }, { sp: 'purrloin', where: ['mauville'], when: NIGHT },
-  { sp: 'murkrow', where: ['mauville'], when: NIGHT }, { sp: 'gastly', where: ['mauville'], when: ['night', 'late'] }, { sp: 'misdreavus', where: ['mauville'], when: ['night', 'late'] },
-  { sp: 'zorua', where: ['mauville'], when: ['night', 'late'], rare: true }, { sp: 'litwick', where: ['mauville'], when: ['night', 'late'], rare: true },
-  // seasons (real month)
-  { sp: 'cottonee', where: ['mauville'], when: DAYS, months: [3, 4, 5] }, { sp: 'flabebe', where: ['mauville'], when: DAYS, months: [3, 4, 5] },
-  { sp: 'combee', where: ['mauville'], when: DAYS, months: [4, 5, 6] }, { sp: 'sewaddle', where: ['mauville'], when: DAYS, months: [6, 7, 8] },
-  { sp: 'deerling', where: ['mauville'], when: DAYS, months: [9, 10, 11] }, { sp: 'pumpkaboo', where: ['mauville'], when: NIGHT, months: [10, 11] },
-  { sp: 'snorunt', where: ['mauville', 'asdal/beach'], months: [12, 1, 2] }, { sp: 'swinub', where: ['mauville'], when: DAYS, months: [12, 1, 2] },
+  ...g([P], 'hoothoot meowth purrloin murkrow noctowl venonat oddish poochyena spinarak houndour stunky woobat sewaddle shroomish paras ekans koffing grimer drowzee ralts natu sneasel impidimp morgrem nickit', { when: NIGHT }),
+  ...g([P], 'gastly misdreavus shuppet duskull phantump greavard sinistea yamask drifloon', { when: DARK }),
+  ...g([P], 'zorua litwick absol sableye spiritomb honedge mimikyu umbreon espeon ninjask', { when: DARK, rare: true }),
+  // seasons (the real month)
+  ...g([P], 'cottonee flabebe combee petilil cherubi budew roselia comfey', { when: DAYS, months: SPRING }),
+  ...g([P], 'sewaddle volbeat illumise nymble dewpider', { months: SUMMER }),
+  ...g([P], 'heatmor larvesta torkoal numel', { when: DAYS, months: SUMMER, rare: true }),
+  ...g([P], 'deerling seedot foongus pumpkaboo applin', { when: DAYS, months: AUTUMN }),
+  ...g([P], 'pumpkaboo', { when: NIGHT, months: [10, 11] }),
+  ...g([P, B], 'snorunt', { months: WINTER }),
+  ...g([P], 'swinub spheal smoochum delibird vanillite cetoddle bergmite snom', { when: DAYS, months: WINTER }),
+  ...g([P], 'sneasel stantler frigibax', { months: WINTER, rare: true }),
   // weather
-  { sp: 'lotad', where: ['mauville', 'asdal/beach'], wx: ['rain'] }, { sp: 'surskit', where: ['mauville'], wx: ['rain'] }, { sp: 'goomy', where: ['mauville'], wx: ['rain'], rare: true },
-  { sp: 'absol', where: ['mauville'], wx: ['rain'], when: ['night', 'late'], rare: true }, { sp: 'snover', where: ['mauville'], wx: ['snow'] }, { sp: 'cubchoo', where: ['mauville'], wx: ['snow'] },
-  // the beach
-  { sp: 'wingull', where: ['asdal/beach'] }, { sp: 'krabby', where: ['asdal/beach'], when: DAYS }, { sp: 'corphish', where: ['asdal/beach'], when: DAYS },
-  { sp: 'shellos', where: ['asdal/beach'] }, { sp: 'sandygast', where: ['asdal/beach'], when: NIGHT }, { sp: 'slowpoke', where: ['asdal/beach'] },
-  { sp: 'psyduck', where: ['asdal/beach'], when: DAYS }, { sp: 'staryu', where: ['asdal/beach'], when: ['night', 'late'] }, { sp: 'pyukumuku', where: ['asdal/beach'], when: DAYS },
-  { sp: 'wiglett', where: ['asdal/beach'], when: DAYS }, { sp: 'dratini', where: ['asdal/beach'], rare: true }, { sp: 'lapras', where: ['asdal/beach'], wx: ['rain'], rare: true },
+  ...g([P, B], 'lotad', { wx: ['rain'] }),
+  ...g([P], 'surskit poliwag wooper tympole frogadier croagunk shellos tadbulb wattrel', { wx: ['rain'] }),
+  ...g([P], 'goomy chinchou rotom', { wx: ['rain'], rare: true }),
+  ...g([P], 'absol', { wx: ['rain'], when: DARK, rare: true }),
+  ...g([P], 'snover cubchoo vanillish', { wx: ['snow'] }),
+  ...g([P], 'castform', { rare: true }),
+  // the beach (sand, the lake, the river, the sea)
+  ...g([B], 'wingull shellos slowpoke psyduck magikarp marill buizel tentacool horsea finneon remoraid goldeen poliwag tympole ducklett surskit', {}),
+  ...g([B], 'krabby corphish pyukumuku wiglett shellder clauncher binacle mareanie skrelp sandshrew dwebble wimpod tirtouga arrokuda finizen', { when: DAYS }),
+  ...g([B], 'sandygast staryu chinchou inkay lanturn qwilfish frillish mantyke', { when: NIGHT }),
+  ...g([B], 'dratini lapras corsola relicanth clamperl feebas luvdisc wailmer bruxish dhelmise mareep', { rare: true }),
+  ...g([B], 'lapras', { wx: ['rain'], rare: true }),
+  ...g([B], 'pelipper', { wx: ['rain'] }),
+  ...g([B], 'cramorant flamigo', { when: DAYS, months: SUMMER }),
+  // the dig site (a cave)
+  ...g([M], 'zubat geodude roggenrola diglett woobat drilbur aron nosepass sableye noibat bronzor mawile rolycoly nacli timburr dwebble glimmet sandshrew cubone onix paras machop makuhita whismur boldore carbink', {}),
+  ...g([M], 'larvitar gible axew deino bagon beldum shieldon cranidos archen tyrunt amaura tinkatink orthworm klawf varoom', { rare: true }),
+  // 전설급 (owner's call: they turn up now and then)
+  ...g([P], 'raikou entei', { when: DARK, legend: true }),
+  ...g([B], 'suicune', { wx: ['rain'], legend: true }),
+  ...g([P], 'latias latios', { when: DAYS, legend: true }),
+  ...g([P], 'mew', { when: DAYS, legend: true }),
+  ...g([P], 'celebi', { when: ['dawn', 'morning'], months: SPRING, legend: true }),
+  ...g([P], 'shaymin', { when: DAYS, months: SPRING, legend: true }),
+  ...g([P], 'jirachi', { when: DARK, wx: ['clear'], legend: true }),
+  ...g([P], 'articuno', { wx: ['snow'], legend: true }),
+  ...g([P], 'zapdos', { wx: ['rain'], legend: true }),
+  ...g([P], 'moltres', { when: DAYS, months: SUMMER, legend: true }),
+  ...g([P], 'hooh', { when: ['dawn'], wx: ['clear'], legend: true }),
+  ...g([B], 'lugia', { when: DARK, legend: true }),
+  ...g([B], 'uxie mesprit azelf keldeo manaphy', { legend: true }),
+  ...g([P], 'cresselia meloetta', { when: ['evening', 'night'], legend: true }),
+  ...g([P], 'darkrai', { when: ['late'], legend: true }),
+  ...g([P], 'cobalion virizion terrakion tapukoko zeraora', { legend: true }),
+  ...g([M], 'regirock registeel heatran diancie', { legend: true }),
+  ...g([M], 'regice', { months: WINTER, legend: true }),
 ];
-export function wildPool(place: WildPlace, slot: DaySlot, wx: 'clear' | 'rain' | 'snow', month: number): WildDef[] {
+/** A wild one is shiny 1 time in this many (seeded, the same on every device). */
+export const WILD_SHINY = 128;
+export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx, month: number): WildDef[] {
   return WILD.filter(w => w.where.includes(place) && (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.includes(wx)) && (!w.months || w.months.includes(month)));
 }
-/** The wild Pokemon on a map this window: 0-2, the same on every device. */
-export function wildNow(place: WildPlace, now: number, wx: 'clear' | 'rain' | 'snow', tiles: [number, number][]): { id: string; sp: string; x: number; y: number }[] {
+export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean }
+/** The wild Pokemon on a map this window: 0-3, the same on every device. */
+export function wildNow(place: WildPlace, now: number, wx: Wx, tiles: [number, number][]): WildSpot[] {
   if (!tiles.length) return [];
   const w = wildWindow(now), d = new Date(now);
   const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1);
   if (!pool.length) return [];
   const rng = new Rng(hash(`wild:${place}:${w}`));
-  const n = rng.weighted<number>([[0, 3], [1, 5], [2, 2]]);
-  const out: { id: string; sp: string; x: number; y: number }[] = [];
+  const n = rng.weighted<number>([[0, 2], [1, 4], [2, 3], [3, 1]]);
+  const out: WildSpot[] = [];
   for (let i = 0; i < n; i++) {
-    const def = rng.weighted(pool.map(p => [p, p.rare ? 1 : 10] as [WildDef, number]));
-    if (out.some(o => o.sp === def.sp)) continue;
+    const def = rng.weighted(pool.map(p => [p, p.legend ? 0.125 : p.rare ? 1 : 10] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
-    out.push({ id: `wild:${def.sp}:${w}`, sp: def.sp, x, y });
+    const shiny = rng.int(1, WILD_SHINY) === 1;
+    if (out.some(o => o.sp === def.sp)) continue;
+    out.push({ id: `wild:${def.sp}:${w}`, sp: def.sp, x, y, shiny, legend: !!def.legend });
   }
   return out;
 }
 export interface SightEntry { n: number; d: number; w?: number; shiny?: boolean }
 /** Note a sighting (once per window per species). Returns true if it is the first ever. */
-export function noteSighting(meta: Meta, sp: string, w: number, day = today()): { first: boolean; counted: boolean } {
+export function noteSighting(meta: Meta, sp: string, w: number, day = today(), shiny = false): { first: boolean; counted: boolean; firstShiny: boolean } {
   const s = (meta.sightings ??= {});
   const e = s[sp];
-  if (e?.w === w) return { first: false, counted: false };
-  s[sp] = { n: (e?.n ?? 0) + 1, d: Math.min(e?.d ?? day, day), w };
+  if (e?.w === w) return { first: false, counted: false, firstShiny: false };
+  s[sp] = { n: (e?.n ?? 0) + 1, d: Math.min(e?.d ?? day, day), w, ...(shiny || e?.shiny ? { shiny: true } : {}) };
+  if (shiny) noteStat(meta, 'sightShiny');
   noteStat(meta, 'sighting');
-  return { first: !e, counted: true };
+  return { first: !e, counted: true, firstShiny: shiny && !e?.shiny };
 }
 export const sightKinds = () => [...new Set(WILD.map(w => w.sp))];

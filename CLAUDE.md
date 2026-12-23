@@ -475,8 +475,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `takeDowse` (`meta.dowse` = today's ids, saveSync day max / got set; loot TP / pearls / nuggets / held items / bait / ores, TP
   source 'dowse'); the follower senses them (`Follower.sense`: '?' within 6 tiles, '!' within 2, every 3 s at most). 야생 출몰:
   `WILD` (plaza / beach by time slot, weather, real month, rare ones) → `wildNow` 0-2 per 20-minute window as wandering 'mon'
-  spots; 「사진 찍기」 = `noteSighting` (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
-  shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). No catching.
+  spots (2026-12 expansion: 300+ kinds on the plaza, the beach and the mine (`WILD_PLACES`), written in groups with `g(...)`; `legend` = 전설급 at 1/80 an ordinary one's weight, wander 1; every spawn shiny 1/`WILD_SHINY` (128), seeded; tests check each kind has a follower sprite); 「사진 찍기」 = `noteSighting` (shiny ones mark `SightEntry.shiny`, ✨ in the dex, ★ = legend) (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
+  shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). No catching yet (a Pokemon GO style catch is only planned). The Pokemon quiz plays no music while open (`Quiz.tsx`). Guessing games (quiz, high-low, memory, race) draw from `dex.ts` `ORIGINAL_SPECIES` (no 포모나 forms).
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
