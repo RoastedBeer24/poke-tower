@@ -48,6 +48,8 @@ import { useTownLife, type CatchTarget } from './useTownLife';
 import { takeAlphaCatch, alphaFriends } from './AlphaBattle';
 import { pendingForms, pickCatchForm } from '../../game/catch';
 import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
+import { createVolleyRoom, enterVolleyRoom } from '../multi/volley';
+import { createCardRoom } from '../multi/cards';
 import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
@@ -145,7 +147,7 @@ const TRAVEL: [string, string, string][] = [
   ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광맥 채굴'],
 ];
 
-interface Ask { kind: 'pvp' | 'trade' | 'alpha'; code: string; name: string; foe?: CatchTarget }
+interface Ask { kind: 'pvp' | 'trade' | 'alpha' | 'volley'; code: string; name: string; foe?: CatchTarget }
 interface RegionNpc { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face']; ore?: string[]; dig?: boolean }
 type RegionIndex = Record<string, { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[] }>;
 let regionCache: RegionIndex | null = null;
@@ -310,6 +312,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', ice: '곡괭이로 두꺼운 얼음을 깨 구멍을 뚫었다. 차가운 물속에 무언가가 산다.', reef: '산호초 너머로 알록달록한 포켓몬이 헤엄친다. 깊은 곳에 가라앉은 배의 그림자가 보인다.', lagoon: '섬 한가운데의 잔잔한 석호다. 바닷물과 민물이 섞여 있다.' };
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
+  // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
+  const openRoom = (kind: 'volley' | 'blackjack' | 'holdem') => {
+    const acc = getState().account;
+    if (!acc || acc.offline) return;
+    const made = kind === 'volley' ? createVolleyRoom(acc.username, slot.character.name) : createCardRoom(acc.username, slot.character.name, kind);
+    void made.then(() => go(kind === 'volley' ? 'volleyroom' : 'cardroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.'));
+  };
+  const withFriends = (t: ReturnType<typeof gameMenu>, extra: { label: string; run: () => void }[]) =>
+    getState().account?.offline !== false ? t : { ...t, choices: [...t.choices.slice(0, -1), ...extra, t.choices[t.choices.length - 1]!] };
+  const CARD_FRIENDS = [{ label: '친구와 함께 · 블랙잭 테이블 열기', run: () => openRoom('blackjack') }, { label: '친구와 함께 · 홀덤 테이블 열기', run: () => openRoom('holdem') }];
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
   const [veinSpot, setVeinSpot] = useState<{ spot: string; kinds: Ore[]; rare: boolean } | null>(null);
@@ -529,12 +541,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...[[7, 9], [8, 9]].map(([x, y]) => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다.', ['mahjong']) })),
         // The counter: the betting window (the tournament runs on the screens behind it) and the card dealer.
         ...[9, 10, 11].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),
-        ...[13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('카드 카운터', '딜러가 카드를 섞으며 기다리고 있다.', ['blackjack', 'holdem']) })),
+        ...[13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => withFriends(gameMenu('카드 카운터', '딜러가 카드를 섞으며 기다리고 있다.', ['blackjack', 'holdem']), CARD_FRIENDS) })),
         // 경품 교환소 (game/games/gp.ts): the middle of the counter, GP -> prizes and the capsule machine.
         { id: 'prize12', kind: 'sign' as const, x: 12, y: 3, talk: () => ({ name: '경품 교환소', text: `게임 포인트(GP)를 경품으로 바꿔 주는 창구다. 카운터 한쪽에 캡슐 머신이 놓여 있다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) },
         npc('d5', 12, 2, 'beauty', '경품 교환소 직원', () => `어서 오세요, 경품 교환소예요! 게임코너에서 놀 때마다 게임 포인트(GP)가 쌓여요. 여기서만 받을 수 있는 인형이랑 볼, 박스 배경도 있고, 캡슐 머신도 돌릴 수 있어요.\n\n지금 GP: ${(meta.gp ?? 0).toLocaleString()}`, () => [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }], { face: 'down' }),
         npc('d1', 10, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
-        npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭과 텍사스 홀덤, 어느 쪽으로 하시겠어요?', () => gameMenu('카드 카운터', '', ['blackjack', 'holdem']).choices, { face: 'down' }),
+        npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭과 텍사스 홀덤, 어느 쪽으로 하시겠어요? 친구분들과 한 테이블에 앉으셔도 돼요.', () => withFriends(gameMenu('카드 카운터', '', ['blackjack', 'holdem']), CARD_FRIENDS).choices, { face: 'down' }),
         // The two green tables: the roulette wheel (left) and Ditto's dice (right).
         ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `wheel${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) }))),
         ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `sicbo${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) }))),
@@ -542,7 +554,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('d4', 20, 7, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']).choices, { face: 'left' }),
         ...[18, 19, 20, 21].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
         // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
-        { id: 'machine0', kind: 'sign' as const, x: 0, y: 2, talk: () => gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES) },
+        { id: 'machine0', kind: 'sign' as const, x: 0, y: 2, talk: () => withFriends(gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES), [{ label: '피카츄 배구 · 친구와 대전', run: () => openRoom('volley') }]) },
         // the right console = 퍼즐 게임기 (pokequiz.app / cwrush.com style quiz and puzzle games)
         { id: 'machine1', kind: 'sign' as const, x: 1, y: 2, talk: () => gameMenu('퍼즐 게임기', '포켓몬 퀴즈와 퍼즐이 들어 있는 게임기다. 무엇을 할까?', QUIZ_GAMES) },
         ...(rain ? [npc('rain1', 12, 9, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
@@ -760,8 +772,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // Get a room code first and send the request over the town room, then move into the new room.
     void api.createRoom('versus').then(({ room: code }) => {
       r.send({ t: 'ask', to: v.id, kind, code, name: myName } satisfies Ask & { t: string; to: string });
-      if (kind === 'pvp') enterPvp(code, account.username, myName, 'singles'); else enterTrade(code, account.username, myName);
-      go(kind === 'pvp' ? 'pvp' : 'trade');
+      if (kind === 'pvp') enterPvp(code, account.username, myName, 'singles'); else if (kind === 'volley') enterVolleyRoom(code, account.username, myName); else enterTrade(code, account.username, myName);
+      go(kind === 'pvp' ? 'pvp' : kind === 'volley' ? 'volleyroom' : 'trade');
     }, () => toast('방을 만들 수 없어요.'));
   };
   const offline = !account || account.offline;
@@ -791,6 +803,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     { label: '트레이너 카드 보기', run: () => setCardOf(v.id) },
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: offline },
+    { label: '피카츄 배구 신청', run: () => ask(v, 'volley'), disabled: offline },
     { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: offline },
   ];
   const onAsk = (a: Ask) => {
@@ -801,6 +814,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (!seen) return;
       setNotice({ name: a.name, text: `${a.name}에게서 함께 싸우자는 신청이 왔다!\n\n우두머리 ${koSpecies(foe.sp)}에게 2마리씩 더블 배틀로 맞선다. 받을까?`, choices: [
         { label: '받는다', run: () => { if (!joinRoomOf('alpha', a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
+        { label: '거절한다', run: () => undefined },
+      ] });
+      return;
+    }
+    if (a.kind === 'volley') {
+      setNotice({ name: a.name, text: `${a.name}에게서 피카츄 배구 대전 신청이 왔다!\n\n받을까?`, choices: [
+        { label: '받는다', run: () => { if (!joinRoomOf('volley', a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
         { label: '거절한다', run: () => undefined },
       ] });
       return;

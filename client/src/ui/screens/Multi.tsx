@@ -12,6 +12,8 @@ import { StarterPicker } from './Starter';
 import { updateSlot } from '../save';
 import { newRun } from '../../game/run';
 import { wireVersus } from '../multi/versusClient';
+import { createVolleyRoom } from '../multi/volley';
+import { createCardRoom } from '../multi/cards';
 
 const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
 
@@ -47,6 +49,18 @@ export function Multi() {
     }
   }
 
+  async function makeCorner(kind: 'volley' | 'blackjack' | 'holdem') {
+    setBusy(true);
+    try {
+      if (kind === 'volley') { await createVolleyRoom(me, profile.name); go('volleyroom'); }
+      else { await createCardRoom(me, profile.name, kind); go('cardroom'); }
+    } catch {
+      toast('방을 만들 수 없어요. 서버 연결을 확인하세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!m.code) {
     return (
       <div className="col" style={{ gap: 12, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
@@ -58,6 +72,15 @@ export function Multi() {
             <button className="btn primary" disabled={busy} onClick={() => make('versus')}>대전 방 (2~8인)</button>
           </div>
           <p className="muted" style={{ fontSize: 12 }}>협동: 둘이 같은 탑을 더블배틀로 함께 오른다. 대전: 각자 오르며 스테이지마다 라이벌전, 마지막엔 챔피언 결정전.</p>
+        </div>
+        <div className="box col" style={{ gap: 10 }}>
+          <h2>게임 코너 · 친구와 함께</h2>
+          <div className="row">
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('volley')}>🏐 피카츄 배구 대전 (2인)</button>
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('blackjack')}>🂡 블랙잭 테이블 (~4인)</button>
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('holdem')}>♠ 홀덤 테이블 (2~4인)</button>
+          </div>
+          <p className="muted" style={{ fontSize: 12 }}>방을 연 뒤 「친구 초대」로 온라인 친구를 불러요. 카드 테이블의 판돈과 칩은 각자 자기 TP로 오가고, 피카츄 배구는 TP 없이 겨뤄요.</p>
         </div>
         <div className="box col" style={{ gap: 10 }}>
           <h2>방 참가</h2>

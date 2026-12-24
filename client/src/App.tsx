@@ -42,6 +42,8 @@ const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeSc
 const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
+const VolleyRoomScreen = lazyOf(() => import('./ui/screens/VolleyRoom'), 'VolleyRoomScreen');
+const CardRoomScreen = lazyOf(() => import('./ui/screens/CardRoom'), 'CardRoomScreen');
 const HouseRoomScreen = lazyOf(() => import('./ui/screens/HouseRoom'), 'HouseRoomScreen');
 const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
 const CoopScreen = lazyOf(() => import('./ui/screens/CoopScreen'), 'CoopScreen');
@@ -92,7 +94,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -135,6 +137,8 @@ export default function App() {
       {current === 'alpha' && <AlphaScreen />}
       {current === 'alpharoom' && <AlphaRoomScreen />}
       {current === 'houseroom' && <HouseRoomScreen />}
+      {current === 'volleyroom' && <VolleyRoomScreen />}
+      {current === 'cardroom' && <CardRoomScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}
       </Suspense>
