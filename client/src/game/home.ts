@@ -362,8 +362,8 @@ export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 3, 4][level]
 
 // --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
 // the decorations' own metatiles, tools/town/decor.py) ---
-export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster';
-export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터']];
+export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster' | 'garden';
+export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터'], ['garden', '정원']];
 export interface DecorDef {
   id: string; name: string; price: number; cat: DecorCat;
   /** sprite size (px) and frames in its sheet (chars/<id>.png) */
@@ -421,6 +421,15 @@ for (const [k, name] of [['copper_lantern', '구리 등불'], ['weathervane', '�
   DECOR[`decor_${k}`] = { id: `decor_${k}`, name, price: 0, cat: 'ornament', w: 16, h: 32, frames: 1, forged: true };
 // The Game Corner's prizes (games/gp.ts CORNER_DECOR): Emerald's Game Corner dolls and Battle Frontier's big Regi dolls.
 for (const id of ['treecko_doll', 'torchic_doll', 'mudkip_doll', 'big_regirock_doll', 'big_regice_doll', 'big_registeel_doll']) DECOR[id]!.corner = true;
+// 농장 꾸미기 (owner's pick 11): garden pieces from Emerald's own metatiles (tools/town/farmdecor.py), for the farm too.
+// Flower beds and the path lie flat (walked over); the rest stand like any furniture.
+export const GARDEN: [string, string, number, boolean][] = [
+  ['flower_red', '빨간 꽃밭', 200, true], ['flower_pink', '분홍 꽃밭', 200, true], ['flower_yellow', '노란 꽃밭', 200, true], ['flower_blue', '하늘색 꽃밭', 200, true],
+  ['path', '돌길', 100, true], ['fence', '통나무 울타리', 150, false], ['fence_post', '울타리 기둥', 150, false],
+  ['flowerbox', '꽃 상자', 600, false], ['flowerbox_red', '빨간 꽃 상자', 600, false], ['sign', '나무 표지판', 400, false],
+  ['bush_round', '둥근 덤불', 500, false], ['bush', '작은 덤불', 500, false],
+];
+for (const [k, name, price, flat] of GARDEN) DECOR[`decor_g_${k}`] = { id: `decor_g_${k}`, name, price, cat: 'garden', w: 16, h: 16, frames: 1, ...(flat ? { flat: true } : {}) };
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---
