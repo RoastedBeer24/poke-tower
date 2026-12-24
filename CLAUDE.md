@@ -105,8 +105,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (owner's call, 2026-12) by `tools/town/plaza.py` (run by `render.py`): `PLAN` is the town as text on Mauville's own
   tilesets (woods with canopy / trunk edges, paved roads with soft edges, fenced flower beds, a pond, planters, signs),
   the buildings stamped block for block from MauvilleCity's layout (Game Corner, Mart, House 1 = 도감 연구소, House 2 = 대장간),
-  the Battle Tower's rows 0-14 pasted from Battle Frontier; the gym, Pokemon Center and bike shop are gone (warps 0-2 stay
-  as inert placeholders: warp ids are list positions other maps point at); the script asserts every door is reachable;
+  the Battle Tower's rows 0-14 pasted from Battle Frontier; the gym and Pokemon Center are gone (warps 0-1 stay
+  as inert placeholders: warp ids are list positions other maps point at; warp 2 = the bike shop again since 2026-12); the script asserts every door is reachable;
   people and signs are placed in `ui/screens/TownLobby.tsx` (unpadded PLAN coordinates; the plaza's pad is 10). No healing anywhere (facilities heal).
   Currency: TP only (`game/tp.ts`: `addTp(meta, n, source)`, `payTp`, `tpText`, `today()` = local day number for daily
   caps); prices are about ten times the old BP ones. Every TP income passes a source (`TP_SOURCES`), logged by day in
@@ -612,6 +612,31 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (forest warps 8-9, plan cells 'm') is shut by a fallen log by day (`TownLobby` `MOON_LOG`, `isNight()`; the log tells the moon's phase);
   WILD group `MW` (Ghost / Dark / Fairy), Cresselia (`WildDef.fullMoon`, `daylight.ts` `moonAge` / `isFullMoon` / `moonIcon`, boost 40) only on a
   real full-moon day, Darkrai / Marshadow late at night. Tests `tests/islandMoon.test.ts`, refresh / gifts / coach / followerFind / cooking.
+  2026-12 묶음 3 (owner's picks 1 / 2 / 4 / 10-16 / 19-22 / 25): 가방 정리 (`home.ts` `bagSort` / `bagStoreAll` (bag goods into the shed) /
+  `shipBag` (every bag good shipped), Hotbar buttons). 날씨 예보 (`game/forecast.ts` `forecast` 7 days of every place's weather, `riftsAhead`,
+  `daysToFullMoon`; the phone's 「날씨 예보」 app `Forecast.tsx`). 도감 감상 (`ui/components/DexView.tsx`: cry, size beside the protagonist, where it
+  lives; in SightDex / UnifiedDex). 박스 배경화면 (`game/boxWalls.ts` `WALLS`: Emerald's 16 free + 16 「Friends」 ones, half TP half GP,
+  `meta.storage.walls`, `tools/town/wallpapers.py` → `public/box`). 숙성통 (`home.ts` `CASKS` / `AGEABLE` / `agingOf` / `agedStar`: processed goods
+  turn silver then gold over real days; farm Lv.6, 3 casks; picture `tools/cask_pl.py` PixelLab, a farm building `home_cask`). GP · 경품 교환소 · 캡슐
+  (`game/games/gp.ts`: every Game Corner round gives 게임 포인트 `roundGp` (1 a 100 TP staked, machines by result), never bought with TP;
+  `PRIZES` corner-only dolls, balls, walls, card frames; 캡슐 머신 `spinCapsule` 200 GP: a doll / cushion (dupes = pieces, `swapPieces`), GP back
+  or 꽝; `ui/components/games/PrizeCounter.tsx`, corner counter x12 + clerk `d5`). 포핀 (`game/poffin.ts` `cookPoffin` (the main games' flavour
+  cancelling, names like 매운떫은포핀 / 리치포핀 / 마일드포핀; Korean names not checked against a wiki: namu.wiki is blocked here), `PoffinWindow`
+  a 30 s stirring pot; `meta.poffins` 'byid' (rule merging object arrays by `.id`); 포켓리프레 treats and a catch bait `poffinCatchMult`; X menu and
+  the kitchen). 배회 전설 (`game/roam.ts`: 라이코 / 앤테이 / 스이쿤 + 가라르 프리져 / 썬더 / 파이어, each personal (`meta.wildSalt`), moving between
+  `ROAM_PLACES` every `ROAM_SEG` 15 min and shown `ROAM_SHOW` 6 min of it once you have `ROAM_FROM` 5 catches; 2 throws a meeting, each meeting
+  tires it (`roamTire`, catch odds up to x2.5), never flees early; `meta.roam` per roamer n / c / seen; the map app's 「배회 전설 추적」).
+  친구 기록 비교 (`game/compare.ts` `recordsOf` / `cleanRecords`, carried in the auto-uploaded history summary (`social.ts` `syncHistory(history,
+  meta, soft)`), `RecordCompare.tsx` from a friend's profile 「기록 비교」). 농장 꾸미기 (`home.ts` `GARDEN` → `decor_g_*`, cat 'garden': flowers,
+  path, fences, flower boxes, a sign, bushes from Emerald's tiles by `tools/town/farmdecor.py`; always at the 원예 stall). 필드 장애물
+  (`game/obstacles.ts`, no field moves: daily seeded 금이 간 바위 / 커다란 바위 / 빽빽한 덤불 on each outdoor map (`obstaclesOn`, 2 a day), cleared by
+  `ObstacleGame.tsx` (timing strike / mash push / arrow sequence) → `clearObstacle` loot, 30% a rare WILD kind behind it (`hiddenMon`, spot
+  `obsmon:<id>`); spots `obs:<id>` from useTownLife). 자전거 (`game/bike.ts`: 마하자전거 (step 60 ms) / 더트자전거 (80 ms, hops over `obs:` spots in
+  `Town` like a ledge), `BIKES` 6,000 TP each, `meta.bike` own 'set' / on / last 'newer'; ridden on `OUTDOOR_WX` maps only; keymap 'bike' (B) or
+  X menu 「자전거」 (`TownLobby` `bikeKey` / `bikeOn` → `Town` props `bike` / `onBikeKey`); 자전거 가게 = Mauville's own bike shop, stamped back into
+  the plaza (`plaza.py` 'B', warp 2 → `MAP_MAUVILLE_CITY_BIKE_SHOP` = map `bikeshop`, owner `b0` → `BikeShop.tsx`); riding sprite = HGSS's
+  CYCLEHERO / CYCLEHEROINE dressed by PixelLab outfit transfer (`hero_pl.py` `bike`) → `hero.py` `bike_sheet` → `chars/hero_<g>_bike.png`).
+  Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Tests `tests/batch14.test.ts`.
   등반 이벤트 방 (`events.ts` `ROOMS`): augtrader / crossroad (augment climbs only, `EventDef.when`), riddle (3 type questions from
   `riddleOf(run.rng)`; labels may be functions: render with `choiceLabel`), fallentrainer, dojo, sealedchest, memoryspring.
   PC keys: 마이 하우스's Q / E are keymap actions `wide` / `bag` (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.

@@ -101,6 +101,32 @@ def back(g, ref):
     strip.save(out, optimize=True)
 
 
+def bike(g, ref):
+    """HGSS's own bike frames (CYCLEHERO / CYCLEHEROINE, 4 a direction), dressed the same way (2026-12, the bike shop)."""
+    out = os.path.join(PL, f'{g}_bike.png')
+    if os.path.exists(out):
+        return
+    base_path = os.path.join(SRC, f'{g}_hgss_bike.png')
+    if not os.path.exists(base_path):
+        import hgss
+        fr = hgss.frames(hgss.model_ids()['CYCLEHERO' if g == 'm' else 'CYCLEHEROINE'])
+        start = {'down': 5, 'left': 9, 'up': 1, 'right': 13}
+        sheet = Image.new('RGBA', (32 * 4, 32 * 4))
+        for row, d in enumerate(['down', 'left', 'up', 'right']):
+            for c in range(4):
+                sheet.alpha_composite(fr[start[d] - 1 + c].convert('RGBA'), (c * 32, row * 32))
+        sheet.save(base_path, optimize=True)
+    base = Image.open(base_path).convert('RGBA')
+    sheet = Image.new('RGBA', base.size)
+    for row in range(4):
+        print(g, 'bike', FACING[row])
+        cells = [base.crop((c * 32, row * 32, c * 32 + 32, row * 32 + 32)) for c in range(4)]
+        for c, im in enumerate(transfer(ref, cells, ins(g, ' The frames show the character riding a bicycle, ' + FACING[row] +
+                                                         '. Keep the bicycle exactly as it is.'))):
+            sheet.alpha_composite(im, (c * 32, row * 32))
+    sheet.save(out, optimize=True)
+
+
 if __name__ == '__main__':
     os.makedirs(PL, exist_ok=True)
     for g in (sys.argv[1:] or ['m', 'f']):
@@ -108,3 +134,4 @@ if __name__ == '__main__':
         field(g, ref)
         front(g, ref)
         back(g, ref)
+        bike(g, ref)

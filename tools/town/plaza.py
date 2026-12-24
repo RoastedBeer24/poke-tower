@@ -1,5 +1,5 @@
 """타워 광장 (the lobby town, key 'mauville'): drawn here from scratch on Mauville's own tilesets (owner's call, 2026-12:
-a new plaza, intuitive and tidy; the gym, Pokemon Center and bike shop are gone).
+a new plaza, intuitive and tidy; the gym and Pokemon Center are gone, the bike shop came back in 2026-12).
 
 PLAN below is the town as text, one character per 16 px cell (unpadded coordinates):
   '#' trees (a wood: its top row gets the canopy edge, its bottom row the trunk edge)
@@ -57,10 +57,10 @@ PLAN = [
     '##...===================================....##',  # 28
     '##...===================================....##',  # 29
     '##..............................===.........##',  # 30
-    '##..,.....~~~~~~~~s...,,,,,....s===...,,,,..##',  # 31
-    '##........~~~~~~~~....,,,,,.,...===.##,,,,..##',  # 32
-    '##.,,,.,..~~~~~~~~..............===.##......##',  # 33
-    '##.,,,....~~~~~~~~..,...,.......===.##...,..##',  # 34
+    '##..,.....~~~~~~~~s...,,,,,....s===...BBBBB.##',  # 31
+    '##........~~~~~~~~....,,,,,.,...===.##BBBBB.##',  # 32
+    '##.,,,.,..~~~~~~~~..............===.##BBBBB.##',  # 33
+    '##.,,,....~~~~~~~~..,...,.......===.##BBBBB.##',  # 34
     '##.,,,....________..............===.........##',  # 35
     '################################===.##########',  # 36
     '################################===.##########',  # 37
@@ -84,6 +84,7 @@ STAMPS = {
     'M': ((22, 11, 4, 4), (1, 3)),   # Mart
     'L': ((31, 11, 5, 4), (1, 3)),   # House 1 (도감 연구소)
     'S': ((18, 11, 4, 4), (1, 3)),   # House 2 (타워 대장간)
+    'B': ((34, 2, 5, 4), (1, 3)),    # Bike Shop (자전거 가게, 2026-12: back as Rydel's Cycles)
 }
 TOWER_ROWS = 15                      # rows 0-14 of the tower piece (the door is on row 14)
 
@@ -349,7 +350,8 @@ def build_plaza(piece_imgs):
     gone = {'x': -1, 'y': -1, 'to': '', 'id': 0}
     d = lambda k: {'x': doors[k][0], 'y': doors[k][1]}
     data['warps'] = [
-        dict(gone), dict(gone), dict(gone),
+        dict(gone), dict(gone),
+        {**d('B'), 'to': 'MAP_MAUVILLE_CITY_BIKE_SHOP', 'id': 0},   # 2: the bike shop (its own warp id in Emerald)
         {**d('M'), 'to': 'MAP_MAUVILLE_CITY_MART', 'id': 0},
         {**d('L'), 'to': 'MAP_MAUVILLE_CITY_HOUSE1', 'id': 0},
         {**d('G'), 'to': 'MAP_MAUVILLE_CITY_GAME_CORNER', 'id': 0},

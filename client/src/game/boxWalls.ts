@@ -1,5 +1,5 @@
 // 박스 배경화면 (2026-12): Emerald's 16 ordinary wallpapers are free; its 16 「Friends」 wallpapers (tools/town/wallpapers.py
-// friends) are bought: half with TP in the box, half from the Game Corner's GP prize counter (game/prizes.ts).
+// friends) are bought: half with TP in the box, half from the Game Corner's GP prize counter (game/games/gp.ts).
 import type { Meta } from './types';
 import { payTp } from './tp';
 

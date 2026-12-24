@@ -42,6 +42,7 @@ import { iga, eul } from '../../game/battle/josa';
 import { forgeOf, type Ore } from '../../game/forge';
 import { pointsIn, unspentTotal, levelUpText } from '../../game/skills';
 import { clearObstacle, OBSTACLE_NAME, type Obstacle } from '../../game/obstacles';
+import { BIKES, riding, toggleBike } from '../../game/bike';
 import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
@@ -81,6 +82,7 @@ const Mahjong = lazyOf<Close>(() => import('../components/games/Mahjong'), 'Mahj
 const Forge = lazyOf<Close & { place?: 'town' | 'home' }>(() => import('../components/Forge'), 'Forge');
 const FishingGame = lazyOf<Close & { pool: Pool }>(() => import('../components/games/Fishing'), 'FishingGame');
 const FishShop = lazyOf<Close>(() => import('../components/FishShop'), 'FishShop');
+const BikeShop = lazyOf<Close>(() => import('../components/BikeShop'), 'BikeShop');
 const Bazaar = lazyOf<{ stall: string; onClose: () => void }>(() => import('../components/Bazaar'), 'Bazaar');
 const UnifiedDex = lazyOf<Close & { start?: 'place' | 'sight' | 'fish' | 'ship' }>(() => import('../components/UnifiedDex'), 'UnifiedDex');
 const SkillWindow = lazyOf<Close>(() => import('../components/SkillWindow'), 'SkillWindow');
@@ -303,7 +305,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -313,6 +315,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       choices: [{ label: `낚시한다 (${RODS[tackleOf(m).rod]!.name})`, run: () => { setFishAt(pool); setCorner('fishing'); } }, { label: '그만둔다', run: () => undefined }] };
   };
   const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', ice: '곡괭이로 두꺼운 얼음을 깨 구멍을 뚫었다. 차가운 물속에 무언가가 산다.', reef: '산호초 너머로 알록달록한 포켓몬이 헤엄친다. 깊은 곳에 가라앉은 배의 그림자가 보인다.', lagoon: '섬 한가운데의 잔잔한 석호다. 바닷물과 민물이 섞여 있다.' };
+  // 자전거 (game/bike.ts): ridden on the outdoor maps only (not the home maps, rooms, the ruins or the ice cave).
+  const bikeOn = (key: string) => { const b = OUTDOOR_WX.has(key) ? riding(currentSlot().meta) : null; return b ? { ms: BIKES[b].ms, hop: BIKES[b].hop } : null; };
+  const bikeKey = () => {
+    if (!(currentSlot().meta.bike?.own ?? []).length) { toast('자전거가 없어요. 광장 남동쪽 자전거 가게에서 살 수 있어요.'); return; }
+    if (!OUTDOOR_WX.has(here)) { toast('여기서는 자전거를 탈 수 없어요.'); return; }
+    const box: { now: ReturnType<typeof toggleBike> } = { now: null };
+    updateSlot(s => { box.now = toggleBike(s.meta, riding(s.meta) ?? undefined); });
+    sfx('select');
+    toast(box.now ? `${BIKES[box.now].name}에 올라탔다!` : '자전거에서 내렸다.');
+  };
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
@@ -564,6 +576,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...(rain ? [npc('rain1', 12, 9, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
         npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
       ],
+      // 자전거 가게 (Mauville's bike shop, back in the plaza's south-east corner): 마하자전거 / 더트자전거 (game/bike.ts).
+      bikeshop: [
+        npc('b0', 2, 5, 'man_2', '자전거 가게 주인', () => (riding(meta) ? `오, ${BIKES[riding(meta)!].name}를 잘 타고 다니는군! 바꿔 타고 싶으면 언제든 말하게.` : (meta.bike?.own ?? []).length ? '자전거는 잘 있나? 밖에서 B 키를 누르면 바로 올라탈 수 있다네.' : '어서 오게, 자전거 가게일세! 광장이 넓어졌으니 자전거 하나쯤은 있어야지. 마하자전거는 쌩쌩 빠르고, 더트자전거는 바위도 덤불도 폴짝 넘는다네.'), () => [{ label: '자전거 보기', run: () => setCorner('bikeshop') }, { label: '그만두기', run: () => undefined }], { label: '자전거' }),
+        npc('b1', 7, 6, 'man_5', '손님', '마하자전거로 숲길을 한 바퀴 돌면 기분이 날아갈 것 같아. 더트자전거는 바위를 넘을 수 있대서 고민이야.', undefined, { face: 'left' }),
+      ],
       // The first house is the dex lab: the quiz (TP, capped a day) and the researcher's verdict.
       house1: [
         npc('h0', 4, 4, 'scientist_1', '도감 연구원', () => dexVerdict(meta.caught.length, meta.seen.length)),
@@ -725,6 +742,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
+      ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
       { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
@@ -885,7 +903,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
@@ -903,6 +921,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'quiz' && <Quiz onClose={() => setCorner(null)} />}
       {corner === 'fishing' && <FishingGame pool={fishAt} onClose={() => setCorner(null)} />}
       {corner === 'fishshop' && <FishShop onClose={() => setCorner(null)} />}
+      {corner === 'bikeshop' && <BikeShop onClose={() => setCorner(null)} />}
       {stall && <Bazaar stall={stall} onClose={() => setStall(null)} />}
       {corner === 'fishdex' && <UnifiedDex start="fish" onClose={() => setCorner(null)} />}
       {corner === 'sightdex' && <UnifiedDex onClose={() => setCorner(null)} />}

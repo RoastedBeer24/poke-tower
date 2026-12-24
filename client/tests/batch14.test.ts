@@ -254,3 +254,33 @@ describe('필드 장애물', () => {
     expect(bushSeq('y')).toHaveLength(BUSH_LEN); expect(bushSeq('y')).toEqual(bushSeq('y'));
   });
 });
+
+import { BIKES, buyBike, ownsBike, riding, toggleBike } from '../src/game/bike';
+import { mergeSaves } from '../src/game/saveSync';
+describe('bikes', () => {
+  it('buys, rides, swaps, remembers the last one', () => {
+    const m = meta(20000);
+    expect(toggleBike(m)).toBeNull();
+    expect(buyBike(m, 'mach')).toBe('');
+    expect(buyBike(m, 'mach')).not.toBe('');
+    expect(m.tp).toBe(20000 - BIKES.mach.price);
+    expect(toggleBike(m)).toBe('mach');
+    expect(riding(m)).toBe('mach');
+    expect(buyBike(m, 'acro')).toBe('');
+    expect(toggleBike(m, 'acro')).toBe('acro');
+    expect(toggleBike(m, 'acro')).toBeNull();
+    expect(toggleBike(m)).toBe('acro');
+    expect(ownsBike(m, 'acro') && ownsBike(m, 'mach')).toBe(true);
+    expect(BIKES.mach.ms).toBeLessThan(BIKES.acro.ms);
+    expect(BIKES.acro.hop && !BIKES.mach.hop).toBe(true);
+    const poor = meta(10);
+    expect(buyBike(poor, 'acro')).not.toBe('');
+    expect(riding(poor)).toBeNull();
+  });
+  it('bikes bought on two devices both stay', () => {
+    const mk = (bike?: object, tp = 20000) => ({ slot: 0, updatedAt: 1, meta: { tp, ...(bike ? { bike } : {}) } }) as never;
+    const r = mergeSaves(mk(), mk({ own: ['mach'], on: 'mach' }, 14000), mk({ own: ['acro'] }, 14000));
+    expect([...(r.slot.meta.bike!.own ?? [])].sort()).toEqual(['acro', 'mach']);
+    expect(r.slot.meta.tp).toBe(8000);
+  });
+});

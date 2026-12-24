@@ -3,7 +3,7 @@
 // round an old save left open as one (`free`). State: `meta.games`
 // (today only; the newer day wins).
 import type { Meta } from '../types';
-import { addGp, roundGp } from './gp';
+import { addGp, roundGp } from './gpCore';
 import { addTp } from '../tp';
 import { noteStat } from '../stats';
 

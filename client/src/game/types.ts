@@ -193,6 +193,8 @@ export interface Meta {
   poffins?: import('./poffin').Poffin[];
   poffinUsed?: string[];
   /** 배회 전설 (game/roam.ts): throws made, caught, last seen */
+  /** 자전거 (game/bike.ts): bikes owned, the one ridden */
+  bike?: import('./bike').BikeSave;
   roam?: Partial<Record<import('./roam').Roamer, import('./roam').RoamEntry>>;
   achievements: string[];
   title?: string;

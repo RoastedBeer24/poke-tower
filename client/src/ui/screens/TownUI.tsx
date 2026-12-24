@@ -332,7 +332,7 @@ export function Controls({ onStick, onButton, badgeY, badgeX, hintA, running, ed
 const FIXED_BTN: Record<string, Btn> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'A', Escape: 'B' };
 const pcKey = (k: string): Btn | undefined => {
   const a = actionOf(k);
-  return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' && a !== 'wide' && a !== 'bag' && a !== 'map' ? a : FIXED_BTN[k];
+  return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' && a !== 'wide' && a !== 'bag' && a !== 'map' && a !== 'bike' ? a : FIXED_BTN[k];
 };
 
 /** Keys for ordinary screens (e.g. the TP shop): WASD / arrows move focus between buttons, A (U) presses the focused one,

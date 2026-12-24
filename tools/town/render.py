@@ -32,6 +32,7 @@ MAPS = {
     'mart': ('MauvilleCity_Mart', 0, None),
     'corner': ('MauvilleCity_GameCorner', 0, None),
     'house1': ('MauvilleCity_House1', 0, None),
+    'bikeshop': ('MauvilleCity_BikeShop', 0, None),
     'towerlobby': ('BattleFrontier_BattleTowerLobby', 0, None),
 }
 

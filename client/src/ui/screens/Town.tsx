@@ -86,7 +86,6 @@ const DOOR_FRAME_MS = 70;
 const TILE = 16;
 const WALK_MS = 200;
 const RUN_MS = 110;
-const BIKE_MS = 70;   // 자전거
 const SLIDE_MS = 120; // a tile of sliding over ice
 const TURN_MS = 110; // a tap shorter than this only turns the player
 
@@ -99,7 +98,7 @@ const HERO_ROW: Record<Dir, number> = { down: 0, left: 1, up: 2, right: 3 };
 /** pokeemerald map ids -> our map keys. Warps to anything else are walls (e.g. the escalator upstairs). */
 export const MAP_KEY: Record<string, string> = {
   MAP_MAUVILLE_CITY: 'mauville', MAP_MAUVILLE_CITY_MART: 'mart',
-  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1',
+  MAP_MAUVILLE_CITY_GAME_CORNER: 'corner', MAP_MAUVILLE_CITY_HOUSE1: 'house1', MAP_MAUVILLE_CITY_BIKE_SHOP: 'bikeshop',
   MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY: 'towerlobby',
 };
 const MAP_VALUES = new Set(Object.values(MAP_KEY));
@@ -396,7 +395,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -426,8 +425,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   place?: (mapKey: string) => { name: string; theme: string } | null;
   /** 전체 지도: today's dug-up dowsing spots on a map (unpadded tiles). */
   marks?: (mapKey: string) => { x: number; y: number }[];
-  /** Riding the bike on this map (faster than running; the caller decides where it may be ridden). */
-  bike?: (mapKey: string) => boolean;
+  /** Riding a bike on this map (game/bike.ts; the caller decides where it may be ridden): its step time, and whether it
+   *  hops over field obstacles (the Acro Bike). */
+  bike?: (mapKey: string) => { ms: number; hop: boolean } | null;
+  /** The bike key (keymap 'bike') was pressed outdoors. */
+  onBikeKey?: () => void;
   /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
   onItem?: (mapKey: string) => 'fish' | void;
   /** Footprints on the ground (발자국 추적): drawn under everyone, nothing to bump into. */
@@ -476,6 +478,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const followRef = useRef(follow);
   followRef.current = follow;
   bikeRef.current = bike;
+  const bikeKeyRef = useRef(onBikeKey);
+  bikeKeyRef.current = onBikeKey;
   // The farm's handlers change every render (the item in hand, the field): read them through refs.
   const useTileRef = useRef(useTile); useTileRef.current = useTile;
   const targetRef = useRef(target); targetRef.current = target;
@@ -910,6 +914,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const k = keyOf(e);
       if (k === run) { state.runHeld = true; return; }
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
+      if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); bikeKeyRef.current(); return; }
       if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool) { e.preventDefault(); setBigMap(true); return; }
       const d = keys[k];
       if (d) {
@@ -1095,6 +1100,15 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           return ok;
         }
       }
+      // 더트자전거 (game/bike.ts): a field obstacle (game/obstacles.ts) right ahead is hopped over, like a ledge both ways.
+      if (a === state.me && !force && !state.surfing && bikeRef.current?.(mapKey)?.hop && state.npcs.some(n => n.x === a.x + dx && n.y === a.y + dy && n.spot?.id.startsWith('obs:'))
+        && !blocked(a.x + dx * 2, a.y + dy * 2, a) && !warpAt(a.x + dx * 2, a.y + dy * 2)) {
+        if (state.pet) followTo(state.pet, a.x, a.y, WALK_MS * 1.6);
+        a.x += dx * 2; a.y += dy * 2; a.moving = true; a.t = 0; a.dur = WALK_MS * 1.6; a.running = true; a.jump = true; a.step++;
+        sfx('jump');
+        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+        return true;
+      }
       if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
@@ -1103,8 +1117,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         return false;
       }
-      const biking = a === state.me && !state.surfing && !!bikeRef.current?.(mapKey);
-      const dur = biking ? BIKE_MS : run ? RUN_MS : WALK_MS;
+      const ride = a === state.me && !state.surfing ? bikeRef.current?.(mapKey) ?? null : null, biking = !!ride;
+      const dur = ride ? ride.ms : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
@@ -1465,7 +1479,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const all: D[] = [
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
-        { a: me, kind: 'person' as const, sprite: player },
+        { a: me, kind: 'person' as const, sprite: !state.surfing && bikeRef.current?.(mapKey) && player.startsWith('hero_') ? `${player.replace(/_ms$/, '')}_bike` : player },
         // The follower comes out from behind you after a door or warp (not drawn while on your tile, or while someone in a
         // scene walks over it).
         ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),

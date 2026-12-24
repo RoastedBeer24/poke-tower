@@ -97,6 +97,22 @@ def build(g):
     print('hero', g, sheet.size)
 
 
+def bike_sheet(g):
+    """On the bike (2026-12, the bike shop): HGSS's CYCLEHERO / CYCLEHEROINE frames dressed by hero_pl.py (`pl/<g>_bike.png`,
+    4 directions x 4 pedalling frames) laid out like the field sheet (stand, step, other step, step, stand, other step), so
+    Town.tsx plays it like walking -> chars/hero_<g>_bike.png."""
+    p = src(f'{g}_bike.png') if os.path.exists(src(f'{g}_bike.png')) else os.path.join(SRC, f'{g}_hgss_bike.png')
+    if not os.path.exists(p):
+        return
+    base = Image.open(p).convert('RGBA')
+    sheet = Image.new('RGBA', (32 * 6, 32 * 4))
+    for row in range(4):
+        for col, c in enumerate((0, 1, 3, 1, 0, 3)):
+            sheet.alpha_composite(base.crop((c * 32, row * 32, c * 32 + 32, row * 32 + 32)), (col * 32, row * 32))
+    sheet.save(os.path.join(OUT, f'hero_{g}_bike.png'), optimize=True)
+    print('bike', g)
+
+
 def battle(g):
     front = Image.open(src(f'{g}_front.png')).convert('RGBA')
     front = front.crop(front.getbbox())
@@ -126,5 +142,6 @@ def battle(g):
 if __name__ == '__main__':
     for g in ('m', 'f'):
         build(g)
+        bike_sheet(g)
         portrait(g)
         battle(g)
