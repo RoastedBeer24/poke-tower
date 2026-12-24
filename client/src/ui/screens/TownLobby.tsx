@@ -60,6 +60,7 @@ const SlotMachine = lazyOf<Close>(() => import('../components/Corner'), 'SlotMac
 const StockBoard = lazyOf<Close>(() => import('../components/Corner'), 'StockBoard');
 const Quiz = lazyOf<Close>(() => import('../components/Quiz'), 'Quiz');
 const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
+const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
 const SmartRotom = lazyOf<Close & { here?: string; wild?: import('./useTownLife').WildSeen[] }>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
@@ -642,7 +643,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, [onlineUser]);
   const [travelOpen, setTravelOpen] = useState(false);
-  const [panel, setPanel] = useState<null | 'inbox' | 'feed'>(null); // 알림함 (X) / 친구 소식 (Y)
+  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh'>(null); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
     const away = !account || account.offline;
@@ -652,6 +653,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'inbox', group: '포켓몬 · 소지품', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
       { id: 'mons', group: '포켓몬 · 소지품', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'bag', group: '포켓몬 · 소지품', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
+      { id: 'refresh', group: '포켓몬 · 소지품', icon: '💗', label: '포켓리프레', note: '쓰다듬고 간식 주며 친해지기', run: () => setPanel('refresh') },
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
       { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
@@ -855,6 +857,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
+      {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>

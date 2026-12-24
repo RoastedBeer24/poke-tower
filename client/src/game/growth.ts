@@ -69,6 +69,7 @@ export function diaryLines(m: Mon, now = today()): [string, string][] {
       case 'streak': { const [mode, n] = streakOf(e); t = `${MODE_KO[mode as StatMode] ?? '배틀'}에서 ${n}연승을 함께했다.`; break; }
       case 'ribbon': t = `${eul(e.v ?? '리본')} 받았다.`; break;
       case 'home': t = '마이 하우스로 이사해 함께 살기 시작했다.'; break;
+      case 'refresh': t = `포켓리프레로 마음이 통했다. (♥${e.v ?? ''})`; break;
       case 'trip': t = `${ro(TRIP_KO[e.v ?? ''] ?? '먼 곳')} 원정을 다녀왔다.`; break;
       case 'evo': { const [a, b] = String(e.v ?? '').split('>'); t = b ? `${name(a)}에서 ${ro(name(b))} 진화했다!` : '진화했다!'; break; }
       default: t = '';

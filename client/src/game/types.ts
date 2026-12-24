@@ -35,6 +35,7 @@ export interface Mon {
   passive?: string; // unlocked passive ability (works alongside the normal one)
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
+  refresh?: { d: number; n: number }; // 포켓리프레: friendship gained today (game/refresh.ts, REFRESH_DAY a day)
   faints?: number; // times it fainted in a climb battle (the 포모나 Starmie's evolution)
   rec?: MonRecord; // lifetime record (kept in the external box)
   spBought?: number; // external box: stat points bought with TP (Champions style, 66 at most, spread freely)
@@ -50,7 +51,7 @@ export interface Mon {
 
 /** One line of a box Pokemon's diary (`game/diary.ts`): d = local day number (`tp.ts` today()), v = detail:
  *  met = where from, win1 = mode, streak = `${mode}:${wins}`, ribbon = its name, evo = `${from}>${to}`, home = none. */
-export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo' | 'trip';
+export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo' | 'trip' | 'refresh';
 export interface DiaryEntry { d: number; k: DiaryKind; v?: string }
 
 /** Lifetime record of one Pokemon. */

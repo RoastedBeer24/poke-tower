@@ -6,7 +6,7 @@ import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
 import { signTrial, signPrice, candidates, ticketExtra } from '../../game/scout';
 import { ticketsOf } from '../../game/tickets';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { MARKS as WMARKS, titledName } from '../../game/marks';
@@ -27,6 +27,7 @@ import { TypeBadge, ItemIcon, Modal } from '../components/bits';
 import { scoutPost } from '../../game/feed';
 import { postFeed } from '../feed';
 import { sfx } from '../audio';
+const RefreshWindow = lazy(() => import('../components/Refresh').then(m => ({ default: m.RefreshWindow })));
 
 /** Emerald's box wallpapers (tools/town/wallpapers.py). */
 const WALLS: [string, string][] = [['forest', '숲'], ['city', '도시'], ['desert', '사막'], ['savanna', '사바나'], ['crag', '바위산'], ['volcano', '화산'], ['snow', '눈'], ['cave', '동굴'],
@@ -281,6 +282,7 @@ export function StorageScreen() {
 
 function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () => void }) {
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item' | 'diary'>('info');
+  const [refreshing, setRefreshing] = useState(false);   // 포켓리프레 (ui/components/Refresh.tsx)
   const stats = calcStats(mon);
   // 육성 비교: the stats as they were when this Pokemon was opened, to compare with every change since
   const [base] = useState(() => calcStats(mon));
@@ -289,6 +291,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
   const trialCand = trial ? candidates(meta).find(c => `${c.mon.uid}-t` === mon.uid) : undefined;
   return (
     <div className="box col" style={{ gap: 10 }}>
+      {refreshing && <Suspense fallback={null}><RefreshWindow uid={mon.uid} onClose={() => setRefreshing(false)} /></Suspense>}
       <div className="spread">
         <div className="row">
           <Sprite species={mon.species} size={72} shiny={mon.shiny} />
@@ -304,6 +307,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           </div>
         </div>
         <div className="row">
+          {!trial && <button className="btn small" onClick={() => setRefreshing(true)}>💗 포켓리프레</button>}
           {!trial && <button className="btn small dark" onClick={() => { act(m => toRanch(m, mon.uid), `${eul(String(mon.nickname ?? koSpecies(mon.species)))} 목장으로 보냈다.`); onClose(); }}>목장으로 보내기</button>}
           <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
         </div>
