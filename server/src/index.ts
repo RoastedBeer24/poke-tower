@@ -3,6 +3,7 @@ import { checkFeedPost, FEED_KEEP_MS, FEED_PER_DAY, FEED_READ } from './feed';
 import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
 import { checkDay, sumDays } from './stats';
 import { checkHomeView } from './home';
+import { checkGift, GIFTS_PER_DAY, GIFT_KEEP_MS } from './gift';
 export { Room } from './room';
 
 export interface Env {
@@ -311,6 +312,48 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
       return json({ ok: true });
     }
   }
+  // 친구 선물 (migration 0013): the sender's game has taken the things already; the gift waits here until the friend
+  // takes it (with a token: the same token again = the same take) or the sender cancels it (things back to the sender).
+  if (path === '/gifts' && method === 'POST') {
+    const g = checkGift(await body(req));
+    if ('error' in g) return fail(400, g.error);
+    const other = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(g.to).first<{ id: number }>();
+    if (!other) return fail(404, '없는 아이디예요.');
+    if (other.id === user.id) return fail(400, '나에게는 선물할 수 없어요.');
+    const mutual = await env.DB.prepare('SELECT COUNT(*) AS n FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)').bind(user.id, other.id, other.id, user.id).first<{ n: number }>();
+    if ((mutual?.n ?? 0) < 2) return fail(403, '서로 친구인 사람에게만 선물할 수 있어요.');
+    const had = await env.DB.prepare('SELECT from_id, status FROM gifts WHERE id = ?').bind(g.id).first<{ from_id: number; status: string }>();
+    if (had) return had.from_id === user.id ? json({ ok: true, status: had.status }) : fail(409, '선물 번호가 겹쳤어요. 다시 보내 주세요.');
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM gifts WHERE from_id = ? AND at > ?').bind(user.id, now - 86_400_000).first<{ n: number }>();
+    if ((recent?.n ?? 0) >= GIFTS_PER_DAY) return fail(429, `선물은 하루에 ${GIFTS_PER_DAY}번까지 보낼 수 있어요.`);
+    await env.DB.prepare('INSERT INTO gifts (id, from_id, to_id, kind, item, n, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(g.id, user.id, other.id, g.kind, g.item, g.n, g.note, now).run();
+    await env.DB.prepare("DELETE FROM gifts WHERE status != 'sent' AND done_at < ?").bind(now - GIFT_KEEP_MS).run();
+    return json({ ok: true, status: 'sent' });
+  }
+  if (path === '/gifts' && method === 'GET') {
+    const inc = await env.DB.prepare(
+      `SELECT g.id, u.username AS from_name, g.kind, g.item, g.n, g.note, g.at FROM gifts g JOIN users u ON u.id = g.from_id
+       WHERE g.to_id = ? AND g.status = 'sent' ORDER BY g.at DESC LIMIT 50`,
+    ).bind(user.id).all<{ id: string; from_name: string; kind: string; item: string; n: number; note: string; at: number }>();
+    const out = await env.DB.prepare('SELECT id, status FROM gifts WHERE from_id = ? AND at > ? ORDER BY at DESC LIMIT 100').bind(user.id, now - GIFT_KEEP_MS).all<{ id: string; status: string }>();
+    return json({
+      incoming: inc.results.map(r => ({ id: r.id, from: r.from_name, kind: r.kind, item: r.item, n: r.n, note: r.note, at: r.at })),
+      outgoing: out.results.map(r => ({ id: r.id, status: r.status })),
+    });
+  }
+  const gm = /^\/gifts\/([a-z0-9]{8,32})\/(take|cancel)$/.exec(path);
+  if (gm && method === 'POST') {
+    const b = await body<{ token?: string }>(req);
+    const token = typeof b?.token === 'string' && /^[a-z0-9]{8,40}$/.test(b.token) ? b.token : '';
+    if (!token) return fail(400, '요청이 올바르지 않아요.');
+    const take = gm[2] === 'take', who = take ? 'to_id' : 'from_id', to = take ? 'taken' : 'cancelled';
+    const r = await env.DB.prepare(`UPDATE gifts SET status = ?, token = ?, done_at = ? WHERE id = ? AND ${who} = ? AND status = 'sent'`).bind(to, token, now, gm[1], user.id).run();
+    if ((r.meta?.changes ?? 0) > 0) return json({ ok: true });
+    const row = await env.DB.prepare(`SELECT status, token FROM gifts WHERE id = ? AND ${who} = ?`).bind(gm[1], user.id).first<{ status: string; token: string }>();
+    if (row && row.status === to && row.token === token) return json({ ok: true });   // the same request again (a lost answer)
+    if (!row) return fail(404, '없는 선물이에요.');
+    return json({ error: row.status === 'taken' ? '이미 받은 선물이에요.' : '보낸 사람이 선물을 거둬 갔어요.', status: row.status }, 409);
+  }
   // 친구 소식 (migration 0010): small events shared with mutual friends, kept 14 days.
   if (path === '/feed' && method === 'POST') {
     const b = await body<{ kind?: unknown; data?: unknown }>(req);
@@ -466,7 +509,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || path.startsWith('/forge/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed') && method !== 'GET');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || path.startsWith('/forge/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed' || path.startsWith('/gifts')) && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);

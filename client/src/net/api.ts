@@ -132,6 +132,10 @@ export const api = {
   /** Opponents to choose from: mutual friends' ghosts first (`friend`), then ghosts with a record near mine. */
   ghostList: () => call<{ ghosts: (ServerGhost & { friend?: boolean })[] }>('GET', '/ghost/list'),
   ghostResult: (id: number, won: boolean) => call<{ ok: true; counted: boolean }>('POST', '/ghost/result', { id, won }),
+  /** 친구 선물 (game/gifts.ts): send one (the id is mine, so a resend is the same gift), list mine, take / cancel with a token. */
+  sendGift: (g: { id: string; to: string; kind: string; item: string; n: number; note?: string }) => call<{ ok: true; status: string }>('POST', '/gifts', g),
+  gifts: () => call<{ incoming: import('../game/gifts').GiftIn[]; outgoing: { id: string; status: string }[] }>('GET', '/gifts'),
+  giftAct: (id: string, act: 'take' | 'cancel', token: string) => call<{ ok: true }>('POST', `/gifts/${id}/${act}`, { token }),
   friends: () => call<{ friends: Friend[] }>('GET', '/friends'),
   addFriend: (username: string) => call<{ ok: true }>('POST', '/friends', { username }),
   removeFriend: (username: string) => call<{ ok: true }>('DELETE', `/friends/${encodeURIComponent(username)}`),

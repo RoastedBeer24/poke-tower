@@ -60,6 +60,7 @@ const SlotMachine = lazyOf<Close>(() => import('../components/Corner'), 'SlotMac
 const StockBoard = lazyOf<Close>(() => import('../components/Corner'), 'StockBoard');
 const Quiz = lazyOf<Close>(() => import('../components/Quiz'), 'Quiz');
 const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
+const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWindow');
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
 const SmartRotom = lazyOf<Close & { here?: string; wild?: import('./useTownLife').WildSeen[] }>(() => import('../components/SmartRotom'), 'SmartRotom');
@@ -643,7 +644,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, [onlineUser]);
   const [travelOpen, setTravelOpen] = useState(false);
-  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh'>(null); // 알림함 (X) / 친구 소식 (Y)
+  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts'>(null); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
     const away = !account || account.offline;
@@ -685,6 +686,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || '친구 목록 · 친구 소식', sub: [
         { id: 'friendlist', icon: '👥', label: '친구 목록', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
         { id: 'feed', icon: '📰', label: '친구 소식', note: away ? '온라인 전용' : '친구들의 기록 · 업적 · 영입', run: () => setPanel('feed') },
+        { id: 'gifts', icon: '🎁', label: '친구 선물', note: away ? '온라인 전용' : '생산물 · 볼 · 가구 · TP 주고받기', run: () => setPanel('gifts') },
       ] },
       { id: 'multi', icon: '🔗', label: '협동 · 대전 방', note: '친구와 등반 · 시설 · 대전', run: () => go('multi') },
       { id: 'battle', icon: '⚔', label: '대전', note: `PvP ${meta.pvp?.wins ?? 0}승 · 고스트 ${meta.ghost?.wins ?? 0}승`, sub: [
@@ -857,6 +859,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
+      {panel === 'gifts' && <Suspense fallback={null}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}
       {travelOpen && (

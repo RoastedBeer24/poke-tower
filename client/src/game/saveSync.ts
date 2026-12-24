@@ -114,6 +114,7 @@ export const RULES: Tree = {
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or', fast: 'min' } },
     explorer: { xp: 'count' },
     petFind: { at: 'max' }, // 동행 포켓몬 줍기: the later handover
+    giftOut: { '*': 'newer' }, giftGot: 'set', // 친구 선물 (game/gifts.ts): each gift by its latest state; taken ids union
     meal: 'newer', // 샌드위치 식사 파워: the last one eaten // 탐험가: both devices' photos / catches count
     angler: { xp: 'count' }, // 낚시꾼: both devices' catches count
     tackle: { rod: 'max', bait: { '*': 'spend' }, baitOn: 'newer', gear: 'set', use: 'newer', boss: { '*': 'max' } }, // 낚시 장비 (bought on each device)
