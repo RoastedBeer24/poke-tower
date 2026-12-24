@@ -242,6 +242,7 @@ export function takeIceTreasure(meta: Meta, day = today()): (DowseLoot & { lvUp?
   if (d.got!.includes(id)) return null;
   return giveLoot(meta, d, id, iceTreasureLoot(day));
 }
+export const giveDowseLoot = (meta: Meta, d: DowseSave, id: string, loot: DowseLoot) => giveLoot(meta, d, id, loot);
 function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseLoot & { lvUp?: number } {
   switch (loot.kind) {
     case 'tp': addTp(meta, Math.round(loot.n * exploreTune(meta).dowseTp), 'dowse'); break;

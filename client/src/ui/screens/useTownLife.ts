@@ -18,6 +18,7 @@ import { startAlpha, alphaFriends } from './AlphaBattle';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
+import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle } from '../../game/obstacles';
 import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire, ROAM_THROWS } from '../../game/roam';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
@@ -35,7 +36,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
-export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '') {
+export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
     for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
@@ -104,6 +105,31 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   } });
   hiddenRef.current = hidden;
   foundRef.current = found;
+
+  // 필드 장애물 (game/obstacles.ts): the day's rocks / boulders / bushes; cleared ones may have let a Pokemon out
+  for (const map of Object.keys(OBSTACLE_MAPS)) {
+    const t = tiles[map];
+    if (!t) continue;
+    const no = blocked(map);
+    for (const h of hidden) if (h.map === map) no.add(`${h.x},${h.y}`);
+    for (const o of obstaclesOn(map, t.filter(([x, y]) => !no.has(`${x},${y}`)), day)) {
+      if (!obstacleCleared(meta, o.id)) {
+        add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: OBSTACLE_GFX[o.kind], face: 'down', hint: 'check', talk: (): Talk => ({ name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }) });
+        continue;
+      }
+      const sp = hiddenOut(meta, o, map, now), id = `obsmon:${o.id}`;
+      if (!sp || wildDone(meta, id) || !followerSprite(sp)) continue;
+      const w = Math.floor(now / 60_000), name = koSpecies(sp), place = map as WildPlace;
+      add(map, { id, kind: 'mon', x: o.x, y: o.y, species: sp, wander: 2, talk: (): Talk => {
+        playCry(sp);
+        return { name: '', text: `${iga(name)} 장애물 뒤에 숨어 있었다! 이쪽을 경계하며 살피고 있다.`, choices: [
+          { label: '사진 찍기', run: () => { let r: ReturnType<typeof noteSighting> = { first: false, counted: false, firstShiny: false }; updateSlot(s => { r = noteSighting(s.meta, sp, w); }); sfx(r.first ? 'confirm' : 'select'); townFx(place, o.x, o.y, 'sign'); say({ name: '', text: r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!` : `찰칵! ${name}의 사진을 찍었다.` }); } },
+          ...(canCatch(sp) ? [{ label: '포획하기', run: () => openCatch({ id, sp, shiny: false, place, w }) }] : []),
+          { label: '그냥 둔다', run: () => undefined },
+        ] };
+      } });
+    }
+  }
 
   // Wild Pokemon (야생 출몰)
   const tune = exploreTune(meta);

@@ -219,3 +219,38 @@ describe('농장 꾸미기', () => {
     expect(meta.home!.decor.decor_g_fence ?? bagCount(meta.home!, 'decor:decor_g_fence')).toBeGreaterThan(0);
   });
 });
+
+import { obstaclesOn, clearObstacle, obstacleCleared, hiddenOut, rockBand, needleAt, pushStep, bushSeq, PUSH_SECS, BUSH_LEN } from '../src/game/obstacles';
+describe('필드 장애물', () => {
+  const tiles: [number, number][] = Array.from({ length: 400 }, (_, i) => [i % 20, Math.floor(i / 20)]);
+  it('a few a day per outdoor map, the same for everyone, none in the plaza', () => {
+    const a = obstaclesOn('asdal/forest', tiles, 20000), b = obstaclesOn('asdal/forest', tiles, 20000);
+    expect(a).toEqual(b);
+    expect(a.length).toBe(2);
+    expect(a.every(o => ['bush', 'boulder'].includes(o.kind))).toBe(true);
+    expect(obstaclesOn('mauville', tiles, 20000)).toEqual([]);
+  });
+  it('clears once with a find; a hidden Pokemon stays out', () => {
+    const meta = { tp: 0, home: newHome() } as unknown as Meta;
+    let got = 0, mons = 0;
+    for (let d = 0; d < 40; d++) for (const o of obstaclesOn('asdal/forest', tiles, 20000 + d)) {
+      const r = clearObstacle(meta, o, 'asdal/forest', 20000 + d);
+      expect(r).not.toBeNull();
+      expect(clearObstacle(meta, o, 'asdal/forest', 20000 + d)).toBeNull();
+      expect(obstacleCleared(meta, o.id)).toBe(true);
+      got++;
+      if (r!.mon) { mons++; expect(hiddenOut(meta, o, 'asdal/forest')).toBeTruthy(); }
+    }
+    expect(got).toBe(80);
+    expect(mons).toBeGreaterThan(5);
+    expect(mons).toBeLessThan(45);
+  });
+  it('minigame rules', () => {
+    const [a, b] = rockBand('x', 0); expect(b - a).toBeCloseTo(0.16); expect(a).toBeGreaterThan(0); expect(b).toBeLessThan(1);
+    expect(needleAt(0.5, 1)).toBeCloseTo(0.5); expect(needleAt(1.5, 1)).toBeCloseTo(0.5);
+    // ~9 pushes a second wins in time, ~3 doesn't
+    const run = (rate: number) => { let v = 0; for (let t = 0; t < PUSH_SECS; t += 0.05) { v = pushStep(v, 0.05, Math.floor((t + 0.05) * rate) - Math.floor(t * rate)); if (v >= 1) return true; } return false; };
+    expect(run(10)).toBe(true); expect(run(2)).toBe(false);
+    expect(bushSeq('y')).toHaveLength(BUSH_LEN); expect(bushSeq('y')).toEqual(bushSeq('y'));
+  });
+});

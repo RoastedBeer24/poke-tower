@@ -23,7 +23,7 @@ import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
 import { unreadCount } from '../../game/inbox';
 import { RANKED_OPEN } from '../../game/rank';
-import { Town, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, townFx, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
 import { api, ApiError } from '../../net/api';
@@ -40,7 +40,8 @@ import { dexRewards } from '../../game/dexRewards';
 import { heroOf } from '../avatars';
 import { iga, eul } from '../../game/battle/josa';
 import { forgeOf, type Ore } from '../../game/forge';
-import { pointsIn, unspentTotal } from '../../game/skills';
+import { pointsIn, unspentTotal, levelUpText } from '../../game/skills';
+import { clearObstacle, OBSTACLE_NAME, type Obstacle } from '../../game/obstacles';
 import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
@@ -52,7 +53,7 @@ import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
 import { createVolleyRoom, enterVolleyRoom } from '../multi/volley';
 import { createCardRoom } from '../multi/cards';
 import { joinRoomOf } from '../multi/join';
-import { RESIDENTS, placeWeather } from '../../game/townLife';
+import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { HomeMenu } from '../components/HomeMenu';
 import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
@@ -101,6 +102,7 @@ const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGa
 // 포켓몬 카페: opened from 마이 하우스's kitchen; the basket's crops come along as the pantry (ui/home/useHome.tsx)
 const CafeGame = lazyOf<Close & { pantry?: () => Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
 const CatchGame = lazyOf<Close & CatchTarget>(() => import('../components/CatchGame'), 'CatchGame');
+const ObstacleGame = lazyOf<Close & { o: Obstacle; onDone: () => void }>(() => import('../components/ObstacleGame'), 'ObstacleGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
 
@@ -437,7 +439,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const life = useTownLife(t => setNotice(t), c => setCatching(c), here);
+  const [obstacle, setObstacle] = useState<{ o: Obstacle; map: string } | null>(null);
+  const life = useTownLife(t => setNotice(t), c => setCatching(c), here, (o, map) => setObstacle({ o, map }));
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
   // 야생 포획: an unevolved shiny caught before a reload whose final form was never chosen (game/catch.ts pickCatchForm)
@@ -928,6 +931,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
       {catching && <Suspense fallback={null}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
+      {obstacle && <Suspense fallback={null}><ObstacleGame o={obstacle.o} onClose={() => setObstacle(null)} onDone={() => {
+        const { o, map } = obstacle;
+        let r: ReturnType<typeof clearObstacle> = null;
+        updateSlot(s => { r = clearObstacle(s.meta, o, map); });
+        setObstacle(null);
+        const res = r as ReturnType<typeof clearObstacle>;
+        if (!res) return;
+        townFx(map, o.x, o.y, res.mon ? 'shiny' : 'dig_find');
+        setNotice({ name: '', text: `${OBSTACLE_NAME[o.kind]}${o.kind === 'rock' ? '가 깨졌다' : o.kind === 'boulder' ? '를 밀어냈다' : '을 헤쳤다'}! 그 자리에서 ${eul(lootText(res.loot))} 찾았다!${res.mon ? `\n\n앗, 뒤에 숨어 있던 ${iga(koSpecies(res.mon))} 모습을 드러냈다!` : ''}${res.lvUp ? `\n\n${levelUpText('explorer', res.lvUp)}` : ''}` });
+      }} /></Suspense>}
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
       {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}

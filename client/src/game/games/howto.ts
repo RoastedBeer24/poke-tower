@@ -3,7 +3,7 @@
 // (localStorage `pt:howto:<id>`). Keep these in step with the rules files when a game changes.
 export interface HowToSection { h: string; lines: string[] }
 export type HowToId =
-  | 'sandwich' | 'forecast' | 'prizes' | 'poffin'
+  | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle'
   | 'refresh'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
   | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
@@ -375,6 +375,12 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
   forecast: [
     { h: '예보', lines: ['이 게임의 날씨는 날짜와 시간으로 정해져 있어서, 앞으로 7일 날씨를 정확히 알 수 있어요.', '비 오는 날은 밭이 저절로 젖어요. 폭풍우 날에는 물빛 해변에서 가이오가를 만날 수 있어요.', '사막의 모래바람 · 불볕더위, 숲과 늪의 아침 안개, 설원의 눈 같은 장소 날씨도 함께 보여 줘요. 날씨에 따라 나오는 야생 포켓몬이 달라져요.'] },
     { h: '일정', lines: ['보름달 날 밤에는 달빛 숲 깊은 곳에 크레세리아가 나타날 수 있어요.', '지하 발굴장의 깊은 균열이 하루 안에 언제 열리는지 보여 줘요.'] },
+  ],
+  obstacle: [
+    { h: '필드 장애물', lines: ['야외 곳곳을 금이 간 바위 · 커다란 바위 · 빽빽한 덤불이 막고 있어요. 날마다 자리가 바뀌어요.', '치우면 광석이나 TP, 도구를 얻고, 가끔 뒤에 숨어 있던 귀한 포켓몬이 튀어나와요 (그 자리에서 사진을 찍거나 잡을 수 있어요).'] },
+    { h: '금이 간 바위', lines: ['바늘이 금(노란 칸)을 지날 때 Space(또는 버튼)로 내리쳐요. 세 번 맞히면 깨져요. 세 번 빗나가면 다시 도전해야 해요.'] },
+    { h: '커다란 바위', lines: ['Space를 빠르게 연타해 8초 안에 끝까지 밀어내요. 가만히 있으면 바위가 다시 미끄러져 와요.'] },
+    { h: '빽빽한 덤불', lines: ['화면의 화살표를 순서대로 방향키(WASD)로 눌러요. 틀리면 1초가 줄어요.'] },
   ],
   poffin: [
     { h: '만들기', lines: ['서로 다른 나무열매를 1~4개 골라 냄비에 넣고 30초 동안 저어요. 같은 열매를 두 번 넣으면 맛없는포핀이 돼요.', '화살표 방향대로, 아래 막대의 초록 칸 안 빠르기로 저으면 좋아요. 너무 빠르면 넘치고, 너무 느리면 눌어붙어요. 10초마다 방향과 빠르기가 바뀌어요.', '마우스로 냄비를 빙글빙글 돌려요. 키보드는 ↑ → ↓ ← 를 차례로 누르면 시계 방향이에요.'] },
