@@ -7,6 +7,8 @@ import { WORLD, placeOfMap, type MapNode } from '../../game/worldMap';
 import { placeWeather, slotNow } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';
 import type { WildSeen } from '../screens/useTownLife';
+import { ROAMERS, roamLine, roamOpen, roamOf, ROAM_FROM } from '../../game/roam';
+import { useMeta } from './games/frame';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
@@ -16,6 +18,7 @@ const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${
 
 export function RotomMap({ onClose, here, wild }: { onClose: () => void; here: string; wild: WildSeen[] }) {
   const me = placeOfMap(here);
+  const meta = useMeta();
   const [pick, setPick] = useState<MapNode | undefined>(me ?? WORLD[0]);
   const cols = Math.max(...WORLD.map(n => n.col)) + 1, rows = Math.max(...WORLD.map(n => n.row)) + 1;
   const at = (n: MapNode) => wild.filter(w => w.map === n.key);
@@ -54,6 +57,15 @@ export function RotomMap({ onClose, here, wild }: { onClose: () => void; here: s
               );
             })}
           </div>
+        </div>
+        <div className="box col" style={{ gap: 4, fontSize: 12 }}>
+          <b style={{ fontSize: 13 }}>배회 전설 추적</b>
+          {!roamOpen(meta) ? <span className="muted">야생 포켓몬을 {ROAM_FROM}마리 잡으면 떠도는 전설의 포켓몬이 모습을 드러내기 시작한다.</span>
+            : <div className="pc-grid2" style={{ gap: 4 }}>{ROAMERS.map(r => (
+              <span key={r} className="row" style={{ gap: 6, opacity: roamOf(meta, r).seen || roamOf(meta, r).c ? 1 : 0.55 }}>
+                <img src={icon(r)} alt="" width={32} height={32} style={{ filter: roamOf(meta, r).seen || roamOf(meta, r).c ? undefined : 'brightness(0)' }} />
+                <span><b>{roamOf(meta, r).seen || roamOf(meta, r).c ? koSpecies(r) : '???'}</b> <span className="muted">{roamLine(meta, r)}</span></span>
+              </span>))}</div>}
         </div>
         {pick && (
           <div className="box col" style={{ gap: 6 }}>
