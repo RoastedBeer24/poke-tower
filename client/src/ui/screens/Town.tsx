@@ -79,6 +79,9 @@ interface MapData {
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
 }
+/** How long walking on into a wanderer takes before you swap places with it. */
+const PUSH_MS = 450;
+const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
 const DOOR_FRAME_MS = 70;
@@ -522,6 +525,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
     petEmote: null as null | { e: number; t0: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
+    /** pushing into a wanderer: since when (PUSH_MS then passes through) */
+    push: null as null | { a: Actor; t0: number; last: number },
     surfing: false,
     /** Scene camera: who the camera follows during a story scene (null = you), and where it looks now (px). */
     focus: null as Actor | null,
@@ -1123,6 +1128,27 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
         return true;
       }
+      // Pushing on into a wandering Pokemon or person for a moment swaps places with it (owner's call: a wanderer never blocks
+      // a path; a single bump still stops, so talking to them works as before).
+      if (a === state.me && !force && !state.surfing) {
+        const nx = a.x + dx, ny = a.y + dy, t = performance.now();
+        const w = state.npcs.find(n => n.x === nx && n.y === ny && n.spot?.wander && !n.spot.onTouch && n.spot.habitat !== 'sea' && !n.spot.flat && !n.moving);
+        if (w) {
+          const p = state.push;
+          if (!p || p.a !== w || t - p.last > 220) state.push = { a: w, t0: t, last: t };
+          else {
+            p.last = t;
+            if (t - p.t0 >= PUSH_MS) {
+              w.x = -999; const stuck = blocked(nx, ny, a); w.x = nx;
+              if (!stuck && !warpAt(a.x, a.y)) {
+                state.push = null;
+                w.x = a.x; w.y = a.y; w.dir = BACK[d]; w.moving = true; w.t = 0; w.dur = WALK_MS; w.step++; w.nextWander = t + 1500;
+                return tryStep(a, d, run, true);
+              }
+            }
+          }
+        } else state.push = null;
+      }
       if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
@@ -1145,6 +1171,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       return true;
     };
     tryStepRef.current = tryStep;
+    if (location.search.includes('e2e')) (window as unknown as { __ptTown?: unknown }).__ptTown = state;
     // No diagonal steps anywhere (owner's call): two directions held at once walk the facing one only,
     // like the games (the latest key, the stick's stronger axis).
     const tryStepV = (a: Actor, _vx: number, _vy: number, face: Dir, run = false) => tryStep(a, face, run);

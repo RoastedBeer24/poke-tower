@@ -243,11 +243,14 @@ export const FLEE_RATE: Record<CatchClass, number> = { common: 0.15, rare: 0.25,
 const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.8, legend: 0.35 };
 
 /** Where the ball landed: `dist` = from the centre over the outer circle's radius, `ring` = the coloured ring's radius now (0-1). */
+/** Pokemon GO's throw bonus (2026-12 check): landing inside the coloured ring counts by the ring's size then, Nice up to
+ *  the full circle, Great below 70%, Excellent below 30%; `RING_TOL` = the ball's own size (its edge on the line counts). */
+export const RING_TOL = 0.08, GREAT_AT = 0.7, EXCELLENT_AT = 0.3;
 export function throwOf(dist: number, ring: number, curve = false): Throw {
   const lim = curve ? CURVE_AIM : 1;
-  if (dist > lim) return 'miss';
-  if (dist > ring * lim) return 'hit';
-  return ring < 0.15 ? 'excellent' : ring < 0.4 ? 'great' : ring < 0.7 ? 'nice' : 'hit';
+  if (dist > lim + RING_TOL * lim) return 'miss';
+  if (dist > (ring + RING_TOL) * lim) return 'hit';
+  return ring < EXCELLENT_AT ? 'excellent' : ring < GREAT_AT ? 'great' : 'nice';
 }
 /** `extra` = the mood and a 라즈열매 multiplied in (1 = none). */
 export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: boolean, extra = 1, bm = CATCH_BALLS[ball].mult): number {

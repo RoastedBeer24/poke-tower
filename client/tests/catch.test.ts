@@ -25,6 +25,10 @@ describe('야생 포획', () => {
     expect(throwOf(0.9, 0.5)).toBe('hit');
     expect(throwOf(0.1, 0.1)).toBe('excellent');
     expect(throwOf(0.9, 1, true)).toBe('miss'); // a curve's circle is smaller
+    expect(throwOf(0.5, 0.9)).toBe('nice');      // inside a big ring = Nice (Pokemon GO)
+    expect(throwOf(0.3, 0.5)).toBe('great');
+    expect(throwOf(0.2, 0.25)).toBe('excellent');
+    expect(throwOf(1.05, 0.5)).toBe('hit');      // the ball's edge on the white line still counts
     expect(catchChance('common', 'poke', 'hit', false)).toBeCloseTo(BASE_RATE.common);
     expect(catchChance('common', 'ultra', 'excellent', true)).toBeLessThanOrEqual(0.95);
     expect(catchChance('legend', 'ultra', 'excellent', true)).toBeLessThanOrEqual(0.35);
