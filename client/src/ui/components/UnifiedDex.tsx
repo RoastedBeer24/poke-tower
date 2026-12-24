@@ -11,6 +11,8 @@ import { koSpecies, species } from '../../game/dex';
 import { WILD, WILD_PLACES, WILD_PLACE_NAME, PLACE_STEPS, placeKinds, placeProgress, type WildPlace } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';
 import { tpText } from '../../game/tp';
+import { DexExtras } from './DexView';
+import { Sprite } from './Sprite';
 
 type Tab = 'place' | 'sight' | 'fish' | 'ship';
 const TABS: [Tab, string][] = [['place', '장소별'], ['sight', '목격 · 포획'], ['fish', '낚시'], ['ship', '출하']];
@@ -43,6 +45,7 @@ function PlacePage() {
   const got = new Set((meta.inbox ?? []).map(i => i.id));
   const kinds = placeKinds(place);
   const pr = placeProgress(meta, place);
+  const [pick, setPick] = useState<string | null>(null);
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -63,17 +66,26 @@ function PlacePage() {
             return <span key={k} className={done ? '' : 'muted'}>{k * 100}% {tpText(tp)}{done ? ' ✓' : ''} </span>;
           })}
         </span>
-        <span className="muted" style={{ fontSize: 12 }}>사진을 찍으면 목격으로 기록돼요. 보상은 알림함으로 와요.</span>
+        <span className="muted" style={{ fontSize: 12 }}>사진을 찍으면 목격으로 기록돼요. 보상은 알림함으로 와요. 본 포켓몬을 누르면 울음소리 · 크기 · 서식지를 볼 수 있어요.</span>
       </div>
+      {pick && seen[pick]?.n ? (
+        <div className="fdex-detail">
+          <div className="fdex-pic"><Sprite species={pick} size={96} shiny={!!seen[pick]!.shiny} /></div>
+          <div className="col" style={{ gap: 3, minWidth: 0 }}>
+            <b>{koSpecies(pick)}</b>
+            <DexExtras sp={pick} />
+          </div>
+        </div>
+      ) : null}
       <div className="fdex-grid">
         {kinds.map(k => {
           const d = seen[k];
           return (
-            <div key={k} className={'fdex-card' + (d?.n ? '' : ' unseen')} title={sightHint(WILD.filter(w => w.sp === k && w.where.includes(place)))}>
+            <button type="button" key={k} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === k ? ' on' : '')} title={sightHint(WILD.filter(w => w.sp === k && w.where.includes(place)))} onClick={() => setPick(pick === k ? null : k)}>
               <img src={icon(k)} alt="" />
               <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}{d?.shiny ? ' ✨' : ''}{d?.c ? ' 🎯' : ''}</span>
               <span className="muted fdex-sub" style={{ whiteSpace: 'pre-line' }}>{sightHint(WILD.filter(w => w.sp === k && w.where.includes(place)).map(w => ({ ...w, where: [] })))}</span>
-            </div>
+            </button>
           );
         })}
       </div>

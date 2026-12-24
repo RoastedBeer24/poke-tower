@@ -1,5 +1,6 @@
 // 포켓리프레 (game/refresh.ts): pet a box Pokemon (drag over it), feed it a treat from the farm, play ball. Friendship
 // only: hearts, its reactions, the diary and two ribbons. Opened from the X menu (pick any box Pokemon) or the box.
+import { poffinsOf } from '../../game/poffin';
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
@@ -40,7 +41,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
     setPops(p => [...p.slice(-12), { id, x: px + (Math.random() - 0.5) * 30, y: py, t }]);
     setTimeout(() => setPops(p => p.filter(q => q.id !== id)), 1100);
   };
-  const act = (a: RefreshAct, good?: GoodId, at?: [number, number]) => {
+  const act = (a: RefreshAct, good?: GoodId | `poffin:${string}`, at?: [number, number]) => {
     let r: RefreshResult | null = null;
     updateSlot(s => { const m = storageOf(s.meta).mons.find(x => x.uid === uid); if (m) r = refresh(s.meta, m, a, good); });
     const res = r as RefreshResult | null;
@@ -65,6 +66,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
     }
   };
   const treats = TREATS.filter(t => haveGood(h, t.good) > 0);
+  const poffins = [...poffinsOf(meta)].sort((a, b) => b.lv - a.lv);
   return (
     <Modal title="💗 포켓리프레" className="wide" help="refresh" onClose={onClose}>
       <div className="row" style={{ gap: 12, alignItems: 'stretch', flexWrap: 'wrap' }}>
@@ -97,6 +99,13 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
           </div>
           <div className="col" style={{ gap: 4 }}>
             <b style={{ fontSize: 13 }}>간식 주기</b>
+            {poffins.length > 0 && <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {poffins.slice(0, 8).map(p => {
+                const taste = p.f[0] ? tasteOf(mon, p.f[0]) : 'disliked';
+                return <button key={p.id} className="btn small" title={p.f.map(f => FLAVOR_KO[f]).join(' · ') || '맛이 없다'} onClick={() => act('treat', `poffin:${p.id}`)}>🧁 {p.name} Lv.{p.lv}{taste === 'liked' ? ' 😋' : taste === 'disliked' ? ' 😖' : ''}</button>;
+              })}
+              {poffins.length > 8 && <span className="muted" style={{ fontSize: 12 }}>외 {poffins.length - 8}개</span>}
+            </div>}
             {!treats.length && <span className="muted" style={{ fontSize: 12 }}>간식이 없어요. 농장에서 열매 · 꿀 · 딸기 · 잼 · 허브차 같은 것을 거둬 오세요.</span>}
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {treats.map(t => {

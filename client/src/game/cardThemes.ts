@@ -63,6 +63,10 @@ export const CARD_FRAMES: CardFrame[] = [
   { id: 'neon', name: '네온', bg: 'linear-gradient(90deg, #ff3ad8, #3ad8ff)', glow: '0 0 14px rgba(255, 60, 220, .55)', need: achNeed('corner-500'), ok: hasAch('corner-500') },
   { id: 'leaf', name: '새싹', bg: 'linear-gradient(135deg, #a8e070, #2f7a4a)', need: achNeed('scout-10'), ok: hasAch('scout-10') },
   { id: 'duel', name: '라이벌', bg: 'linear-gradient(135deg, #d8453b 50%, #3b78d8 50%)', need: achNeed('pvp-10'), ok: hasAch('pvp-10') },
+  // 게임코너 경품 교환소 (games/gp.ts PRIZES 'f:<id>', kept in meta.prizes)
+  { id: 'coin', name: '코인', bg: 'radial-gradient(circle at 30% 30%, #fff6c0 0 3px, transparent 4px) 0 0 / 14px 14px, linear-gradient(135deg, #f0c040, #a8740c)', need: '경품 교환소', ok: m => !!m.prizes?.includes('f:coin') },
+  { id: 'jackpot', name: '잭팟', bg: 'repeating-linear-gradient(90deg, #d8202c 0 10px, #ffd84a 10px 20px, #1a6ad8 20px 30px)', glow: '0 0 14px rgba(255, 216, 74, .6)', need: '경품 교환소', ok: m => !!m.prizes?.includes('f:jackpot') },
+  { id: 'capsule', name: '캡슐', bg: 'radial-gradient(circle at 50% 0, #ff7aa8 0 40%, transparent 41%), radial-gradient(circle at 50% 100%, #7ad0ff 0 40%, transparent 41%), #f4f4f8', need: '경품 교환소', ok: m => !!m.prizes?.includes('f:capsule') },
 ];
 export const cardFrame = (id?: string) => CARD_FRAMES.find(f => f.id === id) ?? CARD_FRAMES[0]!;
 export const frameOpen = (m: Meta, f: CardFrame) => !f.ok || f.ok(m);

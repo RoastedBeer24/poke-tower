@@ -151,7 +151,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
         const own = shown.filter(b => ballCount(meta, b) > 0);
         if (own.length) setBall(own[(own.indexOf(ball) + (e.key.toLowerCase() === 'e' ? 1 : own.length - 1)) % own.length]!);
       }
-      else if (['4', '5', '6'].includes(e.key)) feed(CATCH_BERRY_IDS[+e.key - 4]!);
+      else if (['4', '5', '6', '7'].includes(e.key)) feed(CATCH_BERRY_IDS[+e.key - 4]!);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -205,11 +205,11 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
             <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
               {CATCH_BERRY_IDS.map((b, i) => (
                 <button key={b} className={fed === b ? 'primary' : ''} disabled={busy || !!fed || berryCount(meta, b) <= 0} onClick={() => feed(b)} title={CATCH_BERRIES[b].note}>
-                  <img src={`${import.meta.env.BASE_URL}home/items/${CATCH_BERRIES[b].good}.png`} alt="" width={20} height={20} style={{ imageRendering: 'pixelated', verticalAlign: 'middle' }} /> {CATCH_BERRIES[b].name} ×{berryCount(meta, b)} <span className="muted" style={{ fontSize: 10 }}>({i + 4})</span>
+                  {CATCH_BERRIES[b].good ? <img src={`${import.meta.env.BASE_URL}home/items/${CATCH_BERRIES[b].good}.png`} alt="" width={20} height={20} style={{ imageRendering: 'pixelated', verticalAlign: 'middle' }} /> : <span aria-hidden="true">🧁</span>} {CATCH_BERRIES[b].name} ×{berryCount(meta, b)} <span className="muted" style={{ fontSize: 10 }}>({i + 4})</span>
                 </button>
               ))}
             </div>
-            {fed && <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '4px 0 0' }}>🍓 {CATCH_BERRIES[fed].name}를 먹는 중: {CATCH_BERRIES[fed].note} (볼이 맞으면 다 먹어요)</p>}
+            {fed && <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '4px 0 0' }}>🍓 {eul(CATCH_BERRIES[fed].name)} 먹는 중: {CATCH_BERRIES[fed].note} (볼이 맞으면 다 먹어요)</p>}
             <div className="row" style={{ gap: 8, justifyContent: 'center', marginTop: 8, alignItems: 'center' }}>
               <label className="row" style={{ gap: 4, alignItems: 'center' }}><input type="checkbox" checked={curve} disabled={busy} onChange={e => setCurve(e.target.checked)} /> 커브볼 (C)</label>
               <span className="muted" style={{ fontSize: 12 }}>남은 턴 {left} · {legend ? '전설' : cls === 'rare' ? '드묾' : '보통'} · 성격 {TEMPERS[mood].name}</span>

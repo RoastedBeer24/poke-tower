@@ -14,7 +14,7 @@ import {
   SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, flipDecor, SKINS, buySkin, setSkin, ownsSkin, type SkinKind, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
   DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
-  GREENHOUSE, HIVES, SHIPDEX_GIFTS, buyGreenhouse, buyHive, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
+  GREENHOUSE, HIVES, CASKS, AGEABLE, GOOD_NAME as GOOD_KO, SHIPDEX_GIFTS, buyGreenhouse, buyHive, buyCask, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   pondCandidates, pondFish, togglePond, POND_MAX,
   type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap, allGoods, haveGood, bagCount,
 } from '../../game/home';
@@ -276,11 +276,11 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 <DecorPic id={id} />
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <span style={{ fontSize: 13 }}>{d.name}</span>
-                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : tpText(d.price)}</span>
+                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : d.corner ? '게임코너 경품' : tpText(d.price)}</span>
                 </div>
                 {free > 0
                   ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                  : <button className="btn small" disabled={d.forged || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
+                  : <button className="btn small" disabled={d.forged || d.corner || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
               </div>
             );
           })}
@@ -401,7 +401,7 @@ function ShipTab() {
 
 /** 창고 / 온실 / 양봉통 (the house tab). */
 function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<typeof homeOf>; tp: number; lv: number; buy: (f: (m: Meta) => { ok: boolean; why?: string }, done: string) => boolean; onPlace?: (id: BuildingId) => void; smithy: number }) {
-  const hives = h.hives ?? 0;
+  const hives = h.hives ?? 0, casks = h.casks ?? 0;
   const store = h.store ?? 0, nextStore = STORES[store + 1];
   const row = (icon: string, name: string, note: string, price: number | null, level: number, run: () => void) => (
     <div className="row" style={{ gap: 8 }}>
@@ -416,7 +416,7 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
     <div className="col home-fert" style={{ gap: 6 }}>
       {onPlace && <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}>
         <b style={{ fontSize: 13 }}>건물 배치</b><span className="muted" style={{ fontSize: 12 }}>빈 풀밭 어디로든 옮길 수 있어요 (무료).</span>
-        {built.map(id => <button key={id} className="btn small" onClick={() => onPlace(id)}>{BUILDINGS[id].name}{id.startsWith('hive') ? ` ${Number(id.slice(4)) + 1}` : ''} 옮기기</button>)}
+        {built.map(id => <button key={id} className="btn small" onClick={() => onPlace(id)}>{BUILDINGS[id].name}{/^(hive|cask)/.test(id) ? ` ${Number(id.slice(4)) + 1}` : ''} 옮기기</button>)}
       </div>}
       {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `창고에 ${basketCap(h).toLocaleString()}개까지 넣어 둬요 (지금 ${basketCount(h).toLocaleString()}개). 가방의 작물을 옮겨 둘 수 있어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, () => {
         if (!nextStore || !confirm(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`)) return;
@@ -429,6 +429,10 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
       {row('hive', `양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
         if (!confirm(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`)) return;
         if (buy(buyHive, '양봉통을 샀어요! 놓을 자리를 골라 주세요. 내일부터 꿀이 쌓여요.')) onPlace?.(`hive${hives}` as BuildingId);
+      })}
+      {row('cask', `숙성통 ${casks}/${CASKS.max}`, `가공품을 ${CASKS.hold}개까지 넣어 두면 날이 갈수록 ★ 은별 → 금별이 돼요 (게임을 꺼 둬도 익어요). 넣을 수 있는 것: ${(Object.keys(AGEABLE) as (keyof typeof GOOD_KO)[]).map(g => GOOD_KO[g]).join(', ')}.`, casks < CASKS.max ? CASKS.price : null, CASKS.level, () => {
+        if (!confirm(`${tpText(CASKS.price)}를 내고 숙성통을 놓을까요?`)) return;
+        if (buy(buyCask, '숙성통을 샀어요! 놓을 자리를 골라 주세요. 숙성통에 말을 걸어 가공품을 넣어 보세요.')) onPlace?.(`cask${casks}` as BuildingId);
       })}
     </div>
   );

@@ -9,7 +9,7 @@ import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import {
-  BAG_SIZES, CANS, CROP_IDS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, HOES, HOTBAR, bagMove, bagOf, basketCap, basketCount, canCap, fromShed, goodIcon,
+  BAG_SIZES, CANS, bagSort, bagStoreAll, bagGoods, shipBag, shipPrice, CROP_IDS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, HOES, HOTBAR, bagMove, bagOf, basketCap, basketCount, canCap, fromShed, goodIcon,
   homeOf, itemKind, FORGED, itemName, shedCount, starsOf, toShed, waterOf, type BagSlot, type FertId, type HomeSave, type ItemId,
 } from '../../game/home';
 import '../../game/forge'; // fills FORGED (made pieces' names and icons)
@@ -115,6 +115,25 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
     if (n) sfx('select'); else { sfx('error'); toast('가방에 빈 칸이 없어요.'); }
   };
   const p = pick !== null ? bag[pick] : null;
+  const sortBag = () => { updateSlot(x => bagSort(homeOf(x.meta))); setPick(null); sfx('select'); };
+  const storeAll = () => {
+    if (!atHome) return away();
+    let n = 0;
+    updateSlot(x => { n = bagStoreAll(homeOf(x.meta)); });
+    setPick(null);
+    if (n) { sfx('confirm'); toast(`${n.toLocaleString()}개를 창고에 넣었어요. (핫바와 도구는 그대로)`); } else { sfx('error'); toast('창고로 보낼 게 없거나 창고가 가득 찼어요.'); }
+  };
+  const goods = bagGoods(h), goodN = Object.values(goods).reduce((a, n) => a + (n ?? 0), 0);
+  const goodTp = (Object.entries(goods) as [string, number][]).reduce((a, [g, n]) => a + Math.round(shipPrice(meta, g as never) * n), 0);
+  const sellAll = () => {
+    if (!atHome) return away();
+    if (!goodN) return;
+    if (!confirm(`가방의 생산물 ${goodN.toLocaleString()}개를 펠리퍼 택배로 보내 ${goodTp.toLocaleString()} TP를 받을까요? (핫바는 빼고)`)) return;
+    let tp = 0;
+    updateSlot(x => { tp = shipBag(x.meta); });
+    setPick(null);
+    if (tp) { sfx('confirm'); toast(`${tp.toLocaleString()} TP를 받았어요.`); }
+  };
   return (
     <Modal title="가방 · 창고" onClose={onClose} className="wide" help="farm">
       <div className="bag-layout">
@@ -124,6 +143,11 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
           <div className="bag-grid">
             {bag.map((s, k) => <SlotBox key={k} s={s} k={k} meta={meta} on={k === pick} hot={k < HOTBAR ? HOT_KEYS[k] : undefined} onClick={() => click(k)}
               onDrop={f => { updateSlot(x => bagMove(homeOf(x.meta), f, k)); setPick(null); }} />)}
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <button className="btn small" onClick={sortBag} title="같은 물건을 합치고 핫바 아래를 종류별로 정렬해요">정렬</button>
+            <button className="btn small" onClick={storeAll} disabled={!atHome} title="핫바 아래의 도구가 아닌 물건을 모두 창고로">창고로 모두 보내기</button>
+            <button className="btn small" onClick={sellAll} disabled={!atHome || !goodN} title="핫바 아래의 생산물을 모두 택배로">생산물 한 번에 팔기{goodN ? ` (${goodTp.toLocaleString()} TP)` : ''}</button>
           </div>
           <div className="row" style={{ gap: 6, minHeight: 32 }}>
             {p ? <>

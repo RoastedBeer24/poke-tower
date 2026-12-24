@@ -3,6 +3,7 @@
 // round an old save left open as one (`free`). State: `meta.games`
 // (today only; the newer day wins).
 import type { Meta } from '../types';
+import { addGp, roundGp } from './gp';
 import { addTp } from '../tp';
 import { noteStat } from '../stats';
 
@@ -95,6 +96,7 @@ export function payOut(meta: Meta, id: GameId, n: number): number {
   const want = g.free === id ? 0 : Math.max(0, Math.round(n));
   const paid = want;
   if (paid) { addTp(meta, paid, id); g.net[id] = (g.net[id] ?? 0) + paid; }
+  if (g.free !== id) addGp(meta, roundGp(id, g.stake ?? 0, paid));
   if (g.free !== id && n - (g.stake ?? 0) >= BIG_WIN) noteStat(meta, 'bigwin'); // won, not the stake coming back
   delete g.stake;
   if (g.seat?.id === id) delete g.seat;

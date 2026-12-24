@@ -58,6 +58,8 @@ import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type Goo
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
 type Close = { onClose: () => void };
 const SlotMachine = lazyOf<Close>(() => import('../components/Corner'), 'SlotMachine');
+const PrizeCounter = lazyOf<Close>(() => import('../components/games/PrizeCounter'), 'PrizeCounter');
+const PoffinWindow = lazyOf<Close>(() => import('../components/Poffin'), 'PoffinWindow');
 const StockBoard = lazyOf<Close>(() => import('../components/Corner'), 'StockBoard');
 const Quiz = lazyOf<Close>(() => import('../components/Quiz'), 'Quiz');
 const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
@@ -296,7 +298,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'sandwich' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -433,7 +435,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich') });
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin') });
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -527,7 +529,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...[[7, 9], [8, 9]].map(([x, y]) => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다.', ['mahjong']) })),
         // The counter: the betting window (the tournament runs on the screens behind it) and the card dealer.
         ...[9, 10, 11].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),
-        ...[12, 13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('카드 카운터', '딜러가 카드를 섞으며 기다리고 있다.', ['blackjack', 'holdem']) })),
+        ...[13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('카드 카운터', '딜러가 카드를 섞으며 기다리고 있다.', ['blackjack', 'holdem']) })),
+        // 경품 교환소 (game/games/gp.ts): the middle of the counter, GP -> prizes and the capsule machine.
+        { id: 'prize12', kind: 'sign' as const, x: 12, y: 3, talk: () => ({ name: '경품 교환소', text: `게임 포인트(GP)를 경품으로 바꿔 주는 창구다. 카운터 한쪽에 캡슐 머신이 놓여 있다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) },
+        npc('d5', 12, 2, 'beauty', '경품 교환소 직원', () => `어서 오세요, 경품 교환소예요! 게임코너에서 놀 때마다 게임 포인트(GP)가 쌓여요. 여기서만 받을 수 있는 인형이랑 볼, 박스 배경도 있고, 캡슐 머신도 돌릴 수 있어요.\n\n지금 GP: ${(meta.gp ?? 0).toLocaleString()}`, () => [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }], { face: 'down' }),
         npc('d1', 10, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
         npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭과 텍사스 홀덤, 어느 쪽으로 하시겠어요?', () => gameMenu('카드 카운터', '', ['blackjack', 'holdem']).choices, { face: 'down' }),
         // The two green tables: the roulette wheel (left) and Ditto's dice (right).
@@ -703,6 +708,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
       { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
+      { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
       { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
@@ -860,6 +866,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
+      {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} />}
       {corner === 'voltorb' && <VoltorbFlip onClose={() => setCorner(null)} />}
@@ -890,6 +897,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'pokedoku' && <PokedokuGame onClose={() => setCorner(null)} />}
       {corner === 'pokepips' && <PokepipsGame onClose={() => setCorner(null)} />}
       {corner === 'sandwich' && <SandwichWindow onClose={() => setCorner(null)} />}
+      {corner === 'poffin' && <PoffinWindow onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
       {corner === 'athlon' && <AthlonGame onClose={() => setCorner(null)} />}

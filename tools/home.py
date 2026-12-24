@@ -161,7 +161,7 @@ def own_icon(name, side=24):
 
 
 def own(meta):
-    for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store']:
+    for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store', 'cask']:
         own_icon(name).save(os.path.join(PUB, 'home', 'items', name + '.png'))
     own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
     for name in ['t_hoe', 't_hoe2', 't_hoe3', 't_pickaxe', 't_pickaxe2', 't_pickaxe3', 't_pickaxe4']:
@@ -176,10 +176,11 @@ def own(meta):
         out.alpha_composite(im, ((tiles * 16 - im.width) // 2, 0))
         out.save(os.path.join(CHARS, f'home_{name}.png'))
         meta[f'home_{name}'] = {'w': out.width, 'h': out.height, 'frames': 1}
-    hive = Image.open(os.path.join(OWN, 'hive.png')).convert('RGBA')   # 양봉통: its menu icon, one tile on the farm
-    hive = hive.crop(hive.getbbox())
-    hive.save(os.path.join(CHARS, 'home_hive.png'))
-    meta['home_hive'] = {'w': hive.width, 'h': hive.height, 'frames': 1}
+    for name in ['hive', 'cask']:   # 양봉통 / 숙성통 (cask_pl.py): the menu icon, one tile on the farm
+        im = Image.open(os.path.join(OWN, f'{name}.png')).convert('RGBA')
+        im = im.crop(im.getbbox())
+        im.save(os.path.join(CHARS, f'home_{name}.png'))
+        meta[f'home_{name}'] = {'w': im.width, 'h': im.height, 'frames': 1}
 
 
 def main():

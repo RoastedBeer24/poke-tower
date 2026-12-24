@@ -8,6 +8,7 @@ import { WILD, sightKinds, WILD_PLACE_NAME, type WildDef } from '../../game/town
 import { monIcon7, monStaticNum } from '../assets';
 import { useMeta } from './games/frame';
 import { dayLabel } from '../../game/diary';
+import { DexExtras } from './DexView';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const PLACE: Record<string, string> = WILD_PLACE_NAME;
@@ -48,6 +49,7 @@ export function SightDex({ onClose, bare }: { onClose: () => void; bare?: boolea
               <b>{e?.n ? koSpecies(pick) : '???'}</b>
               <span className="muted" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{sightHint(WILD.filter(w => w.sp === pick))}</span>
               {e?.n ? <span style={{ fontSize: 12 }}>사진 {e.n}장 · 처음 본 날 {dayLabel(e.d)}{e.shiny ? ' · ✨ 이로치 목격' : ''}{e.c ? ` · 🎯 ${e.c}마리 포획` : ''}</span> : <span className="muted" style={{ fontSize: 12 }}>아직 본 적이 없다.</span>}
+              {e?.n ? <DexExtras sp={pick} /> : null}
             </div>
           </div>
         )}

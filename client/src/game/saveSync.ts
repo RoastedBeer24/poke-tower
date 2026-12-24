@@ -41,7 +41,7 @@ import { LUCK_ACH } from './facility/luckAch';
 import { dexRewards } from './dexRewards';
 import { SP_TOTAL, SP_TP } from './storage';
 
-type Rule = 'tplog' | 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
+type Rule = 'tplog' | 'inbox' | 'newer' | 'atomic' | 'max' | 'min' | 'or' | 'count' | 'spend' | 'set' | 'set3' | 'history' | 'ids' | 'byid' | 'mons' | 'diary' | 'local' | `maxBy:${string}` | `daily:${string}`;
 interface Tree { [key: string]: Rule | Tree }
 
 /** Box Pokemon (Mon) fields. */
@@ -72,6 +72,7 @@ export const RULES: Tree = {
     uniqueSeen: 'set', // 고유 요소 도감's seen marks
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
+    gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
@@ -86,7 +87,7 @@ export const RULES: Tree = {
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
-      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
+      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
@@ -104,7 +105,7 @@ export const RULES: Tree = {
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
     playMs: 'count',
     history: 'history',
-    storage: { capacity: 'count', mons: 'mons', ranch: 'mons', boxes: 'newer' }, // capacity: box expansions bought on each device
+    storage: { capacity: 'count', mons: 'mons', ranch: 'mons', boxes: 'newer', walls: 'set' }, // capacity: box expansions bought on each device
     pvp: { wins: 'count', losses: 'count', streak: 'newer' },
     ghost: { uids: 'newer', sent: 'newer', wins: 'count', losses: 'count', streak: 'newer', daily: 'daily:tp' }, // 고스트 배틀
     quiz: 'daily:bp', slots: 'daily:spins', games: 'daily:plays,net', // daily caps: both devices' plays of the day count
@@ -230,6 +231,7 @@ function merge(path: string, rule: Rule | Tree | undefined, base: unknown, a: un
       if (aa.every(x => bb.includes(x)) || bb.every(x => aa.includes(x))) return union(aa, bb);
       return conflict();
     }
+    case 'byid': return union<{ id: string }>((a ?? []) as { id: string }[], (b ?? []) as { id: string }[], r => r.id); // objects by their id (poffins; eaten ones are filtered by a tombstone set)
     case 'ids': return union((c.aNewer ? a : b) as string[] ?? [], (c.aNewer ? b : a) as string[] ?? []).slice(0, 64);
     case 'history': {
       const all = union<{ id: string; endedAt: number }>((a ?? []) as { id: string; endedAt: number }[], (b ?? []) as { id: string; endedAt: number }[], r => r.id);

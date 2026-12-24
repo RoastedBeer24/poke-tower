@@ -11,6 +11,7 @@ import { noteDiary } from './diary';
 import { homeOf, haveGood, takeGood, type GoodId } from './home';
 import { natureTaste, type Flavor } from './games/cafe';
 import { noteStat } from './stats';
+import { usePoffin, poffinGain } from './poffin';
 
 export const REFRESH_DAY = 30;
 export const HEARTS = [0, 50, 100, 150, 200, 255];   // friendship at which each heart lights (5 hearts at 255)
@@ -38,10 +39,17 @@ export const leftToday = (m: Mon, day = today()) => (m.refresh?.d === day ? Math
 
 export interface RefreshResult { gain: number; hearts: number; newHeart: boolean; ribbon?: string; taste?: Taste; capped: boolean }
 /** Does one act. `good` = the treat for 'treat' (taken from the bag / shed). Null = nothing happened (no treat). */
-export function refresh(meta: Meta, m: Mon, act: RefreshAct, good?: GoodId, day = today()): RefreshResult | null {
+export function refresh(meta: Meta, m: Mon, act: RefreshAct, good?: GoodId | `poffin:${string}`, day = today()): RefreshResult | null {
   let taste: Taste | undefined;
-  if (act === 'treat') {
-    const t = TREATS.find(x => x.good === good);
+  let fixed = 0;   // a poffin's own gain (game/poffin.ts poffinGain)
+  if (act === 'treat' && good?.startsWith('poffin:')) {
+    const p = usePoffin(meta, good.slice(7));
+    if (!p) return null;
+    const t = natureTaste((m.nature ?? '').toLowerCase());
+    fixed = poffinGain(p, t?.likes, t?.dislikes);
+    taste = p.f[0] ? tasteOf(m, p.f[0]) : 'disliked';
+  } else if (act === 'treat') {
+    const t = TREATS.find(x => x.good === (good as GoodId));
     const h = homeOf(meta);
     if (!t || haveGood(h, t.good) < 1) return null;
     takeGood(h, t.good, 1);
@@ -49,7 +57,7 @@ export function refresh(meta: Meta, m: Mon, act: RefreshAct, good?: GoodId, day 
   }
   const left = leftToday(m, day);
   const before = m.friendship ?? 70, was = heartsOf(before);
-  const want = Math.max(1, Math.round(ACT_GAIN[act] * (taste ? TASTE_MULT[taste] : 1)));
+  const want = fixed || Math.max(1, Math.round(ACT_GAIN[act] * (taste ? TASTE_MULT[taste] : 1)));
   const gain = Math.min(want, left, 255 - before);
   m.friendship = before + gain;
   m.refresh = { d: day, n: (m.refresh?.d === day ? m.refresh.n : 0) + gain };

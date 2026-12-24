@@ -22,6 +22,7 @@ import {
   takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
   weedsOn, weedAt, bloomAt, cutAt,
+  AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
 } from '../../game/home';
 import { Modal } from '../components/bits';
 import { BookWrite } from '../components/HomeMenu';
@@ -64,8 +65,8 @@ async function friendList(): Promise<string[]> {
   try { return (await api.friends()).friends.filter(f => f.status === 'friend').map(f => f.username); } catch { return []; }
 }
 
-export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; online: boolean }) {
-  const { here, me, night, openMenu, openCafe, openForge, openSandwich, online } = opts;
+export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean }) {
+  const { here, me, night, openMenu, openCafe, openForge, openSandwich, openPoffin, online } = opts;
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -446,6 +447,31 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       smithy: () => (v ? { name: '', text: `${owner}의 ${SMITHIES[smithy - 1]!.name}다. 화덕이 따뜻하다.` }
         : { name: SMITHIES[smithy - 1]!.name, text: '내 대장간이다. 화덕에 불이 살아 있다.', choices: [{ label: '대장일 하기', run: () => openForge() }, ...moveChoice('smithy'), { label: '그만두기', run: () => undefined }] }),
       hive0: () => hiveTalk('hive0'), hive1: () => hiveTalk('hive1'), hive2: () => hiveTalk('hive2'),
+      cask0: () => caskTalk(0), cask1: () => caskTalk(1), cask2: () => caskTalk(2),
+    };
+    // 숙성통: empty = put in a processed good (CASKS.hold at most); full = how far it has aged, take it out any time.
+    const STAR_KO = ['보통', '은별 ★', '금별 ★★'];
+    const caskTalk = (i: number): Talk => {
+      if (v) return { name: '', text: '나무 숙성통이다. 안에서 무언가 익어 가는 냄새가 난다.' };
+      const hh = homeOf(currentSlot().meta), a = agingOf(hh)[i], now = Date.now();
+      const stop = { label: '그만두기', run: () => undefined };
+      if (a) {
+        const st = agedStar(a, now), left = agedNext(a, now);
+        return { name: '숙성통', text: `${GOOD_KO[a.g]} ${a.n}개가 익어 가고 있다. 지금: ${STAR_KO[st]}${left > 0 ? `\n다음 단계까지 약 ${left >= 1 ? `${Math.ceil(left)}일` : `${Math.max(1, Math.ceil(left * 24))}시간`}` : '\n더 익지 않는다. 꺼낼 때다!'}`,
+          choices: [{ label: '꺼내기', run: () => {
+            let got: ReturnType<typeof emptyCask> = null;
+            updateSlot(s => { got = emptyCask(homeOf(s.meta), i, Date.now()); });
+            const g = got as ReturnType<typeof emptyCask>;
+            if (g) { sfx(g[2] ? 'level' : 'confirm'); toast(`${GOOD_KO[g[0]]} ${g[1]}개를 꺼냈어요 (${STAR_KO[g[2]]}). 창고에 들어갔어요.`); }
+          } }, ...moveChoice(`cask${i}` as BuildingId), stop] };
+      }
+      const can = (Object.keys(AGEABLE) as HomeGood[]).filter(g => haveGood(hh, g) > 0);
+      return { name: '숙성통', text: can.length ? `비어 있는 숙성통이다. 무엇을 넣을까? (${CASKS.hold}개까지)` : `비어 있는 숙성통이다. 가공기에서 만든 치즈·잼·주스·절임 같은 것을 넣으면 날이 갈수록 맛이 깊어진다.`,
+        choices: [...can.slice(0, 6).map(g => ({ label: `${GOOD_KO[g]} 넣기 (${Math.min(CASKS.hold, haveGood(hh, g))}개)`, run: () => {
+          let why = '';
+          updateSlot(s => { why = fillCask(homeOf(s.meta), i, g, CASKS.hold, Date.now()); });
+          if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(GOOD_KO[g])} 숙성통에 넣었어요. ${AGEABLE[g]![0]}일 뒤 은별, ${AGEABLE[g]![1]}일 뒤 금별이 돼요.`); }
+        } })), ...moveChoice(`cask${i}` as BuildingId), stop] };
     };
     const hiveTalk = (id: BuildingId): Talk => ({ name: '', text: '양봉통이다. 벌들이 부지런히 꿀을 모으고 있다. 꿀은 하루에 한 통씩 바구니에 쌓인다.', choices: v ? undefined : [...moveChoice(id), { label: '그만두기', run: () => undefined }] });
     for (const [id, at] of Object.entries(lots) as [BuildingId, [number, number]][]) {
@@ -552,7 +578,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     });
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
-    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 요리를 하거나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '요리하기', run: openSandwich }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
+    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 요리를 하거나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '요리하기', run: openSandwich }] : []), ...(openPoffin ? [{ label: '포핀 만들기', run: openPoffin }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, visit, clock, night, online, atHome, lotsNow]);

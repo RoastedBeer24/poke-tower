@@ -64,5 +64,44 @@ def main():
         print(name, img.size, 'tiles', len(ts))
 
 
+# Emerald's 「Friends」 wallpapers (Walda's, src/data/wallpapers.h sWaldaWallpapers): tiles.png holds every tile, the first
+# palette is friends_frame1 / friends_frame2 (block, pokecenter2 and frame use their own bg twice). Drawn without the icon the
+# game lays on top. Horizontal / Ribbon's palettes live in graphics.c (friends_frame1 + their bg, like the others).
+FRIENDS = {'zigzagoon': 1, 'screen': 1, 'horizontal': 1, 'ribbon': 1, 'diagonal': 1, 'block': 0, 'pokecenter2': 0, 'frame': 0, 'blank': 1, 'circles': 2,
+           'azumarill': 2, 'pikachu': 2, 'legendary': 2, 'dusclops': 2, 'ludicolo': 2, 'whiscash': 2}
+
+
+def friends():
+    for name, fr in FRIENDS.items():
+        d = f'graphics/pokemon_storage/wallpapers/{name}/'
+        bg = Image.open(fetch(f'graphics/pokemon_storage/wallpapers/{"zigzagoon" if name == "blank" else name}/bg.png'))
+        first = Image.open(fetch(f'graphics/pokemon_storage/wallpapers/friends_frame{fr}.png')) if fr else bg
+        pals = [palette(first), palette(bg)]
+        frame_png = Image.open(fetch(f'graphics/pokemon_storage/wallpapers/friends_frame{2 if fr == 2 and name != "circles" else 1}.png'))
+        ts = tiles(frame_png, 57) + tiles(Image.open(fetch(d + 'bg.png')))   # graphics_file_rules.mk: frame (57 tiles) + bg
+        raw = open(fetch(d + 'tilemap.bin'), 'rb').read()
+        ents = struct.unpack('<%dH' % (len(raw) // 2), raw)
+        w = 20
+        h = len(ents) // w
+        img = Image.new('RGBA', (w * 8, h * 8))
+        for i, e in enumerate(ents):
+            idx = e & 0x3FF
+            if idx >= len(ts) or e >> 12 == 0: continue
+            pal = pals[min(1, (e >> 12) - 1)]
+            px = ts[idx].load()
+            tile = Image.new('RGBA', (8, 8))
+            o = tile.load()
+            for y in range(8):
+                for x in range(8):
+                    c = px[x, y] & 15
+                    if c: o[x, y] = pal[c] + (255,)
+            if e & 0x400: tile = tile.transpose(Image.FLIP_LEFT_RIGHT)
+            if e & 0x800: tile = tile.transpose(Image.FLIP_TOP_BOTTOM)
+            img.paste(tile, ((i % w) * 8, (i // w) * 8))
+        img.save(os.path.join(OUT, name + '.png'))
+        print(name, img.size, 'tiles', len(ts))
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+    friends() if 'friends' in sys.argv else main()

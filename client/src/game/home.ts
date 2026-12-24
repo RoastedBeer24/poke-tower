@@ -21,7 +21,7 @@ import { species, koItem } from './dex';
 import { noteDiary } from './diary';
 import { addTp, today, type TpSource } from './tp';
 import { addGift, addInbox } from './inbox';
-import { iga } from './battle/josa';
+import { eun, iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 import { FISH } from './games/fishing';
 import farmground from '../data/farmground.json';
@@ -306,7 +306,7 @@ export const PET_ORES = ['copper', 'iron', 'coal'] as const;
 export const canEngrave = (meta: Meta | undefined) => meta?.works?.forge?.engrave?.can;
 
 // --- seasons and weather (the real local calendar; game/tp.ts today() counts the same local days) ---
-const DAY = 86400_000;
+export const DAY = 86400_000;
 /** The local day number of a moment (game/tp.ts today()). */
 export const dayOf = (t: number) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / DAY);
 /** When the local day of `t` ends (ms). */
@@ -375,6 +375,8 @@ export interface DecorDef {
   wall?: boolean;
   /** only made at the smithy (forge.ts d_<id>), never sold */
   forged?: boolean;
+  /** only from the Game Corner's prize counter (games/gp.ts PRIZES), never sold */
+  corner?: boolean;
 }
 const DOLLS: [string, string][] = [
   ['pichu', '피츄'], ['pikachu', '피카츄'], ['marill', '마릴'], ['togepi', '토게피'], ['cyndaquil', '브케인'], ['chikorita', '치코리타'],
@@ -417,6 +419,8 @@ export const DECOR: Record<string, DecorDef> = Object.fromEntries([
 // Copper pieces made only at the smithy (2026-12; pictures by tools/minecraft_pl.py, PixelLab).
 for (const [k, name] of [['copper_lantern', '구리 등불'], ['weathervane', '구리 풍향계']] as const)
   DECOR[`decor_${k}`] = { id: `decor_${k}`, name, price: 0, cat: 'ornament', w: 16, h: 32, frames: 1, forged: true };
+// The Game Corner's prizes (games/gp.ts CORNER_DECOR): Emerald's Game Corner dolls and Battle Frontier's big Regi dolls.
+for (const id of ['treecko_doll', 'torchic_doll', 'mudkip_doll', 'big_regirock_doll', 'big_regice_doll', 'big_registeel_doll']) DECOR[id]!.corner = true;
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---
@@ -461,6 +465,9 @@ export interface HomeSave {
   /** 양봉통 bought (HIVES) and the last local day their honey was taken */
   hives?: number;
   hiveDay?: number;
+  /** 숙성통 (2026-12): casks bought (CASKS) and what each holds (by index; null = empty) */
+  casks?: number;
+  aging?: (Aging | null)[];
   /** where each farm building stands (game/homeLots.ts; missing = its first place) */
   lots?: Partial<Record<string, [number, number]>>;
   /** 창고 level (STORES, 0 = the basket alone): how many goods the basket holds */
@@ -510,6 +517,8 @@ export interface HomeSave {
   mown?: number[];
   weeds?: Record<string, number>;
 }
+/** One cask's contents: `n` of good `g` put in at `at` (ms); its id goes into `made` when taken (taken once on any device). */
+export interface Aging { g: GoodId; n: number; at: number; id: string }
 /** One batch in the 가공기: its product, when it is done and its id (older saves: none, see batchKey). */
 /** n: how many it makes (넉넉한 가공 rolls 2 when the batch starts). */
 export interface Batch { p: ProductId; end: number; id?: string; n?: number }
@@ -600,6 +609,37 @@ export function bagMove(h: HomeSave, from: number, to: number) {
   const a = b[from]!, t = b[to];
   if (t && t.id === a.id && !a.id.startsWith('tool:')) { const k = Math.min(a.n, STACK - t.n); t.n += k; a.n -= k; if (!a.n) b[from] = null; return; }
   b[to] = a; b[from] = t ?? null;
+}
+const KIND_ORDER: ItemKind[] = ['tool', 'seed', 'fert', 'spr', 'good', 'decor', 'forge'];
+/** 가방 정리: stacks of one item join, then the slots below the hotbar are sorted by kind and name (the hotbar stays as it is). */
+export function bagSort(h: HomeSave) {
+  const b = bagOf(h);
+  const rest = b.slice(HOTBAR).filter((x): x is BagSlot => !!x);
+  // join this item's stacks below the hotbar into the hotbar's own partial stacks first
+  for (const x of rest) for (let k = 0; k < HOTBAR && x.n; k++) {
+    const t = b[k];
+    if (t && t.id === x.id && !x.id.startsWith('tool:') && t.n < STACK) { const m = Math.min(x.n, STACK - t.n); t.n += m; x.n -= m; }
+  }
+  const tally = new Map<ItemId, number>();
+  for (const x of rest) if (x.n) tally.set(x.id, (tally.get(x.id) ?? 0) + x.n);
+  const key = (id: ItemId) => { const it = itemKind(id); return [KIND_ORDER.indexOf(it?.kind ?? 'forge'), itemName(id, h)] as const; };
+  const ids = [...tally.keys()].sort((a, c) => { const [ka, na] = key(a), [kc, nc] = key(c); return ka - kc || na.localeCompare(nc, 'ko'); });
+  const out: BagSlot[] = [];
+  for (const id of ids) { let n = tally.get(id)!; const cap = id.startsWith('tool:') ? 1 : STACK; while (n > 0) { const k = Math.min(n, cap); out.push({ id, n: k }); n -= k; } }
+  for (let k = HOTBAR; k < b.length; k++) b[k] = out[k - HOTBAR] ?? null;
+}
+/** 창고로 모두 보내기: every slot below the hotbar except tools goes to the shed (goods while the basket has room). Returns how many moved. */
+export function bagStoreAll(h: HomeSave): number {
+  const b = bagOf(h);
+  let n = 0;
+  for (let k = HOTBAR; k < b.length; k++) n += toShed(h, k);
+  return n;
+}
+/** The bag's goods (below the hotbar) and what they ship for. */
+export function bagGoods(h: HomeSave): Partial<Record<GoodId, number>> {
+  const out: Partial<Record<GoodId, number>> = {};
+  bagOf(h).forEach((x, k) => { if (x && k >= HOTBAR && x.id.startsWith('good:')) { const g = x.id.slice(5) as GoodId; out[g] = (out[g] ?? 0) + x.n; } });
+  return out;
 }
 /** The shed's count of an item (what is not in the bag). */
 export function shedCount(h: HomeSave, id: ItemId): number {
@@ -1093,6 +1133,27 @@ export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [numbe
   if (total) addTp(meta, total, 'home');
   return [total, 0];
 }
+/** 한 번에 팔기: ship the bag's goods below the hotbar (bag goods carry no stars). Returns the TP paid. */
+export function shipBag(meta: Meta): number {
+  const h = homeOf(meta), goods = bagGoods(h);
+  let total = 0;
+  for (const [g, n] of Object.entries(goods) as [GoodId, number][]) {
+    let k = 0;
+    const b = bagOf(h);
+    for (let i = HOTBAR; i < b.length; i++) { const x = b[i]; if (x?.id === `good:${g}`) { k += x.n; b[i] = null; } }
+    if (!k) continue;
+    (h.shipped ??= {})[g] = (h.shipped[g] ?? 0) + k;
+    total += Math.round(shipPrice(meta, g) * k);
+    void n;
+  }
+  if (total) noteStat(meta, 'shipTp', total);
+  shipDexGifts(meta);
+  const d = today();
+  if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
+  h.ship.tp += total;
+  if (total) addTp(meta, total, 'home');
+  return total;
+}
 /** What k of a good ship for now (the best stars go first, as `ship` sends them). */
 export function shipValue(meta: Meta, g: GoodId, k: number): number {
   const h = homeOf(meta), st = starsOf(h, g);
@@ -1192,6 +1253,65 @@ export function buyHive(meta: Meta): Buy {
   if (r.ok) { h.hives = (h.hives ?? 0) + 1; h.hiveDay ??= dayOf(Date.now()); }
   return r;
 }
+// --- 숙성통 (aging casks, 2026-12): processed goods put in a cask turn silver, then gold, as real days pass ---
+export const CASKS = { price: 12000, level: 6, max: 3, hold: 6 };
+/** What a cask takes (things that age well) and the days to silver / gold. */
+export const AGEABLE: Partial<Record<GoodId, [number, number]>> = {
+  farmcheese: [2, 5], butter: [2, 5], jam: [2, 4], juice: [3, 6], pickle: [1, 3], tea: [2, 4], driedmush: [1, 3], honey: [3, 7],
+};
+export const ageable = (g: GoodId) => !!AGEABLE[g];
+/** Each cask's contents (a list as long as the casks bought; taken ones dropped). */
+export function agingOf(h: HomeSave): (Aging | null)[] {
+  const n = Math.min(CASKS.max, h.casks ?? 0), made = new Set(h.made ?? []);
+  const out = (h.aging ?? []).slice(0, n).map(a => (a && !made.has(`cask:${a.id}`) ? a : null));
+  while (out.length < n) out.push(null);
+  return out;
+}
+/** 0 = ordinary, 1 = silver, 2 = gold, by the days since it went in. */
+export function agedStar(a: Aging, now: number): 0 | 1 | 2 {
+  const [s, g] = AGEABLE[a.g] ?? [99, 99], d = (now - a.at) / DAY;
+  return d >= g ? 2 : d >= s ? 1 : 0;
+}
+/** Days left to the next star (0 = gold already). */
+export function agedNext(a: Aging, now: number): number {
+  const [s, g] = AGEABLE[a.g] ?? [99, 99], d = (now - a.at) / DAY;
+  return d >= g ? 0 : Math.max(0, (d >= s ? g : s) - d);
+}
+export function buyCask(meta: Meta): Buy {
+  const h = homeOf(meta);
+  if ((h.casks ?? 0) >= CASKS.max) return { ok: false, why: `숙성통은 ${CASKS.max}개까지예요.` };
+  if (farmLevel(h.xp) < CASKS.level) return { ok: false, why: `농사 레벨 ${CASKS.level}부터 놓을 수 있어요.` };
+  const r = pay(meta, CASKS.price);
+  if (r.ok) h.casks = (h.casks ?? 0) + 1;
+  return r;
+}
+/** Put up to CASKS.hold ordinary ones of `g` into cask `i`. Returns why not, or ''. */
+export function fillCask(h: HomeSave, i: number, g: GoodId, n: number, now: number): string {
+  const list = agingOf(h);
+  if (i < 0 || i >= list.length) return '숙성통이 없어요.';
+  if (list[i]) return '이미 숙성 중이에요.';
+  if (!ageable(g)) return `${eun(GOOD_NAME[g])} 숙성할 수 없어요.`;
+  const k = Math.min(CASKS.hold, Math.max(0, Math.floor(n)), haveGood(h, g));
+  if (k <= 0) return `${iga(GOOD_NAME[g])} 없어요.`;
+  takeGood(h, g, k);
+  list[i] = { g, n: k, at: now, id: now.toString(36) + Math.floor(Math.random() * 46656).toString(36) };
+  h.aging = list;
+  return '';
+}
+/** Take cask `i`'s contents into the shed with their stars. Returns [good, count, star] or null. */
+export function emptyCask(h: HomeSave, i: number, now: number): [GoodId, number, 0 | 1 | 2] | null {
+  const list = agingOf(h), a = list[i];
+  if (!a) return null;
+  const star = agedStar(a, now);
+  h.goods[a.g] = (h.goods[a.g] ?? 0) + a.n;
+  if (star) { const st = ((h.stars ??= {})[a.g] ??= [0, 0]); st[star - 1] += a.n; }
+  (h.made ??= []).push(`cask:${a.id}`);
+  if (h.made.length > MADE_KEPT) h.made = h.made.slice(-MADE_KEPT);
+  list[i] = null;
+  h.aging = list;
+  return [a.g, a.n, star];
+}
+
 /** Picked berries into the item bag (held items for the box), ordinary ones first. */
 export function toBag(meta: Meta, g: BerryId, n: number): number {
   const k = takeGood(homeOf(meta), g, n);
@@ -1247,6 +1367,7 @@ export function buyDecor(meta: Meta, id: string, n = 1): Buy {
   const d = DECOR[id];
   if (!d) return { ok: false, why: '없는 가구예요.' };
   if (d.forged) return { ok: false, why: '대장간에서 만드는 가구예요.' };
+  if (d.corner) return { ok: false, why: '게임코너 경품 교환소에서 받는 가구예요.' };
   const r = pay(meta, d.price * n);
   if (r.ok) giveItem(homeOf(meta), `decor:${id}`, n);
   return r;
@@ -1336,6 +1457,7 @@ export function homeWorth(h: HomeSave & { hut?: number; plots?: number }): numbe
   for (let l = 1; l <= Math.min(2, h.hut ?? 0); l++) tp += OLD_HUT[l]!;
   if (h.green) tp += GREENHOUSE.price;
   tp += Math.min(HIVES.max, h.hives ?? 0) * HIVES.price;
+  tp += Math.min(CASKS.max, h.casks ?? 0) * CASKS.price;
   for (let l = 1; l <= Math.min(STORES.length - 1, h.store ?? 0); l++) tp += STORES[l]!.price;
   tp += Math.min(MAX_SPRINKLERS, (h.sprinklers?.length ?? 0) + (h.sprSpare ?? 0)) * OLD_SPR;
   for (let l = 1; l <= Math.min(2, h.can ?? 0); l++) tp += OLD_CANS[l]!;

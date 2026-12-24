@@ -183,6 +183,15 @@ export interface Meta {
   starterPrefs?: Record<string, StarterPref>;
   eggMoves: string[]; // species ids with all egg moves unlocked
   tp: number; // TP (타워 포인트), the one currency (game/tp.ts)
+  /** 게임 포인트 (game/games/gp.ts): earned in the Game Corner, spent at the prize counter / capsule machine */
+  gp?: number;
+  /** prize counter things kept once (card frames 'f:<id>') */
+  prizes?: string[];
+  /** 캡슐 머신: capsule furniture ever drawn (a repeat = a piece) and the pieces held */
+  capsule?: { got: string[]; pieces: number };
+  /** 포핀 (game/poffin.ts): made poffins, and the ids eaten (so a merged copy can't bring one back) */
+  poffins?: import('./poffin').Poffin[];
+  poffinUsed?: string[];
   achievements: string[];
   title?: string;
   clears: number;
@@ -314,6 +323,8 @@ export interface Storage {
   mons: Mon[];
   /** Boxes to sort them into (Mon.box), each with a name and an Emerald wallpaper (public/box). */
   boxes?: { name: string; wall: string }[];
+  /** Wallpapers owned beyond Emerald's 16 (2026-12: Emerald's 「Friends」 set, bought with TP or from the GP prize counter). */
+  walls?: string[];
   /** 목장: Pokemon sent out of the box (no limit), brought back when there is room. */
   ranch?: Mon[];
 }

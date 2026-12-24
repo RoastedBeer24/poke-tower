@@ -7,7 +7,7 @@
 import ground from '../data/farmground.json';
 import type { HomeSave } from './home';
 
-export type BuildingId = 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2';
+export type BuildingId = 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2' | 'cask0' | 'cask1' | 'cask2';
 export interface Building {
   name: string;
   /** footprint in tiles */
@@ -25,6 +25,9 @@ export const BUILDINGS: Record<BuildingId, Building> = {
   hive0: { name: '양봉통', w: 1, h: 1, door: null, gfx: 'home_hive', at: [10, 2] },
   hive1: { name: '양봉통', w: 1, h: 1, door: null, gfx: 'home_hive', at: [12, 2] },
   hive2: { name: '양봉통', w: 1, h: 1, door: null, gfx: 'home_hive', at: [14, 2] },
+  cask0: { name: '숙성통', w: 1, h: 1, door: null, gfx: 'home_cask' },
+  cask1: { name: '숙성통', w: 1, h: 1, door: null, gfx: 'home_cask' },
+  cask2: { name: '숙성통', w: 1, h: 1, door: null, gfx: 'home_cask' },
 };
 /** The farm's warps that belong to a building (tools/region/maps/home.py: warp 3 = the greenhouse). */
 export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { green: 3 };
@@ -48,6 +51,7 @@ export function builtOf(h: HomeSave, smithy: number): BuildingId[] {
   if (h.store) out.push('shed');
   if (smithy > 0) out.push('smithy');
   for (let i = 0; i < Math.min(3, h.hives ?? 0); i++) out.push(`hive${i}` as BuildingId);
+  for (let i = 0; i < Math.min(3, h.casks ?? 0); i++) out.push(`cask${i}` as BuildingId);
   return out;
 }
 

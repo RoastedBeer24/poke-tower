@@ -12,7 +12,7 @@
 //            (the newer copy's layout, the others spare, at most MAX_SPRINKLERS, any beyond refunded).
 import type { Meta } from './types';
 import {
-  BAG_PRICE, CANS, GREENHOUSE, HIVES, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
+  BAG_PRICE, CANS, CASKS, GREENHOUSE, HIVES, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
 } from './home';
 
@@ -149,8 +149,24 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
     for (let c = can0; c < Math.min(a.can, b.can); c++) refund += CANS[c + 1]?.price ?? 0;
     for (let k = o?.store ?? 0; k < Math.min(a.store ?? 0, b.store ?? 0); k++) refund += STORES[k + 1]?.price ?? 0;
     for (let k = o?.hives ?? 0; k < Math.min(a.hives ?? 0, b.hives ?? 0); k++) refund += HIVES.price;
+    for (let k = o?.casks ?? 0; k < Math.min(a.casks ?? 0, b.casks ?? 0); k++) refund += CASKS.price;
     if (!o?.green && a.green && b.green) refund += GREENHOUSE.price;
     for (let k = o?.bagLv ?? 0; k < Math.min(a.bagLv ?? 0, b.bagLv ?? 0); k++) refund += BAG_PRICE;
+  }
+  // 숙성통: cask by cask, a filling neither copy took (made) stays; two different fillings of one cask = the newer copy's,
+  // the other's goods back to the shed (they were taken from it).
+  {
+    const madeAll = new Set(h.made ?? []), live = (x: unknown) => { const v = x as { id?: string } | null | undefined; return v?.id && !madeAll.has(`cask:${v.id}`) ? v : null; };
+    const n = Math.max(a.casks ?? 0, b.casks ?? 0), out2: (typeof h.aging extends (infer T)[] | undefined ? T : never)[] = [];
+    for (let i = 0; i < n; i++) {
+      const ea = live(a.aging?.[i]) as NonNullable<typeof out2[number]> | null, eb = live(b.aging?.[i]) as NonNullable<typeof out2[number]> | null;
+      if (ea && eb && ea.id !== eb.id) {
+        const [win, lose] = aNewer ? [ea, eb] : [eb, ea];
+        out2.push(win);
+        if (!o?.aging?.some(x => x?.id === lose.id)) (h.goods as Rec)[lose.g] = (((h.goods as Rec)[lose.g] as number) ?? 0) + lose.n;
+      } else out2.push(ea ?? eb ?? null);
+    }
+    if (n) h.aging = out2; else delete h.aging;
   }
   // Sprinklers: every one bought on either copy stays (the layout is the newer copy's, the rest are spare).
   const own0 = o ? sprinklersOwned(o) : 0, ownA = sprinklersOwned(a), ownB = sprinklersOwned(b);

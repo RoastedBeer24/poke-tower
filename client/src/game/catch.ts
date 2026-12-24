@@ -12,6 +12,8 @@ import { makeSet } from './facility/sets';
 import { Rng } from './rng';
 import { storageOf, deposit, boxFull } from './storage';
 import { noteStat } from './stats';
+import { iga } from './battle/josa';
+import { poffinsOf, bestPoffin, usePoffin, poffinCatchMult } from './poffin';
 import { WILD, slotOf, placeWeather, type WildPlace } from './townLife';
 import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
 import { addTp } from './tp';
@@ -95,32 +97,38 @@ export const temperNow = (meta: Meta, id: string, _w?: number): Temper =>
 
 // 열매 (Pokemon GO, owner's pick 2): fed before a throw, no turn spent; one at a time, used up when a ball holds the Pokemon
 // (a miss keeps it). Farm berries from the bag or the shed.
-export type CatchBerry = 'razz' | 'nanab' | 'pinap';
-export const CATCH_BERRY_IDS: CatchBerry[] = ['razz', 'nanab', 'pinap'];
-export const CATCH_BERRIES: Record<CatchBerry, { good: GoodId; name: string; note: string; line: string }> = {
+export type CatchBerry = 'razz' | 'nanab' | 'pinap' | 'poffin';
+export const CATCH_BERRY_IDS: CatchBerry[] = ['razz', 'nanab', 'pinap', 'poffin'];
+export const CATCH_BERRIES: Record<CatchBerry, { good?: GoodId; name: string; note: string; line: string }> = {
   razz: { good: 'razzberry', name: '라즈열매', note: '다음 볼이 1.5배 잘 잡혀요.', line: '라즈열매를 맛있게 먹었다! 잡기 쉬워졌다.' },
   nanab: { good: 'nanabberry', name: '나나열매', note: '포켓몬이 진정해 덜 움직여요.', line: '나나열매를 먹고 얌전해졌다!' },
   pinap: { good: 'pinapberry', name: '파인열매', note: '이번에 잡으면 포획 보상이 2배예요.', line: '파인열매를 먹었다! 잡으면 보상이 두 배다.' },
+  // 포핀 (game/poffin.ts): the best one held; a bit of razz and a bit of nanab, stronger by its level
+  poffin: { name: '포핀', note: '레벨이 높은 포핀부터 줘요. 조금 잘 잡히고(레벨에 따라 1.15~1.45배) 덜 움직여요.', line: '포핀을 받아 먹었다! 기분이 좋아 보인다.' },
 };
 export const RAZZ_MULT = 1.5;
 export const NANAB_SWAY = 0.35;
 export const fedBerry = (meta: Meta, id: string, _w?: number): CatchBerry | undefined => triedNow(meta)?.fed?.[id];
-export const berryCount = (meta: Meta, b: CatchBerry) => haveGood(homeOf(meta), CATCH_BERRIES[b].good);
+export const berryCount = (meta: Meta, b: CatchBerry) => (b === 'poffin' ? poffinsOf(meta).length : haveGood(homeOf(meta), CATCH_BERRIES[b].good!));
 /** Feed a berry (no turn spent). Null = fed; else why not. */
 export function feedBerry(meta: Meta, id: string, w: number, b: CatchBerry): string | null {
   if (wildDone(meta, id, w)) return '이미 어디론가 가 버렸다.';
   if (fedBerry(meta, id, w)) return '이미 열매를 먹고 있다. 볼을 던져 보자.';
-  if (berryCount(meta, b) <= 0) return `${CATCH_BERRIES[b].name}가 없다. 마이 하우스에서 길러 보자.`;
+  if (berryCount(meta, b) <= 0) return b === 'poffin' ? '포핀이 없다. 마이 하우스 부엌이나 X 메뉴의 「포핀 만들기」에서 만들어 보자.' : `${iga(CATCH_BERRIES[b].name)} 없다. 마이 하우스에서 길러 보자.`;
   // 탐험가 열매 아끼기: now and then the berry costs nothing
-  if (Math.random() >= exploreTune(meta).berrySave) takeGood(homeOf(meta), CATCH_BERRIES[b].good, 1);
   const t = triedOf(meta, w, id);
+  if (b === 'poffin') {   // the best poffin, eaten up; its level is kept for the odds
+    const p = bestPoffin(meta)!;
+    usePoffin(meta, p.id);
+    t.pof = { ...(t.pof ?? {}), [id]: p.lv };
+  } else if (Math.random() >= exploreTune(meta).berrySave) takeGood(homeOf(meta), CATCH_BERRIES[b].good!, 1);
   t.fed = { ...(t.fed ?? {}), [id]: b };
   return null;
 }
 /** How much it sways (and how fast) now: its mood and a 나나열매. */
 export function swayOf(meta: Meta, id: string, w: number): { amp: number; speed: number } {
   const d = TEMPERS[temperNow(meta, id, w)];
-  const calm = fedBerry(meta, id, w) === 'nanab' ? NANAB_SWAY : 1;
+  const fb = fedBerry(meta, id, w), calm = fb === 'nanab' ? NANAB_SWAY : fb === 'poffin' ? (1 + NANAB_SWAY) / 2 : 1;
   return { amp: d.sway * calm, speed: d.speed * (calm < 1 ? 0.6 : 1) };
 }
 
@@ -246,7 +254,7 @@ export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: bool
 /** The mood and berry part of the chance for this visitor now. */
 export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false): number {
   const k = exploreTune(meta), alpha = alphaBeaten(meta, id, w);
-  return TEMPERS[temperNow(meta, id, w)].chance * (fedBerry(meta, id, w) === 'razz' ? RAZZ_MULT : 1) * (alpha ? ALPHA_CHANCE * k.alphaChance : 1)
+  return TEMPERS[temperNow(meta, id, w)].chance * (fedBerry(meta, id, w) === 'razz' ? RAZZ_MULT : fedBerry(meta, id, w) === 'poffin' ? poffinCatchMult(triedNow(meta)?.pof?.[id] ?? 0) : 1) * (alpha ? ALPHA_CHANCE * k.alphaChance : 1)
     * k.chance * (cls === 'legend' ? k.legend : 1) * (curve ? k.curve / CURVE_MULT : 1) * mealMult(meta, 'catch');
 }
 
@@ -269,7 +277,7 @@ export function wildMon(id: string, sp: string, shiny: boolean, alpha = false): 
  *  우두머리. Visitor ids are unique (game/townLife.ts wildNow: place, slot and segment), so entries are kept by id; `ws` = the
  *  minute each visitor came (its `w`), and ones older than TRIED_KEEP minutes are dropped. `v` 2 = this shape (older saves'
  *  per-window copy is cleared). */
-export interface TriedSave { v?: number; w?: number; n?: Record<string, number>; done?: string[]; woke?: string[]; fed?: Record<string, CatchBerry>; beat?: string[]; ws?: Record<string, number> }
+export interface TriedSave { v?: number; w?: number; n?: Record<string, number>; done?: string[]; woke?: string[]; fed?: Record<string, CatchBerry>; pof?: Record<string, number>; beat?: string[]; ws?: Record<string, number> }
 export const TRIED_KEEP = 24 * 60;
 const triedNow = (meta: Meta): TriedSave | undefined => (meta.wildTried?.v === 2 ? meta.wildTried : undefined);
 const triedOf = (meta: Meta, w: number, id: string): TriedSave => {

@@ -1,4 +1,4 @@
-// 스마트로토무: the player's phone (X menu). Its apps: 지도 (RotomMap), 포켓 증권 (stocks), the TP 수첩 and 파견 원정.
+// 스마트로토무: the player's phone (X menu). Its apps: 지도 (RotomMap), 날씨 예보 (Forecast), 포켓 증권 (stocks), the TP 수첩 and 파견 원정.
 // (Its old 게임 app moved to the Game Corner's 게임기: TownLobby `machine`.)
 import { useState } from 'react';
 import { useApp } from '../store';
@@ -9,11 +9,13 @@ import { StockBoard } from './Market';
 import { TpBook } from './TpBook';
 import { Expedition } from './Expedition';
 import { RotomMap } from './RotomMap';
+import { Forecast } from './Forecast';
 import type { WildSeen } from '../screens/useTownLife';
 
-type App = 'stocks' | 'tpbook' | 'trip' | 'map';
+type App = 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather';
 const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 우두머리 알림' },
+  { id: 'weather', icon: '🌦️', label: '날씨 예보', note: '7일 예보 · 보름달 · 깊은 균열 시간' },
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
   { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 오늘 남은 벌이' },
   { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
@@ -25,6 +27,7 @@ export function SmartRotom({ onClose, start, here = 'mauville', wild = [] }: { o
   if (app === 'stocks') return <StockBoard onClose={() => setApp(null)} />;
   if (app === 'tpbook') return <TpBook onClose={() => setApp(null)} />;
   if (app === 'trip') return <Expedition onClose={() => setApp(null)} />;
+  if (app === 'weather') return <Forecast onClose={() => setApp(null)} />;
   if (app === 'map') return <RotomMap onClose={() => setApp(null)} here={here} wild={wild} />;
   return (
     <Modal title="스마트로토무" onClose={onClose}>

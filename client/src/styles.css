@@ -1168,3 +1168,9 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .catch-card-new { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 999px; background: #e84a3b; color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; }
 @keyframes catch-card-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .catch-card { animation: none; } }
+/* 날씨 예보 앱 (Forecast.tsx) */
+.forecast-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.forecast-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 2px solid var(--line, #c9b98f); border-radius: 8px; text-align: center; }
+.forecast-day.today { border-color: #d9a43a; background: rgba(217, 164, 58, 0.12); }
+@media (max-width: 760px) { .forecast-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dex-size { image-rendering: pixelated; background: linear-gradient(#cfe6f5, #eef6e4); border-radius: 6px; max-width: 100%; }

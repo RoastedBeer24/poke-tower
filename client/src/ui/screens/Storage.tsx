@@ -9,6 +9,8 @@ import { ticketsOf } from '../../game/tickets';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
+import { WALLS as WALL_DEFS, hasWall, buyWall } from '../../game/boxWalls';
+import { tpText } from '../../game/tp';
 import { MARKS as WMARKS, titledName } from '../../game/marks';
 import type { Meta, Mon, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
@@ -32,9 +34,8 @@ const RefreshWindow = lazy(() => import('../components/Refresh').then(m => ({ de
 const RecommendWindow = lazy(() => import('../components/Coach').then(m => ({ default: m.RecommendWindow })));
 const GrowthCoach = lazy(() => import('../components/Coach').then(m => ({ default: m.GrowthCoach })));
 
-/** Emerald's box wallpapers (tools/town/wallpapers.py). */
-const WALLS: [string, string][] = [['forest', '숲'], ['city', '도시'], ['desert', '사막'], ['savanna', '사바나'], ['crag', '바위산'], ['volcano', '화산'], ['snow', '눈'], ['cave', '동굴'],
-  ['beach', '해변'], ['seafloor', '해저'], ['river', '강'], ['sky', '하늘'], ['polkadot', '물방울'], ['pokecenter', '포켓몬센터'], ['machine', '기계'], ['plain', '심플']];
+/** Emerald's box wallpapers (tools/town/wallpapers.py; game/boxWalls.ts: the 16 ordinary ones free, the 「Friends」 ones bought). */
+const WALLS: [string, string][] = WALL_DEFS.filter(w => !w.tp && !w.gp).map(w => [w.id, w.name]);
 const WALL_URL = (w: string) => `${import.meta.env.BASE_URL}box/${w}.png`;
 export const MARKS = ['●', '▲', '■', '♥'];
 const MAX_BOXES = 16;
@@ -223,11 +224,23 @@ export function StorageScreen() {
       )}
       {wallPick && inBox && !bulk && (
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
-          {WALLS.map(([w, ko]) => (
-            <button key={w} className={'card' + (boxes[box]?.wall === w ? ' sel' : '')} style={{ padding: 4, gap: 2, alignItems: 'center' }} onClick={() => { editBoxes(b => { b[box].wall = w; }); setWallPick(false); }}>
-              <img src={WALL_URL(w)} alt="" style={{ width: 64, imageRendering: 'pixelated' }} /><span style={{ fontSize: 11 }}>{ko}</span>
-            </button>
-          ))}
+          {WALL_DEFS.map(d => {
+            const w = d.id, own = hasWall(meta, w);
+            const pick = () => {
+              if (own) { editBoxes(b => { b[box].wall = w; }); setWallPick(false); return; }
+              if (d.gp) { sfx('error'); toast(`${d.name} 배경은 게임코너 경품 교환소에서 GP로 바꿀 수 있어요.`); return; }
+              if (!confirm(`${d.name} 배경을 ${tpText(d.tp ?? 0)}에 살까요?`)) return;
+              let why = '';
+              updateSlot(s => { why = buyWall(s.meta, w); if (!why) { const st = storageOf(s.meta); st.boxes = boxesOf(s.meta).map(b => ({ ...b })); st.boxes[box]!.wall = w; } });
+              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); setWallPick(false); }
+            };
+            return (
+              <button key={w} className={'card' + (boxes[box]?.wall === w ? ' sel' : '')} style={{ padding: 4, gap: 2, alignItems: 'center', opacity: own ? 1 : 0.75 }} onClick={pick}>
+                <img src={WALL_URL(w)} alt="" style={{ width: 64, imageRendering: 'pixelated' }} /><span style={{ fontSize: 11 }}>{d.name}</span>
+                {!own && <span className="muted" style={{ fontSize: 10 }}>{d.tp ? tpText(d.tp) : `경품 ${d.gp?.toLocaleString()} GP`}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
       {bulk && (

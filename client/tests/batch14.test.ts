@@ -1,0 +1,161 @@
+// 2026-12 batch: bag tidy, forecast app, cask, GP / prize counter, capsule machine, poffins, roaming legends...
+import { describe, it, expect } from 'vitest';
+import type { Meta } from '../src/game/types';
+import { newHome, homeOf, bagOf, bagAdd, bagSort, bagStoreAll, bagGoods, shipBag, shipPrice, HOTBAR, shedCount } from '../src/game/home';
+
+const meta = (tp = 0) => ({ tp, home: newHome() } as unknown as Meta);
+
+describe('가방 일괄 정리', () => {
+  it('sorts below the hotbar, keeps the hotbar, joins stacks', () => {
+    const m = meta(), h = homeOf(m), b = bagOf(h);
+    b[0] = { id: 'tool:hoe', n: 1 };
+    b[1] = { id: 'good:leek', n: 5 };
+    b[HOTBAR + 3] = { id: 'decor:pikachu_doll', n: 1 };
+    b[HOTBAR + 5] = { id: 'good:leek', n: 7 };
+    b[HOTBAR + 7] = { id: 'seed:leek', n: 3 };
+    bagSort(h);
+    expect(b[0]).toEqual({ id: 'tool:hoe', n: 1 });
+    expect(b[1]).toEqual({ id: 'good:leek', n: 12 });
+    expect(b[HOTBAR]).toEqual({ id: 'seed:leek', n: 3 });
+    expect(b[HOTBAR + 1]).toEqual({ id: 'decor:pikachu_doll', n: 1 });
+    expect(b[HOTBAR + 2]).toBeNull();
+  });
+  it('stores all below the hotbar and ships the goods there', () => {
+    const m = meta(), h = homeOf(m), b = bagOf(h);
+    b[2] = { id: 'good:leek', n: 2 };
+    b[HOTBAR] = { id: 'seed:leek', n: 4 };
+    expect(bagStoreAll(h)).toBe(4);
+    expect(shedCount(h, 'seed:leek')).toBe(4);
+    b[HOTBAR + 1] = { id: 'good:leek', n: 10 };
+    expect(bagGoods(h)).toEqual({ leek: 10 });
+    const tp = shipBag(m);
+    expect(tp).toBe(Math.round(shipPrice(m, 'leek') * 10));
+    expect(m.tp).toBe(tp);
+    expect(b[2]).toEqual({ id: 'good:leek', n: 2 });   // the hotbar's stays
+    expect(bagAdd(h, 'good:leek', 1)).toBe(1);
+  });
+});
+
+import { forecast, riftsAhead, daysToFullMoon } from '../src/game/forecast';
+import { weatherOfDay, stormOfDay } from '../src/game/home';
+describe('날씨 예보', () => {
+  it('tells the same weather the farm will have', () => {
+    const now = Date.UTC(2031, 5, 1, 3);
+    const days = forecast(now, 7);
+    expect(days.length).toBe(7);
+    for (const c of days) {
+      const w = weatherOfDay(c.day);
+      expect(c.weather).toBe(stormOfDay(c.day) ? 'storm' : w ?? 'clear');
+    }
+    expect(days[1]!.day).toBe(days[0]!.day + 1);
+    for (const r of riftsAhead(now, 24)) expect(r.end).toBeGreaterThan(now);
+    expect(daysToFullMoon(now)).toBeGreaterThanOrEqual(0);
+    expect(daysToFullMoon(now)).toBeLessThan(31);
+  });
+});
+
+import { buyCask, fillCask, emptyCask, agingOf, agedStar, CASKS, DAY } from '../src/game/home';
+import { fixHomeMerge } from '../src/game/homeSync';
+describe('숙성통', () => {
+  it('ages to silver, then gold, and is taken once', () => {
+    const meta = { tp: 100000, home: newHome() } as unknown as Meta;
+    const h = meta.home!;
+    h.xp = 999999;
+    expect(buyCask(meta).ok).toBe(true);
+    h.goods.farmcheese = 10;
+    const t0 = 1_800_000_000_000;
+    expect(fillCask(h, 0, 'farmcheese', 99, t0)).toBe('');
+    expect(h.goods.farmcheese).toBe(10 - CASKS.hold);
+    const a = agingOf(h)[0]!;
+    expect(agedStar(a, t0 + DAY)).toBe(0);
+    expect(agedStar(a, t0 + 2 * DAY)).toBe(1);
+    expect(agedStar(a, t0 + 5 * DAY)).toBe(2);
+    expect(fillCask(h, 0, 'farmcheese', 1, t0)).not.toBe('');
+    expect(emptyCask(h, 0, t0 + 6 * DAY)).toEqual(['farmcheese', CASKS.hold, 2]);
+    expect(h.goods.farmcheese).toBe(10);
+    expect(h.stars?.farmcheese).toEqual([0, CASKS.hold]);
+    expect(emptyCask(h, 0, t0 + 6 * DAY)).toBeNull();
+  });
+  it('a merge keeps one filling per cask and gives the other back', () => {
+    const base = { meta: { tp: 0, home: { ...newHome(), casks: 1 } } } as unknown as { meta: Meta };
+    const A = structuredClone(base), B = structuredClone(base);
+    A.meta.home!.goods.jam = 0; B.meta.home!.goods.juice = 0;
+    A.meta.home!.aging = [{ g: 'jam', n: 3, at: 1, id: 'a' }];
+    B.meta.home!.aging = [{ g: 'juice', n: 2, at: 2, id: 'b' }];
+    const out = structuredClone(A);
+    fixHomeMerge(base, A, B, out, true);
+    expect(out.meta.home!.aging![0]!.id).toBe('a');
+    expect(out.meta.home!.goods.juice).toBe(2);
+  });
+});
+
+import { roundGp, takePrize, spinCapsule, swapPieces, PRIZES, CAPSULE_GP, CAPSULE_SWAP, CAPSULE_DECOR, CORNER_DECOR, gpOf } from '../src/game/games/gp';
+import { startPlay, payOut } from '../src/game/games/common';
+import { decorOfDay } from '../src/game/bazaar';
+import { hasWall } from '../src/game/boxWalls';
+describe('게임 포인트 · 경품 · 캡슐', () => {
+  it('rounds pay GP by stake or result; fishing / café none', () => {
+    expect(roundGp('blackjack', 1000, 0)).toBe(10);
+    expect(roundGp('blackjack', 10, 0)).toBe(1);
+    expect(roundGp('picross', 0, 900)).toBe(3);
+    expect(roundGp('fishing', 1000, 0)).toBe(0);
+    const m = { tp: 5000, storage: { capacity: 30, mons: [] } } as unknown as Meta;
+    startPlay(m, 'blackjack', 2000); payOut(m, 'blackjack', 0);
+    expect(gpOf(m)).toBe(20);
+  });
+  it('prizes take GP, wallpapers once; corner dolls are never sold', () => {
+    const m = { tp: 0, gp: 10000, home: newHome(), storage: { capacity: 30, mons: [] } } as unknown as Meta;
+    const w = PRIZES.find(p => p.kind === 'wall')!;
+    expect(takePrize(m, w.id)).toBe('');
+    expect(hasWall(m, w.key)).toBe(true);
+    expect(takePrize(m, w.id)).not.toBe('');
+    expect(takePrize(m, 'd:treecko')).toBe('');
+    expect(m.home!.decor.treecko_doll).toBe(1);
+    for (let d = 0; d < 60; d++) for (const id of decorOfDay(d)) expect(CORNER_DECOR).not.toContain(id);
+  });
+  it('capsule: furniture, repeats become pieces, pieces buy a pick', () => {
+    const m = { tp: 0, gp: CAPSULE_GP * 30, home: newHome() } as unknown as Meta;
+    let seq = [0.1, 0];   // decor, first capsule decor
+    const rnd = () => seq.shift() ?? 0;
+    for (let i = 0; i < 12; i++) { seq = [0.1, 0]; spinCapsule(m, rnd); }
+    expect(m.capsule!.got).toEqual([CAPSULE_DECOR[0]]);
+    expect(m.capsule!.pieces).toBe(11);
+    expect(swapPieces(m, CAPSULE_DECOR[3]!)).toBe('');
+    expect(m.capsule!.pieces).toBe(11 - CAPSULE_SWAP);
+    seq = [0.99];
+    expect(spinCapsule(m, rnd)).toEqual({ k: 'miss' });
+    m.gp = 0;
+    expect(typeof spinCapsule(m)).toBe('string');
+  });
+});
+
+import { cookPoffin, makePoffin, poffinsOf, usePoffin, poffinGain } from '../src/game/poffin';
+describe('포핀', () => {
+  it('flavours weaken the next, names by kinds and level, repeats are bad', () => {
+    const good = { good: 0.9, spills: 0, burns: 0, secs: 30 };
+    const a = cookPoffin(['cheri'], good);
+    expect(a.f).toEqual(['spicy']);
+    expect(a.name).toBe('매운포핀');
+    expect(cookPoffin(['cheri', 'cheri'], good).name).toBe('맛없는포핀');
+    expect(cookPoffin(['cheri'], { ...good, good: 0.05 }).foul).toBe(true);
+    expect(cookPoffin(['cheri', 'pecha', 'iapapa'], good).name).toBe('리치포핀');
+    expect(cookPoffin(['cheri', 'chesto', 'tamato'], good).name).toBe('매운떫은포핀');
+    expect(cookPoffin(['leppa', 'oran', 'persim', 'lum'], good).name).toBe('매운포핀');   // balanced mixes cancel out, as in the games
+    expect(cookPoffin(['cheri'], { ...good, good: 0.3, spills: 3 }).lv).toBeLessThan(a.lv);
+  });
+  it('make takes the berries, use leaves a tombstone, gain follows taste', () => {
+    const m = { tp: 0, home: newHome() } as unknown as Meta;
+    m.home!.goods.cheriberry = 1;
+    const p = makePoffin(m, ['cheri'], { good: 1, spills: 0, burns: 0, secs: 30 });
+    expect(typeof p).toBe('object');
+    expect(m.home!.goods.cheriberry ?? 0).toBe(0);
+    expect(typeof makePoffin(m, ['cheri'], { good: 1, spills: 0, burns: 0, secs: 30 })).toBe('string');
+    const id = (p as { id: string }).id;
+    expect(usePoffin(m, id)).not.toBeNull();
+    m.poffins = [p as never];   // a merged copy brought it back
+    expect(poffinsOf(m)).toEqual([]);
+    const pf = p as never as Parameters<typeof poffinGain>[0];
+    expect(poffinGain(pf, 'spicy')).toBeGreaterThan(poffinGain(pf));
+    expect(poffinGain(pf, undefined, 'spicy')).toBeLessThan(poffinGain(pf));
+  });
+});

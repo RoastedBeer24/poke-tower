@@ -1,4 +1,5 @@
 // The frame every Game Corner game window shares: title, TP, today's plays and winnings left, rules.
+import { addGp, roundGp } from '../../../game/games/gp';
 import { useEffect } from 'react';
 import { useApp, toast } from '../../store';
 import { updateSlot } from '../../save';
@@ -41,7 +42,7 @@ export const PracticeNote = () => <span className="muted" style={{ fontSize: 11 
 /** Pay a round's result: what was paid and whether it was a practice round (then nothing is paid). */
 export function payRound(id: GameId, n: number, clear = false): { paid: number; free: boolean } {
   const r = { paid: 0, free: false };
-  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; if (clear) noteStat(s.meta, `clear:${id}`); });
+  updateSlot(s => { r.free = isPractice(s.meta, id); r.paid = n > 0 ? payOut(s.meta, id, n) : 0; if (n <= 0 && !r.free) addGp(s.meta, roundGp(id, 0, 0)); if (clear) noteStat(s.meta, `clear:${id}`); });
   return r;
 }
 export const PRACTICE = ' (연습 판)';
