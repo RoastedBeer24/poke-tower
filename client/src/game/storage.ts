@@ -1,5 +1,6 @@
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with TP.
+import { MARKS as WMARKS } from './marks';
 import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
 import { today } from './tp';
@@ -275,14 +276,15 @@ export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
 
 // ---------------- box search, markings and order ----------------
 /** Filters for the box view (the text search lives in the screen). Unset fields let everything through. */
-export interface BoxFilter { type?: string; marks?: number; shiny?: boolean; minLv?: number; maxLv?: number; train?: boolean; trial?: boolean }
-export const boxFilterOn = (f: BoxFilter) => !!(f.type || f.marks || f.shiny || f.train || f.trial || (f.minLv ?? 1) > 1 || (f.maxLv ?? 100) < 100);
+export interface BoxFilter { type?: string; marks?: number; shiny?: boolean; minLv?: number; maxLv?: number; train?: boolean; trial?: boolean; wmark?: boolean }
+export const boxFilterOn = (f: BoxFilter) => !!(f.type || f.marks || f.shiny || f.train || f.trial || f.wmark || (f.minLv ?? 1) > 1 || (f.maxLv ?? 100) < 100);
 export function boxFilterMatch(m: Mon, f: BoxFilter): boolean {
   if (f.type && !species(m.species).types.includes(f.type)) return false;
   if (f.marks && ((m.marks ?? 0) & f.marks) !== f.marks) return false; // every chosen marking
   if (f.shiny && !m.shiny) return false;
   if (f.train && (m.trialDay !== undefined || (spBudget(m) >= SP_TOTAL && spUsed(m) >= spBudget(m)))) return false; // stat points left to buy or spread
   if (f.trial && m.trialDay === undefined) return false;
+  if (f.wmark && !m.wmark) return false;
   return m.level >= (f.minLv ?? 1) && m.level <= (f.maxLv ?? 100);
 }
 /** Box search: every word (space-separated) must be found in the Pokemon's nickname, Korean / English species name or
@@ -291,7 +293,7 @@ export function boxSearchText(m: Mon, marks: string[] = []): string {
   const sp = species(m.species);
   return [m.nickname ?? '', koSpecies(m.species), sp.name, m.species, ...sp.types.flatMap(t => [koType(t), t]), koAbility(m.ability), m.ability,
     ...m.moves.flatMap(x => [koMove(x.id), x.id]), m.item ? itemName(m.item) : '', m.item ?? '', koNature(m.nature), m.nature,
-    m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', ...marks.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|').toLowerCase();
+    m.shiny ? '이로치' : '', m.fav ? '즐겨찾기' : '', m.wmark ? `증표|${WMARKS[m.wmark]?.name ?? ''}|${WMARKS[m.wmark]?.title ?? ''}` : '', ...marks.filter((_, i) => (m.marks ?? 0) & (1 << i))].join('|').toLowerCase();
 }
 export const searchWords = (q: string) => q.trim().toLowerCase().split(/\s+/).filter(Boolean);
 export function boxSearchMatch(m: Mon, words: string[], marks: string[] = []): boolean {

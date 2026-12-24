@@ -30,7 +30,9 @@ export const isBar = (o: string) => o.startsWith('bar_');
 /** Pieces from this recipe level up ask for bars instead of raw metal (owner's call: the high-grade ones). */
 export const INGOT_LEVEL = 5;
 /** Outdoor balls a forging makes, by grade (보통 / 좋음 / 훌륭함 / 명품). */
-export const BALL_MADE: Record<import('./catch').BallId, number[]> = { poke: [3, 4, 5, 7], great: [2, 3, 4, 5], ultra: [1, 2, 3, 4] };
+const SPECIAL_MADE = [2, 3, 4, 5];
+export const BALL_MADE: Record<import('./catch').BallId, number[]> = { poke: [3, 4, 5, 7], great: [2, 3, 4, 5], ultra: [1, 2, 3, 4],
+  quick: SPECIAL_MADE, timer: SPECIAL_MADE, dusk: SPECIAL_MADE, net: SPECIAL_MADE, dive: SPECIAL_MADE, heavy: SPECIAL_MADE, moon: SPECIAL_MADE };
 /** Raw metal per bar (and one coal to smelt it). */
 export const ORE_PER_BAR = 2;
 /** A high-grade recipe's needs: each metal as bars (half, rounded up), coal halved (the smelting already burnt some). */
@@ -151,6 +153,14 @@ const BASE_RECIPES: Recipe[] = [
   // 2026-12: outdoor balls for catching the town's wild visitors (game/catch.ts)
   { id: 'ball_poke', name: '몬스터볼 만들기', desc: '구리 껍데기에 쇠 경첩을 단 야외용 몬스터볼. 잘 만들수록 한 번에 여러 개가 나온다.', needs: { copper: 3, iron: 2, coal: 1 }, price: 0, level: 1, heat: [52, 70], strikes: 6, ball: 'poke' },
   { id: 'ball_great', name: '슈퍼볼 만들기', desc: '은 주괴로 테를 두른 야외용 슈퍼볼. 몬스터볼보다 잘 잡힌다.', needs: { silver: 2, copper: 2, coal: 2 }, price: 0, level: 5, heat: [48, 64], strikes: 8, ball: 'great' },
+  // 조건부 볼 (owner's pick, 2026-12): each works best in its own situation (catch.ts ballMult)
+  { id: 'ball_net', name: '네트볼 만들기', desc: '구리 그물무늬를 두른 야외용 네트볼. 물 · 벌레 타입이 잘 잡힌다.', needs: { copper: 4, iron: 2, coal: 1 }, price: 0, level: 3, heat: [50, 68], strikes: 7, ball: 'net' },
+  { id: 'ball_heavy', name: '헤비볼 만들기', desc: '쇠를 두껍게 두드린 야외용 헤비볼. 무거운 포켓몬일수록 잘 잡힌다.', needs: { iron: 6, coal: 2 }, price: 0, level: 3, heat: [50, 68], strikes: 8, ball: 'heavy' },
+  { id: 'ball_timer', name: '타이머볼 만들기', desc: '쇠 톱니를 넣은 야외용 타이머볼. 여러 번 던질수록 잘 잡힌다.', needs: { iron: 3, copper: 3, coal: 1 }, price: 0, level: 3, heat: [50, 68], strikes: 7, ball: 'timer' },
+  { id: 'ball_dusk', name: '다크볼 만들기', desc: '석탄 가루로 검게 그을린 야외용 다크볼. 밤이나 동굴 · 유적에서 잘 잡힌다.', needs: { iron: 3, coal: 4 }, price: 0, level: 4, heat: [48, 66], strikes: 7, ball: 'dusk' },
+  { id: 'ball_dive', name: '다이브볼 만들기', desc: '은으로 이음매를 막은 야외용 다이브볼. 물가에서 잘 잡힌다.', needs: { copper: 3, silver: 1, coal: 1 }, price: 0, level: 4, heat: [48, 66], strikes: 8, ball: 'dive' },
+  { id: 'ball_quick', name: '퀵볼 만들기', desc: '금 줄무늬를 새긴 야외용 퀵볼. 처음 던질 때 아주 잘 잡힌다.', needs: { copper: 3, gold: 1, coal: 1 }, price: 0, level: 5, heat: [46, 62], strikes: 8, ball: 'quick' },
+  { id: 'ball_moon', name: '문볼 만들기', desc: '월장석을 박은 야외용 문볼. 달의돌로 진화하는 포켓몬이 잘 잡힌다.', needs: { silver: 2, moon: 1, coal: 1 }, price: 0, level: 6, heat: [44, 60], strikes: 9, ball: 'moon' },
   { id: 'ball_ultra', name: '하이퍼볼 만들기', desc: '금 주괴로 무늬를 새긴 야외용 하이퍼볼. 가장 잘 잡힌다.', needs: { gold: 2, silver: 2, coal: 2 }, price: 0, level: 7, heat: [42, 58], strikes: 10, ball: 'ultra' },
   { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
 ];

@@ -1,7 +1,8 @@
 // 야생 포획 (game/catch.ts)
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { canCatch, catchChance, throwOf, throwBall, catchBlock, wildDone, throwsLeft, addBalls, ballCount, wildMon, catchClass, BASE_RATE, CATCH_TURNS, turnsOf } from '../src/game/catch';
+import { MARKS, titledName } from '../src/game/marks';
+import { ballMult, SPECIAL_BALLS, canCatch, catchChance, throwOf, throwBall, catchBlock, wildDone, throwsLeft, addBalls, ballCount, wildMon, catchClass, BASE_RATE, CATCH_TURNS, turnsOf } from '../src/game/catch';
 import { WILD } from '../src/game/townLife';
 import { storageOf, capOf } from '../src/game/storage';
 import { finishCraft, findRecipe, BALL_MADE } from '../src/game/forge';
@@ -138,5 +139,45 @@ describe('야생 포획 확장 (성격 · 열매 · 크기 · 증표)', () => {
     const { MARKS } = await import('../src/game/catch');
     expect(MARKS.rare!.name).toBe('본적없는증표');
     expect(MARKS.alpha!.name).toBe('우두머리의증표');
+  });
+});
+
+describe('조건부 볼', () => {
+  it('each ball works by its main-game rule', () => {
+    const noon = new Date(2026, 6, 1, 12).getTime(), midnight = new Date(2026, 6, 1, 0, 30).getTime();
+    expect(ballMult('quick', 'gyarados', 'mauville', noon, 1)).toBe(5);
+    expect(ballMult('quick', 'gyarados', 'mauville', noon, 2)).toBe(1);
+    expect(ballMult('timer', 'gyarados', 'mauville', noon, 1)).toBe(1);
+    expect(ballMult('timer', 'gyarados', 'mauville', noon, 9)).toBe(4);
+    expect(ballMult('dusk', 'gyarados', 'mauville', noon)).toBe(1);
+    expect(ballMult('dusk', 'gyarados', 'mauville', midnight)).toBe(3);
+    expect(ballMult('dusk', 'gyarados', 'asdal/underground', noon)).toBe(3);
+    expect(ballMult('net', 'gyarados', 'mauville')).toBe(3.5);
+    expect(ballMult('net', 'tauros', 'mauville')).toBe(1);
+    expect(ballMult('dive', 'tauros', 'asdal/beach')).toBe(3.5);
+    expect(ballMult('heavy', 'snorlax', 'mauville')).toBe(3);
+    expect(ballMult('heavy', 'pikachu', 'mauville')).toBe(0.5);
+    expect(ballMult('moon', 'clefable', 'mauville')).toBe(4);
+    expect(ballMult('moon', 'wigglytuff', 'mauville')).toBe(4);
+    expect(ballMult('moon', 'tauros', 'mauville')).toBe(1);
+  });
+  it('the stall sells them and the smithy makes them', () => {
+    const m = fresh();
+    const stall = STALLS.find(s => s.id === 'tools')!;
+    for (const b of SPECIAL_BALLS) {
+      expect(stall.wares(m).some(w => w.id === `ball:${b}`)).toBe(true);
+      expect(findRecipe(`ball_${b}`)?.ball).toBe(b);
+      expect(BALL_MADE[b].length).toBe(4);
+    }
+  });
+});
+
+describe('증표 칭호', () => {
+  it('every mark has the games\' own title, shown before the name', () => {
+    for (const k of Object.keys(MARKS)) expect(MARKS[k]!.title.length).toBeGreaterThan(0);
+    expect(MARKS.lunch!.title).toBe('배가 고픈');
+    expect(titledName({ wmark: 'lunch' }, '피카츄')).toBe('배가 고픈 피카츄');
+    expect(titledName({ wmark: 'lunch', titleOff: true }, '피카츄')).toBe('피카츄');
+    expect(titledName({}, '피카츄')).toBe('피카츄');
   });
 });

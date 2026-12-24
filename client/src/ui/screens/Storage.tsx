@@ -9,6 +9,7 @@ import { ticketsOf } from '../../game/tickets';
 import { useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
+import { MARKS as WMARKS, titledName } from '../../game/marks';
 import type { Meta, Mon, StatId } from '../../game/types';
 import { STAT_IDS } from '../../game/types';
 import { koSpecies, koMove, koAbility, koNature, koType, species, Dex, NATURES, TYPES, moveTip, moveType, abilityTip } from '../../game/dex';
@@ -75,6 +76,7 @@ export function StorageScreen() {
   const [shinyF, setShinyF] = useState(false);
   const [trainF, setTrainF] = useState(false);
   const [trialF, setTrialF] = useState(false);
+  const [wmarkF, setWmarkF] = useState(false);
   const [lvMin, setLvMin] = useState(1);
   const [lvMax, setLvMax] = useState(100);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -94,8 +96,8 @@ export function StorageScreen() {
   const order = st.mons.map((m, i) => ({ m, i })).filter(({ i }) => i >= nParty);
   // Space-separated words must all match: name (Korean or English), type, ability, move, item, nature, or 이로치 / 즐겨찾기.
   const words = searchWords(q);
-  const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax, train: trainF, trial: trialF };
-  const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (trainF ? 1 : 0) + (trialF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
+  const filter: BoxFilter = { type: typeF || undefined, marks: markF, shiny: shinyF, minLv: lvMin, maxLv: lvMax, train: trainF, trial: trialF, wmark: wmarkF };
+  const filterCount = (typeF ? 1 : 0) + (markF ? 1 : 0) + (shinyF ? 1 : 0) + (trainF ? 1 : 0) + (trialF ? 1 : 0) + (wmarkF ? 1 : 0) + (lvMin > 1 || lvMax < 100 ? 1 : 0);
   // While searching or filtering, matches come from every box (each card says which box).
   const filtering = words.length > 0 || boxFilterOn(filter);
   const clearFilters = () => { setQ(''); setTypeF(''); setMarkF(0); setShinyF(false); setTrainF(false); setTrialF(false); setLvMin(1); setLvMax(100); };
@@ -171,6 +173,7 @@ export function StorageScreen() {
             <button className={'btn small' + (shinyF ? ' primary' : '')} aria-pressed={shinyF} onClick={() => setShinyF(!shinyF)}>✦ 이로치만</button>
             <button className={'btn small' + (trainF ? ' primary' : '')} aria-pressed={trainF} title="스탯 포인트를 덜 샀거나 덜 나눈 포켓몬" onClick={() => setTrainF(!trainF)}>육성 덜 됨</button>
             <button className={'btn small' + (trialF ? ' primary' : '')} aria-pressed={trialF} onClick={() => setTrialF(!trialF)}>체험 중</button>
+            <button className={'btn small' + (wmarkF ? ' primary' : '')} aria-pressed={wmarkF} title="야생에서 잡을 때 증표가 붙은 포켓몬" onClick={() => setWmarkF(!wmarkF)}>🎖 증표</button>
             <label className="row" style={{ gap: 4, fontSize: 12, flexWrap: 'nowrap' }}>Lv.
               <input id="box-lv-min" type="number" inputMode="numeric" min={1} max={100} value={lvMin} onChange={e => setLvMin(Math.max(1, Math.min(100, Math.round(+e.target.value) || 1)))} style={{ width: 56 }} />
               ~
@@ -260,7 +263,7 @@ export function StorageScreen() {
               {bulk && <span className={'box-pick' + (on ? '' : ' off')} aria-hidden="true">✓</span>}
               <span className="num" style={{ fontSize: 10, alignSelf: 'flex-end' }}>Lv.{m.level}</span>
               <Sprite species={m.species} size={44} shiny={m.shiny} />
-              <span className="box-name" style={{ fontSize: 11 }}>{m.nickname ?? koSpecies(m.species)}</span>
+              <span className="box-name" style={{ fontSize: 11 }} title={titledName(m, String(m.nickname ?? koSpecies(m.species)))}>{m.nickname ?? koSpecies(m.species)}{m.wmark && !m.titleOff ? ' 🎖' : ''}</span>
               {m.trialDay !== undefined && <span className="box-where" style={{ color: 'var(--accent)' }}>체험</span>}
               {m.item && <ItemIcon id={m.item} size={16} />}
               {!!m.marks && <span className="box-mark-row">{MARKS.filter((_, i) => m.marks! & (1 << i)).join('')}</span>}
@@ -290,8 +293,14 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
         <div className="row">
           <Sprite species={mon.species} size={72} shiny={mon.shiny} />
           <div className="col" style={{ gap: 2 }}>
-            <b>{mon.nickname ?? koSpecies(mon.species)} Lv.{mon.level}{mon.shiny ? ' ✦' : ''}</b>
+            <b>{titledName(mon, String(mon.nickname ?? koSpecies(mon.species)))} Lv.{mon.level}{mon.shiny ? ' ✦' : ''}</b>
             <div className="row">{species(mon.species).types.map(t => <TypeBadge key={t} type={t} />)}</div>
+            {mon.wmark && WMARKS[mon.wmark] && !trial && (
+              <label className="row muted" style={{ gap: 4, fontSize: 11, alignItems: 'center' }} title={`${WMARKS[mon.wmark]!.name}: ${WMARKS[mon.wmark]!.note}`}>
+                <input type="checkbox" checked={!mon.titleOff} onChange={e => { const on = e.target.checked; act(m => { const x = storageOf(m).mons.find(y => y.uid === mon.uid); if (x) { if (on) delete x.titleOff; else x.titleOff = true; } }, on ? '칭호를 다시 달았다.' : '칭호를 숨겼다.'); }} />
+                🎖 {WMARKS[mon.wmark]!.name} · 칭호 「{WMARKS[mon.wmark]!.title}」 달기
+              </label>
+            )}
           </div>
         </div>
         <div className="row">

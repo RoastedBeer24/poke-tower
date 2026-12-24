@@ -8,7 +8,7 @@ import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -64,7 +64,10 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const ring = ringAt(now);
   const sw = swayOf(meta, id, w);
   const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
-  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve));
+  const throwNo = (meta.wildTried?.w === w ? meta.wildTried.n?.[id] ?? 0 : 0) + 1;
+  const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
+  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve), multOf(ball));
+  const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const mood = temperNow(meta, id, w);
   const fed = fedBerry(meta, id, w);
   const feed = (b: CatchBerry) => {
@@ -143,7 +146,11 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
       if (e.repeat || howtoOpen()) return;
       if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u') { e.preventDefault(); throwAt(monX, CY); }
       else if (e.key.toLowerCase() === 'c') setCurve(c => !c);
-      else if (['1', '2', '3'].includes(e.key)) { const b = BALL_IDS[+e.key - 1]!; if (ballCount(meta, b) > 0) setBall(b); }
+      else if (['1', '2', '3'].includes(e.key)) { const b = shown[+e.key - 1]; if (b && ballCount(meta, b) > 0) setBall(b); }
+      else if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'e') {
+        const own = shown.filter(b => ballCount(meta, b) > 0);
+        if (own.length) setBall(own[(own.indexOf(ball) + (e.key.toLowerCase() === 'e' ? 1 : own.length - 1)) % own.length]!);
+      }
       else if (['4', '5', '6'].includes(e.key)) feed(CATCH_BERRY_IDS[+e.key - 4]!);
     };
     window.addEventListener('keydown', k);
@@ -181,11 +188,15 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
         {phase !== 'end' ? (
           <>
             <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }} data-numkeys>
-              {BALL_IDS.map(b => (
-                <button key={b} className={b === ball ? 'primary' : ''} disabled={busy || ballCount(meta, b) <= 0} onClick={() => setBall(b)}>
-                  <img src={BALL_IMG(b)} alt="" width={24} height={24} style={{ imageRendering: 'pixelated', verticalAlign: 'middle' }} /> {CATCH_BALLS[b].name} ×{ballCount(meta, b)}
-                </button>
-              ))}
+              {shown.map(b => {
+                const m = multOf(b), special = !!CATCH_BALLS[b].note;
+                return (
+                  <button key={b} className={b === ball ? 'primary' : ''} disabled={busy || ballCount(meta, b) <= 0} onClick={() => setBall(b)} title={CATCH_BALLS[b].note}>
+                    <img src={BALL_IMG(b)} alt="" width={24} height={24} style={{ imageRendering: 'pixelated', verticalAlign: 'middle' }} /> {CATCH_BALLS[b].name} ×{ballCount(meta, b)}
+                    {special && <span style={{ fontSize: 10, marginLeft: 3, color: m > 1 ? '#5fd35f' : m < 1 ? '#e84a3b' : undefined }} className={m === 1 ? 'muted' : ''}>x{m % 1 ? m.toFixed(2).replace(/0$/, '') : m}</span>}
+                  </button>
+                );
+              })}
             </div>
             <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
               {CATCH_BERRY_IDS.map((b, i) => (
@@ -227,7 +238,7 @@ function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: Throw
       {res.first && <div className="catch-card-new">도감 새로 등록!</div>}
       <Sprite species={sp} shiny={shiny} size={72} />
       <div className="col" style={{ gap: 3, alignItems: 'flex-start' }}>
-        <b>{shiny ? '✨ ' : ''}{m.alpha ? <span style={{ color: '#e8574a' }}>우두머리 </span> : null}{koSpecies(sp)}</b>
+        <b>{shiny ? '✨ ' : ''}{mark ? <span style={{ color: 'var(--gold)' }}>{mark.title} </span> : m.alpha ? <span style={{ color: '#e8574a' }}>우두머리 </span> : null}{koSpecies(sp)}</b>
         <span className="row" style={{ gap: 3 }}>{species(sp).types.map(t => <TypeIcon key={t} type={t} />)}</span>
         <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)}{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
         {!!res.tp && <span className="chip">+{res.tp.toLocaleString()} TP</span>}

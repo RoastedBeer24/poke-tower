@@ -17,18 +17,54 @@ import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './ho
 import { addTp } from './tp';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
+import { isNight } from './daylight';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 
-export type BallId = 'poke' | 'great' | 'ultra';
-export const BALL_IDS: BallId[] = ['poke', 'great', 'ultra'];
-export const CATCH_BALLS: Record<BallId, { name: string; mult: number; item: string }> = {
+export type BallId = 'poke' | 'great' | 'ultra' | 'quick' | 'timer' | 'dusk' | 'net' | 'dive' | 'heavy' | 'moon';
+export const BALL_IDS: BallId[] = ['poke', 'great', 'ultra', 'quick', 'timer', 'dusk', 'net', 'dive', 'heavy', 'moon'];
+/** `mult` = the plain multiplier; the 조건부 볼 (owner's pick, 2026-12) work by their main-game rule instead (ballMult). */
+export const CATCH_BALLS: Record<BallId, { name: string; mult: number; item: string; note?: string }> = {
   poke: { name: '몬스터볼', mult: 1, item: 'pokeball' },
   great: { name: '슈퍼볼', mult: 1.5, item: 'greatball' },
   ultra: { name: '하이퍼볼', mult: 2, item: 'ultraball' },
+  quick: { name: '퀵볼', mult: 1, item: 'quickball', note: '처음 던질 때 아주 잘 잡힌다 (x5).' },
+  timer: { name: '타이머볼', mult: 1, item: 'timerball', note: '던진 횟수가 많을수록 잘 잡힌다 (최대 x4).' },
+  dusk: { name: '다크볼', mult: 1, item: 'duskball', note: '밤이나 동굴 · 유적에서 잘 잡힌다 (x3).' },
+  net: { name: '네트볼', mult: 1, item: 'netball', note: '물 · 벌레 타입이 잘 잡힌다 (x3.5).' },
+  dive: { name: '다이브볼', mult: 1, item: 'diveball', note: '해변 · 늪지 · 물가에서 잘 잡힌다 (x3.5).' },
+  heavy: { name: '헤비볼', mult: 1, item: 'heavyball', note: '무거울수록 잘 잡히고 가벼우면 잘 안 잡힌다.' },
+  moon: { name: '문볼', mult: 1, item: 'moonball', note: '달의돌로 진화하는 포켓몬이 잘 잡힌다 (x4).' },
 };
-/** The 도구 노점's price for one outdoor 몬스터볼. */
+/** The 도구 노점's price for one outdoor 몬스터볼, and for one 조건부 볼. */
 export const BALL_PRICE = 200;
+export const SPECIAL_BALL_PRICE = 600;
+export const SPECIAL_BALLS: BallId[] = ['quick', 'timer', 'dusk', 'net', 'dive', 'heavy', 'moon'];
+/** Dark places where a 다크볼 works by day too. */
+const DARK_PLACES = new Set(['asdal/underground', 'asdal/ruins', 'asdal/icecave']);
+const WATER_PLACES = new Set(['asdal/beach', 'asdal/swamp', 'asdal/snowfield']);
+/** It (or a Pokemon it evolved from) evolved with a Moon Stone. */
+function moonLine(sp: string): boolean {
+  for (let s = species(sp), i = 0; s?.exists && i < 4; s = species(s.prevo ?? ''), i++) {
+    if (s.evoItem === 'Moon Stone') return true;
+    if (!s.prevo) break;
+  }
+  return false;
+}
+/** A ball's multiplier for this visitor: `throwNo` = which throw this is (1 = the first). */
+export function ballMult(ball: BallId, sp: string, place: string, at = Date.now(), throwNo = 1): number {
+  const s = species(sp), types = s.types as string[];
+  switch (ball) {
+    case 'quick': return throwNo <= 1 ? 5 : 1;
+    case 'timer': return Math.min(4, 1 + (throwNo - 1) * 0.75);
+    case 'dusk': return isNight(new Date(at)) || DARK_PLACES.has(place) ? 3 : 1;
+    case 'net': return types.includes('Water') || types.includes('Bug') ? 3.5 : 1;
+    case 'dive': return WATER_PLACES.has(place) ? 3.5 : 1;
+    case 'heavy': { const kg = s.weightkg ?? 0; return kg >= 300 ? 3 : kg >= 200 ? 2 : kg >= 100 ? 1 : 0.5; }
+    case 'moon': return moonLine(sp) ? 4 : 1;
+    default: return CATCH_BALLS[ball].mult;
+  }
+}
 /** Turns (throws) a visitor stays for, by class; then it runs off (owner's call). */
 export const CATCH_TURNS = { common: 5, rare: 4, legend: 3 } as const;
 /** The most any visitor stays (old name). */
@@ -95,24 +131,7 @@ export function sizeKo(scale: number): string {
   return scale <= 0 ? 'XXS' : scale <= 30 ? 'XS' : scale <= 60 ? 'S' : scale <= 195 ? 'M' : scale <= 225 ? 'L' : scale < 255 ? 'XL' : 'XXL';
 }
 // Official Korean names from the games' own text (Sword / Shield, Scarlet / Violet; PKHeX's text_Ribbons_ko dump).
-export const MARKS: Record<string, { name: string; note: string }> = {
-  rare: { name: '본적없는증표', note: '아주 드물게 붙는 증표' },
-  uncommon: { name: '가끔보는증표', note: '드물게 붙는 증표' },
-  mini: { name: '조그만증표', note: '가장 작은 크기' },
-  jumbo: { name: '커다란증표', note: '가장 큰 크기' },
-  alpha: { name: '우두머리의증표', note: '우두머리를 잡았다' },
-  dawn: { name: '새벽의증표', note: '새벽에 잡았다' },
-  lunch: { name: '정오의증표', note: '한낮에 잡았다' },
-  dusk: { name: '황혼의증표', note: '해 질 녘에 잡았다' },
-  night: { name: '자정의증표', note: '한밤중에 잡았다' },
-  rain: { name: '강우의증표', note: '비 오는 날 잡았다' },
-  storm: { name: '우레의증표', note: '폭풍우 치는 날 잡았다' },
-  snow: { name: '강설의증표', note: '눈 오는 날 잡았다' },
-  blizzard: { name: '폭설의증표', note: '눈보라 속에서 잡았다' },
-  sand: { name: '모래먼지의증표', note: '모래바람 속에서 잡았다' },
-  misty: { name: '짙은안개의증표', note: '안개 낀 날 잡았다' },
-  dry: { name: '건조의증표', note: '햇살이 쨍쨍한 날 잡았다' },
-};
+export { MARKS, markTitle, titledName } from './marks';
 /** The mark a catch gets (or none): a 우두머리 always its own, then its size, rare / uncommon, the place's weather and the time of day. */
 export function markOf(scale: number, place: WildPlace, at: number, r: () => number, mult = 1, alpha = false): string | undefined {
   if (alpha) return 'alpha';
@@ -188,9 +207,9 @@ export function throwOf(dist: number, ring: number, curve = false): Throw {
   return ring < 0.15 ? 'excellent' : ring < 0.4 ? 'great' : ring < 0.7 ? 'nice' : 'hit';
 }
 /** `extra` = the mood and a 라즈열매 multiplied in (1 = none). */
-export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: boolean, extra = 1): number {
+export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: boolean, extra = 1, bm = CATCH_BALLS[ball].mult): number {
   if (t === 'miss') return 0;
-  return Math.min(CAP[cls], BASE_RATE[cls] * CATCH_BALLS[ball].mult * THROW_MULT[t] * (curve ? CURVE_MULT : 1) * extra);
+  return Math.min(CAP[cls], BASE_RATE[cls] * bm * THROW_MULT[t] * (curve ? CURVE_MULT : 1) * extra);
 }
 /** The mood and berry part of the chance for this visitor now. */
 export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false): number {
@@ -249,7 +268,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const mood = temperNow(meta, o.id, o.w);
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
-  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve));
+  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve), ballMult(o.ball, o.sp, o.place, at, used));
   const left = used < turnsOf(o.sp, o.place, o.id) + k.turns;
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
   if (o.t === 'miss') return left ? end('miss', 0) : end('out', 0);

@@ -1,4 +1,5 @@
 import { Kbd } from '../components/Kbd';
+import { markTitle } from '../../game/marks';
 import { useEffect, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -31,7 +32,7 @@ export interface CardData {
   /** up to 3 achievement badges, resolved so any client can draw them */
   stickers?: { icon: string; name: string; tier?: number }[];
   /** 대표 포켓몬 (shown big in the header) */
-  lead?: { species: string; level: number; shiny: boolean; nickname?: string };
+  lead?: { species: string; level: number; shiny: boolean; nickname?: string; title?: string };
   facility?: { symbols: number; tower: number; pwt: number; floor: number; luck: number };
   showcase: { species: string; level: number; shiny: boolean; nickname?: string; ribbons: number }[];
   stats: { clears: number; bestStage: number; ascension: number; caught: number; shiny: number; pvpW: number; pvpL: number };
@@ -53,7 +54,7 @@ export function buildCard(slot: SaveSlot): CardData {
     frame: m.card?.frame,
     stickers: (m.card?.stickers ?? []).map(id => achDef(id)).filter((a): a is AchievementDef => !!a && (m.achievements ?? []).includes(a.id)).slice(0, 3)
       .map(a => ({ icon: achIcon(a), name: a.name, ...(a.tier ? { tier: a.tier } : {}) })),
-    lead: lead ? { species: lead.species, level: lead.level, shiny: lead.shiny, ...(lead.nickname ? { nickname: lead.nickname } : {}) } : undefined,
+    lead: lead ? { species: lead.species, level: lead.level, shiny: lead.shiny, ...(lead.nickname ? { nickname: lead.nickname } : {}), ...(markTitle(lead) ? { title: markTitle(lead) } : {}) } : undefined,
     facility: {
       symbols: symbolCount(m),
       tower: Math.max(0, ...[50, 100].map(l => m.facilities?.[`tower:${l}`]?.best ?? 0)),
@@ -92,7 +93,7 @@ export function CardView({ card }: { card: CardData }) {
         {lead && (
           <div className="col" style={{ alignItems: 'center', gap: 0, flexShrink: 0, width: 92 }} data-tip="대표 포켓몬">
             <Sprite species={lead.species} size={84} shiny={lead.shiny} />
-            <span style={{ fontSize: 11, textAlign: 'center', overflowWrap: 'anywhere' }}>{lead.nickname ?? koSpecies(lead.species)}{lead.shiny ? ' ✦' : ''}</span>
+            <span style={{ fontSize: 11, textAlign: 'center', overflowWrap: 'anywhere' }}>{lead.title ? <span className="muted" style={{ display: 'block', fontSize: 10 }}>{lead.title}</span> : null}{lead.nickname ?? koSpecies(lead.species)}{lead.shiny ? ' ✦' : ''}</span>
             <span className="muted" style={{ fontSize: 10 }}>Lv.{lead.level}</span>
           </div>
         )}

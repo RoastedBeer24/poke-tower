@@ -7,7 +7,7 @@ import type { Meta } from './types';
 import { addTp, today } from './tp';
 import { addGift } from './inbox';
 import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, type CropId, type FertId } from './home';
-import { BALL_PRICE, addBalls, ballCount } from './catch';
+import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
 /** A picture: an image (`src`), the first frame of a sheet (`frames`), or one of the ore pictures (`ore`). */
@@ -118,6 +118,16 @@ export const STALLS: Stall[] = [
           return '';
         },
       },
+      ...SPECIAL_BALLS.map((b): Ware => ({
+        id: `ball:${b}`, name: `야외용 ${CATCH_BALLS[b].name}`, note: CATCH_BALLS[b].note, price: SPECIAL_BALL_PRICE,
+        icon: { src: `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png` }, have: ballCount(meta, b), lots: [1, 5, 10],
+        buy: (m, n) => {
+          if ((m.tp ?? 0) < SPECIAL_BALL_PRICE * n) return 'TP가 모자라요.';
+          addTp(m, -SPECIAL_BALL_PRICE * n, 'bazaar');
+          addBalls(m, b, n);
+          return '';
+        },
+      })),
     ],
   },
   {

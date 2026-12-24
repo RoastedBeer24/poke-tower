@@ -1,7 +1,8 @@
 // Read-only details of one Pokemon (rentals, the battle party list), written for new players:
 // what its types are weak to, what its ability / item / nature do, its stats and moves with a line each.
 import type { Mon, StatId } from '../../game/types';
-import { MARKS, sizeKo } from '../../game/catch';
+import { sizeKo } from '../../game/catch';
+import { MARKS, titledName } from '../../game/marks';
 import { STAT_IDS } from '../../game/types';
 import { koSpecies, koAbility, koNature, koType, species, Dex, koAbilityDesc, koMoveDesc, TYPES } from '../../game/dex';
 import { calcStats } from '../../game/mon';
@@ -49,7 +50,7 @@ export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme,
     <div className="row" style={{ gap: 4, fontSize: 12 }}><b style={{ width: 64, color }}>{label}</b>{list.map(t => <TypeBadge key={t} type={t} />)}</div>
   );
   return (
-    <Modal title={mon.nickname ?? koSpecies(mon.species)} onClose={onClose}>
+    <Modal title={foe ? mon.nickname ?? koSpecies(mon.species) : titledName(mon, mon.nickname ?? koSpecies(mon.species))} onClose={onClose}>
       <div className="col" style={{ gap: 10 }}>
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           <Sprite species={forme ?? mon.species} form={fieldKey(forme ?? mon.species, mon.species)} size={96} shiny={mon.shiny} />
@@ -60,7 +61,7 @@ export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme,
               ? <div><b>특성</b> {koAbility(foe?.ability ?? mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(foe?.ability ?? mon.ability)}</div></div>
               : <div><b>특성</b> <span className="muted">{foe.randomAbility ? '??? (아직 드러나지 않았다)' : `후보 ${cands.map(a => koAbility(a)).join(' / ')}`}</span></div>}
             {!foe && mon.alpha && <span className="chip" style={{ fontSize: 11, color: '#e8574a', alignSelf: 'flex-start' }}>우두머리</span>}
-            {!foe && (mon.scale !== undefined || mon.wmark) && <span className="muted" style={{ fontSize: 11 }}>{mon.scale !== undefined ? `크기 ${sizeKo(mon.scale)}` : ''}{mon.wmark && MARKS[mon.wmark] ? `${mon.scale !== undefined ? ' · ' : ''}🎖 ${MARKS[mon.wmark]!.name} (${MARKS[mon.wmark]!.note})` : ''}</span>}
+            {!foe && (mon.scale !== undefined || mon.wmark) && <span className="muted" style={{ fontSize: 11 }}>{mon.scale !== undefined ? `크기 ${sizeKo(mon.scale)}` : ''}{mon.wmark && MARKS[mon.wmark] ? `${mon.scale !== undefined ? ' · ' : ''}🎖 ${MARKS[mon.wmark]!.name} (${MARKS[mon.wmark]!.note}) · 칭호 「${MARKS[mon.wmark]!.title}」${mon.titleOff ? ' 숨김' : ''}` : ''}</span>}
             {!foe && !noPassive && mon.passive && <div><b style={{ color: 'var(--gold)' }}>패시브</b> {koAbility(mon.passive)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(mon.passive)}</div></div>}
           </div>
         </div>

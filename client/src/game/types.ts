@@ -44,6 +44,7 @@ export interface Mon {
   scale?: number; // 야생 포획: its size, 0-255 like Scarlet / Violet (game/catch.ts SIZE_KO)
   alpha?: boolean; // 우두머리 포켓몬으로 잡았다 (game/catch.ts isAlpha)
   wmark?: string; // 야생 포획: the 증표 it was caught with (game/catch.ts MARKS)
+  titleOff?: boolean; // 증표 칭호 hidden by the player (game/marks.ts markTitle)
   ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
 
