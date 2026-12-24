@@ -54,6 +54,42 @@ def load_taar(slug):
     return _taar[slug]
 
 
+SNOW = os.path.join(HERE, 'assets', 'snow_general')
+
+
+def load_snow_general():
+    """'snow:gTileset_General': Emerald's General primary recoloured for snow (Team Aqua's Asset Repo, "Primary General
+    Tileset Snow Recolour": Ryu's winter theme and palette from Archie's Emerald Slide, Pawkkie's tile / palette changes;
+    assets/snow_general). Its metatiles come triple-layer; each is turned back into Emerald's two layers the way the
+    original metatile was laid (an empty bottom = middle + top keeping the original layer type, an empty top = bottom +
+    middle both under the player), so collision, behaviour and what covers the player stay Emerald's."""
+    from render import read_pal
+    tiles, meta, attrs, pals = load_tileset('primary', 'gTileset_General')
+    im = Image.open(os.path.join(SNOW, 'tiles.png'))
+    px, (w, h) = im.load(), im.size
+    tiles = [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)] for ty in range(h // 8) for tx in range(w // 8)]
+    raw = open(os.path.join(SNOW, 'metatiles.bin'), 'rb').read()
+    tri = [struct.unpack_from('<12H', raw, i * 24) for i in range(len(raw) // 24)]
+    meta, attrs = list(meta), list(attrs)
+    for i, t in enumerate(tri[:len(meta)]):
+        bottom, middle, top = t[0:4], t[4:8], t[8:12]
+        if not any(bottom):
+            meta[i] = middle + top
+        elif not any(top):
+            meta[i] = bottom + middle
+            attrs[i] = (attrs[i] & ~0xF000) | (1 << 12)
+        else:   # all three used: keep the two the original metatile had
+            meta[i] = bottom + top
+    pals = list(pals)
+    for n in (2, 3, 5):
+        pals[n] = read_pal(os.path.join(SNOW, f'{n:02d}.pal'))
+    return tiles, meta, attrs, pals
+
+
+def primary_of(name):
+    return load_snow_general() if name == 'snow:gTileset_General' else load_tileset('primary', name)
+
+
 def game(name):
     """'fr:' for a FireRed map / tileset name (pokefirered), else '' (pokeemerald)."""
     return 'fr:' if name.startswith('fr:') else ''
@@ -503,7 +539,7 @@ class Map:
 
     # --- output ---
     def save(self):
-        p_tiles, p_meta, p_attr, p_pals = load_tileset('primary', self.tilesets[0])
+        p_tiles, p_meta, p_attr, p_pals = primary_of(self.tilesets[0])
         if self.tilesets[1].startswith('taar:'):
             s_tiles, s_meta, s_attr, tp = load_taar(self.tilesets[1][5:])
             s_pals = [tp.get(i, p_pals[i]) for i in range(16)]

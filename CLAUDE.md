@@ -509,7 +509,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   home berry kinds `razz` / `nanab` / `pinap`), sizes and marks (`Mon.scale` 0-255 → `scaleOf` / `sizeKo` XXS-XXL, `Mon.wmark` = `MARKS` by time /
   place weather / rare, `markOf`; official Korean names from the games' text (PKHeX `text_Ribbons_ko`: 본적없는증표, 가끔보는증표,
   조그만 / 커다란증표, 우두머리의증표 (always on a caught 우두머리), 새벽의 / 정오의 / 황혼의 / 자정의증표, 강우의 / 우레의 / 강설의 / 모래먼지의 /
-  짙은안개의 / 건조의증표)), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
+  짙은안개의 / 건조의증표, 설원의 폭설의증표)), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
   `ALPHA_RATE` 8% of catchable non-legends, x the explorer skill / 우두머리 sandwich), drawn big; talk = 「배틀하기」 → `ui/screens/AlphaBattle.tsx`
   (screen 'alpha': 3 box Pokemon at Lv.50 vs the alpha at `ALPHA_LEVEL` 68, `game/alphaBattle.ts`, fuzz case) → `beatAlpha` (TriedSave `beat`,
   per window) → back in town `takeAlphaCatch` opens the throw (`catchBlock` until beaten); caught = `Mon.alpha`, scale 255, TP x`ALPHA_TP`.
@@ -533,7 +533,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   indoor, Desert Ruins' row kinds with boulder rings), whose carved door (warp 1) → 하늘기둥 정상 `asdal/skypillar` (`maps/skypillar.py`,
   SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
   arenas swamp / ruins / mountain; `wildgen.ts` `HOME` sends Poison and water-ground kinds to the swamp, Rock / Steel / Psychic / Ghost to the
-  ruins, Dragon / Flying to the sky pillar. 설원 is NOT made: Gen 3 tilesets have no snowy outdoor ground (owner to decide).
+  ruins, Dragon / Flying to the sky pillar. 은빛 설원 `asdal/snowfield` (`maps/snowfield.py`, west of the volcano: volcano warps 2-3 ↔ its east edge warps 0-1): Emerald's General primary in the fan-made snow recolour (Team Aqua's Asset Repo 「Emerald Slide」: Ryu / Archie / Pawkkie, credited in Settings; files `tools/region/assets/snow_general/`, loaded by `mapkit.py` `load_snow_general` when a map's primary is `snow:gTileset_General`; its triple-layer metatiles folded to two) with Route 118's secondary: snowy woods, snowy tall grass, a frozen-looking lake, a packed-snow path (never ending down-right: that end piece has a dark speck in the recolour, build check), rocks. Snowing most days (`placeWeather` 'snow'; catches there get 폭설의증표 `blizzard`), BGM / arena PokeRogue `snowy_forest`, `wildgen.ts` `HOME` sends Ice kinds there first, hand groups `SN` in WILD (Articuno / Regice legends, Kyurem / Glastrier on snow), snowy minimap colours (`Town` `miniCv`).
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.

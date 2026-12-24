@@ -9,14 +9,14 @@ import MORE from '../client/src/data/wildmore.json';
 
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
-const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar';
+const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield';
 const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 const more = new Set(MORE as unknown[]);
 const hand = new Set(WILD.filter(w => !more.has(w)).map(w => w.sp));
 
 /** Where a type lives (Emerald's routes and their likes in later games). */
 const HOME: Record<string, WildPlace[]> = {
-  Water: [B], Ice: [M], Fire: [V], Rock: [D, M, R], Ground: [D], Steel: [M, R], Fighting: [V, M], Dragon: [S, V, D],
+  Water: [B], Ice: [SN, M], Fire: [V], Rock: [D, M, R], Ground: [D], Steel: [M, R], Fighting: [V, M], Dragon: [S, V, D],
   Grass: [F], Bug: [F], Poison: [SW, F], Fairy: [F, P], Normal: [P, F], Flying: [P, F, S], Electric: [P], Psychic: [R, P, F],
   Ghost: [R, F, V, P], Dark: [F, P],
 };
@@ -39,7 +39,7 @@ for (const id of ORIGINAL_SPECIES) {
   if (isLegendary(id)) w.legend = true;
   else if (s.prevo || bst(id) >= 500) w.rare = true;
   out.push(w);
-  // ice Pokemon live in the cave all year and come out onto the plaza in winter
+  // ice Pokemon live on the snowfield / in the cave all year and come out onto the plaza in winter
   if (main === 'Ice' && !types.includes('Water')) out.push({ ...w, where: [P], months: WINTER });
 }
 writeFileSync('src/data/wildmore.json', '[\n' + out.map(w => JSON.stringify(w)).join(',\n') + '\n]\n');

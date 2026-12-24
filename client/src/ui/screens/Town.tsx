@@ -177,7 +177,7 @@ export function seasonNow(): Season {
 /** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
 /** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
  *  (above the clouds) have none of them. */
-const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null };
+const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null };
 function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
   const se = seasonNow();
   const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
@@ -1669,7 +1669,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
           for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             const wet = map.water?.[y + pad]?.[x + pad] === '1' || map.surf?.[y + pad]?.[x + pad] === '1';
             const walk = map.walk[y + pad]?.[x + pad] === '1';
-            bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? '#7fbf6a' : '#d9cfa8') : '#2c4a33';
+            const snowy = mapKey === 'asdal/snowfield';
+            bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? (snowy ? '#8fb8a8' : '#7fbf6a') : (snowy ? '#eef3fa' : '#d9cfa8')) : (snowy ? '#3f6a58' : '#2c4a33');
             bg.fillRect(x * k, y * k, k, k);
           }
           miniBase.current = { key: mapKey, img, k };

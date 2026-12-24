@@ -112,9 +112,9 @@ const PORTRAIT: Record<string, string> = {
 /** Region-built maps of the town (tools/region/maps): the smithy and the dig. */
 const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground', BEACH = 'asdal/beach', FISHHOUSE = 'asdal/fishhouse';
 const FOREST = 'asdal/forest', DESERT = 'asdal/desert', VOLCANO = 'asdal/volcano';
-const SWAMP = 'asdal/swamp', RUINS = 'asdal/ruins', SKYPILLAR = 'asdal/skypillar';
+const SWAMP = 'asdal/swamp', RUINS = 'asdal/ruins', SKYPILLAR = 'asdal/skypillar', SNOWFIELD = 'asdal/snowfield';
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
-const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR]);
+const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
@@ -210,12 +210,13 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === SWAMP) return { name: '안개 늪지', theme: 'wood' };
   if (key === RUINS) return { name: '고대 유적', theme: 'stone' };
   if (key === SKYPILLAR) return { name: '하늘기둥 정상', theme: 'stone' };
+  if (key === SNOWFIELD) return { name: '은빛 설원', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
-  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space',
+  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest',
 };
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house

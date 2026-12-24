@@ -163,6 +163,7 @@ export function SettingsPanel() {
 const CREDITS: [string, string][] = [
   ['포켓몬스터 원작', 'Nintendo · Creatures · GAME FREAK (원작 게임의 그래픽·음악·데이터)'],
   ['배틀 엔진', 'Pokémon Showdown (@pkmn/sim)'],
+  ['은빛 설원 눈 타일셋', 'Ryu (겨울 테마·팔레트, Archie의 Emerald Slide), Pawkkie (타일·팔레트 수정) · Team Aqua\'s Asset Repo'],
   ['피카츄 배구', 'SACHI SOFT · SAWAYAKAN Programmers (1997 원작 그래픽·효과음·음악), gorisanson/pikachu-volleyball (원작 분석·에셋 추출)'],
   ['포켓몬·트레이너·배경 스프라이트', 'PokeRogue (pagefaultgames) 에셋'],
   ['마을 지도·인물', 'pret 디컴파일 프로젝트 (pokeemerald, pokeheartgold), pokeemerald-expansion'],

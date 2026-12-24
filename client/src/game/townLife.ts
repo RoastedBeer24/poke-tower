@@ -104,7 +104,7 @@ export function openTiles(m: MapJson): [number, number][] {
 }
 
 // The farm has no follower to sense them (no follower on the home maps), so the mine takes its place.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -155,6 +155,12 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.35) return { kind: 'ore', key: rng.pick(['silver', 'gold']), n: rng.int(1, 2) };
     if (r < 0.6) return { kind: 'item', key: 'good:nugget', n: 1 };
     if (r < 0.9) return { kind: 'tp', n: rng.int(4, 10) * 100 };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
+  if (map === 'asdal/snowfield') {
+    if (r < 0.35) return { kind: 'item', key: 'good:pearl', n: rng.int(1, 3) };
+    if (r < 0.7) return { kind: 'tp', n: rng.int(4, 10) * 100 };
+    if (r < 0.88) return { kind: 'ore', key: rng.pick(['moon', 'silver']), n: 1 };
     return { kind: 'held', key: rng.pick(HELD) };
   }
   if (map === 'asdal/skypillar') {
@@ -212,12 +218,12 @@ export function takeDowse(meta: Meta, id: string, day = today()): (DowseLoot & {
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
-  'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥',
+  'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -235,6 +241,8 @@ export function placeWeather(place: string, t = Date.now()): PlaceWx | null {
     case 'asdal/volcano': return dh(d, 7) < (summer ? 0.7 : 0.45) && slot !== 'night' && slot !== 'late' ? 'heat' : null;
     // the marsh: the town's rain / snow, else mist over the water most mornings and now and then in the evening
     case 'asdal/swamp': return base ?? ((slot === 'dawn' || slot === 'morning') && dh(d, 11) < 0.65 || slot === 'evening' && dh(d, 13) < 0.3 ? 'fog' : null);
+    // the snowy plateau: snowing on most days, a clear sky now and then
+    case 'asdal/snowfield': return dh(d, 17) < 0.3 ? null : 'snow';
     default: return null;
   }
 }
@@ -250,7 +258,7 @@ export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
-const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar';
+const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
@@ -353,6 +361,12 @@ export const WILD: WildDef[] = [
   ...g([P], 'cobalion virizion terrakion tapukoko zeraora', { legend: true }),
   ...g([M], 'regirock registeel heatran diancie', { legend: true }),
   ...g([M], 'regice', { months: WINTER, legend: true }),
+  // the snowy plateau (Route 216 / 217, the Crown Tundra): ice Pokemon all year
+  ...g([SN], 'snorunt swinub spheal snover cubchoo vanillite bergmite snom cetoddle smoochum delibird', {}),
+  ...g([SN], 'sneasel stantler frigibax glalie froslass piloswine mamoswine abomasnow beartic avalugg cetitan vanilluxe sealeo walrein frosmoth weavile', { rare: true }),
+  ...g([SN], 'sneasel weavile', { when: NIGHT }),
+  ...g([SN], 'articuno regice', { legend: true }),
+  ...g([SN], 'kyurem glastrier', { wx: ['snow'], legend: true }),
   ...g([F], 'celebi', { when: ['dawn', 'morning'], legend: true }),
   ...g([F], 'shaymin', { when: DAYS, months: SPRING, legend: true }),
   ...g([F], 'virizion zarude', { legend: true }),

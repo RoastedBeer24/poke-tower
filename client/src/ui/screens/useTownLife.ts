@@ -25,7 +25,7 @@ const LIFE_MAPS: string[] = [...WILD_PLACES];
 const WILD_WHERE: Record<WildPlace, string> = {
   mauville: '광장에 놀러 왔다', 'asdal/beach': '해변에 놀러 왔다', 'asdal/underground': '발굴장에 나타났다',
   'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
-  'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다',
+  'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };

@@ -1,6 +1,6 @@
 """불꽃산 기슭 (wild area, 2026-12): north of 초록 숲길, the ash-covered foot of a volcano: Mt. Chimney's ash ground and
 ash trees, little ash ridges, and the crater's lava running off the top of the map between its rock walls.
-Way out: south = 초록 숲길. Drawn from scratch on Lavaridge's tilesets (General + Lavaridge) by fixed rules (owner's call):
+Ways out: south = 초록 숲길, west = 은빛 설원 (snowfield.py). Drawn from scratch on Lavaridge's tilesets (General + Lavaridge) by fixed rules (owner's call):
   '#' ash trees (one metatile wide: top / middle / trunk, read off Mt. Chimney)
   '.' ash ground   '-' an ash ridge (one row: left end, middle, right end)   's' a signpost
   'L' lava (the crater, open to the top edge): the cell left of it is the rock wall facing right, right of it the wall
@@ -31,8 +31,8 @@ ROWS = """
 ##..........#.....##.......##.........##
 ##..----..........#........###...---..##
 ##.........................###........##
-#..........##...........-----.........##
-#.........###.........................##
+...........##...........-----.........##
+..........###.........................##
 ##........##..........................##
 ###..................##......##.......##
 ###......----.......###......##.......##
@@ -97,9 +97,10 @@ def piece(P, x, y):
 m = Map('asdal/volcano', P.w, P.h, 'MtChimney', (4, 33), name='불꽃산 기슭')
 lay(m, P, piece)
 south = edge_warps(m, P, 's', '.', 'asdal/forest', 2, 'up')     # 0-1: the forest's north path
-assert len(south) == 2, south
+west = edge_warps(m, P, 'w', '.', 'asdal/snowfield', 0, 'right')  # 2-3: the snowfield's east path (snowfield.py)
+assert len(south) == 2 and len(west) == 2, (south, west)
 m.spawn = (south[0][0], P.h - 2)
 m.arena = 'volcano'
 got = reachable(P, south[0], '.')
-assert (5, 5) in got and (34, 5) in got
+assert (5, 5) in got and (34, 5) in got and west[0] in got
 m.save()

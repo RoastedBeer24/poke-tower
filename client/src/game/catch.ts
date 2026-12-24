@@ -108,6 +108,7 @@ export const MARKS: Record<string, { name: string; note: string }> = {
   rain: { name: '강우의증표', note: '비 오는 날 잡았다' },
   storm: { name: '우레의증표', note: '폭풍우 치는 날 잡았다' },
   snow: { name: '강설의증표', note: '눈 오는 날 잡았다' },
+  blizzard: { name: '폭설의증표', note: '눈보라 속에서 잡았다' },
   sand: { name: '모래먼지의증표', note: '모래바람 속에서 잡았다' },
   misty: { name: '짙은안개의증표', note: '안개 낀 날 잡았다' },
   dry: { name: '건조의증표', note: '햇살이 쨍쨍한 날 잡았다' },
@@ -121,7 +122,7 @@ export function markOf(scale: number, place: WildPlace, at: number, r: () => num
   if (r() < 0.02 * mult) return 'uncommon';
   const weather = placeWeather(place, at);
   if (weather && r() < 0.12 * mult) {
-    if (weather === 'snow') return 'snow';
+    if (weather === 'snow') return place === 'asdal/snowfield' ? 'blizzard' : 'snow';
     if (weather === 'sand') return 'sand';
     if (weather === 'fog') return 'misty';
     if (weather === 'heat') return 'dry';
