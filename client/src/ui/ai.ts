@@ -28,6 +28,8 @@ const SYSTEM = [
 
 /** Thrown with a Korean message the window can show as it is. */
 export class AiError extends Error {}
+/** The window was closed mid-answer: the request was cancelled, nothing to show. */
+export class AiAborted extends Error {}
 
 function client() {
   const apiKey = aiKey();
@@ -35,7 +37,7 @@ function client() {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
 }
 
-async function ask(user: string, schema: object, onText?: (n: number) => void): Promise<string> {
+async function ask(user: string, schema: object, onText?: (n: number) => void, signal?: AbortSignal): Promise<string> {
   try {
     const stream = client().beta.messages.stream({
       model: aiModel(),
@@ -45,7 +47,7 @@ async function ask(user: string, schema: object, onText?: (n: number) => void): 
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
       system: SYSTEM,
       messages: [{ role: 'user', content: user }],
-    });
+    }, { signal });
     let n = 0;
     stream.on('text', t => { n += t.length; onText?.(n); });
     const msg = await stream.finalMessage();
@@ -55,6 +57,7 @@ async function ask(user: string, schema: object, onText?: (n: number) => void): 
     return msg.content.map(b => (b.type === 'text' ? b.text : '')).join('');
   } catch (e) {
     if (e instanceof AiError) throw e;
+    if (e instanceof Anthropic.APIUserAbortError || signal?.aborted) throw new AiAborted('closed');
     if (e instanceof Anthropic.AuthenticationError) throw new AiError('API 키가 올바르지 않아요. 키를 다시 확인해 주세요.');
     if (e instanceof Anthropic.PermissionDeniedError) throw new AiError('이 키로는 이 모델을 쓸 수 없어요. (Opus 5.6은 30일 데이터 보관이 필요해요) 다른 모델을 골라 보세요.');
     if (e instanceof Anthropic.RateLimitError) throw new AiError('요청이 너무 많아요. 잠시 후에 다시 시도해 주세요.');
@@ -69,20 +72,20 @@ function parse<T>(text: string): T {
 }
 
 /** 성장 상담: one Pokemon, an optional question from the player. */
-export async function askGrowth(m: Mon, question: string, onText?: (n: number) => void): Promise<CoachAnswer> {
+export async function askGrowth(m: Mon, question: string, onText?: (n: number) => void, signal?: AbortSignal): Promise<CoachAnswer> {
   const q = question.trim() || '레벨 50 싱글 배틀 기준으로 가장 좋은 육성 방법을 추천해 줘.';
-  return parse<CoachAnswer>(await ask(`${monBrief(m)}\n\n플레이어의 질문: ${q}`, PLAN_SCHEMA, onText));
+  return parse<CoachAnswer>(await ask(`${monBrief(m)}\n\n플레이어의 질문: ${q}`, PLAN_SCHEMA, onText, signal));
 }
 
 /** AI 추천 파티: the box in short lines; the answer names the party by uid (checked against the box here). */
-export async function askParty(mons: Mon[], size: number, question: string, onText?: (n: number) => void): Promise<PartyAnswer> {
+export async function askParty(mons: Mon[], size: number, question: string, onText?: (n: number) => void, signal?: AbortSignal): Promise<PartyAnswer> {
   const q = question.trim() || `레벨 50 기준으로 ${size}마리 파티를 추천해 줘.`;
   const user = [
     `박스의 포켓몬 (${mons.length}마리):`, ...mons.map(boxLine), '',
     `플레이어의 질문: ${q}`,
     `정확히 ${size}마리를 골라 uids에 넣고, advice에 각 포켓몬의 역할과 고른 이유, 함께 쓰는 법을 설명해. 시설 · PvP 규칙(같은 포켓몬 · 도구 하나, 600족 · 준전설 · 희귀 합쳐 하나, 초전설 하나)을 지켜.`,
   ].join('\n');
-  const a = parse<PartyAnswer>(await ask(user, PARTY_SCHEMA, onText));
+  const a = parse<PartyAnswer>(await ask(user, PARTY_SCHEMA, onText, signal));
   const uids = [...new Set(a.uids)].filter(u => mons.some(m => m.uid === u)).slice(0, size);
   return { advice: a.advice, uids };
 }

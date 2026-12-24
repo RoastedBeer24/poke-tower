@@ -9,7 +9,7 @@ every tree's partner column (same as the plaza / beach).
 General (+ Mauville) pieces, shared by the forest and the desert:
   '#' trees   '.' grass   ',' flowers   '"' tall grass (wild Pokemon)   '=' paved road (2+ wide)   's' signpost
   '~' pond (Emerald's pond pieces on the water cells, the near shore below)
-  ':' desert sand (grass meets it with the sand-patch edges)   'd' deep sand (ripples; inside sand, rectangles)
+  ':' desert sand (grass meets it with the sand-patch edges)   'd' deep sand (ripples; inside sand, stepped shapes)
   'B' a 2x2 boulder on sand   'r' a small rock on sand
 """
 import os, sys
@@ -133,10 +133,7 @@ def general(P, x, y):
         N, S, W, E = not deep(0, -1), not deep(0, 1), not deep(-1, 0), not deep(1, 0)
         k = ('n' if N else 's' if S else '') + ('w' if W else 'e' if E else '')
         assert not (N and S) and not (W and E), f'deep sand one cell wide at {x},{y}'
-        # deep sand areas are rectangles (no inner corners in Route 111's set)
-        for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-            if deep(dx, 0) and deep(0, dy):
-                assert deep(dx, dy), f'deep sand at {x},{y} has an inner corner'
+        # an inner corner (plain sand only on a diagonal) takes the middle piece, as Route 111 lays its stepped areas
         return DEEP[k or 'c'], False
     return None
 

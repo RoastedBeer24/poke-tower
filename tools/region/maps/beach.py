@@ -5,7 +5,8 @@ pieces Emerald itself uses for those shapes (read off Route 117 / 118 / 109):
   '#' trees (Emerald's two-metatile trees: even columns left halves, odd right; canopy / trunk edges like the plaza)
   '.' grass   ',' flowers   's' a signpost   '=' paved road (2+ wide)
   '~' water: the lake (north-west), the river (from the lake to the sea) and the sea (south), told apart by POOLS
-  ':' sand (the beach)      'R' a rock in the sea (2x2)     'H' the fishing house (General's own red-roof house, 4x4)
+  ':' sand (the beach)      'b' / 'k' a small rock on grass / sand (Route 118's: where the river's bank meets the beach)
+  'R' a rock in the sea (2x2)     'H' the fishing house (General's own red-roof house, 4x4)
 Water meets grass with the pond pieces on the water cells (top / sides) and the grass cell below it (the near shore);
 sand meets water with the beach pieces on the SAND cells (sides, corners, inner corners) and grass with the sand-patch
 edges, as in Emerald.  The fishing house's door leads to 낚시의 집 (Mr. Briney's cottage)."""
@@ -30,10 +31,10 @@ PLAN = """
 ##.....~~~~.....,................,,,........##
 ####...~~~~...........,,,....,..............##
 ####...~~~~...........,,,.......s.........####
-####...~~~~.....:::::.......:::::.........####
+####..b~~~~b....:::::.......:::::.........####
 ::::::::~~::::::::::::::::::::::::::::::::::::
-::::::::~~::::::::::::::::::::::::::::::::::::
-::::::::~~::::::::::::::::::::::::::::::::::::
+::::::::~~::::k:::::::::::::::::::::::::::::::
+::::::::~~:::::::::::::::::::::::::::::k::::::
 ::::::::~~::::::::::::::::::::::::::::::::::::
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::~~~~~~~~~~~
@@ -65,6 +66,7 @@ BEACH = {'n': 0x11c, 's': 0x12c, 'w': 0x123, 'e': 0x125,                        
          'in_nw': 0x13d, 'in_ne': 0x13e, 'in_sw': 0x145, 'in_se': 0x146}           # ... or only on a diagonal
 PATCH = {'n': 0x119, 's': 0x129, 'w': 0x120, 'e': 0x122,                          # sand cells with grass beside
          'nw': 0x118, 'ne': 0x11a, 'sw': 0x128, 'se': 0x12a}
+ROCK_GRASS, ROCK_SAND = 0x0e0, 0x0e2                                              # Route 118's small rocks
 ROCK = (0x150, 0x151, 0x158, 0x159)                                               # a rock in the sea, 2x2
 HOUSE = [[0x008, 0x009, 0x009, 0x00a], [0x010, 0x011, 0x011, 0x012],
          [0x018, 0x019, 0x00b, 0x01a], [0x020, 0x021, 0x013, 0x022]]               # door = row 3, column 1
@@ -81,7 +83,7 @@ def wet(x, y):
 
 
 def sandy(x, y):
-    return at(x, y) == ':'
+    return at(x, y) in ':k'
 
 
 def piece(x, y):
@@ -119,7 +121,7 @@ def piece(x, y):
         for k, (dx, dy) in (('in_nw', (-1, -1)), ('in_ne', (1, -1)), ('in_sw', (-1, 1)), ('in_se', (1, 1))):
             if wet(x + dx, y + dy):
                 return BEACH[k], False
-        g = lambda dx, dy: at(x + dx, y + dy) not in ':~R'
+        g = lambda dx, dy: at(x + dx, y + dy) not in ':k~R'
         N, S, Wd, E = g(0, -1), g(0, 1), g(-1, 0), g(1, 0)
         if N or S or Wd or E:
             k = ('n' if N else 's' if S else '') + ('w' if Wd else 'e' if E else '')
@@ -135,6 +137,10 @@ def piece(x, y):
         return FLOWERS[(x * 73856093 ^ y * 19349663) % len(FLOWERS)], False
     if c == 's':
         return SIGN, True
+    if c == 'b':                       # a small rock on grass (Route 118 sets them where grass, sand and water meet)
+        return ROCK_GRASS, True
+    if c == 'k':                       # a small rock on the sand
+        return ROCK_SAND, True
     if c in '.H':
         return (SHORE if at(x, y - 1) == '~' else GRASS), False
     raise ValueError(c)

@@ -44,8 +44,9 @@ P = Plan.coarse(COARSE.split('\n'))
 # the desert: a stepped, irregular area (Route 111's sand edge; inner corners take the plain sand piece)
 P.blob(':', [(12, 5, 33, 6), (9, 7, 35, 9), (7, 10, 36, 15), (6, 16, 35, 18), (8, 19, 34, 21), (10, 22, 30, 23), (14, 24, 24, 25),
              (27, 4, 35, 6), (0, 14, 6, 15)])   # the sand runs on west off the map edge (the way to the forest)
-for r in ((12, 9, 17, 12), (24, 15, 31, 19), (17, 20, 21, 22), (24, 10, 28, 12)):
-    P.blob('d', [r], on=':')                                    # rippled deep sand
+for b in ([(12, 9, 17, 10), (11, 11, 16, 12), (13, 13, 15, 13)], [(25, 14, 30, 15), (24, 16, 31, 18), (26, 19, 30, 19)],
+          [(16, 20, 21, 21), (17, 22, 20, 22)], [(24, 9, 27, 10), (23, 11, 28, 12)]):
+    P.blob('d', b, on=':')                                      # rippled deep sand, stepped like Route 111's
 for bx, by in ((21, 8), (13, 16), (32, 12), (10, 21)):
     P.blob('B', [(bx, by, bx + 1, by + 1)], on=':')             # boulders
 for x, y in ((10, 14), (19, 13), (33, 21), (22, 17), (28, 22), (15, 7), (21, 12)):

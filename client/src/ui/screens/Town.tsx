@@ -1038,9 +1038,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     const m = Math.hypot(v.x, v.y);
     if (m < 0.3) return { dir: null, run: false };
     const dir: Dir = Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : v.y > 0 ? 'down' : 'up';
-    // 8 sectors: a push within ~22° of a diagonal walks diagonally.
-    const ang = Math.atan2(v.y, v.x), oct = Math.round(ang / (Math.PI / 4));
-    const vx = Math.round(Math.cos(oct * Math.PI / 4)), vy = Math.round(Math.sin(oct * Math.PI / 4));
+    // four directions only: the stronger axis
+    const [vx, vy] = DIRS[dir];
     // Running on a touch pad is the B button only (held, or switched on in the settings), not a full push.
     return { dir, run: false, vx, vy };
   };
@@ -1146,29 +1145,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       return true;
     };
     tryStepRef.current = tryStep;
-    // Diagonal step: only when the target and both side tiles are free (no corner cutting);
-    // otherwise slide along whichever axis is open. Faces `face`.
-    const tryStepV = (a: Actor, vx: number, vy: number, face: Dir, run = false) => {
-      if (!vx || !vy) return tryStep(a, face, run);
-      // on or next to the ice (얼음 동굴): straight steps only, the sliding puzzle has no diagonals
-      const ice = map.ice;
-      if (ice && [[0, 0], [vx, vy], [vx, 0], [0, vy]].some(([dx, dy]) => ice[a.y + dy]?.[a.x + dx] === '1')) return tryStep(a, face, run);
-      const hx: Dir = vx > 0 ? 'right' : 'left', hy: Dir = vy > 0 ? 'down' : 'up';
-      if (!blocked(a.x + vx, a.y + vy, a) && !blocked(a.x + vx, a.y, a) && !blocked(a.x, a.y + vy, a)
-        && !warpAt(a.x + vx, a.y + vy) && !warpAt(a.x + vx, a.y) && !warpAt(a.x, a.y + vy)) { // doors only straight on
-        const ok = tryStep(a, hx, run);
-        if (!ok) return false;
-        a.y += vy; a.dur = Math.round(a.dur * 1.41); a.dir = face;
-        if (state.pet) state.pet.dur = a.dur;
-        if (a === state.me) onMove?.({ map: mapKey, x: a.x, y: a.y, dir: face });
-        return true;
-      }
-      const other = face === hx ? hy : hx;
-      if (tryStep(a, face, run)) return true;
-      if (tryStep(a, other, run)) return true;
-      a.dir = face;
-      return false;
-    };
+    // No diagonal steps anywhere (owner's call): two directions held at once walk the facing one only,
+    // like the games (the latest key, the stick's stronger axis).
+    const tryStepV = (a: Actor, _vx: number, _vy: number, face: Dir, run = false) => tryStep(a, face, run);
     const advance = (a: Actor, dt: number) => {
       if (!a.moving) return;
       const left = Math.max(1, a.dur - a.t);

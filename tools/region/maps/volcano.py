@@ -1,8 +1,10 @@
 """불꽃산 기슭 (wild area, 2026-12): north of 초록 숲길, the ash-covered foot of a volcano: Mt. Chimney's ash ground and
-ash trees, little ash ridges, and the crater's lava running off the top of the map between its rock walls.
+ash trees, raised rock outcrops, and the crater's lava running off the top of the map between its rock walls.
 Ways out: south = 초록 숲길, west = 은빛 설원 (snowfield.py). Drawn from scratch on Lavaridge's tilesets (General + Lavaridge) by fixed rules (owner's call):
   '#' ash trees (one metatile wide: top / middle / trunk, read off Mt. Chimney)
-  '.' ash ground   '-' an ash ridge (one row: left end, middle, right end)   's' a signpost
+  '.' ash ground   's' a signpost
+  '^' a raised rock outcrop (a rectangle 2+ by 2+: Mt. Chimney's mesa set, lip on top, sides, cliff face below;
+      an ash ring all round it)
   'L' lava (the crater, open to the top edge): the cell left of it is the rock wall facing right, right of it the wall
       facing left, below it the ash bank, read off Mt. Chimney's crater."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -11,7 +13,7 @@ from outdoor import Plan, lay, edge_warps, reachable
 
 ASH, SIGN = 0x271, 0x207
 ATREE = {'top': 0x2c4, 'mid': 0x2cd, 'bottom': 0x2cc}
-RIDGE = {'l': 0x278, 'm': 0x274, 'r': 0x27c}
+MESA = ((0x268, 0x269, 0x26a), (0x270, 0x271, 0x272), (0x278, 0x274, 0x27a))   # top lip / sides / cliff face
 LAVA, LAVA_B = 0x2bd, 0x21c
 WALL_L, WALL_R, BANK, BANK_L, BANK_R = 0x31c, 0x289, 0x3a3, 0x215, 0x213
 
@@ -21,29 +23,29 @@ ROWS = """
 ######....##..LLLLLLLLLLL..##....#######
 ####.......#..LLLLLLLLLLL...#.......####
 ###...........LLLLLLLLLLL.............##
-##.............LLLLLLLLL..............##
-##..---.........LLLLLLL......----.....##
+##..^^^^.......LLLLLLLLL....^^^.......##
+##..^^^^........LLLLLLL.....^^^.......##
 ##..............................#.....##
 ##....##.......................##.....##
-##...###....#..........---.....##....###
-###..###...##..................#.....###
-###...#....##.....##..................##
+##...###....#........^^^^^.....##....###
+###..###...##........^^^^^.....#.....###
+###...#....##.....##.^^^^^............##
 ##..........#.....##.......##.........##
-##..----..........#........###...---..##
-##.........................###........##
-...........##...........-----.........##
-..........###.........................##
+##..^^^...........#........###...^^^^.##
+##..^^^....................###...^^^^.##
+...........##..........^^^............##
+..........###..........^^^............##
 ##........##..........................##
 ###..................##......##.......##
-###......----.......###......##.......##
-##..................##...............###
-##.........................----......###
-##...##..........##..................###
+###......^^^^^......###......##.......##
+##.......^^^^^......##...............###
+##.......^^^^^.........^^^^..........###
+##...##..........##....^^^^..........###
 ##...##.........###.........##.......###
 ###..#..........##.........###........##
 ####.......................#..#.......##
-####......---................##.......##
-#####........................#.....#####
+####......^^^................##.......##
+#####.....^^^................#.....#####
 ######..........##..........############
 ##########......##......################
 ###################..###################
@@ -76,10 +78,10 @@ def piece(P, x, y):
         up, down = P.at(x, y - 1) == '#', P.at(x, y + 1) == '#'
         assert up or down, f'an ash tree one row tall at {x},{y}'
         return ATREE['mid' if up and down else 'top' if not up else 'bottom'], True
-    if c == '-':
-        l, r = P.at(x - 1, y) == '-', P.at(x + 1, y) == '-'
-        assert l or r, f'a ridge one cell long at {x},{y}'
-        return RIDGE['m' if l and r else 'l' if not l else 'r'], True
+    if c == '^':
+        up, down, l, r = (P.at(x + dx, y + dy) == '^' for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)))
+        assert (up or down) and (l or r), f'an outcrop one cell thin at {x},{y}'
+        return MESA[0 if not up else 2 if not down else 1][0 if not l else 2 if not r else 1], True
     if c == 's':
         return SIGN, True
     if c == '.':
@@ -102,5 +104,5 @@ assert len(south) == 2 and len(west) == 2, (south, west)
 m.spawn = (south[0][0], P.h - 2)
 m.arena = 'volcano'
 got = reachable(P, south[0], '.')
-assert (5, 5) in got and (34, 5) in got and west[0] in got
+assert (3, 4) in got and (34, 5) in got and west[0] in got
 m.save()

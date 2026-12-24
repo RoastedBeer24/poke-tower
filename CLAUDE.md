@@ -296,7 +296,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   warps 11-12 ↔ the beach's east edge, warps 1-2), drawn FROM SCRATCH by `tools/region/maps/beach.py` (owner's call: never
   pasted together from other maps' pieces): `PLAN` text, every cell laid by fixed rules (`piece`) with Emerald's own pieces
   (pond edges on water cells, the beach's sand-edge / inner-corner pieces on sand cells, the sand-patch edges against grass);
-  a lake (north-west), a river into the sea, the sea with rocks; 낚시의 집 = General's red-roof house → `asdal/fishhouse`
+  a lake (north-west), a river into the sea (Route 118's small rocks `b` / `k` where its bank meets the beach), the sea with rocks; 낚시의 집 = General's red-roof house → `asdal/fishhouse`
   (Mr. Briney's cottage, NPC `fish_shop` → `ui/components/FishShop.tsx`). Facing water there calls `Town` `fish(mapKey, x, y)`
   → `TownLobby` `beachPool` (lake / river / sea); the farm pond is pool 'pond'; the plaza pond is scenery now. Fishing needs a
   rod. Gear `meta.tackle` (`tackleOf`; saveSync rod max, bait spend, gear set, boss max): rods `RODS` (낡은 / 좋은 / 대단한, by
@@ -526,8 +526,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   whose north path goes to 불꽃산 기슭 `asdal/volcano` and east path to 모래바람 사막 `asdal/desert`; all three drawn FROM SCRATCH by
   `tools/region/maps/forest.py` / `desert.py` / `volcano.py` on the shared rules of `tools/region/outdoor.py` (`Plan.coarse` = the wood at
   tree resolution, so a tree is never cut in two; `general` = Emerald's pieces for trees (a one-row wood fails the build), grass, tall grass
-  0x00d, flowers, ponds, roads, Route 111's sand with its grass edge, rectangular deep sand, boulders, rocks; `edge_warps`, `reachable`);
-  the volcano = Mt. Chimney's ash ground, one-wide ash trees, ash ridges and the crater (lava cells with the corner pieces where it narrows,
+  0x00d, flowers, ponds, roads, Route 111's sand with its grass edge, stepped deep sand (an inner corner takes the middle piece, as Route 111 does), boulders, rocks; `edge_warps`, `reachable`);
+  the volcano = Mt. Chimney's ash ground, one-wide ash trees, raised rock outcrops (`^`: Mt. Chimney's 3x3 mesa set, lip / sides / cliff face, rectangles with an ash ring round them) and the crater (lava cells with the corner pieces where it narrows,
   the rock walls / ash bank on the ash beside and below it). Names / music (PokeRogue forest / desert / volcano) / arenas in TownLobby
   `placeOf` / `PLACE_BGM`, CatchGame `ARENA`; the forest has the town's weather, the desert a sandstorm on rain days, the volcano falling
   ash (`Town` `SEASON_MAP`). Wild Pokemon: hand-written groups per place in `townLife.ts` `WILD` (original habitats), and EVERY other
@@ -559,7 +559,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   incl. shiny / legend / alpha) with alerts. Minimap: `Town` `miniCv` on outdoor maps (walk / grass / water from the map JSON, doors, wild
   Pokemon, other players, you), 설정 「야외 미니맵 보이기」 (`settings.minimap`, default on; hidden on the home maps). Tests `tests/explore.test.ts`.
   더 깊은 야외 (2026-12): 초록 숲길's south path (x16-17, forest warps 6-7) → 안개 늪지 `asdal/swamp` (`maps/swamp.py`, Route 120's pieces:
-  its 3x3 marsh set meets only grass (build check), 2x2 marsh pools, grass puddles, long grass; the town's rain / snow, else morning / evening
+  its 3x3 marsh set meets only grass (build check) in stepped shapes (inner corners = the middle piece, as Route 120), pools in the marsh and puddles on the grass as unions of 2x2 squares joined diagonally (Route 120's corner pieces + General's puddle sides / middle, `swamp.py` `wet`), no deep water (one water style), long grass; the town's rain / snow, else morning / evening
   fog); 모래바람 사막's Desert Ruins mound (Route 111's real mound, door (31,8) = desert warp 2) → 고대 유적 `asdal/ruins` (`maps/ruins.py`,
   indoor, Desert Ruins' row kinds with boulder rings), whose carved door (warp 1) → 하늘기둥 정상 `asdal/skypillar` (`maps/skypillar.py`,
   SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
@@ -605,7 +605,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   sender may cancel before that (refund); a refused send gives them back. 추천 파티 · 성장 상담 (`game/recommend.ts` `recommendAll` = 3 styles
   that keep `teamProblem`; `game/coach.ts` `monBrief` / `cleanPlan` / `applyPlan` / `planCost`, `Mon.plan` saveSync 'newer';
   `ui/ai.ts` calls the Claude API from the browser with the player's OWN key (localStorage `pt:claude:key`, never uploaded), Sonnet 5.6
-  default / Opus 5.6 optional, structured JSON output, server-side fallbacks; `ui/components/Coach.tsx` `RecommendWindow` (box header
+  default / Opus 5.6 optional, structured JSON output, server-side fallbacks, the request cancelled when its window closes (`Coach.tsx` `useAbortOnClose`, `AiAborted`); `ui/components/Coach.tsx` `RecommendWindow` (box header
   「⭐ 추천 파티」, local parties + AI ones, 팀 프리셋 save) and `GrowthCoach` (box 「🤖 성장 상담」: a plan, 이대로 적용 at box prices or
   계획만 저장); `@anthropic-ai/sdk` only in the lazy Coach chunk). 외딴 섬 `asdal/island` (`maps/island.py`, from scratch with beach.py's
   pieces): 라프라스 연락선 = a 'sailor' ferryman + Lapras on the beach jetty (32,24) and the island's south shore (21,29) (`TownLobby`
@@ -637,11 +637,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `obsmon:<id>`); spots `obs:<id>` from useTownLife). 자전거 (`game/bike.ts`: 마하자전거 (step 60 ms) / 더트자전거 (80 ms, hops over `obs:` spots in
   `Town` like a ledge), `BIKES` 6,000 TP each, `meta.bike` own 'set' / on / last 'newer'; ridden on `OUTDOOR_WX` maps only; keymap 'bike' (B) or
   X menu 「자전거」 (`TownLobby` `bikeKey` / `bikeOn` → `Town` props `bike` / `onBikeKey`); 자전거 가게 = Mauville's own bike shop, stamped back into
-  the plaza (`plaza.py` 'B', warp 2 → `MAP_MAUVILLE_CITY_BIKE_SHOP` = map `bikeshop`, owner `b0` → `BikeShop.tsx`); riding sprite = HGSS's
+  the plaza (`plaza.py` 'B' at x38-42 y30-33, its door on a 2-wide road joined to the mine road, warp 2 → `MAP_MAUVILLE_CITY_BIKE_SHOP` = map `bikeshop`, owner `b0` → `BikeShop.tsx`); riding sprite = HGSS's
   CYCLEHERO / CYCLEHEROINE dressed by PixelLab outfit transfer (`hero_pl.py` `bike`) → `hero.py` `bike_sheet` → `chars/hero_<g>_bike.png`).
   Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Online blackjack actions carry the hand index and card
   count they were pressed on (`ct-act` `h` / `k`); the host drops stale ones, so a double click never hits twice.
-  Town movement rules (2026-12 audit): no diagonal step starts on, ends on or brushes ice (the ice cave's puzzle can't be skipped);
+  Town movement rules (2026-12 audit): no diagonal steps anywhere (owner's call: `Town` `tryStepV` walks the facing direction only; the stick takes its stronger axis, two held keys the latest);
   held keys walk on round corners without the turn-in-place stop; nothing moves while any `.overlay` window is open; `travelTo`
   waits (250 ms tries) while a trip / warp is busy instead of dropping a paid taxi; the follower is made again whenever a map with
   one is shown (after the farm taxi). An obstacle's hidden Pokemon is stored with its kind (`<id>:w:<species>`); a visitor's

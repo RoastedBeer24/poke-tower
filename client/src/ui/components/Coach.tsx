@@ -2,7 +2,7 @@
 // Claude API key (ui/ai.ts, kept on this device only) the model's advice: a growth plan for one Pokemon that can be applied
 // with the box's own paid changes (game/coach.ts), or a party from the whole box. Plans / parties save as the Pokemon's
 // plan or a team preset. Lazy: the SDK only loads when this window opens.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from './bits';
 import { Sprite } from './Sprite';
 import { TeamTypeChart } from './TeamTypeChart';
@@ -16,8 +16,15 @@ import { storageOf } from '../../game/storage';
 import { savePreset } from '../../game/presets';
 import { recommendAll, type RecParty } from '../../game/recommend';
 import { cleanPlan, planCost, applyPlan, planText, type Plan } from '../../game/coach';
-import { aiKey, setAiKey, aiModel, setAiModel, askGrowth, askParty, AI_MODELS, type AiModel } from '../ai';
+import { aiKey, setAiKey, aiModel, setAiModel, askGrowth, askParty, AI_MODELS, AiAborted, type AiModel } from '../ai';
 import type { Mon } from '../../game/types';
+
+/** A fresh AbortSignal per question; closing the window cancels the request still running (no answer lands later). */
+function useAbortOnClose(): () => AbortSignal {
+  const ref = useRef<AbortController | null>(null);
+  useEffect(() => () => ref.current?.abort(), []);
+  return () => { ref.current?.abort(); ref.current = new AbortController(); return ref.current.signal; };
+}
 
 /** The key / model box (shown until a key is set, then folded). */
 export function AiKeyBox({ onChange }: { onChange?: () => void }) {
@@ -81,6 +88,7 @@ export function RecommendWindow({ onClose }: { onClose: () => void }) {
   const [got, setGot] = useState(0);
   const [ai, setAi] = useState<{ advice: string; uids: string[] } | null>(null);
   const [err, setErr] = useState('');
+  const abort = useAbortOnClose();
   const recs: RecParty[] = recommendAll(mons, size);
   return (
     <Modal title="추천 파티" className="wide" onClose={onClose}>
@@ -101,7 +109,8 @@ export function RecommendWindow({ onClose }: { onClose: () => void }) {
             <div className="row" style={{ gap: 6 }}>
               <button className="btn primary" disabled={busy || mons.length < size} onClick={async () => {
                 setBusy(true); setErr(''); setGot(0);
-                try { setAi(await askParty(mons, size, q, setGot)); sfx('confirm'); } catch (e) { setErr((e as Error).message); sfx('error'); }
+                const signal = abort();
+                try { setAi(await askParty(mons, size, q, setGot, signal)); sfx('confirm'); } catch (e) { if (e instanceof AiAborted) return; setErr((e as Error).message); sfx('error'); }
                 setBusy(false);
               }}>{busy ? `생각하는 중... ${got ? `(${got}자)` : ''}` : '추천받기'}</button>
             </div>
@@ -131,17 +140,19 @@ export function GrowthCoach({ uid, onClose }: { uid: string; onClose: () => void
   const [got, setGot] = useState(0);
   const [err, setErr] = useState('');
   const [ans, setAns] = useState<{ advice: string; plan: Plan; dropped: string[] } | null>(null);
+  const abort = useAbortOnClose();
   if (!mon) return null;
   const name = mon.nickname ?? koSpecies(mon.species);
   const cost = ans ? planCost(meta, mon, ans.plan) : null;
   const ask = async (text: string) => {
     setBusy(true); setErr(''); setGot(0);
+    const signal = abort();
     try {
-      const a = await askGrowth(mon, text, setGot);
+      const a = await askGrowth(mon, text, setGot, signal);
       const { plan, dropped } = cleanPlan(mon, a.plan);
       setAns({ advice: a.advice, plan, dropped });
       sfx('confirm');
-    } catch (e) { setErr((e as Error).message); sfx('error'); }
+    } catch (e) { if (e instanceof AiAborted) return; setErr((e as Error).message); sfx('error'); }
     setBusy(false);
   };
   return (
