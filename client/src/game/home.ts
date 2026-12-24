@@ -37,7 +37,9 @@ export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
   | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | BerryId;
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter';
-export type GoodId = CropId | ProductId | AnimalGood | 'nugget' | 'pearl' | 'bigroot';
+/** 요리 재료 (game/sandwich.ts curries / picnic dishes): fishing's fillet, the 원예 노점's rice and curry powder. */
+export type KitchenGood = 'fillet' | 'rice' | 'currypowder';
+export type GoodId = CropId | ProductId | AnimalGood | KitchenGood | 'nugget' | 'pearl' | 'bigroot';
 /** 목장 생산물: what house Pokemon bring (petGift), made into dairy at the 가공기. */
 export type AnimalGood = 'honey' | 'milk' | 'egg' | 'wool';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -115,13 +117,14 @@ export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
   lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200, pumpkin: 1400,
-  honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200,
+  honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
   pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
   honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
+  fillet: '훈제토막', rice: '라이스', currypowder: '카레파우더', // official Scarlet/Violet names (PKHeX text_Items_ko)
   pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];

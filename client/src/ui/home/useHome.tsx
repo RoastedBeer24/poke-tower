@@ -552,7 +552,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     });
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
-    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 샌드위치나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '샌드위치', run: openSandwich }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
+    if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 요리를 하거나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '요리하기', run: openSandwich }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot, visit, clock, night, online, atHome, lotsNow]);

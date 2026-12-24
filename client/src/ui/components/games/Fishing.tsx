@@ -11,11 +11,12 @@ import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
   biteDelay, ICE_POWER, ICE_DELAY, castPower, castWith, drawFish, drawTreasure, fishPay, fishTune, fishXp, gainFishXp, FISH_XP_LOST,
   GRACE, MOTION_KO, newReel, noteCatch, reelSecs, reelStep, rollSize, gearTune, tackleOf, takeBait, bossesDone, spOf, fishTitle,
-  BAITS, BAIT_IDS, POOL_KO, RODS,
+  BAITS, BAIT_IDS, POOL_KO, RODS, filletDrop,
   type Fish, type Reel, type Treasure, type Pool, type BaitId,
 } from '../../../game/games/fishing';
 import { toolTier } from '../../../game/forge';
-import { stormOfDay } from '../../../game/home';
+import { stormOfDay, homeOf, giveItem } from '../../../game/home';
+import { mealNow, POWER } from '../../../game/sandwich';
 import { today } from '../../../game/tp';
 import { arena, fishIcon, monIcon7 } from '../../assets';
 import { Sprite } from '../Sprite';
@@ -52,7 +53,10 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const [dexOpen, setDexOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const tk = tackleOf(meta), day = today(), storm = stormOfDay(day);
-  const tune = gearTune(fishTune(ranksOf(meta, 'angler')), tk.rod, toolTier(meta, 'reel'), tk.use, tk.baitOn && (tk.bait[tk.baitOn] ?? 0) > 0 ? tk.baitOn : null, meta.works?.forge?.engrave?.reel);
+  const geared = gearTune(fishTune(ranksOf(meta, 'angler')), tk.rod, toolTier(meta, 'reel'), tk.use, tk.baitOn && (tk.bait[tk.baitOn] ?? 0) > 0 ? tk.baitOn : null, meta.works?.forge?.engrave?.reel);
+  // 낚시 파워 (game/sandwich.ts, 훈제토막 카레): bites come sooner and treasure more often
+  const biteOn = mealNow(meta)?.p === 'bite';
+  const tune = biteOn ? { ...geared, delay: geared.delay * POWER.bite.mult, treasure: geared.treasure + 0.05 } : geared;
   const [school, setSchool] = useState(false);   // 약어리's school form
   const [ally, setAlly] = useState(false);       // 싸리용 joined 어써러셔
   const [shake, setShake] = useState(0);
@@ -182,8 +186,9 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           const { cm, ratio } = rollSize(spOf(fish), Math.random, power.current, perfect, tune.size, !!fish.boss);
           const shiny = !!fish.boss?.shiny || Math.random() < tune.shiny;
           let record = false, first = false, up = false, fastest = false;
-          const secs = reelSecs(s);
+          const secs = reelSecs(s), fillet = filletDrop(!!fish.boss, Math.random());
           updateSlot(sl => {
+            if (fillet) giveItem(homeOf(sl.meta), 'good:fillet', fillet);
             first = !sl.meta.fishDex?.[fish.id]?.n;
             const was = sl.meta.fishDex?.[fish.id]?.fast;
             record = noteCatch((sl.meta.fishDex ??= {}), fish.id, cm, shiny, fish.boss ? secs : undefined);
@@ -199,7 +204,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           fx.play('fish_catch', bx, by + 10, 1.6); mini.sound('reelin'); buzz(30);
           if (b && perfect) setTimeout(() => fx.play('fish_perfect', b.clientWidth / 2, b.clientHeight / 2, 2), 250);
           if (b && shiny) setTimeout(() => fx.play('shiny', b.clientWidth / 2, b.clientHeight / 2, 2), 450);
-          setMsg(`${perfect ? '퍼펙트! ' : ''}${shiny && !fish.boss?.shiny ? '✨ 색이 다른 ' : ''}${eul(fishTitle(fish, koSpecies))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}${fish.boss ? ` · ${secs}초${fastest ? ' (최단 기록!)' : ''}` : ''}${got ? ` · 보물 ${got.name}!` : ''}`);
+          setMsg(`${perfect ? '퍼펙트! ' : ''}${shiny && !fish.boss?.shiny ? '✨ 색이 다른 ' : ''}${eul(fishTitle(fish, koSpecies))} 낚았다! ${cm}cm${record ? ' · 최고 기록!' : ''}${fish.boss ? ` · ${secs}초${fastest ? ' (최단 기록!)' : ''}` : ''}${got ? ` · 보물 ${got.name}!` : ''}${fillet ? ` · 훈제토막 ${fillet}개` : ''}`);
           if (fish.boss && (first || record || fastest)) postFeed([bossPost(fish.id, cm, secs)]);
           return;
         }

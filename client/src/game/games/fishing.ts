@@ -488,3 +488,7 @@ export function gearTune(t: FishTune, rod: number, reel: number, use: GearId[], 
 }
 /** Bosses landed today (each once a day). */
 export const bossesDone = (meta: Meta, day: number) => Object.entries(tackleOf(meta).boss).filter(([, d]) => d === day).map(([id]) => id);
+
+/** 요리 재료 (game/sandwich.ts): a landed fish now and then leaves a 훈제토막 (a boss always two), into the bag / shed. */
+export const FILLET_CHANCE = 0.35;
+export const filletDrop = (boss: boolean, r: number) => (boss ? 2 : r < FILLET_CHANCE ? 1 : 0);

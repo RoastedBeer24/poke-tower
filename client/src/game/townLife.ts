@@ -7,6 +7,7 @@ import { addTp, today } from './tp';
 import { homeOf, giveItem, GOOD_NAME, weatherAt, dayOf, seasonAt, type GoodId } from './home';
 import { forgeOf, ORES, type Ore } from './forge';
 import { itemName } from './items';
+import { species } from './dex';
 import { tackleOf, BAITS, type BaitId } from './games/fishing';
 import { HELD } from './items';
 import { noteStat } from './stats';
@@ -420,7 +421,7 @@ export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: 
 }
 export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean }
 /** The wild Pokemon on a map this window: 0-3, the same on every device. */
-export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0): WildSpot[] {
+export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null): WildSpot[] {
   if (!tiles.length) return [];
   const w = wildWindow(now), d = new Date(now);
   const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1);
@@ -429,7 +430,8 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
   const n = rng.weighted<number>([[0, 2], [1, 4], [2, 3], [3, 1]]) + extra;   // extra = 출현 파워 (game/sandwich.ts)
   const out: WildSpot[] = [];
   for (let i = 0; i < n; i++) {
-    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.125 : p.rare ? 1 : 10) * (p.boost ?? 1)] as [WildDef, number]));
+    // 타입 파워 (game/sandwich.ts): that type's kinds x6 (same draw count, so the rest of the window stays as it was)
+    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.125 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && species(p.sp).types.includes(type) ? 6 : 1)] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (out.some(o => o.sp === def.sp)) continue;

@@ -10,12 +10,13 @@ import { EMO } from '../../game/followerTalk';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
 import { updateSlot } from '../save';
+import { currentSlot } from '../store';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
 import { startAlpha, alphaFriends } from './AlphaBattle';
 import { exploreTune, levelUpText } from '../../game/skills';
-import { mealMult, mealNow } from '../../game/sandwich';
+import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 
 const url = (k: string) => import.meta.env.BASE_URL + (k.includes('/') ? 'region/' : 'town/') + k + '.json';
@@ -45,7 +46,8 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   const sense = useRef((at: { map: string; x: number; y: number }): number | null => {
     let best = Infinity;
     for (const h of hiddenRef.current) if (h.map === at.map) best = Math.min(best, Math.abs(h.x - at.x) + Math.abs(h.y - at.y));
-    return best <= 2 ? EMO.surprise : best <= 6 ? EMO.curious : null;
+    const k = mealMult(currentSlot().meta, 'dowse');   // 탐색 파워 (game/sandwich.ts): twice as far
+    return best <= 2 * k ? EMO.surprise : best <= 6 * k ? EMO.curious : null;
   }).current;
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
   const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
@@ -103,7 +105,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const t = tiles[place];
     if (!t) continue;
     const no = blocked(place);
-    for (const m of wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), tune.shiny * mealMult(meta, 'sparkle', now), mealNow(meta, now)?.p === 'encounter' ? 1 : 0)) {
+    for (const m of wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), tune.shiny * mealMult(meta, 'sparkle', now), mealNow(meta, now)?.p === 'encounter' ? 1 : 0, mealType(meta, now))) {
       if (!followerSprite(m.sp) || wildDone(meta, m.id, w)) continue;
       const name = koSpecies(m.sp);
       const where = WILD_WHERE[place];

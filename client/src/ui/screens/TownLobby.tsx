@@ -13,7 +13,9 @@ import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
-import { petTalk, petIdle, type PetAt } from '../../game/followerTalk';
+import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
+import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
+import { mini } from '../miniFx';
 import { skyTint } from '../../game/daylight';
 import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
@@ -35,7 +37,7 @@ import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
 import { heroOf } from '../avatars';
-import { iga } from '../../game/battle/josa';
+import { iga, eul } from '../../game/battle/josa';
 import { forgeOf, type Ore } from '../../game/forge';
 import { pointsIn, unspentTotal } from '../../game/skills';
 import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
@@ -313,7 +315,20 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const senseRef = useRef<((at: { map: string; x: number; y: number }) => number | null) | null>(null);
   // Its lines and moods by place, time and weather (game/followerTalk.ts).
   const petAt = (at: { map: string; surfing: boolean }): PetAt => ({ ...at, phase: skyTint().phase, weather: weatherAt() });
-  const petBase = (sp: string, name: string) => ({ sense: (at: { map: string; x: number; y: number }) => senseRef.current?.(at) ?? null, talk: (at: { map: string; surfing: boolean }) => petTalk(sp, name, petAt(at)), idle: (at: { map: string; surfing: boolean }) => petIdle(sp, name, petAt(at)) });
+  // 동행 포켓몬 줍기 (game/followerFind.ts): talking hands over what it found (by its ability); a find waiting = a ♪ now and then.
+  const petAbility = leadMon?.ability ?? '';
+  const petBase = (sp: string, name: string) => ({
+    sense: (at: { map: string; x: number; y: number }) => senseRef.current?.(at) ?? null,
+    talk: (at: { map: string; surfing: boolean }) => {
+      if (!HOME_MAPS.has(at.map) && findReady(currentSlot().meta, petAbility)) {
+        const got: { f: Find | null } = { f: null };
+        updateSlot(s => { got.f = takeFind(s.meta, petAbility); });
+        if (got.f) { mini.sound('find'); return { text: `${iga(name)} 무언가를 물고 왔다!\n\n${eul(findText(got.f))} 받았다.`, emotion: EMO.happy }; }
+      }
+      return petTalk(sp, name, petAt(at));
+    },
+    idle: (at: { map: string; surfing: boolean }) => (!HOME_MAPS.has(at.map) && findReady(currentSlot().meta, petAbility) && Math.random() < 0.5 ? EMO.music : petIdle(sp, name, petAt(at))),
+  });
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) } : undefined);
   useEffect(() => {
     let live = true;
@@ -641,7 +656,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
       { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
-      { id: 'sandwich', group: '광장 생활', icon: '🥪', label: '샌드위치', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '밭 재료로 식사 파워', run: () => setCorner('sandwich') },
+      { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
       { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
         { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },

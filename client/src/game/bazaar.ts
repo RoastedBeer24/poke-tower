@@ -4,9 +4,9 @@
 // STALLS for the tents, vendors and blockers; ui/components/Bazaar.tsx draws any stall's wares).
 // Rods and fishing gear stay at 낚시의 집 (owner's call).
 import type { Meta } from './types';
-import { addTp, today } from './tp';
+import { addTp, payTp, today } from './tp';
 import { addGift } from './inbox';
-import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, type CropId, type FertId } from './home';
+import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
 import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -45,6 +45,9 @@ export interface Stall {
   greet: string;
   wares(meta: Meta): Ware[];
 }
+
+/** 요리 재료 prices at the 원예 노점. */
+export const KITCHEN_PRICE = { rice: 60, currypowder: 90 } as const;
 
 // --- tools: bought once, then upgraded at the private smithy (forge.ts TOOLS) ---
 export type ToolFlag = 'pickaxe' | 'hoe' | 'can' | 'sickle';
@@ -143,7 +146,12 @@ export const STALLS: Stall[] = [
         id: `fert:${f}`, name: FERTS[f].name, price: FERTS[f].price, icon: homeIcon(`fert_${f}`), have: h ? bagCount(h, `fert:${f}`) + shedCount(h, `fert:${f}`) : 0, lots: [1, 5],
         note: '심을 때 넣으면 별이 붙을 확률이 오른다.', buy: (m, n) => buyFert(m, f, n),
       }));
-      return [...ferts, ...seeds];
+      // 요리 재료 (game/sandwich.ts curries): the stall sells rice and curry powder; the fillet comes from fishing
+      const kitchen: Ware[] = (['rice', 'currypowder'] as const).map(g => ({
+        id: `good:${g}`, name: GOOD_NAME[g], price: KITCHEN_PRICE[g], icon: homeIcon(g), have: h ? haveGood(h, g) : 0, lots: [1, 5, 10],
+        note: '카레를 만들 때 쓴다.', buy: (m, n) => (payTp(m, KITCHEN_PRICE[g] * n) ? (giveItem(homeOf(m), `good:${g}`, n), '') : 'TP가 모자라요.'),
+      }));
+      return [...kitchen, ...ferts, ...seeds];
     },
   },
   {

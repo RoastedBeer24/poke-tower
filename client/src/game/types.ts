@@ -227,6 +227,7 @@ export interface Meta {
   fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
   tackle?: import('./games/fishing').TackleState; // 낚시의 집: rod, bait, tackle, bosses landed today
   explorer?: { xp: number }; // 탐험가 경험치 (game/skills.ts)
+  petFind?: import('./followerFind').FindSave; // 동행 포켓몬 줍기: when the last find was handed over
   meal?: import('./sandwich').MealSave; // 샌드위치 식사 파워 (game/sandwich.ts)
   angler?: import('./games/fishing').AnglerState; // 낚시꾼 등급: experience and the skill tree
   oddDex?: Record<string, import('./facility/oddities').OddEntry>; // 기묘한 조합 도감 (완전 운빨 대전)
