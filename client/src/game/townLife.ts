@@ -300,7 +300,7 @@ export function wildWx(place: string, t = Date.now()): Wx[] {
   if (sp && !out.includes(sp)) out.push(sp);
   return out;
 }
-/** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/80. */
+/** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/200 (WILD_WEIGHT). */
 export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number; /** only on a real full-moon day (달빛 숲's Cresselia, daylight.ts isFullMoon) */ fullMoon?: boolean }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
@@ -449,6 +449,9 @@ export const WILD: WildDef[] = [
 ];
 /** A wild one is shiny 1 time in this many (seeded per player, the same on all of their devices). */
 export const WILD_SHINY = 200;
+/** A kind's draw weight: ordinary 10, rare 1, legend 0.05; 타입 파워 (game/sandwich.ts) = that type's kinds x6, never a legend's. */
+export const wildWeight = (p: WildDef, type: string | null = null) =>
+  (p.legend ? 0.05 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && !p.legend && species(p.sp).types.includes(type) ? 6 : 1);
 export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: number): WildDef[] {
   const ws = Array.isArray(wx) ? wx : [wx];
   return WILD.filter(w => w.where.includes(place) && (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month)));
@@ -477,8 +480,7 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
     const d = new Date(start);
     const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(start));
     if (!pool.length) continue;
-    // 타입 파워 (game/sandwich.ts): that type's kinds x6
-    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.05 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && species(p.sp).types.includes(type) ? 6 : 1)] as [WildDef, number]));
+    const def = rng.weighted(pool.map(p => [p, wildWeight(p, type)] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (!here || now < start + gap || out.some(o => o.sp === def.sp)) continue;

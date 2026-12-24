@@ -38,7 +38,7 @@ import { api } from '../../net/api';
 export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'dex' | 'visit';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
-export const PLAZA_TAXI = { x: 37, y: 30 }; // unpadded plaza coordinates (tools/town/plaza.py)
+export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
 const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 10, y: PLAZA_TAXI.y + 11, dir: 'down' as const }; // padded (pad 10)
 const HOUSE_IN = 'asdal/home_in';
 

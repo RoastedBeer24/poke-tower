@@ -180,7 +180,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   허들 대시 / 블록 스매시 / 볼 캐치; props = a PixelLab fallen log (`tools/home_icons/fallen_log.png` → `public/athlon/log.png`; never Emerald's Cut tree, owner's call: it reads as half a tree) and the Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
-  plaza (37,30), farm (16,32)) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
+  plaza (41,27) on the grass above the road west of the bike shop, farm (16,32); `tests/taxiSpot.test.ts` keeps both on walkable ground) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
   `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house stamped whole;
   every farm building stands where the player puts it (owner's call, 2026-12: `game/homeLots.ts`): 온실,
   창고, 사설 대장간 (PixelLab, owner's call) and up to 3 양봉통 (their icon), pictures `chars/home_<x>` by `tools/home.py` (even
@@ -515,7 +515,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`pickCatchForm`), or after a reload from a town notice (`pendingForms`). 야생 포획 (owner's call, 2026-12, `game/catch.ts`, `ui/components/CatchGame.tsx`, howto 'catch'): fully evolved (or never evolving) and
   legendary visitors offer 「포획하기」 (`canCatch`); a Pokemon GO throw: click where the ball lands inside the white circle while the visitor
   sways, the coloured ring shrinks / grows (`throwOf` → hit / Nice / Great / Excellent, `THROW_MULT`), 커브볼 = smaller circle x1.2; odds
-  `BASE_RATE` 30 / 15 / 3% (common / rare / legend, `catchClass` from WILD) x ball (`CATCH_BALLS` 몬스터볼 1 / 슈퍼볼 1.5 / 하이퍼볼 2) with caps
+  `BASE_RATE` 35 / 18 / 5% and `FLEE_RATE` 10 / 18 / 22% (common / rare / legend; 2026-12 check `tests/catchRates.test.ts`: per encounter about 82 / 47 / 12% with 몬스터볼 and average throws, 98 / 82 / 29% with 하이퍼볼 and good ones; spawn weights `wildWeight` 10 / 1 / 0.05, the type sandwich never boosts legends; `catchClass` from WILD) x ball (`CATCH_BALLS` 몬스터볼 1 / 슈퍼볼 1.5 / 하이퍼볼 2) with caps
   `CAP`; a visitor stays only `CATCH_TURNS` turns (one throw = one turn: common 5 / rare 4 / legend 3, `turnsOf`, 「남은 턴」 in the window), then runs off and is gone from the outdoors for its window (owner's call); a break-out may run off too (`FLEE_RATE`); `throwBall` rolls and saves at once (no re-roll on reload),
   a catch = `wildMon(id)` (seeded, same on every device, shiny kept, `rec.from` '야생 포획') straight into the box (`deposit`; a full box
   blocks), `SightEntry.c` counts it (🎯 in the dex). Balls `meta.catchBalls` (saveSync count): 도구 노점 sells 몬스터볼 (`BALL_PRICE`), the
@@ -627,7 +627,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   cancelling, names like 매운떫은포핀 / 리치포핀 / 마일드포핀; Korean names not checked against a wiki: namu.wiki is blocked here), `PoffinWindow`
   a 30 s stirring pot; `meta.poffins` 'byid' (rule merging object arrays by `.id`); 포켓리프레 treats and a catch bait `poffinCatchMult`; X menu and
   the kitchen). 배회 전설 (`game/roam.ts`: 라이코 / 앤테이 / 스이쿤 + 가라르 프리져 / 썬더 / 파이어, each personal (`meta.wildSalt`), moving between
-  `ROAM_PLACES` every `ROAM_SEG` 15 min and shown `ROAM_SHOW` 6 min of it once you have `ROAM_FROM` 5 catches; 2 throws a meeting, each meeting
+  `ROAM_PLACES` every `ROAM_SEG` 15 min and shown `ROAM_SHOW` 6 min of it at `ROAM_APPEAR` 30% of its stops once you have `ROAM_FROM` 5 catches; 2 throws a meeting, each meeting
   tires it (`roamTire`, catch odds up to x2.5), never flees early; `meta.roam` per roamer n / c / seen; the map app's 「배회 전설 추적」).
   친구 기록 비교 (`game/compare.ts` `recordsOf` / `cleanRecords`, carried in the auto-uploaded history summary (`social.ts` `syncHistory(history,
   meta, soft)`), `RecordCompare.tsx` from a friend's profile 「기록 비교」). 농장 꾸미기 (`home.ts` `GARDEN` → `decor_g_*`, cat 'garden': flowers,

@@ -1,6 +1,6 @@
 // 배회 전설 (owner's pick 1, 2026-12): Raikou / Entei / Suicune (Gold / Silver / Crystal, HGSS) and Galarian Articuno /
 // Zapdos / Moltres (Sword / Shield's Crown Tundra) roam the outdoor maps. Each player has their own (seeded by meta.wildSalt):
-// every ROAM_SEG minutes a roamer is somewhere else, shows itself there for ROAM_SHOW minutes, then moves on. Found, it gives
+// every ROAM_SEG minutes a roamer is somewhere else, at some stops (ROAM_APPEAR) shows itself there for ROAM_SHOW minutes, then moves on. Found, it gives
 // only ROAM_THROWS throws before running off (gone until its next stop), but every throw ever made at it tires it a little
 // (ROAM_TIRE per throw, at most ROAM_TIRE_MAX), so the catch builds up over encounters. Where it was last seen is kept for the
 // phone's map app. Caught = it stops roaming. Pure rules; ui/screens/useTownLife.ts puts the spot on the map.
@@ -20,6 +20,9 @@ export const ROAM_PLACES: Record<Roamer, WildPlace[]> = {
   moltresgalar: ['asdal/moonwood', 'asdal/volcano', 'asdal/skypillar', 'asdal/swamp', 'asdal/ruins'],
 };
 export const ROAM_SEG = 15 * 60_000, ROAM_SHOW = 6 * 60_000;
+/** It shows itself at only this share of its stops (2026-12 check: at every stop the three beasts were on the plaza about
+ *  twice an hour; now one turns up on a given map every ~2-5 hours of standing there). */
+export const ROAM_APPEAR = 0.3;
 export const ROAM_THROWS = 2;
 export const ROAM_TIRE = 0.25, ROAM_TIRE_MAX = 2.5;
 /** Catching starts once you have caught this many wild Pokemon (they only show to someone who knows the wilds). */
@@ -41,7 +44,8 @@ export function roamAt(r: Roamer, now: number, salt = 0): { place: WildPlace; se
   const places = ROAM_PLACES[r];
   const place = places[rng.int(0, places.length - 1)]!;
   const off = rng.int(0, Math.floor((ROAM_SEG - ROAM_SHOW) / 60_000)) * 60_000;   // it turns up a while into the stop
-  return { place, seg, showing: now >= start + off && now < start + off + ROAM_SHOW, start: start + off };
+  const appears = rng.next() < ROAM_APPEAR;
+  return { place, seg, showing: appears && now >= start + off && now < start + off + ROAM_SHOW, start: start + off };
 }
 /** The roamers showing on `place` now (not caught), each at a seeded tile index. */
 export function roamersOn(meta: Meta, place: string, now: number, nTiles: number): RoamSpot[] {

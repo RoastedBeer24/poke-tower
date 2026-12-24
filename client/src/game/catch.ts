@@ -238,8 +238,10 @@ export function catchClass(sp: string, place: WildPlace): CatchClass {
   const d = defOf(sp, place);
   return d?.legend || isLegendary(sp) ? 'legend' : d?.rare ? 'rare' : 'common';
 }
-export const BASE_RATE: Record<CatchClass, number> = { common: 0.3, rare: 0.15, legend: 0.03 };
-export const FLEE_RATE: Record<CatchClass, number> = { common: 0.15, rare: 0.25, legend: 0.4 };
+// 2026-12 check (tests/catchRates.test.ts): per encounter with 몬스터볼 / average throws about common 82% · rare 47% · legend 12%,
+// with 하이퍼볼 / good throws 98% · 82% · 29%. A break-out's flee chance used to end most legend meetings in one or two throws.
+export const BASE_RATE: Record<CatchClass, number> = { common: 0.35, rare: 0.18, legend: 0.05 };
+export const FLEE_RATE: Record<CatchClass, number> = { common: 0.1, rare: 0.18, legend: 0.22 };
 const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.8, legend: 0.35 };
 
 /** Where the ball landed: `dist` = from the centre over the outer circle's radius, `ring` = the coloured ring's radius now (0-1). */
