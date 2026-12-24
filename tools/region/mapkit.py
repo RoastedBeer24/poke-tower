@@ -81,6 +81,9 @@ def load_snow_general():
             attrs[i] = (attrs[i] & ~0xF000) | (1 << 12)
         else:   # all three used: keep the two the original metatile had
             meta[i] = bottom + top
+    # the grey rock (0x0bd): its ground layer is the un-recoloured soil / water tiles (a square patch in the snow);
+    # under the rock goes the plain snow ground of metatile 0x001 instead
+    meta[0x0bd] = tuple(tri[0x001][4:8]) + tuple(meta[0x0bd][4:8])
     pals = list(pals)
     for n in (2, 3, 5):
         pals[n] = read_pal(os.path.join(SNOW, f'{n:02d}.pal'))

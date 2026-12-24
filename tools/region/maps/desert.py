@@ -43,7 +43,7 @@ COARSE = """
 P = Plan.coarse(COARSE.split('\n'))
 # the desert: a stepped, irregular area (Route 111's sand edge; inner corners take the plain sand piece)
 P.blob(':', [(12, 5, 33, 6), (9, 7, 35, 9), (7, 10, 36, 15), (6, 16, 35, 18), (8, 19, 34, 21), (10, 22, 30, 23), (14, 24, 24, 25),
-             (27, 4, 35, 6), (2, 14, 6, 15)])
+             (27, 4, 35, 6), (0, 14, 6, 15)])   # the sand runs on west off the map edge (the way to the forest)
 for r in ((12, 9, 17, 12), (24, 15, 31, 19), (17, 20, 21, 22), (24, 10, 28, 12)):
     P.blob('d', [r], on=':')                                    # rippled deep sand
 for bx, by in ((21, 8), (13, 16), (32, 12), (10, 21)):
@@ -81,7 +81,7 @@ for (x, y) in SIGNS:
 m = Map('asdal/desert', P.w, P.h, 'Route118', (0, 7), name='모래바람 사막')
 m.roam = 'sand'
 lay(m, P, piece)
-west = edge_warps(m, P, 'w', '.', 'asdal/forest', 4, 'right')   # 0-1: the forest's east path
+west = edge_warps(m, P, 'w', ':', 'asdal/forest', 4, 'right')   # 0-1: the forest's east path
 assert len(west) == 2, west
 m.warp(*RUIN_DOOR, 'asdal/ruins', 0)                            # 2: the ruins' way in (ruins.py warp 0)
 for (x, y), t in SIGNS.items():
@@ -89,6 +89,6 @@ for (x, y), t in SIGNS.items():
 m.spawn = (1, west[0][1])
 m.arena = 'desert'
 got = reachable(P, west[0], '.,:d')
-assert all(P.g[y][x] in '.,' for x, y in west), 'the way in stays grass'
+assert all(P.g[y][x] == ':' for x, y in west), 'the sand path runs right to the way in'
 assert (30, 20) in got and (RUIN_DOOR[0], RUIN_DOOR[1] + 1) in got
 m.save()

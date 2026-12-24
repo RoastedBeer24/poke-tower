@@ -50,17 +50,18 @@ COARSE = """
 P = Plan.coarse(COARSE.split('\n'))
 assert (P.w, P.h) == (40, 32), (P.w, P.h)
 # the cold lake in the west clearing, snow all round it
-P.blob('~', [(7, 19, 10, 19), (5, 20, 12, 21), (6, 22, 11, 22)])
+P.blob('~', [(7, 15, 10, 15), (6, 16, 12, 17), (7, 18, 11, 18)])   # the path from the east ends on its shore
 # snowy long grass in drifts
-P.blob('"', [(6, 3, 12, 6), (26, 3, 33, 7), (4, 10, 9, 12), (14, 14, 21, 17), (30, 11, 36, 13), (26, 20, 33, 25),
-             (14, 26, 21, 28), (32, 26, 36, 28)])
-# the trodden path: in from the east edge (rows 15-16), west across the plateau to the lake, a branch up to the north clearing
-P.blob('=', [(8, 15, 39, 16), (22, 9, 23, 16), (12, 9, 23, 10)], on='."')
+P.blob('"', [(6, 3, 8, 6), (26, 3, 33, 7), (4, 10, 9, 12), (14, 14, 21, 17), (30, 11, 36, 13), (26, 20, 33, 25),
+             (14, 26, 21, 28), (32, 26, 36, 28), (5, 21, 10, 23)])
+# the trodden path: in from the east edge (rows 15-16), west across the plateau and down to the lake's shore, a branch up
+# through the north clearing to the gap in the wood (the way to 얼음 동굴): no path stops in the middle of the snow
+P.blob('=', [(13, 15, 39, 16), (22, 11, 23, 14), (10, 9, 23, 10), (10, 0, 11, 8)], on='."')
 # snowy rocks
-for x, y in ((14, 2), (36, 9), (3, 13), (15, 21), (24, 26), (11, 27), (37, 22)):
+for x, y in ((14, 2), (36, 9), (3, 13), (15, 21), (24, 26), (11, 27), (37, 22), (4, 19)):
     P.dot(x, y, 'o')
 SIGNS = {(37, 13): '은빛 설원\n\n일 년 내내 눈이 녹지 않는 고원.\n눈 덮인 풀숲에는 추위에 강한 포켓몬이 숨어 있다.\n동쪽: 불꽃산 기슭',
-         (13, 19): '얼어붙은 호수\n\n얼음 아래로 물이 흐르고 있다.\n곡괭이로 얼음에 구멍을 뚫으면 낚시를 할 수 있다.',
+         (14, 18): '얼어붙은 호수\n\n얼음 아래로 물이 흐르고 있다.\n곡괭이로 얼음에 구멍을 뚫으면 낚시를 할 수 있다.',
          (13, 4): '북쪽: 얼음 동굴\n\n바닥이 온통 얼어 있다. 한 번 미끄러지면 바위나 맨땅에 닿을 때까지 멈출 수 없다.\n가장 깊은 곳에 무언가가 반짝인다고 한다.'}
 for (x, y) in SIGNS:
     P.dot(x, y, 's')
@@ -80,7 +81,7 @@ m.tilesets = ('snow:gTileset_General', m.tilesets[1])
 lay(m, P, piece)
 east = edge_warps(m, P, 'e', '=', 'asdal/volcano', 2, 'left')   # 0-1: the volcano's west path (volcano.py warps 2-3)
 assert len(east) == 2, east
-north = [(x, 0) for x in range(P.w) if P.g[0][x] == '.']   # 2-3: down into 얼음 동굴 (both to its ladder, warp 0)
+north = [(x, 0) for x in range(P.w) if P.g[0][x] in '.=']   # 2-3: down into 얼음 동굴 (both to its ladder, warp 0)
 assert len(north) == 2, north
 for x, y in north:
     m.warp(x, y, 'asdal/icecave', 0, dir='down')

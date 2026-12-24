@@ -34,9 +34,11 @@ FACADE = {0: [0x2e3, 0x236, 0x236, 0x236, 0x2e4], 1: [0x2e3, 0x229, 0x22a, 0x22b
 ENTRY = 0x207           # the floor arrow warp (south)
 DRIFT = [0x258, 0x259, 0x25a]   # the sand blown in over the lip below it
 BOULDER = 0x2d5
-# Boulders as round the Desert Ruins' Regi chamber (offsets from a centre), twice, either side of the middle way.
+# Boulders: one ring as round the Desert Ruins' Regi chamber (offsets from its centre) in the west half, the rest fallen
+# loose by hand (never a mirrored copy: the two halves differ), the middle way kept clear.
 RING = [(-2, -3), (2, -3), (-4, 0), (4, 0), (-2, 3), (2, 3)]
-RINGS = [(8, 10), (24, 10), (8, 18), (24, 18)]
+RINGS = [(9, 11)]
+LOOSE = [(6, 6), (12, 5), (21, 7), (26, 6), (27, 12), (22, 14), (25, 18), (20, 20), (7, 19), (12, 17), (5, 15), (28, 21)]
 
 m = Map('asdal/ruins', W, H, 'DesertRuins', (8, 5), outdoor=False, name='고대 유적')
 cells = [[0] * W for _ in range(H)]
@@ -62,6 +64,9 @@ for cx, cy in RINGS:
         x, y = cx + dx, cy + dy
         assert cells[y][x] == 0x201 and abs(x - C) > 2, f'boulder at {x},{y} must stand on the floor off the middle way'
         cells[y][x] = BOULDER
+for x, y in LOOSE:
+    assert cells[y][x] == 0x201 and abs(x - C) > 2, f'boulder at {x},{y} must stand on the floor off the middle way'
+    cells[y][x] = BOULDER
 WALK = {0x201, ENTRY, 0x233}
 for y in range(H):
     for x in range(W):

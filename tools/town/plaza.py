@@ -134,15 +134,16 @@ def compose():
         if c in 'W.':
             for y in range(PAD):
                 cls[y][x + PAD] = c
-    # the mine road runs on into the wood below the map edge (seen, not walked: the edge row is the warp)
+    # the mine road runs on through the wood to the bottom of the picture (seen, not walked: the edge row is the warp),
+    # like the beach and forest roads, so it never stops dead against the trees
     for x, c in enumerate(PLAN[H - 1]):
         if c == '=':
-            for y in range(H + PAD, H + PAD + 3):
+            for y in range(H + PAD, TH):
                 cls[y][x + PAD] = '='
     # a grass verge on an edge row / column runs on past it too (a wood's edge must fall between two tree halves)
     for x, c in enumerate(PLAN[H - 1]):
         if c == '.':
-            for y in range(H + PAD, H + PAD + 3):
+            for y in range(H + PAD, TH):
                 cls[y][x + PAD] = '.'
     # the beach road runs on west into the wood past the map edge (the edge column is the warp)
     for y, r in enumerate(PLAN):

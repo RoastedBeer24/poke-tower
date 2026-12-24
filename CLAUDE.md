@@ -564,7 +564,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   indoor, Desert Ruins' row kinds with boulder rings), whose carved door (warp 1) → 하늘기둥 정상 `asdal/skypillar` (`maps/skypillar.py`,
   SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
   arenas swamp / ruins / mountain; `wildgen.ts` `HOME` sends Poison and water-ground kinds to the swamp, Rock / Steel / Psychic / Ghost to the
-  ruins, Dragon / Flying to the sky pillar. 은빛 설원 `asdal/snowfield` (`maps/snowfield.py`, west of the volcano: volcano warps 2-3 ↔ its east edge warps 0-1): Emerald's General primary in the fan-made snow recolour (Team Aqua's Asset Repo 「Emerald Slide」: Ryu / Archie / Pawkkie, credited in Settings; files `tools/region/assets/snow_general/`, loaded by `mapkit.py` `load_snow_general` when a map's primary is `snow:gTileset_General`; its triple-layer metatiles folded to two) with Route 118's secondary: snowy woods, snowy tall grass, a frozen-looking lake, a packed-snow path (never ending down-right: that end piece has a dark speck in the recolour, build check), rocks. Snowing most days (`placeWeather` 'snow'; catches there get 폭설의증표 `blizzard`), BGM / arena PokeRogue `snowy_forest`, `wildgen.ts` `HOME` sends Ice kinds there first, hand groups `SN` in WILD (Articuno / Regice legends, Kyurem / Glastrier on snow), snowy minimap colours (`Town` `miniCv`).
+  ruins, Dragon / Flying to the sky pillar. 은빛 설원 `asdal/snowfield` (`maps/snowfield.py`, west of the volcano: volcano warps 2-3 ↔ its east edge warps 0-1): Emerald's General primary in the fan-made snow recolour (Team Aqua's Asset Repo 「Emerald Slide」: Ryu / Archie / Pawkkie, credited in Settings; files `tools/region/assets/snow_general/`, loaded by `mapkit.py` `load_snow_general` when a map's primary is `snow:gTileset_General`; its triple-layer metatiles folded to two; the grey rock 0x0bd gets the snow ground under it, its own was un-recoloured soil) with Route 118's secondary: snowy woods, snowy tall grass, a frozen-looking lake, a packed-snow path from the east edge to the north exit and the lake shore (never ending down-right: that end piece has a dark speck in the recolour, build check), rocks. Snowing most days (`placeWeather` 'snow'; catches there get 폭설의증표 `blizzard`), BGM / arena PokeRogue `snowy_forest`, `wildgen.ts` `HOME` sends Ice kinds there first, hand groups `SN` in WILD (Articuno / Regice legends, Kyurem / Glastrier on snow), snowy minimap colours (`Town` `miniCv`).
   2026-12 야외 확장 2 (owner's picks 7 / 9 / 11 / 12 / 13 / 22): 얼음 동굴 `asdal/icecave` (`maps/icecave.py`, Shoal Cave's ice set: 0x38d ice,
   ground edges 0x387 / 0x38f / 0x38e / 0x38c, ice rocks, bare patches 0x28f that stop a slide; one big ice room, the build BFS checks every
   bare cell is reachable, no softlock and the deep platform is 15+ moves away) north of the snowfield (snowfield warps 2-3); `mapkit.py` writes
@@ -639,7 +639,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   X menu 「자전거」 (`TownLobby` `bikeKey` / `bikeOn` → `Town` props `bike` / `onBikeKey`); 자전거 가게 = Mauville's own bike shop, stamped back into
   the plaza (`plaza.py` 'B', warp 2 → `MAP_MAUVILLE_CITY_BIKE_SHOP` = map `bikeshop`, owner `b0` → `BikeShop.tsx`); riding sprite = HGSS's
   CYCLEHERO / CYCLEHEROINE dressed by PixelLab outfit transfer (`hero_pl.py` `bike`) → `hero.py` `bike_sheet` → `chars/hero_<g>_bike.png`).
-  Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Tests `tests/batch14.test.ts`.
+  Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Online blackjack actions carry the hand index and card
+  count they were pressed on (`ct-act` `h` / `k`); the host drops stale ones, so a double click never hits twice.
+  Town movement rules (2026-12 audit): no diagonal step starts on, ends on or brushes ice (the ice cave's puzzle can't be skipped);
+  held keys walk on round corners without the turn-in-place stop; nothing moves while any `.overlay` window is open; `travelTo`
+  waits (250 ms tries) while a trip / warp is busy instead of dropping a paid taxi; the follower is made again whenever a map with
+  one is shown (after the farm taxi). An obstacle's hidden Pokemon is stored with its kind (`<id>:w:<species>`); a visitor's
+  우두머리 status is decided by the sandwich active when it arrived. Tests `tests/batch14.test.ts`.
   등반 이벤트 방 (`events.ts` `ROOMS`): augtrader / crossroad (augment climbs only, `EventDef.when`), riddle (3 type questions from
   `riddleOf(run.rng)`; labels may be functions: render with `choiceLabel`), fallentrainer, dojo, sealedchest, memoryspring.
   PC keys: 마이 하우스's Q / E are keymap actions `wide` / `bag` (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.
@@ -830,6 +836,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   backups with a note. A NEW meta field needs a rule there if both devices can change it (default: objects merge
   key by key, other values conflict). Lost upload answers: `SaveSlot.writes` ids + `pt:pend:*`. Two tabs: the tab that
   opens a slot owns it (BroadcastChannel `pt:saves`), the other stops saving it. Tests: `tests/saveSync.test.ts`.
+- Merge rules added by the 2026-12 audit: `wildTried` keeps tries / gone visitors from both devices (n / ws max, done / woke / beat
+  set); `works.forge.ore` is `spend` per ore (no forge conflict); a bike or a box wallpaper bought on both devices is paid back once
+  (`mergeSaves`), a gift refused / cancelled on both is refunded once (`gifts.ts` `fixGiftMerge`), a cask emptied on both counts once
+  (`homeSync.ts`).
 - Pokemon sent by another device (PvP / house / rival / 운빨 teams, trade offers) pass `game/validMon.ts` `cleanTeam` / `cleanMon` on the host.
   Messages to an away member wait in `RoomClient.awaiting` (2 min) and go out when it is back; a house host who isn't one of
   its two players passes the room on (server sys `pass`).
@@ -877,7 +887,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
   `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.
   Number keys press the topmost `[data-numkeys]` list's buttons (inside the top `.overlay` when a window is open); a lone
-  `<button data-numkeys>` is 1. A gamepad works the top window when one covers the town (d-pad / stick move focus, A presses,
+  `<button data-numkeys>` is 1; a list whose buttons sit inside cards (no direct child buttons) presses its `button[data-num]` ones. A gamepad works the top window when one covers the town (d-pad / stick move focus, A presses,
   B = Esc: `Town.tsx` `pollPad`). Every paid change asks first (`confirm` with the price).
   Touch running: only with B (held by default; `settings.touchRun = 'toggle'` makes each press switch it), never by pushing the stick.
 - Never paste tokens or secrets in chat or commits.
