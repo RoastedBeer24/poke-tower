@@ -11,6 +11,7 @@ import { startPractice, type PracticeFoe } from './Practice';
 import { GAMES, MACHINE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { setSetupAug } from './Setup';
+import { syncHistory } from '../social';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
 import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
@@ -329,7 +330,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [catching, setCatching] = useState<CatchTarget | null>(null);
   useEffect(() => { setTownBusy(!!(corner || stall || digSpot || veinSpot || catching || homeOpen.current)); }, [corner, stall, digSpot, veinSpot, catching]);
   // 업적: checked when the town opens and whenever a corner window closes (its counters may have moved).
-  useEffect(() => { if (!corner && !digSpot && !veinSpot && !catching) checkAchievementsNow(500); }, [corner, digSpot, veinSpot, catching]);
+  useEffect(() => { if (!corner && !digSpot && !veinSpot && !catching) { checkAchievementsNow(500); const m = currentSlot()?.meta; if (m) syncHistory(m.history, m, true); } }, [corner, digSpot, veinSpot, catching]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
   useEffect(() => {

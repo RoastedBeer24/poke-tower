@@ -190,3 +190,19 @@ describe('배회 전설', () => {
     expect(roamersOn(meta, 'asdal/beach', Date.now(), 50).some(x => x.sp === 'suicune')).toBe(false);
   });
 });
+
+import { recordsOf, cleanRecords } from '../src/game/compare';
+describe('친구 기록 비교', () => {
+  it('summarises and cleans', () => {
+    const meta = { tp: 0, fishDex: { magikarp: { n: 2, best: 71.24 } }, sightings: { pikachu: { n: 1, d: 1, c: 1, shiny: true } }, stats: { dig: 3 } } as unknown as Meta;
+    const r = recordsOf(meta);
+    expect(r.fish.kinds).toBe(1);
+    expect(r.fish.best.magikarp).toBe(71.2);
+    expect(r.sight).toEqual({ seen: 1, caught: 1, shiny: 1 });
+    expect(cleanRecords(JSON.parse(JSON.stringify(r)))).toEqual(r);
+    expect(cleanRecords({ fish: 1 })).toBeNull();
+    const bad = cleanRecords({ ...r, dig: -5, fish: { ...r.fish, kinds: 'x' } })!;
+    expect(bad.dig).toBe(0);
+    expect(bad.fish.kinds).toBe(0);
+  });
+});

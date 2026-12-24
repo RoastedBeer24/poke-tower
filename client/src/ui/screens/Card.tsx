@@ -1,7 +1,7 @@
 import { Kbd } from '../components/Kbd';
 import { markTitle } from '../../game/marks';
 import { useEffect, useState } from 'react';
-import { useApp, go, toast } from '../store';
+import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
 import { api } from '../../net/api';
 import type { Meta, SaveSlot } from '../../game/types';
@@ -19,6 +19,8 @@ import { heroOf, heroBust, heroAvatarBust, HERO_NAME, type Hero } from '../avata
 import { REGIONS } from '../../game/regions';
 import type { RegionId } from '../../game/types';
 import type { HistoryEntry, HistorySummary } from '../social';
+import { recordsOf, cleanRecords } from '../../game/compare';
+import { RecordCompare } from '../components/RecordCompare';
 
 export interface CardData {
   name: string;
@@ -366,6 +368,13 @@ export function FriendProfile({ username, onClose }: { username: string; onClose
     <div className="col" style={{ gap: 12 }}>
       {data.card ? <CardView card={data.card} /> : <span className="muted">아직 공개한 트레이너 카드가 없어요.</span>}
       <div className="col" style={{ gap: 4 }}>
+        <b>기록 비교</b>
+        {(() => {
+          const theirs = cleanRecords(data.history?.records), me = currentSlot()?.meta;
+          return theirs && me ? <RecordCompare mine={recordsOf(me)} theirs={theirs} name={username} /> : <span className="muted" style={{ fontSize: 12 }}>아직 비교할 기록이 올라오지 않았어요. (친구가 광장에 들르면 올라와요.)</span>;
+        })()}
+      </div>
+      <div className="col" style={{ gap: 4 }}>
         <b>최근 정복 파티</b>
         {data.history?.lastClear ? <RunLine r={data.history.lastClear} /> : <span className="muted" style={{ fontSize: 12 }}>아직 정복 기록이 없어요.</span>}
       </div>
@@ -375,7 +384,7 @@ export function FriendProfile({ username, onClose }: { username: string; onClose
       </div>
     </div>
   );
-  return <Modal title={`${username}의 프로필`} onClose={onClose}>{body}</Modal>;
+  return <Modal title={`${username}의 프로필`} className="wide" onClose={onClose}>{body}</Modal>;
 }
 
 /** A friend's card, fetched from the server. */

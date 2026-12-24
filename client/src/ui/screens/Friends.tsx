@@ -26,7 +26,7 @@ export function FriendsScreen() {
   useEffect(() => {
     if (account && !account.offline) {
       void load();
-      syncHistory(currentSlot()?.meta.history);
+      syncHistory(currentSlot()?.meta.history, currentSlot()?.meta);
     }
     const t = setInterval(() => void load(), 30_000);
     return () => clearInterval(t);

@@ -30,7 +30,7 @@ export function End() {
       setAch(checkAchievements(s.meta, s.run));
       if (s.run.status === 'won' && s.run.aug) recordAugments(s.meta, s.run.aug.owned[SOLO] ?? [], 'cleared');
       s.run.rewarded = true;
-      syncHistory(s.meta.history);
+      syncHistory(s.meta.history, s.meta);
     });
   }, [run]);
   useEffect(() => { if (slot && !run) go('lobby'); }, [slot, run]);   // nothing to show: never a blank screen

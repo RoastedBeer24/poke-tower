@@ -2,21 +2,28 @@
 import { api, type Invite } from '../net/api';
 import { onRoomChange } from '../net/room';
 import { getState, setState } from './store';
-import type { RunRecord } from '../game/types';
+import type { RunRecord, Meta } from '../game/types';
+import { recordsOf, type Records } from '../game/compare';
+let lastHistory = '', lastHistoryAt = 0;
 
 /** What friends see of your runs: the last 10 and the most recent clear. */
 export interface HistoryEntry { endedAt: number; mode: string; region: string; ascension: number; stage: number; floor: number; won: boolean; party: { species: string; level: number; shiny?: boolean }[] }
-export interface HistorySummary { recent: HistoryEntry[]; lastClear?: HistoryEntry }
-export function historySummary(history: RunRecord[] = []): HistorySummary {
+export interface HistorySummary { recent: HistoryEntry[]; lastClear?: HistoryEntry; records?: Records }
+export function historySummary(history: RunRecord[] = [], meta?: Meta): HistorySummary {
   const pick = (r: RunRecord): HistoryEntry => ({ endedAt: r.endedAt, mode: r.mode, region: r.region, ascension: r.ascension, stage: r.stage, floor: r.floor, won: r.won, party: r.party.map(p => ({ species: p.species, level: p.level, shiny: p.shiny })) });
   const clear = history.find(r => r.won);
-  return { recent: history.slice(0, 10).map(pick), lastClear: clear ? pick(clear) : undefined };
+  return { recent: history.slice(0, 10).map(pick), lastClear: clear ? pick(clear) : undefined, ...(meta ? { records: recordsOf(meta) } : {}) };
 }
 /** Upload the summary for friends (logged-in players only; failures are ignored). */
-export function syncHistory(history?: RunRecord[]) {
+export function syncHistory(history?: RunRecord[], meta?: Meta, soft = false) {
   const acc = getState().account;
   if (!acc || acc.offline) return;
-  void api.putHistory(JSON.stringify(historySummary(history))).catch(() => undefined);
+  if (soft && Date.now() - lastHistoryAt < 120_000) return;   // the town's own refresh: at most every 2 minutes
+  lastHistoryAt = Date.now();
+  const body = JSON.stringify(historySummary(history, meta));
+  if (body === lastHistory) return;
+  lastHistory = body;
+  void api.putHistory(body).catch(() => { lastHistory = ''; });
 }
 
 export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'luck' | 'house' | 'pwt' | 'alpha' | 'volley' | 'cards';

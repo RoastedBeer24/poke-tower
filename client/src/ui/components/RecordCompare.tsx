@@ -1,0 +1,51 @@
+// 친구 기록 비교 (game/compare.ts): my collecting records beside a friend's. No ranking: two columns and who has more
+// of each, plus the fish both caught with each one's biggest.
+import { koSpecies } from '../../game/dex';
+import { FISH, fishTitle } from '../../game/games/fishing';
+import { WILD_PLACE_NAME, type WildPlace } from '../../game/townLife';
+import type { Records } from '../../game/compare';
+
+export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: Records; name: string }) {
+  const row = (label: string, a: number | string, b: number | string, more?: 'a' | 'b' | null) => (
+    <tr key={label}>
+      <td className="muted">{label}</td>
+      <td style={{ textAlign: 'right', fontWeight: more === 'a' ? 700 : 400, color: more === 'a' ? 'var(--gold)' : undefined }}>{a}</td>
+      <td style={{ textAlign: 'right', fontWeight: more === 'b' ? 700 : 400, color: more === 'b' ? 'var(--gold)' : undefined }}>{b}</td>
+    </tr>
+  );
+  const num = (label: string, a: number, b: number, suffix = '') => row(label, `${a.toLocaleString()}${suffix}`, `${b.toLocaleString()}${suffix}`, a > b ? 'a' : b > a ? 'b' : null);
+  const frac = (label: string, a: [number, number, number] | undefined, b: [number, number, number] | undefined) => {
+    const t = a?.[2] ?? b?.[2] ?? 0;
+    return row(label, a ? `${a[0]}/${t} · 🎯${a[1]}` : '-', b ? `${b[0]}/${t} · 🎯${b[1]}` : '-', (a?.[0] ?? 0) > (b?.[0] ?? 0) ? 'a' : (b?.[0] ?? 0) > (a?.[0] ?? 0) ? 'b' : null);
+  };
+  const both = FISH.filter(f => mine.fish.best[f.id] && theirs.fish.best[f.id]);
+  const places = Object.keys({ ...mine.places, ...theirs.places }) as WildPlace[];
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+        <thead><tr><th style={{ textAlign: 'left' }}></th><th style={{ textAlign: 'right' }}>나</th><th style={{ textAlign: 'right' }}>{name}</th></tr></thead>
+        <tbody>
+          {num('낚은 포켓몬 종류', mine.fish.kinds, theirs.fish.kinds, `/${mine.fish.all}`)}
+          {num('낚은 주인(보스)', mine.fish.bosses, theirs.fish.bosses)}
+          {num('목격한 포켓몬', mine.sight.seen, theirs.sight.seen)}
+          {num('포획한 포켓몬', mine.sight.caught, theirs.sight.caught)}
+          {num('목격한 이로치', mine.sight.shiny, theirs.sight.shiny)}
+          {num('잡은 배회 전설', mine.roam, theirs.roam, '/6')}
+          {num('출하 도감', mine.ship, theirs.ship)}
+          {num('발굴한 벽', mine.dig, theirs.dig)}
+          {num('대장일', mine.forge, theirs.forge)}
+          {num('구운 포핀', mine.poffin, theirs.poffin)}
+          {places.map(p => frac(`${WILD_PLACE_NAME[p]} 도감`, mine.places[p], theirs.places[p]))}
+        </tbody>
+      </table>
+      {both.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 12 }}>둘 다 낚은 포켓몬의 최대 크기 ({both.length}종)</summary>
+          <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', marginTop: 4 }}>
+            <tbody>{both.map(f => num(fishTitle(f, koSpecies), mine.fish.best[f.id]!, theirs.fish.best[f.id]!, 'cm'))}</tbody>
+          </table>
+        </details>
+      )}
+    </div>
+  );
+}
