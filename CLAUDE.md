@@ -120,7 +120,19 @@ right away (then reported). Ask only real design decisions with no clear answer.
   house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   No daily cap (`GAMES` `cap` = the old numbers, reports only) and no limit on plays. `startPlay` / `stakeMore` / `payOut`; state
-  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
+  `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). 친구와 카드 테이블 (room kind 'cards', `ui/multi/cards.ts` + `ui/screens/CardRoom.tsx`, screen
+  'cardroom', howto 'cardtable'; opened from the card counter / dealer's 「친구와 함께」 rows when online, the Y menu's 협동 · 대전 방,
+  or an invite): 블랙잭 for up to 4 against one dealer (`game/games/blackjackTable.ts`: free bets with an `rq` id, turns, one
+  dealer hand, `btStandBack`) or limit hold'em for 2-4 (`game/games/holdemTable.ts`: the solo limits x `HE_UNITS` chosen by the
+  host while nobody sits, side pots `sidePots` / `splitPots`, a short all-in raise doesn't reopen, the dealer AI `htAiMove` sits
+  in while only one friend does). The opener hosts (shoe, deck, dealer, 30 s turn clock → stand / check-or-fold, seats of players
+  gone 45 s given up), checks every 'ct-*' message against the rules and sends each member its own view (`btView` / `htView`: no
+  deck, no others' hole cards). TP never crosses the wire: each save stakes / buys in and is paid by what the views show
+  (`game/games/tableSync.ts` `syncBj` / `syncHe`, keyed by this page's `rq` / sit ids) and keeps the open round in its seat
+  (`setSeat` per view; settled on 나가기 / a reload); a hello with a new page id drops that player's old seat; the host leaving hands
+  the room over and the next one rebuilds the table from its view (`tableFromView`: hold'em chips in play go back, a blackjack round
+  pays as it stood). Tests `tests/cardTable.test.ts`, `tests/volleyOnline.test.ts`.
+  High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where (owner's call, 2026-12: each game at a fitting piece of Emerald's room, `TownLobby` corner): the left machine banks =
   slots (x2-3) and arcade games (x7-8, rows 6-7, incl. 기라티나 하강) with the mahjong machines in their bottom row (y9); the counter
   (y3) = 배틀 토토 창구 (x9-11, clerk behind) and the card dealer (x12-15, 블랙잭 / 홀덤); the two green tables = 몬스터볼 룰렛 (x14-15)
@@ -158,7 +170,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   피카츄 배구 (`games/volley.ts` = the 1997 game's rules at 25 fps incl. its computer player, written here; first to 10
   (`WIN_SCORE`, owner's call); `Volley.tsx` draws
   the original sprite sheet, sounds and BGM from `tools/pikavolley.py` → `public/pikavolley`, CPU-vs-CPU demo behind the
-  start button), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
+  start button; 친구와 대전 = an online 1v1: `ui/multi/volley.ts` (room kind 'volley') + `ui/screens/VolleyRoom.tsx` (screen
+  'volleyroom'): the room's opener hosts and is the LEFT Pikachu, the friend the right one; host-authoritative: the host steps
+  `game/games/volleyMatch.ts` (`tickVGame`, the match loop shared with the solo game; `drawVolley` / `loadSheet` / `usePikaBgm`
+  exported from `Volley.tsx`) with its keys and the guest's latest `vb-in` (x / y + a hit-press count, `readNetInput`) and sends
+  `snapOf` arrays (`vb-snap`, 25 a second) that the guest only draws (`applySnap`); a forfeit (기권하기) or 5 s gone mid-match =
+  the other side wins; no TP, `meta.stats` 'volley:online' / 'volley:online:win'; opened from the 게임기 menu (online), the Y
+  menu's 협동 · 대전 방 (`Multi.tsx` 게임 코너 box), a town visitor's 「피카츄 배구 신청」 (ask kind 'volley') or an invite; howto 'volleyonline'), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
   허들 대시 / 블록 스매시 / 볼 캐치; props = a PixelLab fallen log (`tools/home_icons/fallen_log.png` → `public/athlon/log.png`; never Emerald's Cut tree, owner's call: it reads as half a tree) and the Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
   마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,

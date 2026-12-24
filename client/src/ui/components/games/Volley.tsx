@@ -5,34 +5,76 @@ import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { music, nowPlaying, vol } from '../../audio';
 import { blockedWhy, startPlay } from '../../../game/games/common';
-import { newCourt, resetRally, step, volleyPay, HALF, WIN_SCORE, type Court, type Input, type Sounds } from '../../../game/games/volley';
+import { volleyPay, WIN_SCORE, type Input, type Sounds } from '../../../game/games/volley';
+import { newVGame, tickSky, tickVGame, frameMs, type VGame } from '../../../game/games/volleyMatch';
 import { makeFxKit } from '../../fxKit';
 import { Kbd } from '../Kbd';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 
 const BASE = import.meta.env.BASE_URL + 'pikavolley/';
-const pv = makeFxKit('pikavolley', { pi: 0.8, pika: 0.8, chu: 0.8, pikachu: 0.8, pipikachu: 0.8, powerhit: 0.8, ground: 0.8 });
-type Frames = Record<string, { x: number; y: number; w: number; h: number }>;
+export const pv = makeFxKit('pikavolley', { pi: 0.8, pika: 0.8, chu: 0.8, pikachu: 0.8, pipikachu: 0.8, powerhit: 0.8, ground: 0.8 });
+export type Frames = Record<string, { x: number; y: number; w: number; h: number }>;
 let sheet: Promise<{ img: HTMLImageElement; f: Frames }> | null = null;
-const loadSheet = () => (sheet ??= Promise.all([
+export const loadSheet = () => (sheet ??= Promise.all([
   fetch(BASE + 'sheet.json').then(r => r.json() as Promise<{ frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }> }>),
   new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = BASE + 'sheet.png'; }),
 ]).then(([j, img]) => ({ img, f: Object.fromEntries(Object.entries(j.frames).map(([k, v]) => [k.replace(/\.png$/, ''), v.frame])) })));
 
 const FPS = 25;
-/** A match; a demo (the computer on both sides, as the original shows before a game) runs behind the start button. */
-function newGame(demo: boolean): Game {
-  const rnd = Math.random;
-  const court = newCourt(false, rnd);
-  court.p[0].cpu = demo;
-  return {
-    demo, court, score: [0, 0], phase: 'ready', t: 0, rightServes: false,
-    clouds: Array.from({ length: 10 }, () => ({ x: -68 + Math.floor(rnd() * 500), y: Math.floor(rnd() * 152), v: 1 + Math.floor(rnd() * 2), s: Math.floor(rnd() * 11) })),
-    wave: { v: 0, dv: 2, ys: Array(27).fill(314) },
-  };
+type Game = VGame;
+const newGame = (demo: boolean) => newVGame(demo);
+
+/** The original's music while a match is on; the town's comes back after. */
+export function usePikaBgm(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const back = nowPlaying();
+    music('');
+    const el = new Audio(BASE + 'bgm.mp3');
+    el.loop = true; el.volume = vol('bgm') * 0.7;
+    void el.play().catch(() => undefined);
+    return () => { el.pause(); if (back) music(back); };
+  }, [on]);
 }
-type Phase = 'ready' | 'play' | 'slow' | 'fade' | 'end';
-interface Game { demo: boolean; court: Court; score: [number, number]; phase: Phase; t: number; rightServes: boolean; clouds: { x: number; y: number; v: number; s: number }[]; wave: { v: number; dv: number; ys: number[] } }
+
+/** Draw a frame of the match on the 432x304 canvas with the original sprites. */
+export function drawVolley(g: CanvasRenderingContext2D, art: { img: HTMLImageElement; f: Frames }, gm: VGame) {
+  const { img, f } = art;
+  const put = (name: string, x: number, y: number, flip = false, wd?: number, ht?: number) => {
+    const r = f[name]; if (!r) return;
+    const w = wd ?? r.w, h = ht ?? r.h;
+    if (flip) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, w, h); g.restore(); }
+    else g.drawImage(img, r.x, r.y, r.w, r.h, x, y, w, h);
+  };
+  g.imageSmoothingEnabled = false;
+  for (let j = 0; j < 12; j++) for (let i = 0; i < 27; i++) put('objects/sky_blue', 16 * i, 16 * j);
+  for (const c of gm.clouds) { const d = 5 - Math.abs(c.s - 5); put('objects/cloud', c.x - d, c.y - d, false, 48 + 2 * d, 24 + 2 * d); }
+  put('objects/mountain', 0, 188);
+  for (let i = 0; i < 27; i++) put('objects/ground_red', 16 * i, 248);
+  for (let i = 1; i < 26; i++) put('objects/ground_line', 16 * i, 264);
+  put('objects/ground_line_leftmost', 0, 264); put('objects/ground_line_rightmost', 416, 264);
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 27; i++) put('objects/ground_yellow', 16 * i, 280 + 16 * j);
+  put('objects/net_pillar_top', 213, 176);
+  for (let j = 0; j < 12; j++) put('objects/net_pillar', 213, 184 + 8 * j);
+  const { p, ball } = gm.court;
+  for (const x of [p[0].x, p[1].x, ball.x]) put('objects/shadow', x - 16, 273 - 4);
+  p.forEach((pk, i) => {
+    const fr = pk.state === 4 ? 'pikachu/pikachu_4_0' : pk.state === 3 ? `pikachu/pikachu_3_${Math.min(1, pk.frame)}` : `pikachu/pikachu_${pk.state}_${Math.min(pk.frame, 4)}`;
+    const flip = pk.state === 3 || pk.state === 4 ? pk.dive === -1 : i === 1;
+    put(fr, pk.x - 32, pk.y - 32, flip);
+  });
+  if (ball.power && gm.phase !== 'ready') { put('ball/ball_trail', ball.prev2X - 20, ball.prev2Y - 20); put('ball/ball_hyper', ball.prevX - 20, ball.prevY - 20); }
+  put(ball.rot === 5 ? 'ball/ball_hyper' : `ball/ball_${ball.rot}`, ball.x - 20, ball.y - 20);
+  if (ball.punchR > 0) put('ball/ball_punch', ball.punchX - ball.punchR, ball.punchY - ball.punchR, false, ball.punchR * 2, ball.punchR * 2);
+  gm.wave.ys.forEach((y, i) => put('objects/wave', 16 * i, y));
+  const num = (n: number, x: number) => { if (n >= 10) put(`number/number_${Math.floor(n / 10) % 10}`, x, 10); put(`number/number_${n % 10}`, x + 32, 10); };
+  num(gm.score[0], 14); num(gm.score[1], 432 - 64 - 14);
+  if (gm.phase === 'ready') put('messages/common/ready', 176, 38);
+  if (gm.phase === 'end') put('messages/common/game_end', 216 - 48, 50);
+  if (gm.demo) put('messages/ko/pikachu_volleyball', 78, 80);
+  const fade = gm.phase === 'fade' ? gm.t / 14 : gm.phase === 'ready' && gm.t < 8 ? 1 - gm.t / 8 : 0;
+  if (fade > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; g.fillRect(0, 0, 432, 304); }
+}
 
 export function VolleyGame({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
@@ -44,16 +86,7 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
   const game = useRef<Game | null>(null);
   useSeat('volley', state === 'play' ? 0 : null);
 
-  // the original's music while a match is on; the town's comes back after
-  useEffect(() => {
-    if (state !== 'play') return;
-    const back = nowPlaying();
-    music('');
-    const el = new Audio(BASE + 'bgm.mp3');
-    el.loop = true; el.volume = vol('bgm') * 0.7;
-    void el.play().catch(() => undefined);
-    return () => { el.pause(); if (back) music(back); };
-  }, [state]);
+  usePikaBgm(state === 'play');
 
   // keyboard: arrows / WASD to move, ↑·W jump, Enter·Space·U·Z hit
   useEffect(() => {
@@ -102,74 +135,20 @@ export function VolleyGame({ onClose }: { onClose: () => void }) {
       const me: Input = { x: k.left === k.right ? 0 : k.left ? -1 : 1, y: k.up ? -1 : k.down ? 1 : 0, hit: k.hitEdge };
       k.hitEdge = false;
       const cpu: Input = { x: 0, y: 0, hit: false };
-      const snd: Sounds = {};
-      // clouds and the wave
-      for (const c of gm.clouds) { c.x += c.v; if (c.x > 432) { c.x = -68; c.y = Math.floor(Math.random() * 152); c.v = 1 + Math.floor(Math.random() * 2); } c.s = (c.s + 1) % 11; }
-      const w = gm.wave; w.v += w.dv;
-      if (w.v > 32) { w.v = 32; w.dv = -1; } else if (w.v < 0 && w.dv < 0) { w.dv = 2; w.v = -Math.floor(Math.random() * 40); }
-      w.ys = w.ys.map(() => 314 - w.v + Math.floor(Math.random() * 3));
-      gm.t++;
-      const ended = gm.phase === 'end';
-      const ground = step(gm.court, [me, cpu], snd, ended, gm.score[1] > gm.score[0]);
-      if (gm.court.ball.punchR > 0) gm.court.ball.punchR -= 2;
-      if (!gm.demo) for (const s of Object.keys(snd) as (keyof Sounds)[]) pv.sound(s);
-      if (gm.phase === 'ready' && gm.t > 30) { gm.phase = 'play'; gm.t = 0; }
-      if (ground && (gm.phase === 'play' || gm.phase === 'ready')) {
-        const leftLost = gm.court.ball.x < HALF;
-        gm.score[leftLost ? 1 : 0]++;
-        gm.rightServes = leftLost;
-        if (!gm.demo) setScore([gm.score[0], gm.score[1]]);
-        gm.phase = 'slow'; gm.t = 0;
-      } else if (gm.phase === 'slow' && gm.t > 6) {
-        if (Math.max(...gm.score) >= WIN_SCORE) { gm.phase = 'end'; gm.t = 0; }
-        else { gm.phase = 'fade'; gm.t = 0; }
-      } else if (gm.phase === 'fade' && gm.t > 14) {
-        resetRally(gm.court, gm.rightServes); gm.phase = 'ready'; gm.t = 0;
-      } else if (gm.phase === 'end' && gm.t > 90) { if (gm.demo) game.current = newGame(true); else { alive = false; finish(gm); } return; } // paid once: the loop stops here
+      tickSky(gm);
+      const r = tickVGame(gm, [me, cpu]);
+      if (!gm.demo) for (const s of Object.keys(r.snd) as (keyof Sounds)[]) pv.sound(s);
+      if (r.scored && !gm.demo) setScore([gm.score[0], gm.score[1]]);
+      if (r.over) { if (gm.demo) game.current = newGame(true); else { alive = false; finish(gm); } } // paid once: the loop stops here
     };
     const draw = () => {
       const gm = game.current;
-      if (!gm || !art) return;
-      const { img, f } = art;
-      const put = (name: string, x: number, y: number, flip = false, wd?: number, ht?: number) => {
-        const r = f[name]; if (!r) return;
-        const w = wd ?? r.w, h = ht ?? r.h;
-        if (flip) { g.save(); g.translate(x + w, y); g.scale(-1, 1); g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, w, h); g.restore(); }
-        else g.drawImage(img, r.x, r.y, r.w, r.h, x, y, w, h);
-      };
-      g.imageSmoothingEnabled = false;
-      for (let j = 0; j < 12; j++) for (let i = 0; i < 27; i++) put('objects/sky_blue', 16 * i, 16 * j);
-      for (const c of gm.clouds) { const d = 5 - Math.abs(c.s - 5); put('objects/cloud', c.x - d, c.y - d, false, 48 + 2 * d, 24 + 2 * d); }
-      put('objects/mountain', 0, 188);
-      for (let i = 0; i < 27; i++) put('objects/ground_red', 16 * i, 248);
-      for (let i = 1; i < 26; i++) put('objects/ground_line', 16 * i, 264);
-      put('objects/ground_line_leftmost', 0, 264); put('objects/ground_line_rightmost', 416, 264);
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 27; i++) put('objects/ground_yellow', 16 * i, 280 + 16 * j);
-      put('objects/net_pillar_top', 213, 176);
-      for (let j = 0; j < 12; j++) put('objects/net_pillar', 213, 184 + 8 * j);
-      const { p, ball } = gm.court;
-      for (const x of [p[0].x, p[1].x, ball.x]) put('objects/shadow', x - 16, 273 - 4);
-      p.forEach((pk, i) => {
-        const fr = pk.state === 4 ? 'pikachu/pikachu_4_0' : pk.state === 3 ? `pikachu/pikachu_3_${Math.min(1, pk.frame)}` : `pikachu/pikachu_${pk.state}_${Math.min(pk.frame, pk.state === 1 || pk.state === 2 ? 4 : 4)}`;
-        const flip = pk.state === 3 || pk.state === 4 ? pk.dive === -1 : i === 1;
-        put(fr, pk.x - 32, pk.y - 32, flip);
-      });
-      if (ball.power && gm.phase !== 'ready') { put('ball/ball_trail', ball.prev2X - 20, ball.prev2Y - 20); put('ball/ball_hyper', ball.prevX - 20, ball.prevY - 20); }
-      put(ball.rot === 5 ? 'ball/ball_hyper' : `ball/ball_${ball.rot}`, ball.x - 20, ball.y - 20);
-      if (ball.punchR > 0) put('ball/ball_punch', ball.punchX - ball.punchR, ball.punchY - ball.punchR, false, ball.punchR * 2, ball.punchR * 2);
-      gm.wave.ys.forEach((y, i) => put('objects/wave', 16 * i, y));
-      const num = (n: number, x: number) => { if (n >= 10) put(`number/number_${Math.floor(n / 10) % 10}`, x, 10); put(`number/number_${n % 10}`, x + 32, 10); };
-      num(gm.score[0], 14); num(gm.score[1], 432 - 64 - 14);
-      if (gm.phase === 'ready') put('messages/common/ready', 176, 38);
-      if (gm.phase === 'end') put('messages/common/game_end', 216 - 48, 50);
-      if (gm.demo) put('messages/ko/pikachu_volleyball', 78, 80);
-      const fade = gm.phase === 'fade' ? gm.t / 14 : gm.phase === 'ready' && gm.t < 8 ? 1 - gm.t / 8 : 0;
-      if (fade > 0) { g.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; g.fillRect(0, 0, 432, 304); }
+      if (gm && art) drawVolley(g, art, gm);
     };
     const loop = (now: number) => {
       if (!alive) return;
       const gm = game.current;
-      const ms = 1000 / (gm?.phase === 'slow' ? 5 : FPS);
+      const ms = gm ? frameMs(gm, FPS) : 1000 / FPS;
       acc += howtoOpen() ? 0 : Math.min(250, now - last); last = now; // paused while its explanation is open
       while (acc >= ms && alive && game.current) { acc -= ms; tick(); }
       draw();
