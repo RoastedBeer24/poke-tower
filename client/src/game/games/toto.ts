@@ -14,7 +14,6 @@ import { estimateDamage } from '../battle/calc';
 import { BattleController, type FeedEvent, type TrainerInfo } from '../battle/controller';
 
 export const TOTO_EDGE = 0.9; // the player's expected return per TP bet
-export const TOTO_CHIPS = [50, 100, 500, 1000] as const;
 export const TOTO_SKILL = 3;
 export const ROUND_KO = ['8강', '4강', '결승'] as const;
 const NO_GIMMICKS = { mega: false, z: false, dmax: false, tera: false };

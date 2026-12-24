@@ -42,5 +42,5 @@ export function vfNextLevel(level: number, won: boolean, flipped: number): numbe
   if (won) return Math.min(VF_MAX, level + 1);
   return Math.max(1, Math.min(level, flipped));
 }
-/** TP for a round's coins (HGSS's coins, one to one). */
-export const vfTp = (coins: number) => coins;
+/** TP for a round's coins (HGSS's coins x3, 2026-12 economy pass). */
+export const vfTp = (coins: number) => coins * 3;

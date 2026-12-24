@@ -247,7 +247,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           out = { name: '', text: '가방이 가득 찼다! 작물은 그대로 밭에 남아 있다.\n\n가방의 물건을 창고에 넣거나 펠리퍼 택배로 보내자.', choices: [{ label: '가방 · 창고', run: () => setBagOpen(true) }, { label: '그만두기', run: () => undefined }] };
           return;
         }
-        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철이라 하나 더!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '') + (full ? ' 가방이 가득 찼다!' : '');
+        note = Object.entries(got).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`).join(', ') + '를 거뒀다!' + (stars[2] ? ` ★금별 ${stars[2]}개!` : '') + (stars[1] ? ` ★은별 ${stars[1]}개!` : '') + (mutants.length ? ` 변이로 ${mutants.join(', ')}도 열렸다!` : '') + (season ? ' (제철!)' : '') + (lv ? ` 농사 레벨 ${farmLevel(h.xp)}!` : '') + (full ? ' 가방이 가득 찼다!' : '');
         mini.sound('find', 0.8);
         if (lv) sfx('level');
         return;
@@ -574,7 +574,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const se = seasonAt(now), wx = weatherAt(now);
     return (
       <div className="home-hud">
-        <span className="chip" title="제철 작물은 빨리 자라고 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
+        <span className="chip" title="제철 작물은 빨리 자라고 가끔 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
       </div>

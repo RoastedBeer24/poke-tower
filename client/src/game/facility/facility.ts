@@ -172,7 +172,7 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
 
 /** TP for a win: grows with the streak; Frontier Brains pay a big bonus. */
 export function winBp(def: FacilityDef, wins: number): number {
-  return 80 * winPoints(def, wins); // x8 the first numbers (owner's call, 2026-12: battles to about 100-150 TP a minute)
+  return 120 * winPoints(def, wins); // x12 the first numbers (2026-12 economy pass: battles are the main TP source, 150-450 a minute)
 }
 function winPoints(def: FacilityDef, wins: number): number {
   if (def.id === 'pwt') return 4 + (wins % PWT_ROUNDS.length === 0 ? 20 + Math.min(20, (wins / PWT_ROUNDS.length) * 4) : 0);

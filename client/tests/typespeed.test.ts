@@ -77,8 +77,8 @@ describe('typespeed scoring', () => {
     expect(tsAccuracy(s)).toBe(1);
     expect(tsGrade(tsAccuracy(s))).toBe('masterball');
     expect(tsScore(s)).toBeCloseTo(s.rounds.reduce((p, r) => p * r.best, 1));
-    expect(tsPay(s)).toBe(800);
-    expect(tsPay({ ...s, mode: 'daily' })).toBe(1200);
+    expect(tsPay(s)).toBe(360);
+    expect(tsPay({ ...s, mode: 'daily' })).toBe(540);
     s.rounds.forEach((r, i) => expect(isRight(r, s.picks[i]!)).toBe(true));
   });
   it('no input and x0 count x0.25 in the score and 0 in the accuracy', () => {

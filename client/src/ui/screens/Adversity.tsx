@@ -2,7 +2,7 @@ import { eul } from '../../game/battle/josa';
 // 하나의 난관: the floor screen (doors), rewards after strong trainers, and the team with its HP.
 import { useState } from 'react';
 import { addTp } from '../../game/tp';
-const ADV_TP_REWARD = 400; // a strong trainer's TP reward choice (x4 with the battle pay, 2026-12)
+const ADV_TP_REWARD = 600; // a strong trainer's TP reward choice (x4 with the battle pay, 2026-12)
 import { go, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';

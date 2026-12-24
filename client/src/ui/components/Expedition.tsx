@@ -81,7 +81,7 @@ export function Expedition({ onClose }: { onClose: () => void }) {
               대원 {pick.length}/{TEAM} · 궁합 {Math.round((fitOf(sps, place) / TEAM) * 100)}%
             </span>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>타입이 맞는 포켓몬일수록 많이 가져와요. 원정 중에도 배틀에는 그대로 나갈 수 있어요.</span>
+          <span className="muted" style={{ fontSize: 12 }}>타입이 맞는 포켓몬일수록, 길게 보낼수록(시간당) 많이 가져와요. 원정 중에도 배틀에는 그대로 나갈 수 있어요.</span>
           {!box.length && <span className="muted">박스에 포켓몬이 없어요.</span>}
           <div className="home-pets">
             {sorted.map(m => {

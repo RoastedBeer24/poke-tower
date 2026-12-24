@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
-import { BALL_KO, ballOf, betLabel, betMult, colourOf, spinWheel, wheelPay, WHEEL_BALLS, WHEEL_CHIPS, WHEEL_DOZENS, WHEEL_MAX, WHEEL_ORDER, WHEEL_OUTSIDE } from '../../../game/games/wheel';
-import { rollDice, sicLabel, sicMult, sicPay, SIC_CHIPS, SIC_MAX, TOTAL_MULT, type Dice } from '../../../game/games/sicbo';
+import { BALL_KO, ballOf, betLabel, betMult, colourOf, spinWheel, wheelPay, WHEEL_BALLS, WHEEL_DOZENS, WHEEL_ORDER, WHEEL_OUTSIDE } from '../../../game/games/wheel';
+import { rollDice, sicLabel, sicMult, sicPay, TOTAL_MULT, type Dice } from '../../../game/games/sicbo';
 import { crashPay, crashPoint, CRASH_BETS, multAt, timeOf } from '../../../game/games/crash';
+import { CHIPS, ChipPicker } from './Stake';
 import { itemSrcs } from '../../assets';
 import { ItemIcon } from '../bits';
 import { Sprite } from '../Sprite';
@@ -17,13 +18,14 @@ import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from '.
 type Bets = Record<string, number>;
 const total = (b: Bets) => Object.values(b).reduce((a, v) => a + v, 0);
 
-/** Chips on a table: the chip picked, the bets, the last spin's bets (같은 베팅 다시). */
-function useChips(max: number, chips: readonly number[]) {
+/** Chips on a table: the chip picked, the bets, the last spin's bets (같은 베팅 다시). No table limit (free stakes):
+ *  only the TP held (practice rounds have none). */
+function useChips() {
   const meta = useMeta();
-  const [chip, setChip] = useState<number>(chips[0]!);
+  const [chip, setChip] = useState<number>(CHIPS[1]);
   const [bets, setBets] = useState<Bets>({});
   const [last, setLast] = useState<Bets>({});
-  const room = (b: Bets, practice: boolean) => Math.min(max - total(b), practice ? Infinity : (meta.tp ?? 0) - total(b));
+  const room = (b: Bets, practice: boolean) => (practice ? Infinity : (meta.tp ?? 0) - total(b));
   const add = (key: string, practice: boolean) => setBets(b => {
     const n = Math.min(chip, room(b, practice));
     if (n <= 0) return b;
@@ -36,15 +38,6 @@ function useChips(max: number, chips: readonly number[]) {
     return true;
   };
   return { chip, setChip, bets, setBets, add, last, setLast, again };
-}
-function ChipBar({ chips, chip, setChip, sum, max }: { chips: readonly number[]; chip: number; setChip: (n: number) => void; sum: number; max: number }) {
-  return (
-    <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
-      <span className="muted" style={{ fontSize: 12 }}>칩</span>
-      <div className="tabs">{chips.map(c => <button key={c} className={'tab' + (chip === c ? ' on' : '')} onClick={() => setChip(c)}>{c}</button>)}</div>
-      <span className="chip">건 TP {sum.toLocaleString()} / {max.toLocaleString()}</span>
-    </div>
-  );
 }
 const Stake = ({ n }: { n?: number }) => (n ? <i className="cz-stake">{n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : n}</i> : null);
 
@@ -82,7 +75,7 @@ function Wheel({ turn, ball }: { turn: number; ball: number | null }) {
 
 export function BallRoulette({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
-  const c = useChips(WHEEL_MAX, WHEEL_CHIPS);
+  const c = useChips();
   const [turn, setTurn] = useState(0);
   const [spin, setSpin] = useState<{ n: number; back: number } | null>(null); // a spin in the air
   const [last, setLastN] = useState<number[]>([]);
@@ -140,7 +133,7 @@ export function BallRoulette({ onClose }: { onClose: () => void }) {
         <div className="cz-row">{WHEEL_OUTSIDE.map(d => cell(d.key, d.label, 'out ' + (d.key === 'red' ? 'red' : d.key === 'blue' ? 'blue' : '')))}</div>
         <div className="cz-balls">{WHEEL_BALLS.map(b => cell(`b:${b}`, <ItemIcon id={b} size={22} />, 'ball'))}</div>
       </div>
-      <ChipBar chips={WHEEL_CHIPS} chip={c.chip} setChip={c.setChip} sum={total(c.bets)} max={WHEEL_MAX} />
+      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} />
       <b style={{ textAlign: 'center' }}>{msg}</b>
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn small" disabled={!!spin || !total(c.bets)} onClick={() => c.setBets({})}>칩 거두기</button>
@@ -162,7 +155,7 @@ const MiniDice = ({ v, n }: { v: number; n: number }) => <span className="cz-min
 
 export function DittoDice({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
-  const c = useChips(SIC_MAX, SIC_CHIPS);
+  const c = useChips();
   const [dice, setDice] = useState<Dice>([1, 2, 3]);
   const [roll, setRoll] = useState<{ d: Dice; back: number } | null>(null);
   const [hits, setHits] = useState<string[]>([]);
@@ -211,7 +204,7 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
         <div className="cz-row wrap">{Array.from({ length: 14 }, (_, i) => i + 4).map(t => cell(`t:${t}`, <b>{t}</b>, `${TOTAL_MULT[t]}배`, 'sum'))}</div>
         <div className="cz-row">{[1, 2, 3, 4, 5, 6].map(k => cell(`n:${k}`, <MiniDice v={k} n={1} />, '2·3·4배'))}</div>
       </div>
-      <ChipBar chips={SIC_CHIPS} chip={c.chip} setChip={c.setChip} sum={total(c.bets)} max={SIC_MAX} />
+      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} />
       <b style={{ textAlign: 'center' }}>{msg}</b>
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn small" disabled={!!roll || !total(c.bets)} onClick={() => c.setBets({})}>칩 거두기</button>

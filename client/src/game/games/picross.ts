@@ -11,9 +11,9 @@ export const PUZZLES = data as Puzzle[];
 export type PicrossSize = 's' | 'm' | 'l';
 /** Board classes by the longer side; time in seconds, pay = TP for a board solved at once (down to 60% at the buzzer). */
 export const PIC_SIZES: Record<PicrossSize, { label: string; max: number; time: number; pay: number; penalty: number }> = {
-  s: { label: '작은 판', max: 19, time: 15 * 60, pay: 400, penalty: 20 },
-  m: { label: '중간 판', max: 24, time: 25 * 60, pay: 700, penalty: 30 },
-  l: { label: '큰 판', max: 30, time: 40 * 60, pay: 1100, penalty: 40 },
+  s: { label: '작은 판', max: 19, time: 15 * 60, pay: 800, penalty: 20 },
+  m: { label: '중간 판', max: 24, time: 25 * 60, pay: 1400, penalty: 30 },
+  l: { label: '큰 판', max: 30, time: 40 * 60, pay: 2200, penalty: 40 },
 };
 export const sizeOf = (p: Puzzle): PicrossSize => { const m = Math.max(p.w, p.h); return m <= PIC_SIZES.s.max ? 's' : m <= PIC_SIZES.m.max ? 'm' : 'l'; };
 

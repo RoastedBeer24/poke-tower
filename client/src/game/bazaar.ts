@@ -149,7 +149,7 @@ export const STALLS: Stall[] = [
       // 요리 재료 (game/sandwich.ts curries): the stall sells rice and curry powder; the fillet comes from fishing
       const kitchen: Ware[] = (['rice', 'currypowder'] as const).map(g => ({
         id: `good:${g}`, name: GOOD_NAME[g], price: KITCHEN_PRICE[g], icon: homeIcon(g), have: h ? haveGood(h, g) : 0, lots: [1, 5, 10],
-        note: '카레를 만들 때 쓴다.', buy: (m, n) => (payTp(m, KITCHEN_PRICE[g] * n) ? (giveItem(homeOf(m), `good:${g}`, n), '') : 'TP가 모자라요.'),
+        note: '카레를 만들 때 쓴다.', buy: (m, n) => (payTp(m, KITCHEN_PRICE[g] * n, 'bazaar') ? (giveItem(homeOf(m), `good:${g}`, n), '') : 'TP가 모자라요.'),
       }));
       return [...kitchen, ...ferts, ...seeds];
     },

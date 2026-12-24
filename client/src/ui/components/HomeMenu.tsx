@@ -96,7 +96,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
           <div className="col" style={{ gap: 6 }}>
             <span className="muted" style={{ fontSize: 12 }}>물을 주면 그 단계가 끝날 때까지 자라요. 세 번 물을 주면 다 자라요. (♻ = 거둔 뒤에도 다시 열려요)</span>
             <FertBox />
-            <span style={{ fontSize: 12 }}>지금은 <b>{SEASON_KO[se]}</b>{wx === 'rain' ? ' · 오늘은 비가 와서 밭이 하루 종일 젖어 있어요' : wx === 'snow' ? ' · 오늘은 눈이 와요' : ''}. <span className="home-season">제철</span> 작물은 25% 빨리 자라고 수확할 때 하나 더 열려요. 제철이 아니어도 키울 수 있어요.</span>
+            <span style={{ fontSize: 12 }}>지금은 <b>{SEASON_KO[se]}</b>{wx === 'rain' ? ' · 오늘은 비가 와서 밭이 하루 종일 젖어 있어요' : wx === 'snow' ? ' · 오늘은 눈이 와요' : ''}. <span className="home-season">제철</span> 작물은 25% 빨리 자라고 수확할 때 40% 확률로 하나 더 열려요. 제철이 아니어도 키울 수 있어요.</span>
             <span className="muted" style={{ fontSize: 12 }}>열매 나무는 몇 번이고 다시 열려요. 짝이 맞는 두 나무를 바로 옆(상하좌우)에 심으면 가끔 새 열매가 함께 열려요(변이). 거둔 열매를 심기용으로 바꿀 수도 있어요.</span>
             {CROP_IDS.map(c => {
               const d = CROPS[c], locked = lv < d.level, ripe = inSeason(c, se);

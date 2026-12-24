@@ -37,8 +37,8 @@ export const CATCH_BALLS: Record<BallId, { name: string; mult: number; item: str
   moon: { name: '문볼', mult: 1, item: 'moonball', note: '달의돌로 진화하는 포켓몬이 잘 잡힌다 (x4).' },
 };
 /** The 도구 노점's price for one outdoor 몬스터볼, and for one 조건부 볼. */
-export const BALL_PRICE = 200;
-export const SPECIAL_BALL_PRICE = 600;
+export const BALL_PRICE = 100;   // 2026-12 economy pass (200: a common catch cost more balls than it paid)
+export const SPECIAL_BALL_PRICE = 300;
 export const SPECIAL_BALLS: BallId[] = ['quick', 'timer', 'dusk', 'net', 'dive', 'heavy', 'moon'];
 /** Dark places where a 다크볼 works by day too. */
 const DARK_PLACES = new Set(['asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/moonwood']);
@@ -125,7 +125,7 @@ export function swayOf(meta: Meta, id: string, w: number): { amp: number; speed:
 }
 
 // 포획 보상 (TP, x3 shiny, x2 with a 파인열매) and the 크기 / 증표 the caught one carries (Scarlet / Violet, owner's pick 5).
-export const CATCH_TP: Record<'common' | 'rare' | 'legend', number> = { common: 300, rare: 800, legend: 3000 };
+export const CATCH_TP: Record<'common' | 'rare' | 'legend', number> = { common: 450, rare: 1100, legend: 4000 };
 /** Size names by scale (0-255, Scarlet / Violet). */
 export function sizeKo(scale: number): string {
   return scale <= 0 ? 'XXS' : scale <= 30 ? 'XS' : scale <= 60 ? 'S' : scale <= 195 ? 'M' : scale <= 225 ? 'L' : scale < 255 ? 'XL' : 'XXL';

@@ -61,6 +61,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,
   styles.css `.modal.wide`) for windows with long lists, and `.pc-grid2` = two to a row on a wide screen, one under 760 px
   (forge recipes, scout candidates, the phone's apps, 노점 wares `.ware-grid`, the skill trees' branches `.skill-branches`).
+- Free stakes (owner's call, 2026-12): the gambling games' stakes are free (blackjack, holdem, roulette, sic bo, toto), chips 10 / 100 / 1천 / 1만 / 10만
+  (`ui/components/games/Stake.tsx`: `StakePicker` = a QtyInput + chip buttons that add, for blackjack / toto; `ChipPicker` = the chip size for the table games
+  roulette / sic bo, no table limit); holdem picks a table `HE_UNITS` 1 / 10 / 100 / 1000 x (buy-in 300, blinds 5/10, bets 10/20, the dealer's
+  stack). Minigame-like ones (기라티나 하강, 레이스, 슬롯) keep their fixed stakes (owner's call). Every game keeps its house edge. Spends: `payTp(meta, n, src)` logs into the TP 수첩 too (box, scout, card, ferry, passive, bazaar, gift, fishing).
 - Amounts (owner's call): every quantity picker is `ui/components/QtyInput.tsx` (type it, mouse wheel / ↑↓ = ±step, Shift = x10, 「최대」 = the most allowed): stocks (amount and order price), 노점 wares with lots, fishing bait, the 제련로. No +/- or 5/10 buttons.
 - Windows remember (개선안 34, per device in localStorage, `ui/remember.ts`): `useTab(key, init, ok)` = the last tab (smithy per
   place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
@@ -234,7 +238,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `skinnedBelow` swaps only those colours on those cells (furniture untouched, shadow cells x0.8). Bought once in the 꾸미기 tab
   「바닥 · 벽지」 (`buySkin`, `HomeSave.skins` 'set', chosen `skin` 'newer'), all rooms at once; friends' visits show plain rooms.
   Placed furniture can be turned (`Placed.f`, `flipDecor`, 「좌우 반전」 in the 놓은 가구 list and when talking to it; `Spot.mirror`).
-  Seasons (real local month, `seasonAt`; each crop's `seasons`): in season x1.25 growth and +1 yield (HUD chip, 「제철」 badge in
+  Seasons (real local month, `seasonAt`; each crop's `seasons`): in season x1.25 growth and a 40% chance of one more (`SEASON_EXTRA`; 제철 농부 30%, 대농 40% more, 2026-12 economy pass) (HUD chip, 「제철」 badge in
   the seeds tab). Rain days (`weatherOfDay(day number)`, the same on every device; ~20%, winter 6% + 15% snow days that only look
   white): `settle` walks local days and a rain day keeps every planted plot wet (no save field: idempotent); the farm shows the
   town's rain / snow (`Town` `weather`). 가공기 (X menu 「가공」 tab / the kitchen; `RECIPES`, `machineSlots` 2-4 by house
@@ -382,8 +386,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   a box Pokemon that `storageOf` drops the next day; TP can't be spent on it (the box locks its tabs), can't be traded;
   a reminder after 22:00) or signed.
   스카우트 티켓 (`game/tickets.ts`, `meta.scoutTicket` = got / pieces / used, saveSync count): battle content pays TP AND tickets
-  (owner's call, 2026-12: climb / facility / tournament TP x4 = `winBp` 80 per point, `advBp`, climb 1,200 a stage + 6,000 a clear,
-  rooms 240 / PWT 320 / champion 3,200); clears give a ticket (a won climb, a Frontier Brain win `streakTickets`, a tournament won,
+  (owner's call, 2026-12: climb / facility / tournament TP x6 = `winBp` 120 per point, `advBp` 120, climb 1,800 a stage + 9,000 a clear,
+  rooms 360 / PWT 480 / champion 4,800 since the 2026-12 economy pass, `docs/tp-economy.md` 2차 정밀 조정); clears give a ticket (a won climb, a Frontier Brain win `streakTickets`, a tournament won,
   every 10th 하나의 난관 floor), performance gives pieces (10 = a ticket: a piece per climb stage cleared, per tournament round,
   per elite / boss floor, 2 per 7 streak wins). A ticket signs one candidate (`sign(meta, c, true)`); dearer ones (`candPrice` above
   `SCOUT_TP`) pay the difference in TP (`ticketExtra`). Earnings toast via `onTickets` (App.tsx). Tests `tests/tickets.test.ts`.
@@ -565,7 +569,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
   doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
-  5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
+  11 `PLACES` (2026-12: + 불꽃산 화구 / 은빛 설원 / 안개 늪지 / 모래바람 사막 / 먼바다 섬 / 달빛 숲 깊은 곳; balls, bait, berry seeds too) for 1 / 4 / 8 / 12 real hours (`LENGTHS` mult 1 / 4.4 / 9.6 / 15.6: longer = more an hour), at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
   Expedition Pokemon still battle (they are only away on paper).
   2026-12 묶음 (owner's picks 4 / 5 / 6 / 11 / 15 / 17 / 20): 동행 줍기 (`game/followerFind.ts`: the follower picks something up by

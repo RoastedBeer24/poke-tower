@@ -3,7 +3,7 @@ import { BALLS } from './balls';
 import { MARKS as WMARKS } from './marks';
 import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
-import { today } from './tp';
+import { today, logTp } from './tp';
 import { noteDiary } from './diary';
 import { tick } from './home';
 import { Dex, species, koSpecies, koMove, koAbility, koNature, koType, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
@@ -61,7 +61,7 @@ export function expand(meta: Meta): boolean {
   const st = storageOf(meta);
   const price = expandPrice(st);
   if (capOf(st) >= STORAGE_MAX || meta.tp < price) return false;
-  meta.tp -= price;
+  meta.tp -= price; logTp(meta, 'box', -price);
   st.capacity += 1;
   return true;
 }
@@ -136,7 +136,7 @@ export const knows = (m: Mon, id: string) => (m.learned ?? []).includes(id) || m
 export function buyMove(meta: Meta, m: Mon, id: string, source: MoveSource): boolean {
   const price = moveBpPrice(id, source);
   if (knows(m, id) || !canBuyMove(source) || meta.tp < price || !learnableMoves(m).some(x => x.id === id)) return false;
-  meta.tp -= price;
+  meta.tp -= price; logTp(meta, 'box', -price);
   m.learned = [...(m.learned ?? []), id];
   return true;
 }
@@ -161,7 +161,7 @@ export const BP_ITEMS: string[] = [...HELD, ...MEGA_STONES, ...Z_CRYSTALS.filter
 export function buyItem(meta: Meta, key: string): boolean {
   const price = itemBpPrice(key);
   if (meta.tp < price) return false;
-  meta.tp -= price;
+  meta.tp -= price; logTp(meta, 'box', -price);
   giveBack(meta, key);
   return true;
 }
@@ -185,7 +185,7 @@ export const HIDDEN_ABILITY_BP = 7500;
 export const TERA_BP = 300;
 export function changeNature(meta: Meta, m: Mon, nature: string) {
   if (meta.tp < NATURE_BP || !(NATURES as string[]).includes(nature) || m.nature === nature) return false;
-  meta.tp -= NATURE_BP;
+  meta.tp -= NATURE_BP; logTp(meta, 'box', -NATURE_BP);
   m.nature = nature;
   return true;
 }
@@ -200,21 +200,21 @@ export function abilityOptions(m: Mon): { id: string; hidden: boolean; price: nu
 export function changeAbility(meta: Meta, m: Mon, id: string) {
   const opt = abilityOptions(m).find(a => a.id === id);
   if (!opt || m.ability === id || meta.tp < opt.price) return false;
-  meta.tp -= opt.price;
+  meta.tp -= opt.price; logTp(meta, 'box', -opt.price);
   m.ability = id;
   return true;
 }
 export function changeBall(meta: Meta, m: Mon, ball: string) {
   const b = BALLS.find(x => x.id === ball);
   if (!b || meta.tp < b.price || (m.ball ?? 'pokeball') === ball) return false;
-  meta.tp -= b.price;
+  meta.tp -= b.price; logTp(meta, 'box', -b.price);
   m.ball = ball;
   return true;
 }
 
 export function changeTera(meta: Meta, m: Mon, type: string) {
   if (meta.tp < TERA_BP || !TYPES.includes(type) || m.teraType === type) return false;
-  meta.tp -= TERA_BP;
+  meta.tp -= TERA_BP; logTp(meta, 'box', -TERA_BP);
   m.teraType = type;
   return true;
 }
@@ -247,7 +247,7 @@ export function buyCandies(meta: Meta, m: Mon, count: number): number {
   if (!CANDY_FOR_BP) return 0;
   const n = Math.max(0, Math.min(count, 100 - m.level, Math.floor(meta.tp / CANDY_BP)));
   if (!n) return 0;
-  meta.tp -= n * CANDY_BP;
+  meta.tp -= n * CANDY_BP; logTp(meta, 'box', -(n * CANDY_BP));
   setLevel(m, m.level + n);
   healMon(m);
   for (const id of levelMoves(m.species).filter(([lv]) => lv <= m.level).map(([, id]) => id)) if (!(m.learned ?? []).includes(id)) m.learned = [...(m.learned ?? []), id];
@@ -266,7 +266,7 @@ export function evolveOptions(m: Mon): { to: string; price: number; why: string 
 export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
   const opt = evolveOptions(m).find(o => o.to === to);
   if (!opt || meta.tp < opt.price) return false;
-  meta.tp -= opt.price;
+  meta.tp -= opt.price; logTp(meta, 'box', -opt.price);
   const from = m.species;
   evolve(m, to);
   noteDiary(m, 'evo', `${from}>${m.species}`);
@@ -392,7 +392,7 @@ export const spPrice = (n: number) => n * SP_TP;
 export function buySp(meta: Meta, m: Mon, n: number): number {
   const k = Math.max(0, Math.min(n, SP_TOTAL - spBudget(m), Math.floor(meta.tp / SP_TP)));
   if (!k) return 0;
-  meta.tp -= spPrice(k);
+  meta.tp -= spPrice(k); logTp(meta, 'box', -(spPrice(k)));
   m.spBought = spBudget(m) + k;
   return k;
 }

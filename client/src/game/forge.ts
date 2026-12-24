@@ -9,7 +9,7 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, type HomeSave } from './home';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, MAX_SPRINKLERS, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold';
@@ -149,7 +149,7 @@ const BASE_RECIPES: Recipe[] = [
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([k, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
   // 2026-12: copper for the farm and the pond
-  { id: 'copperspr', name: '스프링클러 조립', desc: '구리 관을 구부려 연꽃몬 스프링클러를 하나 짠다. 마이 하우스 밭의 둘레 8칸에 물을 준다.', needs: { copper: 4, iron: 1, coal: 1 }, price: 0, level: 2, heat: [50, 66], strikes: 9, spr: true },
+  { id: 'copperspr', name: '스프링클러 조립', desc: '구리 관을 구부려 연꽃몬 스프링클러를 하나 짠다. 마이 하우스 밭의 둘레 8칸에 물을 준다.', needs: { copper: 14, iron: 6, coal: 6 }, price: 0, level: 2, heat: [50, 66], strikes: 9, spr: true },
   // 2026-12: outdoor balls for catching the town's wild visitors (game/catch.ts)
   { id: 'ball_poke', name: '몬스터볼 만들기', desc: '구리 껍데기에 쇠 경첩을 단 야외용 몬스터볼. 잘 만들수록 한 번에 여러 개가 나온다.', needs: { copper: 3, iron: 2, coal: 1 }, price: 0, level: 1, heat: [52, 70], strikes: 6, ball: 'poke' },
   { id: 'ball_great', name: '슈퍼볼 만들기', desc: '은 주괴로 테를 두른 야외용 슈퍼볼. 몬스터볼보다 잘 잡힌다.', needs: { silver: 2, copper: 2, coal: 2 }, price: 0, level: 5, heat: [48, 64], strikes: 8, ball: 'great' },
@@ -313,6 +313,7 @@ export const placeMaxLevel = (meta: Meta, place: Place) => (place === 'town' ? T
 /** Why recipe r can't be made here (the place's limit), or null. Tools are upgraded only at home. */
 export function placeBlock(meta: Meta, r: Recipe, place: Place): string | null {
   if (r.tool && place === 'town') return '도구 강화는 사설 대장간에서';
+  if (r.spr && sprinklersOwned(homeOf(meta)) >= MAX_SPRINKLERS) return `스프링클러는 ${MAX_SPRINKLERS}개까지`;
   if (r.level > placeMaxLevel(meta, place)) {
     if (place === 'town') return '사설 대장간에서';
     const k = SMITHIES.findIndex(d => d.maxLevel >= r.level);
@@ -448,7 +449,7 @@ const MULT = [0.7, 1, 1.4, 2];
 /** A piece's worth before the counter's cut: orders and repairs pay from this. */
 export const worth = (r: Recipe, g: number) => r.price * MULT[g]!;
 /** The counter pays a third-ish of a piece's worth (owner's call, 2026-12: bought ore made it the best TP source by far). */
-export const COUNTER_CUT = 0.35;
+export const COUNTER_CUT = 0.25;   // 2026-12 economy pass (0.35: high-grade pieces paid ~1,000 TP a minute)
 /** The counter's price: skills 흥정 / 대상인 / 단골손님 and the 진열대 facility raise it. No daily limit (owner's call, 2026-12). */
 export const salePrice = (r: Recipe, g: number, sk: Ranks = {}, fac: Fac = {}) => Math.round(worth(r, g) * COUNTER_CUT * (1 + 0.08 * rank(sk, 'haggle') + (rank(sk, 'tycoon') ? 0.2 : 0) + 0.05 * rank(sk, 'regulars') + 0.04 * (fac.shelf ?? 0)));
 export const heldCount = (sk: Ranks, g: number) => HELD_COUNT[g] + rank(sk, 'bulk');

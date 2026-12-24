@@ -45,6 +45,6 @@ describe('스카우트 티켓', () => {
     const m = { tp: 0 } as unknown as Meta;
     for (let w = 1; w <= 21; w++) streakTickets(m, FACILITIES.tower, w);
     expect(m.scoutTicket).toEqual({ got: 1, pieces: 6 });
-    expect(winBp(FACILITIES.tower, 1)).toBe(80 * 2);
+    expect(winBp(FACILITIES.tower, 1)).toBe(120 * 2);
   });
 });

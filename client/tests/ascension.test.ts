@@ -69,5 +69,5 @@ it('unlocks the next level and scales TP on a clear', () => {
   run.status = 'won';
   const bp = runEndRewards(run, meta);
   expect(meta.ascensionCleared).toBe(3);
-  expect(bp).toBe(Math.round(18000 * 1.3));
+  expect(bp).toBe(Math.round(27000 * 1.3));
 });

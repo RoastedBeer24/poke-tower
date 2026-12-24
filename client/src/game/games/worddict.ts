@@ -373,13 +373,13 @@ export function choBoxes(q: ChoQ, hint: boolean, time: number, elapsed: number):
 }
 
 // ---------------------------------------------------------------- TP
-export const PAY_CAP = 3000;
+export const PAY_CAP = 1800;
 /** RUSH: 12 TP a point. */
-export const rushPay = (score: number) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 12)));
+export const rushPay = (score: number) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 7)));
 /** CRUSH: 8 TP a point, +300 for a board cleared. */
-export const crushPay = (score: number, cleared: boolean) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 8) + (cleared ? 300 : 0)));
+export const crushPay = (score: number, cleared: boolean) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 5) + (cleared ? 200 : 0)));
 /** 초성퀴즈: per right answer by the time limit (shorter = more), x0.8 with the hint on. */
-export const CHO_PER: Record<ChoTime, number> = { 5: 60, 10: 45, 20: 35, 0: 20 };
+export const CHO_PER: Record<ChoTime, number> = { 5: 36, 10: 27, 20: 21, 0: 12 };
 export const choPay = (right: number, time: ChoTime, hint: boolean) => Math.min(PAY_CAP, Math.round(right * CHO_PER[time] * (hint && time > 0 ? 0.8 : 1)));
 
 export const WORDDICT_HOWTO: HowToSection[] = HOWTO.worddict;

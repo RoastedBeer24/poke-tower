@@ -14,10 +14,6 @@ export const WHEEL_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 export const ballOf = (n: number) => (n === 0 ? 'masterball' : WHEEL_BALLS[(n - 1) % 18]!);
 export const colourOf = (n: number): 'red' | 'blue' | 'green' => (n === 0 ? 'green' : RED.has(n) ? 'red' : 'blue');
-export const WHEEL_CHIPS = [10, 50, 100, 500] as const;
-/** Most TP on the table in one spin. */
-export const WHEEL_MAX = 5000;
-
 /** A bet: 'n:<0-36>' a number, 'b:<ball>' a ball's two numbers, 'd1'-'d3' dozens, 'red' / 'blue' / 'odd' / 'even' / 'low' / 'high'. */
 export type WheelBet = string;
 export const WHEEL_OUTSIDE: { key: WheelBet; label: string }[] = [

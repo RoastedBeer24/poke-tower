@@ -31,7 +31,7 @@ describe('minerals', () => {
     const m = meta();
     finishCraft(m, findRecipe('copperspr')!, 1, () => 0.99);
     expect(bagCount(homeOf(m), 'spr')).toBe(1);
-    expect(m.works!.forge!.ore.copper).toBe(16);
+    expect(m.works!.forge!.ore.copper).toBe(6);
     expect(buyGear(m, 'baitbox')).toBe(false);                 // never sold
     finishCraft(m, findRecipe('baitbox')!, 1, () => 0.99);
     expect(tackleOf(m).gear).toContain('baitbox');

@@ -32,7 +32,7 @@ describe('피카츄 배구', () => {
     expect(d.p[0].state).toBe(3);
   });
   it('pays a win by its margin and a loss by its points', () => {
-    expect(volleyPay(15, 3)).toBe(220 + 144);
-    expect(volleyPay(9, 15)).toBe(72);
+    expect(volleyPay(15, 3)).toBe(450 + 300);
+    expect(volleyPay(9, 15)).toBe(135);
   });
 });

@@ -7,25 +7,33 @@ import { Rng } from './rng';
 import { species, koSpecies } from './dex';
 import { eun } from './battle/josa';
 import { forgeOf, ORES, type Ore } from './forge';
-import { homeOf, giveItem, CROPS, farmLevel, GOOD_NAME, type CropId, type GoodId } from './home';
+import { homeOf, giveItem, CROPS, BERRY_KINDS, farmLevel, GOOD_NAME, type CropId, type GoodId } from './home';
+import { tackleOf } from './games/fishing';
 import { HELD, itemName } from './items';
 import { addPieces } from './tickets';
 import { noteDiary } from './diary';
 import { noteStat } from './stats';
 import { storageOf } from './storage';
 
-export type PlaceId = 'ridge' | 'forest' | 'reef' | 'sky' | 'ruins';
+export type PlaceId = 'ridge' | 'forest' | 'reef' | 'sky' | 'ruins' | 'volcano' | 'snow' | 'swamp' | 'desert' | 'island' | 'moon';
 export interface PlaceDef { id: PlaceId; name: string; icon: string; types: string[]; what: string }
 export const PLACES: Record<PlaceId, PlaceDef> = {
   ridge: { id: 'ridge', name: '바위 산맥', icon: '⛰️', types: ['Rock', 'Ground', 'Steel', 'Fighting'], what: '철 · 구리 · 석탄, 가끔 은 · 금 · 보석' },
   forest: { id: 'forest', name: '깊은 숲', icon: '🌲', types: ['Grass', 'Bug', 'Poison', 'Normal'], what: '작물 씨앗, 달콤한꿀, 큰뿌리' },
   reef: { id: 'reef', name: '해저 동굴', icon: '🌊', types: ['Water', 'Ice', 'Dragon'], what: '진주, 화산석 · 월장석' },
-  sky: { id: 'sky', name: '하늘 섬', icon: '☁️', types: ['Flying', 'Psychic', 'Fairy', 'Electric'], what: '스카우트 티켓 조각' },
+  sky: { id: 'sky', name: '하늘 섬', icon: '☁️', types: ['Flying', 'Psychic', 'Fairy', 'Electric'], what: '스카우트 티켓 조각, 진주' },
   ruins: { id: 'ruins', name: '고대 유적', icon: '🏛️', types: ['Ghost', 'Dark', 'Fire'], what: '금구슬, 가끔 지닌 물건' },
+  volcano: { id: 'volcano', name: '불꽃산 화구', icon: '🌋', types: ['Fire', 'Ground', 'Dragon', 'Rock'], what: '석탄 · 화산석 · 철' },
+  snow: { id: 'snow', name: '은빛 설원', icon: '❄️', types: ['Ice', 'Water', 'Steel', 'Normal'], what: '은 · 월장석, 몬스터볼' },
+  swamp: { id: 'swamp', name: '안개 늪지', icon: '🌫️', types: ['Poison', 'Water', 'Bug', 'Ghost'], what: '나무열매 묘목, 낚시 미끼' },
+  desert: { id: 'desert', name: '모래바람 사막', icon: '🏜️', types: ['Ground', 'Rock', 'Fire', 'Steel'], what: '금 · 구리, 가끔 금구슬' },
+  island: { id: 'island', name: '먼바다 섬', icon: '🏝️', types: ['Water', 'Flying', 'Fairy', 'Grass'], what: '진주 · 금구슬, 티켓 조각' },
+  moon: { id: 'moon', name: '달빛 숲 깊은 곳', icon: '🌙', types: ['Ghost', 'Dark', 'Fairy', 'Psychic'], what: '월장석, 티켓 조각, 가끔 지닌 물건' },
 };
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
-/** Trip lengths in hours and how much each brings (longer = a little less per hour). */
-export const LENGTHS: { h: number; mult: number }[] = [{ h: 1, mult: 1 }, { h: 4, mult: 3.5 }, { h: 8, mult: 6 }];
+/** Trip lengths in hours and how much each brings (2026-12 economy pass: longer = MORE per hour, so a long trip pays for
+ *  checking in less often; one hour-unit ~ 200-300 TP of goods at full type fit). */
+export const LENGTHS: { h: number; mult: number }[] = [{ h: 1, mult: 1 }, { h: 4, mult: 4.4 }, { h: 8, mult: 9.6 }, { h: 12, mult: 15.6 }];
 export const TRIP_SLOTS = 3, TEAM = 3;
 
 export interface Trip { id: string; place: PlaceId; uids: string[]; sp: string[]; start: number; h: number }
@@ -69,7 +77,8 @@ export function startTrip(meta: Meta, place: PlaceId, uids: string[], h: number,
   return t;
 }
 
-export type Haul = { ore: Partial<Record<Ore, number>>; items: [string, number][]; held: string[]; pieces: number };
+/** balls = 몬스터볼 (meta.catchBalls), bait = 반짝 루어 (낚시) */
+export type Haul = { ore: Partial<Record<Ore, number>>; items: [string, number][]; held: string[]; pieces: number; balls?: number; bait?: number };
 const seedOf = (id: string) => { let x = 2166136261; for (const c of id) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 /** What a trip brings back: the same on every device. */
 export function haulOf(t: Trip, farmLv = 1): Haul {
@@ -81,29 +90,61 @@ export function haulOf(t: Trip, farmLv = 1): Haul {
   const add = (k: string, c: number) => { if (c > 0) { const r = h.items.find(x => x[0] === k); if (r) r[1] += c; else h.items.push([k, c]); } };
   switch (t.place) {
     case 'ridge': {
-      h.ore = { iron: n(7 * u), copper: n(7 * u), coal: n(8 * u), silver: n(1.2 * u), gold: n(0.5 * u), gem: n(0.15 * u) };
+      h.ore = { iron: n(3 * u), copper: n(3 * u), coal: n(4 * u), silver: n(0.5 * u), gold: n(0.2 * u), gem: n(0.06 * u) };
       break;
     }
     case 'forest': {
       const crops = (Object.values(CROPS)).filter(c => !c.berry && !c.mutant && c.level <= Math.max(3, farmLv));
-      for (let i = n(5 * u); i > 0; i--) add(`seed:${rng.pick(crops).id as CropId}`, 1);
-      add('good:honey', n(1.5 * u));
-      add('good:bigroot', n(0.4 * u));
+      for (let i = n(1 * u); i > 0; i--) add(`seed:${rng.pick(crops).id as CropId}`, 1);
+      add('good:honey', n(0.8 * u));
+      add('good:bigroot', n(0.2 * u));
       break;
     }
     case 'reef': {
-      add('good:pearl', n(6 * u));
-      h.ore = { magma: n(0.6 * u), moon: n(0.6 * u) };
+      add('good:pearl', n(3 * u));
+      h.ore = { magma: n(0.3 * u), moon: n(0.3 * u) };
       break;
     }
     case 'sky': {
-      h.pieces = n(1.3 * u);
-      add('good:pearl', n(2 * u));
+      h.pieces = n(0.6 * u);
+      add('good:pearl', n(1 * u));
       break;
     }
     case 'ruins': {
-      add('good:nugget', n(1.4 * u));
-      for (let i = n(0.25 * u); i > 0; i--) h.held.push(rng.pick(HELD));
+      add('good:nugget', n(0.45 * u));
+      for (let i = n(0.1 * u); i > 0; i--) h.held.push(rng.pick(HELD));
+      break;
+    }
+    case 'volcano': {
+      h.ore = { coal: n(8 * u), magma: n(0.7 * u), iron: n(2 * u) };
+      break;
+    }
+    case 'snow': {
+      h.ore = { silver: n(1 * u), moon: n(0.35 * u) };
+      h.balls = n(0.8 * u);
+      break;
+    }
+    case 'swamp': {
+      const trees = BERRY_KINDS.filter(k => CROPS[`${k}berry`].seed > 0 && CROPS[`${k}berry`].level <= Math.max(3, farmLv));
+      for (let i = n(0.6 * u); i > 0; i--) add(`seed:${rng.pick(trees)}berry`, 1);
+      h.bait = n(3 * u);
+      break;
+    }
+    case 'desert': {
+      h.ore = { gold: n(0.5 * u), copper: n(3 * u) };
+      add('good:nugget', n(0.15 * u));
+      break;
+    }
+    case 'island': {
+      add('good:pearl', n(1.6 * u));
+      add('good:nugget', n(0.15 * u));
+      h.pieces = n(0.2 * u);
+      break;
+    }
+    case 'moon': {
+      h.ore = { moon: n(0.5 * u) };
+      h.pieces = n(0.3 * u);
+      for (let i = n(0.05 * u); i > 0; i--) h.held.push(rng.pick(HELD));
       break;
     }
   }
@@ -117,10 +158,12 @@ export function haulText(h: Haul): string {
     ...h.items.map(([k, v]) => `${itemNameOf(k)} ${v}`),
     ...h.held.map(itemName),
     ...(h.pieces ? [`티켓 조각 ${h.pieces}`] : []),
+    ...(h.balls ? [`몬스터볼 ${h.balls}`] : []),
+    ...(h.bait ? [`반짝 루어 ${h.bait}`] : []),
   ];
   return parts.length ? parts.join(', ') : '빈손';
 }
-const itemNameOf = (k: string) => (k.startsWith('seed:') ? `${CROPS[k.slice(5) as CropId]?.name ?? '?'} 씨앗` : k.startsWith('good:') ? GOOD_NAME[k.slice(5) as GoodId] ?? k : k);
+const itemNameOf = (k: string) => (k.startsWith('seed:') ? `${CROPS[k.slice(5) as CropId]?.name ?? '?'} ${CROPS[k.slice(5) as CropId]?.berry ? '묘목' : '씨앗'}` : k.startsWith('good:') ? GOOD_NAME[k.slice(5) as GoodId] ?? k : k);
 
 /** Take a finished trip's haul (once). Returns the haul, or null when it isn't back or was taken. */
 export function collectTrip(meta: Meta, id: string, now = Date.now()): Haul | null {
@@ -134,6 +177,8 @@ export function collectTrip(meta: Meta, id: string, now = Date.now()): Haul | nu
   const bag = (meta.itemBag ??= {});
   for (const k of hl.held) bag[k] = (bag[k] ?? 0) + 1;
   if (hl.pieces) addPieces(meta, hl.pieces, '원정');
+  if (hl.balls) { const b = (meta.catchBalls ??= {}); b.poke = (b.poke ?? 0) + hl.balls; }
+  if (hl.bait) { const tk = tackleOf(meta); tk.bait.lure = (tk.bait.lure ?? 0) + hl.bait; }
   e.got = [...(e.got ?? []), id];
   delete e.trips![id];
   const box = storageOf(meta).mons;

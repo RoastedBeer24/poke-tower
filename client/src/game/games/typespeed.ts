@@ -127,7 +127,7 @@ export function tsGrade(acc: number): BallGrade {
   const a = acc + 1e-9; // float sums of ratios land a hair under a bound
   return a >= 1 ? 'masterball' : a >= 0.9 ? 'beastball' : a >= 0.8 ? 'ultraball' : a >= 0.7 ? 'greatball' : 'pokeball';
 }
-export const TS_PAY: Record<BallGrade, number> = { masterball: 800, beastball: 600, ultraball: 420, greatball: 280, pokeball: 150 };
+export const TS_PAY: Record<BallGrade, number> = { masterball: 360, beastball: 270, ultraball: 190, greatball: 130, pokeball: 70 };   // 2026-12 economy pass (a run is under a minute)
 /** TP for a finished run; 몬스터볼 pays by accuracy (an idle run pays nothing). The daily pays half again as much. */
 export function tsPay(s: TsState): number {
   const acc = tsAccuracy(s), g = tsGrade(acc);

@@ -2,7 +2,6 @@
 // take one card each; 21 after a split is not a blackjack), no insurance.
 import type { PCard } from './cards';
 
-export const BJ_BETS = [10, 30, 50, 100] as const;
 export function bjValue(cards: PCard[]): { total: number; soft: boolean } {
   let total = 0, aces = 0;
   for (const c of cards) { if (c.r === 14) { aces++; total += 11; } else total += Math.min(10, c.r); }

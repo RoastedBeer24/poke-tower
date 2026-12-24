@@ -66,9 +66,9 @@ function saveMine() {
   const m = mine;
   updateSlot(s => { s.luckRoom = m ? { code: m.code, mine: structuredClone(m), kind: m.kind } : undefined; });
 }
-const WIN_BP = 240; // with the facilities (x4 again, 2026-12)
-const CHAMP_BP = 3200;
-const PWT_WIN_BP = 320;
+const WIN_BP = 360; // with the facilities (x1.5 again, 2026-12 economy pass)
+const CHAMP_BP = 4800;
+const PWT_WIN_BP = 480;
 /** What winning this round's battle pays (victory summary): the win's TP, and the champion's on top in the final. */
 const winPay = (st: LuckRoomState) => ({ bp: (st.kind === 'pwt' ? PWT_WIN_BP : WIN_BP) + (st.round === tourRounds(st.kind).length - 1 ? CHAMP_BP : 0) });
 

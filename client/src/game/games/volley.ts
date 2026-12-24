@@ -180,4 +180,4 @@ export function step(c: Court, inputs: [Input, Input], snd: Sounds, ended = fals
 }
 
 /** TP for a finished match: a win pays more the bigger the margin; a loss pays a little for each point taken. */
-export const volleyPay = (mine: number, theirs: number) => (mine > theirs ? 220 + 12 * (mine - theirs) : 8 * mine);
+export const volleyPay = (mine: number, theirs: number) => (mine > theirs ? 450 + 25 * (mine - theirs) : 15 * mine);

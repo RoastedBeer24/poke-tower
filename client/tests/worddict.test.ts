@@ -230,13 +230,13 @@ describe('초성퀴즈', () => {
 describe('TP', () => {
   it('pays by score, capped', () => {
     expect(rushPay(0)).toBe(0);
-    expect(rushPay(50)).toBe(600);
+    expect(rushPay(50)).toBe(350);
     expect(rushPay(1000)).toBe(PAY_CAP);
-    expect(crushPay(100, false)).toBe(800);
-    expect(crushPay(100, true)).toBe(1100);
-    expect(choPay(10, 5, false)).toBe(600);
-    expect(choPay(10, 5, true)).toBe(480);
-    expect(choPay(10, 0, true)).toBe(200);
+    expect(crushPay(100, false)).toBe(500);
+    expect(crushPay(100, true)).toBe(700);
+    expect(choPay(10, 5, false)).toBe(360);
+    expect(choPay(10, 5, true)).toBe(288);
+    expect(choPay(10, 0, true)).toBe(120);
     expect(choPay(50, 5, false)).toBe(PAY_CAP);
   });
   it('has an explanation', () => {

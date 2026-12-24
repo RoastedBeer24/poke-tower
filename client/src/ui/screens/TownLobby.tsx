@@ -642,7 +642,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         return { name: '연락선 뱃사공', text: `라프라스 등에 타고 남쪽의 외딴 섬까지 건너 주지. 뱃삯은 ${tpText(FERRY_TP)}, 돌아오는 길은 공짜일세.${(m.tp ?? 0) < FERRY_TP ? '\n\n…TP가 모자라 보이는군.' : ''}`,
           choices: (m.tp ?? 0) < FERRY_TP ? undefined : [{ label: `외딴 섬으로 (${tpText(FERRY_TP)})`, run: () => {
             let ok = false;
-            updateSlot(s => { ok = payTp(s.meta, FERRY_TP); });
+            updateSlot(s => { ok = payTp(s.meta, FERRY_TP, 'ferry'); });
             if (!ok) { toast('TP가 모자라요.'); return; }
             playCry('lapras');
             fastTravel(ISLAND, FERRY[ISLAND].back);

@@ -11,8 +11,8 @@ export interface ShSupport { id: string; type: string; power: number }
 export interface ShStage { foe: string; hp: number; moves: number; rockEvery: number; rocks: number; pay: number; perMove: number }
 export type ShLevel = 'normal' | 'hard';
 export const SH_LEVELS: Record<ShLevel, { label: string; hp: number; moves: number; rockEvery: number; rocks: number; pay: number; perMove: number }> = {
-  normal: { label: '보통', hp: 4500, moves: 15, rockEvery: 4, rocks: 2, pay: 90, perMove: 8 },
-  hard: { label: '어려움', hp: 8500, moves: 14, rockEvery: 3, rocks: 3, pay: 200, perMove: 15 },
+  normal: { label: '보통', hp: 4500, moves: 15, rockEvery: 4, rocks: 2, pay: 220, perMove: 18 },
+  hard: { label: '어려움', hp: 8500, moves: 14, rockEvery: 3, rocks: 3, pay: 480, perMove: 34 },
 };
 
 /** A support's attack power: 50-100 from its best attacking stat. */

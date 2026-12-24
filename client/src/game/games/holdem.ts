@@ -5,6 +5,8 @@ import { deck, type PCard } from './cards';
 export const HE_BUYIN = 300;
 export const HE_HOUSE = 600; // the dealer's stack: break it and the table closes for the round
 export const HE_SB = 5, HE_BB = 10, HE_CAP = 4;
+/** Table stakes (free stakes, 2026-12): the buy-in, the dealer's stack, blinds and bets all x the table's unit. */
+export const HE_UNITS = [1, 10, 100, 1000] as const;
 export const betSize = (street: number) => (street >= 2 ? 20 : 10);
 export const STREET_KO = ['프리플롭', '플롭', '턴', '리버'];
 export const HAND_KO = ['하이 카드', '원 페어', '투 페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];

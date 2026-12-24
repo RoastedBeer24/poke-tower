@@ -9,7 +9,7 @@ import { noteDiary, noteStreak, streakOf, dayOf, dayLabel } from './diary';
 import { today } from './tp';
 import { noteUse } from './stats';
 /** expedition.ts PLACES' names (kept here: growth.ts mustn't import the expedition rules). */
-const TRIP_KO: Record<string, string> = { ridge: '바위 산맥', forest: '깊은 숲', reef: '해저 동굴', sky: '하늘 섬', ruins: '고대 유적' };
+const TRIP_KO: Record<string, string> = { ridge: '바위 산맥', forest: '깊은 숲', reef: '해저 동굴', sky: '하늘 섬', ruins: '고대 유적', volcano: '불꽃산 화구', snow: '은빛 설원', swamp: '안개 늪지', desert: '모래바람 사막', island: '먼바다 섬', moon: '달빛 숲 깊은 곳' };
 
 export type StatMode = 'climb' | 'tower' | 'house' | 'factory' | 'roulette' | 'luck' | 'adversity' | 'pwt' | 'pvp' | 'ghost';
 export const MODE_KO: Record<StatMode, string> = {

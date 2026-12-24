@@ -55,7 +55,7 @@ export interface CropDef {
   yield: [number, number];
   level: number; // farm level that unlocks it
   xp: number;
-  seasons: Season[]; // in season: grows x SEASON_SPEED, +SEASON_YIELD
+  seasons: Season[]; // in season: grows x SEASON_SPEED, SEASON_EXTRA chance of one more
   /** a berry tree (ripe = berry_<tree>.png, its own bag icon) */
   berry?: true;
   /** not sold: only a mutation brings it */
@@ -67,25 +67,25 @@ export interface CropDef {
 export const CROPS: Record<CropId, CropDef> = {
   mushroom: { id: 'mushroom', name: '작은버섯', tree: 'pecha', seed: 10, hours: 1, yield: [1, 1], level: 1, xp: 1, seasons: ['spring', 'autumn'] },
   leek: { id: 'leek', name: '대파', tree: 'wepear', seed: 25, hours: 3, yield: [1, 1], level: 1, xp: 3, seasons: ['autumn', 'winter'] },
-  bamboo: { id: 'bamboo', name: '작은죽순', tree: 'lum', seed: 120, hours: 4, regrow: 3, yield: [1, 1], level: 2, xp: 3, seasons: ['spring', 'summer'] },
+  bamboo: { id: 'bamboo', name: '작은죽순', tree: 'lum', seed: 80, hours: 4, regrow: 3, yield: [1, 1], level: 2, xp: 3, seasons: ['spring', 'summer'] },
   root: { id: 'root', name: '힘의뿌리', tree: 'chesto', seed: 60, hours: 6, yield: [1, 2], level: 3, xp: 6, seasons: ['winter', 'spring'] },
   bigmushroom: { id: 'bigmushroom', name: '큰버섯', tree: 'razz', seed: 90, hours: 8, yield: [1, 1], level: 4, xp: 8, seasons: ['autumn', 'winter'] },
-  tartapple: { id: 'tartapple', name: '새콤한사과', tree: 'cheri', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['summer'] },
-  sweetapple: { id: 'sweetapple', name: '달콤한사과', tree: 'persim', seed: 500, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['autumn'] },
+  tartapple: { id: 'tartapple', name: '새콤한사과', tree: 'cheri', seed: 300, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['summer'] },
+  sweetapple: { id: 'sweetapple', name: '달콤한사과', tree: 'persim', seed: 300, hours: 12, regrow: 8, yield: [2, 2], level: 5, xp: 10, seasons: ['autumn'] },
   herb: { id: 'herb', name: '부활초', tree: 'oran', seed: 160, hours: 16, yield: [1, 1], level: 6, xp: 16, seasons: ['spring', 'summer'] },
   balm: { id: 'balm', name: '향기버섯', tree: 'mago', seed: 260, hours: 24, yield: [1, 1], level: 8, xp: 24, seasons: ['winter'] },
-  syrupyapple: { id: 'syrupyapple', name: '꿀맛사과', tree: 'sitrus', seed: 1200, hours: 24, regrow: 16, yield: [2, 2], level: 10, xp: 24, seasons: ['summer', 'autumn'] },
+  syrupyapple: { id: 'syrupyapple', name: '꿀맛사과', tree: 'sitrus', seed: 700, hours: 24, regrow: 16, yield: [2, 2], level: 10, xp: 24, seasons: ['summer', 'autumn'] },
   // 2026-12: ordinary vegetables (Scarlet / Violet's sandwich ingredients and Sword / Shield's potatoes as icons, tools/home.py API_CROPS)
   lettuce: { id: 'lettuce', name: '양상추', tree: 'aguav', seed: 30, hours: 2, yield: [1, 1], level: 1, xp: 2, seasons: ['spring', 'autumn'] },
   potato: { id: 'potato', name: '감자', tree: 'rawst', seed: 40, hours: 4, yield: [1, 2], level: 2, xp: 4, seasons: ['spring', 'autumn'] },
   onion: { id: 'onion', name: '양파', tree: 'aspear', seed: 50, hours: 5, yield: [1, 1], level: 2, xp: 5, seasons: ['spring', 'winter'] },
-  cucumber: { id: 'cucumber', name: '오이', tree: 'lum', seed: 250, hours: 8, regrow: 5, yield: [2, 2], level: 4, xp: 6, seasons: ['summer'] },
-  tomato: { id: 'tomato', name: '토마토', tree: 'figy', seed: 300, hours: 10, regrow: 6, yield: [2, 3], level: 4, xp: 7, seasons: ['summer'] },
+  cucumber: { id: 'cucumber', name: '오이', tree: 'lum', seed: 150, hours: 8, regrow: 5, yield: [2, 2], level: 4, xp: 6, seasons: ['summer'] },
+  tomato: { id: 'tomato', name: '토마토', tree: 'figy', seed: 180, hours: 10, regrow: 6, yield: [2, 3], level: 4, xp: 7, seasons: ['summer'] },
   basil: { id: 'basil', name: '바질', tree: 'wepear', seed: 200, hours: 10, yield: [1, 1], level: 5, xp: 12, seasons: ['summer'] },
-  pepper: { id: 'pepper', name: '파프리카', tree: 'razz', seed: 400, hours: 12, regrow: 8, yield: [2, 2], level: 7, xp: 9, seasons: ['summer', 'autumn'] },
-  strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 600, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
+  pepper: { id: 'pepper', name: '파프리카', tree: 'razz', seed: 240, hours: 12, regrow: 8, yield: [2, 2], level: 7, xp: 9, seasons: ['summer', 'autumn'] },
+  strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 360, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
   // the pumpkin: a slow, valuable autumn crop (its icon made with PixelLab, tools/home_icons/pumpkin.png)
-  pumpkin: { id: 'pumpkin', name: '호박', tree: 'watmel', seed: 700, hours: 30, yield: [1, 1], level: 9, xp: 30, seasons: ['autumn'] },
+  pumpkin: { id: 'pumpkin', name: '호박', tree: 'watmel', seed: 600, hours: 30, yield: [1, 1], level: 9, xp: 30, seasons: ['autumn'] },
   ...berryDefs(),
 };
 /** Berry tree numbers: [kind, seed price, hours, regrow hours, yield, farm level, ship price, season]; mutants have no seed price. */
@@ -115,10 +115,11 @@ export const MUTATE_CHANCE = 0.15;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What a good sells for at 펠리퍼 택배. */
 export const PRICE: Record<GoodId, number> = {
-  mushroom: 24, leek: 60, bamboo: 70, root: 110, bigmushroom: 240, tartapple: 170, sweetapple: 170, herb: 420, balm: 700, syrupyapple: 420,
-  lettuce: 50, potato: 70, onion: 110, cucumber: 90, tomato: 110, basil: 330, pepper: 170, strawberry: 200, pumpkin: 1400,
+  // 2026-12 economy pass: regrowing crops (picked again every few hours) about 40% cheaper, the dearest single crops a little
+  mushroom: 24, leek: 60, bamboo: 50, root: 110, bigmushroom: 240, tartapple: 100, sweetapple: 100, herb: 380, balm: 600, syrupyapple: 250,
+  lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100,
   honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
-  pickle: 400, jam: 760, juice: 950, tea: 950, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840,
+  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
@@ -273,10 +274,11 @@ export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2']
 export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green']);
 export const CANS = [
   { name: '물뿌리개', price: 0, reach: 1, cap: 40 },
-  { name: '코덕물뿌리개', price: 6000, reach: 3, cap: 70 },
-  { name: '골덕물뿌리개', price: 18000, reach: 5, cap: 100 },
+  // price = the smithy's fee for the upgrade (forge.ts TOOLS.can; a merge that made it twice gives one back)
+  { name: '코덕물뿌리개', price: 2000, reach: 3, cap: 70 },
+  { name: '골덕물뿌리개', price: 6000, reach: 5, cap: 100 },
 ];
-export const SPRINKLER_PRICE = 8000, MAX_SPRINKLERS = 8;
+export const SPRINKLER_PRICE = 2500, MAX_SPRINKLERS = 8;
 export const MAX_PETS = 6;
 /** Farm level from xp (1-20, game/skills.ts profession 'farmer'). */
 export const farmLevel = (xp: number) => profLevel('farmer', xp);
@@ -314,7 +316,8 @@ export function seasonOfDay(d: number): Season {
   return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
 export const seasonAt = (t = Date.now()) => seasonOfDay(dayOf(t));
-export const SEASON_SPEED = 1.25, SEASON_YIELD = 1;
+/** In season: x1.25 growth and a 40% chance of one more (2026-12 economy pass: a flat +1 tripled the dear single crops). */
+export const SEASON_SPEED = 1.25, SEASON_EXTRA = 0.4;
 export const inSeason = (c: CropId, s: Season) => CROPS[c].seasons.includes(s);
 /** Chance of a rain day by season (winter: snow days instead, which only look white). */
 export const RAIN_RATE: Record<Season, number> = { spring: 0.22, summer: 0.2, autumn: 0.2, winter: 0.06 };
@@ -880,8 +883,9 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   let n = d.yield[0] + Math.floor(r() * (d.yield[1] - d.yield[0] + 1));
   if (r() < 0.02 * (Math.min(lv, 10) - 1) + 0.1 * (sk.bounty ?? 0)) n++; // a skilled farmer's extra one (풍작)
   const season = inGreen(h, i) || inSeason(d.id, seasonAt(now));
-  if (season) n += SEASON_YIELD + (sk.season ?? 0);
-  if (sk.bigfarm) n++;   // 대농
+  if (season && r() < SEASON_EXTRA) n++;
+  if (season && sk.season && r() < 0.3) n++;   // 제철 농부
+  if (sk.bigfarm && r() < 0.4) n++;   // 대농
   if (sk._star && r() < 0.1) n++;   // 다산 각인
   const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE ? mut : undefined;
   const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
@@ -1325,7 +1329,7 @@ export const RESET_V = 3;
 /** What a home's upgrades cost (the reset's refund): the house, land, the old hut, greenhouse, hives, store, sprinklers,
  *  the watering can, furniture, and the old 밭 넓히기 rows. */
 export function homeWorth(h: HomeSave & { hut?: number; plots?: number }): number {
-  const OLD_HOUSE = [0, 25000, 60000, 100000], OLD_HUT = [0, 20000, 60000];
+  const OLD_HOUSE = [0, 25000, 60000, 100000], OLD_HUT = [0, 20000, 60000], OLD_CANS = [0, 6000, 18000], OLD_SPR = 8000;
   let tp = 0;
   for (let l = 1; l <= Math.min(3, h.level ?? 0); l++) tp += OLD_HOUSE[l]!;
   for (let l = 1; l <= Math.min(LANDS.length - 1, h.land ?? 0); l++) tp += LANDS[l]!.price;
@@ -1333,8 +1337,8 @@ export function homeWorth(h: HomeSave & { hut?: number; plots?: number }): numbe
   if (h.green) tp += GREENHOUSE.price;
   tp += Math.min(HIVES.max, h.hives ?? 0) * HIVES.price;
   for (let l = 1; l <= Math.min(STORES.length - 1, h.store ?? 0); l++) tp += STORES[l]!.price;
-  tp += Math.min(MAX_SPRINKLERS, (h.sprinklers?.length ?? 0) + (h.sprSpare ?? 0)) * SPRINKLER_PRICE;
-  for (let l = 1; l <= Math.min(CANS.length - 1, h.can ?? 0); l++) tp += CANS[l]!.price;
+  tp += Math.min(MAX_SPRINKLERS, (h.sprinklers?.length ?? 0) + (h.sprSpare ?? 0)) * OLD_SPR;
+  for (let l = 1; l <= Math.min(2, h.can ?? 0); l++) tp += OLD_CANS[l]!;
   for (const [id, n] of Object.entries(h.decor ?? {})) tp += (DECOR[id]?.price ?? 0) * Math.max(0, n ?? 0);
   const old = Math.min(36, Math.max(OLD_START_PLOTS, h.plots ?? OLD_START_PLOTS));
   for (let k = 0; k < (old - OLD_START_PLOTS) / 6; k++) tp += OLD_PLOT_PRICES[k] ?? 0;

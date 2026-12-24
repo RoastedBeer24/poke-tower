@@ -371,10 +371,10 @@ export function dailySeed(day: number): number {
   return h;
 }
 export const freeSeed = () => Math.floor(Math.random() * 2 ** 31);
-/** TP for a cleared board: full pay within 4 minutes, down to the floor at 20; the daily pays half again. */
+/** TP for a cleared board: full pay (1,000) within 4 minutes, down to the floor at 20; the daily pays half again. */
 export function shisenPay(ms: number, daily: boolean): number {
   const t = Math.max(0, Math.min(1, (ms / 60000 - 4) / 16));
-  const base = 1600 - 1000 * t;
+  const base = 1000 - 600 * t;
   return Math.round((daily ? base * 1.5 : base) / 10) * 10;
 }
 export const mmss = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

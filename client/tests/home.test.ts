@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  newHome as rawHome, CANS, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
+  newHome as rawHome, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
   placeSprinklerAt, untill, fertilize, giveItem, bagCount, haveGood, oldPlotId, BAG_SIZES, bagOf, bagMove, toShed, fromShed, ensureTools, buyBag, decorFree, migrateHome, setPets, homeView, cleanView,
@@ -141,7 +141,7 @@ describe('마이 하우스 seasons and rain', () => {
     expect(h.field[P(1)]!.g).toBeCloseTo(6 * H, -3);
     expect(plotState(h, P(1), rainNoon + D)).toBe('thirsty');
   });
-  it('in season a crop grows faster and yields one more', () => {
+  it('in season a crop grows faster and may yield one more', () => {
     const june = dryNoon(2031, 6), oct = dryNoon(2031, 10);
     const h = newHome(); seeds(h, 'herb', 2); // herb: spring and summer
     plant(h, P(0), 'herb', june); water(h, P(0), june);
@@ -152,8 +152,8 @@ describe('마이 하우스 seasons and rain', () => {
     expect(h.field[P(1)]!.g).toBeCloseTo(2 * H, -3);
     expect(timeLeft(h.field[P(1)]!, undefined, oct)).toBeCloseTo(totalMs('herb') - 2 * H, -3);
     h.field[P(0)]!.g = totalMs('herb'); h.field[P(1)]!.g = totalMs('herb');
-    expect(harvest(h, P(0), june, () => 0.99)).toMatchObject({ n: 2, season: true });
-    expect(harvest(h, P(1), oct, () => 0.99)).toMatchObject({ n: 1, season: false });
+    expect(harvest(h, P(0), june, () => 0.3)).toMatchObject({ n: 2, season: true }); // under SEASON_EXTRA: one more
+    expect(harvest(h, P(1), oct, () => 0.3)).toMatchObject({ n: 1, season: false });
   });
 });
 
@@ -305,7 +305,7 @@ describe('마이 하우스 audit fixes', () => {
     migrateHome(m);
     expect(m.home!.v).toBe(4); expect(m.home!.level).toBe(0); expect(m.home!.xp).toBe(0); expect(m.home!.field[P(0)]).toBeUndefined();
     const gift = m.inbox?.find(i => i.id === 'gift:homereset');
-    expect(gift?.gift).toBe(25000 + 60000 + 100000 + LANDS[1]!.price + 20000 + CANS[1]!.price + 2000 + 5000 + 7500);
+    expect(gift?.gift).toBe(25000 + 60000 + 100000 + LANDS[1]!.price + 20000 + 6000 /* the can's old price */ + 2000 + 5000 + 7500);
     migrateHome(m);
     expect(m.inbox?.filter(i => i.id === 'gift:homereset').length).toBe(1);
     const fresh = { tp: 0, home: rawHome() } as unknown as Meta;

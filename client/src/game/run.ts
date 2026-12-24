@@ -328,7 +328,7 @@ export function miracleTrade(run: Run, monUid: string): Mon | null {
 export function runEndRewards(run: Run, meta: Meta): number {
   const stagesCleared = run.status === 'won' ? lastStage(run) : run.stage - 1;
   // x6 the first doubled numbers (owner's call, 2026-12: about 100 TP a minute)
-  const bp = Math.round((stagesCleared * 1200 + (run.status === 'won' ? 6000 : 0)) * ascensionBp(run.options.ascension));
+  const bp = Math.round((stagesCleared * 1800 + (run.status === 'won' ? 9000 : 0)) * ascensionBp(run.options.ascension));
   addTp(meta, bp, 'climb');
   // 스카우트 티켓: a piece a stage, a ticket for the clear
   addPieces(meta, stagesCleared, '탑 등반');

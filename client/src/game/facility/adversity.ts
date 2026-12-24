@@ -52,7 +52,7 @@ export function rewardChoices(seed: number, floor: number): string[] {
   return [...rng.shuffle([...ADV_ITEMS]).slice(0, 2).map(i => `item:${i}`), rng.pick(['heal', 'bp'])];
 }
 
-export const advBp = (floor: number, kind: DoorKind) => 80 * (2 + Math.floor(floor / 5) + (kind === 'elite' ? 3 : 0) + (kind === 'boss' ? 15 + floor : 0));
+export const advBp = (floor: number, kind: DoorKind) => 120 * (2 + Math.floor(floor / 5) + (kind === 'elite' ? 3 : 0) + (kind === 'boss' ? 15 + floor : 0));
 
 /** Rest: everyone gets back half their max HP and is cured of status. */
 export function rest(team: Mon[]) {

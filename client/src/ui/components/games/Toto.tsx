@@ -7,7 +7,8 @@ import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies } from '../../../game/dex';
 import { blockedWhy, practiceNow, setSeat, stakeMore, startPlay } from '../../../game/games/common';
-import { betsReturn, champChances, makeToto, matchesIn, oddsFor, pairOf, playMatch, ROUND_KO, TOTO_CHIPS, trainerInfo, winChance, type Toto, type TotoBets } from '../../../game/games/toto';
+import { StakePicker } from './Stake';
+import { betsReturn, champChances, makeToto, matchesIn, oddsFor, pairOf, playMatch, ROUND_KO, trainerInfo, winChance, type Toto, type TotoBets } from '../../../game/games/toto';
 import { Sprite, TrainerSprite } from '../Sprite';
 import { Kbd } from '../Kbd';
 import { BattleView, type Feed } from '../../screens/BattleView';
@@ -27,7 +28,7 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
   const [phase, setPhase] = useState<Phase>('make');
   const [round, setRound] = useState(0);
   const [bets, setBets] = useState<TotoBets>({ rounds: [] });
-  const [chip, setChip] = useState<number>(TOTO_CHIPS[1]);
+  const [chip, setChip] = useState<number>(100);
   const [pick, setPick] = useState<Record<number, number>>({}); // this round's picks before they are placed: match -> trainer
   const [champPick, setChampPick] = useState<number | null>(null);
   const [shown, setShown] = useState<boolean[]>([]); // results shown this round
@@ -90,7 +91,7 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
     if (!begin(chip)) return;
     setBets(b => ({ ...b, champ: { pick: champPick, amt: chip, odds } }));
     setStaked(chip);
-    sfx('confirm'); setPhase('bet'); setMsg(`${toto.trainers[champPick]!.name}의 우승에 ${chip} TP (×${odds.toFixed(1)})`);
+    sfx('confirm'); setPhase('bet'); setMsg(`${toto.trainers[champPick]!.name}의 우승에 ${chip.toLocaleString()} TP (×${odds.toFixed(1)})`);
   };
   const startRound = () => {
     const rb: TotoBets['rounds'][number] = [];
@@ -204,7 +205,7 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
       {(phase === 'champ' || phase === 'bet') && (
         <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="muted" style={{ fontSize: 12 }}>베팅 한 건에</span>
-          <div className="tabs">{TOTO_CHIPS.map(c => <button key={c} className={'tab' + (chip === c ? ' on' : '')} onClick={() => setChip(c)}>{c}</button>)}</div>
+          <StakePicker value={chip} set={setChip} max={Math.max(10, (meta.tp ?? 0))} />
           <span className="muted" style={{ fontSize: 12 }}>응원</span>
           <select style={{ width: 'auto' }} value={follow ?? ''} onChange={e => setFollow(e.target.value === '' ? null : +e.target.value)} title="응원하는 트레이너의 경기는 시작하면 바로 관전 화면이 열려요.">
             <option value="">없음</option>
@@ -213,7 +214,7 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
         </div>
       )}
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-        {phase === 'champ' && <button className="btn primary" data-numkeys onClick={placeChamp}>{champPick === null ? '우승 베팅 없이 진행' : `${toto.trainers[champPick]!.name} 우승에 ` + (practice ? '걸기' + PRACTICE : `${chip} TP`)}</button>}
+        {phase === 'champ' && <button className="btn primary" data-numkeys onClick={placeChamp}>{champPick === null ? '우승 베팅 없이 진행' : `${toto.trainers[champPick]!.name} 우승에 ` + (practice ? '걸기' + PRACTICE : `${chip.toLocaleString()} TP`)}</button>}
         {phase === 'bet' && <button className="btn primary" data-numkeys onClick={startRound}>{ROUND_KO[round]} 시작{Object.keys(pick).length ? (practice ? PRACTICE : ` (${(Object.keys(pick).length * chip).toLocaleString()} TP)`) : ''}</button>}
         {phase === 'play' && !allShown && <button className="btn small" onClick={() => setShown(s => s.map(() => true))}>모든 결과 보기</button>}
         {phase === 'play' && allShown && round < 2 && <button className="btn primary" data-numkeys onClick={nextRound}>{ROUND_KO[round + 1]}으로</button>}

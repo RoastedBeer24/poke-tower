@@ -6,6 +6,7 @@ import { baseForm, species, toID, REGION_DEX } from './dex';
 import { regionProgress } from './dexRewards';
 import { REGION_FORMS } from './battle/regionForms';
 import { REGION_IDS } from './regions';
+import { logTp } from './tp';
 
 const PASSIVES = data as Record<string, string>;
 
@@ -53,7 +54,7 @@ export function unlockPassive(meta: Meta, id: string): boolean {
   const base = baseForm(id);
   const price = passiveCost(meta, base);
   if (!passiveOf(base) || meta.tp < price || meta.passives?.includes(base)) return false;
-  meta.tp -= price;
+  meta.tp -= price; logTp(meta, 'passive', -price);
   meta.passives = [...(meta.passives ?? []), base];
   return true;
 }

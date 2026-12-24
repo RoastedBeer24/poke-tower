@@ -3,8 +3,6 @@
 // a total 4-17 (x61 down to x7); a double (two of a number) x11; a given triple x181; any triple x31.
 export type SicBet = string; // 'big' | 'small' | 'n:<1-6>' | 't:<4-17>' | 'dbl:<1-6>' | 'tri:<1-6>' | 'anytri'
 export const TOTAL_MULT: Record<number, number> = { 4: 61, 5: 31, 6: 18, 7: 13, 8: 9, 9: 7, 10: 7, 11: 7, 12: 7, 13: 9, 14: 13, 15: 18, 16: 31, 17: 61 };
-export const SIC_CHIPS = [10, 50, 100, 500] as const;
-export const SIC_MAX = 5000;
 export type Dice = [number, number, number];
 export const rollDice = (r: () => number = Math.random): Dice => [0, 0, 0].map(() => 1 + Math.floor(r() * 6)) as Dice;
 const isTriple = (d: Dice) => d[0] === d[1] && d[1] === d[2];

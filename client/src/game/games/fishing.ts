@@ -183,7 +183,7 @@ export interface TackleState {
 }
 /** The angler's gear; anglers from before the beach get the 낡은 낚싯대 they fished with. */
 export const tackleOf = (meta: Meta): TackleState => (meta.tackle ??= { rod: Object.keys(meta.fishDex ?? {}).length ? 1 : 0, bait: {}, gear: [], use: [], boss: {} });
-const payFor = (meta: Meta, tp: number) => payTp(meta, tp);
+const payFor = (meta: Meta, tp: number) => payTp(meta, tp, 'fishing');
 /** Why the next rod can't be bought ('' = it can). */
 export function rodBlock(meta: Meta, lv: number): string {
   const t = tackleOf(meta), next = RODS[t.rod + 1];

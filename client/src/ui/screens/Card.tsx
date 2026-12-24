@@ -6,6 +6,7 @@ import { updateSlot } from '../save';
 import { api } from '../../net/api';
 import type { Meta, SaveSlot } from '../../game/types';
 import { storageOf } from '../../game/storage';
+import { payTp } from '../../game/tp';
 import { koSpecies, ALL_SPECIES, species } from '../../game/dex';
 import { TITLES } from '../../game/meta';
 import { cardTheme, symbolCount, cardFrame, CARD_FRAMES, CARD_THEMES, frameOpen } from '../../game/cardThemes';
@@ -260,7 +261,7 @@ function CardThemes({ meta, save }: { meta: Meta; save: (fn: (m: Meta) => void) 
               {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
               {have ? <button className="btn small" disabled={cur === t.id} onClick={() => { sfx('select'); save(m => { m.card!.theme = t.id; }); }}>{cur === t.id ? '사용 중' : '사용'}</button>
                 : locked ? <span className="muted" style={{ fontSize: 11 }}>🔒 조건을 달성하면 열려요</span>
-                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={() => { if (!confirm(`${t.name} 배경을 ${t.price.toLocaleString()} TP에 살까요?`)) return; save(m => { if (m.tp < t.price) return; m.tp -= t.price; (m.cardThemes ??= []).push(t.id); m.card!.theme = t.id; }); toast(`${t.name} 배경을 샀다!`); }}>{t.price.toLocaleString()} TP</button>}
+                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={() => { if (!confirm(`${t.name} 배경을 ${t.price.toLocaleString()} TP에 살까요?`)) return; save(m => { if (!payTp(m, t.price, 'card')) return; (m.cardThemes ??= []).push(t.id); m.card!.theme = t.id; }); toast(`${t.name} 배경을 샀다!`); }}>{t.price.toLocaleString()} TP</button>}
             </div>
           );
         })}

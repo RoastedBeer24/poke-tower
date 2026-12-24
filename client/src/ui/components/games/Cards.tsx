@@ -4,8 +4,9 @@ import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, practiceNow, stakeMore, startPlay } from '../../../game/games/common';
 import { deck, rankText, SUIT_MARK, type PCard } from '../../../game/games/cards';
-import { bjReturn, bjValue, BJ_BETS, canSplit, dealerPlay, isBlackjack } from '../../../game/games/blackjack';
-import { betSize, dealerAct, handScore, cmpScore, HAND_KO, HE_BB, HE_BUYIN, HE_CAP, HE_HOUSE, HE_SB, STREET_KO } from '../../../game/games/holdem';
+import { StakePicker } from './Stake';
+import { bjReturn, bjValue, canSplit, dealerPlay, isBlackjack } from '../../../game/games/blackjack';
+import { betSize, dealerAct, handScore, cmpScore, HAND_KO, HE_BB, HE_BUYIN, HE_CAP, HE_HOUSE, HE_SB, HE_UNITS, STREET_KO } from '../../../game/games/holdem';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 
 export function PlayingCard({ c, down, small }: { c?: PCard; down?: boolean; small?: boolean }) {
@@ -23,7 +24,7 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
   // the shoe is reshuffled only between hands (60 cards are far more than one hand uses), so the cards a hand will
   // get are fixed when it is dealt
   const draw = () => shoe.current.pop() ?? deck(1)[0]!;
-  const [bet, setBet] = useState<number>(BJ_BETS[0]);
+  const [bet, setBet] = useState<number>(100);
   const [hands, setHands] = useState<BjHand[]>([]);
   const [cur, setCur] = useState(0);
   const [dealer, setDealer] = useState<PCard[]>([]);
@@ -115,8 +116,8 @@ export function Blackjack({ onClose }: { onClose: () => void }) {
       )}
       {phase !== 'play' && (
         <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <div className="tabs">{BJ_BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
-          <button className="btn primary" data-numkeys onClick={deal}>{practiceNow(meta, 'blackjack') ? `딜${PRACTICE}` : `${bet} TP 걸고 딜`}</button>
+          <StakePicker value={bet} set={setBet} max={practiceNow(meta, 'blackjack') ? Infinity : meta.tp ?? 0} />
+          <button className="btn primary" data-numkeys onClick={deal}>{practiceNow(meta, 'blackjack') ? `딜${PRACTICE}` : `${bet.toLocaleString()} TP 걸고 딜`}</button>
         </div>
       )}
     </GameFrame>
@@ -129,12 +130,14 @@ interface He {
   hole: [PCard[], PCard[]]; board: PCard[]; deck: PCard[];
   pot: number; street: number; bets: [number, number]; raises: number; toAct: 0 | 1; acted: [boolean, boolean];
   button: 0 | 1; over: boolean; log: string[]; show?: boolean;
+  /** the table's unit (HE_UNITS): blinds, bets, buy-in x this */ u: number;
 }
 const other = (s: 0 | 1) => (s === 0 ? 1 : 0) as 0 | 1;
 export function Holdem({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [t, setT] = useState<He | null>(null);
-  const [msg, setMsg] = useState(`${HE_BUYIN} TP로 칩을 사서 앉자. 블라인드 ${HE_SB}/${HE_BB}, 리밋 베팅.`);
+  const [u, setU] = useState<number>(1);
+  const [msg, setMsg] = useState('테이블을 고르고 TP로 칩을 사서 앉자. 리밋 베팅.');
   const busy = useRef(false);
   // Closing the window (or reloading the page) mid-session: the chips in front of you go back as TP (what is already in
   // the pot of an unfinished hand stays there, like a fold).
@@ -143,20 +146,20 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (f: () => void, ms: number) => { timers.current.push(setTimeout(f, ms)); };
   const sit = () => {
-    const why = blockedWhy(meta, 'holdem', HE_BUYIN);
+    const why = blockedWhy(meta, 'holdem', HE_BUYIN * u);
     if (why) return setMsg(why);
-    updateSlot(s => startPlay(s.meta, 'holdem', HE_BUYIN));
+    updateSlot(s => startPlay(s.meta, 'holdem', HE_BUYIN * u));
     sfx('confirm');
-    newHand({ stack: [HE_BUYIN, HE_HOUSE], button: 1 } as He);
+    newHand({ stack: [HE_BUYIN * u, HE_HOUSE * u], button: 1, u } as He);
   };
   const newHand = (prev: He) => {
-    if (prev.stack[0] < HE_BB || prev.stack[1] < HE_BB) return finish(prev);
+    if (prev.stack[0] < HE_BB * prev.u || prev.stack[1] < HE_BB * prev.u) return finish(prev);
     const d = deck(1);
     const button = other(prev.button);
-    const n: He = { stack: [...prev.stack] as [number, number], hole: [[d.pop()!, d.pop()!], [d.pop()!, d.pop()!]], board: [], deck: d, pot: 0, street: 0, bets: [0, 0], raises: 1, toAct: button, acted: [false, false], button, over: false, log: [] };
+    const n: He = { stack: [...prev.stack] as [number, number], hole: [[d.pop()!, d.pop()!], [d.pop()!, d.pop()!]], board: [], deck: d, pot: 0, street: 0, bets: [0, 0], raises: 1, toAct: button, acted: [false, false], button, over: false, log: [], u: prev.u };
     // heads-up: the button posts the small blind and acts first before the flop
     const sb = button, bb = other(button);
-    n.stack[sb] -= HE_SB; n.bets[sb] = HE_SB; n.stack[bb] -= HE_BB; n.bets[bb] = HE_BB;
+    n.stack[sb] -= HE_SB * n.u; n.bets[sb] = HE_SB * n.u; n.stack[bb] -= HE_BB * n.u; n.bets[bb] = HE_BB * n.u;
     n.log.push(`새 판: ${sb === 0 ? '내가' : '딜러가'} 스몰 블라인드`);
     setT(n); setMsg('');
     if (n.toAct === 1) later(() => dealerMove(n), 600);
@@ -166,9 +169,9 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     const { paid, free } = payRound('holdem', chips);
     setT(null);
     setMsg(free
-      ? (x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다!${PRACTICE}` : chips ? `칩 ${chips.toLocaleString()}개를 들고 일어났다.${PRACTICE}` : `칩을 모두 잃었다…${PRACTICE}`)
-      : x.stack[1] < HE_BB ? `딜러의 칩을 다 땄다! ${paid.toLocaleString()} TP로 바꿨다.` : chips ? `자리에서 일어나 ${paid.toLocaleString()} TP로 바꿨다.` : '칩을 모두 잃었다…');
-    cornerResult(paid, HE_BUYIN, free && chips > HE_BUYIN);
+      ? (x.stack[1] < HE_BB * x.u ? `딜러의 칩을 다 땄다!${PRACTICE}` : chips ? `칩 ${chips.toLocaleString()}개를 들고 일어났다.${PRACTICE}` : `칩을 모두 잃었다…${PRACTICE}`)
+      : x.stack[1] < HE_BB * x.u ? `딜러의 칩을 다 땄다! ${paid.toLocaleString()} TP로 바꿨다.` : chips ? `자리에서 일어나 ${paid.toLocaleString()} TP로 바꿨다.` : '칩을 모두 잃었다…');
+    cornerResult(paid, HE_BUYIN * x.u, free && chips > HE_BUYIN * x.u);
   };
   const collect = (x: He) => { x.pot += x.bets[0] + x.bets[1]; x.bets = [0, 0]; };
   const showdown = (x: He) => {
@@ -199,7 +202,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
     }
     const pay = (n: number) => { const p = Math.min(n, x.stack[who]); x.stack[who] -= p; x.bets[who] += p; };
     if (a === 'check' || a === 'call') { pay(toCall); x.log.push(`${name}: ${toCall ? '콜' : '체크'}`); }
-    else { pay(toCall + betSize(x.street)); x.raises++; x.acted = [false, false]; x.log.push(`${name}: ${a === 'bet' ? '벳' : '레이즈'}`); }
+    else { pay(toCall + betSize(x.street) * x.u); x.raises++; x.acted = [false, false]; x.log.push(`${name}: ${a === 'bet' ? '벳' : '레이즈'}`); }
     x.acted[who] = true;
     const even = x.bets[0] === x.bets[1] || x.stack[0] === 0 || x.stack[1] === 0;
     if (even && x.acted[0] && x.acted[1]) {
@@ -236,7 +239,12 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   if (!t) return (
     <GameFrame id="holdem" onClose={onClose}>
       <b style={{ textAlign: 'center' }}>{msg}</b>
-      <button className="btn primary" data-numkeys onClick={sit}>{practiceNow(meta, 'holdem') ? `앉기${PRACTICE}` : `${HE_BUYIN} TP로 앉기`}</button>
+      <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
+        <span className="muted" style={{ fontSize: 12 }}>테이블</span>
+        <div className="tabs">{HE_UNITS.map(k => <button key={k} className={'tab' + (u === k ? ' on' : '')} onClick={() => setU(k)} title={`블라인드 ${(HE_SB * k).toLocaleString()}/${(HE_BB * k).toLocaleString()}`}>{(HE_BUYIN * k).toLocaleString()}</button>)}</div>
+        <span className="muted" style={{ fontSize: 12 }}>블라인드 {(HE_SB * u).toLocaleString()}/{(HE_BB * u).toLocaleString()}</span>
+      </div>
+      <button className="btn primary" data-numkeys onClick={sit}>{practiceNow(meta, 'holdem') ? `앉기${PRACTICE}` : `${(HE_BUYIN * u).toLocaleString()} TP로 앉기`}</button>
     </GameFrame>
   );
   const toCall = t.bets[1] - t.bets[0];
@@ -264,7 +272,7 @@ export function Holdem({ onClose }: { onClose: () => void }) {
         <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button className="btn" onClick={() => me('fold')} disabled={!toCall || allIn}>폴드</button>
           <button className="btn primary" onClick={() => me(toCall ? 'call' : 'check')}>{toCall ? `콜 ${toCall}` : '체크'}</button>
-          <button className="btn primary" disabled={!canRaise} onClick={() => me(toCall ? 'raise' : 'bet')}>{toCall ? '레이즈' : '벳'} {betSize(t.street)}</button>
+          <button className="btn primary" disabled={!canRaise} onClick={() => me(toCall ? 'raise' : 'bet')}>{toCall ? '레이즈' : '벳'} {(betSize(t.street) * t.u).toLocaleString()}</button>
         </div>
       )}
       {!t.over && t.toAct === 1 && <span className="muted" style={{ textAlign: 'center' }}>딜러가 생각 중…</span>}

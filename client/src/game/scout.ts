@@ -125,7 +125,7 @@ export function reroll(meta: Meta, pins: string[] = [], type?: string): ScoutRes
   if (type && !TYPES.includes(type)) return { ok: false, why: '없는 타입이에요.' };
   const keep = s.list.map(c => (keeps(s, c, pins) ? c : null)) as ScoutCand[];
   if (keep.every(Boolean)) return { ok: false, why: '바꿀 후보가 없어요.' };
-  if (!payTp(meta, rerollPrice(s.rolls) + (type ? TYPE_TP : 0))) return { ok: false, why: 'TP가 모자라요.' };
+  if (!payTp(meta, rerollPrice(s.rolls) + (type ? TYPE_TP : 0), 'scout')) return { ok: false, why: 'TP가 모자라요.' };
   s.rolls++;
   s.list = roll(meta, s.day, s.rolls, keep, type);
   return { ok: true };
@@ -156,8 +156,8 @@ export function sign(meta: Meta, c: ScoutCand, ticket = false): ScoutResult {
     if (ticketsOf(meta) <= 0) return { ok: false, why: '스카우트 티켓이 없어요.' };
     if ((meta.tp ?? 0) < ticketExtra(c)) return { ok: false, why: 'TP가 모자라요.' };
     spendTicket(meta);
-    if (ticketExtra(c)) payTp(meta, ticketExtra(c));
-  } else if (!free && !payTp(meta, candPrice(c))) return { ok: false, why: 'TP가 모자라요.' };
+    if (ticketExtra(c)) payTp(meta, ticketExtra(c), 'scout');
+  } else if (!free && !payTp(meta, candPrice(c), 'scout')) return { ok: false, why: 'TP가 모자라요.' };
   if (free) meta.scoutFree = (meta.scoutFree ?? 0) + 1;
   if (trial) { delete trial.trialDay; noteDiary(trial, 'met', trial.rec?.from); }
   else deposit(meta, [structuredClone(c.mon)]);

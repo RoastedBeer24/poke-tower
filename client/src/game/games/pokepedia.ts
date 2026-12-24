@@ -206,7 +206,7 @@ export type BallGrade = 'masterball' | 'beastball' | 'ultraball' | 'greatball' |
 export const BALL_NAME: Record<BallGrade, string> = { masterball: '마스터볼', beastball: '울트라볼', ultraball: '하이퍼볼', greatball: '슈퍼볼', pokeball: '몬스터볼' };
 /** 7 or less = 마스터볼, 11 = 울트라볼, 15 = 하이퍼볼, 20 = 슈퍼볼, more = 몬스터볼 (the bounds belong to the better grade). */
 export const pediaGrade = (score: number): BallGrade => (score <= 7 ? 'masterball' : score <= 11 ? 'beastball' : score <= 15 ? 'ultraball' : score <= 20 ? 'greatball' : 'pokeball');
-export const PEDIA_PAY: Record<BallGrade, number> = { masterball: 900, beastball: 700, ultraball: 500, greatball: 350, pokeball: 200 };
+export const PEDIA_PAY: Record<BallGrade, number> = { masterball: 540, beastball: 420, ultraball: 300, greatball: 210, pokeball: 120 };
 /** The daily pays half again as much. */
 export const DAILY_BONUS = 1.5;
 /** TP for a solved puzzle (a given-up one pays nothing). */

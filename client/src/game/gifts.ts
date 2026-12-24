@@ -60,7 +60,7 @@ function take(meta: Meta, g: GiftThing): boolean {
   if (giftProblem(meta, g)) return false;
   const h = homeOf(meta);
   switch (g.kind) {
-    case 'tp': return payTp(meta, g.n);
+    case 'tp': return payTp(meta, g.n, 'gift');
     case 'good': return takeGood(h, g.item as GoodId, g.n) === g.n;
     case 'ball': { const b = ballsOf(meta); b[g.item as BallId] = (b[g.item as BallId] ?? 0) - g.n; return true; }
     case 'decor': { h.decor[g.item] = (h.decor[g.item] ?? 0) - g.n; if (!h.decor[g.item]) delete h.decor[g.item]; return true; }
