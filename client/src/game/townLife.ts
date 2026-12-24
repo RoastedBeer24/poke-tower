@@ -81,8 +81,9 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number }[] }
-/** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps. */
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; warps: { x: number; y: number }[] }
+/** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
+ *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle). */
 export function openTiles(m: MapJson): [number, number][] {
   const w = m.w, h = m.h, ok = (x: number, y: number) => m.walk[y]?.[x] === '1';
   const seen = new Int32Array(w * h).fill(-1);
@@ -100,11 +101,11 @@ export function openTiles(m: MapJson): [number, number][] {
     if (comp.length > best.length) best = comp;
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
-  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y)).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
 // The farm has no follower to sense them (no follower on the home maps), so the mine takes its place.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -163,6 +164,12 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.88) return { kind: 'ore', key: rng.pick(['moon', 'silver']), n: 1 };
     return { kind: 'held', key: rng.pick(HELD) };
   }
+  if (map === 'asdal/icecave') {
+    if (r < 0.3) return { kind: 'ore', key: rng.pick(['moon', 'silver', 'gem']), n: 1 };
+    if (r < 0.65) return { kind: 'tp', n: rng.int(5, 12) * 100 };
+    if (r < 0.88) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 4) };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
   if (map === 'asdal/skypillar') {
     if (r < 0.35) return { kind: 'ore', key: rng.pick(['moon', 'gem']), n: 1 };
     if (r < 0.65) return { kind: 'tp', n: rng.int(5, 12) * 100 };
@@ -202,6 +209,25 @@ export function takeDowse(meta: Meta, id: string, day = today()): (DowseLoot & {
   const d = dowseOf(meta, day);
   if (d.got!.includes(id)) return null;
   const loot = dowseLoot(id);
+  return giveLoot(meta, d, id, loot);
+}
+/** 얼음 동굴's deep platform: an item ball once a day (the same on every device), richer than a dowsing find. Kept with
+ *  the day's dowsing finds (`meta.dowse.got`, id `<day>:icecave:deep`). */
+export const ICE_TREASURE = { map: 'asdal/icecave', x: 20, y: 23 } as const;
+export const iceTreasureId = (day = today()) => `${day}:icecave:deep`;
+export function iceTreasureLoot(day = today()): DowseLoot {
+  const rng = new Rng(hash(`icedeep:${day}`)), r = rng.next();
+  if (r < 0.4) return { kind: 'tp', n: rng.int(15, 30) * 100 };
+  if (r < 0.7) return { kind: 'ore', key: rng.pick(['gem', 'moon', 'gold']), n: 2 };
+  if (r < 0.85) return { kind: 'held', key: rng.pick(['nevermeltice', 'icyrock']) };
+  return { kind: 'item', key: 'good:nugget', n: 2 };
+}
+export function takeIceTreasure(meta: Meta, day = today()): (DowseLoot & { lvUp?: number }) | null {
+  const d = dowseOf(meta, day), id = iceTreasureId(day);
+  if (d.got!.includes(id)) return null;
+  return giveLoot(meta, d, id, iceTreasureLoot(day));
+}
+function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseLoot & { lvUp?: number } {
   switch (loot.kind) {
     case 'tp': addTp(meta, Math.round(loot.n * exploreTune(meta).dowseTp), 'dowse'); break;
     case 'item': giveItem(homeOf(meta), loot.key as never, loot.n); break;
@@ -218,12 +244,12 @@ export function takeDowse(meta: Meta, id: string, day = today()): (DowseLoot & {
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
-  'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원',
+  'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원', 'asdal/icecave': '얼음 동굴',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -254,11 +280,11 @@ export function wildWx(place: string, t = Date.now()): Wx[] {
   return out;
 }
 /** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/80. */
-export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean }
+export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
-const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield';
+const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
@@ -367,6 +393,10 @@ export const WILD: WildDef[] = [
   ...g([SN], 'sneasel weavile', { when: NIGHT }),
   ...g([SN], 'articuno regice', { legend: true }),
   ...g([SN], 'kyurem glastrier', { wx: ['snow'], legend: true }),
+  // 얼음 동굴 (under the snowfield, its floor all ice): cave-dwelling ice Pokemon, Regice far more often than outside
+  ...g([IC], 'snorunt sneasel bergmite spheal swinub smoochum snom cubchoo', {}),
+  ...g([IC], 'glalie froslass avalugg walrein mamoswine weavile frosmoth beartic cryogonal', { rare: true }),
+  ...g([IC], 'regice', { legend: true, boost: 6 }),
   ...g([F], 'celebi', { when: ['dawn', 'morning'], legend: true }),
   ...g([F], 'shaymin', { when: DAYS, months: SPRING, legend: true }),
   ...g([F], 'virizion zarude', { legend: true }),
@@ -397,7 +427,7 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
   const n = rng.weighted<number>([[0, 2], [1, 4], [2, 3], [3, 1]]) + extra;   // extra = 출현 파워 (game/sandwich.ts)
   const out: WildSpot[] = [];
   for (let i = 0; i < n; i++) {
-    const def = rng.weighted(pool.map(p => [p, p.legend ? 0.125 : p.rare ? 1 : 10] as [WildDef, number]));
+    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.125 : p.rare ? 1 : 10) * (p.boost ?? 1)] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (out.some(o => o.sp === def.sp)) continue;

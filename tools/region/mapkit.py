@@ -30,6 +30,7 @@ def row(w):
 MB_TALL_GRASS, MB_LONG_GRASS = 0x02, 0x03
 MB_SAND, MB_DEEP_SAND = 0x21, 0x06
 MB_FISHABLE = {0x10, 0x11, 0x12, 0x14, 0x15}   # pond, interior deep, deep, Sootopolis deep, ocean water
+MB_ICE = 0x20   # Shoal Cave's ice floor: you slide over it (the town's icy movement, Town.tsx)
 MB_SURF = MB_FISHABLE | {0x13, 0x19, 0x50, 0x51, 0x52, 0x53}   # + waterfall, no-surfacing, the four currents
 TAAR = os.path.join(HERE, 'assets', 'taar')
 _layouts = None
@@ -641,6 +642,7 @@ class Map:
         elif os.path.exists(base + '_doors.png'):
             os.remove(base + '_doors.png')
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
+        ice = [''.join('1' if self.behav[y][x] == MB_ICE and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
         surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         # Ladders and side doors in copied rooms: where the usual landing (above an indoor warp, below an outdoor one) is
@@ -661,6 +663,7 @@ class Map:
                 **({'roam': roam} if sand else {}),
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
+                **({'ice': ice} if any('1' in r for r in ice) else {}),
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1' and not n.get('dig') and not n.get('fixture') and surf[n['y']][n['x']] != '1':

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { townFx } from './Town';
-import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
+import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
@@ -25,7 +25,7 @@ const LIFE_MAPS: string[] = [...WILD_PLACES];
 const WILD_WHERE: Record<WildPlace, string> = {
   mauville: '광장에 놀러 왔다', 'asdal/beach': '해변에 놀러 왔다', 'asdal/underground': '발굴장에 나타났다',
   'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
-  'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다',
+  'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
@@ -48,7 +48,9 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     return best <= 2 ? EMO.surprise : best <= 6 ? EMO.curious : null;
   }).current;
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
-  const build = (meta: Meta, blocked: (map: string) => Set<string>): Record<string, Spot[]> => {
+  const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
+    // the ice cave's treasure tile stays clear of finds and visitors
+    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); return s; };
   const day = today(), now = Date.now(), wxDay = weatherAt(), wet = wxDay === 'rain' || wxDay === 'snow';
   const slot = slotNow();
   const spots: Record<string, Spot[]> = {};
@@ -80,6 +82,16 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       } });
     }
   }
+  // 얼음 동굴: the day's treasure on the deep platform, past the sliding puzzle
+  if (!dowseTaken(meta, iceTreasureId(day))) add(ICE_TREASURE.map, { id: 'icedeep', kind: 'npc', x: ICE_TREASURE.x, y: ICE_TREASURE.y, gfx: 'item_ball', hint: 'check', talk: (): Talk => {
+    let loot: ReturnType<typeof takeIceTreasure> = null;
+    updateSlot(s => { loot = takeIceTreasure(s.meta, day); });
+    if (!loot) return { name: '', text: '오늘은 이미 챙겼다. 내일 다시 오면 또 무언가가 있을 것 같다.' };
+    sfx('buy');
+    townFx(ICE_TREASURE.map, ICE_TREASURE.x, ICE_TREASURE.y, 'dig_find');
+    const lv = (loot as { lvUp?: number }).lvUp;
+    return { name: '', text: `얼음 동굴 가장 깊은 곳에서 반짝이던 것을 주웠다!\n\n${eul(lootText(loot))} 얻었다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
+  } });
   hiddenRef.current = hidden;
   foundRef.current = found;
 

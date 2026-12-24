@@ -74,12 +74,12 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
 }
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -87,6 +87,7 @@ const TILE = 16;
 const WALK_MS = 200;
 const RUN_MS = 110;
 const BIKE_MS = 70;   // 자전거
+const SLIDE_MS = 120; // a tile of sliding over ice
 const TURN_MS = 110; // a tap shorter than this only turns the player
 
 const BASE = import.meta.env.BASE_URL + 'town/';
@@ -1244,7 +1245,15 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       }
       const wasMoving = me.moving;
       advance(me, dt);
-      if (wasMoving && !me.moving && !state.busy) {
+      // Ice (얼음 동굴): a step that ends on the ice slides on the same way until a rock, a wall or bare ground stops it.
+      const [sdx, sdy] = DIRS[me.dir];
+      const sliding = wasMoving && !me.moving && !state.busy && map.ice?.[me.y]?.[me.x] === '1' && !blocked(me.x + sdx, me.y + sdy, me) && !warpAt(me.x + sdx, me.y + sdy);
+      if (sliding) {
+        state.path = []; state.afterPath = null;
+        tryStep(me, me.dir, false, true);
+        me.dur = SLIDE_MS; me.running = false; me.slide = true;
+      } else if (wasMoving && !me.moving) me.slide = false;
+      if (!sliding && wasMoving && !me.moving && !state.busy) {
         const w = warpAt(me.x, me.y);
         if (w) takeWarp(w);
         else {
@@ -1293,6 +1302,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
+            if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           // Shy ones step to the tile farthest from you, bold ones to the nearest (running into you starts the battle).
@@ -1326,7 +1336,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         // Walking: step, stand, other step, stand (half a tile each, 100 ms). Running: the run frames back and
         // forth one per tile (110 ms), not every half tile, which made the legs flicker.
         // The protagonists (심향 / 금선, tools/town/hero.py) have HGSS's real run frames in the same columns.
-        const col = between ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
+        const col = a.slide ? 0 : between ? [3, 4, 5, 4][a.step % 4]! : !a.moving ? 0 : a.running ? [3, 4, 5, 4][a.step % 4]! : half ? 0 : 1 + a.step % 2;
         const fs = im.naturalWidth / 6;   // 32 px cells (other sizes are drawn into 32x32 too)
         g.drawImage(im, col * fs, HERO_ROW[a.dir] * fs, fs, fs, x - 8, y - 16, 32, 32);
         return;
@@ -1341,7 +1351,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         return;
       }
       const hasRun = im.naturalWidth >= 16 * 18;
-      let f = a.moving ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
+      let f = a.moving && !a.slide ? WALK[a.dir][a.step % 2] : FRAME[a.dir];
       if (a.moving && a.running && hasRun) f += 9;
       // Field objects (berry trees, rocks, boulders, item balls, dolls): one frame, never turned or mirrored
       // (a rock's other frames are its Rock Smash crumble).
