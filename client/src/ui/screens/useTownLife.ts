@@ -19,7 +19,7 @@ import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
-import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire, ROAM_THROWS } from '../../game/roam';
+import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire } from '../../game/roam';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
 
@@ -179,7 +179,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
         const roam = isRoamId(m.id);
         if (roam) updateSlot(s => seeRoamer(s.meta, roamerOfId(m.id), place));
         const text = roam
-          ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. 볼을 ${ROAM_THROWS}번 던지면 다시 달아나 버리지만, 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`
+          ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. 볼에서 나와도 도망치지는 않지만 머무는 시간이 짧다. 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`
           : alpha
           ? `우두머리 ${iga(name)} 붉게 빛나는 눈으로 이쪽을 노려보고 있다!${look}\n\n${alphaBeaten(meta, m.id, w) ? '배틀에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '배틀에서 이겨야 잡을 수 있을 것 같다.'}`
           : m.legend

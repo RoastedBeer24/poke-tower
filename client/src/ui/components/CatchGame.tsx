@@ -8,7 +8,7 @@ import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -106,7 +106,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball), sp);
+  const chanceNow = alphaSure(sp, place, shiny, !!alpha) ? ALPHA_SURE : catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball), sp);
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const own = shown.filter(b => ballCount(meta, b) > 0);
   // the stage's width on screen, so the Pokemon's sprite grows with the window
@@ -129,7 +129,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     sfx('select');
     setLine(`${name}${CATCH_BERRIES[b].line.startsWith(CATCH_BERRIES[b].name) ? '에게 ' : ' '}${CATCH_BERRIES[b].line}`);
   };
-  const left = throwsLeft(meta, id, w, sp, place, !!alpha);
+  const left = throwsLeft(meta, id, w, sp, place, !!alpha, shiny);
 
   /** Throw from (sx, sy) toward (tx, ty) before the curve; `dir` = the spin (-1 / 0 / 1). */
   const throwAt = (sx: number, sy: number, fx: number, fy: number, dir: number) => {
@@ -312,10 +312,16 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
               {fed && <span className="catch-chip berry">{CATCH_BERRIES[fed].name}</span>}
             </div>
             {phase !== 'end' && (
-              <div className="catch-hud right" title="볼을 한 번 던질 때마다 1턴이 지나요">
-                <span>남은 턴</span>
-                {Array.from({ length: Math.max(0, Math.min(8, left)) }, (_, i) => <i key={i} className="catch-pip" />)}
-              </div>
+              left === Infinity ? (
+                <div className="catch-hud right" title="이 포켓몬은 도망치지 않아요">
+                  <span>도망치지 않음</span>
+                </div>
+              ) : (
+                <div className="catch-hud right" title="볼을 한 번 던질 때마다 1턴이 지나요">
+                  <span>남은 턴</span>
+                  {Array.from({ length: Math.max(0, Math.min(8, left)) }, (_, i) => <i key={i} className="catch-pip" />)}
+                </div>
+              )
             )}
             {over.layer}
           </div>

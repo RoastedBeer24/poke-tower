@@ -70,3 +70,39 @@ describe('wild spawn shares', () => {
     expect(shown / n).toBeGreaterThan(0.22); expect(shown / n).toBeLessThan(0.38);
   });
 });
+
+describe('shiny and legendary visitors never run off', async () => {
+  const { throwBall, staysPut, alphaSure, beatAlpha, ALPHA_SURE } = await import('../src/game/catch');
+  const newMeta = () => ({ tp: 0, works: { forge: { ore: {}, xp: 0, goods: [] }, flags: [] } });
+  const throwMany = (sp: string, shiny: boolean, place: WildPlace) => {
+    const meta = newMeta() as never as import('../src/game/types').Meta;
+    meta.catchBalls = { poke: 50 } as never;
+    const kinds: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const r = throwBall(meta, { id: `wild:${sp}:${place}:0:1`, sp, shiny, place, w: 1, ball: 'poke', t: 'hit', curve: false }, 0.999, 0, 1, () => 0.5);
+      if (!r) break;
+      kinds.push(r.kind);
+    }
+    return kinds;
+  };
+  it('a legend and a shiny keep breaking out, never flee or time out', () => {
+    expect(staysPut('raikou', 'mauville')).toBe(true);
+    expect(staysPut('dragonite', 'asdal/skypillar', true)).toBe(true);
+    expect(staysPut('dragonite', 'asdal/skypillar')).toBe(false);
+    expect(throwMany('raikou', false, 'mauville')).toEqual(Array(12).fill('broke'));
+    expect(throwMany('pidgeot', true, 'mauville')).toEqual(Array(12).fill('broke'));
+  });
+  it('a beaten shiny or legendary 우두머리 is all but sure', () => {
+    expect(alphaSure('raikou', 'mauville', false, true)).toBe(true);
+    expect(alphaSure('pidgeot', 'mauville', true, true)).toBe(true);
+    expect(alphaSure('pidgeot', 'mauville', false, true)).toBe(false);
+    const meta = newMeta() as never as import('../src/game/types').Meta;
+    meta.catchBalls = { poke: 5 } as never;
+    beatAlpha(meta, 'wild:raikou:mauville:0:1', 1);
+    const r = throwBall(meta, { id: 'wild:raikou:mauville:0:1', sp: 'raikou', shiny: false, place: 'mauville', w: 1, ball: 'poke', t: 'hit', curve: false, alpha: true }, 0.9, 0, 1, () => 0.5);
+    expect(r?.chance).toBe(ALPHA_SURE);
+  });
+  it('an ordinary one still runs off', () => {
+    expect(throwMany('pidgeot', false, 'mauville').at(-1)).not.toBe('broke');
+  });
+});

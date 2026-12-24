@@ -1,7 +1,8 @@
 // 배회 전설 (owner's pick 1, 2026-12): Raikou / Entei / Suicune (Gold / Silver / Crystal, HGSS) and Galarian Articuno /
 // Zapdos / Moltres (Sword / Shield's Crown Tundra) roam the outdoor maps. Each player has their own (seeded by meta.wildSalt):
 // every ROAM_SEG minutes a roamer is somewhere else, at some stops (ROAM_APPEAR) shows itself there for ROAM_SHOW minutes, then moves on. Found, it gives
-// only ROAM_THROWS throws before running off (gone until its next stop), but every throw ever made at it tires it a little
+// as many throws as you like while it is there (catch.ts staysPut: legends never run off; it moves on only when its stop
+// ends), and every throw ever made at it tires it a little
 // (ROAM_TIRE per throw, at most ROAM_TIRE_MAX), so the catch builds up over encounters. Where it was last seen is kept for the
 // phone's map app. Caught = it stops roaming. Pure rules; ui/screens/useTownLife.ts puts the spot on the map.
 import type { Meta } from './types';

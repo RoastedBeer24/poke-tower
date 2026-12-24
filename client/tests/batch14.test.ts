@@ -176,13 +176,13 @@ describe('배회 전설', () => {
     const differ = ROAMERS.some(r => [0, 1, 2, 3, 4, 5].some(k => roamAt(r, t0 + k * 15 * 60_000, 1).place !== roamAt(r, t0 + k * 15 * 60_000, 2).place));
     expect(differ).toBe(true);
   });
-  it('two throws then gone, but it tires across encounters; a catch ends its roaming', () => {
+  it('never runs off while it is there, tires with every throw; a catch ends its roaming', () => {
     const meta = { tp: 0, wildSalt: 1, stats: { catch: 5 }, catchBalls: { ultra: 20 }, storage: { mons: [], capacity: 0 } } as unknown as Meta;
     const id = 'roam:suicune:100';
     expect(turnsOf('suicune', 'asdal/beach', id)).toBe(ROAM_THROWS);
     const o = { id, sp: 'suicune', shiny: false, place: 'asdal/beach' as const, w: 1, ball: 'ultra' as const, t: 'great' as const, curve: false };
-    expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('broke');   // never flees early
-    expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('out');
+    expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('broke');   // never flees (staysPut)
+    expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('broke');
     expect(roamTire(meta, 'suicune')).toBeCloseTo(1.5);
     const r = throwBall(meta, { ...o, id: 'roam:suicune:101' }, 0, 1)!;
     expect(r.kind).toBe('caught');

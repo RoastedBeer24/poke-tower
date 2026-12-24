@@ -3,7 +3,7 @@
 // 하이퍼볼) are their own stock, `meta.catchBalls`: 몬스터볼 from the 도구 노점, all three from the smithy. A caught one goes
 // straight into the box like a scout signing. Each visitor stays only a few turns (one throw = one turn, CATCH_TURNS by
 // class); when they are used up it runs off and is gone from the outdoors for its window. It may also run off after a ball
-// it broke out of. The roll is made and saved before the animation, so a reload never re-rolls. 2026-12 additions (owner's
+// it broke out of. Shiny and 전설 · 환상급 ones never run off (staysPut). The roll is made and saved before the animation, so a reload never re-rolls. 2026-12 additions (owner's
 // picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
 import type { Meta, Mon } from './types';
 import { species, isLegendary, evolutions } from './dex';
@@ -179,8 +179,8 @@ export const ALPHA_RATE = 0.08;
 export const ALPHA_LEVEL = 68;
 export const ALPHA_CHANCE = 1.25;
 /** This visitor is a 우두머리 (seeded by its spot id; only catchable, non-legendary ones). */
-export const isAlpha = (id: string, sp: string, place: WildPlace, mult = 1) =>
-  canCatch(sp) && catchClass(sp, place) !== 'legend' && hash(`alpha:${id}`) % 1000 < ALPHA_RATE * mult * 1000;
+export const isAlpha = (id: string, sp: string, _place: WildPlace, mult = 1) =>
+  canCatch(sp) && hash(`alpha:${id}`) % 1000 < ALPHA_RATE * mult * 1000;
 /** A 우두머리 beaten in battle this window (it can be caught now). */
 export const alphaBeaten = (meta: Meta, id: string, _w?: number) => (triedNow(meta)?.beat ?? []).includes(id);
 export function beatAlpha(meta: Meta, id: string, w: number) { const t = triedOf(meta, w, id); if (!(t.beat ?? []).includes(id)) t.beat = [...(t.beat ?? []), id]; }
@@ -320,11 +320,18 @@ const triedOf = (meta: Meta, w: number, id: string): TriedSave => {
 export const wildDone = (meta: Meta, id: string, _w?: number) => (triedNow(meta)?.done ?? []).includes(id);
 /** Throws made at this visitor so far. */
 export const throwsMade = (meta: Meta, id: string) => triedNow(meta)?.n?.[id] ?? 0;
+/** A shiny 우두머리 or a 전설 · 환상급 우두머리, once beaten, is all but sure to be caught (owner's call, 2026-12: meeting
+ *  one is already rare enough). */
+export const ALPHA_SURE = 0.97;
+export const alphaSure = (sp: string, place: WildPlace, shiny: boolean, alpha: boolean) => alpha && (shiny || catchClass(sp, place) === 'legend');
+/** Shiny and 전설 · 환상급 visitors never run off (owner's call, 2026-12: losing one is only frustrating): no break-out
+ *  flight and no turn limit; a roamer still moves on at the end of its stop. */
+export const staysPut = (sp: string, place: WildPlace, shiny = false) => shiny || catchClass(sp, place) === 'legend';
 /** Turns it stays: its class, one less if timid, one more if curious (given its spot id). */
 export const turnsOf = (sp: string, place: WildPlace, id?: string) => id && isRoamId(id) ? ROAM_THROWS : Math.max(1, CATCH_TURNS[catchClass(sp, place)] + (id ? TEMPERS[temperOf(id)].turns : 0));
 /** Turns this visitor has left (sp / place give its class; without them the most any visitor has). */
-export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace, alpha = false) =>
-  Math.max(0, (sp && place ? turnsOf(sp, place, id) + extraTurns(meta, alpha) : MAX_THROWS) - throwsMade(meta, id));
+export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace, alpha = false, shiny = false) =>
+  sp && place && staysPut(sp, place, shiny) ? Infinity : Math.max(0, (sp && place ? turnsOf(sp, place, id) + extraTurns(meta, alpha) : MAX_THROWS) - throwsMade(meta, id));
 /** 탐험가 turns on top of a visitor's own: 끈질긴 추적, and 우두머리 사냥꾼 against a 우두머리. */
 export const extraTurns = (meta: Meta, alpha = false) => { const k = exploreTune(meta); return k.turns + (alpha ? k.alphaTurns : 0); };
 export function catchBlock(meta: Meta, id: string, w: number, alpha = false): string | null {
@@ -348,9 +355,11 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const mood = temperNow(meta, o.id, o.w);
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
-  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used), o.sp);
+  const chance0 = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used), o.sp);
+  const chance = o.t !== 'miss' && alphaSure(o.sp, o.place, o.shiny, !!o.alpha) ? ALPHA_SURE : chance0;
   if (roam) roamThrow(meta, roamerOfId(o.id));   // it tires (counted after this throw's odds)
-  const left = used < turnsOf(o.sp, o.place, o.id) + extraTurns(meta, !!o.alpha);
+  const stays = staysPut(o.sp, o.place, o.shiny);
+  const left = stays || used < turnsOf(o.sp, o.place, o.id) + extraTurns(meta, !!o.alpha);
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
   if (o.t === 'miss') return left ? end('miss', 0) : end('out', 0);
   // the ball held it: the berry is eaten up, a sleeper wakes
@@ -384,6 +393,6 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.
   const miss = (roll - chance) / Math.max(0.01, 1 - chance);
   const shakes = miss < 0.4 ? 2 : miss < 0.75 ? 1 : 0;
-  if (!roam && flee < FLEE_RATE[cls] * TEMPERS[mood].flee * k.flee) return end('fled', shakes);   // a roamer runs off only when its throws are used
+  if (!roam && !stays && flee < FLEE_RATE[cls] * TEMPERS[mood].flee * k.flee) return end('fled', shakes);   // a roamer runs off only when its throws are used
   return { ...(left ? end('broke', shakes) : end('out', shakes)), woke };
 }
