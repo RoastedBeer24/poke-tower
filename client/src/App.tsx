@@ -40,6 +40,7 @@ const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomSc
 const RecordsScreen = lazyOf(() => import('./ui/screens/Records'), 'RecordsScreen');
 const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeScreen');
 const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
+const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
 const HouseRoomScreen = lazyOf(() => import('./ui/screens/HouseRoom'), 'HouseRoomScreen');
 const Multi = lazyOf(() => import('./ui/screens/Multi'), 'Multi');
@@ -132,6 +133,7 @@ export default function App() {
       {current === 'records' && <RecordsScreen />}
       {current === 'practice' && <PracticeScreen />}
       {current === 'alpha' && <AlphaScreen />}
+      {current === 'alpharoom' && <AlphaRoomScreen />}
       {current === 'houseroom' && <HouseRoomScreen />}
       {current === 'multi' && <Multi />}
       {current === 'coop' && <CoopScreen />}

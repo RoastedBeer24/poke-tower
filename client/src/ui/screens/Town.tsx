@@ -396,13 +396,15 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
   /** 마이 하우스: the floor / wallpaper chosen for a room (indexes into data/homeskins.json), or null. */
   roomSkin?: (mapKey: string) => RoomSkin | null;
   visitors?: Visitor[];
+  /** 함께 다니기: the visitor to walk after (TownLobby moves maps with them). */
+  follow?: string | null;
   onMove?: (p: TownPos) => void;
   start?: TownPos;
   menus: { x: MenuItem[]; y: MenuItem[]; yBadge?: boolean; /** something in the X menu wants a look (badge dot) */ xBadge?: boolean };
@@ -471,6 +473,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const busyUi = !!talk || !!menu;
   const busyRef = useRef(false);
   const bikeRef = useRef(bike);
+  const followRef = useRef(follow);
+  followRef.current = follow;
   bikeRef.current = bike;
   // The farm's handlers change every render (the item in hand, the field): read them through refs.
   const useTileRef = useRef(useTile); useTileRef.current = useTile;
@@ -1231,6 +1235,16 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
         if (dir && dir !== me.dir && firmStick) { state.path = []; me.dir = dir; state.turnedAt = -1; tryStepV(me, vx, vy, dir, run); }
         else if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
         else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStepV(me, vx, vy, dir, run); }
+        else if (!state.path.length && followRef.current && state.others.has(followRef.current)) {
+          // 함께 다니기: step toward the one followed until beside them (running when far behind)
+          const o = state.others.get(followRef.current)!;
+          const far = Math.abs(o.x - me.x) + Math.abs(o.y - me.y);
+          if (far > 1) {
+            const p = route(o.x, o.y, true);
+            const nxt = p?.[0];
+            if (nxt) tryStep(me, nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up', far > 3);
+          }
+        }
         else if (state.path.length) {
           const nxt = state.path[0];
           const d: Dir = nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up';

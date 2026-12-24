@@ -19,7 +19,7 @@ export function syncHistory(history?: RunRecord[]) {
   void api.putHistory(JSON.stringify(historySummary(history))).catch(() => undefined);
 }
 
-export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'luck' | 'house' | 'pwt';
+export type RoomKind = 'coop' | 'versus' | 'pvp' | 'trade' | 'luck' | 'house' | 'pwt' | 'alpha';
 let current: { code: string; kind: RoomKind } | null = null;
 /** Rooms call this when joined / left so the friends screen can invite into them. The room is also kept on
  *  this device, so after a reload (or a crash) one tap takes you back in (InviteBar); leaving forgets it. */

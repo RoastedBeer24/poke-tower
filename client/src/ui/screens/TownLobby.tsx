@@ -43,7 +43,9 @@ import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVei
 import { tpText, today, settleCarry } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { useTownLife, type CatchTarget } from './useTownLife';
-import { takeAlphaCatch } from './AlphaBattle';
+import { takeAlphaCatch, alphaFriends } from './AlphaBattle';
+import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
+import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { HomeMenu } from '../components/HomeMenu';
@@ -129,7 +131,7 @@ const TRAVEL: [string, string, string][] = [
   ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광맥 채굴'],
 ];
 
-interface Ask { kind: 'pvp' | 'trade'; code: string; name: string }
+interface Ask { kind: 'pvp' | 'trade' | 'alpha'; code: string; name: string; foe?: CatchTarget }
 interface RegionNpc { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face']; ore?: string[]; dig?: boolean }
 type RegionIndex = Record<string, { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[] }>;
 let regionCache: RegionIndex | null = null;
@@ -694,13 +696,46 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }, () => toast('방을 만들 수 없어요.'));
   };
   const offline = !account || account.offline;
+  // 우두머리 with a friend (useTownLife's 「친구와 함께 배틀하기」): the players on that map, and the invite.
+  alphaFriends.list = map => (offline ? [] : visitorsRef.current.filter(v => v.map === map));
+  alphaFriends.ask = (v, foe) => {
+    const r = room;
+    if (!r || !account) return;
+    void api.createRoom('versus').then(({ room: code }) => {
+      r.send({ t: 'ask', to: v.id, kind: 'alpha', code, name: myName, foe } satisfies Ask & { t: string; to: string });
+      enterAlphaRoom(code, account.username, myName, foe);
+      go('alpharoom');
+    }, () => toast('방을 만들 수 없어요.'));
+  };
+  // 함께 다니기: walk after another player (Town `follow`); a map change follows them there.
+  const [following, setFollowing] = useState<string | null>(null);
+  // The one followed went to another map (not a home): go there too, onto the tile they arrived at.
+  const followed = following ? visitors.find(v => v.id === following) : undefined;
+  useEffect(() => {
+    if (!following) return;
+    if (!followed) { setFollowing(null); toast('함께 다니던 상대가 보이지 않아 따라가기를 멈췄다.'); return; }
+    if (followed.map === here || HOME_MAPS.has(followed.map) || followed.map.startsWith('asdal/home')) return;
+    fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir });
+  }, [followed?.map, following]); // eslint-disable-line react-hooks/exhaustive-deps
   const visitorChoices = (v: Visitor): Talk['choices'] => [
+    following === v.id ? { label: '함께 다니기 그만두기', run: () => setFollowing(null) } : { label: '함께 다니기 (따라가기)', run: () => { setFollowing(v.id); room?.send({ t: 'follow', to: v.id, name: myName }); toast(`${v.name}의 뒤를 따라간다. 방향키를 누르면 잠시 혼자 움직이고, 멈추면 다시 따라간다.`); } },
     { label: '트레이너 카드 보기', run: () => setCardOf(v.id) },
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: offline },
     { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: offline },
   ];
   const onAsk = (a: Ask) => {
+    if (a.kind === 'alpha') {
+      // only for a 우두머리 this town shows too (the same visitors on every device)
+      const foe = a.foe;
+      const seen = isCatchTarget(foe) && (lifeRef.current?.wild() ?? []).some(s => s.id === foe.id && s.sp === foe.sp && !!s.shiny === !!foe.shiny && s.map === foe.place);
+      if (!seen) return;
+      setNotice({ name: a.name, text: `${a.name}에게서 함께 싸우자는 신청이 왔다!\n\n우두머리 ${koSpecies(foe.sp)}에게 2마리씩 더블 배틀로 맞선다. 받을까?`, choices: [
+        { label: '받는다', run: () => { if (!joinRoomOf('alpha', a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
+        { label: '거절한다', run: () => undefined },
+      ] });
+      return;
+    }
     const what = a.kind === 'pvp' ? '대전' : '교환';
     setNotice({ name: a.name, text: `${a.name}에게서 ${what} 신청이 왔다!\n\n받을까?`, choices: [
       { label: '받는다', run: () => { if (!account) return; if (a.kind === 'pvp') enterPvp(a.code, account.username, myName); else enterTrade(a.code, account.username, myName); go(a.kind === 'pvp' ? 'pvp' : 'trade'); } },
@@ -713,6 +748,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const off = room.on(m => {
       const d = m.data as { t?: string } & Partial<Visitor>;
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.data as unknown as Ask); return; }
+      if (d.t === 'follow' && (m.data as { to?: string }).to === room.me) { toast(`${iga((m.data as { name?: string }).name ?? m.from)} 뒤따라오기 시작했다!`); return; }
       if (d.t === 'mine' && m.from !== room.me) { const spot = (m.data as { spot?: string }).spot; if (spot) setMineShared(x => ({ ...x, [spot]: { takenAt: x[spot]?.takenAt ?? 0, busy: true } })); return; }
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
@@ -756,7 +792,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

@@ -396,6 +396,8 @@ export const WILD: WildDef[] = [
   // 얼음 동굴 (under the snowfield, its floor all ice): cave-dwelling ice Pokemon, Regice far more often than outside
   ...g([IC], 'snorunt sneasel bergmite spheal swinub smoochum snom cubchoo', {}),
   ...g([IC], 'glalie froslass avalugg walrein mamoswine weavile frosmoth beartic cryogonal', { rare: true }),
+  ...g([IC], 'zubat golbat woobat vanillite vanillish delibird jynx piloswine cetoddle frigibax arctibax amaura sealeo', {}),
+  ...g([IC], 'crobat swoobat vanilluxe cetitan baxcalibur aurorus crabominable', { rare: true }),
   ...g([IC], 'regice', { legend: true, boost: 6 }),
   ...g([F], 'celebi', { when: ['dawn', 'morning'], legend: true }),
   ...g([F], 'shaymin', { when: DAYS, months: SPRING, legend: true }),

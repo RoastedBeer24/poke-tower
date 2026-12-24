@@ -13,7 +13,7 @@ import { pwtOpponent } from '../src/game/facility/pwt';
 import { upgradeOptions, applyUpgrade } from '../src/game/facility/luckUpgrade';
 import { createMon, maxHp } from '../src/game/mon';
 import { ghostBattle, ghostFromServer, npcGhost, startGhost } from '../src/game/ghost';
-import { alphaBattleConfig } from '../src/game/alphaBattle';
+import { alphaBattleConfig, alphaMultiConfig } from '../src/game/alphaBattle';
 
 describe('battle fuzz: facilities', () => {
   it('tower, house (multi with the AI partner), factory, adversity, PWT and 운빨 대전, with their bosses', () => {
@@ -59,6 +59,17 @@ describe('battle fuzz: facilities', () => {
       const mine = makeTeam(new Rng(seed), 1 + (r % 3), 3, 50);
       const sp = ['gyarados', 'snorlax', 'garchomp', 'scizor', 'tyranitar', 'gengar', 'lapras', 'aggron'][r % 8]!;
       check(`alpha ${sp}`, { make: () => alphaBattleConfig(clone(mine), { id: `wild:test:${r}`, sp, shiny: r % 5 === 0 }) }, seed, problems);
+    }
+    expect(problems).toEqual([]);
+  }, 60_000);
+
+  it('우두머리 멀티: two players bring two each into a doubles battle against a Lv.78 우두머리 and its herd', () => {
+    const problems: string[] = [];
+    for (let r = 0; r < seeds(2, 8); r++) {
+      const seed = 5300 + r;
+      const a = makeTeam(new Rng(seed), 1 + (r % 3), 2, 50), b = makeTeam(new Rng(seed + 7), 1 + ((r + 1) % 3), 2, 50);
+      const sp = ['gyarados', 'snorlax', 'garchomp', 'scizor', 'tyranitar', 'gengar', 'lapras', 'aggron'][r % 8]!;
+      check(`alpha multi ${sp}`, { make: () => alphaMultiConfig(clone(a), clone(b), { id: `wild:multi:${r}`, sp, shiny: false }) }, seed, problems);
     }
     expect(problems).toEqual([]);
   }, 60_000);

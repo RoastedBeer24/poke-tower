@@ -13,7 +13,7 @@ import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
-import { startAlpha } from './AlphaBattle';
+import { startAlpha, alphaFriends } from './AlphaBattle';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
@@ -28,7 +28,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
-export type WildSeen = { map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
+export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
 export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
@@ -111,7 +111,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       const mood = temperNow(meta, m.id, w);
       const temper = mood === 'sleepy' ? 'sleep' as const : mood === 'timid' ? 'shy' as const : mood === 'calm' ? undefined : 'bold' as const;
       const alpha = isAlpha(m.id, m.sp, place, tune.alpha * mealMult(meta, 'alpha', now));
-      wildRef.current.push({ map: place, sp: m.sp, x: m.x, y: m.y, shiny: m.shiny, legend: m.legend, alpha });
+      wildRef.current.push({ id: m.id, map: place, sp: m.sp, x: m.x, y: m.y, shiny: m.shiny, legend: m.legend, alpha });
       add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: m.legend ? 1 : 3, ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
         playCry(m.sp);
         const look = (m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '') + (TEMPERS[mood].line ? `\n\n${TEMPERS[mood].line}` : '');
@@ -129,6 +129,12 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
             const extra = r.firstShiny ? ' 빛나는 모습(이로치)도 함께 기록했다!' : '';
             say({ name: '', text: `${r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!${extra}` : r.counted ? `찰칵! ${name}의 사진을 한 장 더 찍었다.${extra}` : `${name}의 사진은 방금 찍었다. 잠시 뒤 다른 포켓몬이 올지도 모른다.`}${r.lvUp ? `\n\n${levelUpText('explorer', r.lvUp)}` : ''}` });
           } },
+          // with a friend on this map: two each in a doubles battle against a stronger 우두머리 (and one of its herd)
+          ...(alpha && !alphaBeaten(meta, m.id, w) && alphaFriends.list(place).length ? [{ label: '친구와 함께 배틀하기', run: () => {
+            const t: CatchTarget = { id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }, list = alphaFriends.list(place);
+            if (list.length === 1) { alphaFriends.ask(list[0], t); return; }
+            say({ name: '', text: '누구와 함께 맞설까?', choices: [...list.slice(0, 5).map(v => ({ label: v.name, run: () => alphaFriends.ask(v, t) })), { label: '그만둔다', run: () => undefined }] });
+          } }] : []),
           ...(alpha && !alphaBeaten(meta, m.id, w) ? [{ label: '배틀하기', run: () => startAlpha({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }) }]
             : canCatch(m.sp) ? [{ label: '포획하기', run: () => openCatch({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, ...(alpha ? { alpha: true } : {}) }) }] : []),
           { label: '그냥 둔다', run: () => undefined },

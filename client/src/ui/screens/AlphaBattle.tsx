@@ -22,6 +22,10 @@ let pending: CatchTarget | null = null;
 let won: CatchTarget | null = null;
 /** Opened from the 우두머리's dialogue in town. */
 export function startAlpha(t: CatchTarget) { pending = t; go('alpha'); }
+/** Set by the town (TownLobby): other players on a map who could join a 우두머리 battle, and how to ask one. */
+export const alphaFriends: { list: (map: string) => { id: string; name: string }[]; ask: (v: { id: string; name: string }, t: CatchTarget) => void } = { list: () => [], ask: () => undefined };
+/** A 우두머리 beaten with a friend (AlphaRoom): each player's own catch throw back in town. */
+export function setAlphaWon(t: CatchTarget) { won = { ...t, alpha: true }; }
 /** The 우두머리 just beaten (the town opens its catch window once). */
 export function takeAlphaCatch(): CatchTarget | null { const w = won; won = null; return w; }
 

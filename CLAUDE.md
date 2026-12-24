@@ -534,6 +534,27 @@ right away (then reported). Ask only real design decisions with no clear answer.
   SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
   arenas swamp / ruins / mountain; `wildgen.ts` `HOME` sends Poison and water-ground kinds to the swamp, Rock / Steel / Psychic / Ghost to the
   ruins, Dragon / Flying to the sky pillar. 은빛 설원 `asdal/snowfield` (`maps/snowfield.py`, west of the volcano: volcano warps 2-3 ↔ its east edge warps 0-1): Emerald's General primary in the fan-made snow recolour (Team Aqua's Asset Repo 「Emerald Slide」: Ryu / Archie / Pawkkie, credited in Settings; files `tools/region/assets/snow_general/`, loaded by `mapkit.py` `load_snow_general` when a map's primary is `snow:gTileset_General`; its triple-layer metatiles folded to two) with Route 118's secondary: snowy woods, snowy tall grass, a frozen-looking lake, a packed-snow path (never ending down-right: that end piece has a dark speck in the recolour, build check), rocks. Snowing most days (`placeWeather` 'snow'; catches there get 폭설의증표 `blizzard`), BGM / arena PokeRogue `snowy_forest`, `wildgen.ts` `HOME` sends Ice kinds there first, hand groups `SN` in WILD (Articuno / Regice legends, Kyurem / Glastrier on snow), snowy minimap colours (`Town` `miniCv`).
+  2026-12 야외 확장 2 (owner's picks 7 / 9 / 11 / 12 / 13 / 22): 얼음 동굴 `asdal/icecave` (`maps/icecave.py`, Shoal Cave's ice set: 0x38d ice,
+  ground edges 0x387 / 0x38f / 0x38e / 0x38c, ice rocks, bare patches 0x28f that stop a slide; one big ice room, the build BFS checks every
+  bare cell is reachable, no softlock and the deep platform is 15+ moves away) north of the snowfield (snowfield warps 2-3); `mapkit.py` writes
+  `ice` rows (MB_ICE 0x20) and `Town` slides the player on them (`SLIDE_MS`, `Actor.slide`, the same rules as the build check); wild Pokemon,
+  dowsing and wanderers keep off the ice (`openTiles` needs a bare neighbour, Town's wander skips ice); the day's item ball on the deep platform
+  (`townLife.ts` `ICE_TREASURE` / `takeIceTreasure`, id `<day>:icecave:deep` in `meta.dowse.got`); WILD group `IC` with Regice `boost: 6`
+  (`WildDef.boost` multiplies a kind's weight). 얼음낚시 (`fishing.ts` pool 'ice' = the snowfield lake, needs the pickaxe; no cast meter
+  (`ICE_POWER`), bites `ICE_DELAY` slower; Seel / Spheal lines, Shellder, Eiscue...; boss 라프라스 trait 'freeze': the bar shrinks over the
+  fight and it sings (`Reel.still` freezes the bar)). 증표 칭호 (`game/marks.ts`: `MARKS` with the games' own title text (SV another_name),
+  `markTitle` / `titledName`, `Mon.titleOff` = hidden; shown in the box, MonSheet, the card's lead and the caught card; box filter / search).
+  조건부 볼 (`catch.ts` `ballMult`: 퀵 (first throw x5) / 타이머 (x1 + 0.3 a turn, max 4) / 다크 (night or underground x3) / 네트 (Water / Bug
+  x3.5) / 다이브 (beach / water x3.5) / 헤비 (by weight) / 문볼 (Moon Stone lines x4); sold at the tool stall, made at the smithy). 전체 지도
+  (M key, `keymap` 'map'; or click the minimap): `ui/components/BigMap.tsx` draws the map's layers, doors, wild Pokemon (alpha / shiny), other
+  players, you and today's dug dowsing spots (`useTownLife` `found`). 함께 다니기: a visitor's 「함께 다니기」 (TownLobby `following`, `Town`
+  prop `follow`): you walk after them (running when 4+ tiles behind, keys take over for a moment), follow them through map changes
+  (`fastTravel`, never into a home); they get a toast. 우두머리 멀티 (owner's call: two each, doubles; the single battle stays): an alpha's
+  「친구와 함께 배틀하기」 when another player is on that map (`AlphaBattle.tsx` `alphaFriends`, set by TownLobby) → town-room ask kind 'alpha'
+  (the guest accepts only if its own town shows that visitor) → `ui/multi/alphaMulti.ts` (room kind 'alpha', the asker hosts and runs the
+  battle, each picks for their own Pokemon like the 배틀하우스 rooms) / `ui/screens/AlphaRoom.tsx` (screen 'alpharoom'); battle
+  `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
+  doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
