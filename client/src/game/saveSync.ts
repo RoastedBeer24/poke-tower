@@ -72,7 +72,7 @@ export const RULES: Tree = {
     uniqueSeen: 'set', // 고유 요소 도감's seen marks
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
-    gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
+    gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device

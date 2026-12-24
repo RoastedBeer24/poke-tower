@@ -13,6 +13,7 @@ import { Rng } from './rng';
 import { storageOf, deposit, boxFull } from './storage';
 import { noteStat } from './stats';
 import { iga } from './battle/josa';
+import { isRoamId, roamerOfId, roamTire, roamThrow, roamCaught, ROAM_THROWS } from './roam';
 import { poffinsOf, bestPoffin, usePoffin, poffinCatchMult } from './poffin';
 import { WILD, slotOf, placeWeather, type WildPlace } from './townLife';
 import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
@@ -255,7 +256,7 @@ export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: bool
 export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false): number {
   const k = exploreTune(meta), alpha = alphaBeaten(meta, id, w);
   return TEMPERS[temperNow(meta, id, w)].chance * (fedBerry(meta, id, w) === 'razz' ? RAZZ_MULT : fedBerry(meta, id, w) === 'poffin' ? poffinCatchMult(triedNow(meta)?.pof?.[id] ?? 0) : 1) * (alpha ? ALPHA_CHANCE * k.alphaChance : 1)
-    * k.chance * (cls === 'legend' ? k.legend : 1) * (curve ? k.curve / CURVE_MULT : 1) * mealMult(meta, 'catch');
+    * k.chance * (cls === 'legend' ? k.legend : 1) * (curve ? k.curve / CURVE_MULT : 1) * mealMult(meta, 'catch') * (isRoamId(id) ? roamTire(meta, roamerOfId(id)) : 1);
 }
 
 /** The Pokemon this visitor is: the same set on every device (seeded by the spot id). */
@@ -300,7 +301,7 @@ export const wildDone = (meta: Meta, id: string, _w?: number) => (triedNow(meta)
 /** Throws made at this visitor so far. */
 export const throwsMade = (meta: Meta, id: string) => triedNow(meta)?.n?.[id] ?? 0;
 /** Turns it stays: its class, one less if timid, one more if curious (given its spot id). */
-export const turnsOf = (sp: string, place: WildPlace, id?: string) => Math.max(1, CATCH_TURNS[catchClass(sp, place)] + (id ? TEMPERS[temperOf(id)].turns : 0));
+export const turnsOf = (sp: string, place: WildPlace, id?: string) => id && isRoamId(id) ? ROAM_THROWS : Math.max(1, CATCH_TURNS[catchClass(sp, place)] + (id ? TEMPERS[temperOf(id)].turns : 0));
 /** Turns this visitor has left (sp / place give its class; without them the most any visitor has). */
 export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace) =>
   Math.max(0, (sp && place ? turnsOf(sp, place, id) + exploreTune(meta).turns : MAX_THROWS) - throwsMade(meta, id));
@@ -320,11 +321,13 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   if (mr() >= exploreTune(meta).ballSave) ballsOf(meta)[o.ball] = ballCount(meta, o.ball) - 1;   // 탐험가 볼 회수
   noteStat(meta, 'ballThrow');
   const used = (tr.n![o.id] = (tr.n![o.id] ?? 0) + 1);
+  const roam = isRoamId(o.id);
   const cls = catchClass(o.sp, o.place);
   const mood = temperNow(meta, o.id, o.w);
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
   const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve), ballMult(o.ball, o.sp, o.place, at, used));
+  if (roam) roamThrow(meta, roamerOfId(o.id));   // it tires (counted after this throw's odds)
   const left = used < turnsOf(o.sp, o.place, o.id) + k.turns;
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
   if (o.t === 'miss') return left ? end('miss', 0) : end('out', 0);
@@ -347,6 +350,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (o.shiny) noteStat(meta, 'catchShiny');
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
+    if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
     const tp = Math.round(CATCH_TP[cls] * (o.shiny ? 3 : 1) * (berry === 'pinap' ? 2 : 1) * (o.alpha ? ALPHA_TP * k.alphaTp : 1) * k.tp);
     addTp(meta, tp, 'catch');
     const lvUp = gainXp(meta, 'explorer', EXPLORE_XP[cls === 'common' ? 'catch' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0));
@@ -355,6 +359,6 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.
   const miss = (roll - chance) / Math.max(0.01, 1 - chance);
   const shakes = miss < 0.4 ? 2 : miss < 0.75 ? 1 : 0;
-  if (flee < FLEE_RATE[cls] * TEMPERS[mood].flee * k.flee) return end('fled', shakes);
+  if (!roam && flee < FLEE_RATE[cls] * TEMPERS[mood].flee * k.flee) return end('fled', shakes);   // a roamer runs off only when its throws are used
   return { ...(left ? end('broke', shakes) : end('out', shakes)), woke };
 }

@@ -18,6 +18,9 @@ import { startAlpha, alphaFriends } from './AlphaBattle';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
+import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire, ROAM_THROWS } from '../../game/roam';
+
+const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
 
 const url = (k: string) => import.meta.env.BASE_URL + (k.includes('/') ? 'region/' : 'town/') + k + '.json';
 const cache = new Map<string, [number, number][]>();
@@ -127,6 +130,13 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       list = [...by.values()];
     }
     shownNow[place] = new Map(list.map(m => [m.slot, m]));
+    // 배회 전설 (game/roam.ts): one of this player's roamers stopping here now
+    const open = t.filter(([x, y]) => !no.has(`${x},${y}`));
+    for (const r of roamersOn(meta, place, now, open.length)) {
+      if (wildDone(meta, r.id)) continue;
+      const [x, y] = open[r.tile]!;
+      list.push({ id: r.id, sp: r.sp, x, y, shiny: r.shiny, legend: true, slot: -1 - list.length, w: r.w });
+    }
     for (const m of list) {
       const w = m.w;
       const name = koSpecies(m.sp);
@@ -136,10 +146,14 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       const temper = mood === 'sleepy' ? 'sleep' as const : mood === 'timid' ? 'shy' as const : mood === 'calm' ? undefined : 'bold' as const;
       const alpha = isAlpha(m.id, m.sp, place, tune.alpha * mealMult(meta, 'alpha', now));
       wildRef.current.push({ id: m.id, map: place, sp: m.sp, x: m.x, y: m.y, shiny: m.shiny, legend: m.legend, alpha });
-      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: m.legend ? 1 : 3, ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
+      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: isRoamId(m.id) ? 6 : m.legend ? 1 : 3, ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
         playCry(m.sp);
         const look = (m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '') + (TEMPERS[mood].line ? `\n\n${TEMPERS[mood].line}` : '');
-        const text = alpha
+        const roam = isRoamId(m.id);
+        if (roam) updateSlot(s => seeRoamer(s.meta, roamerOfId(m.id), place));
+        const text = roam
+          ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. 볼을 ${ROAM_THROWS}번 던지면 다시 달아나 버리지만, 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`
+          : alpha
           ? `우두머리 ${iga(name)} 붉게 빛나는 눈으로 이쪽을 노려보고 있다!${look}\n\n${alphaBeaten(meta, m.id, w) ? '배틀에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '배틀에서 이겨야 잡을 수 있을 것 같다.'}`
           : m.legend
           ? `전설의 포켓몬 ${iga(name)} 모습을 드러냈다!\n\n가만히 이쪽을 바라보고 있다. 곧 사라져 버릴 것 같다…${look}`

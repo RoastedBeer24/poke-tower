@@ -192,6 +192,8 @@ export interface Meta {
   /** 포핀 (game/poffin.ts): made poffins, and the ids eaten (so a merged copy can't bring one back) */
   poffins?: import('./poffin').Poffin[];
   poffinUsed?: string[];
+  /** 배회 전설 (game/roam.ts): throws made, caught, last seen */
+  roam?: Partial<Record<import('./roam').Roamer, import('./roam').RoamEntry>>;
   achievements: string[];
   title?: string;
   clears: number;
