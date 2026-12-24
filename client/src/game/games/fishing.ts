@@ -18,16 +18,17 @@ import { gainXp, profLevel, profLevelStart, profNextAt, PROF_TITLES, type Ranks 
  * smooth = slow steady glides, sinker = drifts down, floater = drifts up. */
 export type Motion = 'mixed' | 'dart' | 'smooth' | 'sinker' | 'floater';
 /** Where the line goes in: the beach's three waters and the farm's pond. */
-export type Pool = 'lake' | 'river' | 'sea' | 'pond' | 'ice';
-export const POOL_KO: Record<Pool, string> = { lake: '호수', river: '강', sea: '바다', pond: '연못', ice: '얼음 구멍' };
+export type Pool = 'lake' | 'river' | 'sea' | 'pond' | 'ice' | 'reef' | 'lagoon';
+export const POOL_KO: Record<Pool, string> = { lake: '호수', river: '강', sea: '바다', pond: '연못', ice: '얼음 구멍', reef: '산호초', lagoon: '석호' };
 /** A boss's way of fighting (reelStep): school = 약어리 gathers its school past half the meter (harder from then on);
  * quake = 메깅 shakes the bar now and then; intimidate = 빨간 갸라도스 shrinks the bar at first, then turns wild past 40%;
  * flash = 랜턴 shows only while it flashes; grace = 밀로틱 swims faster after each slip; frenzy = 메가샤크니아 speeds up
  * over time; heavy = 원시어 sinks like a stone but always brings treasure (twice the pay); lunge = 어써러셔 lunges across
  * the column, more often once 싸리용 joins (past 50%); kyogre = three phases (rain pulls the bar down / primal: a narrow
  * bar on waves / origin pulse: bursts that tear at the line); freeze = 라프라스 (얼음낚시): the hole slowly freezes over (the bar
- * shrinks) and now and then it sings, which holds the bar still for a moment. */
-export type Trait = 'school' | 'quake' | 'intimidate' | 'flash' | 'grace' | 'frenzy' | 'heavy' | 'lunge' | 'kyogre' | 'freeze';
+ * shrinks) and now and then it sings, which holds the bar still for a moment; tide = 다크펀치 (외딴 섬의 산호초): the tide rocks
+ * the bar up and down, and now and then it swings its anchor across the column. */
+export type Trait = 'school' | 'quake' | 'intimidate' | 'flash' | 'grace' | 'frenzy' | 'heavy' | 'lunge' | 'kyogre' | 'freeze' | 'tide';
 export interface Boss { trait: Trait; title: string; lv: number; what: string; storm?: boolean; bait?: BaitId; shiny?: boolean }
 export interface Fish {
   /** the record's key (fishDex): the species id, or `boss_<x>` for a boss */ id: string;
@@ -40,8 +41,8 @@ const f = (id: string, pools: Pool[], rod: 1 | 2 | 3, w: number, diff: number, t
 /** Every Pokemon that bites, by pool (diff 1-5 = how hard it fights; rod = the rod it needs). */
 export const FISH: Fish[] = [
   // 호수 (and the farm's pond)
-  f('magikarp', ['lake', 'river', 'pond', 'ice'], 1, 40, 1, 15, 'smooth'),
-  f('goldeen', ['lake', 'river', 'pond'], 1, 18, 2, 30, 'mixed'),
+  f('magikarp', ['lake', 'river', 'pond', 'ice', 'lagoon'], 1, 40, 1, 15, 'smooth'),
+  f('goldeen', ['lake', 'river', 'pond', 'lagoon'], 1, 18, 2, 30, 'mixed'),
   f('poliwag', ['lake', 'pond'], 1, 14, 2, 30, 'floater'),
   f('psyduck', ['lake'], 1, 12, 2, 35, 'floater'),
   f('wooper', ['lake', 'pond'], 1, 10, 2, 35, 'sinker'),
@@ -51,7 +52,7 @@ export const FISH: Fish[] = [
   f('poliwhirl', ['lake'], 2, 4, 3, 80, 'floater'),
   f('lombre', ['lake'], 2, 4, 3, 75, 'smooth', { night: 'more' }),
   f('quagsire', ['lake'], 2, 3, 3, 90, 'sinker'),
-  f('seaking', ['lake', 'river', 'pond'], 2, 3, 4, 100, 'mixed'),
+  f('seaking', ['lake', 'river', 'pond', 'lagoon'], 2, 3, 4, 100, 'mixed'),
   f('golduck', ['lake'], 2, 3, 4, 110, 'mixed'),
   f('whiscash', ['lake', 'pond'], 2, 2, 5, 150, 'sinker', { night: 'more' }),
   f('feebas', ['lake', 'river', 'pond'], 2, 1.5, 4, 160, 'smooth'),
@@ -72,33 +73,33 @@ export const FISH: Fish[] = [
   // 바다
   f('tentacool', ['sea'], 1, 30, 1, 20, 'floater'),
   f('krabby', ['sea'], 1, 14, 2, 30, 'sinker'),
-  f('horsea', ['sea'], 1, 14, 2, 35, 'dart'),
+  f('horsea', ['sea', 'reef'], 1, 14, 2, 35, 'dart'),
   f('shellder', ['sea', 'ice'], 1, 12, 2, 35, 'sinker'),
-  f('staryu', ['sea'], 1, 10, 2, 40, 'mixed', { night: 'more' }),
+  f('staryu', ['sea', 'reef'], 1, 10, 2, 40, 'mixed', { night: 'more' }),
   f('remoraid', ['sea'], 1, 10, 2, 40, 'dart'),
   f('finneon', ['sea'], 1, 10, 2, 45, 'smooth', { night: 'more' }),
   f('qwilfish', ['sea'], 1, 7, 3, 50, 'mixed'),
   f('skrelp', ['sea'], 1, 6, 3, 55, 'mixed'),
   f('clauncher', ['sea'], 1, 6, 3, 55, 'dart'),
-  f('clamperl', ['sea'], 1, 6, 3, 60, 'sinker'),
-  f('luvdisc', ['sea', 'pond'], 1, 6, 2, 60, 'smooth'),
+  f('clamperl', ['sea', 'reef'], 1, 6, 3, 60, 'sinker'),
+  f('luvdisc', ['sea', 'pond', 'reef', 'lagoon'], 1, 6, 2, 60, 'smooth'),
   f('chinchou', ['sea', 'pond'], 1, 8, 3, 60, 'floater', { night: 'only' }),
   f('carvanha', ['sea', 'pond'], 1, 6, 4, 70, 'dart'),
-  f('mantyke', ['sea'], 2, 5, 3, 70, 'floater'),
+  f('mantyke', ['sea', 'reef'], 2, 5, 3, 70, 'floater'),
   f('wailmer', ['sea'], 2, 5, 3, 80, 'floater'),
-  f('corsola', ['sea'], 2, 4, 3, 90, 'sinker'),
-  f('finizen', ['sea'], 2, 3, 3, 100, 'dart', { day: true }),
+  f('corsola', ['sea', 'reef'], 2, 4, 3, 90, 'sinker'),
+  f('finizen', ['sea', 'reef'], 2, 3, 3, 100, 'dart', { day: true }),
   f('tentacruel', ['sea'], 2, 4, 4, 110, 'mixed'),
   f('lumineon', ['sea'], 2, 3, 3, 110, 'smooth', { night: 'more' }),
   f('seadra', ['sea'], 2, 3, 4, 120, 'dart'),
   f('kingler', ['sea'], 2, 3, 4, 120, 'sinker'),
   f('octillery', ['sea'], 2, 3, 4, 120, 'mixed'),
-  f('alomomola', ['sea'], 2, 2, 3, 140, 'smooth'),
-  f('bruxish', ['sea'], 2, 2, 4, 150, 'dart'),
-  f('starmie', ['sea'], 2, 2, 4, 150, 'mixed', { night: 'more' }),
+  f('alomomola', ['sea', 'reef'], 2, 2, 3, 140, 'smooth'),
+  f('bruxish', ['sea', 'reef'], 2, 2, 4, 150, 'dart'),
+  f('starmie', ['sea', 'reef'], 2, 2, 4, 150, 'mixed', { night: 'more' }),
   f('sharpedo', ['sea'], 2, 2, 5, 170, 'dart'),
   f('lanturn', ['sea', 'pond'], 2, 1.5, 5, 180, 'mixed', { night: 'only' }),
-  f('mantine', ['sea'], 3, 1.2, 4, 240, 'floater'),
+  f('mantine', ['sea', 'reef'], 3, 1.2, 4, 240, 'floater'),
   f('wailord', ['sea'], 3, 0.8, 5, 300, 'floater'),
   f('kingdra', ['sea'], 3, 0.6, 5, 360, 'dart'),
   // 얼음낚시 (은빛 설원의 언 호수, a hole drilled with the pickaxe): cold-water Pokemon of the original games
@@ -109,6 +110,22 @@ export const FISH: Fish[] = [
   f('dewgong', ['ice'], 2, 3, 4, 170, 'smooth'),
   f('cloyster', ['ice'], 2, 2.5, 4, 180, 'sinker'),
   f('walrein', ['ice'], 3, 1.2, 5, 300, 'sinker'),
+  // 외딴 섬: the coral reef round the island (산호초) and the lagoon in its middle (석호), Alola's warm-water Pokemon (kinds
+  // that live elsewhere too have 'reef' / 'lagoon' in their pools above)
+  f('wishiwashi', ['reef', 'lagoon'], 1, 20, 2, 30, 'mixed'),
+  f('pyukumuku', ['reef'], 1, 14, 1, 35, 'sinker'),
+  f('mareanie', ['reef'], 1, 10, 3, 50, 'sinker'),
+  f('toxapex', ['reef'], 2, 2.5, 5, 180, 'sinker'),
+  f('tatsugiri', ['reef'], 2, 3, 4, 160, 'dart'),
+  f('huntail', ['reef'], 2, 2, 4, 170, 'mixed', { night: 'more' }),
+  f('gorebyss', ['reef'], 2, 2, 4, 170, 'smooth'),
+  f('palafin', ['reef'], 3, 0.8, 5, 340, 'dart', { day: true }),
+  f('dewpider', ['lagoon'], 1, 12, 2, 45, 'sinker'),
+  f('tympole', ['lagoon'], 1, 12, 2, 35, 'floater'),
+  f('frillish', ['lagoon'], 1, 8, 3, 55, 'floater'),
+  f('araquanid', ['lagoon'], 2, 3, 4, 150, 'sinker'),
+  f('palpitoad', ['lagoon'], 2, 4, 3, 90, 'floater'),
+  f('jellicent', ['lagoon'], 2, 2, 4, 160, 'floater', { night: 'more' }),
   // 보스: each pool's master (once a day each)
   f('boss_wishiwashi', ['sea'], 2, 1, 4, 1500, 'mixed', { sp: 'wishiwashi', boss: { trait: 'school', title: '바다의 무리 약어리', lv: 5, what: '게이지가 반을 넘으면 무리를 지어 거세진다.' } }),
   f('boss_relicanth', ['sea'], 2, 1, 4, 2000, 'sinker', { sp: 'relicanth', boss: { trait: 'heavy', title: '살아있는 화석 시라칸', lv: 7, what: '돌처럼 가라앉는다. 대신 늘 보물을 품고 있다.' } }),
@@ -119,6 +136,7 @@ export const FISH: Fish[] = [
   f('boss_milotic', ['river'], 3, 1, 5, 3200, 'smooth', { sp: 'milotic', boss: { trait: 'grace', title: '강의 여신 밀로틱', lv: 11, what: '놓칠 때마다 더 빨라진다.' } }),
   f('boss_sharpedo', ['sea'], 3, 1, 5, 3500, 'dart', { sp: 'sharpedomega', boss: { trait: 'frenzy', title: '광란의 메가샤크니아', lv: 12, what: '시간이 갈수록 점점 빨라진다.' } }),
   f('boss_lapras', ['ice'], 3, 1, 5, 3400, 'smooth', { sp: 'lapras', boss: { trait: 'freeze', title: '얼음 호수의 가인 라프라스', lv: 12, what: '구멍이 점점 얼어 막대가 줄어든다. 노래하면 잠깐 막대가 굳는다.' } }),
+  f('boss_dhelmise', ['reef'], 3, 1, 5, 3600, 'sinker', { sp: 'dhelmise', boss: { trait: 'tide', title: '침몰선의 닻 다크펀치', lv: 13, what: '밀물과 썰물이 막대를 흔든다. 가끔 닻을 크게 휘두른다.' } }),
   f('boss_kyogre', ['sea'], 3, 1, 6, 20000, 'mixed', { sp: 'kyogre', boss: { trait: 'kyogre', title: '바다의 화신 가이오가', lv: 15, storm: true, bait: 'abyss', what: '폭풍우 치는 날, 대단한 낚싯대와 심해 미끼로만. 비 → 원시회귀 → 근원의 파동.' } }),
 ];
 export const SHINY_FISH = 1 / 200;
@@ -359,6 +377,14 @@ export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number =
   } else if (trait === 'freeze') {
     s.size = s.base * Math.max(0.6, 1 - s.t / 3000);                  // the hole freezes over
     if (s.t >= s.next) { s.next = s.t + 260 + Math.floor(r() * 140); s.still = 45; s.ev = 'sing'; }
+  } else if (trait === 'tide') {
+    pull = Math.sin(s.t / 45) * 0.085;                                 // the tide rocks the bar
+    if (s.t >= s.next) {                                               // the anchor swings across the column
+      s.next = s.t + 170 + Math.floor(r() * 110);
+      s.target = s.fish > 50 ? rand(r, 4, 20) : rand(r, 80, 96);
+      s.fv = (s.target - s.fish) / 12;
+      s.ev = 'lunge';
+    }
   } else if (trait === 'kyogre') {
     const ph = s.line >= 67 ? 3 : s.line >= 34 ? 2 : 1;
     if (ph > s.phase) { s.phase = ph; s.ev = ph === 2 ? 'phase2' : 'phase3'; }

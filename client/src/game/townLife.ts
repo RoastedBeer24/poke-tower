@@ -13,6 +13,7 @@ import { HELD } from './items';
 import { noteStat } from './stats';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { addGift } from './inbox';
+import { isFullMoon } from './daylight';
 import WILD_MORE from '../data/wildmore.json';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
@@ -106,7 +107,7 @@ export function openTiles(m: MapJson): [number, number][] {
 }
 
 // The farm has no follower to sense them (no follower on the home maps), so the mine takes its place.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -169,6 +170,19 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.3) return { kind: 'ore', key: rng.pick(['moon', 'silver', 'gem']), n: 1 };
     if (r < 0.65) return { kind: 'tp', n: rng.int(5, 12) * 100 };
     if (r < 0.88) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 4) };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
+  if (map === 'asdal/island') {
+    if (r < 0.4) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
+    if (r < 0.62) return { kind: 'bait', key: rng.pick(['lure', 'deep']), n: rng.int(2, 5) };
+    if (r < 0.85) return { kind: 'tp', n: rng.int(4, 10) * 100 };
+    if (r < 0.95) return { kind: 'item', key: 'good:nugget', n: 1 };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
+  if (map === 'asdal/moonwood') {
+    if (r < 0.3) return { kind: 'ore', key: 'moon', n: rng.int(1, 2) };
+    if (r < 0.6) return { kind: 'tp', n: rng.int(5, 12) * 100 };
+    if (r < 0.8) return { kind: 'item', key: 'good:pearl', n: rng.int(1, 3) };
     return { kind: 'held', key: rng.pick(HELD) };
   }
   if (map === 'asdal/skypillar') {
@@ -245,12 +259,13 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
   'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원', 'asdal/icecave': '얼음 동굴',
+  'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -270,6 +285,10 @@ export function placeWeather(place: string, t = Date.now()): PlaceWx | null {
     case 'asdal/swamp': return base ?? ((slot === 'dawn' || slot === 'morning') && dh(d, 11) < 0.65 || slot === 'evening' && dh(d, 13) < 0.3 ? 'fog' : null);
     // the snowy plateau: snowing on most days, a clear sky now and then
     case 'asdal/snowfield': return dh(d, 17) < 0.3 ? null : 'snow';
+    // the island: the town's rain, hot summer days
+    case 'asdal/island': return base === 'snow' ? null : base ?? (summer && slot !== 'night' && slot !== 'late' && dh(d, 19) < 0.5 ? 'heat' : null);
+    // the moonlit wood: mist between the trees on some nights
+    case 'asdal/moonwood': return base ?? (dh(d, 23) < 0.35 ? 'fog' : null);
     default: return null;
   }
 }
@@ -281,11 +300,12 @@ export function wildWx(place: string, t = Date.now()): Wx[] {
   return out;
 }
 /** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/80. */
-export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number }
+export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number; /** only on a real full-moon day (달빛 숲's Cresselia, daylight.ts isFullMoon) */ fullMoon?: boolean }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
+const IS: WildPlace = 'asdal/island', MW: WildPlace = 'asdal/moonwood';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
@@ -383,7 +403,7 @@ export const WILD: WildDef[] = [
   ...g([P], 'hooh', { when: ['dawn'], wx: ['clear'], legend: true }),
   ...g([B], 'lugia', { when: DARK, legend: true }),
   ...g([B], 'uxie mesprit azelf keldeo manaphy', { legend: true }),
-  ...g([P], 'cresselia meloetta', { when: ['evening', 'night'], legend: true }),
+  ...g([P], 'meloetta', { when: ['evening', 'night'], legend: true }),
   ...g([P], 'darkrai', { when: ['late'], legend: true }),
   ...g([P], 'cobalion virizion terrakion tapukoko zeraora', { legend: true }),
   ...g([M], 'regirock registeel heatran diancie', { legend: true }),
@@ -400,6 +420,19 @@ export const WILD: WildDef[] = [
   ...g([IC], 'zubat golbat woobat vanillite vanillish delibird jynx piloswine cetoddle frigibax arctibax amaura sealeo', {}),
   ...g([IC], 'crobat swoobat vanilluxe cetitan baxcalibur aurorus crabominable', { rare: true }),
   ...g([IC], 'regice', { legend: true, boost: 6 }),
+  // 외딴 섬 (the Lapras ferry; Alola's and the southern seas' Pokemon): the shore, the lagoon, the warm grass
+  ...g([IS], 'wingull pelipper corsola luvdisc exeggcute pyukumuku wishiwashi mareanie staryu chinchou clamperl wailmer sandygast crabrawler pikipek trumbeak slowpoke shellder krabby corphish finizen wattrel arrokuda horsea mantyke alomomola', {}),
+  ...g([IS], 'oricorio oricoriopompom oricoriopau oricoriosensu tropius comfey squawkabilly flamigo cramorant', { when: DAYS }),
+  ...g([IS], 'exeggutoralola raichualola marowakalola toxapex bruxish dhelmise mantine lapras starmie lanturn huntail gorebyss relicanth wailord palossand toucannon slowbro cloyster kingler palafin kilowattrel tatsugiri barraskewda seadra kingdra hawlucha', { rare: true }),
+  ...g([IS], 'minior', { when: DARK, wx: ['clear'], rare: true }),
+  ...g([IS], 'latias latios manaphy phione tapufini', { legend: true }),
+  ...g([IS], 'kyogre', { wx: ['rain'], legend: true }),
+  ...g([IS], 'lugia', { when: DARK, legend: true }),
+  // 달빛 숲 (open at night): ghosts, dark and fairy Pokemon of the old wood; Cresselia on a real full-moon night
+  ...g([MW], 'gastly haunter misdreavus shuppet duskull drifloon litwick phantump pumpkaboo sinistea greavard murkrow purrloin zorua impidimp morgrem nickit houndour clefairy cleffa snubbull ralts flabebe spritzee swirlix morelull hatenna hoothoot noctowl oddish gloom woobat zubat golbat munna', {}),
+  ...g([MW], 'gengar mismagius banette dusclops dusknoir drifblim lampent chandelure trevenant gourgeist polteageist houndstone honchkrow sableye spiritomb zoroark liepard umbreon absol grimmsnarl thievul houndoom clefable granbull kirlia gardevoir floette florges aromatisse slurpuff shiinotic mimikyu hattrem hatterene vileplume bellossom musharna crobat swoobat lunatone mothim', { rare: true }),
+  ...g([MW], 'cresselia', { legend: true, fullMoon: true, boost: 40 }),
+  ...g([MW], 'darkrai marshadow', { when: DARK, legend: true }),
   ...g([F], 'celebi', { when: ['dawn', 'morning'], legend: true }),
   ...g([F], 'shaymin', { when: DAYS, months: SPRING, legend: true }),
   ...g([F], 'virizion zarude', { legend: true }),
@@ -424,7 +457,7 @@ export interface WildSpot { id: string; sp: string; x: number; y: number; shiny:
 export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null): WildSpot[] {
   if (!tiles.length) return [];
   const w = wildWindow(now), d = new Date(now);
-  const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1);
+  const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(now));
   if (!pool.length) return [];
   const rng = new Rng(hash(`wild:${place}:${w}`));
   const n = rng.weighted<number>([[0, 2], [1, 4], [2, 3], [3, 1]]) + extra;   // extra = 출현 파워 (game/sandwich.ts)

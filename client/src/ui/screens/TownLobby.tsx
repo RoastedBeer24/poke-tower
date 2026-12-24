@@ -16,7 +16,7 @@ import { townNews } from '../../game/news';
 import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
 import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
 import { mini } from '../miniFx';
-import { skyTint } from '../../game/daylight';
+import { skyTint, isNight, isFullMoon, moonIcon } from '../../game/daylight';
 import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
@@ -30,7 +30,7 @@ import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
 import { FriendCard } from './Card';
 import { Modal } from '../components/bits';
-import { music, sfx } from '../audio';
+import { music, sfx, playCry } from '../audio';
 import { openFacility } from './Facility';
 import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
@@ -42,7 +42,7 @@ import { forgeOf, type Ore } from '../../game/forge';
 import { pointsIn, unspentTotal } from '../../game/skills';
 import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
-import { tpText, today, settleCarry } from '../../game/tp';
+import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { useTownLife, type CatchTarget } from './useTownLife';
 import { takeAlphaCatch, alphaFriends } from './AlphaBattle';
@@ -119,8 +119,15 @@ const PORTRAIT: Record<string, string> = {
 const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground', BEACH = 'asdal/beach', FISHHOUSE = 'asdal/fishhouse';
 const FOREST = 'asdal/forest', DESERT = 'asdal/desert', VOLCANO = 'asdal/volcano';
 const SWAMP = 'asdal/swamp', RUINS = 'asdal/ruins', SKYPILLAR = 'asdal/skypillar', SNOWFIELD = 'asdal/snowfield', ICECAVE = 'asdal/icecave';
+const ISLAND = 'asdal/island', MOONWOOD = 'asdal/moonwood';
+/** 라프라스 연락선 (beach ↔ 외딴 섬): the ferryman on each shore with his Lapras on the water below; the way out costs TP,
+ *  the way back is free. Cells: the beach's jetty tip / the island's south shore (tools/region/maps/island.py FERRY). */
+export const FERRY_TP = 300;
+const FERRY = { [BEACH]: { man: [32, 24], back: { x: 32, y: 23, dir: 'up' as const } }, [ISLAND]: { man: [21, 29], back: { x: 22, y: 28, dir: 'up' as const } } };
+/** 달빛 숲's way in (초록 숲길's north-east path): a fallen log lies across it by day (forest.py 'm' cells, row 1). */
+const MOON_LOG: [number, number][] = [[32, 1], [33, 1]];
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
-const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD]);
+const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
@@ -218,12 +225,14 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === SKYPILLAR) return { name: '하늘기둥 정상', theme: 'stone' };
   if (key === SNOWFIELD) return { name: '은빛 설원', theme: 'wood' };
   if (key === ICECAVE) return { name: '얼음 동굴', theme: 'stone' };
+  if (key === ISLAND) return { name: '외딴 섬', theme: 'wood' };
+  if (key === MOONWOOD) return { name: '달빛 숲', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
-  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave',
+  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave',
 };
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
@@ -295,8 +304,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return { name: '', text: what,
       choices: [{ label: `낚시한다 (${RODS[tackleOf(m).rod]!.name})`, run: () => { setFishAt(pool); setCorner('fishing'); } }, { label: '그만둔다', run: () => undefined }] };
   };
-  const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', ice: '곡괭이로 두꺼운 얼음을 깨 구멍을 뚫었다. 차가운 물속에 무언가가 산다.' };
-  const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
+  const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', ice: '곡괭이로 두꺼운 얼음을 깨 구멍을 뚫었다. 차가운 물속에 무언가가 산다.', reef: '산호초 너머로 알록달록한 포켓몬이 헤엄친다. 깊은 곳에 가라앉은 배의 그림자가 보인다.', lagoon: '섬 한가운데의 잔잔한 석호다. 바닷물과 민물이 섞여 있다.' };
+  const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
@@ -612,6 +621,30 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       regionSpots[key] = spots;
     }
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };
+    // 라프라스 연락선: a ferryman on the beach's jetty and on the island's shore, his Lapras on the water below him.
+    for (const [map, f] of Object.entries(FERRY)) {
+      const toIsland = map === BEACH, [fx, fy] = f.man;
+      const ferry = (): Talk => {
+        const m = currentSlot().meta;
+        if (!toIsland) return { name: '연락선 뱃사공', text: '물빛 해변으로 돌아갈 텐가? 돌아가는 길은 공짜일세.', choices: [
+          { label: '물빛 해변으로', run: () => { playCry('lapras'); fastTravel(BEACH, FERRY[BEACH].back); } }, { label: '그만둔다', run: () => undefined }] };
+        return { name: '연락선 뱃사공', text: `라프라스 등에 타고 남쪽의 외딴 섬까지 건너 주지. 뱃삯은 ${tpText(FERRY_TP)}, 돌아오는 길은 공짜일세.${(m.tp ?? 0) < FERRY_TP ? '\n\n…TP가 모자라 보이는군.' : ''}`,
+          choices: (m.tp ?? 0) < FERRY_TP ? undefined : [{ label: `외딴 섬으로 (${tpText(FERRY_TP)})`, run: () => {
+            let ok = false;
+            updateSlot(s => { ok = payTp(s.meta, FERRY_TP); });
+            if (!ok) { toast('TP가 모자라요.'); return; }
+            playCry('lapras');
+            fastTravel(ISLAND, FERRY[ISLAND].back);
+          } }, { label: '그만둔다', run: () => undefined }] };
+      };
+      (all[map] ??= []).push(
+        { id: 'ferryman', kind: 'npc', x: fx, y: fy, gfx: 'sailor', face: 'up', talk: ferry },
+        { id: 'ferry_lapras', kind: 'mon', x: fx, y: fy + 1, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
+      );
+    }
+    // 달빛 숲: by day a fallen log lies across the forest's north-east path; it opens at night (the moon's phase on the sign).
+    if (!isNight()) for (const [x, y] of MOON_LOG) (all[FOREST] ??= []).push({ id: `moonlog-${x}`, kind: 'npc', x, y, gfx: 'fallen_log', face: 'down', hint: 'check',
+      talk: () => ({ name: '', text: `쓰러진 통나무가 길을 막고 있다. 너머의 숲은 낮에도 어둑하다.\n\n밤이 되면 길이 열린다고 한다. (오늘 밤의 달: ${moonIcon()}${isFullMoon() ? ' 보름달' : ''})` }) });
     // 광장의 하루 · 다우징 · 야생 출몰 (useTownLife): kept off every fixed person, sign, stall and vein (all of them, open or
     // not, and every resident's stop at any hour), so the hidden spots are the same on every device all day.
     const fixed = (map: string) => {

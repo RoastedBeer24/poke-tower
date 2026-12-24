@@ -33,7 +33,7 @@ import { postFeed } from '../../feed';
 import { bossPost } from '../../../game/feed';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
-const BG: Record<Pool, string> = { lake: 'lake', pond: 'lake', river: 'swamp', sea: 'sea', ice: 'snowy_forest' };
+const BG: Record<Pool, string> = { lake: 'lake', pond: 'lake', river: 'swamp', sea: 'sea', ice: 'snowy_forest', reef: 'island', lagoon: 'lake' };
 /** What a boss does on screen: a line for the event. */
 const EV_TEXT: Partial<Record<string, string>> = {
   school: '약어리들이 모여든다! 무리 모습이 되었다!', quake: '지진이다! 막대가 흔들린다!', roar: '갸라도스의 위협! 막대가 움츠러든다…',

@@ -21,7 +21,7 @@ const MOTION_DESC: Record<Fish['motion'], string> = {
 };
 const WHEN = (f: Fish) => (f.night === 'only' ? '🌙 밤에만' : f.night === 'more' ? '☀🌙 밤에 더 자주' : f.day ? '☀ 낮에만' : '☀🌙 언제나');
 const stars = (n: number) => '★'.repeat(Math.min(n, 5)) + '☆'.repeat(Math.max(0, 5 - n)) + (n > 5 ? '★' : '');
-const TABS: (Pool | 'boss')[] = ['lake', 'river', 'sea', 'pond', 'ice', 'boss'];
+const TABS: (Pool | 'boss')[] = ['lake', 'river', 'sea', 'pond', 'ice', 'reef', 'lagoon', 'boss'];
 const TAB_KO = { ...POOL_KO, boss: '주인' } as Record<Pool | 'boss', string>;
 const where = (x: Fish) => x.pools.map(p => POOL_KO[p]).join(' · ');
 

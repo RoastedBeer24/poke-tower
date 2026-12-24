@@ -5,9 +5,11 @@ import { WILD_PLACE_NAME, type WildPlace } from './townLife';
 export interface MapNode { key: string; name: string; col: number; row: number; links: string[]; icon: string; wild?: WildPlace; note?: string }
 export const WORLD: MapNode[] = [
   { key: 'mauville', name: '타워 광장', col: 1, row: 1, links: ['asdal/beach', 'asdal/underground', 'asdal/forest'], icon: '🏙️', wild: 'mauville', note: '포켓몬 타워 · 게임코너 · 노점 거리' },
-  { key: 'asdal/beach', name: '물빛 해변', col: 0, row: 1, links: ['mauville'], icon: '🏖️', wild: 'asdal/beach', note: '낚시의 집 · 호수 · 강 · 바다' },
+  { key: 'asdal/beach', name: '물빛 해변', col: 0, row: 1, links: ['mauville', 'asdal/island'], icon: '🏖️', wild: 'asdal/beach', note: '낚시의 집 · 호수 · 강 · 바다 · 라프라스 연락선' },
+  { key: 'asdal/island', name: '외딴 섬', col: 0, row: 2, links: ['asdal/beach'], icon: '🏝️', wild: 'asdal/island', note: '라프라스 연락선으로 건너는 남쪽 섬 · 석호 · 바다낚시' },
   { key: 'asdal/underground', name: '지하 발굴장', col: 1, row: 2, links: ['mauville'], icon: '⛏️', wild: 'asdal/underground', note: '광맥 · 발굴 벽 · 깊은 균열' },
-  { key: 'asdal/forest', name: '초록 숲길', col: 2, row: 1, links: ['mauville', 'asdal/volcano', 'asdal/desert', 'asdal/swamp'], icon: '🌲', wild: 'asdal/forest' },
+  { key: 'asdal/forest', name: '초록 숲길', col: 2, row: 1, links: ['mauville', 'asdal/volcano', 'asdal/desert', 'asdal/swamp', 'asdal/moonwood'], icon: '🌲', wild: 'asdal/forest' },
+  { key: 'asdal/moonwood', name: '달빛 숲', col: 3, row: 2, links: ['asdal/forest'], icon: '🌙', wild: 'asdal/moonwood', note: '숲길 북동쪽 · 밤에만 길이 열린다 · 보름달 밤의 손님' },
   { key: 'asdal/volcano', name: '불꽃산 기슭', col: 2, row: 0, links: ['asdal/forest', 'asdal/snowfield'], icon: '🌋', wild: 'asdal/volcano' },
   { key: 'asdal/icecave', name: '얼음 동굴', col: 0, row: 0, links: ['asdal/snowfield'], icon: '🧊', wild: 'asdal/icecave', note: '설원 북쪽 · 미끄러운 얼음 퍼즐 · 깊은 곳의 보물' },
   { key: 'asdal/snowfield', name: '은빛 설원', col: 1, row: 0, links: ['asdal/volcano', 'asdal/icecave'], icon: '❄️', wild: 'asdal/snowfield', note: '불꽃산 서쪽 고원 · 얼어붙은 호수' },

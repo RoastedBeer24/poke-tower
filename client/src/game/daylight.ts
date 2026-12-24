@@ -34,3 +34,11 @@ export const skyCss = (s: Sky, lite = false) => `rgba(${s.r},${s.g},${s.b},${lit
 
 /** Night by the town's sky (19:18 - 4:30): the 포모나 forms' stone evolutions happen only then (bag.ts). */
 export const isNight = (now = new Date()) => skyTint(now).phase === 'night';
+
+// 달빛 숲's full moon (game/townLife.ts): the moon's age in days from a known new moon (2000-01-06 18:14 UTC), the mean
+// synodic month. A full moon = an age within a day of the middle of the month (about 2 days of every 29.5).
+const SYNODIC = 29.530588853, NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
+export const moonAge = (t = Date.now()) => (((t - NEW_MOON) / 86_400_000) % SYNODIC + SYNODIC) % SYNODIC;
+export const isFullMoon = (t = Date.now()) => Math.abs(moonAge(t) - SYNODIC / 2) <= 1;
+/** 🌑🌒🌓🌔🌕🌖🌗🌘 for the age. */
+export const moonIcon = (t = Date.now()) => ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'][Math.floor(((moonAge(t) / SYNODIC) * 8 + 0.5)) % 8];
