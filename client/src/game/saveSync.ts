@@ -47,7 +47,7 @@ interface Tree { [key: string]: Rule | Tree }
 /** Box Pokemon (Mon) fields. */
 const MON: Tree = {
   level: 'max', exp: 'max', friendship: 'max', // grows on either device
-  refresh: 'newer', // 포켓리프레: today's count (friendship itself is 'max')
+  refresh: 'newer', plan: 'newer', // 포켓리프레: today's count (friendship itself is 'max')
   spBought: 'count', // stat points bought with TP on each device (each paid)
   learned: 'set', ribbons: 'set', diary: 'diary',
   rec: { kos: 'count', clears: 'count', battles: 'count', wins: 'count', streak: 'max' },

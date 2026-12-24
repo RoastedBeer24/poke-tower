@@ -36,6 +36,7 @@ export interface Mon {
   noEvolve?: boolean;
   friendship?: number; // 0-255, starts at 70
   refresh?: { d: number; n: number }; // 포켓리프레: friendship gained today (game/refresh.ts, REFRESH_DAY a day)
+  plan?: import('./coach').SavedPlan; // 성장 상담's saved plan (game/coach.ts), shown on the box screen
   faints?: number; // times it fainted in a climb battle (the 포모나 Starmie's evolution)
   rec?: MonRecord; // lifetime record (kept in the external box)
   spBought?: number; // external box: stat points bought with TP (Champions style, 66 at most, spread freely)

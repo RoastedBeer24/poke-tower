@@ -27,7 +27,10 @@ import { TypeBadge, ItemIcon, Modal } from '../components/bits';
 import { scoutPost } from '../../game/feed';
 import { postFeed } from '../feed';
 import { sfx } from '../audio';
+import { planText } from '../../game/coach';
 const RefreshWindow = lazy(() => import('../components/Refresh').then(m => ({ default: m.RefreshWindow })));
+const RecommendWindow = lazy(() => import('../components/Coach').then(m => ({ default: m.RecommendWindow })));
+const GrowthCoach = lazy(() => import('../components/Coach').then(m => ({ default: m.GrowthCoach })));
 
 /** Emerald's box wallpapers (tools/town/wallpapers.py). */
 const WALLS: [string, string][] = [['forest', '숲'], ['city', '도시'], ['desert', '사막'], ['savanna', '사바나'], ['crag', '바위산'], ['volcano', '화산'], ['snow', '눈'], ['cave', '동굴'],
@@ -84,6 +87,7 @@ export function StorageScreen() {
   const [sortPick, setSortPick] = useState(false);
   const [wallPick, setWallPick] = useState(false);
   const [ranchOpen, setRanchOpen] = useState(false);
+  const [recOpen, setRecOpen] = useState(false); // 추천 파티 (ui/components/Coach.tsx)
   if (!meta) return null;
   const boxes = boxesOf(meta);
   const editBoxes = (fn: (b: { name: string; wall: string }[]) => void) => updateSlot(s => { const st = storageOf(s.meta); st.boxes = boxesOf(s.meta).map(b => ({ ...b })); fn(st.boxes); });
@@ -137,6 +141,7 @@ export function StorageScreen() {
         <div className="row">
           <span className="chip">{(meta.tp).toLocaleString()} TP</span>
           <span className="chip">{boxCount(st)} / {capOf(st)}</span>
+          <button className="btn" onClick={() => setRecOpen(true)}>⭐ 추천 파티</button>
           <button className="btn" onClick={() => setRanchOpen(true)}>목장 {st.ranch?.length ?? 0}</button>
           <button className="btn" onClick={() => go('bpshop')}>TP 상점</button>
           <button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button>
@@ -275,6 +280,7 @@ export function StorageScreen() {
         {box < 0 && !filtering && Array.from({ length: Math.max(0, capOf(st) - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
       </div>
       {mon && !bulk && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
+      {recOpen && <Suspense fallback={null}><RecommendWindow onClose={() => setRecOpen(false)} /></Suspense>}
       {ranchOpen && <Ranch meta={meta} box={box < 0 ? 0 : box} sort={sort} desc={desc} onClose={() => setRanchOpen(false)} />}
     </div>
   );
@@ -283,6 +289,7 @@ export function StorageScreen() {
 function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () => void }) {
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item' | 'diary'>('info');
   const [refreshing, setRefreshing] = useState(false);   // 포켓리프레 (ui/components/Refresh.tsx)
+  const [coaching, setCoaching] = useState(false);       // 성장 상담 (ui/components/Coach.tsx)
   const stats = calcStats(mon);
   // 육성 비교: the stats as they were when this Pokemon was opened, to compare with every change since
   const [base] = useState(() => calcStats(mon));
@@ -292,6 +299,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
   return (
     <div className="box col" style={{ gap: 10 }}>
       {refreshing && <Suspense fallback={null}><RefreshWindow uid={mon.uid} onClose={() => setRefreshing(false)} /></Suspense>}
+      {coaching && <Suspense fallback={null}><GrowthCoach uid={mon.uid} onClose={() => setCoaching(false)} /></Suspense>}
       <div className="spread">
         <div className="row">
           <Sprite species={mon.species} size={72} shiny={mon.shiny} />
@@ -307,6 +315,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           </div>
         </div>
         <div className="row">
+          {!trial && <button className="btn small" onClick={() => setCoaching(true)}>🤖 성장 상담</button>}
           {!trial && <button className="btn small" onClick={() => setRefreshing(true)}>💗 포켓리프레</button>}
           {!trial && <button className="btn small dark" onClick={() => { act(m => toRanch(m, mon.uid), `${eul(String(mon.nickname ?? koSpecies(mon.species)))} 목장으로 보냈다.`); onClose(); }}>목장으로 보내기</button>}
           <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>
@@ -325,6 +334,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
       <fieldset disabled={trial} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'contents' }}>
       {tab === 'info' && (
         <div className="col" style={{ gap: 8, fontSize: 13 }}>
+          {mon.plan && <div className="box" style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}><b>📋 육성 계획</b>{'\n'}{planText(mon.plan)} <button className="btn small" onClick={() => setCoaching(true)}>성장 상담 열기</button></div>}
           {Object.keys(EXP_CANDIES).some(k => (meta.itemBag?.[k] ?? 0) > 0) && (
             <div className="row">
               <span>경험사탕</span>
