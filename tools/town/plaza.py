@@ -375,6 +375,9 @@ def build_plaza(piece_imgs):
             r = list(walk[w['y']])
             r[w['x']] = '1'
             walk[w['y']] = ''.join(r)
+    # The padding around the plan is scenery (the tower's facade repeated upward, the woods): never walkable, so no road
+    # running off an edge without a warp leads out onto it.
+    walk = [''.join(c if PAD <= x < W + PAD and PAD <= y < H + PAD else '0' for x, c in enumerate(r)) for y, r in enumerate(walk)]
     data['walk'] = walk
     data['spawn'] = {'x': tower_door[0], 'y': tower_door[1] + 1}
     got = reach(walk, (tower_door[0], tower_door[1] + 1))

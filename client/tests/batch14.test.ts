@@ -284,3 +284,53 @@ describe('bikes', () => {
     expect(r.slot.meta.tp).toBe(8000);
   });
 });
+
+import { rockTune, obstacleBlock, ROCK_HITS, ROCK_MISSES, obstacleLoot } from '../src/game/obstacles';
+describe('obstacle rocks read the pickaxe and 채광', () => {
+  it('needs a pickaxe, scales with tier / skills / engraving, pays ore and mining xp', () => {
+    const m = meta() as Meta;
+    expect(obstacleBlock(m, 'rock')).toMatch(/곡괭이/);
+    expect(obstacleBlock(m, 'bush')).toBeNull();
+    const base = rockTune(m);
+    expect(base.hits).toBe(ROCK_HITS);
+    expect(base.misses).toBe(ROCK_MISSES);
+    m.works = { flags: ['tool:pickaxe'], forge: { ore: {}, xp: 0, goods: [], tools: { pickaxe: 3 }, engrave: { pickaxe: 'p_tough' } } } as never;
+    m.skills = { miner: { aim: 2, calm: 1, haul: 2 } } as never;
+    expect(obstacleBlock(m, 'rock')).toBeNull();
+    const k = rockTune(m);
+    expect(k.hits).toBe(ROCK_HITS - 1);
+    expect(k.misses).toBeGreaterThanOrEqual(ROCK_MISSES + 2);
+    expect(k.band).toBeGreaterThan(base.band);
+    expect(k.speed).toBeLessThan(1);
+    expect(k.push).toBeGreaterThan(base.push);
+    expect(rockBand('x', 0, k.band)[1] - rockBand('x', 0, k.band)[0]).toBeGreaterThan(rockBand('x', 0)[1] - rockBand('x', 0)[0]);
+    // a rock with a common-ore find gives more of it, and 채광 experience
+    const day = 20500;
+    let o: { id: string; kind: 'rock'; x: number; y: number } | undefined;
+    for (let i = 0; i < 200 && !o; i++) { const id = `${day}:obs:asdal/desert:${i}`; const l = obstacleLoot(id, 'rock'); if (l.kind === 'ore' && ['iron', 'copper', 'coal'].includes(l.key)) o = { id, kind: 'rock', x: 1, y: 1 }; }
+    const plain = obstacleLoot(o!.id, 'rock') as { n: number };
+    const r = clearObstacle(m, o!, 'asdal/desert', day)!;
+    expect((r.loot as { n: number }).n).toBeGreaterThanOrEqual(plain.n);
+    expect((m.works as { mine?: { xp?: number } }).mine?.xp ?? 0).toBeGreaterThan(0);
+  });
+});
+
+import { taxiFare, taxiBlock, rideTaxi, hops, TAXI_BASE, TAXI_ISLAND_MIN } from '../src/game/taxi';
+describe('아머까오 택시', () => {
+  it('fares by distance, the island floor, moonwood by night, paid with a confirm-free rule call', () => {
+    expect(hops('mauville', 'asdal/forest')).toBe(1);
+    expect(hops('mauville', 'asdal/skypillar')).toBeGreaterThan(2);
+    expect(taxiFare('mauville', 'asdal/forest')).toBe(TAXI_BASE);
+    expect(taxiFare('towerlobby', 'asdal/skypillar')).toBeGreaterThan(TAXI_BASE);
+    expect(taxiFare('mauville', 'asdal/island')).toBeGreaterThanOrEqual(TAXI_ISLAND_MIN);
+    const m = meta(1000);
+    expect(taxiBlock(m, 'mauville', 'asdal/moonwood', false)).toMatch(/밤/);
+    expect(taxiBlock(m, 'mauville', 'asdal/moonwood', true)).toBeNull();
+    expect(taxiBlock(m, 'mauville', 'mauville', false)).toMatch(/이미/);
+    expect(taxiBlock(m, 'towerlobby', 'mauville', false)).toBeNull();
+    expect(taxiBlock(m, 'mauville', 'asdal/home', false)).toMatch(/갈 수 없/);
+    expect(rideTaxi(m, 'mauville', 'asdal/forest', false)).toBe(true);
+    expect(m.tp).toBe(1000 - TAXI_BASE);
+    expect(rideTaxi(meta(10), 'mauville', 'asdal/forest', false)).toBe(false);
+  });
+});

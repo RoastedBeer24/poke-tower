@@ -9,6 +9,9 @@ import { monIcon7, monStaticNum } from '../assets';
 import type { WildSeen } from '../screens/useTownLife';
 import { ROAMERS, roamLine, roamOpen, roamOf, ROAM_FROM } from '../../game/roam';
 import { useMeta } from './games/frame';
+import { taxiFare, taxiBlock } from '../../game/taxi';
+import { isNight } from '../../game/daylight';
+import { tpText } from '../../game/tp';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
@@ -16,7 +19,7 @@ const SLOT: Record<string, string> = { late: '새벽', dawn: '이른 아침', mo
 const CELL = 112;
 const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${w.shiny ? '✨' : ''}`;
 
-export function RotomMap({ onClose, here, wild }: { onClose: () => void; here: string; wild: WildSeen[] }) {
+export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
   const me = placeOfMap(here);
   const meta = useMeta();
   const [pick, setPick] = useState<MapNode | undefined>(me ?? WORLD[0]);
@@ -71,6 +74,18 @@ export function RotomMap({ onClose, here, wild }: { onClose: () => void; here: s
           <div className="box col" style={{ gap: 6 }}>
             <b>{pick.icon} {pick.name}{me?.key === pick.key ? ' · 📍 지금 여기' : ''}</b>
             <span className="muted" style={{ fontSize: 12 }}>{SLOT[slotNow()]} · {wx ? WX[wx] : '맑음'}{pick.note ? ` · ${pick.note}` : ''}</span>
+            {onTaxi && !(me?.key === pick.key && here === pick.key) && (() => {
+              const fare = taxiFare(here, pick.key), why = taxiBlock(meta, here, pick.key, isNight());
+              return (
+                <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button className="btn primary" disabled={!!why} title={why ?? undefined} onClick={() => {
+                    if (!confirm(`아머까오 택시를 불러 ${pick.name}까지 날아갈까요?\n요금 ${tpText(fare)}`)) return;
+                    onTaxi(pick.key);
+                  }}>🚕 아머까오 택시 ({tpText(fare)})</button>
+                  {why && <span className="muted" style={{ fontSize: 12 }}>{why}</span>}
+                </div>
+              );
+            })()}
             <span style={{ fontSize: 12 }}>이어지는 곳: {pick.links.map(l => WORLD.find(x => x.key === l)?.name).filter(Boolean).join(' · ')}</span>
             {pick.wild && (pw.length
               ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{pw.map((w, i) => <span key={i} className="chip row" style={{ gap: 4 }}><img src={icon(w.sp)} alt="" width={32} height={32} />{koSpecies(w.sp)} {tag(w)}</span>)}</div>

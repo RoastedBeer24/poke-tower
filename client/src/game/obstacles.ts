@@ -9,6 +9,9 @@ import { Rng } from './rng';
 import { today } from './tp';
 import { dowseOf, giveDowseLoot, wildPool, slotOf, wildWx, WILD_PLACES, type DowseLoot, type WildPlace } from './townLife';
 import { noteStat } from './stats';
+import { hasTool } from './bazaar';
+import { veinSkills, pickTier } from './mine';
+import { gainXp } from './skills';
 
 export type ObstacleKind = 'rock' | 'boulder' | 'bush';
 export const OBSTACLE_GFX: Record<ObstacleKind, string> = { rock: 'smash_rock', boulder: 'pushable_boulder', bush: 'decor_g_bush_round' };
@@ -62,17 +65,43 @@ export function hiddenMon(id: string, place: WildPlace, at = Date.now()): string
   const pool = wildPool(place, slotOf(d.getHours()), wildWx(place, at), d.getMonth() + 1).filter(w => w.rare && !w.legend);
   return pool.length ? rng.pick(pool).sp : null;
 }
+// 채광 연동 (owner's call, 2026-12): rocks need the pickaxe and read the same pickaxe tier, engraving and 채광 skills as a
+// vein (mine.ts veinSkills): 정확한 타격 / 강철 곡괭이 = a wider crack, 침착함 = a slower needle, 단단함 / 강인 각인 / 명장 곡괭이 =
+// more misses allowed, 금 곡괭이 = one hit fewer, 채굴량 = more ore, 금맥 / 행운 각인 = a chance at the rare ores; breaking
+// one is 채광 experience too. A boulder is pushed harder with a better pickaxe (leverage) and 채광 level.
+export interface RockTune { band: number; speed: number; hits: number; misses: number; extra: number; gold: number; push: number }
+export function rockTune(meta: Meta): RockTune {
+  const v = veinSkills(meta), tier = pickTier(meta);
+  return {
+    band: 1 + 0.18 * (v.aim ?? 0), speed: 1 - 0.1 * (v.calm ?? 0),
+    hits: tier >= 2 ? ROCK_HITS - 1 : ROCK_HITS, misses: ROCK_MISSES + (v.tough ?? 0),
+    extra: v.haul ?? 0, gold: 0.12 * (v.gold ?? 0), push: 1 + 0.08 * tier + 0.03 * (v.aim ?? 0),
+  };
+}
+/** Why it can't be tried now (null = it can). */
+export function obstacleBlock(meta: Meta, kind: ObstacleKind): string | null {
+  if (kind === 'rock' && !hasTool(meta, 'pickaxe')) return '곡괭이가 있어야 깰 수 있을 것 같다. (도구 노점)';
+  return null;
+}
+export const OBSTACLE_MINE_XP: Partial<Record<ObstacleKind, number>> = { rock: 12, boulder: 6 };
 /** Clear it (once): the find, explorer experience, and whether a Pokemon came out. */
-export function clearObstacle(meta: Meta, o: Obstacle, place: string, day = today(), at = Date.now()): { loot: DowseLoot; mon: string | null; lvUp?: number } | null {
+export function clearObstacle(meta: Meta, o: Obstacle, place: string, day = today(), at = Date.now()): { loot: DowseLoot; mon: string | null; lvUp?: number; mineUp?: number } | null {
   if (!o.id.startsWith(`${day}:`)) return null;
   const d = dowseOf(meta, day);
   if (d.got!.includes(o.id)) return null;
-  const loot = obstacleLoot(o.id, o.kind);
+  let loot = obstacleLoot(o.id, o.kind);
+  if (o.kind === 'rock' && loot.kind === 'ore') {
+    // the pickaxe and the 채광 skills: more ore, and now and then the rare ores in place of the common ones
+    const k = rockTune(meta), rng = new Rng(hash(`obsgold:${o.id}`));
+    if (['iron', 'copper', 'coal'].includes(loot.key) && rng.next() < k.gold) loot = { kind: 'ore', key: rng.pick(['silver', 'gold']), n: Math.max(1, Math.ceil(loot.n / 3)) };
+    loot = { ...loot, n: loot.n + k.extra * (['iron', 'copper', 'coal'].includes(loot.key) ? 2 : 1) };
+  }
   const r = giveDowseLoot(meta, d, o.id, loot);
+  const mineUp = OBSTACLE_MINE_XP[o.kind] ? gainXp(meta, 'miner', OBSTACLE_MINE_XP[o.kind]!) : 0;
   const mon = hiddenMon(o.id, place as WildPlace, at);
   if (mon) d.got = [...d.got!, `${o.id}:w`];
   noteStat(meta, `obstacle:${o.kind}`);
-  return { loot, mon, ...(r.lvUp ? { lvUp: r.lvUp } : {}) };
+  return { loot, mon, ...(r.lvUp ? { lvUp: r.lvUp } : {}), ...(mineUp ? { mineUp } : {}) };
 }
 /** The Pokemon that came out from behind a cleared obstacle (still there until caught / gone). */
 export function hiddenOut(meta: Meta, o: Obstacle, place: string, at = Date.now()): string | null {
@@ -82,14 +111,14 @@ export function hiddenOut(meta: Meta, o: Obstacle, place: string, at = Date.now(
 // ---- the minigames' rules (pure, tested) ----
 /** Rock: a needle sweeps 0-1; the crack's band moves after each hit. 3 good hits break it, 3 misses and it is too hard today. */
 export const ROCK_HITS = 3, ROCK_MISSES = 3;
-export function rockBand(id: string, hit: number): [number, number] {
-  const rng = new Rng(hash(`rockband:${id}:${hit}`)), w = 0.16 - hit * 0.03, c = 0.2 + rng.next() * 0.6;
+export function rockBand(id: string, hit: number, mult = 1): [number, number] {
+  const rng = new Rng(hash(`rockband:${id}:${hit}`)), w = Math.min(0.32, (0.16 - hit * 0.03) * mult), c = 0.2 + rng.next() * 0.6;
   return [c - w / 2, c + w / 2];
 }
 export const needleAt = (t: number, speed: number) => { const p = (t * speed) % 2; return p < 1 ? p : 2 - p; };
 /** Boulder: each push adds, the boulder slides back meanwhile; full within the time = moved. */
 export const PUSH_ADD = 0.075, PUSH_BACK = 0.22, PUSH_SECS = 8;
-export const pushStep = (v: number, dt: number, pushes: number) => Math.max(0, Math.min(1, v - PUSH_BACK * dt * (0.4 + v) + pushes * PUSH_ADD));
+export const pushStep = (v: number, dt: number, pushes: number, mult = 1) => Math.max(0, Math.min(1, v - PUSH_BACK * dt * (0.4 + v) + pushes * PUSH_ADD * mult));
 /** Bush: a seeded arrow sequence; each wrong arrow costs a second. */
 export const BUSH_LEN = 7, BUSH_SECS = 9;
 export function bushSeq(id: string): number[] { const rng = new Rng(hash(`bush:${id}`)); return Array.from({ length: BUSH_LEN }, () => rng.int(0, 3)); }

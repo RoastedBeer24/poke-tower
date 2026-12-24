@@ -14,21 +14,21 @@ import type { WildSeen } from '../screens/useTownLife';
 
 type App = 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather';
 const APPS: { id: App; icon: string; label: string; note: string }[] = [
-  { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 우두머리 알림' },
+  { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 아머까오 택시' },
   { id: 'weather', icon: '🌦️', label: '날씨 예보', note: '7일 예보 · 보름달 · 깊은 균열 시간' },
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
   { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 오늘 남은 벌이' },
   { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
 ];
 
-export function SmartRotom({ onClose, start, here = 'mauville', wild = [] }: { onClose: () => void; start?: App; here?: string; wild?: WildSeen[] }) {
+export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTaxi }: { onClose: () => void; start?: App; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
   const tp = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta.tp ?? 0 : 0));
   const [app, setApp] = useState<App | null>(start ?? null);
   if (app === 'stocks') return <StockBoard onClose={() => setApp(null)} />;
   if (app === 'tpbook') return <TpBook onClose={() => setApp(null)} />;
   if (app === 'trip') return <Expedition onClose={() => setApp(null)} />;
   if (app === 'weather') return <Forecast onClose={() => setApp(null)} />;
-  if (app === 'map') return <RotomMap onClose={() => setApp(null)} here={here} wild={wild} />;
+  if (app === 'map') return <RotomMap onClose={() => setApp(null)} here={here} wild={wild} onTaxi={onTaxi} />;
   return (
     <Modal title="스마트로토무" onClose={onClose}>
       <div className="col rotom-phone" style={{ gap: 8, minWidth: 280 }}>

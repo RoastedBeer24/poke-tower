@@ -25,6 +25,13 @@ const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'b
 const W = 320, H = 180, CX = W / 2, CY = 88, R = 46; // stage size (PokeRogue's arena backdrop), the circle's centre / radius
 const PLATE_Y = 118; // where the foe's plate (and the Pokemon's feet) is
 const RING_MS = 1700, FLY_MS = 480, SHAKE_MS = 650;
+// Pokemon GO throw (owner's call, 2026-12): the ball rests at the bottom; drag it and flick it upward to throw (the flick's
+// direction and speed decide where it lands), and circle it round before the flick to spin a curveball, which bends toward
+// the side it spun (clockwise = right) by CURVE_DRIFT, so you aim the other way.
+const REST_X = CX, REST_Y = H - 20, GRAB_R = 34, FLICK_MS = 120, MIN_FLICK = 0.08, FLY_REACH = 150, FLY_SOFT = 0.8, CURVE_DRIFT = R * 0.95, SPIN_TURNS = 1.2;
+type Flight = { sx: number; sy: number; tx: number; ty: number; dir: number; t0: number };
+/** Where a ball in flight is at p (0-1): along the flick, bending to the curve's side late, with a little arc. */
+const flyAt = (f: Flight, p: number) => [f.sx + (f.tx - f.sx) * p + f.dir * CURVE_DRIFT * p * p, f.sy + (f.ty - f.sy) * p - 26 * Math.sin(Math.PI * p)] as const;
 const ringAt = (t: number) => { const p = (t % RING_MS) / RING_MS; return 0.1 + 0.9 * Math.abs(1 - 2 * p); };
 /** The circle's sideways sway; `amp` / `speed` = its mood and a 나나열매 (game/catch.ts swayOf). */
 const swayAt = (t: number, legend: boolean, amp = 1, speed = 1) => (Math.sin((t * speed) / (legend ? 520 : 900)) * (legend ? 46 : 30) + Math.sin((t * speed) / 333) * (legend ? 14 : 6)) * amp;
@@ -40,7 +47,10 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const [phase, setPhase] = useState<Phase>(() => (catchBlock(meta, id, w, alpha) ? 'end' : 'aim'));
   const [now, setNow] = useState(0);
   const [shot, setShot] = useState<{ x: number; y: number; t: Throw; res: ThrowResult; shook: number } | null>(null);
-  const [aim, setAim] = useState<[number, number] | null>(null);
+  const [aim, setAim] = useState<Flight | null>(null);
+  // the held ball: where it is while dragged, recent pointer samples, and the spin wound up so far (radians, + = clockwise)
+  const hold = useRef<{ on: boolean; x: number; y: number; samples: [number, number, number][]; spin: number; ang: number | null; dir: number }>({ on: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, dir: 0 });
+  const [, redraw] = useState(0);
   const [line, setLine] = useState(() => catchBlock(meta, id, w, alpha) ?? `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`);
   const start = useRef(performance.now()), paused = useRef(0);
   const over = useFxOverlay(mini);
@@ -66,7 +76,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve), multOf(ball));
+  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball));
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const mood = temperNow(meta, id, w);
   const fed = fedBerry(meta, id, w);
@@ -78,25 +88,30 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     sfx('select');
     setLine(`${name}${CATCH_BERRIES[b].line.startsWith(CATCH_BERRIES[b].name) ? '에게 ' : ' '}${CATCH_BERRIES[b].line}`);
   };
-  const left = throwsLeft(meta, id, w, sp, place);
+  const left = throwsLeft(meta, id, w, sp, place, !!alpha);
 
-  const throwAt = (x: number, y: number) => {
+  /** Throw from (sx, sy) toward (tx, ty) before the curve; `dir` = the spin (-1 / 0 / 1). */
+  const throwAt = (sx: number, sy: number, fx: number, fy: number, dir: number) => {
     if (phase !== 'aim' || ballCount(meta, ball) <= 0) return;
+    const curved = dir !== 0;
+    const x = fx + dir * CURVE_DRIFT, y = fy;   // where it really lands
     sfx('ball');
     setPhase('fly');
     setShot(null);
-    setAim([x, y]);
+    setCurve(curved);
+    setAim({ sx, sy, tx: fx, ty: fy, dir, t0: now });
     const land = now + FLY_MS;
     window.setTimeout(() => {
       // where the circle is when the ball lands
       const cx = CX + swayAt(land, legend, sw.amp, sw.speed);
       const dist = Math.hypot(x - cx, y - CY) / R;
-      const t = throwOf(dist, ringAt(land), curve);
+      const t = throwOf(dist, ringAt(land), curved);
       let res: ThrowResult | null = null;
-      updateSlot(s => { res = throwBall(s.meta, { id, sp, shiny, place, w, ball, t, curve, alpha }); });
+      updateSlot(s => { res = throwBall(s.meta, { id, sp, shiny, place, w, ball, t, curve: curved, alpha }); });
       if (!res) { setPhase('end'); setLine(catchBlock(meta, id, w, alpha) ?? '볼을 던질 수 없다.'); return; }
       const r = res as ThrowResult;
       setShot({ x, y, t, res: r, shook: 0 });
+      setCurve(false);
       if (t === 'miss') {
         holdInput(300);
         sfx('error');
@@ -105,7 +120,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
         else setPhase('aim');
         return;
       }
-      setLine(`${THROW_KO[t]}${curve ? ' 커브볼!' : ''} ${CATCH_BALLS[ball].name}에 들어갔다!`);
+      setLine(`${THROW_KO[t]}${curved ? ' 커브볼!' : ''} ${CATCH_BALLS[ball].name}에 들어갔다!`);
       over.play(t === 'excellent' || t === 'great' ? 'shiny' : 'sign', x, y, 1.2);
       setPhase('shake');
       let n = 0;
@@ -136,16 +151,58 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     }, FLY_MS);
   };
 
-  const onStage = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    throwAt(((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H);
+  const toStage = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H] as const; };
+  const resetHold = () => { Object.assign(hold.current, { on: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, dir: 0 }); redraw(n => n + 1); };
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || phase !== 'aim' || ballCount(meta, ball) <= 0) return;
+    const [x, y] = toStage(e);
+    // grab the ball (anywhere in the lower part of the stage picks it up)
+    if (Math.hypot(x - REST_X, y - REST_Y) > GRAB_R && y < H * 0.55) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    Object.assign(hold.current, { on: true, x, y, samples: [[performance.now(), x, y]], spin: 0, ang: null, dir: 0 });
+    redraw(n => n + 1);
+  };
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const h = hold.current;
+    if (!h.on) return;
+    const [x, y] = toStage(e), t = performance.now();
+    h.samples.push([t, x, y]);
+    while (h.samples.length > 2 && t - h.samples[0]![0] > 400) h.samples.shift();
+    // winding: the angle of the pointer around where the ball was grabbed, while it stays in the lower part
+    if (y > H * 0.45) {
+      const [cx, cy] = [h.samples.reduce((a, q) => a + q[1], 0) / h.samples.length, h.samples.reduce((a, q) => a + q[2], 0) / h.samples.length];
+      if (Math.hypot(x - cx, y - cy) > 5) {
+        const a = Math.atan2(y - cy, x - cx);
+        if (h.ang !== null) { let d = a - h.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; h.spin += d; }
+        h.ang = a;
+        const was = h.dir;
+        if (Math.abs(h.spin) >= SPIN_TURNS * 2 * Math.PI) h.dir = Math.sign(h.spin);
+        if (!was && h.dir) { sfx('select'); over.play('sign', x, y, 0.8); }
+      }
+    }
+    h.x = x; h.y = y;
+    redraw(n => n + 1);
+  };
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const h = hold.current;
+    if (!h.on) return;
+    const t = performance.now(), recent = h.samples.filter(q => t - q[0] <= FLICK_MS);
+    const a = recent[0] ?? h.samples[0], [x, y] = toStage(e);
+    const dt = Math.max(16, t - (a?.[0] ?? t)), vx = (x - (a?.[1] ?? x)) / dt, vy = (y - (a?.[2] ?? y)) / dt;
+    const dir = h.dir;
+    resetHold();
+    if (-vy < MIN_FLICK) { if (Math.hypot(vx, vy) > 0.05 || dir) setLine('볼을 위로 힘껏 끌어올리듯 휙 던져야 해요!'); return; }
+    // the flick's speed carries it up the stage (easing off toward a farthest reach: too hard flies over), its slant across
+    const sx = Math.max(10, Math.min(W - 10, x)), sy = Math.max(H * 0.62, y);
+    const up = FLY_REACH * (1 - Math.exp(-(-vy) / FLY_SOFT));
+    const fy = sy - up, fx = sx + (vx / -vy) * up;
+    throwAt(sx, sy, fx, fy, dir);
   };
   // keyboard: Space / Enter throws at the circle's centre as it is now (the sway makes it land off a little)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.repeat || howtoOpen()) return;
-      if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u') { e.preventDefault(); throwAt(monX, CY); }
-      else if (e.key.toLowerCase() === 'c') setCurve(c => !c);
+      if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u') { e.preventDefault(); throwAt(REST_X, REST_Y, monX, CY, 0); }
       else if (['1', '2', '3'].includes(e.key)) { const b = shown[+e.key - 1]; if (b && ballCount(meta, b) > 0) setBall(b); }
       else if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'e') {
         const own = shown.filter(b => ballCount(meta, b) > 0);
@@ -167,8 +224,8 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   return (
     <Modal title="야생 포획" help="catch" onClose={busy || needPick ? undefined : onClose}>
       <div className="catch-wrap">
-        <div ref={over.box} className="catch-stage" style={{ backgroundImage: `url(${arena(ARENA[place]).bg})`, cursor: phase === 'aim' ? 'crosshair' : 'default' }}
-          onPointerDown={e => { if (e.button === 0) onStage(e); }} data-testid="catch-stage">
+        <div ref={over.box} className="catch-stage" style={{ backgroundImage: `url(${arena(ARENA[place]).bg})`, cursor: phase === 'aim' ? (hold.current.on ? 'grabbing' : 'grab') : 'default' }}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={resetHold} data-testid="catch-stage">
           <div className="catch-plate" style={{ backgroundImage: `url(${arena(ARENA[place]).enemy})`, left: `${((monX - 216) / W) * 100}%`, top: `${((PLATE_Y - 74) / H) * 100}%` }} />
           {!inBall && !(phase === 'end' && shot && !caught && shot.t !== 'miss') && !(phase === 'end' && shot?.res.kind === 'out') && (
             <div className="catch-mon" style={{ left: `${(monX / W) * 100}%`, top: `${((PLATE_Y + 6) / H) * 100}%` }}>
@@ -177,11 +234,15 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
           )}
           {phase === 'aim' && (
             <svg className="catch-rings" viewBox={`0 0 ${W} ${H}`}>
-              <circle cx={monX} cy={CY} r={R * (curve ? CURVE_AIM : 1)} fill="none" stroke="#fff" strokeWidth={3} opacity={0.9} />
-              <circle cx={monX} cy={CY} r={R * (curve ? CURVE_AIM : 1) * ring} fill="none" stroke={RING_COLOR(chanceNow)} strokeWidth={4} />
+              <circle cx={monX} cy={CY} r={R * (hold.current.dir ? CURVE_AIM : 1)} fill="none" stroke="#fff" strokeWidth={3} opacity={0.9} />
+              <circle cx={monX} cy={CY} r={R * (hold.current.dir ? CURVE_AIM : 1) * ring} fill="none" stroke={RING_COLOR(chanceNow)} strokeWidth={4} />
+              {hold.current.dir !== 0 && <text x={monX - hold.current.dir * (R + 30)} y={CY + 4} fill="#ffe066" fontSize={14} textAnchor="middle">{hold.current.dir > 0 ? '↷' : '↶'}</text>}
             </svg>
           )}
-          {phase === 'fly' && aim && <FlyBall ball={ball} curve={curve} x={aim[0]} y={aim[1]} />}
+          {phase === 'aim' && ballCount(meta, ball) > 0 && (
+            <div className={`catch-held${hold.current.dir ? ' spinning' : ''}`} style={{ left: `${(hold.current.x / W) * 100}%`, top: `${(hold.current.y / H) * 100}%`, backgroundImage: `url(${SHEET(ball)})`, transform: `translate(-50%, -50%) rotate(${hold.current.spin}rad) scale(${hold.current.on ? 1.15 : 1})` }} />
+          )}
+          {phase === 'fly' && aim && <FlyBall ball={ball} f={aim} p={Math.min(1, (now - aim.t0) / FLY_MS)} />}
           {inBall && shot && (
             <div className={`catch-ball ${phase === 'shake' ? 'shaking' : ''}`} key={shot.shook} style={{ left: `${(shot.x / W) * 100}%`, top: `${(Math.min(PLATE_Y - 6, shot.y) / H) * 100}%`, backgroundImage: `url(${SHEET(ball)})` }} />
           )}
@@ -211,10 +272,9 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
             </div>
             {fed && <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '4px 0 0' }}>🍓 {eul(CATCH_BERRIES[fed].name)} 먹는 중: {CATCH_BERRIES[fed].note} (볼이 맞으면 다 먹어요)</p>}
             <div className="row" style={{ gap: 8, justifyContent: 'center', marginTop: 8, alignItems: 'center' }}>
-              <label className="row" style={{ gap: 4, alignItems: 'center' }}><input type="checkbox" checked={curve} disabled={busy} onChange={e => setCurve(e.target.checked)} /> 커브볼 (C)</label>
               <span className="muted" style={{ fontSize: 12 }}>남은 턴 {left} · {legend ? '전설' : cls === 'rare' ? '드묾' : '보통'} · 성격 {TEMPERS[mood].name}</span>
             </div>
-            <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '6px 0 0' }}>하얀 원 안을 클릭해 던져요. 색 고리가 작을 때 맞히면 더 잘 잡혀요. (Space = 지금 위치로)</p>
+            <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '6px 0 0' }}>아래의 볼을 잡아 위로 휙 끌어올려 던져요. 하얀 원 안, 색 고리가 작을 때 들어가면 더 잘 잡혀요. 던지기 전에 볼을 빙글빙글 돌리면 커브볼 (도는 쪽으로 휘어요). (Space = 원 가운데로 곧게)</p>
           </>
         ) : (
           <>
@@ -238,13 +298,14 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   );
 }
 
-/** The ball flying up from the bottom (CSS animation; a curve swings out to the side). */
-function FlyBall({ ball, curve, x, y }: { ball: BallId; curve: boolean; x: number; y: number }) {
-  const v = { '--tx': `${((x - CX) / W) * 100}cqw`, '--ty': `${((y - H) / H) * 100}cqh` } as React.CSSProperties;
-  return <div className={`catch-fly ${curve ? 'curve' : ''}`} style={{ ...v, backgroundImage: `url(${SHEET(ball)})`, animationDuration: `${FLY_MS}ms` }} />;
+/** The ball in flight, drawn frame by frame along its path (a curveball spins and bends late). */
+function FlyBall({ ball, f, p }: { ball: BallId; f: Flight; p: number }) {
+  const [x, y] = flyAt(f, p);
+  const spin = (f.dir || 1) * p * (f.dir ? 1080 : 540);
+  return <div className="catch-fly" style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, backgroundImage: `url(${SHEET(ball)})`, transform: `translate(-50%, -50%) rotate(${spin}deg) scale(${1.3 - 0.5 * p})` }} />;
 }
 
-/** The 도감 등록 card after a catch: the Pokemon, its types, size and 증표, the TP reward, a 「새로 등록」 band on the first one. */
+/** The 도감 등록 card after a catch: the Pokemon, its types, size and 증표, a 「새로 등록」 band on the first one. */
 function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: ThrowResult }) {
   const m = res.mon!;
   const mark = m.wmark ? MARKS[m.wmark] : undefined;
@@ -256,7 +317,6 @@ function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: Throw
         <b>{shiny ? '✨ ' : ''}{mark ? <span style={{ color: 'var(--gold)' }}>{mark.title} </span> : m.alpha ? <span style={{ color: '#e8574a' }}>우두머리 </span> : null}{koSpecies(sp)}</b>
         <span className="row" style={{ gap: 3 }}>{species(sp).types.map(t => <TypeIcon key={t} type={t} />)}</span>
         <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)}{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
-        {!!res.tp && <span className="chip">+{res.tp.toLocaleString()} TP</span>}
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ import { startAlpha, alphaFriends } from './AlphaBattle';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
-import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle } from '../../game/obstacles';
+import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire, ROAM_THROWS } from '../../game/roam';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
@@ -114,7 +114,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     for (const h of hidden) if (h.map === map) no.add(`${h.x},${h.y}`);
     for (const o of obstaclesOn(map, t.filter(([x, y]) => !no.has(`${x},${y}`)), day)) {
       if (!obstacleCleared(meta, o.id)) {
-        add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: OBSTACLE_GFX[o.kind], face: 'down', hint: 'check', talk: (): Talk => ({ name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }) });
+        add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: OBSTACLE_GFX[o.kind], face: 'down', hint: 'check', talk: (): Talk => { const why = obstacleBlock(meta, o.kind); return why ? { name: '', text: `${OBSTACLE_LINE[o.kind]}\n\n${why}` } : { name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }; } });
         continue;
       }
       const sp = hiddenOut(meta, o, map, now), id = `obsmon:${o.id}`;

@@ -4,8 +4,7 @@
 // straight into the box like a scout signing. Each visitor stays only a few turns (one throw = one turn, CATCH_TURNS by
 // class); when they are used up it runs off and is gone from the outdoors for its window. It may also run off after a ball
 // it broke out of. The roll is made and saved before the animation, so a reload never re-rolls. 2026-12 additions (owner's
-// picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), a TP reward per catch
-// (CATCH_TP), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
+// picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
 import type { Meta, Mon } from './types';
 import { species, isLegendary, evolutions } from './dex';
 import { makeSet } from './facility/sets';
@@ -17,7 +16,6 @@ import { isRoamId, roamerOfId, roamTire, roamThrow, roamCaught, ROAM_THROWS } fr
 import { poffinsOf, bestPoffin, usePoffin, poffinCatchMult } from './poffin';
 import { WILD, slotOf, placeWeather, type WildPlace } from './townLife';
 import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
-import { addTp } from './tp';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
 import { isNight } from './daylight';
@@ -103,7 +101,7 @@ export const CATCH_BERRY_IDS: CatchBerry[] = ['razz', 'nanab', 'pinap', 'poffin'
 export const CATCH_BERRIES: Record<CatchBerry, { good?: GoodId; name: string; note: string; line: string }> = {
   razz: { good: 'razzberry', name: '라즈열매', note: '다음 볼이 1.5배 잘 잡혀요.', line: '라즈열매를 맛있게 먹었다! 잡기 쉬워졌다.' },
   nanab: { good: 'nanabberry', name: '나나열매', note: '포켓몬이 진정해 덜 움직여요.', line: '나나열매를 먹고 얌전해졌다!' },
-  pinap: { good: 'pinapberry', name: '파인열매', note: '이번에 잡으면 포획 보상이 2배예요.', line: '파인열매를 먹었다! 잡으면 보상이 두 배다.' },
+  pinap: { good: 'pinapberry', name: '파인열매', note: '이번에 잡으면 탐험 경험치가 2배, 증표가 붙을 확률도 2배예요.', line: '파인열매를 먹었다! 잡으면 얻는 게 많아질 것 같다.' },
   // 포핀 (game/poffin.ts): the best one held; a bit of razz and a bit of nanab, stronger by its level
   poffin: { name: '포핀', note: '레벨이 높은 포핀부터 줘요. 조금 잘 잡히고(레벨에 따라 1.15~1.45배) 덜 움직여요.', line: '포핀을 받아 먹었다! 기분이 좋아 보인다.' },
 };
@@ -133,8 +131,7 @@ export function swayOf(meta: Meta, id: string, w: number): { amp: number; speed:
   return { amp: d.sway * calm, speed: d.speed * (calm < 1 ? 0.6 : 1) };
 }
 
-// 포획 보상 (TP, x3 shiny, x2 with a 파인열매) and the 크기 / 증표 the caught one carries (Scarlet / Violet, owner's pick 5).
-export const CATCH_TP: Record<'common' | 'rare' | 'legend', number> = { common: 450, rare: 1100, legend: 4000 };
+// A catch pays no TP (owner's call, 2026-12: the Pokemon is the reward). The 크기 / 증표 the caught one carries (Scarlet / Violet, owner's pick 5).
 /** Size names by scale (0-255, Scarlet / Violet). */
 export function sizeKo(scale: number): string {
   return scale <= 0 ? 'XXS' : scale <= 30 ? 'XS' : scale <= 60 ? 'S' : scale <= 195 ? 'M' : scale <= 225 ? 'L' : scale < 255 ? 'XL' : 'XXL';
@@ -173,10 +170,9 @@ export function scaleOf(id: string): number {
 
 // 우두머리 포켓몬 (Legends: Arceus, owner's pick 4): now and then a catchable visitor is a 우두머리: drawn bigger with a red
 // glow, it must be beaten in battle first (three box Pokemon against it at Lv.ALPHA_LEVEL), then it can be caught, a little
-// easier for being worn out. A caught one keeps the flag (`Mon.alpha`), is the biggest size and pays ALPHA_TP times the TP.
+// easier for being worn out. A caught one keeps the flag (`Mon.alpha`), is the biggest size and always wears 우두머리의증표.
 export const ALPHA_RATE = 0.08;
 export const ALPHA_LEVEL = 68;
-export const ALPHA_TP = 2.5;
 export const ALPHA_CHANCE = 1.25;
 /** This visitor is a 우두머리 (seeded by its spot id; only catchable, non-legendary ones). */
 export const isAlpha = (id: string, sp: string, place: WildPlace, mult = 1) =>
@@ -253,10 +249,11 @@ export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: bool
   return Math.min(CAP[cls], BASE_RATE[cls] * bm * THROW_MULT[t] * (curve ? CURVE_MULT : 1) * extra);
 }
 /** The mood and berry part of the chance for this visitor now. */
-export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false): number {
+export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false, sp?: string): number {
   const k = exploreTune(meta), alpha = alphaBeaten(meta, id, w);
+  const snapped = sp && meta.sightings?.[sp]?.w === w ? k.photoCatch : 1;   // 관찰 일지: photographed while it is here
   return TEMPERS[temperNow(meta, id, w)].chance * (fedBerry(meta, id, w) === 'razz' ? RAZZ_MULT : fedBerry(meta, id, w) === 'poffin' ? poffinCatchMult(triedNow(meta)?.pof?.[id] ?? 0) : 1) * (alpha ? ALPHA_CHANCE * k.alphaChance : 1)
-    * k.chance * (cls === 'legend' ? k.legend : 1) * (curve ? k.curve / CURVE_MULT : 1) * mealMult(meta, 'catch') * (isRoamId(id) ? roamTire(meta, roamerOfId(id)) : 1);
+    * k.chance * (cls === 'legend' ? k.legend : 1) * (curve ? k.curve / CURVE_MULT : 1) * mealMult(meta, 'catch') * (isRoamId(id) ? roamTire(meta, roamerOfId(id)) : 1) * snapped;
 }
 
 /** The Pokemon this visitor is: the same set on every device (seeded by the spot id). */
@@ -303,8 +300,10 @@ export const throwsMade = (meta: Meta, id: string) => triedNow(meta)?.n?.[id] ??
 /** Turns it stays: its class, one less if timid, one more if curious (given its spot id). */
 export const turnsOf = (sp: string, place: WildPlace, id?: string) => id && isRoamId(id) ? ROAM_THROWS : Math.max(1, CATCH_TURNS[catchClass(sp, place)] + (id ? TEMPERS[temperOf(id)].turns : 0));
 /** Turns this visitor has left (sp / place give its class; without them the most any visitor has). */
-export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace) =>
-  Math.max(0, (sp && place ? turnsOf(sp, place, id) + exploreTune(meta).turns : MAX_THROWS) - throwsMade(meta, id));
+export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace, alpha = false) =>
+  Math.max(0, (sp && place ? turnsOf(sp, place, id) + extraTurns(meta, alpha) : MAX_THROWS) - throwsMade(meta, id));
+/** 탐험가 turns on top of a visitor's own: 끈질긴 추적, and 우두머리 사냥꾼 against a 우두머리. */
+export const extraTurns = (meta: Meta, alpha = false) => { const k = exploreTune(meta); return k.turns + (alpha ? k.alphaTurns : 0); };
 export function catchBlock(meta: Meta, id: string, w: number, alpha = false): string | null {
   if (wildDone(meta, id, w)) return '이미 어디론가 가 버렸다.';
   if (alpha && !alphaBeaten(meta, id, w)) return '우두머리는 배틀에서 먼저 이겨야 잡을 수 있다.';
@@ -313,7 +312,7 @@ export function catchBlock(meta: Meta, id: string, w: number, alpha = false): st
   return null;
 }
 
-export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; tp?: number; first?: boolean; woke?: boolean; lvUp?: number };
+export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; woke?: boolean; lvUp?: number };
 /** One throw, decided and saved at once. `roll` = a 0-1 random number (the shakes come from it too). */
 export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; ball: BallId; t: Throw; curve: boolean; alpha?: boolean }, roll = Math.random(), flee = Math.random(), at = Date.now(), mr: () => number = Math.random): ThrowResult | null {
   if (catchBlock(meta, o.id, o.w, o.alpha) || ballCount(meta, o.ball) <= 0) return null;
@@ -326,9 +325,9 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const mood = temperNow(meta, o.id, o.w);
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
-  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve), ballMult(o.ball, o.sp, o.place, at, used));
+  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used));
   if (roam) roamThrow(meta, roamerOfId(o.id));   // it tires (counted after this throw's odds)
-  const left = used < turnsOf(o.sp, o.place, o.id) + k.turns;
+  const left = used < turnsOf(o.sp, o.place, o.id) + extraTurns(meta, !!o.alpha);
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
   if (o.t === 'miss') return left ? end('miss', 0) : end('out', 0);
   // the ball held it: the berry is eaten up, a sleeper wakes
@@ -339,7 +338,10 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     const forms = evolvesOnCatch(o.sp) ? catchForms(o.sp) : [o.sp];
     const mon = wildMon(o.id, forms[0]!, o.shiny, o.alpha);
     if (forms.length > 1) mon.evoPick = forms;
-    const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks, !!o.alpha);
+    // 숨은 재능: a better chance of its hidden ability (seeded by the spot, so every device agrees)
+    const ha = species(mon.species).abilities.H;
+    if (ha && mon.ability !== ha && k.hidden && new Rng(hash(`ha:${o.id}`)).next() < k.hidden) mon.ability = ha;
+    const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks * (berry === 'pinap' ? 2 : 1), !!o.alpha);
     if (mark) mon.wmark = mark;
     deposit(meta, [mon]);
     const s = (meta.sightings ??= {});
@@ -351,10 +353,8 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
     if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
-    const tp = Math.round(CATCH_TP[cls] * (o.shiny ? 3 : 1) * (berry === 'pinap' ? 2 : 1) * (o.alpha ? ALPHA_TP * k.alphaTp : 1) * k.tp);
-    addTp(meta, tp, 'catch');
-    const lvUp = gainXp(meta, 'explorer', EXPLORE_XP[cls === 'common' ? 'catch' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0));
-    return { ...end('caught', 3), mon, tp, first, ...(lvUp ? { lvUp } : {}) };
+    const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
+    return { ...end('caught', 3), mon, first, ...(lvUp ? { lvUp } : {}) };
   }
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.
   const miss = (roll - chance) / Math.max(0.01, 1 - chance);

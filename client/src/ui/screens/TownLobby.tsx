@@ -18,6 +18,8 @@ import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
 import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
 import { mini } from '../miniFx';
 import { skyTint, isNight, isFullMoon, moonIcon } from '../../game/daylight';
+import { rideTaxi } from '../../game/taxi';
+import { nodeOf } from '../../game/worldMap';
 import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
@@ -38,7 +40,7 @@ import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
 import { dexRewards } from '../../game/dexRewards';
 import { heroOf } from '../avatars';
-import { iga, eul } from '../../game/battle/josa';
+import { iga, eul, ro } from '../../game/battle/josa';
 import { forgeOf, type Ore } from '../../game/forge';
 import { pointsIn, unspentTotal, levelUpText } from '../../game/skills';
 import { clearObstacle, OBSTACLE_NAME, type Obstacle } from '../../game/obstacles';
@@ -71,7 +73,7 @@ const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
 const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWindow');
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
-const SmartRotom = lazyOf<Close & { here?: string; wild?: import('./useTownLife').WildSeen[] }>(() => import('../components/SmartRotom'), 'SmartRotom');
+const SmartRotom = lazyOf<Close & { here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
 const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
 const RaceGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'RaceGame');
@@ -910,7 +912,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
-      {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} />}
+      {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} onTaxi={to => {
+        let ok = false;
+        updateSlot(sl => { ok = rideTaxi(sl.meta, here, to, isNight()); });
+        if (!ok) { toast('지금은 택시를 부를 수 없어요.'); return; }
+        setCorner(null);
+        playCry('corviknight');
+        toast(`아머까오 택시를 타고 ${ro(nodeOf(to)?.name ?? '목적지')} 날아간다!`);
+        window.setTimeout(() => fastTravel(to, to === UNDERGROUND ? UG_SPAWN : undefined), 500);
+      }} />}
       {corner === 'voltorb' && <VoltorbFlip onClose={() => setCorner(null)} />}
       {corner === 'memory' && <MemoryGame onClose={() => setCorner(null)} />}
       {corner === 'race' && <RaceGame onClose={() => setCorner(null)} />}
@@ -958,7 +968,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const res = r as ReturnType<typeof clearObstacle>;
         if (!res) return;
         townFx(map, o.x, o.y, res.mon ? 'shiny' : 'dig_find');
-        setNotice({ name: '', text: `${OBSTACLE_NAME[o.kind]}${o.kind === 'rock' ? '가 깨졌다' : o.kind === 'boulder' ? '를 밀어냈다' : '을 헤쳤다'}! 그 자리에서 ${eul(lootText(res.loot))} 찾았다!${res.mon ? `\n\n앗, 뒤에 숨어 있던 ${iga(koSpecies(res.mon))} 모습을 드러냈다!` : ''}${res.lvUp ? `\n\n${levelUpText('explorer', res.lvUp)}` : ''}` });
+        setNotice({ name: '', text: `${OBSTACLE_NAME[o.kind]}${o.kind === 'rock' ? '가 깨졌다' : o.kind === 'boulder' ? '를 밀어냈다' : '을 헤쳤다'}! 그 자리에서 ${eul(lootText(res.loot))} 찾았다!${res.mon ? `\n\n앗, 뒤에 숨어 있던 ${iga(koSpecies(res.mon))} 모습을 드러냈다!` : ''}${res.lvUp ? `\n\n${levelUpText('explorer', res.lvUp)}` : ''}${res.mineUp ? `\n\n${levelUpText('miner', res.mineUp)}` : ''}` });
       }} /></Suspense>}
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}

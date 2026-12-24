@@ -540,14 +540,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   home berry kinds `razz` / `nanab` / `pinap`), sizes and marks (`Mon.scale` 0-255 → `scaleOf` / `sizeKo` XXS-XXL, `Mon.wmark` = `MARKS` by time /
   place weather / rare, `markOf`; official Korean names from the games' text (PKHeX `text_Ribbons_ko`: 본적없는증표, 가끔보는증표,
   조그만 / 커다란증표, 우두머리의증표 (always on a caught 우두머리), 새벽의 / 정오의 / 황혼의 / 자정의증표, 강우의 / 우레의 / 강설의 / 모래먼지의 /
-  짙은안개의 / 건조의증표, 설원의 폭설의증표)), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
-  `ALPHA_RATE` 8% of catchable non-legends, x the explorer skill / 우두머리 sandwich), drawn big; talk = 「배틀하기」 → `ui/screens/AlphaBattle.tsx`
+  짙은안개의 / 건조의증표, 설원의 폭설의증표)), a catch pays NO TP (owner's call, 2026-12: the Pokemon is the reward; 파인열매 = explorer xp x2 and mark odds x2) and shows `CaughtCard`. The throw is Pokemon GO's (owner's call): drag the ball up from the bottom and flick (`CatchGame` `onDown` / `onMove` / `onUp`: the last `FLICK_MS` of the drag gives the speed, `FLY_REACH` / `FLY_SOFT` how far it carries, too hard flies over), circle it first to spin a curveball (`SPIN_TURNS`, it bends `CURVE_DRIFT` toward the spin), Space = straight at the circle. 우두머리 (official term, owner's call): `isAlpha` (hash,
+  `ALPHA_RATE` 8% of catchable non-legends, x the explorer skill / 우두머리 sandwich), drawn big (no TP for it either); talk = 「배틀하기」 → `ui/screens/AlphaBattle.tsx`
   (screen 'alpha': 3 box Pokemon at Lv.50 vs the alpha at `ALPHA_LEVEL` 68, `game/alphaBattle.ts`, fuzz case) → `beatAlpha` (TriedSave `beat`,
   per window) → back in town `takeAlphaCatch` opens the throw (`catchBlock` until beaten); caught = `Mon.alpha`, scale 255, TP x`ALPHA_TP`.
   Place weather (`townLife.ts` `placeWeather` / `wildWx`, `Wx`): plaza / beach = the farm's, forest morning fog, desert heat / sandstorm, volcano
   heat; `WILD` groups may ask for a `wx`; `Town` draws 'heat' and 'aurora'. Wild reactions: a visitor within 3 tiles balloons and cries
   (bold = surprise, shy = sad; once a minute each, `wildHeard`), the follower answers. 탐험가 `explorer` (5th profession, `skills.ts` `TREES.explorer`
-  포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive; xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
+  포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive (2026-12: the TP skills became 관찰 일지 `fieldnote` = a photographed visitor x1.08 a rank while it is there, 숨은 재능 `talent` = hidden ability +8%p a rank, 우두머리 사냥꾼 = one more throw at an alpha; `pruneSkills` drops the old `phototp` / `bounty` ranks); xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
   catch.ts `chanceExtra` / throwBall, `noteSighting`, `takeDowse`, useTownLife shiny / alpha odds; `meta.explorer.xp` saveSync count).
   샌드위치 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`, X menu 광장 생활 and the kitchen): farm goods → a 30-minute `meta.meal`
   power (catch / sparkle = shiny x2 / encounter = +1 visitor / exp / alpha; saveSync 'newer'; `mealMult`). Farm jobs (`home.ts` `petJobs`):
@@ -590,6 +590,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   11 `PLACES` (2026-12: + 불꽃산 화구 / 은빛 설원 / 안개 늪지 / 모래바람 사막 / 먼바다 섬 / 달빛 숲 깊은 곳; balls, bait, berry seeds too) for 1 / 4 / 8 / 12 real hours (`LENGTHS` mult 1 / 4.4 / 9.6 / 15.6: longer = more an hour), at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
   Expedition Pokemon still battle (they are only away on paper).
+  아머까오 택시 (owner's call, 2026-12, `game/taxi.ts`): the phone's 지도 app (`RotomMap` `onTaxi`, confirm with the fare) flies you to any `WORLD` place for `TAXI_BASE` + `TAXI_STEP` per road between (`hops`), the island at least `TAXI_ISLAND_MIN` (the ferry's fare), 달빛 숲 only at night; TP source 'taxi'; you land on the map's spawn (the mine: `UG_SPAWN`).
+  The plaza's padding (the tower's facade repeated upward, the woods round it) is never walkable (`plaza.py` clears every cell outside the plan: a road there once led onto the tower's roof).
+  포켓리프레 연출 (2026-12): its CSS lives in `src/styles.css` (`rf-*`; a stray `src/ui/styles.css` was never loaded), the stage is the plains arena with its plate, the Pokemon leans into the hand (`rf-pet` / `rf-love`), has a favourite spot (`spotOf(uid)`: head / cheek / back, sparkles, named after 3 strokes there), treats fly to its mouth and it munches or pulls a face, ball play arcs a ball it jumps for, a new heart bursts hearts with its cry; a meter to the next heart.
   2026-12 묶음 (owner's picks 4 / 5 / 6 / 11 / 15 / 17 / 20): 동행 줍기 (`game/followerFind.ts`: the follower picks something up by
   its ability, `ABILITY_FIND` (Pickup = items / balls, Honey Gather = honey, ...), at most every `FIND_MIN` minutes, `meta.petFind` saveSync
   `at: 'max'`; talk to it in town = `takeFind`). 요리 확장 (`sandwich.ts`: curries / picnic dishes, powers bite / ore / dowse / type (a type's
@@ -630,7 +633,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   meta, soft)`), `RecordCompare.tsx` from a friend's profile 「기록 비교」). 농장 꾸미기 (`home.ts` `GARDEN` → `decor_g_*`, cat 'garden': flowers,
   path, fences, flower boxes, a sign, bushes from Emerald's tiles by `tools/town/farmdecor.py`; always at the 원예 stall). 필드 장애물
   (`game/obstacles.ts`, no field moves: daily seeded 금이 간 바위 / 커다란 바위 / 빽빽한 덤불 on each outdoor map (`obstaclesOn`, 2 a day), cleared by
-  `ObstacleGame.tsx` (timing strike / mash push / arrow sequence) → `clearObstacle` loot, 30% a rare WILD kind behind it (`hiddenMon`, spot
+  `ObstacleGame.tsx` (timing strike / mash push / arrow sequence) → `clearObstacle` loot; rocks need the pickaxe and read `rockTune` (owner's call: the vein's `veinSkills`: band, needle speed, hits (금 곡괭이 = one fewer), misses, more ore, rare ore odds; boulders push harder with the pickaxe tier) and pay 채광 experience, 30% a rare WILD kind behind it (`hiddenMon`, spot
   `obsmon:<id>`); spots `obs:<id>` from useTownLife). 자전거 (`game/bike.ts`: 마하자전거 (step 60 ms) / 더트자전거 (80 ms, hops over `obs:` spots in
   `Town` like a ledge), `BIKES` 6,000 TP each, `meta.bike` own 'set' / on / last 'newer'; ridden on `OUTDOOR_WX` maps only; keymap 'bike' (B) or
   X menu 「자전거」 (`TownLobby` `bikeKey` / `bikeOn` → `Town` props `bike` / `onBikeKey`); 자전거 가게 = Mauville's own bike shop, stamped back into

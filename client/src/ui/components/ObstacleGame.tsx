@@ -9,13 +9,19 @@ import { holdInput } from '../inputGuard';
 import { mini } from '../miniFx';
 import { sfx } from '../audio';
 import { Kbd } from './Kbd';
-import { OBSTACLE_NAME, OBSTACLE_LINE, ROCK_HITS, ROCK_MISSES, rockBand, needleAt, pushStep, PUSH_SECS, bushSeq, BUSH_LEN, BUSH_SECS, type Obstacle } from '../../game/obstacles';
+import { OBSTACLE_NAME, OBSTACLE_LINE, rockBand, needleAt, pushStep, PUSH_SECS, bushSeq, BUSH_LEN, BUSH_SECS, rockTune, type Obstacle, type RockTune } from '../../game/obstacles';
+import { useMeta } from './games/frame';
+import { pickTier } from '../../game/mine';
+import { TOOLS } from '../../game/forge';
 
 const ARROWS = ['↑', '→', '↓', '←'];
 const KEYS: Record<string, number> = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, w: 0, d: 1, s: 2, a: 3, W: 0, D: 1, S: 2, A: 3 };
 
 export function ObstacleGame({ o, onDone, onClose }: { o: Obstacle; onDone: () => void; onClose: () => void }) {
   const [phase, setPhase] = useState<'ready' | 'play' | 'win' | 'lose'>('ready');
+  const meta = useMeta();
+  const tune = useRef<RockTune>(rockTune(meta)).current;
+  const tier = pickTier(meta);
   const beat = useBeat();
   const end = (won: boolean) => {
     holdInput(600);
@@ -29,8 +35,9 @@ export function ObstacleGame({ o, onDone, onClose }: { o: Obstacle; onDone: () =
     <Modal title={`🪨 ${OBSTACLE_NAME[o.kind]}`} help="obstacle" onClose={phase === 'play' || phase === 'win' ? undefined : onClose}>
       <div className="col" style={{ gap: 10, alignItems: 'center', minWidth: 320 }}>
         <span style={{ fontSize: 13 }}>{OBSTACLE_LINE[o.kind]}</span>
+        {o.kind !== 'bush' && <span className="muted" style={{ fontSize: 12 }}>⛏ {tier ? TOOLS.pickaxe.tiers[tier - 1]?.name : TOOLS.pickaxe.base}{o.kind === 'rock' ? ` · 금 ${tune.hits}번 · 빗나감 ${tune.misses}번까지${tune.band > 1 ? ` · 금 폭 x${tune.band.toFixed(2)}` : ''}${tune.speed < 1 ? ' · 바늘 느림' : ''}` : ` · 미는 힘 x${tune.push.toFixed(2)}`}</span>}
         {phase === 'ready' && <button className="btn primary" data-numkeys disabled={beat.busy()} onClick={start}><Kbd k="1" />도전하기</button>}
-        {phase === 'play' && (o.kind === 'rock' ? <Rock o={o} onEnd={end} /> : o.kind === 'boulder' ? <Boulder onEnd={end} /> : <Bush o={o} onEnd={end} />)}
+        {phase === 'play' && (o.kind === 'rock' ? <Rock o={o} k={tune} onEnd={end} /> : o.kind === 'boulder' ? <Boulder k={tune} onEnd={end} /> : <Bush o={o} onEnd={end} />)}
         {phase === 'lose' && <div className="col" style={{ gap: 6, alignItems: 'center' }}>
           <span>{o.kind === 'rock' ? '손이 저려 온다. 잠깐 쉬었다 다시 해 보자.' : o.kind === 'boulder' ? '바위가 제자리로 미끄러져 버렸다.' : '덤불에 걸려 버렸다.'}</span>
           <div className="row" style={{ gap: 8 }}>
@@ -58,20 +65,21 @@ function usePress(fn: (e: KeyboardEvent) => void) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!e.repeat && !howtoOpen()) f.current(e); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
 }
 
-function Rock({ o, onEnd }: { o: Obstacle; onEnd: (won: boolean) => void }) {
+function Rock({ o, k, onEnd }: { o: Obstacle; k: RockTune; onEnd: (won: boolean) => void }) {
+  const ROCK_HITS = k.hits, ROCK_MISSES = k.misses;
   const st = useRef({ t: 0, hits: 0, misses: 0, done: false, flash: 0 });
   const [, force] = useState(0);
-  const speed = 0.9 + st.current.hits * 0.25;
+  const speed = (0.9 + st.current.hits * 0.25) * k.speed;
   useLoop(dt => { const s = st.current; if (s.done) return; s.t += dt; s.flash = Math.max(0, s.flash - dt); force(n => n + 1); });
   const strike = () => {
     const s = st.current;
     if (s.done) return;
-    const p = needleAt(s.t, speed), [a, b] = rockBand(o.id, s.hits);
+    const p = needleAt(s.t, speed), [a, b] = rockBand(o.id, s.hits, k.band);
     if (p >= a && p <= b) { s.hits++; s.flash = 0.25; mini.sound('hammer'); if (s.hits >= ROCK_HITS) { s.done = true; onEnd(true); } }
     else { s.misses++; sfx('error'); if (s.misses >= ROCK_MISSES) { s.done = true; onEnd(false); } }
   };
   usePress(e => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'u' || e.key === 'U') { e.preventDefault(); strike(); } });
-  const s = st.current, p = needleAt(s.t, speed), [a, b] = rockBand(o.id, Math.min(s.hits, ROCK_HITS - 1));
+  const s = st.current, p = needleAt(s.t, speed), [a, b] = rockBand(o.id, Math.min(s.hits, ROCK_HITS - 1), k.band);
   return (
     <div className="col" style={{ gap: 8, alignItems: 'center', width: '100%' }}>
       <div style={{ position: 'relative', width: '100%', maxWidth: 380, height: 28, background: '#4a4038', borderRadius: 6, outline: s.flash ? '2px solid #ffe28a' : undefined }} onPointerDown={strike}>
@@ -84,12 +92,12 @@ function Rock({ o, onEnd }: { o: Obstacle; onEnd: (won: boolean) => void }) {
   );
 }
 
-function Boulder({ onEnd }: { onEnd: (won: boolean) => void }) {
+function Boulder({ k, onEnd }: { k: RockTune; onEnd: (won: boolean) => void }) {
   const st = useRef({ v: 0, t: 0, pushes: 0, done: false });
   const [, force] = useState(0);
   useLoop(dt => {
     const s = st.current; if (s.done) return;
-    s.t += dt; s.v = pushStep(s.v, dt, s.pushes); s.pushes = 0;
+    s.t += dt; s.v = pushStep(s.v, dt, s.pushes, k.push); s.pushes = 0;
     if (s.v >= 1) { s.done = true; onEnd(true); } else if (s.t >= PUSH_SECS) { s.done = true; onEnd(false); }
     force(n => n + 1);
   });

@@ -496,7 +496,6 @@ export function noteSighting(meta: Meta, sp: string, w: number, day = today(), s
   if (shiny) noteStat(meta, 'sightShiny');
   noteStat(meta, 'sighting');
   const k = exploreTune(meta);
-  if (!e && k.photoTp) addTp(meta, k.photoTp, 'catch');
   const lvUp = gainXp(meta, 'explorer', (e ? EXPLORE_XP.photo : EXPLORE_XP.newPhoto) * k.photo);
   if (!e) placeDexGifts(meta);
   return { first: !e, counted: true, firstShiny: shiny && !e?.shiny, ...(lvUp ? { lvUp } : {}) };

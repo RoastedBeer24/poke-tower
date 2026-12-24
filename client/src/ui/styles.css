@@ -1,7 +1,0 @@
-
-/* 포켓리프레 (ui/components/Refresh.tsx): the Pokemon hops when it is happy, hearts float up */
-.refresh-hop { animation: refresh-hop 0.45s ease-out; }
-@keyframes refresh-hop { 0%, 100% { transform: translateX(-50%) translateY(0); } 40% { transform: translateX(-50%) translateY(-16px); } }
-.refresh-pop { animation: refresh-pop 1.1s ease-out forwards; }
-@keyframes refresh-pop { from { opacity: 1; transform: translateY(0) scale(0.8); } to { opacity: 0; transform: translateY(-46px) scale(1.2); } }
-@media (prefers-reduced-motion: reduce) { .refresh-hop, .refresh-pop { animation-duration: 0.01s; } }

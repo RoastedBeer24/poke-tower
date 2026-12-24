@@ -173,11 +173,11 @@ export const TREES: Record<Prof, Branch[]> = {
     { name: '관찰', skills: [
       { id: 'shinysense', name: '반짝임 감지', desc: '색이 다른 야생 포켓몬이 나타날 확률이 단계마다 25% 늘어난다.', max: 2 },
       { id: 'photo', name: '사진가', desc: '사진을 찍을 때 탐험 경험치를 두 배로 얻는다.', max: 1 },
-      { id: 'phototp', name: '야생 기록가', desc: '처음 보는 포켓몬을 찍으면 단계마다 150 TP를 받는다.', max: 2, req: ['photo'] },
+      { id: 'fieldnote', name: '관찰 일지', desc: '사진을 찍어 둔 야생 포켓몬은 그 자리에 있는 동안 단계마다 8% 더 잘 잡힌다.', max: 2, req: ['photo'] },
       { id: 'alphatrack', name: '우두머리 추적', desc: '우두머리 포켓몬이 나타날 확률이 단계마다 50% 늘어난다.', max: 2, req: ['shinysense'], lv: 10 },
     ] },
     { name: '채집', skills: [
-      { id: 'bounty', name: '포획 보상', desc: '야생 포획으로 받는 TP가 단계마다 10% 오른다.', max: 3 },
+      { id: 'talent', name: '숨은 재능', desc: '잡은 포켓몬이 숨겨진 특성을 가지고 있을 확률이 단계마다 8%p 오른다. (기본 10%)', max: 3 },
       { id: 'berrysave', name: '열매 아끼기', desc: '준 열매가 단계마다 20% 확률로 줄지 않는다.', max: 2 },
       { id: 'dowse', name: '다우징 고수', desc: '다우징으로 찾은 TP가 단계마다 25% 오른다.', max: 2 },
       { id: 'markhunt', name: '증표 수집가', desc: '잡은 포켓몬에 증표가 붙을 확률이 단계마다 50% 늘어난다.', max: 2, lv: 5 },
@@ -185,7 +185,7 @@ export const TREES: Record<Prof, Branch[]> = {
     { name: '대탐험', skills: [
       { id: 'expxp', name: '탐험 수련', desc: '탐험 경험치를 단계마다 20% 더 얻는다.', max: 3 },
       { id: 'legendary', name: '전설의 발자취', desc: '전설의 포켓몬이 1.3배 더 잘 잡힌다. (우두머리 사냥꾼과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'alphamaster' },
-      { id: 'alphamaster', name: '우두머리 사냥꾼', desc: '우두머리 포켓몬이 1.3배 더 잘 잡히고 포획 TP가 1.5배가 된다. (전설의 발자취와 함께 배울 수 없다)', max: 1, lv: 15, excl: 'legendary' },
+      { id: 'alphamaster', name: '우두머리 사냥꾼', desc: '우두머리 포켓몬이 1.3배 더 잘 잡히고, 우두머리에게 볼을 한 번 더 던질 수 있다. (전설의 발자취와 함께 배울 수 없다)', max: 1, lv: 15, excl: 'legendary' },
     ] },
   ],
 };
@@ -307,14 +307,14 @@ export function exploreTune(meta: Meta) {
     shiny: 1 + 0.25 * r('shinysense'),
     photo: r('photo') ? 2 : 1,
     alpha: 1 + 0.5 * r('alphatrack'),
-    tp: 1 + 0.1 * r('bounty'),
+    hidden: 0.08 * r('talent'),
     berrySave: 0.2 * r('berrysave'),
     dowseTp: 1 + 0.25 * r('dowse'),
     ballSave: 0.15 * r('ballsave'),
-    photoTp: 150 * r('phototp'),
+    photoCatch: 1 + 0.08 * r('fieldnote'),
     marks: 1 + 0.5 * r('markhunt'),
     legend: r('legendary') ? 1.3 : 1,
     alphaChance: r('alphamaster') ? 1.3 : 1,
-    alphaTp: r('alphamaster') ? 1.5 : 1,
+    alphaTurns: r('alphamaster') ? 1 : 0,
   };
 }

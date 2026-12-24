@@ -97,8 +97,8 @@ describe('야생 포획 확장 (성격 · 열매 · 크기 · 증표)', () => {
     expect(turnsOf('gyarados', 'mauville', curious)).toBe(turnsOf('gyarados', 'mauville') + 1);
     expect(TEMPERS.sleepy.chance).toBeGreaterThan(1);
   });
-  it('a berry is fed without a turn, used up when a ball holds it, and a 파인열매 doubles the reward', async () => {
-    const { feedBerry, fedBerry, throwBall, addBalls, throwsLeft, CATCH_TP, temperOf } = await import('../src/game/catch');
+  it('a berry is fed without a turn, used up when a ball holds it, and a catch pays no TP', async () => {
+    const { feedBerry, fedBerry, throwBall, addBalls, throwsLeft, temperOf } = await import('../src/game/catch');
     const { homeOf, giveItem } = await import('../src/game/home');
     const m = fresh();
     addBalls(m, 'poke', 5);
@@ -120,9 +120,8 @@ describe('야생 포획 확장 (성격 · 열매 · 크기 · 증표)', () => {
     const tp = m.tp;
     const r = throwBall(m, { ...base, id }, 0, 0.99, new Date(2026, 5, 1, 13).getTime(), () => 0.99)!;
     expect(r.kind).toBe('caught');
-    const want = CATCH_TP[catchClass('gyarados', 'mauville')] * 2;
-    expect(r.tp).toBe(want);
-    expect(m.tp - tp).toBe(want);
+    expect(m.tp).toBe(tp);
+    expect(m.explorer?.xp ?? 0).toBeGreaterThan(0);
     expect(r.mon!.scale).toBeGreaterThanOrEqual(0);
   });
   it('sizes and marks', async () => {
@@ -179,5 +178,15 @@ describe('증표 칭호', () => {
     expect(titledName({ wmark: 'lunch' }, '피카츄')).toBe('배가 고픈 피카츄');
     expect(titledName({ wmark: 'lunch', titleOff: true }, '피카츄')).toBe('피카츄');
     expect(titledName({}, '피카츄')).toBe('피카츄');
+  });
+  it('explorer skills: 관찰 일지 helps a photographed visitor, 우두머리 사냥꾼 gives an alpha one more throw', async () => {
+    const { chanceExtra, throwsLeft } = await import('../src/game/catch');
+    const m = fresh();
+    const plain = chanceExtra(m, 'v1', 7, 'common', false, 'gyarados');
+    m.skills = { explorer: { photo: 1, fieldnote: 2, alphamaster: 1 } } as never;
+    expect(chanceExtra(m, 'v1', 7, 'common', false, 'gyarados')).toBeCloseTo(plain);
+    m.sightings = { gyarados: { n: 1, d: 1, w: 7 } } as never;
+    expect(chanceExtra(m, 'v1', 7, 'common', false, 'gyarados')).toBeCloseTo(plain * 1.16);
+    expect(throwsLeft(m, 'v1', 7, 'gyarados', 'mauville', true)).toBe(throwsLeft(m, 'v1', 7, 'gyarados', 'mauville') + 1);
   });
 });
