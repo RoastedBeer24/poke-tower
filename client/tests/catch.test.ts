@@ -134,5 +134,9 @@ describe('야생 포획 확장 (성격 · 열매 · 크기 · 증표)', () => {
     expect(markOf(255, 'mauville', Date.now(), () => 0.5)).toBe('jumbo');
     expect(markOf(100, 'mauville', Date.now(), () => 0)).toBe('rare');
     expect(markOf(100, 'mauville', Date.now(), () => 0.99)).toBeUndefined();
+    expect(markOf(100, 'mauville', Date.now(), () => 0.99, 1, true)).toBe('alpha');
+    const { MARKS } = await import('../src/game/catch');
+    expect(MARKS.rare!.name).toBe('본적없는증표');
+    expect(MARKS.alpha!.name).toBe('우두머리의증표');
   });
 });

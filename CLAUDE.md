@@ -507,7 +507,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   포획 확장 (2026-12, owner's picks): Pokemon GO style. Moods `catch.ts` `TEMPERS` (calm / bold / shy / sleep: sway, flee, ring speed),
   berries `CATCH_BERRIES` from the bag / shed (라즈 = easier catch, 나나 = calms the sway (owner's call: GO's rule), 파인 = double TP; `feedBerry`,
   home berry kinds `razz` / `nanab` / `pinap`), sizes and marks (`Mon.scale` 0-255 → `scaleOf` / `sizeKo` XXS-XXL, `Mon.wmark` = `MARKS` by time /
-  weather / rare, `markOf`), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
+  place weather / rare, `markOf`; official Korean names from the games' text (PKHeX `text_Ribbons_ko`: 본적없는증표, 가끔보는증표,
+  조그만 / 커다란증표, 우두머리의증표 (always on a caught 우두머리), 새벽의 / 정오의 / 황혼의 / 자정의증표, 강우의 / 우레의 / 강설의 / 모래먼지의 /
+  짙은안개의 / 건조의증표)), a catch pays `CATCH_TP` by class and shows `CaughtCard`. 우두머리 (official term, owner's call): `isAlpha` (hash,
   `ALPHA_RATE` 8% of catchable non-legends, x the explorer skill / 우두머리 sandwich), drawn big; talk = 「배틀하기」 → `ui/screens/AlphaBattle.tsx`
   (screen 'alpha': 3 box Pokemon at Lv.50 vs the alpha at `ALPHA_LEVEL` 68, `game/alphaBattle.ts`, fuzz case) → `beatAlpha` (TriedSave `beat`,
   per window) → back in town `takeAlphaCatch` opens the throw (`catchBlock` until beaten); caught = `Mon.alpha`, scale 255, TP x`ALPHA_TP`.

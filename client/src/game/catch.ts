@@ -12,8 +12,8 @@ import { makeSet } from './facility/sets';
 import { Rng } from './rng';
 import { storageOf, deposit, boxFull } from './storage';
 import { noteStat } from './stats';
-import { WILD, slotOf, type WildPlace } from './townLife';
-import { homeOf, haveGood, takeGood, weatherAt, stormOfDay, dayOf, type GoodId } from './home';
+import { WILD, slotOf, placeWeather, type WildPlace } from './townLife';
+import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
 import { addTp } from './tp';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
@@ -94,31 +94,38 @@ export const CATCH_TP: Record<'common' | 'rare' | 'legend', number> = { common: 
 export function sizeKo(scale: number): string {
   return scale <= 0 ? 'XXS' : scale <= 30 ? 'XS' : scale <= 60 ? 'S' : scale <= 195 ? 'M' : scale <= 225 ? 'L' : scale < 255 ? 'XL' : 'XXL';
 }
+// Official Korean names from the games' own text (Sword / Shield, Scarlet / Violet; PKHeX's text_Ribbons_ko dump).
 export const MARKS: Record<string, { name: string; note: string }> = {
-  rare: { name: '레어증표', note: '아주 드물게 붙는 증표' },
-  uncommon: { name: '드문증표', note: '드물게 붙는 증표' },
-  mini: { name: '미니증표', note: '가장 작은 크기' },
-  jumbo: { name: '점보증표', note: '가장 큰 크기' },
-  dawn: { name: '새벽증표', note: '새벽에 잡았다' },
-  lunch: { name: '점심증표', note: '한낮에 잡았다' },
-  dusk: { name: '석양증표', note: '해 질 녘에 잡았다' },
-  night: { name: '한밤증표', note: '한밤중에 잡았다' },
-  rain: { name: '비증표', note: '비 오는 날 잡았다' },
-  storm: { name: '천둥증표', note: '폭풍우 치는 날 잡았다' },
-  snow: { name: '눈증표', note: '눈 오는 날 잡았다' },
-  sand: { name: '모래바람증표', note: '모래바람 속에서 잡았다' },
+  rare: { name: '본적없는증표', note: '아주 드물게 붙는 증표' },
+  uncommon: { name: '가끔보는증표', note: '드물게 붙는 증표' },
+  mini: { name: '조그만증표', note: '가장 작은 크기' },
+  jumbo: { name: '커다란증표', note: '가장 큰 크기' },
+  alpha: { name: '우두머리의증표', note: '우두머리를 잡았다' },
+  dawn: { name: '새벽의증표', note: '새벽에 잡았다' },
+  lunch: { name: '정오의증표', note: '한낮에 잡았다' },
+  dusk: { name: '황혼의증표', note: '해 질 녘에 잡았다' },
+  night: { name: '자정의증표', note: '한밤중에 잡았다' },
+  rain: { name: '강우의증표', note: '비 오는 날 잡았다' },
+  storm: { name: '우레의증표', note: '폭풍우 치는 날 잡았다' },
+  snow: { name: '강설의증표', note: '눈 오는 날 잡았다' },
+  sand: { name: '모래먼지의증표', note: '모래바람 속에서 잡았다' },
+  misty: { name: '짙은안개의증표', note: '안개 낀 날 잡았다' },
+  dry: { name: '건조의증표', note: '햇살이 쨍쨍한 날 잡았다' },
 };
-/** The mark a catch gets (or none): its size first, then rare / uncommon, then the weather and the time of day. */
-export function markOf(scale: number, place: WildPlace, at: number, r: () => number, mult = 1): string | undefined {
+/** The mark a catch gets (or none): a 우두머리 always its own, then its size, rare / uncommon, the place's weather and the time of day. */
+export function markOf(scale: number, place: WildPlace, at: number, r: () => number, mult = 1, alpha = false): string | undefined {
+  if (alpha) return 'alpha';
   if (scale <= 0) return 'mini';
   if (scale >= 255) return 'jumbo';
   if (r() < 0.001 * mult) return 'rare';
   if (r() < 0.02 * mult) return 'uncommon';
-  const weather = place === 'asdal/underground' || place === 'asdal/volcano' || place === 'asdal/ruins' || place === 'asdal/skypillar' ? null : weatherAt(at);
+  const weather = placeWeather(place, at);
   if (weather && r() < 0.12 * mult) {
     if (weather === 'snow') return 'snow';
-    if (place === 'asdal/desert') return 'sand';
-    return stormOfDay(dayOf(at)) ? 'storm' : 'rain';
+    if (weather === 'sand') return 'sand';
+    if (weather === 'fog') return 'misty';
+    if (weather === 'heat') return 'dry';
+    if (weather === 'rain') return stormOfDay(dayOf(at)) ? 'storm' : 'rain';
   }
   if (place !== 'asdal/underground' && place !== 'asdal/ruins' && r() < 0.1 * mult) {
     const sl = slotOf(new Date(at).getHours());
@@ -251,7 +258,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   if (woke) tr.woke = [...(tr.woke ?? []), o.id];
   if (roll < chance) {
     const mon = wildMon(o.id, o.sp, o.shiny, o.alpha);
-    const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks);
+    const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks, !!o.alpha);
     if (mark) mon.wmark = mark;
     deposit(meta, [mon]);
     const s = (meta.sightings ??= {});
