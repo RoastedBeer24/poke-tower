@@ -45,7 +45,7 @@ describe('야생 포획', () => {
     expect(box[0]!.rec?.from).toBe('야생 포획');
     expect(wildDone(m, 'a', 5)).toBe(true);
     expect(throwBall(m, { id: 'a', ...base }, 0, 1)).toBeNull();
-    expect(wildDone(m, 'a', 6)).toBe(false); // a new window: a new visitor
+    expect(wildDone(m, 'b', 6)).toBe(false); // another visitor (ids are unique per visitor)
   });
   it('the same visitor is the same Pokemon on every device', () => {
     expect(wildMon('x:1', 'gyarados', true)).toEqual(wildMon('x:1', 'gyarados', true));

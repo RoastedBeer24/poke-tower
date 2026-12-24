@@ -77,6 +77,7 @@ export const RULES: Tree = {
     scoutFree: 'count', // free signings used on each device
     scoutTicket: { got: 'count', pieces: 'count', used: 'count' }, // 스카우트 티켓 (game/tickets.ts): both devices' count
     scoutSalt: 'newer', // only seeds the daily list
+    wildSalt: 'newer', // only seeds this player's wild visitors
     // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy;
     // field (plot by plot, by its last event), machines / made (the 가공기's batches) and sprSpare are then redone by
     // game/homeSync.ts fixHomeMerge, which also counts once what both copies did to the same thing (see there).

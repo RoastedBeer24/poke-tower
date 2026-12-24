@@ -446,29 +446,42 @@ export const WILD: WildDef[] = [
   // every other Pokemon, placed by type and stage by tools/wildgen.ts (src/data/wildmore.json): all can be met somewhere
   ...(WILD_MORE as WildDef[]),
 ];
-/** A wild one is shiny 1 time in this many (seeded, the same on every device). */
-export const WILD_SHINY = 128;
+/** A wild one is shiny 1 time in this many (seeded per player, the same on all of their devices). */
+export const WILD_SHINY = 200;
 export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: number): WildDef[] {
   const ws = Array.isArray(wx) ? wx : [wx];
   return WILD.filter(w => w.where.includes(place) && (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month)));
 }
-export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean }
-/** The wild Pokemon on a map this window: 0-3, the same on every device. */
-export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null): WildSpot[] {
+export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean; slot: number; w: number }
+// Visitors (owner's call, 2026-12): each player sees their OWN (seeded by `salt` = meta.wildSalt, so shinies and catches are
+// personal), several per place: a place has WILD_SLOTS-ish slots by its size, and each slot's visitor changes every WILD_SEG
+// on its own (slots staggered across the segment, a short empty gap before the next one comes), so they come and go one by
+// one. The town keeps what it shows while you stay on a map (ui/screens/useTownLife.ts pins), so nothing vanishes under you.
+export const WILD_SEG = 7 * 60_000;
+/** Slots a place gets for its open tiles (4-9); `extra` = 출현 파워 adds two a step. */
+export const wildSlots = (tiles: number, extra = 0) => Math.max(4, Math.min(9, Math.round(tiles / 50))) + extra * 2;
+/** Each slot holds a visitor this share of segments (else it stays empty that segment). */
+export const WILD_FILL = 0.85;
+/** The wild Pokemon on a map now for this player (salt): staggered slots, the same on all of their devices. */
+export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null, salt = 0): WildSpot[] {
   if (!tiles.length) return [];
-  const w = wildWindow(now), d = new Date(now);
-  const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(now));
-  if (!pool.length) return [];
-  const rng = new Rng(hash(`wild:${place}:${w}`));
-  const n = rng.weighted<number>([[0, 2], [1, 4], [2, 3], [3, 1]]) + extra;   // extra = 출현 파워 (game/sandwich.ts)
+  const k = wildSlots(tiles.length, extra);
   const out: WildSpot[] = [];
-  for (let i = 0; i < n; i++) {
-    // 타입 파워 (game/sandwich.ts): that type's kinds x6 (same draw count, so the rest of the window stays as it was)
-    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.125 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && species(p.sp).types.includes(type) ? 6 : 1)] as [WildDef, number]));
+  for (let i = 0; i < k; i++) {
+    const off = Math.floor((i * WILD_SEG) / k);
+    const seg = Math.floor((now - off) / WILD_SEG), start = seg * WILD_SEG + off;
+    const rng = new Rng(hash(`wild:${salt}:${place}:${i}:${seg}`));
+    const here = rng.next() < WILD_FILL;
+    const gap = rng.int(20, 80) * 1000;           // it walks in a little after the last one left
+    const d = new Date(start);
+    const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(start));
+    if (!pool.length) continue;
+    // 타입 파워 (game/sandwich.ts): that type's kinds x6
+    const def = rng.weighted(pool.map(p => [p, (p.legend ? 0.05 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && species(p.sp).types.includes(type) ? 6 : 1)] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
-    if (out.some(o => o.sp === def.sp)) continue;
-    out.push({ id: `wild:${def.sp}:${w}`, sp: def.sp, x, y, shiny, legend: !!def.legend });
+    if (!here || now < start + gap || out.some(o => o.sp === def.sp)) continue;
+    out.push({ id: `wild:${def.sp}:${place}:${i}:${seg}`, sp: def.sp, x, y, shiny, legend: !!def.legend, slot: i, w: Math.floor(start / 60_000) });
   }
   return out;
 }

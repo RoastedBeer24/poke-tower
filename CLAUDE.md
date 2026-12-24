@@ -480,8 +480,17 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `takeDowse` (`meta.dowse` = today's ids, saveSync day max / got set; loot TP / pearls / nuggets / held items / bait / ores, TP
   source 'dowse'); the follower senses them (`Follower.sense`: '?' within 6 tiles, '!' within 2, every 3 s at most). 야생 출몰:
   `WILD` (plaza / beach by time slot, weather, real month, rare ones) → `wildNow` 0-2 per 20-minute window as wandering 'mon'
-  spots (2026-12 expansion: 300+ kinds on the plaza, the beach and the mine (`WILD_PLACES`), written in groups with `g(...)`; `legend` = 전설급 at 1/80 an ordinary one's weight, wander 1; every spawn shiny 1/`WILD_SHINY` (128), seeded; tests check each kind has a follower sprite); 「사진 찍기」 = `noteSighting` (shiny ones mark `SightEntry.shiny`, ✨ in the dex, ★ = legend) (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
-  shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). 야생 포획 (owner's call, 2026-12, `game/catch.ts`, `ui/components/CatchGame.tsx`, howto 'catch'): fully evolved (or never evolving) and
+  spots (2026-12 expansion: 300+ kinds on the plaza, the beach and the mine (`WILD_PLACES`), written in groups with `g(...)`; `legend` = 전설급 at 1/200 an ordinary one's weight, wander 1; every spawn shiny 1/`WILD_SHINY` (200), seeded; tests check each kind has a follower sprite); 「사진 찍기」 = `noteSighting` (shiny ones mark `SightEntry.shiny`, ✨ in the dex, ★ = legend) (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
+  shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). 개인별 방문자 (owner's call, 2026-12): every player
+  sees their OWN visitors (`wildNow(..., salt)`, `meta.wildSalt` made once per save, saveSync 'newer'; shinies and catches are personal),
+  a place has `wildSlots` 4-9 slots by its open tiles (+2 per 출현 파워), each slot's visitor changes every `WILD_SEG` (7 min) on its own
+  (slots staggered, `WILD_FILL` 85%, a 20-80 s gap before the next walks in), ids `wild:<sp>:<place>:<slot>:<seg>` (unique), `WildSpot.w` =
+  the minute it came. While you stay on a map nothing resets (`useTownLife` `pinRef`: the visitors shown when you came in stay, a slot
+  fills again only when its visitor is caught / gone, the newcomer with a `townFx`); leaving drops the pins. Tries (`TriedSave` v2) are kept
+  by visitor id with `ws` (the minute it came) and pruned after `TRIED_KEEP` (a day). Alpha multi: the guest joins when the asker's 우두머리
+  is on the map it is on (each player's visitors differ). An unevolved SHINY visitor can be caught too (`canCatch(sp, shiny)`): it comes as
+  a final form (`catchForms`, original forms only, no 포모나); several = `Mon.evoPick`, chosen in the catch window before 닫기
+  (`pickCatchForm`), or after a reload from a town notice (`pendingForms`). 야생 포획 (owner's call, 2026-12, `game/catch.ts`, `ui/components/CatchGame.tsx`, howto 'catch'): fully evolved (or never evolving) and
   legendary visitors offer 「포획하기」 (`canCatch`); a Pokemon GO throw: click where the ball lands inside the white circle while the visitor
   sways, the coloured ring shrinks / grows (`throwOf` → hit / Nice / Great / Excellent, `THROW_MULT`), 커브볼 = smaller circle x1.2; odds
   `BASE_RATE` 30 / 15 / 3% (common / rare / legend, `catchClass` from WILD) x ball (`CATCH_BALLS` 몬스터볼 1 / 슈퍼볼 1.5 / 하이퍼볼 2) with caps

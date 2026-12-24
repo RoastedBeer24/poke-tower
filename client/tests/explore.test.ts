@@ -46,7 +46,7 @@ describe('우두머리 포켓몬', () => {
     expect(catchBlock(m, 'wild:a:1', 3, true)).toMatch(/배틀/);
     beatAlpha(m, 'wild:a:1', 3);
     expect(alphaBeaten(m, 'wild:a:1', 3)).toBe(true);
-    expect(alphaBeaten(m, 'wild:a:1', 4)).toBe(false);
+    expect(alphaBeaten(m, 'wild:b:1', 3)).toBe(false);
     const mon = wildMon('wild:a:1', 'gyarados', false, true);
     expect(mon.alpha).toBe(true);
     expect(mon.scale).toBe(255);

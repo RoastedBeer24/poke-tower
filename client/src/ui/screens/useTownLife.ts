@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { townFx } from './Town';
-import { openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, wildWindow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
+import { type WildSpot, openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
@@ -32,7 +32,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
-export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined) {
+export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '') {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
     for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
@@ -40,8 +40,12 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   const [sprites, setSprites] = useState(false);
   useEffect(() => { void loadFollowers().then(() => setSprites(true), () => undefined); }, []);
   const [tick, setTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 30_000); return () => clearInterval(t); }, []);
   const wildRef = useRef<WildSeen[]>([]);
+  // What each map showed last time, and the visitors kept on the map you are on (owner's call: nothing resets while you
+  // stay; a slot only fills again once its visitor is caught / gone, with the newcomer walking in).
+  const shownRef = useRef<Record<string, Map<number, WildSpot>>>({});
+  const pinRef = useRef<{ map: string; by: Map<number, WildSpot> } | null>(null);
   const hiddenRef = useRef<{ map: string; x: number; y: number; id: string }[]>([]);
   const foundRef = useRef<{ map: string; x: number; y: number }[]>([]);
   const sense = useRef((at: { map: string; x: number; y: number }): number | null => {
@@ -99,15 +103,32 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   foundRef.current = found;
 
   // Wild Pokemon (야생 출몰)
-  const w = wildWindow(now);
   const tune = exploreTune(meta);
+  const salt = meta.wildSalt ?? 0;
   wildRef.current = [];
+  const shownNow: Record<string, Map<number, WildSpot>> = {};
   for (const place of WILD_PLACES) {
     const t = tiles[place];
     if (!t) continue;
     const no = blocked(place);
-    for (const m of wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), tune.shiny * mealMult(meta, 'sparkle', now), mealNow(meta, now)?.p === 'encounter' ? 1 : 0, mealType(meta, now))) {
-      if (!followerSprite(m.sp) || wildDone(meta, m.id, w)) continue;
+    const fresh = wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), tune.shiny * mealMult(meta, 'sparkle', now), mealNow(meta, now)?.p === 'encounter' ? 1 : 0, mealType(meta, now), salt)
+      .filter(m => followerSprite(m.sp) && !wildDone(meta, m.id));
+    let list = fresh;
+    if (place === here) {
+      // on this map: keep every visitor already shown (from when you came in), fill only empty slots with newcomers
+      const pin = pinRef.current?.map === here ? pinRef.current.by : shownRef.current[here] ?? new Map<number, WildSpot>();
+      const by = new Map<number, WildSpot>();
+      for (const [k, v] of pin) if (!wildDone(meta, v.id)) by.set(k, v);
+      for (const f of fresh) if (!by.has(f.slot) && ![...by.values()].some(v => v.sp === f.sp)) {
+        by.set(f.slot, f);
+        if (pinRef.current?.map === here) window.setTimeout(() => townFx(place, f.x, f.y, f.shiny || f.legend ? 'shiny' : 'sign'), 0);   // a newcomer walks in
+      }
+      pinRef.current = { map: here, by };
+      list = [...by.values()];
+    }
+    shownNow[place] = new Map(list.map(m => [m.slot, m]));
+    for (const m of list) {
+      const w = m.w;
       const name = koSpecies(m.sp);
       const where = WILD_WHERE[place];
       // its mood (game/catch.ts TEMPERS): a sleeper stays put, a timid one keeps away, curious / fierce ones come closer
@@ -139,13 +160,15 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
             say({ name: '', text: '누구와 함께 맞설까?', choices: [...list.slice(0, 5).map(v => ({ label: v.name, run: () => alphaFriends.ask(v, t) })), { label: '그만둔다', run: () => undefined }] });
           } }] : []),
           ...(alpha && !alphaBeaten(meta, m.id, w) ? [{ label: '배틀하기', run: () => startAlpha({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }) }]
-            : canCatch(m.sp) ? [{ label: '포획하기', run: () => openCatch({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, ...(alpha ? { alpha: true } : {}) }) }] : []),
+            : canCatch(m.sp, m.shiny) ? [{ label: '포획하기', run: () => openCatch({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, ...(alpha ? { alpha: true } : {}) }) }] : []),
           { label: '그냥 둔다', run: () => undefined },
         ] };
       } });
     }
   }
+  if (pinRef.current && pinRef.current.map !== here) pinRef.current = null;
+  shownRef.current = shownNow;
   return spots;
   };
-  return { build, sense, hidden: () => hiddenRef.current, found: (map: string) => foundRef.current.filter(f => f.map === map), wild: () => wildRef.current, key: `${tick}:${Object.keys(tiles).length}:${sprites}` };
+  return { build, sense, hidden: () => hiddenRef.current, found: (map: string) => foundRef.current.filter(f => f.map === map), wild: () => wildRef.current, key: `${tick}:${Object.keys(tiles).length}:${sprites}:${here}` };
 }

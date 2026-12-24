@@ -46,6 +46,7 @@ export interface Mon {
   scale?: number; // 야생 포획: its size, 0-255 like Scarlet / Violet (game/catch.ts SIZE_KO)
   alpha?: boolean; // 우두머리 포켓몬으로 잡았다 (game/catch.ts isAlpha)
   wmark?: string; // 야생 포획: the 증표 it was caught with (game/catch.ts MARKS)
+  evoPick?: string[]; // 야생 포획: an unevolved shiny caught as one of these final forms, the choice still open (game/catch.ts pickCatchForm)
   titleOff?: boolean; // 증표 칭호 hidden by the player (game/marks.ts markTitle)
   ribbons?: string[]; // keepsakes: badges won together, champion... // this run: never offer level-up evolution (PokeRogue style)
 }
@@ -197,6 +198,7 @@ export interface Meta {
   scoutTicket?: import('./tickets').TicketSave; // 스카우트 티켓: earned / pieces / used (game/tickets.ts)
   scoutFree?: number; // free signings used (the first SCOUT_FREE are free)
   scoutSalt?: number; // seeds this save's daily scout candidates
+  wildSalt?: number; // seeds this player's own wild visitors (game/townLife.ts wildNow)
   pvp?: { wins: number; losses: number; streak?: number };
   ghost?: import('./ghost').GhostMeta; // 고스트 배틀: my ghost team (box uids), record vs ghosts, today's TP
   ranked?: import('./rank').RankState; // 랭크 배틀 ladder (locked for now, `game/rank.ts`)

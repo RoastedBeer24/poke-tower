@@ -8,7 +8,7 @@ import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -64,7 +64,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const ring = ringAt(now);
   const sw = swayOf(meta, id, w);
   const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
-  const throwNo = (meta.wildTried?.w === w ? meta.wildTried.n?.[id] ?? 0 : 0) + 1;
+  const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
   const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve), multOf(ball));
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
@@ -116,7 +116,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
           sfx('catch');
           over.play('win', x, y, 1.4);
           if (shiny) window.setTimeout(() => { over.play('shiny', CX, CY, 2.6); mini.sound('jackpot', 0.7); }, 350);
-          setLine(`신난다! ${eul(name)} 잡았다!${shiny ? ' 빛나는 모습 그대로다!' : ''}\n박스로 바로 보냈다.${r.lvUp ? `\n${levelUpText('explorer', r.lvUp)}` : ''}`);
+          setLine(`신난다! ${eul(name)} 잡았다!${shiny ? ' 빛나는 모습 그대로다!' : ''}\n박스로 바로 보냈다.${r.mon?.evoPick ? '\n진화시킬 모습을 골라 주세요.' : r.mon && r.mon.species !== sp ? `\n진화한 ${koSpecies(r.mon.species)}의 모습으로 데려왔다!` : ''}${r.lvUp ? `\n${levelUpText('explorer', r.lvUp)}` : ''}`);
           setPhase('end');
         } else if (r.kind === 'fled') {
           sfx('flee');
@@ -157,11 +157,15 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     return () => window.removeEventListener('keydown', k);
   });
 
+  const [picked, setPicked] = useState<string | null>(null);
   const busy = phase === 'fly' || phase === 'shake';
   const caught = shot?.res.kind === 'caught';
+  // an unevolved shiny comes evolved: with several final forms the player picks one before closing (game/catch.ts pickCatchForm)
+  const needPick = caught && !picked && (shot?.res.mon?.evoPick?.length ?? 0) > 1;
+  const formNow = picked ?? shot?.res.mon?.species ?? sp;
   const inBall = !!shot && shot.t !== 'miss' && (phase === 'shake' || (phase === 'end' && caught));
   return (
-    <Modal title="야생 포획" help="catch" onClose={busy ? undefined : onClose}>
+    <Modal title="야생 포획" help="catch" onClose={busy || needPick ? undefined : onClose}>
       <div className="catch-wrap">
         <div ref={over.box} className="catch-stage" style={{ backgroundImage: `url(${arena(ARENA[place]).bg})`, cursor: phase === 'aim' ? 'crosshair' : 'default' }}
           onPointerDown={e => { if (e.button === 0) onStage(e); }} data-testid="catch-stage">
@@ -214,8 +218,19 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
           </>
         ) : (
           <>
-            {caught && shot?.res.mon && <CaughtCard sp={sp} shiny={shiny} res={shot.res} />}
-            <div className="row" style={{ justifyContent: 'center' }}><button className="primary" onClick={onClose} data-numkeys>닫기</button></div>
+            {caught && shot?.res.mon && <CaughtCard sp={formNow} shiny={shiny} res={shot.res} />}
+            {needPick ? (
+              <>
+                <p className="muted" style={{ textAlign: 'center', margin: '6px 0' }}>진화한 모습으로 데려와요. 어느 쪽으로 진화시킬까요?</p>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }} data-numkeys>
+                  {shot!.res.mon!.evoPick!.map(f => (
+                    <button key={f} onClick={() => { let ok = false; updateSlot(s => { ok = pickCatchForm(s.meta, shot!.res.mon!.uid, f); }); if (ok) { sfx('confirm'); playCry(f); setPicked(f); } }}>
+                      <Sprite species={f} shiny={shiny} size={40} /> {koSpecies(f)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : <div className="row" style={{ justifyContent: 'center' }}><button className="primary" onClick={onClose} data-numkeys>닫기</button></div>}
           </>
         )}
       </div>

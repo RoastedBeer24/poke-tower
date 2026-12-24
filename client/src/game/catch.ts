@@ -7,7 +7,7 @@
 // picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), a TP reward per catch
 // (CATCH_TP), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
 import type { Meta, Mon } from './types';
-import { species, isLegendary } from './dex';
+import { species, isLegendary, evolutions } from './dex';
 import { makeSet } from './facility/sets';
 import { Rng } from './rng';
 import { storageOf, deposit, boxFull } from './storage';
@@ -90,8 +90,8 @@ export function temperOf(id: string): Temper {
   return 'calm';
 }
 /** Its mood now: a sleeper that a ball has held is awake (calm). */
-export const temperNow = (meta: Meta, id: string, w: number): Temper =>
-  temperOf(id) === 'sleepy' && meta.wildTried?.w === w && (meta.wildTried.woke ?? []).includes(id) ? 'calm' : temperOf(id);
+export const temperNow = (meta: Meta, id: string, _w?: number): Temper =>
+  temperOf(id) === 'sleepy' && (triedNow(meta)?.woke ?? []).includes(id) ? 'calm' : temperOf(id);
 
 // 열매 (Pokemon GO, owner's pick 2): fed before a throw, no turn spent; one at a time, used up when a ball holds the Pokemon
 // (a miss keeps it). Farm berries from the bag or the shed.
@@ -104,7 +104,7 @@ export const CATCH_BERRIES: Record<CatchBerry, { good: GoodId; name: string; not
 };
 export const RAZZ_MULT = 1.5;
 export const NANAB_SWAY = 0.35;
-export const fedBerry = (meta: Meta, id: string, w: number): CatchBerry | undefined => (meta.wildTried?.w === w ? meta.wildTried.fed?.[id] : undefined);
+export const fedBerry = (meta: Meta, id: string, _w?: number): CatchBerry | undefined => triedNow(meta)?.fed?.[id];
 export const berryCount = (meta: Meta, b: CatchBerry) => haveGood(homeOf(meta), CATCH_BERRIES[b].good);
 /** Feed a berry (no turn spent). Null = fed; else why not. */
 export function feedBerry(meta: Meta, id: string, w: number, b: CatchBerry): string | null {
@@ -113,7 +113,7 @@ export function feedBerry(meta: Meta, id: string, w: number, b: CatchBerry): str
   if (berryCount(meta, b) <= 0) return `${CATCH_BERRIES[b].name}가 없다. 마이 하우스에서 길러 보자.`;
   // 탐험가 열매 아끼기: now and then the berry costs nothing
   if (Math.random() >= exploreTune(meta).berrySave) takeGood(homeOf(meta), CATCH_BERRIES[b].good, 1);
-  const t = triedOf(meta, w);
+  const t = triedOf(meta, w, id);
   t.fed = { ...(t.fed ?? {}), [id]: b };
   return null;
 }
@@ -173,8 +173,8 @@ export const ALPHA_CHANCE = 1.25;
 export const isAlpha = (id: string, sp: string, place: WildPlace, mult = 1) =>
   canCatch(sp) && catchClass(sp, place) !== 'legend' && hash(`alpha:${id}`) % 1000 < ALPHA_RATE * mult * 1000;
 /** A 우두머리 beaten in battle this window (it can be caught now). */
-export const alphaBeaten = (meta: Meta, id: string, w: number) => meta.wildTried?.w === w && (meta.wildTried.beat ?? []).includes(id);
-export function beatAlpha(meta: Meta, id: string, w: number) { const t = triedOf(meta, w); if (!(t.beat ?? []).includes(id)) t.beat = [...(t.beat ?? []), id]; }
+export const alphaBeaten = (meta: Meta, id: string, _w?: number) => (triedNow(meta)?.beat ?? []).includes(id);
+export function beatAlpha(meta: Meta, id: string, w: number) { const t = triedOf(meta, w, id); if (!(t.beat ?? []).includes(id)) t.beat = [...(t.beat ?? []), id]; }
 
 export type Throw = 'miss' | 'hit' | 'nice' | 'great' | 'excellent';
 export const THROW_MULT: Record<Throw, number> = { miss: 0, hit: 1, nice: 1.3, great: 1.6, excellent: 2 };
@@ -187,8 +187,40 @@ export const ballsOf = (meta: Meta) => (meta.catchBalls ??= {});
 export const ballCount = (meta: Meta, b: BallId) => meta.catchBalls?.[b] ?? 0;
 export function addBalls(meta: Meta, b: BallId, n: number) { const s = ballsOf(meta); s[b] = (s[b] ?? 0) + n; }
 
-/** Fully evolved (or no evolution at all), or 전설급. */
-export const canCatch = (sp: string) => isLegendary(sp) || !species(sp).evos?.length;
+/** Fully evolved (or no evolution at all), or 전설급; any shiny one too (owner's call: it comes evolved, catchForms). */
+export const canCatch = (sp: string, shiny = false) => shiny || isLegendary(sp) || !species(sp).evos?.length;
+/** An unevolved (non-legendary) visitor: caught, it comes as one of its final forms. */
+export const evolvesOnCatch = (sp: string) => !isLegendary(sp) && evolutions(sp).length > 0;
+/** The final forms an unevolved one can come as (original forms only: no 포모나 forms), or itself. */
+export function catchForms(sp: string): string[] {
+  const out: string[] = [];
+  const walk = (id: string, d: number) => {
+    const ev = d < 3 ? evolutions(id).map(e => e.to).filter(t => !t.endsWith('pomona') && !species(t).battleOnly) : [];
+    if (!ev.length) { if (!out.includes(id)) out.push(id); return; }
+    for (const t of ev) walk(t, d + 1);
+  };
+  walk(sp, 0);
+  return out;
+}
+/** Settle an open choice of form (an unevolved shiny caught with several final forms): the box Pokemon becomes `into`,
+ *  keeping who it is (shiny, size, 증표, 우두머리, records). Seeded by its uid, so devices agree. */
+export function pickCatchForm(meta: Meta, uid: string, into: string): boolean {
+  const m = storageOf(meta).mons.find(x => x.uid === uid);
+  if (!m?.evoPick?.includes(into)) return false;
+  if (into !== m.species) {
+    const rng = new Rng(hash(`catchevo:${uid}:${into}`));
+    const n = makeSet(rng, into, 50);
+    const h = species(into).abilities.H;
+    if (h && rng.next() < 0.1) n.ability = h;
+    const keep = { uid: m.uid, shiny: m.shiny, scale: m.scale, alpha: m.alpha, wmark: m.wmark, rec: m.rec, diary: m.diary };
+    for (const k of Object.keys(m)) delete (m as unknown as Record<string, unknown>)[k];
+    Object.assign(m, n, keep, { item: undefined });
+  }
+  delete m.evoPick;
+  return true;
+}
+/** Box Pokemon with a form still to choose. */
+export const pendingForms = (meta: Meta) => (meta.storage?.mons ?? []).filter(m => m.evoPick?.length);
 const defOf = (sp: string, place: WildPlace) => WILD.find(w => w.sp === sp && w.where.includes(place)) ?? WILD.find(w => w.sp === sp);
 export type CatchClass = 'common' | 'rare' | 'legend';
 export function catchClass(sp: string, place: WildPlace): CatchClass {
@@ -233,21 +265,37 @@ export function wildMon(id: string, sp: string, shiny: boolean, alpha = false): 
   return m;
 }
 
-/** One window's tries: throws per visitor, the gone ones, the woken sleepers, the berry each is eating. */
-export interface TriedSave { w?: number; n?: Record<string, number>; done?: string[]; woke?: string[]; fed?: Record<string, CatchBerry>; beat?: string[] }
-const triedOf = (meta: Meta, w: number): TriedSave => {
-  const t = (meta.wildTried ??= {});
-  if ((t.w ?? -1) < w) { t.w = w; t.n = {}; t.done = []; t.woke = []; t.fed = {}; t.beat = []; }
-  t.n ??= {}; t.done ??= [];
+/** The tries on visitors: throws per visitor, the gone ones, the woken sleepers, the berry each is eating, the beaten
+ *  우두머리. Visitor ids are unique (game/townLife.ts wildNow: place, slot and segment), so entries are kept by id; `ws` = the
+ *  minute each visitor came (its `w`), and ones older than TRIED_KEEP minutes are dropped. `v` 2 = this shape (older saves'
+ *  per-window copy is cleared). */
+export interface TriedSave { v?: number; w?: number; n?: Record<string, number>; done?: string[]; woke?: string[]; fed?: Record<string, CatchBerry>; beat?: string[]; ws?: Record<string, number> }
+export const TRIED_KEEP = 24 * 60;
+const triedNow = (meta: Meta): TriedSave | undefined => (meta.wildTried?.v === 2 ? meta.wildTried : undefined);
+const triedOf = (meta: Meta, w: number, id: string): TriedSave => {
+  let t = meta.wildTried;
+  if (!t || t.v !== 2) t = meta.wildTried = { v: 2, w, n: {}, done: [], woke: [], fed: {}, beat: [], ws: {} };
+  t.n ??= {}; t.done ??= []; t.ws ??= {};
+  t.w = Math.max(t.w ?? 0, w);
+  t.ws[id] = Math.max(t.ws[id] ?? 0, w);
+  const old = new Set(Object.keys(t.ws).filter(k => t!.ws![k]! < t!.w! - TRIED_KEEP));
+  if (old.size) {
+    const keep = (k: string) => !old.has(k);
+    const pick = <T,>(r?: Record<string, T>) => r && Object.fromEntries(Object.entries(r).filter(([k]) => keep(k)));
+    t.ws = pick(t.ws); t.n = pick(t.n); t.fed = pick(t.fed);
+    t.done = t.done.filter(keep); t.woke = (t.woke ?? []).filter(keep); t.beat = (t.beat ?? []).filter(keep);
+  }
   return t;
 };
 /** This visitor is gone for this player (caught, ran off, or out of throws). */
-export const wildDone = (meta: Meta, id: string, w: number) => (meta.wildTried?.w === w && (meta.wildTried.done ?? []).includes(id));
+export const wildDone = (meta: Meta, id: string, _w?: number) => (triedNow(meta)?.done ?? []).includes(id);
+/** Throws made at this visitor so far. */
+export const throwsMade = (meta: Meta, id: string) => triedNow(meta)?.n?.[id] ?? 0;
 /** Turns it stays: its class, one less if timid, one more if curious (given its spot id). */
 export const turnsOf = (sp: string, place: WildPlace, id?: string) => Math.max(1, CATCH_TURNS[catchClass(sp, place)] + (id ? TEMPERS[temperOf(id)].turns : 0));
 /** Turns this visitor has left (sp / place give its class; without them the most any visitor has). */
-export const throwsLeft = (meta: Meta, id: string, w: number, sp?: string, place?: WildPlace) =>
-  Math.max(0, (sp && place ? turnsOf(sp, place, id) + exploreTune(meta).turns : MAX_THROWS) - (meta.wildTried?.w === w ? meta.wildTried.n?.[id] ?? 0 : 0));
+export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, place?: WildPlace) =>
+  Math.max(0, (sp && place ? turnsOf(sp, place, id) + exploreTune(meta).turns : MAX_THROWS) - throwsMade(meta, id));
 export function catchBlock(meta: Meta, id: string, w: number, alpha = false): string | null {
   if (wildDone(meta, id, w)) return '이미 어디론가 가 버렸다.';
   if (alpha && !alphaBeaten(meta, id, w)) return '우두머리는 배틀에서 먼저 이겨야 잡을 수 있다.';
@@ -260,7 +308,7 @@ export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; 
 /** One throw, decided and saved at once. `roll` = a 0-1 random number (the shakes come from it too). */
 export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; ball: BallId; t: Throw; curve: boolean; alpha?: boolean }, roll = Math.random(), flee = Math.random(), at = Date.now(), mr: () => number = Math.random): ThrowResult | null {
   if (catchBlock(meta, o.id, o.w, o.alpha) || ballCount(meta, o.ball) <= 0) return null;
-  const tr = triedOf(meta, o.w);
+  const tr = triedOf(meta, o.w, o.id);
   if (mr() >= exploreTune(meta).ballSave) ballsOf(meta)[o.ball] = ballCount(meta, o.ball) - 1;   // 탐험가 볼 회수
   noteStat(meta, 'ballThrow');
   const used = (tr.n![o.id] = (tr.n![o.id] ?? 0) + 1);
@@ -277,7 +325,9 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const woke = mood === 'sleepy';
   if (woke) tr.woke = [...(tr.woke ?? []), o.id];
   if (roll < chance) {
-    const mon = wildMon(o.id, o.sp, o.shiny, o.alpha);
+    const forms = evolvesOnCatch(o.sp) ? catchForms(o.sp) : [o.sp];
+    const mon = wildMon(o.id, forms[0]!, o.shiny, o.alpha);
+    if (forms.length > 1) mon.evoPick = forms;
     const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks, !!o.alpha);
     if (mark) mon.wmark = mark;
     deposit(meta, [mon]);

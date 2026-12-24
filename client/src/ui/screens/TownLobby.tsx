@@ -46,6 +46,7 @@ import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { useTownLife, type CatchTarget } from './useTownLife';
 import { takeAlphaCatch, alphaFriends } from './AlphaBattle';
+import { pendingForms, pickCatchForm } from '../../game/catch';
 import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
 import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather } from '../../game/townLife';
@@ -357,6 +358,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // The day's weather (game/home.ts weatherOfDay, the same on every device): rain sends the kids indoors, people talk about it.
   const wxToday = weatherAt(), rain = wxToday === 'rain', snow = wxToday === 'snow';
   const [here, setHere] = useState<string>(() => meta.townPos?.map ?? 'mauville');
+  const hereRef = useRef(here);
+  hereRef.current = here;
+  // each player's own wild visitors (game/townLife.ts wildNow): a salt made once per save
+  useEffect(() => { if (meta.wildSalt === undefined) updateSlot(s => { s.meta.wildSalt ??= Math.floor(Math.random() * 2 ** 31); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { music(placeTrack(here, night)); }, [night, here]);
 
   const account = useApp(s => s.account);
@@ -417,9 +422,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const life = useTownLife(t => setNotice(t), c => setCatching(c));
+  const life = useTownLife(t => setNotice(t), c => setCatching(c), here);
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
+  // 야생 포획: an unevolved shiny caught before a reload whose final form was never chosen (game/catch.ts pickCatchForm)
+  useEffect(() => {
+    const m = pendingForms(meta)[0];
+    if (!m) return;
+    setNotice({ name: '', text: `박스에 있는 ${koSpecies(m.species)}(야생 포획)의 진화할 모습을 아직 고르지 않았다.\n\n어느 쪽으로 진화시킬까?`, choices: m.evoPick!.map(f => ({ label: koSpecies(f), run: () => { updateSlot(s => { pickCatchForm(s.meta, m.uid, f); }); playCry(f); } })) });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich') });
@@ -778,9 +789,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   ];
   const onAsk = (a: Ask) => {
     if (a.kind === 'alpha') {
-      // only for a 우두머리 this town shows too (the same visitors on every device)
+      // visitors are each player's own (game/townLife.ts wildNow): join when it is on the map I am on
       const foe = a.foe;
-      const seen = isCatchTarget(foe) && (lifeRef.current?.wild() ?? []).some(s => s.id === foe.id && s.sp === foe.sp && !!s.shiny === !!foe.shiny && s.map === foe.place);
+      const seen = isCatchTarget(foe) && foe.place === hereRef.current;
       if (!seen) return;
       setNotice({ name: a.name, text: `${a.name}에게서 함께 싸우자는 신청이 왔다!\n\n우두머리 ${koSpecies(foe.sp)}에게 2마리씩 더블 배틀로 맞선다. 받을까?`, choices: [
         { label: '받는다', run: () => { if (!joinRoomOf('alpha', a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
