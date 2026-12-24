@@ -1,7 +1,7 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
-import { STALLS, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
+import { STALLS, hasTool, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
 import { setTownBusy } from '../pwa';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
@@ -288,8 +288,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return { name: '', text: what,
       choices: [{ label: `낚시한다 (${RODS[tackleOf(m).rod]!.name})`, run: () => { setFishAt(pool); setCorner('fishing'); } }, { label: '그만둔다', run: () => undefined }] };
   };
-  const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.' };
-  const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
+  const POOL_LOOK: Record<Pool, string> = { lake: '고요한 호수다. 물풀 사이로 무언가가 움직인다.', river: '맑은 강물이 바다로 흘러간다.', sea: '파도가 밀려온다. 깊은 곳에 무언가가 산다.', pond: '농장의 작은 연못이다. 포켓몬이 사는 것 같다.', ice: '곡괭이로 두꺼운 얼음을 깨 구멍을 뚫었다. 차가운 물속에 무언가가 산다.' };
+  const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   const homeOpen = useRef(false);
   const [digSpot, setDigSpot] = useState<{ spot: string; first: boolean; rare?: boolean; helpers: string[] } | null>(null);
@@ -755,7 +755,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

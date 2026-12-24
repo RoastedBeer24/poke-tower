@@ -18,15 +18,16 @@ import { gainXp, profLevel, profLevelStart, profNextAt, PROF_TITLES, type Ranks 
  * smooth = slow steady glides, sinker = drifts down, floater = drifts up. */
 export type Motion = 'mixed' | 'dart' | 'smooth' | 'sinker' | 'floater';
 /** Where the line goes in: the beach's three waters and the farm's pond. */
-export type Pool = 'lake' | 'river' | 'sea' | 'pond';
-export const POOL_KO: Record<Pool, string> = { lake: '호수', river: '강', sea: '바다', pond: '연못' };
+export type Pool = 'lake' | 'river' | 'sea' | 'pond' | 'ice';
+export const POOL_KO: Record<Pool, string> = { lake: '호수', river: '강', sea: '바다', pond: '연못', ice: '얼음 구멍' };
 /** A boss's way of fighting (reelStep): school = 약어리 gathers its school past half the meter (harder from then on);
  * quake = 메깅 shakes the bar now and then; intimidate = 빨간 갸라도스 shrinks the bar at first, then turns wild past 40%;
  * flash = 랜턴 shows only while it flashes; grace = 밀로틱 swims faster after each slip; frenzy = 메가샤크니아 speeds up
  * over time; heavy = 원시어 sinks like a stone but always brings treasure (twice the pay); lunge = 어써러셔 lunges across
  * the column, more often once 싸리용 joins (past 50%); kyogre = three phases (rain pulls the bar down / primal: a narrow
- * bar on waves / origin pulse: bursts that tear at the line). */
-export type Trait = 'school' | 'quake' | 'intimidate' | 'flash' | 'grace' | 'frenzy' | 'heavy' | 'lunge' | 'kyogre';
+ * bar on waves / origin pulse: bursts that tear at the line); freeze = 라프라스 (얼음낚시): the hole slowly freezes over (the bar
+ * shrinks) and now and then it sings, which holds the bar still for a moment. */
+export type Trait = 'school' | 'quake' | 'intimidate' | 'flash' | 'grace' | 'frenzy' | 'heavy' | 'lunge' | 'kyogre' | 'freeze';
 export interface Boss { trait: Trait; title: string; lv: number; what: string; storm?: boolean; bait?: BaitId; shiny?: boolean }
 export interface Fish {
   /** the record's key (fishDex): the species id, or `boss_<x>` for a boss */ id: string;
@@ -39,7 +40,7 @@ const f = (id: string, pools: Pool[], rod: 1 | 2 | 3, w: number, diff: number, t
 /** Every Pokemon that bites, by pool (diff 1-5 = how hard it fights; rod = the rod it needs). */
 export const FISH: Fish[] = [
   // 호수 (and the farm's pond)
-  f('magikarp', ['lake', 'river', 'pond'], 1, 40, 1, 15, 'smooth'),
+  f('magikarp', ['lake', 'river', 'pond', 'ice'], 1, 40, 1, 15, 'smooth'),
   f('goldeen', ['lake', 'river', 'pond'], 1, 18, 2, 30, 'mixed'),
   f('poliwag', ['lake', 'pond'], 1, 14, 2, 30, 'floater'),
   f('psyduck', ['lake'], 1, 12, 2, 35, 'floater'),
@@ -72,7 +73,7 @@ export const FISH: Fish[] = [
   f('tentacool', ['sea'], 1, 30, 1, 20, 'floater'),
   f('krabby', ['sea'], 1, 14, 2, 30, 'sinker'),
   f('horsea', ['sea'], 1, 14, 2, 35, 'dart'),
-  f('shellder', ['sea'], 1, 12, 2, 35, 'sinker'),
+  f('shellder', ['sea', 'ice'], 1, 12, 2, 35, 'sinker'),
   f('staryu', ['sea'], 1, 10, 2, 40, 'mixed', { night: 'more' }),
   f('remoraid', ['sea'], 1, 10, 2, 40, 'dart'),
   f('finneon', ['sea'], 1, 10, 2, 45, 'smooth', { night: 'more' }),
@@ -100,6 +101,14 @@ export const FISH: Fish[] = [
   f('mantine', ['sea'], 3, 1.2, 4, 240, 'floater'),
   f('wailord', ['sea'], 3, 0.8, 5, 300, 'floater'),
   f('kingdra', ['sea'], 3, 0.6, 5, 360, 'dart'),
+  // 얼음낚시 (은빛 설원의 언 호수, a hole drilled with the pickaxe): cold-water Pokemon of the original games
+  f('seel', ['ice'], 1, 16, 2, 50, 'floater'),
+  f('spheal', ['ice'], 1, 16, 2, 45, 'floater'),
+  f('sealeo', ['ice'], 2, 6, 3, 110, 'mixed'),
+  f('eiscue', ['ice'], 2, 4, 3, 140, 'floater'),
+  f('dewgong', ['ice'], 2, 3, 4, 170, 'smooth'),
+  f('cloyster', ['ice'], 2, 2.5, 4, 180, 'sinker'),
+  f('walrein', ['ice'], 3, 1.2, 5, 300, 'sinker'),
   // 보스: each pool's master (once a day each)
   f('boss_wishiwashi', ['sea'], 2, 1, 4, 1500, 'mixed', { sp: 'wishiwashi', boss: { trait: 'school', title: '바다의 무리 약어리', lv: 5, what: '게이지가 반을 넘으면 무리를 지어 거세진다.' } }),
   f('boss_relicanth', ['sea'], 2, 1, 4, 2000, 'sinker', { sp: 'relicanth', boss: { trait: 'heavy', title: '살아있는 화석 시라칸', lv: 7, what: '돌처럼 가라앉는다. 대신 늘 보물을 품고 있다.' } }),
@@ -109,6 +118,7 @@ export const FISH: Fish[] = [
   f('boss_gyarados', ['lake'], 3, 1, 5, 3000, 'dart', { sp: 'gyarados', boss: { trait: 'intimidate', title: '빨간 갸라도스', lv: 10, shiny: true, what: '위협으로 막대를 줄이고, 화가 나면 날뛴다.' } }),
   f('boss_milotic', ['river'], 3, 1, 5, 3200, 'smooth', { sp: 'milotic', boss: { trait: 'grace', title: '강의 여신 밀로틱', lv: 11, what: '놓칠 때마다 더 빨라진다.' } }),
   f('boss_sharpedo', ['sea'], 3, 1, 5, 3500, 'dart', { sp: 'sharpedomega', boss: { trait: 'frenzy', title: '광란의 메가샤크니아', lv: 12, what: '시간이 갈수록 점점 빨라진다.' } }),
+  f('boss_lapras', ['ice'], 3, 1, 5, 3400, 'smooth', { sp: 'lapras', boss: { trait: 'freeze', title: '얼음 호수의 가인 라프라스', lv: 12, what: '구멍이 점점 얼어 막대가 줄어든다. 노래하면 잠깐 막대가 굳는다.' } }),
   f('boss_kyogre', ['sea'], 3, 1, 6, 20000, 'mixed', { sp: 'kyogre', boss: { trait: 'kyogre', title: '바다의 화신 가이오가', lv: 15, storm: true, bait: 'abyss', what: '폭풍우 치는 날, 대단한 낚싯대와 심해 미끼로만. 비 → 원시회귀 → 근원의 파동.' } }),
 ];
 export const SHINY_FISH = 1 / 200;
@@ -254,6 +264,8 @@ export const fishPay = (x: Fish, ratio: number, shiny: boolean, perfect = false,
 export const castPower = (heldMs: number) => { const t = (heldMs / 800) % 2; return t < 1 ? t : 2 - t; };
 /** How long it takes to bite (ms) and how long the bite lasts before it lets go. */
 export const biteDelay = (r: () => number = Math.random) => 1500 + r() * 3500;
+/** 얼음낚시: the line drops straight down the hole (no cast meter), and bites come slower. */
+export const ICE_POWER = 0.5, ICE_DELAY = 1.5;
 export const BITE_WINDOW = 1300;
 
 // ---- treasures (found in the bar now and then; paid with the catch) ----
@@ -288,7 +300,7 @@ export const ZONE = 28;
 /** The Pokemon's icon counts as inside a little past the bar's edges. */
 export const GRACE = 2.5;
 /** Something a boss did this frame, for the screen's effects. */
-export type ReelEvent = 'school' | 'quake' | 'roar' | 'rage' | 'ally' | 'lunge' | 'phase2' | 'phase3' | 'pulse' | 'slip';
+export type ReelEvent = 'school' | 'quake' | 'roar' | 'rage' | 'ally' | 'lunge' | 'phase2' | 'phase3' | 'pulse' | 'sing' | 'slip';
 export interface Reel {
   /** the bar's height (ZONE + 릴 숙련 + gear; a boss may squeeze it) */ size: number;
   /** how fast the meter drains while the Pokemon is out (1 = plain; 드래그 조절 lowers it) */ drain: number;
@@ -299,6 +311,7 @@ export interface Reel {
   /** bosses: the bar's size before any squeeze, times it slipped out, the phase (가이오가 1-3), whether the Pokemon
    *  shows (랜턴), a partner joined (싸리용), the next quake / lunge / pulse frame, and this frame's event */
   base: number; slips: number; was: boolean; phase: number; shown: boolean; ally: boolean; next: number; ev: ReelEvent | null;
+  /** frames the bar stays still (라프라스's song) */ still: number;
 }
 /** A boss squeezes the bar to this much of its size (가이오가's primal phase squeezes it further). */
 export const BOSS_BAR = 0.85;
@@ -307,7 +320,7 @@ export const newReel = (r: () => number = Math.random, t: FishTune = BASE_TUNE, 
   zone: 0, zv: 0, fish: 20 + r() * 30, target: -1, fv: 0, line: t.startLine, t: 0, perfect: true,
   chest: trait === 'heavy' ? { y: 8 + r() * 30, got: 0, at: 60 + Math.floor(r() * 120), done: false }
     : r() < t.treasure ? { y: 12 + r() * 76, got: 0, at: 90 + Math.floor(r() * 150), done: false } : null,
-  slips: 0, was: true, phase: 1, shown: true, ally: false, next: 150 + Math.floor(r() * 120), ev: null,
+  slips: 0, was: true, phase: 1, shown: true, ally: false, next: 150 + Math.floor(r() * 120), ev: null, still: 0,
 });
 const rand = (r: () => number, a: number, b: number) => a + r() * (b - a);
 /** One frame; returns 'caught' / 'lost' when it ends. `trait` = a boss's way of fighting. */
@@ -343,6 +356,9 @@ export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number =
       s.ev = 'lunge';
     }
     if (s.ally) spd = 1.2;
+  } else if (trait === 'freeze') {
+    s.size = s.base * Math.max(0.6, 1 - s.t / 3000);                  // the hole freezes over
+    if (s.t >= s.next) { s.next = s.t + 260 + Math.floor(r() * 140); s.still = 45; s.ev = 'sing'; }
   } else if (trait === 'kyogre') {
     const ph = s.line >= 67 ? 3 : s.line >= 34 ? 2 : 1;
     if (ph > s.phase) { s.phase = ph; s.ev = ph === 2 ? 'phase2' : 'phase3'; }
@@ -356,7 +372,7 @@ export function reelStep(s: Reel, hold: boolean, diff: number, r: () => number =
   }
   // the bar: pushed up while held, falls otherwise, bounces off the bottom
   // (gentler than Stardew's: a tap nudges it, holding climbs steadily, so it can be steered with one key)
-  s.zv += (hold ? 0.17 : -0.15) + pull;
+  if (s.still > 0) { s.still--; s.zv = 0; } else s.zv += (hold ? 0.17 : -0.15) + pull;
   s.zv = Math.max(-2.4, Math.min(2.4, s.zv));
   s.zone += s.zv;
   if (s.zone < 0) { s.zone = 0; s.zv = Math.abs(s.zv) > 0.6 ? -s.zv * 0.35 : 0; }

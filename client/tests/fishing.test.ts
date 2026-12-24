@@ -194,3 +194,22 @@ describe('낚시꾼 등급 · 기술', () => {
     expect(f.castWith(0.5, f.fishTune({ cast: 2 }))).toBeGreaterThan(0.5);
   });
 });
+
+describe('얼음낚시', () => {
+  it('the ice hole has its own cold-water Pokemon and 라프라스', async () => {
+    const { FISH, fishPool, newReel, reelStep, BOSSES } = await import('../src/game/games/fishing');
+    const ice = fishPool({ pool: 'ice', rod: 3, night: false } as never).map(x => x.id);
+    for (const id of ['seel', 'spheal', 'shellder', 'walrein']) expect(ice).toContain(id);
+    expect(ice).not.toContain('goldeen');
+    expect(BOSSES.some(b => b.id === 'boss_lapras' && b.pools.includes('ice'))).toBe(true);
+    expect(new Set(FISH.map(x => x.id)).size).toBe(FISH.length);
+    // 라프라스: the bar shrinks over time and the song holds it still
+    const s = newReel(() => 0.5, undefined, 'freeze');
+    let sang = false;
+    for (let i = 0; i < 600 && !sang; i++) { reelStep(s, true, 5, () => 0.5, 'smooth', 'freeze'); if (s.ev === 'sing') sang = true; }
+    expect(sang).toBe(true);
+    const z = s.zone; reelStep(s, true, 5, () => 0.5, 'smooth', 'freeze');
+    expect(s.zone).toBe(z);
+    expect(s.size).toBeLessThan(s.base);
+  });
+});

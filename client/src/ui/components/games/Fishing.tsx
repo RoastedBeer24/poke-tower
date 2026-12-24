@@ -9,7 +9,7 @@ import { koSpecies, species } from '../../../game/dex';
 import { isNight } from '../../../game/daylight';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
-  biteDelay, castPower, castWith, drawFish, drawTreasure, fishPay, fishTune, fishXp, gainFishXp, FISH_XP_LOST,
+  biteDelay, ICE_POWER, ICE_DELAY, castPower, castWith, drawFish, drawTreasure, fishPay, fishTune, fishXp, gainFishXp, FISH_XP_LOST,
   GRACE, MOTION_KO, newReel, noteCatch, reelSecs, reelStep, rollSize, gearTune, tackleOf, takeBait, bossesDone, spOf, fishTitle,
   BAITS, BAIT_IDS, POOL_KO, RODS,
   type Fish, type Reel, type Treasure, type Pool, type BaitId,
@@ -32,12 +32,12 @@ import { postFeed } from '../../feed';
 import { bossPost } from '../../../game/feed';
 
 const EMOTE = import.meta.env.BASE_URL + 'town/emote_exclamation.png';
-const BG: Record<Pool, string> = { lake: 'lake', pond: 'lake', river: 'swamp', sea: 'sea' };
+const BG: Record<Pool, string> = { lake: 'lake', pond: 'lake', river: 'swamp', sea: 'sea', ice: 'snowy_forest' };
 /** What a boss does on screen: a line for the event. */
 const EV_TEXT: Partial<Record<string, string>> = {
   school: '약어리들이 모여든다! 무리 모습이 되었다!', quake: '지진이다! 막대가 흔들린다!', roar: '갸라도스의 위협! 막대가 움츠러든다…',
   rage: '갸라도스가 화가 나서 날뛰기 시작했다!', ally: '싸리용이 합류했다! 어써러셔가 더 거세진다!', phase2: '가이오가가 원시회귀했다! 파도가 몰아친다!',
-  phase3: '근원의 파동! 바다가 갈라질 듯 요동친다!',
+  phase3: '근원의 파동! 바다가 갈라질 듯 요동친다!', sing: '라프라스가 노래한다… 막대가 굳어 버렸다!',
 };
 const BOBBER = import.meta.env.BASE_URL + 'balls/pokeball.png';
 type Phase = 'idle' | 'charge' | 'wait' | 'bite' | 'reel' | 'got' | 'miss';
@@ -83,17 +83,18 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
     if (beat.busy()) return;
     const why = blockedWhy(meta, 'fishing');
     if (why) return setMsg(why);
+    if (pool === 'ice') { setCaught(null); cast(true); return; }   // 얼음낚시: the line just drops down the hole
     chargeAt.current = performance.now(); power.current = 0;
     setCaught(null); setPhase('charge'); setMsg('…');
   };
-  const cast = () => {
-    if (phase !== 'charge') return;
-    power.current = castWith(castPower(performance.now() - chargeAt.current), tune);
+  const cast = (ice = false) => {
+    if (phase !== 'charge' && !ice) return;
+    power.current = ice ? ICE_POWER : castWith(castPower(performance.now() - chargeAt.current), tune);
     let bait: BaitId | null = null;
     updateSlot(s => { startPlay(s.meta, 'fishing'); bait = takeBait(s.meta, tune.baitKeep); });
     const f = drawFish({ pool, night, power: power.current, rod: tk.rod, bait, lv: levelIn(meta, 'angler'), storm, done: bossesDone(meta, day) });
     setFish(f); setPhase('wait'); setSchool(false); setAlly(false);
-    setMsg(power.current > 0.9 ? '쭉 뻗어 나갔다! 최고의 투척!' : power.current > 0.55 ? '멀리 던졌다. 기다려 보자…' : '…');
+    setMsg(ice ? '얼음 구멍에 낚싯줄을 내렸다… 조용히 기다리자.' : power.current > 0.9 ? '쭉 뻗어 나갔다! 최고의 투척!' : power.current > 0.55 ? '멀리 던졌다. 기다려 보자…' : '…');
     sfx('select');
     // the bobber flies out and lands with a splash
     clearTimeout(landT.current);
@@ -108,7 +109,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
       setPhase('bite'); setMsg(f.boss ? `거대한 그림자가 미끼를 물었다…! ${f.boss.title}! 지금 눌러요!` : '앗! 입질이 왔다! 지금 눌러요!'); sfx('jump');
       const [x, y] = bobAt(); fx.play('fish_bite', x, y + 4, 1.8); mini.sound('splash'); buzz(40);
       later(() => { setPhase('miss'); setMsg('놓쳤다… 너무 늦었어.'); beat.start(BEAT.step, '도망쳤다…'); }, tune.bite);
-    }, biteDelay() * tune.delay);
+    }, biteDelay() * tune.delay * (ice ? ICE_DELAY : 1));
   };
   const strike = () => {
     if (phase === 'wait') { clearTimeout(timer.current); setPhase('miss'); setMsg('너무 일찍 당겼다… 아무것도 없다.'); beat.start(BEAT.step, '아무것도 없다…'); return; }
@@ -273,7 +274,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           </div>
         )}
         <span className="fish-hud">{POOL_KO[pool]} · {night ? '🌙 밤' : '☀ 낮'}{storm ? ' · ⛈ 폭풍우' : ''} · {RODS[tk.rod]!.name}</span>
-        {(phase === 'idle' || phase === 'got' || phase === 'miss') && !beat.busy() && <span className="fish-hint">누르고 있다가 떼서 던지기</span>}
+        {(phase === 'idle' || phase === 'got' || phase === 'miss') && !beat.busy() && <span className="fish-hint">{pool === 'ice' ? '누르면 낚싯줄을 내려요' : '누르고 있다가 떼서 던지기'}</span>}
         {phase === 'reel' && <span className="fish-hint">누르면 막대가 올라가요</span>}
       </div>
       <b style={{ textAlign: 'center' }}>{msg}{caught ? (caught.free ? PRACTICE : ` (+${caught.paid.toLocaleString()} TP)`) : ''}</b>
@@ -285,7 +286,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           <button className="btn" onClick={() => setDexOpen(true)}>낚시 도감</button>
           <button className="btn" onClick={() => setSkillsOpen(true)}>낚시 기술{pointsIn(meta, 'angler') > 0 ? ` (+${pointsIn(meta, 'angler')})` : ''}</button>
           <button className="btn primary" disabled={beat.busy()} onPointerDown={e => { e.preventDefault(); beginCharge(); }} onPointerUp={release} onPointerLeave={() => { if (phase === 'charge') cast(); }}>
-            {phase === 'charge' ? '떼면 던져요!' : phase === 'idle' ? '낚싯대 던지기' : '다시 던지기'}
+            {phase === 'charge' ? '떼면 던져요!' : pool === 'ice' ? (phase === 'idle' ? '낚싯줄 내리기' : '다시 내리기') : phase === 'idle' ? '낚싯대 던지기' : '다시 던지기'}
           </button>
         </div>
       )}

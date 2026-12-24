@@ -566,7 +566,7 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 
 /* ==== Town conveniences: 다음 목표 line (TownLobby hud), 대화 자동 넘김 button, menu badge counts, the A button glow
    for the interaction hint, the soft dawn / dusk tint (game/daylight.ts) and the 오늘 할 일 board. ==== */
-.town-mini { position: absolute; right: 8px; top: 6px; z-index: 4; pointer-events: none; image-rendering: pixelated; border: 2px solid rgba(255,255,255,.55); border-radius: 4px; background: rgba(10,14,26,.6); opacity: .9; width: auto; height: auto; transform: scale(var(--mini-k, 1)); transform-origin: top right; }
+.town-mini { position: absolute; right: 8px; top: 6px; z-index: 4; pointer-events: auto; cursor: zoom-in; image-rendering: pixelated; border: 2px solid rgba(255,255,255,.55); border-radius: 4px; background: rgba(10,14,26,.6); opacity: .9; width: auto; height: auto; transform: scale(var(--mini-k, 1)); transform-origin: top right; }
 @media (max-width: 600px) { .town-mini { top: auto; bottom: 120px; } }
 .town-hud { position: absolute; left: 8px; top: 6px; z-index: 4; max-width: min(62%, 420px); pointer-events: none; }
 .town-goal { pointer-events: auto; display: flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 3px 9px; border-radius: 8px; cursor: pointer;

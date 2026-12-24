@@ -41,6 +41,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   useEffect(() => { const t = setInterval(() => setTick(n => n + 1), 60_000); return () => clearInterval(t); }, []);
   const wildRef = useRef<WildSeen[]>([]);
   const hiddenRef = useRef<{ map: string; x: number; y: number; id: string }[]>([]);
+  const foundRef = useRef<{ map: string; x: number; y: number }[]>([]);
   const sense = useRef((at: { map: string; x: number; y: number }): number | null => {
     let best = Infinity;
     for (const h of hiddenRef.current) if (h.map === at.map) best = Math.min(best, Math.abs(h.x - at.x) + Math.abs(h.y - at.y));
@@ -60,12 +61,13 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
 
   // Hidden items (다우징): from the map's open tiles minus fixed people / signs, the same on every device.
   const hidden: { map: string; x: number; y: number; id: string }[] = [];
+  const found: { map: string; x: number; y: number }[] = [];
   for (const map of DOWSE_MAPS) {
     const t = tiles[map];
     if (!t) continue;
     const no = blocked(map);
     for (const d of dowseSpots(day, map as DowseMap, t.filter(([x, y]) => !no.has(`${x},${y}`)))) {
-      if (dowseTaken(meta, d.id)) continue;
+      if (dowseTaken(meta, d.id)) { found.push({ map, x: d.x, y: d.y }); continue; }
       hidden.push({ map, ...d });
       add(map, { id: `dowse:${d.id}`, kind: 'npc', x: d.x, y: d.y, gfx: 'none', flat: true, hint: 'none', talk: (): Talk => {
         let loot: ReturnType<typeof takeDowse> = null;
@@ -79,6 +81,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     }
   }
   hiddenRef.current = hidden;
+  foundRef.current = found;
 
   // Wild Pokemon (야생 출몰)
   const w = wildWindow(now);
@@ -123,5 +126,5 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   }
   return spots;
   };
-  return { build, sense, hidden: () => hiddenRef.current, wild: () => wildRef.current, key: `${tick}:${Object.keys(tiles).length}:${sprites}` };
+  return { build, sense, hidden: () => hiddenRef.current, found: (map: string) => foundRef.current.filter(f => f.map === map), wild: () => wildRef.current, key: `${tick}:${Object.keys(tiles).length}:${sprites}` };
 }

@@ -2,7 +2,7 @@
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
 import homeSkins from '../../data/homeskins.json';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { iga } from '../../game/battle/josa';
 import { getState, setState, toast } from '../store';
@@ -17,6 +17,7 @@ import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
 import type { FxLayer } from '../fxKit';
+import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -394,7 +395,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin }: {
+export function Town({ world, player, follower, visitors = [], onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -420,6 +421,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   pc?: () => Talk;
   /** The area name pop-up for a map (name + Emerald frame theme), or null for none (houses, centers...). */
   place?: (mapKey: string) => { name: string; theme: string } | null;
+  /** 전체 지도: today's dug-up dowsing spots on a map (unpadded tiles). */
+  marks?: (mapKey: string) => { x: number; y: number }[];
   /** Riding the bike on this map (faster than running; the caller decides where it may be ridden). */
   bike?: (mapKey: string) => boolean;
   /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
@@ -448,6 +451,8 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const miniBase = useRef<{ key: string; img: HTMLCanvasElement; k: number } | null>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
+  const mapRef = useRef<MapData | null>(null), mapKeyRef = useRef(mapKey);
+  mapRef.current = map; mapKeyRef.current = mapKey;
   const [talk, setTalk] = useState<Talk | null>(null);
   useEffect(() => { if (notice) setTalk(notice); }, [notice]);
   const [menu, setMenu] = useState<'x' | 'y' | null>(null);
@@ -455,6 +460,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
   const [runOn, setRunOn] = useState(false);   // the B button lit while running on a touch pad
   const [fade, setFade] = useState(false);
   const [popup, setPopup] = useState<{ name: string; theme: string; n: number } | null>(null);
+  const [bigMap, setBigMap] = useState(false);
   const [cutin, setCutin] = useState<{ species: string; n: number } | null>(null);
   const [hintA, setHintA] = useState(false);   // something to talk to / check in front: the touch A button glows
   useEffect(() => { cutinSet = setCutin; return () => { cutinSet = null; }; }, []);
@@ -899,6 +905,7 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       const k = keyOf(e);
       if (k === run) { state.runHeld = true; return; }
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
+      if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool) { e.preventDefault(); setBigMap(true); return; }
       const d = keys[k];
       if (d) {
         e.preventDefault();
@@ -1710,6 +1717,38 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
     return () => cancelAnimationFrame(raf);
   });
 
+  // 전체 지도: the map's own layers scaled to fit, then the doors, visitors, players, dug-up dowsing spots and you.
+  const drawBig = useCallback((cv: HTMLCanvasElement) => {
+    const m = mapRef.current, key = mapKeyRef.current;
+    if (!m) return;
+    const pad = m.pad, W = m.w - pad * 2, H = m.h - pad * 2;
+    const s = Math.min(BIGMAP_W / (W * TILE), BIGMAP_H / (H * TILE), 2);
+    const cw = Math.round(W * TILE * s), ch = Math.round(H * TILE * s);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = s < 1;
+    g.fillStyle = '#10141c'; g.fillRect(0, 0, cw, ch);
+    for (const layer of ['_below.png', '_above.png']) {
+      const im = img(mapUrl(key) + layer);
+      if (im.complete && im.naturalWidth) g.drawImage(im, pad * TILE, pad * TILE, W * TILE, H * TILE, 0, 0, cw, ch);
+    }
+    const u = TILE * s, at = (x: number, y: number) => [(x - pad + 0.5) * u, (y - pad + 0.5) * u] as const;
+    const box = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.fillStyle = '#000a'; g.fillRect(px - r - 1, py - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(px - r, py - r, r * 2, r * 2); };
+    const dotC = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.beginPath(); g.arc(px, py, r + 1, 0, Math.PI * 2); g.fillStyle = '#000a'; g.fill(); g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); };
+    const r = Math.max(3, u * 0.32);
+    for (const d of warpsOf(key, m)) box(d.x, d.y, '#ffd34d', r);
+    g.font = `bold ${Math.max(10, Math.round(u * 0.8))}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const f of marks?.(key) ?? []) { const [px, py] = at(f.x + pad, f.y + pad); g.fillStyle = '#000'; g.fillText('✕', px + 1, py + 1); g.fillStyle = '#c58b4a'; g.fillText('✕', px, py); }
+    for (const a of state.npcs) {
+      const sp = a.spot;
+      if (sp?.kind !== 'mon' || !sp.id.startsWith('wild:')) continue;
+      dotC(a.fx, a.fy, sp.big ? '#ff4040' : '#f07ad0', r * (sp.big ? 1.3 : 1));
+      if (sp.shiny) { const [px, py] = at(a.fx, a.fy); g.fillStyle = '#000'; g.fillText('★', px + 1, py - u * 0.7 + 1); g.fillStyle = '#ffe066'; g.fillText('★', px, py - u * 0.7); }
+    }
+    for (const a of state.others.values()) box(a.fx, a.fy, '#9fffb0', r);
+    if (state.me) { const blink = Math.floor(performance.now() / 400) % 3 !== 0; box(state.me.fx, state.me.fy, blink ? '#ffffff' : '#5aa0ff', r * 1.2); }
+  }, [marks]);
+
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = touchPad();
   const dayPhase = useDayPhase();
@@ -1721,9 +1760,10 @@ export function Town({ world, player, follower, visitors = [], onMove, start, me
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
-      {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" aria-hidden="true" />}
+      {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
+      {bigMap && map && <BigMap title={`전체 지도 · ${place?.(mapKey)?.name ?? '야외'}`} draw={drawBig} onClose={() => setBigMap(false)} />}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
