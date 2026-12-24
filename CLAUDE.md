@@ -559,6 +559,28 @@ right away (then reported). Ask only real design decisions with no clear answer.
   5 `PLACES` for 1 / 4 / 8 real hours, at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
   Expedition Pokemon still battle (they are only away on paper).
+  2026-12 묶음 (owner's picks 4 / 5 / 6 / 11 / 15 / 17 / 20): 동행 줍기 (`game/followerFind.ts`: the follower picks something up by
+  its ability, `ABILITY_FIND` (Pickup = items / balls, Honey Gather = honey, ...), at most every `FIND_MIN` minutes, `meta.petFind` saveSync
+  `at: 'max'`; talk to it in town = `takeFind`). 요리 확장 (`sandwich.ts`: curries / picnic dishes, powers bite / ore / dowse / type (a type's
+  wild kinds x6 in `wildNow`), kitchen goods 훈제토막 (fishing `filletDrop`) / 라이스 / 카레파우더 from the 원예 / kitchen stall). 포켓리프레
+  (`game/refresh.ts`, `ui/components/Refresh.tsx`, X menu and the box's 💗 button): stroke / ball play / treats (`TREATS`, liked by nature
+  `tasteOf`) raise friendship up to `REFRESH_DAY` a day, hearts `heartsOf`, ribbons 발자국리본 200 / 절친리본 255, diary kind 'refresh';
+  `Mon.refresh` saveSync 'newer'; no battle effects (owner's call). 친구 선물 (`game/gifts.ts`, `ui/gifts.ts`, `ui/components/Gifts.tsx`, Y menu;
+  server `/gifts`, migration 0013, `server/src/gift.ts` `checkGift`): goods / balls / free furniture / TP to a mutual friend; `packGift` takes
+  the things at once (`meta.giftOut[id]` pending, saveSync '*': 'newer'), the receiver takes it once (`giftGot` 'set', token per device), the
+  sender may cancel before that (refund); a refused send gives them back. 추천 파티 · 성장 상담 (`game/recommend.ts` `recommendAll` = 3 styles
+  that keep `teamProblem`; `game/coach.ts` `monBrief` / `cleanPlan` / `applyPlan` / `planCost`, `Mon.plan` saveSync 'newer';
+  `ui/ai.ts` calls the Claude API from the browser with the player's OWN key (localStorage `pt:claude:key`, never uploaded), Sonnet 5.6
+  default / Opus 5.6 optional, structured JSON output, server-side fallbacks; `ui/components/Coach.tsx` `RecommendWindow` (box header
+  「⭐ 추천 파티」, local parties + AI ones, 팀 프리셋 save) and `GrowthCoach` (box 「🤖 성장 상담」: a plan, 이대로 적용 at box prices or
+  계획만 저장); `@anthropic-ai/sdk` only in the lazy Coach chunk). 외딴 섬 `asdal/island` (`maps/island.py`, from scratch with beach.py's
+  pieces): 라프라스 연락선 = a 'sailor' ferryman + Lapras on the beach jetty (32,24) and the island's south shore (21,29) (`TownLobby`
+  `FERRY`, `FERRY_TP` 300 one way, back free); fishing pools 'reef' (around the island) / 'lagoon' (the middle, x18-24 y13-18), boss 다크펀치
+  `boss_dhelmise` trait 'tide' (the tide rocks the bar, anchor swings); WILD group `IS` (Alola / southern seas, Latias / Latios / Manaphy /
+  Tapu Fini, Kyogre on rain, Lugia at night); no season bits. 달빛 숲 `asdal/moonwood` (`maps/moonwood.py`): 초록 숲길's north-east path
+  (forest warps 8-9, plan cells 'm') is shut by a fallen log by day (`TownLobby` `MOON_LOG`, `isNight()`; the log tells the moon's phase);
+  WILD group `MW` (Ghost / Dark / Fairy), Cresselia (`WildDef.fullMoon`, `daylight.ts` `moonAge` / `isFullMoon` / `moonIcon`, boost 40) only on a
+  real full-moon day, Darkrai / Marshadow late at night. Tests `tests/islandMoon.test.ts`, refresh / gifts / coach / followerFind / cooking.
   등반 이벤트 방 (`events.ts` `ROOMS`): augtrader / crossroad (augment climbs only, `EventDef.when`), riddle (3 type questions from
   `riddleOf(run.rng)`; labels may be functions: render with `choiceLabel`), fallentrainer, dojo, sealedchest, memoryspring.
   PC keys: 마이 하우스's Q / E are keymap actions `wide` / `bag` (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.
