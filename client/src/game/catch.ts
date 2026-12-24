@@ -21,6 +21,8 @@ import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './ho
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
 import { isNight } from './daylight';
+import { isRare } from './passives';
+import CAPTURE from '../data/catchrate.json';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 
@@ -69,7 +71,7 @@ export function ballMult(ball: BallId, sp: string, place: string, at = Date.now(
   }
 }
 /** Turns (throws) a visitor stays for, by class; then it runs off (owner's call). */
-export const CATCH_TURNS = { common: 5, rare: 4, legend: 3 } as const;
+export const CATCH_TURNS = { common: 5, rare: 4, elite: 3, legend: 3 } as const;
 /** The most any visitor stays (old name). */
 export const MAX_THROWS = CATCH_TURNS.common;
 
@@ -233,16 +235,26 @@ export function pickCatchForm(meta: Meta, uid: string, into: string): boolean {
 /** Box Pokemon with a form still to choose. */
 export const pendingForms = (meta: Meta) => (meta.storage?.mons ?? []).filter(m => m.evoPick?.length);
 const defOf = (sp: string, place: WildPlace) => WILD.find(w => w.sp === sp && w.where.includes(place)) ?? WILD.find(w => w.sp === sp);
-export type CatchClass = 'common' | 'rare' | 'legend';
+export type CatchClass = 'common' | 'rare' | 'elite' | 'legend';
+/** 'elite' = 600족 lines, Ultra Beasts, Paradox Pokemon, rare forms (passives.ts isRare): rarer and harder than any rare one. */
 export function catchClass(sp: string, place: WildPlace): CatchClass {
   const d = defOf(sp, place);
-  return d?.legend || isLegendary(sp) ? 'legend' : d?.rare ? 'rare' : 'common';
+  return d?.legend || isLegendary(sp) ? 'legend' : isRare(sp) ? 'elite' : d?.rare ? 'rare' : 'common';
 }
-// 2026-12 check (tests/catchRates.test.ts): per encounter with 몬스터볼 / average throws about common 82% · rare 47% · legend 12%,
-// with 하이퍼볼 / good throws 98% · 82% · 29%. A break-out's flee chance used to end most legend meetings in one or two throws.
-export const BASE_RATE: Record<CatchClass, number> = { common: 0.35, rare: 0.18, legend: 0.05 };
-export const FLEE_RATE: Record<CatchClass, number> = { common: 0.1, rare: 0.18, legend: 0.22 };
-const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.8, legend: 0.35 };
+/** The main games' capture rate (3-255) by National Dex number (PokeAPI's pokemon_species.csv → src/data/catchrate.json). */
+export const captureRate = (sp: string) => (CAPTURE as Record<string, number>)[String(species(sp).num)] ?? 45;
+/** Each tier on top of the species' own rate (2026-12, owner's call: a rare one is already harder, a 600족 much harder). */
+export const CLASS_MULT: Record<CatchClass, number> = { common: 1, rare: 0.7, elite: 0.3, legend: 1 };
+/** A species' base chance a ball holds it with a plain hit: 0.5 x (rate / 255)^0.6 (rate 255 = 50%, 190 = 42%, 120 = 32%,
+ *  75 = 24%, 45 = 18%, 3 = 3.5%), x its tier; a legend at most 4%. */
+export function baseRate(sp: string, cls: CatchClass): number {
+  const b = 0.5 * Math.pow(captureRate(sp) / 255, 0.6) * CLASS_MULT[cls];
+  return cls === 'legend' ? Math.min(0.04, b) : b;
+}
+/** A tier's typical base chance (no species given: tests, old callers). */
+export const BASE_RATE: Record<CatchClass, number> = { common: 0.18, rare: 0.12, elite: 0.053, legend: 0.035 };
+export const FLEE_RATE: Record<CatchClass, number> = { common: 0.1, rare: 0.2, elite: 0.25, legend: 0.22 };
+const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.75, elite: 0.35, legend: 0.3 };
 
 /** Where the ball landed: `dist` = from the centre over the outer circle's radius, `ring` = the coloured ring's radius now (0-1). */
 /** Pokemon GO's throw bonus (2026-12 check): landing inside the coloured ring counts by the ring's size then, Nice up to
@@ -255,9 +267,9 @@ export function throwOf(dist: number, ring: number, curve = false): Throw {
   return ring < EXCELLENT_AT ? 'excellent' : ring < GREAT_AT ? 'great' : 'nice';
 }
 /** `extra` = the mood and a 라즈열매 multiplied in (1 = none). */
-export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: boolean, extra = 1, bm = CATCH_BALLS[ball].mult): number {
+export function catchChance(cls: CatchClass, ball: BallId, t: Throw, curve: boolean, extra = 1, bm = CATCH_BALLS[ball].mult, sp?: string): number {
   if (t === 'miss') return 0;
-  return Math.min(CAP[cls], BASE_RATE[cls] * bm * THROW_MULT[t] * (curve ? CURVE_MULT : 1) * extra);
+  return Math.min(CAP[cls], (sp ? baseRate(sp, cls) : BASE_RATE[cls]) * bm * THROW_MULT[t] * (curve ? CURVE_MULT : 1) * extra);
 }
 /** The mood and berry part of the chance for this visitor now. */
 export function chanceExtra(meta: Meta, id: string, w: number, cls?: CatchClass, curve = false, sp?: string): number {
@@ -336,7 +348,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const mood = temperNow(meta, o.id, o.w);
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
-  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used));
+  const chance = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used), o.sp);
   if (roam) roamThrow(meta, roamerOfId(o.id));   // it tires (counted after this throw's odds)
   const left = used < turnsOf(o.sp, o.place, o.id) + extraTurns(meta, !!o.alpha);
   const end = (kind: ThrowResult['kind'], shakes: number): ThrowResult => { if (kind !== 'broke' && kind !== 'miss') tr.done = [...(tr.done ?? []), o.id]; return { kind, shakes, chance }; };
@@ -366,7 +378,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
     if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
-    const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
+    const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls === 'elite' ? 'legend' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
     return { ...end('caught', 3), mon, first, ...(lvUp ? { lvUp } : {}) };
   }
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.

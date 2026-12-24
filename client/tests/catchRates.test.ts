@@ -1,57 +1,70 @@
 import { describe, it, expect } from 'vitest';
-import { catchChance, CATCH_TURNS, FLEE_RATE, type CatchClass, type BallId } from '../src/game/catch';
-import { WILD, wildPool, wildWeight, type WildPlace } from '../src/game/townLife';
+import { catchChance, catchClass, captureRate, CATCH_TURNS, FLEE_RATE, type BallId } from '../src/game/catch';
+import { WILD, wildPool, wildWeights, wildTier, type WildPlace } from '../src/game/townLife';
 import { roamAt, ROAMERS, ROAM_SEG } from '../src/game/roam';
 
-// 2026-12 check: rare ones stay rare, and each class is catchable at a sensible rate per encounter.
+// 2026-12 check (owner's call): rare ones are rare as a class, 600족 rarer still, and each species is caught by its own
+// capture rate from the main games, then its tier.
 const MIX: Record<string, [string, number][]> = {
   casual: [['miss', .15], ['hit', .45], ['nice', .25], ['great', .12], ['excellent', .03]],
   good: [['miss', .05], ['hit', .25], ['nice', .3], ['great', .3], ['excellent', .1]],
 };
-function perEncounter(cls: CatchClass, ball: BallId, mix: [string, number][]) {
+function perEncounter(sp: string, place: WildPlace, ball: BallId, mix: [string, number][]) {
+  const cls = catchClass(sp, place);
   let here = 1, caught = 0;
   for (let t = 0; t < CATCH_TURNS[cls]; t++) {
     let pc = 0, pf = 0;
-    for (const [q, w] of mix) { if (q === 'miss') continue; const c = catchChance(cls, ball, q as never, false); pc += w * c; pf += w * (1 - c) * FLEE_RATE[cls]; }
+    for (const [q, w] of mix) { if (q === 'miss') continue; const c = catchChance(cls, ball, q as never, false, 1, undefined, sp); pc += w * c; pf += w * (1 - c) * FLEE_RATE[cls]; }
     caught += here * pc; here *= 1 - pc - pf;
   }
   return caught;
 }
 
 describe('catch rates per encounter', () => {
-  it('common is easy, rare is a coin flip, legend is hard but possible', () => {
-    const c = perEncounter('common', 'poke', MIX.casual), r = perEncounter('rare', 'poke', MIX.casual), l = perEncounter('legend', 'poke', MIX.casual);
-    expect(c).toBeGreaterThan(0.75); expect(c).toBeLessThan(0.95);
-    expect(r).toBeGreaterThan(0.35); expect(r).toBeLessThan(0.65);
-    expect(l).toBeGreaterThan(0.08); expect(l).toBeLessThan(0.2);
-    const lu = perEncounter('legend', 'ultra', MIX.good);
-    expect(lu).toBeGreaterThan(0.2); expect(lu).toBeLessThan(0.4);
-    expect(perEncounter('rare', 'ultra', MIX.good)).toBeLessThan(0.9);
+  it('reads the main games\' capture rates', () => {
+    expect(captureRate('dragonite')).toBe(45); expect(captureRate('raikou')).toBe(3); expect(captureRate('spinda')).toBe(255);
+  });
+  it('tiers: 600족 are elite, legends legend', () => {
+    expect(catchClass('dragonite', 'asdal/skypillar')).toBe('elite');
+    expect(catchClass('garchomp', 'asdal/desert')).toBe('elite');
+    expect(catchClass('raikou', 'mauville')).toBe('legend');
+  });
+  it('each species by its own rate: higher rate = easier, rare < common, elite < rare, legend hardest', () => {
+    const casual = (sp: string, p: WildPlace) => perEncounter(sp, p, 'poke', MIX.casual);
+    expect(casual('plusle', 'mauville')).toBeGreaterThan(casual('smeargle', 'mauville'));
+    expect(casual('smeargle', 'mauville')).toBeGreaterThan(0.45);
+    expect(casual('tauros', 'mauville')).toBeLessThan(casual('smeargle', 'mauville'));
+    expect(casual('tauros', 'mauville')).toBeLessThan(0.45);
+    expect(casual('dragonite', 'asdal/skypillar')).toBeLessThan(0.18);
+    expect(casual('raikou', 'mauville')).toBeLessThan(casual('dragonite', 'asdal/skypillar'));
+    expect(perEncounter('dragonite', 'asdal/skypillar', 'ultra', MIX.good)).toBeLessThan(0.35);
+    expect(perEncounter('raikou', 'mauville', 'ultra', MIX.good)).toBeGreaterThan(0.12);
   });
 });
 
 describe('wild spawn shares', () => {
   const places = [...new Set(WILD.flatMap(w => w.where))] as WildPlace[];
-  it('legends are well under 1% of visitors and rare ones at most ~40% (few commons at some hours)', () => {
+  it('each tier keeps its small share everywhere, however many kinds it has', () => {
     for (const p of places) for (const slot of ['late', 'dawn', 'morning', 'day', 'evening', 'night'] as const) for (const m of [1, 4, 7, 10]) for (const wx of ['clear', 'rain'] as const) {
       const pool = wildPool(p, slot, wx, m).filter(x => !x.fullMoon);
       if (!pool.length) continue;
-      const tot = pool.reduce((a, d) => a + wildWeight(d), 0);
-      const leg = pool.filter(d => d.legend).reduce((a, d) => a + wildWeight(d), 0);
-      const rare = pool.filter(d => d.rare && !d.legend).reduce((a, d) => a + wildWeight(d), 0);
-      expect(leg / tot, `${p} ${slot} ${m} ${wx}`).toBeLessThan(0.01);
-      expect(rare / tot, `${p} ${slot} ${m} ${wx}`).toBeLessThan(0.4);
+      const ws = wildWeights(pool), tot = ws.reduce((a, b) => a + b, 0);
+      const share = (t: string) => pool.reduce((a, d, i) => a + (wildTier(d) === t ? ws[i]! : 0), 0) / tot;
+      const at = `${p} ${slot} ${m} ${wx}`;
+      expect(share('legend'), at).toBeLessThan(0.007);
+      expect(share('elite'), at).toBeLessThan(0.02);
+      expect(share('rare'), at).toBeLessThan(0.07);
     }
   });
-  it('a type sandwich never draws legends more often', () => {
-    const d = WILD.find(w => w.legend && w.sp === 'entei')!;
-    expect(wildWeight(d, 'Fire')).toBe(wildWeight(d));
+  it('a type sandwich never draws legends or 600족 more often', () => {
+    const pool = wildPool('asdal/volcano', 'day', 'clear', 7);
+    const a = wildWeights(pool), b = wildWeights(pool, 'Fire');
+    pool.forEach((d, i) => { if (wildTier(d) === 'legend' || wildTier(d) === 'elite') expect(b[i]).toBe(a[i]); });
   });
   it('a roamer shows itself at about a third of its stops', () => {
     let shown = 0, n = 0;
     for (const r of ROAMERS) for (let s = 0; s < 2000; s++) {
       n++;
-      // any minute of the stop it shows in counts
       for (let k = 0; k < 15; k++) if (roamAt(r, s * ROAM_SEG + k * 60_000, 7).showing) { shown++; break; }
     }
     expect(shown / n).toBeGreaterThan(0.22); expect(shown / n).toBeLessThan(0.38);

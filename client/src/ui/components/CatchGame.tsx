@@ -106,7 +106,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball));
+  const chanceNow = catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball), sp);
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const own = shown.filter(b => ballCount(meta, b) > 0);
   // the stage's width on screen, so the Pokemon's sprite grows with the window
@@ -307,7 +307,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
             {/* HUD: who it is, how long it stays */}
             <div className="catch-hud left">
               <b>{alpha ? '우두머리 ' : ''}{name}{shiny ? ' ✨' : ''}</b>
-              <span className={`catch-chip c-${cls}`}>{legend ? '전설' : cls === 'rare' ? '드묾' : '보통'}</span>
+              <span className={`catch-chip c-${cls}`}>{legend ? '전설' : cls === 'elite' ? '아주 드묾' : cls === 'rare' ? '드묾' : '보통'}</span>
               <span className="catch-chip">{TEMPERS[mood].name}</span>
               {fed && <span className="catch-chip berry">{CATCH_BERRIES[fed].name}</span>}
             </div>

@@ -14,6 +14,7 @@ import { noteStat } from './stats';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { addGift } from './inbox';
 import { isFullMoon } from './daylight';
+import { isRare } from './passives';
 import WILD_MORE from '../data/wildmore.json';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
@@ -300,7 +301,7 @@ export function wildWx(place: string, t = Date.now()): Wx[] {
   if (sp && !out.includes(sp)) out.push(sp);
   return out;
 }
-/** rare = 1/10 of an ordinary one's weight; legend (전설급, owner's call: now and then) = 1/200 (WILD_WEIGHT). */
+/** rare / legend = the tier (TIER_SHARE fixes each tier's share of all visitors; 600족 lines are 'elite' by themselves). */
 export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number; /** only on a real full-moon day (달빛 숲's Cresselia, daylight.ts isFullMoon) */ fullMoon?: boolean }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
@@ -449,9 +450,28 @@ export const WILD: WildDef[] = [
 ];
 /** A wild one is shiny 1 time in this many (seeded per player, the same on all of their devices). */
 export const WILD_SHINY = 200;
-/** A kind's draw weight: ordinary 10, rare 1, legend 0.05; 타입 파워 (game/sandwich.ts) = that type's kinds x6, never a legend's. */
-export const wildWeight = (p: WildDef, type: string | null = null) =>
-  (p.legend ? 0.05 : p.rare ? 1 : 10) * (p.boost ?? 1) * (type && !p.legend && species(p.sp).types.includes(type) ? 6 : 1);
+/** A visitor's tier: 600족 lines, Ultra Beasts, Paradox Pokemon and rare forms (passives.ts isRare) are 'elite' whatever WILD says. */
+export type WildTier = 'common' | 'rare' | 'elite' | 'legend';
+export const wildTier = (p: WildDef): WildTier => p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common';
+/** Each tier's share of all visitors, however many kinds it has (2026-12, owner's call: rare ones must be rare as a class,
+ *  not only one by one; a place with 200 rare kinds used to show a rare one every few visitors). Commons get the rest. */
+export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0.06, elite: 0.006, legend: 0.002 };
+/** Draw weights for a pool: a tier's share split by `boost` among its kinds (a boosted tier's share grows with its average
+ *  boost, at most x3: 얼음 동굴's Regice, the full moon's Cresselia); 타입 파워 (game/sandwich.ts) = that type's commons and rare
+ *  ones x6, never elite or legend ones. */
+export function wildWeights(pool: WildDef[], type: string | null = null): number[] {
+  const tiers = pool.map(wildTier);
+  const sum: Record<WildTier, number> = { common: 0, rare: 0, elite: 0, legend: 0 }, n = { common: 0, rare: 0, elite: 0, legend: 0 };
+  pool.forEach((p, i) => { sum[tiers[i]] += p.boost ?? 1; n[tiers[i]]++; });
+  const share: Record<WildTier, number> = { common: 0, rare: 0, elite: 0, legend: 0 };
+  let other = 0;
+  for (const t of ['rare', 'elite', 'legend'] as const) if (n[t]) { share[t] = TIER_SHARE[t] * Math.min(3, sum[t] / n[t]); other += share[t]; }
+  share.common = n.common ? Math.max(0, 1 - other) : 0;
+  return pool.map((p, i) => {
+    const t = tiers[i];
+    return share[t] * (p.boost ?? 1) / sum[t] * (type && (t === 'common' || t === 'rare') && species(p.sp).types.includes(type) ? 6 : 1);
+  });
+}
 export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: number): WildDef[] {
   const ws = Array.isArray(wx) ? wx : [wx];
   return WILD.filter(w => w.where.includes(place) && (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month)));
@@ -480,7 +500,8 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
     const d = new Date(start);
     const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(start));
     if (!pool.length) continue;
-    const def = rng.weighted(pool.map(p => [p, wildWeight(p, type)] as [WildDef, number]));
+    const ws = wildWeights(pool, type);
+    const def = rng.weighted(pool.map((p, k) => [p, ws[k]!] as [WildDef, number]));
     const [x, y] = tiles[rng.int(0, tiles.length - 1)];
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (!here || now < start + gap || out.some(o => o.sp === def.sp)) continue;

@@ -7,7 +7,7 @@
 import type { Meta } from './types';
 import { Rng } from './rng';
 import { today } from './tp';
-import { dowseOf, giveDowseLoot, wildPool, slotOf, wildWx, WILD_PLACES, type DowseLoot, type WildPlace } from './townLife';
+import { dowseOf, giveDowseLoot, wildPool, wildTier, slotOf, wildWx, WILD_PLACES, type DowseLoot, type WildPlace } from './townLife';
 import { noteStat } from './stats';
 import { hasTool } from './bazaar';
 import { veinSkills, pickTier } from './mine';
@@ -62,7 +62,7 @@ export function hiddenMon(id: string, place: WildPlace, at = Date.now()): string
   const rng = new Rng(hash(`obsmon:${id}`));
   if (rng.next() >= HIDE_RATE || !WILD_PLACES.includes(place)) return null;
   const d = new Date(at);
-  const pool = wildPool(place, slotOf(d.getHours()), wildWx(place, at), d.getMonth() + 1).filter(w => w.rare && !w.legend);
+  const pool = wildPool(place, slotOf(d.getHours()), wildWx(place, at), d.getMonth() + 1).filter(w => wildTier(w) === 'rare');   // never a 600족 or legend
   return pool.length ? rng.pick(pool).sp : null;
 }
 // 채광 연동 (owner's call, 2026-12): rocks need the pickaxe and read the same pickaxe tier, engraving and 채광 skills as a
