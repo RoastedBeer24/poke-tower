@@ -13,7 +13,7 @@ import { DexExtras } from './DexView';
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const PLACE: Record<string, string> = WILD_PLACE_NAME;
 const SLOT_KO: Record<string, string> = { late: '새벽', dawn: '이른 아침', morning: '아침', day: '낮', evening: '저녁', night: '밤' };
-const WX_KO: Record<string, string> = { clear: '맑은 날', rain: '비 오는 날', snow: '눈 오는 날' };
+const WX_KO: Record<string, string> = { clear: '맑은 날', rain: '비 오는 날', snow: '눈 오는 날', fog: '안개 낀 날', heat: '쨍쨍한 날', sand: '모래바람 부는 날' };
 const MONTHS = (m: number[]) => (m.length >= 3 ? `${m[0]}-${m[m.length - 1]}월` : m.map(x => `${x}월`).join(', '));
 export function sightHint(defs: WildDef[]): string {
   return defs.map(d => [
@@ -41,7 +41,7 @@ export function SightDex({ onClose, bare }: { onClose: () => void; bare?: boolea
           <span className="chip">이로치 {shinies}종</span>
           <span className="chip">전설 {kinds.filter(k => legends.has(k) && seen[k]?.n).length}/{legends.size}</span>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>야외 곳곳에 야생 포켓몬이 20분마다 바뀌어 찾아온다. 말을 걸어 사진을 찍으면 기록된다. 시간 · 날씨 · 계절에 따라 오는 포켓몬이 다르고, 아주 드물게 전설의 포켓몬이나 빛나는 이로치도 나타난다.</span>
+        <span className="muted" style={{ fontSize: 12 }}>야외 곳곳에 야생 포켓몬이 몇 분마다 하나씩 바뀌어 찾아온다(플레이어마다 다르다). 말을 걸어 사진을 찍으면 기록된다. 시간 · 날씨 · 계절에 따라 오는 포켓몬이 다르고, 아주 드물게 전설의 포켓몬이나 빛나는 이로치도 나타난다.</span>
         {pick && (
           <div className="fdex-detail">
             <div className="fdex-pic">{e?.n ? <Sprite species={pick} size={96} shiny={!!e.shiny} /> : <img className="unseen" src={icon(pick)} alt="" />}</div>

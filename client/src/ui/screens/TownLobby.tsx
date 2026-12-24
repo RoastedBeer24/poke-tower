@@ -819,7 +819,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => {
     if (!following) return;
     if (!followed) { setFollowing(null); toast('함께 다니던 상대가 보이지 않아 따라가기를 멈췄다.'); return; }
-    if (followed.map === here || HOME_MAPS.has(followed.map) || followed.map.startsWith('asdal/home')) return;
+    if (followed.map === here) return;
+    // home: nobody follows anyone into a home; the island: the ferry is paid on its own (no free ride on someone's heels)
+    if (HOME_MAPS.has(followed.map) || followed.map.startsWith('asdal/home')) { setFollowing(null); toast(`${iga(followed.name)} 집으로 돌아가서 따라가기를 멈췄다.`); return; }
+    if (followed.map === ISLAND && here !== ISLAND) { setFollowing(null); toast(`${iga(followed.name)} 외딴 섬으로 건너가서 따라가기를 멈췄다. (라프라스 연락선을 타면 갈 수 있다)`); return; }
     fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir });
   }, [followed?.map, following]); // eslint-disable-line react-hooks/exhaustive-deps
   const visitorChoices = (v: Visitor): Talk['choices'] => [

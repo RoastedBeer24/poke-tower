@@ -29,6 +29,14 @@ export function AlphaRoomScreen() {
   const [held, setHeld] = useState<AlphaMultiState | null>(null);
   const seenBattle = useRef<string | null>(null);
   useEffect(() => { if (st?.phase === 'battle' && st.battleId && st.battleId !== seenBattle.current && st.players.includes(me)) { seenBattle.current = st.battleId; setHeld(st); } }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the win is kept the moment it is seen: leaving by 나가기 / Esc or a reload still lets this player catch it in town
+  const wonKept = useRef<string | null>(null);
+  useEffect(() => {
+    if (st?.phase !== 'won' || !st.players.includes(me) || wonKept.current === st.foe.id) return;
+    wonKept.current = st.foe.id;
+    updateSlot(s => beatAlpha(s.meta, st.foe.id, st.foe.w));
+  }, [st?.phase, st?.foe.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!code) go('lobby'); }, [code]);
   const box = (meta.storage?.mons ?? []).filter(m => !m.trialDay);
   const leave = () => { leaveAlphaRoom(); music('town'); go('lobby'); };
   const frame = (body: React.ReactNode) => (
@@ -39,13 +47,12 @@ export function AlphaRoomScreen() {
       {body}
     </div>
   );
-  if (!code) { go('lobby'); return null; }
+  if (!code) return null;
   if (held) return <AlphaMultiBattle st={held} me={me} onDone={() => setHeld(null)} />;
   if (!st) return frame(<div className="box"><p>방에 연결하는 중…</p></div>);
   const foe = st.foe, name = koSpecies(foe.sp);
   if (st.phase === 'won') {
     const take = () => {
-      updateSlot(s => beatAlpha(s.meta, foe.id, foe.w));
       setAlphaWon(foe);
       sfx('confirm');
       leave();
@@ -54,7 +61,7 @@ export function AlphaRoomScreen() {
       <div className="box col" style={{ gap: 10, alignItems: 'center' }}>
         <Sprite species={foe.sp} shiny={foe.shiny} size={96} />
         <b>우두머리 {iga(name)} 지쳐서 숨을 고르고 있다!</b>
-        <span style={{ fontSize: 13 }}>함께 이겼다! 각자 한 번씩 포획에 도전할 수 있다.</span>
+        <span style={{ fontSize: 13 }}>함께 이겼다! 각자 한 번씩 포획에 도전할 수 있다. (지금 나가도 마을에서 다시 말을 걸어 잡을 수 있다.)</span>
         <button className="btn primary" onClick={take}>포획하러 가기</button>
       </div>,
     );

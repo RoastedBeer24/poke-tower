@@ -99,13 +99,16 @@ export function clearObstacle(meta: Meta, o: Obstacle, place: string, day = toda
   const r = giveDowseLoot(meta, d, o.id, loot);
   const mineUp = OBSTACLE_MINE_XP[o.kind] ? gainXp(meta, 'miner', OBSTACLE_MINE_XP[o.kind]!) : 0;
   const mon = hiddenMon(o.id, place as WildPlace, at);
-  if (mon) d.got = [...d.got!, `${o.id}:w`];
+  if (mon) d.got = [...d.got!, `${o.id}:w:${mon}`];   // the kind that came out is kept: it stays the same Pokemon all day
   noteStat(meta, `obstacle:${o.kind}`);
   return { loot, mon, ...(r.lvUp ? { lvUp: r.lvUp } : {}), ...(mineUp ? { mineUp } : {}) };
 }
 /** The Pokemon that came out from behind a cleared obstacle (still there until caught / gone). */
 export function hiddenOut(meta: Meta, o: Obstacle, place: string, at = Date.now()): string | null {
-  return (meta.dowse?.got ?? []).includes(`${o.id}:w`) ? hiddenMon(o.id, place as WildPlace, at) : null;
+  const got = meta.dowse?.got ?? [];
+  const kept = got.find(g => g.startsWith(`${o.id}:w:`));
+  if (kept) return kept.slice(o.id.length + 3);
+  return got.includes(`${o.id}:w`) ? hiddenMon(o.id, place as WildPlace, at) : null;   // an older save's mark
 }
 
 // ---- the minigames' rules (pure, tested) ----

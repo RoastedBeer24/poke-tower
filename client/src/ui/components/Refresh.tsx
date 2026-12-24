@@ -16,7 +16,7 @@ import { iga, eul } from '../../game/battle/josa';
 import { storageOf } from '../../game/storage';
 import { homeOf, haveGood, goodIcon, GOOD_NAME } from '../../game/home';
 import { FLAVOR_KO } from '../../game/games/cafe';
-import { TREATS, REFRESH_DAY, HEARTS, heartsOf, leftToday, refresh, refreshLine, tasteOf, type RefreshAct, type RefreshResult } from '../../game/refresh';
+import { TREATS, REFRESH_DAY, HEARTS, heartsOf, leftToday, canGain, refresh, refreshLine, tasteOf, type RefreshAct, type RefreshResult } from '../../game/refresh';
 import type { GoodId } from '../../game/home';
 
 interface Pop { id: number; x: number; y: number; t: string; burst?: number }
@@ -49,7 +49,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
   useEffect(() => { if (mon) playCry(mon.species); }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!mon) return <Modal title="💗 포켓리프레" onClose={onClose}><p className="muted">박스에 포켓몬이 없어요. 스카우트에서 포켓몬을 데려와 보세요.</p></Modal>;
   const name = mon.nickname ?? koSpecies(mon.species);
-  const hearts = heartsOf(mon.friendship), left = leftToday(mon);
+  const hearts = heartsOf(mon.friendship), left = leftToday(mon), full = !canGain(mon);
   const fav = spotOf(mon.uid);
   const pop = (t: string, x?: number, y?: number, burst?: number) => {
     const b = stage.current, id = ++popId.current;
@@ -111,7 +111,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
       if (hit) mini.sound('shine', 0.25);
       if (hit) {
         pop('✨', x, y - 24);
-        if (++sweet.current.n === 3 && !sweet.current.told) { sweet.current.told = true; setLine(`${iga(name)} ${fav.ko}${fav.id === 'back' ? '을' : '를'} 쓰다듬어 주는 걸 제일 좋아하는 것 같다!`); playCry(mon.species); }
+        if (++sweet.current.n === 3 && !sweet.current.told) { sweet.current.told = true; setLine(`${iga(name)} ${eul(fav.ko)} 쓰다듬어 주는 걸 제일 좋아하는 것 같다!`); playCry(mon.species); }
       }
       act('pet', undefined, [x, y - 20]);
     }
@@ -126,7 +126,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
       <div className="row" style={{ gap: 12, alignItems: 'stretch', flexWrap: 'wrap' }}>
         <div className="col" style={{ gap: 4, maxHeight: 420, overflowY: 'auto', minWidth: 150 }}>
           {mons.map(m => (
-            <button key={m.uid} className={`btn small${m.uid === uid ? ' primary' : ''}`} style={{ justifyContent: 'flex-start', gap: 6 }} onClick={() => setUid(m.uid)}>
+            <button key={m.uid} className={`btn small${m.uid === uid ? ' primary' : ''}`} style={{ justifyContent: 'flex-start', gap: 6 }} onClick={() => { if (!busy.current) setUid(m.uid); }}>
               <img src={iconOf(m.species)} alt="" width={32} height={24} style={{ imageRendering: 'pixelated', objectFit: 'contain' }} />
               <span style={{ flex: 1, textAlign: 'left' }}>{m.nickname ?? koSpecies(m.species)}</span>
               <span style={{ color: '#ff6f9a', fontSize: 11 }}>{'♥'.repeat(heartsOf(m.friendship))}</span>
@@ -163,11 +163,11 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
             <button className="btn small" data-numkeys onClick={playBall}><Kbd k="1" />⚾ 공 놀이</button>
           </div>
           <div className="col" style={{ gap: 4 }}>
-            <b style={{ fontSize: 13 }}>간식 주기</b>
+            <b style={{ fontSize: 13 }}>간식 주기{!full ? '' : <span className="muted" style={{ fontWeight: 400 }}> · {(mon.friendship ?? 70) >= 255 ? '이미 더없이 친해서 간식은 아껴 두세요.' : '오늘은 더 친해질 수 없어서 간식은 아껴 두세요.'}</span>}</b>
             {poffins.length > 0 && <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {poffins.slice(0, 8).map(p => {
                 const taste = p.f[0] ? tasteOf(mon, p.f[0]) : 'disliked';
-                return <button key={p.id} className="btn small" title={p.f.map(f => FLAVOR_KO[f]).join(' · ') || '맛이 없다'} onClick={() => give(`poffin:${p.id}`, `${import.meta.env.BASE_URL}home/items/honey.png`, taste === 'disliked')}>🧁 {p.name} Lv.{p.lv}{taste === 'liked' ? ' 😋' : taste === 'disliked' ? ' 😖' : ''}</button>;
+                return <button key={p.id} className="btn small" disabled={full} title={p.f.map(f => FLAVOR_KO[f]).join(' · ') || '맛이 없다'} onClick={() => give(`poffin:${p.id}`, `${import.meta.env.BASE_URL}home/items/honey.png`, taste === 'disliked')}>🧁 {p.name} Lv.{p.lv}{taste === 'liked' ? ' 😋' : taste === 'disliked' ? ' 😖' : ''}</button>;
               })}
               {poffins.length > 8 && <span className="muted" style={{ fontSize: 12 }}>외 {poffins.length - 8}개</span>}
             </div>}
@@ -176,7 +176,7 @@ export function RefreshWindow({ uid: start, onClose }: { uid?: string; onClose: 
               {treats.map(t => {
                 const taste = tasteOf(mon, t.flavor);
                 return (
-                  <button key={t.good} className="btn small" title={`${FLAVOR_KO[t.flavor]}${taste === 'liked' ? ' · 좋아하는 맛' : taste === 'disliked' ? ' · 싫어하는 맛' : ''}`} onClick={() => give(t.good, goodIcon(t.good), taste === 'disliked')}>
+                  <button key={t.good} className="btn small" disabled={full} title={`${FLAVOR_KO[t.flavor]}${taste === 'liked' ? ' · 좋아하는 맛' : taste === 'disliked' ? ' · 싫어하는 맛' : ''}`} onClick={() => give(t.good, goodIcon(t.good), taste === 'disliked')}>
                     <img src={goodIcon(t.good)} alt="" width={22} height={22} style={{ imageRendering: 'pixelated' }} />
                     {GOOD_NAME[t.good]} ×{haveGood(h, t.good)}{taste === 'liked' ? ' 😋' : taste === 'disliked' ? ' 😖' : ''}
                   </button>

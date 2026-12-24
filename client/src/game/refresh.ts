@@ -37,11 +37,16 @@ const TASTE_MULT: Record<Taste, number> = { liked: 1.6, plain: 1, disliked: 0.4 
 /** How much more friendship it can gain today. */
 export const leftToday = (m: Mon, day = today()) => (m.refresh?.d === day ? Math.max(0, REFRESH_DAY - m.refresh.n) : REFRESH_DAY);
 
+/** Can it still grow closer today? */
+export const canGain = (m: Mon, day = today()) => leftToday(m, day) > 0 && (m.friendship ?? 70) < 255;
+
 export interface RefreshResult { gain: number; hearts: number; newHeart: boolean; ribbon?: string; taste?: Taste; capped: boolean }
 /** Does one act. `good` = the treat for 'treat' (taken from the bag / shed). Null = nothing happened (no treat). */
 export function refresh(meta: Meta, m: Mon, act: RefreshAct, good?: GoodId | `poffin:${string}`, day = today()): RefreshResult | null {
   let taste: Taste | undefined;
   let fixed = 0;   // a poffin's own gain (game/poffin.ts poffinGain)
+  // nothing more to gain today (or already best friends): a treat is not used up for nothing
+  if (act === 'treat' && !canGain(m, day)) return null;
   if (act === 'treat' && good?.startsWith('poffin:')) {
     const p = usePoffin(meta, good.slice(7));
     if (!p) return null;

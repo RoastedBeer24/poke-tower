@@ -9,12 +9,14 @@ import type { Meta, Mon } from './types';
 import { species, isLegendary, evolutions } from './dex';
 import { makeSet } from './facility/sets';
 import { Rng } from './rng';
+import { healMon, zeroStats } from './mon';
 import { storageOf, deposit, boxFull } from './storage';
 import { noteStat } from './stats';
 import { iga } from './battle/josa';
 import { isRoamId, roamerOfId, roamTire, roamThrow, roamCaught, ROAM_THROWS } from './roam';
 import { poffinsOf, bestPoffin, usePoffin, poffinCatchMult } from './poffin';
-import { WILD, slotOf, placeWeather, type WildPlace } from './townLife';
+import { WILD, slotOf, placeWeather, placeDexGifts, type WildPlace } from './townLife';
+import { today } from './tp';
 import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
@@ -220,6 +222,10 @@ export function pickCatchForm(meta: Meta, uid: string, into: string): boolean {
     const keep = { uid: m.uid, shiny: m.shiny, scale: m.scale, alpha: m.alpha, wmark: m.wmark, rec: m.rec, diary: m.diary };
     for (const k of Object.keys(m)) delete (m as unknown as Record<string, unknown>)[k];
     Object.assign(m, n, keep, { item: undefined });
+    // as it came to the box: no stat points yet, its moves known
+    m.evs = zeroStats(); m.sp = {}; m.spBought = 0;
+    m.learned = m.moves.map(x => x.id);
+    healMon(m);
   }
   delete m.evoPick;
   return true;
@@ -266,8 +272,8 @@ export function wildMon(id: string, sp: string, shiny: boolean, alpha = false): 
   m.item = undefined;
   m.uid = `wild-${hash(id).toString(36)}`;
   m.scale = alpha ? 255 : scaleOf(id);
-  if (alpha) { m.alpha = true; m.rec = { ...m.rec, from: '우두머리 포획' }; }
-  m.rec = { ...m.rec, from: '야생 포획' };
+  m.rec = { ...m.rec, from: alpha ? '우두머리 포획' : '야생 포획' };
+  if (alpha) m.alpha = true;
   return m;
 }
 
@@ -343,11 +349,13 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (ha && mon.ability !== ha && k.hidden && new Rng(hash(`ha:${o.id}`)).next() < k.hidden) mon.ability = ha;
     const mark = markOf(mon.scale ?? 128, o.place, at, mr, k.marks * (berry === 'pinap' ? 2 : 1), !!o.alpha);
     if (mark) mon.wmark = mark;
-    deposit(meta, [mon]);
+    // already in the box (the same visitor caught on another device, merged): nothing more is counted
+    if (!deposit(meta, [mon])) return { ...end('caught', 3), mon, first: false };
     const s = (meta.sightings ??= {});
     const e = s[o.sp];
     const first = !(e?.c);
     if (e) e.c = (e.c ?? 0) + 1;
+    else { s[o.sp] = { n: 1, d: today(), w: o.w, c: 1, ...(o.shiny ? { shiny: true } : {}) }; placeDexGifts(meta); }
     noteStat(meta, 'catch');
     if (o.shiny) noteStat(meta, 'catchShiny');
     if (cls === 'legend') noteStat(meta, 'catchLegend');

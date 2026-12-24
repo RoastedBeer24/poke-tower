@@ -89,7 +89,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
             <span style={{ fontSize: 12 }}>이어지는 곳: {pick.links.map(l => WORLD.find(x => x.key === l)?.name).filter(Boolean).join(' · ')}</span>
             {pick.wild && (pw.length
               ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{pw.map((w, i) => <span key={i} className="chip row" style={{ gap: 4 }}><img src={icon(w.sp)} alt="" width={32} height={32} />{koSpecies(w.sp)} {tag(w)}</span>)}</div>
-              : <span className="muted" style={{ fontSize: 12 }}>지금은 야생 포켓몬이 보이지 않는다. 20분마다 바뀐다.</span>)}
+              : <span className="muted" style={{ fontSize: 12 }}>지금은 야생 포켓몬이 보이지 않는다. 잠시 뒤 새로 찾아온다.</span>)}
           </div>
         )}
       </div>

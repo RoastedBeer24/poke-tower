@@ -70,7 +70,7 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
   };
   const cap = meta.capsule ?? { got: [], pieces: 0 };
   return (
-    <Modal title="경품 교환소" className="wide" onClose={onClose} help="prizes">
+    <Modal title="경품 교환소" className="wide" onClose={spinning ? undefined : onClose} help="prizes">
       <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
         <b style={{ fontSize: 16 }}>🎟️ {gp.toLocaleString()} GP</b>
         <span className="muted" style={{ fontSize: 12 }}>게임코너의 게임과 게임기를 할 때마다 GP가 쌓여요 (건 TP 100마다 1 GP, 무료 게임은 결과에 따라). TP로는 살 수 없어요.</span>
@@ -89,7 +89,7 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
                 <div className="col grow" style={{ gap: 0 }}><b>{p.name}</b>
                   <span className="muted" style={{ fontSize: 12 }}>{p.kind === 'decor' ? `게임코너에서만 받는 가구 · 가짐 ${meta.home?.decor[p.key] ?? 0}` : p.kind === 'ball' ? `가짐 ${meta.catchBalls?.[p.key as BallId] ?? 0}개` : p.kind === 'wall' ? '포켓몬 박스에서 고를 수 있어요' : '트레이너 카드에서 고를 수 있어요'}</span>
                 </div>
-                <button className="btn small primary" disabled={own || gp < p.gp} onClick={() => take(p)}>{own ? '받음' : `${p.gp.toLocaleString()} GP`}</button>
+                <button className="btn small primary" data-num disabled={own || gp < p.gp} onClick={() => take(p)}>{own ? '받음' : `${p.gp.toLocaleString()} GP`}</button>
               </div>
             );
           })}

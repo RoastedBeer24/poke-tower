@@ -79,7 +79,8 @@ export function VolleyRoomScreen() {
     return () => { alive = false; cancelAnimationFrame(raf); };
   }, []);
 
-  if (!code) { go('lobby'); return null; }
+  useEffect(() => { if (!code) go('lobby'); }, [code]);
+  if (!code) return null;
   const leave = () => { leaveVolleyRoom(); music('town'); go('lobby'); };
   const name = (id?: string) => (id ? st?.names[id] ?? id : '');
   const [left, right] = st?.players ?? [];
@@ -102,7 +103,7 @@ export function VolleyRoomScreen() {
           {!playing && <InviteFriends code={code} kind="volley" />}
           <button className="btn small" onClick={() => setHow(true)}>❓ 설명</button>
           {playing
-            ? <button className="btn small dark" onClick={() => volleySend({ t: 'vb-quit', m: st!.match })}>기권하기</button>
+            ? <button className="btn small dark" onClick={() => { if (confirm('기권할까요? 이 경기는 진 것으로 기록돼요.')) volleySend({ t: 'vb-quit', m: st!.match }); }}>기권하기</button>
             : <button className="btn" onClick={leave}><Kbd k="Esc" />나가기</button>}
         </div>
       </div>

@@ -117,7 +117,12 @@ class CardHost {
         if (!bj || from !== this.me || !btDeal(bj)) return;
         break;
       case 'ct-act':
-        if (bj) { if (!BT_ACTS.includes(d.a as BtAct) || !btAct(bj, from, d.a as BtAct)) return; }
+        if (bj) {
+          const seat = bj.seats.find(x => x.id === from), hand = seat?.hands[seat.cur];
+          // old pages send no stamp; a stamped press must match the hand as it stands (a double click is dropped)
+          if (d.h !== undefined && (d.h !== seat?.cur || d.k !== hand?.cards.length)) return;
+          if (!BT_ACTS.includes(d.a as BtAct) || !btAct(bj, from, d.a as BtAct)) return;
+        }
         else if (he) { if (!HT_ACTS.includes(d.a as HtAct) || d.no !== he.hand?.no || !htAct(he, from, d.a as HtAct)) return; }
         break;
       case 'ct-sit':

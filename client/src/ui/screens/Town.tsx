@@ -204,7 +204,7 @@ let cutinSet: ((c: { species: string; n: number } | null) => void) | null = null
 export const fieldMoveCutin = (species: string) => cutinSet?.({ species, n: Date.now() });
 
 // Fast travel (X menu): asks the mounted town to jump to a map.
-let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }) => void) | null = null;
+let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }, tries?: number) => void) | null = null;
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
 export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
 
@@ -517,6 +517,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     lastUse: 0,
     lastUseTile: '',
     emote: null as null | { a: Actor; until: number },
+    /** When the follower last sensed a dowse spot / a wild Pokemon last cried (throttles). */
+    senseAt: 0 as number, wildCryAt: 0 as number,
     /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
     petEmote: null as null | { e: number; t0: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
@@ -604,6 +606,18 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     onMove?.({ map: mapKey, x: a.x, y: a.y, dir: a.dir });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
+  // The follower can be switched on / off after the map is shown (leaving 마이 하우스 by taxi: the lobby learns the new
+  // place only from onMove, a render after the map effect): it appears behind the player, or goes.
+  useEffect(() => {
+    const a = state.me;
+    if (!map || !a) return;
+    if (!follower) { state.pet = null; return; }
+    if (state.pet) return;
+    const back = DIRS[a.dir];
+    state.pet = mk(a.x - back[0], a.y - back[1]);
+    if (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y)) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!follower, map]);
   useEffect(() => {
     if (!map) return;
     // People come and go with the story: keep the ones still here (where they stand), add the new ones.
@@ -846,8 +860,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   /** Fast travel: fade out and appear inside the building's entrance (or on the plaza). */
   useEffect(() => {
-    travelTo = (dest, at) => {
-      if (state.busy || !(MAP_VALUES.has(dest) || isRegionKey(dest))) return;
+    travelTo = (dest, at, tries = 0) => {
+      if (!(MAP_VALUES.has(dest) || isRegionKey(dest))) return;
+      // busy (a door's fade, a dialogue): wait for it rather than dropping the trip (a paid taxi, a friend followed)
+      if (state.busy || busyRef.current) { if (tries < 40) setTimeout(() => travelTo?.(dest, at, tries + 1), 250); return; }
       state.busy = true;
       state.path = [];
       sfx('confirm');
@@ -1035,8 +1051,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     const above = img(mapUrl(mapKey) + '_above.png');
     let raf = 0;
     let last = performance.now();
-    let senseAt = 0;
-    let wildCryAt = 0;
+    // the throttles live in `state` (this effect is rebuilt on every render; local lets would reset them)
     /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
     const followTo = (pet: Actor, x: number, y: number, dur: number) => {
       const ddx = x - pet.x, ddy = y - pet.y;
@@ -1044,19 +1059,19 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
       pet.x = x; pet.y = y; pet.moving = true; pet.t = 0; pet.dur = pet.jump ? WALK_MS * 1.8 : dur; pet.step++;
       // 다우징: it senses a hidden item nearby ('?' a few tiles off, '!' right by it), at most every 3 s.
-      if (follower?.sense && map && !busyRef.current && !state.focus && performance.now() - senseAt > 3000) {
+      if (follower?.sense && map && !busyRef.current && !state.focus && performance.now() - (state.senseAt ?? 0) > 3000) {
         const me0 = state.me;
         const e = me0 ? follower.sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad }) : null;
-        if (e !== null) { senseAt = performance.now(); state.petEmote = { e, t0: performance.now() }; return; }
+        if (e !== null) { state.senseAt = performance.now(); state.petEmote = { e, t0: performance.now() }; return; }
       }
       // 야생 반응 (owner's pick 24): a wild one a few tiles from you notices your partner: it cries (once a minute at most)
       // and shows a balloon by its mood (bold '!', shy '…', others '?'; sleepers sleep on), and your partner answers with its own.
-      if (map && !busyRef.current && !state.focus && performance.now() - wildCryAt > 9000) {
+      if (map && !busyRef.current && !state.focus && performance.now() - (state.wildCryAt ?? 0) > 9000) {
         const me0 = state.me;
         const near = me0 ? state.npcs.find(n => n.spot?.kind === 'mon' && n.spot.id.startsWith('wild:') && n.spot.temper !== 'sleep' && Math.abs(n.x - me0.x) + Math.abs(n.y - me0.y) <= 3 && performance.now() - (wildHeard.get(n.spot.id) ?? -1e9) > 60000) : undefined;
         if (near?.spot) {
           const t = near.spot.temper, nowT = performance.now();
-          wildHeard.set(near.spot.id, nowT); wildCryAt = nowT;
+          wildHeard.set(near.spot.id, nowT); state.wildCryAt = nowT;
           spotReact(near.spot.id, t === 'bold' ? EMO_SURPRISE : t === 'shy' ? EMO_SAD : EMO_CURIOUS, 'hop');
           if (near.spot.species) playCry(near.spot.species);
           if (!state.petEmote) state.petEmote = { e: t === 'bold' ? EMO_ANGRY : EMO_CURIOUS, t0: nowT };
@@ -1135,6 +1150,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     // otherwise slide along whichever axis is open. Faces `face`.
     const tryStepV = (a: Actor, vx: number, vy: number, face: Dir, run = false) => {
       if (!vx || !vy) return tryStep(a, face, run);
+      // on or next to the ice (얼음 동굴): straight steps only, the sliding puzzle has no diagonals
+      const ice = map.ice;
+      if (ice && [[0, 0], [vx, vy], [vx, 0], [0, vy]].some(([dx, dy]) => ice[a.y + dy]?.[a.x + dx] === '1')) return tryStep(a, face, run);
       const hx: Dir = vx > 0 ? 'right' : 'left', hy: Dir = vy > 0 ? 'down' : 'up';
       if (!blocked(a.x + vx, a.y + vy, a) && !blocked(a.x + vx, a.y, a) && !blocked(a.x, a.y + vy, a)
         && !warpAt(a.x + vx, a.y + vy) && !warpAt(a.x + vx, a.y) && !warpAt(a.x, a.y + vy)) { // doors only straight on
@@ -1232,7 +1250,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const at = aimTile();
         if (at && mapKey + ':' + at.x + ',' + at.y !== state.lastUseTile && !useAimed()) { state.lastUse = now; state.lastUseTile = mapKey + ':' + at.x + ',' + at.y; }
       }
-      if (!me.moving && !busyRef.current && !state.busy) {
+      // A window over the town (a corner, the phone, the big map, the bag): nobody walks, a click path is dropped.
+      const winOpen = !!document.querySelector('.overlay');
+      if (winOpen) { state.path = []; state.afterPath = null; state.useHeld = false; }
+      if (!me.moving && !busyRef.current && !state.busy && !winOpen) {
         // Movement vector: held keys (latest key decides facing), else stick, else gamepad.
         let vx = 0, vy = 0, dir: Dir | null = null;
         if (state.held.length) {
@@ -1242,11 +1263,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         else if (state.pad.dir) { [vx, vy] = state.pad.v; dir = state.pad.dir; }
         if (dir && !vx && !vy) [vx, vy] = DIRS[dir];
         const run = (state.runHeld || state.padRun || state.runToggle || sd.run) && !state.surfing;
+        // already walking in some direction: a new one walks on at once (no turn-in-place stop at every corner)
+        const walking = !!state.inputDir && !!dir && dir !== state.inputDir;
         if (dir !== state.inputDir) { state.inputDir = dir; state.inputSince = now; }
         const firmStick = !state.held.length && !!sd.dir && Math.hypot(state.stick!.x, state.stick!.y) >= 0.6;
         // Like the games: a tap in a new direction turns on the spot; holding it walks. A firm push of the
         // touch stick walks at once (a light touch still only turns).
-        if (dir && dir !== me.dir && firmStick) { state.path = []; me.dir = dir; state.turnedAt = -1; tryStepV(me, vx, vy, dir, run); }
+        if (dir && dir !== me.dir && (firmStick || walking)) { state.path = []; me.dir = dir; state.turnedAt = -1; tryStepV(me, vx, vy, dir, run); }
         else if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
         else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStepV(me, vx, vy, dir, run); }
         else if (!state.path.length && followRef.current && state.others.has(followRef.current)) {
@@ -1280,6 +1303,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         state.path = []; state.afterPath = null;
         tryStep(me, me.dir, false, true);
         me.dur = SLIDE_MS; me.running = false; me.slide = true;
+        if (state.pet) state.pet.dur = SLIDE_MS;   // the follower keeps up on a long slide
       } else if (wasMoving && !me.moving) me.slide = false;
       if (!sliding && wasMoving && !me.moving && !state.busy) {
         const w = warpAt(me.x, me.y);

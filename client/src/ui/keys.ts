@@ -31,7 +31,9 @@ export function installGlobalKeys() {
         if (top) lists = lists.filter((l) => top.contains(l));
         // The topmost list's buttons by number; a lone [data-numkeys] button (start, deal, ...) is 1 when no list has a 1.
         const list = lists.filter(l => !l.matches('button')).pop();
-        const btn = list?.querySelectorAll<HTMLButtonElement>(':scope > button')[+e.key - 1]
+        // a list of cards: the button marked [data-num] in each card (when the list has no buttons of its own)
+        const direct = list?.querySelectorAll<HTMLButtonElement>(':scope > button');
+        const btn = (direct?.length ? direct : list?.querySelectorAll<HTMLButtonElement>('button[data-num]'))?.[+e.key - 1]
           ?? (e.key === '1' ? lists.filter(l => l.matches('button') && !(l as HTMLButtonElement).disabled).pop() as HTMLButtonElement | undefined : undefined);
         if (btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') btn.click();
       }, 0);

@@ -30,7 +30,7 @@ export function GiftsWindow({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (offline) return;
     reload();
-    api.friends().then(r => setFriends(r.friends.filter(f => f.status === 'friend')), () => setFriends([]));
+    api.friends().then(r => setFriends(r.friends.filter(f => f.status === 'friend')), () => { setFriends([]); setErr('친구 목록을 불러오지 못했어요. 연결을 확인하고 다시 열어 주세요.'); });
   }, [offline]);
   const run = async (f: () => Promise<void>) => {
     if (busy) return;

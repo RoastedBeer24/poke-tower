@@ -2,6 +2,7 @@
 // friends) are bought: half with TP in the box, half from the Game Corner's GP prize counter (game/games/gp.ts).
 import type { Meta } from './types';
 import { payTp } from './tp';
+import { storageOf } from './storage';
 
 export interface WallDef { id: string; name: string; tp?: number; gp?: number }
 export const WALLS: WallDef[] = [
@@ -22,9 +23,7 @@ export const wallDef = (id: string) => WALLS.find(w => w.id === id);
 export const wallUrl = (id: string) => `${import.meta.env?.BASE_URL ?? '/'}box/${id}.png`;
 export const hasWall = (meta: Meta, id: string) => { const d = wallDef(id); return !!d && (!d.tp && !d.gp || !!meta.storage?.walls?.includes(id)); };
 export function giveWall(meta: Meta, id: string) {
-  const st = meta.storage;
-  if (!st) return;
-  const w = (st.walls ??= []);
+  const w = (storageOf(meta).walls ??= []);
   if (!w.includes(id)) w.push(id);
 }
 /** Buy a TP wallpaper; '' = done, else why not. */

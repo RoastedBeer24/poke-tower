@@ -203,12 +203,12 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     const k = (e: KeyboardEvent) => {
       if (e.repeat || howtoOpen()) return;
       if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u') { e.preventDefault(); throwAt(REST_X, REST_Y, monX, CY, 0); }
-      else if (['1', '2', '3'].includes(e.key)) { const b = shown[+e.key - 1]; if (b && ballCount(meta, b) > 0) setBall(b); }
+      else if (['1', '2', '3'].includes(e.key)) { e.preventDefault(); const b = shown[+e.key - 1]; if (b && ballCount(meta, b) > 0) setBall(b); }
       else if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'e') {
         const own = shown.filter(b => ballCount(meta, b) > 0);
         if (own.length) setBall(own[(own.indexOf(ball) + (e.key.toLowerCase() === 'e' ? 1 : own.length - 1)) % own.length]!);
       }
-      else if (['4', '5', '6', '7'].includes(e.key)) feed(CATCH_BERRY_IDS[+e.key - 4]!);
+      else if (['4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); feed(CATCH_BERRY_IDS[+e.key - 4]!); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -252,7 +252,8 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
         <p className="catch-line">{line}</p>
         {phase !== 'end' ? (
           <>
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }} data-numkeys>
+            {/* keys: 1-3 = the first three balls, Q / E = through all of them, 4-7 = baits (this window's own handler) */}
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
               {shown.map(b => {
                 const m = multOf(b), special = !!CATCH_BALLS[b].note;
                 return (

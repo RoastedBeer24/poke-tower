@@ -40,7 +40,7 @@ export function SizeCompare({ sp }: { sp: string }) {
   const hero = heroOf(meta);
   useEffect(() => {
     let live = true;
-    void Promise.all([load(`/trainers/hero_${hero}.png`), load(monStaticNum(s.num))]).then(([hi, mi]) => {
+    void Promise.all([load(`${import.meta.env.BASE_URL}trainers/hero_${hero}.png`), load(monStaticNum(s.num))]).then(([hi, mi]) => {
       const c = cv.current;
       if (!live || !c) return;
       const hb = measure(hi, `hero_${hero}`), mb = measure(mi, `mon:${s.num}`);

@@ -111,7 +111,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const t = tiles[map];
     if (!t) continue;
     const no = blocked(map);
-    for (const h of hidden) if (h.map === map) no.add(`${h.x},${h.y}`);
+    for (const h of [...hidden, ...found]) if (h.map === map) no.add(`${h.x},${h.y}`);   // every dowse spot of the day, dug or not: the obstacles never move
     for (const o of obstaclesOn(map, t.filter(([x, y]) => !no.has(`${x},${y}`)), day)) {
       if (!obstacleCleared(meta, o.id)) {
         add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: OBSTACLE_GFX[o.kind], face: 'down', hint: 'check', talk: (): Talk => { const why = obstacleBlock(meta, o.kind); return why ? { name: '', text: `${OBSTACLE_LINE[o.kind]}\n\n${why}` } : { name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }; } });
@@ -170,7 +170,8 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       // its mood (game/catch.ts TEMPERS): a sleeper stays put, a timid one keeps away, curious / fierce ones come closer
       const mood = temperNow(meta, m.id, w);
       const temper = mood === 'sleepy' ? 'sleep' as const : mood === 'timid' ? 'shy' as const : mood === 'calm' ? undefined : 'bold' as const;
-      const alpha = isAlpha(m.id, m.sp, place, tune.alpha * mealMult(meta, 'alpha', now));
+      // the 우두머리 meal counts as it was when this visitor came (eating one later, or it running out, changes no one already here)
+      const alpha = isAlpha(m.id, m.sp, place, tune.alpha * mealMult(meta, 'alpha', Math.min(now, w * 60_000)));
       wildRef.current.push({ id: m.id, map: place, sp: m.sp, x: m.x, y: m.y, shiny: m.shiny, legend: m.legend, alpha });
       add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: isRoamId(m.id) ? 6 : m.legend ? 1 : 3, ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
         playCry(m.sp);

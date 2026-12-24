@@ -32,6 +32,9 @@
 //  inbox   알림함 notices (game/inbox.ts): union by id, by time, capped.
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
+import { BIKES } from './bike';
+import { WALLS } from './boxWalls';
+import { fixGiftMerge } from './gifts';
 import type { SaveSlot, DiaryEntry } from './types';
 import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
@@ -99,7 +102,8 @@ export const RULES: Tree = {
     dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
     sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count' } }, // 목격 도감 (c = caught)
     catchBalls: { '*': 'count' }, // 야외용 볼
-    wildTried: 'newer', // one window's tries: the later copy
+    // the tries on visitors, kept by visitor id: throws and the last-seen minute the most, gone / woken / beaten ones from either
+    wildTried: { v: 'max', w: 'max', n: { '*': 'max' }, ws: { '*': 'max' }, done: 'set', woke: 'set', beat: 'set', fed: { '*': 'newer' }, pof: { '*': 'newer' } },
     expedition: { trips: { '*': 'newer' }, got: 'set' }, // 파견 원정: a trip collected on either device is gone (got)
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
@@ -129,7 +133,7 @@ export const RULES: Tree = {
     works: {
       flags: 'set', mine: { taken: { '*': 'max' }, veins: 'count', best: 'max', xp: 'count' },
       // inventories with their own internal bookkeeping: both changed -> conflict
-      forge: 'atomic', dig: 'atomic',
+      forge: { ore: { '*': 'spend' }, '*': 'atomic' }, dig: 'atomic', // ores come from many places (dowsing, trips, rocks): added up
     },
   },
 };
@@ -341,6 +345,13 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
       for (const id of dexTwice) twice += steps.find(x => x.id === id)?.bp ?? 0;
     }
     if (twice && slot.meta) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - twice);
+    if (slot.meta) fixGiftMerge(slot.meta, base.meta, local.meta, remote.meta);
+    // Things kept once (a bike, a box wallpaper) bought on both devices since the base: one purchase is paid back.
+    let back = 0, backGp = 0;
+    for (const id of both(m => m?.bike?.own)) back += BIKES[id as keyof typeof BIKES]?.price ?? 0;
+    for (const id of both(m => m?.storage?.walls)) { const w = WALLS.find(x => x.id === id); back += w?.tp ?? 0; backGp += w?.gp ?? 0; }
+    if (back && slot.meta) slot.meta.tp = (slot.meta.tp ?? 0) + back;
+    if (backGp && slot.meta) slot.meta.gp = (slot.meta.gp ?? 0) + backGp;
   }
   // Stat points bought for the same Pokemon on both devices can pass the 66 a Pokemon may have: the extra is refunded.
   if (slot.meta) for (const mon of [...(slot.meta.storage?.mons ?? []), ...(slot.meta.storage?.ranch ?? [])]) {

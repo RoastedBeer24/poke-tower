@@ -32,7 +32,8 @@ export function CardRoomScreen() {
   const [, setNow] = useState(0);
   // a round left open by an earlier visit is settled when the table opens, the open one when the screen closes
   useEffect(() => { settleLeftover(); const t = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(t); settleLeftover(); }; }, []);
-  if (!code) { go('lobby'); return null; }
+  useEffect(() => { if (!code) go('lobby'); }, [code]);
+  if (!code) return null;
   const leave = () => { leaveCardRoom(); settleLeftover(); music('town'); go('lobby'); };
   const left = view?.left !== undefined ? Math.max(0, Math.ceil(view.left - (Date.now() - at) / 1000)) : undefined;
   const title = view?.game === 'holdem' ? '♠ 텍사스 홀덤 · 친구와 함께' : view?.game === 'blackjack' ? '🂡 블랙잭 · 친구와 함께' : '카드 테이블 · 친구와 함께';
@@ -66,7 +67,14 @@ function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: str
   const h = L && mine ? mine.hands[mine.cur] : undefined;
   const tp = meta.tp ?? 0;
   const turn = t.phase === 'play' ? t.seats[t.turn] : undefined;
-  const act = (a: 'hit' | 'stand' | 'double' | 'split') => { sfx('select'); cardSend({ t: 'ct-act', a }); };
+  // Each press names the hand and its card count: the host drops a second press of the same moment (a double click).
+  const stamp = h && mine ? `${t.round ?? 0}:${mine.cur}:${h.cards.length}` : '';
+  const [sent, setSent] = useState('');
+  const act = (a: 'hit' | 'stand' | 'double' | 'split') => {
+    if (!h || !mine || sent === stamp) return;
+    setSent(stamp); sfx('select'); cardSend({ t: 'ct-act', a, h: mine.cur, k: h.cards.length });
+  };
+  const waiting = sent === stamp;
   const resultOf = (id: string) => {
     const s = t.seats.find(x => x.id === id);
     const r = t.result[id];
@@ -103,10 +111,10 @@ function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: str
     </div>
     {L && h && (
       <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <button className="btn primary" onClick={() => act('hit')}>히트</button>
-        <button className="btn primary" onClick={() => act('stand')}>스탠드</button>
-        <button className="btn" disabled={!L.double || tp < h.bet} onClick={() => act('double')}>더블다운 (+{h.bet.toLocaleString()})</button>
-        <button className="btn" disabled={!L.split || tp < h.bet} onClick={() => act('split')}>스플릿 (+{h.bet.toLocaleString()})</button>
+        <button className="btn primary" disabled={waiting} onClick={() => act('hit')}>히트</button>
+        <button className="btn primary" disabled={waiting} onClick={() => act('stand')}>스탠드</button>
+        <button className="btn" disabled={waiting || !L.double || tp < h.bet} onClick={() => act('double')}>더블다운 (+{h.bet.toLocaleString()})</button>
+        <button className="btn" disabled={waiting || !L.split || tp < h.bet} onClick={() => act('split')}>스플릿 (+{h.bet.toLocaleString()})</button>
       </div>
     )}
     {t.phase === 'play' && !L && <span className="muted" style={{ textAlign: 'center' }}>{turn ? `${v.names[turn.id] ?? turn.name}의 차례` : ''}</span>}

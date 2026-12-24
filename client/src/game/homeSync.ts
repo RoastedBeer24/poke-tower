@@ -136,6 +136,11 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
       const k = batchKey(x);
       if (madeA.has(k) && madeB.has(k) && !made0.has(k)) take(x.p, 1);
     }
+    // 숙성통: the same cask emptied on both copies since the base: its goods came twice.
+    for (const x of o?.aging ?? []) {
+      const k = x ? `cask:${x.id}` : '';
+      if (k && madeA.has(k) && madeB.has(k) && !made0.has(k)) take(x!.g, x!.n);
+    }
     // A house Pokemon talked to on both copies the same day since the base: its gift came twice (keep the newer copy's).
     for (const [u, d] of Object.entries(a.petDay ?? {})) {
       if (b.petDay?.[u] !== d || o?.petDay?.[u] === d) continue;

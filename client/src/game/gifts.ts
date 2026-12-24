@@ -102,6 +102,18 @@ export function settleOut(meta: Meta, id: string, st: GiftState, back = false): 
   return returns;
 }
 
+/** A cloud merge: a gift that came back on BOTH devices since the base (refused, or cancelled) was given back twice;
+ *  the second return is taken again from the merged save. */
+export function fixGiftMerge(meta: Meta, base?: Meta, a?: Meta, b?: Meta) {
+  const back = (m: Meta | undefined, id: string) => ['refused', 'cancelled'].includes(m?.giftOut?.[id]?.st ?? '');
+  for (const [id, g] of Object.entries(a?.giftOut ?? {})) {
+    if (back(base, id) || !back(a, id) || !back(b, id) || !base?.giftOut?.[id]) continue;
+    // a cancel without its things back (taken meanwhile) gave nothing: only count it when both copies gave them
+    if (g.st === 'cancelled' && b?.giftOut?.[id]?.st === 'cancelled') { take(meta, g); continue; }
+    if (g.st === 'refused' || b?.giftOut?.[id]?.st === 'refused') take(meta, g);
+  }
+}
+
 /** Pays a received gift once (its id is kept in `giftGot`). False if this save already took it. */
 export function receiveGift(meta: Meta, g: GiftIn): boolean {
   const got = (meta.giftGot ??= []);
