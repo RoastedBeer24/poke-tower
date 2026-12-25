@@ -28,7 +28,7 @@ import type { HomeTab } from '../home/useHome';
 import { SmithyUpgrade } from './SmithyUpgrade';
 import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
-import { JobBoard, LogTab } from './FarmPets';
+import { DecorLikes, JobBoard, LogTab, PetLife } from './FarmPets';
 import { FISH } from '../../game/games/fishing';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
@@ -282,12 +282,13 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 <DecorPic id={id} />
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <span style={{ fontSize: 13 }}>{d.name}</span>
-                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : d.corner ? '게임코너 경품' : tpText(d.price)}</span>
+                  <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : d.corner ? '게임코너 경품' : d.gift ? '농장 포켓몬의 선물' : tpText(d.price)}</span>
                   {LURES[id] && <span className="muted" style={{ fontSize: 11 }}>🌿 {LURES[id]!.note}</span>}
+                  <DecorLikes id={id} />
                 </div>
                 {free > 0
                   ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                  : <button className="btn small" disabled={d.forged || d.corner || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
+                  : <button className="btn small" disabled={d.forged || d.corner || d.gift || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
               </div>
             );
           })}
@@ -544,6 +545,7 @@ function PetsTab() {
           </button>
         ))}
       </div>
+      <PetLife />
       <JobBoard />
       <PondPicker meta={meta} />
     </div>

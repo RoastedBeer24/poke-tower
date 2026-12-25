@@ -990,6 +990,9 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .farm-job-icon { font-size: 16px; line-height: 1.2; }
 .farm-job-who { color: var(--accent, #4a90d9); }
 .farm-job-what { display: block; }
+.farm-life { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
+.farm-life-card { display: flex; gap: 8px; align-items: flex-start; padding: 8px; font-size: 12px; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.3)); }
+.farm-ask { padding: 3px 6px; border-radius: 6px; background: rgba(74, 144, 217, 0.14); }
 .farm-log { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
 .farm-log-row { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 6px; border-radius: 6px; }
 .farm-log-row.new { background: rgba(74, 144, 217, 0.14); }

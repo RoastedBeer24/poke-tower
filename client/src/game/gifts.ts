@@ -51,7 +51,7 @@ export function giftProblem(meta: Meta, g: GiftThing): string | null {
   if (g.n > GIFT_MAX[g.kind]) return `한 번에 ${GIFT_MAX[g.kind].toLocaleString()}까지 보낼 수 있어요.`;
   if (g.kind === 'good' && !(g.item in GOOD_NAME)) return '보낼 수 없는 물건이에요.';
   if (g.kind === 'ball' && !(g.item in CATCH_BALLS)) return '보낼 수 없는 볼이에요.';
-  if (g.kind === 'decor' && !DECOR[g.item]) return '보낼 수 없는 가구예요.';
+  if (g.kind === 'decor' && (!DECOR[g.item] || DECOR[g.item]!.gift)) return '보낼 수 없는 가구예요.';
   if (giftable(meta, g.kind, g.item) < g.n) return '가진 것이 모자라요.';
   return null;
 }

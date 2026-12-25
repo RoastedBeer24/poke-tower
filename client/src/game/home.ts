@@ -27,6 +27,7 @@ import { FISH } from './games/fishing';
 import { Rng } from './rng';
 import { farmTeamOf, petName as petNameOf, jobN, hasAb, JOB, DRIZZLE_DAYS, type FarmTeam } from './farmPets';
 import { addLog, PRANKS, type FarmLog, type ThiefNote } from './farmLog';
+import { lifeDaily, nextKeep, comfortOf, teamExtra, KEEP, type AsksSave, type Keepsake } from './farmLife';
 import farmground from '../data/farmground.json';
 import homeSkins from '../data/homeskins.json';
 
@@ -303,11 +304,9 @@ export const farmSkills = (meta: Meta): Ranks => {
 /** The farm Pokemon's team today (game/farmPets.ts: who counts for which job; ui and rules read the same). */
 export function farmTeam(meta: Meta, now = Date.now()): FarmTeam {
   const h = meta.home, uids = new Set(h?.pets ?? []);
-  return farmTeamOf(uids.size ? (meta.storage?.mons ?? []).filter(m => uids.has(m.uid)) : [], dayOf(now), m => teamExtra(h!, m, now));
+  const pets = uids.size ? (meta.storage?.mons ?? []).filter(m => uids.has(m.uid)) : [];
+  return farmTeamOf(pets, dayOf(now), m => teamExtra(h!, m, pets, now));
 }
-/** A bonus weight for one Pokemon today (game/farmLife.ts sets it: a full bowl, a 단짝). */
-let teamExtra: (h: HomeSave, m: Mon, now: number) => number = () => 0;
-export const setTeamExtra = (f: typeof teamExtra) => { teamExtra = f; };
 /** What the team adds to harvests, the 가공기, the compost bin...: hidden rank keys (`_...`) read beside the farmer's skills. */
 function petRanks(t: FarmTeam): Ranks {
   const out: Record<string, number> = {
@@ -390,8 +389,8 @@ export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 3, 4][level]
 
 // --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
 // the decorations' own metatiles, tools/town/decor.py) ---
-export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster' | 'garden';
-export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터'], ['garden', '야외 가구']];
+export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster' | 'garden' | 'play';
+export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터'], ['garden', '야외 가구'], ['play', '놀이 가구']];
 export interface DecorDef {
   id: string; name: string; price: number; cat: DecorCat;
   /** sprite size (px) and frames in its sheet (chars/<id>.png) */
@@ -405,6 +404,10 @@ export interface DecorDef {
   forged?: boolean;
   /** only from the Game Corner's prize counter (games/gp.ts PRIZES), never sold */
   corner?: boolean;
+  /** given by a farm Pokemon (farmLife.ts keeps), never sold */
+  gift?: boolean;
+  /** more tiles it stands on, from its own (blocked like its own unless `flat`) */
+  foot?: [number, number][];
 }
 const DOLLS: [string, string][] = [
   ['pichu', '피츄'], ['pikachu', '피카츄'], ['marill', '마릴'], ['togepi', '토게피'], ['cyndaquil', '브케인'], ['chikorita', '치코리타'],
@@ -466,6 +469,20 @@ export const GARDEN: [string, string, number, boolean, boolean?][] = [
 for (const [k, name, price, flat, tall] of GARDEN) DECOR[`decor_g_${k}`] = { id: `decor_g_${k}`, name, price, cat: 'garden', w: 16, h: tall ? 32 : 16, frames: 1, ...(flat ? { flat: true } : {}) };
 // 허수아비: made only at the smithy (forge.ts d_g_scarecrow); keeps flying guests off and 밭 서리꾼 away (game/thief.ts)
 DECOR.decor_g_scarecrow = { id: 'decor_g_scarecrow', name: '허수아비', price: 0, cat: 'garden', w: 16, h: 32, frames: 1, forged: true };
+// 놀이 가구 (owner's pick H10, 2026-12), the food bowl and the memorial frame: Emerald's own pictures (tools/town/playdecor.py).
+// What they do for the farm Pokemon: game/farmLife.ts TOYS / BOWL / KEEP.
+const around3: [number, number][] = [[-1, 0], [1, 0], [-1, -1], [0, -1], [1, -1]];
+const PLAY_DECOR: [string, string, number, number, number, Partial<DecorDef>?][] = [
+  ['bowl', '먹이통', 800, 16, 16], ['ball', '공', 300, 16, 16], ['log', '통나무 놀이대', 600, 16, 16],
+  ['slide', '미끄럼틀', 3000, 48, 64, { foot: [[1, 0], [0, -1], [1, -1], [0, -2], [1, -2]] }],
+  ['pool', '물놀이장', 2500, 48, 48, { flat: true, foot: [...around3, [-1, -2], [0, -2], [1, -2]] }],
+  ['sand', '모래밭', 1500, 48, 48, { flat: true, foot: [...around3, [-1, -2], [0, -2], [1, -2]] }],
+  ['tent_red', '빨간 텐트', 3000, 48, 48, { foot: around3 }], ['tent_blue', '파란 텐트', 3000, 48, 48, { foot: around3 }],
+  ['glass', '유리 장식', 2000, 16, 32], ['keep', '추억 액자', 0, 16, 32, { gift: true }],
+];
+for (const [k, name, price, w, h, more] of PLAY_DECOR) DECOR[`decor_g_${k}`] = { id: `decor_g_${k}`, name, price, cat: 'play', w, h, frames: 1, ...more };
+/** Every tile a placed piece stands on. */
+export const decorTiles = (p: Pick<Placed, 'id' | 'x' | 'y'>): [number, number][] => [[p.x, p.y], ...(DECOR[p.id]?.foot ?? []).map(([dx, dy]) => [p.x + dx, p.y + dy] as [number, number])];
 /** Pieces / buildings / crops whose pictures are still to be drawn (PixelLab's monthly allowance ran out, 2026-12): kept out of
  *  the shops, the smithy and the menus until tools/farm_pl.py makes them; their rules are already in place. */
 export const ART_PENDING = new Set<string>([]);   // 2026-12: all drawn (Gemini, tools/gemini_import.py)
@@ -493,7 +510,8 @@ export interface Plot {
 /** One pick: which crop (planted at `s`, picked `n` times before) and what it gave. */
 export interface PickRec { s: number; n: number; g: CropId; q: number; x: number }
 /** `f`: turned left-right (「좌우 반전」). */
-export interface Placed { id: string; map: string; x: number; y: number; f?: boolean }
+/** `k`: whose memorial frame (farmLife.ts keeps). */
+export interface Placed { id: string; map: string; x: number; y: number; f?: boolean; k?: string }
 export type VisitRule = 'look' | 'water' | 'harvest';
 export interface HomeSave {
   level: number; // house level 0-3
@@ -563,6 +581,12 @@ export interface HomeSave {
   rainPet?: 1;
   /** the day the farm Pokemon's daily doings were settled (petDaily) */
   petDone?: number;
+  /** 농장 포켓몬의 생활 (game/farmLife.ts): today's bowl, bonds by pair, the day's wishes, wishes granted per Pokemon, memorial frames earned */
+  bowl?: { d: number; g: CropId };
+  bonds?: Record<string, number>;
+  asks?: AsksSave;
+  askDone?: Record<string, number>;
+  keeps?: Keepsake[];
   /** when the casks were last cooled by Ice Pokemon */
   coolAt?: number;
   /** 풍차 (owner's pick 5): built */
@@ -1246,6 +1270,7 @@ function petDaily(meta: Meta, h: HomeSave, team: FarmTeam, now: number) {
   for (const w of team.ab.prankster ?? []) if (rng.chance(0.4)) { const o = mons.filter(m => m.uid !== w.uid); log('prank', w, { v: rng.int(0, PRANKS.length - 1), ...(o.length ? { to: petNameOf(rng.pick(o)) } : {}) }); }
   if (cold && mons.length > 1) { const w = team.ab.flamebody?.[0]; if (w) { for (const m of mons) love(m.uid, 1); log('warm', w); } }
   if (wx === 'rain') for (const w of team.ab.waterabsorb ?? []) { love(w.uid, 2); log('splash', w); }
+  lifeDaily(meta, h, mons, now);
 }
 /** Everything up to now: the farm Pokemon's work (replayed), every plot, honey, casks, finished 가공기 batches into the basket (returned). */
 export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
@@ -1570,6 +1595,7 @@ export function buyDecor(meta: Meta, id: string, n = 1): Buy {
   if (!d) return { ok: false, why: '없는 가구예요.' };
   if (d.forged) return { ok: false, why: '대장간에서 만드는 가구예요.' };
   if (d.corner) return { ok: false, why: '게임코너 경품 교환소에서 받는 가구예요.' };
+  if (d.gift) return { ok: false, why: '농장 포켓몬의 부탁을 들어주면 받는 가구예요.' };
   const r = pay(meta, d.price * n);
   if (r.ok) giveItem(homeOf(meta), `decor:${id}`, n);
   return r;
@@ -1577,10 +1603,11 @@ export function buyDecor(meta: Meta, id: string, n = 1): Buy {
 export const decorFree = (h: HomeSave, id: string) => (h.decor[id] ?? 0) - h.placed.filter(p => p.id === id).length;
 export function placeDecor(h: HomeSave, id: string, map: string, x: number, y: number): boolean {
   if (h.placed.some(p => p.map === map && p.x === x && p.y === y)) return false;
+  const k = id === KEEP ? nextKeep(h) : undefined;
   // From the bag first (the hotbar), else a free one in the shed.
   if (bagTake(h, `decor:${id}`, 1) === 1) h.decor[id] = (h.decor[id] ?? 0) + 1;
   else if (decorFree(h, id) <= 0) return false;
-  h.placed.push({ id, map, x, y });
+  h.placed.push({ id, map, x, y, ...(k ? { k } : {}) });
   return true;
 }
 /** Move a placed piece to another tile on the same map (the caller checks the tile is free). */
@@ -1735,7 +1762,9 @@ export function petTalk(meta: Meta, uid: string, r: () => number = Math.random, 
   m.friendship = Math.min(255, (m.friendship ?? 70) + (kind === 'treat' && m.ability === 'cheekpouch' ? 6 : 3));
   const gift = petGift(m, r);
   // A close friend (친밀도 200+) brings two of its produce now and then.
-  const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && (m.friendship ?? 0) >= 200 && r() < 0.3 ? 2 : 1;
+  // ... and one that feels at home (편안함, farmLife.ts) more often.
+  const cozy = comfortOf(h, m), two = ((m.friendship ?? 0) >= 200 ? 0.3 : 0) + 0.15 * cozy;
+  const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && two > 0 && r() < two ? 2 : 1;
   if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + n;
   const types = species(m.species).types ?? [], truant = m.ability === 'truant', days = truant ? (d % 2 ? 0 : 2) : 1;   // 게으름: every other day, twice as much
   const kinds = [...(types.includes('Rock') ? ['coal', 'copper'] : []), ...(types.includes('Steel') ? ['iron'] : [])];
@@ -1749,6 +1778,11 @@ export function petTalk(meta: Meta, uid: string, r: () => number = Math.random, 
     const seeds = findSeeds(farmLevel(h.xp));
     find = seeds.length && r() < 0.7 ? { id: `seed:${seeds[Math.floor(r() * seeds.length)]!}`, n: (1 + Math.floor(r() * 3)) * days } : { id: 'fert:basic', n: days };
     giveItem(h, find.id, find.n);
+  }
+  // One with nothing else to give may bring seeds when it feels at home.
+  if (!gift && !ore && !find && cozy && r() < 0.2 * cozy) {
+    const seeds = findSeeds(farmLevel(h.xp));
+    if (seeds.length) { find = { id: `seed:${seeds[Math.floor(r() * seeds.length)]!}`, n: 2 }; giveItem(h, find.id, find.n); }
   }
   const got = Object.fromEntries(Object.entries(h.petGot ?? {}).filter(([u]) => u !== uid && h.pets.includes(u)));
   if (gift) got[uid] = gift;

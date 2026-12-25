@@ -7,6 +7,7 @@ import { today, TP_LOG_DAYS } from './tp';
 import { trimUseLog } from './stats';
 import { respawnOf } from './mine';
 import { LOG_KEPT } from './farmLog';
+import { trimBonds } from './farmLife';
 
 /** Bytes of JSON per part: top-level fields, and `meta.<field>` for each meta field; sorted, biggest first. */
 export function measureSave(s: SaveSlot): { total: number; parts: [string, number][] } {
@@ -47,6 +48,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   if (m.home?.petDay) for (const uid of Object.keys(m.home.petDay)) if (!m.home.pets?.includes(uid) && m.home.petDay[uid]! < day) delete m.home.petDay[uid];
   // 농장 일지: the newest entries (a merge may bring old ones back).
   if (m.home?.log && m.home.log.length > LOG_KEPT) m.home.log = [...m.home.log].sort((a, b) => a.t - b.t).slice(-LOG_KEPT);
+  if (m.home?.bonds) { const box = new Set([...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])].map(x => x.uid)); trimBonds(m.home, u => box.has(u)); }
   // 배틀하우스 rooms already paid: the latest ones (keys are kept in the order they were first written).
   if (m.houseSeen) {
     const keys = Object.keys(m.houseSeen);

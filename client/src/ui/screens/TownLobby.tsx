@@ -461,7 +461,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c) });
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: run ? undefined : leadMon?.uid });
   // Every home shares the same map keys: a position on them is sent with whose home it is, and players in another home aren't
   // here (sameHome). The tag follows a visit starting or ending on the farm itself too (no map change then).
   const myHome = home.visitOwner ?? room?.me;

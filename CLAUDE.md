@@ -632,6 +632,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   thief's roll happens whatever lives there, so a guard / lowered odds = `ThiefSave.by` (WHO drove WHICH species off and HOW, `CHASE_HOW`). UI:
   `ui/components/FarmPets.tsx` (`JobBoard`, `LogTab`), HUD chip 📒, the 「자리를 비운 동안」 toast. Seen at work: `ui/home/farmWork.ts` (`actOf` per type →
   `Town` `spotSend` = a spot walks to a tile (orders, `spotPos`, `spotBusy`), effects minifx `farm_*`, `townFxReady` preloads). Tests `tests/farmPets.test.ts`.
+  농장 포켓몬의 생활 (owner's picks H5-H8 / H10, 2026-12): `game/farmLife.ts` (rules; home.ts and it import each other, so nothing of home.ts is
+  read while it loads). Routine `stateOf` (sleep / nap / meal / gather / shelter / play / work by hour, weather, `nocturnal`); useHome picks a place per
+  state and `spotSend`s them there when the hour changes during a visit. 먹이통 `fillBowl` (`h.bowl`, +10% jobs that day); `likesOf` = three likes (type /
+  nature flavour / size) → `comfortOf` 0-3 = more gifts; `h.bonds` (pair key `bondKey`, `startBond` families / RIVALS / CLOSE, +1 a day, +2 playing, levels at
+  0 / 6 / 18; 단짝 = +10% jobs, sleep side by side); wishes `h.asks` (1-2 a day, crop / ball / decor / friend / outing; `checkAsks(meta, event)`), the fifth granted
+  = a 추억 액자 (`KEEP`, `h.keeps`, `Placed.k` = whose). `lifeDaily` runs from `petDaily`. 놀이 가구 = decor cat 'play' (`PLAY_DECOR`, `TOYS`), all Emerald's
+  own pictures (secret base Slide / Tent / Surf Mat / Glass Ornament / Gold Shield, the Safari feeder, Route 111's sand; `tools/town/playdecor.py`; the approved
+  swing became the Slide because no game has a swing). `DecorDef.foot` / `decorTiles` = pieces standing on several tiles. A thrown ball is chased by
+  up to four (`throwBall`). UI `FarmPets.tsx` `PetLife` / `DecorLikes`. Tests `tests/farmRoutine.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab

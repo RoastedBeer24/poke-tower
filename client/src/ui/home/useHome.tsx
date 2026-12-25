@@ -6,7 +6,7 @@ import { actionOf } from '../keymap';
 // `hud` (the farm's seed in hand and what needs doing).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
-import { fastTravel, spotReact, townFx, townPop } from '../screens/Town';
+import { fastTravel, spotReact, townFx, townPop, spotSend, spotBusy, spotPos } from '../screens/Town';
 import { BagWindow, HOT_KEYS, Hotbar } from './Hotbar';
 import { mini } from '../miniFx';
 import { currentSlot, toast, useApp } from '../store';
@@ -15,11 +15,11 @@ import { sfx, playCry } from '../audio';
 import { loadFollowers } from '../follow';
 import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
-import { eul, iga, ida } from '../../game/battle/josa';
+import { eun, eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
   plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
-  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
+  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
   weedsOn, weedAt, bloomAt, cutAt,
   AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
@@ -37,11 +37,11 @@ import { lootText, noteSighting } from '../../game/townLife';
 import { canCatch, wildDone } from '../../game/catch';
 import type { CatchTarget } from '../screens/useTownLife';
 import { useFarmWork, type FarmScene, type Worker } from './farmWork';
-import { nocturnal } from '../../game/farmPets';
+import { addBond, asksNow, askFor, askText, areRivals, bestOf, bowlFull, checkAsks, comfortOf, grantedText, isResting, keepOf, KEEP, BOWL, liked, likesOf, NAP_PIECES, sameFamily, stageOf, stateOf, STATE_KO, toysOn, type Granted, type PetState } from '../../game/farmLife';
 import { logsOf, logText } from '../../game/farmLog';
 import { awayText } from '../components/FarmPets';
 export { HOUSE_LEVELS };
-import type { Meta } from '../../game/types';
+import type { Meta, Mon } from '../../game/types';
 import { api } from '../../net/api';
 
 export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'log' | 'dex' | 'visit';
@@ -77,7 +77,7 @@ async function friendList(): Promise<string[]> {
   try { return (await api.friends()).friends.filter(f => f.status === 'friend').map(f => f.username); } catch { return []; }
 }
 
-export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean; openCatch?: (c: CatchTarget) => void }) {
+export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean; openCatch?: (c: CatchTarget) => void; /** the uid of the Pokemon walking behind you */ lead?: string }) {
   const { here, me, night, openMenu, openCafe, openForge, openSandwich, openPoffin, online, openCatch } = opts;
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
@@ -87,7 +87,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const atHome = HOME_MAPS.has(here);
   // Where the farm's buildings stand now (yours, or the friend's you visit); furniture on the farm keeps its tile.
   const [placing, setPlacing] = useState<BuildingId | null>(null);
-  const petAt = useRef(new Map<string, [number, number]>());   // where each farm Pokemon started this visit
+  const [farmBall, setFarmBall] = useState<{ x: number; y: number } | null>(null);   // a ball thrown on the farm, until one fetches it
+  const movesRef = useRef<{ id: string; to: [number, number] }[]>([]);                // farm Pokemon off to where the hour takes them
+  const pondAt = useRef(new Map<string, [number, number]>());
+  const petAt = useRef(new Map<string, { at: [number, number]; st: PetState; to: [number, number] }>());   // where each farm Pokemon started this visit
   const lotsNow = useMemo(() => {
     const vv = visit?.view;
     if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
@@ -176,13 +179,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   /** Tiles where nothing may be tilled / put: buildings and their door fronts, furniture, the farm's people and gates. */
   const blockedOn = (map: string, h: HomeSave): Set<number> => {
     const out = new Set<number>();
-    if (map !== FARM) { for (const p of h.placed) if (p.map === map) out.add(plotAt(p.x, p.y, map)); return out; }
+    if (map !== FARM) { for (const p of h.placed) if (p.map === map) for (const [x, y] of decorTiles(p)) out.add(plotAt(x, y, map)); return out; }
     for (const [id, at] of Object.entries(lotsNow) as [BuildingId, [number, number]][]) {
       for (const c of lotCells(id, at)) out.add(c);
       const f = doorFront(id, at);
       if (f) out.add(f[1] * FARM_W + f[0]);
     }
-    for (const p of h.placed) if (p.map === FARM) out.add(p.y * FARM_W + p.x);
+    for (const t of farmTaken(h.placed)) out.add(t);
     for (const sp of spots[FARM] ?? []) if (!sp.id.startsWith('plot') && !sp.wander) out.add(sp.y * FARM_W + sp.x);
     for (let y = 0; y < 40; y++) for (let x = 0; x < FARM_W; x++) if (reservedTile(x, y)) out.add(y * FARM_W + x);
     out.add(FARM_ARRIVE.y * FARM_W + FARM_ARRIVE.x);
@@ -535,14 +538,21 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (const p of placed) {
       const d = DECOR[p.id];
       if (!d) continue;
-      (out[p.map] ??= []).push({ id: `decor:${p.map}:${p.x},${p.y}`, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), talk: () => (v ? { name: '', text: `${ida(d.name)}.` }
-        : { name: '', text: `${ida(d.name)}.`, choices: [
-          { label: '옮기기', run: () => { setMoving(p); openMenu('decor'); } },
-          { label: '좌우 반전', run: () => { updateSlot(s => { flipDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
-          { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
-          { label: '그대로 두기', run: () => undefined }] }) });
+      const id = `decor:${p.map}:${p.x},${p.y}`, own = v ? undefined : p.id === KEEP ? keepOf(h!, p) : undefined;
+      const text = p.id === KEEP ? (own ? `「${own.who}의 추억 액자」다. 고마운 마음이 담겨 있다.` : '포켓몬이 선물한 추억 액자다.') : `${ida(d.name)}.${!v && p.id === BOWL && p.map === FARM ? (bowlFull(h!) ? '\n\n오늘 몫이 가득 차 있다.' : '\n\n비어 있다. 작물을 채우면 농장 포켓몬이 하루 동안 더 힘을 낸다.') : ''}`;
+      const talk = (): Talk => (v ? { name: '', text } : { name: '', text, choices: [
+        ...(p.id === BOWL && p.map === FARM && !bowlFull(homeOf(currentSlot().meta)) ? [{ label: '먹이통 채우기', run: () => openMenu('pets') }] : []),
+        { label: '옮기기', run: () => { setMoving(p); openMenu('decor'); } },
+        { label: '좌우 반전', run: () => { updateSlot(s => { flipDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
+        { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
+        { label: '그대로 두기', run: () => undefined }] });
+      const l = (out[p.map] ??= []);
+      l.push({ id, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), talk });
+      // A big piece stands on more than its own tile.
+      if (!d.flat) decorTiles(p).slice(1).forEach(([x, y], k) => l.push({ id: `${id}:${k}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: 'check', talk }));
     }
-    const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name, ability: '' })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '', ability: m.ability }));
+    if (farmBall) farm.push({ id: 'farmball', kind: 'npc', x: farmBall.x, y: farmBall.y, gfx: 'decor_g_ball', face: 'down', flat: true, hint: 'none', talk: () => ({ name: '', text: '' }) });
+    const pets = v ? v.pets.map((p, i) => ({ uid: `v${i}`, species: p.species, shiny: p.shiny, name: p.name, ability: '', mon: null as Mon | null })) : petsOf(meta).map(m => ({ uid: m.uid, species: m.species, shiny: !!m.shiny, name: m.nickname ?? '', ability: m.ability, mon: m as Mon | null }));
     // Each farm Pokemon starts on a random open tile of the opened land (owner's call: no fixed places), kept for the
     // visit so a redraw doesn't move it, and roams far from there.
     const covered = new Set((Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => lotCells(id, at)));
@@ -551,7 +561,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const open = (x: number, y: number) => petGround(x, y, land) && !covered.has(y * FARM_W + x);
     // 잠자리 (owner's pick 8): at night they come home and sleep near the house; on a rain / snow night under the eaves
     // (the row just below the house or a building). Kept apart from their daytime spots, so morning scatters them again.
-    const wet = (v ? weatherAt() : farmWeather(h!)) !== null;
+    const wxNow = v ? weatherAt() : farmWeather(h!), wet = wxNow !== null;
     const doorKeep = new Set([HOUSE_DOOR[1] * FARM_W + HOUSE_DOOR[0], (HOUSE_DOOR[1] + 1) * FARM_W + HOUSE_DOOR[0], ...(Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => { const f = doorFront(id, at); return f ? [f[1] * FARM_W + f[0]] : []; })]);
     const bedOk = (x: number, y: number) => open(x, y) && !doorKeep.has(y * FARM_W + x);
     const beds = (): [number, number][] => {
@@ -566,37 +576,72 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (bedOk(x, y) && Math.abs(x - HOUSE_DOOR[0]) + Math.abs(y - HOUSE_DOOR[1] - 2) <= 4) near.push([x, y]);
       return [...eaves, ...near];
     };
-    const bedList = night ? beds() : [];
+    // 하루 일과 (game/farmLife.ts stateOf): where each one is by what it is up to; in the middle of a visit it walks there.
+    const around = (cx: number, cy: number, r: number) => { const l: [number, number][] = []; for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (bedOk(x, y) && Math.abs(x - cx) + Math.abs(y - cy) <= r) l.push([x, y]); return l; };
+    const piece = (id: string) => placed.find(p => p.map === FARM && p.id === id);
+    const placeFor = (st: PetState): [number, number][] => {
+      if (st === 'sleep' || st === 'shelter') return beds();
+      if (st === 'nap') return NAP_PIECES({ placed } as HomeSave).flatMap(p => (DECOR[p.id]!.foot ? around(p.x, p.y + 1, 1) : around(p.x, p.y, 1)));
+      if (st === 'meal') { const b = piece(BOWL); return b ? around(b.x, b.y + 1, 2) : around(HOUSE_DOOR[0], HOUSE_DOOR[1] + 3, 3); }
+      if (st === 'gather') { const f = piece('decor_g_campfire'); return f ? around(f.x, f.y, 2) : around(HOUSE_DOOR[0], HOUSE_DOOR[1] + 4, 3); }
+      return [];
+    };
+    const stay = new Map<string, [number, number]>();   // where each one is going to be (uid)
     const crew: Worker[] = [];
+    movesRef.current = [];
     pets.forEach((p, i) => {
-      const up = night && nocturnal(p.species, p.ability);   // up at night: it works or keeps watch instead of sleeping
-      const asleep = night && !up;
-      const key = `${v ? visit!.owner : ''}:${p.uid}${asleep ? ':night' : ''}`;
-      let at = petAt.current.get(key);
-      if (!at || !open(at[0], at[1])) {
-        const all: [number, number][] = asleep ? bedList.filter(([x, y]) => !covered.has(y * FARM_W + x)) : [];
+      const st = stateOf(p, now, wxNow), asleep = isResting(st), idle = asleep || st === 'meal' || st === 'gather' || st === 'shelter';
+      const key = `${v ? visit!.owner : ''}:${p.uid}`, had = petAt.current.get(key), id = `ranch:home${i}`;
+      const pick = (): [number, number] => {
+        let all = placeFor(st).filter(([x, y]) => open(x, y));
+        const pal = asleep && p.mon ? bestOf(h!, p.mon, petsOf(meta))?.with : undefined, by = pal ? stay.get(pal.uid) : undefined;
+        if (by) { const near = around(by[0], by[1], 1).filter(([x, y]) => open(x, y)); if (near.length) all = near; }   // 단짝 sleep side by side
         if (!all.length) for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y)) all.push([x, y]);
-        at = all[Math.floor(Math.random() * all.length)] ?? [16, 30];
-        petAt.current.set(key, at);
+        return all[Math.floor(Math.random() * all.length)] ?? [16, 30];
+      };
+      let at: [number, number];
+      if (!had) { at = pick(); petAt.current.set(key, { at, st, to: at }); stay.set(p.uid, at); }
+      else {
+        at = had.at;
+        if (had.st !== st) { had.st = st; const to = idle ? pick() : null; had.to = to ?? had.to; if (to) { movesRef.current.push({ id, to }); covered.add(to[1] * FARM_W + to[0]); } }
+        else if (!open(had.at[0], had.at[1]) && !open(had.to[0], had.to[1])) { at = had.at = had.to = pick(); }
+        stay.set(p.uid, had.to);
       }
       const [x, y] = at;
       covered.add(y * FARM_W + x);
       const name = p.name || koSpecies(p.species);
-      const id = `ranch:home${i}`;
-      crew.push({ id, species: p.species, asleep });
-      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: asleep ? 0 : 10, ...(asleep ? { temper: 'sleep' as const } : {}), talk: () => {
+      const others = pets.map((o, k) => ({ o, id: `ranch:home${k}` })).filter(x => x.o.uid !== p.uid), pal = p.mon ? bestOf(h!, p.mon, petsOf(meta)) : null;
+      crew.push({
+        id, species: p.species, asleep, state: st, wish: !!p.mon && !!askFor(h!, p.uid, now),
+        parent: others.find(x => sameFamily(x.o.species, p.species) && stageOf(x.o.species) > stageOf(p.species))?.id,
+        buddy: pal ? others.find(x => x.o.uid === pal.with.uid)?.id : undefined, rival: others.find(x => areRivals(x.o.species, p.species))?.id,
+      });
+      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: idle ? 0 : 10, ...(asleep ? { temper: 'sleep' as const } : {}), talk: () => {
         if (asleep && v) return { name, text: `${iga(name)} 새근새근 자고 있다. 깨우지 말자.` };
         playCry(p.species);
-        if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다.` }; }
+        if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다. (${STATE_KO[st]})` }; }
         const play = (k: keyof typeof PLAY) => {
           const a = PLAY[k];
-          let r: PetTalk = { first: false, gift: null };
-          updateSlot(s => { r = petTalk(s.meta, p.uid, Math.random, k); });
+          let r: PetTalk = { first: false, gift: null }, got: Granted[] = [];
+          const chase = k === 'ball' ? throwBall(id, crewRef.current) : [];
+          updateSlot(s => {
+            r = petTalk(s.meta, p.uid, Math.random, k);
+            const hh = homeOf(s.meta), all = petsOf(s.meta), self = all.find(m => m.uid === p.uid);
+            if (k === 'ball') { got = checkAsks(s.meta, { k: 'ball', uid: p.uid }); if (r.first && self) for (const c of chase) { const o = pets[Number(c.slice('ranch:home'.length))], m = o && all.find(x => x.uid === o.uid); if (m) addBond(hh, self, m, 1, Date.now()); } }
+          });
           spotReact(id, a.emotion, a.motion);
+          showGranted(got, id);
           sfx(k === 'ball' ? 'confirm' : 'select');
           toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(`${GOOD_NAME[r.gift]}${(r.n ?? 1) > 1 ? ` ${r.n}개` : ''}`)} 가져왔다!` : '') + (r.ore ? ` 땅을 파서 ${ORES[r.ore.k as keyof typeof ORES]?.name ?? r.ore.k} ${r.ore.n}개를 찾아왔다!` : '') + (r.find ? ` 킁킁거리더니 ${itemName(r.find.id)} ${r.find.n}개를 주워 왔다!` : ''));
         };
-        return { name, text: asleep ? `${iga(name)} ${wet ? '처마 밑에서 ' : '집 앞에서 '}꾸벅꾸벅 졸다가 눈을 떴다. 무엇을 해 줄까?` : `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
+        const h1 = homeOf(currentSlot().meta), wish = askFor(h1, p.uid), m1 = p.mon!;
+        const lack = !wish && comfortOf(h1, m1) < 3 ? likesOf(m1).find(l => !liked(h1, l)) : undefined;
+        const line = st === 'nap' ? `${iga(name)} 낮잠을 자다가 눈을 떴다.` : asleep ? `${iga(name)} ${wet ? '처마 밑에서 ' : '집 앞에서 '}꾸벅꾸벅 졸다가 눈을 떴다.`
+          : st === 'meal' ? `${iga(name)} 아침을 먹고 있다.` : st === 'gather' ? `${iga(name)} 친구들과 모여 쉬고 있다.` : st === 'shelter' ? `${iga(name)} 처마 밑에서 비를 피하고 있다.` : st === 'play' ? `${iga(name)} 신나게 뛰어놀고 있다.` : `${iga(name)} 이쪽을 바라보고 있다.`;
+        const more = wish ? `\n\n${askText(currentSlot().meta, wish)}.` : lack ? `\n\n${lack.want}.` : '';
+        const give = wish?.k === 'crop' && haveGood(h1, wish.a as GoodId) > 0 ? wish.a as GoodId : null;
+        return { name, text: `${line}${more}${more ? '' : ' 무엇을 해 줄까?'}`, choices: [
+          ...(give ? [{ label: `${GOOD_NAME[give]} 건네기`, run: () => { let got: Granted[] = []; updateSlot(s => { got = checkAsks(s.meta, { k: 'crop', uid: p.uid }); }); spotReact(id, 6, 'hop'); showGranted(got, id); } }] : []),
           ...(Object.keys(PLAY) as (keyof typeof PLAY)[]).map(k => ({ label: PLAY[k].label, run: () => play(k) })),
           { label: '그만두기', run: () => undefined },
         ] };
@@ -621,14 +666,14 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         map: FARM, crops, dry, ripe, rare, soil, weeds: h ? weedsOn(h).filter(i => !covered.has(i)).map(i => { const q = plotXY(i); return { x: q.x, y: q.y }; }) : [],
         house: { x: HOUSE_DOOR[0] + 1, y: HOUSE_DOOR[1] + 2 }, shed: front('shed'), smithy: front('smithy'), casks: [...at('cask0'), ...at('cask1'), ...at('cask2')], hives: [...at('hive0'), ...at('hive1'), ...at('hive2')], post: { x: 23, y: 10 },
         ground: () => { for (let k = 0; k < 40; k++) { const x = 3 + Math.floor(Math.random() * 40), y = 8 + Math.floor(Math.random() * 28); if (open(x, y)) return { x, y }; } return null; },
-        night, wet: (v ? weatherAt() : farmWeather(h!)) === 'rain',
+        night, wet: wxNow === 'rain', toys: toysOn(placed),
       };
       crewRef.current = crew;
     }
     // 낫: flower cells cut back to grass, and today's weeds (not where a building, a person or furniture stands)
     if (h) {
       const taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
-      for (const p of h.placed) if (p.map === FARM) taken.add(p.y * FARM_W + p.x);
+      for (const t of farmTaken(h.placed)) taken.add(t);
       for (const i of h.mown ?? []) { const { x, y } = plotXY(i); farm.push({ id: `plotmown${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'none', ground: 'farm_grass', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
       for (const i of weedsOn(h)) {
         if (taken.has(i)) continue;
@@ -640,8 +685,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     // a 'sea' spot on the map's surf cells). A friend's visit shows the friend's pond.
     (v ? v.pond ?? [] : pondFish(meta)).forEach((p, i) => {
       const key = `${v ? visit!.owner : ''}:pond${i}:${p.species}`;
-      let at = petAt.current.get(key);
-      if (!at) { at = [4 + Math.floor(Math.random() * 6), 23 + Math.floor(Math.random() * 5)]; petAt.current.set(key, at); }
+      let at = pondAt.current.get(key);
+      if (!at) { at = [4 + Math.floor(Math.random() * 6), 23 + Math.floor(Math.random() * 5)]; pondAt.current.set(key, at); }
       const name = koSpecies(p.species);
       farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', wander: 8, hint: 'check',
         talk: () => ({ name: '', text: `${iga(name)} 연못에서 느긋하게 헤엄치고 있다.${v ? '' : '\n\n(연못에 풀어 둘 포켓몬은 X 메뉴 「마이 하우스」의 포켓몬 탭에서 고를 수 있다.)'}` }) });
@@ -697,6 +742,46 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   }, [slot, visit, clock, night, online, atHome, lotsNow]);
 
   useFarmWork(here === FARM, crewRef.current, () => sceneRef.current);
+  useEffect(() => { for (const m of movesRef.current.splice(0)) spotSend(m.id, { to: { x: m.to[0], y: m.to[1] }, near: false, hold: 0 }); }, [spots]);
+  useEffect(() => { if (here !== FARM) { petAt.current.clear(); setFarmBall(null); } }, [here]);
+  /** A thrown ball: every free farm Pokemon runs after it (the one it was thrown for first); returns the others' spot ids. */
+  function throwBall(id: string, crew: Worker[]): string[] {
+    const p = me.current, s = sceneRef.current;
+    if (!p || p.map !== FARM || !s) return [];
+    let to: { x: number; y: number } | null = null;
+    for (let k = 0; k < 60 && !to; k++) { const g = s.ground(); if (g && Math.abs(g.x - p.x) + Math.abs(g.y - p.y) <= 7 && Math.abs(g.x - p.x) + Math.abs(g.y - p.y) >= 3) to = g; }
+    if (!to) return [];
+    const t = to, run = [id, ...crew.filter(w => w.id !== id && !w.asleep && (w.state === 'work' || w.state === 'play') && !spotBusy(w.id) && spotPos(w.id)).map(w => w.id).slice(0, 3)];
+    setFarmBall(t);
+    let got = false;
+    for (const w of run) spotSend(w, { to: t, near: true, run: true, hold: 1600, then: ok => {
+      if (ok) { spotReact(w, got ? 1 : 9, got ? 'hop' : 'spin'); if (!got) townFx(FARM, t.x, t.y, 'farm_fairy', 0, 0.44); got = true; }
+      setFarmBall(null);
+    } });
+    setTimeout(() => setFarmBall(null), 9000);
+    return run.slice(1);
+  }
+  /** Wishes granted: say so, with hearts over the one it was for. */
+  function showGranted(list: Granted[], id?: string) {
+    for (const g of list) {
+      sfx('level'); toast(`💞 ${grantedText(g)}`);
+      const p = id ? spotPos(id) : null;
+      if (p) townFx(FARM, p.x, p.y, 'farm_heart', 0, 0.5);
+    }
+  }
+  // Wishes that need no talk: a piece now on the farm, a friend moved in, an outing with the one that walks behind you.
+  const leadUid = opts.lead;
+  useEffect(() => {
+    const h = currentSlot()?.meta.home;
+    if (!h?.asks || visit) return;
+    const open = asksNow(h).filter(a => !a.done && h.pets.includes(a.uid));
+    const out = open.find(a => a.k === 'outing' && a.a === here && a.uid === leadUid);
+    if (!out && !open.some(a => (a.k === 'decor' ? h.placed.some(p => p.map === FARM && p.id === a.a) : a.k === 'friend' && h.pets.includes(a.a!)))) return;
+    let got: Granted[] = [];
+    updateSlot(s => { got = checkAsks(s.meta, out ? { k: 'outing', uid: out.uid, a: here } : undefined); });
+    showGranted(got);
+  }, [meta.home, here, leadUid, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   /** The house door leads by the house's level. */
   const alias = (key: string): string | Talk => {
@@ -798,8 +883,18 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground away from where
    * people arrive (warps, the tiles round them, the taxi stand), posters on a real wall indoors. */
   const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed): Promise<string> => {
-    const m = await loadWalk(map), d = DECOR[id];
-    if (!d) return '없는 가구예요.';
+    const m = await loadWalk(map);
+    if (!DECOR[id]) return '없는 가구예요.';
+    const placed = homeOf(currentSlot().meta).placed.filter(q => q.map === map && !(self && q.x === self.x && q.y === self.y));
+    const other = new Set(placed.flatMap(q => decorTiles(q).map(t => t.join())));
+    for (const [tx, ty] of decorTiles({ id, x, y })) {
+      const why = other.has(`${tx},${ty}`) ? '다른 가구와 겹쳐요.' : tileFits(m, id, map, tx, ty, self);
+      if (why) return DECOR[id]!.foot ? `${why} (${eun(DECOR[id]!.name)} 여러 칸을 차지해요)` : why;
+    }
+    return '';
+  };
+  const tileFits = (m: Awaited<ReturnType<typeof loadWalk>>, id: string, map: string, x: number, y: number, self?: Placed): string => {
+    const d = DECOR[id]!;
     if (visit) return '친구 집의 가구는 옮길 수 없어요.';
     const open = (cx: number, cy: number) => m.walk[cy]?.[cx] === '1';
     if (y < 0 || x < 0 || y >= m.walk.length || x >= (m.walk[0]?.length ?? 0)) return '그 자리에는 놓을 수 없어요.';
@@ -818,7 +913,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     })) return '건물이나 건물 문 앞에는 놓을 수 없어요.';
     const p = me.current;
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
-    if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && s.id !== (self ? `decor:${self.map}:${self.x},${self.y}` : ''))) return '그 자리에는 이미 무언가 있어요.';
+    if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && !(self && (s.id === `decor:${self.map}:${self.x},${self.y}` || s.id.startsWith(`decor:${self.map}:${self.x},${self.y}:`))) && !s.id.startsWith('plotweed'))) return '그 자리에는 이미 무언가 있어요.';
     return '';
   };
   /** Furniture from the hotbar onto tile (x, y) of `map` (A facing it). */
@@ -873,7 +968,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
 }
 
 /** Farm furniture's tiles (buildings never cover them). */
-const farmTaken = (placed: Placed[]) => new Set(placed.filter(p => p.map === FARM).map(p => p.y * FARM_W + p.x));
+const farmTaken = (placed: Placed[]) => new Set(placed.filter(p => p.map === FARM).flatMap(p => decorTiles(p).map(([x, y]) => y * FARM_W + x)));
 /** Ground a farm Pokemon may start on: grass or path of the front yard or of land already opened (farmground.json). */
 function petGround(x: number, y: number, land: number) {
   const g = farmGround as { rows: string[]; till: string[] };
