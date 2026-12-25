@@ -492,8 +492,10 @@ export function wildWeights(pool: WildDef[], type: string | null = null): number
 }
 export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: number): WildDef[] {
   const ws = Array.isArray(wx) ? wx : [wx];
-  return WILD.filter(w => w.where.includes(place) && (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month)));
+  return WILD.filter(w => w.where.includes(place) && defOpen(w, slot, ws, month));
 }
+/** Whether a kind may come at this part of the day, weather and month (its place apart). */
+export const defOpen = (w: WildDef, slot: DaySlot, ws: Wx[], month: number) => (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month));
 export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean; slot: number; w: number }
 // Visitors (owner's call, 2026-12): each player sees their OWN (seeded by `salt` = meta.wildSalt, so shinies and catches are
 // personal), several per place: a place has WILD_SLOTS-ish slots by its size, and each slot's visitor changes every WILD_SEG

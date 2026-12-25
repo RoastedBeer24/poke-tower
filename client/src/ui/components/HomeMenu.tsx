@@ -29,9 +29,11 @@ import { SmithyUpgrade } from './SmithyUpgrade';
 import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
 import { DecorLikes, JobBoard, LogTab, PetLife } from './FarmPets';
+import { BarnTab } from './BarnTab';
+import { BARNS, barnLevel, buyBarn } from '../../game/barn';
 import { FISH } from '../../game/games/fishing';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['barn', '축사'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
 /** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
@@ -133,6 +135,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
         {tab === 'decor' && <DecorTab h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
+        {tab === 'barn' && <BarnTab onPlace={onPlace} />}
         {tab === 'log' && <LogTab />}
         {tab === 'visit' && <VisitTab online={online} />}
       </div>
@@ -446,6 +449,11 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
       {!ART_PENDING.has('mill') && row('mill', `풍차${h.mill ? ' (지음)' : ''}`, '밀을 밀가루로 빻아요(가공기 목록의 「밀가루」). 밀가루는 가공기에서 빵으로 구워요. 집에서 구운 빵은 샌드위치를 만들 때 넣으면 효과가 더 오래가요.', h.mill ? null : MILL_PRICE, MILL_LEVEL, () => {
         if (!confirm(`${tpText(MILL_PRICE)}를 내고 풍차를 지을까요?`)) return;
         if (buy(buyMill, '풍차를 지었어요! 세울 자리를 골라 주세요.')) onPlace?.('mill');
+      })}
+      {row('barn', h.barn ? BARNS[barnLevel(h)]!.name + ' (지음)' : '축사', '우유 · 알 · 양털 · 꿀을 내는 포켓몬을 농장 6마리와 따로 들여요. 밀로 만든 사료를 먹이면 은별 · 금별이 나와요. (「축사」 탭)', barnLevel(h) < BARNS.length - 1 ? BARNS[barnLevel(h) + 1]!.price : null, BARNS[Math.min(BARNS.length - 1, barnLevel(h) + 1)]!.level, () => {
+        const nx = BARNS[barnLevel(h) + 1]!, first = !barnLevel(h);
+        if (!confirm(`${tpText(nx.price)}를 내고 ${first ? '축사를 지을' : '축사를 늘릴'}까요?`)) return;
+        if (buy(buyBarn, first ? '축사를 지었어요! 세울 자리를 골라 주세요.' : '축사를 늘렸어요! 8마리까지 들일 수 있어요.') && first) onPlace?.('barn');
       })}
     </div>
   );

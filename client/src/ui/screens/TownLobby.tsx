@@ -69,7 +69,7 @@ const FriendCard = lazyOf<Close & { username: string }>(() => import('./Card'), 
 const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWindow');
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
-const SmartRotom = lazyOf<Close & { here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
+const SmartRotom = lazyOf<Close & { start?: 'find'; here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
 const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
 const RaceGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'RaceGame');
@@ -304,7 +304,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'finder' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -757,6 +757,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
         { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
         { id: 'sightdex', icon: '📖', label: '통합 도감', note: `장소별 · 목격 ${Object.values(meta.sightings ?? {}).filter(e => e.n).length}종 · 낚시 ${fishN}종 · 출하`, run: () => setCorner('sightdex') },
+        { id: 'finder', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기', run: () => setCorner('finder') },
         { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
       ] },
       { id: 'logs', group: '도감 · 기록', icon: '🏆', label: '업적 · 기록', note: `업적 ${meta.achievements.length}개 · 등반 · 통계`, sub: [
@@ -920,7 +921,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
-      {corner === 'rotom' && <SmartRotom onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} onTaxi={to => {
+      {(corner === 'rotom' || corner === 'finder') && <SmartRotom key={corner} start={corner === 'finder' ? 'find' : undefined} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} onTaxi={to => {
         let ok = false;
         updateSlot(sl => { ok = rideTaxi(sl.meta, here, to, isNight()); });
         if (!ok) { toast('지금은 택시를 부를 수 없어요.'); return; }

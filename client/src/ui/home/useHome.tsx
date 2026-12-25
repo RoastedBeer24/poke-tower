@@ -6,7 +6,7 @@ import { actionOf } from '../keymap';
 // `hud` (the farm's seed in hand and what needs doing).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
-import { fastTravel, spotReact, townFx, townPop, spotSend, spotBusy, spotPos } from '../screens/Town';
+import { fastTravel, spotReact, townFx, townFxReady, townPop, spotSend, spotBusy, spotPos } from '../screens/Town';
 import { BagWindow, HOT_KEYS, Hotbar } from './Hotbar';
 import { mini } from '../miniFx';
 import { currentSlot, toast, useApp } from '../store';
@@ -36,6 +36,8 @@ import { gardenGuests, guestGiftTaken, lurePieces, takeGuestGift } from '../../g
 import { lootText, noteSighting } from '../../game/townLife';
 import { canCatch, wildDone } from '../../game/catch';
 import type { CatchTarget } from '../screens/useTownLife';
+import { BARNS, barnLevel, barnMons, barnReady } from '../../game/barn';
+import { barnLine, brushNow, gatherNow } from '../components/BarnTab';
 import { useFarmWork, type FarmScene, type Worker } from './farmWork';
 import { addBond, asksNow, askFor, askText, areRivals, bestOf, bowlFull, checkAsks, comfortOf, grantedText, isResting, keepOf, KEEP, BOWL, liked, likesOf, NAP_PIECES, sameFamily, stageOf, stateOf, STATE_KO, toysOn, type Granted, type PetState } from '../../game/farmLife';
 import { logsOf, logText } from '../../game/farmLog';
@@ -44,7 +46,7 @@ export { HOUSE_LEVELS };
 import type { Meta, Mon } from '../../game/types';
 import { api } from '../../net/api';
 
-export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'log' | 'dex' | 'visit';
+export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'log' | 'dex' | 'visit';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
@@ -89,11 +91,12 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const [placing, setPlacing] = useState<BuildingId | null>(null);
   const [farmBall, setFarmBall] = useState<{ x: number; y: number } | null>(null);   // a ball thrown on the farm, until one fetches it
   const movesRef = useRef<{ id: string; to: [number, number] }[]>([]);                // farm Pokemon off to where the hour takes them
+  const barnAt = useRef(new Map<string, [number, number]>());
   const pondAt = useRef(new Map<string, [number, number]>());
   const petAt = useRef(new Map<string, { at: [number, number]; st: PetState; to: [number, number] }>());   // where each farm Pokemon started this visit
   const lotsNow = useMemo(() => {
     const vv = visit?.view;
-    if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
+    if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, casks: vv.casks, mill: vv.mill, barn: vv.barn, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
     const hh = homeOf(clone({ home: meta.home }) as Meta);
     return lotsOf(hh, meta.works?.forge?.home ?? 0, farmTaken(hh.placed));
   }, [slot, visit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -475,6 +478,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       cask0: () => caskTalk(0), cask1: () => caskTalk(1), cask2: () => caskTalk(2),
       mill: () => (v ? { name: '', text: '풍차다. 날개가 바람을 받아 천천히 돌고 있다.' }
         : { name: '풍차', text: '풍차다. 밀을 넣으면 맷돌이 돌아 밀가루가 된다. 밀가루는 가공기에서 빵으로 구울 수 있다.', choices: [{ label: '밀 빻기', run: () => openMenu('craft') }, ...moveChoice('mill'), { label: '그만두기', run: () => undefined }] }),
+      barn: () => {
+        if (v) return { name: '', text: `${owner}의 축사다. 안에서 포켓몬들이 뒹구는 소리가 난다.` };
+        const hh = homeNow(currentSlot().meta), n = barnReady(hh), who = hh.barnMons?.length ?? 0;
+        return { name: BARNS[barnLevel(hh)]!.name, text: `${who ? `포켓몬 ${who}마리가 지내는 축사다.` : '텅 빈 축사다. 생산물을 내는 포켓몬을 들일 수 있다.'}${n ? `\n\n거둘 생산물이 ${n}개 있다.` : ''}`, choices: [
+          ...(n ? [{ label: `모두 거두기 (${n})`, run: () => { if (gatherNow() && lotsNow.barn) townFx(FARM, lotsNow.barn[0] + 1, lotsNow.barn[1] + 4, 'sign'); } }] : []),
+          { label: '축사 살펴보기', run: () => openMenu('barn') }, ...moveChoice('barn'), { label: '그만두기', run: () => undefined }] };
+      },
     };
     // 숙성통: empty = put in a processed good (CASKS.hold at most); full = how far it has aged, take it out any time.
     const STAR_KO = ['보통', '은별 ★', '금별 ★★'];
@@ -505,11 +515,11 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const b = BUILDINGS[id], talk = talkOf[id], [px, py] = picSpot(id, at), door = doorAt(id, at);
       const warp = BUILDING_WARPS[id] !== undefined;
       const talks = !warp && door ? door : null;   // the shed / smithy door (= its picture's spot)
-      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, face: 'down', hint: talks || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
+      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, face: 'down', hint: (talks && door![0] === px) || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
       for (const c of lotCells(id, at)) {
         const x = c % FARM_W, y = (c - x) / FARM_W;
         if ((x === px && y === py && (talks || b.w === 1)) || (warp && door && door[0] === x && door[1] === y)) continue;
-        farm.push({ id: `bld:${id}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: 'none', face: 'down', talk });
+        farm.push({ id: `bld:${id}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: talks && door![0] === x && door![1] === y ? 'check' : 'none', face: 'down', talk });
       }
     }
     // The ways into the areas not opened yet: a cut tree / boulder on the path (땅 넓히기).
@@ -681,6 +691,24 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
       }
     }
+    // 축사 (game/barn.ts): by day, when it is dry, its Pokemon graze in front of it.
+    if (h && lotsNow.barn && !wet && !night) {
+      const [bx, by] = lotsNow.barn, f = doorFront('barn', lotsNow.barn)!, lawn = around(f[0], f[1] + 2, 3).filter(([x, y]) => y > by + 3 && open(x, y));
+      for (const m of barnMons(meta)) {
+        const key = `barn:${m.uid}:${bx}:${by}`, keep = barnAt.current.get(key), at = keep && open(keep[0], keep[1]) ? keep : lawn.filter(([x, y]) => open(x, y))[Math.floor(Math.random() * lawn.length)] ?? lawn.find(([x, y]) => open(x, y));
+        if (!at) continue;
+        barnAt.current.set(key, at);
+        covered.add(at[1] * FARM_W + at[0]);
+        const name = m.nickname || koSpecies(m.species), id = `barnmon:${m.uid}`, o = h.barnOut?.[m.uid];
+        farm.push({ id, kind: 'mon', x: at[0], y: at[1], species: m.species, shiny: !!m.shiny, wander: 2, talk: () => {
+          playCry(m.species);
+          return { name, text: `${barnLine(name)}${o ? `\n\n${iga(GOOD_NAME[o.g])} 준비되어 있다.` : ''}`, choices: [
+            ...(o ? [{ label: `${GOOD_NAME[o.g]} 거두기`, run: () => { if (gatherNow(m.uid)) spotReact(id, 0, 'hop'); } }] : []),
+            { label: '쓰다듬기', run: () => { brushNow(m.uid); spotReact(id, 6, 'hop'); } },
+            { label: '축사 살펴보기', run: () => openMenu('barn') }, { label: '그만두기', run: () => undefined }] };
+        } });
+      }
+    }
     // 수족관 연못: fish from the 낚시 도감 swimming in the farm pond (home.py PLAN's pond: x 4-9, y 23-27; Town keeps
     // a 'sea' spot on the map's surf cells). A friend's visit shows the friend's pond.
     (v ? v.pond ?? [] : pondFish(meta)).forEach((p, i) => {
@@ -743,7 +771,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
 
   useFarmWork(here === FARM, crewRef.current, () => sceneRef.current);
   useEffect(() => { for (const m of movesRef.current.splice(0)) spotSend(m.id, { to: { x: m.to[0], y: m.to[1] }, near: false, hold: 0 }); }, [spots]);
-  useEffect(() => { if (here !== FARM) { petAt.current.clear(); setFarmBall(null); } }, [here]);
+  useEffect(() => { if (here !== FARM) { petAt.current.clear(); barnAt.current.clear(); setFarmBall(null); } else townFxReady(['sign']); }, [here]);
   /** A thrown ball: every free farm Pokemon runs after it (the one it was thrown for first); returns the others' spot ids. */
   function throwBall(id: string, crew: Worker[]): string[] {
     const p = me.current, s = sceneRef.current;
@@ -804,6 +832,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         {(() => { const o = thiefOdds(meta); return ripe > 0 || o.why ? <span className="chip" title="밤에 익은 작물이 있으면 야생 포켓몬이 한 칸 서리해 갈 수 있어요. 악 · 격투 타입이나 강한 농장 포켓몬, 불면 · 의기양양 특성이 있으면 줄고, 위협 · 날카로운눈 · 통찰 · 프레셔 · 플라워베일 · 리프가드 · 프렌드가드 특성이나 허수아비가 있으면 오지 않아요.">{o.why ? `🛡 서리꾼 막음 (${o.why})` : `🌙 서리꾼 ${Math.round(o.p * 100)}%`}</span> : null; })()}
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
+        {barnReady(h) > 0 && <button type="button" className="chip" title="축사에 거둘 생산물이 있어요" onClick={() => { sfx('select'); openMenu('barn'); }}>🥛 축사 {barnReady(h)}</button>}
         {!!(h.pets.length || h.log?.length) && <button type="button" className="chip" onClick={() => { sfx('select'); openMenu('log'); }}>📒 농장 일지{news ? ` ${news}` : ''}</button>}
       </div>
     );

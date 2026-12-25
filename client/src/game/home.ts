@@ -28,6 +28,8 @@ import { Rng } from './rng';
 import { farmTeamOf, petName as petNameOf, jobN, hasAb, JOB, DRIZZLE_DAYS, type FarmTeam } from './farmPets';
 import { addLog, PRANKS, type FarmLog, type ThiefNote } from './farmLog';
 import { lifeDaily, nextKeep, comfortOf, teamExtra, KEEP, type AsksSave, type Keepsake } from './farmLife';
+import { BUILDINGS } from './homeLots';
+import { BARNS, barnDaily, barnLevel, leaveBarn, type BarnOut } from './barn';
 import farmground from '../data/farmground.json';
 import homeSkins from '../data/homeskins.json';
 
@@ -591,6 +593,9 @@ export interface HomeSave {
   coolAt?: number;
   /** 풍차 (owner's pick 5): built */
   mill?: 1;
+  /** 축사 (game/barn.ts): its level, who lives there, fodder left, settled up to which day, produce waiting, portions eaten a day,
+   *  the last gathering of each (the merge) */
+  barn?: number; barnMons?: string[]; fodder?: number; barnDay?: number; barnOut?: Record<string, BarnOut>; fed?: Record<number, number>; barnTook?: Record<string, { d: number; g: AnimalGood; n: number }>;
   pets: string[]; // box Pokemon uids living here (max 6)
   petDay: Record<string, number>; // a pet's last day talked to (its gift and friendship once a day)
   petGot?: Record<string, GoodId>; // the gift each pet gave on its petDay (a cloud merge gives back one of a gift taken on both devices)
@@ -1281,6 +1286,7 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
   hiveHoney(h, now, farmSkills(meta).hive ?? 0, jobN(hp.team!, 'Bug'));
   coolCasks(h, now, jobN(hp.team!, 'Ice'));
   petDaily(meta, h, hp.team!, now);
+  barnDaily(meta, h, now);
   return collectBatches(h, now);
 }
 function rainPetOf(h: HomeSave, t: FarmTeam | undefined) { if (t && hasAb(t, 'drizzle')) h.rainPet = 1; else delete h.rainPet; }
@@ -1555,8 +1561,8 @@ export function berryToSeed(h: HomeSave, g: BerryId, n = 1): number {
   return k;
 }
 
-type Buy = { ok: true; back?: number } | { ok: false; why: string };
-const pay = (meta: Meta, n: number, src: TpSource = 'home'): Buy => {
+export type Buy = { ok: true; back?: number } | { ok: false; why: string };
+export const pay = (meta: Meta, n: number, src: TpSource = 'home'): Buy => {
   if ((meta.tp ?? 0) < n) return { ok: false, why: 'TP가 모자라요.' };
   addTp(meta, -n, src);
   return { ok: true };
@@ -1665,6 +1671,7 @@ export function setPets(meta: Meta, uids: string[], now = Date.now()): string[] 
   tick(meta, now); // growth so far with the pets that were here (Grass speeds it up, Water waters)
   const was = new Set(h.pets);
   h.pets = [...new Set(uids)].filter(u => have.has(u)).slice(0, MAX_PETS);
+  for (const u of h.pets) leaveBarn(h, u);
   for (const m of meta.storage?.mons ?? []) if (h.pets.includes(m.uid) && !was.has(m.uid)) noteDiary(m, 'home');
   rainPetOf(h, farmTeam(meta, now));
   return h.pets;
@@ -1733,6 +1740,7 @@ export function migrateHome(meta: Meta): void {
   if (!meta.storage) return;
   const box = new Set(meta.storage.mons.map(m => m.uid));
   if (h.pets.some(u => !box.has(u))) h.pets = h.pets.filter(u => box.has(u));
+  for (const u of h.barnMons ?? []) if (!box.has(u) || h.pets.includes(u)) leaveBarn(h, u);
 }
 /** House Pokemon still in the box (one sent to the ranch, or gone, no longer lives here). */
 export const petUids = (meta: Meta): string[] => petsOf(meta).map(m => m.uid);
@@ -1808,6 +1816,8 @@ export interface HomeView {
   smithy?: number;
   /** 양봉통 count and where every building stands (game/homeLots.ts lotsOf) */
   hives?: number;
+  /** 숙성통 count, the windmill, the barn's level */
+  casks?: number; mill?: 1; barn?: number;
   lots?: Partial<Record<string, [number, number]>>;
 }
 export function homeView(meta: Meta, now = Date.now()): HomeView {
@@ -1818,7 +1828,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   const h = homeOf(m);
   return {
     level: h.level, plots: 0, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0, smithy: Math.min(3, Math.max(0, (meta.works?.forge?.home ?? 0) | 0)),
-    hives: Math.min(3, h.hives ?? 0), lots: h.lots ?? {}, pond: pondFish(meta),
+    hives: Math.min(3, h.hives ?? 0), casks: Math.min(CASKS.max, h.casks ?? 0), ...(h.mill ? { mill: 1 as const } : {}), barn: barnLevel(h), lots: h.lots ?? {}, pond: pondFish(meta),
     field: [...plotIds(h), ...h.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
       const s = plotState(h, i, now), p = h.field[i];
       return s === 'locked' || s === 'untilled' ? [] : [{ i, ...(p?.c ? { c: p.c } : {}), s, gfx: plotGfx(h, i, now) }];
@@ -1829,7 +1839,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
 /** Limits of an uploaded view (server/src/home.ts checks the same). */
 export const VIEW_PLACED_MAX = 300, VIEW_NAME_MAX = 20, VIEW_PLOTS_MAX = 1200;
 const GFX = /^[a-z0-9_]{1,40}$/, STATES: PlotState[] = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
-const LOT_IDS = ['green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2'];
+const LOT_IDS = Object.keys(BUILDINGS);
 function cleanLots(v: unknown): Partial<Record<string, [number, number]>> {
   const out: Partial<Record<string, [number, number]>> = {};
   if (!v || typeof v !== 'object') return out;
@@ -1868,7 +1878,7 @@ export function cleanView(v: unknown): HomeView | null {
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
   return { level, plots: 0, land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0),
-    hives: int(o.hives, 0, 3, 0), lots: cleanLots(o.lots),
+    hives: int(o.hives, 0, 3, 0), casks: int(o.casks, 0, CASKS.max, 0), ...(o.mill === 1 ? { mill: 1 as const } : {}), barn: int(o.barn, 0, BARNS.length - 1, 0), lots: cleanLots(o.lots),
     pond: (Array.isArray(o.pond) ? o.pond : []).slice(0, POND_MAX).flatMap(p => {
       const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
       return typeof x.species === 'string' && /^[a-z0-9]{1,40}$/.test(x.species) ? [{ species: x.species, shiny: x.shiny === true }] : [];

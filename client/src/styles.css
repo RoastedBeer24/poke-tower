@@ -1267,3 +1267,11 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .rf-hearts-glow { animation: rf-glow 1s ease-out; display: inline-block; }
 @keyframes rf-glow { 0% { transform: scale(1); text-shadow: none; } 30% { transform: scale(1.35); text-shadow: 0 0 10px #ff6f9a; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .refresh-hop, .refresh-pop, .rf-idle, .rf-pet, .rf-love, .rf-munch, .rf-yuck, .rf-jump, .rf-burst, .rf-hand.down, .rf-fly-treat, .rf-fly-ball, .rf-hearts-glow { animation-duration: 0.01s; } }
+/* 포켓몬 찾기 (MonFinder.tsx) */
+.finder-hits { display: flex; flex-wrap: wrap; gap: 6px; }
+.finder-hits .btn { display: inline-flex; align-items: center; gap: 4px; }
+.finder-hits img { image-rendering: pixelated; object-fit: contain; }
+.finder-card { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
+.finder-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.3)); }
+.finder-row.out { border-color: #3aa655; background: rgba(58, 166, 85, 0.12); }
+@media (max-width: 760px) { .finder-card { grid-template-columns: 1fr; } }

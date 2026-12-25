@@ -4,7 +4,7 @@
 import { koSpecies } from './dex';
 import { eul, eun, gwa, iga } from './battle/josa';
 
-export type LogKind = 'water' | 'pick' | 'plant' | 'weed' | 'chase' | 'steal' | 'eat' | 'heal' | 'prank' | 'warm' | 'splash' | 'bond' | 'feud' | 'peace' | 'ask' | 'keep' | 'toy' | 'meal';
+export type LogKind = 'water' | 'pick' | 'plant' | 'weed' | 'chase' | 'steal' | 'eat' | 'heal' | 'prank' | 'warm' | 'splash' | 'bond' | 'feud' | 'peace' | 'ask' | 'keep' | 'toy' | 'meal' | 'barn';
 export interface FarmLog {
   id: string; t: number; k: LogKind;
   /** who did it (its name then), and the other one of a pair */
@@ -74,7 +74,7 @@ export function logText(e: FarmLog, good: (g: string) => string): string {
 /** Lines of the later kinds (game/farmLife.ts fills them in). */
 export const EXTRA_TEXT: Partial<Record<LogKind, (e: FarmLog, good: string) => string>> = {};
 export const LOG_ICON: Record<LogKind, string> = {
-  water: '💧', pick: '🧺', plant: '🌱', weed: '🌿', chase: '🛡', steal: '🌙', eat: '😋', heal: '💗', prank: '😼', warm: '🔥', splash: '☔', bond: '💞', feud: '💢', peace: '🤝', ask: '💬', keep: '🎁', toy: '🎾', meal: '🍲',
+  water: '💧', pick: '🧺', plant: '🌱', weed: '🌿', chase: '🛡', steal: '🌙', eat: '😋', heal: '💗', prank: '😼', warm: '🔥', splash: '☔', bond: '💞', feud: '💢', peace: '🤝', ask: '💬', keep: '🎁', toy: '🎾', meal: '🍲', barn: '🥛',
 };
 
 /** 서리꾼 수첩: each wild raider seen on the farm: visits, how often it was chased off, caught, the last day. */

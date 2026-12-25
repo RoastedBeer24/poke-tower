@@ -175,3 +175,8 @@ export function signTrial(meta: Meta, uid: string, ticket = false): ScoutResult 
   if (!trial || !c) return { ok: false, why: '체험 기간이 끝났어요.' };
   return sign(meta, c, ticket);
 }
+/** How the scout may bring a kind (포켓몬 찾기): an ordinary candidate, a special individual, or never. */
+export function scoutKind(id: string): 'pool' | 'special' | null {
+  if (BANDS.some((_, i) => poolFor(i).includes(id))) return 'pool';
+  return specials().includes(id) ? 'special' : null;
+}

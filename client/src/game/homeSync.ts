@@ -12,9 +12,10 @@
 //            (the newer copy's layout, the others spare, at most MAX_SPRINKLERS, any beyond refunded).
 import type { Meta } from './types';
 import {
-  BAG_PRICE, CANS, CASKS, GREENHOUSE, HIVES, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
+  BAG_PRICE, CANS, CASKS, GREENHOUSE, HIVES, MILL_PRICE, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
 } from './home';
+import { BARNS, fixBarnMerge } from './barn';
 
 type Rec = Record<string, unknown>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -147,6 +148,9 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
       const g = (aNewer ? b : a).petGot?.[u];
       if (g) take(g, 1);
     }
+    fixBarnMerge(h, a, b, o, take);
+    for (let l = o?.barn ?? 0; l < Math.min(a.barn ?? 0, b.barn ?? 0); l++) refund += BARNS[l + 1]?.price ?? 0;
+    if (!o?.mill && a.mill && b.mill) refund += MILL_PRICE;
     // Upgrades bought on both copies: the merged level is the higher one, the steps both bought are paid back once.
     const lv0 = o?.level ?? 0, land0 = o?.land ?? 0, can0 = o?.can ?? 0;
     for (let l = lv0; l < Math.min(a.level, b.level); l++) refund += HOUSE_LEVELS[l + 1]?.price ?? 0;

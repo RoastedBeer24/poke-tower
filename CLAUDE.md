@@ -641,6 +641,14 @@ right away (then reported). Ask only real design decisions with no clear answer.
   own pictures (secret base Slide / Tent / Surf Mat / Glass Ornament / Gold Shield, the Safari feeder, Route 111's sand; `tools/town/playdecor.py`; the approved
   swing became the Slide because no game has a swing). `DecorDef.foot` / `decorTiles` = pieces standing on several tiles. A thrown ball is chased by
   up to four (`throwBall`). UI `FarmPets.tsx` `PetLife` / `DecorLikes`. Tests `tests/farmRoutine.test.ts`.
+  축사 (owner's pick 18, 2026-12, `game/barn.ts`, tab 「축사」 `ui/components/BarnTab.tsx`): a farm building (homeLots 'barn', 4x4, Emerald's own Day Care
+  house from Route 117: `tools/town/barn.py`), `BARNS` 4 / 8 places for produce Pokemon only (`produceOf`), apart from the 6 farm Pokemon (one home
+  each: `setBarn` / `leaveBarn`). `barnDaily` (from `tick`) leaves one produce a day each (`h.barnOut`, 7 days pile up, seeded by uid + day); 사료 = wheat x3
+  (`h.fodder`) gives stars by friendship (`starOddsOf`). By day they graze in front of it (useHome `barnmon:`). Merge: `fixBarnMerge` (fed / barnTook).
+  A new building must also be in the server's `LOT_IDS` (`server/src/home.ts`) and in `HomeView`, or friends' visits stop uploading.
+  포켓몬 찾기 (owner's pick 22, `game/monFinder.ts` `whereIs`, `ui/components/MonFinder.tsx`, the phone's app + X menu 도감): name / 초성 → wild places with
+  hours, weather, months and the next chance (`nextOpen`, 14 days ahead), out there now, fishing, scout (`scoutKind`), evolution, roamers, thieves; taxi there.
+  A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab
