@@ -150,7 +150,7 @@ def processed():
 
 
 OWN = os.path.join(HERE, 'home_icons')
-OWN_CROPS = {'pumpkin': 'watmel'}   # crop id -> berry tree it grows through
+OWN_CROPS = {'pumpkin': 'watmel', 'wheat': 'cornn'}   # crop id -> berry tree it grows through
 
 
 def own_icon(name, side=24):
@@ -163,16 +163,18 @@ def own_icon(name, side=24):
 
 
 def own(meta):
-    for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store', 'cask']:
+    for name in ['pumpkin', 'fert_basic', 'fert_deluxe', 'hut', 'greenhouse', 'hive', 'store', 'cask', 'flour', 'mill']:
+        if not os.path.exists(os.path.join(OWN, name + '.png')): continue   # pictures still pending (home.ts ART_PENDING)
         own_icon(name).save(os.path.join(PUB, 'home', 'items', name + '.png'))
     own_icon('pumpkin').save(os.path.join(PUB, 'cafe', 'pumpkin.png'))
     for name in ['t_hoe', 't_hoe2', 't_hoe3', 't_pickaxe', 't_pickaxe2', 't_pickaxe3', 't_pickaxe4']:
         own_icon(name, 30).save(os.path.join(PUB, 'forge', 'goods', name + '.png'))
     # The farm buildings (game/homeLots.ts BUILDINGS: w tiles wide). The town draws a picture centred on its spot, so a
     # building an even number of tiles wide gets one empty tile on its right: its spot is then x0 + w // 2.
-    for name, tiles in [('greenhouse', 5), ('shed', 3), ('smithy', 4)]:
+    for name, tiles in [('greenhouse', 5), ('shed', 3), ('smithy', 4), ('mill', 3)]:
+        if not os.path.exists(os.path.join(OWN, f'bld_{name}.png')): continue
         im = Image.open(os.path.join(OWN, f'bld_{name}.png')).convert('RGBA')
-        if name in ('smithy',):   # trimmed to its picture, centred in its four tiles
+        if name in ('smithy', 'mill'):   # trimmed to its picture, centred in its four tiles
             im = im.crop(im.getbbox())
         out = Image.new('RGBA', ((tiles + 1 - tiles % 2) * 16, im.height), (0, 0, 0, 0))
         out.alpha_composite(im, ((tiles * 16 - im.width) // 2, 0))
@@ -190,7 +192,7 @@ def main():
     meta = json.load(open(os.path.join(CHARS, 'chars.json')))
     crops = [(cid, icon(name), tree) for cid, (name, tree) in ITEMS.items()]
     crops += [(cid, api_icon(name), tree) for cid, (name, tree) in API_CROPS.items()]
-    crops += [(cid, own_icon(cid), tree) for cid, tree in OWN_CROPS.items()]
+    crops += [(cid, own_icon(cid), tree) for cid, tree in OWN_CROPS.items() if os.path.exists(os.path.join(OWN, cid + '.png'))]
     for cid, ic, tree in crops:
         ic.save(os.path.join(PUB, 'home', 'items', cid + '.png'))
         if cid in API_CROPS:   # the café takes them too (game/games/cafe.ts FARM_CROPS)

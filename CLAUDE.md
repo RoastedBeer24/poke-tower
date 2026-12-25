@@ -617,7 +617,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `home.ts` `ART_PENDING` = pieces / crop / building whose pictures are not drawn yet (PixelLab's monthly allowance ran out, 2026-12): hidden from
   the 원예 노점, the smithy, the 꾸미기 tab and the 가공기 list (`productShown`) until `python3 tools/farm_pl.py <dir>` (+ `crops_pl.py <dir> wheat`)
   makes them; then copy the chosen drafts to `tools/home_icons/` / `tools/crops/`, run `farm_pl.py build`, `home.py`, `crops_pl.py build` and
-  empty the set. Tests `tests/farmLife.test.ts`.
+  empty the set. Pictures drawn outside instead (Gemini, owner's call): `python3 tools/gemini_import.py <picture> <id>` (ids in its `SPECS`:
+  cuts a flat magenta / green background, fits the game size, small palette, hard alpha; writes `tools/home_icons/` / `tools/crops/`), then the
+  same builds (`home.py` skips icons / buildings whose pictures are still missing). Tests `tests/farmLife.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab
