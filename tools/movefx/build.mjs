@@ -34,20 +34,22 @@ async function renderLayer(L) {
   const meta = { fps: 30, loop: false, duration: 1, ...mod.meta };
   const [W, H] = meta.size, [OX, OY] = meta.origin;
   const speed = L.speed ?? 1;
-  const span = Math.min(L.cut ?? meta.duration, meta.duration) / speed; // seconds on screen
+  const skip = L.skip ?? 0; // start this many seconds into the effect (steam without the puff's flash)
+  const span = (Math.min(L.cut ?? meta.duration, meta.duration) - skip) / speed; // seconds on screen
   const n = Math.max(1, Math.round(span * FPS) + 1);
   // a palette may be named after one of pixelfx's ramps ('ice', 'metal'...)
   const opts = Object.fromEntries(Object.entries(L.opts ?? {}).map(([k, v]) => [k, typeof v === 'string' && core.PAL[v] ? core.PAL[v] : v]));
   const fx = core.createFx(mod, { x: OX, y: OY, ...opts });
   const frame = core.createFrame(W, H);
   const frames = [];
+  for (let k = 0; k < Math.round(skip * FPS); k++) fx.update(1 / FPS);
   for (let i = 0; i < n; i++) {
     if (i > 0) fx.update(speed / FPS);
     core.clearFrame(frame);
     fx.draw(frame);
     // fade the last quarter when the effect is cut short
     const fade = (L.cut && L.cut < meta.duration ? Math.min(1, (n - 1 - i) / Math.max(1, n * 0.25)) : 1)
-      * (meta.loop && !L.loop ? Math.min(1, (i + 1) / 3) : 1); // a loop starts mid-cycle: let it come in (unless played as a loop)
+      * ((meta.loop && !L.loop) || skip ? Math.min(1, (i + 1) / 3) : 1); // a loop starts mid-cycle: let it come in (unless played as a loop)
     const col = new Uint8ClampedArray(W * H * 4), lit = new Uint8ClampedArray(W * H * 4);
     for (let p = 0; p < W * H; p++) {
       const c = frame.color[p], l = frame.light[p];

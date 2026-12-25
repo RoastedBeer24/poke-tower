@@ -53,7 +53,7 @@ export interface Mon {
 
 /** One line of a box Pokemon's diary (`game/diary.ts`): d = local day number (`tp.ts` today()), v = detail:
  *  met = where from, win1 = mode, streak = `${mode}:${wins}`, ribbon = its name, evo = `${from}>${to}`, home = none. */
-export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo' | 'trip' | 'refresh';
+export type DiaryKind = 'met' | 'win1' | 'streak' | 'ribbon' | 'home' | 'evo' | 'trip' | 'refresh' | 'spa';
 export interface DiaryEntry { d: number; k: DiaryKind; v?: string }
 
 /** Lifetime record of one Pokemon. */
@@ -224,6 +224,7 @@ export interface Meta {
   trades?: string[]; // completed trade ids (applied once)
   coopPaid?: string[]; // co-op climb ids whose end rewards were paid (once each; last 20)
   expedition?: import('./expedition').ExpeditionSave; // 포켓몬 파견 원정
+  spa?: import('./spa').SpaSave; // 화산 온천: who is soaking (game/spa.ts)
   dowse?: import('./townLife').DowseSave; // 다우징: today's hidden items picked up
   sightings?: Record<string, import('./townLife').SightEntry>; // 목격 도감: wild Pokemon seen in the plaza / beach
   catchBalls?: Partial<Record<import('./catch').BallId, number>>; // 야외용 볼 (game/catch.ts)

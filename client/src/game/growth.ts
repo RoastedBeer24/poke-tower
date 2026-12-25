@@ -70,6 +70,7 @@ export function diaryLines(m: Mon, now = today()): [string, string][] {
       case 'ribbon': t = `${eul(e.v ?? '리본')} 받았다.`; break;
       case 'home': t = '마이 하우스로 이사해 함께 살기 시작했다.'; break;
       case 'refresh': t = `포켓리프레로 마음이 통했다. (♥${e.v ?? ''})`; break;
+      case 'spa': t = '불꽃산 온천에 처음 몸을 담갔다.'; break;
       case 'trip': t = `${ro(TRIP_KO[e.v ?? ''] ?? '먼 곳')} 원정을 다녀왔다.`; break;
       case 'evo': { const [a, b] = String(e.v ?? '').split('>'); t = b ? `${name(a)}에서 ${ro(name(b))} 진화했다!` : '진화했다!'; break; }
       default: t = '';

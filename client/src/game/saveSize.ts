@@ -56,6 +56,8 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   }
   // 파견 원정: collected trip ids, the latest 60 (only needed while another device may still hold the trip).
   if (m.expedition?.got && m.expedition.got.length > 60) m.expedition.got = m.expedition.got.slice(-60);
+  // 화산 온천: friendship gained is only counted for the day.
+  if (m.spa?.got && (m.spa.day ?? 0) < day) delete m.spa.got;
   if (m.dowse?.got && m.dowse.day !== undefined) m.dowse.got = m.dowse.got.filter(id => id.startsWith(`${m.dowse!.day}:`));
   // Counters at zero.
   if (m.stats) for (const [k, v] of Object.entries(m.stats)) if (!v) delete m.stats[k];

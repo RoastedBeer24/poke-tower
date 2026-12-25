@@ -45,6 +45,8 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
+import { SPA_KEEPER, SPA_RIM, MOOD_KO, bathers, moodOf } from '../../game/spa';
+import { petName as monName } from '../../game/farmPets';
 import { useTownLife, type CatchTarget } from './useTownLife';
 import { pendingForms, pickCatchForm } from '../../game/catch';
 import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
@@ -91,6 +93,7 @@ const WordDictGame = lazyOf<Close>(() => import('../components/games/WordDict'),
 const ShisenGame = lazyOf<Close>(() => import('../components/games/Shisen'), 'ShisenGame');
 const PokedokuGame = lazyOf<Close>(() => import('../components/games/Pokedoku'), 'PokedokuGame');
 const PokepipsGame = lazyOf<Close>(() => import('../components/games/Pokepips'), 'PokepipsGame');
+const SpaWindow = lazyOf<Close>(() => import('../components/Spa'), 'SpaWindow');
 const SandwichWindow = lazyOf<Close>(() => import('../components/Sandwich'), 'SandwichWindow');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
@@ -304,7 +307,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'finder' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'finder' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -698,6 +701,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'ferry_lapras', kind: 'mon', x: fx, y: fy + 1, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
       );
     }
+    // 화산 온천 (game/spa.ts): its keeper, and the rock rim to talk to it from
+    (all[VOLCANO] ??= []).push(
+      { id: 'spa_keeper', kind: 'npc', x: SPA_KEEPER[0], y: SPA_KEEPER[1], gfx: 'expert_f', face: 'left', talk: () => {
+        const bs = bathers(currentSlot().meta);
+        return { name: '온천지기', gfx: 'expert_f', text: bs.length ? `자네 포켓몬들이 아주 편해 보이는구먼.\n\n${bs.map(b => `${monName(b.mon)}: ${MOOD_KO[moodOf(b.mon.species)]}`).join('\n')}` : '불꽃산이 데워 주는 온천이라네. 포켓몬을 담가 두면 피로가 싹 풀리지.\n\n물을 싫어하는 녀석도 발은 담그더구먼. 허허.',
+          choices: [{ label: '온천에 포켓몬 담그기', run: () => setCorner('spa') }, { label: '그만둔다', run: () => undefined }] };
+      } },
+      ...SPA_RIM.map(([x, y]) => ({ id: `spa_rim:${x},${y}`, kind: 'npc' as const, x, y, gfx: 'none', hint: 'check' as const, talk: (): Talk => ({ name: '', text: '김이 모락모락 나는 온천이다. 따끈따끈하다.', choices: [{ label: '포켓몬 담그기', run: () => setCorner('spa') }, { label: '그만둔다', run: () => undefined }] }) })),
+    );
     // 달빛 숲: by day a fallen log lies across the forest's north-east path; it opens at night (the moon's phase on the sign).
     if (!isNight()) for (const [x, y] of MOON_LOG) (all[FOREST] ??= []).push({ id: `moonlog-${x}`, kind: 'npc', x, y, gfx: 'fallen_log', face: 'down', hint: 'check',
       talk: () => ({ name: '', text: `쓰러진 통나무가 길을 막고 있다. 너머의 숲은 낮에도 어둑하다.\n\n밤이 되면 길이 열린다고 한다. (오늘 밤의 달: ${moonIcon()}${isFullMoon() ? ' 보름달' : ''})` }) });
@@ -709,6 +721,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[9, 13], [30, 20], [42, 9], [13, 21], [14, 20], [36, 8], [3, 13]]) put(x, y); }
       for (const n of region?.[map]?.npcs ?? []) put(n.x, n.y);
       for (const g of region?.[map]?.signs ?? []) put(g.x, g.y);
+      if (map === VOLCANO) put(...SPA_KEEPER);
       if (map === UNDERGROUND) for (const [x, y] of RIFT_SPOTS) put(x, y);
       for (const r of RESIDENTS) for (const st of [...Object.values(r.at), ...Object.values(r.wet ?? {})]) if (st && st.map === map) put(st.x, st.y);
       return set;
@@ -958,6 +971,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shisen' && <ShisenGame onClose={() => setCorner(null)} />}
       {corner === 'pokedoku' && <PokedokuGame onClose={() => setCorner(null)} />}
       {corner === 'pokepips' && <PokepipsGame onClose={() => setCorner(null)} />}
+      {corner === 'spa' && <SpaWindow onClose={() => setCorner(null)} />}
       {corner === 'sandwich' && <SandwichWindow onClose={() => setCorner(null)} />}
       {corner === 'poffin' && <PoffinWindow onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}

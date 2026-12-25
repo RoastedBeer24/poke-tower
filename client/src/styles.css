@@ -1275,3 +1275,4 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .finder-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.3)); }
 .finder-row.out { border-color: #3aa655; background: rgba(58, 166, 85, 0.12); }
 @media (max-width: 760px) { .finder-card { grid-template-columns: 1fr; } }
+

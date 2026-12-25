@@ -2,7 +2,7 @@
 // invisible; the follower senses them) and the wild Pokemon of this 20-minute window (talk = a 목격 도감 record).
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
-import { townFx } from './Town';
+import { townFx, townFxReady, spotPos, spotReact } from './Town';
 import { type WildSpot, openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
@@ -10,7 +10,7 @@ import { EMO } from '../../game/followerTalk';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
 import { updateSlot } from '../save';
-import { currentSlot } from '../store';
+import { currentSlot, getState } from '../store';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
@@ -19,6 +19,8 @@ import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
+import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
+import { petName } from '../../game/farmPets';
 import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire } from '../../game/roam';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
@@ -58,6 +60,23 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const k = mealMult(currentSlot().meta, 'dowse');   // 탐색 파워 (game/sandwich.ts): twice as far
     return best <= 2 * k ? EMO.surprise : best <= 6 * k ? EMO.curious : null;
   }).current;
+  // 화산 온천: steam over the water, ripples round whoever is in it, a balloon now and then
+  useEffect(() => {
+    if (here !== SPA_MAP || getState().settings.lowFx) return;
+    townFxReady(['spa_steam', 'spa_ripple']);
+    let n = 0;
+    const t = setInterval(() => {
+      if (document.hidden || document.querySelector('.overlay')) return;
+      n++;
+      townFx(SPA_MAP, 15 + Math.floor(Math.random() * 4), 15 + Math.floor(Math.random() * 3), 'spa_steam', 0, 0.45);
+      const bs = bathers(currentSlot().meta), b = bs[n % Math.max(1, bs.length)];
+      if (!b) return;
+      const at = spotPos(`spa:${b.mon.uid}`);
+      if (at && moodOf(b.mon.species) !== 'feet') townFx(SPA_MAP, at.x, at.y, 'spa_ripple', 0, 0.3);
+      if (n % 4 === 0) spotReact(`spa:${b.mon.uid}`, spaEmote(b.mon.species), moodOf(b.mon.species) === 'dizzy' ? 'spin' : 'hop');
+    }, 1500);
+    return () => clearInterval(t);
+  }, [here]);
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
   const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
     // the ice cave's treasure tile stays clear of finds and visitors
@@ -70,6 +89,13 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   // Residents (광장의 하루)
   for (const map of new Set(RESIDENTS.flatMap(r => Object.values(r.at).map(s => s!.map)))) {
     for (const st of residentsOn(map, slot, wet)) add(map, { id: st.r.id, kind: 'npc', x: st.x, y: st.y, gfx: st.r.gfx, face: st.face, wander: st.wander, talk: (): Talk => ({ name: st.r.name, text: st.line, gfx: st.r.gfx }) });
+  }
+  // 화산 온천 (game/spa.ts): the bathers, in the water or dipping their feet at its edge
+  for (const b of bathers(meta)) {
+    const mood = moodOf(b.mon.species), [x, y] = (mood === 'feet' ? SPA_EDGE : SPA_WATER)[b.slot]!;
+    if (!followerSprite(b.mon.species)) continue;
+    add(SPA_MAP, { id: `spa:${b.mon.uid}`, kind: 'mon', x, y, species: b.mon.species, shiny: b.mon.shiny, face: 'down', ...(mood === 'feet' ? {} : { habitat: 'sea' as const, shallow: true }), ...(mood === 'swim' ? { wander: 3 } : {}),
+      talk: (): Talk => { playCry(b.mon.species); return { name: petName(b.mon), text: spaLine(b.mon.species) }; } });
   }
 
   // Hidden items (다우징): from the map's open tiles minus fixed people / signs, the same on every device.

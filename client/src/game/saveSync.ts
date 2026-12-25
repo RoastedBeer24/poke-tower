@@ -99,6 +99,7 @@ export const RULES: Tree = {
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
     itemBag: { '*': 'spend' },
+    spa: 'newer', // 화산 온천
     dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
     sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count', big: 'max', small: 'min', heavy: 'max', light: 'min' } }, // 목격 도감 (c = caught; big / small = 포획 크기 기록판)
     catchBalls: { '*': 'count' }, // 야외용 볼

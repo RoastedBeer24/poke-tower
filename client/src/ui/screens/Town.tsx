@@ -38,6 +38,8 @@ export interface Spot {
   shiny?: boolean;
   /** Where a wild one roams (grass cells, or deep water for ones you meet surfing); big = a strong one, drawn larger. */
   habitat?: 'grass' | 'sea';
+  /** in shallow water (the hot spring): more of it stays above the waterline */
+  shallow?: boolean;
   big?: boolean;
   /** How a wild one behaves (N11): shy ones keep away, bold ones come at you, sleeping ones stay put. */
   temper?: 'shy' | 'bold' | 'sleep';
@@ -1640,7 +1642,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           g.save();
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
           const swim = swimming;
-          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + 9); g.clip(); }
+          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + (d.a.spot?.shallow ? 14 : 9)); g.clip(); }
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
           g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, y + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
           g.restore();

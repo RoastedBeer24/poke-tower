@@ -7,6 +7,8 @@ const STONE = ['#1c1814', '#3a322a', '#5e5246', '#8a7c6a', '#b4a690', '#d8ccb4']
 const SHINE = ['#203050', '#3c64a0', '#6aa0e0', '#a8d4ff', '#e0f2ff', '#ffffff'];
 const BALL = ['#3a0a0a', '#8a1c1c', '#e0403a', '#ff8a7a', '#ffd8d0', '#ffffff'];
 const LEAF = ['#0c2a10', '#1e5a22', '#3c9a3a', '#7ad860', '#c8f8a8', '#ffffff'];
+const STEAM = ['#a8b4bc', '#c4ced4', '#dce4e8', '#eef3f5', '#ffffff'];
+const SPRING = ['#4a90c8', '#6ab0e0', '#8accf6', '#b0e0fc', '#dcf4ff', '#ffffff'];
 const ROSE = ['#3a0a2c', '#7a1c5c', '#c83c94', '#ff7ac8', '#ffc0e8', '#ffffff'];
 // achievement tiers (game/achievements.ts TIER_COLOR): plain, 동, 은, 금, 백금
 const TIER = [
@@ -164,6 +166,16 @@ export const MINI = {
   farm_chase: { layers: [
     { fx: 'impacts/hit-spark', opts: { palette: GOLD }, speed: 1.1, scale: 0.8 },
     { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.1, speed: 1.4, cut: 0.9, scale: 0.45 },
+  ] },
+  // 화산 온천 (ui/screens/useTownLife.ts)
+  spa_steam: { layers: [
+    { fx: 'spawn/poof', opts: { palette: STEAM }, speed: 0.5, skip: 0.3, cut: 1.6, scale: 0.4 },
+    { fx: 'spawn/poof', opts: { palette: STEAM, seed: 7 }, t: 0.5, speed: 0.5, skip: 0.3, cut: 1.4, scale: 0.3 },
+  ] },
+  spa_ripple: { layers: [{ fx: 'water/ripples', opts: { palette: SPRING }, speed: 1, cut: 1.9, scale: 0.8 }] },
+  spa_heart: { layers: [
+    { fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.1, cut: 1.7, scale: 0.8 },
+    { fx: 'pickups/collect-burst', opts: { palette: ROSE }, t: 0.35, scale: 0.7 },
   ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),

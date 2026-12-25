@@ -4,7 +4,7 @@
 export interface HowToSection { h: string; lines: string[] }
 export type HowToId =
   | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle' | 'bike'
-  | 'refresh'
+  | 'refresh' | 'spa'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
   | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict'
@@ -423,6 +423,10 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
     { h: '게임 포인트 (GP)', lines: ['게임코너의 게임을 할 때마다 GP가 쌓여요. 판돈을 거는 게임은 건 TP 100마다 1 GP, 게임기 · 퍼즐 게임기는 결과에 따라 받아요 (한 판에 적어도 1 GP).', 'GP는 TP로 살 수 없고, 경품 교환소에서만 써요.'] },
     { h: '경품 교환', lines: ['게임코너에서만 받는 인형(나무지기 · 아차모 · 물짱이, 큰 레지 인형), 귀한 볼, 박스 배경, 트레이너 카드 테두리가 있어요.', '박스 배경 · 카드 테두리는 한 번 받으면 계속 쓸 수 있어요.'] },
     { h: '캡슐 머신', lines: ['GP를 넣고 돌리면 인형 · 쿠션, GP가 조금 든 캡슐, 꽝 중 하나가 나와요.', '이미 가진 가구가 나오면 캡슐 조각이 돼요. 조각 10개로 원하는 캡슐 가구를 골라 받을 수 있어요.'] },
+  ],
+  spa: [
+    { h: '화산 온천', lines: ['불꽃산 기슭 한가운데의 온천이에요. 박스 포켓몬을 3마리까지 담가 둘 수 있어요. 게임을 꺼도 시간은 흘러요.', '4분마다 친밀도가 1씩 올라요. 한 마리가 하루에 15까지, 포켓리프레와는 따로 세요.', '데리고 나올 때 친밀도가 올라요. 다 채운 뒤에는 더 오르지 않으니 다른 포켓몬과 바꿔 주세요.'] },
+    { h: '저마다 다른 모습', lines: ['물 타입은 헤엄치고, 불꽃 · 땅 · 바위 타입은 물가에 앉아 발만 담가요. 그래도 친밀도는 똑같이 올라요.', '마이 하우스에 가 있는 포켓몬은 담글 수 없어요.'] },
   ],
   expedition: [
     { h: '원정 보내기', lines: ['갈 곳을 고르고, 박스 포켓몬 3마리와 원정 시간(1 · 4 · 8 · 12시간)을 정해 보내요. 한 번에 3팀까지 보낼 수 있어요.', '시간이 다 되면 스마트로토무의 「파견 원정」에서 「받기」를 눌러 가져온 것을 받아요. 돌아오면 알림함에도 알려 줘요.', '원정 중인 포켓몬도 배틀에는 그대로 나갈 수 있어요. 체험 중인 포켓몬은 보낼 수 없어요.'] },

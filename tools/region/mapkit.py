@@ -588,6 +588,12 @@ class Map:
                 v = self.cells[y * W + x]
                 mid, coll = v & 0x3FF, (v >> 10) & 3
                 m, attr = metatile(mid)
+                # `mix`: a piece with another ground under it (불꽃산's hot spring rocks on ash): {(x, y): (ground, behaviour)}
+                mix = getattr(self, 'mix', {}).get((x, y))
+                if mix:
+                    if mix[0] is not None:
+                        m = tuple(metatile(mix[0])[0][:4]) + tuple(m[4:8])
+                    attr = 0x1000 | (mix[1] if mix[1] is not None else attr & 0xFF)
                 wr += '1' if coll == 0 and (attr & 0xFF) not in MB_SURF else '0'
                 gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
                 rr += '1' if sand and coll == 0 and (attr & 0xFF) in (MB_SAND, MB_DEEP_SAND) else '0'

@@ -649,6 +649,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   포켓몬 찾기 (owner's pick 22, `game/monFinder.ts` `whereIs`, `ui/components/MonFinder.tsx`, the phone's app + X menu 도감): name / 초성 → wild places with
   hours, weather, months and the next chance (`nextOpen`, 14 days ahead), out there now, fishing, scout (`scoutKind`), evolution, roamers, thieves; taxi there.
   A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.
+  화산 온천 (owner's pick 13, `game/spa.ts`, `ui/components/Spa.tsx`): at 불꽃산 기슭 (`volcano.py` 'o': Lavaridge Town's own rock-rimmed spring, its ground swapped
+  for ash by `mapkit` `Map.mix`); up to 3 box Pokemon soak in real time (1 friendship / 4 min, 15 a day each, `meta.spa`), `moodOf` by type: Water swims, Fire /
+  Ground / Rock only dip their feet on the rim; bathers are town spots (`Spot.shallow` = clipped less than pond ones), steam / ripples pixelfx `spa_*`.
+  `tools/movefx` layers take `skip` = start that many seconds into the effect.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab

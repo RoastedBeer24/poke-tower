@@ -5,6 +5,8 @@ Ways out: south = 초록 숲길, west = 은빛 설원 (snowfield.py). Drawn from
   '.' ash ground   's' a signpost
   '^' a raised rock outcrop (a rectangle 2+ by 2+: Mt. Chimney's mesa set, lip on top, sides, cliff face below;
       an ash ring all round it)
+  'o' the hot spring (a 6x5 rectangle: Lavaridge Town's own rock-rimmed spring, the rocks' ground swapped for ash;
+      its water counts as a pond so bathing Pokemon are clipped at the waterline: game/spa.ts)
   'L' lava (the crater, open to the top edge): the cell left of it is the rock wall facing right, right of it the wall
       facing left, below it the ash bank, read off Mt. Chimney's crater."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -61,12 +63,30 @@ for y in range(P.h):
             P.g[y][x] = '.'
 
 
+# 화산 온천 (owner's pick 13, 2026-12)
+SPA = (14, 14, 6, 5)
+RIM = {'nw': 0x299, 'n': 0x29b, 'ne': 0x29d, 'sw': 0x2b1, 's': 0x2b3, 'se': 0x2b5}
+RIM_W, RIM_E = (0x2a1, 0x2a1, 0x2a9), (0x2a5, 0x2a5, 0x2ad)
+SPRING = ((0x2a3, 0x2bc, 0x2a3, 0x2a3), (0x2bb, 0x31d, 0x31d, 0x2bb), (0x2aa, 0x2a3, 0x2bc, 0x2ac))
+for y in range(SPA[1], SPA[1] + SPA[3]):
+    for x in range(SPA[0], SPA[0] + SPA[2]):
+        assert P.g[y][x] == '.', f'the hot spring covers {P.g[y][x]} at {x},{y}'
+        P.g[y][x] = 'o'
+
+
 def lava(x, y):
     return P.at(x, y) == 'L'
 
 
 def piece(P, x, y):
     c = P.at(x, y)
+    if c == 'o':
+        i, j = x - SPA[0], y - SPA[1]
+        if j in (0, 4):
+            return RIM[('n' if j == 0 else 's') + ('w' if i == 0 else 'e' if i == 5 else '')], True
+        if i in (0, 5):
+            return (RIM_W if i == 0 else RIM_E)[j - 1], True
+        return SPRING[j - 1][i - 1], False
     if c == 'L':
         # the crater narrows downward with Mt. Chimney's corner pieces on the lava's last cell of a row
         if not lava(x, y + 1) and y + 1 < P.h and not lava(x - 1, y):
@@ -98,6 +118,8 @@ def piece(P, x, y):
 
 m = Map('asdal/volcano', P.w, P.h, 'MtChimney', (4, 33), name='불꽃산 기슭')
 lay(m, P, piece)
+m.mix = {(x, y): (None, 0x10) if 0 < x - SPA[0] < 5 and 0 < y - SPA[1] < 4 else (ASH, 0)
+         for y in range(SPA[1], SPA[1] + SPA[3]) for x in range(SPA[0], SPA[0] + SPA[2])}
 south = edge_warps(m, P, 's', '.', 'asdal/forest', 2, 'up')     # 0-1: the forest's north path
 west = edge_warps(m, P, 'w', '.', 'asdal/snowfield', 0, 'right')  # 2-3: the snowfield's east path (snowfield.py)
 assert len(south) == 2 and len(west) == 2, (south, west)
