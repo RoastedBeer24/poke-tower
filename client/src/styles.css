@@ -1165,15 +1165,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .catch-stage.grab { cursor: grab; }
 .catch-stage.grabbing { cursor: grabbing; }
 .catch-plate { position: absolute; aspect-ratio: 320 / 132; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
-.catch-mon { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
-.catch-rings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.catch-ball, .catch-fly, .catch-held { position: absolute; width: 15cqw; height: 15cqw; background-size: 100% 300%; background-position: 0 0; image-rendering: pixelated; pointer-events: none; transform: translate(-50%, -50%); }
-.catch-held { filter: drop-shadow(0 4px 3px rgba(0,0,0,.5)); transition: transform 60ms; }
-.catch-held.spinning { filter: drop-shadow(0 0 8px #ffe066) drop-shadow(0 4px 3px rgba(0,0,0,.5)); }
-.catch-ball.shaking { animation: catch-shake 650ms ease-in-out; }
-@keyframes catch-shake { 0%, 100% { transform: translate(-50%, -50%) rotate(0); } 25% { transform: translate(-50%, -50%) rotate(-22deg); } 60% { transform: translate(-50%, -50%) rotate(18deg); } }
-.catch-ball.missed { animation: catch-miss 600ms ease-in forwards; }
-@keyframes catch-miss { from { opacity: 1; transform: translate(-50%, -50%) scale(.8); } to { opacity: 0; transform: translate(-50%, 40%) scale(.55) rotate(200deg); } }
+.catch-mon { position: absolute; transform: translate(-50%, -100%); transform-origin: 50% 100%; will-change: transform; pointer-events: none; }
+.catch-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .catch-hint { position: absolute; transform: translate(-50%, -50%); color: #fff; font-size: 7cqw; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0,0,0,.6); pointer-events: none; animation: catch-hint 1.1s ease-in-out infinite; opacity: .85; }
 @keyframes catch-hint { 0%, 100% { margin-top: 0; opacity: .3; } 50% { margin-top: -5cqw; opacity: .95; } }
 .catch-pop { position: absolute; transform: translate(-50%, -50%); font-weight: 800; font-size: 9cqw; white-space: nowrap; color: #fff; -webkit-text-stroke: .7cqw #000; paint-order: stroke fill; pointer-events: none; animation: catch-popup 1.1s ease-out forwards; }

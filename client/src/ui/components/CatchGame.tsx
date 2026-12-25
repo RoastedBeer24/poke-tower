@@ -1,14 +1,18 @@
-// 야생 포획 (game/catch.ts): a Pokemon GO style throw. The wild Pokemon sways on its plate inside a white circle while a
-// coloured ring shrinks and grows; click (or tap) where the ball should land. Landing inside the white circle hits,
-// inside the ring when it is small = Nice / Great / Excellent. 커브볼 = a smaller target, a better chance. The roll is
-// made and saved the moment the ball lands (throwBall), then the ball shakes 0-3 times.
+// 야생 포획 (game/catch.ts): a Pokemon GO style throw (owner's call, 2026-12 remake). The wild Pokemon stands on its plate
+// inside a white circle and now and then jumps or attacks; hold the ball and a coloured ring starts shrinking, circle the
+// ball to wind up a curve, flick it upward to throw. Everything about the throw is settled as it leaves the hand (the
+// ring's size too); game/catchThrow.ts has the physics. The roll is made and saved the moment the ball arrives (throwBall),
+// then the ball opens, takes the Pokemon in, drops, bounces and shakes 0-3 times. The ball, the rings and the Pokemon are
+// drawn straight from a frame loop (two canvases and a style on the sprite), never through React, so the ball stays on the
+// pointer.
 import { useEffect, useRef, useState } from 'react';
 import { Modal, howtoOpen } from './bits';
 import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, heightCm, weightTenths, kgText, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, heightCm, weightTenths, kgText, actsOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { STAGE_W as W, STAGE_H as H, CX, CY, R, REST_X, REST_Y, PLATE_Y, MIN_FLICK, SPIN_MIN, SPIN_FULL, ACT_MS, flickOf, launch, launchAt, arrival, ballAt, judge, loosen, stepLoose, nextAct, poseAt, ringAt, project, type Act, type Loose, type Shot, type Sample } from '../../game/catchThrow';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -17,98 +21,66 @@ import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { holdInput } from '../inputGuard';
 import { levelUpText } from '../../game/skills';
-import { mini, useFxOverlay } from '../miniFx';
+import { buzz, mini, useFxOverlay, type MiniFx } from '../miniFx';
 
 const BALL_IMG = (b: BallId) => `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png`;
 const SHEET = (b: BallId) => `${import.meta.env.BASE_URL}balls/${CATCH_BALLS[b].item}.png`;
 const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano', 'asdal/swamp': 'swamp', 'asdal/ruins': 'ruins', 'asdal/skypillar': 'mountain', 'asdal/snowfield': 'snowy_forest', 'asdal/icecave': 'ice_cave', 'asdal/island': 'island', 'asdal/moonwood': 'fairy_cave', 'asdal/flowerhill': 'tall_grass' };
 // The stage is upright like a phone (owner's call: Pokemon GO's screen): 180 x 320 units. PokeRogue's arena backdrop (320 x
 // 180) covers it at x K, its middle showing; the foe's plate is drawn at the same scale under the Pokemon.
-const W = 180, H = 320, CX = W / 2, CY = 170, R = 40; // stage size, the circle's centre / radius
 const K = H / 180;                // the arena pictures' scale on this stage
-const PLATE_Y = 214; // where the foe's plate (and the Pokemon's feet) is
 const MON_UNITS = 100;            // the Pokemon's sprite box, in stage units (an alpha x1.35)
-const RING_MS = 1700, FLY_MS = 540, SHAKE_MS = 650;
-// Pokemon GO throw (owner's call, 2026-12): the ball rests at the bottom; drag it and flick it upward to throw (the flick's
-// direction and speed decide where it lands), and circle it round before the flick to spin a curveball, which bends toward
-// the side it spun (clockwise = right) by CURVE_DRIFT, so you aim the other way.
-const REST_X = CX, REST_Y = H - 28, GRAB_R = 42, MIN_FLICK = 0.12, CURVE_DRIFT = R * 0.95, SPIN_TURNS = 1;
-// The flick (2026-12 remake, owner: the controls felt bad): its speed is the fastest ~60 ms stretch of the last 260 ms (a
-// mouse often stops a moment before the button comes up), and that speed sets the depth on a forgiving curve: between
-// V_LO and V_HI the ball lands within half the circle's radius of its centre line, slower falls short, faster flies over.
-const PEAK_MS = 260, WIN_MIN = 28, WIN_MAX = 90, V_LO = 0.25, V_HI = 1.4, V_OVER = 60;
-/** The flick's velocity (stage units / ms) from the pointer samples: the fastest upward stretch near the release. */
-function flickOf(samples: [number, number, number][], tUp: number): { vx: number; vy: number } | null {
-  const q = samples.filter(a => tUp - a[0] <= PEAK_MS);
-  let best: { vx: number; vy: number } | null = null;
-  for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
-    const dt = q[j]![0] - q[i]![0];
-    if (dt < WIN_MIN || dt > WIN_MAX) continue;
-    const vx = (q[j]![1] - q[i]![1]) / dt, vy = (q[j]![2] - q[i]![2]) / dt;
-    if (!best || vy < best.vy) best = { vx, vy };
-  }
-  if (!best && q.length >= 2) { const a = q[0]!, b = q[q.length - 1]!, dt = Math.max(16, b[0] - a[0]); best = { vx: (b[1] - a[1]) / dt, vy: (b[2] - a[2]) / dt }; }
-  return best;
-}
-/** How far up the stage a flick of upward speed `v` carries a ball thrown from `sy` (the circle's centre line = sy - CY). */
-function reachOf(v: number, sy: number): number {
-  const d = sy - CY, lo = d - R * 0.55, hi = d + R * 0.55;
-  if (v < V_LO) return lo * (v / V_LO);
-  if (v <= V_HI) return lo + (hi - lo) * ((v - V_LO) / (V_HI - V_LO));
-  return hi + (v - V_HI) * V_OVER;
-}
-type Flight = { sx: number; sy: number; tx: number; ty: number; dir: number; t0: number };
-/** Where a ball in flight is at p (0-1): along the flick, bending to the curve's side late, with a little arc. */
-const flyAt = (f: Flight, p: number) => [f.sx + (f.tx - f.sx) * p + f.dir * CURVE_DRIFT * p * p, f.sy + (f.ty - f.sy) * p - 46 * Math.sin(Math.PI * p)] as const;
+const GRAB_R = 46, BALL = 30;     // how near the ball a press grabs it; the ball's size in the hand
+// after a hit: the ball opens and takes it in, drops and bounces, then shakes; a break-out
+const ABSORB_MS = 520, FALL_MS = 330, BOUNCES = [[14, 270], [5, 170]] as const, DROP_MS = FALL_MS + 270 + 170 + 220, SHAKE_MS = 720, OUT_MS = 420, GONE_MS = 520;
+const REST_BALL_Y = PLATE_Y - 9;  // where a landed ball lies
 const THROW_POP: Record<Throw, string> = { miss: '', hit: '', nice: 'Nice!', great: 'Great!', excellent: 'Excellent!' };
-const ringAt = (t: number) => { const p = (t % RING_MS) / RING_MS; return 0.1 + 0.9 * Math.abs(1 - 2 * p); };
-/** The circle's sideways sway; `amp` / `speed` = its mood and a 나나열매 (game/catch.ts swayOf). */
-const swayAt = (t: number, legend: boolean, amp = 1, speed = 1) => (Math.sin((t * speed) / (legend ? 520 : 900)) * (legend ? 34 : 20) + Math.sin((t * speed) / 333) * (legend ? 10 : 4)) * amp;
 const RING_COLOR = (c: number) => (c >= 0.5 ? '#5fd35f' : c >= 0.25 ? '#f2d03b' : c >= 0.1 ? '#f29a3b' : '#e84a3b');
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** The ball's height above where it lies, `t` ms into its drop from `from` units up. */
+function dropAt(t: number, from: number): number {
+  if (t < FALL_MS) return from * (1 - (t / FALL_MS) ** 2);
+  let q = t - FALL_MS;
+  for (const [h, ms] of BOUNCES) { if (q < ms) return h * 4 * (q / ms) * (1 - q / ms); q -= ms; }
+  return 0;
+}
 
-type Phase = 'aim' | 'fly' | 'shake' | 'show' | 'end';
+type Phase = 'aim' | 'fly' | 'shake' | 'end';
+type Mode = 'aim' | 'fly' | 'absorb' | 'drop' | 'shake' | 'caught' | 'out' | 'gone' | 'idle';
+/** The frame loop's state. */
+interface Anim {
+  mode: Mode; t0: number; shot: Shot | null; ball: BallId; hx: number; hy: number; bx: number; res: ThrowResult | null; q: Throw;
+  shook: number; bounced: number; act: Act | null; wasBusy: boolean; loose: { b: Loose; at: number; ball: BallId; spin: number }[]; trail: number; ready: number;
+  hx0: number; hy0: number;
+}
+interface Hold { on: boolean; key: boolean; x: number; y: number; samples: Sample[]; spin: number; ang: number | null; t0: number }
+const images = new Map<string, HTMLImageElement>();
+const image = (src: string) => { let im = images.get(src); if (!im) { im = new Image(); im.src = src; images.set(src, im); } return im; };
+
 export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean; onClose: () => void }) {
   const meta = useMeta();
   const name = koSpecies(sp);
   const cls = catchClass(sp, place);
   const [ball, setBall] = useState<BallId>(() => BALL_IDS.find(b => ballCount(meta, b) > 0) ?? 'poke');
-  const [curve, setCurve] = useState(false);
-  const [curveShown, setCurveShown] = useState(false);
   const [phase, setPhase] = useState<Phase>(() => (catchBlock(meta, id, w, alpha) ? 'end' : 'aim'));
-  const [now, setNow] = useState(0);
-  const [shot, setShot] = useState<{ x: number; y: number; t: Throw; res: ThrowResult; shook: number } | null>(null);
-  const [aim, setAim] = useState<Flight | null>(null);
-  // the held ball: where it is while dragged, recent pointer samples, and the spin wound up so far (radians, + = clockwise)
-  const hold = useRef<{ on: boolean; x: number; y: number; samples: [number, number, number][]; spin: number; ang: number | null; dir: number }>({ on: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, dir: 0 });
-  const [, redraw] = useState(0);
+  const [holding, setHolding] = useState(false);
+  const [shot, setShot] = useState<{ x: number; y: number; t: Throw; res: ThrowResult; curve: boolean } | null>(null);
   const [line, setLine] = useState(() => catchBlock(meta, id, w, alpha) ?? `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`);
-  const start = useRef(performance.now()), paused = useRef(0);
   const over = useFxOverlay(mini);
+  const back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null), monEl = useRef<HTMLDivElement>(null);
+  const hold = useRef<Hold>({ on: false, key: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, t0: 0 });
+  const an = useRef<Anim>({ mode: phase === 'end' ? 'idle' : 'aim', t0: 0, shot: null, ball, hx: CX, hy: CY, bx: CX, res: null, q: 'miss', shook: 0, bounced: 0, act: null, wasBusy: false, loose: [], trail: 0, ready: 0, hx0: REST_X, hy0: REST_Y });
+  const clock = useRef({ now: 0, prev: 0 });
   const legend = cls === 'legend';
 
-  // the clock (holds still while the explanation is open)
-  useEffect(() => {
-    let raf = 0, prev = performance.now();
-    const loop = () => {
-      const t = performance.now();
-      if (howtoOpen()) paused.current += t - prev;
-      prev = t;
-      if (!howtoOpen()) setNow(t - start.current - paused.current);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, []);
   useEffect(() => { playCry(sp); }, [sp]);
 
-  const ring = ringAt(now);
-  const sw = swayOf(meta, id, w);
-  const monX = CX + swayAt(now, legend, sw.amp, sw.speed);
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = alphaSure(sp, place, shiny, !!alpha) ? ALPHA_SURE : catchChance(cls, ball, 'hit', curve, chanceExtra(meta, id, w, cls, curve, sp), multOf(ball), sp);
+  const chanceNow = alphaSure(sp, place, shiny, !!alpha) ? ALPHA_SURE : catchChance(cls, ball, 'hit', false, chanceExtra(meta, id, w, cls, false, sp), multOf(ball), sp);
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const own = shown.filter(b => ballCount(meta, b) > 0);
+  const haveBall = ballCount(meta, ball) > 0;
   // the stage's width on screen, so the Pokemon's sprite grows with the window
   const [px, setPx] = useState(360);
   useEffect(() => {
@@ -119,6 +91,8 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     setPx(b.clientWidth || 360);
     return () => ro.disconnect();
   }, [over.box]);
+  const u = px / W;
+  const fx = (n: MiniFx, x: number, y: number, k = 1) => over.play(n, x * u, y * u, k * (px / 280));
   const mood = temperNow(meta, id, w);
   const fed = fedBerry(meta, id, w);
   const feed = (b: CatchBerry) => {
@@ -127,133 +101,275 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     updateSlot(s => { why = feedBerry(s.meta, id, w, b); });
     if (why) { sfx('error'); setLine(why); return; }
     sfx('select');
+    fx('catch_nice', CX, CY + 10, 0.9);
+    an.current.act = null;   // it calms down at once
     setLine(`${name}${CATCH_BERRIES[b].line.startsWith(CATCH_BERRIES[b].name) ? '에게 ' : ' '}${CATCH_BERRIES[b].line}`);
   };
   const left = throwsLeft(meta, id, w, sp, place, !!alpha, shiny);
 
-  /** Throw from (sx, sy) toward (tx, ty) before the curve; `dir` = the spin (-1 / 0 / 1). */
-  const throwAt = (sx: number, sy: number, fx: number, fy: number, dir: number) => {
-    if (phase !== 'aim' || ballCount(meta, ball) <= 0) return;
-    const curved = dir !== 0;
-    const x = fx + dir * CURVE_DRIFT, y = fy;   // where it really lands
+  const letGo = () => { const h = hold.current; Object.assign(h, { on: false, key: false, samples: [], spin: 0, ang: null }); setHolding(false); };
+  const canHold = () => phase === 'aim' && an.current.mode === 'aim' && haveBall && clock.current.now >= an.current.ready;
+  /** The ball leaves the hand. */
+  const release = (s: Shot) => {
+    const a = an.current;
+    if (a.mode !== 'aim') return;
     sfx('ball');
+    Object.assign(a, { mode: 'fly', t0: clock.current.now, shot: s, ball, trail: 0 });
+    // it doesn't start anything new while the ball is on its way (what it already does goes on)
+    const at = clock.current.now + arrival(s).t;
+    if (a.act && a.act.t0 > clock.current.now && a.act.t0 < at + 150) a.act = { ...a.act, t0: at + 150 };
     setPhase('fly');
     setShot(null);
-    setCurve(curved);
-    setAim({ sx, sy, tx: fx, ty: fy, dir, t0: now });
-    const land = now + FLY_MS;
-    window.setTimeout(() => {
-      // where the circle is when the ball lands
-      const cx = CX + swayAt(land, legend, sw.amp, sw.speed);
-      const dist = Math.hypot(x - cx, y - CY) / R;
-      const t = throwOf(dist, ringAt(land), curved);
-      if (location.search.includes('e2e')) (window as unknown as { __ptCatch?: unknown }).__ptCatch = { x: Math.round(x), y: Math.round(y), cx: Math.round(cx), cy: CY, dist: +dist.toFixed(2), ring: +ringAt(land).toFixed(2), t };
-      let res: ThrowResult | null = null;
-      updateSlot(s => { res = throwBall(s.meta, { id, sp, shiny, place, w, ball, t, curve: curved, alpha }); });
-      if (!res) { setPhase('end'); setLine(catchBlock(meta, id, w, alpha) ?? '볼을 던질 수 없다.'); return; }
-      const r = res as ThrowResult;
-      setShot({ x, y, t, res: r, shook: 0 });
-      setCurveShown(curved);
-      setCurve(false);
-      if (t === 'miss') {
-        holdInput(300);
-        sfx('error');
-        setLine('볼이 빗나갔다!');
-        if (r.kind === 'out') { setLine(`볼이 빗나갔다… 시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); }
-        else setPhase('aim');
-        return;
-      }
-      setLine(`${THROW_KO[t]}${curved ? ' 커브볼!' : ''} ${CATCH_BALLS[ball].name}에 들어갔다!`);
-      over.play(t === 'excellent' || t === 'great' ? 'shiny' : 'sign', x * (px / W), y * (px / W), 1.2 * (px / 280));
-      setPhase('shake');
-      let n = 0;
-      const step = () => {
-        if (n < r.shakes) { n++; sfx('select'); setShot(s => (s ? { ...s, shook: n } : s)); window.setTimeout(step, SHAKE_MS); return; }
-        holdInput(400);
-        if (r.kind === 'caught') {
-          sfx('catch');
-          over.play('win', x * (px / W), y * (px / W), 1.4 * (px / 280));
-          if (shiny) window.setTimeout(() => { over.play('shiny', px / 2, CY * (px / W), 2.6 * (px / 280)); mini.sound('jackpot', 0.7); }, 350);
-          setLine(`신난다! ${eul(name)} 잡았다!${shiny ? ' 빛나는 모습 그대로다!' : ''}\n박스로 바로 보냈다.${r.mon?.evoPick ? '\n진화시킬 모습을 골라 주세요.' : r.mon && r.mon.species !== sp ? `\n진화한 ${koSpecies(r.mon.species)}의 모습으로 데려왔다!` : ''}${r.lvUp ? `\n${levelUpText('explorer', r.lvUp)}` : ''}`);
-          setPhase('end');
-        } else if (r.kind === 'fled') {
-          sfx('flee');
-          setLine(`${iga(name)} 볼에서 나와 도망쳐 버렸다…`);
-          setPhase('end');
-        } else if (r.kind === 'out') {
-          sfx('flee');
-          setLine(`${iga(name)} 볼에서 나왔다… 시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`);
-          setPhase('end');
-        } else {
-          sfx('error');
-          setLine((['아앗! 볼에서 나와 버렸다!', '아깝다! 조금만 더였는데!', '으윽, 거의 잡았는데!'][r.shakes] ?? '볼에서 나와 버렸다!') + (r.woke ? `\n${iga(name)} 잠에서 깨어났다!` : ''));
-          setPhase('aim');
-        }
-      };
-      window.setTimeout(step, SHAKE_MS);
-    }, FLY_MS);
+  };
+  /** The ball has come to the Pokemon (or to the ground before it): decided and saved now. */
+  const land = () => {
+    const a = an.current, s = a.shot!, now = clock.current.now, end = arrival(s);
+    const j = judge(s, poseAt(a.act, now)), curved = Math.abs(s.turns) >= SPIN_MIN;
+    const t = j.knocked ? 'miss' : throwOf(j.dist, s.ring);
+    if (location.search.includes('e2e')) (window as unknown as { __ptCatch?: unknown }).__ptCatch = { x: Math.round(end.x), y: Math.round(end.y), short: end.short, dist: +j.dist.toFixed(2), knocked: j.knocked, ring: +s.ring.toFixed(2), turns: +s.turns.toFixed(2), t };
+    let res: ThrowResult | null = null;
+    updateSlot(x => { res = throwBall(x.meta, { id, sp, shiny, place, w, ball: a.ball, t, curve: curved, alpha }); });
+    if (!res) { a.mode = 'idle'; setPhase('end'); setLine(catchBlock(meta, id, w, alpha) ?? '볼을 던질 수 없다.'); return; }
+    const r = res as ThrowResult;
+    setShot({ x: end.x, y: end.y, t, res: r, curve: curved });
+    if (t === 'miss') {
+      a.loose.push({ b: loosen(s, end.t, j.knocked ? (end.x >= CX ? 1 : -1) : 0), at: now, ball: a.ball, spin: 0 });
+      if (j.knocked) { fx('catch_knock', end.x, end.y, 1.1); buzz(40); }
+      sfx('error');
+      const why = j.knocked ? `${iga(name)} 볼을 쳐 냈다!` : end.short ? '볼이 앞에 떨어졌다!' : end.y < CY - R ? '볼이 넘어가 버렸다!' : '볼이 빗나갔다!';
+      if (r.kind === 'out') { Object.assign(a, { mode: 'gone', t0: now + 250 }); setLine(`${why}\n시간이 다 됐다… ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); holdInput(400); }
+      else { Object.assign(a, { mode: 'aim', ready: now + 380 }); setLine(why); setPhase('aim'); }
+      return;
+    }
+    setLine(`${THROW_KO[t]}${curved ? ' 커브볼!' : ''} ${CATCH_BALLS[a.ball].name}에 들어갔다!`);
+    Object.assign(a, { mode: 'absorb', t0: now, hx: end.x, hy: end.y, bx: end.x, res: r, q: t, shook: 0, bounced: 0, act: null });
+    if (t !== 'hit') fx(`catch_${t}`, end.x, end.y, t === 'excellent' ? 1.7 : 1.3);
+    if (t === 'excellent') { mini.sound('shine', 0.7); buzz([20, 40, 20]); }
+    window.setTimeout(() => fx('catch_open', end.x, end.y - 12, 1), 90);
+    setPhase('shake');
+  };
+  /** The shaking is over: caught, or it comes out. */
+  const settle = () => {
+    const a = an.current, r = a.res!, now = clock.current.now;
+    holdInput(400);
+    if (r.kind === 'caught') {
+      Object.assign(a, { mode: 'caught', t0: now });
+      sfx('catch');
+      [0, 130, 260].forEach((ms, i) => window.setTimeout(() => fx('catch_star', a.bx + (i - 1) * 24, REST_BALL_Y - 20 - (i === 1 ? 14 : 0), 0.9), ms));
+      if (shiny) window.setTimeout(() => { fx('shiny', CX, CY, 2.6); mini.sound('jackpot', 0.7); }, 420);
+      setLine(`신난다! ${eul(name)} 잡았다!${shiny ? ' 빛나는 모습 그대로다!' : ''}\n박스로 바로 보냈다.${r.mon?.evoPick ? '\n진화시킬 모습을 골라 주세요.' : r.mon && r.mon.species !== sp ? `\n진화한 ${koSpecies(r.mon.species)}의 모습으로 데려왔다!` : ''}${r.lvUp ? `\n${levelUpText('explorer', r.lvUp)}` : ''}`);
+      setPhase('end');
+      return;
+    }
+    Object.assign(a, { mode: 'out', t0: now });
+    fx('catch_out', a.bx, REST_BALL_Y - 8, 1.1);
+    playCry(sp);
+    if (r.kind === 'broke') setLine((['아앗! 볼에서 나와 버렸다!', '아깝다! 조금만 더였는데!', '으윽, 거의 잡았는데!'][r.shakes] ?? '볼에서 나와 버렸다!') + (r.woke ? `\n${iga(name)} 잠에서 깨어났다!` : ''));
+    else { sfx('flee'); setLine(r.kind === 'fled' ? `${iga(name)} 볼에서 나와 도망쳐 버렸다…` : `${iga(name)} 볼에서 나왔다…\n시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); }
   };
 
-  const toStage = (e: React.PointerEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H] as const; };
-  const resetHold = () => { Object.assign(hold.current, { on: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, dir: 0 }); redraw(n => n + 1); };
+  /** One frame: move everything on and draw it. */
+  const frame = (dt: number) => {
+    const a = an.current, h = hold.current, now = clock.current.now, bc = back.current, fc = front.current;
+    if (!bc || !fc) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(px * dpr), ch = Math.round((px * H * dpr) / W);
+    for (const c of [bc, fc]) if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const bg = bc.getContext('2d')!, fg = fc.getContext('2d')!, k = cw / W;
+    for (const g of [bg, fg]) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingEnabled = false; }
+    // the state machine
+    const t = now - a.t0;
+    if (a.mode === 'fly' && t >= arrival(a.shot!).t) land();
+    else if (a.mode === 'absorb' && t >= ABSORB_MS) Object.assign(a, { mode: 'drop', t0: now });
+    else if (a.mode === 'drop') {
+      if (!a.bounced && t >= FALL_MS) { a.bounced = 1; fx('catch_land', a.bx, REST_BALL_Y + 7, 0.9); sfx('select'); }
+      if (t >= DROP_MS) Object.assign(a, { mode: 'shake', t0: now, shook: 0 });
+    } else if (a.mode === 'shake') {
+      const n = Math.min(a.res!.shakes, Math.floor(t / SHAKE_MS) + 1);
+      if (n > a.shook) { a.shook = n; sfx('select'); buzz(15); }
+      if (t >= a.res!.shakes * SHAKE_MS + 380) settle();
+    } else if (a.mode === 'out' && t >= OUT_MS) {
+      if (a.res!.kind === 'broke') { Object.assign(a, { mode: 'aim', ready: now }); setPhase('aim'); }
+      else Object.assign(a, { mode: 'gone', t0: now });
+    }
+    if (a.mode === 'aim' && (!a.act || now >= a.act.t0 + ACT_MS[a.act.kind])) { const o = actsOf(meta, id, w, cls); a.act = nextAct(now, o.every, o.attack); }
+    const m = a.mode, tt = now - a.t0;
+    const pose = m === 'aim' || m === 'fly' ? poseAt(a.act, now) : poseAt(null, 0);
+    if (a.wasBusy && !pose.busy && (m === 'aim' || m === 'fly')) fx('catch_land', CX, PLATE_Y + 2, 1.1);
+    a.wasBusy = pose.busy;
+
+    // the Pokemon
+    const el = monEl.current;
+    let gone = m === 'drop' || m === 'shake' || m === 'caught' || (m === 'idle' && phase === 'end' && !!shot);
+    if (el) {
+      let dx = pose.side, dy = -pose.up, sx = pose.sx, sy = pose.sy, bright = 1, op = 1;
+      if (m === 'absorb' || m === 'out') {
+        const p = m === 'absorb' ? clamp((tt - 110) / 330, 0, 1) : 1 - clamp(tt / 300, 0, 1), q = p * p;
+        const by = m === 'absorb' ? a.hy - 12 : REST_BALL_Y;
+        dx = (a.bx - CX) * q; dy = (by - PLATE_Y) * q; sx = sy = Math.max(0.02, 1 - q); bright = 1 + 9 * Math.min(1, p * 3);
+        if (p >= 1) gone = true;
+      } else if (m === 'gone') { const p = clamp(tt / GONE_MS, 0, 1); dx = 70 * p * p; dy = -18 * Math.abs(Math.sin(p * Math.PI * 2)); op = 1 - p; if (p >= 1) gone = true; }
+      el.style.visibility = gone ? 'hidden' : 'visible';
+      el.style.opacity = String(op);
+      el.style.transform = `translate(-50%, -100%) translate(${dx * u}px, ${dy * u}px) scale(${sx}, ${sy})`;
+      el.style.filter = bright > 1 ? `brightness(${bright})` : '';
+      if (!gone) { bg.fillStyle = `rgba(0,0,0,${0.28 * op * (1 - pose.up / 90)})`; bg.beginPath(); bg.ellipse(CX + dx, PLATE_Y + 3, 26 * sx * (alpha ? 1.3 : 1) * (1 - pose.up / 120), 6, 0, 0, 7); bg.fill(); }
+    }
+
+    // a ball: `size` in units, turned by `rot`, the sheet's frame (0 closed, 1 open)
+    const drawBall = (g: CanvasRenderingContext2D, b: BallId, x: number, y: number, size: number, rot: number, open = 0, alphaV = 1) => {
+      const im = image(SHEET(b));
+      if (!im.complete || !im.naturalWidth) return;
+      g.save(); g.globalAlpha = alphaV; g.translate(x, y); g.rotate(rot); g.drawImage(im, 0, open * 16, 16, 16, -size / 2, -size / 2, size, size); g.restore();
+    };
+    const shadow = (g: CanvasRenderingContext2D, x: number, y: number, r: number, al: number) => { g.fillStyle = `rgba(0,0,0,${al})`; g.beginPath(); g.ellipse(x, y, r, r * 0.3, 0, 0, 7); g.fill(); };
+    const sizeAt = (kk: number) => BALL * Math.max(0.3, 0.2 + 0.8 * kk);
+
+    // balls that missed: bounce, roll, fade
+    a.loose = a.loose.filter(L => {
+      const age = now - L.at;
+      if (age > 1500) return false;
+      const dust = stepLoose(L.b, dt), p = project(L.b.X, L.b.Y, L.b.z), g0 = project(L.b.X, 0, L.b.z), g = L.b.z > 1.02 ? bg : fg, al = clamp((1500 - age) / 400, 0, 1), sz = sizeAt(p.k);
+      L.spin += dt * (Math.abs(L.b.vz) * 14 + Math.abs(L.b.vX) * 0.03) * (L.b.vX < 0 ? -1 : 1);
+      if (dust) fx('catch_land', g0.x, g0.y, 0.8);
+      shadow(g, g0.x, g0.y + 1, sz * 0.4, 0.3 * al);
+      drawBall(g, L.ball, p.x, p.y - sz * 0.35, sz, L.spin, 0, al);
+      return true;
+    });
+
+    // the rings
+    const aiming = m === 'aim' && (h.on || h.key), ring = aiming ? ringAt(now - h.t0) : a.shot?.ring ?? 1;
+    if ((m === 'aim' && phase !== 'end' && haveBall) || m === 'fly') {
+      const cx = CX + pose.side, cy = CY - pose.up;
+      fg.globalAlpha = pose.striking ? 0.15 : aiming || m === 'fly' ? 1 : 0.35;
+      fg.lineWidth = 2; fg.strokeStyle = '#fff'; fg.beginPath(); fg.arc(cx, cy, R, 0, 7); fg.stroke();
+      if (aiming || m === 'fly') { fg.lineWidth = 3; fg.strokeStyle = RING_COLOR(chanceNow); fg.beginPath(); fg.arc(cx, cy, Math.max(1, R * ring), 0, 7); fg.stroke(); }
+      fg.globalAlpha = 1;
+    }
+
+    // the ball in the hand
+    if (m === 'aim' && phase === 'aim' && haveBall && now >= a.ready) {
+      if (!h.on) { const e = 1 - Math.pow(0.985, dt); h.x += (REST_X - h.x) * e; h.y += (REST_Y - h.y) * e; }
+      const turns = Math.abs(h.spin) / (2 * Math.PI), curl = turns >= SPIN_MIN, pop = clamp((now - a.ready) / 160, 0, 1);
+      shadow(fg, h.x, Math.min(H - 4, h.y + 15), 11, 0.3);
+      if (h.on && turns > 0.08) {   // how far it is wound: white until it counts, then gold, filling up to the full bend
+        const full = curl ? clamp((turns - SPIN_MIN) / (SPIN_FULL - SPIN_MIN), 0.06, 1) : turns / SPIN_MIN;
+        fg.lineWidth = 3; fg.strokeStyle = curl ? '#ffd23c' : 'rgba(255,255,255,.75)'; fg.beginPath(); fg.arc(h.x, h.y, 21, -Math.PI / 2, -Math.PI / 2 + Math.sign(h.spin) * full * 2 * Math.PI, h.spin < 0); fg.stroke();
+        if (curl && now - a.trail > 110) { a.trail = now; fx('catch_trail', h.x + Math.cos(now / 90) * 15, h.y + Math.sin(now / 90) * 15, 1.8); }
+      }
+      drawBall(fg, ball, h.x, h.y, BALL * (h.on ? 1.12 : 1) * (0.5 + 0.5 * pop), h.spin);
+    }
+    // in flight
+    if (m === 'fly' && a.shot) {
+      const ft = now - a.t0, p = ballAt(a.shot, Math.min(ft, arrival(a.shot).t)), g0 = project(p.X, 0, p.z), sz = sizeAt(p.k), curl = Math.abs(a.shot.turns) >= SPIN_MIN;
+      shadow(fg, g0.x, g0.y, sz * 0.38, 0.28);
+      if (curl && now - a.trail > 42) { a.trail = now; fx('catch_trail', p.x, p.y, 2.2 * p.k + 0.6); }
+      drawBall(fg, a.ball, p.x, p.y, sz, curl ? a.shot.turns * 2 * Math.PI + (Math.sign(a.shot.turns) * ft) / 38 : -ft / 130);
+    }
+    // the ball with the Pokemon in it
+    const small = sizeAt(0.62);
+    if (m === 'absorb') { const p = clamp(tt / 160, 0, 1), by = a.hy - 12 * p; drawBall(fg, a.ball, a.bx, by, small, 0, tt > 70 && tt < ABSORB_MS - 60 ? 1 : 0); a.hy0 = by; }
+    if (m === 'drop' || m === 'shake' || m === 'caught') {
+      const up = m === 'drop' ? dropAt(tt, REST_BALL_Y - a.hy0) : 0;
+      shadow(fg, a.bx, REST_BALL_Y + 8, small * 0.42 * (1 - Math.min(0.5, up / 120)), 0.32);
+      let rot = 0;
+      if (m === 'shake' && tt < a.res!.shakes * SHAKE_MS) { const q = (tt % SHAKE_MS) / SHAKE_MS; if (q < 0.6) rot = Math.sin((q / 0.6) * Math.PI * 2) * 0.45; }
+      if (m === 'caught') fg.filter = `brightness(${1 - 0.3 * clamp(tt / 200, 0, 1)})`;
+      drawBall(fg, a.ball, a.bx + rot * 7, REST_BALL_Y - up, small, m === 'drop' ? tt / 160 * (tt < FALL_MS ? 1 : 0) : rot);
+      fg.filter = 'none';
+    }
+    if (m === 'out' && tt < 240) drawBall(fg, a.ball, a.bx, REST_BALL_Y, small, 0, 1, 1 - tt / 240);
+  };
+  // the loop always calls the newest `frame` (the clock holds still while the explanation is open)
+  const run = useRef(frame);
+  run.current = frame;
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      const t = performance.now(), c = clock.current, dt = c.prev ? Math.min(60, t - c.prev) : 16;
+      c.prev = t;
+      if (!howtoOpen()) { c.now += dt; run.current(dt); }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || phase !== 'aim' || ballCount(meta, ball) <= 0) return;
-    const [x, y] = toStage(e);
+    if (e.button !== 0 || !canHold()) return;
+    const r = e.currentTarget.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H;
     // grab the ball: on it, or anywhere in the lower half of the stage
     if (Math.hypot(x - REST_X, y - REST_Y) > GRAB_R && y < H * 0.5) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    Object.assign(hold.current, { on: true, x, y, samples: [[performance.now(), x, y]], spin: 0, ang: null, dir: 0 });
-    redraw(n => n + 1);
+    Object.assign(hold.current, { on: true, key: false, x, y, samples: [[performance.now(), x, y]], spin: 0, ang: null, t0: clock.current.now });
+    setHolding(true);
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const h = hold.current;
     if (!h.on) return;
-    const [x, y] = toStage(e), t = performance.now();
-    h.samples.push([t, x, y]);
-    while (h.samples.length > 2 && t - h.samples[0]![0] > 450) h.samples.shift();
-    // winding: the pointer's angle round the middle of its recent path, while the ball stays in the lower part
-    if (y > H * 0.42) {
-      const near = h.samples.filter(q => t - q[0] <= 350);
-      const cx = near.reduce((a, q) => a + q[1], 0) / near.length, cy = near.reduce((a, q) => a + q[2], 0) / near.length;
-      if (Math.hypot(x - cx, y - cy) > 4) {
-        const a = Math.atan2(y - cy, x - cx);
-        if (h.ang !== null) { let d = a - h.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; h.spin += d; }
-        h.ang = a;
-        const was = h.dir;
-        if (Math.abs(h.spin) >= SPIN_TURNS * 2 * Math.PI) h.dir = Math.sign(h.spin);
-        if (!was && h.dir) { sfx('select'); over.play('sign', x * (px / W), y * (px / W), 0.8); }
+    const r = e.currentTarget.getBoundingClientRect();
+    // every point the pointer passed since the last frame, so fast circles and flicks are read whole
+    const list = e.nativeEvent.getCoalescedEvents?.() ?? [], evs = list.length ? list : [e.nativeEvent];
+    const was = Math.abs(h.spin) >= SPIN_MIN * 2 * Math.PI;
+    for (const v of evs) {
+      const x = ((v.clientX - r.left) / r.width) * W, y = ((v.clientY - r.top) / r.height) * H, t = v.timeStamp || performance.now();
+      const last = h.samples[h.samples.length - 1];
+      if (last && x === last[1] && y === last[2]) continue;
+      h.samples.push([t, x, y]);
+      while (h.samples.length > 2 && t - h.samples[0]![0] > 450) h.samples.shift();
+      // winding: the pointer's angle round the middle of its recent path, while the ball stays in the lower part
+      if (y > H * 0.42) {
+        const near = h.samples.filter(q => t - q[0] <= 350);
+        const cx = near.reduce((s, q) => s + q[1], 0) / near.length, cy = near.reduce((s, q) => s + q[2], 0) / near.length;
+        if (Math.hypot(x - cx, y - cy) > 4) {
+          const a = Math.atan2(y - cy, x - cx);
+          if (h.ang !== null) { let d = a - h.ang; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) < 2) h.spin += d; }
+          h.ang = a;
+        }
       }
+      h.x = x; h.y = y;
     }
-    h.x = x; h.y = y;
-    redraw(n => n + 1);
+    if (!was && Math.abs(h.spin) >= SPIN_MIN * 2 * Math.PI) { sfx('select'); buzz(12); }
   };
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const h = hold.current;
     if (!h.on) return;
-    const [x, y] = toStage(e), t = performance.now();
-    h.samples.push([t, x, y]);
-    const f = flickOf(h.samples, t), dir = h.dir;
-    resetHold();
+    const f = flickOf(h.samples, e.nativeEvent.timeStamp || performance.now()), turns = h.spin / (2 * Math.PI), ring = ringAt(clock.current.now - h.t0), x = clamp(h.x, 12, W - 12), y = clamp(h.y, H * 0.6, H - 8);
+    letGo();
     const v = f ? -f.vy : 0;
-    if (!f || v < MIN_FLICK) { if ((f && Math.hypot(f.vx, f.vy) > 0.08) || dir) setLine('볼을 잡은 채 위로 휙 끌어올리다가 놓아요!'); return; }
-    // the flick's speed sets the depth (reachOf), its slant the side
-    const sx = Math.max(12, Math.min(W - 12, x)), sy = Math.max(H * 0.6, Math.min(H - 8, y));
-    const up = reachOf(v, sy);
-    throwAt(sx, sy, sx + (f.vx / v) * up, sy - up, dir);
+    if (!f || v < MIN_FLICK) { if ((f && Math.hypot(f.vx, f.vy) > 0.08) || Math.abs(turns) >= SPIN_MIN) setLine('볼을 잡은 채 위로 휙 끌어올리다가 놓아요!'); return; }
+    release(launch({ x, y, v, slope: f.vx / v, turns, ring }));
   };
-  // keyboard: Space / Enter throws at the circle's centre as it is now (the sway makes it land off a little)
+  // keyboard: hold Space / Enter (the ring starts), let go to throw straight at the circle (not quite dead centre)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.repeat || howtoOpen()) return;
-      if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u') { e.preventDefault(); throwAt(REST_X, REST_Y, monX, CY, 0); }
-      else if (['1', '2', '3'].includes(e.key)) { e.preventDefault(); const b = own[+e.key - 1]; if (b && phase === 'aim') setBall(b); }
+    const isThrow = (e: KeyboardEvent) => e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'u';
+    const down = (e: KeyboardEvent) => {
+      if (howtoOpen()) return;
+      if (isThrow(e)) {
+        if (phase === 'end') return;   // the 닫기 button's
+        e.preventDefault();
+        if (e.repeat || hold.current.on || hold.current.key || !canHold()) return;
+        Object.assign(hold.current, { key: true, t0: clock.current.now, spin: 0 });
+        setHolding(true);
+        return;
+      }
+      if (e.repeat) return;
+      if (['1', '2', '3'].includes(e.key)) { if (phase === 'end') return; e.preventDefault(); const b = own[+e.key - 1]; if (b && phase === 'aim') setBall(b); }
       else if (e.key.toLowerCase() === 'q' || e.key.toLowerCase() === 'e') {
         if (own.length && phase === 'aim') setBall(own[(own.indexOf(ball) + (e.key.toLowerCase() === 'e' ? 1 : own.length - 1)) % own.length]!);
       }
-      else if (['4', '5', '6', '7'].includes(e.key)) { e.preventDefault(); feed(CATCH_BERRY_IDS[+e.key - 4]!); }
+      else if (['4', '5', '6', '7'].includes(e.key) && phase === 'aim') { e.preventDefault(); feed(CATCH_BERRY_IDS[+e.key - 4]!); }
     };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    const up = (e: KeyboardEvent) => {
+      if (!isThrow(e) || !hold.current.key) return;
+      e.preventDefault();
+      const ring = ringAt(clock.current.now - hold.current.t0), d = R * 0.42 * Math.sqrt(Math.random()), th = Math.random() * 2 * Math.PI;
+      letGo();
+      release(launchAt(CX + Math.cos(th) * d, CY + Math.sin(th) * d, ring));
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', letGo);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', letGo); };
   });
 
   const [picked, setPicked] = useState<string | null>(null);
@@ -262,48 +378,22 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   // an unevolved shiny comes evolved: with several final forms the player picks one before closing (game/catch.ts pickCatchForm)
   const needPick = caught && !picked && (shot?.res.mon?.evoPick?.length ?? 0) > 1;
   const formNow = picked ?? shot?.res.mon?.species ?? sp;
-  const inBall = !!shot && shot.t !== 'miss' && (phase === 'shake' || (phase === 'end' && caught));
-  const gone = phase === 'end' && !!shot && ((!caught && shot.t !== 'miss') || shot.res.kind === 'out');
-  const h = hold.current;
-  const spinP = Math.min(1, Math.abs(h.spin) / (SPIN_TURNS * 2 * Math.PI));
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
     <Modal title="야생 포획" help="catch" className="catch-modal" onClose={busy || needPick ? undefined : onClose}>
       <div className="catch-layout">
         <div className="catch-main">
-          <div ref={over.box} className={`catch-stage${phase === 'aim' ? (h.on ? ' grabbing' : ' grab') : ''}`} style={{ backgroundImage: `url(${arena(ARENA[place]).bg})` }}
-            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={resetHold} onContextMenu={e => e.preventDefault()} data-testid="catch-stage">
-            <div className="catch-plate" style={{ backgroundImage: `url(${arena(ARENA[place]).enemy})`, left: pct(monX - 216 * K, W), top: pct(PLATE_Y - 74 * K, H), width: pct(320 * K, W) }} />
-            {!inBall && !gone && (
-              <div className="catch-mon" style={{ left: pct(monX, W), top: pct(PLATE_Y + 6, H) }}>
-                <Sprite species={sp} shiny={shiny} size={Math.round(MON_UNITS * (alpha ? 1.35 : 1) * (px / W))} />
-              </div>
-            )}
-            {phase === 'aim' && (
-              <svg className="catch-rings" viewBox={`0 0 ${W} ${H}`}>
-                <circle cx={monX} cy={CY} r={R * (h.dir ? CURVE_AIM : 1)} fill="rgba(255,255,255,0.06)" stroke="#fff" strokeWidth={2} opacity={0.95} />
-                <circle cx={monX} cy={CY} r={R * (h.dir ? CURVE_AIM : 1) * ring} fill="none" stroke={RING_COLOR(chanceNow)} strokeWidth={3} />
-                {h.dir !== 0 && <text x={Math.max(10, Math.min(W - 10, monX - h.dir * (R + 22)))} y={CY + 6} fill="#ffe066" stroke="#000" strokeWidth={0.6} fontSize={16} textAnchor="middle">{h.dir > 0 ? '↷' : '↶'}</text>}
-              </svg>
-            )}
-            {phase === 'aim' && ballCount(meta, ball) > 0 && (
-              <>
-                {!h.on && <div className="catch-hint" style={{ left: pct(REST_X, W), top: pct(REST_Y - 36, H) }}>▲</div>}
-                <div className={`catch-held${h.dir ? ' spinning' : ''}`} style={{ left: pct(h.x, W), top: pct(h.y, H), backgroundImage: `url(${SHEET(ball)})`, transform: `translate(-50%, -50%) rotate(${h.spin}rad) scale(${h.on ? 1.12 : 1})` }} />
-                {h.on && spinP > 0.08 && (
-                  <svg className="catch-rings" viewBox={`0 0 ${W} ${H}`}>
-                    <circle cx={h.x} cy={h.y} r={19} fill="none" stroke={h.dir ? '#ffe066' : 'rgba(255,255,255,0.7)'} strokeWidth={2.5} strokeDasharray={`${2 * Math.PI * 19 * spinP} 999`} transform={`rotate(-90 ${h.x} ${h.y})`} />
-                  </svg>
-                )}
-              </>
-            )}
-            {phase === 'fly' && aim && <FlyBall ball={ball} f={aim} p={Math.min(1, (now - aim.t0) / FLY_MS)} />}
-            {shot && shot.t === 'miss' && phase !== 'fly' && <div className="catch-ball missed" key={`m${throwNo}`} style={{ left: pct(shot.x, W), top: pct(shot.y, H), backgroundImage: `url(${SHEET(ball)})` }} />}
-            {inBall && shot && (
-              <div className={`catch-ball ${phase === 'shake' ? 'shaking' : ''}`} key={shot.shook} style={{ left: pct(shot.x, W), top: pct(PLATE_Y - 10, H), backgroundImage: `url(${SHEET(ball)})` }} />
-            )}
-            {shot && phase === 'shake' && THROW_POP[shot.t] && <div className={`catch-pop t-${shot.t}`} key={`p${throwNo}`} style={{ left: pct(shot.x, W), top: pct(Math.max(40, shot.y - 34), H) }}>{THROW_POP[shot.t]}{shot.res && curveShown ? ' 커브볼' : ''}</div>}
-            {caught && <div className="catch-stars">★ ★ ★</div>}
+          <div ref={over.box} className={`catch-stage${phase === 'aim' ? (holding ? ' grabbing' : ' grab') : ''}`} style={{ backgroundImage: `url(${arena(ARENA[place]).bg})` }}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={letGo} onContextMenu={e => e.preventDefault()} data-testid="catch-stage">
+            <div className="catch-plate" style={{ backgroundImage: `url(${arena(ARENA[place]).enemy})`, left: pct(CX - 216 * K, W), top: pct(PLATE_Y - 74 * K, H), width: pct(320 * K, W) }} />
+            <canvas ref={back} className="catch-cv" aria-hidden />
+            <div ref={monEl} className="catch-mon" style={{ left: pct(CX, W), top: pct(PLATE_Y + 6, H) }}>
+              <Sprite species={sp} shiny={shiny} size={Math.round(MON_UNITS * (alpha ? 1.35 : 1) * u)} />
+            </div>
+            <canvas ref={front} className="catch-cv" aria-hidden />
+            {phase === 'aim' && haveBall && !holding && <div className="catch-hint" style={{ left: pct(REST_X, W), top: pct(REST_Y - 36, H) }}>▲</div>}
+            {shot && phase === 'shake' && THROW_POP[shot.t] && <div className={`catch-pop t-${shot.t}`} key={`p${throwNo}`} style={{ left: pct(clamp(shot.x, 50, W - 50), W), top: pct(Math.max(40, shot.y - 34), H) }}>{THROW_POP[shot.t]}{shot.curve ? ' 커브볼' : ''}</div>}
+            {caught && phase === 'end' && <div className="catch-stars">★ ★ ★</div>}
             {/* HUD: who it is, how long it stays */}
             <div className="catch-hud left">
               <b>{alpha ? '우두머리 ' : ''}{name}{shiny ? ' ✨' : ''}</b>
@@ -356,10 +446,11 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
               </div>
               {fed && <p className="catch-note">{eul(CATCH_BERRIES[fed].name)} 먹는 중: {CATCH_BERRIES[fed].note}</p>}
               <ul className="catch-tips">
-                <li><b>던지기</b>: 볼을 잡고 위로 휙 끌어올리며 놓기. 빠를수록 멀리, 비스듬히 튕기면 그쪽으로.</li>
-                <li><b>고리</b>: 색 고리 안에 맞히면 Nice, 고리가 작을수록 Great · Excellent.</li>
-                <li><b>커브볼</b>: 잡은 채 한 바퀴 빙 돌리면 반짝여요. 도는 쪽으로 휘니 반대쪽을 노려요.</li>
-                <li><b>Space</b>: 원 가운데로 곧게 던지기.</li>
+                <li><b>던지기</b>: 볼을 잡고 위로 휙 끌어올리며 놓기. 세게 튕길수록 멀리, 비스듬히 튕기면 그쪽으로.</li>
+                <li><b>고리</b>: 잡고 있으면 색 고리가 줄어들어요. 놓는 순간의 크기로 판정하고, 고리 안에 맞히면 작을수록 Nice · Great · Excellent.</li>
+                <li><b>움직임</b>: 가끔 뛰거나 공격해요. 공격 중에 온 볼은 쳐 내니 끝날 때를 노려요.</li>
+                <li><b>커브볼</b>: 잡은 채 빙빙 돌리면 감겨요. 많이 돌릴수록 크게 휘고 1.7배 잘 잡혀요.</li>
+                <li><b>Space</b>: 누르고 있으면 고리가 줄고, 떼면 곧게 던지기.</li>
               </ul>
             </>
           ) : (
@@ -383,13 +474,6 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
       </div>
     </Modal>
   );
-}
-
-/** The ball in flight, drawn frame by frame along its path (a curveball spins and bends late). */
-function FlyBall({ ball, f, p }: { ball: BallId; f: Flight; p: number }) {
-  const [x, y] = flyAt(f, p);
-  const spin = (f.dir || 1) * p * (f.dir ? 1080 : 540);
-  return <div className="catch-fly" style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, backgroundImage: `url(${SHEET(ball)})`, transform: `translate(-50%, -50%) rotate(${spin}deg) scale(${1.3 - 0.5 * p})` }} />;
 }
 
 /** The 도감 등록 card after a catch: the Pokemon, its types, size and 증표, a 「새로 등록」 band on the first one. */

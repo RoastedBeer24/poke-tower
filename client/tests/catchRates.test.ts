@@ -6,15 +6,17 @@ import { roamAt, ROAMERS, ROAM_SEG } from '../src/game/roam';
 // 2026-12 check (owner's call): rare ones are rare as a class, 600족 rarer still, and each species is caught by its own
 // capture rate from the main games, then its tier.
 const MIX: Record<string, [string, number][]> = {
-  casual: [['miss', .15], ['hit', .45], ['nice', .25], ['great', .12], ['excellent', .03]],
-  good: [['miss', .05], ['hit', .25], ['nice', .3], ['great', .3], ['excellent', .1]],
+  casual: [['miss', .15], ['hit', .4], ['nice', .25], ['great', .15], ['excellent', .05]],
+  good: [['miss', .05], ['hit', .2], ['nice', .25], ['great', .35], ['excellent', .15]],
 };
+/** How often each of them throws a curveball. */
+const CURVE = new Map([[MIX.casual, .15], [MIX.good, .6]]);
 function perEncounter(sp: string, place: WildPlace, ball: BallId, mix: [string, number][]) {
   const cls = catchClass(sp, place);
   let here = 1, caught = 0;
   for (let t = 0; t < CATCH_TURNS[cls]; t++) {
     let pc = 0, pf = 0;
-    for (const [q, w] of mix) { if (q === 'miss') continue; const c = catchChance(cls, ball, q as never, false, 1, undefined, sp); pc += w * c; pf += w * (1 - c) * FLEE_RATE[cls]; }
+    for (const [q, w] of mix) { if (q === 'miss') continue; for (const [curve, cw] of [[true, CURVE.get(mix as never) ?? 0], [false, 1 - (CURVE.get(mix as never) ?? 0)]] as const) { const c = catchChance(cls, ball, q as never, curve, 1, undefined, sp); pc += w * cw * c; pf += w * cw * (1 - c) * FLEE_RATE[cls]; } }
     caught += here * pc; here *= 1 - pc - pf;
   }
   return caught;
@@ -28,6 +30,15 @@ describe('catch rates per encounter', () => {
     expect(catchClass('dragonite', 'asdal/skypillar')).toBe('elite');
     expect(catchClass('garchomp', 'asdal/desert')).toBe('elite');
     expect(catchClass('raikou', 'mauville')).toBe('legend');
+  });
+  it('an encounter ends in a catch as often as before the 2026-12 remake', () => {
+    // before (몬스터볼, a rate-45 common / a rate-200 common / a rare 45 / a 600족 / a legend): 56 / 88 / 34 / 13 / 9%
+    const at = (sp: string, p: WildPlace) => (perEncounter(sp, p, 'poke', MIX.casual) + perEncounter(sp, p, 'poke', MIX.good)) / 2;
+    if (process.env.SHOW) for (const [sp, p] of [['gyarados', 'mauville'], ['smeargle', 'mauville'], ['plusle', 'mauville'], ['tauros', 'mauville'], ['dragonite', 'asdal/skypillar'], ['raikou', 'mauville']] as const) console.log(sp, catchClass(sp, p), perEncounter(sp, p, 'poke', MIX.casual).toFixed(3), perEncounter(sp, p, 'poke', MIX.good).toFixed(3));
+    expect(at('smeargle', 'mauville')).toBeGreaterThan(0.5); expect(at('smeargle', 'mauville')).toBeLessThan(0.68);
+    expect(at('gyarados', 'mauville')).toBeGreaterThan(0.3); expect(at('gyarados', 'mauville')).toBeLessThan(0.45);
+    expect(at('dragonite', 'asdal/skypillar')).toBeGreaterThan(0.08); expect(at('dragonite', 'asdal/skypillar')).toBeLessThan(0.18);
+    expect(at('raikou', 'mauville')).toBeGreaterThan(0.05); expect(at('raikou', 'mauville')).toBeLessThan(0.14);
   });
   it('each species by its own rate: higher rate = easier, rare < common, elite < rare, legend hardest', () => {
     const casual = (sp: string, p: WildPlace) => perEncounter(sp, p, 'poke', MIX.casual);

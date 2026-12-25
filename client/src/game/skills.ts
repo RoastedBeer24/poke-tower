@@ -167,7 +167,7 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'grip', name: '능숙한 투구', desc: '야생 포켓몬이 단계마다 6% 더 잘 잡힌다.', max: 3 },
       { id: 'quiet', name: '조용한 발걸음', desc: '볼에서 빠져나온 포켓몬이 도망칠 확률이 단계마다 15% 줄어든다.', max: 2 },
       { id: 'stay', name: '끈질긴 추적', desc: '야생 포켓몬이 도망치기 전까지 던질 수 있는 턴이 1 늘어난다.', max: 1, req: ['grip'], lv: 6 },
-      { id: 'curve', name: '커브볼 장인', desc: '커브볼의 포획 보너스가 1.2배에서 1.4배가 된다.', max: 1, req: ['grip'], lv: 8 },
+      { id: 'curve', name: '커브볼 장인', desc: '커브볼의 포획 보너스가 1.7배에서 2배가 된다.', max: 1, req: ['grip'], lv: 8 },
       { id: 'ballsave', name: '볼 회수', desc: '던진 볼이 단계마다 15% 확률로 줄지 않는다.', max: 2, req: ['quiet'] },
     ] },
     { name: '관찰', skills: [
@@ -303,7 +303,7 @@ export function exploreTune(meta: Meta) {
     chance: 1 + 0.06 * r('grip'),
     flee: 1 - 0.15 * r('quiet'),
     turns: r('stay'),
-    curve: r('curve') ? 1.4 : 1.2,
+    curve: r('curve') ? 2 : 1.7,
     shiny: 1 + 0.25 * r('shinysense'),
     photo: r('photo') ? 2 : 1,
     alpha: 1 + 0.5 * r('alphatrack'),

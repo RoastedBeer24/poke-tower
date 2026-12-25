@@ -76,16 +76,17 @@ export const CATCH_TURNS = { common: 5, rare: 4, elite: 3, legend: 3 } as const;
 export const MAX_THROWS = CATCH_TURNS.common;
 
 // 성격 행동 (Legends: Arceus style, owner's pick 1): each visitor's mood, the same on every device (seeded by its spot id).
-// A sleeping one barely moves and is easy to catch but wakes (calm) once a ball has held it; a timid one stays a turn less
-// and runs off sooner; a curious one stays a turn more; a fierce one thrashes about but seldom runs.
+// A sleeping one never moves and is easy to catch but wakes (calm) once a ball has held it; a timid one stays a turn less
+// and runs off sooner; a curious one stays a turn more; a fierce one attacks (knocking balls away) but seldom runs.
+// `every` = about how often (ms) it jumps or attacks in the catch window (0 = never), `attack` = the share of attacks.
 export type Temper = 'calm' | 'sleepy' | 'timid' | 'curious' | 'fierce';
-export interface TemperDef { name: string; line: string; w: number; chance: number; turns: number; flee: number; sway: number; speed: number }
+export interface TemperDef { name: string; line: string; w: number; chance: number; turns: number; flee: number; every: number; attack: number }
 export const TEMPERS: Record<Temper, TemperDef> = {
-  calm: { name: '평온', line: '', w: 50, chance: 1, turns: 0, flee: 1, sway: 1, speed: 1 },
-  sleepy: { name: '졸음', line: '꾸벅꾸벅 졸고 있다. 지금이 기회다!', w: 15, chance: 1.4, turns: 0, flee: 0.6, sway: 0.12, speed: 0.5 },
-  timid: { name: '겁쟁이', line: '이쪽을 경계하며 금방이라도 달아날 것 같다.', w: 15, chance: 1, turns: -1, flee: 1.5, sway: 1.25, speed: 1.25 },
-  curious: { name: '호기심', line: '호기심 가득한 눈으로 이쪽을 바라보고 있다.', w: 12, chance: 1.15, turns: 1, flee: 0.7, sway: 0.75, speed: 0.9 },
-  fierce: { name: '사나움', line: '사납게 몸부림치며 이쪽을 노려보고 있다!', w: 8, chance: 0.85, turns: 0, flee: 0.5, sway: 1.6, speed: 1.5 },
+  calm: { name: '평온', line: '', w: 50, chance: 1, turns: 0, flee: 1, every: 4600, attack: 0.35 },
+  sleepy: { name: '졸음', line: '꾸벅꾸벅 졸고 있다. 지금이 기회다!', w: 15, chance: 1.4, turns: 0, flee: 0.6, every: 0, attack: 0 },
+  timid: { name: '겁쟁이', line: '이쪽을 경계하며 금방이라도 달아날 것 같다.', w: 15, chance: 1, turns: -1, flee: 1.5, every: 2700, attack: 0.05 },
+  curious: { name: '호기심', line: '호기심 가득한 눈으로 이쪽을 바라보고 있다.', w: 12, chance: 1.15, turns: 1, flee: 0.7, every: 5600, attack: 0.1 },
+  fierce: { name: '사나움', line: '사납게 몸부림치며 이쪽을 노려보고 있다!', w: 8, chance: 0.85, turns: 0, flee: 0.5, every: 2800, attack: 0.8 },
 };
 const TEMPER_IDS = Object.keys(TEMPERS) as Temper[];
 /** The visitor's mood as it was when it appeared (seeded by its spot id). */
@@ -104,13 +105,14 @@ export type CatchBerry = 'razz' | 'nanab' | 'pinap' | 'poffin';
 export const CATCH_BERRY_IDS: CatchBerry[] = ['razz', 'nanab', 'pinap', 'poffin'];
 export const CATCH_BERRIES: Record<CatchBerry, { good?: GoodId; name: string; note: string; line: string }> = {
   razz: { good: 'razzberry', name: '라즈열매', note: '다음 볼이 1.5배 잘 잡혀요.', line: '라즈열매를 맛있게 먹었다! 잡기 쉬워졌다.' },
-  nanab: { good: 'nanabberry', name: '나나열매', note: '포켓몬이 진정해 덜 움직여요.', line: '나나열매를 먹고 얌전해졌다!' },
+  nanab: { good: 'nanabberry', name: '나나열매', note: '포켓몬이 진정해서 뛰거나 공격하는 일이 크게 줄어요.', line: '나나열매를 먹고 얌전해졌다!' },
   pinap: { good: 'pinapberry', name: '파인열매', note: '이번에 잡으면 탐험 경험치가 2배, 증표가 붙을 확률도 2배예요.', line: '파인열매를 먹었다! 잡으면 얻는 게 많아질 것 같다.' },
   // 포핀 (game/poffin.ts): the best one held; a bit of razz and a bit of nanab, stronger by its level
-  poffin: { name: '포핀', note: '레벨이 높은 포핀부터 줘요. 조금 잘 잡히고(레벨에 따라 1.15~1.45배) 덜 움직여요.', line: '포핀을 받아 먹었다! 기분이 좋아 보인다.' },
+  poffin: { name: '포핀', note: '레벨이 높은 포핀부터 줘요. 조금 잘 잡히고(레벨에 따라 1.15~1.45배) 덜 날뛰어요.', line: '포핀을 받아 먹었다! 기분이 좋아 보인다.' },
 };
 export const RAZZ_MULT = 1.5;
-export const NANAB_SWAY = 0.35;
+/** A 나나열매 (a 포핀) makes the actions this many times rarer. */
+export const NANAB_CALM = 3.5, POFFIN_CALM = 1.8;
 export const fedBerry = (meta: Meta, id: string, _w?: number): CatchBerry | undefined => triedNow(meta)?.fed?.[id];
 export const berryCount = (meta: Meta, b: CatchBerry) => (b === 'poffin' ? poffinsOf(meta).length : haveGood(homeOf(meta), CATCH_BERRIES[b].good!));
 /** Feed a berry (no turn spent). Null = fed; else why not. */
@@ -128,11 +130,10 @@ export function feedBerry(meta: Meta, id: string, w: number, b: CatchBerry): str
   t.fed = { ...(t.fed ?? {}), [id]: b };
   return null;
 }
-/** How much it sways (and how fast) now: its mood and a 나나열매. */
-export function swayOf(meta: Meta, id: string, w: number): { amp: number; speed: number } {
-  const d = TEMPERS[temperNow(meta, id, w)];
-  const fb = fedBerry(meta, id, w), calm = fb === 'nanab' ? NANAB_SWAY : fb === 'poffin' ? (1 + NANAB_SWAY) / 2 : 1;
-  return { amp: d.sway * calm, speed: d.speed * (calm < 1 ? 0.6 : 1) };
+/** How often it jumps or attacks now (ms between, 0 = never): its mood, its tier (a 전설급 is wilder) and a 나나열매. */
+export function actsOf(meta: Meta, id: string, w: number, cls: CatchClass = 'common'): { every: number; attack: number } {
+  const d = TEMPERS[temperNow(meta, id, w)], fb = fedBerry(meta, id, w);
+  return { every: d.every * (cls === 'legend' ? 0.7 : cls === 'elite' ? 0.85 : 1) * (fb === 'nanab' ? NANAB_CALM : fb === 'poffin' ? POFFIN_CALM : 1), attack: d.attack };
 }
 
 // A catch pays no TP (owner's call, 2026-12: the Pokemon is the reward). The 크기 / 증표 the caught one carries (Scarlet / Violet, owner's pick 5).
@@ -232,9 +233,8 @@ export function beatAlpha(meta: Meta, id: string, w: number) { const t = triedOf
 export type Throw = 'miss' | 'hit' | 'nice' | 'great' | 'excellent';
 export const THROW_MULT: Record<Throw, number> = { miss: 0, hit: 1, nice: 1.3, great: 1.6, excellent: 2 };
 export const THROW_KO: Record<Throw, string> = { miss: '빗나감', hit: '명중', nice: 'Nice!', great: 'Great!', excellent: 'Excellent!' };
-export const CURVE_MULT = 1.2;
-/** A curveball's hit circle is this much smaller (harder to land). */
-export const CURVE_AIM = 0.8;
+/** Pokemon GO's own curveball bonus (2026-12 catch remake; the base rates went down so that catches stay as likely). */
+export const CURVE_MULT = 1.7;
 
 export const ballsOf = (meta: Meta) => (meta.catchBalls ??= {});
 export const ballCount = (meta: Meta, b: BallId) => meta.catchBalls?.[b] ?? 0;
@@ -289,14 +289,15 @@ export function catchClass(sp: string, place: WildPlace): CatchClass {
 export const captureRate = (sp: string) => (CAPTURE as Record<string, number>)[String(species(sp).num)] ?? 45;
 /** Each tier on top of the species' own rate (2026-12, owner's call: a rare one is already harder, a 600족 much harder). */
 export const CLASS_MULT: Record<CatchClass, number> = { common: 1, rare: 0.7, elite: 0.3, legend: 1 };
-/** A species' base chance a ball holds it with a plain hit: 0.5 x (rate / 255)^0.6 (rate 255 = 50%, 190 = 42%, 120 = 32%,
- *  75 = 24%, 45 = 18%, 3 = 3.5%), x its tier; a legend at most 4%. */
+/** A species' base chance a ball holds it with a plain hit: 0.41 x (rate / 255)^0.6 (rate 255 = 41%, 190 = 34%, 120 = 26%,
+ *  75 = 20%, 45 = 14%, 3 = 2.9%), x its tier; a legend at most 3.3%. (0.5 until the 2026-12 catch remake: the Pokemon stands
+ *  still now and a curveball pays 1.7x, so an encounter is as likely to end in a catch as before: tests/catchRates.test.ts.) */
 export function baseRate(sp: string, cls: CatchClass): number {
-  const b = 0.5 * Math.pow(captureRate(sp) / 255, 0.6) * CLASS_MULT[cls];
-  return cls === 'legend' ? Math.min(0.04, b) : b;
+  const b = 0.41 * Math.pow(captureRate(sp) / 255, 0.6) * CLASS_MULT[cls];
+  return cls === 'legend' ? Math.min(0.033, b) : b;
 }
 /** A tier's typical base chance (no species given: tests, old callers). */
-export const BASE_RATE: Record<CatchClass, number> = { common: 0.18, rare: 0.12, elite: 0.053, legend: 0.035 };
+export const BASE_RATE: Record<CatchClass, number> = { common: 0.145, rare: 0.1, elite: 0.043, legend: 0.029 };
 export const FLEE_RATE: Record<CatchClass, number> = { common: 0.1, rare: 0.2, elite: 0.25, legend: 0.22 };
 const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.75, elite: 0.35, legend: 0.3 };
 
@@ -304,10 +305,9 @@ const CAP: Record<CatchClass, number> = { common: 0.95, rare: 0.75, elite: 0.35,
 /** Pokemon GO's throw bonus (2026-12 check): landing inside the coloured ring counts by the ring's size then, Nice up to
  *  the full circle, Great below 70%, Excellent below 30%; `RING_TOL` = the ball's own size (its edge on the line counts). */
 export const RING_TOL = 0.08, GREAT_AT = 0.7, EXCELLENT_AT = 0.3;
-export function throwOf(dist: number, ring: number, curve = false): Throw {
-  const lim = curve ? CURVE_AIM : 1;
-  if (dist > lim + RING_TOL * lim) return 'miss';
-  if (dist > (ring + RING_TOL) * lim) return 'hit';
+export function throwOf(dist: number, ring: number): Throw {
+  if (dist > 1 + RING_TOL) return 'miss';
+  if (dist > ring + RING_TOL) return 'hit';
   return ring < EXCELLENT_AT ? 'excellent' : ring < GREAT_AT ? 'great' : 'nice';
 }
 /** `extra` = the mood and a 라즈열매 multiplied in (1 = none). */

@@ -5,6 +5,9 @@ import { PAL } from './recipes.mjs';
 const GOLD = ['#2a1404', '#5e3208', '#a8620e', '#e8a218', '#ffd23c', '#fff08a', '#fffbe0', '#ffffff'];
 const STONE = ['#1c1814', '#3a322a', '#5e5246', '#8a7c6a', '#b4a690', '#d8ccb4'];
 const SHINE = ['#203050', '#3c64a0', '#6aa0e0', '#a8d4ff', '#e0f2ff', '#ffffff'];
+const BALL = ['#3a0a0a', '#8a1c1c', '#e0403a', '#ff8a7a', '#ffd8d0', '#ffffff'];
+const LEAF = ['#0c2a10', '#1e5a22', '#3c9a3a', '#7ad860', '#c8f8a8', '#ffffff'];
+const ROSE = ['#3a0a2c', '#7a1c5c', '#c83c94', '#ff7ac8', '#ffc0e8', '#ffffff'];
 // achievement tiers (game/achievements.ts TIER_COLOR): plain, 동, 은, 금, 백금
 const TIER = [
   ['#14161e', '#2c3040', '#4c5468', '#7a849c', '#a8b0c4', '#d4d8e4', '#f2f4f8', '#ffffff'],
@@ -77,6 +80,36 @@ export const MINI = {
   fish_treasure: { layers: [
     { fx: 'pickups/collect-burst', opts: { palette: GOLD }, scale: 0.6 },
     { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.05, speed: 1.8, scale: 0.5 },
+  ] },
+  // 야생 포획 (CatchGame.tsx): the ball opening on the Pokemon, a good throw's shine, a curveball's trail, the ball landing,
+  // the catch, breaking out, a ball knocked away
+  catch_open: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: PAL.white, rays: 12 }, speed: 2.2, cut: 1.3, scale: 0.75 },
+    { fx: 'pickups/collect-burst', opts: { palette: BALL }, t: 0.03, speed: 1.4, scale: 0.8 },
+  ] },
+  catch_nice: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: LEAF }, scale: 0.8 }] },
+  catch_great: { layers: [
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD } },
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.05, speed: 2, scale: 0.6 },
+  ] },
+  catch_excellent: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: ROSE, rays: 14 }, speed: 1.6, cut: 1.5, scale: 1.05 },
+    { fx: 'pickups/collect-burst', opts: { palette: ROSE }, t: 0.05, scale: 1.2 },
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD }, t: 0.18, scale: 0.8 },
+  ] },
+  catch_trail: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: GOLD }, speed: 2.6, scale: 0.22 }] },
+  catch_land: { layers: [{ fx: 'spawn/poof', opts: { palette: PAL.dust }, speed: 2, cut: 0.8, scale: 0.4 }] },
+  catch_star: { layers: [
+    { fx: 'pickups/power-star', opts: { palette: GOLD }, speed: 1.6, scale: 0.7 },
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD }, t: 0.05, scale: 0.7 },
+  ] },
+  catch_out: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: PAL.white, rays: 8 }, speed: 2.4, cut: 1.2, scale: 0.6 },
+    { fx: 'impacts/hit-spark', opts: { palette: BALL }, speed: 1.2, scale: 1 },
+  ] },
+  catch_knock: { layers: [
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, speed: 1.1, scale: 1 },
+    { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.03, speed: 2, cut: 0.7, scale: 0.35 },
   ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
