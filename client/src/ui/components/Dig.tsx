@@ -8,6 +8,7 @@ import { levelUpText } from '../../game/skills';
 import { sfx } from '../audio';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
+import { wallGeodes, addGeodes } from '../../game/appraise';
 import { DIG_W, DIG_H, newWall, strike, done, treasures, finished, crackCols, collect, countDig, digSkills, digXp, type DigWall, type ObjMeta, type Tool } from '../../game/dig';
 import { keyFor } from '../keymap';
 import { gwa } from '../../game/battle/josa';
@@ -64,7 +65,9 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
     const lines = banked.current;
     const caved = w.wall === 0 && got.length < treasures(w).length;
     let lv = 0;
-    updateSlot(sv => { lv = digXp(sv.meta, got.length); });
+    const geo = wallGeodes(got.length, !!rare, caved);   // 원석 (game/appraise.ts) now and then
+    updateSlot(sv => { lv = digXp(sv.meta, got.length); addGeodes(sv.meta, geo); });
+    if (geo) lines.push('벽 속에서 원석이 하나 나왔다! (대장간의 「원석 감정」에서 깨 볼 수 있다)');
     if (lv) setTimeout(() => toast(levelUpText('miner', lv)), 700 + BEAT.result);
     onEnd?.();
     holdInput(700 + BEAT.result); // the wall's end shows before anything else can be pressed

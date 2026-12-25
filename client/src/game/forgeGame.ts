@@ -44,6 +44,7 @@ const SHAPE_OF: Record<string, ShapeId> = {
   sickle: 'blade', sword: 'blade', f_sharpbeak: 'blade', f_dragonfang: 'blade', pickaxe: 'blade', hoe: 'blade',
   coppercoin: 'disc', silvercoin: 'disc', goldcoin: 'disc', bottlecap: 'disc', goldcap: 'disc', mirror: 'disc', target: 'disc', shield: 'disc', f_metalcoat: 'disc',
   bell: 'hollow', silverbell: 'hollow', kettle: 'hollow', vase: 'hollow', crown: 'hollow', baitbox: 'hollow', can: 'hollow',
+  m_blade: 'blade', m_shield: 'disc', m_crown: 'hollow', m_statue: 'block', // 걸작 (game/masterpiece.ts)
   nails: 'fine', hairpin: 'fine', jewel: 'fine', lock: 'fine', f_magnet: 'fine', copperspr: 'fine', reel: 'fine',
 };
 export const shapeOf = (r: Recipe): ShapeId => SHAPE_OF[r.tool ?? r.id] ?? 'block';

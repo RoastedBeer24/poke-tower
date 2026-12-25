@@ -132,8 +132,9 @@ export const RULES: Tree = {
     augStats: { '*': { picked: 'count', cleared: 'count' } },
     works: {
       flags: 'set', mine: { taken: { '*': 'max' }, veins: 'count', best: 'max', xp: 'count' },
-      // inventories with their own internal bookkeeping: both changed -> conflict
-      forge: { ore: { '*': 'spend' }, '*': 'atomic' }, dig: 'atomic', // ores come from many places (dowsing, trips, rocks): added up
+      // inventories with their own internal bookkeeping: both changed -> conflict. 걸작 (game/masterpiece.ts): the project at the
+      // further stage wins (a finished one, its key in `fin`, is over on both); 원석 감정's open stone: the newer copy's.
+      forge: { ore: { '*': 'spend' }, master: { cur: 'maxBy:stage', fin: 'set', made: { '*': 'count' }, best: { '*': 'max' } }, crack: 'newer', '*': 'atomic' }, dig: 'atomic', // ores come from many places (dowsing, trips, rocks): added up
     },
   },
 };

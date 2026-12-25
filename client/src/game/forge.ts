@@ -12,7 +12,7 @@ import { itemName } from './items';
 import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, MAX_SPRINKLERS, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
-export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold';
+export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold' | 'geode';
 /** Silver and gems come only from digging in the 지하 발굴장 (game/dig.ts). */
 export const ORES: Record<Ore, { name: string; price?: number }> = {
   iron: { name: '철광석', price: 25 }, copper: { name: '구리광석', price: 30 }, coal: { name: '석탄', price: 10 }, gold: { name: '금광석' },
@@ -21,6 +21,8 @@ export const ORES: Record<Ore, { name: string; price?: number }> = {
   magma: { name: '화산석' }, moon: { name: '월장석' },
   // 주괴 (개선안 15): smelted at the private smithy's 제련로 (SMELT) or beaten by hand (the `bar_*` recipes); pictures PixelLab
   bar_iron: { name: '철 주괴' }, bar_copper: { name: '구리 주괴' }, bar_silver: { name: '은 주괴' }, bar_gold: { name: '금 주괴' },
+  // 원석 (game/appraise.ts): from veins and walls now and then, cracked open at the smithy's 「원석 감정」 (kept last: the board's ore pool)
+  geode: { name: '원석' },
 };
 /** The metals that become bars, and each one's bar. */
 export type Metal = 'iron' | 'copper' | 'silver' | 'gold';
@@ -60,6 +62,7 @@ export interface Recipe {
   icon?: string;             // the picture in public/forge/goods (default: the recipe id)
   ball?: import('./catch').BallId; // 야외용 볼 (game/catch.ts): a few by grade (BALL_MADE), into meta.catchBalls
   bar?: Ore;                 // 주괴 두드리기: heat + forging only, the bar goes into the ore store (명품 = two)
+  master?: string;           // 걸작 (game/masterpiece.ts): its forging run (no liquid, never through finishCraft)
 }
 const BASE_RECIPES: Recipe[] = [
   { id: 'nails', name: '쇠못 묶음', desc: '집 짓는 데 쓰는 못. 대장일의 첫걸음.', needs: { iron: 1, coal: 1 }, price: 60, level: 0, heat: [55, 75], strikes: 5 },
@@ -474,6 +477,8 @@ export interface ForgeState {
   smelt?: { id: string; metal: Metal; n: number; at: number; end: number }[];
   /** 각인: one engraving per tool (ENGRAVES), cut at the private smithy. */
   engrave?: Partial<Record<ToolId, EngraveId>>;
+  /** 걸작 제작 (game/masterpiece.ts) and the 원석 being cracked (game/appraise.ts: its seed, kept until the result is in). */
+  master?: import('./masterpiece').MasterSave; crack?: import('./appraise').CrackSave;
 }
 export function forgeOf(meta: Meta): ForgeState {
   const a = (meta.works ??= {});

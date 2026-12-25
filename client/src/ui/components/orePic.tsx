@@ -14,4 +14,5 @@ export function Pic({ k, scale = 2 }: { k: string; scale?: number }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: (r - l) * scale, height: (b - t) * scale, background: `url(${SHEET}) -${l * scale}px -${t * scale}px / ${256 * scale}px ${392 * scale}px`, imageRendering: 'pixelated', flexShrink: 0 }} />;
 }
 export const ORE_PIC: Record<Ore, string> = { iron: 'iron', copper: 'copper', coal: 'coal', gold: 'gold', silver: 'dig:small_pale_sphere', gem: 'dig:red_shard', magma: 'img:forge/ores/magma', moon: 'img:forge/ores/moon',
-  bar_iron: 'img:forge/ores/bar_iron', bar_copper: 'img:forge/ores/bar_copper', bar_silver: 'img:forge/ores/bar_silver', bar_gold: 'img:forge/ores/bar_gold' };
+  bar_iron: 'img:forge/ores/bar_iron', bar_copper: 'img:forge/ores/bar_copper', bar_silver: 'img:forge/ores/bar_silver', bar_gold: 'img:forge/ores/bar_gold',
+  geode: 'dig:hard_stone' /* 원석: the Underground's Hard Stone picture */ };
