@@ -11,7 +11,7 @@ import { nocturnal, petName } from './farmPets';
 import { addLog, EXTRA_TEXT } from './farmLog';
 import { eul, eun, gwa, iga, ro } from './battle/josa';
 import {
-  CROPS, CROP_IDS, DECOR, FARM, GOOD_NAME, dayOf, farmLevel, giveItem, haveGood, homeOf, itemName, petsOf, takeGood,
+  CROPS, CROP_IDS, DECOR, FARM, GOOD_NAME, dayOf, farmLevel, giveItem, haveGood, homeOf, itemName, petsOf, seasonAt, takeGood,
   type CropId, type GoodId, type HomeSave, type Placed,
 } from './home';
 
@@ -188,11 +188,14 @@ export interface Keepsake { id: string; who: string; sp: string; d: number }
 export const asksNow = (h: HomeSave, now = Date.now()): Ask[] => (h.asks?.d === dayOf(now) ? h.asks.list : []);
 export const askFor = (h: HomeSave, uid: string, now = Date.now()) => asksNow(h, now).find(a => a.uid === uid && !a.done);
 /** The day's wishes: 1, sometimes 2, of different Pokemon. */
-export function makeAsks(meta: Meta, h: HomeSave, pets: Mon[], rng: Rng): Ask[] {
+export function makeAsks(meta: Meta, h: HomeSave, pets: Mon[], rng: Rng, now = Date.now()): Ask[] {
+  const season = seasonAt(now);
   const out: Ask[] = [], lv = farmLevel(h.xp), left = [...pets];
   for (let n = rng.chance(0.4) ? 2 : 1; n > 0 && left.length; n--) {
     const m = left.splice(rng.int(0, left.length - 1), 1)[0]!, can: Ask[] = [{ uid: m.uid, k: 'ball' }];
     const crops = CROP_IDS.filter(c => CROPS[c].level <= lv && !CROPS[c].berry && CROPS[c].seed > 0);
+    const near = crops.filter(c => haveGood(h, c) > 0 || CROPS[c].seasons.includes(season));   // something it can get now
+    if (near.length) crops.splice(0, crops.length, ...near);
     if (crops.length) { const a: Ask = { uid: m.uid, k: 'crop', a: rng.pick(crops) }; can.push(a, a); }
     const want = likesOf(m).filter(l => !liked(h, l)).flatMap(l => l.ids).filter(id => { const d = DECOR[id]; return d && !d.forged && !d.corner && !d.gift; });
     if (want.length) can.push({ uid: m.uid, k: 'decor', a: rng.pick(want) });
@@ -278,7 +281,7 @@ export function lifeDaily(meta: Meta, h: HomeSave, pets: Mon[], now: number) {
     addLog(h, { id: `toy:${d}:${id}`, t: now, k: 'toy', who: petName(a), ...(b ? { to: petName(b) } : {}), g: id });
   }
   for (const m of pets) if (comfortOf(h, m) === 3) love(m, 1);
-  if (h.asks?.d !== d) h.asks = { d, list: makeAsks(meta, h, pets, rng) };
+  if (h.asks?.d !== d) h.asks = { d, list: makeAsks(meta, h, pets, rng, now) };
   checkAsks(meta, undefined, now);
 }
 
