@@ -220,6 +220,13 @@
   "signs": [],
   "arena": "ruins"
  },
+ "asdal/seafloor": {
+  "name": "해저",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [],
+  "arena": "seabed"
+ },
  "asdal/skypillar": {
   "name": "하늘기둥 정상",
   "outdoor": true,
@@ -312,6 +319,13 @@
   ],
   "arena": "snow"
  },
+ "asdal/sunkship": {
+  "name": "가라앉은 배",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "arena": "abyss"
+ },
  "asdal/swamp": {
   "name": "안개 늪지",
   "outdoor": true,
@@ -324,6 +338,13 @@
    }
   ],
   "arena": "swamp"
+ },
+ "asdal/trench": {
+  "name": "어두운 해구",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [],
+  "arena": "abyss"
  },
  "asdal/underground": {
   "name": "지하 발굴장",

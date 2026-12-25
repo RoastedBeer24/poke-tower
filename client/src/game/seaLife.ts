@@ -1,0 +1,86 @@
+// 해저 (owner's pick 25, 2026-12): the sea floor under 물빛 해변 and 외딴 섬, a trench below it and a sunken ship
+// (tools/region/maps/seafloor.py, trench.py, sunkship.py). Here: where you dive and come up, the currents' rule (the same
+// one the map's build check and Town.tsx use) and the finds of the day. No breath to run out of, nothing to pay.
+import type { Meta } from './types';
+import { Rng } from './rng';
+import { today } from './tp';
+import { noteStat } from './stats';
+import { dowseOf, dowseTaken, giveDowseLoot, type DowseLoot } from './townLife';
+
+export const SEAFLOOR = 'asdal/seafloor', TRENCH = 'asdal/trench', SUNKSHIP = 'asdal/sunkship';
+export const SEA_MAPS: string[] = [SEAFLOOR, TRENCH, SUNKSHIP];
+export const isUnderwater = (map: string) => SEA_MAPS.includes(map);
+/** How far you see in the dark trench, in tiles. */
+export const TRENCH_LIGHT = 6.5;
+
+type Dir = 'up' | 'down' | 'left' | 'right';
+export interface Dive {
+  map: string;
+  /** the cells at the shore's edge you face to dive, and the dark water one step beyond each */ edge: { x: number; y: number; to: [number, number] }[];
+  /** the light on the sea floor that leads back up here */ light: [number, number];
+  /** where you stand after coming up */ shore: { x: number; y: number; dir: Dir };
+}
+export const DIVES: Dive[] = [
+  { map: 'asdal/beach', edge: [{ x: 34, y: 22, to: [35, 22] }], light: [8, 9], shore: { x: 33, y: 22, dir: 'left' } },
+  { map: 'asdal/island', edge: [{ x: 26, y: 29, to: [26, 30] }, { x: 27, y: 29, to: [27, 30] }], light: [32, 39], shore: { x: 26, y: 28, dir: 'up' } },
+];
+/** Where you land on the sea floor: just below the light. */
+export const landingOf = (d: Dive) => ({ x: d.light[0], y: d.light[1] + 1, dir: 'down' as const });
+
+// ---- currents ----
+export const FLOW_DIR: Record<string, Dir> = { '<': 'left', '>': 'right', '^': 'up', v: 'down' };
+const STEP: Record<Dir, [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+/** Where the water carries someone who steps onto (x, y): on along each cell's way until still water, or until the next
+ *  cell is blocked. */
+export function ride(flow: string[], free: (x: number, y: number) => boolean, x: number, y: number): [number, number] {
+  for (let n = 0; n < 200; n++) {
+    const d = FLOW_DIR[flow[y]?.[x] ?? '.'];
+    if (!d) break;
+    const [dx, dy] = STEP[d];
+    if (!free(x + dx, y + dy)) break;
+    x += dx; y += dy;
+  }
+  return [x, y];
+}
+
+// ---- the day's finds (kept with the dowsing finds, `meta.dowse.got`, id `<day>:sea:<id>`) ----
+export interface SeaFind { id: 'reef' | 'eddy' | 'deep' | 'chest'; map: string; x: number; y: number; line: string }
+export const SEA_FINDS: SeaFind[] = [
+  { id: 'reef', map: SEAFLOOR, x: 46, y: 9, line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
+  { id: 'eddy', map: SEAFLOOR, x: 53, y: 9, line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
+  { id: 'deep', map: TRENCH, x: 36, y: 33, line: '해구의 가장 깊은 바닥에서 무언가가 희미하게 빛나고 있다.' },
+  { id: 'chest', map: SUNKSHIP, x: 3, y: 3, line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
+];
+const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+export const seaFindId = (id: SeaFind['id'], day = today()) => `${day}:sea:${id}`;
+export const seaFindTaken = (meta: Meta, id: SeaFind['id'], day = today()) => dowseTaken(meta, seaFindId(id, day));
+export function seaLoot(id: SeaFind['id'], day = today()): DowseLoot {
+  const rng = new Rng(hash(`sea:${day}:${id}`)), r = rng.next();
+  switch (id) {
+    case 'reef':
+      if (r < 0.4) return { kind: 'dig', key: 'heart_scale', n: rng.int(8, 14) };
+      if (r < 0.75) return { kind: 'item', key: 'good:pearl', n: rng.int(4, 7) };
+      return { kind: 'tp', n: rng.int(8, 16) * 100 };
+    case 'eddy':
+      if (r < 0.35) return { kind: 'held', key: rng.pick(['deepseascale', 'deepseatooth']) };
+      if (r < 0.7) return { kind: 'item', key: 'good:bigpearl', n: rng.int(1, 2) };
+      return { kind: 'dig', key: 'heart_scale', n: rng.int(18, 26) };
+    case 'deep':
+      if (r < 0.4) return { kind: 'held', key: rng.pick(['deepseascale', 'deepseatooth']) };
+      if (r < 0.7) return { kind: 'item', key: 'good:bigpearl', n: 2 };
+      return { kind: 'ore', key: rng.pick(['moon', 'gem']), n: 2 };
+    case 'chest':
+      if (r < 0.35) return { kind: 'tp', n: rng.int(20, 35) * 100 };
+      if (r < 0.6) return { kind: 'item', key: 'good:nugget', n: rng.int(2, 3) };
+      if (r < 0.8) return { kind: 'ore', key: 'gold', n: rng.int(3, 5) };
+      return { kind: 'held', key: rng.pick(['shellbell', 'mysticwater', 'damprock', 'bigroot']) };
+  }
+}
+/** Pick a find up (once a day each). */
+export function takeSeaFind(meta: Meta, id: SeaFind['id'], day = today()): (DowseLoot & { lvUp?: number }) | null {
+  const d = dowseOf(meta, day), key = seaFindId(id, day);
+  if (d.got!.includes(key)) return null;
+  const got = giveDowseLoot(meta, d, key, seaLoot(id, day));
+  noteStat(meta, 'seafind');
+  return got;
+}

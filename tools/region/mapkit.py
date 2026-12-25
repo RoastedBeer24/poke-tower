@@ -594,7 +594,7 @@ class Map:
                     if mix[0] is not None:
                         m = tuple(metatile(mix[0])[0][:4]) + tuple(m[4:8])
                     attr = 0x1000 | (mix[1] if mix[1] is not None else attr & 0xFF)
-                wr += '1' if coll == 0 and (attr & 0xFF) not in MB_SURF else '0'
+                wr += '1' if coll == 0 and ((attr & 0xFF) not in MB_SURF or getattr(self, 'under', False)) else '0'
                 gr += '1' if (attr & 0xFF) in (MB_TALL_GRASS, MB_LONG_GRASS) else '0'
                 rr += '1' if sand and coll == 0 and (attr & 0xFF) in (MB_SAND, MB_DEEP_SAND) else '0'
                 self.behav[y][x] = attr & 0xFF
@@ -658,7 +658,7 @@ class Map:
         water = [''.join('1' if self.behav[y][x] in MB_FISHABLE else '0' for x in range(W)) for y in range(H)]
         ice = [''.join('1' if self.behav[y][x] == MB_ICE and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         # Water you can cross with 파도타기 (collision-free cells whose behaviour is water).
-        surf = [''.join('1' if self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
+        surf = [''.join('1' if not getattr(self, 'under', False) and self.behav[y][x] in MB_SURF and ((self.cells[y * W + x] >> 10) & 3) == 0 else '0' for x in range(W)) for y in range(H)]
         # Ladders and side doors in copied rooms: where the usual landing (above an indoor warp, below an outdoor one) is
         # blocked, arrive on the open tile next to the warp instead (m.autodir = True).
         if getattr(self, 'autodir', False):
@@ -678,6 +678,8 @@ class Map:
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
                 **({'ice': ice} if any('1' in r for r in ice) else {}),
+                **({'flow': self.flow} if getattr(self, 'flow', None) else {}),   # currents (해저): where each cell carries you
+                **({'under': True} if getattr(self, 'under', False) else {}),   # under water: everyone floats (Town.tsx)
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1' and not n.get('dig') and not n.get('fixture') and surf[n['y']][n['x']] != '1':

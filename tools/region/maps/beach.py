@@ -59,6 +59,8 @@ FLOWERS = [0x004, 0x208, 0x209, 0x20a, 0x20b, 0x20c, 0x20d, 0x20e, 0x20f, 0x210,
 TREE_TOP, TREE_BOTTOM, TREE_IN = (0x00e, 0x00f), (0x016, 0x017), (0x0c6, 0x0c7)
 ROAD = {'c': 0x05e, 'tl': 0x100, 't': 0x101, 'tr': 0x102, 'l': 0x108, 'r': 0x10a, 'bl': 0x110, 'b': 0x111, 'br': 0x112}
 WATER = 0x170
+# Deep water to dive into (해저), Route 124's own dark patch: the ragged edge pieces round the dark middle.
+DIVE_EDGE, DIVE = 0x14e, 0x14f
 POND = {'tl': 0x188, 't': 0x189, 'tr': 0x18a, 'l': 0x190, 'r': 0x192}            # water cells with grass beside
 SAND = 0x124
 BEACH = {'n': 0x11c, 's': 0x12c, 'w': 0x123, 'e': 0x125,                         # sand cells with water beside
@@ -86,6 +88,22 @@ def sandy(x, y):
     return at(x, y) in ':k'
 
 
+def dive_patch(x0, y0, h):
+    """A dark patch 4 cells wide with its corners cut, its top left corner at (x0, y0)."""
+    out = {}
+    for j in range(h):
+        for i in range(4):
+            edge = j in (0, h - 1)
+            if edge and i in (0, 3):
+                continue
+            out[(x0 + i, y0 + j)] = DIVE_EDGE if edge or i in (0, 3) else DIVE
+    assert all(at(*c) == '~' for c in out), 'the dive patch must lie on open water'
+    return out
+
+
+DIVE_AT = dive_patch(35, 21, 4)   # reached from the jetty's east side, (33,22) looking over its wet edge at (35,22): game/seaLife.ts DIVES
+
+
 def piece(x, y):
     """(metatile, solid) for the plan cell at (x, y)."""
     c = at(x, y)
@@ -111,6 +129,9 @@ def piece(x, y):
             k = 't'
         side = 'l' if not wet(x - 1, y) and not sandy(x - 1, y) else 'r' if not wet(x + 1, y) and not sandy(x + 1, y) else ''
         k += side
+        if (x, y) in DIVE_AT:
+            assert not k, f'the dive patch touches grass at {x},{y}'
+            return DIVE_AT[(x, y)], False
         return (POND[k] if k else WATER), False
     if c == ':':
         N, S, Wd, E = wet(x, y - 1), wet(x, y + 1), wet(x - 1, y), wet(x + 1, y)

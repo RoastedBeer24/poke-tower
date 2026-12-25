@@ -16,7 +16,7 @@ export const POWER: Record<MealPower, { name: string; icon: string; desc: string
   // 요리 확장 (2026-12): curries and picnic dishes
   bite: { name: '낚시 파워', icon: '🎣', desc: '입질이 빨리 오고 보물이 잘 걸린다.', mult: 0.6 },
   ore: { name: '광맥 파워', icon: '⛏️', desc: '광맥에서 귀한 광석이 1.5배 잘 나온다.', mult: 1.5 },
-  dowse: { name: '탐색 파워', icon: '🔍', desc: '동행 포켓몬이 숨은 물건을 2배 멀리서 알아챈다.', mult: 2 },
+  dowse: { name: '탐색 파워', icon: '🔍', desc: '숨은 물건을 2배 멀리서 알아챈다.', mult: 2 },
   type: { name: '타입 파워', icon: '🌈', desc: '고른 타입의 야생 포켓몬이 6배 잘 나타난다.', mult: 6 },
 };
 export type DishKind = 'sandwich' | 'curry' | 'picnic';

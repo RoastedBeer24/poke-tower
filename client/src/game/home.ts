@@ -45,7 +45,7 @@ export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | '
 export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter' | 'flour' | 'bread';
 /** 요리 재료 (game/sandwich.ts curries / picnic dishes): fishing's fillet, the 원예 노점's rice and curry powder. */
 export type KitchenGood = 'fillet' | 'rice' | 'currypowder';
-export type GoodId = CropId | ProductId | AnimalGood | KitchenGood | 'nugget' | 'pearl' | 'bigroot';
+export type GoodId = CropId | ProductId | AnimalGood | KitchenGood | 'nugget' | 'pearl' | 'bigpearl' | 'bigroot';
 /** 목장 생산물: what house Pokemon bring (petGift), made into dairy at the 가공기. */
 export type AnimalGood = 'honey' | 'milk' | 'egg' | 'wool';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -126,13 +126,13 @@ export const PRICE: Record<GoodId, number> = {
   // 2026-12 economy pass: regrowing crops (picked again every few hours) about 40% cheaper, the dearest single crops a little
   mushroom: 24, leek: 60, bamboo: 50, root: 110, bigmushroom: 240, tartapple: 100, sweetapple: 100, herb: 380, balm: 600, syrupyapple: 250,
   lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100, wheat: 45,
-  honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
+  honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigpearl: 280, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
   pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 290, bread: 1250,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
-  honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
+  honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigpearl: '큰진주', bigroot: '큰뿌리',
   fillet: '훈제토막', rice: '라이스', currypowder: '카레파우더', // official Scarlet/Violet names (PKHeX text_Items_ko)
   pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터', flour: '밀가루', bread: '빵',
 };
@@ -1772,7 +1772,7 @@ export function petTalk(meta: Meta, uid: string, r: () => number = Math.random, 
   // A close friend (친밀도 200+) brings two of its produce now and then.
   // ... and one that feels at home (편안함, farmLife.ts) more often.
   const cozy = comfortOf(h, m), two = ((m.friendship ?? 0) >= 200 ? 0.3 : 0) + 0.15 * cozy;
-  const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && two > 0 && r() < two ? 2 : 1;
+  const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigpearl' && gift !== 'bigroot' && two > 0 && r() < two ? 2 : 1;
   if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + n;
   const types = species(m.species).types ?? [], truant = m.ability === 'truant', days = truant ? (d % 2 ? 0 : 2) : 1;   // 게으름: every other day, twice as much
   const kinds = [...(types.includes('Rock') ? ['coal', 'copper'] : []), ...(types.includes('Steel') ? ['iron'] : [])];

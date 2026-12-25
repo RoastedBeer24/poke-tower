@@ -170,6 +170,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('scout-shiny', '빛나는 영입', '스카우트에서 색이 다른 포켓몬을 영입한다.', 'works', '🌟', m => Math.max(statOf(m, 'scoutShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '스카우트').length), 1),
   // 화산 온천 (game/spa.ts)
   goal('spa-10', '온천 애호가', '불꽃산 온천에 포켓몬을 10번 데려간다.', 'growth', '♨', m => statOf(m, 'spa'), 10),
+  // 해저 (game/seaLife.ts)
+  goal('dive-1', '첫 잠수', '물빛 해변이나 외딴 섬에서 바닷속으로 잠수한다.', 'dex', '🤿', m => statOf(m, 'dive'), 1),
+  goal('dive-find', '바닷속 보물 사냥꾼', '해저 · 해구 · 가라앉은 배의 보물을 30개 찾는다.', 'dex', '🐚', m => statOf(m, 'seafind'), 30),
   // 야생 포획 (game/catch.ts)
   ...tiered('catch', 'dex', '🎯', m => Math.max(statOf(m, 'catch'), allMons(m).filter(x => x.rec?.from === '야생 포획').length), [
     ['catch-1', 1, '첫 포획', '광장 · 해변 · 발굴장에 찾아온 포켓몬을 잡는다.'],

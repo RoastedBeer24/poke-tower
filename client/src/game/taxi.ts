@@ -6,6 +6,7 @@ import type { Meta } from './types';
 import { WORLD, nodeOf, placeOfMap } from './worldMap';
 import { payTp, tpText } from './tp';
 import { noteStat } from './stats';
+import { isUnderwater } from './seaLife';
 
 export const TAXI_BASE = 150, TAXI_STEP = 50;
 /** The island is never cheaper than the Lapras ferry (TownLobby FERRY_TP). */
@@ -30,6 +31,8 @@ export function taxiFare(here: string, to: string): number {
 export function taxiBlock(meta: Meta, here: string, to: string, night: boolean): string | null {
   if (!WORLD.some(n => n.key === to)) return '택시가 갈 수 없는 곳이에요.';
   if (placeOfMap(here)?.key === to && here === to) return '이미 여기 있어요.';
+  if (isUnderwater(to)) return '물속까지는 아머까오가 갈 수 없어요. 물빛 해변이나 외딴 섬의 짙은 물빛 바다에서 잠수해요.';
+  if (isUnderwater(here)) return '물속에는 아머까오가 데리러 올 수 없어요. 먼저 물 위로 올라가요.';
   if (to === 'asdal/moonwood' && !night) return '달빛 숲은 밤에만 길이 열려요. 아머까오도 낮에는 내려앉을 곳을 못 찾아요.';
   const fare = taxiFare(here, to);
   if ((meta.tp ?? 0) < fare) return `TP가 모자라요. (${tpText(fare)})`;

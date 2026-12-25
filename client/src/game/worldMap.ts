@@ -5,8 +5,8 @@ import { WILD_PLACE_NAME, type WildPlace } from './townLife';
 export interface MapNode { key: string; name: string; col: number; row: number; links: string[]; icon: string; wild?: WildPlace; note?: string }
 export const WORLD: MapNode[] = [
   { key: 'mauville', name: '타워 광장', col: 1, row: 1, links: ['asdal/beach', 'asdal/underground', 'asdal/forest'], icon: '🏙️', wild: 'mauville', note: '포켓몬 타워 · 게임코너 · 노점 거리' },
-  { key: 'asdal/beach', name: '물빛 해변', col: 0, row: 1, links: ['mauville', 'asdal/island'], icon: '🏖️', wild: 'asdal/beach', note: '낚시의 집 · 호수 · 강 · 바다 · 라프라스 연락선' },
-  { key: 'asdal/island', name: '외딴 섬', col: 0, row: 2, links: ['asdal/beach'], icon: '🏝️', wild: 'asdal/island', note: '라프라스 연락선으로 건너는 남쪽 섬 · 석호 · 바다낚시' },
+  { key: 'asdal/beach', name: '물빛 해변', col: 0, row: 1, links: ['mauville', 'asdal/island', 'asdal/seafloor'], icon: '🏖️', wild: 'asdal/beach', note: '낚시의 집 · 호수 · 강 · 바다 · 라프라스 연락선' },
+  { key: 'asdal/island', name: '외딴 섬', col: 0, row: 2, links: ['asdal/beach', 'asdal/seafloor'], icon: '🏝️', wild: 'asdal/island', note: '라프라스 연락선으로 건너는 남쪽 섬 · 석호 · 바다낚시' },
   { key: 'asdal/underground', name: '지하 발굴장', col: 1, row: 2, links: ['mauville'], icon: '⛏️', wild: 'asdal/underground', note: '광맥 · 발굴 벽 · 깊은 균열' },
   { key: 'asdal/forest', name: '초록 숲길', col: 2, row: 1, links: ['mauville', 'asdal/volcano', 'asdal/desert', 'asdal/swamp', 'asdal/moonwood'], icon: '🌲', wild: 'asdal/forest' },
   { key: 'asdal/moonwood', name: '달빛 숲', col: 3, row: 2, links: ['asdal/forest'], icon: '🌙', wild: 'asdal/moonwood', note: '숲길 북동쪽 · 밤에만 길이 열린다 · 보름달 밤의 손님' },
@@ -18,6 +18,8 @@ export const WORLD: MapNode[] = [
   { key: 'asdal/flowerhill', name: '꽃밭 언덕', col: 2, row: 3, links: ['asdal/swamp'], icon: '🌸', wild: 'asdal/flowerhill', note: '늪지 남쪽 · 계절마다 다른 꽃 · 꽃을 좋아하는 포켓몬' },
   { key: 'asdal/ruins', name: '고대 유적', col: 3, row: 0, links: ['asdal/desert', 'asdal/skypillar'], icon: '🏛️', wild: 'asdal/ruins', note: '사막 북동쪽 바위산의 입구' },
   { key: 'asdal/skypillar', name: '하늘기둥 정상', col: 4, row: 0, links: ['asdal/ruins'], icon: '🗼', wild: 'asdal/skypillar', note: '유적 안쪽 돌문 너머' },
+  { key: 'asdal/seafloor', name: '해저', col: 1, row: 3, links: ['asdal/beach', 'asdal/island', 'asdal/trench'], icon: '🪸', wild: 'asdal/seafloor', note: '해변 · 섬의 짙은 물빛 바다에서 잠수 · 해류 · 가라앉은 배' },
+  { key: 'asdal/trench', name: '어두운 해구', col: 0, row: 3, links: ['asdal/seafloor'], icon: '🌑', wild: 'asdal/trench', note: '해저 동쪽 바위의 어두운 구멍 · 빛나는 해파리 · 깊은 바다의 포켓몬' },
 ];
 export const nodeOf = (key: string) => WORLD.find(n => n.key === key);
 /** The outdoor place a map belongs to (indoor rooms of the plaza count as the plaza). */
@@ -26,6 +28,7 @@ export function placeOfMap(key: string): MapNode | undefined {
   if (n) return n;
   if (['towerlobby', 'mart', 'corner', 'house1', 'asdal/smithy'].includes(key)) return nodeOf('mauville');
   if (key === 'asdal/fishhouse') return nodeOf('asdal/beach');
+  if (key === 'asdal/sunkship') return nodeOf('asdal/seafloor');
   return undefined;
 }
 export const placeName = (w: WildPlace) => WILD_PLACE_NAME[w];

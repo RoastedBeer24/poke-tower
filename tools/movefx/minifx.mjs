@@ -9,6 +9,7 @@ const BALL = ['#3a0a0a', '#8a1c1c', '#e0403a', '#ff8a7a', '#ffd8d0', '#ffffff'];
 const LEAF = ['#0c2a10', '#1e5a22', '#3c9a3a', '#7ad860', '#c8f8a8', '#ffffff'];
 const STEAM = ['#a8b4bc', '#c4ced4', '#dce4e8', '#eef3f5', '#ffffff'];
 const SPRING = ['#4a90c8', '#6ab0e0', '#8accf6', '#b0e0fc', '#dcf4ff', '#ffffff'];
+const DEEP = ['#2a1480', '#3c22a0', '#5a3cc0', '#7a5ce0', '#a890f8', '#d0c0ff', '#f0e8ff'];
 const ROSE = ['#3a0a2c', '#7a1c5c', '#c83c94', '#ff7ac8', '#ffc0e8', '#ffffff'];
 // achievement tiers (game/achievements.ts TIER_COLOR): plain, 동, 은, 금, 백금
 const TIER = [
@@ -176,6 +177,17 @@ export const MINI = {
   spa_heart: { layers: [
     { fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.1, cut: 1.7, scale: 0.8 },
     { fx: 'pickups/collect-burst', opts: { palette: ROSE }, t: 0.35, scale: 0.7 },
+  ] },
+  // 해저 (ui/screens/useSeaLife.ts): bubbles from whoever dives, the light under a way up, a school, a jellyfish, the
+  // swirl round still water between the currents, the splash of a dive
+  sea_bubble: { layers: [{ fx: 'water/bubbles', opts: { palette: SPRING }, only: 'color', solid: true, clip: [30, 18, 76, 92], speed: 1.2, cut: 2.6, scale: 0.4 }] },
+  sea_light: { layers: [{ fx: 'pickups/loot-beam', opts: { palette: SPRING }, only: 'light', loop: true, fps: 12, scale: 1 }] },
+  sea_school: { layers: [{ fx: 'critters/fish-school', only: 'color', loop: true, fps: 12, scale: 1 }] },
+  sea_jelly: { layers: [{ fx: 'critters/jellyfish', loop: true, fps: 12, scale: 1 }] },
+  sea_swirl: { layers: [{ fx: 'water/whirlpool', opts: { palette: DEEP }, loop: true, fps: 12, scale: 1 }] },
+  sea_dive: { layers: [
+    { fx: 'water/splash', opts: { palette: SPRING }, speed: 1.2, scale: 0.8 },
+    { fx: 'water/ripples', opts: { palette: SPRING }, t: 0.15, speed: 1.2, cut: 1.8, scale: 0.8 },
   ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),

@@ -3,7 +3,7 @@
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
 import { STALLS, hasTool, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
 import { setTownBusy } from '../pwa';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
@@ -13,6 +13,7 @@ import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
+import { SEAFLOOR, TRENCH, SUNKSHIP, TRENCH_LIGHT, isUnderwater } from '../../game/seaLife';
 import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
 import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
 import { mini } from '../miniFx';
@@ -239,10 +240,14 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === ISLAND) return { name: '외딴 섬', theme: 'wood' };
   if (key === MOONWOOD) return { name: '달빛 숲', theme: 'wood' };
   if (key === FLOWERHILL) return { name: '꽃밭 언덕', theme: 'wood' };
+  if (key === SEAFLOOR) return { name: '해저', theme: 'stone' };
+  if (key === TRENCH) return { name: '어두운 해구', theme: 'stone' };
+  if (key === SUNKSHIP) return { name: '가라앉은 배', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
+  [SEAFLOOR]: 'seabed', [TRENCH]: 'abyss', [SUNKSHIP]: 'abyss',
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
   house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave', [FLOWERHILL]: 'tall_grass',
 };
@@ -353,24 +358,27 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (!new URLSearchParams(location.search).has('e2e')) return;
     (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
-  // 다우징: the follower senses the day's hidden items (useTownLife, set once it exists below).
+  // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
+  // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
+  // the phone's Rotom over your own head.
   const lifeRef = useRef<{ hidden: () => unknown; wild: () => import('./useTownLife').WildSeen[] } | null>(null);
   const senseRef = useRef<((at: { map: string; x: number; y: number }) => number | null) | null>(null);
+  const dowseSense = useCallback((at: { map: string; x: number; y: number }) => senseRef.current?.(at) ?? null, []);
+  const trenchLight = useCallback((k: string) => (k === TRENCH ? TRENCH_LIGHT : null), []);
   // Its lines and moods by place, time and weather (game/followerTalk.ts).
-  const petAt = (at: { map: string; surfing: boolean }): PetAt => ({ ...at, phase: skyTint().phase, weather: weatherAt() });
+  const petAt = (): PetAt => ({ phase: skyTint().phase, weather: weatherAt() });
   // 동행 포켓몬 줍기 (game/followerFind.ts): talking hands over what it found (by its ability); a find waiting = a ♪ now and then.
   const petAbility = leadMon?.ability ?? '';
   const petBase = (sp: string, name: string) => ({
-    sense: (at: { map: string; x: number; y: number }) => senseRef.current?.(at) ?? null,
-    talk: (at: { map: string; surfing: boolean }) => {
-      if (!HOME_MAPS.has(at.map) && findReady(currentSlot().meta, petAbility)) {
+    talk: () => {
+      if (findReady(currentSlot().meta, petAbility)) {
         const got: { f: Find | null } = { f: null };
         updateSlot(s => { got.f = takeFind(s.meta, petAbility); });
         if (got.f) { mini.sound('find'); return { text: `${iga(name)} 무언가를 물고 왔다!\n\n${eul(findText(got.f))} 받았다.`, emotion: EMO.happy }; }
       }
-      return petTalk(sp, name, petAt(at));
+      return petTalk(sp, name, petAt());
     },
-    idle: (at: { map: string; surfing: boolean }) => (!HOME_MAPS.has(at.map) && findReady(currentSlot().meta, petAbility) && Math.random() < 0.5 ? EMO.music : petIdle(sp, name, petAt(at))),
+    idle: () => (findReady(currentSlot().meta, petAbility) && Math.random() < 0.5 ? EMO.music : petIdle(sp, name, petAt())),
   });
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) } : undefined);
   useEffect(() => {
@@ -841,7 +849,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if (followed.map === here && sameHome(followed.map, followed.home, myHome)) return;
     // home: nobody follows anyone into a home; the island: the ferry is paid on its own (no free ride on someone's heels)
     if (HOME_MAPS.has(followed.map) || onHomeMap(followed.map)) { setFollowing(null); toast(`${iga(followed.name)} 집으로 돌아가서 따라가기를 멈췄다.`); return; }
-    if (followed.map === ISLAND && here !== ISLAND) { setFollowing(null); toast(`${iga(followed.name)} 외딴 섬으로 건너가서 따라가기를 멈췄다. (라프라스 연락선을 타면 갈 수 있다)`); return; }
+    if (followed.map === ISLAND && here !== ISLAND && !isUnderwater(here)) { setFollowing(null); toast(`${iga(followed.name)} 외딴 섬으로 건너가서 따라가기를 멈췄다. (라프라스 연락선을 타면 갈 수 있다)`); return; }
     fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir });
   }, [followed?.map, followed?.home, following]); // eslint-disable-line react-hooks/exhaustive-deps
   const visitorChoices = (v: Visitor): Talk['choices'] => [
@@ -927,7 +935,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

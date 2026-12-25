@@ -8,6 +8,7 @@ export type MiniFx = 'ach_0' | 'ach_1' | 'ach_2' | 'ach_3' | 'ach_4' | 'dig_pick
   | 'catch_open' | 'catch_nice' | 'catch_great' | 'catch_excellent' | 'catch_trail' | 'catch_land' | 'catch_star' | 'catch_out' | 'catch_knock'
   | 'farm_water' | 'farm_leaf' | 'farm_fire' | 'farm_spark' | 'farm_frost' | 'farm_punch' | 'farm_poison' | 'farm_soil' | 'farm_feather' | 'farm_psy' | 'farm_pollen' | 'farm_wisp' | 'farm_aura' | 'farm_clang' | 'farm_fairy' | 'farm_heart' | 'farm_chase'
   | 'spa_steam' | 'spa_ripple' | 'spa_heart'
+  | 'sea_bubble' | 'sea_light' | 'sea_school' | 'sea_jelly' | 'sea_swirl' | 'sea_dive'
   | 'fish_cast' | 'fish_bite' | 'fish_bubble' | 'fish_catch' | 'fish_perfect' | 'fish_snap' | 'fish_treasure';
 export const mini = makeFxKit('minifx', { pick: 0.8, hammer: 0.9, rock: 0.6, find: 0.9, collapse: 0.9, coin: 0.8, jackpot: 0.9, lose: 0.55, card: 0.7, shine: 0.8, sign: 0.8, spin: 0.7, dice: 0.8, rift: 0.8, achieve: 0.8, splash: 0.8, snap: 0.8, reelin: 0.8, reel: 0.45 });
 export type MiniSound = Parameters<typeof mini.sound>[0];

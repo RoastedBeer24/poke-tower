@@ -16,6 +16,8 @@ import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
+import { drawSeaAbove, drawSeaBelow, clearSea } from '../seaFx';
+import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 
@@ -69,15 +71,13 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir }
 export interface Follower {
   icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string;
   /** Talking to it (HGSS, game/followerTalk.ts): its line and the emote balloon (EMOTIONS index) shown over it. */
-  talk?: (at: { map: string; surfing: boolean }) => { text: string; emotion: number };
+  talk?: () => { text: string; emotion: number };
   /** A balloon it shows on its own now and then while you walk (EMOTIONS index), or null. */
-  idle?: (at: { map: string; surfing: boolean }) => number | null;
-  /** 다우징: something hidden near (x, y) (unpadded)? A balloon (EMOTIONS index: '?' far, '!' close) or null. */
-  sense?: (at: { map: string; x: number; y: number }) => number | null;
+  idle?: () => number | null;
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -187,7 +187,7 @@ export function seasonNow(): Season {
 /** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
 /** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
  *  (above the clouds) have none of them. */
-const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null };
+const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null, [SEAFLOOR]: null, [TRENCH]: null };
 function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
   const se = seasonNow();
   const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
@@ -418,7 +418,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -436,6 +436,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   notice?: Talk | null;
   /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
   light?: (mapKey: string) => number | null;
+  /** 다우징: something hidden near (x, y) (unpadded)? A balloon (EMOTIONS index: '?' far, '!' close) or null. */
+  sense?: (at: { map: string; x: number; y: number }) => number | null;
   /** Field weather on this map (rain, fog, snow, sandstorm), or null. */
   weather?: (mapKey: string) => Weather | null;
   /** Facing water with nothing to talk to: fishing (what happens is up to the caller). */
@@ -605,6 +607,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (!map) return;
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
     clearOrders();
+    clearSea();
     liveSpot = id => { const n = state.npcs.find(a => a.spot?.id === id); return n ? { x: n.x - map.pad, y: n.y - map.pad, moving: n.moving } : null; };
     const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
     let a = state.arrive ?? home;
@@ -732,7 +735,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const nm = follower.name ?? '';
       return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => {
         if (follower.species) playCry(follower.species);
-        const r = follower.talk?.({ map: mapKey, surfing: state.surfing }) ?? { text: `${iga(nm)} 이쪽을 바라보고 있다.`, emotion: 1 };
+        const r = follower.talk?.() ?? { text: `${iga(nm)} 이쪽을 바라보고 있다.`, emotion: 1 };
         state.petEmote = { e: r.emotion, t0: performance.now() };
         return { name: nm, text: r.text };
       } }, actor: pet };
@@ -1078,35 +1081,35 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     let raf = 0;
     let last = performance.now();
     // the throttles live in `state` (this effect is rebuilt on every render; local lets would reset them)
+    /** What a step of yours stirs up: the 다우징 sense ('?' a few tiles off, '!' right by it; the follower's balloon on the
+     *  plaza, over your own head elsewhere: the phone's Rotom), and wild ones noticing you. */
+    const noticeStep = (me0: Actor) => {
+      if (!map || busyRef.current || state.focus) return;
+      const nowT = performance.now();
+      if (sense && nowT - (state.senseAt ?? 0) > 3000) {
+        const e = sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad });
+        if (e !== null) { state.senseAt = nowT; state.petEmote = { e, t0: nowT }; return; }
+      }
+      // 야생 반응 (owner's pick 24): a wild one a few tiles from you notices you: it cries (once a minute at most) and shows a
+      // balloon by its mood (bold '!', shy '…', others '?'; sleepers sleep on); a partner beside you answers with its own.
+      if (nowT - (state.wildCryAt ?? 0) <= 9000) return;
+      const near = state.npcs.find(n => n.spot?.kind === 'mon' && n.spot.id.startsWith('wild:') && n.spot.temper !== 'sleep' && Math.abs(n.x - me0.x) + Math.abs(n.y - me0.y) <= 3 && nowT - (wildHeard.get(n.spot.id) ?? -1e9) > 60000);
+      if (!near?.spot) return;
+      const t = near.spot.temper;
+      wildHeard.set(near.spot.id, nowT); state.wildCryAt = nowT;
+      spotReact(near.spot.id, t === 'bold' ? EMO_SURPRISE : t === 'shy' ? EMO_SAD : EMO_CURIOUS, 'hop');
+      if (near.spot.species) playCry(near.spot.species);
+      if (state.pet && !state.petEmote) state.petEmote = { e: t === 'bold' ? EMO_ANGRY : EMO_CURIOUS, t0: nowT };
+    };
     /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
     const followTo = (pet: Actor, x: number, y: number, dur: number) => {
       const ddx = x - pet.x, ddy = y - pet.y;
       pet.dir = ddx > 0 ? 'right' : ddx < 0 ? 'left' : ddy > 0 ? 'down' : 'up';
       pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
       pet.x = x; pet.y = y; pet.moving = true; pet.t = 0; pet.dur = pet.jump ? WALK_MS * 1.8 : dur; pet.step++;
-      // 다우징: it senses a hidden item nearby ('?' a few tiles off, '!' right by it), at most every 3 s.
-      if (follower?.sense && map && !busyRef.current && !state.focus && performance.now() - (state.senseAt ?? 0) > 3000) {
-        const me0 = state.me;
-        const e = me0 ? follower.sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad }) : null;
-        if (e !== null) { state.senseAt = performance.now(); state.petEmote = { e, t0: performance.now() }; return; }
-      }
-      // 야생 반응 (owner's pick 24): a wild one a few tiles from you notices your partner: it cries (once a minute at most)
-      // and shows a balloon by its mood (bold '!', shy '…', others '?'; sleepers sleep on), and your partner answers with its own.
-      if (map && !busyRef.current && !state.focus && performance.now() - (state.wildCryAt ?? 0) > 9000) {
-        const me0 = state.me;
-        const near = me0 ? state.npcs.find(n => n.spot?.kind === 'mon' && n.spot.id.startsWith('wild:') && n.spot.temper !== 'sleep' && Math.abs(n.x - me0.x) + Math.abs(n.y - me0.y) <= 3 && performance.now() - (wildHeard.get(n.spot.id) ?? -1e9) > 60000) : undefined;
-        if (near?.spot) {
-          const t = near.spot.temper, nowT = performance.now();
-          wildHeard.set(near.spot.id, nowT); state.wildCryAt = nowT;
-          spotReact(near.spot.id, t === 'bold' ? EMO_SURPRISE : t === 'shy' ? EMO_SAD : EMO_CURIOUS, 'hop');
-          if (near.spot.species) playCry(near.spot.species);
-          if (!state.petEmote) state.petEmote = { e: t === 'bold' ? EMO_ANGRY : EMO_CURIOUS, t0: nowT };
-          return;
-        }
-      }
       // Now and then it shows how it feels on its own (HGSS).
       if (follower?.idle && !busyRef.current && !state.focus && !state.petEmote && Math.random() < 1 / 120) {
-        const e = follower.idle({ map: mapKey, surfing: state.surfing });
+        const e = follower.idle();
         if (e !== null) state.petEmote = { e, t0: performance.now() };
       }
     };
@@ -1182,9 +1185,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const ride = a === state.me && !state.surfing ? bikeRef.current?.(mapKey) ?? null : null, biking = !!ride;
       const dur = ride ? ride.ms : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
+      if (a === state.me) noticeStep(a);
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
-      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
+      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing || map.under ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
@@ -1333,7 +1337,16 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         me.dur = SLIDE_MS; me.running = false; me.slide = true;
         if (state.pet) state.pet.dur = SLIDE_MS;   // the follower keeps up on a long slide
       } else if (wasMoving && !me.moving) me.slide = false;
-      if (!sliding && wasMoving && !me.moving && !state.busy) {
+      // A current (해저, game/seaLife.ts ride): it carries you on, cell by cell, until still water or something in the way;
+      // also when you were put down in one (a reload), but never while a window or a line of talk is open.
+      const fd = !sliding && !me.moving && !state.busy && !busyRef.current ? FLOW_DIR[map.flow?.[me.y]?.[me.x] ?? '.'] : undefined;
+      const carried = !!fd && !blocked(me.x + DIRS[fd][0], me.y + DIRS[fd][1], me) && !warpAt(me.x + DIRS[fd][0], me.y + DIRS[fd][1]);
+      if (carried) {
+        state.path = []; state.afterPath = null;
+        tryStep(me, fd, false, true);
+        me.dur = SLIDE_MS; me.running = false; me.slide = true;
+      }
+      if (!sliding && !carried && wasMoving && !me.moving && !state.busy) {
         const w = warpAt(me.x, me.y);
         if (w) takeWarp(w);
         else {
@@ -1402,6 +1415,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
+            if (map.flow && map.flow[n.y + dy]?.[n.x + dx] !== '.') return false;   // nor into a current
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });
           // Shy ones step to the tile farthest from you, bold ones to the nearest (running into you starts the battle).
@@ -1559,6 +1573,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       const fx = getState().settings;
+      const sea = map.under ? { x: state.cam.x, y: state.cam.y, w: cw / z, h: ch / z } : null;
+      if (sea) drawSeaBelow(g, mapKey, map.flow, sea, !!fx.reduceMotion, !!fx.lowFx);
       // The item in hand's target (마이 하우스): a frame on the tiles it would work, under everyone.
       const aim = targetRef.current && !busyRef.current && !state.busy ? aimTile() : null;
       const tg = aim ? targetRef.current!(mapKey, aim.x - map.pad, aim.y - map.pad, aim.dir) : null;
@@ -1614,7 +1630,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (!state.grassFx.has(key)) state.grassFx.set(key, performance.now());
         }
         // Hopping a ledge: up in an arc over the shadow.
-        const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0;
+        const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0 - (map.under && (d.kind === 'mon' || d.sprite !== 'item_ball') && !d.a.spot?.flat ? 3 + (fx.reduceMotion ? 0 : Math.round(Math.sin(performance.now() / 520 + d.a.home.x * 1.7 + d.a.home.y) * 1.4)) : 0);
         if (d.a === me && state.surfing) {
           // 파도타기: the player rides the Surf blob, bobbing on the waves.
           const blob = img(BASE + 'chars/surf_blob.png');
@@ -1634,8 +1650,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (!im.complete || !im.naturalWidth) continue;
           // A reaction (spotReact): hops on its tile, or turns round once.
           const re = d.a.spot ? reactions.get(d.a.spot.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9;
-          let dir = d.a.dir, y = y0;
-          if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) y = y0 - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
+          let dir = d.a.dir, ry = y;
+          if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) ry = y - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
           if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
           const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
@@ -1644,7 +1660,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const swim = swimming;
           if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + (d.a.spot?.shallow ? 14 : 9)); g.clip(); }
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
-          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, y + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
+          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
           g.restore();
           // A strong one glows red now and then (the 강한 기운 aura).
           if (d.a.spot?.big && Math.floor(performance.now() / 700) % 2) { g.fillStyle = 'rgba(255,60,40,.18)'; g.beginPath(); g.ellipse(x + 8, y + 10, 12, 8, 0, 0, Math.PI * 2); g.fill(); }
@@ -1693,7 +1709,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       g.restore();
       for (let k = pops.length - 1; k >= 0; k--) {
         const p = pops[k]!, t = nowP - p.t0;
-        if (p.map !== mapKey || t > (p.icon ? 900 : 1600)) { pops.splice(k, 1); continue; }
+        if (p.map !== mapKey || t > (p.icon ? 900 : Math.max(1600, ...(popFx.get(p.fx) ?? []).map(L => (L.t + L.n / L.fps) * 1000)))) { pops.splice(k, 1); continue; }
         if (t < 0) continue;
         const cx = (p.x + map.pad) * TILE + 8, cy = (p.y + map.pad) * TILE + 4;
         if (!fx.lowFx) for (const L of popFx.get(p.fx) ?? []) {
@@ -1734,6 +1750,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
+      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, map, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: a.fx * TILE + 8, y: a.fy * TILE - 12 })), sea, !!fx.reduceMotion);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());
@@ -1742,14 +1759,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (ei.complete && ei.naturalWidth) g.drawImage(ei, Math.round(e.fx * TILE), Math.round(e.fy * TILE) - 30 - hop);
       }
       // The follower's mood: HGSS's balloon (two frames: 30, 25, 30 GBA frames as in pokeemerald-expansion's trainer_see.c).
-      if (state.petEmote && state.pet) {
+      if (state.petEmote) {
         const t = performance.now() - state.petEmote.t0;
         if (t > 1500) state.petEmote = null;
         else {
-          const ei = img(BASE + 'emote_follow.png'), p = state.pet;
+          const ei = img(BASE + 'emote_follow.png'), p = state.pet ?? me;
           const f = state.petEmote.e * 2 + (t >= 500 && t < 917 ? 1 : 0);
           const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
-          const tall = follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;
+          const tall = p !== me && follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;
           if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Math.round(p.fx * TILE), Math.round(p.fy * TILE) - 30 - tall - hop, 16, 16);
         }
       }
@@ -1803,7 +1820,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             const wet = map.water?.[y + pad]?.[x + pad] === '1' || map.surf?.[y + pad]?.[x + pad] === '1';
             const walk = map.walk[y + pad]?.[x + pad] === '1';
             const snowy = mapKey === 'asdal/snowfield';
-            bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? (snowy ? '#8fb8a8' : '#7fbf6a') : (snowy ? '#eef3fa' : '#d9cfa8')) : (snowy ? '#3f6a58' : '#2c4a33');
+            if (map.under) bg.fillStyle = !walk ? '#2b1f66' : map.flow && map.flow[y + pad]?.[x + pad] !== '.' ? '#b9b0ff' : '#7f70d8';
+            else bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? (snowy ? '#8fb8a8' : '#7fbf6a') : (snowy ? '#eef3fa' : '#d9cfa8')) : (snowy ? '#3f6a58' : '#2c4a33');
             bg.fillRect(x * k, y * k, k, k);
           }
           miniBase.current = { key: mapKey, img, k };
@@ -1826,7 +1844,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const lg = lc.getContext('2d')!;
         lg.setTransform(1, 0, 0, 1, 0, 0);
         lg.clearRect(0, 0, lc.width, lc.height);
-        const k = isOutdoor(mapKey, map) && !fx.lowFx ? nightLight(skyNow()) : 0;
+        const k = isOutdoor(mapKey, map) && !map.under && !fx.lowFx ? nightLight(skyNow()) : 0;
         if (k > 0) {
           lg.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
           const flick = fx.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 170);
@@ -1858,6 +1876,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const im = img(layerUrl(key, layer));
       if (im.complete && im.naturalWidth) g.drawImage(im, pad * TILE, pad * TILE, W * TILE, H * TILE, 0, 0, cw, ch);
     }
+    if (m.flow) { g.save(); g.scale(s, s); g.translate(-pad * TILE, -pad * TILE); drawSeaBelow(g, key, m.flow, { x: 0, y: 0, w: m.w * TILE, h: m.h * TILE }, true, true); g.restore(); }
     const u = TILE * s, at = (x: number, y: number) => [(x - pad + 0.5) * u, (y - pad + 0.5) * u] as const;
     const box = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.fillStyle = '#000a'; g.fillRect(px - r - 1, py - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(px - r, py - r, r * 2, r * 2); };
     const dotC = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.beginPath(); g.arc(px, py, r + 1, 0, Math.PI * 2); g.fillStyle = '#000a'; g.fill(); g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); };
@@ -1884,7 +1903,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => { setHover(null); state.mouseTile = null; }} />
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
-      {isOutdoor(mapKey, map) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
+      {isOutdoor(mapKey, map) && !light?.(mapKey) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}

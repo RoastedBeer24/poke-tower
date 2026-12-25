@@ -7,6 +7,7 @@ import { addTp, today } from './tp';
 import { homeOf, giveItem, GOOD_NAME, weatherAt, dayOf, seasonAt, type GoodId } from './home';
 import { forgeOf, ORES, type Ore } from './forge';
 import { itemName } from './items';
+import { digOf, find as findTreasure } from './dig';
 import { species } from './dex';
 import { tackleOf, BAITS, type BaitId } from './games/fishing';
 import { HELD } from './items';
@@ -84,9 +85,9 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; warps: { x: number; y: number }[] }
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; warps: { x: number; y: number }[] }
 /** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
- *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle). */
+ *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle) and the currents (해저). */
 export function openTiles(m: MapJson): [number, number][] {
   const w = m.w, h = m.h, ok = (x: number, y: number) => m.walk[y]?.[x] === '1';
   const seen = new Int32Array(w * h).fill(-1);
@@ -104,11 +105,11 @@ export function openTiles(m: MapJson): [number, number][] {
     if (comp.length > best.length) best = comp;
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
-  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
-// The farm has no follower to sense them (no follower on the home maps), so the mine takes its place.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill'] as const;
+// Not the farm: its ground is worked every day.
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -126,7 +127,7 @@ export function dowseSpots(day: number, map: DowseMap, tiles: [number, number][]
   }
   return out;
 }
-export type DowseLoot = { kind: 'tp'; n: number } | { kind: 'item'; key: string; n: number } | { kind: 'held'; key: string } | { kind: 'bait'; key: string; n: number } | { kind: 'ore'; key: string; n: number };
+export type DowseLoot = { kind: 'tp'; n: number } | { kind: 'item'; key: string; n: number } | { kind: 'held'; key: string } | { kind: 'bait'; key: BaitId; n: number } | { kind: 'ore'; key: string; n: number } | { kind: 'dig'; key: string; n: number };
 export function dowseLoot(id: string): DowseLoot {
   const rng = new Rng(hash(`loot:${id}`)), map = id.split(':')[1] as DowseMap;
   const r = rng.next();
@@ -150,7 +151,7 @@ export function dowseLoot(id: string): DowseLoot {
     return { kind: 'item', key: 'good:nugget', n: 1 };
   }
   if (map === 'asdal/swamp') {
-    if (r < 0.4) return { kind: 'bait', key: rng.pick(['honey', 'lure']), n: rng.int(3, 6) };
+    if (r < 0.4) return { kind: 'bait', key: rng.pick(['honey', 'lure'] as const), n: rng.int(3, 6) };
     if (r < 0.7) return { kind: 'item', key: 'good:pearl', n: rng.int(1, 3) };
     if (r < 0.9) return { kind: 'tp', n: rng.int(3, 8) * 100 };
     return { kind: 'held', key: rng.pick(HELD) };
@@ -175,7 +176,7 @@ export function dowseLoot(id: string): DowseLoot {
   }
   if (map === 'asdal/island') {
     if (r < 0.4) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
-    if (r < 0.62) return { kind: 'bait', key: rng.pick(['lure', 'deep']), n: rng.int(2, 5) };
+    if (r < 0.62) return { kind: 'bait', key: rng.pick(['lure', 'superlure'] as const), n: rng.int(2, 5) };
     if (r < 0.85) return { kind: 'tp', n: rng.int(4, 10) * 100 };
     if (r < 0.95) return { kind: 'item', key: 'good:nugget', n: 1 };
     return { kind: 'held', key: rng.pick(HELD) };
@@ -198,9 +199,21 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.9) return { kind: 'item', key: 'good:nugget', n: 1 };
     return { kind: 'held', key: rng.pick(HELD) };
   }
+  if (map === 'asdal/seafloor') {
+    if (r < 0.35) return { kind: 'dig', key: 'heart_scale', n: rng.int(4, 8) };
+    if (r < 0.7) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
+    if (r < 0.9) return { kind: 'bait', key: rng.pick(['lure', 'superlure'] as const), n: rng.int(2, 4) };
+    return { kind: 'item', key: 'good:bigpearl', n: 1 };
+  }
+  if (map === 'asdal/trench') {
+    if (r < 0.3) return { kind: 'dig', key: 'heart_scale', n: rng.int(6, 10) };
+    if (r < 0.6) return { kind: 'item', key: 'good:bigpearl', n: 1 };
+    if (r < 0.9) return { kind: 'tp', n: rng.int(5, 12) * 100 };
+    return { kind: 'held', key: rng.pick(['deepseascale', 'deepseatooth']) };
+  }
   if (map === 'asdal/beach') {
     if (r < 0.45) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
-    if (r < 0.75) return { kind: 'bait', key: rng.pick(['honey', 'lure']), n: rng.int(3, 6) };
+    if (r < 0.75) return { kind: 'bait', key: rng.pick(['honey', 'lure'] as const), n: rng.int(3, 6) };
     if (r < 0.93) return { kind: 'tp', n: rng.int(3, 8) * 100 };
     return { kind: 'item', key: 'good:nugget', n: 1 };
   }
@@ -215,8 +228,9 @@ export function lootText(l: DowseLoot): string {
     case 'tp': return `${l.n.toLocaleString()} TP`;
     case 'item': return `${GOOD_NAME[l.key.replace('good:', '') as GoodId]} ${l.n}개`;
     case 'held': return itemName(l.key);
-    case 'bait': return `${BAITS[l.key as BaitId].name} ${l.n}개`;
+    case 'bait': return `${BAITS[l.key].name} ${l.n}개`;
     case 'ore': return `${ORES[l.key as Ore].name} ${l.n}개`;
+    case 'dig': return `${findTreasure(l.key).name} ${l.n}개`;
   }
 }
 export const dowseOf = (meta: Meta, day = today()): DowseSave => {
@@ -256,7 +270,8 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
     case 'item': giveItem(homeOf(meta), loot.key as never, loot.n); break;
     case 'ore': { const o = forgeOf(meta).ore; const k = loot.key as Ore; o[k] = (o[k] ?? 0) + loot.n; break; }
     case 'held': { const b = (meta.itemBag ??= {}); b[loot.key] = (b[loot.key] ?? 0) + 1; break; }
-    case 'bait': { const t = tackleOf(meta); const k = loot.key as BaitId; t.bait = { ...(t.bait ?? {}), [k]: (t.bait?.[k] ?? 0) + loot.n }; break; }
+    case 'dig': { const t = (digOf(meta).treasure ??= {}); t[loot.key] = (t[loot.key] ?? 0) + loot.n; break; }   // sold to the dig guide
+    case 'bait': { const t = tackleOf(meta); const k = loot.key; t.bait = { ...(t.bait ?? {}), [k]: (t.bait?.[k] ?? 0) + loot.n }; break; }
   }
   d.got = [...d.got!, id];
   noteStat(meta, 'dowse');
@@ -267,13 +282,13 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill' | 'asdal/seafloor' | 'asdal/trench';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
   'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원', 'asdal/icecave': '얼음 동굴',
-  'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲', 'asdal/flowerhill': '꽃밭 언덕',
+  'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲', 'asdal/flowerhill': '꽃밭 언덕', 'asdal/seafloor': '해저', 'asdal/trench': '해구',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -316,10 +331,20 @@ const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'a
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
 const IS: WildPlace = 'asdal/island', MW: WildPlace = 'asdal/moonwood', FH: WildPlace = 'asdal/flowerhill';
+const SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
 export const WILD: WildDef[] = [
+  // 해저: the reef and the seaweed (the main games' diving spots and their likes in later games)
+  ...g([SF], 'clamperl chinchou corsola staryu luvdisc horsea krabby shellder tentacool remoraid mantyke wailmer finneon clauncher mareanie pyukumuku wishiwashi arrokuda finizen skrelp binacle tirtouga kabuto omanyte frillish qwilfish'),
+  ...g([SF], 'relicanth lanturn huntail gorebyss seadra kingdra starmie mantine tatsugiri alomomola wailord toxapex bruxish cloyster kingler palafin barraskewda dhelmise lapras', { rare: true }),
+  ...g([SF], 'manaphy phione tapufini', { legend: true }),
+  // 어두운 해구: whatever carries its own light, and very old ones
+  ...g([TR], 'clamperl chinchou frillish shellder omanyte kabuto tirtouga skrelp tentacool staryu finneon mareanie pyukumuku binacle remoraid'),
+  ...g([TR], 'lanturn relicanth huntail gorebyss dhelmise wailord toxapex cloyster kingdra lumineon starmie tentacruel golisopod', { rare: true }),
+  ...g([TR], 'kyogre', { legend: true }),
+  ...g([TR], 'lugia', { when: DARK, legend: true }),
   // the plaza, by day (birds, park and town Pokemon)
   ...g([P], 'pidgey starly zigzagoon lillipup skwovet pikipek buneary minccino fletchling spearow rattata sentret patrat bidoof wooloo yungoos rookidee tandemaus lechonk pidove taillow wurmple caterpie weedle oddish bellsprout hoppip sunkern budew nincada kricketot scatterbug blipbug nickit fomantis bounsweet morelull smoliv skiddo azurill igglybuff cleffa happiny snubbull smeargle shinx mareep plusle minun pachirisu emolga dedenne togedemaru yamper fidough', { when: DAYS }),
   ...g([P], 'pichu eevee togepi munchlax riolu chikorita cyndaquil totodile treecko torchic mudkip turtwig chimchar piplup snivy tepig oshawott chespin fennekin froakie rowlet litten popplio grookey scorbunny sobble sprigatito fuecoco quaxly bulbasaur charmander squirtle growlithe ponyta farfetchd chansey kangaskhan tauros scyther pinsir heracross skarmory tropius chatot spinda kecleon audino zangoose seviper', { when: DAYS, rare: true }),

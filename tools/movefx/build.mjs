@@ -26,7 +26,7 @@ const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
 const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
 const OUT = join(HERE, SET === 'forge' ? '../../client/public/forge/fx' : SET === 'mini' ? '../../client/public/minifx/fx' : '../../client/public/movefx');
 mkdirSync(OUT, { recursive: true });
-const FPS = 24;
+const BASE_FPS = 24;
 
 /** Render one layer: frames of colour and light (RGBA), cropped, with the pivot moved along. */
 async function renderLayer(L) {
@@ -36,7 +36,8 @@ async function renderLayer(L) {
   const speed = L.speed ?? 1;
   const skip = L.skip ?? 0; // start this many seconds into the effect (steam without the puff's flash)
   const span = (Math.min(L.cut ?? meta.duration, meta.duration) - skip) / speed; // seconds on screen
-  const n = Math.max(1, Math.round(span * FPS) + 1);
+  const FPS = L.fps ?? BASE_FPS;   // long ambient loops are baked with fewer frames a second (해저's fish)
+  const n = Math.max(1, Math.round(span * FPS) + (L.loop ? 0 : 1));   // a loop's last frame is its first
   // a palette may be named after one of pixelfx's ramps ('ice', 'metal'...)
   const opts = Object.fromEntries(Object.entries(L.opts ?? {}).map(([k, v]) => [k, typeof v === 'string' && core.PAL[v] ? core.PAL[v] : v]));
   const fx = core.createFx(mod, { x: OX, y: OY, ...opts });
@@ -57,6 +58,10 @@ async function renderLayer(L) {
       const lr = (l & 255) * fade, lg = ((l >>> 8) & 255) * fade, lb = ((l >>> 16) & 255) * fade;
       if (lr + lg + lb >= 3) { lit[p * 4] = lr; lit[p * 4 + 1] = lg; lit[p * 4 + 2] = lb; lit[p * 4 + 3] = 255; }
     }
+    if (L.only === 'color') lit.fill(0);   // without its light (a scene's shafts and glows)
+    if (L.only === 'light') col.fill(0);   // without the thing itself (a beam's dropped sword)
+    if (L.solid) for (let p = 3; p < col.length; p += 4) if (col[p] < 200 * fade) col[p] = 0;   // only what is drawn solid (no see-through backdrop)
+    if (L.clip) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < L.clip[0] || y < L.clip[1] || x > L.clip[2] || y > L.clip[3]) for (const a of [col, lit]) a.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 4);
     frames.push({ col, lit });
   }
   // crop to everything ever drawn
@@ -91,7 +96,7 @@ for (const [id, m] of Object.entries(MOVES)) {
     const r = await renderLayer(L);
     const img = `${id}-${i}.png`;
     writeFileSync(join(OUT, img), r.png);
-    layers.push({ img, w: r.w, h: r.h, n: r.n, cols: r.cols, rows: r.rows, fps: FPS, pivot: r.pivot, at: L.at, anchor: L.anchor ?? 'center',
+    layers.push({ img, w: r.w, h: r.h, n: r.n, cols: r.cols, rows: r.rows, fps: L.fps ?? BASE_FPS, pivot: r.pivot, at: L.at, anchor: L.anchor ?? 'center',
       t: L.t ?? 0, scale: L.scale ?? 1, ...(L.loop ? { loop: true } : {}), dir: !!L.dir, aim: !!L.aim, dx: L.dx ?? 0, dy: L.dy ?? 0 });
     process.stdout.write(`${id}[${i}] ${L.fx} ${r.w}x${r.h} x${r.n}  `);
   }

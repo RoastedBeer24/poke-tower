@@ -47,8 +47,8 @@ export const BALL_PRICE = 100;   // 2026-12 economy pass (200: a common catch co
 export const SPECIAL_BALL_PRICE = 300;
 export const SPECIAL_BALLS: BallId[] = ['quick', 'timer', 'dusk', 'net', 'dive', 'heavy', 'moon'];
 /** Dark places where a 다크볼 works by day too. */
-const DARK_PLACES = new Set(['asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/moonwood']);
-const WATER_PLACES = new Set(['asdal/beach', 'asdal/swamp', 'asdal/snowfield', 'asdal/island']);
+const DARK_PLACES = new Set(['asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/moonwood', 'asdal/trench']);
+const WATER_PLACES = new Set(['asdal/beach', 'asdal/swamp', 'asdal/snowfield', 'asdal/island', 'asdal/seafloor', 'asdal/trench']);
 /** It (or a Pokemon it evolved from) evolved with a Moon Stone. */
 function moonLine(sp: string): boolean {
   for (let s = species(sp), i = 0; s?.exists && i < 4; s = species(s.prevo ?? ''), i++) {

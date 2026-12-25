@@ -10,7 +10,7 @@ import MORE from '../client/src/data/wildmore.json';
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
-const FH: WildPlace = 'asdal/flowerhill';
+const FH: WildPlace = 'asdal/flowerhill', SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench';
 const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 const more = new Set(MORE as unknown[]);
 const hand = new Set(WILD.filter(w => !more.has(w)).map(w => w.sp));
@@ -23,6 +23,9 @@ const HOME: Record<string, WildPlace[]> = {
 };
 /** Marsh dwellers: water Pokemon that are also ground / poison / grass / bug (Route 120, the Great Marsh). */
 const MARSH = ['Ground', 'Poison', 'Grass', 'Bug'];
+/** Sea Pokemon that also live on the sea floor (해저), and the deep ones of them in the trench. */
+const SEA = new Set('blastoise tentacruel seel dewgong gyarados vaporeon omastar kabutops octillery carvanha sharpedo milotic empoleon lumineon basculin carracosta jellicent barbaracle clawitzer primarina golisopod dracovish arctovish basculegion wugtrio veluza dondozo dragalge'.split(' '));
+const DEEP = new Set('omastar kabutops octillery sharpedo jellicent carracosta barbaracle dracovish basculegion veluza dondozo malamar'.split(' '));
 const NIGHT = ['evening', 'night', 'late'] as const;
 const WINTER = [12, 1, 2];
 
@@ -34,7 +37,8 @@ for (const id of ORIGINAL_SPECIES) {
   // a Normal or Flying first type says little (Normal/Flying birds, Normal/Water ...): the second one decides then
   const main = (types[0] === 'Normal' || types[0] === 'Flying') && types[1] && types[1] !== 'Flying' ? types[1] : types[0];
   const where = [...new Set([...(HOME[main] ?? [P]), ...(types[1] && types[1] !== main && HOME[types[1]] ? [HOME[types[1]][0]] : []),
-    ...(types.includes('Water') && types.some(t => MARSH.includes(t)) ? [SW] : [])])];
+    ...(types.includes('Water') && types.some(t => MARSH.includes(t)) ? [SW] : []),
+    ...(SEA.has(id) ? [SF] : []), ...(DEEP.has(id) ? [TR] : [])])];
   const w: WildDef = { sp: id, where };
   if (types.includes('Ghost') || (types.includes('Dark') && !types.includes('Water'))) w.when = [...NIGHT];
   if (isLegendary(id)) w.legend = true;

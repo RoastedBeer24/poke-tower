@@ -203,7 +203,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   and furniture keep off buildings (`freeNear`, `fitsAt`); house rooms by level `HOUSE_MAP`:
   오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house (no 비밀기지 and no 포켓몬 오두막 since the 2026-12 reset, owner's call: never use the half-looking
   secret base tree); the door
-  warps to `asdal/home_in`, resolved by `Town` prop `alias`). No follower on the home maps (TownLobby), no Pokemon in the house:
+  warps to `asdal/home_in`, resolved by `Town` prop `alias`). No Pokemon in the house:
   farm Pokemon always roam the farm. Reset (owner's call, 2026-12): `RESET_V` 3; `migrateHome` turns an older home into `newHome()` and
   refunds `homeWorth` (house, land, buildings, sprinklers, cans, furniture) as inbox gift `homereset`; `fixHomeMerge` never mixes a
   pre-reset copy with a reset one (the reset copy wins). The private smithy (`forge.home`) and the bought tools were kept. Fields (2026-12 Stardew remake, owner's call: till any open farm grass): plots are TILES, `h.field` = a record by tile id
@@ -517,7 +517,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Check with `tools/movefx/preview.html` + `shot.cjs`. All 35 of the 신기술 구상안 moves, the owner's earlier own moves (유성연타, 러브웨이브, 곡예춤, 트리플유닛, 뎀프시롤, 모래폭풍), Nihil Light, 서리광격, 퀸즈힐, 결전대비 and the two moves PokeRogue has no file for (Snowscape, Tera Blast) have one; so do 35 original moves whose PokeRogue animation was borrowed from another move or too plain (the Gen 9 moves like Psyblade / Twin Beam / Triple Dive / the four Legends storms, and Bullet Punch, Mach Punch, Triple Axel, Axe Kick, Last Respects, Population Bomb, Rock Blast, Head Smash, Low Kick, Aqua Cutter...: the second block of `recipes.mjs`). pixelfx `impacts/hit-flash` draws the stock character: never use it; give `blunt-hit` light `dust` / `clod` and cut `ground-slam` before its dust column (`ALIAS` stays only as a fallback if a sheet fails to load). Avoid pixelfx `status/*` and actor-mask effects (they need the stock character); check each new recipe for dark smoke or water-box leftovers (`cut` trims them).
   Town life (개선안 13/15/37/38): the plaza shares the farm's weather (`weatherAt`; rain / snow drawn there too); rain days send
   the plaza's kids indoors and change people's lines (`TownLobby` `rain` / `snow`, a rain guest in the Game Corner); the follower
-  talks and shows balloons by place, time, weather and its types (`game/followerTalk.ts` `petTalk` / `petIdle`; none on the home maps);
+  talks and shows balloons by time, weather and its types (`game/followerTalk.ts` `petTalk` / `petIdle`; plaza only);
   `Town` draws night light (`nightLight`, a `.town-lights` canvas over the sky tint, screen blend: every inner door's warm spill and
   the stalls' lanterns) and on rain days puddle rings + eave drips over doors (`drawRainGround`; not in 가벼운 모드 / 움직임 줄이기).
   Umbrellas for town people need sprites from the owner (sprite rule), not done.
@@ -525,10 +525,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   all pure functions of the clock / day / weather, the same on every device): `RESIDENTS` (6 people with a stop per part of the day
   `slotOf`: late / dawn / morning / day / evening / night, `wet` = rain / snow stops, missing = at home; stops are checked walkable
   and off doors by tests/round6.test.ts) across the plaza, tower lobby, Game Corner, Mart and lab. 다우징: 3 hidden items a day on
-  the plaza, the beach and the mine (`DOWSE_MAPS`; not the farm: no follower there) from `openTiles` (largest walkable area, off
+  the plaza, the beach and the mine (`DOWSE_MAPS`; not the farm) from `openTiles` (largest walkable area, off
   warps) minus every fixed person / sign / vein / resident stop (TownLobby `fixed`), flat invisible spots; A on the tile =
   `takeDowse` (`meta.dowse` = today's ids, saveSync day max / got set; loot TP / pearls / nuggets / held items / bait / ores, TP
-  source 'dowse'); the follower senses them (`Follower.sense`: '?' within 6 tiles, '!' within 2, every 3 s at most). 야생 출몰:
+  source 'dowse'); a balloon tells you (`Town` prop `sense`: '?' within 6 tiles, '!' within 2, every 3 s at most). 야생 출몰:
   `WILD` (plaza / beach by time slot, weather, real month, rare ones) → `wildNow` 0-2 per 20-minute window as wandering 'mon'
   spots (2026-12 expansion: 300+ kinds on the plaza, the beach and the mine (`WILD_PLACES`), written in groups with `g(...)`; `legend` = 전설급 at 1/200 an ordinary one's weight, wander 1; every spawn shiny 1/`WILD_SHINY` (200), seeded; tests check each kind has a follower sprite); 「사진 찍기」 = `noteSighting` (shiny ones mark `SightEntry.shiny`, ✨ in the dex, ★ = legend) (`meta.sightings` per species n / d / w, saveSync count / min / max; once per window),
   shown in 목격 도감 (`ui/components/SightDex.tsx`, X menu 도감 submenu, howto 'sightdex'). 개인별 방문자 (owner's call, 2026-12): every player
@@ -573,7 +573,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   per window) → back in town `takeAlphaCatch` opens the throw (`catchBlock` until beaten); caught = `Mon.alpha`, scale 255, TP x`ALPHA_TP`.
   Place weather (`townLife.ts` `placeWeather` / `wildWx`, `Wx`): plaza / beach = the farm's, forest morning fog, desert heat / sandstorm, volcano
   heat; `WILD` groups may ask for a `wx`; `Town` draws 'heat' and 'aurora'. Wild reactions: a visitor within 3 tiles balloons and cries
-  (bold = surprise, shy = sad; once a minute each, `wildHeard`), the follower answers. 탐험가 `explorer` (5th profession, `skills.ts` `TREES.explorer`
+  (bold = surprise, shy = sad; once a minute each, `wildHeard`), the follower answers on the plaza. 탐험가 `explorer` (5th profession, `skills.ts` `TREES.explorer`
   포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive (2026-12: the TP skills became 관찰 일지 `fieldnote` = a photographed visitor x1.08 a rank while it is there, 숨은 재능 `talent` = hidden ability +8%p a rank, 우두머리 사냥꾼 = one more throw at an alpha; `pruneSkills` drops the old `phototp` / `bounty` ranks); xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
   catch.ts `chanceExtra` / throwBall, `noteSighting`, `takeDowse`, useTownLife shiny / alpha odds; `meta.explorer.xp` saveSync count).
   샌드위치 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`, X menu 광장 생활 and the kitchen): farm goods → a 30-minute `meta.meal`
@@ -653,6 +653,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   for ash by `mapkit` `Map.mix`); up to 3 box Pokemon soak in real time (1 friendship / 4 min, 15 a day each, `meta.spa`), `moodOf` by type: Water swims, Fire /
   Ground / Rock only dip their feet on the rim; bathers are town spots (`Spot.shallow` = clipped less than pond ones), steam / ripples pixelfx `spa_*`.
   `tools/movefx` layers take `skip` = start that many seconds into the effect.
+  해저 (owner's pick 25, 2026-12, `game/seaLife.ts`): dive from the dark water patches (Route 124's 0x14e / 0x14f, `dive_patch` in `beach.py` / `island.py`;
+  `DIVES`: edge cells you face, the light that leads back up, the shore) into `asdal/seafloor` (`maps/seafloor.py`; its two doors = `asdal/trench` and
+  `asdal/sunkship`), all on the shared rules of `tools/region/underwater.py` (Emerald's underwater tileset; build checks for rock pieces and terraces). No breath,
+  no fee, no taxi to or from there (`taxiBlock`), no bike. `m.under` → JSON `under`: water behaviours are walked, not surfed; `Town` floats people / Pokemon
+  over their shadow, no night lights. Currents: `m.flow` rows ('<' '>' '^' 'v') carry you cell by cell to still water (`ride`; Town, the build BFS and
+  `tests/seafloor.test.ts` use the same rule: every still cell reachable, never stuck); wild Pokemon, dowsing and wanderers keep out of them (`openTiles`).
+  Four finds a day (`SEA_FINDS`: reef / eddy inside the currents, the trench's bottom, the ship; kept in `meta.dowse.got` as `<day>:sea:<id>`), loot kind `dig` = the dig
+  bag's treasures (heart scales). The trench is dark (`TRENCH_LIGHT`, Town prop `light`, no sky tint). `ui/seaFx.ts` draws currents / swirls under everyone and light
+  beams, fish schools, jellyfish (they glow over the dark) and bubbles above, all a function of the time (pixelfx `sea_*`; build.mjs layer options `fps`,
+  `only: 'color' | 'light'`, `solid`, `clip`). Wild: hand groups `SF` / `TR`, plus `SEA` / `DEEP` in `tools/wildgen.ts`. No diving sprite: no game's sprite sheet fits the heroes yet.
+  동반 포켓몬 (owner's call, 2026-12): the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
+  lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab

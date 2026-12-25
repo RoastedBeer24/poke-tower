@@ -2,13 +2,13 @@
 // invisible; the follower senses them) and the wild Pokemon of this 20-minute window (talk = a 목격 도감 record).
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
-import { townFx, townFxReady, spotPos, spotReact } from './Town';
+import { fastTravel, townFx, townFxReady, spotPos, spotReact } from './Town';
 import { type WildSpot, openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
 import { koSpecies } from '../../game/dex';
-import { iga, eul } from '../../game/battle/josa';
+import { iga, eul, ro } from '../../game/battle/josa';
 import { updateSlot } from '../save';
 import { currentSlot, getState } from '../store';
 import { sfx, playCry } from '../audio';
@@ -21,6 +21,9 @@ import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
 import { petName } from '../../game/farmPets';
+import { DIVES, SEAFLOOR, SEA_FINDS, isUnderwater, landingOf, seaFindTaken, takeSeaFind } from '../../game/seaLife';
+import { noteStat, statOf } from '../../game/stats';
+import { mini } from '../miniFx';
 import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire } from '../../game/roam';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
@@ -34,6 +37,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
   'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
   'asdal/island': '파도 소리와 함께 나타났다', 'asdal/moonwood': '달빛 아래 모습을 드러냈다', 'asdal/flowerhill': '꽃 사이에서 얼굴을 내밀었다',
+  'asdal/seafloor': '산호 뒤에서 헤엄쳐 나왔다', 'asdal/trench': '어둠 속에서 불쑥 나타났다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
@@ -80,7 +84,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
   const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
     // the ice cave's treasure tile stays clear of finds and visitors
-    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); return s; };
+    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); for (const f of SEA_FINDS) if (f.map === map) s.add(`${f.x},${f.y}`); for (const d of map === SEAFLOOR ? DIVES : []) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) s.add(`${d.light[0] + i},${d.light[1] + j}`); return s; };
   const day = today(), now = Date.now(), wxDay = weatherAt(), wet = wxDay === 'rain' || wxDay === 'snow';
   const slot = slotNow();
   const spots: Record<string, Spot[]> = {};
@@ -115,7 +119,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
         sfx('buy');
         townFx(map, d.x, d.y, 'dig_find');
         const lv = (loot as { lvUp?: number }).lvUp;
-        return { name: '', text: `발밑의 흙이 살짝 부풀어 있다… 파 보니 무언가 묻혀 있었다!\n\n${eul(lootText(loot))} 찾았다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
+        return { name: '', text: `발밑의 ${isUnderwater(map) ? '모래' : '흙'}${isUnderwater(map) ? '가' : '이'} 살짝 부풀어 있다… 파 보니 무언가 묻혀 있었다!\n\n${eul(lootText(loot))} 찾았다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
       } });
     }
   }
@@ -128,6 +132,27 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     townFx(ICE_TREASURE.map, ICE_TREASURE.x, ICE_TREASURE.y, 'dig_find');
     const lv = (loot as { lvUp?: number }).lvUp;
     return { name: '', text: `얼음 동굴 가장 깊은 곳에서 반짝이던 것을 주웠다!\n\n${eul(lootText(loot))} 얻었다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
+  } });
+  // 해저: the way down from the shore, the light that leads back up, and the day's finds (game/seaLife.ts)
+  for (const dv of DIVES) {
+    for (const { x, y, to } of dv.edge) add(dv.map, { id: `dive:${dv.map}:${x}`, kind: 'npc', x, y, gfx: 'none', flat: true, hint: 'check', talk: (): Talk => ({ name: '', text: '이곳만 물빛이 유난히 짙다. 바닥이 보이지 않을 만큼 깊은 것 같다.' + (statOf(currentSlot().meta, 'dive') ? '' : '\n\n(물속에서도 숨은 차지 않는다. 화살표가 흐르는 해류에 들어서면 떠밀려 가고, 빛이 내려오는 곳에서 다시 올라올 수 있다.)') + '\n\n잠수할까?', choices: [
+      { label: '잠수한다', run: () => {
+        mini.sound('splash'); townFx(dv.map, to[0], to[1], 'sea_dive', 0, 0.6);
+        updateSlot(s => noteStat(s.meta, 'dive'));
+        window.setTimeout(() => fastTravel(SEAFLOOR, landingOf(dv)), 550);
+      } }, { label: '그만둔다', run: () => undefined }] }) });
+    const [lx, ly] = dv.light, up = dv.map === 'asdal/beach' ? '물빛 해변' : '외딴 섬';
+    add(SEAFLOOR, { id: `surface:${dv.map}`, kind: 'npc', x: lx, y: ly, gfx: 'none', flat: true, hint: 'check', talk: (): Talk => ({ name: '', text: `수면에서 밝은 빛이 내려온다. 위쪽은 ${up}인 것 같다.\n\n물 위로 올라갈까?`, choices: [
+      { label: `${ro(up)} 올라간다`, run: () => { mini.sound('splash'); fastTravel(dv.map, dv.shore); } }, { label: '그만둔다', run: () => undefined }] }) });
+  }
+  for (const f of SEA_FINDS) if (!seaFindTaken(meta, f.id, day)) add(f.map, { id: `sea:${f.id}`, kind: 'npc', x: f.x, y: f.y, gfx: 'item_ball', hint: 'check', talk: (): Talk => {
+    let loot: ReturnType<typeof takeSeaFind> = null;
+    updateSlot(s => { loot = takeSeaFind(s.meta, f.id, day); });
+    if (!loot) return { name: '', text: '오늘은 이미 챙겼다. 내일이면 물살이 또 무언가를 실어 올 것 같다.' };
+    sfx('buy');
+    townFx(f.map, f.x, f.y, 'dig_find');
+    const lv = (loot as { lvUp?: number }).lvUp;
+    return { name: '', text: `${f.line}\n\n${eul(lootText(loot))} 얻었다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
   } });
   hiddenRef.current = hidden;
   foundRef.current = found;
