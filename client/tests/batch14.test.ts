@@ -207,14 +207,14 @@ describe('친구 기록 비교', () => {
   });
 });
 
-import { GARDEN, bagCount } from '../src/game/home';
+import { GARDEN, ART_PENDING, bagCount } from '../src/game/home';
 import { STALLS } from '../src/game/bazaar';
 describe('농장 꾸미기', () => {
   it('garden pieces are always at the 원예 stall, never in the day furniture', () => {
     for (let d = 0; d < 30; d++) expect(decorOfDay(20000 + d).some(id => id.startsWith('decor_g_'))).toBe(false);
     const meta = { tp: 10000, home: newHome() } as unknown as Meta;
     const wares = STALLS.find(s => s.id === 'garden')!.wares(meta);
-    expect(GARDEN.every(([k]) => wares.some(w => w.id === `decor:decor_g_${k}`))).toBe(true);
+    expect(GARDEN.filter(([k]) => !ART_PENDING.has(`decor_g_${k}`)).every(([k]) => wares.some(w => w.id === `decor:decor_g_${k}`))).toBe(true);
     expect(wares.find(w => w.id === 'decor:decor_g_fence')!.buy(meta, 5)).toBe('');
     expect(meta.home!.decor.decor_g_fence ?? bagCount(meta.home!, 'decor:decor_g_fence')).toBeGreaterThan(0);
   });

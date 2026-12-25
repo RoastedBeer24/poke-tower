@@ -597,6 +597,27 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `Town` `layerUrl` / `SEASONAL_IMG` picks them. WILD group `FH` (Flabébé line, Comfey, Cottonee, Petilil...; Sunflora in summer,
   Sawsbuck in autumn, Volbeat / Illumise on summer nights, Shaymin, Enamorus in spring); `wildgen.ts` `HOME` sends Fairy / Grass / Bug
   kinds there too; BGM / arena `tall_grass`, morning haze (`placeWeather`), bush obstacles, honey-heavy dowsing. Test `tests/flowerhill.test.ts`.
+  마이 하우스 2026-12 묶음 (owner's picks 1 / 5 / 7 / 8 / 13): 무게 기록 = `catch.ts` `weightTenths(sp, scale, uid)` (Pokedex weight x
+  height-scale squared x a per-uid build 0.85-1.15, tenths of a kg; `kgText`), `SightEntry.heavy` / `light` (saveSync max / min), shown on the
+  caught card, MonSheet, the 크기 기록 tab (무거운 / 가벼운 순, relative to the Pokedex weight) and the friend compare (`Records.size` 2 or 4 numbers).
+  잠자리 = at night (`night` prop) farm Pokemon sleep near the house door (`useHome` `HOUSE_DOOR` / `HOUSE_EAVE`; a rain / snow night under the
+  eaves of the house and buildings), `temper: 'sleep'`, no wander; `Town` draws rising 「z」 over every `temper: 'sleep'` spot. 야외 가구 = the
+  decor cat 'garden' (tab 야외 가구; `GARDEN` + 바위 정원 from Emerald's boulder 0x0c5 via `farmdecor.py`, 분수 / 장작불 / 새 모이통 and the smithy's
+  허수아비 `decor_g_scarecrow` by PixelLab `tools/farm_pl.py`); 정원 손님 `game/gardenGuests.ts`: `LURES` per placed farm piece (type weight
+  changes added up, kept 0.1-5; some open other places' kinds: 분수 해변 · 늪지, 장작불 화산, 바위 정원 사막), `guestSlots` 0-3 by pieces, pool =
+  common / rare kinds only (`guestPool`), seeded by `meta.wildSalt` and the clock (`GUEST_SEG` 10 min), on open tiles within 3 of a piece;
+  photo / catch (as a visitor of its own place) / a gift once (`takeGuestGift`, kept in `meta.dowse.got` as `<day>:guest:<id>`). 밭 서리꾼
+  `game/thief.ts`: checked once a morning from 5 o'clock (`thiefCheck` in useHome's catch-up, seeded by day + salt), `THIEF_BASE` 35% minus
+  Dark / Fighting pets 7%p and BST 500+ pets 4%p (floor 5%); `GUARD_ABILITIES` (위협 날카로운눈 통찰 프레셔 플라워베일 리프가드 프렌드가드) on a
+  farm Pokemon or a 허수아비 on the farm = never; takes ONE ripe farm tile (`home.ts` `stealAt`: left as a harvest would, no goods), the thief
+  (`THIEVES`, final forms) waits until 10 o'clock: 쫓아내기 drops one back, or catch it; `HomeSave.thief` 'newer'; HUD chip shows the odds. 밀 ·
+  풍차 · 빵: crop `wheat` (spring-autumn), building `mill` (homeLots, `HomeSave.mill` 'max', `buyMill` `MILL_PRICE` / `MILL_LEVEL`), 가공기
+  recipes `flour` (`Recipe.mill`: needs the windmill) and `bread` (icon = Scarlet/Violet's baguette, `tools/home.py` PROCESSED; the café keeps its
+  own bread.png); a sandwich made with home bread lasts longer (`sandwich.ts` `breadBonus`: plain +10, 은별 +15, 금별 +20 min, the best first).
+  `home.ts` `ART_PENDING` = pieces / crop / building whose pictures are not drawn yet (PixelLab's monthly allowance ran out, 2026-12): hidden from
+  the 원예 노점, the smithy, the 꾸미기 tab and the 가공기 list (`productShown`) until `python3 tools/farm_pl.py <dir>` (+ `crops_pl.py <dir> wheat`)
+  makes them; then copy the chosen drafts to `tools/home_icons/` / `tools/crops/`, run `farm_pl.py build`, `home.py`, `crops_pl.py build` and
+  empty the set. Tests `tests/farmLife.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab

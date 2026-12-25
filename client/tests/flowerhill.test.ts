@@ -28,11 +28,11 @@ import type { Meta } from '../src/game/types';
 describe('포획 크기 기록판', () => {
   it('keeps the biggest and smallest of each kind and says when a later catch breaks one', () => {
     const meta = { sightings: { pikachu: { n: 3, d: 1, c: 1 } } } as unknown as Meta;
-    expect(noteSize(meta, 'pikachu', 120)).toEqual({ big: false, small: false });   // the first catch is no news
+    expect(noteSize(meta, 'pikachu', 120)).toMatchObject({ big: false, small: false });   // the first catch is no news
     meta.sightings!.pikachu!.c = 2;
-    expect(noteSize(meta, 'pikachu', 200)).toEqual({ big: true, small: false });
+    expect(noteSize(meta, 'pikachu', 200)).toMatchObject({ big: true, small: false });
     meta.sightings!.pikachu!.c = 3;
-    expect(noteSize(meta, 'pikachu', 10)).toEqual({ big: false, small: true });
+    expect(noteSize(meta, 'pikachu', 10)).toMatchObject({ big: false, small: true });
     expect(meta.sightings!.pikachu).toMatchObject({ big: 200, small: 10 });
     expect(heightCm('pikachu', 0)).toBe(32);
     expect(heightCm('pikachu', 255)).toBe(48);

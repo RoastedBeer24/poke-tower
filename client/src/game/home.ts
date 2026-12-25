@@ -121,7 +121,7 @@ export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 50, root: 110, bigmushroom: 240, tartapple: 100, sweetapple: 100, herb: 380, balm: 600, syrupyapple: 250,
   lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100, wheat: 45,
   honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
-  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 170, bread: 480,
+  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 290, bread: 1250,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {

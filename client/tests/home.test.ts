@@ -188,7 +188,7 @@ describe('마이 하우스 가공기', () => {
     expect(now).toBe(2 * PRICE.tea);
   });
   it('every processed good is a café premium ingredient with its own dish', () => {
-    for (const id of PRODUCT_IDS) {
+    for (const id of PRODUCT_IDS.filter(p => p !== 'bread')) {   // home bread = the café's own base 'bread'
       expect((FARM_CROPS as readonly string[]).includes(id)).toBe(true);
       expect(dishOf(CAFE_FARM_BONUS.dish[id as typeof FARM_CROPS[number]]).crop).toBe(id);
     }
