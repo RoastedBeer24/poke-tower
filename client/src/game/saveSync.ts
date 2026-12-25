@@ -90,7 +90,7 @@ export const RULES: Tree = {
       field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
-      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
+      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', thief: 'newer', mill: 'max', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
@@ -100,7 +100,7 @@ export const RULES: Tree = {
     ranked: 'newer',
     itemBag: { '*': 'spend' },
     dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
-    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count', big: 'max', small: 'min' } }, // 목격 도감 (c = caught; big / small = 포획 크기 기록판)
+    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count', big: 'max', small: 'min', heavy: 'max', light: 'min' } }, // 목격 도감 (c = caught; big / small = 포획 크기 기록판)
     catchBalls: { '*': 'count' }, // 야외용 볼
     // the tries on visitors, kept by visitor id: throws and the last-seen minute the most, gone / woken / beaten ones from either
     wildTried: { v: 'max', w: 'max', n: { '*': 'max' }, ws: { '*': 'max' }, done: 'set', woke: 'set', beat: 'set', fed: { '*': 'newer' }, pof: { '*': 'newer' } },

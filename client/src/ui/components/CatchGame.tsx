@@ -8,7 +8,7 @@ import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, heightCm, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, heightCm, weightTenths, kgText, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -403,8 +403,9 @@ function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: Throw
       <div className="col" style={{ gap: 3, alignItems: 'flex-start' }}>
         <b>{shiny ? '✨ ' : ''}{mark ? <span style={{ color: 'var(--gold)' }}>{mark.title} </span> : m.alpha ? <span style={{ color: '#e8574a' }}>우두머리 </span> : null}{koSpecies(sp)}</b>
         <span className="row" style={{ gap: 3 }}>{species(sp).types.map(t => <TypeIcon key={t} type={t} />)}</span>
-        <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)} · {(heightCm(sp, m.scale ?? 128) / 100).toFixed(2)}m{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
+        <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)} · {(heightCm(sp, m.scale ?? 128) / 100).toFixed(2)}m · {kgText(weightTenths(sp, m.scale ?? 128, m.uid))}{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
         {res.record && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>📏 {res.record === 'big' ? '지금까지 잡은 것 중 가장 커요!' : '지금까지 잡은 것 중 가장 작아요!'}</span>}
+        {res.weightRecord && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>⚖ {res.weightRecord === 'heavy' ? '지금까지 잡은 것 중 가장 무거워요!' : '지금까지 잡은 것 중 가장 가벼워요!'}</span>}
       </div>
     </div>
   );

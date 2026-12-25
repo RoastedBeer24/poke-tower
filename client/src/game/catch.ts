@@ -166,14 +166,32 @@ export function markOf(scale: number, place: WildPlace, at: number, r: () => num
 /** Its size (seeded by the spot id like the rest of it): two rolls added (most are M), 1% the smallest, 1% the biggest. */
 /** Scarlet / Violet's height scale: 0-255 moves the height between 80% and 120% of the Pokedex height (cm). */
 export const heightCm = (sp: string, scale: number) => Math.max(1, Math.round(species(sp).heightm * 100 * (0.8 + (0.4 * Math.max(0, Math.min(255, scale))) / 255)));
-/** 포획 크기 기록판 (owner's pick 8): the biggest and smallest of a kind caught. Says which record a catch broke. */
-export function noteSize(meta: Meta, sp: string, scale: number): { big: boolean; small: boolean } {
+/** 무게 기록 (owner's pick 13): an individual's weight in tenths of a kg. A bigger one is heavier (the height scale
+ *  squared), and each individual has its own build on top (seeded by its uid, x0.85-1.15), so the heaviest of a kind
+ *  isn't always the biggest. */
+export function weightTenths(sp: string, scale: number, uid: string): number {
+  const h = 0.8 + (0.4 * Math.max(0, Math.min(255, scale))) / 255;
+  const build = 0.85 + 0.3 * new Rng(hash(`wt:${uid}`)).next();
+  return Math.max(1, Math.round((species(sp).weightkg ?? 1) * 10 * h * h * build));
+}
+export const kgText = (tenths: number) => `${(tenths / 10).toFixed(1)}kg`;
+export type SizeRecord = 'big' | 'small' | 'heavy' | 'light';
+/** 포획 크기 기록판 (owner's pick 8) + 무게 (pick 13): the biggest / smallest and heaviest / lightest of a kind caught.
+ *  Says which records a catch broke (only once a kind has been caught before: a first catch breaks nothing). */
+export function noteSize(meta: Meta, sp: string, scale: number, wt?: number): { big: boolean; small: boolean; heavy: boolean; light: boolean } {
   const e = meta.sightings?.[sp];
-  if (!e) return { big: false, small: false };
+  if (!e) return { big: false, small: false, heavy: false, light: false };
   const big = e.big === undefined || scale > e.big, small = e.small === undefined || scale < e.small;
   if (big) e.big = scale;
   if (small) e.small = scale;
-  return { big: big && e.c !== undefined && e.c > 1, small: small && e.c !== undefined && e.c > 1 };
+  let heavy = false, light = false;
+  if (wt !== undefined) {
+    heavy = e.heavy === undefined || wt > e.heavy; light = e.light === undefined || wt < e.light;
+    if (heavy) e.heavy = wt;
+    if (light) e.light = wt;
+  }
+  const again = e.c !== undefined && e.c > 1;
+  return { big: big && again, small: small && again, heavy: heavy && again, light: light && again };
 }
 /** Old saves: the box's and the ranch's wild catches fill the size records (idempotent: max / min). */
 export function backfillSizes(meta: Meta) {
@@ -185,6 +203,9 @@ export function backfillSizes(meta: Meta) {
     if (!e?.c) continue;
     if (e.big === undefined || m.scale > e.big) e.big = m.scale;
     if (e.small === undefined || m.scale < e.small) e.small = m.scale;
+    const wt = weightTenths(m.species, m.scale, m.uid);
+    if (e.heavy === undefined || wt > e.heavy) e.heavy = wt;
+    if (e.light === undefined || wt < e.light) e.light = wt;
   }
 }
 export function scaleOf(id: string): number {
@@ -365,7 +386,7 @@ export function catchBlock(meta: Meta, id: string, w: number, alpha = false): st
   return null;
 }
 
-export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; woke?: boolean; lvUp?: number; /** 포획 크기 기록판: a new biggest / smallest of its kind */ record?: 'big' | 'small' };
+export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; woke?: boolean; lvUp?: number; /** 포획 크기 기록판: a new biggest / smallest of its kind */ record?: 'big' | 'small'; weightRecord?: 'heavy' | 'light' };
 /** One throw, decided and saved at once. `roll` = a 0-1 random number (the shakes come from it too). */
 export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; ball: BallId; t: Throw; curve: boolean; alpha?: boolean }, roll = Math.random(), flee = Math.random(), at = Date.now(), mr: () => number = Math.random): ThrowResult | null {
   if (catchBlock(meta, o.id, o.w, o.alpha) || ballCount(meta, o.ball) <= 0) return null;
@@ -405,14 +426,14 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     const first = !(e?.c);
     if (e) e.c = (e.c ?? 0) + 1;
     else { s[o.sp] = { n: 1, d: today(), w: o.w, c: 1, ...(o.shiny ? { shiny: true } : {}) }; placeDexGifts(meta); }
-    const rec = noteSize(meta, o.sp, mon.scale ?? 128);
+    const rec = noteSize(meta, o.sp, mon.scale ?? 128, weightTenths(o.sp, mon.scale ?? 128, mon.uid));
     noteStat(meta, 'catch');
     if (o.shiny) noteStat(meta, 'catchShiny');
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
     if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
     const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls === 'elite' ? 'legend' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
-    return { ...end('caught', 3), mon, first, ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(lvUp ? { lvUp } : {}) };
+    return { ...end('caught', 3), mon, first, ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };
   }
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.
   const miss = (roll - chance) / Math.max(0.01, 1 - chance);

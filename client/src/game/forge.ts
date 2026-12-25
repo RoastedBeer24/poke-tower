@@ -146,6 +146,7 @@ const BASE_RECIPES: Recipe[] = [
     ['copper_lantern', '구리 갓 속에 불을 밝히는 등불.', { copper: 3, coal: 2 }, 2, [52, 68], 8],
     ['weathervane', '구리 수탉이 바람을 따라 도는 풍향계.', { copper: 4, iron: 1, coal: 1 }, 3, [52, 68], 9],
     ['cute_tv', '은으로 귀엽게 꾸민 작은 TV.', { copper: 2, silver: 2, gem: 1, coal: 1 }, 8, [46, 62], 12],
+    ['g_scarecrow', '쇠 뼈대에 짚을 두른 허수아비. 농장에 세우면 날아드는 손님이 줄고 밤의 밭 서리꾼이 얼씬도 못 한다.', { iron: 4, copper: 1, coal: 2 }, 2, [54, 72], 8],
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([k, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
   // 2026-12: copper for the farm and the pond

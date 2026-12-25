@@ -462,7 +462,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin') });
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c) });
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>

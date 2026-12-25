@@ -11,7 +11,7 @@ import { useTab } from '../remember';
 import { koType } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
 import { homeOf, haveGood, goodIcon, GOOD_NAME, type GoodId } from '../../game/home';
-import { SANDWICHES, POWER, MEAL_MIN, MEAL_TYPES, DISH_KIND, dishKind, canMake, makeSandwich, mealNow, mealLeftText, type DishKind, type SandwichDef } from '../../game/sandwich';
+import { SANDWICHES, POWER, MEAL_MIN, MEAL_TYPES, DISH_KIND, dishKind, canMake, makeSandwich, breadBonus, mealNow, mealLeftText, type DishKind, type SandwichDef } from '../../game/sandwich';
 
 const KINDS: DishKind[] = ['sandwich', 'curry', 'picnic'];
 const KIND_ICON: Record<DishKind, string> = { sandwich: '🥪', curry: '🍛', picnic: '🧺' };
@@ -25,8 +25,9 @@ export function SandwichWindow({ onClose }: { onClose: () => void }) {
   const make = (d: SandwichDef, type?: string) => {
     if (on && !confirm(`지금의 ${POWER[on.p].name}(${mealLeftText(on)})는 사라집니다. ${eul(d.name)} 만들까요?`)) return;
     let ok = false;
-    updateSlot(s => { ok = makeSandwich(s.meta, d.id, Date.now(), type); });
-    if (ok) { sfx('confirm'); toast(`냠냠! ${iga(type ? `${koType(type)} ${POWER[d.power].name}` : POWER[d.power].name)} ${d.min ?? MEAL_MIN}분 동안 이어진다.`); }
+    let bread = 0;
+    updateSlot(s => { bread = dishKind(d) === 'sandwich' ? breadBonus(s.meta) : 0; ok = makeSandwich(s.meta, d.id, Date.now(), type); });
+    if (ok) { sfx('confirm'); toast(`냠냠! ${iga(type ? `${koType(type)} ${POWER[d.power].name}` : POWER[d.power].name)} ${(d.min ?? MEAL_MIN) + bread}분 동안 이어진다.${bread ? ` (집에서 구운 빵 +${bread}분)` : ''}`); }
     else sfx('error');
     setPicking(null);
   };

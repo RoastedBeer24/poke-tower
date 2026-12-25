@@ -527,7 +527,7 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
   }
   return out;
 }
-export interface SightEntry { n: number; d: number; w?: number; shiny?: boolean; c?: number; /** 포획 크기 기록판: the biggest / smallest scale (0-255) caught (catch.ts noteSize) */ big?: number; small?: number }
+export interface SightEntry { n: number; d: number; w?: number; shiny?: boolean; c?: number; /** 포획 크기 기록판: the biggest / smallest scale (0-255) caught (catch.ts noteSize) */ big?: number; small?: number; /** 무게 기록: the heaviest / lightest caught, tenths of a kg (catch.ts weightTenths) */ heavy?: number; light?: number }
 /** Note a sighting (once per window per species). Returns true if it is the first ever. */
 export function noteSighting(meta: Meta, sp: string, w: number, day = today(), shiny = false): { first: boolean; counted: boolean; firstShiny: boolean; lvUp?: number } {
   const s = (meta.sightings ??= {});

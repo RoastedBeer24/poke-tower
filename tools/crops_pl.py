@@ -53,6 +53,7 @@ CROPS = {
     'basil': ('basil', 'a tiny pair of basil leaves', 'a small basil bush of glossy green leaves', 'a full bushy basil plant with big glossy green leaves'),
     'pepper': ('bell pepper', 'a small pepper seedling', 'a leafy green pepper plant with small white flowers', 'a leafy pepper plant with red and yellow bell peppers hanging'),
     'strawberry': ('strawberry', 'a small strawberry seedling with three-lobed leaves', 'a strawberry plant with white flowers', 'a low strawberry plant with bright red strawberries among its leaves'),
+    'wheat': ('wheat', 'a few thin bright green wheat blades', 'a clump of tall green wheat stalks with young green ears', 'a clump of tall golden ripe wheat stalks with heavy golden ears bending over'),
     'pumpkin': ('pumpkin', 'a small vine seedling with broad leaves', 'a pumpkin vine with broad leaves and a small green pumpkin', 'a big round orange pumpkin on the ground with its green vine and broad leaves'),
 }
 STAGES = ('young', 'grown', 'ripe')

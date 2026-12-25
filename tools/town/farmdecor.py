@@ -24,6 +24,7 @@ PIECES = {
     'bush_round': ('gTileset_Petalburg', 0x202, False),
     'bush': ('gTileset_Petalburg', 0x204, False),
     'path': ('gTileset_Mauville', 0x05e, True),
+    'rocks': ('gTileset_Mauville', 0x0c5, False),   # 바위 정원: General's grey boulder on grass
 }
 
 

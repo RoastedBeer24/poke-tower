@@ -35,8 +35,8 @@ export const BERRY_KINDS = ['cheri', 'chesto', 'pecha', 'rawst', 'aspear', 'lepp
 export type BerryKind = typeof BERRY_KINDS[number];
 export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
-  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | BerryId;
-export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter';
+  | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | 'wheat' | BerryId;
+export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter' | 'flour' | 'bread';
 /** 요리 재료 (game/sandwich.ts curries / picnic dishes): fishing's fillet, the 원예 노점's rice and curry powder. */
 export type KitchenGood = 'fillet' | 'rice' | 'currypowder';
 export type GoodId = CropId | ProductId | AnimalGood | KitchenGood | 'nugget' | 'pearl' | 'bigroot';
@@ -86,6 +86,8 @@ export const CROPS: Record<CropId, CropDef> = {
   strawberry: { id: 'strawberry', name: '딸기', tree: 'pecha', seed: 360, hours: 14, regrow: 10, yield: [2, 3], level: 8, xp: 11, seasons: ['spring'] },
   // the pumpkin: a slow, valuable autumn crop (its icon made with PixelLab, tools/home_icons/pumpkin.png)
   pumpkin: { id: 'pumpkin', name: '호박', tree: 'watmel', seed: 600, hours: 30, yield: [1, 1], level: 9, xp: 30, seasons: ['autumn'] },
+  // 밀 (owner's pick 5, 2026-12): spring to autumn; ground at the 풍차 into 밀가루, baked in the 가공기 into 빵 (a sandwich's bread)
+  wheat: { id: 'wheat', name: '밀', tree: 'cornn', seed: 80, hours: 10, yield: [2, 3], level: 3, xp: 8, seasons: ['spring', 'summer', 'autumn'] },
   ...berryDefs(),
 };
 /** Berry tree numbers: [kind, seed price, hours, regrow hours, yield, farm level, ship price, season]; mutants have no seed price. */
@@ -117,16 +119,16 @@ export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const PRICE: Record<GoodId, number> = {
   // 2026-12 economy pass: regrowing crops (picked again every few hours) about 40% cheaper, the dearest single crops a little
   mushroom: 24, leek: 60, bamboo: 50, root: 110, bigmushroom: 240, tartapple: 100, sweetapple: 100, herb: 380, balm: 600, syrupyapple: 250,
-  lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100,
+  lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100, wheat: 45,
   honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigroot: 200, fillet: 90, rice: 30, currypowder: 45,
-  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840,
+  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 170, bread: 480,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
   honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigroot: '큰뿌리',
   fillet: '훈제토막', rice: '라이스', currypowder: '카레파우더', // official Scarlet/Violet names (PKHeX text_Items_ko)
-  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터',
+  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터', flour: '밀가루', bread: '빵',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 /** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
@@ -343,7 +345,7 @@ export const stormOfDay = (d: number) => weatherOfDay(d) === 'rain' && dayHash(d
 export const rainyAt = (t: number) => weatherAt(t) === 'rain';
 
 // --- the 가공기 (processing machine): crops -> goods, in real time ---
-export interface Recipe { id: ProductId; name: string; from: GoodId[]; n: number; hours: number }
+export interface Recipe { id: ProductId; name: string; from: GoodId[]; n: number; hours: number; /** needs the 풍차 built (HomeSave.mill) */ mill?: true }
 /** Each pays about x2.25 what its inputs ship for (PRICE). */
 export const RECIPES: Record<ProductId, Recipe> = {
   pickle: { id: 'pickle', name: '대파절임', from: ['leek'], n: 3, hours: 1 },
@@ -355,7 +357,15 @@ export const RECIPES: Record<ProductId, Recipe> = {
   farmcheese: { id: 'farmcheese', name: '목장치즈', from: ['milk'], n: 2, hours: 3 },
   mayo: { id: 'mayo', name: '럭키마요', from: ['egg'], n: 2, hours: 2 },
   butter: { id: 'butter', name: '모모버터', from: ['milk'], n: 3, hours: 4 },
+  // 풍차 · 빵 (owner's pick 5): wheat ground at the windmill, flour baked into bread (makeSandwich: bread adds minutes by its stars)
+  flour: { id: 'flour', name: '밀가루', from: ['wheat'], n: 3, hours: 1, mill: true },
+  bread: { id: 'bread', name: '빵', from: ['flour'], n: 2, hours: 2 },
 };
+/** A 가공기 recipe shown in the menus: the windmill's and the bread's wait for their pictures (ART_PENDING). */
+export const productShown = (p: ProductId) => !((RECIPES[p].mill || p === 'bread') && (ART_PENDING.has('mill') || ART_PENDING.has('wheat')));
+/** 풍차 (owner's pick 5): a farm building (homeLots.ts 'mill'), bought once; it grinds wheat into flour in the 가공기 list. */
+export const MILL_PRICE = 12000;
+export const MILL_LEVEL = 4;
 export const PRODUCT_IDS = Object.keys(RECIPES) as ProductId[];
 /** Machines by house level (오두막 2, 단층집 3, 2층집 4). */
 export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 3, 4][level] ?? 4) + (sk.craftfarm ? 1 : 0);   // 가공 장인 +1
@@ -363,7 +373,7 @@ export const machineSlots = (level: number, sk: Ranks = {}) => ([2, 3, 4][level]
 // --- furniture: Emerald's secret base decorations (public/town/chars: dolls and cushions are object events, the rest
 // the decorations' own metatiles, tools/town/decor.py) ---
 export type DecorCat = 'doll' | 'cushion' | 'desk' | 'plant' | 'ornament' | 'mat' | 'poster' | 'garden';
-export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터'], ['garden', '정원']];
+export const DECOR_CATS: [DecorCat, string][] = [['doll', '인형'], ['cushion', '쿠션'], ['desk', '책상 · 의자'], ['plant', '화분'], ['ornament', '장식'], ['mat', '매트'], ['poster', '포스터'], ['garden', '야외 가구']];
 export interface DecorDef {
   id: string; name: string; price: number; cat: DecorCat;
   /** sprite size (px) and frames in its sheet (chars/<id>.png) */
@@ -423,13 +433,21 @@ for (const [k, name] of [['copper_lantern', '구리 등불'], ['weathervane', '�
 for (const id of ['treecko_doll', 'torchic_doll', 'mudkip_doll', 'big_regirock_doll', 'big_regice_doll', 'big_registeel_doll']) DECOR[id]!.corner = true;
 // 농장 꾸미기 (owner's pick 11): garden pieces from Emerald's own metatiles (tools/town/farmdecor.py), for the farm too.
 // Flower beds and the path lie flat (walked over); the rest stand like any furniture.
-export const GARDEN: [string, string, number, boolean][] = [
+export const GARDEN: [string, string, number, boolean, boolean?][] = [
   ['flower_red', '빨간 꽃밭', 200, true], ['flower_pink', '분홍 꽃밭', 200, true], ['flower_yellow', '노란 꽃밭', 200, true], ['flower_blue', '하늘색 꽃밭', 200, true],
   ['path', '돌길', 100, true], ['fence', '통나무 울타리', 150, false], ['fence_post', '울타리 기둥', 150, false],
   ['flowerbox', '꽃 상자', 600, false], ['flowerbox_red', '빨간 꽃 상자', 600, false], ['sign', '나무 표지판', 400, false],
   ['bush_round', '둥근 덤불', 500, false], ['bush', '작은 덤불', 500, false],
+  // 야외 가구 (owner's pick 1, 2026-12): pieces that call (or keep off) the garden guests' types (game/gardenGuests.ts LURES);
+  // the rock is Emerald's grey boulder (farmdecor.py), the rest PixelLab (tools/farm_pl.py, owner's call: no game has them)
+  ['rocks', '바위 정원', 800, false], ['fountain', '작은 분수', 2500, false, true], ['campfire', '장작불', 1200, false], ['feeder', '새 모이통', 1000, false, true],
 ];
-for (const [k, name, price, flat] of GARDEN) DECOR[`decor_g_${k}`] = { id: `decor_g_${k}`, name, price, cat: 'garden', w: 16, h: 16, frames: 1, ...(flat ? { flat: true } : {}) };
+for (const [k, name, price, flat, tall] of GARDEN) DECOR[`decor_g_${k}`] = { id: `decor_g_${k}`, name, price, cat: 'garden', w: 16, h: tall ? 32 : 16, frames: 1, ...(flat ? { flat: true } : {}) };
+// 허수아비: made only at the smithy (forge.ts d_g_scarecrow); keeps flying guests off and 밭 서리꾼 away (game/thief.ts)
+DECOR.decor_g_scarecrow = { id: 'decor_g_scarecrow', name: '허수아비', price: 0, cat: 'garden', w: 16, h: 32, frames: 1, forged: true };
+/** Pieces / buildings / crops whose pictures are still to be drawn (PixelLab's monthly allowance ran out, 2026-12): kept out of
+ *  the shops, the smithy and the menus until tools/farm_pl.py makes them; their rules are already in place. */
+export const ART_PENDING = new Set<string>(['decor_g_fountain', 'decor_g_campfire', 'decor_g_feeder', 'decor_g_scarecrow', 'wheat', 'mill']);
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---
@@ -510,6 +528,10 @@ export interface HomeSave {
   skin?: { floor?: string; wall?: string };
   /** 수족관 연못: fish kinds from the 낚시 도감 let into the farm pond (POND_MAX; drawn swimming there) */
   pond?: string[];
+  /** 밭 서리꾼 (game/thief.ts): this morning's check and what came */
+  thief?: import('./thief').ThiefSave;
+  /** 풍차 (owner's pick 5): built */
+  mill?: 1;
   pets: string[]; // box Pokemon uids living here (max 6)
   petDay: Record<string, number>; // a pet's last day talked to (its gift and friendship once a day)
   petGot?: Record<string, GoodId>; // the gift each pet gave on its petDay (a cloud merge gives back one of a gift taken on both devices)
@@ -950,6 +972,15 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   else { const q: Plot = { t: 1, k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
   return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star, ...(mutant ? { mutant } : {}) };
 }
+/** 밭 서리꾼 (game/thief.ts): a ripe tile's crop taken in the night, the plot left as a harvest would (no goods, no
+ *  experience): a regrowing crop starts regrowing, any other leaves the soil tilled. */
+export function stealAt(h: HomeSave, i: number, now: number): boolean {
+  if (plotState(h, i, now) !== 'ripe') return false;
+  const p = h.field[i]!, d = CROPS[p.c!];
+  if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; mark(p, now); }
+  else { const q: Plot = { t: 1, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
+  return true;
+}
 /** Till grass into a plot (the hoe); `blocked` = tiles under buildings, furniture, people (the caller's). */
 export function till(h: HomeSave, i: number, now: number, blocked?: Set<number>): boolean {
   if (plotState(h, i, now) !== 'untilled' || blocked?.has(i)) return false;
@@ -1011,6 +1042,7 @@ export const COAL_FUEL = 0.6;
 export function startBatch(h: HomeSave, id: ProductId, from: GoodId, now: number, sk: Ranks = {}, rnd: () => number = Math.random, fuel = false): string {
   const r = RECIPES[id], ms = batchesOf(h);
   if (!r.from.includes(from)) return '그 작물로는 만들 수 없어요.';
+  if (r.mill && !h.mill) return '밀은 풍차에서 빻아야 해요. 먼저 풍차를 지으세요.';
   if (ms.length >= machineSlots(h.level, sk)) return '가공기가 모두 돌아가고 있어요.';
   if (haveGood(h, from) < r.n) return `${iga(`${GOOD_NAME[from]}${r.n > 1 ? ` ${r.n}개` : ''}`)} 필요해요.`;
   takeGood(h, from, r.n);
@@ -1251,6 +1283,14 @@ export function buyGreenhouse(meta: Meta): Buy {
   tick(meta);
   const r = pay(meta, GREENHOUSE.price);
   if (r.ok) h.green = 1;
+  return r;
+}
+export function buyMill(meta: Meta): Buy {
+  const h = homeOf(meta);
+  if (h.mill) return { ok: false, why: '이미 지었어요.' };
+  if (farmLevel(h.xp) < MILL_LEVEL) return { ok: false, why: `농사 레벨 ${MILL_LEVEL}부터 지을 수 있어요.` };
+  const r = pay(meta, MILL_PRICE);
+  if (r.ok) h.mill = 1;
   return r;
 }
 export function buyHive(meta: Meta): Buy {

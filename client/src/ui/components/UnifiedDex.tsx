@@ -13,7 +13,7 @@ import { monIcon7, monStaticNum } from '../assets';
 import { tpText } from '../../game/tp';
 import { DexExtras } from './DexView';
 import { Sprite } from './Sprite';
-import { heightCm, sizeKo } from '../../game/catch';
+import { heightCm, sizeKo, kgText } from '../../game/catch';
 
 type Tab = 'place' | 'sight' | 'size' | 'fish' | 'ship';
 const TABS: [Tab, string][] = [['place', '장소별'], ['sight', '목격 · 포획'], ['size', '크기 기록'], ['fish', '낚시'], ['ship', '출하']];
@@ -96,23 +96,25 @@ function PlacePage() {
 }
 
 /** 포획 크기 기록판 (owner's pick 8): the biggest and smallest of every kind caught (Scarlet / Violet's height scale). */
-type SizeSort = 'dex' | 'big' | 'small';
+type SizeSort = 'dex' | 'big' | 'small' | 'heavy' | 'light';
 function SizePage() {
   const meta = useMeta();
   const [sort, setSort] = useState<SizeSort>('dex');
   const rows = Object.entries(meta.sightings ?? {}).filter(([, e]) => e.c && e.big !== undefined && e.small !== undefined)
-    .map(([sp, e]) => ({ sp, big: e.big!, small: e.small!, n: e.c! }));
-  rows.sort((a, b) => (sort === 'big' ? b.big - a.big : sort === 'small' ? a.small - b.small : 0) || species(a.sp).num - species(b.sp).num);
+    .map(([sp, e]) => ({ sp, big: e.big!, small: e.small!, heavy: e.heavy, light: e.light, n: e.c! }));
+  // weight sorts compare against the kind's Pokedex weight, so a heavy Pikachu can beat a light Snorlax
+  const rel = (sp: string, t?: number) => t === undefined ? 1 : t / 10 / Math.max(0.1, species(sp).weightkg ?? 1);
+  rows.sort((a, b) => (sort === 'big' ? b.big - a.big : sort === 'small' ? a.small - b.small : sort === 'heavy' ? rel(b.sp, b.heavy) - rel(a.sp, a.heavy) : sort === 'light' ? rel(a.sp, a.light) - rel(b.sp, b.light) : 0) || species(a.sp).num - species(b.sp).num);
   const xxl = rows.filter(r => r.big >= 255).length, xxs = rows.filter(r => r.small <= 0).length;
   const m = (sp: string, sc: number) => `${(heightCm(sp, sc) / 100).toFixed(2)}m`;
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="box col" style={{ gap: 4 }}>
-        <b>📏 포획 크기 기록판</b>
+        <b>📏 포획 크기 · 무게 기록판</b>
         <span style={{ fontSize: 13 }}>기록 {rows.length}종 · XXL {xxl}종 · XXS {xxs}종</span>
-        <span className="muted" style={{ fontSize: 12 }}>같은 포켓몬이라도 잡을 때마다 크기가 달라요. 종류마다 가장 큰 것과 가장 작은 것을 남겨요. 친구 프로필의 「기록 비교」에서 친구 기록과 나란히 볼 수 있어요.</span>
+        <span className="muted" style={{ fontSize: 12 }}>같은 포켓몬이라도 잡을 때마다 크기가 달라요. 종류마다 가장 큰 것·작은 것, 가장 무거운 것·가벼운 것을 남겨요 (큰 개체일수록 무겁지만, 체격은 개체마다 달라요). 친구 프로필의 「기록 비교」에서 친구 기록과 나란히 볼 수 있어요.</span>
         <div className="row" style={{ gap: 6 }}>
-          {([['dex', '도감 순'], ['big', '큰 순'], ['small', '작은 순']] as [SizeSort, string][]).map(([k, l]) => <button key={k} type="button" className={'btn' + (sort === k ? ' primary' : '')} onClick={() => setSort(k)}>{l}</button>)}
+          {([['dex', '도감 순'], ['big', '큰 순'], ['small', '작은 순'], ['heavy', '무거운 순'], ['light', '가벼운 순']] as [SizeSort, string][]).map(([k, l]) => <button key={k} type="button" className={'btn' + (sort === k ? ' primary' : '')} onClick={() => setSort(k)}>{l}</button>)}
         </div>
       </div>
       {rows.length ? (
@@ -123,6 +125,7 @@ function SizePage() {
               <span className="fdex-name">{koSpecies(r.sp)} <span className="muted">×{r.n}</span></span>
               <span className="fdex-sub">⬆ {sizeKo(r.big)} {m(r.sp, r.big)}</span>
               <span className="fdex-sub muted">⬇ {sizeKo(r.small)} {m(r.sp, r.small)}</span>
+              {r.heavy !== undefined && r.light !== undefined && <span className="fdex-sub muted">⚖ {kgText(r.light)} ~ {kgText(r.heavy)}</span>}
             </div>
           ))}
         </div>

@@ -1,6 +1,8 @@
 // 마이 하우스 window (X menu 「마이 하우스」, the farm's gardener / 펠리퍼 / mailbox): the house, the field and its tools, seeds,
 // shipping, furniture, the house Pokemon and visits. Rules in game/home.ts.
 import { useEffect, useState } from 'react';
+import { LURES, lureOf, guestSlots } from '../../game/gardenGuests';
+import type { HomeSave } from '../../game/home';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { Sprite } from './Sprite';
@@ -13,7 +15,7 @@ import {
   petJobs, CANS, COAL_FUEL, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
   SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, flipDecor, SKINS, buySkin, setSkin, ownsSkin, type SkinKind, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
-  DECOR_CATS, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, machineSlots, startBatch, collectBatches, takeDecor,
+  DECOR_CATS, ART_PENDING, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, productShown, buyMill, MILL_PRICE, MILL_LEVEL, machineSlots, startBatch, collectBatches, takeDecor,
   GREENHOUSE, HIVES, CASKS, AGEABLE, GOOD_NAME as GOOD_KO, SHIPDEX_GIFTS, buyGreenhouse, buyHive, buyCask, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   pondCandidates, pondFish, togglePond, POND_MAX,
   type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap, allGoods, haveGood, bagCount,
@@ -268,8 +270,10 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
           <span className="muted" style={{ fontSize: 12 }}>화살표로 한 칸씩 옮겨요. 치운 가구는 「앞에 놓기」로 다른 곳에 다시 놓을 수 있어요.</span>
         </div>
       ) : (
+        <>
+        {cat === 'garden' && <GardenLureNote h={h} />}
         <div className="home-decor">
-          {DECOR_IDS.filter(id => DECOR[id]!.cat === cat).map(id => {
+          {DECOR_IDS.filter(id => DECOR[id]!.cat === cat && !(ART_PENDING.has(id) && !(h.decor[id] ?? 0))).map(id => {
             const d = DECOR[id]!, own = h.decor[id] ?? 0, free = decorFree(h, id);
             return (
               <div key={id} className="row" style={{ gap: 6 }}>
@@ -277,6 +281,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
                 <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
                   <span style={{ fontSize: 13 }}>{d.name}</span>
                   <span className="muted" style={{ fontSize: 11 }}>{own ? `가짐 ${own} · 남음 ${free}` : d.forged ? '대장간에서 만들어요' : d.corner ? '게임코너 경품' : tpText(d.price)}</span>
+                  {LURES[id] && <span className="muted" style={{ fontSize: 11 }}>🌿 {LURES[id]!.note}</span>}
                 </div>
                 {free > 0
                   ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
@@ -285,6 +290,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
             );
           })}
         </div>
+        </>
       )}
     </div>
   );
@@ -336,7 +342,7 @@ function CraftTab() {
           );
         })}
       </div>
-      {PRODUCT_IDS.map(id => {
+      {PRODUCT_IDS.filter(productShown).map(id => {
         const r = RECIPES[id];
         return (
           <div key={id} className="row" style={{ gap: 8 }}>
@@ -433,6 +439,10 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
       {row('cask', `숙성통 ${casks}/${CASKS.max}`, `가공품을 ${CASKS.hold}개까지 넣어 두면 날이 갈수록 ★ 은별 → 금별이 돼요 (게임을 꺼 둬도 익어요). 넣을 수 있는 것: ${(Object.keys(AGEABLE) as (keyof typeof GOOD_KO)[]).map(g => GOOD_KO[g]).join(', ')}.`, casks < CASKS.max ? CASKS.price : null, CASKS.level, () => {
         if (!confirm(`${tpText(CASKS.price)}를 내고 숙성통을 놓을까요?`)) return;
         if (buy(buyCask, '숙성통을 샀어요! 놓을 자리를 골라 주세요. 숙성통에 말을 걸어 가공품을 넣어 보세요.')) onPlace?.(`cask${casks}` as BuildingId);
+      })}
+      {!ART_PENDING.has('mill') && row('mill', `풍차${h.mill ? ' (지음)' : ''}`, '밀을 밀가루로 빻아요(가공기 목록의 「밀가루」). 밀가루는 가공기에서 빵으로 구워요. 집에서 구운 빵은 샌드위치를 만들 때 넣으면 효과가 더 오래가요.', h.mill ? null : MILL_PRICE, MILL_LEVEL, () => {
+        if (!confirm(`${tpText(MILL_PRICE)}를 내고 풍차를 지을까요?`)) return;
+        if (buy(buyMill, '풍차를 지었어요! 세울 자리를 골라 주세요.')) onPlace?.('mill');
       })}
     </div>
   );
@@ -611,3 +621,16 @@ export function BookWrite({ owner, onSend, onClose }: { owner: string; onSend: (
   );
 }
 void currentSlot;
+
+const TYPE_KO: Record<string, string> = { normal: '노말', fire: '불꽃', water: '물', grass: '풀', electric: '전기', ice: '얼음', fighting: '격투', poison: '독', ground: '땅', flying: '비행', psychic: '에스퍼', bug: '벌레', rock: '바위', ghost: '고스트', dragon: '드래곤', dark: '악', steel: '강철', fairy: '페어리' };
+/** 정원 손님 (game/gardenGuests.ts): what the 야외 가구 on the farm call now. */
+function GardenLureNote({ h }: { h: HomeSave }) {
+  const l = lureOf(h), slots = guestSlots(l.pieces);
+  const types = Object.entries(l.types).filter(([, v]) => Math.abs(v) > 0.001).sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="card" style={{ padding: 8, fontSize: 12 }}>
+      <b>🌿 정원 손님</b> · 농장에 놓은 야외 가구 {l.pieces}개 → 손님 최대 {slots}마리
+      <div className="muted">{slots ? (types.length ? types.map(([t, v]) => `${TYPE_KO[t] ?? t} ${v > 0 ? '+' : ''}${Math.round(v * 100)}%`).join(' · ') : '특별히 부르는 타입은 없어요.') : '야외 가구를 농장에 놓으면 근처에 야생 포켓몬이 놀러 와요. 가구마다 잘 오는 타입이 달라요.'}</div>
+    </div>
+  );
+}

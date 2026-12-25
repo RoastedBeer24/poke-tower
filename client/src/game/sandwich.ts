@@ -50,6 +50,23 @@ export const mealNow = (meta: Meta, now = Date.now()): MealSave | null => (meta.
 /** The multiplier of a power (1 when it isn't the one on). */
 export const mealMult = (meta: Meta, p: MealPower, now = Date.now()) => (mealNow(meta, now)?.p === p ? POWER[p].mult : 1);
 export const canMake = (meta: Meta, d: SandwichDef) => Object.entries(d.needs).every(([g, n]) => haveGood(homeOf(meta), g as GoodId) >= (n ?? 0));
+/** 풍차 · 빵 (owner's pick 5): a sandwich made while home-baked bread is in the bag or the shed uses one loaf, the best first
+ *  (금별 ★★ +20 min, 은별 ★ +15, plain +10). */
+export const BREAD_MIN = [10, 15, 20];
+export function breadBonus(meta: Meta): number {
+  const h = homeOf(meta);
+  if (haveGood(h, 'bread') <= 0) return 0;
+  const st = h.stars?.bread, shed = h.goods.bread ?? 0;
+  return BREAD_MIN[st && shed > 0 && st[1] > 0 ? 2 : st && shed > 0 && st[0] > 0 ? 1 : 0]!;
+}
+function useBread(meta: Meta): number {
+  const h = homeOf(meta), min = breadBonus(meta);
+  if (!min) return 0;
+  const st = h.stars?.bread, tier = BREAD_MIN.indexOf(min);
+  if (tier > 0 && st) { h.goods.bread = (h.goods.bread ?? 0) - 1; st[tier - 1]--; }
+  else takeGood(h, 'bread', 1);
+  return min;
+}
 /** Makes and eats it: the ingredients go, the power starts (replacing any other). False = something is missing. */
 export function makeSandwich(meta: Meta, id: string, now = Date.now(), type?: string): boolean {
   const d = SANDWICHES.find(x => x.id === id);
@@ -57,7 +74,8 @@ export function makeSandwich(meta: Meta, id: string, now = Date.now(), type?: st
   if (d.power === 'type' && !MEAL_TYPES.includes(type as never)) return false;
   const h = homeOf(meta);
   for (const [g, n] of Object.entries(d.needs)) takeGood(h, g as GoodId, n ?? 0);
-  meta.meal = { p: d.power, until: now + (d.min ?? MEAL_MIN) * 60_000, id, ...(d.power === 'type' ? { t: type } : {}) };
+  const extra = dishKind(d) === 'sandwich' ? useBread(meta) : 0;
+  meta.meal = { p: d.power, until: now + ((d.min ?? MEAL_MIN) + extra) * 60_000, id, ...(d.power === 'type' ? { t: type } : {}) };
   noteStat(meta, dishKind(d) === 'sandwich' ? 'sandwich' : 'cook');
   return true;
 }

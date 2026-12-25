@@ -91,7 +91,9 @@ PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed
              # 목장 생산물 (2026-12): house Pokemon's eggs / wool and the dairy made from them, Scarlet/Violet's icons
              'egg': 'egg', 'wool': 'mareep-wool', 'farmcheese': 'cheese', 'mayo': 'mayonnaise', 'butter': 'butter',
              # 요리 확장 (2026-12): fishing's fillet and the stall's rice / curry powder, Scarlet/Violet's icons
-             'fillet': 'smoked-fillet', 'rice': 'rice', 'currypowder': 'curry-powder'}
+             'fillet': 'smoked-fillet', 'rice': 'rice', 'currypowder': 'curry-powder',
+             # 풍차 · 빵 (2026-12): Scarlet/Violet's baguette
+             'bread': 'baguette'}
 
 
 # New ordinary crops (2026-12): Scarlet/Violet's sandwich-ingredient bag icons (PokeAPI), shrunk into a 24 px box like
@@ -143,7 +145,7 @@ def processed():
             k = 48 / max(im.size)
             im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
         im.save(os.path.join(PUB, 'home', 'items', gid + '.png'))
-        if gid not in ('egg', 'wool', 'fillet', 'rice', 'currypowder'):   # the café has its own 'egg' (boiled); no wool or kitchen goods
+        if gid not in ('egg', 'wool', 'fillet', 'rice', 'currypowder', 'bread'):   # the café has its own 'egg' (boiled) and 'bread'; no wool or kitchen goods
             im.save(os.path.join(PUB, 'cafe', gid + '.png'))
 
 

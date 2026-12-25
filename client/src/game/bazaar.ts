@@ -6,7 +6,7 @@
 import type { Meta } from './types';
 import { addTp, payTp, today } from './tp';
 import { addGift } from './inbox';
-import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, GARDEN, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
+import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
 import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -152,9 +152,9 @@ export const STALLS: Stall[] = [
         note: '카레를 만들 때 쓴다.', buy: (m, n) => (payTp(m, KITCHEN_PRICE[g] * n, 'bazaar') ? (giveItem(homeOf(m), `good:${g}`, n), '') : 'TP가 모자라요.'),
       }));
       // 농장 꾸미기 (home.ts GARDEN): always here, in lots
-      const garden: Ware[] = GARDEN.map(([k]) => {
+      const garden: Ware[] = GARDEN.filter(([k]) => !ART_PENDING.has(`decor_g_${k}`)).map(([k]) => {
         const id = `decor_g_${k}`, d = DECOR[id]!;
-        return { id: `decor:${id}`, name: d.name, price: d.price, icon: { src: `${import.meta.env.BASE_URL}town/chars/${id}.png`, w: 16, h: 16, frames: 1 }, have: h?.decor[id] ?? 0, lots: [1, 5, 10],
+        return { id: `decor:${id}`, name: d.name, price: d.price, icon: { src: `${import.meta.env.BASE_URL}town/chars/${id}.png`, w: 16, h: d.h, frames: 1 }, have: h?.decor[id] ?? 0, lots: [1, 5, 10],
           note: d.flat ? '밟고 지나갈 수 있다.' : '농장에 세워 둘 수 있다.', buy: (m, n) => { const r = buyDecor(m, id, n); return r.ok ? '' : r.why ?? 'TP가 모자라요.'; } };
       });
       return [...kitchen, ...ferts, ...seeds, ...garden];

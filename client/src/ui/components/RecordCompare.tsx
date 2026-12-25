@@ -4,7 +4,7 @@ import { koSpecies } from '../../game/dex';
 import { FISH, fishTitle } from '../../game/games/fishing';
 import { WILD_PLACE_NAME, type WildPlace } from '../../game/townLife';
 import type { Records } from '../../game/compare';
-import { heightCm, sizeKo } from '../../game/catch';
+import { heightCm, sizeKo, kgText } from '../../game/catch';
 
 export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: Records; name: string }) {
   const row = (label: string, a: number | string, b: number | string, more?: 'a' | 'b' | null) => (
@@ -24,6 +24,12 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
   const sizeBoth = Object.keys(mine.size ?? {}).filter(sp => theirs.size?.[sp]).sort((a, b) => a.localeCompare(b));
   const ht = (sp: string, sc: number) => `${sizeKo(sc)} ${(heightCm(sp, sc) / 100).toFixed(2)}m`;
   const sizeRow = (sp: string, i: 0 | 1) => { const a = mine.size![sp]![i], b = theirs.size![sp]![i]; return row(`${koSpecies(sp)} ${i ? '최소' : '최대'}`, ht(sp, a), ht(sp, b), a === b ? null : (i ? a < b : a > b) ? 'a' : 'b'); };
+  // 무게 (newer pages send it): heaviest / lightest, only when both sides have it
+  const wtRows = (sp: string) => {
+    const a = mine.size![sp]!, b = theirs.size![sp]!;
+    if (a.length < 4 || b.length < 4) return [];
+    return [2, 3].map(i => row(`${koSpecies(sp)} ${i === 3 ? '가장 가벼움' : '가장 무거움'}`, kgText(a[i]), kgText(b[i]), a[i] === b[i] ? null : (i === 3 ? a[i] < b[i] : a[i] > b[i]) ? 'a' : 'b'));
+  };
   return (
     <div className="col" style={{ gap: 8 }}>
       <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
@@ -53,9 +59,9 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
       )}
       {sizeBoth.length > 0 && (
         <details>
-          <summary style={{ cursor: 'pointer', fontSize: 12 }}>둘 다 잡은 포켓몬의 크기 기록 ({sizeBoth.length}종)</summary>
+          <summary style={{ cursor: 'pointer', fontSize: 12 }}>둘 다 잡은 포켓몬의 크기 · 무게 기록 ({sizeBoth.length}종)</summary>
           <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', marginTop: 4 }}>
-            <tbody>{sizeBoth.flatMap(sp => [sizeRow(sp, 0), sizeRow(sp, 1)])}</tbody>
+            <tbody>{sizeBoth.flatMap(sp => [sizeRow(sp, 0), sizeRow(sp, 1), ...wtRows(sp)])}</tbody>
           </table>
         </details>
       )}

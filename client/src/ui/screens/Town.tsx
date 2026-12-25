@@ -1638,6 +1638,22 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const sh = a.spot!.species ? followerSprite(a.spot!.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
         if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Math.round(a.fx * TILE), Math.round(a.fy * TILE) - 30 - tall - hop, 16, 16);
       }
+      // Sleepers (farm Pokemon at night, sleeping wild visitors): a small 「z」 rises and fades over them now and then.
+      g.save();
+      g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.lineWidth = 2; g.strokeStyle = 'rgba(30,30,60,0.8)';
+      for (const a of state.npcs) {
+        if (a.spot?.temper !== 'sleep') continue;
+        const sh = a.spot.species ? followerSprite(a.spot.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
+        const ph = ((nowP / 1800) + (a.x * 0.37 + a.y * 0.61)) % 1;   // each sleeper on its own beat
+        for (const [k, big] of [[0, false], [0.5, true]] as const) {
+          const q = (ph + k) % 1;
+          g.globalAlpha = q < 0.15 ? q / 0.15 : 1 - (q - 0.15) / 0.85;
+          const zx = Math.round(a.fx * TILE) + 12 + q * 6, zy = Math.round(a.fy * TILE) - 14 - tall - q * 12;
+          g.font = `bold ${big ? 9 : 7}px sans-serif`;
+          g.strokeText('z', zx, zy); g.fillStyle = '#eef4ff'; g.fillText('z', zx, zy);
+        }
+      }
+      g.restore();
       for (let k = pops.length - 1; k >= 0; k--) {
         const p = pops[k]!, t = nowP - p.t0;
         if (p.map !== mapKey || t > 900) { pops.splice(k, 1); continue; }

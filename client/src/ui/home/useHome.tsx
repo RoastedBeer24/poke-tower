@@ -31,6 +31,11 @@ import { SMITHIES, ORES } from '../../game/forge';
 import farmGround from '../../data/farmground.json';
 import { BUILDINGS, BUILDING_WARPS, FARM_H, FARM_W, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
+import { thiefCheck, thiefOdds, thiefHere, chaseThief, thiefId, type ThiefSave } from '../../game/thief';
+import { gardenGuests, guestGiftTaken, lurePieces, takeGuestGift } from '../../game/gardenGuests';
+import { lootText, noteSighting } from '../../game/townLife';
+import { canCatch, wildDone } from '../../game/catch';
+import type { CatchTarget } from '../screens/useTownLife';
 export { HOUSE_LEVELS };
 import type { Meta } from '../../game/types';
 import { api } from '../../net/api';
@@ -41,6 +46,9 @@ export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
 const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 10, y: PLAZA_TAXI.y + 11, dir: 'down' as const }; // padded (pad 10)
 const HOUSE_IN = 'asdal/home_in';
+/** The farm house's door (home.py: farm warp 0) and the columns of its front wall (the eaves on a rainy night). */
+const HOUSE_DOOR: [number, number] = [7, 8];
+const HOUSE_EAVE: [number, number] = [4, 10];
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** The home as it is now (growth brought up to date on a copy: drawing never writes the save). */
@@ -65,8 +73,8 @@ async function friendList(): Promise<string[]> {
   try { return (await api.friends()).friends.filter(f => f.status === 'friend').map(f => f.username); } catch { return []; }
 }
 
-export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean }) {
-  const { here, me, night, openMenu, openCafe, openForge, openSandwich, openPoffin, online } = opts;
+export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (tab: HomeTab) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean; openCatch?: (c: CatchTarget) => void }) {
+  const { here, me, night, openMenu, openCafe, openForge, openSandwich, openPoffin, online, openCatch } = opts;
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -102,7 +110,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (!atHome) return;
     const catchUp = () => {
       let done: Partial<Record<ProductId, number>> = {};
-      updateSlot(s => { done = tick(s.meta); });
+      let th: ThiefSave | null = null;
+      updateSlot(s => { done = tick(s.meta); th = thiefCheck(s.meta); });
+      const t = th as ThiefSave | null;
+      if (t?.i !== undefined) toast(`🌙 밤사이 밭 서리꾼이 ${eul(GOOD_NAME[t.good as GoodId] ?? '작물')} 한 칸 가져갔어요!`);
       const list = Object.entries(done).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`);
       if (list.length) { sfx('level'); toast(`가공기 완성: ${list.join(', ')} (바구니에 들어갔어요)`); }
     };
@@ -448,6 +459,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         : { name: SMITHIES[smithy - 1]!.name, text: '내 대장간이다. 화덕에 불이 살아 있다.', choices: [{ label: '대장일 하기', run: () => openForge() }, ...moveChoice('smithy'), { label: '그만두기', run: () => undefined }] }),
       hive0: () => hiveTalk('hive0'), hive1: () => hiveTalk('hive1'), hive2: () => hiveTalk('hive2'),
       cask0: () => caskTalk(0), cask1: () => caskTalk(1), cask2: () => caskTalk(2),
+      mill: () => (v ? { name: '', text: '풍차다. 날개가 바람을 받아 천천히 돌고 있다.' }
+        : { name: '풍차', text: '풍차다. 밀을 넣으면 맷돌이 돌아 밀가루가 된다. 밀가루는 가공기에서 빵으로 구울 수 있다.', choices: [{ label: '밀 빻기', run: () => openMenu('craft') }, ...moveChoice('mill'), { label: '그만두기', run: () => undefined }] }),
     };
     // 숙성통: empty = put in a processed good (CASKS.hold at most); full = how far it has aged, take it out any time.
     const STAR_KO = ['보통', '은별 ★', '금별 ★★'];
@@ -525,12 +538,30 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (const sp of farm) if (!sp.flat) covered.add(sp.y * FARM_W + sp.x);
     for (const sp of plotSpots) { const q = plotXY(sp.i); if (q.map === FARM) covered.add(q.y * FARM_W + q.x); }
     const open = (x: number, y: number) => petGround(x, y, land) && !covered.has(y * FARM_W + x);
+    // 잠자리 (owner's pick 8): at night they come home and sleep near the house; on a rain / snow night under the eaves
+    // (the row just below the house or a building). Kept apart from their daytime spots, so morning scatters them again.
+    const wet = weatherAt() !== null;
+    const doorKeep = new Set([HOUSE_DOOR[1] * FARM_W + HOUSE_DOOR[0], (HOUSE_DOOR[1] + 1) * FARM_W + HOUSE_DOOR[0], ...(Object.entries(lotsNow) as [BuildingId, [number, number]][]).flatMap(([id, at]) => { const f = doorFront(id, at); return f ? [f[1] * FARM_W + f[0]] : []; })]);
+    const bedOk = (x: number, y: number) => open(x, y) && !doorKeep.has(y * FARM_W + x);
+    const beds = (): [number, number][] => {
+      const out2: [number, number][] = [];
+      if (wet) {
+        for (let x = HOUSE_EAVE[0]; x <= HOUSE_EAVE[1]; x++) out2.push([x, HOUSE_DOOR[1] + 1]);
+        for (const [id, at] of Object.entries(lotsNow) as [BuildingId, [number, number]][]) { const b = BUILDINGS[id]; if (b.w > 1) for (let x = at[0]; x < at[0] + b.w; x++) out2.push([x, at[1] + b.h]); }
+      }
+      const eaves = out2.filter(([x, y]) => bedOk(x, y));
+      if (eaves.length >= pets.length) return eaves;
+      const near: [number, number][] = [];
+      for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (bedOk(x, y) && Math.abs(x - HOUSE_DOOR[0]) + Math.abs(y - HOUSE_DOOR[1] - 2) <= 4) near.push([x, y]);
+      return [...eaves, ...near];
+    };
+    const bedList = night ? beds() : [];
     pets.forEach((p, i) => {
-      const key = `${v ? visit!.owner : ''}:${p.uid}`;
+      const key = `${v ? visit!.owner : ''}:${p.uid}${night ? ':night' : ''}`;
       let at = petAt.current.get(key);
       if (!at || !open(at[0], at[1])) {
-        const all: [number, number][] = [];
-        for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y)) all.push([x, y]);
+        const all: [number, number][] = night ? bedList.filter(([x, y]) => !covered.has(y * FARM_W + x)) : [];
+        if (!all.length) for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y)) all.push([x, y]);
         at = all[Math.floor(Math.random() * all.length)] ?? [16, 30];
         petAt.current.set(key, at);
       }
@@ -538,7 +569,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       covered.add(y * FARM_W + x);
       const name = p.name || koSpecies(p.species);
       const id = `ranch:home${i}`;
-      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: 10, talk: () => {
+      farm.push({ id, kind: 'mon', x, y, species: p.species, shiny: p.shiny, wander: night ? 0 : 10, ...(night ? { temper: 'sleep' as const } : {}), talk: () => {
+        if (night && v) return { name, text: `${iga(name)} 새근새근 자고 있다. 깨우지 말자.` };
         playCry(p.species);
         if (v) { spotReact(id, 0, 'hop'); return { name, text: `${iga(name)} 즐거워 보인다.` }; }
         const play = (k: keyof typeof PLAY) => {
@@ -549,7 +581,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
           sfx(k === 'ball' ? 'confirm' : 'select');
           toast(a.line(name) + (r.first ? ' (친밀도가 올랐다)' : '') + (r.gift ? ` ${eul(`${GOOD_NAME[r.gift]}${(r.n ?? 1) > 1 ? ` ${r.n}개` : ''}`)} 가져왔다!` : '') + (r.ore ? ` 땅을 파서 ${ORES[r.ore.k as keyof typeof ORES]?.name ?? r.ore.k} ${r.ore.n}개를 찾아왔다!` : ''));
         };
-        return { name, text: `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
+        return { name, text: night ? `${iga(name)} ${wet ? '처마 밑에서 ' : '집 앞에서 '}꾸벅꾸벅 졸다가 눈을 떴다. 무엇을 해 줄까?` : `${iga(name)} 이쪽을 바라보고 있다. 무엇을 해 줄까?`, choices: [
           ...(Object.keys(PLAY) as (keyof typeof PLAY)[]).map(k => ({ label: PLAY[k].label, run: () => play(k) })),
           { label: '그만두기', run: () => undefined },
         ] };
@@ -576,6 +608,49 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', wander: 8, hint: 'check',
         talk: () => ({ name: '', text: `${iga(name)} 연못에서 느긋하게 헤엄치고 있다.${v ? '' : '\n\n(연못에 풀어 둘 포켓몬은 X 메뉴 「마이 하우스」의 포켓몬 탭에서 고를 수 있다.)'}` }) });
     });
+    // 정원 손님 (owner's pick 1): wild guests drawn by the 야외 가구 on your own farm (game/gardenGuests.ts), on open tiles
+    // within 3 of a lure piece; photographed, caught like outdoor visitors (as one of the place they came from), a gift once.
+    if (!v && atHome) {
+      const h0 = homeOf(meta), lp = lurePieces(h0);
+      const near: [number, number][] = [];
+      if (lp.length) for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y) && lp.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) <= 3)) near.push([x, y]);
+      for (const gst of gardenGuests(h0, Date.now(), near, meta.wildSalt ?? 0)) {
+        if (wildDone(meta, gst.id)) continue;
+        const name = koSpecies(gst.sp), id = gst.id;
+        farm.push({ id, kind: 'mon', x: gst.x, y: gst.y, species: gst.sp, shiny: gst.shiny, wander: night ? 0 : 3, ...(night ? { temper: 'sleep' as const } : {}), talk: (): Talk => {
+          playCry(gst.sp);
+          const m0 = currentSlot().meta, gift = !guestGiftTaken(m0, id);
+          return { name: '', text: `정원에 야생 ${iga(name)} 놀러 왔다!${gst.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : ''}${gift ? '\n\n발치에 무언가를 놓아두었다.' : ''}`, choices: [
+            ...(gift ? [{ label: '선물 받기', run: () => {
+              let got: ReturnType<typeof takeGuestGift> = null;
+              updateSlot(s => { got = takeGuestGift(s.meta, id); });
+              if (got) { sfx('confirm'); townFx(FARM, gst.x, gst.y, 'sign'); toast(`${name}의 선물: ${lootText(got)}`); }
+            } }] : []),
+            { label: '사진 찍기', run: () => {
+              let r: ReturnType<typeof noteSighting> = { first: false, counted: false, firstShiny: false };
+              updateSlot(s => { r = noteSighting(s.meta, gst.sp, gst.w, undefined, gst.shiny); });
+              sfx(r.first ? 'confirm' : 'select'); townFx(FARM, gst.x, gst.y, gst.shiny ? 'shiny' : 'sign');
+              toast(r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!` : r.counted ? `찰칵! ${name}의 사진을 찍었다.` : `${name}의 사진은 방금 찍었다.`);
+            } },
+            ...(openCatch && canCatch(gst.sp, gst.shiny) ? [{ label: '포획하기', run: () => openCatch({ id, sp: gst.sp, shiny: gst.shiny, place: gst.place, w: gst.w }) }] : []),
+            { label: '그냥 둔다', run: () => undefined },
+          ] };
+        } });
+      }
+    }
+    // 밭 서리꾼 (game/thief.ts): a thief that came in the night waits beside the field until 10 o'clock.
+    const th = !v && atHome ? thiefHere(homeOf(meta)) : null;
+    if (th?.sp && !wildDone(meta, thiefId(th))) {
+      const name = koSpecies(th.sp), good = GOOD_NAME[th.good as GoodId] ?? '작물', tsp = th.sp;
+      farm.push({ id: thiefId(th), kind: 'mon', x: th.x, y: Math.min(FARM_H - 1, th.y + 1), species: tsp, wander: 2, temper: 'shy', talk: (): Talk => {
+        playCry(tsp);
+        return { name: '', text: `밤사이 밭에서 ${eul(good)} 서리해 간 야생 ${iga(name)} 아직 밭 옆에서 우물우물 먹고 있다!`, choices: [
+          { label: '쫓아내기', run: () => { let got: string | null = null; updateSlot(s => { got = chaseThief(s.meta); }); sfx('select'); townFx(FARM, th.x, th.y, 'sign'); toast(got ? `${iga(name)} 허둥지둥 도망치면서 ${eul(good)} 하나 떨어뜨렸다!` : `${iga(name)} 도망쳤다.`); } },
+          ...(openCatch ? [{ label: '포획하기', run: () => openCatch({ id: thiefId(th), sp: tsp, shiny: false, place: 'mauville' as const, w: th.d * 1440 }) }] : []),
+          { label: '그냥 둔다', run: () => undefined },
+        ] };
+      } });
+    }
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
     // The kitchen (단층집 and up): 포켓몬 카페.
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 요리를 하거나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '요리하기', run: openSandwich }] : []), ...(openPoffin ? [{ label: '포핀 만들기', run: openPoffin }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
@@ -601,6 +676,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     return (
       <div className="home-hud">
         <span className="chip" title="제철 작물은 빨리 자라고 가끔 하나 더 열려요">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 오늘은 비' : wx === 'snow' ? ' · ❄ 오늘은 눈' : ''}</span>
+        {(() => { const o = thiefOdds(meta); return ripe > 0 || o.why ? <span className="chip" title="밤에 익은 작물이 있으면 야생 포켓몬이 한 칸 서리해 갈 수 있어요. 악 · 격투 타입이나 강한 농장 포켓몬이 있으면 줄고, 위협 · 날카로운눈 · 통찰 · 프레셔 · 플라워베일 · 리프가드 · 프렌드가드 특성이나 허수아비가 있으면 오지 않아요.">{o.why ? `🛡 서리꾼 막음 (${o.why})` : `🌙 서리꾼 ${Math.round(o.p * 100)}%`}</span> : null; })()}
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
       </div>
