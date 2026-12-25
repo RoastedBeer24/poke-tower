@@ -54,7 +54,7 @@ import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, GREEN, HOME_MAPS, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
+import { FARM, GREEN, HOME_MAPS, onHomeMap, sameHome, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -395,8 +395,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const account = useApp(s => s.account);
   const myName = slot.character.name;
   const [visitors, setVisitors] = useState<Visitor[]>([]);
-  const visitorsRef = useRef<Visitor[]>([]);
-  visitorsRef.current = visitors;
+  const visitorsRef = useRef<Visitor[]>([]); // the ones shown to me (not those in another player's home: below)
   const me = useRef<TownPos | null>(null);
   // Your room if you are in one; otherwise, online, everyone in town on this build of the game.
   const room = getRoom() ?? (account && !account.offline ? getPresence(account.username) : null);
@@ -463,6 +462,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c) });
+  // Every home shares the same map keys: a position on them is sent with whose home it is, and players in another home aren't
+  // here (sameHome). The tag follows a visit starting or ending on the farm itself too (no map change then).
+  const myHome = home.visitOwner ?? room?.me;
+  const myHomeRef = useRef(myHome);
+  myHomeRef.current = myHome;
+  const homeTag = (map: string) => (onHomeMap(map) ? { home: myHomeRef.current } : {});
+  const shownVisitors = useMemo(() => visitors.filter(v => sameHome(v.map, v.home, myHome)), [visitors, myHome]);
+  visitorsRef.current = shownVisitors;
+  useEffect(() => { if (room && me.current && onHomeMap(me.current.map)) room.send({ t: 'town', ...me.current, ...homeTag(me.current.map), look, name: myName }); }, [myHome]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const world = useMemo((): Record<string, Spot[]> => {
     const npc = (id: string, x: number, y: number, gfx: string, name: string, text: string | (() => string), choices?: () => Talk['choices'], extra: Partial<Spot> = {}): Spot =>
@@ -816,12 +824,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => {
     if (!following) return;
     if (!followed) { setFollowing(null); toast('함께 다니던 상대가 보이지 않아 따라가기를 멈췄다.'); return; }
-    if (followed.map === here) return;
+    if (followed.map === here && sameHome(followed.map, followed.home, myHome)) return;
     // home: nobody follows anyone into a home; the island: the ferry is paid on its own (no free ride on someone's heels)
-    if (HOME_MAPS.has(followed.map) || followed.map.startsWith('asdal/home')) { setFollowing(null); toast(`${iga(followed.name)} 집으로 돌아가서 따라가기를 멈췄다.`); return; }
+    if (HOME_MAPS.has(followed.map) || onHomeMap(followed.map)) { setFollowing(null); toast(`${iga(followed.name)} 집으로 돌아가서 따라가기를 멈췄다.`); return; }
     if (followed.map === ISLAND && here !== ISLAND) { setFollowing(null); toast(`${iga(followed.name)} 외딴 섬으로 건너가서 따라가기를 멈췄다. (라프라스 연락선을 타면 갈 수 있다)`); return; }
     fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir });
-  }, [followed?.map, following]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [followed?.map, followed?.home, following]); // eslint-disable-line react-hooks/exhaustive-deps
   const visitorChoices = (v: Visitor): Talk['choices'] => [
     following === v.id ? { label: '함께 다니기 그만두기', run: () => setFollowing(null) } : { label: '함께 다니기 (따라가기)', run: () => { setFollowing(v.id); room?.send({ t: 'follow', to: v.id, name: myName }); toast(`${v.name}의 뒤를 따라간다. 방향키를 누르면 잠시 혼자 움직이고, 멈추면 다시 따라간다.`); } },
     { label: '트레이너 카드 보기', run: () => setCardOf(v.id) },
@@ -866,14 +874,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
-      seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, at: Date.now() });
+      seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, home: d.home, at: Date.now() });
       setVisitors([...seen.values()]);
-      if (fresh && me.current) room.send({ t: 'town', ...me.current, look, name: myName });
+      if (fresh && me.current) room.send({ t: 'town', ...me.current, ...homeTag(me.current.map), look, name: myName });
     });
     const sweep = setInterval(() => {
       for (const [k, v] of seen) if (Date.now() - v.at > 20000) seen.delete(k);
       setVisitors([...seen.values()]);
-      if (me.current) room.send({ t: 'town', ...me.current, look, name: myName });
+      if (me.current) room.send({ t: 'town', ...me.current, ...homeTag(me.current.map), look, name: myName });
     }, 8000);
     return () => { off(); clearInterval(sweep); };
   }, [room, look, myName]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -891,7 +899,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const mapChanged = me.current?.map !== p.map;
     if (mapChanged) setHere(p.map);
     me.current = p;
-    room?.send({ t: 'town', ...p, look, name: myName });
+    room?.send({ t: 'town', ...p, ...homeTag(p.map), look, name: myName });
     if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
   };
   const [start] = useState(() => meta.townPos);
@@ -905,7 +913,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={visitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={HOME_MAPS.has(here) ? undefined : follower} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

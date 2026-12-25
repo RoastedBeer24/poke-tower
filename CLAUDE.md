@@ -303,6 +303,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
   `pullHelp`, `applyHelp`, `helpSeen`), a guestbook; the uploaded view passes a shape check on both ends (`server/src/home.ts`
   `checkHomeView`, client `cleanView`; your own home can't be helped), uploads are throttled to one per 30 s.
+  Other players on the home maps: every home shares the same map keys, so town positions carry `home` = whose home it is (`home.ts`
+  `sameHome`; `TownLobby` `shownVisitors`); only people in the same home see each other.
   Cloud merge (`game/homeSync.ts` `fixHomeMerge`): plots by their last event (`Plot.e`: plant / water / pick / pull out; the
   per-minute settle is no event), 가공기 batches by id with `made` tombstones, and whatever both copies did to the same thing
   counts once (the same pick `Plot.k`, the same batch taken, the same upgrade bought = refunded, a lost planting's seed back;

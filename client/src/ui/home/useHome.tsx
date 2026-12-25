@@ -828,7 +828,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   </>;
   // 바닥 · 벽지 in the house rooms (yours; a friend's house shows its own floors).
   const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit, hoverTip, roomSkin };
+  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), clickTool: atHome && !visit, hoverTip, roomSkin };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */

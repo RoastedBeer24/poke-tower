@@ -60,7 +60,8 @@ export interface Spot {
   /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
   use?: () => Talk | void;
 }
-export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string }
+/** `home` = on the home maps, whose home it is (every home shares the same map keys: visitorHere). */
+export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string; home?: string }
 export interface TownPos { map: string; x: number; y: number; dir: Dir }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower {

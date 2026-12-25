@@ -274,6 +274,11 @@ export const HOUSE_LEVELS = [
 /** The house's rooms by level (tools/region/maps/home.py). */
 export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2'];
 export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green']);
+/** Every player's home uses the same map keys, so a position on them also says whose home it is (`home` = the owner's id).
+ *  Is another player (on `map`, in `home`) in the same place as me (in `mine`)? Off the home maps the map alone decides. */
+export const onHomeMap = (map: string) => map.startsWith('asdal/home');
+export const sameHome = (map: string, home: string | undefined, mine: string | undefined) =>
+  !onHomeMap(map) || (!!home && !!mine && home.toLowerCase() === mine.toLowerCase());
 export const CANS = [
   { name: '물뿌리개', price: 0, reach: 1, cap: 40 },
   // price = the smithy's fee for the upgrade (forge.ts TOOLS.can; a merge that made it twice gives one back)
