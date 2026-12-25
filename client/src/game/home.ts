@@ -24,6 +24,9 @@ import { addGift, addInbox } from './inbox';
 import { eun, iga } from './battle/josa';
 import { profLevel, profNextAt, ranksOf, type Ranks } from './skills';
 import { FISH } from './games/fishing';
+import { Rng } from './rng';
+import { farmTeamOf, petName as petNameOf, jobN, hasAb, JOB, DRIZZLE_DAYS, type FarmTeam } from './farmPets';
+import { addLog, PRANKS, type FarmLog, type ThiefNote } from './farmLog';
 import farmground from '../data/farmground.json';
 import homeSkins from '../data/homeskins.json';
 
@@ -220,12 +223,12 @@ export function weedsOn(h: HomeSave, day = today()): number[] {
   return out;
 }
 /** The sickle on tile i: a weed or a flower cell goes (1 farm experience each). '' = nothing to cut there. */
-export function cutAt(h: HomeSave, i: number, day = today()): 'weed' | 'bloom' | '' {
+export function cutAt(h: HomeSave, i: number, day = today(), helper = false): 'weed' | 'bloom' | '' {
   if (weedAt(h, i, day)) {
     const c = weedCycle(day), w = (h.weeds ??= {});
     for (const k of Object.keys(w)) if (w[k]! < c) delete w[k];
     w[i] = c;
-    h.xp += 1;
+    if (!helper) h.xp += 1;   // cleared by a farm Pokemon: no experience
     return 'weed';
   }
   if (bloomAt(h, i)) { h.mown = [...(h.mown ?? []), i]; h.xp += 1; return 'bloom'; }
@@ -295,20 +298,25 @@ export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
 export const farmSkills = (meta: Meta): Ranks => {
   const r0 = ranksOf(meta, 'farmer'), e = meta.works?.forge?.engrave?.hoe;
   const r = e === 'h_rich' ? { ...r0, _rich: 1 } : e === 'h_star' ? { ...r0, _star: 1 } : r0;
-  // 농장 포켓몬 일손 (owner's pick 11): Fire pets keep the processor hot (hidden `_fire`)
-  const fire = petJobs(meta).fire;
-  return fire ? { ...r, _fire: fire } : r;
+  return { ...r, ...petRanks(farmTeam(meta)) };
 };
-/** 농장 포켓몬 일손 (owner's pick 11) by type, each counted up to 3: Fire = the processor 10% faster each, Flying = 펠리퍼 택배
- *  pays 4% more each, Rock / Ground / Steel = ore now and then when talked to (petTalk), Water / Grass as before (helpersOf). */
-export function petJobs(meta: Meta): { fire: number; fly: number; rock: number } {
-  const h = meta.home;
-  if (!h) return { fire: 0, fly: 0, rock: 0 };
-  const types = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)).map(m => species(m.species).types ?? []);
-  const n = (f: (t: string[]) => boolean) => Math.min(3, types.filter(f).length);
-  return { fire: n(t => t.includes('Fire')), fly: n(t => t.includes('Flying')), rock: n(t => t.some(x => x === 'Rock' || x === 'Ground' || x === 'Steel')) };
+/** The farm Pokemon's team today (game/farmPets.ts: who counts for which job; ui and rules read the same). */
+export function farmTeam(meta: Meta, now = Date.now()): FarmTeam {
+  const h = meta.home, uids = new Set(h?.pets ?? []);
+  return farmTeamOf(uids.size ? (meta.storage?.mons ?? []).filter(m => uids.has(m.uid)) : [], dayOf(now), m => teamExtra(h!, m, now));
 }
-export const PET_ORES = ['copper', 'iron', 'coal'] as const;
+/** A bonus weight for one Pokemon today (game/farmLife.ts sets it: a full bowl, a 단짝). */
+let teamExtra: (h: HomeSave, m: Mon, now: number) => number = () => 0;
+export const setTeamExtra = (f: typeof teamExtra) => { teamExtra = f; };
+/** What the team adds to harvests, the 가공기, the compost bin...: hidden rank keys (`_...`) read beside the farmer's skills. */
+function petRanks(t: FarmTeam): Ranks {
+  const out: Record<string, number> = {
+    _fire: jobN(t, 'Fire'), _fairy: jobN(t, 'Fairy'), _dragon: jobN(t, 'Dragon'), _bug: jobN(t, 'Bug'), _poison: jobN(t, 'Poison'),
+    _snow: hasAb(t, 'snowwarning') ? 1 : 0, _harv: hasAb(t, 'harvest') ? 1 : 0, _ripen: hasAb(t, 'ripen') ? 1 : 0,
+  };
+  for (const k of Object.keys(out)) if (!out[k]) delete out[k];
+  return out as Ranks;
+}
 /** 물뿌리개 각인 (forge.ts ENGRAVES c_big / c_rain). */
 export const canEngrave = (meta: Meta | undefined) => meta?.works?.forge?.engrave?.can;
 
@@ -348,6 +356,11 @@ export const weatherAt = (t = Date.now()) => weatherOfDay(dayOf(t));
  *  A pure function of the day, like the rain, so every device agrees. */
 export const stormOfDay = (d: number) => weatherOfDay(d) === 'rain' && dayHash(d * 31 + 7) < 0.4;
 export const rainyAt = (t: number) => weatherAt(t) === 'rain';
+/** 잔비: a farm Pokemon with Drizzle calls rain over this farm every DRIZZLE_DAYS days (`h.rainPet`, kept by tick / setPets). */
+const petRain = (h: Pick<HomeSave, 'rainPet'>, t: number) => !!h.rainPet && dayOf(t) % DRIZZLE_DAYS === 0;
+/** Is it raining on THIS farm (the town's rain, or a Drizzle Pokemon's)? */
+export const farmRain = (h: Pick<HomeSave, 'rainPet'>, t: number) => rainyAt(t) || petRain(h, t);
+export const farmWeather = (h: Pick<HomeSave, 'rainPet'> | undefined, t = Date.now()): FarmWeather => weatherAt(t) ?? (h && petRain(h, t) ? 'rain' : null);
 
 // --- the 가공기 (processing machine): crops -> goods, in real time ---
 export interface Recipe { id: ProductId; name: string; from: GoodId[]; n: number; hours: number; /** needs the 풍차 built (HomeSave.mill) */ mill?: true }
@@ -468,6 +481,8 @@ export interface Plot {
   g?: number; // ms grown
   u?: number; // when g was last brought up to date
   w?: number; // watered until (ms; the end of the stage it was watered in)
+  /** 땅 타입의 흙 고르기: this watering also lasts through the next stage */
+  ww?: 1;
   n?: number; // times picked (regrowing crops)
   /** The plot's last event (planted / watered / picked / pulled out; ms, only ever grows). Growth bookkeeping (g, u)
    * is not an event: cloud saves keep, plot by plot, the copy with the later event (game/homeSync.ts). */
@@ -538,6 +553,18 @@ export interface HomeSave {
   pond?: string[];
   /** 밭 서리꾼 (game/thief.ts): this morning's check and what came */
   thief?: import('./thief').ThiefSave;
+  /** 농장 일지 / 서리꾼 수첩 (game/farmLog.ts) and when the log was last read */
+  log?: FarmLog[];
+  logSeen?: number;
+  thiefDex?: Record<string, ThiefNote>;
+  /** 에스퍼 자동 수확: off, kinds left alone, replant the same seed from the shed */
+  auto?: { off?: 1; skip?: CropId[]; replant?: 1 };
+  /** a Drizzle Pokemon lives here (petRain) */
+  rainPet?: 1;
+  /** the day the farm Pokemon's daily doings were settled (petDaily) */
+  petDone?: number;
+  /** when the casks were last cooled by Ice Pokemon */
+  coolAt?: number;
   /** 풍차 (owner's pick 5): built */
   mill?: 1;
   pets: string[]; // box Pokemon uids living here (max 6)
@@ -819,18 +846,36 @@ export function normalizeHome(h: HomeSave, now = Date.now()): number {
 // --- growth ---
 const HOUR = 3600_000;
 export const totalMs = (c: CropId) => CROPS[c].hours * HOUR;
-/** Water-type house Pokemon count / Grass-type speed-up, from the box; the farmer's skills: `grow` (비옥한 손 ranks),
+/** What the farm Pokemon do to the field (farmTeam, game/farmPets.ts) and the farmer's skills: `grow` (비옥한 손 ranks),
  *  `perPet` (plots each Water pet waters an hour, 포켓몬 친구). */
-export interface Helpers { water: number; grass: number; grow?: number; perPet?: number }
-export function helpersOf(meta: Meta): Helpers {
-  const h = homeOf(meta), sk = farmSkills(meta);
-  const mons = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid));
-  const types = mons.map(m => species(m.species).types ?? []);
-  return { water: types.filter(t => t.includes('Water')).length, grass: types.filter(t => t.includes('Grass')).length, grow: sk.grow ?? 0, perPet: 3 + (sk.pets ?? 0) };
+export interface Helpers {
+  water: number; grass: number; grow?: number; perPet?: number;
+  /** close Water friends (JOB.waterFriend plots more an hour), 일찍기상 ones (EARLY_PLOTS at 5 o'clock) */
+  friends?: number; early?: number;
+  ground?: number; ghost?: number; weeds?: number; pick?: number;
+  /** 가뭄 / 포자 */
+  sun?: number; spore?: number;
+  team?: FarmTeam; sk?: Ranks;
 }
-/** Growth speed: Grass-type pets +10% each (up to 30%), 비옥한 손 +5% a rank, in season x SEASON_SPEED (by the season at `t`). */
-const speedOf = (hp: Helpers | undefined, c: CropId, t: number, green = false) =>
-  (1 + Math.min(0.3, 0.1 * (hp?.grass ?? 0)) + 0.05 * (hp?.grow ?? 0)) * (green || inSeason(c, seasonAt(t)) ? SEASON_SPEED : 1);
+export const EARLY_PLOTS = 4;
+export function helpersOf(meta: Meta, now = Date.now()): Helpers {
+  homeOf(meta);
+  const sk = farmSkills(meta), t = farmTeam(meta, now);
+  return {
+    water: jobN(t, 'Water'), grass: jobN(t, 'Grass'), grow: sk.grow ?? 0, perPet: JOB.water + (sk.pets ?? 0), friends: t.friends, early: t.ab.earlybird?.length ?? 0,
+    ground: jobN(t, 'Ground'), ghost: jobN(t, 'Ghost'), weeds: jobN(t, 'Fighting'), pick: jobN(t, 'Psychic'), sun: hasAb(t, 'drought') ? 1 : 0, spore: hasAb(t, 'effectspore') ? 1 : 0, team: t, sk,
+  };
+}
+const MUSHROOMS = new Set<CropId>(['mushroom', 'bigmushroom', 'balm']);
+/** Ghost types' night: 20 o'clock to 5 in the morning. */
+const nightAt = (t: number) => { const x = new Date(t).getHours(); return x >= 20 || x < 5; };
+/** The next moment the night begins or ends (or the day ends). */
+const nightEdge = (t: number) => { const d = new Date(t), x = d.getHours(); d.setHours(x < 5 ? 5 : x < 20 ? 20 : 24, 0, 0, 0); return d.getTime(); };
+/** Growth speed: Grass-type pets +10% each, 비옥한 손 +5% a rank, Ghost types at night, 가뭄 / 포자, in season x SEASON_SPEED (by the season at `t`). */
+const speedOf = (hp: Helpers | undefined, c: CropId, t: number, green = false) => {
+  const season = green || inSeason(c, seasonAt(t));
+  return (1 + JOB.grass * (hp?.grass ?? 0) + 0.05 * (hp?.grow ?? 0) + (hp?.ghost && nightAt(t) ? JOB.ghost * hp.ghost : 0) + (hp?.sun && !season ? 0.15 : 0) + (hp?.spore && MUSHROOMS.has(c) ? 0.15 : 0)) * (season ? SEASON_SPEED : 1);
+};
 /** 온실: its own field (inside the greenhouse) is always in season. */
 export const inGreen = (h: HomeSave, i: number) => !!h.green && greenPlot(i);
 /** Stage ends (ms grown) of a crop: three equal parts. */
@@ -843,15 +888,18 @@ export function settle(h: HomeSave, i: number, now: number, hp?: Helpers) {
   const total = totalMs(p.c), spr = sprinkled(h, i);
   let u = p.u ?? now, g = p.g ?? 0;
   for (let k = 0; u < now && g < total && k < 5000; k++) {
-    const end = Math.min(now, Math.max(u + 1, dayEnd(u))), sp = speedOf(hp, p.c, u, inGreen(h, i));
-    if (spr || (rainyAt(u) && !greenPlot(i))) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
+    const end = Math.min(now, Math.max(u + 1, hp?.ghost ? nightEdge(u) : dayEnd(u))), sp = speedOf(hp, p.c, u, inGreen(h, i));
+    if (spr || (farmRain(h, u) && !greenPlot(i))) { g = Math.min(total, g + (end - u) * sp); p.w = undefined; u = end; continue; }
     // Watered: grows until the end of the stage it was watered in.
     while (p.w && p.w > u && g < total && u < end) {
       const se = stageEnd(p.c, g);
       const until = Math.min(end, p.w, u + (se - g) / sp);
       g = Math.min(total, g + (until - u) * sp);
       u = until;
-      if (g >= se - 1) { g = se; p.w = undefined; } // the soil dried at the end of the stage
+      if (g >= se - 1) {   // the soil dries at the end of the stage (unless Ground types worked it: one more stage)
+        g = se; p.w = undefined;
+        if (p.ww) { delete p.ww; if (g < total) p.w = u + (stageEnd(p.c, g) - g) + 1; }
+      }
     }
     u = end;
   }
@@ -867,7 +915,7 @@ export function plotState(h: HomeSave, i: number, now: number): PlotState {
   const p = h.field[i];
   if (!p?.c) return p?.t ? 'empty' : 'untilled';
   if ((p.g ?? 0) >= totalMs(p.c)) return 'ripe';
-  if (sprinkled(h, i) || (p.w && p.w > now) || (rainyAt(now) && !greenPlot(i))) return 'growing';
+  if (sprinkled(h, i) || (p.w && p.w > now) || (farmRain(h, now) && !greenPlot(i))) return 'growing';
   return 'thirsty';
 }
 /** The sprite for a plot (public/town/chars). */
@@ -889,7 +937,7 @@ export function plotSoil(h: HomeSave, i: number, now: number): 'dry' | 'wet' | u
   if (st === 'locked' || st === 'untilled' || st === 'sprinkler') return st === 'sprinkler' ? 'wet' : undefined;
   if (st === 'growing') return 'wet';
   const p = h.field[i];
-  return (p?.w && p.w > now) || (rainyAt(now) && !greenPlot(i)) || sprinkled(h, i) ? 'wet' : 'dry';
+  return (p?.w && p.w > now) || (farmRain(h, now) && !greenPlot(i)) || sprinkled(h, i) ? 'wet' : 'dry';
 }
 /** The note shown when the mouse is over a plot (Town hoverTip): the crop, a rough stage (or, with 작물 감정 `exact`, the
  *  percentage and the time left), water and season. Null for a tile with nothing to say. */
@@ -921,8 +969,9 @@ export function water(h: HomeSave, i: number, now: number, hp?: Helpers): boolea
   settle(h, i, now, hp);
   if (plotState(h, i, now) !== 'thirsty') return false;
   const p = h.field[i]!;
-  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) / speedOf(hp, p.c!, now, inGreen(h, i)) + 1;
-  mark(p, now);
+  p.w = now + (stageEnd(p.c!, p.g ?? 0) - (p.g ?? 0)) + 1;   // at speed 1, the slowest: the stage's end dries it anyway (settle)
+  const e = mark(p, now);
+  if (hp?.ground && dayHash(Math.imul(i + 1, 7919) ^ Math.floor(e / 1000)) < JOB.soil * hp.ground) p.ww = 1; else delete p.ww;
   return true;
 }
 /** Plant a seed from the bag (씨앗 아끼기: 15% a rank to keep it); the soil's fertilizer (`fertilize`) goes with it. */
@@ -936,10 +985,14 @@ export function plant(h: HomeSave, i: number, c: CropId, now: number, sk: Ranks 
 }
 /** Pick a ripe crop: goods into the basket, xp; regrowing crops start again from their last stage. */
 /** The chance of a silver / gold star for a pick (farm level, 좋은 흙, the plot's fertilizer). */
-export function starOdds(lv: number, sk: Ranks = {}, f?: FertId): [number, number] {
+/** Crops the Dragon types' aura works on (농장 포켓몬 일손): dear or slow ones. */
+export const rareCrop = (c: CropId) => CROPS[c].seed >= 240 || CROPS[c].hours >= 20;
+export function starOdds(lv: number, sk: Ranks = {}, f?: FertId, c?: CropId): [number, number] {
   const fe = f ? FERTS[f] : null;
   const rich = sk._rich ? 1 : 0;   // 풍요 각인
-  return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0) + 0.06 * rich), Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0) + 0.03 * rich)];
+  const fairy = sk._fairy ?? 0, dragon = c && rareCrop(c) ? sk._dragon ?? 0 : 0, snow = c && sk._snow && CROPS[c].seasons.includes('winter') ? 1 : 0;   // 농장 포켓몬
+  return [Math.min(0.7, 0.08 + 0.01 * (lv - 1) + 0.08 * (sk.quality ?? 0) + (fe?.silver ?? 0) + 0.06 * rich + JOB.fairySilver * fairy + 0.05 * snow),
+    Math.min(0.5, 0.01 + 0.005 * (lv - 1) + 0.04 * (sk.quality ?? 0) + (fe?.gold ?? 0) + 0.03 * rich + JOB.fairyGold * fairy + JOB.dragonGold * dragon + 0.03 * snow)];
 }
 /** The mutation a berry tree at plot i may bear (a neighbour on one of its 4 sides is the other parent), if any. */
 export function mutationAt(h: HomeSave, i: number): BerryId | null {
@@ -954,6 +1007,8 @@ export function mutationAt(h: HomeSave, i: number): BerryId | null {
   }
   return null;
 }
+/** 자동 수확 (Psychic farm Pokemon) teaches the farmer only this much of the experience. */
+export const AUTO_XP = 0.5;
 export function harvest(h: HomeSave, i: number, now: number, r: () => number = Math.random, sk: Ranks = {}, shed = false): { good: CropId; n: number; levelUp: boolean; season: boolean; star: number; mutant?: BerryId } | null {
   if (plotState(h, i, now) !== 'ripe') return null;
   const p = h.field[i]!, d = CROPS[p.c!];
@@ -966,14 +1021,16 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   if (season && sk.season && r() < 0.3) n++;   // 제철 농부
   if (sk.bigfarm && r() < 0.4) n++;   // 대농
   if (sk._star && r() < 0.1) n++;   // 다산 각인
-  const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE ? mut : undefined;
-  const [ps, pg] = starOdds(lv, sk, p.f), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
+  if (sk._harv && r() < 0.12) n++;   // 농장 포켓몬의 수확 특성
+  if (sk._ripen && d.berry && r() < 0.35) n++;   // 숙성 특성
+  const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE + JOB.bugMutate * (sk._bug ?? 0) ? mut : undefined;
+  const [ps, pg] = starOdds(lv, sk, p.f, d.id), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
   // Ordinary picks go in the bag; starred ones (and whatever the bag can't take) to the shed, which keeps the stars.
   if (star) { h.goods[d.id] = (h.goods[d.id] ?? 0) + n; const st = ((h.stars ??= {})[d.id] ??= [0, 0]); st[star - 1] += n; }
   else if (shed) h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
   else giveItem(h, `good:${d.id}`, n);
   if (mutant) { if (shed) h.goods[mutant] = (h.goods[mutant] ?? 0) + 1; else giveItem(h, `good:${mutant}`, 1); }
-  const xp = Math.round(d.xp * (1 + 0.2 * (sk.farmxp ?? 0)));   // 흙의 수련
+  const xp = Math.round(d.xp * (1 + 0.2 * (sk.farmxp ?? 0)) * (sk._auto ? AUTO_XP : 1));   // 흙의 수련 (자동 수확: half)
   h.xp += xp;
   const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: xp };
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
@@ -1057,7 +1114,7 @@ export function startBatch(h: HomeSave, id: ProductId, from: GoodId, now: number
   let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
   while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
   const two = !!sk.double && rnd() < 0.2;
-  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (1 - 0.1 * Math.min(3, sk._fire ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
+  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (1 - JOB.fire * (sk._fire ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
   return '';
 }
 /** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
@@ -1081,40 +1138,127 @@ export function collectBatches(h: HomeSave, now: number): Partial<Record<Product
 
 /** How far back pets' watering is replayed (older time passes without it). */
 const PET_REPLAY = 7 * 86400_000;
+/** What a ripe plot is worth to a helper choosing which one first. */
+const cropWorth = (c: CropId) => (PRICE[c] ?? 0) * (CROPS[c].yield[0] + CROPS[c].yield[1]) / 2;
+/** Put the same seed back from the shed where a crop was just picked (자동 수확's 다시 심기). */
+function replant(h: HomeSave, i: number, c: CropId, now: number): boolean {
+  if (CROPS[c].regrow || !(h.seeds[c]! > 0) || plotState(h, i, now) !== 'empty') return false;
+  h.seeds[c] = h.seeds[c]! - 1;
+  if (!h.seeds[c]) delete h.seeds[c];
+  const was = h.field[i]!, p: Plot = { t: 1, c, g: 0, u: now, ...(was.e !== undefined ? { e: was.e } : {}), ...(was.k ? { k: was.k } : {}) };
+  p.s = mark(p, now);
+  h.field[i] = p;
+  return true;
+}
 /**
- * Water-type pets water up to 3 thirsty plots each per real hour, also while you are away: the time since they last
- * did is replayed hour by hour (plots settled to that hour, then watered then), so a crop away from home grows as it
- * would have. Returns how many plots they watered.
+ * The farm Pokemon's work, hour by hour, also while you are away: the time since they last worked is replayed (plots settled
+ * to that hour, then worked on), so a crop away from home grows as it would have.
+ *  Water: thirsty plots (nearly grown and dear ones first; close friends more; rain days and sprinklers leave nothing to do)
+ *  일찍기상: EARLY_PLOTS more at 5 o'clock. Psychic: ripe crops into the shed (dear ones first; `h.auto`; a full shed stops it)
+ *  Fighting: weeds (the ones nearest the field first; no experience)
+ * Returns how many plots were watered. With `hp.team` what each one did goes into the 농장 일지.
  */
 export function petsWater(h: HomeSave, now: number, hp: Helpers): number {
-  if (!hp.water) { h.petTick = Math.max(h.petTick ?? now, now); return 0; }
+  const pick = hp.pick && !h.auto?.off ? Math.floor(JOB.pick * hp.pick) : 0, weedN = Math.floor(JOB.weeds * (hp.weeds ?? 0));
+  if (!hp.water && !hp.early && !pick && !weedN) { h.petTick = Math.max(h.petTick ?? now, now); return 0; }
   let last = h.petTick ?? now, done = 0;
   if (last > now) return 0;
   if (now - last > PET_REPLAY) last = now - PET_REPLAY;
+  const note = (k: FarmLog['k'], ty: 'Water' | 'Psychic' | 'Fighting', turn: number, t: number, n: number, g?: GoodId, early = false) => {
+    const list = early ? hp.team?.ab.earlybird : hp.team?.who[ty];
+    if (!list?.length || !n) return;
+    const w = list[turn % list.length]!;
+    addLog(h, { id: `${k}:${dayOf(t)}:${w.uid}${g ? `:${g}` : ''}`, t, k, who: w.name, n, ...(g ? { g } : {}) });
+  };
+  const skip = new Set(h.auto?.skip ?? []);
+  let weeds: number[] = [], weedDay = -1;
   for (let t = last + HOUR; t <= now; t += HOUR) {
-    let budget = (hp.perPet ?? 3) * hp.water;
+    const hour = new Date(t).getHours();
+    const base = Math.floor((hp.perPet ?? JOB.water) * hp.water) + JOB.waterFriend * (hp.friends ?? 0), early = hour === 5 ? EARLY_PLOTS * (hp.early ?? 0) : 0;
+    const dry: number[] = [], ripe: number[] = [];
     for (const i of plotIds(h)) {
-      if (budget <= 0) break;
       if (!h.field[i]?.c) continue;
       settle(h, i, t, hp);
       const p = h.field[i]!;
       // Only plots whose state at `t` is known: nothing happened to them after it.
       if ((p.e ?? 0) > t || (p.u ?? 0) > t) continue;
-      if (plotState(h, i, t) === 'thirsty' && water(h, i, t, hp)) { budget--; done++; }
+      const st = plotState(h, i, t);
+      if (st === 'thirsty') dry.push(i); else if (st === 'ripe' && pick && !skip.has(p.c!)) ripe.push(i);
+    }
+    const grown = (i: number) => (h.field[i]!.g ?? 0) / totalMs(h.field[i]!.c!), worth = (i: number) => cropWorth(h.field[i]!.c!);
+    if (base + early > 0 && dry.length) {
+      dry.sort((a, b) => Math.round(grown(b) * 3) - Math.round(grown(a) * 3) || worth(b) - worth(a) || a - b);
+      dry.slice(0, base + early).forEach((i, k) => { if (water(h, i, t, hp)) { done++; note('water', 'Water', k, t, 1, undefined, k >= base); } });
+    }
+    if (ripe.length) {
+      ripe.sort((a, b) => worth(b) - worth(a) || a - b);
+      for (const [k, i] of ripe.slice(0, pick).entries()) {
+        if (basketFull(h)) break;
+        const r = harvest(h, i, t, Math.random, { ...hp.sk, _auto: 1 } as Ranks, true);
+        if (!r) continue;
+        note('pick', 'Psychic', k, t, r.n, r.good);
+        if (h.auto?.replant && replant(h, i, r.good, t)) note('plant', 'Psychic', k, t, 1, r.good);
+      }
+    }
+    if (weedN) {
+      const d = dayOf(t);
+      if (d !== weedDay) { weedDay = d; weeds = nearField(h, weedsOn(h, d)); }
+      let n = 0;
+      while (n < weedN && weeds.length) if (cutAt(h, weeds.shift()!, d, true)) n++;
+      if (n) note('weed', 'Fighting', Math.floor(t / HOUR), t, n);
     }
     h.petTick = t;
   }
   h.petTick ??= now;
   return done;
 }
-/** Everything up to now: pets' watering (replayed), every plot, finished 가공기 batches into the basket (returned). */
+/** Weeds in the order a helper clears them: beside the field first. */
+function nearField(h: HomeSave, weeds: number[]): number[] {
+  const plots = plotIds(h).filter(i => !greenPlot(i) && h.field[i]?.t).map(plotXY);
+  const near = (i: number) => { const a = plotXY(i); let m = 99; for (const b of plots) { const d = Math.abs(a.x - b.x) + Math.abs(a.y - b.y); if (d < m) m = d; } return m; };
+  return weeds.map(i => [i, near(i)] as const).sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(x => x[0]);
+}
+/** Ice types keep the casks cool: what is in them ages JOB.ice faster each (its start moves back). */
+function coolCasks(h: HomeSave, now: number, ice: number) {
+  const from = h.coolAt ?? now;
+  h.coolAt = Math.max(from, now);
+  if (!ice || !h.casks || now <= from) return;
+  for (const a of h.aging ?? []) if (a) a.at -= Math.round(Math.max(0, now - Math.max(from, a.at)) * JOB.ice * ice);
+}
+const hashStr = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+/** What abilities do once a day (FARM_ABILITIES), seeded by the day so two devices agree; noted in the 농장 일지. */
+function petDaily(meta: Meta, h: HomeSave, team: FarmTeam, now: number) {
+  const d = dayOf(now);
+  if (h.petDone === d) return;
+  h.petDone = Math.max(h.petDone ?? 0, d);
+  const mons = petsOf(meta);
+  if (!mons.length) return;
+  const rng = new Rng(hashStr(`farmday:${meta.wildSalt ?? 0}:${d}`)), wx = farmWeather(h, now), cold = wx === 'snow' || seasonOfDay(d) === 'winter';
+  const love = (uid: string, n: number) => { const m = mons.find(x => x.uid === uid); if (m) m.friendship = Math.min(255, (m.friendship ?? 70) + n); };
+  const log = (k: FarmLog['k'], w: { uid: string; name: string }, more: Partial<FarmLog> = {}) => addLog(h, { id: `${k}:${d}:${w.uid}`, t: now, k, who: w.name, ...more });
+  for (const w of team.ab.gluttony ?? []) {
+    const crops = (Object.keys(h.goods) as GoodId[]).filter(g => g in CROPS && (h.goods[g] ?? 0) > 0).sort();
+    if (!crops.length || !rng.chance(0.5)) continue;
+    const g = rng.pick(crops);
+    takeGood(h, g, 1); love(w.uid, 5); log('eat', w, { g });
+  }
+  for (const w of team.ab.healer ?? []) if (mons.length > 1) { for (const m of mons) if (m.uid !== w.uid) love(m.uid, 1); log('heal', w); }
+  for (const w of team.ab.prankster ?? []) if (rng.chance(0.4)) { const o = mons.filter(m => m.uid !== w.uid); log('prank', w, { v: rng.int(0, PRANKS.length - 1), ...(o.length ? { to: petNameOf(rng.pick(o)) } : {}) }); }
+  if (cold && mons.length > 1) { const w = team.ab.flamebody?.[0]; if (w) { for (const m of mons) love(m.uid, 1); log('warm', w); } }
+  if (wx === 'rain') for (const w of team.ab.waterabsorb ?? []) { love(w.uid, 2); log('splash', w); }
+}
+/** Everything up to now: the farm Pokemon's work (replayed), every plot, honey, casks, finished 가공기 batches into the basket (returned). */
 export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
-  const h = homeOf(meta), hp = helpersOf(meta);
+  const h = homeOf(meta), hp = helpersOf(meta, now);
+  rainPetOf(h, hp.team);
   petsWater(h, now, hp);
   for (const i of plotIds(h)) if (h.field[i]?.c) settle(h, i, now, hp);
-  hiveHoney(h, now, farmSkills(meta).hive ?? 0);
+  hiveHoney(h, now, farmSkills(meta).hive ?? 0, jobN(hp.team!, 'Bug'));
+  coolCasks(h, now, jobN(hp.team!, 'Ice'));
+  petDaily(meta, h, hp.team!, now);
   return collectBatches(h, now);
 }
+function rainPetOf(h: HomeSave, t: FarmTeam | undefined) { if (t && hasAb(t, 'drizzle')) h.rainPet = 1; else delete h.rainPet; }
 
 /** 알림함 news from the farm (called now and then while you are anywhere in town): a notice once a day when crops are ripe
  *  (with how many), and one for each 가공기 batch that finished. Read off a settled copy: the save's own home is untouched
@@ -1149,7 +1293,7 @@ export const seedPrice = (meta: Meta, c: CropId) => Math.round(CROPS[c].seed * (
 /** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods, 농장 경영 on all). */
 export function shipPrice(meta: Meta, g: GoodId): number {
   const sk = farmSkills(meta);
-  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0) + 0.04 * petJobs(meta).fly));
+  return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0) + JOB.fly * jobN(farmTeam(meta), 'Flying')));
 }
 export function buySeeds(meta: Meta, c: CropId, n: number): string {
   const h = homeOf(meta), cost = seedPrice(meta, c) * n;
@@ -1237,11 +1381,12 @@ export function buyFert(meta: Meta, f: FertId, n: number): string {
 /** Crops the 퇴비통 takes for one 기본 비료 (퇴비 장인: 3). */
 export const compostNeed = (meta: Meta) => (farmSkills(meta).compostpro ? 3 : COMPOST);
 /** 퇴비통: compostNeed crops (ordinary ones first) -> one 기본 비료. */
-export function compost(meta: Meta, g: CropId): string {
+export function compost(meta: Meta, g: CropId, out?: { extra?: boolean }): string {
   const h = homeOf(meta), need = compostNeed(meta);
   if (haveGood(h, g) < need) return `${iga(GOOD_NAME[g])} ${need}개 있어야 해요.`;
   takeGood(h, g, need);
   giveItem(h, 'fert:basic', 1);
+  if (Math.random() < JOB.compost * (farmSkills(meta)._poison ?? 0)) { giveItem(h, 'fert:basic', 1); if (out) out.extra = true; }   // 독 타입의 발효
   return '';
 }
 
@@ -1276,11 +1421,11 @@ function shipDexGifts(meta: Meta) {
   for (const [k, tp] of SHIPDEX_GIFTS) if (n >= k) addGift(meta, `shipdex:${k}`, `출하 도감 ${k}종 달성 보상`, tp);
 }
 /** Honey from the 양봉통: one a hive a local day (at most a week of days away). */
-export function hiveHoney(h: HomeSave, now: number, hive = 0): number {
+export function hiveHoney(h: HomeSave, now: number, hive = 0, bug = 0): number {
   if (!h.hives) return 0;
   const d = dayOf(now), last = h.hiveDay ?? d;
   h.hiveDay = Math.max(last, d);
-  const days = Math.min(7, Math.max(0, d - last)), n = Math.floor(days * h.hives * (1 + 0.5 * hive));   // 양봉가: +50% a rank
+  const days = Math.min(7, Math.max(0, d - last)), n = Math.floor(days * h.hives * (1 + 0.5 * hive)) + days * Math.min(h.hives, Math.floor(bug));   // 양봉가: +50% a rank; a Bug type at a hive: one more
   if (n) h.goods.honey = (h.goods.honey ?? 0) + n;
   return n;
 }
@@ -1494,6 +1639,7 @@ export function setPets(meta: Meta, uids: string[], now = Date.now()): string[] 
   const was = new Set(h.pets);
   h.pets = [...new Set(uids)].filter(u => have.has(u)).slice(0, MAX_PETS);
   for (const m of meta.storage?.mons ?? []) if (h.pets.includes(m.uid) && !was.has(m.uid)) noteDiary(m, 'home');
+  rainPetOf(h, farmTeam(meta, now));
   return h.pets;
 }
 export const petsOf = (meta: Meta): Mon[] => { const h = homeOf(meta); return (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid)); };
@@ -1576,29 +1722,38 @@ export function petGift(m: Mon, r: () => number = Math.random): GoodId | null {
   if (m.ability === 'pickup') return r() < 0.12 ? 'nugget' : r() < 0.5 ? 'bigroot' : 'pearl';
   return null;
 }
-/** Talking to a house Pokemon: once a day +friendship and its gift. */
-export function petTalk(meta: Meta, uid: string, r: () => number = Math.random): { first: boolean; gift: GoodId | null; n?: number; ore?: { k: string; n: number } } {
+/** Seeds a Normal type may pick up: cheap crops you can already plant. */
+const findSeeds = (lv: number) => CROP_IDS.filter(c => CROPS[c].level <= lv && CROPS[c].seed > 0 && CROPS[c].seed <= 200);
+export interface PetTalk { first: boolean; gift: GoodId | null; n?: number; ore?: { k: string; n: number }; find?: { id: ItemId; n: number } }
+/** Talking to a house Pokemon: once a day +friendship (a snack for a 볼주머니 one: twice) and its gift; a Rock / Steel type
+ *  brings coal, copper / iron, a Normal type with nothing else picks up seeds or fertilizer (일손). */
+export function petTalk(meta: Meta, uid: string, r: () => number = Math.random, kind?: 'pet' | 'ball' | 'treat'): PetTalk {
   const h = homeOf(meta), d = today();
   const m = (meta.storage?.mons ?? []).find(x => x.uid === uid);
   if (!m || h.petDay[uid] === d) return { first: false, gift: null };
   h.petDay[uid] = d;
-  m.friendship = Math.min(255, (m.friendship ?? 70) + 3);
+  m.friendship = Math.min(255, (m.friendship ?? 70) + (kind === 'treat' && m.ability === 'cheekpouch' ? 6 : 3));
   const gift = petGift(m, r);
   // A close friend (친밀도 200+) brings two of its produce now and then.
   const n = gift && gift !== 'nugget' && gift !== 'pearl' && gift !== 'bigroot' && (m.friendship ?? 0) >= 200 && r() < 0.3 ? 2 : 1;
   if (gift) h.goods[gift] = (h.goods[gift] ?? 0) + n;
-  // 일손: a Rock / Ground / Steel pet with no produce of its own digs up some ore (into the smithy's ore)
-  let ore: { k: string; n: number } | undefined;
-  if (!gift && (species(m.species).types ?? []).some(t => t === 'Rock' || t === 'Ground' || t === 'Steel')) {
-    ore = { k: PET_ORES[Math.floor(r() * PET_ORES.length)]!, n: 2 + Math.floor(r() * 3) };
+  const types = species(m.species).types ?? [], truant = m.ability === 'truant', days = truant ? (d % 2 ? 0 : 2) : 1;   // 게으름: every other day, twice as much
+  const kinds = [...(types.includes('Rock') ? ['coal', 'copper'] : []), ...(types.includes('Steel') ? ['iron'] : [])];
+  let ore: PetTalk['ore'], find: PetTalk['find'];
+  if (kinds.length && days) {
+    ore = { k: kinds[Math.floor(r() * kinds.length)]!, n: (3 + Math.floor(r() * 3)) * days };
     const w = (meta.works ??= {}), f = (w.forge ??= { ore: {}, xp: 0, goods: [] });
     const o = f.ore as Record<string, number>;
     o[ore.k] = (o[ore.k] ?? 0) + ore.n;
+  } else if (types.includes('Normal') && !gift && days) {
+    const seeds = findSeeds(farmLevel(h.xp));
+    find = seeds.length && r() < 0.7 ? { id: `seed:${seeds[Math.floor(r() * seeds.length)]!}`, n: (1 + Math.floor(r() * 3)) * days } : { id: 'fert:basic', n: days };
+    giveItem(h, find.id, find.n);
   }
   const got = Object.fromEntries(Object.entries(h.petGot ?? {}).filter(([u]) => u !== uid && h.pets.includes(u)));
   if (gift) got[uid] = gift;
   if (Object.keys(got).length) h.petGot = got; else delete h.petGot;
-  return { first: true, gift, n, ...(ore ? { ore } : {}) };
+  return { first: true, gift, n, ...(ore ? { ore } : {}), ...(find ? { find } : {}) };
 }
 
 // --- friends' visits (server/src/index.ts /home) ---

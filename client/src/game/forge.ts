@@ -9,7 +9,8 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, MAX_SPRINKLERS, type HomeSave } from './home';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, farmTeam, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, MAX_SPRINKLERS, type HomeSave } from './home';
+import { JOB, jobN } from './farmPets';
 import { tackleOf, type GearId } from './games/fishing';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold' | 'geode';
@@ -220,6 +221,8 @@ export function toolRecipe(t: ToolId, tier: number): Recipe | null {
   if (!d) return null;
   return { id: `t_${t}_${tier}`, name: d.name, desc: d.what, needs: d.level >= INGOT_LEVEL ? ingotNeeds(d.needs) : d.needs, price: 0, level: d.level, heat: d.heat, strikes: d.strikes, tool: t, tier, icon: d.icon };
 }
+/** The smithy's fee for a tool's tier (강철 타입 농장 포켓몬 take JOB.steelFee off each). */
+export const toolFee = (meta: Meta, t: ToolId, tier: number) => Math.round((TOOLS[t].tiers[tier - 1]?.tp ?? 0) * (1 - JOB.steelFee * jobN(farmTeam(meta), 'Steel')));
 /** Why the next tier can't be made now, or null. */
 export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
@@ -229,14 +232,14 @@ export function toolBlock(meta: Meta, t: ToolId): string | null {
   if (t === 'reel' && !meta.tackle?.rod) return '먼저 낚시의 집에서 낚싯대를 사야 해요.';
   if (levelOf(f.xp) < r.level) return `대장장이 레벨 ${r.level + 1}부터 만들 수 있어요.`;
   if (!canMake(f, r)) return '광석이 모자라요.';
-  if ((meta.tp ?? 0) < TOOLS[t].tiers[tier - 1]!.tp) return 'TP가 모자라요.';
+  if ((meta.tp ?? 0) < toolFee(meta, t, tier)) return 'TP가 모자라요.';
   return null;
 }
 /** Start the upgrade: the fee is paid now (the forging then can't be dodged); the ores go when it is done. */
 export function startTool(meta: Meta, t: ToolId): Recipe | null {
   if (toolBlock(meta, t)) return null;
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier)!;
-  addTp(meta, -TOOLS[t].tiers[tier - 1]!.tp, 'forge');
+  addTp(meta, -toolFee(meta, t, tier), 'forge');
   startCraft(meta, r, undefined, 'home');
   return r;
 }
@@ -571,7 +574,7 @@ export const SMELT_MIN: Record<Metal, number> = { iron: 2, copper: 2, silver: 4,
 export const SMELT_SPEED = [1, 0.75, 0.5];
 export const SMELT_MAX = 20;   // bars in one batch
 export const smeltSlots = (meta: Meta) => facOf(meta).furnace ?? 0;
-export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5));
+export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5) * (1 - JOB.electric * jobN(farmTeam(meta), 'Electric')));   // 전기 타입 농장 포켓몬
 export const smeltCost = (m: Metal, n: number): Partial<Record<Ore, number>> => ({ [m]: n * ORE_PER_BAR, coal: n });
 /** Why a batch of n bars can't go in now, or null. */
 export function smeltBlock(meta: Meta, m: Metal, n: number): string | null {

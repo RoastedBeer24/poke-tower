@@ -15,7 +15,7 @@ import {
   heldCount, oreCost, smithSkills, TOOLS, TOOL_IDS, toolTier, toolRecipe, toolBlock, startTool,
   FACILITIES, FAC_IDS, facBlock, costText, buyFac, placeBlock, SMITHIES, homeSmithy, TOWN_MAX_LEVEL, findRecipe, type ToolId, type Place,
   type Ore, type Recipe, type ForgeState,
-  TOOL_BASE_ICON, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, BALL_MADE, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId, ENGRAVES, ENGRAVE_IDS, engraveBlock, engrave,
+  TOOL_BASE_ICON, toolFee, METALS, BAR_OF, SMELT_MAX, smeltSlots, smeltMs, smeltCost, smeltBlock, startSmelt, collectSmelt, INGOT_LEVEL, BALL_MADE, type Metal, madeGoods, madeCount, LIQUIDS, LIQUID_IDS, liquidCount, liquidOn, chooseLiquid, buyLiquid, brewHerbal, type LiquidId, ENGRAVES, ENGRAVE_IDS, engraveBlock, engrave,
 } from '../../game/forge';
 import { finishJob, settleJob, type BoardOrder } from '../../game/forgeBoard';
 import { ForgeBoard } from './ForgeBoard';
@@ -65,7 +65,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
   const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r, undefined, place)); setCrafting(r); };
   const upgradeTool = (t: ToolId) => {
     const tier = toolTier(meta, t) + 1, d = TOOLS[t].tiers[tier - 1]!;
-    if (!confirm(`${tpText(d.tp)}와 재료(${needsText(toolRecipe(t, tier)!)})로 ${eul(d.name)} 만들까요?\n수수료는 지금 내고, 대장일을 마치면 완성돼요.`)) return;
+    if (!confirm(`${tpText(toolFee(meta, t, tier))}와 재료(${needsText(toolRecipe(t, tier)!)})로 ${eul(d.name)} 만들까요?\n수수료는 지금 내고, 대장일을 마치면 완성돼요.`)) return;
     let r: Recipe | null = null;
     updateSlot(s => { r = startTool(s.meta, t); });
     if (r) { sfx('confirm'); setCrafting(r); }
@@ -195,7 +195,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
                 <span><b>{tier ? d.tiers[tier - 1]!.name : d.base}</b> <span className="muted" style={{ fontSize: 12 }}>{tier + 1}/{d.tiers.length + 1}단계</span></span>
                 {nx ? <>
                   <span className="muted" style={{ fontSize: 11 }}>→ {nx.name}: {nx.what}</span>
-                  <span style={{ fontSize: 11 }}>재료: {needsText(r!)} · 수수료 {tpText(nx.tp)}</span>
+                  <span style={{ fontSize: 11 }}>재료: {needsText(r!)} · 수수료 {tpText(toolFee(meta, t, tier + 1))}</span>
                 </> : <span className="muted" style={{ fontSize: 11 }}>가장 좋은 것이에요.</span>}
               </div>
               {nx && <button className="btn small primary" disabled={!!block} title={block ?? ''} onClick={() => upgradeTool(t)}>{block && block.length < 14 ? block : block ? '아직' : '강화하기'}</button>}

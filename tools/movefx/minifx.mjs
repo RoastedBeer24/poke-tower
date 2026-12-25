@@ -111,6 +111,60 @@ export const MINI = {
     { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, speed: 1.1, scale: 1 },
     { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.03, speed: 2, cut: 0.7, scale: 0.35 },
   ] },
+  // 농장 포켓몬의 일 (ui/home/farmWork.ts), one per type, on a tile of the farm (Town townFx)
+  farm_water: { layers: [
+    { fx: 'water/splash', opts: { palette: 'water', stone: false, seed: 3 }, speed: 1.6, cut: 1.4, scale: 0.55 },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false, seed: 9 }, t: 0.35, speed: 1.8, cut: 1.2, scale: 0.4 },
+  ] },
+  farm_leaf: { layers: [{ fx: 'nature/leaf-storm', opts: { palette: LEAF }, speed: 1.6, cut: 1.6, scale: 0.55 }] },
+  farm_fire: { layers: [
+    { fx: 'fire/spirit-flame', opts: { palette: ['#1a0a04', '#5e1c08', '#a83410', '#e8601a', '#ff9a2a', '#ffc850', '#fff0a0', '#ffffff'] }, speed: 1.4, cut: 1.5, scale: 0.55 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.sandsear }, t: 0.4, scale: 0.4 },
+  ] },
+  farm_spark: { layers: [
+    { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, speed: 1.2, scale: 0.6 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.volt }, t: 0.2, scale: 0.4 },
+  ] },
+  farm_frost: { layers: [{ fx: 'ice/snowflake-burst', speed: 1.4, cut: 1.6, scale: 0.55 }] },
+  farm_punch: { layers: [
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.fighting }, speed: 1.2, scale: 0.7 },
+    { fx: 'spawn/poof', opts: { palette: LEAF }, t: 0.05, speed: 1.6, cut: 0.8, scale: 0.4 },
+  ] },
+  farm_poison: { layers: [
+    { fx: 'spawn/poof', opts: { palette: PAL.toxic }, speed: 1.2, cut: 1, scale: 0.35 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.toxic }, t: 0.2, scale: 0.55 },
+  ] },
+  farm_soil: { layers: [
+    { fx: 'spawn/poof', opts: { palette: PAL.sandsear }, speed: 1.4, cut: 0.9, scale: 0.5 },
+    { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.25, speed: 1.4, cut: 0.9, scale: 0.4 },
+  ] },
+  farm_feather: { layers: [{ fx: 'holy/feather-burst', opts: { palette: PAL.sky }, speed: 1.3, cut: 1.6, scale: 0.6 }] },
+  farm_psy: { layers: [
+    { fx: 'holy/sunburst', opts: { palette: PAL.psychic, rays: 10 }, speed: 1.4, cut: 1.4, scale: 0.45 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.psychic }, t: 0.3, scale: 0.55 },
+  ] },
+  farm_pollen: { layers: [
+    { fx: 'pickups/collect-burst', opts: { palette: GOLD }, speed: 0.9, scale: 0.6 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.bug }, t: 0.25, speed: 0.9, scale: 0.45 },
+  ] },
+  farm_wisp: { layers: [{ fx: 'fire/spirit-flame', opts: { palette: PAL.ghost }, speed: 1.2, cut: 1.6, scale: 0.5 }] },
+  farm_aura: { layers: [
+    { fx: 'lightning/charge-up', opts: { palette: PAL.dragon }, speed: 1.4, cut: 1.5, scale: 0.55 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.dragon }, t: 0.6, scale: 0.55 },
+  ] },
+  farm_clang: { layers: [
+    { fx: 'impacts/hit-spark', opts: { palette: PAL.white }, speed: 1.1, scale: 0.7 },
+    { fx: 'impacts/hit-spark', opts: { palette: GOLD }, t: 0.45, speed: 1.1, scale: 0.55 },
+  ] },
+  farm_fairy: { layers: [
+    { fx: 'pickups/power-star', opts: { palette: ROSE }, speed: 1.3, scale: 0.45 },
+    { fx: 'pickups/collect-burst', opts: { palette: PAL.fairy }, t: 0.25, scale: 0.6 },
+  ] },
+  farm_heart: { layers: [{ fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.3, cut: 1.5, scale: 0.6 }] },
+  farm_chase: { layers: [
+    { fx: 'impacts/hit-spark', opts: { palette: GOLD }, speed: 1.1, scale: 0.8 },
+    { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.1, speed: 1.4, cut: 0.9, scale: 0.45 },
+  ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
 };

@@ -21,6 +21,7 @@ import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './ho
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
 import { isNight } from './daylight';
+import { thiefCaught } from './thief';
 import { isRare } from './passives';
 import CAPTURE from '../data/catchrate.json';
 
@@ -431,6 +432,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (o.shiny) noteStat(meta, 'catchShiny');
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
+    if (o.id.startsWith('thief:')) thiefCaught(meta);   // 서리꾼 수첩
     if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
     const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls === 'elite' ? 'legend' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
     return { ...end('caught', 3), mon, first, ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };

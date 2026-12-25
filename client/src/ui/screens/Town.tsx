@@ -225,9 +225,23 @@ const wildHeard = new Map<string, number>();
 // EMOTIONS indexes (game/followerTalk.ts EMO)
 const EMO_SAD = 2, EMO_ANGRY = 4, EMO_SURPRISE = 7, EMO_CURIOUS = 8;
 export const spotReact = (id: string, emotion: number, motion: SpotMotion) => { reactions.set(id, { e: emotion, motion, t0: performance.now() }); };
+/** Sending a spot somewhere (농장 포켓몬의 일, ui/home/farmWork.ts): it walks to tile `to` (or beside it: `near`), turns to it,
+ *  stays `hold` ms, and `then` tells whether it got there. A window over the town pauses it; ORDER_MS at most. */
+export interface SpotOrder { to: { x: number; y: number }; near?: boolean; run?: boolean; hold?: number; then?: (ok: boolean) => void }
+interface LiveOrder extends SpotOrder { path?: { x: number; y: number }[]; left: number; stuck: number }
+const orders = new Map<string, LiveOrder>();
+const ORDER_MS = 20_000;
+export const spotSend = (id: string, o: SpotOrder) => { orders.get(id)?.then?.(false); orders.set(id, { ...o, left: ORDER_MS, stuck: 0 }); };
+export const spotBusy = (id: string) => orders.has(id);
+export const clearOrders = () => { orders.clear(); };
+/** Where a spot stands now (unpadded), while its map is shown. */
+let liveSpot: (id: string) => { x: number; y: number; moving: boolean } | null = () => null;
+export const spotPos = (id: string) => liveSpot(id);
 const pops: { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }[] = [];
 const popFx = new Map<string, FxLayer[]>();
 const loadPopFx = (name: string) => { if (!popFx.has(name)) { popFx.set(name, []); void mini.fxIndex().then(ix => { popFx.set(name, ix?.[name]?.layers ?? []); }); } };
+/** Load effects before they are first needed (townFx loads one on its first use, which then shows nothing). */
+export const townFxReady = (names: string[]) => { void mini.fxIndex().then(ix => { for (const n of names) { loadPopFx(n); for (const L of ix?.[n]?.layers ?? []) mini.fxImage(L.img); } }); };
 /** A picked crop's icon jumps up out of tile (x, y) of `map` (unpadded) and fades. */
 export const townPop = (map: string, x: number, y: number, icon: string, delay = 0) => {
   pops.push({ map, x, y, icon, t0: performance.now() + delay, fx: 'win', k: 0.4 });
@@ -588,6 +602,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   useEffect(() => {
     if (!map) return;
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
+    clearOrders();
+    liveSpot = id => { const n = state.npcs.find(a => a.spot?.id === id); return n ? { x: n.x - map.pad, y: n.y - map.pad, moving: n.moving } : null; };
     const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
     let a = state.arrive ?? home;
     if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && map.surf?.[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
@@ -661,8 +677,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visitors, mapKey]);
 
-  const route = (tx: number, ty: number, adjacent: boolean) => {
-    const me = state.me!;
+  const route = (tx: number, ty: number, adjacent: boolean, me: Actor = state.me!) => {
     const goal = (x: number, y: number) => (adjacent ? Math.abs(x - tx) + Math.abs(y - ty) === 1 : x === tx && y === ty);
     const start0 = `${me.x},${me.y}`;
     const prev = new Map<string, string | null>([[start0, null]]);
@@ -1357,6 +1372,25 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       for (const o of state.others.values()) advance(o, dt);
       for (const n of state.npcs) {
         advance(n, dt);
+        const od = n.spot ? orders.get(n.spot.id) : undefined;
+        if (od) {
+          if (busyRef.current) continue;
+          od.left -= dt;
+          const end = (ok: boolean) => { orders.delete(n.spot!.id); n.home = { x: n.x, y: n.y }; n.nextWander = now + (ok ? od.hold ?? 1500 : 800); od.then?.(ok); };
+          if (n.moving) continue;
+          const tx = od.to.x + map.pad, ty = od.to.y + map.pad;
+          if (od.left <= 0 || od.stuck > 6) { end(false); continue; }
+          if (!od.path) { od.path = route(tx, ty, !!od.near, n) ?? undefined; if (!od.path) { end(false); continue; } }
+          const nx = od.path[0];
+          if (!nx) {
+            if (od.near && (tx !== n.x || ty !== n.y)) n.dir = tx > n.x ? 'right' : tx < n.x ? 'left' : ty > n.y ? 'down' : 'up';
+            end(true);
+            continue;
+          }
+          if (tryStep(n, nx.x > n.x ? 'right' : nx.x < n.x ? 'left' : nx.y > n.y ? 'down' : 'up', !!od.run)) od.path.shift();
+          else { od.stuck++; od.path = undefined; }
+          continue;
+        }
         if (n.spot?.wander && !n.moving && now > n.nextWander && !busyRef.current && n.spot.temper !== 'sleep') {
           const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
           const reacts = (n.spot.temper === 'shy' && gap <= 3) || (n.spot.temper === 'bold' && gap <= 4);
@@ -1657,7 +1691,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       g.restore();
       for (let k = pops.length - 1; k >= 0; k--) {
         const p = pops[k]!, t = nowP - p.t0;
-        if (p.map !== mapKey || t > 900) { pops.splice(k, 1); continue; }
+        if (p.map !== mapKey || t > (p.icon ? 900 : 1600)) { pops.splice(k, 1); continue; }
         if (t < 0) continue;
         const cx = (p.x + map.pad) * TILE + 8, cy = (p.y + map.pad) * TILE + 4;
         if (!fx.lowFx) for (const L of popFx.get(p.fx) ?? []) {

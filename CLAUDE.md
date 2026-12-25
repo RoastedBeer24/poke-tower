@@ -240,7 +240,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
   (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
-  (`MAX_PETS`; each starts on a random open tile of the opened land, kept for the visit (`useHome` `petAt`, `petGround`) and roams far (wander 10); Water ones water 3 plots an hour, Grass ones grow crops +10% each, talk once a day: friendship, honey / milk / Pickup
+  (`MAX_PETS`; each starts on a random open tile of the opened land, kept for the visit (`useHome` `petAt`, `petGround`) and roams far (wander 10); their types work: 농장 포켓몬 일손 below; talk once a day: friendship, honey / milk / Pickup
   gifts; always outside); 펠리퍼 택배 ships goods for TP (no daily cap); everything is bought with TP (house, land, sprinklers, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
   dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
   tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
@@ -577,9 +577,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive (2026-12: the TP skills became 관찰 일지 `fieldnote` = a photographed visitor x1.08 a rank while it is there, 숨은 재능 `talent` = hidden ability +8%p a rank, 우두머리 사냥꾼 = one more throw at an alpha; `pruneSkills` drops the old `phototp` / `bounty` ranks); xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
   catch.ts `chanceExtra` / throwBall, `noteSighting`, `takeDowse`, useTownLife shiny / alpha odds; `meta.explorer.xp` saveSync count).
   샌드위치 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`, X menu 광장 생활 and the kitchen): farm goods → a 30-minute `meta.meal`
-  power (catch / sparkle = shiny x2 / encounter = +1 visitor / exp / alpha; saveSync 'newer'; `mealMult`). Farm jobs (`home.ts` `petJobs`):
-  Fire pets speed the 가공기 (-10% each), Flying pets +4% ship price each, Rock / Ground / Steel pets bring copper / iron / coal when talked to
-  (`PET_ORES`); at most 3 of each count. 통합 도감 (`ui/components/UnifiedDex.tsx`, X menu): tabs 장소별 (each place's kinds, `placeProgress`,
+  power (catch / sparkle = shiny x2 / encounter = +1 visitor / exp / alpha; saveSync 'newer'; `mealMult`). Farm jobs: see 농장 포켓몬 일손. 통합 도감 (`ui/components/UnifiedDex.tsx`, X menu): tabs 장소별 (each place's kinds, `placeProgress`,
   rewards `PLACE_STEPS` 25 / 50 / 75 / 100% via the inbox `placedex:<place>:<pct>`, paid by `noteSighting`) / 목격 · 포획 / 낚시 / 출하 (the
   old windows with `bare`, `bits.tsx` `MaybeModal`). 지도 app (`ui/components/RotomMap.tsx`, the phone): `game/worldMap.ts` `WORLD` (a new
   outdoor map = one entry: col / row / links), where you are (`placeOfMap`), each place's weather and the visitors out now (useTownLife `WildSeen`
@@ -623,6 +621,17 @@ right away (then reported). Ask only real design decisions with no clear answer.
   empty the set. Pictures drawn outside instead (Gemini, owner's call): `python3 tools/gemini_import.py <picture> <id>` (ids in its `SPECS`:
   cuts a flat magenta / green background, fits the game size, small palette, hard alpha; writes `tools/home_icons/` / `tools/crops/`), then the
   same builds (`home.py` skips icons / buildings whose pictures are still missing). Tests `tests/farmLife.test.ts`.
+  농장 포켓몬 일손 (owner's picks H1-H3 / H9, 2026-12): `game/farmPets.ts` = tables only (`JOBS` = every one of the 18 types' job, `JOB` = its
+  numbers, `FARM_ABILITIES`, `nocturnal`); `farmTeamOf(pets, day)` counts them (dual type = both, `JOB_CAP` 3 a job, Truant 2 / 0 every other day,
+  `teamExtra` = bonus weight). `home.ts` `farmTeam(meta)` feeds `farmSkills` (hidden ranks `_fire _fairy _dragon _bug _poison _snow _harv _ripen`),
+  `helpersOf` (field), `shipPrice`, `forge.ts` `smeltMs` / `toolFee`. `petsWater` replays the hours away (7 days at most): Water (nearly grown, then
+  dear plots first; friends +2), 일찍기상, Psychic 자동 수확 (`HomeSave.auto` off / skip / replant, `AUTO_XP` half, a full shed stops it), Fighting weeds;
+  Ground = `Plot.ww` (a watering lasting one more stage), Ghost = growth 20-5 o'clock, 잔비 = `h.rainPet` (`farmRain` / `farmWeather`: this farm only),
+  Ice = casks (`coolAt`); `petDaily` = once-a-day abilities (`petDone`). A plot's `w` is set at speed 1 (settle dries it at the stage's end).
+  농장 일지 `game/farmLog.ts` (`HomeSave.log`, ids carry the day, saveSync 'byid', `LOG_KEPT` 80; `logText`; `logSeen`) and 서리꾼 수첩 `thiefDex`: the
+  thief's roll happens whatever lives there, so a guard / lowered odds = `ThiefSave.by` (WHO drove WHICH species off and HOW, `CHASE_HOW`). UI:
+  `ui/components/FarmPets.tsx` (`JobBoard`, `LogTab`), HUD chip 📒, the 「자리를 비운 동안」 toast. Seen at work: `ui/home/farmWork.ts` (`actOf` per type →
+  `Town` `spotSend` = a spot walks to a tile (orders, `spotPos`, `spotBusy`), effects minifx `farm_*`, `townFxReady` preloads). Tests `tests/farmPets.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab

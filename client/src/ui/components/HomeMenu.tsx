@@ -12,7 +12,7 @@ import { sfx } from '../audio';
 import { koSpecies } from '../../game/dex';
 import { tpOf, tpText } from '../../game/tp';
 import {
-  petJobs, CANS, COAL_FUEL, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
+  CANS, COAL_FUEL, CROPS, CROP_IDS, DECOR, DECOR_IDS, GOOD_IDS, BAG_SIZES, BAG_PRICE, HOTBAR, buyBag, buySprinkler, sprinklersOwned, GOOD_NAME, HOES, HOUSE_LEVELS, LANDS, MAX_PETS, MAX_SPRINKLERS,
   SPRINKLER_PRICE, shipPrice, seedPrice, farmSkills, buyDecor, flipDecor, SKINS, buySkin, setSkin, ownsSkin, type SkinKind, buyLand, buySeeds, decorFree, farmLevel, goodIcon, homeOf,
   nextLevelXp, setPets, ship, upgradeHouse, timeText, type GoodId, type VisitRule,
   DECOR_CATS, ART_PENDING, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, productShown, buyMill, MILL_PRICE, MILL_LEVEL, machineSlots, startBatch, collectBatches, takeDecor,
@@ -28,9 +28,10 @@ import type { HomeTab } from '../home/useHome';
 import { SmithyUpgrade } from './SmithyUpgrade';
 import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
+import { JobBoard, LogTab } from './FarmPets';
 import { FISH } from '../../game/games/fishing';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['dex', '출하 도감'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
 /** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
@@ -132,6 +133,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
         {tab === 'decor' && <DecorTab h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
+        {tab === 'log' && <LogTab />}
         {tab === 'visit' && <VisitTab online={online} />}
       </div>
     </Modal>
@@ -508,8 +510,9 @@ function FertBox() {
           {crops.map(c => (
             <button key={c} className="btn small" onClick={() => {
               let why = '';
-              updateSlot(s => { why = compost(s.meta, c); });
-              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${GOOD_NAME[c]} ${need}개로 기본 비료를 만들었어요.`); }
+              const out = { extra: false };
+              updateSlot(s => { why = compost(s.meta, c, out); });
+              if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${GOOD_NAME[c]} ${need}개로 기본 비료를 만들었어요.${out.extra ? ' 독 타입 포켓몬 덕에 하나 더 나왔어요!' : ''}`); }
             }}>{GOOD_NAME[c]} {need}개 넣기</button>
           ))}
         </div>
@@ -532,7 +535,6 @@ function PetsTab() {
   return (
     <div className="col" style={{ gap: 6 }}>
       <span className="muted" style={{ fontSize: 12 }}>박스 포켓몬을 {MAX_PETS}마리까지 농장에 풀어 둘 수 있어요({home.length}/{MAX_PETS}). 박스에도 그대로 있어서 배틀에 계속 쓸 수 있어요. 하루 한 번 말을 걸면 친밀도가 오르고, 몇몇은 목장 생산물을 가져와요: 세꿀버리·비퀸(꿀), 밀탱크(우유), 핑복·럭키·해피너스(럭키알), 메리프·우르·배우르·소미안·엘풍(양털), 물건줍기(물건). 친밀도가 높으면 두 개씩 가져오기도 해요. 우유·알은 가공기에서 치즈·마요·버터로 만들 수 있어요.</span>
-      <span className="muted" style={{ fontSize: 12 }}>일손 (타입별, 각 3마리까지): 물 = 한 시간에 세 칸 물주기 · 풀 = 작물 10%씩 빨리 · 불꽃 = 가공기 10%씩 빨리 · 비행 = 펠리퍼 택배 4%씩 비싸게 · 바위·땅·강철 = 생산물이 없으면 말을 걸 때 광석을 파 와요. 지금: 불꽃 {petJobs(meta).fire} · 비행 {petJobs(meta).fly} · 바위·땅·강철 {petJobs(meta).rock}</span>
       {!mons.length && <span className="muted">박스에 포켓몬이 없어요. 스카우트로 데려오세요.</span>}
       <div className="home-pets">
         {mons.map(m => (
@@ -542,6 +544,7 @@ function PetsTab() {
           </button>
         ))}
       </div>
+      <JobBoard />
       <PondPicker meta={meta} />
     </div>
   );

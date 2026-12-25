@@ -4,7 +4,7 @@ import type { Meta } from '../src/game/types';
 import { throwBall, chanceExtra, isAlpha, beatAlpha, alphaBeaten, catchBlock, wildMon, ALPHA_RATE } from '../src/game/catch';
 import { exploreTune, gainXp, levelIn, learnSkill, TREES } from '../src/game/skills';
 import { SANDWICHES, makeSandwich, mealMult, mealNow, canMake } from '../src/game/sandwich';
-import { homeOf, giveItem, petJobs, shipPrice, PRICE } from '../src/game/home';
+import { homeOf, giveItem, farmTeam, shipPrice, PRICE } from '../src/game/home';
 import { placeWeather, wildWx, wildPool, noteSighting } from '../src/game/townLife';
 import { storageOf } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
@@ -74,7 +74,7 @@ describe('농장 일손', () => {
     const mons = ['charmander', 'pidgey', 'geodude', 'onix'].map(sp => createMon(sp, { level: 50 }));
     storageOf(m).mons.push(...mons);
     homeOf(m).pets = mons.map(x => x.uid);
-    expect(petJobs(m)).toEqual({ fire: 1, fly: 1, rock: 2 });
+    expect(farmTeam(m).n).toMatchObject({ Fire: 1, Flying: 1, Rock: 2 });
     expect(shipPrice(m, 'tomato')).toBe(Math.round(PRICE.tomato * 1.04));
   });
 });
