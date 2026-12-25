@@ -8,7 +8,7 @@ import { Sprite } from './Sprite';
 import { useMeta } from './games/frame';
 import { koSpecies } from '../../game/dex';
 import { iga, eul } from '../../game/battle/josa';
-import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
+import { BALL_IDS, CATCH_BALLS, ballMult, CATCH_BERRIES, CATCH_BERRY_IDS, MARKS, TEMPERS, ballCount, berryCount, catchBlock, catchChance, catchClass, chanceExtra, throwsMade, feedBerry, fedBerry, sizeKo, heightCm, swayOf, temperNow, throwOf, throwBall, throwsLeft, pickCatchForm, alphaSure, ALPHA_SURE, THROW_KO, CURVE_AIM, type BallId, type CatchBerry, type Throw, type ThrowResult } from '../../game/catch';
 import { TypeIcon } from './TypeIcon';
 import { species } from '../../game/dex';
 import type { WildPlace } from '../../game/townLife';
@@ -21,7 +21,7 @@ import { mini, useFxOverlay } from '../miniFx';
 
 const BALL_IMG = (b: BallId) => `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png`;
 const SHEET = (b: BallId) => `${import.meta.env.BASE_URL}balls/${CATCH_BALLS[b].item}.png`;
-const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano', 'asdal/swamp': 'swamp', 'asdal/ruins': 'ruins', 'asdal/skypillar': 'mountain', 'asdal/snowfield': 'snowy_forest', 'asdal/icecave': 'ice_cave', 'asdal/island': 'island', 'asdal/moonwood': 'fairy_cave' };
+const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano', 'asdal/swamp': 'swamp', 'asdal/ruins': 'ruins', 'asdal/skypillar': 'mountain', 'asdal/snowfield': 'snowy_forest', 'asdal/icecave': 'ice_cave', 'asdal/island': 'island', 'asdal/moonwood': 'fairy_cave', 'asdal/flowerhill': 'tall_grass' };
 // The stage is upright like a phone (owner's call: Pokemon GO's screen): 180 x 320 units. PokeRogue's arena backdrop (320 x
 // 180) covers it at x K, its middle showing; the foe's plate is drawn at the same scale under the Pokemon.
 const W = 180, H = 320, CX = W / 2, CY = 170, R = 40; // stage size, the circle's centre / radius
@@ -403,7 +403,8 @@ function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: Throw
       <div className="col" style={{ gap: 3, alignItems: 'flex-start' }}>
         <b>{shiny ? '✨ ' : ''}{mark ? <span style={{ color: 'var(--gold)' }}>{mark.title} </span> : m.alpha ? <span style={{ color: '#e8574a' }}>우두머리 </span> : null}{koSpecies(sp)}</b>
         <span className="row" style={{ gap: 3 }}>{species(sp).types.map(t => <TypeIcon key={t} type={t} />)}</span>
-        <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)}{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
+        <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)} · {(heightCm(sp, m.scale ?? 128) / 100).toFixed(2)}m{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
+        {res.record && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>📏 {res.record === 'big' ? '지금까지 잡은 것 중 가장 커요!' : '지금까지 잡은 것 중 가장 작아요!'}</span>}
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { TeamPresets } from '../components/TeamPresets';
 import { TeamTypeChart } from '../components/TeamTypeChart';
 import { applyPassives } from '../../game/passives';
@@ -44,7 +45,7 @@ export function PvpScreen() {
           {code && <span className="chip">방 코드 {code}</span>}
           {code && <InviteFriends code={code} kind="pvp" />}
           {code && !connected && <span className="chip" style={{ color: 'var(--bad)' }}>재접속 중...</span>}
-          <button className="btn" onClick={() => { if (code) leavePvp(); go('lobby'); }}>{code ? '나가기' : '돌아가기'}</button>
+          <button className="btn" onClick={() => { if (code) leavePvp(); go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>
       {body}

@@ -100,7 +100,7 @@ export const RULES: Tree = {
     ranked: 'newer',
     itemBag: { '*': 'spend' },
     dowse: { day: 'max', got: 'set' }, // 다우징: ids carry their day
-    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count' } }, // 목격 도감 (c = caught)
+    sightings: { '*': { n: 'count', d: 'min', w: 'max', shiny: 'or', c: 'count', big: 'max', small: 'min' } }, // 목격 도감 (c = caught; big / small = 포획 크기 기록판)
     catchBalls: { '*': 'count' }, // 야외용 볼
     // the tries on visitors, kept by visitor id: throws and the last-seen minute the most, gone / woken / beaten ones from either
     wildTried: { v: 'max', w: 'max', n: { '*': 'max' }, ws: { '*': 'max' }, done: 'set', woke: 'set', beat: 'set', fed: { '*': 'newer' }, pof: { '*': 'newer' } },

@@ -542,7 +542,8 @@ class Map:
             'sight': sight, 'reward': reward, 'skill': skill, **({'boss': True} if boss else {})}, **extra)
 
     # --- output ---
-    def save(self):
+    def save(self, img_suffix=None):
+        """img_suffix: only draw the layers, as <key><suffix>_below.png / _above.png (a seasonal look of a map saved already)."""
         p_tiles, p_meta, p_attr, p_pals = primary_of(self.tilesets[0])
         if self.tilesets[1].startswith('taar:'):
             s_tiles, s_meta, s_attr, tp = load_taar(self.tilesets[1][5:])
@@ -626,6 +627,10 @@ class Map:
             self.behav = [[0x65 if (x, y) == (self.door, H - 1) else 0 for x in range(W)] for y in range(H)]
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
+        if img_suffix:
+            bg.save(base + img_suffix + '_below.png', optimize=True)
+            above.save(base + img_suffix + '_above.png', optimize=True)
+            return
         bg.save(base + '_below.png', optimize=True)
         if border:
             border.save(base + '_border.png', optimize=True)

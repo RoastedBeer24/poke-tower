@@ -4,6 +4,7 @@ import { koSpecies } from '../../game/dex';
 import { FISH, fishTitle } from '../../game/games/fishing';
 import { WILD_PLACE_NAME, type WildPlace } from '../../game/townLife';
 import type { Records } from '../../game/compare';
+import { heightCm, sizeKo } from '../../game/catch';
 
 export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: Records; name: string }) {
   const row = (label: string, a: number | string, b: number | string, more?: 'a' | 'b' | null) => (
@@ -20,6 +21,9 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
   };
   const both = FISH.filter(f => mine.fish.best[f.id] && theirs.fish.best[f.id]);
   const places = Object.keys({ ...mine.places, ...theirs.places }) as WildPlace[];
+  const sizeBoth = Object.keys(mine.size ?? {}).filter(sp => theirs.size?.[sp]).sort((a, b) => a.localeCompare(b));
+  const ht = (sp: string, sc: number) => `${sizeKo(sc)} ${(heightCm(sp, sc) / 100).toFixed(2)}m`;
+  const sizeRow = (sp: string, i: 0 | 1) => { const a = mine.size![sp]![i], b = theirs.size![sp]![i]; return row(`${koSpecies(sp)} ${i ? '최소' : '최대'}`, ht(sp, a), ht(sp, b), a === b ? null : (i ? a < b : a > b) ? 'a' : 'b'); };
   return (
     <div className="col" style={{ gap: 8 }}>
       <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
@@ -32,6 +36,7 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
           {num('목격한 이로치', mine.sight.shiny, theirs.sight.shiny)}
           {num('잡은 배회 전설', mine.roam, theirs.roam, '/6')}
           {num('출하 도감', mine.ship, theirs.ship)}
+          {num('크기 기록', Object.keys(mine.size ?? {}).length, Object.keys(theirs.size ?? {}).length, '종')}
           {num('발굴한 벽', mine.dig, theirs.dig)}
           {num('대장일', mine.forge, theirs.forge)}
           {num('구운 포핀', mine.poffin, theirs.poffin)}
@@ -43,6 +48,14 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
           <summary style={{ cursor: 'pointer', fontSize: 12 }}>둘 다 낚은 포켓몬의 최대 크기 ({both.length}종)</summary>
           <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', marginTop: 4 }}>
             <tbody>{both.map(f => num(fishTitle(f, koSpecies), mine.fish.best[f.id]!, theirs.fish.best[f.id]!, 'cm'))}</tbody>
+          </table>
+        </details>
+      )}
+      {sizeBoth.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 12 }}>둘 다 잡은 포켓몬의 크기 기록 ({sizeBoth.length}종)</summary>
+          <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse', marginTop: 4 }}>
+            <tbody>{sizeBoth.flatMap(sp => [sizeRow(sp, 0), sizeRow(sp, 1)])}</tbody>
           </table>
         </details>
       )}

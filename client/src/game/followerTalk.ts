@@ -10,7 +10,7 @@ export interface PetAt { map: string; surfing: boolean; phase: Phase; weather: '
 interface Line { t: string; e: number }
 
 /** Which kind of place a map is. */
-export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 'lab' | 'smithy' | 'mine' | 'beach' | 'fishhouse' | 'forest' | 'desert' | 'volcano' | 'swamp' | 'ruins' | 'skypillar' | 'snowfield' | 'island' | 'moonwood' | 'other' {
+export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 'lab' | 'smithy' | 'mine' | 'beach' | 'fishhouse' | 'forest' | 'desert' | 'volcano' | 'swamp' | 'ruins' | 'skypillar' | 'snowfield' | 'island' | 'moonwood' | 'flowerhill' | 'other' {
   if (map === 'mauville') return 'plaza';
   if (map === 'towerlobby') return 'tower';
   if (map === 'corner') return 'corner';
@@ -29,6 +29,7 @@ export function placeKind(map: string): 'plaza' | 'tower' | 'corner' | 'shop' | 
   if (map === 'asdal/snowfield') return 'snowfield';
   if (map === 'asdal/island') return 'island';
   if (map === 'asdal/moonwood') return 'moonwood';
+  if (map === 'asdal/flowerhill') return 'flowerhill';
   return 'other';
 }
 
@@ -38,7 +39,7 @@ export function petLines(sp: string, n: string, at: PetAt): Line[] {
   const has = (t: string) => types.includes(t);
   const out: Line[] = [];
   const add = (e: number, ...ts: string[]) => { for (const t of ts) out.push({ t, e }); };
-  const place = placeKind(at.map), outdoor = place === 'plaza' || place === 'beach' || place === 'forest' || place === 'desert' || place === 'volcano' || place === 'swamp' || place === 'skypillar' || place === 'snowfield' || place === 'island' || place === 'moonwood';
+  const place = placeKind(at.map), outdoor = place === 'plaza' || place === 'beach' || place === 'forest' || place === 'desert' || place === 'volcano' || place === 'swamp' || place === 'skypillar' || place === 'snowfield' || place === 'island' || place === 'moonwood' || place === 'flowerhill';
   // Where you are.
   switch (place) {
     case 'plaza': add(EMO.happy, `${iga(n)} 광장 구경에 신이 났다.`, `${iga(n)} 지나가는 사람들을 흥미롭게 바라보고 있다.`); add(EMO.curious, `${iga(n)} 노점 쪽에서 나는 냄새에 코를 킁킁거린다.`); break;
@@ -115,6 +116,12 @@ export function petLines(sp: string, n: string, at: PetAt): Line[] {
       if (has('Ghost') || has('Dark') || has('Fairy')) add(EMO.happy, `${iga(n)} 달빛 아래에서 한결 생기가 도는 것 같다.`, `${iga(n)} 나무 사이의 어둠을 반가운 듯 바라보고 있다.`);
       else add(EMO.surprise, `${iga(n)} 어디선가 들려온 웃음소리에 깜짝 놀라 뒤를 돌아봤다.`, `${iga(n)} 바짝 붙어서 떨어지려 하지 않는다.`);
       add(EMO.pensive, `${iga(n)} 나뭇잎 사이로 비치는 달을 올려다보고 있다.`);
+      break;
+    case 'flowerhill':
+      if (has('Fairy') || has('Grass') || has('Bug')) add(EMO.happy, `${iga(n)} 꽃향기에 취해 콧노래를 흥얼거린다.`, `${iga(n)} 꽃 사이를 신나게 뛰어다니고 있다.`);
+      else if (has('Fire')) add(EMO.pensive, `${iga(n)} 꽃이 타지 않게 조심조심 걷고 있다.`);
+      else add(EMO.curious, `${iga(n)} 꽃잎 위에 앉은 벌레를 신기하게 바라보고 있다.`);
+      add(EMO.happy, `${iga(n)} 바람에 흔들리는 꽃밭을 기분 좋게 바라보고 있다.`);
       break;
     case 'fishhouse': add(EMO.curious, `${iga(n)} 벽에 걸린 낚싯대를 신기하게 보고 있다.`); break;
     default: add(EMO.happy, `${iga(n)} 이쪽을 바라보며 웃고 있다.`);

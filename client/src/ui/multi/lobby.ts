@@ -7,7 +7,7 @@ import { getMulti, setMulti, newRoomState, type Profile, type RoomState } from '
 import type { Mon } from '../../game/types';
 import { CoopHost, loadCoop, saveCoop } from './coop';
 import { VersusHost, loadVersus, saveVersus } from './versus';
-import { setCoopHost, getCoopHost } from '../screens/CoopScreen';
+import { setCoopHost, getCoopHost } from '../handoff';
 import type { CoopSnapshot } from './coop';
 import { setVersusHost, versusHost, wireVersus, unwireVersus } from './versusClient';
 import { go } from '../store';

@@ -17,7 +17,7 @@ const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 아머까오 택시' },
   { id: 'weather', icon: '🌦️', label: '날씨 예보', note: '7일 예보 · 보름달 · 깊은 균열 시간' },
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
-  { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 오늘 남은 벌이' },
+  { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 날마다 수입원별 기록' },
   { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
 ];
 

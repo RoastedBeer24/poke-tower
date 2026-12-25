@@ -13,9 +13,10 @@ import { monIcon7, monStaticNum } from '../assets';
 import { tpText } from '../../game/tp';
 import { DexExtras } from './DexView';
 import { Sprite } from './Sprite';
+import { heightCm, sizeKo } from '../../game/catch';
 
-type Tab = 'place' | 'sight' | 'fish' | 'ship';
-const TABS: [Tab, string][] = [['place', '장소별'], ['sight', '목격 · 포획'], ['fish', '낚시'], ['ship', '출하']];
+type Tab = 'place' | 'sight' | 'size' | 'fish' | 'ship';
+const TABS: [Tab, string][] = [['place', '장소별'], ['sight', '목격 · 포획'], ['size', '크기 기록'], ['fish', '낚시'], ['ship', '출하']];
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 
 export function UnifiedDex({ onClose, start }: { onClose: () => void; start?: Tab }) {
@@ -31,6 +32,7 @@ export function UnifiedDex({ onClose, start }: { onClose: () => void; start?: Ta
         </div>
         {tab === 'place' && <PlacePage />}
         {tab === 'sight' && <SightDex bare onClose={onClose} />}
+        {tab === 'size' && <SizePage />}
         {tab === 'fish' && <FishDexWindow bare onClose={onClose} />}
         {tab === 'ship' && <ShipDex />}
       </div>
@@ -82,13 +84,49 @@ function PlacePage() {
           const d = seen[k];
           return (
             <button type="button" key={k} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === k ? ' on' : '')} title={sightHint(WILD.filter(w => w.sp === k && w.where.includes(place)))} onClick={() => setPick(pick === k ? null : k)}>
-              <img src={icon(k)} alt="" />
+              <img src={icon(k)} alt="" loading="lazy" />
               <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}{d?.shiny ? ' ✨' : ''}{d?.c ? ' 🎯' : ''}</span>
               <span className="muted fdex-sub" style={{ whiteSpace: 'pre-line' }}>{sightHint(WILD.filter(w => w.sp === k && w.where.includes(place)).map(w => ({ ...w, where: [] })))}</span>
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** 포획 크기 기록판 (owner's pick 8): the biggest and smallest of every kind caught (Scarlet / Violet's height scale). */
+type SizeSort = 'dex' | 'big' | 'small';
+function SizePage() {
+  const meta = useMeta();
+  const [sort, setSort] = useState<SizeSort>('dex');
+  const rows = Object.entries(meta.sightings ?? {}).filter(([, e]) => e.c && e.big !== undefined && e.small !== undefined)
+    .map(([sp, e]) => ({ sp, big: e.big!, small: e.small!, n: e.c! }));
+  rows.sort((a, b) => (sort === 'big' ? b.big - a.big : sort === 'small' ? a.small - b.small : 0) || species(a.sp).num - species(b.sp).num);
+  const xxl = rows.filter(r => r.big >= 255).length, xxs = rows.filter(r => r.small <= 0).length;
+  const m = (sp: string, sc: number) => `${(heightCm(sp, sc) / 100).toFixed(2)}m`;
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <div className="box col" style={{ gap: 4 }}>
+        <b>📏 포획 크기 기록판</b>
+        <span style={{ fontSize: 13 }}>기록 {rows.length}종 · XXL {xxl}종 · XXS {xxs}종</span>
+        <span className="muted" style={{ fontSize: 12 }}>같은 포켓몬이라도 잡을 때마다 크기가 달라요. 종류마다 가장 큰 것과 가장 작은 것을 남겨요. 친구 프로필의 「기록 비교」에서 친구 기록과 나란히 볼 수 있어요.</span>
+        <div className="row" style={{ gap: 6 }}>
+          {([['dex', '도감 순'], ['big', '큰 순'], ['small', '작은 순']] as [SizeSort, string][]).map(([k, l]) => <button key={k} type="button" className={'btn' + (sort === k ? ' primary' : '')} onClick={() => setSort(k)}>{l}</button>)}
+        </div>
+      </div>
+      {rows.length ? (
+        <div className="fdex-grid">
+          {rows.map(r => (
+            <div key={r.sp} className="fdex-card">
+              <img src={icon(r.sp)} alt="" loading="lazy" />
+              <span className="fdex-name">{koSpecies(r.sp)} <span className="muted">×{r.n}</span></span>
+              <span className="fdex-sub">⬆ {sizeKo(r.big)} {m(r.sp, r.big)}</span>
+              <span className="fdex-sub muted">⬇ {sizeKo(r.small)} {m(r.sp, r.small)}</span>
+            </div>
+          ))}
+        </div>
+      ) : <span className="muted">아직 크기 기록이 없어요. 야외에서 포켓몬을 잡으면 여기에 남아요.</span>}
     </div>
   );
 }

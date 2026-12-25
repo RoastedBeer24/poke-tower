@@ -73,6 +73,15 @@ right away (then reported). Ask only real design decisions with no clear answer.
   알림함 kind `note` = town news (`game/news.ts` `townNews`, checked each minute in town on a copy: `home.ts` `homeNews` = ripe crops once a day,
   each finished 가공기 batch, house Pokemon with a gift waiting; plus finished 제련로 batches, an open 깊은 균열, storm days); each kind
   switched per device in 설정 「알림함에 받을 소식」 (`Settings.notes`, `NEWS` defaults: the rift off, the rest on).
+- UI pass (2026-12): a `Modal` header (`bits.tsx`, class `modal-head`) is sticky, so 닫기 / 설명 stay in view in long windows; PC
+  `.modal.wide` = `width: min(1100px, 100%)`; the PC town is taller (styles.css `.town` clamp by window height) so the X menu fits;
+  Settings (`.settings-page .settings-panel`) is two columns on a PC (battle options under their own 전투 heading; the PC key table
+  reads the player's own bindings); X menu ids are unique (`shop` = 소지품 · TP 상점, `farmbag` = 가방 · 창고: a duplicate React key
+  left ghost rows); Y menu rows say 온라인 전용 offline; 포켓 증권 is a wide two-column window. Code split: hand-offs between the town
+  and the lazy screens (co-op host, chosen facility, practice foe, setup's augment flag, the 우두머리 to fight / just beaten,
+  `checkAchievementsNow`) live in `ui/handoff.ts`, never in a screen file (a static import of a screen pulled the battle UI into the
+  first download); TownLobby's friend card is lazy. Dex grids use `loading="lazy"` icons. While a `.overlay` window covers the town,
+  `Town` draws 4 times a second instead of every frame (`coveredDrawAt`).
 - Windows close ONLY with their 닫기 button (or Esc / right click, which press it), never by a press outside them (owner's
   call: `bits.tsx` `Modal`, the town X/Y menu, `Starter`). A minigame in progress has no 닫기 at all (owner's call): the forge
   minigame until the piece is done, digging until the wall ends, a Game Corner round while its seat is noted (`frame.tsx`
@@ -565,6 +574,18 @@ right away (then reported). Ask only real design decisions with no clear answer.
   SkyPillar_Top's clean pieces: no cracks or holes; rubble scattered by hand, the stairs / doorway fronts kept clear). BGM swamp / ruins / space,
   arenas swamp / ruins / mountain; `wildgen.ts` `HOME` sends Poison and water-ground kinds to the swamp, Rock / Steel / Psychic / Ghost to the
   ruins, Dragon / Flying to the sky pillar. 은빛 설원 `asdal/snowfield` (`maps/snowfield.py`, west of the volcano: volcano warps 2-3 ↔ its east edge warps 0-1): Emerald's General primary in the fan-made snow recolour (Team Aqua's Asset Repo 「Emerald Slide」: Ryu / Archie / Pawkkie, credited in Settings; files `tools/region/assets/snow_general/`, loaded by `mapkit.py` `load_snow_general` when a map's primary is `snow:gTileset_General`; its triple-layer metatiles folded to two; the grey rock 0x0bd gets the snow ground under it, its own was un-recoloured soil) with Route 118's secondary: snowy woods, snowy tall grass, a frozen-looking lake, a packed-snow path from the east edge to the north exit and the lake shore (never ending down-right: that end piece has a dark speck in the recolour, build check), rocks. Snowing most days (`placeWeather` 'snow'; catches there get 폭설의증표 `blizzard`), BGM / arena PokeRogue `snowy_forest`, `wildgen.ts` `HOME` sends Ice kinds there first, hand groups `SN` in WILD (Articuno / Regice legends, Kyurem / Glastrier on snow), snowy minimap colours (`Town` `miniCv`).
+  꽃밭 언덕 `asdal/flowerhill` (2026-12, owner's pick 6; `maps/flowerhill.py`, south of 안개 늪지: swamp warps 2-3 ↔ its north edge
+  warps 0-1): a meadow of flower fields (stepped shapes), copses, tall grass and a pond on Mauville's tilesets; the flowers follow the real
+  season: the map's layers are saved once per season (`mapkit.Map.save(img_suffix)` → `flowerhill_<season>_below|above.png`; spring =
+  Mauville's pink beds 0x208-0x20F, summer = yellow 0x210-0x217, autumn = red 0x206 + General 0x004, winter = one cell in five) and
+  `Town` `layerUrl` / `SEASONAL_IMG` picks them. WILD group `FH` (Flabébé line, Comfey, Cottonee, Petilil...; Sunflora in summer,
+  Sawsbuck in autumn, Volbeat / Illumise on summer nights, Shaymin, Enamorus in spring); `wildgen.ts` `HOME` sends Fairy / Grass / Bug
+  kinds there too; BGM / arena `tall_grass`, morning haze (`placeWeather`), bush obstacles, honey-heavy dowsing. Test `tests/flowerhill.test.ts`.
+  포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
+  `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
+  height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab
+  「크기 기록」 (`UnifiedDex.tsx` `SizePage`, sorts 도감 / 큰 / 작은 순); `compare.ts` `Records.size` (500 kinds at most: the history upload
+  is capped at 40,000 characters) → `RecordCompare` 「둘 다 잡은 포켓몬의 크기 기록」.
   2026-12 야외 확장 2 (owner's picks 7 / 9 / 11 / 12 / 13 / 22): 얼음 동굴 `asdal/icecave` (`maps/icecave.py`, Shoal Cave's ice set: 0x38d ice,
   ground edges 0x387 / 0x38f / 0x38e / 0x38c, ice rocks, bare patches 0x28f that stop a slide; one big ice room, the build BFS checks every
   bare cell is reachable, no softlock and the deep platform is 15+ moves away) north of the snowfield (snowfield warps 2-3); `mapkit.py` writes

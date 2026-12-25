@@ -79,7 +79,7 @@ export function Modal({ children, onClose, title, className, help }: { children:
     <div className="overlay">
       <div ref={box} className={'modal box' + (className ? ' ' + className : '')}>
         {(title || onClose || help) && (
-          <div className="spread" style={{ marginBottom: 10 }}>
+          <div className="spread modal-head">
             <h2>{title}</h2>
             <div className="row" style={{ gap: 6 }}>
               {help && <button className="btn small" onClick={e => { e.currentTarget.blur(); setHowOpen(true); }}>❓ 설명</button>}

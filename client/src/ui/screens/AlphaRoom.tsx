@@ -16,7 +16,7 @@ import { iga, eul } from '../../game/battle/josa';
 import { beatAlpha } from '../../game/catch';
 import { ALPHA_MULTI_LEVEL, ALPHA_HERD_LEVEL } from '../../game/alphaBattle';
 import { useAlphaRoom, leaveAlphaRoom, alphaSend, isAlphaHost, alphaSubscribe, alphaChoose, type AlphaMultiState } from '../multi/alphaMulti';
-import { setAlphaWon } from './AlphaBattle';
+import { setAlphaWon } from '../handoff';
 
 export function AlphaRoomScreen() {
   const account = useApp(s => s.account);

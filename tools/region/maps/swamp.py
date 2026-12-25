@@ -1,5 +1,5 @@
 """안개 늪지 (wild area, 2026-12): south of 초록 숲길, a marsh in the wood like Emerald's Route 120: pale marsh ground with
-pools in it, puddles on the grass, very long grass and tall grass (no deep water: one water style, Route 120's). Way out: north = 초록 숲길.
+pools in it, puddles on the grass, very long grass and tall grass (no deep water: one water style, Route 120's). Ways out: north = 초록 숲길, south = 꽃밭 언덕 (flowerhill.py).
 Drawn from scratch by fixed rules (owner's call) on Fortree's tilesets (General + Fortree, Route 120's own pieces):
   '#' trees, '.' grass, '"' tall grass: the General pieces of tools/region/outdoor.py
   'm' marsh ground: Route 120's pale marsh (a 3x3 set: edges and corners against grass; stepped edges take the middle
@@ -22,7 +22,7 @@ FLOWER, SIGN = 0x004, 0x003
 P = Plan(40, 32)
 # the open ground, carved out of the wood (even first column, odd last: no tree cut in two)
 for r in ((16, 0, 17, 3), (8, 2, 25, 8), (26, 4, 35, 12), (2, 6, 11, 20), (10, 9, 31, 22), (28, 13, 37, 26),
-          (4, 21, 29, 28), (12, 29, 23, 29)):
+          (4, 21, 29, 28), (12, 29, 23, 29), (16, 30, 17, 31)):
     P.carve(*r)
 # little copses inside (two rows or more, whole trees)
 for r in ((14, 10, 17, 12), (26, 9, 27, 10), (18, 21, 19, 22), (28, 20, 31, 21), (2, 6, 3, 7), (34, 4, 35, 5)):
@@ -51,7 +51,7 @@ for x, y in PUDDLES:
 for x, y in ((13, 2), (22, 3), (10, 21), (11, 21), (36, 11), (36, 12), (5, 27), (14, 28), (26, 22), (27, 22)):
     if P.g[y][x] == '.':
         P.g[y][x] = ','
-SIGNS = {(15, 3): '안개 늪지\n\n물웅덩이와 키 큰 풀 사이로 늪에 사는 포켓몬이 숨어 있다.\n북쪽: 초록 숲길'}
+SIGNS = {(15, 3): '안개 늪지\n\n물웅덩이와 키 큰 풀 사이로 늪에 사는 포켓몬이 숨어 있다.\n북쪽: 초록 숲길  ·  남쪽: 꽃밭 언덕'}
 for (x, y) in SIGNS:
     P.dot(x, y, 's')
 
@@ -108,7 +108,8 @@ def piece(P, x, y):
 m = Map('asdal/swamp', P.w, P.h, 'Route120', (3, 25), name='안개 늪지')
 lay(m, P, piece)
 north = edge_warps(m, P, 'n', '.', 'asdal/forest', 6, 'down')   # 0-1: the forest's south path
-assert len(north) == 2, north
+south = edge_warps(m, P, 's', '.', 'asdal/flowerhill', 0, 'up')  # 2-3: 꽃밭 언덕's north path
+assert len(north) == len(south) == 2, (north, south)
 for (x, y), t in SIGNS.items():
     m.sign(x, y, t)
 m.spawn = (north[0][0], 1)

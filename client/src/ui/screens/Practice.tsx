@@ -5,6 +5,7 @@ import { music, battleTrack, sfx } from '../audio';
 import { BattleController, type ControllerOutcome } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
 import { MonCard } from './Facility';
+import { practice } from '../handoff';
 import { TeamPresets } from '../components/TeamPresets';
 import { TrainerSprite } from '../components/Sprite';
 import { Kbd } from '../components/Kbd';
@@ -12,14 +13,14 @@ import { atLevel } from '../../game/facility/rules';
 import { makeTeam } from '../../game/facility/sets';
 import { Rng } from '../../game/rng';
 
-export interface PracticeFoe { name: string; title: string; sprite: string; tier: number; win: string; lose: string }
-let pending: PracticeFoe | null = null;
+import type { PracticeFoe } from '../handoff';
+export type { PracticeFoe };
 /** Opened from a townsperson's dialogue. */
-export function startPractice(f: PracticeFoe) { pending = f; go('practice'); }
+export { startPractice } from '../handoff';
 
 export function PracticeScreen() {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
-  const [foe] = useState(() => pending);
+  const [foe] = useState(() => practice.foe);
   const [picked, setPicked] = useState<string[]>([]);
   const [fight, setFight] = useState(false);
   const [result, setResult] = useState<boolean | null>(null);

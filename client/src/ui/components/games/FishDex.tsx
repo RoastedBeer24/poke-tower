@@ -101,7 +101,7 @@ export function FishDexWindow({ onClose, bare }: { onClose: () => void; bare?: b
             return (
               <button key={x.id} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === x.id ? ' on' : '')} onClick={() => setPick(pick === x.id ? null : x.id)}>
                 <span className="fdex-no">{String(i + 1).padStart(2, '0')}</span>
-                <img src={monIcon7(species(spOf(x)).num)} alt="" />
+                <img src={monIcon7(species(spOf(x)).num)} alt="" loading="lazy" />
                 <span className="fdex-name">{d?.n || x.boss ? name(x) : '???'}{d?.shiny && !x.boss?.shiny ? '✨' : ''}{x.night === 'only' ? '🌙' : ''}</span>
                 <span className="muted fdex-sub">{d?.n ? `${d.n}마리 · ${d.best}cm${x.boss && d.fast ? ` · ${d.fast}초` : ''}` : MOTION_KO[x.motion] + '형'}</span>
               </button>

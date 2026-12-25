@@ -20,6 +20,7 @@ import { BattleController, type ControllerOutcome, type ControllerSave } from '.
 import { BattleView, localFeed } from './BattleView';
 import { facilityPost, facilityRecKey } from '../../game/feed';
 import { postFeed } from '../feed';
+import { facilityEntry } from '../handoff';
 import { FACILITIES, winBp, startFacility, winBattle, loseFacility, pickRentals, swapRental, partnerChoices, recordKey, setIndex, isBossBattle, teamSize, LUCK_ROUNDS, type FacilityId, type FacilityState } from '../../game/facility/facility';
 import { teamProblem, limited, facilityLegends, legendOk, type FacilityLevel } from '../../game/facility/rules';
 import { AugPick, AugBar, AugCard } from '../components/Augments';
@@ -48,9 +49,8 @@ function winShared(f: FacilityState, meta: Meta): number {
 }
 import { facilityBattle } from '../../game/facility/battle';
 
-let entry: FacilityId = 'tower';
 /** Which facility the lobby desk opened. */
-export const openFacility = (id: FacilityId) => { entry = id; go('facility'); };
+export { openFacility } from '../handoff';
 
 /** 배틀팩토리: like the games, a hint about the next trainer's most common type and how they fight. */
 const STYLE_HINT: Record<string, string> = { balanced: '균형 잡힌 싸움', aggro: '힘으로 밀어붙이는 싸움', stall: '버티면서 상대를 지치게 하는 싸움', setup: '능력을 올리고 몰아치는 싸움' };
@@ -77,8 +77,8 @@ export function FacilityScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   if (!slot) return null;
   const st = slot.facility;
-  if (st && st.id !== entry) entry = st.id;
-  return st ? <Hub st={st} /> : <Entry id={entry} />;
+  if (st && st.id !== facilityEntry.id) facilityEntry.id = st.id;
+  return st ? <Hub st={st} /> : <Entry id={facilityEntry.id} />;
 }
 
 export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {

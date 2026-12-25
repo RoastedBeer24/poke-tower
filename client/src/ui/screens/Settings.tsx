@@ -17,13 +17,15 @@ export function SettingsPanel() {
   const inGame = useApp(st => st.slot !== null && !!st.slots[st.slot]);
   const set = (p: Partial<S>) => setState({ settings: { ...getState().settings, ...p } });
   const pct = (v: number) => Math.round(v * 100) + '%';
+  /** the key bound to an action now (키 바꾸기 changes them) */
+  const K = (a: KeyAction) => keyName(s.keys?.[a] ?? DEFAULT_KEYS[a]);
   const fullscreen = () => {
     const el = document.documentElement;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else void el.requestFullscreen?.().catch(() => undefined);
   };
   return (
-    <div className="col" style={{ gap: 14 }}>
+    <div className="col settings-panel" style={{ gap: 14 }}>
       <h3>소리</h3>
       <label className="field">전체 음량 {pct(s.master)}<input id="set-master" type="range" min={0} max={1} step={0.05} value={s.master} onChange={e => set({ master: +e.target.value })} onPointerUp={() => sfx('select')} /></label>
       <label className="field">배경음 {pct(s.bgm)}<input id="set-bgm" type="range" min={0} max={1} step={0.05} value={s.bgm} onChange={e => set({ bgm: +e.target.value })} /></label>
@@ -52,7 +54,6 @@ export function SettingsPanel() {
       </label>
       <AssetDownload />
       <h3>로비 마을 조작</h3>
-      <p className="muted" style={{ fontSize: 12 }}>PC 마을: WASD·방향키 이동 (짧게 누르면 제자리에서 방향 전환), U=A · I=B · O=X 메뉴 · P=Y 메뉴, Shift 달리기, 마우스로 눌러 이동.<br />PC 전투: 숫자 1~9로 버튼 선택, Space·Enter·U 진행, Esc·I 뒤로, G 기믹, L 로그, F 배속. 어디서든 Esc로 창 닫기.</p>
       <label className="field">화면 조이스틱 · XYAB (모바일)
         <select id="set-pad" value={s.townPad === 'off' ? 'off' : 'auto'} onChange={e => set({ townPad: e.target.value as S['townPad'] })}>
           <option value="auto">표시</option>
@@ -80,13 +81,6 @@ export function SettingsPanel() {
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-badges" type="checkbox" checked={s.badges !== false} onChange={e => set({ badges: e.target.checked })} /> 메뉴 알림 배지 (받을 보상, 초대)
       </label>
-      <h3>알림함에 받을 소식</h3>
-      <span className="muted" style={{ fontSize: 12 }}>마을에 있는 동안 1분마다 확인해서 X 메뉴의 알림함에 넣어 줘요. 이 기기에만 적용돼요.</span>
-      {NEWS.map(n => (
-        <label key={n.id} className="row" style={{ fontSize: 13 }}>
-          <input id={`set-note-${n.id}`} type="checkbox" checked={newsOn(s.notes, n.id)} onChange={e => set({ notes: { ...s.notes, [n.id]: e.target.checked } })} /> {n.name} <span className="muted" style={{ fontSize: 11 }}>({n.what})</span>
-        </label>
-      ))}
       {touchPad() && (
         <label className="row" style={{ fontSize: 13 }}>
           달리기 (B 버튼)
@@ -96,6 +90,7 @@ export function SettingsPanel() {
           </select>
         </label>
       )}
+      <h3>전투</h3>
       <label className="row" style={{ fontSize: 13 }}>
         <input id="set-allywarn" type="checkbox" checked={s.allyWarn !== false} onChange={e => set({ allyWarn: e.target.checked })} /> 더블배틀에서 같은 편을 맞히는 기술은 한 번 더 묻기
       </label>
@@ -118,13 +113,21 @@ export function SettingsPanel() {
         <input id="set-tut" type="checkbox" checked={s.tutorial === true} onChange={e => set({ tutorial: e.target.checked })} /> 튜토리얼 힌트
         <button className="btn small" onClick={() => { resetHints(); set({ tutorial: true }); }}>처음부터 다시 보기</button>
       </label>
+      <h3>알림함에 받을 소식</h3>
+      <span className="muted" style={{ fontSize: 12 }}>마을에 있는 동안 1분마다 확인해서 X 메뉴의 알림함에 넣어 줘요. 이 기기에만 적용돼요.</span>
+      {NEWS.map(n => (
+        <label key={n.id} className="row" style={{ fontSize: 13 }}>
+          <input id={`set-note-${n.id}`} type="checkbox" checked={newsOn(s.notes, n.id)} onChange={e => set({ notes: { ...s.notes, [n.id]: e.target.checked } })} /> {n.name} <span className="muted" style={{ fontSize: 11 }}>({n.what})</span>
+        </label>
+      ))}
       <OfflinePanel />
-      <h3>PC 단축키</h3>
+      <h3>PC 단축키 <small className="muted" style={{ fontWeight: 400 }}>(키 바꾸기에서 바꾼 키로 보여요)</small></h3>
       <div className="keys-table">
         {([
-          ['마을', [['W A S D / 방향키', '이동 (짧게 누르면 방향만 바꿈)'], ['Shift', '달리기'], ['U · Space · Enter', 'A (말 걸기·확인)'], ['I · Esc', 'B (취소)'], ['O', 'X 메뉴'], ['P', 'Y 통신 메뉴'], ['마우스 클릭', '그곳으로 걷기·말 걸기 (마이 하우스에서는 걷지 않고 그쪽을 보며 손에 든 것을 써요)']]],
-          ['전투', [['1 ~ 9', '번호 붙은 버튼 누르기 (기술, 명령, 포켓몬)'], ['Space · Enter · U', '메시지 넘기기·확인'], ['Esc · I · Backspace', '뒤로'], ['G', '배틀 기믹 켜기/끄기'], ['L', '배틀 로그'], ['F', '전투 배속 바꾸기']]],
-          ['어디서나', [['Esc', '맨 위 창 닫기 / 닫기·돌아가기 버튼'], ['1 ~ 9', '목록의 번호 버튼 누르기']]],
+          ['마을', [[`${K('up')} ${K('left')} ${K('down')} ${K('right')} / 방향키`, '이동 (짧게 누르면 방향만 바꿈)'], [K('run'), '달리기'], [`${K('A')} · Space · Enter`, 'A (말 걸기·확인)'], [`${K('B')} · Esc`, 'B (취소)'], [K('X'), 'X 메뉴'], [K('Y'), 'Y 통신 메뉴'], [K('item'), '등록한 도구 쓰기'], [K('map'), '야외: 전체 지도'], [K('bike'), '야외: 자전거 타기 · 내리기'], ['Tab', '가방 · 창고'], ['마우스 클릭', '그곳으로 걷기·말 걸기 (마이 하우스에서는 걷지 않고 그쪽을 보며 손에 든 것을 써요)']]],
+          ['마이 하우스', [['1 ~ 0 · - · =', '핫바 칸 고르기 (마우스 휠도 돼요)'], [K('wide'), '여러 칸 한 번에 쓰기 켜고 끄기'], [K('bag'), '가방 · 창고']]],
+          ['전투', [['1 ~ 9', '번호 붙은 버튼 누르기 (기술, 명령, 포켓몬)'], [`Space · Enter · ${K('A')}`, '메시지 넘기기·확인'], [`Esc · ${K('B')} · Backspace`, '뒤로'], [K('gimmick'), '배틀 기믹 켜기/끄기'], [K('log'), '배틀 로그'], [K('speed'), '전투 배속 바꾸기']]],
+          ['어디서나', [['Esc · 오른쪽 클릭', '맨 위 창 닫기 / 닫기·돌아가기 버튼'], ['1 ~ 9', '목록의 번호 버튼 누르기']]],
         ] as const).map(([title, rows]) => (
           <div key={title} className="col" style={{ gap: 3 }}>
             <b style={{ fontSize: 13 }}>{title}</b>
@@ -229,7 +232,7 @@ export function Settings() {
   return (
     <div className="col" style={{ gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center', paddingBlock: 20 }}>
       <div className="spread"><h1>설정</h1><button className="btn" onClick={() => go(back)}><Kbd k="Esc" />돌아가기</button></div>
-      <div className="box"><SettingsPanel /></div>
+      <div className="box settings-page"><SettingsPanel /></div>
     </div>
   );
 }

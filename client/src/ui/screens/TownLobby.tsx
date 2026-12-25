@@ -7,10 +7,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentTyp
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
-import { startPractice, type PracticeFoe } from './Practice';
+import { startPractice, type PracticeFoe, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { GAMES, MACHINE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
-import { setSetupAug } from './Setup';
 import { syncHistory } from '../social';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
@@ -20,7 +19,6 @@ import { mini } from '../miniFx';
 import { skyTint, isNight, isFullMoon, moonIcon } from '../../game/daylight';
 import { rideTaxi } from '../../game/taxi';
 import { nodeOf } from '../../game/worldMap';
-import { checkAchievementsNow } from './AchievementsScreen';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
 import { unreadCount } from '../../game/inbox';
@@ -31,10 +29,8 @@ import { getRoom, getPresence } from '../../net/room';
 import { api, ApiError } from '../../net/api';
 import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
-import { FriendCard } from './Card';
 import { Modal } from '../components/bits';
 import { music, sfx, playCry } from '../audio';
-import { openFacility } from './Facility';
 import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
 import { followerSprite, loadFollowers } from '../follow';
@@ -50,7 +46,6 @@ import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVei
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
 import { useTownLife, type CatchTarget } from './useTownLife';
-import { takeAlphaCatch, alphaFriends } from './AlphaBattle';
 import { pendingForms, pickCatchForm } from '../../game/catch';
 import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
 import { createVolleyRoom, enterVolleyRoom } from '../multi/volley';
@@ -70,6 +65,7 @@ const PoffinWindow = lazyOf<Close>(() => import('../components/Poffin'), 'Poffin
 const StockBoard = lazyOf<Close>(() => import('../components/Corner'), 'StockBoard');
 const Quiz = lazyOf<Close>(() => import('../components/Quiz'), 'Quiz');
 const Scout = lazyOf<Close>(() => import('../components/Scout'), 'Scout');
+const FriendCard = lazyOf<Close & { username: string }>(() => import('./Card'), 'FriendCard');
 const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWindow');
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
@@ -131,7 +127,7 @@ const PORTRAIT: Record<string, string> = {
 const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground', BEACH = 'asdal/beach', FISHHOUSE = 'asdal/fishhouse';
 const FOREST = 'asdal/forest', DESERT = 'asdal/desert', VOLCANO = 'asdal/volcano';
 const SWAMP = 'asdal/swamp', RUINS = 'asdal/ruins', SKYPILLAR = 'asdal/skypillar', SNOWFIELD = 'asdal/snowfield', ICECAVE = 'asdal/icecave';
-const ISLAND = 'asdal/island', MOONWOOD = 'asdal/moonwood';
+const ISLAND = 'asdal/island', MOONWOOD = 'asdal/moonwood', FLOWERHILL = 'asdal/flowerhill';
 /** 라프라스 연락선 (beach ↔ 외딴 섬): the ferryman on each shore with his Lapras on the water below; the way out costs TP,
  *  the way back is free. Cells: the beach's jetty tip / the island's south shore (tools/region/maps/island.py FERRY). */
 export const FERRY_TP = 300;
@@ -139,7 +135,7 @@ const FERRY = { [BEACH]: { man: [32, 24], back: { x: 32, y: 23, dir: 'up' as con
 /** 달빛 숲's way in (초록 숲길's north-east path): a fallen log lies across it by day (forest.py 'm' cells, row 1). */
 const MOON_LOG: [number, number][] = [[32, 1], [33, 1]];
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
-const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD]);
+const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
@@ -239,12 +235,13 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === ICECAVE) return { name: '얼음 동굴', theme: 'stone' };
   if (key === ISLAND) return { name: '외딴 섬', theme: 'wood' };
   if (key === MOONWOOD) return { name: '달빛 숲', theme: 'wood' };
+  if (key === FLOWERHILL) return { name: '꽃밭 언덕', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
-  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave',
+  house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave', [FLOWERHILL]: 'tall_grass',
 };
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
@@ -737,16 +734,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const x: MenuItem[] = [
       { id: 'inbox', group: '포켓몬 · 소지품', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
       { id: 'mons', group: '포켓몬 · 소지품', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
-      { id: 'bag', group: '포켓몬 · 소지품', icon: '🎒', label: '가방 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
+      { id: 'shop', group: '포켓몬 · 소지품', icon: '🛒', label: '소지품 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'refresh', group: '포켓몬 · 소지품', icon: '💗', label: '포켓리프레', note: '쓰다듬고 간식 주며 친해지기', run: () => setPanel('refresh') },
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
-      { id: 'bag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '가방 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
+      { id: 'farmbag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '작물 · 도구 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
-      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 포켓 증권 · TP 수첩 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · TP 수첩 · 원정 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
         { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
@@ -769,18 +766,18 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ...(admin ? [{ id: 'admin', group: '나', icon: '🛠', label: '관리자', run: () => go('admin') }] : []),
     ];
     const y: MenuItem[] = [
-      { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || '친구 목록 · 친구 소식', sub: [
-        { id: 'friendlist', icon: '👥', label: '친구 목록', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || undefined, badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
+      { id: 'friends', icon: '👥', label: '친구', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || (away ? '온라인 전용' : '친구 목록 · 친구 소식'), sub: [
+        { id: 'friendlist', icon: '👥', label: '친구 목록', note: [invites && `초대 ${invites}개`, requests && `친구 신청 ${requests}개`].filter(Boolean).join(' · ') || (away ? '온라인 전용' : undefined), badge: badgesOn ? invites + requests : undefined, run: () => go('friends') },
         { id: 'feed', icon: '📰', label: '친구 소식', note: away ? '온라인 전용' : '친구들의 기록 · 업적 · 영입', run: () => setPanel('feed') },
         { id: 'gifts', icon: '🎁', label: '친구 선물', note: away ? '온라인 전용' : '생산물 · 볼 · 가구 · TP 주고받기', run: () => setPanel('gifts') },
       ] },
-      { id: 'multi', icon: '🔗', label: '협동 · 대전 방', note: '친구와 등반 · 시설 · 대전', run: () => go('multi') },
+      { id: 'multi', icon: '🔗', label: '협동 · 대전 방', note: away ? '온라인 전용' : '친구와 등반 · 시설 · 대전', run: () => go('multi') },
       { id: 'battle', icon: '⚔', label: '대전', note: `PvP ${meta.pvp?.wins ?? 0}승 · 고스트 ${meta.ghost?.wins ?? 0}승`, sub: [
-        { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
+        { id: 'pvp', icon: '⚔', label: 'PvP 배틀', note: away ? '온라인 전용' : `${meta.pvp?.wins ?? 0}승 ${meta.pvp?.losses ?? 0}패`, run: () => go('pvp') },
         { id: 'ghost', icon: '👻', label: '고스트 배틀', note: slot.ghostBattle ? '도전 중' : `${meta.ghost?.wins ?? 0}승 ${meta.ghost?.losses ?? 0}패`, run: () => go('ghost') },
         ...(RANKED_OPEN ? [{ id: 'ranked', icon: '🏆', label: '랭크 배틀', run: () => go('ranked') }] : []),
       ] },
-      { id: 'trade', icon: '⇄', label: '포켓몬 교환', run: () => go('trade') },
+      { id: 'trade', icon: '⇄', label: '포켓몬 교환', note: away ? '온라인 전용' : '친구와 박스 포켓몬 주고받기', run: () => go('trade') },
     ];
     const lit = (l: MenuItem[]): boolean => badgesOn && l.some(i => (i.sub ? lit(i.sub) : typeof i.badge === 'number' ? i.badge > 0 : !!i.badge));
     return { x, y, yBadge: lit(y), xBadge: lit(x) };
@@ -902,7 +899,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // The PC in a Pokémon Center: your box and the bag.
   const pcAt = (): Talk => ({ name: '', text: `${myName}의 PC를 켰다.\n\n무엇을 할까?`, choices: [
     { label: '포켓몬 박스', run: () => go('storage') },
-    { label: '가방 · TP 상점', run: () => go('bpshop') },
+    { label: '소지품 · TP 상점', run: () => go('bpshop') },
     { label: 'PC를 끈다', run: () => undefined },
   ] });
 
@@ -975,7 +972,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       }} /></Suspense>}
       {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
       {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
-      {cardOf && <FriendCard username={cardOf} onClose={() => setCardOf(null)} />}
+      {cardOf && <Suspense fallback={null}><FriendCard username={cardOf} onClose={() => setCardOf(null)} /></Suspense>}
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
       {panel === 'gifts' && <Suspense fallback={null}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}

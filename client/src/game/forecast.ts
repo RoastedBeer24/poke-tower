@@ -20,7 +20,7 @@ export interface DayCast {
 const PLACES: [string, string, number, string][] = [
   ['asdal/forest', '초록 숲길', 8, '아침'], ['asdal/swamp', '안개 늪지', 8, '아침'], ['asdal/desert', '모래바람 사막', 13, '낮'],
   ['asdal/volcano', '불꽃산 기슭', 13, '낮'], ['asdal/snowfield', '은빛 설원', 13, '낮'], ['asdal/island', '외딴 섬', 13, '낮'],
-  ['asdal/moonwood', '달빛 숲', 23, '밤'],
+  ['asdal/moonwood', '달빛 숲', 23, '밤'], ['asdal/flowerhill', '꽃밭 언덕', 8, '아침'],
 ];
 export const WX_KO: Record<PlaceWx | 'storm' | 'clear', string> = { rain: '비', snow: '눈', storm: '폭풍우', clear: '맑음', sand: '모래바람', fog: '안개', heat: '불볕더위' };
 export const WX_ICON: Record<PlaceWx | 'storm' | 'clear', string> = { rain: '🌧️', snow: '❄️', storm: '⛈️', clear: '☀️', sand: '🌪️', fog: '🌫️', heat: '🔥' };

@@ -14,7 +14,7 @@ import { currentSlot } from '../store';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
-import { startAlpha, alphaFriends } from './AlphaBattle';
+import { startAlpha, alphaFriends } from '../handoff';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealNow, mealType } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
@@ -31,7 +31,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
   mauville: '광장에 놀러 왔다', 'asdal/beach': '해변에 놀러 왔다', 'asdal/underground': '발굴장에 나타났다',
   'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
   'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
-  'asdal/island': '파도 소리와 함께 나타났다', 'asdal/moonwood': '달빛 아래 모습을 드러냈다',
+  'asdal/island': '파도 소리와 함께 나타났다', 'asdal/moonwood': '달빛 아래 모습을 드러냈다', 'asdal/flowerhill': '꽃 사이에서 얼굴을 내밀었다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };

@@ -7,6 +7,7 @@ import { cleanLuckAugs } from '../game/facility/luck';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
+import { backfillSizes } from '../game/catch';
 import { migrateSkills, SKILLS_VERSION } from '../game/skills';
 import { giveSkillGift } from '../game/inbox';
 import { migrateHome } from '../game/home';
@@ -52,6 +53,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   if (s.facility) cleanLuckAugs(s.facility);
   unMega(s);
   migrateDig(s.meta);
+  backfillSizes(s.meta);
   migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
   migrateForge(s.meta); // the smithy upgrades moved to the private smithy at 마이 하우스
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)

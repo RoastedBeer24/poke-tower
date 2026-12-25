@@ -26,7 +26,7 @@ export const OBSTACLE_MAPS: Partial<Record<WildPlace, ObstacleKind[]>> = {
   'asdal/beach': ['rock', 'bush'], 'asdal/forest': ['bush', 'boulder'], 'asdal/desert': ['rock', 'boulder'],
   'asdal/volcano': ['rock', 'boulder'], 'asdal/swamp': ['bush', 'boulder'], 'asdal/ruins': ['rock', 'boulder'],
   'asdal/snowfield': ['rock', 'boulder'], 'asdal/island': ['bush', 'rock'], 'asdal/moonwood': ['bush', 'boulder'],
-  'asdal/skypillar': ['rock'], 'asdal/underground': ['rock', 'boulder'],
+  'asdal/skypillar': ['rock'], 'asdal/flowerhill': ['bush'], 'asdal/underground': ['rock', 'boulder'],
 };
 export const OBSTACLES_PER_MAP = 2;
 /** The chance a Pokemon was hiding behind it. */

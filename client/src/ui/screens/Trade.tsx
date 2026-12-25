@@ -1,3 +1,4 @@
+import { Kbd } from '../components/Kbd';
 import { iga, eul } from '../../game/battle/josa';
 import { markOrigin } from '../../game/records';
 import { InviteFriends } from '../components/InviteFriends';
@@ -80,7 +81,7 @@ export function TradeScreen() {
       {anim && <TradeAnim give={anim.give} get={anim.get} onDone={() => setAnim(null)} />}
       <div className="spread">
         <h1>포켓몬 교환</h1>
-        <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && <InviteFriends code={code} kind="trade" />}<button className="btn" onClick={() => { if (code) leaveTrade(); go('lobby'); }}>{code ? '나가기' : '돌아가기'}</button></div>
+        <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && <InviteFriends code={code} kind="trade" />}<button className="btn" onClick={() => { if (code) leaveTrade(); go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button></div>
       </div>
       {body}
     </div>

@@ -1,22 +1,16 @@
 // 업적 · 칭호: every achievement by category with its progress, the next tier's goal, and the title picker.
 import { useEffect, useMemo, useState } from 'react';
 import { Kbd } from '../components/Kbd';
-import { useApp, go, getState } from '../store';
+import { useApp, go } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { ACH_CATS, ACHIEVEMENTS, TIER_KO, tierTp, achIcon, type AchCat, type AchievementDef } from '../../game/achievements';
-import { TITLES, checkAchievements, pendingAchievements } from '../../game/meta';
+import { TITLES } from '../../game/meta';
 import type { Meta } from '../../game/types';
 import { AchBadge } from '../components/AchBadge';
 
-/** Check every achievement now (cheap: writes only when something is newly earned). New ones are shown by the unlock
- *  effect (components/AchieveFx.tsx, which hears checkAchievements) and noted in the 알림함. */
-export function checkAchievementsNow(_delay = 0) {
-  const st = getState();
-  const slot = st.slot !== null ? st.slots[st.slot] : null;
-  if (!slot || !pendingAchievements(slot.meta).length) return;
-  updateSlot(s => { checkAchievements(s.meta); });
-}
+import { checkAchievementsNow } from '../handoff';
+export { checkAchievementsNow };
 
 /** One row: a single achievement, or a tier group (all its tiers). */
 type Row = { key: string; defs: AchievementDef[] };

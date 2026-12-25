@@ -329,7 +329,7 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
   const allIdx = price(FUNDS.find(f => f.id === 'fund:all')!, tick), allDay = price(FUNDS.find(f => f.id === 'fund:all')!, tick - TICKS_PER_DAY);
 
   return (
-    <Modal title="포켓 증권" onClose={onClose} help="market">
+    <Modal title="포켓 증권" className="wide" onClose={onClose} help="market">
       <div className="col mk" style={{ gap: 8 }}>
         <div className="mk-head">
           <span>가진 돈 <b className="num">{tpText(tpOf(meta))}</b></span>
@@ -358,14 +358,14 @@ export function StockBoard({ onClose }: { onClose: () => void }) {
                     <button key={id} type="button" className={'mk-chip' + (sector === id ? ' on' : '')} onClick={() => setSector(id)}>{name}</button>
                   ))}
                 </div>
-                {list.map(c => <Row key={c.id} c={c} tick={tick} meta={meta} flagged={flagOf(c.id)} onOpen={() => setSel(c.id)} />)}
+                <div className="pc-grid2" style={{ gap: 2 }}>{list.map(c => <Row key={c.id} c={c} tick={tick} meta={meta} flagged={flagOf(c.id)} onOpen={() => setSel(c.id)} />)}</div>
                 {!list.length && <span className="muted">가진 종목이 없어요.</span>}
               </>
             )}
             {tab === 'funds' && (
               <>
                 <span className="muted mk-fine">펀드 한 주는 그 업종 회사들의 평균을 따라가요(모두 기준가일 때 100 TP). 수수료 {FUND_FEE * 100}%로 싸고 덜 흔들리지만, 공매도는 안 돼요.</span>
-                {FUNDS.map(c => <Row key={c.id} c={c} tick={tick} meta={meta} onOpen={() => setSel(c.id)} />)}
+                <div className="pc-grid2" style={{ gap: 2 }}>{FUNDS.map(c => <Row key={c.id} c={c} tick={tick} meta={meta} onOpen={() => setSel(c.id)} />)}</div>
               </>
             )}
             {tab === 'news' && (

@@ -151,6 +151,9 @@ function skinnedBelow(key: string, below: HTMLImageElement, sk: RoomSkin | null 
   return cv;
 }
 const mapUrl = (key: string) => (isRegionKey(key) ? import.meta.env.BASE_URL + 'region/' + key : BASE + key);
+/** Maps drawn once per season (꽃밭 언덕's flowers): the layers come from `<key>_<season>_below.png` / `_above.png`. */
+const SEASONAL_IMG = new Set(['asdal/flowerhill']);
+export const layerUrl = (key: string, layer: 'below' | 'above') => mapUrl(key) + (SEASONAL_IMG.has(key) ? '_' + seasonNow() : '') + '_' + layer + '.png';
 const destOf = (to: string): string | undefined => MAP_KEY[to] ?? (isRegionKey(to) || MAP_VALUES.has(to) ? to : undefined);
 const isOutdoor = (key: string, m?: { outdoor?: boolean } | null) => m?.outdoor ?? key === OUTSIDE;
 export const OUTSIDE = 'mauville';
@@ -258,8 +261,8 @@ const loadMap = (key: string) => {
     p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
     p.catch(() => mapCache.delete(key));
     mapCache.set(key, p);
-    img(mapUrl(key) + '_below.png');
-    img(mapUrl(key) + '_above.png');
+    img(layerUrl(key, 'below'));
+    img(layerUrl(key, 'above'));
     p.then(d => { if (d.border) img(mapUrl(key) + '_border.png'); }, () => undefined);
   }
   return p;
@@ -535,6 +538,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     /** A door opening (you walk in), held open, or closing behind you. */
     door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
     hintShown: false,   // the A button glows for a hint (set only when that changes)
+    coveredDrawAt: 0,   // the last draw while a window covered the town (drawn 4 times a second then)
   }), [start]);
 
   useEffect(() => {
@@ -1051,8 +1055,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   useEffect(() => {
     if (!map) return;
-    const below = img(mapUrl(mapKey) + '_below.png');
-    const above = img(mapUrl(mapKey) + '_above.png');
+    const below = img(layerUrl(mapKey, 'below'));
+    const above = img(layerUrl(mapKey, 'above'));
     let raf = 0;
     let last = performance.now();
     // the throttles live in `state` (this effect is rebuilt on every render; local lets would reset them)
@@ -1370,7 +1374,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           else if (d) n.dir = d;
         }
       }
-      draw(below, above);
+      // A window covers the town (nothing walks meanwhile): draw a few times a second, not every frame (PC fans, batteries).
+      if (!winOpen || now - (state.coveredDrawAt ?? 0) > 250) { draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
       raf = requestAnimationFrame(frame);
     };
     const tag = (g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) => {
@@ -1796,8 +1801,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     const g = cv.getContext('2d')!;
     g.imageSmoothingEnabled = s < 1;
     g.fillStyle = '#10141c'; g.fillRect(0, 0, cw, ch);
-    for (const layer of ['_below.png', '_above.png']) {
-      const im = img(mapUrl(key) + layer);
+    for (const layer of ['below', 'above'] as const) {
+      const im = img(layerUrl(key, layer));
       if (im.complete && im.naturalWidth) g.drawImage(im, pad * TILE, pad * TILE, W * TILE, H * TILE, 0, 0, cw, ch);
     }
     const u = TILE * s, at = (x: number, y: number) => [(x - pad + 0.5) * u, (y - pad + 0.5) * u] as const;

@@ -14,7 +14,8 @@ export const WORLD: MapNode[] = [
   { key: 'asdal/icecave', name: '얼음 동굴', col: 0, row: 0, links: ['asdal/snowfield'], icon: '🧊', wild: 'asdal/icecave', note: '설원 북쪽 · 미끄러운 얼음 퍼즐 · 깊은 곳의 보물' },
   { key: 'asdal/snowfield', name: '은빛 설원', col: 1, row: 0, links: ['asdal/volcano', 'asdal/icecave'], icon: '❄️', wild: 'asdal/snowfield', note: '불꽃산 서쪽 고원 · 얼어붙은 호수' },
   { key: 'asdal/desert', name: '모래바람 사막', col: 3, row: 1, links: ['asdal/forest', 'asdal/ruins'], icon: '🏜️', wild: 'asdal/desert' },
-  { key: 'asdal/swamp', name: '안개 늪지', col: 2, row: 2, links: ['asdal/forest'], icon: '🐸', wild: 'asdal/swamp' },
+  { key: 'asdal/swamp', name: '안개 늪지', col: 2, row: 2, links: ['asdal/forest', 'asdal/flowerhill'], icon: '🐸', wild: 'asdal/swamp' },
+  { key: 'asdal/flowerhill', name: '꽃밭 언덕', col: 2, row: 3, links: ['asdal/swamp'], icon: '🌸', wild: 'asdal/flowerhill', note: '늪지 남쪽 · 계절마다 다른 꽃 · 꽃을 좋아하는 포켓몬' },
   { key: 'asdal/ruins', name: '고대 유적', col: 3, row: 0, links: ['asdal/desert', 'asdal/skypillar'], icon: '🏛️', wild: 'asdal/ruins', note: '사막 북동쪽 바위산의 입구' },
   { key: 'asdal/skypillar', name: '하늘기둥 정상', col: 4, row: 0, links: ['asdal/ruins'], icon: '🗼', wild: 'asdal/skypillar', note: '유적 안쪽 돌문 너머' },
 ];

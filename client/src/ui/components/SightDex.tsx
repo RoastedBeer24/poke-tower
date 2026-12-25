@@ -59,7 +59,7 @@ export function SightDex({ onClose, bare }: { onClose: () => void; bare?: boolea
             return (
               <button key={k} className={'fdex-card' + (d?.n ? '' : ' unseen') + (pick === k ? ' on' : '')} onClick={() => setPick(pick === k ? null : k)}>
                 <span className="fdex-no">{String(i + 1).padStart(2, '0')}</span>
-                <img src={icon(k)} alt="" />
+                <img src={icon(k)} alt="" loading="lazy" />
                 <span className="fdex-name">{d?.n ? koSpecies(k) : '???'}{d?.shiny ? ' ✨' : ''}{legends.has(k) ? ' ★' : ''}{d?.c ? ' 🎯' : ''}</span>
                 <span className="muted fdex-sub">{d?.n ? `사진 ${d.n}장` : WILD.find(w => w.sp === k)!.where.map(w => PLACE[w]).join(' · ')}</span>
               </button>

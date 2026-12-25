@@ -1,7 +1,7 @@
 import { eul } from '../../game/battle/josa';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMulti, getMulti } from '../multi/store';
-import { ownParty, ownBox, type CoopHost, type CoopIntent, type CoopState } from '../multi/coop';
+import { ownParty, ownBox, type CoopIntent, type CoopState } from '../multi/coop';
 import type { Feed } from './BattleView';
 import { BattleView } from './BattleView';
 import type { FeedEvent, SideRequest, ControllerOutcome } from '../../game/battle/controller';
@@ -28,17 +28,15 @@ import { GrowthQueue } from '../components/Growth';
 import { SettingsPanel } from './Settings';
 import { updateSlot } from '../save';
 import { go, toast } from '../store';
+import { coop } from '../handoff';
 import { sfx, music, battleTrack, biomeTrack, jingle } from '../audio';
 import * as A from '../../game/augments/run';
 import { AugBar, AugPick } from '../components/Augments';
 import { CenterBonusPanel } from '../components/CenterBonus';
 import { recordAugments } from '../../game/augments/defs';
 
-let hostRef: CoopHost | null = null;
-/** Where the host's own growth prompts go while the co-op screen is open (also for a host made later: a takeover). */
-let growthSink: ((events: GrowthEvent[]) => void) | null = null;
-export const setCoopHost = (h: CoopHost | null) => { if (h) h.onGrowth = evs => growthSink?.(evs); return (hostRef = h); };
-export const getCoopHost = () => hostRef;
+// the host and the growth-prompt sink live in ui/handoff.ts (so multi/lobby.ts can reach them without this screen)
+export { setCoopHost, getCoopHost } from '../handoff';
 
 /** Short banners over the climb, as in the solo climb: the floor sign when the party moves up, the stage clear band. */
 type CoopFx =
@@ -100,7 +98,7 @@ export function CoopScreen() {
       if (!c) wasDown = true;
       else if (wasDown) {
         wasDown = false;
-        if (!hostRef) room.send({ t: 'coop-hello' });
+        if (!coop.host) room.send({ t: 'coop-hello' });
         setEpoch(e => e + 1);
       }
     });
@@ -111,15 +109,15 @@ export function CoopScreen() {
 
   // Wire growth prompts (host gets them locally, guest by message).
   useEffect(() => {
-    growthSink = evs => setGrowth(g => [...(g ?? []), ...evs]);
-    if (hostRef) hostRef.onGrowth = evs => growthSink?.(evs);
+    coop.sink = evs => setGrowth(g => [...(g ?? []), ...evs]);
+    if (coop.host) coop.host.onGrowth = evs => coop.sink?.(evs);
     const off = room?.on(m => {
       if (m.data.t === 'coop-growth') setGrowth(g => [...(g ?? []), ...(m.data.events as GrowthEvent[])]);
     });
-    if (!hostRef) room?.send({ t: 'coop-hello' });
+    if (!coop.host) room?.send({ t: 'coop-hello' });
     return () => {
       off?.();
-      growthSink = null;
+      coop.sink = null;
     };
   }, [room]);
 
@@ -152,7 +150,7 @@ export function CoopScreen() {
 
   const send = (intent: CoopIntent) => {
     sfx('select');
-    if (hostRef) hostRef.apply(me, intent);
+    if (coop.host) coop.host.apply(me, intent);
     else room.send({ t: 'coop-intent', intent });
   };
   const run = st.run;
@@ -184,11 +182,11 @@ export function CoopScreen() {
   } else if (growth?.length) {
     // The guest's copy is made once per batch of prompts: a re-render (the host publishing) must not drop what was learned.
     if (growthCopy.current?.of !== growth) growthCopy.current = { of: growth, mons: structuredClone(ownParty(run, me)) };
-    const mons = hostRef ? hostRef.state.run.party : growthCopy.current.mons;
+    const mons = coop.host ? coop.host.state.run.party : growthCopy.current.mons;
     body = (
       <GrowthQueue key={growth.length} events={growth} mons={mons} onDone={() => {
         setGrowth(null);
-        if (hostRef) hostRef.publish();
+        if (coop.host) coop.host.publish();
         else send({ k: 'set-own', party: mons.filter(m => m.owner === me), box: ownBox(run, me) });
       }} />
     );
@@ -413,7 +411,7 @@ function CoopBattle({ st, me, biome, onEnd }: { st: CoopState; me: string; biome
       bag: st.run.bag,
       canUse: m => m.owner === me || partnerOut(),
       subscribe: cb => {
-        if (hostRef) return hostRef.subscribeBattle(evs => { track(evs); cb(evs); });
+        if (coop.host) return coop.host.subscribeBattle(evs => { track(evs); cb(evs); });
         let got = false;
         const off = room.on(m => {
           // Catch up on a battle that started (or went on) while we were away.
@@ -435,7 +433,7 @@ function CoopBattle({ st, me, biome, onEnd }: { st: CoopState; me: string; biome
         return off;
       },
       choose: (slot, action) => {
-        if (hostRef) hostRef.battleChoose(me, slot, action);
+        if (coop.host) coop.host.battleChoose(me, slot, action);
         else room.send({ t: 'battle-choose', slot, action });
       },
     };

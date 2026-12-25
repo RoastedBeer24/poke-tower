@@ -81,6 +81,8 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 /* Modal */
 .overlay { position: fixed; inset: 0; background: rgba(5,8,15,.72); display: flex; align-items: flex-start; justify-content: center; z-index: 50; padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 12px max(12px, env(safe-area-inset-left, 0px)); overflow-y: auto; }
 .modal { width: 100%; max-width: 820px; margin-top: 24px; }
+/* A window's title row with 닫기 stays in sight while a long window scrolls (the overlay, or a wide window itself). */
+.modal-head { position: sticky; top: -14px; z-index: 4; background: var(--panel); margin: -14px -16px 10px; padding: 14px 16px 8px; border-radius: 8px 8px 0 0; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #0b0f18; color: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 16px; z-index: 80; max-width: 90vw; text-align: center; }
 
 /* Grids */
@@ -216,6 +218,8 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 .town-talk-box p { margin: 4px 0 8px; font-size: 15px; line-height: 1.5; white-space: pre-line; }
 .town-talk-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 600px) { .topbar h2 { white-space: nowrap; font-size: 16px; } .town { height: min(64vh, 560px); } }
+/* PC: the town takes the screen's height below the top bar (it left 100-150 px empty there, and the X menu got cut). */
+@media (pointer: fine) and (min-width: 900px) and (min-height: 600px) { .town { height: clamp(480px, calc((100vh - 150px) / var(--scale, 1)), 900px); } }
 .town-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .town-fade.on { opacity: 1; }
 /* Emerald's map name pop-up (96x40 frame drawn at 2x): slides down, waits, slides back up. */
@@ -393,6 +397,12 @@ body:has(.overlay) > .stick, body:has(.overlay) > .xyab { display: none; }
 .final-call p { margin: 4px 0 0; white-space: pre-line; font-size: 13px; }
 .final-mic { font-weight: 800; color: #ffd24a; }
 @keyframes final-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+/* Settings on a wide PC screen: two newspaper columns (it was one column 3,700 px tall); a heading stays with what follows it. */
+@media (pointer: fine) and (min-width: 1000px) {
+  .settings-page .settings-panel { display: block; column-count: 2; column-gap: 36px; }
+  .settings-page .settings-panel > * { margin: 0 0 12px; break-inside: avoid; }
+  .settings-page .settings-panel > h3 { break-after: avoid; margin-top: 6px; }
+}
 .keys-table { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .kbd-cap { min-width: 120px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--muted); background: rgba(0,0,0,.08); font-family: inherit; font-size: 11px; }
 
@@ -1076,7 +1086,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
 /* A wide window for PC-first content (lists side by side); phones keep the full width. */
 .modal.wide { max-width: 1100px; }
 /* A wide window can be resized on a PC (ui/remember.ts keeps the size). */
-@media (pointer: fine) and (min-width: 900px) { .modal.wide { resize: both; overflow: auto; max-width: calc(100vw - 16px); min-width: 520px; } }
+@media (pointer: fine) and (min-width: 900px) { .modal.wide { resize: both; overflow: auto; width: min(1100px, 100%); max-width: calc(100vw - 16px); min-width: 520px; max-height: calc(100vh - 48px); } }
 /* 직업 기술: the four branches side by side on a PC, one column on a phone */
 .skill-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 26px; align-items: start; }
 @media (max-width: 760px) { .skill-branches { grid-template-columns: 1fr; } }

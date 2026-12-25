@@ -204,7 +204,7 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
         {list.map((it, i) => {
           const badge = badgeOf(it);
           return (
-            <Fragment key={it.id}>
+            <Fragment key={it.id + ':' + i}>
               {it.group && it.group !== list[i - 1]?.group && <span className="town-menu-group">{it.group}</span>}
               <button role="menuitem" data-sub={it.sub ? '' : undefined} className={i === cursor ? 'on' : ''} onClick={() => pick(i)} onPointerEnter={() => setCursor(i)}>
                 <span className="cur">{i === cursor ? '▶' : ''}</span>

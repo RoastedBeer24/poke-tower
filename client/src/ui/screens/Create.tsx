@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { getState, go, setState } from '../store';
 import { emptyMeta, persistSlot, SAVE_VERSION } from '../save';
 import { sfx } from '../audio';
-import { heroPortrait, HERO_NAME, type Hero } from '../avatars';
+import { heroBust, HERO_NAME, type Hero } from '../avatars';
 
 export function Create() {
   const [name, setName] = useState('');
@@ -31,7 +31,7 @@ export function Create() {
           <div className="row" style={{ gap: 10 }}>
             {(['m', 'f'] as Hero[]).map(h => (
               <button key={h} className={'card' + (h === hero ? ' sel' : '')} onClick={() => { sfx('select'); setHero(h); }} aria-pressed={h === hero} style={{ alignItems: 'center', width: 132 }}>
-                <img src={heroPortrait(h)} alt="" style={{ width: 110, height: 120, objectFit: 'cover', objectPosition: 'top' }} />
+                <img src={heroBust(h)} alt="" width={110} height={110} style={{ objectFit: 'cover', objectPosition: 'top' }} />
                 <span style={{ fontSize: 12 }}>{HERO_NAME[h]}</span>
               </button>
             ))}
