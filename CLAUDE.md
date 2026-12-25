@@ -231,7 +231,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
   ordinary crops (item icons by `tools/home.py` → `public/home/items`; field plants drawn with PixelLab (owner's call, 2026-12) by
   `tools/crops_pl.py`: drafts → the chosen `tools/crops/<id>_<young|grown|ripe>.png` (16x16 / 16x24 / 16x32 canvases so the stages grow)
-  → `python3 tools/crops_pl.py build` → `chars/crop_<id>_young|grown.png` and `crop_<id>.png` (ripe), `home.ts` `plotGfx`; berry crops
+  → `python3 tools/crops_pl.py build` → `chars/crop_<id>_young|grown.png` and `crop_<id>.png` (ripe; 16x37: the plant's foot `LIFT` 5 px above the
+  tile's bottom edge so it stands IN the soil patch, owner's call), `home.ts` `plotGfx`; berry crops
   keep Emerald's berry tree frames; tilled soil = `tools/crops/soil_patch.png` cut into 3x3 pieces `chars/soil.png` / `soil_wet.png`
   (watered = darker), drawn by `Town` under every `Spot.soil` tile in 8 px quarters joined to its neighbours (`plotSoil`); the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
   hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`, the pickaxes `t_pickaxe` / `t_pickaxe2-4` = 낡은 / 강철 / 금 / 명장 (`tools/pickaxe_pl.py` drafts in the hoes' style)) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
@@ -603,7 +604,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   잠자리 = at night (`night` prop) farm Pokemon sleep near the house door (`useHome` `HOUSE_DOOR` / `HOUSE_EAVE`; a rain / snow night under the
   eaves of the house and buildings), `temper: 'sleep'`, no wander; `Town` draws rising 「z」 over every `temper: 'sleep'` spot. 야외 가구 = the
   decor cat 'garden' (tab 야외 가구; `GARDEN` + 바위 정원 from Emerald's boulder 0x0c5 via `farmdecor.py`, 분수 / 장작불 / 새 모이통 and the smithy's
-  허수아비 `decor_g_scarecrow` by PixelLab `tools/farm_pl.py`); 정원 손님 `game/gardenGuests.ts`: `LURES` per placed farm piece (type weight
+  허수아비 `decor_g_scarecrow`, drawn with Gemini (owner) via `tools/gemini_import.py`); 정원 손님 `game/gardenGuests.ts`: `LURES` per placed farm piece (type weight
   changes added up, kept 0.1-5; some open other places' kinds: 분수 해변 · 늪지, 장작불 화산, 바위 정원 사막), `guestSlots` 0-3 by pieces, pool =
   common / rare kinds only (`guestPool`), seeded by `meta.wildSalt` and the clock (`GUEST_SEG` 10 min), on open tiles within 3 of a piece;
   photo / catch (as a visitor of its own place) / a gift once (`takeGuestGift`, kept in `meta.dowse.got` as `<day>:guest:<id>`). 밭 서리꾼
@@ -614,7 +615,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   풍차 · 빵: crop `wheat` (spring-autumn), building `mill` (homeLots, `HomeSave.mill` 'max', `buyMill` `MILL_PRICE` / `MILL_LEVEL`), 가공기
   recipes `flour` (`Recipe.mill`: needs the windmill) and `bread` (icon = Scarlet/Violet's baguette, `tools/home.py` PROCESSED; the café keeps its
   own bread.png); a sandwich made with home bread lasts longer (`sandwich.ts` `breadBonus`: plain +10, 은별 +15, 금별 +20 min, the best first).
-  `home.ts` `ART_PENDING` = pieces / crop / building whose pictures are not drawn yet (PixelLab's monthly allowance ran out, 2026-12): hidden from
+  `home.ts` `ART_PENDING` = pieces / crop / building whose pictures are not drawn yet (empty now: the 2026-12 set was drawn with Gemini by the owner
+  and brought in with `gemini_import.py`, which darkens the light edge pixels the scaling thins away (`edge_dark`); icons fit 24 px): hidden from
   the 원예 노점, the smithy, the 꾸미기 tab and the 가공기 list (`productShown`) until `python3 tools/farm_pl.py <dir>` (+ `crops_pl.py <dir> wheat`)
   makes them; then copy the chosen drafts to `tools/home_icons/` / `tools/crops/`, run `farm_pl.py build`, `home.py`, `crops_pl.py build` and
   empty the set. Pictures drawn outside instead (Gemini, owner's call): `python3 tools/gemini_import.py <picture> <id>` (ids in its `SPECS`:

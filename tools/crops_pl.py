@@ -57,6 +57,7 @@ CROPS = {
     'pumpkin': ('pumpkin', 'a small vine seedling with broad leaves', 'a pumpkin vine with broad leaves and a small green pumpkin', 'a big round orange pumpkin on the ground with its green vine and broad leaves'),
 }
 STAGES = ('young', 'grown', 'ripe')
+LIFT = 5   # px between the plant's foot and the tile's bottom edge
 
 
 def batch(out, only=None, workers=4):
@@ -121,10 +122,14 @@ def build():
             f = os.path.join(src, f'{c}_{s}.png')
             if not os.path.exists(f): continue
             p = keep_main(Image.open(f).convert('RGBA'))
-            out = Image.new('RGBA', (16, 32))
+            # Planted IN the soil (owner's call): the stem's foot sits LIFT px above the tile's bottom edge, near the
+            # middle of the soil patch, not on its lower rim. Town draws a 16-wide object bottom-aligned on its tile,
+            # so the picture is LIFT px taller with empty rows below the plant.
+            out = Image.new('RGBA', (16, 32 + LIFT))
             bb = p.getbbox()
-            if bb:   # stand it on the tile: its lowest pixel 1 px above the bottom
-                out.alpha_composite(p, (0, 31 - bb[3] + 1) if bb[3] < 31 else (0, 0))
+            if bb:
+                p = p.crop((0, 0, 16, bb[3]))
+                out.alpha_composite(p, (0, 32 - p.height) if p.height <= 32 else (0, 0))
             name = f'crop_{c}' if s == 'ripe' else f'crop_{c}_{s}'
             out.save(os.path.join(CHARS, name + '.png'))
             meta.pop(name, None)   # 16 wide: an ordinary field object

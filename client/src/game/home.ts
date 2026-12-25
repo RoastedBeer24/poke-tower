@@ -450,7 +450,7 @@ for (const [k, name, price, flat, tall] of GARDEN) DECOR[`decor_g_${k}`] = { id:
 DECOR.decor_g_scarecrow = { id: 'decor_g_scarecrow', name: '허수아비', price: 0, cat: 'garden', w: 16, h: 32, frames: 1, forged: true };
 /** Pieces / buildings / crops whose pictures are still to be drawn (PixelLab's monthly allowance ran out, 2026-12): kept out of
  *  the shops, the smithy and the menus until tools/farm_pl.py makes them; their rules are already in place. */
-export const ART_PENDING = new Set<string>(['decor_g_fountain', 'decor_g_campfire', 'decor_g_feeder', 'decor_g_scarecrow', 'wheat', 'mill']);
+export const ART_PENDING = new Set<string>([]);   // 2026-12: all drawn (Gemini, tools/gemini_import.py)
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---

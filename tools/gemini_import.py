@@ -22,9 +22,10 @@ SPECS = {
     'g_feeder': (OWN, 'g_feeder.png', 16, 32, 12, True),
     'g_scarecrow': (OWN, 'g_scarecrow.png', 16, 32, 14, True),
     'bld_mill': (OWN, 'bld_mill.png', 48, 64, 20, True),
-    'mill': (OWN, 'mill.png', 32, 32, 16, False),
-    'wheat': (OWN, 'wheat.png', 32, 32, 14, False),
-    'flour': (OWN, 'flour.png', 32, 32, 12, False),
+    'mill': (OWN, 'mill.png', 24, 24, 16, False),
+    'wheat': (OWN, 'wheat.png', 24, 24, 14, False),
+    'flour': (OWN, 'flour.png', 24, 24, 12, False),
+    # crops get a ring outline OUTSIDE the plant like the PixelLab crops beside them on the field (RING)
     'wheat_young': (CROPS, 'wheat_young.png', 16, 16, 8, True),
     'wheat_grown': (CROPS, 'wheat_grown.png', 16, 24, 10, True),
     'wheat_ripe': (CROPS, 'wheat_ripe.png', 16, 32, 12, True),
@@ -47,8 +48,39 @@ def cut(im: Image.Image) -> Image.Image:
     return im
 
 
-def fit(im: Image.Image, bw: int, bh: int, colours: int, bottom: bool) -> Image.Image:
+def edge_dark(im: Image.Image, k: float = 0.55, lim: int = 70) -> Image.Image:
+    """Scaling down thins the drawn outline away: darken the light pixels on the edge, as the game's sprites have a dark rim."""
+    out = im.copy(); px = out.load(); src = im.load(); w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = src[x, y]
+            if not a: continue
+            edge = any(not (0 <= x + dx < w and 0 <= y + dy < h) or src[x + dx, y + dy][3] == 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if edge and r * .3 + g * .59 + b * .11 > lim:
+                px[x, y] = (int(r * k), int(g * k), int(b * k), a)
+    return out
+
+
+RING = {'wheat_young', 'wheat_grown', 'wheat_ripe'}
+
+
+def ring(im: Image.Image) -> Image.Image:
+    """A 1 px dark outline round the opaque shape (in the empty pixels beside it), tinted by the colour it borders."""
+    out = im.copy(); px = out.load(); src = im.load(); w, h = im.size
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3]: continue
+            nb = [src[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < w and 0 <= y + dy < h and src[x + dx, y + dy][3]]
+            if nb:
+                r, g, b, _ = nb[0]
+                px[x, y] = (int(r * .28), int(g * .28), int(b * .28), 255)
+    return out
+
+
+def fit(im: Image.Image, bw: int, bh: int, colours: int, bottom: bool, outline: bool = False) -> Image.Image:
     im = im.crop(im.getbbox())
+    if outline:   # leave room for the ring: 1 px each side, 1 on top (the plant stands on the bottom edge)
+        bw -= 2; bh -= 1
     k = min(bw / im.width, bh / im.height)
     w, h = max(1, round(im.width * k)), max(1, round(im.height * k))
     # premultiplied area average so the cut-out edge doesn't pick up the background colour
@@ -56,6 +88,11 @@ def fit(im: Image.Image, bw: int, bh: int, colours: int, bottom: bool) -> Image.
     a = small.getchannel('A').point(lambda v: 255 if v >= 110 else 0)
     rgb = small.convert('RGB').quantize(colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     small = rgb.convert('RGBA'); small.putalpha(a)
+    if outline:
+        out = Image.new('RGBA', (bw + 2, bh + 1))
+        out.alpha_composite(small, ((bw - w) // 2 + 1, bh + 1 - h if bottom else (bh - h) // 2 + 1))
+        return ring(out)
+    small = edge_dark(small)
     out = Image.new('RGBA', (bw, bh))
     out.alpha_composite(small, ((bw - w) // 2, bh - h if bottom else (bh - h) // 2))
     return out
@@ -64,7 +101,7 @@ def fit(im: Image.Image, bw: int, bh: int, colours: int, bottom: bool) -> Image.
 if __name__ == '__main__':
     src, id_ = sys.argv[1], sys.argv[2]
     folder, name, bw, bh, colours, bottom = SPECS[id_]
-    out = fit(cut(Image.open(src)), bw, bh, colours, bottom)
+    out = fit(cut(Image.open(src)), bw, bh, colours, bottom, id_ in RING)
     os.makedirs(folder, exist_ok=True)
     out.save(os.path.join(folder, name))
     out.resize((bw * 8, bh * 8), Image.NEAREST).save(os.path.splitext(src)[0] + '_preview.png')   # beside the source, x8
