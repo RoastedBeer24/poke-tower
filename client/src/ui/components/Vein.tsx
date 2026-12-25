@@ -14,7 +14,8 @@ import { mini, buzz, useFxOverlay } from '../miniFx';
 import { Pic, ORE_PIC } from './orePic';
 import { ORES, type Ore } from '../../game/forge';
 import { newVein, needleAt, strikeVein, bankOres, noteVein, veinSkills, cracksOf, PERFECT, OK, type Vein as VeinState, type Quality } from '../../game/mine';
-import { levelUpText } from '../../game/skills';
+import { levelUpText, ranksOf } from '../../game/skills';
+import { veinGeodes, isRiftVein, addGeodes } from '../../game/appraise';
 import { holdInput } from '../inputGuard';
 import { BEAT } from '../beat';
 
@@ -66,12 +67,16 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
       const now = performance.now();
       setChips(c => [...c.filter(x => now - x.t < 900), ...ores.map((ore, i) => ({ id: chipId.current++, ore, dx: (i - (ores.length - 1) / 2) * 34 + (Math.random() - 0.5) * 20, t: now }))]);
     }
+    // 원석 (game/appraise.ts): now and then one comes out with the last of the vein (more deep in the mine and in a rift)
+    const geo = nv.end ? veinGeodes(nv.end, !!rare, isRiftVein(kinds), ranksOf(meta, 'miner').gem ?? 0) : 0;
+    if (geo) nv.got.geode = (nv.got.geode ?? 0) + geo;
     setSay({ q, at: performance.now() });
     setHitAt(performance.now());
     setV(nv);
     if (nv.end) {
       let lv = 0;
-      updateSlot(s => { lv = noteVein(s.meta, nv); });
+      updateSlot(s => { addGeodes(s.meta, geo); lv = noteVein(s.meta, nv); });
+      if (geo) setTimeout(() => { mini.sound('find'); toast(`광맥 속에서 원석이 ${geo}개 나왔다! 대장간의 「원석 감정」에서 깨 볼 수 있다.`); }, BEAT.result);
       if (lv) setTimeout(() => { sfx('level'); toast(levelUpText('miner', lv)); }, BEAT.result);
       onEnd?.();
       holdInput(BEAT.result); // the haul shows before 닫기 or another press

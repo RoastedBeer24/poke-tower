@@ -419,6 +419,9 @@ export const DECOR: Record<string, DecorDef> = Object.fromEntries([
 // Copper pieces made only at the smithy (2026-12; pictures by tools/minecraft_pl.py, PixelLab).
 for (const [k, name] of [['copper_lantern', '구리 등불'], ['weathervane', '구리 풍향계']] as const)
   DECOR[`decor_${k}`] = { id: `decor_${k}`, name, price: 0, cat: 'ornament', w: 16, h: 32, frames: 1, forged: true };
+// 걸작 (game/masterpiece.ts): made over days at the private smithy; pictures = the smithy goods icons (tools/masterpiece_decor.py).
+for (const [k, name] of [['blade', '명검'], ['shield', '강철 대방패'], ['statue', '청동 수호상'], ['crown', '황금 왕관']] as const)
+  DECOR[`decor_m_${k}`] = { id: `decor_m_${k}`, name, price: 0, cat: 'ornament', w: 32, h: 32, frames: 1, forged: true };
 // The Game Corner's prizes (games/gp.ts CORNER_DECOR): Emerald's Game Corner dolls and Battle Frontier's big Regi dolls.
 for (const id of ['treecko_doll', 'torchic_doll', 'mudkip_doll', 'big_regirock_doll', 'big_regice_doll', 'big_registeel_doll']) DECOR[id]!.corner = true;
 // 농장 꾸미기 (owner's pick 11): garden pieces from Emerald's own metatiles (tools/town/farmdecor.py), for the farm too.

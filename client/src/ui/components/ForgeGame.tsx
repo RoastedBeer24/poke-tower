@@ -82,7 +82,7 @@ function paintPiece(off: HTMLCanvasElement, run: Run, shaped: boolean, prod: HTM
 }
 
 export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Recipe; repair?: boolean; place?: Place; onDone: (q: number) => void; onExit: () => void }) {
-  const [tune] = useState(() => smithTuning(currentSlot().meta, place, !repair && !r.tool && !r.bar));
+  const [tune] = useState(() => smithTuning(currentSlot().meta, place, !repair && !r.tool && !r.bar && !r.master));
   const [k] = useState(() => knobs(r, tune));
   const run = useRef<Run>(newRun(r, !!repair));
   const beat = useBeat(); // a pause between the steps: no input, the metal waits
@@ -402,7 +402,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     onPointerLeave: () => { if (held.current.has(key)) { held.current.delete(key); window.dispatchEvent(new KeyboardEvent('keyup', { key })); } },
   });
   return (
-    <Modal title={repair ? `수리: ${r.name}` : `대장일: ${r.name}`} help="forgegame">
+    <Modal title={repair ? `수리: ${r.name}` : r.master ? `걸작 단조: ${r.name}` : `대장일: ${r.name}`} help="forgegame">
       <div className="col" style={{ gap: 10, userSelect: 'none', width: 'min(440px, 86vw)' }} data-testid="forge-stage">
         <div className="row" style={{ gap: 4, fontSize: 12, justifyContent: 'center' }}>
           {steps.map((s, i) => <span key={s} className="chip" style={{ opacity: i === cur ? 1 : i < cur ? 0.55 : 0.35, fontWeight: i === cur ? 700 : 400 }}>{i + 1}. {s}</span>)}

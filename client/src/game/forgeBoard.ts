@@ -39,7 +39,7 @@ const CLIENTS = ['석공 재혁', '타워 관리인', '광장 상인', '배틀 �
   '낚시의 집 주인', '광산 안내인', '스카우트 담당자', '카페 점장', '광장 축제 위원회', '도감 연구소', '배틀타워 관리인', '여행하는 트레이너'];
 /** What a raw ore is worth to a client (silver, gold and gems aren't sold in the shop). */
 export const ORE_VALUE: Record<Ore, number> = { iron: 25, copper: 30, coal: 10, silver: 60, gold: 120, gem: 150, magma: 140, moon: 220,
-  bar_iron: 80, bar_copper: 90, bar_silver: 150, bar_gold: 280 };
+  bar_iron: 80, bar_copper: 90, bar_silver: 150, bar_gold: 280, geode: 100 };
 const MULT = [0.7, 1, 1.4, 2];
 /** A piece's worth to a client at grade g (held items and furniture, which the counter doesn't buy, by their ores). */
 export const pieceWorth = (r: Recipe, g: number) =>
@@ -82,7 +82,7 @@ export function orderById(id: string): BoardOrder | null {
     lines = [{ ore: 'coal', min: 0, n }];
     pay = Math.round(ORE_VALUE.coal * n * d.mult);
   } else if (kind === 'ore') {
-    const o = pick(rnd, (Object.keys(ORES) as Ore[]).filter(x => !isBar(x)));
+    const o = pick(rnd, (Object.keys(ORES) as Ore[]).filter(x => !isBar(x) && x !== 'geode'));   // 원석 are for appraising (and kept out so the pool stays as it was)
     const n = ORE_VALUE[o] >= 120 ? 1 + Math.floor(rnd() * 2) : 3 + Math.floor(rnd() * 6);
     lines = [{ ore: o, min: 0, n }];
     pay = Math.round(ORE_VALUE[o] * n * d.mult);

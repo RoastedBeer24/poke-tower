@@ -200,6 +200,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['forge-200', 200, '불과 망치의 장인', '대장간에서 물건 200개를 만든다.'],
   ]),
   goal('forge-top', '명품 제작자', '대장간에서 명품 등급을 만든다.', 'works', '💎', m => statOf(m, 'forgeTop'), 1),
+  // 걸작 (game/masterpiece.ts; read straight from the save so this file never loads the recipes) · 원석 감정 (game/appraise.ts)
+  goal('master-1', '걸작의 탄생', '사설 대장간에서 걸작을 처음 완성한다.', 'works', '🏆', m => Object.values(m.works?.forge?.master?.made ?? {}).reduce((a, n) => a + (n ?? 0), 0), 1),
+  goal('master-all', '전설의 명장', '걸작 네 가지(명검 · 강철 대방패 · 청동 수호상 · 황금 왕관)를 모두 완성한다.', 'works', '👑', m => Object.values(m.works?.forge?.master?.made ?? {}).filter(n => (n ?? 0) > 0).length, 4),
+  goal('master-top', '불멸의 걸작', '명품 등급의 걸작을 완성한다.', 'works', '🌟', m => (Object.values(m.works?.forge?.master?.best ?? {}).some(g => (g ?? -1) >= 3) ? 1 : 0), 1),
+  ...tiered('appraise', 'works', '🪨', m => statOf(m, 'appraise'), [
+    ['appraise-10', 10, '원석 감정 입문', '원석을 10개 감정한다.'],
+    ['appraise-100', 100, '원석 감정사', '원석을 100개 감정한다.'],
+  ]),
   goal('orders-30', '광장의 단골 대장간', '대장간 의뢰(주문·수리)를 30번 해낸다.', 'works', '📜', m => statOf(m, 'orders'), 30),
   ...tiered('dig', 'works', '⛏', m => m.works?.dig?.count ?? 0, [
     ['dig-10', 10, '발굴 입문', '지하 발굴장에서 벽 10곳을 판다.'],

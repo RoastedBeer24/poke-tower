@@ -24,6 +24,10 @@ import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { Pic, ORE_PIC } from './orePic';
 import { ForgeGame, productSrc } from './ForgeGame';
 import { SmithyUpgrade } from './SmithyUpgrade';
+import { MasterTab } from './Masterpiece';
+import { AppraiseTab, AppraiseGame, crackOne } from './Appraise';
+import { masterCur, beginForging, forged } from '../../game/masterpiece';
+import { settleCrack, outcomeText, geodes } from '../../game/appraise';
 import { levelUpText, pointsIn } from '../../game/skills';
 import { homeOf, haveGood } from '../../game/home';
 import type { Meta } from '../../game/types';
@@ -32,22 +36,26 @@ const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : nul
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
 const needsText = (r: Recipe) => Object.entries(r.needs).map(([o, n]) => `${ORES[o as Ore].name} ${n}`).join(' · ');
 
-type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt' | 'smelt';
+type Tab = 'make' | 'tool' | 'fac' | 'ore' | 'sell' | 'order' | 'melt' | 'smelt' | 'master' | 'appraise';
 /** The plaza's 타워 대장간 (`town`: basic pieces, orders, the counter, ore) or the private smithy at 마이 하우스 (`home`:
  *  everything the smithy level allows, tool upgrades, the smithy's upgrades). */
 export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?: Place }) {
   const meta = useMeta();
-  const [tab, setTab] = useTab<Tab>('forge:' + place, 'make', v => ['make', 'tool', 'fac', 'ore', 'sell', 'order', 'melt', 'smelt'].includes(v));
+  const [tab, setTab] = useTab<Tab>('forge:' + place, 'make', v => ['make', 'tool', 'fac', 'ore', 'sell', 'order', 'melt', 'smelt', 'master', 'appraise'].includes(v) && (place === 'home' || v !== 'master'));
   const [kind, setKind] = useState<'goods' | 'held' | 'decor' | 'bar'>('goods');
   const [crafting, setCrafting] = useState<Recipe | null>(null);
   const [repair, setRepair] = useState<BoardOrder | null>(null); // a board repair being worked
+  const [masterRun, setMasterRun] = useState<Recipe | null>(null); // 걸작's forging (game/masterpiece.ts)
+  const [crackSeed, setCrackSeed] = useState<number | null>(null); // the 원석 being cracked (game/appraise.ts)
   const f: ForgeState = meta.works?.forge ?? { ore: {}, xp: 0, goods: [] };
   const lv = levelOf(f.xp), next = nextLevelAt(f.xp), sk = smithSkills(meta);
   // A piece a reload left on the anvil is finished at the lowest quality (no re-rolling a grade by reloading).
   useEffect(() => {
     let msg: string | null = null;
-    updateSlot(s => { msg = settleForge(s.meta) ?? settleJob(s.meta); });
+    let stone: ReturnType<typeof settleCrack> = null;
+    updateSlot(s => { msg = settleForge(s.meta) ?? settleJob(s.meta); stone = settleCrack(s.meta); });
     if (msg) toast(msg);
+    if (stone) toast(`감정하다 만 원석을 마저 깼다: ${outcomeText(stone)}`);
   }, []);
   // A board repair (already claimed on the server when online): note it as the piece on the grindstone, then the minigame.
   const startRepair = (o: BoardOrder) => {
@@ -75,6 +83,13 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
     const t = setInterval(take, 1000);
     return () => clearInterval(t);
   }, []);
+  if (crackSeed !== null) return <AppraiseGame key={crackSeed} seed={crackSeed} onExit={() => setCrackSeed(null)} onNext={() => setCrackSeed(crackOne())} />;
+  if (masterRun) return <ForgeGame r={masterRun} place="home" onExit={() => setMasterRun(null)} onDone={q => {
+    let total = 0;
+    updateSlot(s => { total = forged(s.meta, q); });
+    sfx('level');
+    toast(`${masterRun.name}의 단조를 마쳤다! 품질 ${total}점. 이제 불씨 속에서 숙성시킨다.`);
+  }} />;
   if (repair !== null) {
     const o = repair;
     return <ForgeGame r={repairRecipe(findRecipe(o.lines[0]!.recipe!)!)} repair onExit={() => setRepair(null)} onDone={q => {
@@ -114,13 +129,15 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         </div>
         <div className="tabs">
           {(place === 'home'
-            ? [['make', '대장일'], ['smelt', '제련로'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['fac', '대장간 시설']] as [Tab, string][]
-            : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${madeCount(meta)})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기']] as [Tab, string][]).map(([k, l]) => (
+            ? [['make', '대장일'], ['master', masterCur(meta) ? '걸작 ●' : '걸작'], ['smelt', '제련로'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['appraise', `원석 감정 (${geodes(meta)})`], ['fac', '대장간 시설']] as [Tab, string][]
+            : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${madeCount(meta)})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기'], ['appraise', `원석 감정 (${geodes(meta)})`]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
         {tab === 'make' && kind !== 'bar' && <LiquidBar meta={meta} />}
         {tab === 'smelt' && <Smelter meta={meta} />}
+        {tab === 'master' && place === 'home' && <MasterTab meta={meta} onForge={() => { let r: Recipe | null = null; updateSlot(s => { r = beginForging(s.meta); }); if (r) { sfx('confirm'); setMasterRun(r); } }} />}
+        {tab === 'appraise' && <AppraiseTab meta={meta} onCrack={() => setCrackSeed(crackOne())} />}
         {tab === 'make' && <div className="row" style={{ gap: 6 }}>
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구'], ['bar', '주괴']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}

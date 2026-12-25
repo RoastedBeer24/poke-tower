@@ -258,6 +258,22 @@ right away (then reported). Ask only real design decisions with no clear answer.
   fishing `GEARS.baitbox` `forged`: never sold, bait kept 25%), smithy-only furniture 구리 등불 / 구리 풍향계 (`DecorDef.forged`,
   not in the 가구 노점 or the 꾸미기 tab's buy). Pictures by PixelLab `tools/minecraft_pl.py` (3-4 drafts, chosen ones in
   `tools/minecraft/`, `build` copies them; ore pictures `public/forge/ores`, `orePic.tsx` `img:`).
+  걸작 제작 (2026-12, the private smithy only, `game/masterpiece.ts`, tab 「걸작」 `ui/components/Masterpiece.tsx`): 명검 / 강철 대방패 /
+  청동 수호상 (forge.home 2) and 황금 왕관 (3), one at a time, over days: 재료 바치기 (`handIn` per kind as gathered; bars, magma / moon,
+  gems, coal; given back if abandoned before the forging) → 단조 (one ForgeGame run on `masterRecipe` = `Recipe.master`: narrow band,
+  much work, no liquid; `beginForging` notes it at quality 0 and starts the rest BEFORE the minigame, so a reload can't re-roll; `forged`
+  adds the smith's `qBonus`) → 숙성 (`hours` 12-24, `restLeft`, `settleRest`) → 마무리 (`FINISHES` plain / gild / inlay, TP + ores, +0 / 6 / 10)
+  → a forged DECOR piece `decor_m_<id>` (32x32 pictures = the goods icons by `tools/masterpiece_decor.py`), smith xp, achievements
+  master-1 / master-all / master-top. State `forge.master` {cur, fin, made, best}; saveSync cur 'maxBy:stage', fin 'set' (a project whose
+  key is in `fin` is over: `masterOf` drops it), made count, best max. Tests `tests/masterpiece.test.ts`.
+  원석 감정 (2026-12, `game/appraise.ts`, tab 「원석 감정」 at both smithies, `ui/components/Appraise.tsx`, howto 'appraise'): 원석 = ore kind
+  `geode` (picture: the Underground's Hard Stone; kept out of the board's ore pool) from a finished vein (`veinGeodes`: 18%, deep 30%, rift
+  55% + 25% a second, crumbled half; `isRiftVein` = gem kinds) and a dug wall (`wallGeodes`). Cracked one at a time: three crack lines
+  (`cracksFor(seed, round)`, one glinting seam, depth 1-3 = thickness), pick one and strike with the forge hammer's power gauge
+  (`strikeScore`), two strikes → hit quality; `rollGeode(seed, quality + appraiseLuck)` (감정사 / 원석 감별 ranks) over tiers dud (TP) /
+  iron-copper-coal / silver-gold / gem-magma-moon / evolution stone (itemBag) / fossil-treasure (dig bag). `startCrack` takes the stone
+  and saves the seed (`forge.crack`, saveSync 'newer'), `finishCrack` applies + miner xp, a reload = `settleCrack` at quality 0 (Forge.tsx
+  on open); 「빠르게 감정」 = `quickCrack` at quality 0. Achievements appraise-10 / 100.
   바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` (run after maps/home.py) cuts real floors (Pokemon Center, Mart, Sootopolis,
   Game Corner, Fan Club, Dept Store, Devon, the six secret base materials) and walls (Pokemon Center, Sootopolis, Contest curtain,
   Game Corner sky mural, Dept Store, Fortree wood) out of Emerald's rooms → `public/region/asdal/home_skins.png` + `data/homeskins.json`
