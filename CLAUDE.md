@@ -128,10 +128,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   cap now raise prices (단골손님 / 진열대 counter price, 의뢰 전문가 board pay, 농장 경영 shipping price). `carryTp` stays only to pay
   old saves' held-back TP (`settleCarry`).
   Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
-  `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (`race.ts`, `Race.tsx`; owner's call 2026-12:
-  마권 100 TP each, `MAX_TICKETS` 1,000 a race, `BETS` = 단승 / 연승 / 복연승 / 복승 / 쌍승 / 3복승 / 3쌍승식, several kinds on one slip; eight runners,
-  the order drawn place by place from their strengths (Speed + form), so `chanceOf` is exact and odds = `RACE_BACK` 0.88 / chance, 1,000 at most;
-  `runRace(order)` only shows it; tests `tests/race.test.ts`), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
+  `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (owner's call 2026-12:
+  마권 100 TP each, `MAX_TICKETS` 1,000 a race, `BETS` = 단승 / 연승 / 복연승 / 복승 / 쌍승 / 3복승 / 3쌍승식, several kinds on one slip; varied courses and races, stats and abilities decide,
+  odds as at a real track). `raceTrack.ts` = data (10 `COURSES`: surface, distances, hills, corners, weather; 9 `KINDS`: BST band, field size 6-14, pool, how often; `APT` types per surface;
+  `ABILITY_RACE` = what 148 abilities do, only where weather / surface / phase fits); `raceSim.ts` = the run, second by second (`raceStats` speed / power / stamina / guts, running styles, condition, load, hurdles;
+  `makeField` picks close rivals, `runRace` = the result AND what the screen shows, `estimate` = many quick runs); `race.ts` = pari-mutuel betting: the crowd (`makeRace`: `CROWD_RUNS` quick runs, abilities a bit
+  underrated, noise) fills one pool per kind, 80% (단승 / 연승) or 73% goes back, your own tickets are in the pool and lower your odds, no cap, 1.0 at least; 연승 = first two with 7 runners or fewer. UI `Race.tsx`
+  (three cards → 출마표 + 마권 → `RaceView.tsx` → result + 확정 배당). After changing the simulation or the crowd re-check that no simple way of betting returns over 1 and no style wins by itself (`tests/race.test.ts`), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   No daily cap (`GAMES` `cap` = the old numbers, reports only) and no limit on plays. `startPlay` / `stakeMore` / `payOut`; state
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). 친구와 카드 테이블 (room kind 'cards', `ui/multi/cards.ts` + `ui/screens/CardRoom.tsx`, screen

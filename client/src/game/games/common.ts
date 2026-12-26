@@ -17,7 +17,7 @@ export interface GameInfo { id: GameId; name: string; icon: string; cap: number;
 export const GAMES: Record<GameId, GameInfo> = {
   voltorb: { id: 'voltorb', name: '볼토리 뒤집기', icon: '⚡', cap: 20000, note: '1·2·3 카드를 뒤집어 배수를 곱해 간다. 찌리리공을 뒤집으면 끝!' },
   memory: { id: 'memory', name: '짝 맞추기', icon: '🃏', cap: 12000, note: '뒤집힌 포켓몬 카드의 짝을 맞춘다. 덜 틀릴수록 상금이 크다.' },
-  race: { id: 'race', name: '포켓몬 레이스', icon: '🏁', cap: 15000, note: '마권(한 장 100 TP)을 사고 여덟 마리의 순위를 맞힌다. 배당은 출발 전에 정해진다.' },
+  race: { id: 'race', name: '포켓몬 레이스', icon: '🏁', cap: 15000, note: '여러 경주장의 경주를 골라 마권(한 장 100 TP)을 산다. 배당은 모두가 건 금액에 따라 정해진다.' },
   highlow: { id: 'highlow', name: '도감 하이로우', icon: '📕', cap: 12000, note: '다음 포켓몬의 능력치가 더 높을지 낮을지 맞힌다. 맞힐수록 상금이 불어난다.' },
   holdem: { id: 'holdem', name: '텍사스 홀덤', icon: '♠', cap: 20000, note: '딜러와 1:1 리밋 홀덤. 칩을 들고 일어서면 TP로 바꿔 준다.' },
   blackjack: { id: 'blackjack', name: '블랙잭', icon: '🂡', cap: 15000, note: '21에 가깝게. 블랙잭은 1.5배, 더블다운·스플릿도 된다.' },
