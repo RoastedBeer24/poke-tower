@@ -8,11 +8,12 @@ import { Dex, ORIGINAL_SPECIES, TYPES, koItem, koType, species, specMeta, toID }
 import { ro } from '../battle/josa';
 import { Rng } from '../rng';
 import { HOWTO, type HowToSection } from './howto';
+import { timePay } from './pay';
 
 export type PipsLevel = 'normal' | 'hard';
-export const PIPS_LEVELS: Record<PipsLevel, { label: string; dominoes: number; regions: [number, number]; maxRegion: number; holes: boolean; free: [number, number]; pay: number; par: number; bounds: [number, number][] }> = {
-  normal: { label: '보통', dominoes: 7, regions: [7, 10], maxRegion: 4, holes: false, free: [0.2, 0.34], pay: 500, par: 4 * 60, bounds: [[4, 5], [5, 4], [5, 5]] },
-  hard: { label: '어려움', dominoes: 12, regions: [11, 16], maxRegion: 5, holes: true, free: [0.06, 0.18], pay: 1300, par: 10 * 60, bounds: [[6, 6], [6, 5], [5, 6], [7, 5], [5, 7]] },
+export const PIPS_LEVELS: Record<PipsLevel, { label: string; dominoes: number; regions: [number, number]; maxRegion: number; holes: boolean; free: [number, number]; par: number; bounds: [number, number][] }> = {
+  normal: { label: '보통', dominoes: 7, regions: [7, 10], maxRegion: 4, holes: false, free: [0.2, 0.34], par: 4 * 60, bounds: [[4, 5], [5, 4], [5, 5]] },
+  hard: { label: '어려움', dominoes: 12, regions: [11, 16], maxRegion: 5, holes: true, free: [0.06, 0.18], par: 10 * 60, bounds: [[6, 6], [6, 5], [5, 6], [7, 5], [5, 7]] },
 };
 
 export type PipsCond =
@@ -453,10 +454,6 @@ export function condItem(c: PipsCond): string | undefined {
 }
 
 // ---------- pay ----------
-export function pipsPay(level: PipsLevel, secs: number, daily: boolean): number {
-  const { pay, par } = PIPS_LEVELS[level];
-  const f = secs <= par ? 1 : Math.max(0.5, 1 - (0.5 * (secs - par)) / (3 * par));
-  return Math.round((pay * f * (daily ? 1.25 : 1)) / 10) * 10;
-}
+export const pipsPay = (level: PipsLevel, secs: number, daily: boolean) => timePay(PIPS_LEVELS[level].par, secs, daily ? 1.25 : 1);
 
 export const POKEPIPS_HOWTO: HowToSection[] = HOWTO.pokepips;

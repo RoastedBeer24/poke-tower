@@ -128,11 +128,11 @@ describe('포케도쿠', () => {
   });
 
   it('pays by size and time, dailies a quarter more', () => {
-    expect(dokuPay(3, 30, false)).toBe(300);
-    expect(dokuPay(9, 600, false)).toBe(2400);
-    expect(dokuPay(9, 600, true)).toBe(3000);
-    expect(dokuPay(6, 99999, false)).toBe(600);
-    expect(dokuPay(6, 24 * 60, false)).toBeLessThan(1200);
-    expect(dokuPay(6, 24 * 60, false)).toBeGreaterThan(600);
+    expect(dokuPay(3, 120, false)).toBe(280);
+    expect(dokuPay(9, 1500, false)).toBe(3500);
+    expect(dokuPay(9, 1500, true)).toBe(4375);
+    expect(dokuPay(6, 99999, false)).toBe(700);
+    expect(dokuPay(6, 15 * 60, false)).toBe(1400 - 5 * 56);
+    expect(dokuPay(6, 5 * 60, false)).toBe(1400 + 5 * 56);
   });
 });

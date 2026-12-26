@@ -8,6 +8,7 @@ import { ABILITY_SLOTS_BEFORE, REGION_FORM_IDS } from '../battle/custom';
 import { Rng } from '../rng';
 import type { Species } from '@pkmn/sim';
 import { HOWTO, type HowToSection } from './howto';
+import { scorePay } from './pay';
 
 // ---------- candidates ----------
 /** Forms that count as their own Pokemon (like the site: regional forms and forms with their own types / stats; no Megas,
@@ -206,11 +207,12 @@ export type BallGrade = 'masterball' | 'beastball' | 'ultraball' | 'greatball' |
 export const BALL_NAME: Record<BallGrade, string> = { masterball: '마스터볼', beastball: '울트라볼', ultraball: '하이퍼볼', greatball: '슈퍼볼', pokeball: '몬스터볼' };
 /** 7 or less = 마스터볼, 11 = 울트라볼, 15 = 하이퍼볼, 20 = 슈퍼볼, more = 몬스터볼 (the bounds belong to the better grade). */
 export const pediaGrade = (score: number): BallGrade => (score <= 7 ? 'masterball' : score <= 11 ? 'beastball' : score <= 15 ? 'ultraball' : score <= 20 ? 'greatball' : 'pokeball');
-export const PEDIA_PAY: Record<BallGrade, number> = { masterball: 540, beastball: 420, ultraball: 300, greatball: 210, pokeball: 120 };
+/** [points used, TP]; straight lines between them, so every hint and guess costs something. */
+export const PEDIA_PAY = [[1, 600], [7, 480], [11, 380], [15, 290], [20, 200], [28, 120]] as const;
 /** The daily pays half again as much. */
 export const DAILY_BONUS = 1.5;
 /** TP for a solved puzzle (a given-up one pays nothing). */
-export const pediaPay = (s: PediaState) => (s.done !== 'solved' ? 0 : Math.round(PEDIA_PAY[pediaGrade(pediaScore(s))] * (s.mode === 'daily' ? DAILY_BONUS : 1)));
+export const pediaPay = (s: PediaState) => (s.done !== 'solved' ? 0 : Math.round(scorePay(PEDIA_PAY, pediaScore(s)) * (s.mode === 'daily' ? DAILY_BONUS : 1)));
 
 /** Time to the next local midnight (the next daily), '5시간 12분'. */
 export function untilTomorrow(now = new Date()): string {

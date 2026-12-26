@@ -16,6 +16,7 @@ import { Kbd } from '../Kbd';
 import { GameFrame, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 import { TypeChip } from './typeChip';
 import './pokepips.css';
+import { timePayText } from '../../../game/games/pay';
 
 type Status = 'play' | 'won' | 'gave';
 interface Save { level: PipsLevel; daily: boolean; day: number; seed: number; placed: Placed[]; secs: number; status: Status; paid?: number }
@@ -262,7 +263,7 @@ export function PokepipsGame({ onClose }: { onClose: () => void }) {
             {daily ? (allDone ? `오늘 데일리 모두 완료! 다음 문제까지 ${untilTomorrow()}` : '데일리는 난이도마다 하루 한 판, 같은 날이면 누구나 같은 판이에요.')
               : `최고 기록: ${LEVELS.map(l => `${PIPS_LEVELS[l].label} ${best[l] ? mmss(best[l]!) : '-'}`).join(' · ')}`}
           </span>
-          <span className="muted" style={{ fontSize: 11 }}>완성하면 {PIPS_LEVELS[level].pay.toLocaleString()} TP(기준 {PIPS_LEVELS[level].par / 60}분 안, 늦으면 절반까지){daily ? ' × 1.25' : ''}</span>
+          <span className="muted" style={{ fontSize: 11 }}>{timePayText(PIPS_LEVELS[level].par, daily ? 1.25 : 1)}</span>
           {msg && <b>{msg}</b>}
           <button className="btn primary" data-numkeys disabled={busy} onClick={start}>
             {busy ? '판을 만드는 중…' : (() => { const x = load(daily, level); return !x ? '시작' : x.status === 'play' ? '이어하기' : '판 보기'; })()}

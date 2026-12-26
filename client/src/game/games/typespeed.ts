@@ -6,6 +6,7 @@ import { species, TYPES } from '../dex';
 import { Rng } from '../rng';
 import { PEDIA_POOL, TYPE_ABILITIES, origAbilities, seedOf, typeMult, type BallGrade } from './pokepedia';
 import { HOWTO, type HowToSection } from './howto';
+import { scorePay } from './pay';
 
 export const TS_ROUNDS = 20;
 /** ms: the appearance (timer stopped, answers count), the time limit, the result display, the countdown steps. */
@@ -127,13 +128,10 @@ export function tsGrade(acc: number): BallGrade {
   const a = acc + 1e-9; // float sums of ratios land a hair under a bound
   return a >= 1 ? 'masterball' : a >= 0.9 ? 'beastball' : a >= 0.8 ? 'ultraball' : a >= 0.7 ? 'greatball' : 'pokeball';
 }
-export const TS_PAY: Record<BallGrade, number> = { masterball: 360, beastball: 270, ultraball: 190, greatball: 130, pokeball: 70 };   // 2026-12 economy pass (a run is under a minute)
-/** TP for a finished run; 몬스터볼 pays by accuracy (an idle run pays nothing). The daily pays half again as much. */
-export function tsPay(s: TsState): number {
-  const acc = tsAccuracy(s), g = tsGrade(acc);
-  const base = g === 'pokeball' ? TS_PAY.pokeball * acc : TS_PAY[g];
-  return Math.round(base * (s.mode === 'daily' ? 1.5 : 1));
-}
+/** [accuracy, TP] at the grade bounds; straight lines between them, so every round counts. */
+export const TS_PAY = [[0, 0], [0.7, 100], [0.8, 140], [0.9, 190], [1, 250]] as const;
+/** TP for a finished run (an idle run pays nothing). The daily pays half again as much. */
+export const tsPay = (s: TsState) => Math.round(scorePay(TS_PAY, tsAccuracy(s)) * (s.mode === 'daily' ? 1.5 : 1));
 /** The score as shown: 1 or more = a whole number with commas; less = up to 4 significant digits, never an exponent. */
 export function scoreText(x: number): string {
   if (x >= 1) return Math.round(x).toLocaleString('ko-KR');

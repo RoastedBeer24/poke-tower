@@ -6,7 +6,7 @@ import { koSpecies, koType } from '../../../game/dex';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import { storageOf } from '../../../game/storage';
 import {
-  autoSupports, canMove, dropRocks, hasMove, makeBoard, makeStage, reshuffle, resolveStep, shufflePay, supportOf, swap, typeMult,
+  autoSupports, canMove, dropRocks, hasMove, makeBoard, makeStage, reshuffle, resolveStep, shuffleLoss, shufflePay, supportOf, swap, typeMult,
   ROCK, SH_LEVELS, SH_N, type ShBoard, type ShLevel, type ShStage,
 } from '../../../game/games/shuffle';
 import { monStatic } from '../../assets';
@@ -88,7 +88,7 @@ export function ShuffleGame({ onClose }: { onClose: () => void }) {
       setMsg(`${eul(koSpecies(stage.foe))} 쓰러뜨렸다! 남은 횟수 ${left}` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`));
       setBusy(false); return;
     }
-    if (left <= 0) { setState('lost'); cornerResult(0); setMsg(`${iga(koSpecies(stage.foe))} 도망쳤다… (남은 HP ${h.toLocaleString()})`); setBusy(false); return; }
+    if (left <= 0) { const { paid } = payRound('shuffle', shuffleLoss(stage, h)); setState('lost'); cornerResult(paid); setMsg(`${iga(koSpecies(stage.foe))} 도망쳤다… (남은 HP ${h.toLocaleString()})` + (paid ? ` · 준 피해만큼 ${paid} TP` : '')); setBusy(false); return; }
     if ((stage.moves - left) % stage.rockEvery === 0) { b = dropRocks(b, stage.rocks); setMsg(`${iga(koSpecies(stage.foe))} 바위를 떨어뜨렸다! 옆에서 줄을 맞추면 부서져요.`); sfx('statdown'); }
     if (!hasMove(b)) { b = reshuffle(b); setMsg('움직일 곳이 없어서 판을 섞었어요.'); }
     setBoard(b); setBusy(false);

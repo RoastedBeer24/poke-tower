@@ -90,7 +90,7 @@ describe('포켓몬 타워 디펜스', () => {
     const wins = [1, 2, 3].filter(k => bot(newTd(stageOf('forest'), 'normal', k), lentTeam()).over === 'win').length;
     expect(wins).toBeGreaterThanOrEqual(2);
     const meta = {} as Meta; expect(stageOpen(meta, 1)).toBe(false);
-    const g = newTd(stageOf('forest'), 'normal', 1); g.wave = 12; g.over = 'win'; g.lives = LIVES; noteTd(meta, g); expect(meta.td!.normal!.forest).toBe(3); expect(stageOpen(meta, 1)).toBe(true); expect(starsOf(5)).toBe(1); expect(tdPay(g)).toBe(700); expect(isLastWave(g)).toBe(true);
+    const g = newTd(stageOf('forest'), 'normal', 1); g.wave = 12; g.over = 'win'; g.lives = LIVES; noteTd(meta, g); expect(meta.td!.normal!.forest).toBe(3); expect(stageOpen(meta, 1)).toBe(true); expect(starsOf(5)).toBe(1); expect(tdPay(g)).toBe(980); expect(isLastWave(g)).toBe(true);
   });
   it.runIf(process.env.TDBAL)('balance', () => {
     const TEAMS: Record<string, Mon[]> = {

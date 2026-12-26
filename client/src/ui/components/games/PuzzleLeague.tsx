@@ -72,8 +72,7 @@ export function PuzzleLeagueGame({ onClose }: { onClose: () => void }) {
     const r = run.current!;
     const sec = r.f / 60, chain = r.me.best;
     if (r.mode.kind === 'rival') {
-      const rv = r.mode.r, i = RIVALS.indexOf(rv), { paid } = payRound('pleague', rivalPay(rv, win, sec, chain), win);
-      const first = win && best <= i;
+      const rv = r.mode.r, i = RIVALS.indexOf(rv), first = win && best <= i, { paid } = payRound('pleague', rivalPay(rv, win, sec, chain, first), win);
       updateSlot(s => { const p = (s.meta.pleague ??= {}); if (win) p.stage = Math.max(p.stage ?? 0, i + 1); p.chain = Math.max(p.chain ?? 0, chain); });
       cornerResult(paid);
       setMsg(win ? `${rv.name}에게 이겼다! 최고 ${chain}연쇄 · ${paid.toLocaleString()} TP${first ? (RIVALS[i + 1] ? ` · 다음 상대는 ${RIVALS[i + 1]!.name}!` : ' · 스타디움을 제패했다!') : ''}` : `${rv.name}에게 졌다…${paid ? ` (버틴 만큼 ${paid} TP)` : ''}`);
@@ -143,7 +142,7 @@ export function PuzzleLeagueGame({ onClose }: { onClose: () => void }) {
           {RIVALS.map((r, i) => { const open = i <= best; return (
             <button key={r.id} type="button" className={'pl-rival' + (i < best ? ' won' : '')} disabled={!open} onClick={() => start({ kind: 'rival', r })}>
               {open ? face(r, 52) : <span className="pl-lock" aria-hidden>?</span>}
-              <b>{open ? r.name : '???'}</b><span className="muted">{open ? `${koSpecies(r.mon)} · ${r.pay.toLocaleString()} TP` : `${i}번째 상대를 이기면`}{i < best ? ' ✓' : ''}</span>
+              <b>{open ? r.name : '???'}</b><span className="muted">{open ? `${koSpecies(r.mon)} · ${i < best ? `다시 이기면 ${r.again.toLocaleString()}` : `첫 승리 ${r.pay.toLocaleString()}`} TP` : `${i}번째 상대를 이기면`}{i < best ? ' ✓' : ''}</span>
             </button>
           ); })}
         </div>

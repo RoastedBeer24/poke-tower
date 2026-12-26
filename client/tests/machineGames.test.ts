@@ -35,8 +35,8 @@ describe('Smart Rotom games', () => {
     }
     expect(lineClue([1, 1, 2, 0, 2, 2])).toEqual([{ n: 2, c: 1 }, { n: 1, c: 2 }, { n: 2, c: 2 }]);
     expect(sizeOf(pickPuzzle('m'))).toBe('m');
-    expect(picrossPay('s', PIC_SIZES.s.time)).toBe(PIC_SIZES.s.pay);
-    expect(picrossPay('s', 0)).toBe(Math.round(PIC_SIZES.s.pay * 0.6));
+    expect(picrossPay('s', PIC_SIZES.s.time - PIC_SIZES.s.par)).toBe(840);
+    expect(picrossPay('s', 0)).toBe(420); expect(picrossPay('l', PIC_SIZES.l.time - PIC_SIZES.l.par)).toBe(2100);
   });
   it('shuffle: boards start without lines, moves must make one, clears fall and refill', () => {
     const sups = ['pikachu', 'squirtle', 'charmander', 'bulbasaur'].map(supportOf);

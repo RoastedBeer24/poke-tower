@@ -10,6 +10,7 @@ import { Dex, TYPES, koSpecies, koType } from '../dex';
 import { FAN_MEGAS, REGION_FORM_IDS } from '../battle/custom';
 import { Rng } from '../rng';
 import { HOWTO, type HowToSection } from './howto';
+import { timePay } from './pay';
 
 export type DokuSize = 3 | 6 | 9;
 export const DOKU_SIZES: DokuSize[] = [3, 6, 9];
@@ -299,16 +300,8 @@ export function pairHints(b: DokuBoard): { none: number[]; one: [number, DokuMon
 export const pairName = (c: number) => pairTypes(c).map(t => koType(TYPES[t]!)).join('·');
 
 // ---------- pay ----------
-/** Pay: full up to par time, then down to half at four times par; dailies x1.25. Gave up = nothing. */
-export const DOKU_PAY: Record<DokuSize, { pay: number; par: number }> = {
-  3: { pay: 300, par: 120 },
-  6: { pay: 1200, par: 12 * 60 },
-  9: { pay: 2400, par: 30 * 60 },
-};
-export function dokuPay(n: DokuSize, secs: number, daily: boolean): number {
-  const { pay, par } = DOKU_PAY[n];
-  const f = secs <= par ? 1 : Math.max(0.5, 1 - (0.5 * (secs - par)) / (3 * par));
-  return Math.round((pay * f * (daily ? 1.25 : 1)) / 10) * 10;
-}
+/** Usual times in seconds (see pay.ts); dailies x1.25. Gave up = nothing. */
+export const DOKU_PAR: Record<DokuSize, number> = { 3: 120, 6: 10 * 60, 9: 25 * 60 };
+export const dokuPay = (n: DokuSize, secs: number, daily: boolean) => timePay(DOKU_PAR[n], secs, daily ? 1.25 : 1);
 
 export const POKEDOKU_HOWTO: HowToSection[] = HOWTO.pokedoku;

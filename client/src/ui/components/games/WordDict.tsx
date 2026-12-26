@@ -6,8 +6,8 @@ import { sfx } from '../../audio';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
   dictOf, lookup, newRush, rushTry, placeable, rushHint, bounds, cellsOf, rushPay, RUSH_TIME,
-  newCrush, crushTry, crushFind, crushCleared, readPath, adjacent, crushPay, CRUSH_TIME, CRUSH_IDLE,
-  choQuestions, choAnswer, choAnswers, choBoxes, choPay, CHO_TIMES, CHO_COUNTS, CHO_PER,
+  newCrush, crushTry, crushFind, crushCleared, readPath, adjacent, crushPay, crushBonus, POINT_TP, CLEAR_TP, CLEAR_SEC, CRUSH_TIME, CRUSH_IDLE,
+  choQuestions, choAnswer, choAnswers, choBoxes, choPay, choAnswerPay, CHO_TIMES, CHO_COUNTS, CHO_PER,
   type DictId, type RushState, type CrushState, type ChoTime, type ChoQ,
 } from '../../../game/games/worddict';
 import { eul, eun, ieyo } from '../../../game/battle/josa';
@@ -139,9 +139,9 @@ export function WordDictGame({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <span className="muted wd-paynote">
-            {opts.mode === 'rush' && `한 글자 1점(황금 단어 2배) · 1점에 12 TP · 타이머 ${RUSH_TIME}초, 단어를 놓을 때마다 다시 가득 차요.`}
-            {opts.mode === 'crush' && `밟은 글자 + 지나간 빈칸 1점씩(황금 단어 2배) · 1점에 8 TP · 다 비우면 +300 TP · 제한 ${CRUSH_TIME / 60}분`}
-            {opts.mode === 'cho' && `맞힌 문항마다 ${Math.round(CHO_PER[opts.time] * (opts.hint && opts.time ? 0.8 : 1))} TP`}
+            {opts.mode === 'rush' && `한 글자 1점(황금 단어 2배) · 1점에 ${POINT_TP} TP · 타이머 ${RUSH_TIME}초, 단어를 놓을 때마다 다시 가득 차요.`}
+            {opts.mode === 'crush' && `밟은 글자 + 지나간 빈칸 1점씩(황금 단어 2배) · 1점에 ${POINT_TP} TP · 다 비우면 +${CLEAR_TP} TP와 남은 1초마다 +${CLEAR_SEC} TP · 제한 ${CRUSH_TIME / 60}분`}
+            {opts.mode === 'cho' && (opts.time ? `맞힌 문항마다 ${Math.round(choAnswerPay(opts.time, opts.time, opts.hint))}~${Math.round(choAnswerPay(opts.time, 0, opts.hint))} TP · 빨리 맞힐수록 더 많이` : `맞힌 문항마다 ${CHO_PER[0]} TP`)}
           </span>
           {msg && <b className="wd-msg bad">{msg}</b>}
           <button className="btn primary wd-go" onClick={play} data-numkeys>{d.id === 'mon' ? '포켓몬' : '기술'} 사전으로 {MODES[opts.mode].name} 시작</button>
@@ -298,9 +298,9 @@ function CrushPlay({ dict, onBegin, onSeat, onEnd }: PlayProps) {
     ended.current = true;
     const cleared = why === 'clear';
     onEnd({
-      score: s.score, pay: crushPay(s.score, cleared), clear: cleared,
+      score: s.score, pay: crushPay(s.score, cleared, leftRef.current), clear: cleared,
       title: why === 'time' ? '시간 종료!' : cleared ? '판을 모두 비웠어요!' : why === 'stuck' ? '더 만들 단어가 없어요!' : '그만뒀어요',
-      lines: [`단어 ${s.found.length}개 · 남은 칸 ${s.cells.filter(c => c !== null).length}개${cleared ? ' · 클리어 보너스 300 TP' : ''}`],
+      lines: [`단어 ${s.found.length}개 · 남은 칸 ${s.cells.filter(c => c !== null).length}개${cleared ? ' · 클리어 보너스 ' + crushBonus(leftRef.current) + ' TP' : ''}`],
       words: s.found.map(w => ({ w, gold: !!dictOf(dict).set.get(w)?.gold })),
     });
   };
@@ -415,7 +415,7 @@ function ChoPlay({ dict, time, count, hint, onBegin, onSeat, onEnd }: PlayProps 
   const [msg, setMsg] = useState<{ t: string; k: 'ok' | 'bad' | '' }>({ t: '', k: '' });
   const beat = useBeat();
   const ended = useRef(false);
-  const rightRef = useRef(0);
+  const rightRef = useRef(0), sumRef = useRef(0);
   useEffect(() => { onBegin(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = qs[idx];
 
@@ -424,7 +424,7 @@ function ChoPlay({ dict, time, count, hint, onBegin, onSeat, onEnd }: PlayProps 
     ended.current = true;
     const n = rightRef.current;
     onEnd({
-      score: n, pay: choPay(n, time, hint), clear: !quit && n === qs.length,
+      score: n, pay: choPay(sumRef.current), clear: !quit && n === qs.length,
       title: quit ? '그만뒀어요' : n === qs.length ? '전부 맞혔어요!' : '퀴즈 끝!',
       lines: [`${qs.length}문항 중 ${n}개 정답 · ${time ? `문항당 ${time}초` : '시간 무제한'}${hint && time ? ' · 힌트 켬' : ''}`],
     });
@@ -459,7 +459,7 @@ function ChoPlay({ dict, time, count, hint, onBegin, onSeat, onEnd }: PlayProps 
       setMsg({ t: inDict ? `땡! ${qw(inDict.w, eun)} 초성이 달라요.` : `땡! ${qw(typed, eun)} 사전에 없어요.`, k: 'bad' });
       return;
     }
-    rightRef.current += 1; setRight(rightRef.current); onSeat(choPay(rightRef.current, time, hint)); cornerCard();
+    rightRef.current += 1; setRight(rightRef.current); sumRef.current += choAnswerPay(time, elRef.current, hint); onSeat(choPay(sumRef.current)); cornerCard();
     next(true, `정답! ${ieyo(`「${w.w}」`)}${w.w !== q.w ? ` (출제 단어: ${q.w})` : ''}`);
   };
   const pass = () => { const q = cur; if (!q || shown || doneQ.current === idx || ended.current) return; const o = others(q, q.w); next(false, `넘겼어요. 정답: ${q.w}${o.length ? ` (${o.join(', ')}도 정답)` : ''}`); };

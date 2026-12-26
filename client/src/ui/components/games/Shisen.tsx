@@ -9,10 +9,11 @@ import { useApp } from '../../store';
 import { howtoOpen } from '../bits';
 import { startPlay } from '../../../game/games/common';
 import { today } from '../../../game/tp';
+import { timePayText } from '../../../game/games/pay';
 import { spriteUrls } from '../../../game/dex';
 import { itemSrcs } from '../../assets';
 import {
-  makeBoard, boardAfter, joinPaths, segPaths, lineFor, lineSeq, lineText, blockName, dailySeed, freeSeed, shisenPay, mmss,
+  makeBoard, boardAfter, joinPaths, segPaths, lineFor, lineSeq, lineText, blockName, dailySeed, freeSeed, shisenPay, SHISEN_PAR, mmss,
   xy, at, N, TRADE, type Board, type BlockKey, type TraceRule, type Line,
 } from '../../../game/games/shisen';
 import { GameFrame, useSeat, cornerResult, payRound, PRACTICE } from './frame';
@@ -241,14 +242,14 @@ export function ShisenGame({ onClose }: { onClose: () => void }) {
           <div className="ss-cards pc-grid2">
             <div className="ss-card">
               <b>📅 데일리 {dailySave?.done && <span className="ss-check">✓</span>}</b>
-              <span className="muted">날짜마다 모두가 같은 판 · 하루 한 번 · TP 1.5배</span>
+              <span className="muted">날짜마다 모두가 같은 판 · 하루 한 번<br />{timePayText(SHISEN_PAR, 1.5)}</span>
               {dailySave?.done ? <span>오늘 기록 <b>{mmss(dailySave.ms)}</b> · 다음 문제까지 {hms(untilNext())}</span>
                 : dailySave ? <span>진행 중 · {mmss(dailySave.ms)} · 지운 계통 {dailySave.cleared.length}</span> : <span className="muted">아직 안 풀었어요.</span>}
               <button className="btn primary" data-numkeys onClick={() => begin('daily')}>{dailySave?.done ? '결과 보기' : dailySave ? '이어하기' : '시작'}</button>
             </div>
             <div className="ss-card">
               <b>♾ 자유</b>
-              <span className="muted">새 판이 끝없이 나와요</span>
+              <span className="muted">새 판이 끝없이 나와요<br />{timePayText(SHISEN_PAR)}</span>
               <span>최고 기록 <b>{bt ? mmss(bt) : '미기록'}</b>{freeSave && <> · 진행 중 {mmss(freeSave.ms)}</>}</span>
               <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
                 <button className="btn primary" data-numkeys onClick={() => begin('free')}>{freeSave ? '이어하기' : '시작'}</button>

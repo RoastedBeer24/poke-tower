@@ -116,3 +116,5 @@ export function reshuffle(b: ShBoard, r: () => number = Math.random): ShBoard {
   return makeBoard(r); // too many rocks: a fresh board
 }
 export const shufflePay = (st: ShStage, movesLeft: number) => st.pay + st.perMove * movesLeft;
+/** Out of moves: up to 40% of the clear pay by the damage done. */
+export const shuffleLoss = (st: ShStage, hpLeft: number) => Math.round(st.pay * 0.4 * Math.max(0, 1 - hpLeft / st.hp));

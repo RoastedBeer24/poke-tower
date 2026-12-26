@@ -358,20 +358,20 @@ export function cpuInput(b: PlBoard, cpu: Cpu): PlInput {
 }
 
 // ---------------- matches ----------------
-export interface Rival { id: string; name: string; who: string; mon: string; skill: CpuSkill; speed: number; colors: number; pay: number; line: string }
+export interface Rival { id: string; name: string; who: string; mon: string; skill: CpuSkill; speed: number; colors: number; pay: number /** every win after the first (about 150-300 TP a minute) */; again: number; line: string }
 const sk = (move: number, think: number, chain: number, miss: number, low: number): CpuSkill => ({ move, think, chain, miss, low });
 /** 스타디움: the Kanto leaders in order, then the last three. `who` = the bust in public/portraits/npc ('' = the Pokemon itself). */
 export const RIVALS: Rival[] = [
-  { id: 'brock', name: '웅', who: 'brock', mon: 'onix', skill: sk(14, 50, 0, 0.5, 3), speed: 620, colors: 5, pay: 400, line: '바위처럼 단단한 내 퍼즐을 무너뜨려 봐!' },
-  { id: 'misty', name: '이슬', who: 'misty', mon: 'starmie', skill: sk(12, 42, 0.1, 0.42, 3), speed: 580, colors: 5, pay: 500, line: '물 흐르듯 이어지는 내 연쇄를 보여 줄게!' },
-  { id: 'surge', name: '마티스', who: 'surge', mon: 'raichu', skill: sk(10, 36, 0.15, 0.36, 4), speed: 540, colors: 5, pay: 600, line: '전장에서도 퍼즐에서도 속도가 생명이다!' },
-  { id: 'erika', name: '민화', who: 'erika', mon: 'vileplume', skill: sk(9, 32, 0.3, 0.3, 4), speed: 510, colors: 5, pay: 700, line: '차분하게, 한 줄씩 피워 볼까요?' },
-  { id: 'koga', name: '독수', who: 'koga', mon: 'weezing', skill: sk(8, 27, 0.4, 0.24, 4), speed: 470, colors: 5, pay: 850, line: '방해 블록의 독, 천천히 퍼질 것이다. 훠훠훠!' },
-  { id: 'sabrina', name: '초련', who: 'sabrina', mon: 'alakazam', skill: sk(7, 22, 0.6, 0.17, 5), speed: 430, colors: 5, pay: 1000, line: '이 승부의 끝은 이미 보였어.' },
-  { id: 'blaine', name: '강연', who: 'blaine', mon: 'arcanine', skill: sk(6, 18, 0.7, 0.12, 5), speed: 390, colors: 5, pay: 1200, line: '우오오! 불타는 연쇄로 태워 주마!' },
-  { id: 'giovanni', name: '비주기', who: 'giovanni', mon: 'persian', skill: sk(5, 14, 0.85, 0.08, 5), speed: 350, colors: 5, pay: 1400, line: '힘이란 무엇인지 알려 주지.' },
-  { id: 'blue', name: '그린', who: 'blue', mon: 'blastoise', skill: sk(4, 11, 1, 0.05, 6), speed: 310, colors: 6, pay: 1700, line: '이 몸이 세상에서 제일 세다는 걸 보여 주지!' },
-  { id: 'mewtwo', name: '뮤츠', who: '', mon: 'mewtwo', skill: sk(3, 7, 1.1, 0.02, 6), speed: 270, colors: 6, pay: 2200, line: '…….' },
+  { id: 'brock', name: '웅', who: 'brock', mon: 'onix', skill: sk(14, 50, 0, 0.5, 3), speed: 620, colors: 5, pay: 400, again: 400, line: '바위처럼 단단한 내 퍼즐을 무너뜨려 봐!' },
+  { id: 'misty', name: '이슬', who: 'misty', mon: 'starmie', skill: sk(12, 42, 0.1, 0.42, 3), speed: 580, colors: 5, pay: 500, again: 500, line: '물 흐르듯 이어지는 내 연쇄를 보여 줄게!' },
+  { id: 'surge', name: '마티스', who: 'surge', mon: 'raichu', skill: sk(10, 36, 0.15, 0.36, 4), speed: 540, colors: 5, pay: 600, again: 550, line: '전장에서도 퍼즐에서도 속도가 생명이다!' },
+  { id: 'erika', name: '민화', who: 'erika', mon: 'vileplume', skill: sk(9, 32, 0.3, 0.3, 4), speed: 510, colors: 5, pay: 700, again: 600, line: '차분하게, 한 줄씩 피워 볼까요?' },
+  { id: 'koga', name: '독수', who: 'koga', mon: 'weezing', skill: sk(8, 27, 0.4, 0.24, 4), speed: 470, colors: 5, pay: 850, again: 650, line: '방해 블록의 독, 천천히 퍼질 것이다. 훠훠훠!' },
+  { id: 'sabrina', name: '초련', who: 'sabrina', mon: 'alakazam', skill: sk(7, 22, 0.6, 0.17, 5), speed: 430, colors: 5, pay: 1000, again: 680, line: '이 승부의 끝은 이미 보였어.' },
+  { id: 'blaine', name: '강연', who: 'blaine', mon: 'arcanine', skill: sk(6, 18, 0.7, 0.12, 5), speed: 390, colors: 5, pay: 1200, again: 700, line: '우오오! 불타는 연쇄로 태워 주마!' },
+  { id: 'giovanni', name: '비주기', who: 'giovanni', mon: 'persian', skill: sk(5, 14, 0.85, 0.08, 5), speed: 350, colors: 5, pay: 1400, again: 780, line: '힘이란 무엇인지 알려 주지.' },
+  { id: 'blue', name: '그린', who: 'blue', mon: 'blastoise', skill: sk(4, 11, 1, 0.05, 6), speed: 310, colors: 6, pay: 1700, again: 850, line: '이 몸이 세상에서 제일 세다는 걸 보여 주지!' },
+  { id: 'mewtwo', name: '뮤츠', who: '', mon: 'mewtwo', skill: sk(3, 7, 1.1, 0.02, 6), speed: 270, colors: 6, pay: 2200, again: 1100, line: '…….' },
 ];
 /** The rows come faster as a match goes on: frames a row after `sec` seconds. */
 export const speedAt = (base: number, sec: number) => Math.max(110, Math.round(base * Math.pow(0.9, sec / 20)));
@@ -380,7 +380,7 @@ export const marathonLevel = (cleared: number) => Math.min(30, 1 + Math.floor(cl
 export const marathonSpeed = (lv: number) => Math.max(75, Math.round(620 * Math.pow(0.915, lv - 1)));
 export const marathonPay = (score: number) => Math.min(6000, Math.round(score / 12) * 1);
 /** TP for a stadium match: the rival's, a little for a lost one that lasted. */
-export const rivalPay = (r: Rival, won: boolean, sec: number, chain: number) => (won ? r.pay + Math.min(5, chain - 1) * 40 : Math.min(120, Math.floor(sec / 60) * 40));
+export const rivalPay = (r: Rival, won: boolean, sec: number, chain: number, first: boolean) => (won ? (first ? r.pay : r.again) + Math.min(5, chain - 1) * 40 : Math.min(120, Math.floor(sec / 60) * 40));
 
 // ---------------- what the screen draws (also what an online player sends of their board) ----------------
 /** cells: rows 0..VIEW_H-1, 0 empty, else colour (7 = part of a block) | look << 3. */

@@ -93,8 +93,8 @@ describe('포케핍스', () => {
   });
 
   it('pays by difficulty and time, dailies a quarter more', () => {
-    expect(pipsPay('normal', 60, false)).toBe(500);
-    expect(pipsPay('hard', 60, true)).toBe(1630);
-    expect(pipsPay('hard', 99999, false)).toBe(650);
+    expect(pipsPay('normal', 240, false)).toBe(560);
+    expect(pipsPay('hard', 600, true)).toBe(1750);
+    expect(pipsPay('hard', 99999, false)).toBe(700);
   });
 });

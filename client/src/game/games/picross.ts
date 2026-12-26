@@ -5,15 +5,16 @@
 // Picross DS's assist rule: a wrong fill costs time (an empty cell turns into an X; a cell of another colour stays
 // empty); the board is done when every coloured cell is filled.
 import data from '../../data/picross.json'; // not in data/gen: kept out of the gamedata chunk, loaded with the game
+import { timePay } from './pay';
 
 export interface Puzzle { n: number; w: number; h: number; p: string[]; g: string }
 export const PUZZLES = data as Puzzle[];
 export type PicrossSize = 's' | 'm' | 'l';
-/** Board classes by the longer side; time in seconds, pay = TP for a board solved at once (down to 60% at the buzzer). */
-export const PIC_SIZES: Record<PicrossSize, { label: string; max: number; time: number; pay: number; penalty: number }> = {
-  s: { label: '작은 판', max: 19, time: 15 * 60, pay: 800, penalty: 20 },
-  m: { label: '중간 판', max: 24, time: 25 * 60, pay: 1400, penalty: 30 },
-  l: { label: '큰 판', max: 30, time: 40 * 60, pay: 2200, penalty: 40 },
+/** Board classes by the longer side; time (the limit) and par (the usual time, see pay.ts) in seconds. */
+export const PIC_SIZES: Record<PicrossSize, { label: string; max: number; time: number; par: number; penalty: number }> = {
+  s: { label: '작은 판', max: 19, time: 15 * 60, par: 6 * 60, penalty: 20 },
+  m: { label: '중간 판', max: 24, time: 25 * 60, par: 10 * 60, penalty: 30 },
+  l: { label: '큰 판', max: 30, time: 40 * 60, par: 15 * 60, penalty: 40 },
 };
 export const sizeOf = (p: Puzzle): PicrossSize => { const m = Math.max(p.w, p.h); return m <= PIC_SIZES.s.max ? 's' : m <= PIC_SIZES.m.max ? 'm' : 'l'; };
 
@@ -47,8 +48,8 @@ export function pickPuzzle(size: PicrossSize, recent: number[] = [], r: () => nu
 export type Cell = number;
 export const X_MARK = -1, X_WRONG = -2;
 export const isDone = (sol: number[], cells: Cell[]) => sol.every((v, i) => !v || cells[i] === v);
-/** TP for a solved board: the full pay with time left, down to 60% at the buzzer. */
-export const picrossPay = (size: PicrossSize, left: number) => Math.round(PIC_SIZES[size].pay * (0.6 + 0.4 * Math.max(0, Math.min(1, left / PIC_SIZES[size].time))));
+/** TP for a solved board by the time used (wrong fills count as time). */
+export const picrossPay = (size: PicrossSize, left: number) => timePay(PIC_SIZES[size].par, PIC_SIZES[size].time - Math.max(0, left));
 /** A line whose coloured cells are all filled (its clue is shown dimmed). */
 export function lineDone(sol: number[], cells: Cell[], idx: number[]) {
   return idx.every(i => !sol[i] || cells[i] === sol[i]);

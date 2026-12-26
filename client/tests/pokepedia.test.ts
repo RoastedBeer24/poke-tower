@@ -120,7 +120,7 @@ describe('pokepedia play', () => {
     const base = { ...newPedia('free', 1), answer: 'pikachu', opened: [1, 2, 3], guesses: 1, done: 'solved' as const };
     expect(pediaPay(base)).toBe(540);
     expect(pediaPay({ ...base, mode: 'daily' })).toBe(810);
-    expect(pediaPay({ ...base, opened: Array.from({ length: 25 }, (_, i) => i) })).toBe(120);
+    expect(pediaPay({ ...base, opened: Array.from({ length: 27 }, (_, i) => i) })).toBe(120);
     expect(pediaPay(giveUp({ ...base, done: undefined }))).toBe(0);
     for (const g of [1, 9, 13, 18, 30]) { const p = pediaPay({ ...base, opened: [], guesses: g }); expect(p).toBeGreaterThanOrEqual(120); expect(p).toBeLessThanOrEqual(3000); }
   });

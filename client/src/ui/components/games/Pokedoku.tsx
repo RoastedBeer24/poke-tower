@@ -8,7 +8,7 @@ import { TYPES, iconUrl } from '../../../game/dex';
 import { startPlay } from '../../../game/games/common';
 import { today } from '../../../game/tp';
 import {
-  DOKU_PAY, clearMarksFor, conflicts, dokuDailySeed, dokuMon, dokuPay, isSolved, makeDoku, nextMark, pairHints, pairTypes, searchMons, typeDone,
+  DOKU_PAR, clearMarksFor, conflicts, dokuDailySeed, dokuMon, dokuPay, isSolved, makeDoku, nextMark, pairHints, pairTypes, searchMons, typeDone,
   type DokuBoard, type DokuMon, type DokuSize, type Marks,
 } from '../../../game/games/pokedoku';
 import { howtoOpen } from '../bits';
@@ -16,6 +16,7 @@ import { Kbd } from '../Kbd';
 import { GameFrame, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 import { TypeChip } from './typeChip';
 import './pokedoku.css';
+import { timePayText } from '../../../game/games/pay';
 
 type Status = 'play' | 'won' | 'gave';
 interface Save { n: DokuSize; daily: boolean; day: number; seed: number; cells: (string | null)[]; flip: boolean[]; marks: Marks[]; secs: number; status: Status; paid?: number }
@@ -244,7 +245,7 @@ export function PokedokuGame({ onClose }: { onClose: () => void }) {
               : `최고 기록: ${([3, 6, 9] as DokuSize[]).map(s => `${s}×${s} ${best[s] ? mmss(best[s]!) : '-'}`).join(' · ')}`}
           </span>
           <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>
-            완성하면 {DOKU_PAY[n].pay.toLocaleString()} TP(기준 {Math.round(DOKU_PAY[n].par / 60)}분 안, 늦으면 절반까지){daily ? ' × 1.25' : ''}
+            {timePayText(DOKU_PAR[n], daily ? 1.25 : 1)}
           </span>
           {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
           <button className="btn primary" data-numkeys disabled={busy} onClick={start}>

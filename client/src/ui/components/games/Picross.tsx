@@ -8,6 +8,7 @@ import { blockedWhy, startPlay } from '../../../game/games/common';
 import { clues, inkOn, isDone, lineDone, pickPuzzle, picrossPay, PIC_SIZES, PUZZLES, sizeOf, solutionOf, X_MARK, X_WRONG, type Cell, type PicrossSize, type Puzzle } from '../../../game/games/picross';
 import { monStaticNum } from '../../assets';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
+import { parPay } from '../../../game/games/pay';
 
 const recent: number[] = [];
 /** '피카츄였어요' / '이상해씨였어요' / '리자몽이었어요' */
@@ -228,7 +229,7 @@ export function PicrossGame({ onClose }: { onClose: () => void }) {
           <div className="col" style={{ gap: 6 }} data-numkeys>
             {(['s', 'm', 'l'] as PicrossSize[]).map(s => (
               <button key={s} className={'btn' + (size === s ? ' primary' : '')} onClick={() => setSize(s)}>
-                {PIC_SIZES[s].label} <span className="muted">({s === 's' ? '' : `${PIC_SIZES[s === 'm' ? 's' : 'm'].max + 1}~`}{PIC_SIZES[s].max}칸 · {counts[s]}종 · 최대 {PIC_SIZES[s].pay} TP · {PIC_SIZES[s].time / 60}분)</span>
+                {PIC_SIZES[s].label} <span className="muted">({s === 's' ? '' : `${PIC_SIZES[s === 'm' ? 's' : 'm'].max + 1}~`}{PIC_SIZES[s].max}칸 · {counts[s]}종 · 기준 {PIC_SIZES[s].par / 60}분에 {parPay(PIC_SIZES[s].par).toLocaleString()} TP · 제한 {PIC_SIZES[s].time / 60}분)</span>
               </button>
             ))}
           </div>

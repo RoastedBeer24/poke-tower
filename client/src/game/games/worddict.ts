@@ -373,13 +373,19 @@ export function choBoxes(q: ChoQ, hint: boolean, time: number, elapsed: number):
 }
 
 // ---------------------------------------------------------------- TP
-export const PAY_CAP = 1800;
-/** RUSH: 12 TP a point. */
-export const rushPay = (score: number) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 7)));
-/** CRUSH: 8 TP a point, +300 for a board cleared. */
-export const crushPay = (score: number, cleared: boolean) => Math.min(PAY_CAP, Math.max(0, Math.round(score * 5) + (cleared ? 200 : 0)));
-/** 초성퀴즈: per right answer by the time limit (shorter = more), x0.8 with the hint on. */
-export const CHO_PER: Record<ChoTime, number> = { 5: 36, 10: 27, 20: 21, 0: 12 };
-export const choPay = (right: number, time: ChoTime, hint: boolean) => Math.min(PAY_CAP, Math.round(right * CHO_PER[time] * (hint && time > 0 ? 0.8 : 1)));
+export const PAY_CAP = 6000;
+/** RUSH and CRUSH: the same TP for every point. */
+export const POINT_TP = 7;
+const capped = (n: number) => Math.min(PAY_CAP, Math.max(0, Math.round(n)));
+export const rushPay = (score: number) => capped(score * POINT_TP);
+/** CRUSH: a board cleared pays more, the more time is left. */
+export const CLEAR_TP = 150, CLEAR_SEC = 2;
+export const crushBonus = (left: number) => Math.round(CLEAR_TP + CLEAR_SEC * Math.max(0, left));
+export const crushPay = (score: number, cleared: boolean, left = 0) => capped(score * POINT_TP + (cleared ? crushBonus(left) : 0));
+/** 초성퀴즈: TP for a right answer halfway through the time limit; x1.3 at once down to x0.7 at the last moment (no limit = flat), x0.8 with the hint on. */
+export const CHO_PER: Record<ChoTime, number> = { 5: 30, 10: 27, 20: 24, 0: 12 };
+export const choAnswerPay = (time: ChoTime, elapsed: number, hint: boolean) => CHO_PER[time] * (time ? (1.3 - 0.6 * Math.max(0, Math.min(1, elapsed / time))) * (hint ? 0.8 : 1) : 1);
+/** The round: its right answers' TP added up. */
+export const choPay = (sum: number) => capped(sum);
 
 export const WORDDICT_HOWTO: HowToSection[] = HOWTO.worddict;

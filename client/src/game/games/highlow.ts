@@ -2,7 +2,7 @@
 // Each right guess grows the pot; cash out any time, a wrong guess loses it. Equal = a free pass.
 import { ORIGINAL_SPECIES as ALL_SPECIES, species } from '../dex';
 
-export const HL_STAKE = 30;
+export const HL_STAKE = 150;
 export const HL_MULT = [1, 1.5, 2.2, 3.2, 4.5, 6.5, 9, 13, 18, 25, 40];
 export const HL_MAX = HL_MULT.length - 1;
 export type Stat = 'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe' | 'bst';

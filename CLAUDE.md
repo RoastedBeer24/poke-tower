@@ -7,6 +7,9 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 **Don't ask the owner about obvious things:** game mechanics follow the original games, and any known bug or loose end gets fixed
 right away (then reported). Ask only real design decisions with no clear answer.
 
+**Never do or suggest again** (owner's decisions): weekly challenges, resident friendship / requests, 배틀 묘수풀이 (battle puzzles), 메가 도장, 대량발생 (mass
+outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climbs), 사진 모드, 별 관측, 내 농장 직판장 (own farm shop).
+
 ## Layout
 - `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.
   - `src/game/` rules with no UI: `run.ts` (a climb), `trainers.ts`, `map.ts`, `events.ts`, `items.ts`,
@@ -376,6 +379,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   and refunds stall spending up to their price as an inbox gift `toolsback`; new names so a union merge can't bring them back), 원예 (seeds / fertilizers),
   광석 (`buyOre`), 가구 (`decorOfDay`: 8 pieces a day, same on every device). TP source 'bazaar'. Rods and fishing gear stay
   at 낚시의 집 (owner's call). A new stall = one more `STALLS` entry (and a free spot on the square); tests `tests/bazaar.test.ts`.
+  Puzzle / score pay (owner's call, 2026-12: strictly by time or by score, no flat stretches or jumps): `games/pay.ts`. Timed boards (`timePay`: 포케도쿠, 포케핍스, 피크로스, 사천성) pay
+  `PUZZLE_RATE` 140 TP per minute of the board's usual time `par` and ±56 TP a minute around it (x1.4 at most, never under half); score games go along straight lines (`scorePay`:
+  상성 스피드 by accuracy, 포케피디아 by points) or a fixed TP a point (사전 `POINT_TP`; 초성 `choAnswerPay` by the time left). A new puzzle only needs its par. Stadium rivals pay `pay` the
+  first time, `again` after. `tests/gamePay.test.ts` also checks that the HOWTO texts say the same numbers.
   게임 설명 (owner's call: every minigame can be explained): `game/games/howto.ts` `HOWTO` (sections of lines per game,
   incl. slots / quiz / dig / vein / forge / forgegame / market); `bits.tsx` `Modal` prop `help` = a 「❓ 설명」 button and
   the `HowTo` window over it (opens by itself the first time, `pt:howto:<id>` in localStorage, not with `?e2e`; while open

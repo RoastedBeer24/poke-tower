@@ -10,6 +10,7 @@ import { Dex, species, toID, koSpecies, koItem } from '../dex';
 import { REGION_FORM_IDS } from '../battle/custom';
 import { Rng } from '../rng';
 import { HOWTO, type HowToSection } from './howto';
+import { timePay } from './pay';
 
 // ---------- the lines ----------
 /** A waypoint: '통신교환' (`TRADE`) or an evolution item's id. */
@@ -371,12 +372,9 @@ export function dailySeed(day: number): number {
   return h;
 }
 export const freeSeed = () => Math.floor(Math.random() * 2 ** 31);
-/** TP for a cleared board: full pay (1,000) within 4 minutes, down to the floor at 20; the daily pays half again. */
-export function shisenPay(ms: number, daily: boolean): number {
-  const t = Math.max(0, Math.min(1, (ms / 60000 - 4) / 16));
-  const base = 1000 - 600 * t;
-  return Math.round((daily ? base * 1.5 : base) / 10) * 10;
-}
+/** The usual time for a board (26 lines on average), seconds. */
+export const SHISEN_PAR = 6 * 60;
+export const shisenPay = (ms: number, daily: boolean) => timePay(SHISEN_PAR, ms / 1000, daily ? 1.5 : 1);
 export const mmss = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export const SHISEN_HOWTO: HowToSection[] = HOWTO.shisen;

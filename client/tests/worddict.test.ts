@@ -3,7 +3,7 @@ import { Rng } from '../src/game/rng';
 import {
   dictOf, lookup, choOf, newRush, rushTry, placements, placeable, fits, rushHint, cellsOf, RUSH_REVEAL,
   newCrush, crushTry, crushFind, crushCleared, readPath, hamiltonian, adjacent,
-  choQuestions, choAnswer, choAnswers, choBoxes, rushPay, crushPay, choPay, PAY_CAP, WORDDICT_HOWTO,
+  choQuestions, choAnswer, choAnswers, choBoxes, rushPay, crushPay, choPay, choAnswerPay, PAY_CAP, WORDDICT_HOWTO,
   type RushState,
 } from '../src/game/games/worddict';
 
@@ -232,12 +232,12 @@ describe('TP', () => {
     expect(rushPay(0)).toBe(0);
     expect(rushPay(50)).toBe(350);
     expect(rushPay(1000)).toBe(PAY_CAP);
-    expect(crushPay(100, false)).toBe(500);
-    expect(crushPay(100, true)).toBe(700);
-    expect(choPay(10, 5, false)).toBe(360);
-    expect(choPay(10, 5, true)).toBe(288);
-    expect(choPay(10, 0, true)).toBe(120);
-    expect(choPay(50, 5, false)).toBe(PAY_CAP);
+    expect(crushPay(100, false)).toBe(700);
+    expect(crushPay(100, true, 30)).toBe(700 + 150 + 60);
+    expect(choAnswerPay(5, 2.5, false)).toBeCloseTo(30); expect(choAnswerPay(5, 0, false)).toBeCloseTo(39); expect(choAnswerPay(5, 5, false)).toBeCloseTo(21);
+    expect(choAnswerPay(10, 5, true)).toBeCloseTo(21.6);
+    expect(choAnswerPay(0, 99, true)).toBe(12);
+    expect(choPay(1e6)).toBe(PAY_CAP);
   });
   it('has an explanation', () => {
     expect(WORDDICT_HOWTO.length).toBeGreaterThan(3);
