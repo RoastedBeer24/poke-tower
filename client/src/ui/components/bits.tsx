@@ -116,10 +116,10 @@ export function Modal({ children, onClose, title, className, help }: { children:
   );
 }
 const howKey = (id: HowToId) => 'pt:howto:' + id;
-function seenHowTo(id: HowToId): boolean {
+export function seenHowTo(id: HowToId): boolean {
   try { return /[?&]e2e/.test(location.search) || !!localStorage.getItem(howKey(id)); } catch { return true; }
 }
-function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), '1'); } catch { /* private mode */ } }
+export function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), '1'); } catch { /* private mode */ } }
 
 // While an explanation is open the game behind it gets no keys (its own handlers sit on window too): this listener is
 // added when this module loads, before any game's, so it runs first. Space / Enter / U close the explanation; Esc goes

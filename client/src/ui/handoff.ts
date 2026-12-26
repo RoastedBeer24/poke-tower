@@ -38,6 +38,10 @@ export const alphaFriends: { list: (map: string) => { id: string; name: string }
 export function setAlphaWon(t: CatchTarget) { alpha.won = { ...t, alpha: true }; }
 export function takeAlphaCatch(): CatchTarget | null { const w = alpha.won; alpha.won = null; return w; }
 
+// ---- 전설 보스전: the wild one to fight (null = a practice fight at the tower's desk), and which boss
+export const legend: { pending: { sp: string; foe: CatchTarget | null } | null } = { pending: null };
+export function startLegend(sp: string, foe: CatchTarget | null = null) { legend.pending = { sp, foe }; go('legend'); }
+
 /** Check every achievement now (cheap: writes only when something is newly earned). New ones are shown by the unlock
  *  effect (components/AchieveFx.tsx, which hears checkAchievements) and noted in the 알림함. */
 export function checkAchievementsNow(_delay = 0) {

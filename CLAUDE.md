@@ -704,6 +704,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   포켓몬 찾기 (owner's pick 22, `game/monFinder.ts` `whereIs`, `ui/components/MonFinder.tsx`, the phone's app + X menu 도감): name / 초성 → wild places with
   hours, weather, months and the next chance (`nextOpen`, 14 days ahead), out there now, fishing, scout (`scoutKind`), evolution, roamers, thieves; taxi there.
   A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.
+  전설 보스전 (owner's call, 2026-12: Legends Z-A style, real time, 전설급 only, each boss its own attacks, never shared templates): `game/legend/`: `engine.ts` (`Fight`, 1/60 s, seeded; `Haz` = circle / ring / line / cone / shot / wall /
+  field with `tell` then `live`: `covers` is BOTH what is drawn on the ground and what hits; roll = unhurt; three phases, the big attack leaves it `EXPOSED`; gauge = Mega or 기세), `moves.ts` (`lmove`: any real move → way, prep, cooldown; damage by the battle's
+  own calculator), `bosses/<sp>.ts` (acts as little scripts `c.at(t, ...)`), `list.ts` (`LEGEND_BOSSES`, `hasBoss`: small, for the town), `bot.ts`. A new boss = its file, `index.ts`, `list.ts`, `tools/legend.py` `BOSS` + `tools/legendplaces.py`, then the tests
+  (every attack must be got through unhurt) and `LEGBAL=1 N=20 SP=<sp> npx vitest run tests/legend.test.ts` (careful bot ~65-80%, casual ~20-35%, 2-3.5 min). Picture `ui/components/legend/scene.ts` (canvas ~640x360 scaled; pixelfx LIVE from `src/vendor/pixelfx`;
+  lava / sea worked out a quarter a frame), sounds `se.ts`, screen `ui/screens/LegendBattle.tsx` (HUD in DOM; `?e2e`: `window.__ptLegend`). Pokemon = SpriteCollab sheets `public/legend/mons` (without one: the town follower). In: a wild boss's 「도전하기」 (`useTownLife` →
+  `handoff.ts` `startLegend`; a win = `beatAlpha`, then the throw at `ALPHA_SURE`; it can't be caught before: `catchBlock`; an 우두머리 one = `hard`) or practice from the tower lobby's 전설 연구가 (no catch, no TP). `meta.legend[sp]` {n 'count', t 'min' tenths of a second}.
+  Legends without a fight yet are caught as before. Tests `tests/legend.test.ts`.
   화산 온천 (owner's pick 13, `game/spa.ts`, `ui/components/Spa.tsx`): at 불꽃산 기슭 (`volcano.py` 'o': Lavaridge Town's own rock-rimmed spring, its ground swapped
   for ash by `mapkit` `Map.mix`); up to 3 box Pokemon soak in real time (1 friendship / 4 min, 15 a day each, `meta.spa`), `moodOf` by type: Water swims, Fire /
   Ground / Rock only dip their feet on the rim; bathers are town spots (`Spot.shallow` = clipped less than pond ones), steam / ripples pixelfx `spa_*`.

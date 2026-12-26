@@ -1,0 +1,414 @@
+// The picture of the 전설 보스전 (game/legend/engine.ts), drawn at the game's own pixel size: the place, everybody on it by who stands in front, and pixelfx (vendor/pixelfx) live in
+// two frames: one on the ground (what is about to be hit, exactly as the engine measures it; ripples, scorch marks) and one over everybody (beams, bursts, numbers).
+import places from '../../../data/legendplaces.json';
+import monData from '../../../data/legendmons.json';
+import { angleOf, covers, lit, radiusOf, wallAt, wrap, type Fight, type Haz, type LEvent } from '../../../game/legend/engine';
+import { species } from '../../../game/dex';
+import { followerSprite } from '../../follow';
+import { at, bolt, clearFrame, createFrame, createFx, crystal, forks, FX, hex, Lights, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
+
+const BASE = import.meta.env.BASE_URL, W0 = 640, H0 = 480, TAU = Math.PI * 2, PI = Math.PI;
+const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+type Sheet = [number, Record<string, number[]>];
+const MONS = monData as unknown as Record<string, Sheet>;
+const PLACES = places as unknown as Record<string, { cut: Record<string, number[]>; props: [string, number, number][] }>;
+export const legendSheet = (form: string): string | null => { if (MONS[form]) return form; const b = species(form); const base = species(b.baseSpecies).id; return MONS[base] ? base : null; };
+export const TYPE_RAMP: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'leaf', Electric: 'volt', Ice: 'ice', Psychic: 'neon', Ghost: 'shadow', Dark: 'shadow', Dragon: 'arcane', Fairy: 'neon', Poison: 'poison', Ground: 'earth', Rock: 'stone', Steel: 'metal', Fighting: 'ember', Normal: 'bone', Flying: 'cyber', Bug: 'leaf' };
+const ramp = (t: string) => RAMP[TYPE_RAMP[t] ?? 'bone']!;
+const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(clamp(a) * 255) << 24)) >>> 0;
+
+// ---- pictures
+const pics = new Map<string, HTMLImageElement>();
+export function pic(src: string) { let im = pics.get(src); if (!im) { im = new Image(); im.src = src; pics.set(src, im); } return im; }
+const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+
+// ---- textures of the ground: 128 px, seamless
+const N = 128, noiseMap = new Float32Array(N * N), crackMap = new Float32Array(N * N);
+let mapsMade = false;
+function makeMaps() {
+  if (mapsMade) return; mapsMade = true;
+  const r = new Rng(11), pts: number[][] = []; for (let i = 0; i < 34; i++) pts.push([r.next() * N, r.next() * N]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    noiseMap[y * N + x] = tileFbm(x / 16, y / 16, 8, 8, 5, 3);
+    let a = 1e9, b = 1e9; for (const p of pts) { let dx = Math.abs(p[0]! - x), dy = Math.abs(p[1]! - y); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = Math.hypot(dx, dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    crackMap[y * N + x] = b - a;
+  }
+}
+const nz = (x: number, y: number) => noiseMap[((y | 0) & 127) * N + ((x | 0) & 127)]!;
+const ck = (x: number, y: number) => crackMap[((y | 0) & 127) * N + ((x | 0) & 127)]!;
+
+// ---- how each attack is shown before it lands: edge, inside, the bright part, the pattern of the ground
+const LQ = 32, DEEP = ['#05040f', '#0a0820', '#120f34', '#1b184a', '#2a2566', '#4a3f96', '#8a7cd8'].map(hex); // the liquid's margin round the view; the dark round the crystal cave
+interface Tell { edge: number; fill: number; hot: number; tex: 'crack' | 'water' | 'psy' | 'ice' }
+const T = (edge: string, fill: string, hot: string, tex: Tell['tex']): Tell => ({ edge: hex(edge), fill: hex(fill), hot: hex(hot), tex });
+const EARTH = T('#ffb347', '#d8401a', '#fff0a0', 'crack'), FIRE = T('#ff7a2a', '#c4200f', '#ffd25a', 'crack'), SUN = T('#f4ff9a', '#d8a020', '#ffffff', 'crack');
+const SEA = T('#9be8ff', '#1f6fe0', '#ffffff', 'water'), ICE = T('#d8f4ff', '#58b4ec', '#ffffff', 'ice'), VOLT = T('#fff08a', '#e8a218', '#ffffff', 'water'), PSY = T('#ff9af0', '#a02cd8', '#ffffff', 'psy');
+const TELL: Record<string, Tell> = { spike: EARTH, blast: FIRE, flamearm: FIRE, slam: EARTH, meteor: FIRE, solar: SUN, spikefield: EARTH, jet: SEA, lane: SEA, icebeam: ICE, whirl: SEA, breach: SEA, bolt: VOLT, cut: PSY, crystal: PSY };
+
+interface Spike { x: number; y: number; h: number; w: number; lean: number; t: number; life: number; ramp: string[] }
+interface Mark { k: 'scorch' | 'ripple' | 'crack' | 'wave'; x: number; y: number; r: number; t: number; life: number; c: number }
+interface Num { s: string; x: number; y: number; t: number; c: number; big: boolean }
+interface Ray { x0: number; y0: number; x1: number; y1: number; t: number; life: number; ramp: number[]; w: number }
+interface Ghost { form?: string; anim?: string; a0?: number; face: number; x: number; y: number; t: number; life: number; col?: number }
+const STONE = ['#1c0c08', '#3c1c12', '#6a321c', '#9a4c28', '#cc7038', '#f0a050', '#ffe0a0'];
+
+export class Scene {
+  cam = { x: 0, y: 0 }; private ground: Frame; private front: Frame; private gC: ImageData; private gL: ImageData; private fC: ImageData; private fL: ImageData;
+  private buf: HTMLCanvasElement; private bg: CanvasRenderingContext2D; private liq: HTMLCanvasElement; private lg: CanvasRenderingContext2D; private liqI: ImageData; private liqAt = -1; private liqJob: { x: number; y: number; t: number; row: number } | null = null; private liqMask: Uint8Array | null = null; private liqCam = { x: 0, y: 0 };
+  private tint: HTMLCanvasElement; private tg: CanvasRenderingContext2D;
+  parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
+  shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; private r = new Rng(7); private steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
+  constructor(private cv: HTMLCanvasElement, public f: Fight, private look: 'm' | 'f', readonly w: number, readonly h: number) {
+    makeMaps(); cv.width = w; cv.height = h;
+    const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
+    this.ground = fr(); this.front = fr(); this.gC = data(this.ground.color); this.gL = data(this.ground.light); this.fC = data(this.front.color); this.fL = data(this.front.light);
+    this.buf = can(w, h); this.bg = this.buf.getContext('2d')!; this.liq = can(w + LQ * 2, h + LQ * 2); this.lg = this.liq.getContext('2d')!; this.liqI = new ImageData(w + LQ * 2, h + LQ * 2); this.tint = can(128, 128); this.tg = this.tint.getContext('2d', { willReadFrequently: true })!;
+    this.parts = new Particles({ seed: 3 }); this.dust = new Particles({ seed: 4 });
+    pic(`${BASE}legend/places/${f.def.sp}.png`); pic(`${BASE}legend/places/${f.def.sp}_props.png`); for (const s of f.def.forms) pic(`${BASE}legend/mons/${s}.png`); pic(`${BASE}town/chars/hero_${look}.png`);
+    for (const a of f.team) { this.monPic(a.form); const m = f.megaForm(a); if (m) this.monPic(m); }
+    this.look3(1);
+  }
+  private monPic(form: string) { const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
+  private fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
+  private burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
+  private puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
+  quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
+  private look3(k: number) {
+    const h = this.f.hero, b = this.f.boss, gone = b.gone, tx = gone ? h.x : h.x * 0.58 + b.x * 0.42, ty = gone ? h.y : h.y * 0.5 + (b.y - 34) * 0.5, m = 70;
+    const cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty, h.y - this.h / 2 + 62, h.y + this.h / 2 - 74);
+    const x = clamp(cx - this.w / 2, -W0 / 2, Math.max(-W0 / 2, W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -H0 / 2, Math.max(-H0 / 2, H0 / 2 - this.h));
+    this.cam.x += (x - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k;
+  }
+  /** Where a point of the shown picture (0..1 across, 0..1 down) lies in the place. */
+  point(u: number, v: number) { return { x: this.cam.x + u * this.w, y: this.cam.y + v * this.h }; }
+
+  // ---------------- what the engine tells ----------------
+  hear(ev: LEvent[]) {
+    const f = this.f, R = this.r;
+    for (const e of ev) switch (e.k) {
+      case 'live': this.liveHaz(e.h); break;
+      case 'end': this.endHaz(e.h); break;
+      case 'roll': this.puff(e.x, e.y + 2, 6, 40, f.wet(e.x, e.y) ? '#9bdcff' : '#a08c78', 2.4); break;
+      case 'order': if (e.way !== 'touch') { const c = ramp(e.type); for (let i = 0; i < 8; i++) { const a = R.next() * TAU; this.parts.spawn(P.MOTE, e.x + Math.cos(a) * 16, e.y - 8 + Math.sin(a) * 12, -Math.cos(a) * 34, -Math.sin(a) * 26, 0.42, at(c, 0.8), 1); } this.lights.add(e.x, e.y - 8, 26, at(c, 0.6), 0.4, 0.45); } break;
+      case 'hit': this.hitFx(e); break;
+      case 'hurt': this.nums.push({ s: `${e.n}`, x: e.x, y: e.y - 26, t: 0, c: hex('#ff5a50'), big: true }); this.burst(e.x, e.y - 10, 12, 95, ramp(e.type)); this.quake(4); this.flash = 0.16; this.flashC = '#ff2a2a'; this.stop = 0.06; break;
+      case 'monhurt': this.nums.push({ s: `-${e.n}%`, x: e.x, y: e.y - 24, t: 0, c: hex('#ffb0a0'), big: false }); this.burst(e.x, e.y - 8, 6, 70, RAMP.bone!); break;
+      case 'dodge': this.nums.push({ s: 'DODGE', x: e.x, y: e.y - 30, t: 0, c: hex('#9bf8ff'), big: false }); this.lights.add(e.x, e.y - 8, 40, hex('#78e8ff'), 0.6, 0.35); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; this.parts.spawn(P.STREAK, e.x + Math.cos(a) * 8, e.y - 8 + Math.sin(a) * 8, Math.cos(a) * 60, Math.sin(a) * 60, 0.25, '#c8f8ff', 1); } break;
+      case 'guard': this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 26, t: 0, life: 0.4, c: hex('#8ff0ff') }); this.lights.add(e.x, e.y - 6, 34, hex('#58d8ff'), 0.6, 0.4); break;
+      case 'swap': { const a = f.team[e.i]!, o = f.team[e.from]!; this.puffBall(o.x, o.y); this.puffBall(a.x, a.y); break; }
+      case 'faint': { const a = f.team[e.i]!; this.puffBall(a.x, a.y); break; }
+      case 'heal': for (let i = 0; i < 14; i++) this.parts.spawn(P.STAR, e.x + R.range(-10, 10), e.y - R.range(0, 20), R.range(-6, 6), -R.range(20, 45), R.range(0.5, 0.9), at(RAMP.heal!, R.range(0.6, 1)), 1, i * 0.03); this.nums.push({ s: `+${e.n}`, x: e.x, y: e.y - 28, t: 0, c: hex('#7ee88a'), big: false }); break;
+      case 'mega': this.fx('manaBurst', e.x, e.y - 10, { palette: e.form ? RAMP.neon!.map(c => c) : RAMP.volt }); this.flash = 0.3; this.flashC = e.form ? '#ffd2f6' : '#fff0b0'; this.stop = 0.12; this.quake(3); break;
+      case 'phase': this.stop = 0.16; this.flash = 0.45; this.flashC = '#fff'; this.quake(8); this.roar(f.boss.x, f.boss.y); this.fx('plasma', f.boss.x, f.boss.y - 22, { palette: this.themeRamp() }); break;
+      case 'expose': this.quake(5); for (let i = 0; i < 10; i++) this.parts.spawn(P.STAR, f.boss.x + R.range(-18, 18), f.boss.y - R.range(20, 46), R.range(-20, 20), -R.range(10, 30), 0.8, '#fff08a', 1); break;
+      case 'blink': this.blinkFx(e.x, e.y, true); this.blinkFx(e.x2, e.y2, false); break;
+      case 'pop': this.fx('manaBurst', e.x, e.y - 14, { palette: RAMP.neon }); this.burst(e.x, e.y - 14, 16, 120, RAMP.neon!); if (e.real) { this.stop = 0.1; this.quake(5); } break;
+      case 'boom': this.boom(e.look, e.x, e.y); break;
+      case 'win': this.stop = 0.35; this.flash = 0.7; this.flashC = '#fff'; this.quake(9); this.fx('plasma', f.boss.x, f.boss.y - 20, { palette: this.themeRamp() }); break;
+    }
+  }
+  private themeRamp() { return this.f.def.sp === 'groudon' ? RAMP.fire! : this.f.def.sp === 'kyogre' ? RAMP.water! : RAMP.neon!; }
+  private roar(x: number, y: number) { for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x, y: y - 10, r: 150, t: -i * 0.16, life: 0.75, c: at(this.themeRamp(), 0.85) }); }
+  private puffBall(x: number, y: number) { this.burst(x, y - 8, 14, 80, RAMP.blood!, P.MOTE, 0.45); this.lights.add(x, y - 8, 36, WHITE, 0.9, 0.3); this.marks.push({ k: 'wave', x, y: y - 4, r: 24, t: 0, life: 0.3, c: hex('#ffd0d0') }); }
+  private blinkFx(x: number, y: number, out: boolean) { const R = this.r; this.lights.add(x, y - 16, 44, hex('#c684ff'), 0.8, 0.35); for (let i = 0; i < 22; i++) { const h = R.range(0, 34), s = R.range(-1, 1); this.parts.spawn(P.STREAK, x + s * 12, y - h, out ? s * 40 : -s * 26, out ? -R.range(10, 60) : R.range(-8, 8), R.range(0.2, 0.45), at(RAMP.arcane!, R.range(0.6, 1)), 1); } if (out) this.ghosts.push({ form: this.f.boss.form, anim: this.f.boss.anim, a0: this.f.boss.a0, face: this.f.boss.face, x, y, t: 0, life: 0.3, col: hex('#ecc8ff') }); }
+  private boom(k: string, x: number, y: number) {
+    const b = this.f.boss;
+    if (k === 'roar') { this.roar(x, y); this.quake(5); }
+    else if (k === 'sink') { this.fx('splash', x, y, { stone: false }, 0.12); this.marks.push({ k: 'ripple', x, y, r: 60, t: 0, life: 1.2, c: hex('#9be8ff') }); }
+    else if (k === 'charge') { const c = this.f.def.sp === 'groudon' ? RAMP.volt! : RAMP.neon!; for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y - 18 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y - 18, 70, at(c, 0.6), 0.6, 1.2); }
+    else if (k === 'fireball') for (let i = 0; i < 10; i++) { const u = i / 10, z = Math.sin(u * PI) * 46; this.parts.spawn(P.FIRE, b.x + (x - b.x) * u, b.y - 24 + (y - b.y + 24) * u - z, 0, 0, 0.35, 0, 3.4, 0.12 + u * 0.75); }
+  }
+  private hitFx(e: Extract<LEvent, { k: 'hit' }>) {
+    const c = ramp(e.type), f = this.f, a = f.mon, R = this.r, y = e.y - (f.def.body > 20 ? 22 : 16), x = e.x + R.range(-6, 6);
+    if (e.way === 'beam') this.rays.push({ x0: a.x, y0: a.y - 9, x1: x, y1: y, t: 0, life: 0.26, ramp: c, w: 7 });
+    if (e.way === 'burst') this.marks.push({ k: 'wave', x: a.x, y: a.y, r: 90, t: 0, life: 0.4, c: at(c, 0.7) });
+    if (e.eff === 0 && !e.clone) { this.marks.push({ k: 'wave', x, y, r: 20, t: 0, life: 0.3, c: hex('#d0d8e6') }); this.nums.push({ s: '0', x, y: y - 10, t: 0, c: hex('#a0a8b8'), big: false }); return; }
+    this.burst(x, y, e.crit ? 20 : 11, e.crit ? 150 : 105, c, P.SPARK, 0.42); this.lights.add(x, y, e.crit ? 60 : 40, at(c, 0.7), 0.7, 0.22); this.parts.spawn(P.STAR, x, y, 0, 0, 0.18, WHITE, 2);
+    if (e.type === 'Fire') for (let i = 0; i < 6; i++) this.parts.spawn(P.FIRE, x + R.range(-6, 6), y + R.range(-4, 6), R.range(-20, 20), -R.range(10, 40), 0.4, 0, 2.6);
+    if (e.crit) this.fx('crit', x, y, { palette: c });
+    if (e.n > 0) { this.nums.push({ s: `${e.n}${e.crit ? '!' : ''}`, x, y: y - 12, t: 0, c: e.eff > 1 ? hex('#ffd84a') : e.eff < 1 ? hex('#a8b4c8') : WHITE, big: e.eff > 1 || e.crit }); if (e.last) { this.stop = Math.max(this.stop, e.way === 'touch' ? 0.055 : 0.03); this.quake(e.crit ? 3.5 : 1.8); } }
+  }
+  private liveHaz(h: Haz) {
+    const R = this.r, x = h.x, y = h.y;
+    switch (h.look) {
+      case 'quake': this.quake(6); this.puff(x, y, 14, 90); this.marks.push({ k: 'crack', x, y, r: 40, t: 0, life: 2.4, c: 0 }); break;
+      case 'spike': this.spikes.push({ x: x + R.range(-2, 2), y: y + 3, h: R.range(30, 40), w: 15, lean: R.range(-5, 5), t: 0, life: 0.75, ramp: STONE }, { x: x - 8, y: y + 5, h: R.range(14, 20), w: 9, lean: -4, t: -0.03, life: 0.7, ramp: STONE }, { x: x + 9, y: y + 4, h: R.range(12, 18), w: 8, lean: 4, t: -0.05, life: 0.7, ramp: STONE }); this.puff(x, y, 3, 45); this.burst(x, y - 4, 4, 100, RAMP.fire!); this.glows.add(x, y, 26, hex('#ff7a2a'), 0.55, 0.4); this.quake(2.4); break;
+      case 'spikefield': { this.quake(9); this.flash = 0.25; this.flashC = '#ffd08a'; const d = this.f.def, s = this.f.shrink; for (let gy = -d.ry; gy < d.ry; gy += 21) for (let gx = -d.rx; gx < d.rx; gx += 25) { const px = gx + R.range(-7, 7) + ((gy / 21) & 1) * 12, py = gy + R.range(-6, 6); if (Math.hypot(px / (d.rx - s), py / (d.ry - s * 0.8)) > 0.98 || h.safe!.some(q => Math.hypot(px - q.x, py - q.y) < q.r + 6)) continue; this.spikes.push({ x: px, y: py + 4, h: R.range(28, 48), w: R.range(13, 18), lean: R.range(-6, 6), t: -R.range(0, 0.09), life: 0.95, ramp: STONE }); if (R.chance(0.3)) this.burst(px, py, 2, 110, RAMP.fire!); } break; }
+      case 'blast': this.fx('smallExplosion', x, y + 6, { size: 1.25 }); this.quake(5); this.lights.add(x, y, 110, hex('#ff8a2a'), 0.9, 0.4); this.marks.push({ k: 'scorch', x, y, r: 34, t: 0, life: 4, c: 0 }); break;
+      case 'flamearm': this.lights.add(x + Math.cos(h.a!) * 50, y + Math.sin(h.a!) * 50, 70, hex('#ff7a2a'), 0.6, 0.5); break;
+      case 'slam': { this.quake(8); this.stop = 0.04; const a = h.a!; this.marks.push({ k: 'crack', x: x + Math.cos(a) * 56, y: y + Math.sin(a) * 56, r: 46, t: 0, life: 2.4, c: 0 }); for (let i = 0; i < 26; i++) { const q = a + R.range(-0.8, 0.8), d = R.range(24, 100); this.dust.spawn(P.DUST, x + Math.cos(q) * d, y + Math.sin(q) * d, Math.cos(q) * 60, Math.sin(q) * 50, R.range(0.4, 0.9), '#8a6248', R.range(2.5, 5)); if (i % 2) this.parts.spawn(P.SPARK, x + Math.cos(q) * d, y + Math.sin(q) * d, Math.cos(q) * 80, -R.range(60, 160), 0.6, '#d8905a', 1); } break; }
+      case 'meteor': this.quake(3.4); this.burst(x, y - 2, 12, 150, RAMP.fire!); for (let i = 0; i < 12; i++) { const a = R.next() * TAU, v = R.range(20, 90); this.parts.spawn(P.FIRE, x, y - 4, Math.cos(a) * v, Math.sin(a) * v * 0.7 - 20, R.range(0.3, 0.6), 0, R.range(3, 5.5), 0, PF.SMOKES!); } this.lights.add(x, y, 70, hex('#ff9a3a'), 0.9, 0.35); this.marks.push({ k: 'wave', x, y, r: 36, t: 0, life: 0.3, c: hex('#ffd25a') }, { k: 'scorch', x, y, r: 22, t: 0, life: 5, c: 0 }); break;
+      case 'solar': this.quake(5); this.flash = 0.15; this.flashC = '#fff8c0'; break;
+      case 'jet': this.quake(4); break;
+      case 'lane': this.quake(3); break;
+      case 'breach': this.fx('geyser', x, y + 8, {}, 1.15); this.fx('splash', x, y + 4, { stone: false }, 0.12); this.quake(8); this.marks.push({ k: 'ripple', x, y, r: 96, t: 0, life: 1.3, c: hex('#c4ecff') }, { k: 'ripple', x, y, r: 70, t: -0.2, life: 1.3, c: hex('#78ccf4') }); this.lights.add(x, y - 10, 100, hex('#78ccf4'), 0.8, 0.5); break;
+      case 'bolt': this.quake(4.5); this.flash = Math.max(this.flash, 0.16); this.flashC = '#e8f4ff'; this.lights.add(x, y - 10, 120, hex('#c8f0ff'), 1, 0.25); this.burst(x, y - 2, 14, 150, RAMP.volt!); this.marks.push({ k: this.f.wet(x, y) ? 'ripple' : 'scorch', x, y, r: h.r! + 8, t: 0, life: 1.1, c: hex('#fff08a') }); break;
+      case 'cut': this.lights.add(x + Math.cos(h.a!) * 20, y + Math.sin(h.a!) * 20, 50, hex('#ff86e6'), 0.7, 0.25); break;
+      case 'crystal': this.quake(2.5); this.lights.add(x + Math.cos(h.a!) * 120, y + Math.sin(h.a!) * 120, 90, hex('#c684ff'), 0.7, 0.3); break;
+      case 'wave': this.quake(3); break;
+    }
+  }
+  private endHaz(h: Haz) { if (h.look === 'shard' && h.t < h.tell + h.live + 0.1) { this.burst(h.x, h.y - 6, 4, 60, RAMP.neon!); } if ((h.look === 'shadow' || h.look === 'aura' || h.look === 'psyshot' || h.look === 'drop') && h.hit.size) this.burst(h.x, h.y - 6, 8, 80, h.look === 'drop' ? RAMP.water! : h.look === 'aura' ? RAMP.electric! : RAMP.arcane!); }
+
+  // ---------------- time ----------------
+  update(dt: number) {
+    this.t += dt; const f = this.f, R = this.r;
+    this.stop = Math.max(0, this.stop - dt); this.shake = Math.max(0, this.shake - dt * (8 + this.shake * 3)); this.flash = Math.max(0, this.flash - dt * 1.6);
+    this.look3(1 - Math.exp(-dt * 5)); this.parts.update(dt); this.dust.update(dt); this.lights.update(dt); this.glows.update(dt);
+    for (const l of this.live) l.fx.update(dt); this.live = this.live.filter(l => !l.fx.done());
+    for (const l of [this.spikes, this.marks, this.nums, this.rays, this.ghosts]) for (const s of l) s.t += dt;
+    this.spikes = this.spikes.filter(s => s.t < s.life); this.marks = this.marks.filter(s => s.t < s.life); this.nums = this.nums.filter(s => s.t < 0.9); this.rays = this.rays.filter(s => s.t < s.life); this.ghosts = this.ghosts.filter(s => s.t < s.life);
+    // what goes on giving off things
+    const n = this.low ? 0.4 : 1, go = (rate: number) => R.next() < rate * dt * n;
+    for (const h of f.haz) {
+      if (!lit(h)) {
+        if (h.look === 'breach' && go(26)) this.parts.spawn(P.MOTE, h.x + R.range(-36, 36), h.y + R.range(-26, 26), 0, -14, 0.5, '#c4ecff', 1);
+        if (h.look === 'meteor' && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5; if (go(60)) this.parts.spawn(P.FIRE, h.x + u * 60, h.y - u * 200, 10, -20, 0.3, 0, 3); }
+        if (h.look === 'spikefield' && go(60)) { const [x, y] = [R.range(-f.def.rx, f.def.rx), R.range(-f.def.ry, f.def.ry)]; if (covers(h, x, y, 0) && Math.hypot(x / f.def.rx, y / f.def.ry) < 0.85) this.parts.spawn(P.EMBER, x, y, 0, -26, 0.8, '#ffb347', 1); }
+        continue;
+      }
+      const a = angleOf(h);
+      switch (h.look) {
+        case 'quake': { const r = radiusOf(h); for (let i = 0; i < 3; i++) if (go(60)) { const q = R.next() * TAU, x = h.x + Math.cos(q) * r, y = h.y + Math.sin(q) * r; this.dust.spawn(P.DUST, x, y, Math.cos(q) * 20, Math.sin(q) * 16 - 8, 0.5, '#9a7452', 3); if (R.chance(0.5)) this.parts.spawn(P.SPARK, x, y - 4, Math.cos(q) * 40, -R.range(50, 120), 0.45, '#ff9a3a', 1); } break; }
+        case 'flamearm': for (let i = 0; i < 4; i++) if (go(60)) { const d = R.range(0, h.len!); this.parts.spawn(P.FIRE, h.x + Math.cos(a) * d + R.range(-7, 7), h.y + Math.sin(a) * d + R.range(-6, 6), Math.cos(a) * 40, Math.sin(a) * 40 - 30, R.range(0.25, 0.5), 0, R.range(3.4, 5.6), 0, R.chance(0.3) ? PF.SMOKES! : 0); } break;
+        case 'lava': if (go(3)) this.parts.spawn(P.EMBER, h.x + R.range(-12, 12), h.y + R.range(-10, 10), 0, -30, 0.8, '#ffae35', 1); break;
+        case 'solar': case 'jet': case 'icebeam': { const c = h.look === 'solar' ? RAMP.volt! : h.look === 'jet' ? RAMP.water! : RAMP.ice!; for (let i = 0; i < 3; i++) if (go(60)) { const d = R.range(20, 330), s = R.range(-1, 1) * h.w! * 0.6; this.parts.spawn(h.look === 'solar' ? P.EMBER : P.SPARK, h.x + Math.cos(a) * d - Math.sin(a) * s, h.y + Math.sin(a) * d + Math.cos(a) * s, Math.cos(a) * 90 - Math.sin(a) * s * 4, Math.sin(a) * 90 + Math.cos(a) * s * 4 - 30, 0.45, at(c, R.range(0.55, 1)), 1); } break; }
+        case 'lane': for (let i = 0; i < 2; i++) if (go(50)) { const d = R.range(0, h.len!), s = R.range(-0.5, 0.5) * h.w!; this.parts.spawn(P.MOTE, h.x + Math.cos(a) * d - Math.sin(a) * s, h.y + Math.sin(a) * d + Math.cos(a) * s, 0, -R.range(60, 130), 0.5, at(RAMP.ice!, R.range(0.5, 1)), 1); } break;
+        case 'wave': for (let i = 0; i < 3; i++) if (go(60)) { const v = R.range(-260, 260), u = wallAt(h) + h.w! / 2; if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) break; this.parts.spawn(P.SPARK, Math.cos(a) * u - Math.sin(a) * v, Math.sin(a) * u + Math.cos(a) * v - 14, Math.cos(a) * 80, Math.sin(a) * 80 - R.range(20, 90), 0.5, R.chance(0.5) ? '#ffffff' : '#9bdcff', 1); } break;
+        case 'shadow': case 'aura': case 'psyshot': case 'shard': case 'drop': if (go(h.look === 'aura' ? 30 : 7)) this.parts.spawn(P.MOTE, h.x + R.range(-2, 2), h.y - 6 + R.range(-2, 2), -h.vx! * 0.1, -h.vy! * 0.1, 0.35, at(h.look === 'aura' ? RAMP.electric! : h.look === 'drop' ? RAMP.water! : RAMP.arcane!, R.range(0.5, 0.9)), 1); break;
+        case 'psyring': { const r = radiusOf(h); if (go(60)) { const q = R.next() * TAU; if (!h.gaps!.some(g => Math.abs(wrap(q - g.p)) < g.w)) this.parts.spawn(P.MOTE, h.x + Math.cos(q) * r, h.y + Math.sin(q) * r, Math.cos(q) * 20, Math.sin(q) * 20 - 10, 0.4, '#ffd2f6', 1); } break; }
+      }
+    }
+    for (const o of f.fly) { const c = ramp(o.m.type); if (o.m.type === 'Fire') this.parts.spawn(P.FIRE, o.x, o.y - 8, R.range(-8, 8), R.range(-8, 8), 0.25, 0, 2.4); else this.parts.spawn(P.MOTE, o.x + R.range(-2, 2), o.y - 8 + R.range(-2, 2), R.range(-10, 10), R.range(-10, 10), 0.3, at(c, R.range(0.5, 0.95)), 1); }
+    const h = f.hero; if (h.roll > 0 && this.steps++ % 3 === 0) this.ghosts.push({ face: h.face, x: h.x, y: h.y, t: 0, life: 0.24, col: hex('#8ff0ff') });
+    if (f.wet(h.x, h.y) && Math.hypot(h.vx, h.vy) > 30 && go(9)) this.marks.push({ k: 'ripple', x: h.x, y: h.y + 1, r: 13, t: 0, life: 0.6, c: hex('#c4ecff') });
+    const boss = f.boss; if (f.def.sp === 'kyogre' && !boss.gone && boss.goal && go(5)) this.marks.push({ k: 'ripple', x: boss.x, y: boss.y + 2, r: 34, t: 0, life: 0.9, c: hex('#78ccf4') });
+    if (f.mega > 0 && go(16)) this.parts.spawn(P.MOTE, f.mon.x + R.range(-10, 10), f.mon.y, 0, -36, 0.6, at(RAMP.neon!, R.range(0.6, 1)), 1);
+    if (f.surge > 0 && go(16)) this.parts.spawn(P.MOTE, f.mon.x + R.range(-10, 10), f.mon.y, 0, -40, 0.5, '#ffd23c', 1);
+    if (boss.ail && !boss.gone && go(10)) this.parts.spawn(P.MOTE, boss.x + R.range(-16, 16), boss.y - R.range(4, 34), 0, -18, 0.5, boss.ail.k === 'brn' ? '#ff8a2a' : boss.ail.k === 'par' ? '#ffe03c' : boss.ail.k === 'psn' ? '#b060e0' : '#9bdcff', 1);
+    // the air of the place
+    const v = (): [number, number] => [this.cam.x + R.range(0, this.w), this.cam.y + R.range(0, this.h)];
+    if (f.def.sp === 'groudon' && go(9)) { const [x, y] = v(); this.parts.spawn(P.EMBER, x, y, 0, -20, 1.6, at(RAMP.fire!, R.range(0.5, 0.85)), 1); }
+    if (f.def.sp === 'mewtwo' && go(6)) { const [x, y] = v(); this.parts.spawn(P.MOTE, x, y, 0, -10, 1.8, at(RAMP.arcane!, R.range(0.45, 0.8)), 1); }
+  }
+
+  // ---------------- drawing ----------------
+  /** Every pixel of the view inside a box of the place: fn(x, y) in the place's own pixels (centres). */
+  private each(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, i: number) => void) {
+    const cx = this.ground.ox, cy = this.ground.oy, a = Math.max(0, Math.floor(x0 - cx)), b = Math.min(this.w, Math.ceil(x1 - cx)), c = Math.max(0, Math.floor(y0 - cy)), d = Math.min(this.h, Math.ceil(y1 - cy));
+    for (let y = c; y < d; y++) for (let x = a, i = y * this.w + a; x < b; x++, i++) fn(x + cx + 0.5, y + cy + 0.5, i);
+  }
+  private over(i: number, c: number, a: number) { // paint onto the ground's frame, seen through
+    const C = this.ground.color, d = C[i]!, da = (d >>> 24) / 255; if (da === 0) { C[i] = alpha(c, a); return; }
+    const oa = a + da * (1 - a), k = a / oa, m = (s: number) => (((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255; C[i] = ((((oa * 255) & 255) << 24) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0;
+  }
+  private tex(t: Tell, x: number, y: number): number { // 0..1: how much of the pattern shows here
+    if (t.tex === 'crack') return ck(x * 1.4, y * 1.4) < 1.6 ? 1 : 0;
+    if (t.tex === 'water') return Math.abs(nz(x * 1.5 + this.t * 14, y * 1.5) - nz(x * 1.5 - this.t * 11 + 40, y * 1.5 + 50)) < 0.035 ? 1 : 0;
+    if (t.tex === 'ice') return ck(x * 2 + 30, y * 2) < 1.2 ? 1 : 0;
+    return ((x + y * 0.6 + this.t * 26) & 7) < 1 ? 1 : 0;
+  }
+  /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
+  private tellHaz(h: Haz, p: Painter) {
+    const s = TELL[h.look]; if (!s) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
+    const put = (i: number, x: number, y: number, sd: number, u: number) => {
+      if (sd > 0) return;
+      if (sd > -1.2) { this.over(i, edge, 0.95); return; }
+      const full = u < k, front = full && u > k - 0.05, tx = this.tex(s, x, y);
+      if (front) this.over(i, s.hot, 0.6); else if (tx && full) this.over(i, s.hot, 0.5 + 0.35 * k); else this.over(i, s.fill, full ? 0.3 + 0.18 * k : 0.15);
+    };
+    if (h.look === 'spike') { // a row of them reads as one track
+      const r = h.r!, by = (n: number) => { const o = this.f.haz.find(z => z.id === h.id + n); return o && o.look === 'spike' && !lit(o) && Math.hypot(o.x - h.x, o.y - h.y) < r * 2 ? o : null; }, nx = by(1), pv = by(-1);
+      this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { if (nx && Math.hypot(x - nx.x, y - nx.y) < r) return; const d = Math.hypot(x - h.x, y - h.y); put(i, x, y, d < r && pv && Math.hypot(x - pv.x, y - pv.y) < r ? Math.min(d - r, -2) : d - r, d / r); });
+    } else if (h.k === 'circle') { const r = h.r!; this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y); put(i, x, y, d - r, d / r); }); if (h.look !== 'breach' && !this.low) p.glow(h.x, h.y, r * 1.3, s.edge, 0.12 + 0.2 * k); }
+    else if (h.k === 'cone') { const r = h.r!; this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > r) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); put(i, x, y, Math.max(d - r, (da - h.half!) * d), d / r); }); }
+    else if (h.k === 'line') {
+      const a = h.a!, c = Math.cos(a), q = Math.sin(a), aiming = h.track && h.t < h.track, w = aiming ? 3 : h.w!, L = h.len!, ex = Math.abs(q) * w / 2 + 2, ey = Math.abs(c) * w / 2 + 2, x1 = h.x + c * L, y1 = h.y + q * L;
+      const lane = h.look === 'lane';
+      this.each(Math.min(h.x, x1) - ex, Math.min(h.y, y1) - ey, Math.max(h.x, x1) + ex, Math.max(h.y, y1) + ey, (x, y, i) => { const dx = x - h.x, dy = y - h.y, u = dx * c + dy * q, v = -dx * q + dy * c; if (u < 0 || u > L || Math.abs(v) > w / 2) return; if (aiming) { if (((u - this.t * 90) & 15) < 9) this.over(i, s.edge, 0.7); return; } const sd = Math.abs(v) - w / 2; put(i, x, y, sd, lane ? Math.abs(v) / (w / 2) : u / Math.min(L, 330)); });
+      if (h.spin) { // which way it is going to sweep
+        const dir = Math.sign(h.spin); for (let n = 1; n <= 3; n++) { const b = a + h.spin * h.live * (n / 3.4), l = (0.55 - n * 0.12) * (0.6 + 0.4 * Math.sin(this.t * 9 - n)); for (let d = 34; d < 300; d += 7) p.dot(h.x + Math.cos(b) * d, h.y + Math.sin(b) * d, s.edge, l); void dir; }
+      }
+    } else if (h.k === 'field') {
+      const d = this.f.def, rx = d.rx - this.f.shrink, ry = d.ry - this.f.shrink * 0.8;
+      this.each(-rx, -ry, rx, ry, (x, y, i) => {
+        const e = Math.hypot(x / rx, y / ry); if (e > 1) return; let m = 1e9; for (const q of h.safe!) m = Math.min(m, Math.hypot(x - q.x, y - q.y) - q.r);
+        if (m < 0) { if (m > -2) this.over(i, hex('#b8ffd8'), 0.95); else if (m > -5 && Math.floor(this.t * 5) % 2) this.over(i, hex('#5cf0b0'), 0.5); return; }
+        put(i, x, y, -5, 1 - e);
+      });
+    } else if (h.k === 'ring' && h.half !== undefined) { // a crescent: where it will fly
+      const R0 = h.rv! * h.live; this.each(h.x - R0, h.y - R0, h.x + R0, h.y + R0, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > R0 || d < 14) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); if (da > h.half!) return; const sd = (da - h.half!) * d; if (sd > -1.2) this.over(i, edge, 0.85 * (1 - d / R0)); else this.over(i, this.tex(s, x, y) && d / R0 < k ? s.hot : s.fill, (d / R0 < k ? 0.38 : 0.16) * (1.15 - d / R0)); });
+    }
+  }
+  private wallTell(h: Haz, p: Painter) { // which way the sea comes, and where it leaves a gap
+    const a = h.a!, c = Math.cos(a), s = Math.sin(a), k = clamp(h.t / h.tell), far = -(h.r0 ?? 0);
+    for (const g of h.gaps!) for (let u = -far; u < far; u += 1) for (const e of [-1, 1]) if (((u - this.t * 60) & 7) < 4) p.dot(c * u - s * (g.p + e * g.w), s * u + c * (g.p + e * g.w), hex('#b8ffd8'), 0.35 + 0.4 * k);
+    for (const g of h.gaps!) for (let n = -8; n < 9; n++) { const u = ((n * 40 + this.t * 70) % (far * 2 + 40)) - 20; for (let q = -7; q <= 7; q++) { const uu = u - Math.abs(q) * 0.8, vv = g.p + q; p.dot(c * uu - s * vv, s * uu + c * vv, hex('#e8fff4'), 0.55 * k); p.dot(c * (uu - 1) - s * vv, s * (uu - 1) + c * vv, hex('#7ef0c0'), 0.5 * k); } }
+    // the swell far out
+    const w = 10 * k; for (let v = -270; v < 270; v++) if (!h.gaps!.some(g => Math.abs(v - g.p) < g.w)) for (let u = 0; u < w; u += 1) { const q = -far + 8 + u; p.dot(c * q - s * v, s * q + c * v, u > w - 2 ? WHITE : hex('#58b4ec'), 0.8); }
+  }
+  private groundHaz(h: Haz, p: Painter) {
+    const on = lit(h), a = angleOf(h);
+    if (!on) { if (h.look === 'quake') { const k = h.t / h.tell; p.ring(h.x, h.y, 14 + k * 8, 3, hex(k > 0.75 ? '#fff0a0' : '#ff8a2a'), 0.5 + k * 0.5); p.glow(h.x, h.y, 40, hex('#ff7a2a'), k * 0.5); } else if (h.k === 'wall') this.wallTell(h, p); else if (h.look === 'frost' || h.look === 'lava') { /* comes with what makes it */ } else this.tellHaz(h, p); if (h.look === 'breach') this.under(h, p); if (h.look !== 'whirl') return; }
+    switch (h.look) {
+      case 'quake': case 'psyring': {
+        const r = radiusOf(h), w = h.w!, psy = h.look === 'psyring', k = psy && !on ? clamp(h.t / h.tell) : 1; if (r < 4 && psy) break;
+        this.each(h.x - r - w, h.y - r - w, h.x + r + w, h.y + r + w, (x, y, i) => {
+          const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy), v = (d - r) / (w / 2); if (Math.abs(v) > 1.25) return;
+          const q = Math.atan2(dy, dx); if (h.gaps) for (const g of h.gaps) { const m = Math.abs(wrap(q - g.p)) - g.w; if (m < 0) { if (m > -2.2 / d) this.over(i, hex('#b8ffd8'), 0.9 * k); return; } }
+          if (psy) { const e = Math.abs(v); this.over(i, e < 0.28 ? WHITE : e < 0.65 ? hex('#ff9af0') : hex('#a02cd8'), (e < 0.65 ? 0.92 : 0.5 * (1.25 - e) / 0.6 + 0.15) * k); return; }
+          const n = nz(x * 2, y * 2), e = Math.abs(v + (n - 0.5) * 0.9); if (e > 1) return;
+          this.over(i, e < 0.2 ? hex('#fff0a0') : e < 0.42 ? hex('#ff8a2a') : e < 0.62 ? hex('#8c1d1c') : v < 0 ? hex('#2a1410') : hex('#c08a5c'), 0.95);
+        });
+        if (!this.low) p.glowRing(h.x, h.y, r, 16, hex(psy ? '#d050ff' : '#ff7a2a'), 0.4 * k); break;
+      }
+      case 'lava': {
+        const g = Math.min(1, (h.t - h.tell) * 4) * Math.min(1, (h.tell + h.live - h.t) * 1.4), r = h.r! * g; if (g <= 0) break;
+        this.each(h.x - r - 2, h.y - r - 2, h.x + r + 2, h.y + r + 2, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y) + (nz(x * 3, y * 3) - 0.5) * 7; if (d > r) return; if (d > r - 1.6) { this.over(i, hex('#2a0c0a'), 0.95); return; } const v = nz(x * 1.6 + this.t * 9, y * 1.6 + this.t * 5) * 0.75 + (1 - d / r) * 0.35; this.over(i, at(RAMP.lava!, clamp(v + 0.12)), 1); });
+        p.glow(h.x, h.y, r * 1.5, hex('#ff6a1a'), 0.4 * g); break;
+      }
+      case 'frost': { const g = Math.min(1, (h.t - h.tell) * 5) * Math.min(1, (h.tell + h.live - h.t) * 1.2), r = h.r!; if (g <= 0) break; this.each(h.x - r - 2, h.y - r - 2, h.x + r + 2, h.y + r + 2, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y) + (nz(x * 3, y * 3 + 40) - 0.5) * 9; if (d > r * g) return; const c = ck(x * 2, y * 2); this.over(i, d > r * g - 1.3 ? WHITE : c < 1.3 ? hex('#ffffff') : hex(c > 9 ? '#9bdcff' : '#78c4f0'), d > r * g - 1.3 ? 0.7 : 0.42); }); break; }
+      case 'whirl': {
+        const k = on ? Math.min(1, (h.tell + h.live - h.t) * 1.5) : clamp(h.t / h.tell) * 0.45, r = h.pullR!;
+        this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy) / r; if (d > 1) return; const arm = (Math.atan2(dy, dx) * 3 / TAU + Math.log(d + 0.06) * 1.9 + this.t * 1.5) % 1, v = (arm + 1) % 1, core = d * r < h.r!; const a0 = k * (1 - d) * 1.15; if (core) { this.over(i, v < 0.3 ? hex('#c4ecff') : v < 0.55 ? hex('#36a2e0') : hex('#0e2e5a'), k * 0.95); } else if (v < 0.14) this.over(i, hex('#c4ecff'), Math.min(0.9, a0 * 1.1)); else if (v < 0.42) this.over(i, hex('#1c76bc'), Math.min(0.7, a0 * 0.75)); });
+        if (on) { p.ring(h.x, h.y, h.r! + 1, 1.3, hex('#e8fbff'), 0.8 * k); p.glow(h.x, h.y, r * 0.8, hex('#36a2e0'), 0.25 * k); } break;
+      }
+      case 'wave': {
+        const c = Math.cos(a), s = Math.sin(a), mid = wallAt(h), half = h.w! / 2;
+        this.each(-W0 / 2, -H0 / 2, W0 / 2, H0 / 2, (x, y, i) => { const u = x * c + y * s - mid; if (u > half || u < -half * 2.6) return; const v = -x * s + y * c; if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) return; const n = nz(v * 2 + this.t * 30, u * 3); if (u < -half) { this.over(i, WHITE, n > 0.56 ? 0.4 * (1 + (u + half) / (half * 1.6)) : 0); return; } const q = (u + half) / (half * 2); this.over(i, q > 0.9 ? WHITE : q > 0.72 ? (n > 0.5 ? WHITE : hex('#9bdcff')) : at(RAMP.water!, 0.3 + q * 0.5 + (n - 0.5) * 0.3), 0.94); });
+        break;
+      }
+      case 'flamearm': { const c = Math.cos(a), s = Math.sin(a), L = h.len!, w = h.w! / 2; this.each(Math.min(h.x, h.x + c * L) - w, Math.min(h.y, h.y + s * L) - w, Math.max(h.x, h.x + c * L) + w, Math.max(h.y, h.y + s * L) + w, (x, y, i) => { const dx = x - h.x, dy = y - h.y, u = dx * c + dy * s, v = Math.abs(-dx * s + dy * c); if (u < 0 || u > L || v > w) return; const n = nz(x * 2 - c * this.t * 130, y * 2 - s * this.t * 130); this.over(i, at(RAMP.fire!, clamp(0.95 - (v / w) * 0.6 + (n - 0.5) * 0.8)), 0.85); }); if (!this.low) p.glowLine(h.x, h.y, h.x + c * L, h.y + s * L, 26, hex('#ff7a2a'), 0.45); break; }
+      case 'lane': { const c = Math.cos(a), s = Math.sin(a), L = h.len!, w = h.w! / 2, k = 1 - ((h.t - h.tell) / h.live) * 0.5; this.each(Math.min(h.x, h.x + c * L) - w * Math.abs(s), Math.min(h.y, h.y + s * L) - w * Math.abs(c), Math.max(h.x, h.x + c * L) + w * Math.abs(s), Math.max(h.y, h.y + s * L) + w * Math.abs(c), (x, y, i) => { const v = Math.abs(-(x - h.x) * s + (y - h.y) * c) / w; if (v > 1) return; const n = nz(x * 2, y * 2 + this.t * 120); this.over(i, v < 0.35 + n * 0.3 ? WHITE : v < 0.75 ? hex('#9be8ff') : hex('#2f7fcc'), k * 0.9); }); break; }
+      case 'slam': case 'spike': case 'spikefield': case 'blast': case 'meteor': case 'bolt': case 'breach': break;
+    }
+  }
+  private under(h: Haz, p: Painter) { // 가이오가's shadow under the water
+    const k = clamp(h.t / h.tell), r = 18 + k * 22; this.each(h.x - r * 1.4 - 8, h.y - r - 6, h.x + r * 1.4 + 8, h.y + r + 6, (x, y, i) => { const d = Math.hypot((x - h.x) / 1.35, y - h.y) + (nz(x * 2 + this.t * 20, y * 2) - 0.5) * 8; if (d < r) this.over(i, hex('#06142e'), 0.62); }); p.ring(h.x, h.y, ((this.t * 50) % 54), 1.2, hex('#c4ecff'), 0.5);
+  }
+  /** Rays, bolts, falling rocks, orbs: over everybody. */
+  private frontHaz(h: Haz, p: Painter) {
+    const on = lit(h), a = angleOf(h), R = this.r;
+    if (h.look === 'meteor' && !on && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5, x = h.x + u * 60, y = h.y - u * 200; crystal(p, x, y + 9, 18, 17, 0, ['#1a0a0e', '#3d1012', '#701a14', '#c0401a', '#ff8a2a', '#ffc46a', '#fff0a0']); p.glow(x, y, 34, hex('#ff8a2a'), 0.7); return; }
+    if (h.look === 'meteor') { if (!on) { const k = clamp(h.t / h.tell); if (k < 0.5) p.glow(h.x, h.y, 10, hex('#ff8a2a'), 0.2); } return; }
+    if (h.k === 'shot') {
+      const k = on ? 1 : clamp(h.t / h.tell), y = h.y - 7, r = h.r! * k; if (r < 1) return;
+      if (h.look === 'shard') { const q = Math.atan2(h.vy!, h.vx!), c = Math.cos(q), s = Math.sin(q), L = 11 * k, w = 4.6 * k, pt = (u: number, v: number) => [h.x + c * u - s * v, y + s * u + c * v]; p.poly([pt(L, 0), pt(0, w), pt(-L * 0.8, 0), pt(0, -w)], hex('#6a1a9a')); p.poly([pt(L - 1.5, 0), pt(0, w - 1.6), pt(-L * 0.6, 0)], hex('#ff9af0')); p.poly([pt(L - 1.5, 0), pt(0, -w + 1.6), pt(-L * 0.6, 0)], hex('#d050ff')); p.line(...(pt(L - 3, 0) as [number, number]), ...(pt(-L * 0.4, 0) as [number, number]), WHITE); p.glow(h.x, y, 15, hex('#d050ff'), 0.4); return; }
+      const c = h.look === 'aura' ? RAMP.electric! : h.look === 'drop' ? RAMP.water! : h.look === 'psyshot' ? RAMP.neon! : RAMP.arcane!, n = Math.sin(this.t * 18 + h.id) * 0.5;
+      if (h.look === 'shadow') { p.circle(h.x, y, r + 1, (d: number) => (d > 0.82 ? hex('#c684ff') : d > 0.55 ? hex('#481c88') : hex('#120824'))); p.px(h.x - 2, y - 3, hex('#ecc8ff')); }
+      else p.circle(h.x, y, r + 0.5 + n * 0.6, (d: number) => (d < 0.42 ? WHITE : d < 0.72 ? at(c, 0.86) : at(c, 0.6)));
+      p.glow(h.x, y, r * 2.4, at(c, 0.62), 0.42); if (!this.low) this.each(h.x - r, h.y - r * 0.5, h.x + r, h.y + r * 0.5, (x, yy, i) => { if (Math.hypot(x - h.x, (yy - h.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return;
+    }
+    if (!on) return;
+    if (h.look === 'solar' || h.look === 'jet' || h.look === 'icebeam') {
+      const t = h.t - h.tell, k = Math.min(1, t * 14) * Math.min(1, (h.live - t) * 9), c = Math.cos(a), s = Math.sin(a), w = (h.w! / 2) * k, C = h.look === 'solar' ? RAMP.volt! : h.look === 'jet' ? RAMP.water! : RAMP.ice!, L = h.len!, sp = h.look === 'jet' ? 420 : 240, x1 = h.x + c * L, y1 = h.y + s * L, m = this.front, ox = m.ox, oy = m.oy;
+      const xa = Math.max(0, Math.floor(Math.min(h.x, x1) - w - ox)), xb = Math.min(this.w, Math.ceil(Math.max(h.x, x1) + w - ox)), ya = Math.max(0, Math.floor(Math.min(h.y, y1) - w - 1 - oy)), yb = Math.min(this.h, Math.ceil(Math.max(h.y, y1) + w - oy));
+      for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const dx = xx + ox + 0.5 - h.x, dy = yy + oy + 0.5 - h.y, u = dx * c + dy * s, v = -dx * s + dy * c; if (u < 8 || u > L) continue; const nn = nz(u * 0.9 - this.t * sp, v * 2 + 20), e = (Math.abs(v) + (nn - 0.5) * w * 0.55) / (w * Math.min(1, 0.45 + u / 46)); if (e > 1) continue; m.color[yy * this.w + xx] = e < 0.36 ? WHITE : at(C, clamp(1.08 - e * 0.62 + (nn - 0.5) * 0.25)); }
+      p.glowLine(h.x, h.y, h.x + c * 420, h.y + s * 420, w * 2.3, at(C, 0.6), 0.55 * k); p.glow(h.x + c * 14, h.y + s * 14 - 4, 46, at(C, 0.75), 0.7 * k); return;
+    }
+    if (h.look === 'crystal') { const u = clamp((h.t - h.tell) / h.live), c = Math.cos(a), s = Math.sin(a), d = u * h.len!, x = h.x + c * d, y = h.y + s * d - 6, pt = (q: number, v: number) => [x + c * q - s * v, y + s * q + c * v]; p.beam(x - c * 90, y - s * 90, x, y, h.w! * 0.5, (q: number) => at(RAMP.neon!, 0.3 + q * 0.6), (q: number) => q * 0.8); p.poly([pt(26, 0), pt(4, 9), pt(-18, 5), pt(-18, -5), pt(4, -9)], hex('#3a1470')); p.poly([pt(23, 0), pt(4, 7), pt(-16, 3), pt(-16, 0)], hex('#a050f0')); p.poly([pt(23, 0), pt(4, -7), pt(-16, -4), pt(-16, 0)], hex('#ecc8ff')); p.glow(x, y, 44, hex('#c050ff'), 0.7); return; }
+    if (h.look === 'cut') { const r = radiusOf(h), k = 1 - ((h.t - h.tell) / h.live) * 0.45, l = h.half!; p.arc(h.x, h.y - 4, r + h.w! / 2, (u: number) => h.w! * Math.sin(u * PI) ** 0.7, a - l, a + l, (_u: number, v: number) => (v > 0.72 ? WHITE : v > 0.4 ? hex('#ff9af0') : hex('#a02cd8')), (_u: number, v: number) => (0.35 + v * 0.65) * k); p.glow(h.x + Math.cos(a) * r, h.y + Math.sin(a) * r, 40, hex('#ff86e6'), 0.4 * k); return; }
+    if (h.look === 'bolt') { const seed = h.id * 7 + Math.floor(h.t * 30), rr = new Rng(seed), path = bolt(rr, h.x + rr.range(-30, 30), h.y - 230, h.x, h.y, { jag: 0.18 }); p.polyline(path.map(q => [q[0]! + 1, q[1]!]), hex('#ffd23c')); p.polyline(path.map(q => [q[0]! - 1, q[1]!]), hex('#ffd23c')); p.polyline(path, WHITE); for (const q of forks(rr, path, { count: 4, len: 46 })) p.polyline(q, hex('#fff08a')); for (let i = 2; i < path.length; i += 4) p.glow(path[i]![0]!, path[i]![1]!, 26, hex('#ffe27a'), 0.4); return; }
+    if (h.look === 'wave') { const c = Math.cos(a), s = Math.sin(a), u = wallAt(h) + h.w! / 2; for (let v = -280; v < 280; v += 1) { if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) continue; const n = nz(v * 3 + this.t * 60, 30), l = 9 + n * 9; const x = c * u - s * v, y = s * u + c * v; if (Math.abs(c) > 0.5) { p.dot(x - c * 4 * n, y - l * 0.7, WHITE, 0.9); p.dot(x + c * 2, y - l * 0.3, hex('#c4ecff'), 0.8); } else for (let q = 0; q < l; q++) p.dot(x, y - q, q > l - 2.5 ? WHITE : at(RAMP.water!, 0.35 + (q / l) * 0.5), 0.92); } return; }
+    void R;
+  }
+  /** The lava, the sea or the dark water round the place, its shore, and the flood on it: worked out a quarter a frame (it is most of the picture's cost), shown when it is whole. */
+  private liquid(all: boolean) {
+    const W = this.w + LQ * 2, H = this.h + LQ * 2;
+    if (all || !this.liqJob) { if (!all && this.t - this.liqAt < (this.low ? 0.15 : 0.06)) return; this.liqAt = this.t; this.liqJob = { x: this.ground.ox - LQ, y: this.ground.oy - LQ, t: this.t, row: 0 }; }
+    const J = this.liqJob, y0 = J.row, y1 = all ? H : Math.min(H, y0 + Math.ceil(H / 4)), f = this.f, d = f.def, ox = J.x, oy = J.y, out = new Uint32Array(this.liqI.data.buffer), t = J.t, k = d.sp, lava = k === 'groudon', sea = k === 'kyogre';
+    const rx = d.rx - f.shrink + 10, ry = d.ry - f.shrink * 0.8 + 9, R0 = lava ? RAMP.lava! : sea ? RAMP.water! : DEEP, hot = lava ? hex('#ffd25a') : sea ? hex('#c4ecff') : hex('#6a5cc0'), rim = lava ? hex('#5a2416') : sea ? hex('#22384c') : hex('#28243f'), rim2 = lava ? hex('#3a1410') : sea ? hex('#16283a') : hex('#1a1730');
+    const isles = f.isles, wet = f.water > 0, mask = (this.liqMask ??= new Uint8Array(W * (H + 12))), U = 9; // 1 = the place, 2 = a platform; rows y0 - 9 to y1 + 2
+    for (let y = y0 - U, m = 0; y < y1 + 3; y++) { const wy = y + oy; for (let x = 0; x < W; x++, m++) {
+      const wx = x + ox, e = Math.hypot(wx / rx, wy / ry); let v = e < 0.94 || (e < 1.07 && e + (nz(wx * 1.3 + 9, wy * 1.3) - 0.5) * 0.11 < 1) ? 1 : 0;
+      if (v && wet) for (const s of isles) { const dx = wx - s.x, dy = wy - s.y, q = dx * dx + dy * dy; if (q < (s.r + 4) * (s.r + 4) && (q < (s.r - 3) * (s.r - 3) || Math.sqrt(q) + (nz(wx * 2, wy * 2) - 0.5) * 5 < s.r + 1)) { v = 3; break; } }
+      mask[m] = v;
+    } }
+    const flow = (x: number, y: number) => { const a = nz(x + t * 6, y * 1.35 + t * 2.5), b = nz(x * 1.2 - t * 5 + 60, y * 1.6 + 30); if (lava) return clamp(a * 0.75 + b * 0.6 - 0.04 + Math.sin(t * 1.3 + x * 0.02) * 0.04); const l = Math.abs(a - b); return l < 0.016 ? 0.74 : l < 0.042 ? 0.52 : 0.3 + (a + b) * 0.12; };
+    for (let y = y0; y < y1; y++) for (let x = 0, i = y * W, m = (y - y0 + U) * W; x < W; x++, i++, m++) {
+      const v = mask[m]!, wx = x + ox, wy = y + oy, side = (b: number) => (mask[m - W * (b === 2 ? 6 : 9)]! & b) || (mask[m + 2]! & b) || (mask[m - 2]! & b) || (mask[m + W * 2]! & b);
+      if (v & 1) {
+        if (!wet || v & 2) { out[i] = 0; continue; }
+        if (mask[m - W * 4]! & 2) { out[i] = alpha(mask[m - W * 2]! & 2 ? rim : rim2, f.water); continue; }
+        const q = flow(wx, wy); out[i] = side(2) ? alpha(hot, 0.75 * f.water) : alpha(at(R0, q > 0.7 ? 0.72 : q + 0.1), (q > 0.7 ? 0.5 : 0.52) * f.water); continue;
+      }
+      if (mask[m - W * 7]! & 1) { out[i] = mask[m - W]! & 1 ? rim2 : mask[m - W * 5]! & 1 ? rim : rim2; continue; }
+      out[i] = side(1) ? (nz(wx * 2 + t * 12, wy * 2) > 0.44 ? hot : at(R0, 0.75)) : at(R0, flow(wx, wy));
+    }
+    J.row = y1; if (y1 < H) return; this.liqCam = { x: ox, y: oy }; this.liqJob = null; this.lg.putImageData(this.liqI, 0, 0);
+  }
+  private sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number } = {}) {
+    const g = this.cv.getContext('2d')!, id = legendSheet(form), k = o.k ?? 1;
+    if (!id) return this.follower(form, time, face, x, y, o);
+    const im = pic(`${BASE}legend/mons/${id}.png`); if (!ok(im)) return 0; const S = MONS[id]![1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
+    const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((s, v) => s + v, 0); let u = time * 60, i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
+    const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8, X = Math.round(x - this.ground.ox - ax * k), Y = Math.round(y - this.ground.oy - ay * k), hh = o.clip ? Math.min(h, Math.max(0, ay + o.clip)) : h;
+    this.blit(g, im, i * w, top + row * h, w, hh, X, Y, w * k, hh * k, o); return ay;
+  }
+  private blit(g: CanvasRenderingContext2D, im: CanvasImageSource, sx: number, sy: number, w: number, h: number, X: number, Y: number, W: number, H: number, o: { a?: number; tint?: number; flash?: boolean; flip?: boolean }) {
+    if (w < 1 || h < 1) return; g.globalAlpha = o.a ?? 1; let src: CanvasImageSource = im;
+    if (o.flash || o.tint !== undefined) { const t = this.tg; if (w > this.tint.width || h > this.tint.height) { this.tint.width = Math.max(w, this.tint.width); this.tint.height = Math.max(h, this.tint.height); } t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, this.tint.width, this.tint.height); t.drawImage(im, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; const c = o.flash ? 0xffffff : o.tint!; t.fillStyle = `rgb(${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255})`; t.fillRect(0, 0, w, h); src = this.tint; sx = 0; sy = 0; }
+    if (o.flip) { g.save(); g.translate(X + W, Y); g.scale(-1, 1); g.drawImage(src, sx, sy, w, h, 0, 0, W, H); g.restore(); } else g.drawImage(src, sx, sy, w, h, X, Y, W, H); g.globalAlpha = 1;
+  }
+  private follower(form: string, time: number, face: number, x: number, y: number, o: object) {
+    const s = followerSprite(form) ?? followerSprite(species(species(form).baseSpecies).id); if (!s) return 0; const im = pic(s.url); if (!ok(im)) return 0;
+    const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.cv.getContext('2d')!, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - s.w / 2), Math.round(y - this.ground.oy - s.h + 5), s.w, s.h, { ...o, flip: f.flip }); return 0;
+  }
+  private hero(x: number, y: number, face: number, o: { a?: number; tint?: number; flash?: boolean } = {}, still = false) {
+    const im = pic(`${BASE}town/chars/hero_${this.look}.png`); if (!ok(im)) return; const h = this.f.hero, v = Math.hypot(h.vx, h.vy), q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, row = [ROWS.right, ROWS.down, ROWS.left, ROWS.up][q]!, col = still || v < 14 ? 0 : [3, 4, 5, 4][Math.floor(this.t * 9) % 4]!, fs = im.naturalWidth / 6;
+    const g = this.cv.getContext('2d')!, deep = this.f.wet(x, y) ? 4 : 0; this.blit(g, im, col * fs, row * fs, fs, fs - deep, Math.round(x - this.ground.ox - 16), Math.round(y - this.ground.oy - 28 + deep), 32, 32 - deep, o);
+  }
+  private shadow(x: number, y: number, r: number, a = 0.34) { this.each(x - r, y - r * 0.45, x + r, y + r * 0.45, (px, py, i) => { if (Math.hypot(px - x, (py - y) / 0.42) < r) this.over(i, 0xff000000, a); }); }
+
+  draw() {
+    const g = this.cv.getContext('2d')!, f = this.f, b = f.boss, h = f.hero, a = f.mon, R = this.r, w = this.w, H = this.h;
+    const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -W0 / 2, W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -H0 / 2, H0 / 2 - H));
+    for (const fr of [this.ground, this.front]) { clearFrame(fr); fr.ox = cx; fr.oy = cy; }
+    g.imageSmoothingEnabled = false; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a0608'; g.fillRect(0, 0, w, H);
+    const im = pic(`${BASE}legend/places/${f.def.sp}.png`); if (ok(im)) g.drawImage(im, -W0 / 2 - cx, -H0 / 2 - cy);
+    const slip = this.liqAt < 0 || Math.abs(cx - LQ - this.liqCam.x) > LQ || Math.abs(cy - LQ - this.liqCam.y) > LQ; this.liquid(slip);
+    g.drawImage(this.liq, this.liqCam.x - cx, this.liqCam.y - cy);
+    // ---- the ground's frame
+    let p = painterFor(this.ground);
+    for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = Math.hypot(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else if (m.k === 'scorch') this.each(m.x - m.r, m.y - m.r * 0.8, m.x + m.r, m.y + m.r * 0.8, (x, y, i) => { const d = Math.hypot(x - m.x, (y - m.y) / 0.8) / m.r + (nz(x * 3, y * 3) - 0.5) * 0.5; if (d < 0.9) this.over(i, hex('#14080a'), 0.5 * (1 - u) * Math.min(1, (0.95 - d) * 3)); }); else this.each(m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r, (x, y, i) => { const d = Math.hypot(x - m.x, y - m.y) / m.r; if (d < 1 && ck(x * 1.7, y * 1.7) < 1.9 * (1.2 - d)) this.over(i, u < 0.25 ? hex('#ff8a2a') : hex('#1a0c0a'), (1 - u) * 0.85); }); }
+    for (const q of f.haz) this.groundHaz(q, p); p = painterFor(this.ground);
+    if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * 0.95); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
+    this.shadow(h.x, h.y + 1, 8); if (a.hp > 0) this.shadow(a.x, a.y + 1, 10);
+    p = painterFor(this.ground); this.glows.draw(p); if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); }
+    this.paint(g, this.gC, this.gL);
+    // ---- everybody, from the back to the front
+    const list: { y: number; d: () => void }[] = []; const pl = PLACES[f.def.sp], pi = pic(`${BASE}legend/places/${f.def.sp}_props.png`);
+    if (pl && ok(pi)) for (const [k, x, y] of pl.props) { const c = pl.cut[k]!; list.push({ y, d: () => g.drawImage(pi, c[0]!, c[1]!, c[2]!, c[3]!, Math.round(x - c[2]! / 2 - cx), Math.round(y - c[3]! - cy), c[2]!, c[3]!) }); }
+    const bt = this.t; const bob = f.def.float && b.anim !== 'hop' ? Math.round(Math.sin(bt * 2.6) * 2) - 2 : 0;
+    for (const o of this.ghosts) list.push({ y: o.y - 1, d: () => { const al = 0.5 * (1 - o.t / o.life); if (o.form) this.sprite(o.form, o.anim!, f.t - o.a0!, o.face, o.x, o.y, { a: al, tint: o.col }); else this.hero(o.x, o.y, o.face, { a: al, tint: o.col }); } });
+    if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { a: c.real ? 1 : 0.8 }); } });
+    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob, { loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : 1 }); } });
+    if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+    if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
+    for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
+    list.sort((q, r) => q.y - r.y); for (const l of list) l.d();
+    // ---- the front frame
+    p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
+    for (const q of f.haz) this.frontHaz(q, p); p = painterFor(this.front);
+    for (const o of f.fly) { const c = ramp(o.m.type); p.circle(o.x, o.y - 8, 4, (d: number) => (d < 0.5 ? WHITE : at(c, d < 0.8 ? 0.85 : 0.6))); p.glow(o.x, o.y - 8, 16, at(c, 0.65), 0.5); }
+    for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
+    this.parts.draw(p); this.lights.draw(p);
+    if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y - (f.def.body > 20 ? 48 : 40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
+    if (f.clones.length && this.aim) { /* the pointer shows who is struck */ }
+    if (f.weather === 'raindance') for (let i = 0; i < (this.low ? 30 : 80); i++) { const s = (i * 97) % 640, v = (this.t * 420 + i * 61) % (H + 40), x = cx + ((s + this.t * -60 + 6400) % w), y = cy + v - 20; p.line(x, y, x - 1, y + 7, hex('#9bdcff'), 0.45); }
+    if (f.weather === 'sandstorm') for (let i = 0; i < 60; i++) { const x = cx + ((i * 71 + this.t * 300) % w), y = cy + ((i * 37 + this.t * 40) % H); p.line(x, y, x + 6, y + 1, hex('#dcc8a2'), 0.4); }
+    if (f.weather === 'hail' || f.weather === 'snowscape' || f.weather === 'snow') for (let i = 0; i < 50; i++) p.dot(cx + ((i * 71 + Math.sin(this.t + i) * 10 + 900) % w), cy + ((i * 37 + this.t * 50) % H), WHITE, 0.8);
+    for (const n of this.nums) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.75 ? (1 - u) * 4 : 1 }); }
+    this.paint(g, this.fC, this.fL);
+    if (this.flash > 0.02 && !this.calm) { g.globalAlpha = Math.min(0.6, this.flash); g.fillStyle = this.flashC; g.fillRect(0, 0, w, H); g.globalAlpha = 1; }
+  }
+  private paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.bg.putImageData(c, 0, 0); g.drawImage(this.buf, 0, 0); this.bg.putImageData(l, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(this.buf, 0, 0); g.globalCompositeOperation = 'source-over'; }
+  private spikePic = new Map<string, HTMLCanvasElement>();
+  private spike(g: CanvasRenderingContext2D, s: Spike, cx: number, cy: number) {
+    const h = Math.round(s.h / 6) * 6, w = Math.round(s.w / 3) * 3, l = Math.round(s.lean / 3) * 3, key = `${h}|${w}|${l}|${s.ramp[2]}`; let c = this.spikePic.get(key);
+    if (!c) { c = document.createElement('canvas'); const W = w + 20, fr = createFrame(W, h + 6), p = painterFor(fr); crystal(p, W / 2, h + 4, h, w, l, s.ramp); c.width = W; c.height = h + 6; c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(fr.color.buffer as ArrayBuffer), W, h + 6), 0, 0); this.spikePic.set(key, c); }
+    const up = s.t < 0.07 ? s.t / 0.07 : s.t > s.life - 0.3 ? (s.life - s.t) / 0.3 : 1, vis = Math.max(1, Math.round((h + 6) * up)); g.drawImage(c, 0, 0, c.width, vis, Math.round(s.x - c.width / 2 - cx), Math.round(s.y - vis - cy), c.width, vis);
+  }
+}
+const ROWS = { down: 0, left: 1, up: 2, right: 3 };
+

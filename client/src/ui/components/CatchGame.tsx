@@ -5,6 +5,7 @@
 // then the ball opens, takes the Pokemon in, drops, bounces and shakes 0-3 times. The ball, the rings and the Pokemon are
 // drawn straight from a frame loop (two canvases and a style on the sprite), never through React, so the ball stays on the
 // pointer.
+import { hasBoss } from '../../game/legend/list';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, howtoOpen } from './bits';
 import { Sprite } from './Sprite';
@@ -62,10 +63,10 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const name = koSpecies(sp);
   const cls = catchClass(sp, place);
   const [ball, setBall] = useState<BallId>(() => BALL_IDS.find(b => ballCount(meta, b) > 0) ?? 'poke');
-  const [phase, setPhase] = useState<Phase>(() => (catchBlock(meta, id, w, alpha) ? 'end' : 'aim'));
+  const [phase, setPhase] = useState<Phase>(() => (catchBlock(meta, id, w, alpha, sp) ? 'end' : 'aim'));
   const [holding, setHolding] = useState(false);
   const [shot, setShot] = useState<{ x: number; y: number; t: Throw; res: ThrowResult; curve: boolean } | null>(null);
-  const [line, setLine] = useState(() => catchBlock(meta, id, w, alpha) ?? `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`);
+  const [line, setLine] = useState(() => catchBlock(meta, id, w, alpha, sp) ?? `${hasBoss(sp) ? `보스전에서 지친 ${iga(name)} 숨을 고르고 있다!` : `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!`}${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`);
   const over = useFxOverlay(mini);
   const back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null), monEl = useRef<HTMLDivElement>(null);
   const hold = useRef<Hold>({ on: false, key: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, t0: 0 });
@@ -77,7 +78,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
 
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = alphaSure(sp, place, shiny, !!alpha) ? ALPHA_SURE : catchChance(cls, ball, 'hit', false, chanceExtra(meta, id, w, cls, false, sp), multOf(ball), sp);
+  const chanceNow = alphaSure(sp, place, shiny, !!alpha) || hasBoss(sp) ? ALPHA_SURE : catchChance(cls, ball, 'hit', false, chanceExtra(meta, id, w, cls, false, sp), multOf(ball), sp);
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const own = shown.filter(b => ballCount(meta, b) > 0);
   const haveBall = ballCount(meta, ball) > 0;
@@ -129,7 +130,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     if (location.search.includes('e2e')) (window as unknown as { __ptCatch?: unknown }).__ptCatch = { x: Math.round(end.x), y: Math.round(end.y), short: end.short, dist: +j.dist.toFixed(2), knocked: j.knocked, ring: +s.ring.toFixed(2), turns: +s.turns.toFixed(2), t };
     let res: ThrowResult | null = null;
     updateSlot(x => { res = throwBall(x.meta, { id, sp, shiny, place, w, ball: a.ball, t, curve: curved, alpha }); });
-    if (!res) { a.mode = 'idle'; setPhase('end'); setLine(catchBlock(meta, id, w, alpha) ?? '볼을 던질 수 없다.'); return; }
+    if (!res) { a.mode = 'idle'; setPhase('end'); setLine(catchBlock(meta, id, w, alpha, sp) ?? '볼을 던질 수 없다.'); return; }
     const r = res as ThrowResult;
     setShot({ x: end.x, y: end.y, t, res: r, curve: curved });
     if (t === 'miss') {

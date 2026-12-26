@@ -5,6 +5,7 @@
 // class); when they are used up it runs off and is gone from the outdoors for its window. It may also run off after a ball
 // it broke out of. Shiny and 전설 · 환상급 ones never run off (staysPut). The roll is made and saved before the animation, so a reload never re-rolls. 2026-12 additions (owner's
 // picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
+import { hasBoss } from './legend/list';
 import type { Meta, Mon } from './types';
 import { species, isLegendary, isParadox, evolutions } from './dex';
 import { makeSet } from './facility/sets';
@@ -381,9 +382,10 @@ export const throwsLeft = (meta: Meta, id: string, _w: number, sp?: string, plac
   sp && place && staysPut(sp, place, shiny) ? Infinity : Math.max(0, (sp && place ? turnsOf(sp, place, id) + extraTurns(meta, alpha) : MAX_THROWS) - throwsMade(meta, id));
 /** 탐험가 turns on top of a visitor's own: 끈질긴 추적, and 우두머리 사냥꾼 against a 우두머리. */
 export const extraTurns = (meta: Meta, alpha = false) => { const k = exploreTune(meta); return k.turns + (alpha ? k.alphaTurns : 0); };
-export function catchBlock(meta: Meta, id: string, w: number, alpha = false): string | null {
+export function catchBlock(meta: Meta, id: string, w: number, alpha = false, sp = ''): string | null {
   if (wildDone(meta, id, w)) return '이미 어디론가 가 버렸다.';
   if (alpha && !alphaBeaten(meta, id, w)) return '우두머리는 배틀에서 먼저 이겨야 잡을 수 있다.';
+  if (!alpha && hasBoss(sp) && !alphaBeaten(meta, id, w)) return '보스전에서 먼저 이겨야 잡을 수 있다.';
   if (boxFull(storageOf(meta))) return '박스가 가득 찼다. 박스에서 목장으로 보내 자리를 만든 뒤에 잡자.';
   if (!BALL_IDS.some(b => ballCount(meta, b) > 0)) return '야외용 볼이 없다. 도구 노점에서 몬스터볼을 사거나 대장간에서 만들자.';
   return null;
@@ -392,7 +394,7 @@ export function catchBlock(meta: Meta, id: string, w: number, alpha = false): st
 export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; woke?: boolean; lvUp?: number; /** 포획 크기 기록판: a new biggest / smallest of its kind */ record?: 'big' | 'small'; weightRecord?: 'heavy' | 'light' };
 /** One throw, decided and saved at once. `roll` = a 0-1 random number (the shakes come from it too). */
 export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; ball: BallId; t: Throw; curve: boolean; alpha?: boolean }, roll = Math.random(), flee = Math.random(), at = Date.now(), mr: () => number = Math.random): ThrowResult | null {
-  if (catchBlock(meta, o.id, o.w, o.alpha) || ballCount(meta, o.ball) <= 0) return null;
+  if (catchBlock(meta, o.id, o.w, o.alpha, o.sp) || ballCount(meta, o.ball) <= 0) return null;
   const tr = triedOf(meta, o.w, o.id);
   if (mr() >= exploreTune(meta).ballSave) ballsOf(meta)[o.ball] = ballCount(meta, o.ball) - 1;   // 탐험가 볼 회수
   noteStat(meta, 'ballThrow');
@@ -403,7 +405,7 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
   const berry = fedBerry(meta, o.id, o.w);
   const k = exploreTune(meta);
   const chance0 = catchChance(cls, o.ball, o.t, o.curve, chanceExtra(meta, o.id, o.w, cls, o.curve, o.sp), ballMult(o.ball, o.sp, o.place, at, used), o.sp);
-  const chance = o.t !== 'miss' && alphaSure(o.sp, o.place, o.shiny, !!o.alpha) ? ALPHA_SURE : chance0;
+  const chance = o.t !== 'miss' && (alphaSure(o.sp, o.place, o.shiny, !!o.alpha) || hasBoss(o.sp)) ? ALPHA_SURE : chance0;
   if (roam) roamThrow(meta, roamerOfId(o.id));   // it tires (counted after this throw's odds)
   const stays = staysPut(o.sp, o.place, o.shiny);
   const left = stays || used < turnsOf(o.sp, o.place, o.id) + extraTurns(meta, !!o.alpha);

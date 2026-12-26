@@ -201,6 +201,7 @@ export interface Meta {
   sketch?: { pick?: number; write?: number };
   /** 찌리리공 골프: fewest strokes by course, the ball played with. */
   golf?: { best?: Record<string, number>; ball?: number };
+  legend?: Record<string, import('./legend/list').LegendRec>; // 전설 보스전: wins and best time per boss
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
   /** 포켓몬 타워 디펜스 (game/games/defense.ts): stars per stage, the farthest endless wave, the last team */
   td?: import('./games/tdRun').TdSave;

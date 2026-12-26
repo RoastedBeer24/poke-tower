@@ -85,7 +85,9 @@ export function loadImg(src: string): Promise<HTMLImageElement | null> {
 }
 const timeout = <T,>(p: Promise<T>, ms: number, v: T) => Promise.race([p, new Promise<T>(r => setTimeout(() => r(v), ms))]);
 
-function playSe(name: string, volume = 100, pitch = 100) {
+/** The first sound of a move's animation (전설 보스전: the player's own moves). */
+export async function moveSe(name: string, volume = 100) { const d = await loadAnim(animFile(name)); for (const l of Object.values(d?.frameTimedEvents ?? {})) for (const e of l) if (e.eventType === 'AnimTimedSoundEvent' && e.resourceName) { playSe(e.resourceName, Math.min(volume, e.volume ?? 100), e.pitch); return; } }
+export function playSe(name: string, volume = 100, pitch = 100) {
   const s = getState().settings;
   const v = Math.max(0, Math.min(1, s.master * s.sfx)) * (volume / 100) * 0.6;
   if (v <= 0) return;

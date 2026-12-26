@@ -1,5 +1,6 @@
 // 광장의 하루 · 다우징 · 야생 출몰 (game/townLife.ts) as town spots: residents by the hour, the day's hidden items (flat,
 // invisible; the follower senses them) and the wild Pokemon of this 20-minute window (talk = a 목격 도감 record).
+import { hasBoss } from '../../game/legend/list';
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { fastTravel, townFx, townFxReady, spotPos, spotReact } from './Town';
@@ -14,7 +15,7 @@ import { currentSlot, getState } from '../store';
 import { sfx, playCry } from '../audio';
 import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
-import { startAlpha, alphaFriends } from '../handoff';
+import { startAlpha, startLegend, alphaFriends } from '../handoff';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealOn, mealType, wildShiny } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
@@ -240,8 +241,10 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
         const look = (m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '') + (TEMPERS[mood].line ? `\n\n${TEMPERS[mood].line}` : '');
         const roam = isRoamId(m.id);
         if (roam) updateSlot(s => seeRoamer(s.meta, roamerOfId(m.id), place));
-        const text = roam
+        const boss = hasBoss(m.sp), text = roam
           ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. 볼에서 나와도 도망치지는 않지만 머무는 시간이 짧다. 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`
+          : boss
+          ? `${alpha ? '우두머리 ' : ''}${iga(name)} 모습을 드러냈다!${look}\n\n${alphaBeaten(meta, m.id, w) ? '보스전에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '엄청난 힘이 주변을 뒤흔들고 있다. 보스전에서 이겨야 잡을 수 있을 것 같다.'}`
           : alpha
           ? `우두머리 ${iga(name)} 붉게 빛나는 눈으로 이쪽을 노려보고 있다!${look}\n\n${alphaBeaten(meta, m.id, w) ? '배틀에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '배틀에서 이겨야 잡을 수 있을 것 같다.'}`
           : m.legend
@@ -257,12 +260,13 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
             say({ name: '', text: `${r.first ? `찰칵! ${name}의 모습을 목격 도감에 처음으로 기록했다!${extra}` : r.counted ? `찰칵! ${name}의 사진을 한 장 더 찍었다.${extra}` : `${name}의 사진은 방금 찍었다. 잠시 뒤 다른 포켓몬이 올지도 모른다.`}${r.lvUp ? `\n\n${levelUpText('explorer', r.lvUp)}` : ''}` });
           } },
           // with a friend on this map: two each in a doubles battle against a stronger 우두머리 (and one of its herd)
-          ...(alpha && !alphaBeaten(meta, m.id, w) && alphaFriends.list(place).length ? [{ label: '친구와 함께 배틀하기', run: () => {
+          ...(alpha && !boss && !alphaBeaten(meta, m.id, w) && alphaFriends.list(place).length ? [{ label: '친구와 함께 배틀하기', run: () => {
             const t: CatchTarget = { id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }, list = alphaFriends.list(place);
             if (list.length === 1) { alphaFriends.ask(list[0], t); return; }
             say({ name: '', text: '누구와 함께 맞설까?', choices: [...list.slice(0, 5).map(v => ({ label: v.name, run: () => alphaFriends.ask(v, t) })), { label: '그만둔다', run: () => undefined }] });
           } }] : []),
-          ...(alpha && !alphaBeaten(meta, m.id, w) ? [{ label: '배틀하기', run: () => startAlpha({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }) }]
+          ...(boss && !alphaBeaten(meta, m.id, w) ? [{ label: '도전하기 (보스전)', run: () => startLegend(m.sp, { id: m.id, sp: m.sp, shiny: m.shiny, place, w, ...(alpha ? { alpha: true } : {}) }) }]
+            : alpha && !alphaBeaten(meta, m.id, w) ? [{ label: '배틀하기', run: () => startAlpha({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, alpha: true }) }]
             : canCatch(m.sp, m.shiny) ? [{ label: '포획하기', run: () => openCatch({ id: m.id, sp: m.sp, shiny: m.shiny, place, w, ...(alpha ? { alpha: true } : {}) }) }] : []),
           { label: '그냥 둔다', run: () => undefined },
         ] };

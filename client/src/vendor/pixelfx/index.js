@@ -1,0 +1,12 @@
+export * from "./core/index.js";
+import * as smallExplosion from "./fx/explosions/small-explosion.js";
+import * as plasma from "./fx/explosions/plasma-explosion.js";
+import * as implosion from "./fx/explosions/implosion.js";
+import * as dirt from "./fx/explosions/dirt-explosion.js";
+import * as flamePillar from "./fx/fire/flame-pillar.js";
+import * as geyser from "./fx/water/geyser.js";
+import * as splash from "./fx/water/splash.js";
+import * as strike from "./fx/lightning/lightning-strike.js";
+import * as manaBurst from "./fx/arcane/mana-burst.js";
+import * as crit from "./fx/impacts/crit-hit.js";
+export const FX = { smallExplosion, plasma, implosion, dirt, flamePillar, geyser, splash, strike, manaBurst, crit };
