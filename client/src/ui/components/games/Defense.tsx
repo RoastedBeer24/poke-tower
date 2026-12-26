@@ -17,6 +17,7 @@ import { followerSprite, loadFollowers } from '../../follow';
 import { TYPE_COLOR } from '../../battleAnim';
 import { TYPE_FX } from '../../home/farmWork';
 import { mini } from '../../miniFx';
+import { fxOn } from '../../fxPlace';
 import type { Playing } from '../../fxKit';
 import { monIcon7, monStatic } from '../../assets';
 import { howtoOpen, TypeBadge } from '../bits';
@@ -134,7 +135,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
     let ix: Record<string, { layers: Playing['layers'] }> = {}; void mini.fxIndex().then(x => { ix = x ?? {}; });
     const g = gm.current!, [ox, oy] = g.stage.at, C = 16 * K;
     const at = (x: number, y: number): [number, number] => [(x - ox) * C + C / 2, (y - oy) * C + C / 3];
-    const play = (n: string, x: number, y: number, k = 1.1) => { const e = ix[n]; if (e && list.length < 26) list.push({ layers: e.layers.slice(0, 1), start: performance.now(), x, y, k }); };
+    const play = (n: string, x: number, y: number, k = 1.1) => { const e = ix[n]; if (e && list.length < 26) list.push({ layers: e.layers.slice(0, 1), start: performance.now(), x, y: fxOn(e.layers[0]!, y + C * 0.67, C * 1.4), k }); }; // `at` = a third down the cell, the feet = its bottom line
     let snd = 0;
     const on = (ev: TdEvent[], now: number) => { for (const e of ev) {
       if (e.k === 'hit') { const [x, y] = at(e.x, e.y); if (e.mult) play(TYPE_FX[e.type as keyof typeof TYPE_FX] ?? 'dig_pick', x, y, e.area ? 1.5 : 1); if (now - snd > 90) { snd = now; plLand(); } if (floats.length < 30) floats.push({ x: x + (Math.random() - 0.5) * 16, y: y - 12, t: now, text: e.mult ? String(e.dmg) + (e.crit ? '!' : '') : '효과 없음', color: !e.mult ? '#aaa' : e.mult > 1 ? '#ffb13d' : e.mult < 1 ? '#a9b4c8' : '#fff', big: e.crit || e.dmg > 300 }); }

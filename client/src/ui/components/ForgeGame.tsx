@@ -140,7 +140,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     else if (e.k === 'flip') { forgeSound('clank', 0.6); flipAt.current = performance.now(); msg.current = e.auto ? '이쪽 면은 다 폈다! 뒤집어서 반대쪽' : '쇠를 뒤집었다'; }
     else if (e.k === 'reheat') { forgeSound('bellows', 0.6); msg.current = '다시 화로에 넣었다'; }
     else if (e.k === 'dip') { dipAt.current = performance.now(); forgeSound('quench', 0.7 + e.q * 0.3); play('quench', 220, 112, 0.8); msg.current = '치익— 물속에서 식는 중…'; }
-    else if (e.k === 'soaked') { play('steam', 220, 100); msg.current = '담금질 끝! 숫돌에 갈자'; }
+    else if (e.k === 'soaked') { play('steam', 186, 50, 0.6); msg.current = '담금질 끝! 숫돌에 갈자'; }
     else if (e.k === 'sharp') msg.current = e.q >= 0.9 ? (r.id === 'sickle' ? '날이 시퍼렇게 섰다!' : '반짝반짝 광이 난다!') : '갈기는 했지만 군데군데 탔다';
   };
 
@@ -178,7 +178,7 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
       const F = fx.current;
       // the fire burns while the piece is in it; bubbles while it soaks
       const want: FxName | null = R.phase === 'heat' ? 'fire' : R.phase === 'quench' && R.dipped ? 'bubbles' : null;
-      if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 111 : 220, y: want === 'fire' ? 150 : 118, k: 1 };
+      if (want && F.ix?.[want] && F.loop?.layers !== F.ix[want]!.layers) F.loop = { layers: F.ix[want]!.layers, start: now, x: want === 'fire' ? 111 : 220, y: want === 'fire' ? 150 : 118, k: want === 'fire' ? 1 : 0.4 }; // the bubbles stay at the water, not up in the air
       if (!want) F.loop = null;
       if (F.loop && want === 'fire') { F.loop.k = 0.45 + R.temp * 0.5; F.loop.alpha = R.bellows ? 1 : 0.7; }
       if (R.phase === 'grind' && R.press && now - lastSpark.current > 110) { lastSpark.current = now; play(R.pressure > SCORCH_AT ? 'scorch' : 'grind', 180 + Math.random() * 12, 62, 0.5 + R.pressure * 0.6); }

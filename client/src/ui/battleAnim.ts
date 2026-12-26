@@ -105,12 +105,14 @@ function centre(arena: HTMLElement, el: HTMLElement) {
   return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height / 2 };
 }
 
-function overlay(arena: HTMLElement) {
+/** `under` = on the ground: behind both sides' Pokemon, over the platforms. */
+function overlay(arena: HTMLElement, under = false) {
   const c = document.createElement('canvas');
   c.className = 'anim-layer';
   c.width = arena.clientWidth;
   c.height = arena.clientHeight;
-  arena.appendChild(c);
+  const mon = under ? [...arena.children].find(e => e.classList.contains('mon')) : undefined;
+  if (mon) { c.style.zIndex = '0'; arena.insertBefore(c, mon); } else arena.appendChild(c);
   const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   return { c, g };
@@ -118,7 +120,8 @@ function overlay(arena: HTMLElement) {
 
 // ---- This game's own move effects, baked from pixelfx (tools/movefx: recipes.mjs, build.mjs) ----
 interface FxLayer { img: string; w: number; h: number; n: number; cols: number; rows: number; fps: number; pivot: [number, number];
-  at: 'user' | 'target' | 'travel' | 'center'; anchor: 'center' | 'feet'; t: number; scale: number; dir: boolean; aim?: boolean; dx: number; dy: number }
+  at: 'user' | 'target' | 'travel' | 'center'; anchor: 'center' | 'feet'; t: number; scale: number; dir: boolean; aim?: boolean; dx: number; dy: number;
+  /** lies on the ground: drawn behind the Pokemon */ under?: boolean }
 interface FxMove { layers: FxLayer[]; dash?: boolean; shake?: number }
 const FX_ROOT = `${import.meta.env.BASE_URL}movefx/`;
 let fxIndex: Promise<Record<string, FxMove> | null> | null = null;
@@ -142,19 +145,22 @@ async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLEle
   const ang = Math.atan2(t.y - u.y, t.x - u.x);
   const span = (L: FxLayer) => L.n / L.fps;
   const total = Math.max(...m.layers.map(L => L.t + span(L)), m.dash ? 0.45 : 0, m.shake !== undefined ? m.shake + 0.3 : 0);
-  const { c, g } = overlay(arena);
   // the light goes on a canvas of its own, added to everything under it (an additive draw on a transparent canvas would
-  // only turn the canvas black where the glow is dim)
-  const { c: lc, g: lg } = overlay(arena);
-  lc.style.mixBlendMode = CSS.supports('mix-blend-mode', 'plus-lighter') ? 'plus-lighter' : 'screen';
-  lg.globalCompositeOperation = 'lighter';
+  // only turn the canvas black where the glow is dim); what lies on the ground has its own pair behind the Pokemon
+  const pair = (under: boolean) => {
+    const col = overlay(arena, under), lit = overlay(arena, under);
+    lit.c.style.mixBlendMode = CSS.supports('mix-blend-mode', 'plus-lighter') ? 'plus-lighter' : 'screen';
+    lit.g.globalCompositeOperation = 'lighter';
+    return [col, lit] as const;
+  };
+  const over = pair(false), low = m.layers.some(L => L.under) ? pair(true) : null;
+  const all = [...over, ...(low ?? [])];
   const start = performance.now();
   try {
     await new Promise<void>(done => {
       const tick = () => {
         const e = ((performance.now() - start) / 1000) * battleSpeed();
-        g.clearRect(0, 0, c.width, c.height);
-        lg.clearRect(0, 0, lc.width, lc.height);
+        for (const o of all) o.g.clearRect(0, 0, o.c.width, o.c.height);
         // the user's lunge and the target's shake
         if (m.dash) {
           const k = e < 0.1 ? e / 0.1 : e < 0.2 ? 1 : Math.max(0, 1 - (e - 0.2) / 0.25);
@@ -172,7 +178,7 @@ async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLEle
           let x: number, y: number, rot = 0, flip = L.dir && side < 0;
           if (L.at === 'travel') {
             const k = le / span(L);
-            x = u.x + (t.x - u.x) * k; y = u.y + (t.y - u.y) * k;
+            x = u.x + (t.x - u.x) * k + L.dx * px * L.scale; y = u.y + (t.y - u.y) * k + L.dy * px * L.scale;
             if (L.dir) { rot = ang; flip = false; }
           } else if (L.at === 'center') {
             x = (u.x + t.x) / 2 + L.dx * px * L.scale; y = (u.y + t.y) / 2 + L.dy * px * L.scale;
@@ -186,7 +192,8 @@ async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLEle
           const sx = (f % L.cols) * L.w, sy = Math.floor(f / L.cols) * L.h;
           const k = px * L.scale;
           const img = imgs[i]!;
-          for (const [cx, oy] of [[g, 0], [lg, L.rows * L.h]] as const) {
+          const [col, lit] = L.under && low ? low : over;
+          for (const [cx, oy] of [[col.g, 0], [lit.g, L.rows * L.h]] as const) {
             cx.save();
             cx.translate(x, y);
             if (rot) cx.rotate(rot);
@@ -201,8 +208,7 @@ async function playFxMove(arena: HTMLElement, user: HTMLElement, target: HTMLEle
       tick();
     });
   } finally {
-    c.remove();
-    lc.remove();
+    for (const o of all) o.c.remove();
     user.style.translate = ''; user.style.opacity = '';
     if (tgt) tgt.style.translate = '';
   }

@@ -66,19 +66,18 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const k = mealMult(currentSlot().meta, 'dowse');   // 탐색 파워 (game/sandwich.ts): twice as far
     return best <= 2 * k ? EMO.surprise : best <= 6 * k ? EMO.curious : null;
   }).current;
-  // 화산 온천: steam over the water, ripples round whoever is in it, a balloon now and then
+  // 화산 온천: ripples round whoever is in it, a balloon now and then (the steam: Town, the map's `steam`)
   useEffect(() => {
     if (here !== SPA_MAP || getState().settings.lowFx) return;
-    townFxReady(['spa_steam', 'spa_ripple']);
+    townFxReady(['spa_ripple']);
     let n = 0;
     const t = setInterval(() => {
       if (document.hidden || document.querySelector('.overlay')) return;
       n++;
-      townFx(SPA_MAP, 15 + Math.floor(Math.random() * 4), 15 + Math.floor(Math.random() * 3), 'spa_steam', 0, 0.45);
       const bs = bathers(currentSlot().meta), b = bs[n % Math.max(1, bs.length)];
       if (!b) return;
       const at = spotPos(`spa:${b.mon.uid}`);
-      if (at && moodOf(b.mon.species) !== 'feet') townFx(SPA_MAP, at.x, at.y, 'spa_ripple', 0, 0.3);
+      if (at && moodOf(b.mon.species) !== 'feet') townFx(SPA_MAP, at.x, at.y, 'spa_ripple', 0, 0.3, { who: `spa:${b.mon.uid}` });
       if (n % 4 === 0) spotReact(`spa:${b.mon.uid}`, spaEmote(b.mon.species), moodOf(b.mon.species) === 'dizzy' ? 'spin' : 'hop');
     }, 1500);
     return () => clearInterval(t);

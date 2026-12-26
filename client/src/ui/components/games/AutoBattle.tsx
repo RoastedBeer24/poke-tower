@@ -15,6 +15,7 @@ import { followerSprite, loadFollowers } from '../../follow';
 import { TYPE_COLOR } from '../../battleAnim';
 import { TYPE_FX } from '../../home/farmWork';
 import { mini } from '../../miniFx';
+import { fxOn } from '../../fxPlace';
 import type { Playing } from '../../fxKit';
 import { howtoOpen, ItemIcon, TypeBadge } from '../bits';
 import { Kbd } from '../Kbd';
@@ -75,7 +76,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const doBuy = (i: number) => {
     if (phase !== 'prep') return; const r = buy(G.current!, me(), i);
     if (r === 'gold') return setMsg('코인이 모자라요.'); if (r === 'full') return setMsg('대기석이 가득 찼어요. 팔거나 잔디 위로 옮겨 주세요.'); if (!r) return;
-    if (r.s) { const sp = lineOf(r.id).st[r.s]!; playCry(sp); mini.sound('shine'); setMsg(`${iga(koSpecies(lineOf(r.id).st[r.s - 1]!))} ${ro(koSpecies(sp))} 진화했다!`); const [x, y] = cellXY(r.x, r.y); spark.current?.('shiny', x, y - 26); }
+    if (r.s) { const sp = lineOf(r.id).st[r.s]!; playCry(sp); mini.sound('shine'); setMsg(`${iga(koSpecies(lineOf(r.id).st[r.s - 1]!))} ${ro(koSpecies(sp))} 진화했다!`); const [x, y] = cellXY(r.x, r.y); spark.current?.('shiny', x, y); }
     else plLand();
     // room on the field: stand there at once, front for short reach, back for long
     if (r.y === HALF && onField(me()).length < me().lv) { const ys = lineOf(r.id).range <= 1 ? [0, 1, 2] : lineOf(r.id).range === 2 ? [1, 2, 0] : [2, 1, 0]; out: for (const y of ys) for (const x of [3, 4, 2, 5, 1, 6, 0, 7]) if (!me().units.some(u => u.x === x && u.y === y)) { move(me(), r, x, y); break out; } }
@@ -111,15 +112,15 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     let raf = 0, last = performance.now(), acc = 0, alive = true, tail = 0, ended = false;
     const g = cv.current!.getContext('2d')!, lg = lcv.current!.getContext('2d')!, list: Playing[] = [], floats: Float[] = [];
     let ix: Record<string, { layers: Playing['layers'] }> = {}; void mini.fxIndex().then(x => { ix = x ?? {}; });
-    const play = (n: string, x: number, y: number, k = 1.2) => { const e = ix[n]; if (e && list.length < 24) list.push({ layers: e.layers.slice(0, 1), start: performance.now(), x, y, k }); };
+    const play = (n: string, x: number, y: number, k = 1.2) => { const e = ix[n]; if (e && list.length < 24) list.push({ layers: e.layers.slice(0, 1), start: performance.now(), x, y: fxOn(e.layers[0]!, y, 46), k }); }; // y = the feet
     spark.current = play;
     const at = (k: number): [number, number] => { const u = F.current!.units[k]!, f = u.mv / 6; return [(u.x + (u.px - u.x) * Math.min(1, f)) * C + C / 2, (u.y + (u.py - u.y) * Math.min(1, f) + 1) * C - 8]; };
     const on = (ev: FightEvent[], now: number) => { for (const e of ev) {
-      if (e.k === 'hit') { const [x, y] = at(e.to); if (e.skill || Math.random() < 0.4) play(TYPE_FX[e.type as keyof typeof TYPE_FX] ?? 'dig_pick', x, y - 20, e.skill ? 1.5 : 0.8); if (floats.length < 40) floats.push({ x: x + (Math.random() - 0.5) * 20, y: y - 44, t: now, text: `${e.dmg}${e.crit ? '!' : ''}`, color: e.mult > 1 ? '#ffb13d' : e.mult < 1 ? '#b4bfd2' : '#fff', big: e.skill || e.crit }); if (e.skill) plLand(); }
+      if (e.k === 'hit') { const [x, y] = at(e.to); if (e.skill || Math.random() < 0.4) play(TYPE_FX[e.type as keyof typeof TYPE_FX] ?? 'dig_pick', x, y, e.skill ? 1.5 : 0.8); if (floats.length < 40) floats.push({ x: x + (Math.random() - 0.5) * 20, y: y - 44, t: now, text: `${e.dmg}${e.crit ? '!' : ''}`, color: e.mult > 1 ? '#ffb13d' : e.mult < 1 ? '#b4bfd2' : '#fff', big: e.skill || e.crit }); if (e.skill) plLand(); }
       else if (e.k === 'miss') { const [x, y] = at(e.to); floats.push({ x, y: y - 44, t: now, text: '회피', color: '#9fe0ff' }); }
       else if (e.k === 'skill') { const [x, y] = at(e.from); floats.push({ x, y: y - 62, t: now, text: koMove(e.move), color: TYPE_COLOR[e.type] ?? '#fff', big: true }); }
       else if (e.k === 'heal') { const [x, y] = at(e.to); floats.push({ x, y: y - 50, t: now, text: `+${e.n}`, color: '#7df09a' }); }
-      else if (e.k === 'ko') { const [x, y] = at(e.to); play('dig_collapse', x, y - 14, 0.9); }
+      else if (e.k === 'ko') { const [x, y] = at(e.to); play('dig_collapse', x, y, 0.9); }
       else if (e.k === 'end') { mini.sound(e.win ? 'lose' : 'coin'); tail = now + 1300; setMsg(e.win ? '졌다…' : '이겼다!'); }
     } };
     const loop = (now: number) => {

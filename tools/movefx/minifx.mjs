@@ -24,7 +24,7 @@ const ach = (t) => ({ layers: [
   { fx: 'holy/sunburst', opts: { palette: TIER[t], rays: t >= 3 ? 12 : 8 }, speed: 1.3, cut: 1.5, scale: 0.9 + t * 0.08 },
   { fx: 'pickups/collect-burst', opts: { palette: TIER[t] }, t: 0.02, scale: 0.8 },
   ...(t >= 3 ? [{ fx: 'pickups/collect-burst', opts: { palette: TIER[t] }, t: 0.25, scale: 0.65 }] : []),
-  ...(t >= 4 ? [{ fx: 'ui/confetti', t: 0.1, speed: 1.4, scale: 0.6 }] : []),
+  ...(t >= 4 ? [{ fx: 'ui/confetti', only: 'color', noSmoke: true, clip: [37, 0, 162, 200], t: 0.1, speed: 1.4, scale: 0.6 }] : []),
 ] });
 export const MINI = {
   // 발굴: a pick tap, a hammer blow, a blow on bedrock, a treasure dug out, the wall caving in
@@ -46,7 +46,7 @@ export const MINI = {
   win: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: GOLD } }] },
   bigwin: { layers: [
     { fx: 'holy/sunburst', opts: { palette: PAL.volt }, speed: 1.2, cut: 1.0 },
-    { fx: 'ui/confetti', t: 0.05, speed: 1.5 },
+    { fx: 'ui/confetti', only: 'color', noSmoke: true, clip: [37, 0, 162, 200], t: 0.05, speed: 1.5 },
     { fx: 'pickups/collect-burst', opts: { palette: GOLD }, t: 0.15 },
   ] },
   lose: { layers: [{ fx: 'spawn/poof', opts: { palette: PAL.dust }, speed: 1.4, cut: 0.8, scale: 0.6 }] },
@@ -58,16 +58,16 @@ export const MINI = {
   ] },
   special: { layers: [
     { fx: 'holy/sunburst', opts: { palette: PAL.volt }, speed: 1.2, cut: 1.0 },
-    { fx: 'pickups/loot-beam', opts: { palette: GOLD }, t: 0.05, speed: 1.8, cut: 1.8 },
+    { fx: 'holy/holy-pillar', opts: { palette: GOLD }, t: 0.05, speed: 1.8, cut: 1.8 },
     { fx: 'pickups/power-star', opts: { palette: GOLD }, t: 0.3, speed: 1.6 },
   ] },
   // 낚시터 (Fishing.tsx): the bobber landing, the bite, bubbles in the bar, the catch (+ perfect), a snapped line, a treasure
   fish_cast: { layers: [{ fx: 'water/splash', opts: { palette: 'water', stone: false }, speed: 1.6, cut: 1.4, scale: 0.55 }] },
   fish_bite: { layers: [
     { fx: 'water/splash', opts: { palette: 'water', stone: false, seed: 5 }, speed: 1.8, cut: 1.3, scale: 0.8 },
-    { fx: 'water/ripples', opts: { palette: 'water' }, t: 0.05, speed: 1.4, cut: 1.4, scale: 0.9 },
+    { fx: 'water/ripples', opts: { palette: 'water' }, solid: true, t: 0.05, speed: 1.4, cut: 1.4, scale: 0.9 },
   ] },
-  fish_bubble: { layers: [{ fx: 'water/bubbles', opts: { palette: 'water' }, speed: 2.2, cut: 1.8, scale: 0.45 }] },
+  fish_bubble: { layers: [{ fx: 'water/bubbles', opts: { palette: 'water' }, only: 'color', solid: true, clip: [30, 18, 76, 92], speed: 2.2, cut: 1.8, scale: 0.45 }] },
   fish_catch: { layers: [
     { fx: 'water/geyser', opts: { palette: 'water', height: 70 }, t: 0, speed: 3.2, cut: 3.2, scale: 0.75 },
     { fx: 'pickups/collect-burst', opts: { palette: SHINE }, t: 0.35, scale: 0.9 },
@@ -125,7 +125,7 @@ export const MINI = {
     { fx: 'pickups/collect-burst', opts: { palette: PAL.sandsear }, t: 0.4, scale: 0.4 },
   ] },
   farm_spark: { layers: [
-    { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, speed: 1.2, scale: 0.6 },
+    { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, speed: 1.2, cut: 0.55, scale: 0.6 },
     { fx: 'pickups/collect-burst', opts: { palette: PAL.volt }, t: 0.2, scale: 0.4 },
   ] },
   farm_frost: { layers: [{ fx: 'ice/snowflake-burst', speed: 1.4, cut: 1.6, scale: 0.55 }] },
@@ -163,19 +163,15 @@ export const MINI = {
     { fx: 'pickups/power-star', opts: { palette: ROSE }, speed: 1.3, scale: 0.45 },
     { fx: 'pickups/collect-burst', opts: { palette: PAL.fairy }, t: 0.25, scale: 0.6 },
   ] },
-  farm_heart: { layers: [{ fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.3, cut: 1.5, scale: 0.6 }] },
+  farm_heart: { layers: [{ foot: true, fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.3, cut: 1.5, scale: 0.6 }] },
   farm_chase: { layers: [
     { fx: 'impacts/hit-spark', opts: { palette: GOLD }, speed: 1.1, scale: 0.8 },
     { fx: 'spawn/poof', opts: { palette: PAL.dust }, t: 0.1, speed: 1.4, cut: 0.9, scale: 0.45 },
   ] },
   // 화산 온천 (ui/screens/useTownLife.ts)
-  spa_steam: { layers: [
-    { fx: 'spawn/poof', opts: { palette: STEAM }, speed: 0.5, skip: 0.3, cut: 1.6, scale: 0.4 },
-    { fx: 'spawn/poof', opts: { palette: STEAM, seed: 7 }, t: 0.5, speed: 0.5, skip: 0.3, cut: 1.4, scale: 0.3 },
-  ] },
-  spa_ripple: { layers: [{ fx: 'water/ripples', opts: { palette: SPRING }, speed: 1, cut: 1.9, scale: 0.8 }] },
+  spa_ripple: { layers: [{ fx: 'water/ripples', opts: { palette: SPRING }, solid: true, speed: 1, cut: 1.9, scale: 0.8 }] },
   spa_heart: { layers: [
-    { fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.1, cut: 1.7, scale: 0.8 },
+    { foot: true, fx: 'pickups/heart-pickup', opts: { palette: ROSE }, speed: 1.1, cut: 1.7, scale: 0.8 },
     { fx: 'pickups/collect-burst', opts: { palette: ROSE }, t: 0.35, scale: 0.7 },
   ] },
   // 해저 (ui/screens/useSeaLife.ts): bubbles from whoever dives, the light under a way up, a school, a jellyfish, the
@@ -186,8 +182,8 @@ export const MINI = {
   sea_jelly: { layers: [{ fx: 'critters/jellyfish', loop: true, fps: 12, scale: 1 }] },
   sea_swirl: { layers: [{ fx: 'water/whirlpool', opts: { palette: DEEP }, loop: true, fps: 12, scale: 1 }] },
   sea_dive: { layers: [
-    { fx: 'water/splash', opts: { palette: SPRING }, speed: 1.2, scale: 0.8 },
-    { fx: 'water/ripples', opts: { palette: SPRING }, t: 0.15, speed: 1.2, cut: 1.8, scale: 0.8 },
+    { fx: 'water/splash', opts: { palette: SPRING, stone: false }, speed: 1.2, scale: 0.8 },
+    { fx: 'water/ripples', opts: { palette: SPRING }, solid: true, t: 0.15, speed: 1.2, cut: 1.8, scale: 0.8 },
   ] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),

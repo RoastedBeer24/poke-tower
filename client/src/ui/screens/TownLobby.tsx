@@ -494,7 +494,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = window.setInterval(() => {
       if (document.hidden || document.querySelector('.overlay')) return;
       const c = CRATER.glints[Math.floor(Math.random() * CRATER.glints.length)]!;
-      townFx(CRATER_LOW, c[0]!, c[1]!, Math.random() < 0.7 ? 'farm_frost' : 'farm_aura', 0, 0.22);
+      // a crystal's foot lies under people, its tip over them: so do their glints
+      const foot = CRATER.crystals.some(f => f[0] === c[0] && f[1] === c[1]);
+      townFx(CRATER_LOW, c[0]!, c[1]!, Math.random() < 0.7 ? 'farm_frost' : 'farm_aura', 0, 0.22, foot ? {} : { place: 'over', dy: 4 });
     }, 420);
     return () => window.clearInterval(t);
   }, [here]);

@@ -90,8 +90,8 @@ export const MOVES = {
   purifybubble: {
     shake: 0.55,
     layers: [
-      { fx: 'water/water-orb', opts: { palette: 'water', radius: 12 }, at: 'travel', t: 0, cut: 0.55 },
-      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', anchor: 'center', t: 0.5, dy: 30, speed: 1.6, cut: 1.3 },
+      { fx: 'water/water-orb', opts: { palette: 'water', radius: 12 }, at: 'travel', t: 0, dy: 50, cut: 0.55 },
+      { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', anchor: 'center', t: 0.5, dy: 30, speed: 1.6, cut: 1.3 },
     ],
   },
   // 파도가르기: a cut made of water, then the wave breaks
@@ -99,14 +99,14 @@ export const MOVES = {
     shake: 0.15,
     layers: [
       { fx: 'melee/sword-slash', opts: { palette: 'water', sparks: PAL.sparksIce }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.4 },
-      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.15, dy: 34, speed: 1.6, cut: 1.2 },
+      { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.15, dy: 34, speed: 1.6, cut: 1.2 },
     ],
   },
   // 통찰의일격: the user reads the foe, then a psychic burst on it
   insightstrike: {
     shake: 0.3,
     layers: [
-      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.5, cut: 1.4 },
+      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 34, speed: 1.5, cut: 1.4 },
     ],
   },
   // 에어로턴: a hit and away
@@ -123,9 +123,9 @@ export const MOVES = {
     layers: [
       { fx: 'ice/frost-nova', opts: { palette: 'ice' }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 0.6, scale: 0.8 },
       { fx: 'melee/claw-swipe', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.08, dir: true, dx: -26, dy: 18, scale: 1.1, speed: 1.6 },
-      { fx: 'melee/claw-swipe', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.16, dx: 14, dy: 34, scale: 1.0, speed: 1.6 },
+      { fx: 'melee/claw-swipe', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.16, dx: -18, dy: 34, scale: 1.0, speed: 1.6 },
       { fx: 'melee/double-slash', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.26, dir: true, dx: -16, dy: 26, scale: 1.1, speed: 1.6 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.36, dy: 20, speed: 2.2, cut: 2.2, scale: 0.9 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.36, dy: 47, speed: 2.2, cut: 2.2, scale: 0.9 },
     ],
   },
   // 퀸즈힐 (달코퀸 포모나): a jewelled heel kick that always crits, with a flash of gems
@@ -142,8 +142,8 @@ export const MOVES = {
     dash: true, shake: 0.1,
     layers: [
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.fairy, dust: '#ffe6f4', clod: '#f5c9e2' }, at: 'target', t: 0.04, dir: true, dx: -8, dy: 14, scale: 1.2, speed: 1.4 },
-      { fx: 'impacts/crit-hit', opts: { palette: PAL.fairy }, at: 'target', t: 0.1, dir: true, dy: 8, scale: 1.0 },
-      { fx: 'pickups/crystal-shard', opts: { palette: PAL.fairy }, at: 'target', t: 0.16, dx: 14, dy: -10, speed: 1.6, cut: 0.9, scale: 0.9 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.fairy }, at: 'target', t: 0.1, dir: true, dy: 24, scale: 1.0 },
+      { fx: 'pickups/crystal-shard', opts: { palette: PAL.fairy }, at: 'target', t: 0.16, dx: 14, dy: 12, speed: 1.6, cut: 0.9, scale: 0.9 },
       { fx: 'holy/sunburst', opts: { palette: PAL.fairy }, at: 'target', t: 0.2, speed: 1.6, cut: 0.6, scale: 0.7 },
     ],
   },
@@ -152,13 +152,13 @@ export const MOVES = {
     shake: 0.4,
     layers: [
       { fx: 'ice/frost-breath', opts: { palette: 'ice' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.9, scale: 1.2 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.35, dy: 20, speed: 2, cut: 2.4 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.35, dy: 47, speed: 2, cut: 2.4 },
     ],
   },
   // 괴상한등불: an eerie lamp-flame hangs over the foe
   strangelamp: {
     layers: [
-      { fx: 'fire/spirit-flame', at: 'target', t: 0, dy: -10, cut: 1.4, scale: 1.2 },
+      { fx: 'fire/spirit-flame', at: 'target', t: 0, dy: 10, cut: 1.4, scale: 1.2 },
     ],
   },
   // 빙설의춤: a snow whirl round the user, snowflakes bursting on the foe
@@ -166,15 +166,15 @@ export const MOVES = {
     shake: 0.55,
     layers: [
       { fx: 'ice/blizzard-vortex', opts: { palette: 'ice' }, at: 'user', anchor: 'feet', t: 0, cut: 0.8 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.5, dy: 20, speed: 2, cut: 2.4 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.5, dy: 47, speed: 2, cut: 2.4 },
     ],
   },
   // 제트윙: an all-out charge and a green blast
   jetwing: {
     dash: true, shake: 0.12,
     layers: [
-      { fx: 'impacts/crit-hit', opts: { palette: PAL.bug }, at: 'target', t: 0.08, dir: true, dy: 10, scale: 1.1 },
-      { fx: 'explosions/plasma-explosion', opts: { palette: PAL.bug, accent: PAL.sparksGreen }, at: 'target', t: 0.12, dy: 50, scale: 0.8, speed: 1.3 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.bug }, at: 'target', t: 0.08, dir: true, dy: 24, scale: 1.1 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: PAL.bug, accent: PAL.sparksGreen }, at: 'target', t: 0.12, dy: 2, scale: 0.8, speed: 1.3 },
     ],
   },
   // 왕의검: a golden overhead cleave
@@ -189,7 +189,7 @@ export const MOVES = {
   flashbang: {
     layers: [
       { fx: 'projectiles/plasma-shot', opts: { palette: PAL.voltBolt }, at: 'travel', t: 0, dir: true, cut: 0.4 },
-      { fx: 'explosions/plasma-explosion', opts: { palette: 'holy', accent: PAL.sparksVolt }, at: 'target', t: 0.38, dy: 50, scale: 0.9, speed: 1.3 },
+      { fx: 'explosions/plasma-explosion', opts: { palette: 'holy', accent: PAL.sparksVolt }, at: 'target', t: 0.38, dy: 2, scale: 0.9, speed: 1.3 },
     ],
   },
   // 스톰다이브: wrapped in a storm, it dives onto the foe
@@ -211,7 +211,7 @@ export const MOVES = {
   psychojump: {
     shake: 0.3,
     layers: [
-      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.7, cut: 1.2, scale: 0.9 },
+      { fx: 'arcane/mana-burst', opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 34, speed: 1.7, cut: 1.2, scale: 0.9 },
       { fx: 'arcane/blink-in', opts: { palette: PAL.psychic }, at: 'user', t: 0.4, dy: 30, speed: 1.4 },
     ],
   },
@@ -220,14 +220,14 @@ export const MOVES = {
     shake: 0.4,
     layers: [
       { fx: 'water/water-jet', opts: { palette: 'water' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.6, scale: 1.1 },
-      { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.35, dy: 34, speed: 1.6, cut: 1.2 },
+      { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.35, dy: 34, speed: 1.6, cut: 1.2 },
     ],
   },
   // 사이코아웃: a high-pitched pulse on the foes
   psychout: {
     shake: 0.3,
     layers: [
-      { fx: 'scifi/emp-blast', opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 40, speed: 2, cut: 2.6 },
+      { fx: 'scifi/emp-blast', noSmoke: true, opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 40, speed: 2, cut: 2.6 },
     ],
   },
   // 밤의장막: an eclipse darkens the field
@@ -250,7 +250,7 @@ export const MOVES = {
     shake: 0.35,
     layers: [
       { fx: 'ice/ice-lance', opts: { palette: 'ice' }, at: 'travel', t: 0, dir: true, cut: 0.35, scale: 1.3 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.33, dy: 20, speed: 2, cut: 2.4 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.33, dy: 47, speed: 2, cut: 2.4 },
     ],
   },
   // 미스틱리턴: a dazzling pink sunburst in the foe's eyes
@@ -274,7 +274,7 @@ export const MOVES = {
     dash: true, shake: 0.12,
     layers: [
       { fx: 'melee/claw-swipe', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.2, speed: 1.3 },
-      { fx: 'holy/heal', opts: { palette: 'heal' }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.3 },
+      { fx: 'holy/heal-aoe', under: true, opts: { palette: 'heal' }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.8, scale: 0.6 },
     ],
   },
   // 드래곤팽: two rows of dragon teeth close from above and below, then the jaws snap in a burst of dragon light
@@ -291,7 +291,7 @@ export const MOVES = {
     shake: 0.15,
     layers: [
       { fx: 'melee/sword-slash', opts: { palette: 'ice', sparks: PAL.sparksIce }, at: 'target', t: 0.05, dir: true, dx: -30, dy: 30, scale: 1.4 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.2, dy: 20, speed: 2.2, cut: 2.2, scale: 0.8 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.2, dy: 47, speed: 2.2, cut: 2.2, scale: 0.8 },
     ],
   },
   // 공포가스: a creeping ghostly fog with shadow fire in it
@@ -330,7 +330,7 @@ export const MOVES = {
     dash: true, shake: 0.12,
     layers: [
       { fx: 'melee/claw-swipe', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.3, speed: 1.2 },
-      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.15, dir: true, dy: 10, scale: 0.9 },
+      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.15, dir: true, dy: 24, scale: 0.9 },
     ],
   },
   // 스텔스틸: shards of steel rain down round the foes
@@ -342,7 +342,7 @@ export const MOVES = {
   // 매지컬멜로디: a glowing circle of runes rises round the user
   magicalmelody: {
     layers: [
-      { fx: 'arcane/magic-circle-cast', opts: { palette: PAL.fairy }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 3.4, scale: 0.9 },
+      { fx: 'arcane/magic-circle-cast', under: true, opts: { palette: PAL.fairy }, at: 'user', anchor: 'feet', t: 0, speed: 2, cut: 3.4, scale: 0.9 },
     ],
   },
 
@@ -354,7 +354,7 @@ export const MOVES = {
       { fx: 'arcane/star-fall', opts: { palette: PAL.sky }, at: 'target', anchor: 'feet', t: 0, speed: 1.8, cut: 1.3 },
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.08, dir: true, dx: -14, dy: 14, scale: 1.1 },
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.26, dir: true, dx: -4, dy: -6, scale: 1.1 },
-      { fx: 'impacts/crit-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.44, dir: true, dy: 6, scale: 0.9 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.sky }, at: 'target', t: 0.44, dir: true, dy: 22, scale: 0.9 },
     ],
   },
   // 러브웨이브: a wave breaks on the foe and a heart beats over it
@@ -368,8 +368,8 @@ export const MOVES = {
   // 곡예춤: a water whirl swirls round the dancer
   acrobaticdance: {
     layers: [
-      { fx: 'water/whirlpool', opts: { palette: 'water' }, at: 'user', anchor: 'feet', t: 0, speed: 1.6, cut: 1.4, scale: 0.9 },
-      { fx: 'water/splash', opts: { palette: 'water' }, at: 'user', t: 0.5, dy: 30, speed: 1.6, cut: 1.2 },
+      { fx: 'water/whirlpool', under: true, solid: true, opts: { palette: 'water' }, at: 'user', anchor: 'feet', t: 0, speed: 1.6, cut: 1.4, scale: 0.9 },
+      { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'user', t: 0.5, dy: 30, speed: 1.6, cut: 1.2 },
       { fx: 'holy/blessing', opts: { palette: 'water' }, at: 'user', anchor: 'feet', t: 0.6, speed: 1.6, cut: 1.2 },
     ],
   },
@@ -382,7 +382,7 @@ export const MOVES = {
       { fx: 'projectiles/plasma-shot', opts: { palette: 'metal', size: 6 }, at: 'travel', t: 0.3, dir: true, cut: 0.25 },
       { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.24, dir: true, dx: -14, dy: 12, scale: 1.1 },
       { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.4, dir: true, dx: -6, dy: -4, scale: 1.2 },
-      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.55, dir: true, dy: 6, scale: 0.9 },
+      { fx: 'impacts/crit-hit', opts: { palette: 'metal' }, at: 'target', t: 0.55, dir: true, dy: 22, scale: 0.9 },
     ],
   },
   // 뎀프시롤: weaving in, a storm of hooks and a finishing blow
@@ -393,7 +393,7 @@ export const MOVES = {
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.18, dir: true, dx: -2, dy: -4, scale: 1.1 },
       { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.31, dir: true, dx: -14, dy: 2, scale: 1.1 },
       { fx: 'melee/uppercut', opts: { palette: PAL.fighting }, at: 'target', t: 0.42, dir: true, dx: -20, dy: 40, scale: 1.3, speed: 1.3 },
-      { fx: 'impacts/crit-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.5, dir: true, dy: 6, scale: 1.1 },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.fighting }, at: 'target', t: 0.5, dir: true, dy: 22, scale: 1.1 },
     ],
   },
   // 모래폭풍: a whirlwind of sand and stones on the foe
@@ -408,7 +408,7 @@ export const MOVES = {
   nihillight: {
     shake: 0.45,
     layers: [
-      { fx: 'lightning/charge-up', opts: { palette: PAL.zygarde }, at: 'user', t: 0, speed: 1.6, cut: 0.6 },
+      { fx: 'lightning/charge-up', opts: { palette: PAL.zygarde }, at: 'user', t: 0, dy: 16, speed: 1.6, cut: 0.6 },
       { fx: 'projectiles/laser-bolt', opts: { palette: PAL.zygarde, length: 40 }, at: 'travel', t: 0.3, cut: 0.32, dir: true, scale: 1.6 },
       { fx: 'explosions/plasma-explosion', opts: { palette: PAL.zygarde, accent: PAL.bug }, at: 'target', t: 0.55, speed: 1.3, cut: 1.2 },
     ],
@@ -417,8 +417,8 @@ export const MOVES = {
   snowscape: {
     layers: [
       { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'center', t: 0, dy: -20, speed: 1.6, cut: 2.4, scale: 1.6 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'user', t: 0.25, dy: 10, speed: 1.8, cut: 2.2 },
-      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 10, speed: 1.8, cut: 2.2 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'user', t: 0.25, dy: 47, speed: 1.8, cut: 2.2 },
+      { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 47, speed: 1.8, cut: 2.2 },
     ],
   },
   // 테라버스트: the crystal light gathers and bursts on the foe
@@ -442,42 +442,42 @@ export const MOVES = {
     { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.36, dir: true, dx: -8, dy: 18, scale: 1.2 } ] },
   hyperdrill: { dash: true, shake: 0.12, layers: [
     { fx: 'melee/spin-slash', opts: { palette: PAL.white, sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dy: 10, speed: 1.4, scale: 1.1 },
-    { fx: 'impacts/crit-hit', opts: { palette: PAL.white }, at: 'target', t: 0.2, dir: true, dy: 6, scale: 0.9 } ] },
+    { fx: 'impacts/crit-hit', opts: { palette: PAL.white }, at: 'target', t: 0.2, dir: true, dy: 22, scale: 0.9 } ] },
   twinbeam: { shake: 0.25, layers: [
     { fx: 'projectiles/laser-bolt', opts: { palette: PAL.psychic, length: 34 }, at: 'travel', t: 0, cut: 0.3, dir: true, dy: -10, scale: 1.4 },
     { fx: 'projectiles/laser-bolt', opts: { palette: PAL.psychic, length: 34 }, at: 'travel', t: 0.12, cut: 0.3, dir: true, dy: 10, scale: 1.4 },
     { fx: 'impacts/hit-spark', opts: { palette: PAL.psychic }, at: 'target', t: 0.3, dir: true, dx: -16, dy: 8, scale: 1.4 } ] },
   tripledive: { dash: true, shake: 0.1, layers: [
-    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.05, dy: 30, speed: 2, cut: 0.8, scale: 0.8 },
-    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.22, dx: -10, dy: 30, speed: 2, cut: 0.8, scale: 0.9 },
-    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.39, dy: 30, speed: 2, cut: 1.0, scale: 1.1 } ] },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.05, dy: 30, speed: 2, cut: 0.8, scale: 0.8 },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.22, dx: -10, dy: 30, speed: 2, cut: 0.8, scale: 0.9 },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.39, dy: 30, speed: 2, cut: 1.0, scale: 1.1 } ] },
   burningbulwark: { layers: [
-    { fx: 'holy/divine-shield', opts: { palette: 'fire' }, at: 'user', t: 0, speed: 1.4, cut: 1.2 },
+    { fx: 'holy/divine-shield', opts: { palette: 'fire' }, at: 'user', t: 0, dy: 20, speed: 1.4, cut: 1.2 },
     { fx: 'fire/fire-ring', opts: { palette: 'fire', reach: 50 }, at: 'user', anchor: 'feet', t: 0.2, speed: 1.8, cut: 1.0 } ] },
   mountaingale: { shake: 0.35, layers: [
     { fx: 'ice/icicle-fall', opts: { palette: 'ice' }, at: 'target', anchor: 'feet', t: 0, speed: 1.4, cut: 1.3 },
-    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 20, speed: 2, cut: 2.2 } ] },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 47, speed: 2, cut: 2.2 } ] },
   electroshot: { shake: 0.5, layers: [
-    { fx: 'lightning/charge-up', opts: { palette: PAL.voltBolt }, at: 'user', t: 0, speed: 1.6, cut: 0.6 },
+    { fx: 'lightning/charge-up', opts: { palette: PAL.voltBolt }, at: 'user', t: 0, dy: 16, speed: 1.6, cut: 0.6 },
     { fx: 'projectiles/laser-bolt', opts: { palette: PAL.voltBolt, length: 40 }, at: 'travel', t: 0.3, cut: 0.3, dir: true, scale: 1.7 },
     { fx: 'lightning/zap-hit', opts: { palette: PAL.voltBolt }, at: 'target', t: 0.5, dir: true, cut: 0.8, scale: 1.3 } ] },
   syrupbomb: { shake: 0.35, layers: [
-    { fx: 'water/water-orb', opts: { palette: PAL.syrup, radius: 11 }, at: 'travel', t: 0, cut: 0.4 },
+    { fx: 'water/water-orb', opts: { palette: PAL.syrup, radius: 11 }, at: 'travel', t: 0, dy: 50, cut: 0.4 },
     { fx: 'nature/acid-splash', opts: { palette: PAL.syrup }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.6 } ] },
   mightycleave: { shake: 0.2, layers: [
     { fx: 'melee/heavy-cleave', opts: { palette: 'stone' }, at: 'target', t: 0, dir: true, dx: -40, dy: 40, speed: 1.6, cut: 0.6 },
-    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.25, dir: true, dy: 6, scale: 1 } ] },
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.25, dir: true, dy: 24, scale: 1 } ] },
   temperflare: { dash: true, shake: 0.12, layers: [
     { fx: 'impacts/blunt-hit', opts: { palette: 'fire', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -10, dy: 14, scale: 1.2 },
     { fx: 'explosions/small-explosion', opts: { palette: 'fire', stone: '#9a6a4a' }, at: 'target', t: 0.12, dy: 10, speed: 1.4, cut: 0.4 } ] },
   clangoroussoul: { layers: [
-    { fx: 'arcane/spell-charge', opts: { palette: PAL.dragon }, at: 'user', t: 0, speed: 1.4, cut: 1.2 },
+    { fx: 'arcane/spell-charge', opts: { palette: PAL.dragon }, at: 'user', t: 0, dy: 18, speed: 1.4, cut: 1.2 },
     { fx: 'holy/blessing', opts: { palette: PAL.dragon }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.6, cut: 1.1 } ] },
   spicyextract: { shake: 0.3, layers: [
     { fx: 'nature/acid-splash', opts: { palette: PAL.crimson }, at: 'target', t: 0, dy: 30, speed: 1.8, cut: 1.4 },
     { fx: 'fire/fire-ring', opts: { palette: PAL.crimson, reach: 46 }, at: 'target', anchor: 'feet', t: 0.25, speed: 2, cut: 0.9 } ] },
   psychicnoise: { shake: 0.3, layers: [
-    { fx: 'scifi/emp-blast', opts: { palette: PAL.psychic }, at: 'target', t: 0, speed: 1.3, cut: 1.1 } ] },
+    { fx: 'scifi/emp-blast', noSmoke: true, opts: { palette: PAL.psychic }, at: 'target', t: 0, dy: 40, speed: 1.3, cut: 1.1 } ] },
   mortalspin: { shake: 0.2, layers: [
     { fx: 'melee/spin-slash', opts: { palette: PAL.toxic, sparks: PAL.sparksPink }, at: 'user', t: 0, dy: 34, speed: 1.3, scale: 1.2 },
     { fx: 'nature/poison-cloud', opts: { palette: PAL.toxic }, at: 'target', anchor: 'feet', t: 0.25, speed: 1.6, cut: 1.0, scale: 0.8 } ] },
@@ -489,7 +489,7 @@ export const MOVES = {
     { fx: 'nature/thorns', opts: { palette: 'leaf' }, at: 'target', anchor: 'feet', t: 0.25, speed: 2, cut: 1.0, scale: 0.8 } ] },
   hydrosteam: { shake: 0.4, layers: [
     { fx: 'water/water-jet', opts: { palette: 'water' }, at: 'user', t: 0, aim: true, dx: 10, cut: 0.8, scale: 1.1 },
-    { fx: 'water/splash', opts: { palette: 'water' }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.1 } ] },
+    { fx: 'water/splash', opts: { palette: 'water', stone: false }, at: 'target', t: 0.35, dy: 30, speed: 1.8, cut: 1.1 } ] },
   malignantchain: { shake: 0.25, layers: [
     { fx: 'melee/whip-crack', opts: { palette: PAL.toxic, sparks: PAL.sparksPink }, at: 'target', t: 0, dir: true, dx: -40, dy: 20, speed: 1.3 },
     { fx: 'nature/poison-cloud', opts: { palette: PAL.toxic }, at: 'target', anchor: 'feet', t: 0.3, speed: 1.6, cut: 1.0, scale: 0.8 } ] },
@@ -501,7 +501,7 @@ export const MOVES = {
     { fx: 'impacts/blunt-hit', opts: { palette: 'metal', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.08, dir: true, dy: -6, scale: 1.3 } ] },
   bleakwindstorm: { shake: 0.3, layers: [
     { fx: 'nature/tornado', opts: { palette: PAL.sky, dust: PAL.sparksIce }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
-    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.3, dy: 20, speed: 2, cut: 2.2 } ] },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.3, dy: 47, speed: 2, cut: 2.2 } ] },
   sandsearstorm: { shake: 0.3, layers: [
     { fx: 'nature/tornado', opts: { palette: PAL.sandsear }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
     { fx: 'fire/fire-ring', opts: { palette: 'fire', reach: 56 }, at: 'target', anchor: 'feet', t: 0.3, speed: 1.8, cut: 1.0 } ] },
@@ -510,7 +510,7 @@ export const MOVES = {
     { fx: 'nature/leaf-storm', opts: { palette: PAL.fairy }, at: 'target', anchor: 'feet', t: 0.1, cut: 1.1, scale: 1.2 } ] },
   wildboltstorm: { shake: 0.35, layers: [
     { fx: 'nature/tornado', opts: { palette: PAL.volt }, at: 'target', anchor: 'feet', t: 0, cut: 1.2 },
-    { fx: 'lightning/lightning-strike', opts: { palette: PAL.voltBolt }, at: 'target', anchor: 'feet', t: 0.25, speed: 1.3, cut: 0.9 } ] },
+    { fx: 'lightning/lightning-strike', solid: true, opts: { palette: PAL.voltBolt }, at: 'target', anchor: 'feet', t: 0.25, speed: 1.3, cut: 0.9 } ] },
   bulletpunch: { dash: true, shake: 0.08, layers: [
     { fx: 'impacts/blunt-hit', opts: { palette: 'metal', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.03, dir: true, dx: -10, dy: 12, scale: 1.2, speed: 1.4 },
     { fx: 'impacts/hit-spark', opts: { palette: 'metal' }, at: 'target', t: 0.06, dir: true, dx: -14, dy: 10, scale: 1.3 } ] },
@@ -520,13 +520,15 @@ export const MOVES = {
   tripleaxel: { dash: true, shake: 0.1, layers: [
     { fx: 'impacts/blunt-hit', opts: { palette: 'ice', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -12, dy: 20, scale: 0.9 },
     { fx: 'impacts/blunt-hit', opts: { palette: 'ice', dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.2, dir: true, dx: -2, dy: 4, scale: 1.1 },
-    { fx: 'impacts/crit-hit', opts: { palette: 'ice' }, at: 'target', t: 0.36, dir: true, dy: 10, scale: 0.9 },
-    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 20, speed: 2.2, cut: 2 } ] },
+    { fx: 'impacts/crit-hit', opts: { palette: 'ice' }, at: 'target', t: 0.36, dir: true, dy: 24, scale: 0.9 },
+    { fx: 'ice/snowflake-burst', opts: { palette: 'ice' }, at: 'target', t: 0.4, dy: 47, speed: 2.2, cut: 2 } ] },
   axekick: { dash: true, shake: 0.15, layers: [
-    { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dy: -24, scale: 1.3 },
+    { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dy: 0, scale: 1.3 },
     { fx: 'impacts/ground-slam', opts: { palette: PAL.fighting, stone: '#9a8e80' }, at: 'target', anchor: 'feet', t: 0.12, speed: 1.4, cut: 0.45 } ] },
   lastrespects: { shake: 0.45, layers: [
-    { fx: 'spawn/soul-rise', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0, speed: 1.4, cut: 1.0 },
+    { fx: 'fire/spirit-flame', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0, dx: -30, dy: -4, speed: 1.6, cut: 1.2, scale: 0.8 },
+    { fx: 'fire/spirit-flame', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0.08, dx: 30, dy: -8, speed: 1.6, cut: 1.2, scale: 0.8 },
+    { fx: 'fire/spirit-flame', opts: { palette: PAL.ghost }, at: 'user', anchor: 'feet', t: 0.16, dx: 0, dy: 2, speed: 1.6, cut: 1.2, scale: 1 },
     { fx: 'shadow/shadow-flames', opts: { palette: 'shadow' }, at: 'target', anchor: 'feet', t: 0.4, speed: 1.4, cut: 1.0 } ] },
   populationbomb: { dash: true, shake: 0.1, layers: [
     { fx: 'melee/dagger-flurry', opts: { palette: PAL.white, sparks: PAL.sparksMetal }, at: 'target', t: 0.03, dir: true, dx: -26, dy: 26, speed: 1.2, scale: 1.2 },
@@ -537,9 +539,9 @@ export const MOVES = {
     { fx: 'nature/boulder', opts: { palette: 'stone', size: 6 }, at: 'travel', t: 0.15, dy: -8, cut: 0.25 },
     { fx: 'nature/boulder', opts: { palette: 'stone', size: 7 }, at: 'travel', t: 0.3, dy: 6, cut: 0.25 },
     { fx: 'impacts/hit-spark', opts: { palette: 'stone' }, at: 'target', t: 0.25, dir: true, dx: -10, dy: 10, scale: 1.2 },
-    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.5, dir: true, dy: 6, scale: 0.9 } ] },
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.5, dir: true, dy: 22, scale: 0.9 } ] },
   headsmash: { dash: true, shake: 0.12, layers: [
-    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.05, dir: true, dy: 6, scale: 1.3 },
+    { fx: 'impacts/crit-hit', opts: { palette: 'stone' }, at: 'target', t: 0.05, dir: true, dy: 24, scale: 1.3 },
     { fx: 'impacts/ground-slam', opts: { palette: 'stone', stone: '#9a8e80' }, at: 'target', anchor: 'feet', t: 0.1, speed: 1.4, cut: 0.45 } ] },
   lowkick: { dash: true, shake: 0.1, layers: [
     { fx: 'impacts/blunt-hit', opts: { palette: PAL.fighting, dust: '#efe6d8', clod: '#c8b8a4' }, at: 'target', t: 0.05, dir: true, dx: -10, dy: 36, scale: 1.3 },

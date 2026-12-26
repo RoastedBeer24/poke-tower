@@ -127,4 +127,5 @@ m.spawn = (south[0][0], P.h - 2)
 m.arena = 'volcano'
 got = reachable(P, south[0], '.')
 assert (3, 4) in got and (34, 5) in got and west[0] in got
+m.steam = True
 m.save()

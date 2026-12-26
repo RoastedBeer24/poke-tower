@@ -16,7 +16,8 @@ import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
-import { drawSeaAbove, drawSeaBelow, clearSea } from '../seaFx';
+import { drawSeaAbove, drawSeaBelow, clearSea, seaSwimmers } from '../seaFx';
+import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
@@ -77,7 +78,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -239,7 +240,9 @@ export const clearOrders = () => { orders.clear(); };
 /** Where a spot stands now (unpadded), while its map is shown. */
 let liveSpot: (id: string) => { x: number; y: number; moving: boolean } | null = () => null;
 export const spotPos = (id: string) => liveSpot(id);
-const pops: { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }[] = [];
+export interface TownFxOpts { /** instead of the effect's own place (ui/fxPlace.ts) */ place?: FxPlace; /** behind whoever stands on the tile (flames, spray round a Pokemon's own feet) */ back?: boolean; /** stays with this spot while it moves */ who?: string; /** px down from where it would be */ dy?: number }
+interface Pop extends TownFxOpts { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }
+const pops: Pop[] = [];
 const popFx = new Map<string, FxLayer[]>();
 const loadPopFx = (name: string) => { if (!popFx.has(name)) { popFx.set(name, []); void mini.fxIndex().then(ix => { popFx.set(name, ix?.[name]?.layers ?? []); }); } };
 /** Load effects before they are first needed (townFx loads one on its first use, which then shows nothing). */
@@ -249,9 +252,10 @@ export const townPop = (map: string, x: number, y: number, icon: string, delay =
   pops.push({ map, x, y, icon, t0: performance.now() + delay, fx: 'win', k: 0.4 });
   loadPopFx('win');
 };
-/** A minigame effect (ui/miniFx.ts: dig_pick dust, fish_bubble splash...) on tile (x, y) of `map`, no icon. */
-export const townFx = (map: string, x: number, y: number, fx: string, delay = 0, scale = 0.3) => {
-  pops.push({ map, x, y, icon: '', t0: performance.now() + delay, fx, k: scale });
+/** A minigame effect (ui/miniFx.ts: dig_pick dust, fish_bubble splash...) on tile (x, y) of `map`, no icon. Drawn under, among
+ *  or over the people by what it is (ui/fxPlace.ts). */
+export const townFx = (map: string, x: number, y: number, fx: string, delay = 0, scale = 0.3, opts: TownFxOpts = {}) => {
+  pops.push({ map, x, y, icon: '', t0: performance.now() + delay, fx, k: scale, ...opts });
   loadPopFx(fx);
 };
 
@@ -301,12 +305,12 @@ function drawGlow(g: CanvasRenderingContext2D, x: number, y: number, r: number, 
   g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
 // Rain on the ground (개선안 38): rings spreading on puddles across the open ground, and drips falling off the eaves over
-// each door. Deterministic per slot so nothing is stored; skipped under 움직임 줄이기 / 가벼운 모드.
-function drawRainGround(g: CanvasRenderingContext2D, map: { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number }[] }, cx: number, cy: number, w: number, h: number) {
+// each door ('rings' go under the people, 'drips' over them). Deterministic per slot so nothing is stored; skipped under 움직임 줄이기 / 가벼운 모드.
+function drawRainGround(g: CanvasRenderingContext2D, part: 'rings' | 'drips', map: { w: number; h: number; pad: number; walk: string[]; warps: { x: number; y: number }[] }, cx: number, cy: number, w: number, h: number) {
   const now = performance.now();
   const x0 = Math.floor(cx / TILE), y0 = Math.floor(cy / TILE), x1 = Math.ceil((cx + w) / TILE), y1 = Math.ceil((cy + h) / TILE);
   g.lineWidth = 1;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  if (part === 'rings') for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     if (map.walk[y]?.[x] !== '1') continue;
     const hsh = ((x * 73856093) ^ (y * 19349663)) >>> 0;
     if (hsh % 5) continue;                         // a puddle on about one walkable tile in five
@@ -317,7 +321,7 @@ function drawRainGround(g: CanvasRenderingContext2D, map: { w: number; h: number
     g.strokeStyle = `rgba(220,235,255,${0.55 * (1 - t)})`;
     g.beginPath(); g.ellipse(px, py, 1 + t * 5, 0.5 + t * 2.2, 0, 0, Math.PI * 2); g.stroke();
   }
-  for (const d of map.warps) {
+  else for (const d of map.warps) {
     if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
     for (const off of [-5, 4]) {
       const per = 700 + ((d.x * 31 + off * 7) & 255), t = ((now + d.y * 97 + off * 40) % per) / per;
@@ -1591,6 +1595,41 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const fx = getState().settings;
       const sea = map.under ? { x: state.cam.x, y: state.cam.y, w: cw / z, h: ch / z } : null;
       if (sea) drawSeaBelow(g, mapKey, map.flow, sea, !!fx.reduceMotion, !!fx.lowFx);
+      // Effects on tiles (townFx / townPop): each layer in its place (ui/fxPlace.ts): on the ground, among the people, over all.
+      const nowP = performance.now();
+      for (let k = pops.length - 1; k >= 0; k--) {
+        const p = pops[k]!;
+        if (p.map !== mapKey || nowP - p.t0 > (p.icon ? 900 : Math.max(1600, ...(popFx.get(p.fx) ?? []).map(L => (L.t + L.n / L.fps) * 1000)))) { pops.splice(k, 1); continue; }
+        const w = p.who ? state.npcs.find(n => n.spot?.id === p.who) : undefined;
+        if (w) { p.x = w.fx - map.pad; p.y = w.fy - map.pad; }
+      }
+      // the hot spring's own steam (Lavaridge's four frames, 16 game frames each), on the water
+      if (map.steam) { const st = img(BASE + 'fx_steam.png'), f = fx.reduceMotion || fx.lowFx ? 1 : Math.floor(nowP / 267); if (st.complete && st.naturalWidth) for (const [sx, sy, ph] of map.steam) g.drawImage(st, ((f + ph) % 4) * 16, 0, 16, 16, sx, sy, 16, 16); }
+      const drawPop = (p: Pop, place: FxPlace) => {
+        const t = nowP - p.t0;
+        if (t < 0 || fx.lowFx) return;
+        const cx = (p.x + map.pad) * TILE + 8;
+        for (const [i, L] of (popFx.get(p.fx) ?? []).entries()) {
+          if ((p.place ?? fxPlaceOf(p.fx, i)) !== place) continue;
+          const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
+          if (ft < 0 || fr >= L.n) continue;
+          const im = mini.fxImage(L.img);
+          if (!im.complete || !im.naturalWidth) continue;
+          const k2 = p.k * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
+          const cy = (p.y + map.pad) * TILE + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
+          g.save();
+          g.drawImage(im, sx, sy, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
+          g.globalCompositeOperation = 'lighter';
+          g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
+          g.restore();
+        }
+      };
+      // what stands among the people: effects at their foot, and the sea's own swimmers
+      const among: { d: number; draw: () => void }[] = pops.map(p => ({ d: p.y + map.pad + (p.back ? -0.02 : 0.02), draw: () => drawPop(p, 'stand') }));
+      if (sea && !fx.lowFx && !fx.reduceMotion) for (const f of seaSwimmers(mapKey, map, sea)) among.push({ d: f.y / TILE - 1, draw: () => f.draw(g) });
+      among.sort((p, q) => q.d - p.d);
+      const upTo = (d: number) => { while (among.length && among[among.length - 1]!.d < d) among.pop()!.draw(); };
+      const wetGround = weather?.(mapKey) === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map);
       // The item in hand's target (마이 하우스): a frame on the tiles it would work, under everyone.
       const aim = targetRef.current && !busyRef.current && !state.busy ? aimTile() : null;
       const tg = aim ? targetRef.current!(mapKey, aim.x - map.pad, aim.y - map.pad, aim.dir) : null;
@@ -1629,14 +1668,21 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
       }
       let targetDone = false;
+      const onGround = () => {   // over the flat things (soil, mats), under whoever stands
+        targetDone = true;
+        drawTarget();
+        if (wetGround) drawRainGround(g, 'rings', { ...map, warps: [] }, state.cam.x, state.cam.y, viewW, viewH);
+        for (const p of pops) drawPop(p, 'ground');
+      };
       for (const d of all) {
-        if (!targetDone && !d.a.spot?.flat) { targetDone = true; drawTarget(); }
+        if (!targetDone && !d.a.spot?.flat) onGround();
+        if (!d.a.spot?.flat) upTo(d.a.fy + (d.a.spot?.z ?? 0));
         const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
         const swimming = d.a.spot?.habitat === 'sea' && !d.a.spot.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
         if (!(d.a === me && state.surfing) && !swimming && d.sprite !== 'none' && !d.a.spot?.flat && !d.a.spot?.z && !fx.lowFx) {
           g.fillStyle = 'rgba(0,0,0,.25)';
           g.beginPath();
-          g.ellipse(x + 8, y0 + 14, 6, 2.5, 0, 0, Math.PI * 2);
+          g.ellipse(x + 8, y0 + 14, d.a.spot?.big ? 10 : 6, d.a.spot?.big ? 3.5 : 2.5, 0, 0, Math.PI * 2);
           g.fill();
         }
         // Tall grass (pokeemerald's field effect): parts as someone steps in, then hides their feet while they stand in it.
@@ -1671,6 +1717,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
           const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
+          // An 우두머리's red aura breathes BEHIND it.
+          if (d.a.spot?.big) drawGlow(g, x + 8, y - 4, 30, fx.reduceMotion ? 0.4 : 0.4 + 0.22 * Math.sin(performance.now() / 420), '255,64,40');
           g.save();
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
           const swim = swimming;
@@ -1678,8 +1726,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
           g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
           g.restore();
-          // A strong one glows red now and then (the 강한 기운 aura).
-          if (d.a.spot?.big && Math.floor(performance.now() / 700) % 2) { g.fillStyle = 'rgba(255,60,40,.18)'; g.beginPath(); g.ellipse(x + 8, y + 10, 12, 8, 0, 0, Math.PI * 2); g.fill(); }
         } else {
           const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) continue;
@@ -1688,16 +1734,17 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const w = im.naturalWidth * k, h = im.naturalHeight * k;
           g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
         }
+        // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
+        // they step in (10 game frames each), then 0.
+        const gk = d.a.x + ',' + d.a.y, gt = inGrass.has(gk) ? state.grassFx.get(gk) : undefined;
+        if (gt !== undefined) { const el = performance.now() - gt; g.drawImage(grassFx, (el < 664 ? 1 + Math.floor(el / 166) : 0) * 16, 0, 16, 16, d.a.x * TILE, d.a.y * TILE, 16, 16); }
       }
-      // The grass over the feet of whoever is in it: frames 1-4 as they step in (10 game frames each), then 0.
+      if (!targetDone) onGround();
+      upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
-      for (const [key, t0] of state.grassFx) {
-        const [gx, gy] = key.split(',').map(Number), el = performance.now() - t0;
-        const f = el < 664 ? 1 + Math.floor(el / 166) : 0;
-        g.drawImage(grassFx, f * 16, 0, 16, 16, gx * TILE, gy * TILE, 16, 16);
-      }
-      // Reactions' balloons (spotReact) and picked crops popping up (townPop).
-      const nowP = performance.now(), balloons = img(BASE + 'emote_follow.png');
+      if (above.complete) g.drawImage(above, 0, 0);
+      // Over the treetops too: reactions' balloons (spotReact), sparkles, picked crops popping up (townPop).
+      const balloons = img(BASE + 'emote_follow.png');
       for (const a of state.npcs) {
         const re = a.spot ? reactions.get(a.spot.id) : undefined;
         if (!re) continue;
@@ -1723,34 +1770,17 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
       }
       g.restore();
-      for (let k = pops.length - 1; k >= 0; k--) {
-        const p = pops[k]!, t = nowP - p.t0;
-        if (p.map !== mapKey || t > (p.icon ? 900 : Math.max(1600, ...(popFx.get(p.fx) ?? []).map(L => (L.t + L.n / L.fps) * 1000)))) { pops.splice(k, 1); continue; }
-        if (t < 0) continue;
-        const cx = (p.x + map.pad) * TILE + 8, cy = (p.y + map.pad) * TILE + 4;
-        if (!fx.lowFx) for (const L of popFx.get(p.fx) ?? []) {
-          const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
-          if (ft < 0 || fr >= L.n) continue;
-          const im = mini.fxImage(L.img);
-          if (!im.complete || !im.naturalWidth) continue;
-          const k2 = p.k * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
-          g.save();
-          g.drawImage(im, sx, sy, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
-          g.globalCompositeOperation = 'lighter';
-          g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
-          g.restore();
-        }
-        const ic = p.icon ? img(p.icon) : null, up = Math.sin(Math.min(1, t / 500) * Math.PI / 2) * 18;
+      for (const p of pops) {
+        drawPop(p, 'over');
+        const t = nowP - p.t0, ic = p.icon && t >= 0 ? img(p.icon) : null, up = Math.sin(Math.min(1, t / 500) * Math.PI / 2) * 18;
         if (ic && ic.complete && ic.naturalWidth) {
           g.save();
           g.globalAlpha = t < 550 ? 1 : Math.max(0, 1 - (t - 550) / 350);
-          const s = 16 / Math.max(ic.naturalWidth, ic.naturalHeight);
-          const w = ic.naturalWidth * s, h = ic.naturalHeight * s;
-          g.drawImage(ic, cx - w / 2, cy - h / 2 - up, w, h);
+          const s = 16 / Math.max(ic.naturalWidth, ic.naturalHeight), w = ic.naturalWidth * s, h = ic.naturalHeight * s;
+          g.drawImage(ic, (p.x + map.pad) * TILE + 8 - w / 2, (p.y + map.pad) * TILE + 4 - h / 2 - up, w, h);
           g.restore();
         }
       }
-      if (above.complete) g.drawImage(above, 0, 0);
       // A dark room (like Dewford's gym): black all round, a soft circle of light around you.
       const r = light?.(mapKey);
       if (r) {
@@ -1766,7 +1796,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
-      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, map, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: a.fx * TILE + 8, y: a.fy * TILE - 12 })), sea, !!fx.reduceMotion);
+      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: a.fx * TILE + 8, y: a.fy * TILE - 12 })), sea, !!fx.reduceMotion, r ? { x: me.fx * TILE + 8, y: me.fy * TILE + 4, r: r * TILE } : null);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());
@@ -1821,7 +1851,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       for (const s of spots) if (s.kind === 'sign' && s.label) tag(g, s.label, (s.x + map.pad) * TILE + 8, (s.y + map.pad) * TILE - 2, '#9fd4ff');
       // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.
       const wx = weather?.(mapKey);
-      if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
+      if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, 'drips', { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
       if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
       // 미니맵 (owner's pick 22; 설정 「미니맵」): the map's walkable ground / water, doors, wild Pokemon, you.
       const mc = miniCv.current;

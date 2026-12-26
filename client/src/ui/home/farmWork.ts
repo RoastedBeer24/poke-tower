@@ -91,7 +91,7 @@ export function useFarmWork(active: boolean, workers: Worker[], scene: () => Far
         const p = spotPos(w.id);
         if (w.wish && chance < 0.3) { spotReact(w.id, CURIOUS, 'hop'); return; }
         spotReact(w.id, w.state === 'shelter' ? NEUTRAL : w.state === 'meal' ? HAPPY : chance < 0.5 ? MUSIC : HAPPY, w.state === 'gather' && chance < 0.5 ? 'spin' : 'hop');
-        if (p && w.state === 'gather' && species(w.species).types.includes('Fire')) townFx(s.map, p.x, p.y, TYPE_FX.Fire, 0, 0.44);
+        if (p && w.state === 'gather' && species(w.species).types.includes('Fire')) townFx(s.map, p.x, p.y, TYPE_FX.Fire, 0, 0.44, { back: true });
         return;
       }
       if (w.wish && chance < 0.2) { last = w.id; spotReact(w.id, CURIOUS, 'hop'); return; }
@@ -134,7 +134,7 @@ export function useFarmWork(active: boolean, workers: Worker[], scene: () => Far
         const p = spotPos(w.id);
         const fxAt = act.self && p ? p : act.at;
         spotReact(w.id, act.emotion, act.motion);
-        for (let k = 0; k < (act.times ?? 1); k++) later(() => { if (act.fx) townFx(s.map, fxAt.x, fxAt.y, act.fx, 0, 0.44); }, 150 + k * 620);
+        for (let k = 0; k < (act.times ?? 1); k++) later(() => { if (act.fx) townFx(s.map, fxAt.x, fxAt.y, act.fx, 0, 0.44, act.self ? { back: true } : {}); }, 150 + k * 620);
       } });
     };
     later(go, 1500);

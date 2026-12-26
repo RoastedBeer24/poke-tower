@@ -542,6 +542,18 @@ class Map:
             'sight': sight, 'reward': reward, 'skill': skill, **({'boss': True} if boss else {})}, **extra)
 
     # --- output ---
+    def steam_frames(self, top, low):
+        """Lavaridge's steam animation (data/tilesets/secondary/lavaridge/anim/steam) as one strip: public/town/fx_steam.png."""
+        from render import fetch
+        strip = Image.new('RGBA', (64, 16)); px = strip.load()
+        for f in range(4):
+            im = Image.open(fetch(f'data/tilesets/secondary/lavaridge/anim/steam/{f}.png')).load()
+            for y in range(16):
+                for x in range(16):
+                    if im[x, y]:
+                        px[f * 16 + x, y] = (*(top if y < 8 else low)[im[x, y]], 255)
+        strip.save(os.path.join(OUT, '..', 'town', 'fx_steam.png'), optimize=True)
+
     def save(self, img_suffix=None):
         """img_suffix: only draw the layers, as <key><suffix>_below.png / _above.png (a seasonal look of a map saved already)."""
         p_tiles, p_meta, p_attr, p_pals = primary_of(self.tilesets[0])
@@ -565,8 +577,17 @@ class Map:
         above = Image.new('RGBA', (W * 16, H * 16), (0, 0, 0, 0))
         bp, ap = below.load(), above.load()
 
+        steam = []
+
         def draw(px, entry, ox, oy):
             idx = entry & 0x3FF
+            # Lavaridge's steam (tiles 800-803, and 804-807 half a round later) moves in the game: left out of the picture,
+            # its places go into the map JSON (`steam`: px, px, phase) and the town plays the game's own four frames
+            if getattr(self, 'steam', False) and 800 <= idx < 808:
+                if idx % 4 == 0:
+                    steam.append([ox, oy, 0 if idx < 804 else 2])
+                    self.steam_frames(pals[(entry >> 12) & 15], pals[3])   # the puff's lower half has its own palette
+                return
             hf, vf = (entry >> 10) & 1, (entry >> 11) & 1
             pal = pals[(entry >> 12) & 15]
             t = tiles[idx] if idx < len(tiles) else None
@@ -695,7 +716,8 @@ class Map:
                 **({'water': water} if any('1' in r for r in water) else {}),
                 **({'surf': surf} if any('1' in r for r in surf) else {}),
                 **({'ice': ice} if any('1' in r for r in ice) else {}),
-                **({'flow': self.flow} if getattr(self, 'flow', None) else {}),   # currents (해저): where each cell carries you
+                **({'steam': steam} if steam else {}),   # a hot spring's steam puffs
+                 **({'flow': self.flow} if getattr(self, 'flow', None) else {}),   # currents (해저): where each cell carries you
                 **({'under': True} if getattr(self, 'under', False) else {}),   # under water: everyone floats (Town.tsx)
                 **({'keep': [''.join('1' if (x, y) in self.keep else '0' for x in range(W)) for y in range(H)]} if getattr(self, 'keep', None) else {}),   # nobody wanders or appears here (뉴보라 발전소's beams)
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
