@@ -7,6 +7,10 @@ import type { Mon } from '../types';
 import { Rng } from '../rng';
 import { typesOf, type Side } from '../battle/calc';
 import { blow, lmove, sideOf, BUFF_T, type LMove } from './moves';
+import tune from './tune.json';
+
+/** HP and strength per boss, found by playing them (`LEGTUNE=1`, tests/legend.test.ts). */
+export const TUNE = tune as unknown as Record<string, [number, number]>;
 
 export const DT = 1 / 60;
 const TAU = Math.PI * 2;
@@ -21,6 +25,7 @@ export const BOSS_LEVEL = 70, MON_HURT = 0.12, MON_CAP = 0.26, HERO_HURT = 0.85,
 
 // ---------------- attacks on the ground ----------------
 export interface Haz {
+  warn?: { dmg: number; live: number };   // harmless itself, but something comes along it (rush)
   id: number; k: 'circle' | 'ring' | 'line' | 'cone' | 'shot' | 'wall' | 'field';
   look: string;                 // how the scene draws it
   move: string;                 // the boss's real move (damage on Pokemon)
@@ -41,6 +46,9 @@ export interface Haz {
   track?: number;               // follows the trainer until this age
   on?: boolean;                 // starts at the boss wherever it goes
   trail?: { every: number; at: number; make: () => HazIn };   // leaves these behind while live
+  mv?: (h: Haz, dt: number, g: Fight) => void;   // moves / bends it every step once it is live (also before with `early`)
+  early?: boolean; acc?: number; bend?: number;  // shot: speed gained a second (share), radians a second it curves
+  bounce?: number;              // shot: how often it comes back from the edge
   hit: Map<string, number>;
 }
 export type HazIn = Omit<Haz, 'id' | 't' | 'hit'>;
@@ -77,17 +85,23 @@ export interface Ally {
 interface Order { slot: number; m: LMove; t: number; hits: number; next: number; gone: boolean; to: number; bx: number; by: number }
 export interface Flying { x: number; y: number; m: LMove; share: number; crit: boolean; eff: number; to: number; t: number; v: number; last: boolean }
 export interface Clone { id: number; x: number; y: number; real: boolean; born: number }
+/** Something that can be struck down (a totem, a crystal, a mask): `look` as an attack's, `pop` when it breaks. */
+export interface Thing { id: number; x: number; y: number; look: string; hp: number; max: number; until: number; born: number; flash: number; pop?: (g: Fight, t: Thing) => void; end?: (g: Fight, t: Thing) => void; mv?: (t: Thing, dt: number, g: Fight) => void }
 export interface BossState {
   x: number; y: number; form: string; face: number; hp: number; phase: number; anim: string; a0: number; once: number; loop: boolean;
   goal: { x: number; y: number; v: number } | null; rest: number; exposed: number; safe: number; gone: boolean; z: number; lift: number;
   boosts: Partial<Record<string, number>>; boostT: number; ail: { k: 'brn' | 'par' | 'psn' | 'slow'; t: number } | null; ailCd: number; flash: number;
+  air: number; airTo: number;                     // 0 on the ground .. 1 high up, out of reach
+  ward: { half: number; until: number } | null;   // blows from within this angle of its face do nothing
+  dr: { k: number; until: number } | null;        // takes only this share of the damage
+  look: string | null; lookT: number;             // glows in an element's colours
 }
 export type LEvent =
   | { k: 'cast'; move: string; big?: boolean } | { k: 'say'; text: string } | { k: 'live'; h: Haz } | { k: 'end'; h: Haz }
   | { k: 'order'; move: string; way: string; x: number; y: number; type: string } | { k: 'hit'; x: number; y: number; n: number; crit: boolean; eff: number; type: string; way: string; clone?: boolean; last?: boolean }
   | { k: 'hurt'; n: number; x: number; y: number; type: string } | { k: 'monhurt'; n: number; x: number; y: number; eff: number } | { k: 'faint'; i: number } | { k: 'dodge'; x: number; y: number }
   | { k: 'swap'; i: number; from: number } | { k: 'mega'; form: string | null; x: number; y: number } | { k: 'heal'; x: number; y: number; n: number; who: 'hero' | 'mon' }
-  | { k: 'phase'; n: number } | { k: 'expose'; t: number } | { k: 'blink'; x: number; y: number; x2: number; y2: number } | { k: 'pop'; x: number; y: number; real: boolean }
+  | { k: 'phase'; n: number } | { k: 'expose'; t: number } | { k: 'blink'; x: number; y: number; x2: number; y2: number } | { k: 'pop'; x: number; y: number; real: boolean } | { k: 'crack'; x: number; y: number; look: string; broke: boolean }
   | { k: 'roll'; x: number; y: number } | { k: 'guard'; x: number; y: number } | { k: 'boom'; look: string; x: number; y: number; r?: number } | { k: 'win' } | { k: 'lose'; why: 'hero' | 'mons' } | { k: 'no'; text: string };
 
 export interface Input { mx: number; my: number; roll?: boolean; order?: number | null; swap?: number | null; mega?: boolean; heal?: boolean; aim?: { x: number; y: number } | null }
@@ -102,8 +116,9 @@ export interface Act {
   run: (g: Fight, c: Script) => number;   // sets everything up, answers how long it lasts
 }
 export interface BossDef {
-  sp: string; title: string; place: string; bgm: string; hpk: number;
+  sp: string; title: string; place: string; bgm?: string; hpk?: number; pow?: number;
   forms: [string, string, string];        // its look in each phase
+  look?: string;                          // its element (the scene's colours) when it is not its first type's
   weather?: (string | undefined)[];
   rx: number; ry: number; shrink?: [number, number, number];   // the ground it stands on (an ellipse), how much of it is lost by phase
   walk: number; float?: boolean; body: number;
@@ -117,13 +132,14 @@ export class Script { list: { t: number; fn: () => void }[] = []; at(t: number, 
 export class Fight {
   t = 0; rng: Rng; def: BossDef; hero: Hero; team: Ally[]; act = 0; boss: BossState; haz: Haz[] = []; fly: Flying[] = []; clones: Clone[] = []; ev: LEvent[] = [];
   gauge = 0; surge = 0; mega = 0; heals = HEALS; swapCd = 0; guard = 0; shrink = 0; over: 'win' | 'lose' | null = null; intro = 2.2;
-  weather = ''; own = 0; water = 0; isles: { x: number; y: number; r: number }[] = []; dealt = 0; hits = 0; dodges = 0; bossMon: Mon; level: number;
+  weather = ''; own = 0; water = 0; isles: { x: number; y: number; r: number }[] = []; things: Thing[] = []; wind: { x: number; y: number; until: number } | null = null; dark = 0; heavy = 0; hpk: number; pow: number; mem: Record<string, number> = {}; dealt = 0; hits = 0; dodges = 0; bossMon: Mon; level: number;
   private n = 1; cur: { act: Act; s: Script; t: number; end: number } | null = null; private lastId = ''; private bigT = 0; private used = new Map<string, number>();
   constructor(def: BossDef, team: Mon[], bossMon: Mon, seed: number, public hard = false) {
+    const [hk, pw] = TUNE[def.sp] ?? [def.hpk ?? 10, def.pow ?? 1]; this.hpk = hk; this.pow = pw;
     this.def = def; this.rng = new Rng(seed); this.bossMon = { ...bossMon, level: BOSS_LEVEL }; this.level = BOSS_LEVEL;
     this.hero = { x: 0, y: def.ry * 0.62, vx: 0, vy: 0, face: -Math.PI / 2, hp: TRAINER_HP, inv: 0, roll: 0, rcd: 0, rx: 0, ry: 0, slow: 0, hurt: 0 };
     this.team = team.map((mon, i) => ({ mon, form: mon.species, hp: 1, cds: [0, 0, 0, 0], moves: mon.moves.map(m => lmove(m.id, species(mon.species).baseStats.spe)), boosts: {}, buffT: 0, out: i === 0, x: 0, y: def.ry * 0.62 + 24, face: -Math.PI / 2, anim: 'idle', a0: 0, order: null, sash: mon.item === 'focussash', berry: mon.item === 'sitrusberry', flash: 0 }));
-    this.boss = { x: 0, y: -def.ry * 0.45, form: def.forms[0], face: Math.PI / 2, hp: 1, phase: 0, anim: 'idle', a0: 0, once: 0, loop: true, goal: null, rest: 0.6, exposed: 0, safe: 0, gone: false, z: 0, lift: 0, boosts: {}, boostT: 0, ail: null, ailCd: 0, flash: 0 };
+    this.boss = { x: 0, y: -def.ry * 0.45, form: def.forms[0], face: Math.PI / 2, hp: 1, phase: 0, anim: 'idle', a0: 0, once: 0, loop: true, goal: null, rest: 0.6, exposed: 0, safe: 0, gone: false, z: 0, lift: 0, boosts: {}, boostT: 0, ail: null, ailCd: 0, flash: 0, air: 0, airTo: 0, ward: null, dr: null, look: null, lookT: 0 };
     this.weather = def.weather?.[0] ?? '';
   }
   // ---- helpers for the scripts
@@ -136,6 +152,43 @@ export class Fight {
   go(x: number, y: number, v: number) { const [a, c] = this.clip(x, y, this.def.body); this.boss.goal = { x: a, y: c, v }; }
   blink(x: number, y: number) { const b = this.boss, [a, c] = this.clip(x, y, this.def.body); this.ev.push({ k: 'blink', x: b.x, y: b.y, x2: a, y2: c }); b.x = a; b.y = c; b.goal = null; b.face = this.aim(); }
   boom(look: string, x: number, y: number, r?: number) { this.ev.push({ k: 'boom', look, x, y, r }); }
+  // ---- short ways to set an attack (the move is the one being used unless `o.move` says otherwise)
+  private get mv(): string { return this.cur?.act.move ?? 'tackle'; }
+  circ(look: string, x: number, y: number, r: number, tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'circle', look, move: this.mv, x, y, r, tell, live: 0.24, dmg, ...o }); }
+  line(look: string, x: number, y: number, a: number, w: number, tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'line', look, move: this.mv, x, y, a, w, len: 560, tell, live: 0.3, dmg, ...o }); }
+  cone(look: string, a: number, half: number, r: number, tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'cone', look, move: this.mv, x: this.boss.x, y: this.boss.y, a, half, r, tell, live: 0.2, dmg, ...o }); }
+  ring(look: string, x: number, y: number, tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'ring', look, move: this.mv, x, y, r0: 16, rv: 138, w: 16, tell, live: 2.8, dmg, ...o }); }
+  arc(look: string, a: number, half: number, tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'ring', look, move: this.mv, x: this.boss.x, y: this.boss.y, a, half, r0: 16, rv: 220, w: 15, tell, live: 0.9, dmg, ...o }); }
+  shot(look: string, x: number, y: number, a: number, v: number, r: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'shot', look, move: this.mv, x, y, r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, tell: 0, live: 4.4, dmg, ...o }); }
+  fan(look: string, n: number, spread: number, a: number, v: number, r: number, dmg: number, o: Partial<HazIn> = {}) { for (let i = 0; i < n; i++) this.shot(look, o.x ?? this.boss.x, o.y ?? this.boss.y, a + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0), v, r, dmg, o); }
+  around(look: string, n: number, v: number, r: number, dmg: number, o: Partial<HazIn> = {}, off = this.rnd(0, TAU), gap = 0) { for (let i = 0; i < n - gap; i++) this.shot(look, o.x ?? this.boss.x, o.y ?? this.boss.y, off + (i / n) * TAU, v, r, dmg, o); }
+  wall(look: string, a: number, gaps: { p: number; w: number }[], tell: number, dmg: number, o: Partial<HazIn> = {}) { const far = (Math.abs(Math.cos(a)) > 0.5 ? this.def.rx : this.def.ry) + 26, v = o.rv ?? 150; return this.add({ k: 'wall', look, move: this.mv, x: 0, y: 0, a, r0: -far, rv: v, w: 24, gaps, tell, live: (far * 2) / v, dmg, ...o }); }
+  field(look: string, safe: { x: number; y: number; r: number }[], tell: number, dmg: number, o: Partial<HazIn> = {}) { return this.add({ k: 'field', look, move: this.mv, x: 0, y: 0, safe, tell, live: 0.4, dmg, ...o }); }
+  /** `n` places to stand, spread round the ground. */
+  safes(n: number, r: number, lo = 0.4, hi = 0.75) { const out: { x: number; y: number; r: number }[] = [], o = this.rnd(0, TAU); for (let i = 0; i < n; i++) { const [x, y] = this.ell(o + (i / n) * TAU + this.rnd(-0.3, 0.3), this.rnd(lo, hi)); out.push({ x, y, r }); } return out; }
+  /** Gaps of a wall coming along `a`: `n` of them, spread over its breadth. */
+  gaps(a: number, n: number, w: number) { const side = Math.abs(Math.cos(a)) > 0.5 ? this.def.ry : this.def.rx, o = this.rnd(0, 1); return Array.from({ length: n }, (_, i) => ({ p: (((o + i / n) % 1) * 2 - 1) * side * 0.72, w })); }
+  /** A place of the ground by angle and share of the way out. */
+  ell(a: number, k: number): [number, number] { return [Math.cos(a) * k * (this.def.rx - this.shrink), Math.sin(a) * k * (this.def.ry - this.shrink * 0.8)]; }
+  /** Where the trainer will be in `t` seconds, kept on the ground. */
+  lead(t = 0.35, m = 8): [number, number] { const h = this.hero; return this.clip(h.x + h.vx * t, h.y + h.vy * t, m); }
+  near(d: number, a = this.rnd(0, TAU)): [number, number] { const h = this.hero; return this.clip(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d * 0.9, this.def.body); }
+  get side() { return this.rng.next() < 0.5 ? -1 : 1; }
+  /** The boss runs along a line shown first (`len` far, or to the trainer and `past` beyond); answers how long it takes. */
+  rush(c: Script, t: number, o: { look: string; tell?: number; v?: number; w?: number; dmg: number; len?: number; past?: number; a?: () => number; anim?: string; lead?: number; done?: () => void }) {
+    const tell = o.tell ?? 0.7, v = o.v ?? 430, w = o.w ?? this.def.body * 2;
+    c.at(t, () => {
+      const b = this.boss, a = o.a?.() ?? this.aim(o.lead ?? 0.2), l = o.len ?? this.dist() + (o.past ?? 90), [x, y] = this.clip(b.x + Math.cos(a) * l, b.y + Math.sin(a) * l, this.def.body * 0.6), d = Math.hypot(x - b.x, y - b.y), q = Math.atan2(y - b.y, x - b.x);
+      this.pose('charge', tell, q); this.line(o.look, b.x, b.y, q, w, tell, 0, { len: d, live: 0.05, warn: { dmg: o.dmg, live: d / v + 0.1 } });
+      c.at(t + tell, () => { this.pose(o.anim ?? 'attack', d / v + 0.15, q); b.goal = { x, y, v }; this.circ('body', b.x, b.y, w / 2 + 2, 0, o.dmg, { on: true, live: d / v + 0.04 }); });
+      if (o.done) c.at(t + tell + d / v + 0.03, o.done);
+    });
+    return t + tell + 0.75;
+  }
+  /** Something to strike down. */
+  thing(look: string, x: number, y: number, hp: number, life: number, pop?: Thing['pop'], o: Partial<Thing> = {}) { const t: Thing = { id: -this.n++, x, y, look, hp, max: hp, until: this.t + life, born: this.t, flash: 0, ...(pop ? { pop } : {}), ...o }; this.things.push(t); return t; }
+  up() { this.boss.airTo = 1; } down() { this.boss.airTo = 0; }
+  gust(a: number, v: number, t: number) { this.wind = { x: Math.cos(a) * v, y: Math.sin(a) * v, until: this.t + t }; }
   /** The nearest standing place on the ground (an ellipse, smaller as the fight goes on). */
   clip(x: number, y: number, m = BODY): [number, number] {
     const rx = this.def.rx - this.shrink - m, ry = this.def.ry - this.shrink * 0.8 - m, d = Math.hypot(x / rx, y / ry);
@@ -159,8 +212,8 @@ export class Fight {
     if (this.over) return;
     this.t += DT;
     if (this.intro > 0) { this.intro -= DT; this.boss.face = this.aim(); this.stepAllies({ mx: 0, my: 0 }); return; }
-    this.stepHero(i); this.stepOrders(i); this.stepAllies(i); this.stepFly(); this.stepBoss(); this.stepHaz();
-    if (this.boss.hp <= 0 && !this.over) { this.over = 'win'; this.haz = []; this.fly = []; this.clones = []; this.boss.gone = false; this.pose('hurt'); this.ev.push({ k: 'win' }); }
+    this.stepHero(i); this.stepOrders(i); this.stepAllies(i); this.stepFly(); this.stepBoss(); this.stepThings(); this.stepHaz();
+    if (this.boss.hp <= 0 && !this.over) { this.over = 'win'; this.haz = []; this.fly = []; this.clones = []; this.things = []; this.dark = 0; this.wind = null; this.boss.air = 0; this.boss.gone = false; this.pose('hurt'); this.ev.push({ k: 'win' }); }
     else if (this.hero.hp <= 0 && !this.over) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'hero' }); }
     else if (this.team.every(a => a.hp <= 0) && !this.over) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'mons' }); }
   }
@@ -171,16 +224,17 @@ export class Fight {
     else {
       if (i.roll && h.rcd <= 0) { const d = l > 0.2 ? Math.atan2(my, mx) : h.face; h.rx = Math.cos(d); h.ry = Math.sin(d); h.face = d; h.roll = ROLL_T; h.rcd = ROLL_T + ROLL_CD; this.ev.push({ k: 'roll', x: h.x, y: h.y }); }
       else {
-        const v = RUN * (h.slow > 0 ? 0.58 : 1) * (this.wet(h.x, h.y) ? 0.74 : 1), k = Math.min(1, DT * (l > 0.05 ? 15 : 19));
+        const v = RUN * (h.slow > 0 ? 0.58 : 1) * (this.heavy > this.t ? 0.76 : 1) * (this.wet(h.x, h.y) ? 0.74 : 1), k = Math.min(1, DT * (l > 0.05 ? 15 : 19));
         h.vx += (mx * v - h.vx) * k; h.vy += (my * v - h.vy) * k;
         if (l > 0.2) h.face = Math.atan2(my, mx);
       }
     }
     let px = 0, py = 0;
     for (const z of this.haz) if (z.pull && lit(z)) { const dx = z.x - h.x, dy = z.y - h.y, d = Math.hypot(dx, dy); if (d < z.pullR! && d > 4) { const f = z.pull * (1 - 0.45 * d / z.pullR!) * (h.roll > 0 ? 0.2 : 1); px += (dx / d) * f; py += (dy / d) * f; } }
+    if (this.wind && this.t < this.wind.until) { const f = h.roll > 0 ? 0.35 : 1; px += this.wind.x * f; py += this.wind.y * f; }
     let x = h.x + (h.vx + px) * DT, y = h.y + (h.vy + py) * DT;
     const b = this.boss;   // the boss's body is in the way (not while rolling)
-    if (!b.gone && b.z < 6 && h.roll <= 0 && !this.clones.length) { const dx = x - b.x, dy = (y - b.y) * 1.25, d = Math.hypot(dx, dy), m = this.def.body * 0.8 + BODY; if (d < m && d > 0.01) { x = b.x + (dx / d) * m; y = b.y + (dy / d) * m / 1.25; } }
+    if (!b.gone && b.air < 0.3 && (!b.goal || b.goal.v < 200) && h.roll <= 0 && !this.clones.length) { const dx = x - b.x, dy = (y - b.y) * 1.25, d = Math.hypot(dx, dy), m = this.def.body * 0.8 + BODY; if (d < m && d > 0.01) { x = b.x + (dx / d) * m; y = b.y + (dy / d) * m / 1.25; } }
     [h.x, h.y] = this.clip(x, y);
   }
   private hurtHero(z: Haz) {
@@ -191,7 +245,7 @@ export class Fight {
     if (z.dmg <= 0 || h.inv > 0) return;
     z.hit.set(key, this.t);
     if (this.guard > 0) { this.ev.push({ k: 'guard', x: h.x, y: h.y }); h.inv = 0.4; return; }
-    const n = Math.round(z.dmg * HERO_HURT * (this.hard ? 1.25 : 1));
+    const n = Math.round(z.dmg * HERO_HURT * this.pow * (this.hard ? 1.25 : 1));
     h.hp = Math.max(0, h.hp - n); h.inv = z.tick ? 0.45 : HURT_INV; h.hurt = z.tick ? 0.12 : 0.3; this.hits++;
     if (!z.tick) { const d = Math.hypot(h.x - z.x, h.y - z.y) || 1; h.vx = ((h.x - z.x) / d) * 120; h.vy = ((h.y - z.y) / d) * 120; }
     this.ev.push({ k: 'hurt', n, x: h.x, y: h.y, type: Dex.moves.get(z.move).type });
@@ -201,7 +255,7 @@ export class Fight {
     if (a.hp <= 0) return;
     const key = `mon${this.act}`, last = z.hit.get(key); if (last !== undefined && (!z.tick || this.t - last < z.tick * 1.5)) return; z.hit.set(key, this.t);
     if (this.guard > 0 || z.dmg <= 0) return;
-    const r = blow(z.move, this.bossSide(), this.allySide(a), this.calcOpts(), () => this.rng.next()), n = Math.min(MON_CAP, r.share * MON_HURT * k * (z.tick ? 0.3 : 1) * (this.hard ? 1.2 : 1));
+    const r = blow(z.move, this.bossSide(), this.allySide(a), this.calcOpts(), () => this.rng.next()), n = Math.min(MON_CAP, r.share * MON_HURT * this.pow * k * (z.tick ? 0.3 : 1) * (this.hard ? 1.2 : 1));
     if (n <= 0) return;
     const full = a.hp >= 1; a.hp = Math.max(0, a.hp - n); a.flash = 0.18; if (a.hp <= 0 && full && a.sash) { a.hp = 0.01; a.sash = false; }
     if (a.hp > 0 && a.hp <= 0.5 && a.berry) { a.berry = false; a.hp += 0.25; this.ev.push({ k: 'heal', x: a.x, y: a.y, n: 25, who: 'mon' }); }
@@ -257,12 +311,15 @@ export class Fight {
   }
   /** What an order goes for: 0 = the boss itself, else a copy; the one nearest to where the player points (else to the trainer). */
   private target(aim: { x: number; y: number } | null): number | null {
-    if (this.boss.gone) return null;
+    const T = this.things, off = this.boss.gone || this.boss.air > 0.4;
+    if (T.length && !this.clones.length) { const q = aim ?? this.hero, l = [...T.map(t => ({ id: t.id, d: Math.hypot(t.x - q.x, t.y - q.y) })), ...(off ? [] : [{ id: 0, d: Math.hypot(this.boss.x - q.x, this.boss.y - q.y) * (aim ? 1 : 1.3) }])].sort((u, v) => u.d - v.d); return l[0]!.id; }
+    if (off) return null;
     if (!this.clones.length) return 0;
     const p = aim ?? this.hero, l = [...this.clones].sort((u, v) => Math.hypot(u.x - p.x, u.y - p.y) - Math.hypot(v.x - p.x, v.y - p.y));
     return l[0]!.id;
   }
-  private at(to: number): { x: number; y: number } { const c = to ? this.clones.find(q => q.id === to) : null; return c ?? this.boss; }
+  private at(to: number): { x: number; y: number } { const c = to < 0 ? this.things.find(q => q.id === to) : to ? this.clones.find(q => q.id === to) : null; return c ?? this.boss; }
+  private get away() { return this.boss.gone || this.boss.air > 0.4; }
   private stepAllies(_i: Input) {
     const a = this.mon, h = this.hero, o = a.order; if (a.hp <= 0) return;
     if (!o) {   // at the trainer's side, a little behind
@@ -274,7 +331,7 @@ export class Fight {
     o.t += DT; const p = this.at(o.to), dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy) || 1, m = o.m;
     if (m.way !== 'self') a.face = Math.atan2(dy, dx);
     if (o.gone) { if (o.t > o.next) a.order = null; return; }
-    if (this.boss.gone && m.way !== 'self') { a.order = null; a.cds[o.slot] = 0.8; return; }
+    if (o.to < 0 ? !this.things.some(q => q.id === o.to) : this.away && m.way !== 'self') { a.order = null; a.cds[o.slot] = 0.8; return; }
     const reach = m.way === 'touch' ? this.def.body + 8 : m.way === 'burst' ? 86 : 1e9;
     if (d > reach && m.way !== 'self') { const v = m.way === 'touch' ? 330 : 220; a.x += (dx / d) * Math.min(v * DT, d - reach); a.y += (dy / d) * Math.min(v * DT, d - reach); }
     if (o.t < m.wind || (d > reach + 4 && m.way !== 'self') || this.t < o.next) return;
@@ -294,16 +351,17 @@ export class Fight {
     if (m.weather) { this.weather = m.weather; this.own = 20; }
   }
   private stepFly() {
-    for (const f of this.fly) { f.t += DT; const p = this.at(f.to), dx = p.x - f.x, dy = p.y - 10 - f.y, d = Math.hypot(dx, dy); if (this.boss.gone && !f.to) { f.t = 9; continue; } if (d < f.v * DT + this.def.body * 0.5) { this.land(f, this.mon); f.t = 9; } else { f.x += (dx / d) * f.v * DT; f.y += (dy / d) * f.v * DT; } }
+    for (const f of this.fly) { f.t += DT; const p = this.at(f.to), dx = p.x - f.x, dy = p.y - 10 - f.y, d = Math.hypot(dx, dy); if (f.to < 0 ? !this.things.some(q => q.id === f.to) : this.away && !f.to) { f.t = 9; continue; } if (d < f.v * DT + this.def.body * 0.5) { this.land(f, this.mon); f.t = 9; } else { f.x += (dx / d) * f.v * DT; f.y += (dy / d) * f.v * DT; } }
     this.fly = this.fly.filter(f => f.t < 6);
   }
   private land(f: Flying, a: Ally) {
+    if (f.to < 0) { this.strike(f, a); return; }
     const b = this.boss, m = f.m, c = f.to ? this.clones.find(q => q.id === f.to) : undefined, p = c ?? b;
     if (c) { this.ev.push({ k: 'hit', x: p.x, y: p.y, n: 0, crit: false, eff: 1, type: m.type, way: m.way, clone: !c.real, last: f.last }); this.popClone(c); if (!c.real) return; }
-    if (b.gone) return;
-    if (b.safe > 0) { this.ev.push({ k: 'hit', x: b.x, y: b.y, n: 0, crit: false, eff: 0, type: m.type, way: m.way, last: f.last }); return; }
+    if (this.away) return;
+    if (b.safe > 0 || (b.ward && this.t < b.ward.until && m.bp && Math.abs(wrap(Math.atan2(a.y - b.y, a.x - b.x) - b.face)) < b.ward.half)) { this.ev.push({ k: 'hit', x: b.x, y: b.y, n: 0, crit: false, eff: 0, type: m.type, way: m.way, last: f.last }); return; }
     if (m.bp) {
-      const share = (f.share * (b.exposed > 0 ? EXPOSED : 1)) / (this.def.hpk * (this.hard ? 1.2 : 1)), n = Math.round(f.share * (b.exposed > 0 ? EXPOSED : 1) * 100);
+      const share = (f.share * (b.exposed > 0 ? EXPOSED : 1)) / (this.hpk * (this.hard ? 1.2 : 1)) * (b.dr && this.t < b.dr.until ? b.dr.k : 1), n = Math.round(f.share * (b.exposed > 0 ? EXPOSED : 1) * (b.dr && this.t < b.dr.until ? b.dr.k : 1) * 100);
       b.hp = Math.max(0, b.hp - share); b.flash = 0.09; this.dealt += share; this.fill(share * 150);
       if (m.drain > 0) { a.hp = Math.min(1, a.hp + f.share * m.drain * 0.5); }
       this.ev.push({ k: 'hit', x: b.x, y: b.y, n, crit: f.crit, eff: f.share ? this.effOf(m, a) : 0, type: m.type, way: m.way, last: f.last });
@@ -314,19 +372,27 @@ export class Fight {
       if (!no) { b.ail = { k: m.ail, t: m.ail === 'slow' ? 4 : 9 }; this.ev.push({ k: 'say', text: m.ail === 'brn' ? '화상을 입었다!' : m.ail === 'par' ? '마비되어 움직임이 둔해졌다!' : m.ail === 'psn' ? '독에 걸렸다!' : '움직임이 느려졌다!' }); }
     }
   }
+  private strike(f: Flying, a: Ally) {
+    const t = this.things.find(q => q.id === f.to); if (!t || !f.m.bp) return;
+    t.hp -= Math.max(0.35, Math.min(1.5, f.share * 3.2)) / f.m.hits + (f.last ? 0.001 : 0); t.flash = 0.1; this.fill(1.5); void a;
+    const broke = t.hp <= 0; this.ev.push({ k: 'hit', x: t.x, y: t.y, n: 0, crit: false, eff: 1, type: f.m.type, way: f.m.way, last: f.last, clone: true }, { k: 'crack', x: t.x, y: t.y, look: t.look, broke });
+    if (broke) { this.things = this.things.filter(q => q !== t); this.fill(4); t.pop?.(this, t); }
+  }
+  private stepThings() { for (const t of [...this.things]) { t.flash = Math.max(0, t.flash - DT); t.mv?.(t, DT, this); if (this.t >= t.until) { this.things = this.things.filter(q => q !== t); t.end?.(this, t); } } }
   effOf(m: LMove, a: Ally): number { const ts = typesOf(this.bossSide()); void a; let e = 1; for (const t of ts) { if (!Dex.getImmunity(m.type, t)) return 0; e *= 2 ** Dex.getEffectiveness(m.type, t); } return e; }
   private popClone(c: Clone) {
     this.ev.push({ k: 'pop', x: c.x, y: c.y, real: c.real });
     if (c.real) { this.clones = []; this.breakOff(); this.expose(2.6); return; }
     this.clones = this.clones.filter(q => q !== c);
-    const n = 8, o = this.rnd(0, TAU); for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; this.add({ k: 'shot', look: 'psyshot', move: 'psychic', x: c.x, y: c.y, r: 5, vx: Math.cos(a) * 105, vy: Math.sin(a) * 105, tell: 0.25, live: 2.4, dmg: 14 }); }
+    const n = 8, o = this.rnd(0, TAU); for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; this.add({ k: 'shot', look: this.def.look ? `orb.${this.def.look}` : 'psyshot', move: this.def.acts[0]!.move, x: c.x, y: c.y, r: 5, vx: Math.cos(a) * 105, vy: Math.sin(a) * 105, tell: 0.25, live: 2.4, dmg: 14 }); }
   }
   expose(t: number) { this.boss.exposed = t; this.boss.rest = t + 0.4; this.pose('hurt'); this.fill(14); this.ev.push({ k: 'expose', t }); }
   /** Stops the attack under way: nothing more comes, what is only announced is gone. */
-  breakOff() { this.cur = null; this.haz = this.haz.filter(h => lit(h) && h.k !== 'line' && !h.on); this.clones = []; this.boss.goal = null; this.boss.gone = false; this.boss.z = 0; }
+  breakOff() { this.cur = null; this.haz = this.haz.filter(h => lit(h) && h.k !== 'line' && !h.on); this.clones = []; this.boss.goal = null; this.boss.gone = false; this.boss.z = 0; this.boss.airTo = 0; this.boss.ward = null; this.boss.dr = null; this.things = []; this.wind = null; this.dark = 0; this.heavy = 0; }
   private stepBoss() {
     const b = this.boss, d = this.def; b.flash = Math.max(0, b.flash - DT); b.safe = Math.max(0, b.safe - DT); b.ailCd = Math.max(0, b.ailCd - DT); if (b.boostT > 0 && (b.boostT -= DT) <= 0) b.boosts = {};
     if (b.once && this.t >= b.once) { b.once = 0; b.anim = 'idle'; b.a0 = this.t; b.loop = true; }
+    b.air += clamp(b.airTo - b.air, -DT * 3.4, DT * 2.6); if (b.lookT > 0 && (b.lookT -= DT) <= 0) b.look = null;
     let rate = 1;
     if (b.ail) { if (b.ail.k === 'psn') b.hp = Math.max(0.001, b.hp - 0.0035 * DT); else if (b.ail.k === 'brn') b.hp = Math.max(0.001, b.hp - 0.0018 * DT); else rate = b.ail.k === 'par' ? 0.84 : 0.7; if ((b.ail.t -= DT) <= 0) { b.ail = null; b.ailCd = 18; } }
     const sh = d.shrink?.[b.phase] ?? 0; if (this.shrink < sh) this.shrink = Math.min(sh, this.shrink + 14 * DT);
@@ -360,17 +426,21 @@ export class Fight {
   }
   start(act: Act) {
     this.lastId = act.id; this.used.set(act.id, (this.used.get(act.id) ?? 0) + 1); this.boss.goal = null;
-    const s = new Script(), c = { act, s, t: 0, end: 0 }; this.cur = c; this.ev.push({ k: 'cast', move: act.move, big: act.big }); s.at(1e-6, () => undefined); c.end = act.run(this, s);
+    const s = new Script(), c = { act, s, t: -1e-9, end: 0 }; this.cur = c; this.ev.push({ k: 'cast', move: act.move, big: act.big }); s.at(1e-6, () => undefined); c.end = act.run(this, s);
   }
   private stepHaz() {
     const h = this.hero, a = this.mon, add: HazIn[] = [];
     for (const z of this.haz) {
       const before = z.t; z.t += DT;
       if (z.on) { z.x = this.boss.x; z.y = this.boss.y; }
-      if (z.track && z.t < z.track) { if (z.k === 'line' || z.k === 'cone') z.a = Math.atan2(h.y - z.y, h.x - z.x); else { z.x = h.x; z.y = h.y; } }
+      if (z.track && z.t < z.track) { if (z.k === 'line' || z.k === 'cone' || (z.k === 'ring' && z.half !== undefined)) z.a = Math.atan2(h.y - z.y, h.x - z.x); else { z.x = h.x; z.y = h.y; } }
       if (before < z.tell && z.t >= z.tell) this.ev.push({ k: 'live', h: z });
+      if (z.mv && (z.early || lit(z))) z.mv(z, DT, this);
       if (!lit(z)) continue;
       if (z.k === 'shot') {
+        if (z.acc) { const k = 1 + z.acc * DT; z.vx = z.vx! * k; z.vy = z.vy! * k; }
+        if (z.bend) { const c = Math.cos(z.bend * DT), q = Math.sin(z.bend * DT), vx = z.vx!; z.vx = vx * c - z.vy! * q; z.vy = vx * q + z.vy! * c; }
+        if (z.bounce && Math.hypot(z.x / this.def.rx, z.y / this.def.ry) > 1) { const nx = z.x / this.def.rx ** 2, ny = z.y / this.def.ry ** 2, l = Math.hypot(nx, ny), d = (z.vx! * nx + z.vy! * ny) / l; if (d > 0) { z.bounce--; z.vx = z.vx! - (2 * d * nx) / l; z.vy = z.vy! - (2 * d * ny) / l; } }
         if (z.turn) { const v = Math.hypot(z.vx!, z.vy!), c = Math.atan2(z.vy!, z.vx!), n = c + clamp(wrap(Math.atan2(h.y - z.y, h.x - z.x) - c), -z.turn * DT, z.turn * DT); z.vx = Math.cos(n) * v; z.vy = Math.sin(n) * v; }
         z.x += z.vx! * DT; z.y += z.vy! * DT; if (Math.hypot(z.x / (this.def.rx + 60), z.y / (this.def.ry + 60)) > 1) z.t = z.tell + z.live;
       }

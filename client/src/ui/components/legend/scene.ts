@@ -4,14 +4,17 @@ import places from '../../../data/legendplaces.json';
 import monData from '../../../data/legendmons.json';
 import { angleOf, covers, lit, radiusOf, wallAt, wrap, type Fight, type Haz, type LEvent } from '../../../game/legend/engine';
 import { species } from '../../../game/dex';
+import { bits, EL, endLook, frontLook, groundLook, liveLook, runLook, split, texOf, thingAir, thingPic, type El } from './looks';
 import { followerSprite } from '../../follow';
 import { at, bolt, clearFrame, createFrame, createFx, crystal, forks, FX, hex, Lights, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
+const NOTELL = new Set(['pool', 'body', 'none']);
+const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'grass', Electric: 'volt', Ice: 'ice', Psychic: 'psy', Ghost: 'ghost', Dark: 'dark', Dragon: 'dragon', Fairy: 'fairy', Poison: 'poison', Ground: 'ground', Rock: 'rock', Steel: 'steel', Fighting: 'fight', Normal: 'normal', Flying: 'wind', Bug: 'bug' };
 const BASE = import.meta.env.BASE_URL, W0 = 640, H0 = 480, TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 type Sheet = [number, Record<string, number[]>];
 const MONS = monData as unknown as Record<string, Sheet>;
-const PLACES = places as unknown as Record<string, { cut: Record<string, number[]>; props: [string, number, number][] }>;
+const PLACES = places as unknown as Record<string, { cut: Record<string, number[]>; props: [string, number, number][]; sea: string; air?: string }>;
 export const legendSheet = (form: string): string | null => { if (MONS[form]) return form; const b = species(form); const base = species(b.baseSpecies).id; return MONS[base] ? base : null; };
 export const TYPE_RAMP: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'leaf', Electric: 'volt', Ice: 'ice', Psychic: 'neon', Ghost: 'shadow', Dark: 'shadow', Dragon: 'arcane', Fairy: 'neon', Poison: 'poison', Ground: 'earth', Rock: 'stone', Steel: 'metal', Fighting: 'ember', Normal: 'bone', Flying: 'cyber', Bug: 'leaf' };
 const ramp = (t: string) => RAMP[TYPE_RAMP[t] ?? 'bone']!;
@@ -38,8 +41,34 @@ const nz = (x: number, y: number) => noiseMap[((y | 0) & 127) * N + ((x | 0) & 1
 const ck = (x: number, y: number) => crackMap[((y | 0) & 127) * N + ((x | 0) & 127)]!;
 
 // ---- how each attack is shown before it lands: edge, inside, the bright part, the pattern of the ground
-const LQ = 32, DEEP = ['#05040f', '#0a0820', '#120f34', '#1b184a', '#2a2566', '#4a3f96', '#8a7cd8'].map(hex); // the liquid's margin round the view; the dark round the crystal cave
-interface Tell { edge: number; fill: number; hot: number; tex: 'crack' | 'water' | 'psy' | 'ice' }
+interface Sea { ramp: number[]; hot: number; rim: number; rim2: number; kind: 'lava' | 'sea' | 'dark' | 'cloud' }
+const seaOf = (ramp: string[], hot: string, rim: string, rim2: string, kind: Sea['kind'] = 'sea'): Sea => ({ ramp: ramp.map(hex), hot: hex(hot), rim: hex(rim), rim2: hex(rim2), kind });
+/** What lies round the ground of a place (legendplaces.json `sea`). */
+const SEAS: Record<string, Sea> = {
+  lava: { ramp: RAMP.lava!, hot: hex('#ffd25a'), rim: hex('#5a2416'), rim2: hex('#3a1410'), kind: 'lava' },
+  water: { ramp: RAMP.water!, hot: hex('#c4ecff'), rim: hex('#22384c'), rim2: hex('#16283a'), kind: 'sea' },
+  dark: seaOf(['#05040f', '#0a0820', '#120f34', '#1b184a', '#2a2566', '#4a3f96', '#8a7cd8'], '#6a5cc0', '#28243f', '#1a1730', 'dark'),
+  ice: seaOf(['#0c1c3c', '#143058', '#1c487c', '#2868a4', '#4490c8', '#84c4e8', '#d8f4ff'], '#ffffff', '#4c6c90', '#304a6c'),
+  sky: seaOf(['#3a6cb4', '#4a80c8', '#5c94d8', '#74a8e4', '#94c0f0', '#c4e0fc', '#ffffff'], '#ffffff', '#8c8478', '#5c5650', 'cloud'),
+  night: seaOf(['#0a1030', '#101840', '#182454', '#20306c', '#304488', '#5468b0', '#a0b4e8'], '#a0b4e8', '#3c4058', '#262a40', 'cloud'),
+  dusk: seaOf(['#4a2050', '#6c2c60', '#983c64', '#c85860', '#f08460', '#ffb87c', '#ffe8b8'], '#ffe8b8', '#6c4a48', '#482c38', 'cloud'),
+  forest: seaOf(['#08200f', '#0c2c14', '#123a1a', '#1a4a20', '#245c28', '#3a7a34', '#68a848'], '#68a848', '#4a3420', '#2e2014', 'dark'),
+  swamp: seaOf(['#1a1a10', '#262a14', '#36401a', '#4a5820', '#66742c', '#92a040', '#ccd870'], '#ccd870', '#443826', '#2c2418'),
+  poison: seaOf(['#1a0a24', '#2c103c', '#461a5c', '#682880', '#9440a8', '#c870d4', '#f4b8f8'], '#f4b8f8', '#3c2844', '#261830'),
+  sand: seaOf(['#7a5830', '#94703e', '#ac864c', '#c49e60', '#d8b678', '#ecd098', '#fff0c8'], '#fff0c8', '#7c5c3c', '#584028', 'dark'),
+  void: seaOf(['#030208', '#08040f', '#10081c', '#1c0c2e', '#301448', '#5c2478', '#b050c8'], '#b050c8', '#2a1c38', '#180f22', 'dark'),
+  space: seaOf(['#020410', '#050a20', '#0a1234', '#101c4c', '#1c2c70', '#4058b0', '#b8ccff'], '#8ca4f0', '#343850', '#20243a', 'dark'),
+  blood: seaOf(['#14040a', '#240810', '#3a0c18', '#5a1420', '#861c28', '#c03438', '#ff8070'], '#ff8070', '#3c1c20', '#241014'),
+  gold: seaOf(['#4a3010', '#6c4818', '#946820', '#c08c2c', '#e4b444', '#ffdc78', '#fffbe0'], '#fffbe0', '#8c7850', '#605034', 'cloud'),
+  volt: seaOf(['#0a0c20', '#141830', '#202648', '#303a64', '#4c5480', '#e8a218', '#fff08a'], '#ffd23c', '#30344c', '#1e2134'),
+  mist: seaOf(['#5c4c7c', '#7060a0', '#8878bc', '#a898d4', '#c8bce8', '#e8e0fa', '#ffffff'], '#ffffff', '#64587c', '#443c58', 'cloud'),
+  pink: seaOf(['#5c2448', '#803460', '#a84c7c', '#cc6c9c', '#e894bc', '#fcc4dc', '#ffffff'], '#ffffff', '#6c4458', '#4a2c3c', 'cloud'),
+  aqua: seaOf(['#04282c', '#083c40', '#0c5458', '#127474', '#20a098', '#64dcc8', '#d8fff4'], '#d8fff4', '#28484c', '#183034'),
+  steel: seaOf(['#0c1018', '#141a26', '#1e2838', '#2c384c', '#445468', '#70849c', '#c4d4e4'], '#c4d4e4', '#3c4858', '#262e3c', 'dark'),
+  ash: seaOf(['#1c181c', '#2a2428', '#3a3236', '#4c4246', '#64585a', '#8c7c78', '#c8b8ac'], '#c8b8ac', '#40363a', '#2a2226', 'dark'),
+};
+const LQ = 32; // the liquid's margin round the view; the dark round the crystal cave
+interface Tell { edge: number; fill: number; hot: number; tex: El['tex'] }
 const T = (edge: string, fill: string, hot: string, tex: Tell['tex']): Tell => ({ edge: hex(edge), fill: hex(fill), hot: hex(hot), tex });
 const EARTH = T('#ffb347', '#d8401a', '#fff0a0', 'crack'), FIRE = T('#ff7a2a', '#c4200f', '#ffd25a', 'crack'), SUN = T('#f4ff9a', '#d8a020', '#ffffff', 'crack');
 const SEA = T('#9be8ff', '#1f6fe0', '#ffffff', 'water'), ICE = T('#d8f4ff', '#58b4ec', '#ffffff', 'ice'), VOLT = T('#fff08a', '#e8a218', '#ffffff', 'water'), PSY = T('#ff9af0', '#a02cd8', '#ffffff', 'psy');
@@ -53,11 +82,11 @@ interface Ghost { form?: string; anim?: string; a0?: number; face: number; x: nu
 const STONE = ['#1c0c08', '#3c1c12', '#6a321c', '#9a4c28', '#cc7038', '#f0a050', '#ffe0a0'];
 
 export class Scene {
-  cam = { x: 0, y: 0 }; private ground: Frame; private front: Frame; private gC: ImageData; private gL: ImageData; private fC: ImageData; private fL: ImageData;
+  cam = { x: 0, y: 0 }; ground: Frame; front: Frame; private gC: ImageData; private gL: ImageData; private fC: ImageData; private fL: ImageData;
   private buf: HTMLCanvasElement; private bg: CanvasRenderingContext2D; private liq: HTMLCanvasElement; private lg: CanvasRenderingContext2D; private liqI: ImageData; private liqAt = -1; private liqJob: { x: number; y: number; t: number; row: number } | null = null; private liqMask: Uint8Array | null = null; private liqCam = { x: 0, y: 0 };
   private tint: HTMLCanvasElement; private tg: CanvasRenderingContext2D;
   parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
-  shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; private r = new Rng(7); private steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
+  shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); private steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
   constructor(private cv: HTMLCanvasElement, public f: Fight, private look: 'm' | 'f', readonly w: number, readonly h: number) {
     makeMaps(); cv.width = w; cv.height = h;
     const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
@@ -69,9 +98,9 @@ export class Scene {
     this.look3(1);
   }
   private monPic(form: string) { const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
-  private fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
+  fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
   private burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
-  private puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
+  puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
   quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
   private look3(k: number) {
     const h = this.f.hero, b = this.f.boss, gone = b.gone, tx = gone ? h.x : h.x * 0.58 + b.x * 0.42, ty = gone ? h.y : h.y * 0.5 + (b.y - 34) * 0.5, m = 70;
@@ -104,18 +133,21 @@ export class Scene {
       case 'blink': this.blinkFx(e.x, e.y, true); this.blinkFx(e.x2, e.y2, false); break;
       case 'pop': this.fx('manaBurst', e.x, e.y - 14, { palette: RAMP.neon }); this.burst(e.x, e.y - 14, 16, 120, RAMP.neon!); if (e.real) { this.stop = 0.1; this.quake(5); } break;
       case 'boom': this.boom(e.look, e.x, e.y); break;
+      case 'crack': { const L = split(e.look)?.[1] ?? this.el; bits(this, L, e.x, e.y - 14, e.broke ? 26 : 6, e.broke ? 150 : 80, 0.5); if (e.broke) { this.fx('manaBurst', e.x, e.y - 14, { palette: L.css }); this.quake(4); this.stop = Math.max(this.stop, 0.05); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 34, t: 0, life: 0.35, c: L.hot }); } break; }
       case 'win': this.stop = 0.35; this.flash = 0.7; this.flashC = '#fff'; this.quake(9); this.fx('plasma', f.boss.x, f.boss.y - 20, { palette: this.themeRamp() }); break;
     }
   }
-  private themeRamp() { return this.f.def.sp === 'groudon' ? RAMP.fire! : this.f.def.sp === 'kyogre' ? RAMP.water! : RAMP.neon!; }
+  /** The boss's own colours. */
+  get el(): El { const d = this.f.def; return EL[d.look ?? ELEMENT[species(this.f.boss.form).types[0]!] ?? 'normal']!; }
+  private themeRamp() { return this.el.ramp; }
   private roar(x: number, y: number) { for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x, y: y - 10, r: 150, t: -i * 0.16, life: 0.75, c: at(this.themeRamp(), 0.85) }); }
   private puffBall(x: number, y: number) { this.burst(x, y - 8, 14, 80, RAMP.blood!, P.MOTE, 0.45); this.lights.add(x, y - 8, 36, WHITE, 0.9, 0.3); this.marks.push({ k: 'wave', x, y: y - 4, r: 24, t: 0, life: 0.3, c: hex('#ffd0d0') }); }
-  private blinkFx(x: number, y: number, out: boolean) { const R = this.r; this.lights.add(x, y - 16, 44, hex('#c684ff'), 0.8, 0.35); for (let i = 0; i < 22; i++) { const h = R.range(0, 34), s = R.range(-1, 1); this.parts.spawn(P.STREAK, x + s * 12, y - h, out ? s * 40 : -s * 26, out ? -R.range(10, 60) : R.range(-8, 8), R.range(0.2, 0.45), at(RAMP.arcane!, R.range(0.6, 1)), 1); } if (out) this.ghosts.push({ form: this.f.boss.form, anim: this.f.boss.anim, a0: this.f.boss.a0, face: this.f.boss.face, x, y, t: 0, life: 0.3, col: hex('#ecc8ff') }); }
+  private blinkFx(x: number, y: number, out: boolean) { const R = this.r; const C = this.themeRamp(); this.lights.add(x, y - 16, 44, at(C, 0.75), 0.8, 0.35); for (let i = 0; i < 22; i++) { const h = R.range(0, 34), s = R.range(-1, 1); this.parts.spawn(P.STREAK, x + s * 12, y - h, out ? s * 40 : -s * 26, out ? -R.range(10, 60) : R.range(-8, 8), R.range(0.2, 0.45), at(C, R.range(0.6, 1)), 1); } if (out) this.ghosts.push({ form: this.f.boss.form, anim: this.f.boss.anim, a0: this.f.boss.a0, face: this.f.boss.face, x, y, t: 0, life: 0.3, col: at(C, 0.85) }); }
   private boom(k: string, x: number, y: number) {
     const b = this.f.boss;
     if (k === 'roar') { this.roar(x, y); this.quake(5); }
     else if (k === 'sink') { this.fx('splash', x, y, { stone: false }, 0.12); this.marks.push({ k: 'ripple', x, y, r: 60, t: 0, life: 1.2, c: hex('#9be8ff') }); }
-    else if (k === 'charge') { const c = this.f.def.sp === 'groudon' ? RAMP.volt! : RAMP.neon!; for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y - 18 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y - 18, 70, at(c, 0.6), 0.6, 1.2); }
+    else if (k === 'charge') { const c = this.themeRamp(); for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y - 18 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y - 18, 70, at(c, 0.6), 0.6, 1.2); }
     else if (k === 'fireball') for (let i = 0; i < 10; i++) { const u = i / 10, z = Math.sin(u * PI) * 46; this.parts.spawn(P.FIRE, b.x + (x - b.x) * u, b.y - 24 + (y - b.y + 24) * u - z, 0, 0, 0.35, 0, 3.4, 0.12 + u * 0.75); }
   }
   private hitFx(e: Extract<LEvent, { k: 'hit' }>) {
@@ -129,7 +161,7 @@ export class Scene {
     if (e.n > 0) { this.nums.push({ s: `${e.n}${e.crit ? '!' : ''}`, x, y: y - 12, t: 0, c: e.eff > 1 ? hex('#ffd84a') : e.eff < 1 ? hex('#a8b4c8') : WHITE, big: e.eff > 1 || e.crit }); if (e.last) { this.stop = Math.max(this.stop, e.way === 'touch' ? 0.055 : 0.03); this.quake(e.crit ? 3.5 : 1.8); } }
   }
   private liveHaz(h: Haz) {
-    const R = this.r, x = h.x, y = h.y;
+    const R = this.r, x = h.x, y = h.y, L = split(h.look); if (L) { liveLook(this, h, L[0], L[1]); return; }
     switch (h.look) {
       case 'quake': this.quake(6); this.puff(x, y, 14, 90); this.marks.push({ k: 'crack', x, y, r: 40, t: 0, life: 2.4, c: 0 }); break;
       case 'spike': this.spikes.push({ x: x + R.range(-2, 2), y: y + 3, h: R.range(30, 40), w: 15, lean: R.range(-5, 5), t: 0, life: 0.75, ramp: STONE }, { x: x - 8, y: y + 5, h: R.range(14, 20), w: 9, lean: -4, t: -0.03, life: 0.7, ramp: STONE }, { x: x + 9, y: y + 4, h: R.range(12, 18), w: 8, lean: 4, t: -0.05, life: 0.7, ramp: STONE }); this.puff(x, y, 3, 45); this.burst(x, y - 4, 4, 100, RAMP.fire!); this.glows.add(x, y, 26, hex('#ff7a2a'), 0.55, 0.4); this.quake(2.4); break;
@@ -148,7 +180,7 @@ export class Scene {
       case 'wave': this.quake(3); break;
     }
   }
-  private endHaz(h: Haz) { if (h.look === 'shard' && h.t < h.tell + h.live + 0.1) { this.burst(h.x, h.y - 6, 4, 60, RAMP.neon!); } if ((h.look === 'shadow' || h.look === 'aura' || h.look === 'psyshot' || h.look === 'drop') && h.hit.size) this.burst(h.x, h.y - 6, 8, 80, h.look === 'drop' ? RAMP.water! : h.look === 'aura' ? RAMP.electric! : RAMP.arcane!); }
+  private endHaz(h: Haz) { const L = split(h.look); if (L) { endLook(this, h, L[0], L[1]); return; } if (h.look === 'shard' && h.t < h.tell + h.live + 0.1) { this.burst(h.x, h.y - 6, 4, 60, RAMP.neon!); } if ((h.look === 'shadow' || h.look === 'aura' || h.look === 'psyshot' || h.look === 'drop') && h.hit.size) this.burst(h.x, h.y - 6, 8, 80, h.look === 'drop' ? RAMP.water! : h.look === 'aura' ? RAMP.electric! : RAMP.arcane!); }
 
   // ---------------- time ----------------
   update(dt: number) {
@@ -158,9 +190,12 @@ export class Scene {
     for (const l of this.live) l.fx.update(dt); this.live = this.live.filter(l => !l.fx.done());
     for (const l of [this.spikes, this.marks, this.nums, this.rays, this.ghosts]) for (const s of l) s.t += dt;
     this.spikes = this.spikes.filter(s => s.t < s.life); this.marks = this.marks.filter(s => s.t < s.life); this.nums = this.nums.filter(s => s.t < 0.9); this.rays = this.rays.filter(s => s.t < s.life); this.ghosts = this.ghosts.filter(s => s.t < s.life);
+    this.darkK += ((f.dark > f.t && !f.over ? 1 : 0) - this.darkK) * Math.min(1, dt * 3);
     // what goes on giving off things
     const n = this.low ? 0.4 : 1, go = (rate: number) => R.next() < rate * dt * n;
     for (const h of f.haz) {
+      const L = split(h.look); if (L) { runLook(this, h, L[0], L[1], go); continue; }
+      if (h.look === 'body' && go(30)) { bits(this, this.el, h.x, h.y - 8, 1, 60); if (go(24)) this.ghosts.push({ form: f.boss.form, anim: f.boss.anim, a0: f.boss.a0, face: f.boss.face, x: h.x, y: h.y, t: 0, life: 0.26, col: at(this.el.ramp, 0.75) }); }
       if (!lit(h)) {
         if (h.look === 'breach' && go(26)) this.parts.spawn(P.MOTE, h.x + R.range(-36, 36), h.y + R.range(-26, 26), 0, -14, 0.5, '#c4ecff', 1);
         if (h.look === 'meteor' && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5; if (go(60)) this.parts.spawn(P.FIRE, h.x + u * 60, h.y - u * 200, 10, -20, 0.3, 0, 3); }
@@ -188,43 +223,44 @@ export class Scene {
     if (boss.ail && !boss.gone && go(10)) this.parts.spawn(P.MOTE, boss.x + R.range(-16, 16), boss.y - R.range(4, 34), 0, -18, 0.5, boss.ail.k === 'brn' ? '#ff8a2a' : boss.ail.k === 'par' ? '#ffe03c' : boss.ail.k === 'psn' ? '#b060e0' : '#9bdcff', 1);
     // the air of the place
     const v = (): [number, number] => [this.cam.x + R.range(0, this.w), this.cam.y + R.range(0, this.h)];
-    if (f.def.sp === 'groudon' && go(9)) { const [x, y] = v(); this.parts.spawn(P.EMBER, x, y, 0, -20, 1.6, at(RAMP.fire!, R.range(0.5, 0.85)), 1); }
-    if (f.def.sp === 'mewtwo' && go(6)) { const [x, y] = v(); this.parts.spawn(P.MOTE, x, y, 0, -10, 1.8, at(RAMP.arcane!, R.range(0.45, 0.8)), 1); }
+    const air = PLACES[f.def.sp]?.air, A = air ? EL[air] : null;
+    if (A && go(9)) { const [x, y] = v(), c = at(A.ramp, R.range(0.5, 0.95)); if (A.bit === 'snow' || A.bit === 'leaf' || A.bit === 'petal') this.parts.spawn(P.FLAKE, x, y, R.range(-24, -8), R.range(14, 34), 1.9, c, R.range(1, 2)); else if (A.bit === 'star') this.parts.spawn(P.STAR, x, y, 0, 0, 0.9, c, 1); else this.parts.spawn(A.bit === 'fire' || A.bit === 'ember' ? P.EMBER : P.MOTE, x, y, 0, A.tex === 'wind' ? -4 : -16, 1.7, c, 1); }
+    if (f.wind && f.t < f.wind.until) for (let i = 0; i < 3; i++) if (go(60)) { const [x, y] = v(); this.parts.spawn(P.STREAK, x, y, f.wind.x * 3, f.wind.y * 3, 0.4, '#e8fff8', 1); }
+    if (f.heavy > f.t && go(40)) { const [x, y] = v(); this.parts.spawn(P.STREAK, x, y, 0, 120, 0.35, '#b8a0ff', 1); }
   }
 
   // ---------------- drawing ----------------
   /** Every pixel of the view inside a box of the place: fn(x, y) in the place's own pixels (centres). */
-  private each(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, i: number) => void) {
+  each(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, i: number) => void) {
     const cx = this.ground.ox, cy = this.ground.oy, a = Math.max(0, Math.floor(x0 - cx)), b = Math.min(this.w, Math.ceil(x1 - cx)), c = Math.max(0, Math.floor(y0 - cy)), d = Math.min(this.h, Math.ceil(y1 - cy));
     for (let y = c; y < d; y++) for (let x = a, i = y * this.w + a; x < b; x++, i++) fn(x + cx + 0.5, y + cy + 0.5, i);
   }
-  private over(i: number, c: number, a: number) { // paint onto the ground's frame, seen through
+  /** The same on the front frame: fn answers the colour (0 = none). */
+  eachF(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, i: number) => number) { const F = this.front, a = Math.max(0, Math.floor(x0 - F.ox)), b = Math.min(this.w, Math.ceil(x1 - F.ox)), c = Math.max(0, Math.floor(y0 - F.oy)), d = Math.min(this.h, Math.ceil(y1 - F.oy)); for (let y = c; y < d; y++) for (let x = a, i = y * this.w + a; x < b; x++, i++) { const q = fn(x + F.ox + 0.5, y + F.oy + 0.5, i); if (q) F.color[i] = q; } }
+  nz(x: number, y: number) { return nz(x, y); }
+  ck(x: number, y: number) { return ck(x, y); }
+  over(i: number, c: number, a: number) { // paint onto the ground's frame, seen through
     const C = this.ground.color, d = C[i]!, da = (d >>> 24) / 255; if (da === 0) { C[i] = alpha(c, a); return; }
     const oa = a + da * (1 - a), k = a / oa, m = (s: number) => (((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255; C[i] = ((((oa * 255) & 255) << 24) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0;
   }
-  private tex(t: Tell, x: number, y: number): number { // 0..1: how much of the pattern shows here
-    if (t.tex === 'crack') return ck(x * 1.4, y * 1.4) < 1.6 ? 1 : 0;
-    if (t.tex === 'water') return Math.abs(nz(x * 1.5 + this.t * 14, y * 1.5) - nz(x * 1.5 - this.t * 11 + 40, y * 1.5 + 50)) < 0.035 ? 1 : 0;
-    if (t.tex === 'ice') return ck(x * 2 + 30, y * 2) < 1.2 ? 1 : 0;
-    return ((x + y * 0.6 + this.t * 26) & 7) < 1 ? 1 : 0;
-  }
+  private tex(t: Tell, x: number, y: number): number { return texOf(this, t.tex, x, y); }
   /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
   private tellHaz(h: Haz, p: Painter) {
-    const s = TELL[h.look]; if (!s) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
+    const L = split(h.look), s: Tell | undefined = L ? L[1] : TELL[h.look], st = L?.[0]; if (!s || (st && NOTELL.has(st))) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
     const put = (i: number, x: number, y: number, sd: number, u: number) => {
       if (sd > 0) return;
       if (sd > -1.2) { this.over(i, edge, 0.95); return; }
       const full = u < k, front = full && u > k - 0.05, tx = this.tex(s, x, y);
       if (front) this.over(i, s.hot, 0.6); else if (tx && full) this.over(i, s.hot, 0.5 + 0.35 * k); else this.over(i, s.fill, full ? 0.3 + 0.18 * k : 0.15);
     };
-    if (h.look === 'spike') { // a row of them reads as one track
-      const r = h.r!, by = (n: number) => { const o = this.f.haz.find(z => z.id === h.id + n); return o && o.look === 'spike' && !lit(o) && Math.hypot(o.x - h.x, o.y - h.y) < r * 2 ? o : null; }, nx = by(1), pv = by(-1);
+    if (h.look === 'spike' || st === 'spike') { // a row of them reads as one track
+      const r = h.r!, by = (n: number) => { const o = this.f.haz.find(z => z.id === h.id + n); return o && o.look === h.look && !lit(o) && Math.hypot(o.x - h.x, o.y - h.y) < r * 2 ? o : null; }, nx = by(1), pv = by(-1);
       this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { if (nx && Math.hypot(x - nx.x, y - nx.y) < r) return; const d = Math.hypot(x - h.x, y - h.y); put(i, x, y, d < r && pv && Math.hypot(x - pv.x, y - pv.y) < r ? Math.min(d - r, -2) : d - r, d / r); });
     } else if (h.k === 'circle') { const r = h.r!; this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y); put(i, x, y, d - r, d / r); }); if (h.look !== 'breach' && !this.low) p.glow(h.x, h.y, r * 1.3, s.edge, 0.12 + 0.2 * k); }
     else if (h.k === 'cone') { const r = h.r!; this.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > r) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); put(i, x, y, Math.max(d - r, (da - h.half!) * d), d / r); }); }
     else if (h.k === 'line') {
       const a = h.a!, c = Math.cos(a), q = Math.sin(a), aiming = h.track && h.t < h.track, w = aiming ? 3 : h.w!, L = h.len!, ex = Math.abs(q) * w / 2 + 2, ey = Math.abs(c) * w / 2 + 2, x1 = h.x + c * L, y1 = h.y + q * L;
-      const lane = h.look === 'lane';
+      const lane = h.look === 'lane' || st === 'lane';
       this.each(Math.min(h.x, x1) - ex, Math.min(h.y, y1) - ey, Math.max(h.x, x1) + ex, Math.max(h.y, y1) + ey, (x, y, i) => { const dx = x - h.x, dy = y - h.y, u = dx * c + dy * q, v = -dx * q + dy * c; if (u < 0 || u > L || Math.abs(v) > w / 2) return; if (aiming) { if (((u - this.t * 90) & 15) < 9) this.over(i, s.edge, 0.7); return; } const sd = Math.abs(v) - w / 2; put(i, x, y, sd, lane ? Math.abs(v) / (w / 2) : u / Math.min(L, 330)); });
       if (h.spin) { // which way it is going to sweep
         const dir = Math.sign(h.spin); for (let n = 1; n <= 3; n++) { const b = a + h.spin * h.live * (n / 3.4), l = (0.55 - n * 0.12) * (0.6 + 0.4 * Math.sin(this.t * 9 - n)); for (let d = 34; d < 300; d += 7) p.dot(h.x + Math.cos(b) * d, h.y + Math.sin(b) * d, s.edge, l); void dir; }
@@ -240,15 +276,18 @@ export class Scene {
       const R0 = h.rv! * h.live; this.each(h.x - R0, h.y - R0, h.x + R0, h.y + R0, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > R0 || d < 14) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); if (da > h.half!) return; const sd = (da - h.half!) * d; if (sd > -1.2) this.over(i, edge, 0.85 * (1 - d / R0)); else this.over(i, this.tex(s, x, y) && d / R0 < k ? s.hot : s.fill, (d / R0 < k ? 0.38 : 0.16) * (1.15 - d / R0)); });
     }
   }
-  private wallTell(h: Haz, p: Painter) { // which way the sea comes, and where it leaves a gap
+  private gather(h: Haz, p: Painter, e: El) { const k = clamp(h.t / h.tell), R0 = h.r0 ?? 16; if ((h.rv ?? 0) >= 0) { p.ring(h.x, h.y, Math.max(6, R0 + 6 - k * 6), 2.4, k > 0.75 ? e.hot : e.edge, 0.4 + k * 0.5); p.glow(h.x, h.y, 34, at(e.ramp, 0.6), k * 0.5); for (const g of h.gaps ?? []) for (let d = 20; d < 200; d += 6) for (const q of [-1, 1]) p.dot(h.x + Math.cos(g.p + q * g.w) * d, h.y + Math.sin(g.p + q * g.w) * d, hex('#b8ffd8'), 0.5 * k); }
+    else { const r = R0; this.each(h.x - r - 6, h.y - r - 6, h.x + r + 6, h.y + r + 6, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y); if (Math.abs(d - r) > 5 * k + 1) return; const q = Math.atan2(y - h.y, x - h.x); if (h.gaps?.some(g => Math.abs(wrap(q - g.p)) < g.w)) return; this.over(i, Math.abs(d - r) < 1 ? e.hot : e.edge, 0.7 * k); }); for (const g of h.gaps ?? []) for (let d = 26; d < r; d += 7) p.dot(h.x + Math.cos(g.p) * (d - (this.t * 40) % 7), h.y + Math.sin(g.p) * (d - (this.t * 40) % 7), hex('#b8ffd8'), 0.6 * k); } }
+  private wallTell(h: Haz, p: Painter, e?: El) { // which way the sea comes, and where it leaves a gap
     const a = h.a!, c = Math.cos(a), s = Math.sin(a), k = clamp(h.t / h.tell), far = -(h.r0 ?? 0);
     for (const g of h.gaps!) for (let u = -far; u < far; u += 1) for (const e of [-1, 1]) if (((u - this.t * 60) & 7) < 4) p.dot(c * u - s * (g.p + e * g.w), s * u + c * (g.p + e * g.w), hex('#b8ffd8'), 0.35 + 0.4 * k);
     for (const g of h.gaps!) for (let n = -8; n < 9; n++) { const u = ((n * 40 + this.t * 70) % (far * 2 + 40)) - 20; for (let q = -7; q <= 7; q++) { const uu = u - Math.abs(q) * 0.8, vv = g.p + q; p.dot(c * uu - s * vv, s * uu + c * vv, hex('#e8fff4'), 0.55 * k); p.dot(c * (uu - 1) - s * vv, s * (uu - 1) + c * vv, hex('#7ef0c0'), 0.5 * k); } }
     // the swell far out
-    const w = 10 * k; for (let v = -270; v < 270; v++) if (!h.gaps!.some(g => Math.abs(v - g.p) < g.w)) for (let u = 0; u < w; u += 1) { const q = -far + 8 + u; p.dot(c * q - s * v, s * q + c * v, u > w - 2 ? WHITE : hex('#58b4ec'), 0.8); }
+    const w = 10 * k; for (let v = -270; v < 270; v++) if (!h.gaps!.some(g => Math.abs(v - g.p) < g.w)) for (let u = 0; u < w; u += 1) { const q = -far + 8 + u; p.dot(c * q - s * v, s * q + c * v, u > w - 2 ? WHITE : e ? at(e.ramp, 0.62) : hex('#58b4ec'), 0.8); }
   }
   private groundHaz(h: Haz, p: Painter) {
-    const on = lit(h), a = angleOf(h);
+    const on = lit(h), a = angleOf(h), L = split(h.look);
+    if (L) { if (h.k === 'shot') return; if (on) groundLook(this, h, p, L[0], L[1]); else if (h.k === 'wall') this.wallTell(h, p, L[1]); else if (h.look.startsWith('wave.')) this.gather(h, p, L[1]); else { this.tellHaz(h, p); if (L[0] === 'vortex') groundLook(this, h, p, L[0], L[1]); } return; }
     if (!on) { if (h.look === 'quake') { const k = h.t / h.tell; p.ring(h.x, h.y, 14 + k * 8, 3, hex(k > 0.75 ? '#fff0a0' : '#ff8a2a'), 0.5 + k * 0.5); p.glow(h.x, h.y, 40, hex('#ff7a2a'), k * 0.5); } else if (h.k === 'wall') this.wallTell(h, p); else if (h.look === 'frost' || h.look === 'lava') { /* comes with what makes it */ } else this.tellHaz(h, p); if (h.look === 'breach') this.under(h, p); if (h.look !== 'whirl') return; }
     switch (h.look) {
       case 'quake': case 'psyring': {
@@ -288,7 +327,7 @@ export class Scene {
   }
   /** Rays, bolts, falling rocks, orbs: over everybody. */
   private frontHaz(h: Haz, p: Painter) {
-    const on = lit(h), a = angleOf(h), R = this.r;
+    const on = lit(h), a = angleOf(h), R = this.r, L = split(h.look); if (L) { frontLook(this, h, p, L[0], L[1]); return; }
     if (h.look === 'meteor' && !on && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5, x = h.x + u * 60, y = h.y - u * 200; crystal(p, x, y + 9, 18, 17, 0, ['#1a0a0e', '#3d1012', '#701a14', '#c0401a', '#ff8a2a', '#ffc46a', '#fff0a0']); p.glow(x, y, 34, hex('#ff8a2a'), 0.7); return; }
     if (h.look === 'meteor') { if (!on) { const k = clamp(h.t / h.tell); if (k < 0.5) p.glow(h.x, h.y, 10, hex('#ff8a2a'), 0.2); } return; }
     if (h.k === 'shot') {
@@ -316,15 +355,16 @@ export class Scene {
   private liquid(all: boolean) {
     const W = this.w + LQ * 2, H = this.h + LQ * 2;
     if (all || !this.liqJob) { if (!all && this.t - this.liqAt < (this.low ? 0.15 : 0.06)) return; this.liqAt = this.t; this.liqJob = { x: this.ground.ox - LQ, y: this.ground.oy - LQ, t: this.t, row: 0 }; }
-    const J = this.liqJob, y0 = J.row, y1 = all ? H : Math.min(H, y0 + Math.ceil(H / 4)), f = this.f, d = f.def, ox = J.x, oy = J.y, out = new Uint32Array(this.liqI.data.buffer), t = J.t, k = d.sp, lava = k === 'groudon', sea = k === 'kyogre';
-    const rx = d.rx - f.shrink + 10, ry = d.ry - f.shrink * 0.8 + 9, R0 = lava ? RAMP.lava! : sea ? RAMP.water! : DEEP, hot = lava ? hex('#ffd25a') : sea ? hex('#c4ecff') : hex('#6a5cc0'), rim = lava ? hex('#5a2416') : sea ? hex('#22384c') : hex('#28243f'), rim2 = lava ? hex('#3a1410') : sea ? hex('#16283a') : hex('#1a1730');
+    const J = this.liqJob, y0 = J.row, y1 = all ? H : Math.min(H, y0 + Math.ceil(H / 4)), f = this.f, d = f.def, ox = J.x, oy = J.y, out = new Uint32Array(this.liqI.data.buffer), t = J.t, sea = SEAS[PLACES[d.sp]?.sea ?? 'dark']!, lava = sea.kind === 'lava', cloud = sea.kind === 'cloud';
+    const rx = d.rx - f.shrink + 22, ry = d.ry - f.shrink * 0.8 + 20, // the props stand on the ground's last steps, nobody else gets there
+      R0 = sea.ramp, hot = sea.hot, rim = sea.rim, rim2 = sea.rim2;
     const isles = f.isles, wet = f.water > 0, mask = (this.liqMask ??= new Uint8Array(W * (H + 12))), U = 9; // 1 = the place, 2 = a platform; rows y0 - 9 to y1 + 2
     for (let y = y0 - U, m = 0; y < y1 + 3; y++) { const wy = y + oy; for (let x = 0; x < W; x++, m++) {
       const wx = x + ox, e = Math.hypot(wx / rx, wy / ry); let v = e < 0.94 || (e < 1.07 && e + (nz(wx * 1.3 + 9, wy * 1.3) - 0.5) * 0.11 < 1) ? 1 : 0;
       if (v && wet) for (const s of isles) { const dx = wx - s.x, dy = wy - s.y, q = dx * dx + dy * dy; if (q < (s.r + 4) * (s.r + 4) && (q < (s.r - 3) * (s.r - 3) || Math.sqrt(q) + (nz(wx * 2, wy * 2) - 0.5) * 5 < s.r + 1)) { v = 3; break; } }
       mask[m] = v;
     } }
-    const flow = (x: number, y: number) => { const a = nz(x + t * 6, y * 1.35 + t * 2.5), b = nz(x * 1.2 - t * 5 + 60, y * 1.6 + 30); if (lava) return clamp(a * 0.75 + b * 0.6 - 0.04 + Math.sin(t * 1.3 + x * 0.02) * 0.04); const l = Math.abs(a - b); return l < 0.016 ? 0.74 : l < 0.042 ? 0.52 : 0.3 + (a + b) * 0.12; };
+    const flow = (x: number, y: number) => { const a = nz(x + t * 6, y * 1.35 + t * 2.5), b = nz(x * 1.2 - t * 5 + 60, y * 1.6 + 30); if (lava) return clamp(a * 0.75 + b * 0.6 - 0.04 + Math.sin(t * 1.3 + x * 0.02) * 0.04); if (cloud) return clamp(0.12 + a * 0.62 + b * 0.42 - 0.16); const l = Math.abs(a - b); return l < 0.016 ? 0.74 : l < 0.042 ? 0.52 : 0.3 + (a + b) * 0.12; };
     for (let y = y0; y < y1; y++) for (let x = 0, i = y * W, m = (y - y0 + U) * W; x < W; x++, i++, m++) {
       const v = mask[m]!, wx = x + ox, wy = y + oy, side = (b: number) => (mask[m - W * (b === 2 ? 6 : 9)]! & b) || (mask[m + 2]! & b) || (mask[m - 2]! & b) || (mask[m + W * 2]! & b);
       if (v & 1) {
@@ -372,7 +412,7 @@ export class Scene {
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = Math.hypot(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else if (m.k === 'scorch') this.each(m.x - m.r, m.y - m.r * 0.8, m.x + m.r, m.y + m.r * 0.8, (x, y, i) => { const d = Math.hypot(x - m.x, (y - m.y) / 0.8) / m.r + (nz(x * 3, y * 3) - 0.5) * 0.5; if (d < 0.9) this.over(i, hex('#14080a'), 0.5 * (1 - u) * Math.min(1, (0.95 - d) * 3)); }); else this.each(m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r, (x, y, i) => { const d = Math.hypot(x - m.x, y - m.y) / m.r; if (d < 1 && ck(x * 1.7, y * 1.7) < 1.9 * (1.2 - d)) this.over(i, u < 0.25 ? hex('#ff8a2a') : hex('#1a0c0a'), (1 - u) * 0.85); }); }
     for (const q of f.haz) this.groundHaz(q, p); p = painterFor(this.ground);
-    if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * 0.95); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
+    if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * (0.95 - b.air * 0.35), 0.34 + b.air * 0.1); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
     this.shadow(h.x, h.y + 1, 8); if (a.hp > 0) this.shadow(a.x, a.y + 1, 10);
     p = painterFor(this.ground); this.glows.draw(p); if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); }
     this.paint(g, this.gC, this.gL);
@@ -380,16 +420,20 @@ export class Scene {
     const list: { y: number; d: () => void }[] = []; const pl = PLACES[f.def.sp], pi = pic(`${BASE}legend/places/${f.def.sp}_props.png`);
     if (pl && ok(pi)) for (const [k, x, y] of pl.props) { const c = pl.cut[k]!; list.push({ y, d: () => g.drawImage(pi, c[0]!, c[1]!, c[2]!, c[3]!, Math.round(x - c[2]! / 2 - cx), Math.round(y - c[3]! - cy), c[2]!, c[3]!) }); }
     const bt = this.t; const bob = f.def.float && b.anim !== 'hop' ? Math.round(Math.sin(bt * 2.6) * 2) - 2 : 0;
+    for (const t of f.things) { this.shadow(t.x, t.y + 1, 11); list.push({ y: t.y, d: () => { const im = thingPic(t.look); if (t.flash > 0.03 && Math.floor(this.t * 30) % 2) g.globalAlpha = 0.5; const up = Math.min(1, (f.t - t.born) * 4); g.drawImage(im, 0, 0, 44, Math.max(1, Math.round(56 * up)), Math.round(t.x - 22 - cx), Math.round(t.y + 3 - 56 * up - cy), 44, Math.max(1, Math.round(56 * up))); g.globalAlpha = 1; } }); }
     for (const o of this.ghosts) list.push({ y: o.y - 1, d: () => { const al = 0.5 * (1 - o.t / o.life); if (o.form) this.sprite(o.form, o.anim!, f.t - o.a0!, o.face, o.x, o.y, { a: al, tint: o.col }); else this.hero(o.x, o.y, o.face, { a: al, tint: o.col }); } });
     if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { a: c.real ? 1 : 0.8 }); } });
-    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob, { loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : 1 }); } });
+    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
     if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
     if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
     list.sort((q, r) => q.y - r.y); for (const l of list) l.d();
     // ---- the front frame
     p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
-    for (const q of f.haz) this.frontHaz(q, p); p = painterFor(this.front);
+    for (const q of f.haz) this.frontHaz(q, p); p = painterFor(this.front); for (const t of f.things) thingAir(this, t, p);
+    if (b.ward && f.t < b.ward.until && !b.gone) { const h2 = b.ward.half, c = this.themeRamp(); p.arc(b.x, b.y - 14, f.def.body + 20, 5, b.face - h2, b.face + h2, (_u: number, v2: number) => (v2 > 0.7 ? WHITE : at(c, 0.8)), 0.8); p.glowRing(b.x, b.y - 14, f.def.body + 20, 12, at(c, 0.65), 0.25); }
+    // a hard shell (all damage cut): six plates of light turning round it, a dot runs along each edge
+    if (b.dr && f.t < b.dr.until && !b.gone) { const c = this.themeRamp(), R = f.def.body + 18, y0 = b.y - 14 + bob, q0 = this.t * 0.9, k = Math.min(1, (b.dr.until - f.t) * 2); for (let i = 0; i < 6; i++) { const q = q0 + (i / 6) * TAU, q2 = q + TAU / 6, x1 = b.x + Math.cos(q) * R, y1 = y0 + Math.sin(q) * R * 0.86, x2 = b.x + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * R * 0.86, u = (this.t * 1.6 + i * 0.37) % 1; p.line(x1, y1, x2, y2, at(c, 0.82), 0.85 * k); p.glowLine(x1, y1, x2, y2, 8, at(c, 0.6), 0.3 * k); p.circle(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, 1.5, () => WHITE, k); } p.glow(b.x, y0, R + 10, at(c, 0.55), 0.18 * k); }
     for (const o of f.fly) { const c = ramp(o.m.type); p.circle(o.x, o.y - 8, 4, (d: number) => (d < 0.5 ? WHITE : at(c, d < 0.8 ? 0.85 : 0.6))); p.glow(o.x, o.y - 8, 16, at(c, 0.65), 0.5); }
     for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
     this.parts.draw(p); this.lights.draw(p);
@@ -400,7 +444,15 @@ export class Scene {
     if (f.weather === 'hail' || f.weather === 'snowscape' || f.weather === 'snow') for (let i = 0; i < 50; i++) p.dot(cx + ((i * 71 + Math.sin(this.t + i) * 10 + 900) % w), cy + ((i * 37 + this.t * 50) % H), WHITE, 0.8);
     for (const n of this.nums) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.75 ? (1 - u) * 4 : 1 }); }
     this.paint(g, this.fC, this.fL);
+    if (this.darkK > 0.02) this.night(g, cx, cy);
     if (this.flash > 0.02 && !this.calm) { g.globalAlpha = Math.min(0.6, this.flash); g.fillStyle = this.flashC; g.fillRect(0, 0, w, H); g.globalAlpha = 1; }
+  }
+  darkK = 0; private nightCv: HTMLCanvasElement | null = null;
+  /** The light goes out: only round the trainer, the boss and what is lit can one see. */
+  private night(g: CanvasRenderingContext2D, cx: number, cy: number) {
+    const c = (this.nightCv ??= Object.assign(document.createElement('canvas'), { width: this.w, height: this.h })), n = c.getContext('2d')!, f = this.f; n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, this.w, this.h); n.fillStyle = `rgba(4,2,12,${0.86 * this.darkK})`; n.fillRect(0, 0, this.w, this.h); n.globalCompositeOperation = 'destination-out';
+    const hole = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.35], [0.8, 0.45], [0.6, 1]] as const) { n.fillStyle = `rgba(0,0,0,${a})`; n.beginPath(); n.arc(x - cx, y - cy, r * k, 0, TAU); n.fill(); } };
+    hole(f.hero.x, f.hero.y - 8, 74); if (!f.boss.gone) hole(f.boss.x, f.boss.y - 12, 40); for (const h of f.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); for (const t of f.things) hole(t.x, t.y - 12, 26); g.drawImage(c, 0, 0);
   }
   private paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.bg.putImageData(c, 0, 0); g.drawImage(this.buf, 0, 0); this.bg.putImageData(l, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(this.buf, 0, 0); g.globalCompositeOperation = 'source-over'; }
   private spikePic = new Map<string, HTMLCanvasElement>();

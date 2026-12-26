@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, getState } from '../store';
 import { updateSlot } from '../save';
-import { chosenBattleTrack, jingle, music, playCry, sfx } from '../audio';
+import { chosenBattleTrack, legendaryTrack, jingle, music, playCry, sfx } from '../audio';
 import { moveSe } from '../battleAnim';
 import { alpha, legend, checkAchievementsNow } from '../handoff';
 import { heroOf } from '../avatars';
@@ -19,6 +19,7 @@ import { Kbd } from '../components/Kbd';
 import { TYPE_COLOR } from '../battleAnim';
 import { Scene } from '../components/legend/scene';
 import { legendSe } from '../components/legend/se';
+import { BossPicker } from '../components/legend/BossPicker';
 import { BOSSES } from '../../game/legend';
 import { BOSS_LEVEL, DT, Fight, GAUGE, lit, type Input, type LEvent } from '../../game/legend/engine';
 import { WAY_KO } from '../../game/legend/moves';
@@ -73,7 +74,7 @@ export function LegendScreen() {
   return (
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>전설 보스전{foe ? '' : ' · 연습'}</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
-      {!foe && <div className="box row" data-numkeys style={{ gap: 8, flexWrap: 'wrap' }}>{Object.keys(BOSSES).map(k => <button key={k} className={'btn' + (k === sp ? ' primary' : '')} onClick={() => { sfx('select'); setSp(k); }}>{koSpecies(k)}{meta.legend?.[k]?.n ? ' ✓' : ''}</button>)}</div>}
+      {!foe && <BossPicker sp={sp} rec={meta.legend ?? {}} onPick={setSp} />}
       <div className="box row" style={{ gap: 14 }}>
         <div style={{ flex: '0 0 112px' }}><Sprite species={sp} shiny={foe?.shiny} size={112} /></div>
         <div className="col" style={{ gap: 4, flex: 1 }}>
@@ -112,10 +113,11 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
     const el = wrap.current!, W = el.clientWidth, H = el.clientHeight, r = Math.min(W / 460, H / 330), k = r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), w = Math.min(800, Math.ceil(W / k)), h = Math.min(480, Math.ceil(H / k)); setSize({ w, h, k });
     const sc = new Scene(cv.current!, g, look, w, h), st = getState().settings; S.current = sc; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion;
     (window as unknown as { __ptLegend?: unknown }).__ptLegend = /[?&]e2e/.test(location.search) ? { g, sc, want: want.current } : undefined;
-    music(chosenBattleTrack('legend') ?? BOSSES[sp]!.bgm); playCry(sp); setLine({ t: BOSSES[sp]!.intro, n: 0 });
+    music(chosenBattleTrack('legend') ?? BOSSES[sp]!.bgm ?? legendaryTrack(sp) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: BOSSES[sp]!.intro, n: 0 });
     let raf = 0, last = performance.now(), acc = 0, cost = 0, hud = 0, n = 1, done = 0;
     const hear = (ev: LEvent[]) => { for (const e of ev) switch (e.k) {
       case 'cast': if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); setCast({ t: koMove(e.move), big: e.big, n: n++ }); break;
+      case 'crack': legendSe(e.broke ? 'broke' : 'crack'); break;
       case 'live': legendSe(e.h.look, e.h.look === 'shadow' ? 420 : e.h.look === 'psyring' ? 500 : 130); break;
       case 'blink': legendSe('blink'); break; case 'guard': legendSe('guard'); break; case 'swap': legendSe('swap'); break; case 'heal': legendSe('heal', 300); break;
       case 'mega': legendSe('mega'); if (e.form) playCry(e.form); setLine({ t: e.form ? `${iga(koSpecies(g.mon.mon.species))} 메가진화했다!` : `${koSpecies(g.mon.mon.species)}의 기세가 올랐다!`, n: n++ }); break;

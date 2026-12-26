@@ -627,7 +627,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
         npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
         npc('scout', 15, 9, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { face: 'up', label: '스카우트' }),
-        npc('legend', 7, 8, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기', run: () => startLegend('groudon') }, no], { label: '보스전 연습' }),
+        npc('legend', 7, 8, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네. 환상의 포켓몬도, 다른 세계의 존재도 모두 들어 있지.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기', run: () => startLegend('groudon') }, no], { label: '보스전 연습' }),
         npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
         npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'up' }),

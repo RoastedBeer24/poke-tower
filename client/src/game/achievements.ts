@@ -3,6 +3,7 @@
 // `progress` value; a tier pays a little TP when earned (`TIER_TP`, meta.ts checkAchievements). Ids are kept forever (players
 // hold them as titles); content that is gone keeps its achievement as `legacy` (shown only to those who have it).
 // Progress reads existing records where they exist and `game/stats.ts` counters for the rest.
+import { LEGEND_BOSSES, bossGroup } from './legend/list';
 import type { Meta, Mon, Run } from './types';
 import { REGION_IDS, REGIONS } from './regions';
 import { statOf } from './stats';
@@ -62,6 +63,8 @@ const facSum = (m: Meta, k: 'total' | 'titles', id?: string) => Object.entries(m
 const facMax = (m: Meta, ids: string[], k: 'best' | 'floor') => Math.max(0, ...Object.entries(m.facilities ?? {}).filter(([key]) => ids.includes(key.split(':')[0]!)).map(([, r]) => r[k] ?? 0));
 const fishCaught = (m: Meta) => Object.values(m.fishDex ?? {}).reduce((a, e) => a + e.n, 0);
 const scouted = (m: Meta) => Math.max(statOf(m, 'scout'), allMons(m).filter(x => x.rec?.from === '스카우트').length);
+/** Different bosses beaten (of one group of the boss list). */
+const legendsBeaten = (m: Meta, group?: string) => LEGEND_BOSSES.filter(k => m.legend?.[k]?.n && (!group || bossGroup(k) === group)).length;
 const CORNER_GAMES = GAME_IDS.filter(id => !GAMES[id].machine && id !== 'fishing');
 const cornerRounds = (m: Meta) => CORNER_GAMES.filter(id => id !== 'cafe').reduce((a, id) => a + statOf(m, `play:${id}`), 0) + (m.corner?.spins ?? 0);
 /** Every Game Corner table / arcade game: 50 rounds = 단골. */
@@ -184,6 +187,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('legend-1', '전설에 맞선 자', '전설 보스전에서 이긴다.', 'dex', '🌋', m => statOf(m, 'legend'), 1),
   goal('legend-clean', '한 번도 닿지 않았다', '전설 보스전에서 한 번도 맞지 않고 이긴다.', 'dex', '🌋', m => statOf(m, 'legendClean'), 1),
   goal('legend-3', '대지, 바다, 그리고 최강', '그란돈, 가이오가, 뮤츠의 보스전에서 모두 이긴다.', 'dex', '🌋', m => ['groudon', 'kyogre', 'mewtwo'].filter(x => m.legend?.[x]?.n).length, 3),
+  ...tiered('legendDex', 'dex', '🐉', legendsBeaten, [
+    ['legend-10', 10, '전설을 뒤쫓는 자', '서로 다른 보스 10마리의 보스전에서 이긴다.'],
+    ['legend-50', 50, '전설과 나란히 선 자', '서로 다른 보스 50마리의 보스전에서 이긴다.'],
+    ['legend-all', LEGEND_BOSSES.length, '살아 있는 전설', `모든 보스 ${LEGEND_BOSSES.length}마리의 보스전에서 이긴다.`],
+  ]),
+  goal('legend-ub', '울트라홀의 끝', '울트라비스트 11마리의 보스전에서 모두 이긴다.', 'dex', '🌌', m => legendsBeaten(m, '울트라비스트'), 11),
+  goal('legend-paradox', '과거와 미래를 잇다', '패러독스 포켓몬 20마리의 보스전에서 모두 이긴다.', 'dex', '⏳', m => legendsBeaten(m, '패러독스'), 20),
   goal('catch-legend', '전설을 손에', '야외에 나타난 전설의 포켓몬을 잡는다.', 'dex', '👑', m => statOf(m, 'catchLegend'), 1),
   goal('catch-alpha', '우두머리 사냥꾼', '배틀에서 이긴 우두머리 포켓몬을 잡는다.', 'dex', '🔴', m => Math.max(statOf(m, 'catchAlpha'), allMons(m).filter(x => x.alpha).length), 1),
   goal('catch-shiny', '빛나는 포획', '야외에서 색이 다른 포켓몬을 잡는다.', 'dex', '💫', m => Math.max(statOf(m, 'catchShiny'), allMons(m).filter(x => x.shiny && x.rec?.from === '야생 포획').length), 1),

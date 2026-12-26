@@ -242,7 +242,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
         const roam = isRoamId(m.id);
         if (roam) updateSlot(s => seeRoamer(s.meta, roamerOfId(m.id), place));
         const boss = hasBoss(m.sp), text = roam
-          ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. 볼에서 나와도 도망치지는 않지만 머무는 시간이 짧다. 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`
+          ? `${iga(name)} 바람처럼 나타났다!${look}\n\n이곳저곳을 떠도는 전설의 포켓몬이다. ${boss ? (alphaBeaten(meta, m.id, w) ? '보스전에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '머무는 시간은 짧지만, 도전을 받으면 끝까지 상대해 준다. 보스전에서 이겨야 잡을 수 있을 것 같다.') : `볼에서 나와도 도망치지는 않지만 머무는 시간이 짧다. 던질 때마다 조금씩 지쳐 간다.${tiredNote(meta, roamerOfId(m.id))}`}`
           : boss
           ? `${alpha ? '우두머리 ' : ''}${iga(name)} 모습을 드러냈다!${look}\n\n${alphaBeaten(meta, m.id, w) ? '보스전에서 지쳐 숨을 고르고 있다. 지금이라면 잡을 수 있다!' : '엄청난 힘이 주변을 뒤흔들고 있다. 보스전에서 이겨야 잡을 수 있을 것 같다.'}`
           : alpha

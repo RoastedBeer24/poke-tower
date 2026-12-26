@@ -243,10 +243,10 @@ export const ballsOf = (meta: Meta) => (meta.catchBalls ??= {});
 export const ballCount = (meta: Meta, b: BallId) => meta.catchBalls?.[b] ?? 0;
 export function addBalls(meta: Meta, b: BallId, n: number) { const s = ballsOf(meta); s[b] = (s[b] ?? 0) + n; }
 
-/** Fully evolved (or no evolution at all), or 전설급; any shiny one too (owner's call: it comes evolved, catchForms). */
-export const canCatch = (sp: string, shiny = false) => shiny || isLegendary(sp) || !species(sp).evos?.length;
+/** Fully evolved (or no evolution at all), or 전설급 (one met in a boss fight: Poipole too); any shiny one too (owner's call: it comes evolved, catchForms). */
+export const canCatch = (sp: string, shiny = false) => shiny || isLegendary(sp) || hasBoss(sp) || !species(sp).evos?.length;
 /** An unevolved (non-legendary) visitor: caught, it comes as one of its final forms. */
-export const evolvesOnCatch = (sp: string) => !isLegendary(sp) && evolutions(sp).length > 0;
+export const evolvesOnCatch = (sp: string) => !isLegendary(sp) && !hasBoss(sp) && evolutions(sp).length > 0;
 /** The final forms an unevolved one can come as (original forms only: no 포모나 forms), or itself. */
 export function catchForms(sp: string): string[] {
   const out: string[] = [];

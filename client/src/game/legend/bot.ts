@@ -14,13 +14,16 @@ export function botInput(g: Fight, s: BotSkill, rnd: () => number, mem: { mx: nu
   if (m.hp < 0.3) { const o = g.team.findIndex((a, i) => i !== g.act && a.hp > 0.5); if (o >= 0) out.swap = o; }
   if (g.t < mem.until) return out;
   mem.until = g.t + 0.08; if (rnd() < s.slip) { mem.until = g.t + 0.35; return out; }
-  const seen = g.haz.filter(z => (z.t > s.react || z.k === 'shot' && lit(z) && z.t > s.react * 0.6) && (z.dmg > 0 || z.slow));
+  const seen = g.haz.filter(z => (z.t > s.react || z.k === 'shot' && lit(z) && z.t > s.react * 0.6) && (z.dmg > 0 || z.slow || z.warn)).map(z => z.warn ? { ...z, dmg: z.warn.dmg, live: z.warn.live } : z);
+  const wd = g.wind && g.t < g.wind.until ? g.wind : null;
+  // what is alight at each moment ahead, worked out once for every way it could go
+  const when = Array.from({ length: 23 }, (_, i) => { const l: [Haz, Haz][] = []; if (i) for (const z of seen) { const t = z.t + i * 0.045; if (t >= z.tell && t < z.tell + z.live) l.push([z, ahead(z, i * 0.045)]); } return l; });
   const danger = (vx: number, vy: number, roll: boolean) => {
     let c = 0;
     for (let i = 1; i <= 22; i++) {
-      const t = i * 0.045, r = roll ? Math.min(t, 0.4) : 0, safe = roll && t < 0.32, [x, y] = g.clip(h.x + (roll ? Math.cos(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vx * RUN * (t - r) : vx * RUN * t), h.y + (roll ? Math.sin(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vy * RUN * (t - r) : vy * RUN * t));
+      const t = i * 0.045, r = roll ? Math.min(t, 0.4) : 0, safe = roll && t < 0.32, [x, y] = g.clip(h.x + (roll ? Math.cos(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vx * RUN * (t - r) : vx * RUN * t) + (wd ? wd.x * t : 0), h.y + (roll ? Math.sin(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vy * RUN * (t - r) : vy * RUN * t) + (wd ? wd.y * t : 0));
       if (safe) continue;
-      for (const z of seen) { const q = ahead(z, t); if (q.t < q.tell || q.t >= q.tell + q.live) continue; if (covers(q, x, y, BODY + 3)) c += (z.dmg + 4) * (1.3 - t) * 0.65; if (z.pull && Math.hypot(x - z.x, y - z.y) < z.pullR! * 0.7) c += 3; }
+      for (const [z, q] of when[i]!) { if (covers(q, x, y, BODY + 3)) c += (z.dmg + 4) * (1.3 - t) * 0.65; if (z.pull && Math.hypot(x - z.x, y - z.y) < z.pullR! * 0.7) c += 3; }
     }
     return c;
   };

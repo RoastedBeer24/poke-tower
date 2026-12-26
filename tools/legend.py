@@ -3,9 +3,9 @@
 
 Pokemon: PMDCollab's SpriteCollab (Chunsoft's sprites and the collaborators', CC BY-NC 4.0, credited in Settings), eight directions; the bosses with every gesture they
 have (`BOSS`), the player's own Pokemon with three (`ALLY`): every last-stage Pokemon that has a set, its Megas and regional forms too. No shadows: the scene draws those.
-Ground and rocks: Emerald's own cave tiles. Downloads go to tools/town/cache/pmd (git-ignored).
+The places are drawn by tools/legendplaces (pixelfx). Downloads go to tools/town/cache/pmd (git-ignored).
 
-  python3 -I tools/legend.py [--mons] [--places]   ->  client/public/legend/{mons,places}, client/src/data/legendmons.json, legendcredits.json
+  python3 -I tools/legend.py [--mons]   ->  client/public/legend/mons, client/src/data/legendmons.json, legendcredits.json
 
 A new boss = its line in BOSS, run again (it needs the species list first: `cd client && npx vite-node ../tools/legendspecies.ts`)."""
 import concurrent.futures as cf, json, os, shutil, sys, urllib.request
@@ -18,6 +18,17 @@ RAW = 'https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/'
 ALLY = ['Walk', 'Idle', 'Attack']
 # species id: sprite folder
 BOSS = {'groudon': '0383', 'groudonprimal': '0383/0001', 'kyogre': '0382', 'kyogreprimal': '0382/0001', 'mewtwo': '0150', 'mewtwomegay': '0150/0002'}
+BASE = {'articuno': 144, 'zapdos': 145, 'moltres': 146, 'mew': 151, 'raikou': 243, 'entei': 244, 'suicune': 245, 'lugia': 249, 'hooh': 250, 'celebi': 251, 'regirock': 377, 'regice': 378, 'registeel': 379, 'latias': 380, 'latios': 381, 'rayquaza': 384, 'jirachi': 385, 'deoxys': 386,
+    'uxie': 480, 'mesprit': 481, 'azelf': 482, 'dialga': 483, 'palkia': 484, 'heatran': 485, 'regigigas': 486, 'giratina': 487, 'cresselia': 488, 'phione': 489, 'manaphy': 490, 'darkrai': 491, 'shaymin': 492, 'arceus': 493, 'victini': 494, 'cobalion': 638, 'terrakion': 639, 'virizion': 640, 'tornadus': 641, 'thundurus': 642, 'reshiram': 643, 'zekrom': 644, 'landorus': 645, 'kyurem': 646, 'keldeo': 647, 'meloetta': 648, 'genesect': 649,
+    'xerneas': 716, 'yveltal': 717, 'zygarde': 718, 'diancie': 719, 'hoopa': 720, 'volcanion': 721, 'typenull': 772, 'silvally': 773, 'tapukoko': 785, 'tapulele': 786, 'tapubulu': 787, 'tapufini': 788, 'cosmog': 789, 'cosmoem': 790, 'solgaleo': 791, 'lunala': 792, 'nihilego': 793, 'buzzwole': 794, 'pheromosa': 795, 'xurkitree': 796, 'celesteela': 797, 'kartana': 798, 'guzzlord': 799, 'necrozma': 800, 'magearna': 801, 'marshadow': 802, 'poipole': 803, 'naganadel': 804, 'stakataka': 805, 'blacephalon': 806, 'zeraora': 807, 'meltan': 808, 'melmetal': 809,
+    'zacian': 888, 'zamazenta': 889, 'eternatus': 890, 'kubfu': 891, 'urshifu': 892, 'zarude': 893, 'regieleki': 894, 'regidrago': 895, 'glastrier': 896, 'spectrier': 897, 'calyrex': 898, 'enamorus': 905, 'wochien': 1001, 'chienpao': 1002, 'tinglu': 1003, 'chiyu': 1004, 'koraidon': 1007, 'miraidon': 1008, 'okidogi': 1014, 'munkidori': 1015, 'fezandipiti': 1016, 'ogerpon': 1017, 'terapagos': 1024, 'pecharunt': 1025,
+    'greattusk': 984, 'screamtail': 985, 'brutebonnet': 986, 'fluttermane': 987, 'slitherwing': 988, 'sandyshocks': 989, 'irontreads': 990, 'ironbundle': 991, 'ironhands': 992, 'ironjugulis': 993, 'ironmoth': 994, 'ironthorns': 995, 'roaringmoon': 1005, 'ironvaliant': 1006, 'walkingwake': 1009, 'ironleaves': 1010, 'gougingfire': 1020, 'ragingbolt': 1021, 'ironboulder': 1022, 'ironcrown': 1023}
+BOSS.update({k: f'{n:04d}' for k, n in BASE.items()}); BOSS.update({'tinglu': '1003/0001', 'miraidon': '1008/0001'})
+BOSS.update({'articunogalar': '0144/0001', 'zapdosgalar': '0145/0001', 'moltresgalar': '0146/0001', 'latiasmega': '0380/0001', 'latiosmega': '0381/0001', 'rayquazamega': '0384/0001', 'deoxysattack': '0386/0001', 'deoxysdefense': '0386/0002', 'deoxysspeed': '0386/0003', 'dialgaorigin': '0483/0001', 'palkiaorigin': '0484/0001', 'giratinaorigin': '0487/0001',
+    'darkraimega': '0491/0002', 'shayminsky': '0492/0001', 'landorustherian': '0645/0001', 'kyuremblack': '0646/0001', 'kyuremwhite': '0646/0002', 'meloettapirouette': '0648/0001', 'genesectdouse': '0649/0001', 'genesectshock': '0649/0002', 'genesectburn': '0649/0003', 'genesectchill': '0649/0004', 'zygarde10': '0718/0001', 'zygardecomplete': '0718/0002', 'dianciemega': '0719/0001', 'hoopaunbound': '0720/0001',
+    'necrozmaultra': '0800/0003', 'zeraoramega': '0807/0001', 'zaciancrowned': '0888/0001', 'zamazentacrowned': '0889/0001', 'eternatuseternamax': '0890/0001', 'urshifurapidstrike': '0892/0001', 'enamorustherian': '0905/0001', 'ogerponwellspring': '1017/0001', 'ogerponhearthflame': '1017/0002', 'ogerponcornerstone': '1017/0003', 'terapagosterastal': '1024/0001'})
+_T = 'bug dark dragon electric fighting fire flying ghost grass ground ice poison psychic rock steel water fairy'.split()
+BOSS.update({f'arceus{t}': f'0493/{i + 1:04d}' for i, t in enumerate(_T)}); BOSS.update({f'silvally{t}': f'0773/{i + 1:04d}' for i, t in enumerate('fighting flying poison ground rock bug ghost steel fire water grass electric psychic ice dragon dark fairy'.split())})
 GEST = ['Walk', 'Idle', 'Attack', 'Shoot', 'Hurt', 'Swing', 'Hop', 'Charge', 'Rotate', 'Emit', 'Rumble', 'Stomp', 'Swell', 'Hover']
 
 def get(path):
@@ -115,6 +126,3 @@ def fetch(job):
 
 if __name__ == '__main__':
     if '--mons' in sys.argv: mons()
-    if '--places' in sys.argv:
-        sys.path[:0] = [ROOT + '/tools', ROOT + '/tools/region', ROOT + '/tools/town']
-        import legendplaces; legendplaces.build(OUT)

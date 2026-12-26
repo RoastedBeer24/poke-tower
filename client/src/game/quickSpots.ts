@@ -12,7 +12,7 @@ export const SPOTS: { id: string; icon: string; name: string; note: string; also
   { id: 'tower', icon: '⚔', name: '배틀타워 · 배틀하우스 창구', note: '포켓몬 타워 로비', also: '연승 배틀하우스 멀티', map: 'towerlobby', at: { x: 10, y: 6, dir: 'up' } },
   { id: 'factory', icon: '⚔', name: '배틀팩토리 · 배틀룰렛 창구', note: '포켓몬 타워 로비', also: '대여 배틀룰렛', map: 'towerlobby', at: { x: 14, y: 6, dir: 'up' } },
   { id: 'luck', icon: '🎲', name: '운빨 대전 · 하나의 난관 · 월드 토너먼트 창구', note: '포켓몬 타워 로비', also: '완전운빨대전 하나의난관 월드토너먼트 pwt', map: 'towerlobby', at: { x: 18, y: 6, dir: 'up' } },
-  { id: 'legend', icon: '🌋', name: '전설 보스전 연습', note: '포켓몬 타워 로비 · 전설 연구가', also: '그란돈 가이오가 뮤츠 보스', map: 'towerlobby', at: { x: 7, y: 9, dir: 'up' } },
+  { id: 'legend', icon: '🌋', name: '전설 보스전 연습', note: '포켓몬 타워 로비 · 전설 연구가', also: '보스 전설 환상 울트라비스트 패러독스 연구가 그란돈 가이오가 뮤츠', map: 'towerlobby', at: { x: 7, y: 9, dir: 'up' } },
   { id: 'scout', icon: '🔭', name: '스카우트', note: '포켓몬 타워 로비 · 오늘의 후보', also: '영입 티켓', map: 'towerlobby', at: { x: 15, y: 8, dir: 'down' } },
   { id: 'corner', icon: '🎰', name: '게임코너', note: '광장 서쪽 · 슬롯 · 게임기 · 테이블', also: '도박 슬롯머신', map: 'corner' },
   { id: 'prizes', icon: '🎁', name: '경품 교환소', note: '게임코너 · GP와 캡슐 머신', also: '게임포인트 gp 캡슐 뽑기 인형', map: 'corner', at: { x: 12, y: 4, dir: 'up' } },
