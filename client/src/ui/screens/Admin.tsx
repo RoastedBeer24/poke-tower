@@ -1,10 +1,9 @@
+import { useName } from '../../game/useNames';
 import { Kbd } from '../components/Kbd';
 import { useEffect, useState } from 'react';
 import { go, toast, useApp } from '../store';
 import { api, type AdminDay, type ServerEvent } from '../../net/api';
 import { TP_SOURCES } from '../../game/tp';
-import { GAMES } from '../../game/games/common';
-import { MODE_KO } from '../../game/growth';
 import { Modal } from '../components/bits';
 
 type Report = Awaited<ReturnType<typeof api.admin.reports>>['reports'][number];
@@ -121,17 +120,6 @@ function Events({ kind }: { kind: 'notice' }) {
   );
 }
 
-/** A usage key's name: `play:<game>`, `clear:<game>`, `battle:<mode>` or one of the plain counters (game/stats.ts). */
-const USE_KO: Record<string, string> = { climbRuns: '탑 등반 (끝난 등반)', forge: '대장간 제작', forgeTop: '대장간 명품', orders: '대장간 주문·수리', scout: '스카우트 영입', scoutShiny: '스카우트 색이 다른 포켓몬', quiz: '퀴즈 정답', bigwin: '큰 당첨 (5,000 TP+)', harvest: '마이 하우스 수확', shipTp: '마이 하우스 출하 TP', dig: '발굴', vein: '광맥 채굴', stocks: '포켓 증권 거래', 'play:slots': '슬롯 회전' };
-function useName(k: string): string {
-  if (USE_KO[k]) return USE_KO[k];
-  const [kind, id] = k.split(':');
-  const game = (GAMES as Record<string, { name: string } | undefined>)[id ?? '']?.name;
-  if (kind === 'play' && game) return `${game} 판`;
-  if (kind === 'clear' && game) return `${game} 클리어`;
-  if (kind === 'battle') return `${(MODE_KO as Record<string, string>)[id ?? ''] ?? id} 배틀`;
-  return k;
-}
 const dayLabel = (d: number) => { const t = new Date(d * 864e5); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}`; };
 
 /** Daily totals of every player (test accounts left out): players, TP by source, plays by content. */
@@ -171,7 +159,7 @@ function Stats() {
         {[7, 14, 30].map(n => <button key={n} className={'btn small' + (span === n ? ' primary' : '')} onClick={() => setSpan(n)}>{n}일</button>)}
         <span className="muted">날짜는 각 플레이어 기기의 날짜 기준이에요. 테스트 계정은 빠져요.</span>
       </div>
-      {table('접속한 플레이어', d => ({ users: d.users }), () => '플레이어 수')}
+      {table('접속한 플레이어', d => ({ users: d.users }), () => '플레이어 수 (합계는 날마다 더한 값)')}
       {table('출처별 TP (순수익)', d => d.tp, k => (TP_SOURCES as Record<string, string>)[k] ?? k)}
       {table('콘텐츠별 이용 횟수', d => d.use, useName)}
     </div>

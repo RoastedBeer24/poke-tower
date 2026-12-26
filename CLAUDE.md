@@ -1056,7 +1056,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   its two players passes the room on (server sys `pass`).
 - Admin: if the `ADMINS` var is empty, the first account (user id 1) is admin. Admin screen (`Admin.tsx`): reports, notices,
   통계 = every player's daily summaries summed per day (`GET /admin/stats?days=`): players, TP by source (`meta.tpLog`), plays
-  by content (`meta.useLog`, `stats.ts` `noteUse`: every `noteStat` key + `battle:<mode>`, dig, vein, slots, stocks). The game
+  by content (`meta.useLog`, `stats.ts` `noteUse`: every `noteStat` key + `battle:<mode>`, dig, vein, slots, stocks). A new counter gets its Korean name in `game/useNames.ts` (`tests/useNames.test.ts`). The game
   uploads changed days (`ui/statsUpload.ts`, `POST /stats/day`, `game/dailyStats.ts`; migration 0011 `daily_stats`).
 - Save size (`docs/save-size.md`, `game/saveSize.ts`): `migrate` runs `compactSave` (idempotent; drops a finished paid climb,
   old tpLog / useLog days, old 배틀하우스 rooms, expired mine takes, zero counters, default Mon fields). Anything new that only
