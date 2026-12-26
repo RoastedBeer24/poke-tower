@@ -22,6 +22,7 @@ import { playMoveAnim, playBallAnim, playSendOut, playRecall, preloadMoveAnim, p
 import { preloadAtlas, atlasReady } from '../components/Atlas';
 import { sfx, playCry, preloadCry } from '../audio';
 import '../battle.css';
+import { bossSeals } from '../../game/seals';
 import { noteUniqueEvents, flushUniqueSeen } from '../uniqueSeen';
 import { AugBar } from '../components/Augments';
 import { estimateDamage, effectiveness as moveEffectiveness, moveTypeOf, gimmickPower, koLabel, type Side as CalcSide, type CalcOpts } from '../../game/battle/calc';
@@ -352,6 +353,12 @@ export function BattleView({ feed, onEnd, rewards }: {
           const balls = !(foeSide && feed.wild) && settings.battleAnim && !!arena;
           const sel = `.mon.${foeSide ? 'foe' : 'me'}.s${ev.slot} .fx`;
           const ballOf = (i: number) => (foeSide ? feed.foeTeam : feed.team)[i]?.ball ?? 'pokeball';
+          // 볼 꾸미기: the Pokemon's own stickers, else mine for every Pokemon; trainers who announce themselves dress theirs in its types.
+          const sealsFor = (i: number) => {
+            const m = (foeSide ? feed.foeTeam : feed.team)[i], st = getState(), myMeta = st.slot !== null ? st.slots[st.slot]?.meta : null;
+            if (settings.reduceMotion) return undefined;
+            return m?.seals?.length ? m.seals : foeSide ? (feed.foeTrainer?.boss && m ? bossSeals(m.species) : undefined) : feed.spectate ? undefined : myMeta?.seals?.all;
+          };
           const prev = viewRef.current[who(ev.side)][ev.slot];
           if (balls && prev && prev.hp > 0 && prev.index !== ev.index) {
             const el = arena!.querySelector<HTMLElement>(sel);
@@ -368,7 +375,7 @@ export function BattleView({ feed, onEnd, rewards }: {
             patch(ev.side, ev.slot, { index: ev.index, species: look, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'hidden', dmax: false, tera: null, types: null, addType: undefined });
             await wait(40);
             const el2 = arena!.querySelector<HTMLElement>(sel);
-            if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide, () => patch(ev.side, ev.slot, { fx: '' })).catch(() => undefined);
+            if (el2) await playSendOut(arena!, el2, ballOf(ev.index), foeSide, () => patch(ev.side, ev.slot, { fx: '' }), sealsFor(ev.index)).catch(() => undefined);
             patch(ev.side, ev.slot, { fx: '' });
           } else {
             patch(ev.side, ev.slot, { index: ev.index, species: look, hp: ev.hp, maxhp: ev.maxhp, status: mon?.status ?? null, fx: 'out', dmax: false, tera: null, types: null, addType: undefined });

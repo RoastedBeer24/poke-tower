@@ -25,7 +25,7 @@ export function installGlobalKeys() {
       // Numbered lists ([data-numkeys]) outside battle: the topmost visible one.
       setTimeout(() => {
         if (e.defaultPrevented) return;
-        let lists = [...document.querySelectorAll<HTMLElement>('[data-numkeys]')].filter(visible);
+        let lists = [...document.querySelectorAll<HTMLElement>('[data-numkeys]')].filter(l => visible(l) && !l.closest('.rotom-dock'));   // the phone beside the town never takes the town's keys
         // A window on top (an info sheet, a confirm) shields the lists behind it.
         const top = [...document.querySelectorAll<HTMLElement>('.overlay')].filter(visible).pop();
         if (top) lists = lists.filter((l) => top.contains(l));

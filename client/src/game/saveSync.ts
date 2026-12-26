@@ -33,6 +33,7 @@
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
 import { BIKES } from './bike';
+import { sealDef } from './seals';
 import { STEPS } from './guide';
 import { WALLS } from './boxWalls';
 import { fixGiftMerge } from './gifts';
@@ -56,7 +57,7 @@ const MON: Tree = {
   learned: 'set', ribbons: 'set', diary: 'diary',
   rec: { kos: 'count', clears: 'count', battles: 'count', wins: 'count', streak: 'max' },
   hp: 'newer', status: 'newer', moves: 'newer', evs: 'newer', sp: 'newer', // the player's latest arrangement
-  nickname: 'newer', box: 'newer', marks: 'newer', fav: 'newer', cond: 'newer', noEvolve: 'newer',
+  nickname: 'newer', box: 'newer', seals: 'newer', marks: 'newer', fav: 'newer', cond: 'newer', noEvolve: 'newer',
   // species (evolution), ability, item, passive, nature, teraType...: atomic (both changed -> conflict)
 };
 
@@ -80,7 +81,7 @@ export const RULES: Tree = {
     td: { normal: 'max', hard: 'max', endless: 'max', clears: 'count', top: 'max', best: 'max', team: 'newer' },
     dungeon: { best: 'max', clears: 'count', runs: 'count', heroes: 'set', start: 'newer' },
     pleague: { stage: 'max', score: 'max', chain: 'max', mon: 'newer' },
-    gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, bike: { own: 'set', on: 'newer', last: 'newer' }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
+    gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, bike: { own: 'set', on: 'newer', last: 'newer' }, seals: { own: 'set', kits: 'newer', all: 'newer' }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).
     scout: { day: 'newer', list: 'newer', rolls: 'newer', signed: 'set', tried: 'set' },
     scoutFree: 'count', // free signings used on each device
@@ -359,6 +360,7 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
     // Things kept once (a bike, a box wallpaper) bought on both devices since the base: one purchase is paid back.
     let back = 0, backGp = 0;
     for (const id of both(m => m?.bike?.own)) back += BIKES[id as keyof typeof BIKES]?.price ?? 0;
+    for (const id of both(m => m?.seals?.own)) back += sealDef(id)?.price ?? 0;
     for (const id of both(m => m?.storage?.walls)) { const w = WALLS.find(x => x.id === id); back += w?.tp ?? 0; backGp += w?.gp ?? 0; }
     if (back && slot.meta) slot.meta.tp = (slot.meta.tp ?? 0) + back;
     if (backGp && slot.meta) slot.meta.gp = (slot.meta.gp ?? 0) + backGp;
@@ -370,8 +372,10 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   }
   // The quiz's best streak lives in its daily record, which the newer copy wins: keep the best of all copies.
   if (slot.meta?.quiz) {
-    const best = Math.max(...[base, local, remote].map(x => (x?.meta?.quiz as { best?: number } | undefined)?.best ?? 0));
-    if (best > ((slot.meta.quiz as { best?: number }).best ?? 0)) (slot.meta.quiz as { best?: number }).best = best;
+    for (const k of ['best', 'cry'] as const) {
+      const best = Math.max(...[base, local, remote].map(x => (x?.meta?.quiz as Record<string, number | undefined> | undefined)?.[k] ?? 0));
+      if (best > (slot.meta.quiz[k] ?? 0)) slot.meta.quiz[k] = best;
+    }
   }
   return { slot, clean: c.conflicts.length === 0, conflicts: c.conflicts };
 }

@@ -30,6 +30,7 @@ export interface Mon {
   marks?: number; // box markings ●▲■♥ (bits 0-3)
   fav?: boolean; // external box: favourite (kept out of bulk release, sorted first)
   ball?: string; // the ball it was caught in (send-out effects); Poke Ball if unset
+  seals?: import('./seals').Seal[]; // 볼 꾸미기: stickers on its ball (game/seals.ts)
   owner?: string; // co-op: which player owns it
   learned?: string[]; // external box: moves bought with TP, free to swap in later
   passive?: string; // unlocked passive ability (works alongside the normal one)
@@ -203,6 +204,8 @@ export interface Meta {
   auto?: import('./games/autobattle').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */
   bike?: import('./bike').BikeSave;
+  /** 볼 꾸미기 (game/seals.ts): stickers bought, arrangements kept */
+  seals?: import('./seals').SealSave;
   roam?: Partial<Record<import('./roam').Roamer, import('./roam').RoamEntry>>;
   achievements: string[];
   title?: string;
@@ -242,7 +245,7 @@ export interface Meta {
   ascensionCleared?: number; // highest ascension level cleared (-1/undefined = none); the next one is unlocked
   dexClaims?: string[]; // dex milestone rewards already claimed ("kanto:50", "shiny:10")
   townLook?: 'm' | 'f'; // the protagonist (ui/avatars.ts heroOf)
-  quiz?: { day: string; bp: number; best?: number }; // Pokemon quiz: paid answers today (`bp` = count; pays TP), best streak
+  quiz?: { day: string; bp: number; best?: number; /** 울음소리 퀴즈's best streak */ cry?: number }; // Pokemon quiz: paid answers today (`bp` = count; pays TP), best streak
   /** The tower's side jobs: the smithy (game/forge.ts), digging (game/dig.ts), what you have been given (`flags`: pickaxe). */
   works?: { flags?: string[]; forge?: import('./forge').ForgeState; dig?: import('./dig').DigSave; mine?: import('./mine').MineSave };
   slots?: { day: string; spins: number }; // game corner: slot spins today

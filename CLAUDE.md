@@ -181,6 +181,12 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (an AI side whose view is still emitted; trainer send-out / winner lines) into `BattleView` with `Feed.spectate` (no hero throw,
   no victory summary), in a portal overlay; a 응원 trainer's matches open by themselves. Not saved: the seat holds what the
   placed bets will pay, so a reload settles them as the matches end.
+  볼 꾸미기 (owner's pick 16, 2026-12, `game/seals.ts`, `ui/components/SealEditor.tsx` from the box's 정보 tab, howto 'seals'): Platinum's Ball Capsule: up to 8 stickers (`Mon.seals` = [id, x, y], cleaned by `validMon.ts`)
+  whose effects start when the ball opens (`battleAnim.ts` `playSendOut` → `ui/sealFx.ts`). The 80 originals = the game's own icons and particle settings (`tools/ballseals.py <pokeplatinum clone>` → `public/balls/seals.png`,
+  `sealfx.png`, `data/ballseals.json`; sealFx.ts is a port of the DS particle library), 26 of our own (`t_<type>`, `x_*`) = pixelfx (`tools/movefx/sealfx.mjs`, `FX_SET=seal` → `public/sealfx/fx`). The order of `SEALS` = the
+  picture order (a test checks). A kind is bought once (`meta.seals.own`); `seals.all` = my default for Pokemon without their own (climb, rentals; only I see it); boss trainers get `bossSeals` (their types). Official word: 실 (실상자).
+  퀴즈: `Quiz.tsx` has modes (모두 / 실루엣 / 울음소리 / 타입); 울음소리 = `games/cryQuiz.ts` (choices nearer as the streak grows, best in `meta.quiz.cry`).
+  로토무 옆에 고정 (owner's pick 19): `SmartRotom` `pin` + `bits.tsx` `PinCtx` / `usePinned`: on a PC (`TownLobby` `useDockable`: ≥1100 px) the phone's window docks right of the town (`.rotom-dock`, `pt:rotom:dock`), the town keeps the keys.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 지도 (`RotomMap`), 포켓 증권 (`StockBoard`), TP 수첩, 파견 원정.
   게임기 (owner's call: once the phone's 게임 app): the two consoles at the Game Corner's top-left (corner map (0-1, 2),
   `TownLobby` `machine`, each game `lazy` there): free games paying TP by result, `common.ts` `GAMES` with `machine: true`

@@ -3,6 +3,7 @@
 // level 999 Pokemon, made-up moves or 252 EVs in every stat.
 import { Dex, NATURES, TYPES, toID } from './dex';
 import type { Mon, Stats } from './types';
+import { cleanSeals } from './seals';
 
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -43,6 +44,7 @@ export function cleanMon(raw: unknown): Mon | null {
     teraType: tera,
     gender: m.gender === 'M' || m.gender === 'F' ? m.gender : 'N',
     shiny: !!m.shiny,
+    seals: cleanSeals(m.seals),
     status: ['brn', 'par', 'slp', 'frz', 'psn', 'tox'].includes(str(m.status)) ? m.status : undefined,
   } as Mon;
 }

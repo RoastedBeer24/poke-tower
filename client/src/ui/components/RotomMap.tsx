@@ -1,7 +1,7 @@
 // 스마트로토무 지도 앱 (owner's pick 19): the outdoor places as a schematic (game/worldMap.ts WORLD), where you are, each
 // place's weather and the wild Pokemon out there right now, with alerts for legends and shinies near you (worldMap.ts toldWild) and 우두머리.
 import { useState } from 'react';
-import { Modal } from './bits';
+import { Modal, usePinned } from './bits';
 import { koSpecies, species } from '../../game/dex';
 import { HOME_NODE, WORLD, placeOfMap, type MapNode } from '../../game/worldMap';
 import { placeWeather, slotNow } from '../../game/townLife';
@@ -15,17 +15,17 @@ import { isNight } from '../../game/daylight';
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
 const SLOT: Record<string, string> = { late: '새벽', dawn: '이른 아침', morning: '아침', day: '낮', evening: '저녁', night: '밤' };
-const CELL = 112;
 const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${w.shiny ? '✨' : ''}`;
 
 export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
+  const pinned = usePinned(), CELL = pinned ? 78 : 112, ROW = pinned ? 84 : 112;   // beside the town the map is smaller
   const me = placeOfMap(here);
   const meta = useMeta();
   const [pick, setPick] = useState<MapNode | undefined>(me && me !== HOME_NODE ? me : WORLD[0]);
   const cols = Math.max(...WORLD.map(n => n.col)) + 1, rows = Math.max(...WORLD.map(n => n.row)) + 1;
   const at = (n: MapNode) => wild.filter(w => w.map === n.key);
   const alerts = wild.filter(w => w.legend || w.alpha || w.shiny);
-  const center = (n: MapNode) => [n.col * CELL + CELL / 2, n.row * CELL + CELL / 2] as const;
+  const center = (n: MapNode) => [n.col * CELL + CELL / 2, n.row * ROW + ROW / 2] as const;
   const pw = pick ? at(pick) : [];
   const wx = pick ? placeWeather(pick.key) : null;
   return (
@@ -50,8 +50,8 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
         })()}
         <div className="map-cols">
         <div style={{ overflowX: 'auto' }}>
-          <div style={{ position: 'relative', width: cols * CELL, height: rows * CELL, margin: '0 auto' }}>
-            <svg width={cols * CELL} height={rows * CELL} style={{ position: 'absolute', inset: 0 }}>
+          <div style={{ position: 'relative', width: cols * CELL, height: rows * ROW, margin: '0 auto' }}>
+            <svg width={cols * CELL} height={rows * ROW} style={{ position: 'absolute', inset: 0 }}>
               {WORLD.flatMap(n => n.links.filter(l => l > n.key).map(l => {
                 const m = WORLD.find(x => x.key === l);
                 if (!m) return null;
@@ -63,7 +63,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
               const [x, y] = center(n), k = at(n), hot = k.some(w => w.legend || w.alpha || w.shiny);
               return (
                 <button key={n.key} className={'btn' + (pick?.key === n.key ? ' primary' : '')} onClick={() => setPick(n)}
-                  style={{ position: 'absolute', left: x - 50, top: y - 36, width: 100, height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 2, fontSize: 11, lineHeight: 1.2, outline: hot ? '2px solid #e8574a' : undefined }}>
+                  style={{ position: 'absolute', left: x - (CELL - 12) / 2, top: y - 36, width: CELL - 12, height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 2, fontSize: pinned ? 10 : 11, letterSpacing: pinned ? '-.5px' : undefined, lineHeight: 1.2, outline: hot ? '2px solid #e8574a' : undefined }}>
                   <span style={{ fontSize: 20 }}>{n.icon}</span>
                   <span style={{ whiteSpace: 'nowrap' }}>{n.name}</span>
                   <span className="muted">{me?.key === n.key ? '📍 여기' : n.wild ? `야생 ${k.length}` : ''}</span>

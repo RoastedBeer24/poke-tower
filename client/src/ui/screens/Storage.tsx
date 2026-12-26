@@ -33,6 +33,7 @@ import { postFeed } from '../feed';
 import { sfx } from '../audio';
 import { planText } from '../../game/coach';
 const RefreshWindow = lazy(() => import('../components/Refresh').then(m => ({ default: m.RefreshWindow })));
+const SealEditor = lazy(() => import('../components/SealEditor').then(m => ({ default: m.SealEditor })));
 const RecommendWindow = lazy(() => import('../components/Coach').then(m => ({ default: m.RecommendWindow })));
 const GrowthCoach = lazy(() => import('../components/Coach').then(m => ({ default: m.GrowthCoach })));
 
@@ -325,6 +326,7 @@ export function StorageScreen() {
 function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () => void }) {
   const [tab, setTab] = useState<'info' | 'ev' | 'moves' | 'item' | 'diary'>('info');
   const [refreshing, setRefreshing] = useState(false);   // 포켓리프레 (ui/components/Refresh.tsx)
+  const [sealing, setSealing] = useState<'mon' | 'all' | null>(null);   // 볼 꾸미기 (ui/components/SealEditor.tsx)
   const [coaching, setCoaching] = useState(false);       // 성장 상담 (ui/components/Coach.tsx)
   const stats = calcStats(mon);
   // 육성 비교: the stats as they were when this Pokemon was opened, to compare with every change since
@@ -335,6 +337,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
   return (
     <div className="box col" style={{ gap: 10 }}>
       {refreshing && <Suspense fallback={null}><RefreshWindow uid={mon.uid} onClose={() => setRefreshing(false)} /></Suspense>}
+      {sealing && <Suspense fallback={null}><SealEditor key={sealing} mon={sealing === 'mon' ? mon : null} onClose={() => setSealing(null)} /></Suspense>}
       {coaching && <Suspense fallback={null}><GrowthCoach uid={mon.uid} onClose={() => setCoaching(false)} /></Suspense>}
       <div className="spread">
         <div className="row">
@@ -420,6 +423,10 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             </select>
           </label>
           <BallPicker mon={mon} meta={meta} onPick={b => act(m => changeBall(m, find(m), b.id), `${ro(b.ko)} 옮겼다!`)} />
+          <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+            <button className="btn small" onClick={() => setSealing('mon')}>🎨 볼 꾸미기{mon.seals?.length ? ` · 실 ${mon.seals.length}개` : ''}</button>
+            <button className="btn small" title="따로 꾸미지 않은 내 포켓몬 모두에게 쓰는 장식이에요. 등반과 대여 포켓몬에도 나와요." onClick={() => setSealing('all')}>모든 포켓몬의 공통 장식{meta.seals?.all?.length ? ` · 실 ${meta.seals.all.length}개` : ''}</button>
+          </div>
           <label className="field">테라스탈 타입 ({(TERA_BP).toLocaleString()} TP)
             <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={e => { const t = e.target.value; if (confirm(`테라스탈 타입을 ${ro(koType(t))} 바꿀까요? (${TERA_BP.toLocaleString()} TP)`)) act(m => changeTera(m, find(m), t), `테라스탈 타입을 ${ro(koType(t))} 바꿨다!`); }}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}

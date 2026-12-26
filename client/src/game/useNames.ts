@@ -4,7 +4,7 @@ import { MODE_KO } from './growth';
 
 export const USE_KO: Record<string, string> = {
   climbRuns: '탑 등반 (끝난 등반)', forge: '대장간 제작', forgeTop: '대장간 명품', orders: '대장간 주문·수리', engrave: '도구 각인', appraise: '원석 감정', appraiseRare: '원석 감정 (귀한 것)', masterpiece: '걸작 완성',
-  scout: '스카우트 영입', scoutShiny: '스카우트 색이 다른 포켓몬', quiz: '퀴즈 정답', bigwin: '큰 당첨 (5,000 TP+)', gp: '게임 포인트(GP) 획득', capsule: '캡슐 머신', prize: '경품 교환',
+  scout: '스카우트 영입', scoutShiny: '스카우트 색이 다른 포켓몬', quiz: '퀴즈 정답', cryquiz: '울음소리 퀴즈 정답', bigwin: '큰 당첨 (5,000 TP+)', gp: '게임 포인트(GP) 획득', capsule: '캡슐 머신', prize: '경품 교환',
   harvest: '마이 하우스 수확', shipTp: '마이 하우스 출하 TP', dig: '발굴', vein: '광맥 채굴', stocks: '포켓 증권 거래', 'play:slots': '슬롯 회전',
   sighting: '야생 사진 찍기', sightShiny: '색이 다른 포켓몬 사진', ballThrow: '볼 던지기', catch: '야생 포획', catchShiny: '색이 다른 포켓몬 포획', catchLegend: '전설 포획', catchAlpha: '우두머리 포획', catchRoam: '배회 전설 포획',
   taxi: '아머까오 택시', dowse: '다우징', petfind: '동행 포켓몬 줍기', trip: '파견 원정', 'obstacle:rock': '금이 간 바위', 'obstacle:boulder': '커다란 바위', 'obstacle:bush': '빽빽한 덤불',

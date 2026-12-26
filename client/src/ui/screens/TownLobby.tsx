@@ -85,7 +85,7 @@ const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWin
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
 const QuickSearch = lazyOf<Close & import('../components/QuickSearch').SearchDeps>(() => import('../components/QuickSearch'), 'QuickSearch');
-const SmartRotom = lazyOf<Close & { start?: RotomApp; first?: string; here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void; onGo?: (g: TodayGo) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
+const SmartRotom = lazyOf<Parameters<typeof import('../components/SmartRotom').SmartRotom>[0]>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
 const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
 const RaceGame = lazyOf<Close>(() => import('../components/games/Race'), 'RaceGame');
@@ -298,6 +298,13 @@ const TIPS = [
   'B 버튼을 누르고 있으면 달릴 수 있어. 설정에서 누를 때마다 걷기·달리기가 바뀌게 할 수도 있고!',
 ];
 
+/** Wide enough for the phone to stand beside the town (PC). */
+function useDockable() {
+  const q = '(pointer: fine) and (min-width: 1100px) and (min-height: 600px)';
+  const [on, setOn] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return on;
+}
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
@@ -825,6 +832,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [phone, setPhone] = useState<{ start?: RotomApp; first?: string }>({});
   const openPhone = (start?: RotomApp, first?: string) => { setPhone({ start, first }); setCorner('rotom'); };
   useCloseKey('phone', corner === 'rotom', () => setCorner(null));
+  // 옆에 고정 (owner's pick 19): one phone app standing beside the town while you walk (PC only; kept per device)
+  const dockable = useDockable();
+  const [dock, setDockTo] = useState<RotomApp | 'home' | null>(() => { try { return localStorage.getItem('pt:rotom:dock') as RotomApp | 'home' | null; } catch { return null; } });
+  const setDock = (a: RotomApp | 'home' | null) => { setDockTo(a); try { if (a) localStorage.setItem('pt:rotom:dock', a); else localStorage.removeItem('pt:rotom:dock'); } catch { /* private mode */ } };
+  const phoneGo = (g: TodayGo) => {
+    if ('app' in g) return;
+    if ('place' in g) { if (flyTo(g.place)) setCorner(null); return; }
+    setCorner('corner' in g ? g.corner : null);
+    if ('home' in g) setHomeTab(g.home); else if ('panel' in g) setPanel(g.panel);
+  };
   /** The Corviknight taxi to a place, and on to one of its rooms or counters (a room of the place you are in is just a walk: no fare). */
   const flyTo = (to: string, room?: string, at?: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }): boolean => {
     const near = !!room && placeOfMap(here)?.key === to;
@@ -1039,12 +1056,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'search' && <QuickSearch onClose={() => setCorner(null)} here={here} menus={menus} fly={flyTo} openPhone={a => openPhone(a as RotomApp)} openHome={t => setHomeTab(t as HomeTab)} openMon={sp => openPhone('find', sp)} />}
       {corner === 'rotom' && <SmartRotom key={(phone.start ?? '') + (phone.first ?? '')} start={phone.start} first={phone.first} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []}
         onTaxi={to => { if (flyTo(to)) setCorner(null); }}
-        onGo={g => {
-          if ('app' in g) return;
-          if ('place' in g) { if (flyTo(g.place)) setCorner(null); return; }
-          setCorner('corner' in g ? g.corner : null);
-          if ('home' in g) setHomeTab(g.home); else if ('panel' in g) setPanel(g.panel);
-        }} />}
+        onGo={phoneGo} pin={dockable ? { pinned: false, toggle: a => { setDock(a ?? 'home'); setCorner(null); } } : undefined} />}
+      {dockable && dock && <SmartRotom key="dock" start={dock === 'home' ? undefined : dock} onClose={() => setDock(null)} here={here} wild={() => lifeRef.current?.wild() ?? []}
+        onTaxi={to => { flyTo(to); }} onGo={phoneGo} pin={{ pinned: true, onApp: a => setDock(a ?? 'home'), toggle: a => { setDock(null); openPhone(a ?? undefined); } }} />}
       {corner === 'voltorb' && <VoltorbFlip onClose={() => setCorner(null)} />}
       {corner === 'memory' && <MemoryGame onClose={() => setCorner(null)} />}
       {corner === 'race' && <RaceGame onClose={() => setCorner(null)} />}

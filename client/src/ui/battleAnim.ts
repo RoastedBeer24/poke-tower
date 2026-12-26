@@ -2,6 +2,7 @@
 // on a canvas laid over the arena. Coordinates in the data put the user at (0,0) and the
 // target at (128,-64) on PokeRogue's 320x180 screen; we map that line onto the real sprites.
 import { ballSheet } from '../game/balls';
+import type { Seal } from '../game/seals';
 import { getState, battleSpeed } from './store';
 
 const BASE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta';
@@ -470,11 +471,13 @@ export async function playShiny(arena: HTMLElement, target: HTMLElement) {
 }
 
 /** Send out: the ball flies in from the trainer's side, opens with its sparks and the Pokemon appears in a flash. */
-export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean, onOpen?: () => void) {
+export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: string, foe: boolean, onOpen?: () => void, seals?: Seal[]) {
   const [closed, open] = await ballImgs(key);
   const px = arena.clientHeight / 180;
   const { c, g } = overlay(arena);
   const t = centre(arena, target);
+  // 볼 꾸미기: the stickers' effects start as the ball opens and end by themselves (nothing waits for them).
+  const fx = seals?.length ? import('./sealFx').then(m => { m.preloadSeals(seals); return m; }).catch(() => null) : null;
   const start = foe ? { x: arena.clientWidth * 1.05, y: arena.clientHeight * 0.05 } : { x: -arena.clientWidth * 0.05, y: arena.clientHeight * 0.75 };
   const img = (im: HTMLImageElement | null, x: number, y: number, rot = 0) => {
     if (!im) return;
@@ -494,6 +497,7 @@ export async function playSendOut(arena: HTMLElement, target: HTMLElement, key: 
     await tween(650, k => { g.clearRect(0, 0, c.width, c.height); img(closed, start.x + (t.x - start.x) * k, start.y + (t.y - start.y) * k - Math.sin(k * Math.PI) * 40 * px, k * 12); });
     await tween(220, k => { g.clearRect(0, 0, c.width, c.height); img(closed, t.x, t.y - Math.sin(k * Math.PI) * 6 * px, Math.sin(k * Math.PI * 2) * 0.3); });
     se('pb_rel');
+    void fx?.then(m => m?.playSeals(arena, t.x, t.y, seals!, px)).catch(() => undefined);
     onOpen?.();
     target.style.opacity = '';
     target.style.transformOrigin = '50% 85%';

@@ -2,7 +2,7 @@ import { Kbd } from './Kbd';
 import { useWinSize } from '../remember';
 import { koType } from '../../game/dex';
 import { STATUS_KO } from '../../game/battle/text';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Mon } from '../../game/types';
 import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
@@ -68,13 +68,34 @@ export function useBackdrop(fn: (() => void) | undefined) {
 export function MaybeModal({ bare, children, ...p }: { bare?: boolean; children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
   return bare ? <>{children}</> : <Modal {...p}>{children}</Modal>;
 }
+/** 옆에 고정 (owner's pick 19, 2026-12): a phone app standing beside the town instead of over it (SmartRotom.tsx). Windows it opens are ordinary ones again. */
+export const PinCtx = createContext<{ pinned: boolean; toggle: () => void; home?: () => void; close?: () => void } | null>(null);
+/** This window stands in the narrow panel beside the town. */
+const PinnedCtx = createContext(false);
+export const usePinned = () => { const c = useContext(PinCtx), inside = useContext(PinnedCtx); return !!c?.pinned || inside; };
 export function Modal({ children, onClose, title, className, help }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
   // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
   const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));
   const closeHow = () => { setHowOpen(false); if (help) markHowTo(help); };
   // Wide windows (PC) can be resized from their corner, and keep the size the player gave them (ui/remember.ts).
   const wide = !!className?.split(' ').includes('wide');
-  const box = useWinSize(wide && title ? title : undefined);
+  const pin = useContext(PinCtx);
+  const box = useWinSize(wide && title && !pin?.pinned ? title : undefined);
+  if (pin?.pinned) return (
+    <aside className="rotom-dock box" aria-label={title} onClick={e => { (e.target as HTMLElement).closest('button')?.blur(); }}>
+      <div className="spread modal-head">
+        <h2>{title}</h2>
+        <div className="row" style={{ gap: 4 }}>
+          {help && <button className="btn small" title="설명" onClick={() => setHowOpen(true)}>❓</button>}
+          {pin.home && <button className="btn small" title="다른 앱" onClick={pin.home}>☰</button>}
+          <button className="btn small" title="다시 창으로 열기" onClick={pin.toggle}>창으로</button>
+          <button className="btn small" title="고정한 창 치우기" onClick={pin.close}>✕</button>
+        </div>
+      </div>
+      <PinCtx.Provider value={null}><PinnedCtx.Provider value>{children}</PinnedCtx.Provider></PinCtx.Provider>
+      {help && howOpen && <HowTo id={help} title={title} onClose={closeHow} />}
+    </aside>
+  );
   return (
     <div className="overlay">
       <div ref={box} className={'modal box' + (className ? ' ' + className : '')}>
@@ -82,12 +103,13 @@ export function Modal({ children, onClose, title, className, help }: { children:
           <div className="spread modal-head">
             <h2>{title}</h2>
             <div className="row" style={{ gap: 6 }}>
+              {pin && <button className="btn small" title="마을 옆에 띄워 둔 채 걸어 다녀요" onClick={pin.toggle}>📌 옆에 고정</button>}
               {help && <button className="btn small" onClick={e => { e.currentTarget.blur(); setHowOpen(true); }}>❓ 설명</button>}
               {onClose && <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>}
             </div>
           </div>
         )}
-        {children}
+        <PinCtx.Provider value={null}>{children}</PinCtx.Provider>
       </div>
       {help && howOpen && <HowTo id={help} title={title} onClose={closeHow} />}
     </div>

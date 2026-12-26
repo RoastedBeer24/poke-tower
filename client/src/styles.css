@@ -1526,3 +1526,27 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 @media (max-width: 760px) { .dg-wrap { grid-template-columns: 1fr; } .dg-stage { max-width: none; } .dg-cards { grid-template-columns: 1fr; } .dg-ask { position: fixed; z-index: 40; } .dg-mini { width: 62%; margin: 0 auto; } .dg-side > .dg-acts { order: -1; } .dg-side > .dg-moves { order: -2; } }
 .dg-moves.dg-moves > button::before { float: right; margin: 0; padding: 0 3px; min-width: 1em; }
 .dg-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .dg-acts > :nth-child(5) { grid-column: 1 / -1; }
+
+/* 스마트로토무 옆에 고정 (SmartRotom.tsx, bits.tsx PinCtx): the town gives the right side of the window to it */
+.rotom-dock { position: fixed; top: 0; right: 0; bottom: 0; width: 430px; z-index: 7; overflow: auto; padding: 14px 14px 20px; border-radius: 0; box-shadow: -4px 0 14px rgba(0,0,0,.35); }
+.rotom-dock h2 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rotom-dock .pc-grid2, .rotom-dock .map-cols { grid-template-columns: minmax(0, 1fr); }
+body:has(.rotom-dock) .lobby-big .town { right: 430px; }
+body:has(.rotom-dock) .topbar.over { left: calc((100vw - 430px) / 2); max-width: calc(100vw - 890px); }
+body:has(.rotom-dock):not(:has(.lobby-big)) { padding-right: 430px; }
+
+/* 볼 꾸미기 (SealEditor.tsx) */
+.seal-win { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .seal-win { grid-template-columns: minmax(0, 1fr); } }
+.seal-stage { position: relative; width: 100%; height: 340px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #35506e, #141c2b 75%); }
+.seal-stage .anim-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.seal-ball { position: relative; border-radius: 50%; touch-action: none; flex: none; }
+.seal-ball.off { opacity: 0; pointer-events: none; }
+.seal-face { position: absolute; inset: -16%; background-size: 100% auto; background-position: 0 0; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.seal-on { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; cursor: grab; line-height: 0; border-radius: 50%; }
+.seal-on.on { outline: 2px solid #ffd84a; outline-offset: 2px; }
+.seal-mon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: seal-pop .5s ease-out; }
+@keyframes seal-pop { from { transform: scale(.15); filter: brightness(4); } to { transform: none; filter: none; } }
+.seal-list { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.seal-pick { padding: 4px 8px; line-height: 0; }
+.seal-list .btn:not(.seal-pick) { white-space: nowrap; padding: 4px 8px; font-size: 13px; }
