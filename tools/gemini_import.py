@@ -21,6 +21,7 @@ SPECS = {
     'g_campfire': (OWN, 'g_campfire.png', 16, 16, 12, True),
     'g_feeder': (OWN, 'g_feeder.png', 16, 32, 12, True),
     'g_scarecrow': (OWN, 'g_scarecrow.png', 16, 32, 14, True),
+    'gramophone': (OWN, 'gramophone.png', 16, 32, 20, True),
     'bld_mill': (OWN, 'bld_mill.png', 48, 64, 20, True),
     'mill': (OWN, 'mill.png', 24, 24, 16, False),
     'wheat': (OWN, 'wheat.png', 24, 24, 14, False),

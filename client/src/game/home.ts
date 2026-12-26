@@ -489,7 +489,7 @@ for (const [k, name, price, w, h, more] of PLAY_DECOR) DECOR[`decor_g_${k}`] = {
 export const decorTiles = (p: Pick<Placed, 'id' | 'x' | 'y'>): [number, number][] => [[p.x, p.y], ...(DECOR[p.id]?.foot ?? []).map(([dx, dy]) => [p.x + dx, p.y + dy] as [number, number])];
 /** Pieces / buildings / crops whose pictures are still to be drawn (PixelLab's monthly allowance ran out, 2026-12): kept out of
  *  the shops, the smithy and the menus until tools/farm_pl.py makes them; their rules are already in place. */
-export const ART_PENDING = new Set<string>(['decor_gramophone']);   // waiting for the owner's Gemini pictures (tools/gemini_import.py)
+export const ART_PENDING = new Set<string>([]);   // waiting for the owner's Gemini pictures (tools/gemini_import.py)
 // 축음기: works from the 꾸미기 tab as soon as it is owned; the piece itself can be put down once its picture is there.
 export const GRAMOPHONE = 'decor_gramophone', GRAMOPHONE_PRICE = 3000;
 DECOR[GRAMOPHONE] = { id: GRAMOPHONE, name: '축음기', price: GRAMOPHONE_PRICE, cat: 'ornament', w: 16, h: 32, frames: 1 };

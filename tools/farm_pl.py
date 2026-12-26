@@ -22,6 +22,7 @@ KINDS = {
     'wheat': (ITEM.format(what='a small bundle of golden ripe wheat ears tied with a string'), 'item', (32, 32)),
     'flour': (ITEM.format(what='a small cloth sack of white flour with the top tied, a little flour spilling'), 'item', (32, 32)),
     'bread': (ITEM.format(what='a freshly baked round loaf of bread with a golden-brown crust and scored top'), 'item', (32, 32)),
+    'gramophone': (DEC.format(what='an antique gramophone with a big brass horn on a narrow wooden cabinet'), 'plant', (16, 32)),   # the owner's Gemini picture
     'bld_mill': (BLD.format(what='a small farm windmill: a round stone tower with a red pointed roof, four big wooden lattice sails on the front, a small wooden door at the bottom centre'), 'shed', (48, 64)),
 }
 
