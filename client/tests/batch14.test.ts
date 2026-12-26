@@ -161,7 +161,7 @@ describe('포핀', () => {
 });
 
 import { roamersOn, roamAt, ROAMERS, ROAM_PLACES, roamTire, ROAM_THROWS } from '../src/game/roam';
-import { throwBall, turnsOf } from '../src/game/catch';
+import { beatAlpha, throwBall, turnsOf } from '../src/game/catch';
 describe('배회 전설', () => {
   it('each roamer is somewhere of its own, personal by salt, hidden until 5 catches', () => {
     const t0 = Date.UTC(2026, 11, 24, 3);
@@ -181,6 +181,8 @@ describe('배회 전설', () => {
     const id = 'roam:suicune:100';
     expect(turnsOf('suicune', 'asdal/beach', id)).toBe(ROAM_THROWS);
     const o = { id, sp: 'suicune', shiny: false, place: 'asdal/beach' as const, w: 1, ball: 'ultra' as const, t: 'great' as const, curve: false };
+    expect(throwBall(meta, o, 0.99, 0)).toBeNull();   // its boss fight has to be won first
+    beatAlpha(meta, id, 1); beatAlpha(meta, 'roam:suicune:101', 1);
     expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('broke');   // never flees (staysPut)
     expect(throwBall(meta, o, 0.99, 0)!.kind).toBe('broke');
     expect(roamTire(meta, 'suicune')).toBeCloseTo(1.5);

@@ -1,3 +1,4 @@
+import { hasBoss } from '../src/game/legend/list';
 import { describe, it, expect } from 'vitest';
 import { catchChance, catchClass, captureRate, CATCH_TURNS, FLEE_RATE, type BallId } from '../src/game/catch';
 import { WILD, wildPool, wildWeights, wildTier, type WildPlace } from '../src/game/townLife';
@@ -89,6 +90,7 @@ describe('shiny and legendary visitors never run off', async () => {
     const meta = newMeta() as never as import('../src/game/types').Meta;
     meta.catchBalls = { poke: 50 } as never;
     const kinds: string[] = [];
+    if (hasBoss(sp)) { expect(throwBall(meta, { id: `wild:${sp}:${place}:0:1`, sp, shiny, place, w: 1, ball: 'poke', t: 'hit', curve: false }, 0.999, 0, 1, () => 0.5)).toBeNull(); beatAlpha(meta, `wild:${sp}:${place}:0:1`, 1); }   // won its boss fight
     for (let i = 0; i < 12; i++) {
       const r = throwBall(meta, { id: `wild:${sp}:${place}:0:1`, sp, shiny, place, w: 1, ball: 'poke', t: 'hit', curve: false }, 0.999, 0, 1, () => 0.5);
       if (!r) break;
