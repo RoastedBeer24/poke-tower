@@ -220,6 +220,14 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 @media (max-width: 600px) { .topbar h2 { white-space: nowrap; font-size: 16px; } .town { height: min(64vh, 560px); } }
 /* PC: the town takes the screen's height below the top bar (it left 100-150 px empty there, and the X menu got cut). */
 @media (pointer: fine) and (min-width: 900px) and (min-height: 600px) { .town { height: clamp(480px, calc((100vh - 150px) / var(--scale, 1)), 900px); } }
+/* 광장 큰 화면: the town fills the window (Lobby.tsx), its bar floats at the top middle, between the HUD and the minimap. */
+.lobby-big .town { position: fixed; inset: 0; width: auto; height: auto; border: 0; border-radius: 0; }
+.lobby-big .town-talk-box { width: min(980px, 100%); align-self: center; margin-bottom: 10px; }
+.lobby-big .town-choices { margin-right: max(0px, calc((100% - 980px) / 2)); }
+body:has(.hotbar) .lobby-big .town-keys { bottom: 84px; }
+.topbar.over { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100vw - 460px); padding: 4px 10px; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(12, 16, 26, .72); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; }
+.topbar.over .over-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar.over .btn.small { padding: 2px 8px; }
 .town-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .town-fade.on { opacity: 1; }
 /* Emerald's map name pop-up (96x40 frame drawn at 2x): slides down, waits, slides back up. */
@@ -1285,6 +1293,7 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 @media (max-width: 760px) { .finder-card { grid-template-columns: 1fr; } }
 
 .guide-chip { pointer-events: auto; cursor: pointer; font-size: 12px; background: rgba(20, 24, 32, 0.78); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
+.lobby-big .guide-chip { font-size: 14px; padding: 4px 12px; }
 .guide-chip.ready { background: #b9791c; border-color: #ffd87a; }
 /* 버섯 재배장 · 자동 설비 (MushTab.tsx, LineTab.tsx) */
 .hum-chart { display: flex; flex-direction: column; gap: 6px; }
@@ -1401,6 +1410,20 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .rc-res { display: flex; align-items: center; gap: 8px; padding: 1px 8px; border-radius: 6px; font-size: 13px; background: rgba(0, 0, 0, 0.04); } .rc-res > b { width: 34px; } .rc-rn { flex: 1; font-weight: 700; } .rc-res > span:last-child { width: 82px; text-align: right; }
 .rc-res.top1 { background: #ffe7a3; } .rc-res.top2 { background: #e3e7ee; } .rc-res.top3 { background: #f2d6bd; } .rc-res[class*=top] { color: #333; }
 .rc-div { display: flex; flex-direction: column; font-size: 12px; } .rc-div > div { display: flex; gap: 8px; padding: 2px 6px; } .rc-div > div:nth-child(odd) { background: rgba(0, 0, 0, 0.045); } .rc-div > div > span:first-child { width: 62px; } .rc-div > div > span:nth-child(2) { flex: 1; }
+/* 함께 보는 레이스 (ui/screens/RaceRoom.tsx) */
+.rr-room { width: 100%; max-width: 1170px; align-self: center; }
+.rr-main { position: relative; }
+.rr-people { gap: 6px; flex-wrap: wrap; } .rr-people .rr-ready { background: #cfeccb; color: #1f4d22; }
+.rr-clock { display: flex; align-items: baseline; gap: 8px; font-size: 13px; } .rr-clock b { font-size: 20px; font-variant-numeric: tabular-nums; } .rr-clock.hot b { color: #d8453b; }
+.rr-slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.rr-slip { display: flex; flex-direction: column; gap: 3px; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.05); font-size: 13px; max-height: 190px; overflow-y: auto; }
+.rr-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } .rr-line i { font-style: normal; font-weight: 700; min-width: 56px; } .rr-line > .muted { margin-left: auto; }
+.rr-up { color: #1f7a3a; }
+.rr-cheerbar { gap: 5px; flex-wrap: wrap; position: sticky; bottom: 0; background: inherit; padding: 4px 0; }
+.rr-cheers { position: absolute; left: 0; right: 0; top: 40px; height: 330px; overflow: hidden; pointer-events: none; z-index: 5; }
+.rr-cheers > span { position: absolute; bottom: 20px; display: inline-flex; gap: 5px; align-items: center; padding: 4px 11px; border-radius: 14px; background: #fff; color: #222; font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); animation: rr-cheer 3.2s ease-out forwards; }
+.rr-cheers i:first-child { font-style: normal; font-weight: 400; font-size: 11px; color: #6a7386; }
+@keyframes rr-cheer { 0% { transform: translateY(30px) scale(0.7); opacity: 0; } 8% { transform: translateY(0) scale(1.05); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-190px); opacity: 0; } }
 @media (max-width: 760px) { .rc-cards, .rc-cols { grid-template-columns: 1fr; } .rc-card .rc-head { min-height: 84px; } .rc-side { position: static; } .rc-row { flex-wrap: wrap; row-gap: 3px; } .rc-stats { order: 8; flex-basis: 100%; grid-template-columns: repeat(5, 1fr); } .rc-stats > span { flex-direction: row; justify-content: center; align-items: center; gap: 4px; } .rc-form { order: 9; flex-basis: 100%; } .rc-who { flex: 1; width: auto; } }
 
 /* 빠른 검색 · 오늘 · 지도의 마이 하우스 */

@@ -5,6 +5,7 @@
 // ends), and every throw ever made at it tires it a little
 // (ROAM_TIRE per throw, at most ROAM_TIRE_MAX), so the catch builds up over encounters. Where it was last seen is kept for the
 // phone's map app. Caught = it stops roaming. Pure rules; ui/screens/useTownLife.ts puts the spot on the map.
+import { shinyCharm } from './charm';
 import type { Meta } from './types';
 import { Rng } from './rng';
 import { WILD_PLACE_NAME, type WildPlace } from './townLife';
@@ -57,7 +58,7 @@ export function roamersOn(meta: Meta, place: string, now: number, nTiles: number
     const a = roamAt(r, now, salt);
     if (a.place !== place || !a.showing) continue;
     const rng = new Rng(hash(`roamtile:${salt}:${r}:${a.seg}`));
-    out.push({ id: `roam:${r}:${a.seg}`, sp: r, place: a.place, tile: rng.int(0, nTiles - 1), shiny: rng.next() < 1 / ROAM_SHINY, w: Math.floor(a.start / 60_000), until: a.start + ROAM_SHOW });
+    out.push({ id: `roam:${r}:${a.seg}`, sp: r, place: a.place, tile: rng.int(0, nTiles - 1), shiny: rng.next() < shinyCharm(meta) / ROAM_SHINY, w: Math.floor(a.start / 60_000), until: a.start + ROAM_SHOW });
   }
   return out;
 }

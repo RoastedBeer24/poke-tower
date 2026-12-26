@@ -65,6 +65,11 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   gives even padded columns the left halves and odd ones the right (build check, owner's call: a tree half without its partner, or whose partner column ends on another row (a lone trunk sticking out), fails the build in `plaza.py`, `beach.py` and `home.py`; Emerald's one-metatile 「bush」 0x025 is half a tree too and is never drawn (also a build check); so a wood starts on an even column and ends on an odd one, and a 3-wide road through a wood keeps a grass verge), and draws
   every tree / bush entirely in the lower layer (town people are 32 px wide and tall, so Emerald's covering layer cut
   off whoever stood beside or below a wood). Town warps may name a plain map key (`mauville`) or a region key (`Town.tsx` `destOf`). 빠른 이동 is off (`TownLobby` `TRAVEL_ON`, list kept). A spot whose x / y changes while the map is shown (a building moved) jumps there at once (`Town` `[world]` effect); wanderers keep walking.
+- 도감 비례 이로치 (owner's call, 2026-12: proportional, never an item at the end): `game/charm.ts` `shinyCharm(meta)` = 1 + 2 x (original kinds in `meta.caught` / 1,025), x3 = the Shiny Charm; 포모나 forms never
+  count. Everything that can bring a shiny multiplies by it (`sandwich.ts` `wildShiny` for the outdoors + garden, roam, scout `draw`, Fishing, `Setup` `shinyRate`). `noteOwned` / `syncDex`: box, ranch and wild catches enter `meta.caught`
+  too (never `meta.starters`: climb starters stay what a climb unlocks). Shown by `CharmBox`. Test `tests/charm.test.ts`.
+- 광장 큰 화면 (owner's pick 24): on a PC (`Lobby.tsx` `WIDE`) the town fills the window (`.lobby-big`, styles.css), the top bar is a slim strip over it (`.topbar.over`); `settings.townBig` (default on), `townZoom` 0 = auto (about 20
+  rows) / 2 / 3 / 4.
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,
   styles.css `.modal.wide`) for windows with long lists, and `.pc-grid2` = two to a row on a wide screen, one under 760 px
   (forge recipes, scout candidates, the phone's apps, 노점 wares `.ware-grid`, the skill trees' branches `.skill-branches`).
@@ -748,7 +753,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   favourite drawn per visit), read by `TownLobby` (own home only) before `placeTrack`. Its picture is the owner's Gemini one (`gemini_import.py` `gramophone` → `farm_pl.py build` → `decor_gramophone`).
   작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정, the 가공기 and the 제련로 on one page; `rerunAll` takes what is done
   and starts the same again (`resendTrip`; a batch collected leaves its setup in `HomeSave.redo` / `forge.resmelt`, cleared when the same is started by hand). A new
-  real-time job goes in there too. 시작 길잡이 (`game/guide.ts` `STEPS`, `ui/components/GuideWindow.tsx`; X menu + the `GuideChip` in the town HUD): first things
+  real-time job goes in there too. 시작 길잡이 (`game/guide.ts` `STEPS`, `ui/components/GuideWindow.tsx`; X menu + the `GuideChip` in the town HUD; opens by itself once for a new player (`guideGreets`, per device `pt:guide:hi`, not with `?e2e`); every step has a 「바로 가기」 (`goOf` → TownLobby `flyTo`; the stall first while the tool is missing); `guideWaits` = the first crop is growing, so the chip names the next step): first things
   to do, each read off existing records and paid once (`meta.guide.got` 'set'; both devices = paid back in `mergeSaves`). 업데이트 목록 (X menu,
   `src/data/updates.ts`): add player-visible lines there with EVERY deploy.
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of

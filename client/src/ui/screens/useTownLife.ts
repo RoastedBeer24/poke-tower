@@ -16,7 +16,7 @@ import { followerSprite, loadFollowers } from '../follow';
 import { canCatch, wildDone, temperNow, TEMPERS, isAlpha, alphaBeaten } from '../../game/catch';
 import { startAlpha, alphaFriends } from '../handoff';
 import { exploreTune, levelUpText } from '../../game/skills';
-import { mealMult, mealOn, mealType } from '../../game/sandwich';
+import { mealMult, mealOn, mealType, wildShiny } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
@@ -202,7 +202,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const t = tiles[place];
     if (!t) continue;
     const no = blocked(place);
-    const fresh = wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), tune.shiny * mealMult(meta, 'sparkle', now), mealOn(meta, 'encounter', now) ? 1 : 0, mealType(meta, now), salt)
+    const fresh = wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), wildShiny(meta, now), mealOn(meta, 'encounter', now) ? 1 : 0, mealType(meta, now), salt)
       .filter(m => followerSprite(m.sp) && !wildDone(meta, m.id));
     let list = fresh;
     if (place === here) {

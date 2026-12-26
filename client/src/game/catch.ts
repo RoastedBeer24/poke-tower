@@ -20,6 +20,7 @@ import { today } from './tp';
 import { homeOf, haveGood, takeGood, stormOfDay, dayOf, type GoodId } from './home';
 import { exploreTune, gainXp, EXPLORE_XP } from './skills';
 import { mealMult } from './sandwich';
+import { noteOwned } from './charm';
 import { isNight } from './daylight';
 import { thiefCaught } from './thief';
 import { isRare } from './passives';
@@ -275,6 +276,7 @@ export function pickCatchForm(meta: Meta, uid: string, into: string): boolean {
     healMon(m);
   }
   delete m.evoPick;
+  noteOwned(meta, m);
   return true;
 }
 /** Box Pokemon with a form still to choose. */

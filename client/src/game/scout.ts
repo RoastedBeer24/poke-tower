@@ -9,6 +9,7 @@ import type { Meta, Mon } from './types';
 import { Rng } from './rng';
 import { makeSet } from './facility/sets';
 import { banned, limited } from './facility/rules';
+import { shinyCharm } from './charm';
 import { storageOf, deposit, boxFull, ownsUid } from './storage';
 import { today, payTp } from './tp';
 import { noteStat } from './stats';
@@ -64,7 +65,7 @@ export const signPrice = (meta: Meta, c: ScoutCand) => (freeLeft(meta) ? 0 : can
 export const ticketExtra = (c: ScoutCand) => Math.max(0, candPrice(c) - SCOUT_TP);
 
 /** One candidate for slot `i`. */
-function draw(rng: Rng, i: number, day: number, taken: string[], type?: string): ScoutCand {
+function draw(rng: Rng, i: number, day: number, taken: string[], type?: string, charm = 1): ScoutCand {
   const gen = featuredGen(day);
   const fits = (id: string) => !taken.includes(id) && (!type || species(id).types.includes(type)) && !(limited(id) && taken.some(limited));
   const featured = rng.next() < FEATURE_SHARE;
@@ -80,7 +81,7 @@ function draw(rng: Rng, i: number, day: number, taken: string[], type?: string):
   if (!pool.length) pool = ALL_SPECIES.filter(id => okSpecies(id) && !species(id).evos?.length && !taken.includes(id) && (!type || species(id).types.includes(type)) && !isLegendary(id));
   const id = rng.pick(pool);
   const m = makeSet(rng, id, 50);
-  const shiny = rng.next() < SHINY_ODDS * bonus(id);
+  const shiny = rng.next() < SHINY_ODDS * bonus(id) * charm;
   const h = species(id).abilities.H;
   const hidden = !!h && rng.next() < HIDDEN_ODDS;
   if (shiny) m.shiny = true;
@@ -97,7 +98,7 @@ export function roll(meta: Meta, day: number, n: number, keep: ScoutCand[] = [],
   const taken = keep.filter(Boolean).map(c => c.mon.species);
   for (let i = 0; i < SCOUT_COUNT; i++) {
     if (out[i]) continue;
-    const c = draw(rng, i, day, taken, type);
+    const c = draw(rng, i, day, taken, type, shinyCharm(meta));
     c.mon.uid = `scout-${day}-${meta.scoutSalt ?? 0}-${n}-${i}-${c.mon.species}`;
     taken.push(c.mon.species);
     out[i] = c;

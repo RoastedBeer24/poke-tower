@@ -325,6 +325,8 @@ export interface Settings {
   interactHint?: boolean; // a small icon over what you face and can check / talk to (default on)
   talkAuto?: boolean; // field dialogue turns its pages by itself (default off)
   footsteps?: number; // footstep volume 0..1 (default 0.5; 0 = off)
+  townBig?: boolean; // PC: the town fills the window (default on)
+  townZoom?: 0 | 2 | 3 | 4; // the town's magnification (0 / unset = by the window's width)
   minimap?: boolean; // outdoor minimap (default on)
   badges?: boolean; // notification dots / counts on the X / Y menus (default on)
   notes?: Partial<Record<import('./news').NewsKind, boolean>>; // 알림함 news by kind (game/news.ts NEWS; unset = its default)

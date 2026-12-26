@@ -1536,9 +1536,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       g.fillRect(0, 0, c.width, c.height);
       g.imageSmoothingEnabled = false;
       const mw = map.w * TILE, mh = map.h * TILE;
-      let z = Math.max(2, Math.min(4, Math.floor(cw / (TILE * 14)) || 2));
+      const zoomSet = getState().settings.townZoom ?? 0;
+      let z = zoomSet || Math.max(2, Math.min(4, Math.floor(cw >= 900 && getState().settings.townBig !== false ? ch / (TILE * 20) : cw / (TILE * 14)) || 2));   // the big town: about 20 rows
+      // a wild place narrower than the window: closer, so no empty edge shows (the big town)
+      if (!zoomSet && isOutdoor(mapKey, map) && cw >= 900) while (z < 4 && (mw * z < cw || mh * z < ch)) z++;
       // Rooms: zoom in a little so small rooms fill more of the screen.
-      if (!isOutdoor(mapKey, map)) z = Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
+      if (!isOutdoor(mapKey, map) && !zoomSet) z = cw >= 900 && getState().settings.townBig !== false ? Math.max(z, Math.min(5, Math.floor(Math.min(cw / mw, ch / mh)))) : Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
       // The camera follows you, or glides to whoever a story scene is about and back (snaps when close).

@@ -5,6 +5,7 @@ import type { Meta, Mon, Storage, StatId } from './types';
 import { STAT_IDS } from './types';
 import { today, logTp } from './tp';
 import { noteDiary } from './diary';
+import { noteOwned } from './charm';
 import { tick } from './home';
 import { leaveBarn } from './barn';
 import { leaveMush } from './mushroom';
@@ -108,6 +109,7 @@ export const inBoxCount = (st: Storage, box: number) => st.mons.reduce((n, m, i)
  *  Idempotent and the same on every device; returns whether anything moved. */
 export function settleBoxes(meta: Meta): boolean {
   const st = storageOf(meta), n = partyCount(st), list = st.mons.slice(n), have = boxesOf(meta).length;
+  for (const m of st.mons) noteOwned(meta, m);   // whatever comes to the box is in the dex
   const count: number[] = Array.from({ length: have }, () => 0), over: Mon[] = [];
   for (const m of list) { const b = m.box ?? 0; if (b < have && count[b]! < BOX_SIZE) count[b]!++; else over.push(m); }
   if (!over.length) return false;
@@ -312,6 +314,7 @@ export function evolveStored(meta: Meta, m: Mon, to: string): boolean {
   evolve(m, to);
   noteDiary(m, 'evo', `${from}>${m.species}`);
   healMon(m);
+  noteOwned(meta, m);
   return true;
 }
 

@@ -11,6 +11,7 @@ import { koSpecies, species } from '../../game/dex';
 import { WILD, WILD_PLACES, WILD_PLACE_NAME, PLACE_STEPS, placeKinds, placeProgress, type WildPlace } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';
 import { tpText } from '../../game/tp';
+import { CharmBox } from './CharmBox';
 import { DexExtras } from './DexView';
 import { Sprite } from './Sprite';
 import { heightCm, sizeKo, kgText } from '../../game/catch';
@@ -30,6 +31,7 @@ export function UnifiedDex({ onClose, start }: { onClose: () => void; start?: Ta
         <div className="tabs" role="tablist">
           {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => pick(k)}>{l}</button>)}
         </div>
+        {(tab === 'place' || tab === 'sight') && <DexCharm />}
         {tab === 'place' && <PlacePage />}
         {tab === 'sight' && <SightDex bare onClose={onClose} />}
         {tab === 'size' && <SizePage />}
@@ -39,6 +41,8 @@ export function UnifiedDex({ onClose, start }: { onClose: () => void; start?: Ta
     </Modal>
   );
 }
+
+const DexCharm = () => <CharmBox meta={useMeta()} />;
 
 function PlacePage() {
   const meta = useMeta();

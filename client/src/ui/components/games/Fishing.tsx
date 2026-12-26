@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { koSpecies, species } from '../../../game/dex';
+import { shinyCharm } from '../../../game/charm';
 import { isNight } from '../../../game/daylight';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
@@ -184,7 +185,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
           alive = false; whir.stop(); hold.current = false;
           const perfect = s.perfect, got = s.chest?.done ? treasure.current : null;
           const { cm, ratio } = rollSize(spOf(fish), Math.random, power.current, perfect, tune.size, !!fish.boss);
-          const shiny = !!fish.boss?.shiny || Math.random() < tune.shiny;
+          const shiny = !!fish.boss?.shiny || Math.random() < tune.shiny * shinyCharm(meta);
           let record = false, first = false, up = false, fastest = false;
           const secs = reelSecs(s), fillet = filletDrop(!!fish.boss, Math.random());
           updateSlot(sl => {

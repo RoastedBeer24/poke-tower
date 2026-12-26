@@ -1,6 +1,8 @@
 // 샌드위치 · 식사 파워 (owner's pick 9, Scarlet / Violet's picnic sandwiches): farm crops and dairy become a sandwich that
 // gives one meal power for MEAL_MIN real minutes outdoors. One at a time (a new one replaces it). Read by game/catch.ts
 // (포획 파워), ui/screens/useTownLife.ts (빛나기 / 출현 / 우두머리 파워) and game/skills.ts gainXp (탐험 파워).
+import { exploreTune } from './skills';
+import { shinyCharm } from './charm';
 import type { Meta } from './types';
 import { homeOf, haveGood, takeGood, goodId, heldItem, spendItem, type GoodId } from './home';
 import { noteStat } from './stats';
@@ -60,6 +62,8 @@ export const mealsNow = (meta: Meta, now = Date.now()): MealSave[] => [meta.meal
 export const mealNow = (meta: Meta, now = Date.now()): MealSave | null => mealsNow(meta, now)[0] ?? null;
 export const mealOn = (meta: Meta, p: MealPower, now = Date.now()) => mealsNow(meta, now).some(m => m.p === p);
 /** The multiplier of a power (1 when it isn't the one on). */
+/** Every wild visitor's shiny odds (outdoors and in the garden): the dex (charm.ts), 반짝임 감지, the 빛남 파워. */
+export const wildShiny = (meta: Meta, now = Date.now()) => exploreTune(meta).shiny * mealMult(meta, 'sparkle', now) * shinyCharm(meta);
 export const mealMult = (meta: Meta, p: MealPower, now = Date.now()) => (mealOn(meta, p, now) ? 1 + (POWER[p].mult - 1) * chefTune(meta).strong : 1);
 export const canMake = (meta: Meta, d: SandwichDef) => Object.entries(d.needs).every(([g, n]) => haveGood(homeOf(meta), g as GoodId) >= (n ?? 0));
 /** 풍차 · 빵 (owner's pick 5): a sandwich made while home-baked bread is in the bag or the shed uses one loaf, the best first

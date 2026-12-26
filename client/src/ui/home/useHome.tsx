@@ -16,6 +16,7 @@ import { sfx, playCry } from '../audio';
 import { loadFollowers } from '../follow';
 import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
+import { wildShiny } from '../../game/sandwich';
 import { eun, eul, iga, ida } from '../../game/battle/josa';
 import {
   type DecorFits, CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
@@ -320,7 +321,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         case 'tool':
           if (it.key === 'hoe') {
             if (st !== 'untilled') { note = st === 'empty' ? '이미 갈아 둔 밭이다.' : ''; return; }
-            if (weedAt(h, i)) { sfx('error'); note = '잡초가 우거져 있다. 낫으로 먼저 베자.'; return; }
+            if (weedAt(h, i)) { sfx('error'); note = hasTool(currentSlot().meta, 'sickle') ? '잡초가 우거져 있다. 낫으로 먼저 베자.' : '잡초가 우거져 있다. 잡초가 없는 풀밭을 갈거나, 도구 노점에서 낫을 사 오자.'; return; }
             for (const j of line(reachOf(h, id))) if (weedAt(h, j)) blocked.add(j);
             let n = 0;
             for (const j of line(reachOf(h, id))) if (till(h, j, now, blocked)) { n++; const at = plotXY(j); fx.push([j, 'dig_pick']); void at; }
@@ -737,7 +738,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const h0 = homeOf(meta), lp = lurePieces(h0);
       const near: [number, number][] = [];
       if (lp.length) for (let y = 0; y < FARM_H; y++) for (let x = 0; x < FARM_W; x++) if (open(x, y) && lp.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) <= 3)) near.push([x, y]);
-      for (const gst of gardenGuests(h0, Date.now(), near, meta.wildSalt ?? 0)) {
+      for (const gst of gardenGuests(h0, Date.now(), near, meta.wildSalt ?? 0, wildShiny(meta))) {
         if (wildDone(meta, gst.id)) continue;
         const name = koSpecies(gst.sp), id = gst.id;
         farm.push({ id, kind: 'mon', x: gst.x, y: gst.y, species: gst.sp, shiny: gst.shiny, wander: night ? 0 : 3, ...(night ? { temper: 'sleep' as const } : {}), talk: (): Talk => {

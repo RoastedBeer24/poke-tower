@@ -2,6 +2,7 @@ import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { go, useApp } from '../store';
 import { REGIONS, REGION_IDS } from '../../game/regions';
+import { shinyCharm } from '../../game/charm';
 import { ASCENSIONS, MAX_ASCENSION, ascensionBp, SHINY_AFTER_A20 } from '../../game/meta';
 import { DEFAULT_OPTIONS } from '../../game/run';
 import type { RunOptions, Gimmick } from '../../game/types';
@@ -66,7 +67,7 @@ export function Setup() {
             <option value="participants">전투에 참여한 포켓몬만</option>
           </select>
         </label>
-        <button className="btn primary" onClick={() => { setPendingOptions({ ...o, shinyRate: a20 ? SHINY_AFTER_A20 : 0.01, augments: setup.aug || undefined }); go('starter'); }}>스타팅 포켓몬 고르기</button>
+        <button className="btn primary" onClick={() => { setPendingOptions({ ...o, shinyRate: (a20 ? SHINY_AFTER_A20 : 0.01) * shinyCharm({ caught: meta?.caught ?? [] }), augments: setup.aug || undefined }); go('starter'); }}>스타팅 포켓몬 고르기</button>
       </div>
     </div>
   );

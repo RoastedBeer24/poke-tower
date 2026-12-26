@@ -1,7 +1,7 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
-import { GuideChip, GuideWindow } from '../components/GuideWindow';
+import { GuideChip, GuideWindow, guideGreets } from '../components/GuideWindow';
 import { Updates } from '../components/Updates';
 import { UPDATES } from '../../data/updates';
 import { guideOver, guideReady } from '../../game/guide';
@@ -838,7 +838,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     }, near ? 0 : 500);
     return true;
   };
-  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts' | 'guide' | 'updates'>(null); // 알림함 (X) / 친구 소식 (Y)
+  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts' | 'guide' | 'updates'>(() => (guideGreets(meta) ? 'guide' : null)); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
     const away = !account || account.offline;
@@ -1101,7 +1101,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
       {panel === 'gifts' && <Suspense fallback={null}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
-      {panel === 'guide' && <GuideWindow onClose={() => setPanel(null)} />}
+      {panel === 'guide' && <GuideWindow here={here} onClose={() => setPanel(null)} onGo={g => flyTo(g.to, g.room, g.at)} />}
       {panel === 'updates' && <Updates onClose={() => setPanel(null)} />}
       {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}
       {travelOpen && (

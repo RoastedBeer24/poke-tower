@@ -70,6 +70,14 @@ export function SettingsPanel() {
         <input id="set-tap" type="checkbox" checked={s.townTap !== false} onChange={e => set({ townTap: e.target.checked })} /> 마을에서 화면을 눌러 이동
       </label>
       <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-townbig" type="checkbox" checked={s.townBig !== false} onChange={e => set({ townBig: e.target.checked })} /> 마을을 창 전체 크기로 보기 (PC)
+      </label>
+      <label className="field">마을 확대 배율
+        <select id="set-townzoom" value={s.townZoom ?? 0} onChange={e => set({ townZoom: +e.target.value as S['townZoom'] })}>
+          <option value={0}>자동 (창 크기에 맞춤)</option><option value={2}>2배 (넓게)</option><option value={3}>3배</option><option value={4}>4배 (크게)</option>
+        </select>
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
         <input id="set-minimap" type="checkbox" checked={s.minimap !== false} onChange={e => set({ minimap: e.target.checked })} /> 야외 미니맵 보이기
       </label>
       <label className="row" style={{ fontSize: 13 }}>

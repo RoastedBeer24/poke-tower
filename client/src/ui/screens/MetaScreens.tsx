@@ -17,6 +17,7 @@ import { REGION_DEX, evolutions, evoConditionText, koAbility, abilityTip, prevoO
 import type { Meta } from '../../game/types';
 import { sfx } from '../audio';
 import { dexRewards, claimDexReward, type DexReward } from '../../game/dexRewards';
+import { CharmBox } from '../components/CharmBox';
 import { checkAchievements, TITLES } from '../../game/meta';
 
 function Bar({ have, total }: { have: number; total: number }) {
@@ -96,7 +97,8 @@ export function Dex() {
         <h1>도감</h1>
         <div className="row"><span className="chip">포획 {caughtBase.size} / {ALL_SPECIES.filter(id => !species(id).forme).length}</span><span className="chip">발견 {seenBase.size}</span><button className="btn" onClick={() => go('lobby')}><Kbd k="Esc" />돌아가기</button></div>
       </div>
-      <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 잡을 때마다 {(DEX_REWARD_BP).toLocaleString()} TP를 받아요. 잡은 포켓몬은 스타팅으로 고를 수 있어요.</p>
+      <p className="muted" style={{ fontSize: 12 }}>새로운 포켓몬을 {DEX_MILESTONE}종 모을 때마다 {(DEX_REWARD_BP).toLocaleString()} TP를 받아요. 등반에서 잡은 포켓몬은 스타팅으로 고를 수 있어요. 등반에서 얻은 것뿐 아니라 박스와 목장의 포켓몬, 야외에서 잡은 포켓몬도 도감에 올라요.</p>
+      <CharmBox meta={meta} />
       <DexRewardsPanel meta={meta} />
       <div className="tabs">
         {(['all', 'caught', 'seen'] as const).map(k => <button key={k} className={'tab' + (only === k ? ' on' : '')} onClick={() => { setOnly(k); setPage(0); }}>{{ all: '전체', caught: '잡음', seen: '발견' }[k]}</button>)}

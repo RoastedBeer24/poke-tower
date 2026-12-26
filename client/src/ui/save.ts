@@ -13,6 +13,7 @@ import { migrateSkills, SKILLS_VERSION } from '../game/skills';
 import { giveSkillGift } from '../game/inbox';
 import { migrateHome } from '../game/home';
 import { settleBoxes } from '../game/storage';
+import { syncDex } from '../game/charm';
 import { migrateForge } from '../game/forge';
 import { migrateTools, TOOLS_MARK } from '../game/bazaar';
 import { compactSave } from '../game/saveSize';
@@ -57,6 +58,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   unMega(s);
   migrateDig(s.meta);
   backfillSizes(s.meta);
+  syncDex(s.meta); // the dex counts the box, the ranch and wild catches too
   if (s.meta.storage?.mons?.length) settleBoxes(s.meta); // 30 a box: an overfull box passes the rest on
   migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
   migrateForge(s.meta); // the smithy upgrades moved to the private smithy at 마이 하우스
