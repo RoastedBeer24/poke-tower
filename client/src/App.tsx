@@ -42,6 +42,7 @@ const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeSc
 const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
+const GolfRoomScreen = lazyOf(() => import('./ui/screens/GolfRoom'), 'GolfRoomScreen');
 const LeagueRoomScreen = lazyOf(() => import('./ui/screens/LeagueRoom'), 'LeagueRoomScreen');
 const VolleyRoomScreen = lazyOf(() => import('./ui/screens/VolleyRoom'), 'VolleyRoomScreen');
 const RaceRoomScreen = lazyOf(() => import('./ui/screens/RaceRoom'), 'RaceRoomScreen');
@@ -96,7 +97,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'cardroom'];
+  const slotScreens = ['lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -141,6 +142,7 @@ export default function App() {
       {current === 'houseroom' && <HouseRoomScreen />}
       {current === 'leagueroom' && <LeagueRoomScreen />}
       {current === 'volleyroom' && <VolleyRoomScreen />}
+      {current === 'golfroom' && <GolfRoomScreen />}
       {current === 'raceroom' && <RaceRoomScreen />}
       {current === 'cardroom' && <CardRoomScreen />}
       {current === 'multi' && <Multi />}

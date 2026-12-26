@@ -1550,3 +1550,18 @@ body:has(.rotom-dock):not(:has(.lobby-big)) { padding-right: 430px; }
 .seal-list { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .seal-pick { padding: 4px 8px; line-height: 0; }
 .seal-list .btn:not(.seal-pick) { white-space: nowrap; padding: 4px 8px; font-size: 13px; }
+/* 찌리리공 골프 */
+.golf-field { max-width: calc((100vh - 340px) * 1.625); min-width: min(560px, 100%); } .golf-field canvas { cursor: crosshair; }
+.golf-say { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; line-height: 1.2; font-size: clamp(26px, 5vw, 46px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 #000, 0 0 14px #000; animation: golf-say 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes golf-say { from { transform: scale(0.4); opacity: 0; } }
+.pick-grid { align-items: stretch; } .pick-grid > .box { flex-wrap: nowrap !important; }
+.golf-courses { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.golf-shot { height: 130px; border-radius: 8px; overflow: hidden; display: flex; justify-content: center; align-items: center; background: #141828; }
+.golf-shot > div { flex: none; }
+.golf-card { border-collapse: collapse; font-size: 13px; text-align: center; }
+.golf-card th, .golf-card td { padding: 3px 8px; border: 1px solid rgba(128, 128, 128, 0.35); white-space: nowrap; }
+.golf-card .on { background: rgba(255, 215, 90, 0.35); } .golf-card .under { color: #c23a2a; font-weight: 700; } .golf-card .over { color: #2f62b8; } .golf-card .me td:first-child { font-weight: 700; }
+.golf-best { color: #c23a2a; font-size: 18px; }
+.game-win:has(.golf-field) { max-width: 960px; }
+.modal:has(.golf-field) { max-width: 1000px; width: min(1000px, 100%); }
+.game-win:has(.golf-courses) { max-width: 1000px; } .modal:has(.golf-courses) { max-width: 1040px; width: min(1040px, 100%); }

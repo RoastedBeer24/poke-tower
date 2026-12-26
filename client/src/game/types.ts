@@ -195,6 +195,8 @@ export interface Meta {
   poffinUsed?: string[];
   /** 배회 전설 (game/roam.ts): throws made, caught, last seen */
   /** 포켓몬 퍼즐리그: rivals beaten in a row, the marathon's best score, the longest chain, the Pokemon beside the board */
+  /** 찌리리공 골프: fewest strokes by course, the ball played with. */
+  golf?: { best?: Record<string, number>; ball?: number };
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
   /** 포켓몬 타워 디펜스 (game/games/defense.ts): stars per stage, the farthest endless wave, the last team */
   td?: import('./games/tdRun').TdSave;

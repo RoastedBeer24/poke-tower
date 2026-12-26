@@ -11,6 +11,8 @@ import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
 const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
 import { eul } from './battle/josa';
+/** 찌리리공 골프: par by course (data/golf.json; a test compares them: the holes stay out of this file's bundle). */
+export const GOLF_PAR: Record<string, number> = { green: 32, wild: 38, extreme: 33 };
 import { profLevel } from './skills';
 /** Farm level from xp (game/skills.ts; home.ts's imports stay out of this file). */
 const farmLv = (xp: number) => profLevel('farmer', xp);
@@ -293,6 +295,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('pleague-5', '퍼즐 도전자', '포켓몬 퍼즐리그 스타디움에서 독수까지 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 5),
   goal('pleague-10', '퍼즐리그 챔피언', '포켓몬 퍼즐리그 스타디움에서 뮤츠를 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 10),
   goal('pleague-chain', '연쇄의 달인', '포켓몬 퍼즐리그에서 5연쇄를 만든다.', 'machine', '🧩', m => m.pleague?.chain ?? 0, 5),
+  goal('golf-par', '기준 타수의 벽', '찌리리공 골프의 한 코스를 기준 타수 안에 돈다.', 'machine', '⛳', m => statOf(m, 'clear:golf'), 1),
+  goal('golf-all', '그린의 지배자', '찌리리공 골프의 세 코스에서 모두 기준 타수 이하의 기록을 세운다.', 'machine', '⛳', m => Object.entries(GOLF_PAR).filter(([c, p]) => (m.golf?.best?.[c] ?? 99) <= p).length, 3),
+  goal('golf-ace', '홀인원!', '찌리리공 골프에서 홀인원을 한다.', 'machine', '⛳', m => statOf(m, 'golf:ace'), 1),
   goal('td-all', '길목 지킴이', '포켓몬 타워 디펜스의 여덟 지도에서 모두 배틀을 이긴다.', 'machine', '🏰', m => Object.keys(m.td?.normal ?? {}).length, 8),
   goal('td-hard', '철벽 수비', '포켓몬 타워 디펜스의 정예나 우두머리 배틀을 네 지도에서 이긴다.', 'machine', '🏰', m => Object.keys(m.td?.hard ?? {}).length, 4),
   goal('td-endless', '끝없는 물결', '포켓몬 타워 디펜스 「끝없는 물결」에서 12번째 물결까지 막는다.', 'machine', '🏰', m => Math.max(0, ...Object.values(m.td?.endless ?? {})), 12),
