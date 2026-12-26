@@ -818,6 +818,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.
+  Next Megas: `docs/mega-ideas.md` (the owner's designs + who NOT to propose: gimmick / cult Pokemon like Unown or Kecleon are not "minor", they are meant to be that; no Mega or similar for them).
   The owner's OWN Megas (owner's call, an exception to the PixelLab rule below): drawn new with PixelLab `generate-image-v2` (the
   original's battle sprite as subject reference + style image, the owner's concept as text; 4 drafts, the owner picks), then an idle
   loop with `animate-with-text-v3` (8 frames; frame 0 of its output drifts, so frames 1-8 are kept), the back sprite generated from the
