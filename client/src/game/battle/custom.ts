@@ -280,6 +280,60 @@ export const CUSTOM_ABILITIES: Record<string, any> = {
       if (shown) this.add('-fail', target, 'unboost', '[from] ability: Durandal', '[of] ' + target);
     },
   },
+  // 기생 (Mega Parasect; owner's design): a foe that knocks it out with a move is taken over by the mushroom and loses 1/8 of its
+  // max HP at the end of every turn until it leaves the field (not Baton Passed; Magic Guard takes none).
+  parasitism: {
+    num: 10020, name: 'Parasitism', rating: 3, flags: {},
+    onFaint(this: any, target: any, source: any, effect: any) {
+      if (!source || source === target || !source.hp || source.isAlly(target) || effect?.effectType !== 'Move') return;
+      this.add('-ability', target, 'Parasitism');
+      source.addVolatile('parasitism', target);
+    },
+    condition: {
+      noCopy: true,
+      onStart(this: any, pokemon: any) { this.add('-start', pokemon, 'Parasitism'); },
+      onResidualOrder: 8, onResidualSubOrder: 1,
+      onResidual(this: any, pokemon: any) { this.damage(pokemon.baseMaxhp / 8, pokemon, pokemon); },
+    },
+  },
+  // 풍요의뿔 (Mega Tropius; owner's design): 1/16 of its max HP back every turn, 1/8 while Grassy Terrain reaches it (Grassy
+  // Terrain's own healing comes on top).
+  hornofplenty: {
+    num: 10021, name: 'Horn of Plenty', rating: 3.5, flags: {},
+    onResidualOrder: 5, onResidualSubOrder: 3,
+    onResidual(this: any, pokemon: any) {
+      const grassy = this.field.isTerrain('grassyterrain') && pokemon.isGrounded() && !pokemon.isSemiInvulnerable();
+      this.heal(pokemon.baseMaxhp / (grassy ? 8 : 16), pokemon, pokemon);
+    },
+  },
+  // 무아 (Mega Bronzong; owner's design): on entry every stat change on the field goes back to 0, and while it is there nobody's
+  // stats change, its own and its partner's included (Mold Breaker doesn't get past it: it isn't aimed at anyone).
+  selflessness: {
+    num: 10022, name: 'Selflessness', rating: 4, flags: {},
+    onStart(this: any, pokemon: any) {
+      this.add('-ability', pokemon, 'Selflessness');
+      const active = this.getAllActive();
+      if (!active.some((p: any) => Object.values(p.boosts as Record<string, number>).some(n => n))) return;
+      this.add('-clearallboost');
+      for (const p of active) p.clearBoosts();
+    },
+    onAnyTryBoost(this: any, boost: any, target: any, _source: any, effect: any) {
+      const keys = Object.keys(boost).filter(k => boost[k]);
+      for (const k in boost) delete boost[k];
+      // Said once for a move or ability that is about the change itself, not for a hit's side effect.
+      if (keys.length && effect && !effect.secondaries && !(effect.effectType === 'Move' && effect.category !== 'Status')) {
+        this.add('-activate', this.effectState.target, 'ability: Selflessness', target);
+      }
+    },
+  },
+  // 모래굳히기 (Mega Palossand; owner's design): 1/8 of its max HP back every turn of a sandstorm, which never hurts it.
+  sandhardening: {
+    num: 10023, name: 'Sand Hardening', rating: 3, flags: {},
+    onWeather(this: any, target: any, _source: any, effect: any) {
+      if (effect.id === 'sandstorm') this.heal(target.baseMaxhp / 8, target, target);
+    },
+    onImmunity(type: string) { if (type === 'sandstorm') return false; },
+  },
   // 투시안광 (Luxray): its moves ignore evasion, Substitute and screens (Infiltrator's rule); contact hits raise its Speed.
   xrayvision: {
     num: 10013, name: 'X-ray Vision', rating: 3, flags: {},
@@ -374,6 +428,8 @@ export const CUSTOM_MACHINE_MOVES: Record<string, string[]> = Object.fromEntries
 for (const id of ['sneasel', 'weavile', 'cubchoo', 'beartic', 'crabrawler', 'darumakagalar', 'darmanitangalar', 'glastrier']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('frostfrenzy');
 // Mega Samurott's swords (owner's call): the Oshawott line (not Hisuian Samurott) buys Aqua Cutter and Sacred Sword (King Sword is in newMoves.ts, Hisuian Samurott taken off it).
 for (const id of ['oshawott', 'dewott', 'samurott']) (CUSTOM_MACHINE_MOVES[id] ??= []).push('aquacutter', 'sacredsword'); // King Sword: newMoves.ts
+// The 2026-12 Megas (owner's call): 메가트로피우스 is Grass/Fairy and 메가파라섹트 Grass/Ghost, so the originals can buy attacks of those types.
+for (const [id, moves] of Object.entries({ tropius: ['drainingkiss', 'dazzlinggleam'], paras: ['shadowclaw'], parasect: ['shadowclaw'] })) (CUSTOM_MACHINE_MOVES[id] ??= []).push(...moves);
 for (const [id, moves] of Object.entries(NEW_MACHINE_MOVES)) CUSTOM_MACHINE_MOVES[id] = [...(CUSTOM_MACHINE_MOVES[id] ?? []), ...moves];
 /** Base stat changes (added to the original). */
 export const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>>> = {
@@ -383,6 +439,7 @@ export const STAT_BUFFS: Record<string, Partial<Record<'hp' | 'atk' | 'def' | 's
 export const CUSTOM_LEVEL_MOVES: Record<string, [number, string][]> = { ledian: [[45, 'meteorbarrage']], luvdisc: [[1, 'lovewave']], dewgong: [[40, 'acrobaticdance']],
   probopass: [[1, 'tripleunit']], hitmonchan: [[1, 'dempseyroll']],
   trapinch: [[32, 'sandtempest']], vibrava: [[32, 'sandtempest']], flygon: [[32, 'sandtempest']],
+  barboach: [[14, 'bite']], whiscash: [[14, 'bite'], [39, 'jawlock']], // Mega Whiscash's Strong Jaw (owner's call; 드래곤팽: newMoves.ts)
 };
 for (const [id, moves] of Object.entries(NEW_LEVEL_MOVES)) CUSTOM_LEVEL_MOVES[id] = [...(CUSTOM_LEVEL_MOVES[id] ?? []), ...moves];
 
@@ -392,7 +449,7 @@ export const CUSTOM_KO = {
   abilities: {
     meteorfist: '유성권', santasack: '산타의자루', sharpmelody: '예리한선율', gorgeouswings: '화려한날갯짓', toxicscales: '맹독비늘',
     sandspirit: '모래정령', savagefang: '난폭한엄니', flamerush: '불꽃질주', blazingfur: '작열모피',
-    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채', maelstrom: '메일스트롬', sustainingpower: '지탱의힘', cyclering: '순환의고리', durandal: '뒤랑달',
+    simianmastery: '삼불원', keenpincer: '협각', queenscommand: '여왕의명령', xrayvision: '투시안광', weaving: '위빙', cunning: '교활함', queenlyradiance: '여왕의광채', maelstrom: '메일스트롬', sustainingpower: '지탱의힘', cyclering: '순환의고리', durandal: '뒤랑달', parasitism: '기생', hornofplenty: '풍요의뿔', selflessness: '무아', sandhardening: '모래굳히기',
     // Legends Z-A / Champions abilities the name data lacks.
     eelevate: '천정부지', firemane: '불꽃의갈기', auraguard: '파동의방호', specialorder: '특상',
   } as Record<string, string>,
@@ -428,6 +485,10 @@ export const CUSTOM_KO = {
     sustainingpower: '효과가 굉장한 기술의 데미지를 0.8배로 줄여 받는다. 공격을 받으면 최대 HP의 1/16만큼 회복한다.',
     cyclering: '자신의 기술로 떨어진 능력이 다음 턴이 끝날 때 떨어진 만큼의 1.5배(올림)로 올라간다. 공격을 받으면 받은 데미지의 1/5만큼 HP를 회복한다.',
     durandal: '베는 기술의 위력이 1.2배가 된다. 상대에 의해 능력이 떨어지지 않는다.',
+    parasitism: '자신을 기술로 쓰러뜨린 상대에게 기생한다. 기생당한 포켓몬은 교체할 때까지 매 턴 최대 HP의 1/8만큼 피해를 입는다.',
+    hornofplenty: '매 턴 최대 HP의 1/16만큼 회복한다. 그래스필드의 영향을 받는 동안에는 1/8만큼 회복한다.',
+    selflessness: '배틀에 나왔을 때 필드에 있는 모든 포켓몬의 능력 변화를 되돌린다. 이 포켓몬이 있는 동안에는 자신과 같은 편을 포함해 누구의 능력도 변하지 않는다.',
+    sandhardening: '모래바람일 때 매 턴 최대 HP의 1/8만큼 회복한다. 모래바람의 피해를 입지 않는다.',
     queenlyradiance: '같은 편이 곁에 있는 동안 상대가 하나를 노리는 기술의 대상으로 고를 수 없다. 상대가 지닌 도구를 빼앗거나 없앨 수 없다.',
     blazingfur: '자신과 같은 편의 불꽃타입 기술 위력이 1.3배가 된다. 물타입이 아닌 접촉 기술로 받는 피해가 절반이 되지만, 물타입 기술로 받는 피해는 2배가 된다.',
     dragonize: '노말타입 기술이 드래곤타입이 되고 위력이 1.2배가 된다.',
@@ -509,6 +570,19 @@ export const FAN_MEGAS: Record<string, { base: string; stone: string; stoneName:
   // The owner's own: Mega Infernape as Sun Wukong, a fast physical attacker (sprites drawn with PixelLab, tools/fanmega.py).
   infernapemega: { base: 'infernape', stone: 'infernapite', stoneName: 'Infernapite', types: ['Fire', 'Fighting'], ability: 'Technician', num: 10103,
     baseStats: { hp: 76, atk: 144, def: 86, spa: 109, spd: 81, spe: 138 } },
+  // The owner's own, for little-used Pokemon (docs/mega-ideas.md): pictures from the owner's Gemini sheets.
+  parasectmega: { base: 'parasect', stone: 'parasectite', stoneName: 'Parasectite', types: ['Grass', 'Ghost'], ability: 'Parasitism', num: 10108,
+    baseStats: { hp: 60, atk: 105, def: 115, spa: 70, spd: 125, spe: 30 } },
+  tropiusmega: { base: 'tropius', stone: 'tropiusite', stoneName: 'Tropiusite', types: ['Grass', 'Fairy'], ability: 'Horn of Plenty', num: 10109,
+    baseStats: { hp: 99, atk: 98, def: 113, spa: 82, spd: 112, spe: 56 } }, // trimmed from 128 / 122 bulk (docs/mega-balance.md)
+  whiscashmega: { base: 'whiscash', stone: 'whiscashite', stoneName: 'Whiscashite', types: ['Water', 'Dragon'], ability: 'Strong Jaw', num: 10110,
+    baseStats: { hp: 110, atk: 128, def: 88, spa: 76, spd: 86, spe: 80 } },
+  bronzongmega: { base: 'bronzong', stone: 'bronzongite', stoneName: 'Bronzongite', types: ['Steel', 'Ghost'], ability: 'Selflessness', num: 10111,
+    baseStats: { hp: 67, atk: 94, def: 156, spa: 99, spd: 151, spe: 33 } },
+  torkoalmega: { base: 'torkoal', stone: 'torkoalite', stoneName: 'Torkoalite', types: ['Fire'], ability: 'Steam Engine', num: 10112,
+    baseStats: { hp: 70, atk: 85, def: 145, spa: 155, spd: 95, spe: 20 } },
+  palossandmega: { base: 'palossand', stone: 'palossandite', stoneName: 'Palossandite', types: ['Ghost', 'Ground'], ability: 'Sand Hardening', num: 10113,
+    baseStats: { hp: 85, atk: 75, def: 150, spa: 130, spd: 105, spe: 35 } },
 };
 const I = Dex.data.Items as any;
 const FD = Dex.data.FormatsData as any;

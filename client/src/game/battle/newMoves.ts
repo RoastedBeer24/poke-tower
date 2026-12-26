@@ -141,7 +141,9 @@ export const NEW_MOVES: Record<string, any> = {
         if (target.status) target.cureStatus();
         if (s.st) target.setStatus(s.st, source, move, true);
       }
-      for (const [k, v] of Object.entries(s.b)) {
+      // 무아 (Mega Bronzong) keeps everyone's stats still: these are set directly, so ask here.
+      const still = this.getAllActive().some((p: any) => p.hasAbility('selflessness'));
+      if (!still) for (const [k, v] of Object.entries(s.b)) {
         const d = v - target.boosts[k];
         if (!d) continue;
         target.boosts[k] = v;
@@ -184,6 +186,8 @@ export const NEW_MOVES: Record<string, any> = {
   // 스텔스틸: G-Max Steelsurge's hazard (Defog, Rapid Spin, Court Change... already know it).
   stealsteel: base(10043, 'Stealsteel', 'Steel', 'Status', 0, true, 20, {
     target: 'foeSide', flags: { reflectable: 1, mustpressure: 1, metronome: 1 }, sideCondition: 'gmaxsteelsurge', contestType: 'Cool' }),
+  // 드래곤팽 (owner's design, 2026-12): a plain biting move (not "Dragon Fang": that is the held item), Strong Jaw's Dragon STAB for Mega Whiscash.
+  dragonchomp: base(10045, 'Dragon Chomp', 'Dragon', 'Physical', 85, 100, 10, { flags: { ...touch, bite: 1 }, contestType: 'Tough' }),
   magicalmelody: base(10044, 'Magical Melody', 'Fairy', 'Status', 0, true, 20, {
     target: 'self', flags: { snatch: 1, sound: 1, metronome: 1 }, boosts: { spa: 1, spe: 1 }, contestType: 'Beautiful' }),
 };
@@ -197,7 +201,7 @@ export const NEW_MOVE_KO: Record<string, string> = {
   crimsonlotus: '홍련의불꽃', psychojump: '사이코점프', curerain: '큐어레인', thunderarrow: '썬더애로', psychout: '사이코아웃',
   nightveil: '밤의장막', verdantstorm: '신록의폭풍', polarspear: '폴라스피어', mysticreturn: '미스틱리턴', piercedrill: '관통드릴',
   suddeneater: '서든이터', timerecall: '타임리콜', frostsword: '서리의검', terrorgas: '공포가스', throwshuriken: '기습수리검',
-  hottoxic: '고열맹독', forestrap: '포레스트랩', ripoff: '잡아뜯기', stealsteel: '스텔스틸', magicalmelody: '매지컬멜로디',
+  hottoxic: '고열맹독', forestrap: '포레스트랩', ripoff: '잡아뜯기', stealsteel: '스텔스틸', magicalmelody: '매지컬멜로디', dragonchomp: '드래곤팽',
 };
 export const NEW_MOVE_DESC: Record<string, string> = {
   bugsstruggle: '순간적으로 재빨리 달려들어 공격한다. 반드시 선제공격할 수 있다.',
@@ -234,6 +238,7 @@ export const NEW_MOVE_DESC: Record<string, string> = {
   forestrap: '솟아난 줄기로 상대를 4~5턴 동안 붙잡는다. 붙잡힌 상대는 풀타입이 추가된다.',
   ripoff: '상대의 도구를 잡아뜯어 배틀이 끝날 때까지 쓸 수 없게 한다. 도구를 가진 상대에게는 위력이 1.5배가 된다.',
   stealsteel: '상대 주위에 무수한 강철 조각을 띄운다. 교체되어 나온 상대는 강철타입 상성에 따른 피해를 입는다.',
+  dragonchomp: '용의 힘이 깃든 날카로운 이빨로 물어뜯어 공격한다.',
   magicalmelody: '신비로운 멜로디로 정신을 가다듬어 자신의 특수공격과 스피드를 올린다.',
 };
 
@@ -279,6 +284,9 @@ const LEVEL: Record<string, [number, string[]][]> = {
   forestrap: [[30, ['phantump', 'trevenant']]],
   ripoff: [[30, ['krabby', 'kingler', 'corphish', 'crawdaunt']]],
   stealsteel: [[40, ['cufant', 'copperajah']]],
+  // Dragons that fight with their teeth and jaws (owner-reviewed, docs/mega-ideas.md).
+  dragonchomp: [[42, ['whiscash', 'bagon', 'shelgon', 'salamence', 'axew', 'fraxure', 'haxorus', 'deino', 'zweilous', 'hydreigon', 'tyrunt', 'tyrantrum',
+    'frigibax', 'arctibax', 'baxcalibur']]],
   magicalmelody: [[30, ['meloetta', 'igglybuff', 'jigglypuff', 'wigglytuff']]],
 };
 /** Machine learners (any other learnable move: bought once for 2,500 TP). */
@@ -322,6 +330,8 @@ const MACHINE: Record<string, string[]> = {
     'avalugghisui', 'yungoos', 'gumshoos', 'chewtle', 'drednaw', 'dracovish', 'guzzlord'],
   stealsteel: ['nosepass', 'probopass', 'klink', 'klang', 'klinklang', 'duraludon', 'archaludon', 'irontreads', 'bronzor', 'bronzong', 'pineco',
     'forretress', 'ferroseed', 'ferrothorn'],
+  dragonchomp: ['gible', 'gabite', 'garchomp', 'druddigon', 'guzzlord', 'dracovish', 'regidrago', 'roaringmoon', 'walkingwake', 'gougingfire', 'ragingbolt',
+    'koraidon', 'rayquaza', 'zygarde', 'gyarados', 'totodile', 'croconaw', 'feraligatr', 'aerodactyl'],
   magicalmelody: ['cleffa', 'clefairy', 'clefable', 'audino', 'ponytagalar', 'rapidashgalar', 'smoochum', 'jynx', 'chingling', 'chimecho', 'popplio',
     'brionne', 'primarina'],
 };

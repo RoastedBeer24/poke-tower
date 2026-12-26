@@ -79,11 +79,11 @@ async function renderLayer(L) {
     const cx = (i % cols) * w, cy = Math.floor(i / cols) * h;
     for (const [src, oy] of [[f.col, 0], [f.lit, rows * h]])
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const s = ((y + y0) * W + x + x0) * 4, d = ((cy + oy + y) * SW + cx + x) * 4;
+        const s = (((L.flip ? h - 1 - y : y) + y0) * W + x + x0) * 4, d = ((cy + oy + y) * SW + cx + x) * 4;
         sheet[d] = src[s]; sheet[d + 1] = src[s + 1]; sheet[d + 2] = src[s + 2]; sheet[d + 3] = src[s + 3];
       }
   });
-  return { png: encodePNG(SW, SH, sheet), w, h, n, cols, rows, pivot: [OX - x0, OY - y0], frames, x0, y0, W, H };
+  return { png: encodePNG(SW, SH, sheet), w, h, n, cols, rows, pivot: [OX - x0, L.flip ? h - 1 - (OY - y0) : OY - y0], frames, x0, y0, W, H };
 }
 
 const only = process.argv.slice(2);

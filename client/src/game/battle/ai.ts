@@ -195,6 +195,11 @@ export function statusUseless(session: BattleSession, user: SimPokemon, move: Mo
   if (move.id === 'timerecall') return !timeRecallBest(user); // the AI aims it at itself
   if (move.id === 'nightveil') return !!field.pseudoWeather['wonderroom'] && !!field.pseudoWeather['magicroom'];
   if (move.id === 'stealsteel') return !!target.side.sideConditions['gmaxsteelsurge'];
+  // 무아 on the field: nobody's stats change, so a move that only changes stats does nothing.
+  if (session.battle.getAllActive().some(p => p.hasAbility('selflessness'))) {
+    if (['bellydrum', 'acupressure', 'filletaway', 'clangoroussoul', 'noretreat', 'stuffcheeks'].includes(move.id) || (move.id === 'curse' && !user.hasType('Ghost'))) return true;
+    if (move.boosts && !move.heal && !move.status && !move.volatileStatus && !move.selfSwitch && !move.sideCondition) return true;
+  }
   // The user's own moves.
   if (move.target === 'self' || move.target === 'adjacentAllyOrSelf') {
     if (move.boosts && Object.entries(move.boosts).every(([k, n]) => (n ?? 0) <= 0 || (user.boosts[k as keyof typeof user.boosts] ?? 0) >= 6)) return true;

@@ -10,7 +10,7 @@
 //   anchor: 'center' (default) or 'feet' (the effect's ground line under the Pokemon); t: start (s); speed: playback rate;
 //   cut: seconds of the effect to keep (faded out at the end); scale: size (1 = one pixelfx pixel per arena pixel of
 //   PokeRogue's 320x180 screen); dir: the effect faces the target (mirrored when the target is to the left);
-//   dx, dy: offset in those pixels (dx toward the target).
+//   dx, dy: offset in those pixels (dx toward the target); flip: upside down (the lower jaw of a bite).
 
 export const PAL = {
   volt: ['#24160a', '#5e3a0c', '#a8680f', '#e8a218', '#ffd23c', '#fff08a', '#ffffff'],
@@ -275,6 +275,15 @@ export const MOVES = {
     layers: [
       { fx: 'melee/claw-swipe', opts: { palette: 'metal', sparks: PAL.sparksMetal }, at: 'target', t: 0.05, dir: true, dx: -24, dy: 30, scale: 1.2, speed: 1.3 },
       { fx: 'holy/heal', opts: { palette: 'heal' }, at: 'user', anchor: 'feet', t: 0.5, speed: 1.3 },
+    ],
+  },
+  // 드래곤팽: two rows of dragon teeth close from above and below, then the jaws snap in a burst of dragon light
+  dragonchomp: {
+    dash: true, shake: 0.2,
+    layers: [
+      { fx: 'melee/claw-swipe', opts: { palette: PAL.dragon, sparks: PAL.sparksIce }, at: 'target', t: 0.02, dir: true, dx: -40, dy: 22, scale: 1.3, speed: 1.1 },
+      { fx: 'melee/claw-swipe', opts: { palette: PAL.dragon, sparks: PAL.sparksIce }, at: 'target', t: 0.05, dir: true, dx: -40, dy: -22, scale: 1.3, speed: 1.1, flip: true },
+      { fx: 'impacts/crit-hit', opts: { palette: PAL.dragon }, at: 'target', t: 0.2, dir: true, dy: 22, scale: 0.9 },
     ],
   },
   // 서리의검: a frosted blade

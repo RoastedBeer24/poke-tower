@@ -18,9 +18,9 @@ const log = (s: BattleSession) => s.battle.log.join('\n');
 const IDS = Object.keys(NEW_MOVES);
 
 describe('the owner\'s new moves', () => {
-  it('35 moves with unique numbers, Korean names without spaces and descriptions', () => {
-    expect(IDS.length).toBe(35);
-    expect(new Set(IDS.map(id => NEW_MOVES[id].num)).size).toBe(35);
+  it('36 moves with unique numbers, Korean names without spaces and descriptions', () => {
+    expect(IDS.length).toBe(36);
+    expect(new Set(IDS.map(id => NEW_MOVES[id].num)).size).toBe(36);
     for (const id of IDS) {
       const m = Dex.moves.get(id);
       expect(m.exists, id).toBe(true);

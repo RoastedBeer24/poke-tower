@@ -57,6 +57,8 @@ export const monStatic = (id: string) => `${POKEAPI}/pokemon/${species(id).num}.
 export const monIcon7 = (num: number) => `${POKEAPI}/pokemon/versions/generation-vii/icons/${num}.png`;
 export const monStaticNum = (num: number) => `${POKEAPI}/pokemon/${num}.png`;
 
+/** Stones of the owner's Megas that borrow an official stone's icon of like colours. */
+const STONE_LIKE: Record<string, string> = { parasectite: 'scizorite', tropiusite: 'abomasite', whiscashite: 'gyaradosite', bronzongite: 'metagrossite', torkoalite: 'cameruptite', palossandite: 'tyranitarite' };
 const EXTRA_ICONS: Record<string, string> = {
   bigpearl: `${POKEAPI}/items/big-pearl.png`, superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',
   abilitycapsule: 'ability_capsule', expcandyxs: `${POKEAPI}/items/exp-candy-xs.png`, expcandys: `${POKEAPI}/items/exp-candy-s.png`, expcandym: `${POKEAPI}/items/exp-candy-m.png`, expcandyl: `${POKEAPI}/items/exp-candy-l.png`, expcandyxl: `${POKEAPI}/items/exp-candy-xl.png`, fullrestore: 'full_restore', fullheal: 'full_heal', maxether: 'max_ether', maxelixir: 'max_elixir',
@@ -79,6 +81,7 @@ export function itemSrcs(key: string): string[] {
   if (id === 'torterrite') id = 'venusaurite';
   if (id === 'serperiorite') id = 'sceptilite';
   if (id === 'samurottite') id = 'galladite';
+  id = STONE_LIKE[id] ?? id;
   const extra = EXTRA_ICONS[id];
   if (extra) return extra.startsWith('http') ? [extra] : [`${PR}/items/${extra}.png`, ...(EXTRA_FALLBACK[id] ? [EXTRA_FALLBACK[id]] : [])];
   const mapped = A.items[id];

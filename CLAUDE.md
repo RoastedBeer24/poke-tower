@@ -840,7 +840,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Wind Rider, by Pokémon Azabache; stats as their authors made them) with stones Flygonite / Jumpluffite (sold like any Mega
   Stone). Sprites: `tools/fanmega.py` (from `tools/town/packs/`, shrunk to 1x) → `public/pokemon/[back/][shiny/]<330|189>-mega`
   atlases, read through `assets.ts` `LOCAL_MONS`; Flygonite's icon → `public/items/flygonite.png`, Jumpluffite borrows Venusaurite's.
-  Next Megas: `docs/mega-ideas.md` (the owner's designs + who NOT to propose: gimmick / cult Pokemon like Unown or Kecleon are not "minor", they are meant to be that; no Mega or similar for them).
+  Six more for little-used Pokemon (2026-12, owner's designs, `docs/mega-ideas.md`; tests `tests/newMegas.test.ts`): `parasectmega` Grass/Ghost 기생 `parasitism` (who knocks
+  it out with a move loses 1/8 a turn until it leaves: a volatile), `tropiusmega` Grass/Fairy 풍요의뿔 `hornofplenty` (1/16 a turn, 1/8 on Grassy Terrain), `whiscashmega` Water/Dragon Strong Jaw,
+  `bronzongmega` Steel/Ghost 무아 `selflessness` (clears every stat change on entry, nobody's stats change while it is there: `onAnyTryBoost`; anything setting `boosts` directly must ask it, as
+  타임리콜 does), `torkoalmega` Fire Steam Engine, `palossandmega` Ghost/Ground 모래굳히기 `sandhardening` (1/8 a turn in a sandstorm). They wait for the owner's Gemini sheets (front / back:
+  a still, 8 idle frames, 8 gesture frames, 4x2): until then they show the original's sprite (no `LOCAL_MONS` entry). New move 드래곤팽 `dragonchomp` (newMoves.ts; NOT `dragonfang`, that is the held item).
+  Who NOT to propose for Megas (`docs/mega-ideas.md`: gimmick / cult Pokemon like Unown or Kecleon are not "minor", they are meant to be that; no Mega or similar for them).
   The owner's OWN Megas (owner's call, an exception to the PixelLab rule below): drawn new with PixelLab `generate-image-v2` (the
   original's battle sprite as subject reference + style image, the owner's concept as text; 4 drafts, the owner picks), then an idle
   loop with `animate-with-text-v3` (8 frames; frame 0 of its output drifts, so frames 1-8 are kept), the back sprite generated from the

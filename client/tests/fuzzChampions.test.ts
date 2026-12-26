@@ -15,7 +15,7 @@ import type { Mon } from '../src/game/types';
 const ABILITIES = ['sandspirit', 'savagefang', 'flamerush', 'blazingfur', 'meteorfist', 'santasack', 'sharpmelody', 'gorgeouswings', 'toxicscales',
   'auraguard', 'specialorder', 'megasol', 'piercingdrill', 'dragonize', 'eelevate', 'firemane', 'spicyspray', 'unseenfist', 'emergencyexit', 'wimpout',
   'toxicboost', 'flashfire', 'naturalcure', 'regenerator', 'healer', 'stalwart', 'berserk', 'angershell', 'powerconstruct',
-  'simianmastery', 'keenpincer', 'queenscommand', 'steelworker', 'xrayvision', 'weaving', 'cunning'];
+  'simianmastery', 'keenpincer', 'queenscommand', 'steelworker', 'xrayvision', 'weaving', 'cunning', 'parasitism', 'hornofplenty', 'selflessness', 'sandhardening'];
 
 function megaMon(id: string, seed: number): Mon {
   const sp = Dex.species.get(id);

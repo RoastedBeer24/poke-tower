@@ -104,7 +104,7 @@ const LUCK_NEVER_MOVES = ['darkvoid', 'belch', 'spitup', 'swallow', 'stuffcheeks
   'twister', 'vinewhip', 'watergun', 'withdraw'];
 // wonderguard: a foe with it can't be beaten without a super-effective move: an unwinnable round (owner's call)
 const LUCK_NEVER_ABILITIES = ['wonderguard', 'commander', 'gulpmissile', 'honeygather', 'pickup', 'plus', 'minus', 'friendguard',
-  'ballfetch', 'emergencyexit', 'grasspelt', 'icebody', 'leafguard', 'rattled', 'steadfast', 'wimpout'];
+  'ballfetch', 'emergencyexit', 'grasspelt', 'icebody', 'sandhardening', 'leafguard', 'rattled', 'steadfast', 'wimpout'];
 const LUCK_DOUBLES_MOVES = ['helpinghand', 'aromaticmist', 'coaching', 'allyswitch', 'afteryou', 'quash', 'instruct', 'followme', 'ragepowder', 'decorate',
   'healpulse', 'floralhealing',   // in singles their only target is the foe
   'growl', 'leer', 'tailwhip', 'playnice', 'confide'];   // spread stat drops: only worth it against two

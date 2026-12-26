@@ -262,6 +262,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           else if (f === 'Sandstorm') msg(`모래바람이 ${nm}에게 몰아쳤다!`);
           else if (f === 'confusion') msg(`영문도 모른 채 자신을 공격했다!`);
           else if (f.includes('Leech Seed')) msg(`씨뿌리기가 ${nm}의 체력을 빼앗는다!`);
+          else if (f === 'Parasitism') msg(`몸에 기생한 버섯이 ${nm}의 체력을 빼앗는다!`);
           else if (f.includes('Stealth Rock')) msg(`뾰족한 바위가 ${nm}에게 박혔다!`);
           else if (f.includes('Steelsurge')) msg(`날카로운 강철 조각이 ${nm}에게 박혔다!`);
           else if (['High Jump Kick', 'Jump Kick', 'Storm Dive', 'highjumpkick', 'jumpkick', 'stormdive'].includes(f)) msg(`${eun(nm)} 기세 좋게 땅에 부딪혔다!`);
@@ -482,6 +483,7 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
         else if (e === 'Future Sight') msg(`${eun(nm)} 미래에 공격을 보냈다!`);
         else if (e === 'Doom Desire') msg(`${eun(nm)} 파멸의소원을 미래에 맡겼다!`);
         else if (e === 'Uproar') msg(parts.includes('[upkeep]') ? `${eun(nm)} 소란을 피우고 있다!` : `${eun(nm)} 소란을 피우기 시작했다!`);
+        else if (e === 'Parasitism') msg(`${nm}의 몸에 버섯이 기생했다!`);
         else if (e === 'Tar Shot') msg(`${eun(nm)} 불꽃에 약해졌다!`);
         else if (e === 'Power Trick') msg(`${eun(nm)} 공격과 방어를 맞바꿨다!`);
         else if (e === 'Power Shift') msg(`${eun(nm)} 공격과 방어를 맞바꿨다!`);
@@ -610,6 +612,12 @@ export function parseLog(lines: string[], name: Namer, perspective = 'p1'): BEve
           ab(tg, e, true);
           msg(`[${nm}의 ${koAbility(e)}]`);
           msg(`${name(tg.side, tg.index)}의 특성이 ${iga(koAbility(e))} 되었다!`);
+        }
+        // 무아: "|-activate|HOLDER|ability: Selflessness|the Pokemon whose stats stay".
+        else if (e === 'Selflessness') {
+          const tg = parseIdent(parts[3]);
+          msg(`[${nm}의 ${koAbility(e)}]`);
+          msg(`${tg ? name(tg.side, tg.index) : nm}의 능력은 변하지 않는다!`);
         }
         else if (e === 'Poltergeist') msg(`${eun(nm)} ${eul(koItem(parts[3] ?? ''))} 지니고 있다!`);
         else if (e === 'Eerie Spell' || e === 'Spite') msg(`${nm}의 ${koMove(parts[3] ?? '')}의 PP가 ${parts[4] ?? ''} 줄었다!`);
