@@ -2,6 +2,7 @@
 // (Its old 게임 app moved to the Game Corner's 게임기: TownLobby `machine`.)
 import { useState } from 'react';
 import { useApp } from '../store';
+import { toldWild } from '../../game/worldMap';
 import { tpText } from '../../game/tp';
 import { monStatic } from '../assets';
 import { Modal } from './bits';
@@ -28,8 +29,9 @@ const APPS: { id: RotomApp; icon: string; label: string; note: string }[] = [
   { id: 'work', icon: '↻', label: '작업 현황', note: '원정 · 가공기 · 제련로 한 번에 받고 다시 돌리기' },
 ];
 
-export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTaxi, onGo, first }: { /** 「오늘」 rows that lead out of the phone */ onGo?: (g: TodayGo) => void; first?: string; onClose: () => void; start?: RotomApp; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
+export function SmartRotom({ onClose, start, here = 'mauville', wild: allWild = [], onTaxi, onGo, first }: { /** 「오늘」 rows that lead out of the phone */ onGo?: (g: TodayGo) => void; first?: string; onClose: () => void; start?: RotomApp; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
   const tp = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta.tp ?? 0 : 0));
+  const wild = toldWild(here, allWild);
   const [app, setApp] = useState<RotomApp | null>(start ?? null);
   // an app opened straight from outside (menus, 빠른 검색) closes the phone with it
   const back = () => (start === app ? onClose() : setApp(null));

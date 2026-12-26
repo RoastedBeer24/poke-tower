@@ -6,6 +6,7 @@
 // seat (game/games/common.ts setSeat), so closing the game or reloading settles fairly. A host who leaves hands the room
 // to the next player (sys 'handover'), who rebuilds the table from its last view (a hand in play is called off: hold'em
 // chips put in go back, a blackjack round pays as it stood).
+import { noteUse } from '../../game/stats';
 import { useSyncExternalStore } from 'react';
 import { api } from '../../net/api';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
@@ -226,7 +227,7 @@ const io = (game: CardGame): TableIo => ({
   stake: (n, first) => {
     let ok = true;
     updateSlot(s => {
-      if (first) { ok = (s.meta.tp ?? 0) >= n; startPlay(s.meta, game, ok ? n : 0); }
+      if (first) { ok = (s.meta.tp ?? 0) >= n; startPlay(s.meta, game, ok ? n : 0); noteUse(s.meta, 'cardroom'); }
       else ok = stakeMore(s.meta, game, n);
     });
     return ok;

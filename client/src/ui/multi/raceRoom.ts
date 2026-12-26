@@ -3,6 +3,7 @@
 // next race. Messages: 'rr-hello' (name, page id), 'rr-slip' (my whole slip for race no.), 'rr-ready', host only 'rr-open' / 'rr-draw' /
 // 'rr-next'; 'rr-bye'; the host answers with 'rr-view' to all; 'rr-cheer' goes straight to everyone. A host who leaves hands the
 // room to the next player, who goes on from its last view (the run included, so a race on its way is never lost).
+import { noteUse } from '../../game/stats';
 import { useSyncExternalStore } from 'react';
 import { api } from '../../net/api';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
@@ -102,7 +103,7 @@ let seenEnd = 0; // the race whose finish this screen has shown
 const io: RaceIo = {
   stake: n => {
     let ok = false;
-    updateSlot(s => { ok = (s.meta.tp ?? 0) >= n; if (ok) startPlay(s.meta, 'race', n); });
+    updateSlot(s => { ok = (s.meta.tp ?? 0) >= n; if (ok) { startPlay(s.meta, 'race', n); noteUse(s.meta, 'raceroom'); } });
     return ok;
   },
   pay: (n, cost) => { const { paid } = payRound('race', n); cornerResult(paid, cost); set({ won: { no: mine.no, paid, cost } }); },

@@ -45,6 +45,10 @@ export const GAMES: Record<GameId, GameInfo> = {
 };
 export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz) as MachineGameId[];
 export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
+/** Games chosen in one window (owner's call, 2026-12; ui/components/games/GamePick.tsx): the card counter's, the 퍼즐 게임기's 「퍼즐」 row. */
+export const CARD_GAMES = ['blackjack', 'holdem', 'mahjong'] as const satisfies readonly GameId[];
+export const PUZZLE_GAMES = ['picross', 'pokedoku', 'pokepips'] as const satisfies readonly GameId[];
+export const inPick = (id: GameId) => ([...CARD_GAMES, ...PUZZLE_GAMES] as GameId[]).includes(id);
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
 
 export const gameDay = () => new Date().toDateString();

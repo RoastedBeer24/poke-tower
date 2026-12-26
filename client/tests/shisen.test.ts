@@ -170,11 +170,11 @@ describe('boards', () => {
 
 describe('pay', () => {
   it('pays by time, the daily half again', () => {
-    expect(shisenPay(6 * 60000, false)).toBe(840);
-    expect(shisenPay(3 * 60000, false)).toBe(840 + 3 * 56);
-    expect(shisenPay(10 * 60000, false)).toBe(840 - 4 * 56);
-    expect(shisenPay(60 * 60000, false)).toBe(420);
-    expect(shisenPay(6 * 60000, true)).toBe(1260);
+    expect(shisenPay(200_000, false)).toBe(467);
+    expect(shisenPay(140_000, false)).toBe(467 + 56);
+    expect(shisenPay(260_000, false)).toBe(467 - 56);
+    expect(shisenPay(60 * 60000, false)).toBe(233);
+    expect(shisenPay(200_000, true)).toBe(700);
     for (let m = 1; m < 30; m++) expect(shisenPay(m * 60000, false)).toBeGreaterThanOrEqual(shisenPay((m + 1) * 60000, false));
   });
   it('has its explanation', () => {

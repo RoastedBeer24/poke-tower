@@ -15,7 +15,7 @@
 // more. Rain days (drawn from the local day number, so every device agrees; ~20%, fewer in winter, which has snow days
 // instead) keep every planted plot wet all day. The 가공기 turns crops into goods worth about x2.25 their inputs (real
 // time, finishes offline), shipped like anything else and taken by the café as premium ingredients.
-import { noteStat } from './stats';
+import { noteStat, noteUse } from './stats';
 import type { Meta, Mon } from './types';
 import { species, koItem } from './dex';
 import { noteDiary } from './diary';
@@ -1340,7 +1340,9 @@ export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, nu
   petDaily(meta, h, hp.team!, now);
   barnDaily(meta, h, now);
   settleMush(h, now, hp.spore);
-  return collectBatches(h, now);
+  const was = (h.machines ?? []).length, got = collectBatches(h, now);
+  noteUse(meta, 'batch', was - (h.machines ?? []).length);
+  return got;
 }
 function rainPetOf(h: HomeSave, t: FarmTeam | undefined) { if (t && hasAb(t, 'drizzle')) h.rainPet = 1; else delete h.rainPet; }
 

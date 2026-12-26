@@ -1,6 +1,6 @@
 // 빠른 검색's places inside places: the town's counters and rooms, and the tile in front of each game (tests/quickSearch.test.ts
 // checks that every tile can be stood on: move an entry here when its machine or counter moves in TownLobby).
-import { GAMES, type GameId } from './games/common';
+import { CARD_GAMES, GAMES, PUZZLE_GAMES, type GameId } from './games/common';
 import { STALLS } from './bazaar';
 import { HOME_NODE } from './worldMap';
 
@@ -29,11 +29,10 @@ export const gameSpot = (id: GameId): { map: string; at?: At; where: string } =>
   const g = GAMES[id];
   if (id === 'cafe') return { map: HOME_NODE.key, where: '마이 하우스의 부엌' };
   if (id === 'fishing') return { map: 'asdal/beach', where: '물빛 해변의 물가' };
-  if (g.quiz) return { map: 'corner', at: at(1, 3, 'up'), where: '게임코너 퍼즐 게임기' };
+  if (g.quiz || (PUZZLE_GAMES as readonly GameId[]).includes(id)) return { map: 'corner', at: at(1, 3, 'up'), where: '게임코너 퍼즐 게임기' };
   if (g.machine) return { map: 'corner', at: at(0, 3, 'up'), where: '게임코너 게임기' };
-  if (id === 'mahjong') return { map: 'corner', at: at(9, 9, 'left'), where: '게임코너 마작 기계' };
   if (id === 'toto') return { map: 'corner', at: at(10, 4, 'up'), where: '게임코너 배틀 토토 창구' };
-  if (id === 'blackjack' || id === 'holdem') return { map: 'corner', at: at(14, 4, 'up'), where: '게임코너 카드 카운터' };
+  if ((CARD_GAMES as readonly GameId[]).includes(id)) return { map: 'corner', at: at(14, 4, 'up'), where: '게임코너 카드 카운터' };
   if (id === 'wheel') return { map: 'corner', at: at(13, 7, 'right'), where: '게임코너 룰렛 테이블' };
   if (id === 'sicbo') return { map: 'corner', at: at(17, 7, 'right'), where: '게임코너 주사위 테이블' };
   return { map: 'corner', at: at(9, 6, 'left'), where: '게임코너 오락기' };

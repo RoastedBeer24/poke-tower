@@ -4,6 +4,7 @@
 // day gives it a chance of silver / gold stars. Everything is seeded by the day and the Pokemon, so two devices settle a
 // day the same way (homeSync.ts pays back what both gathered or both fed). home.ts tick calls barnDaily.
 // home.ts and this file import each other: nothing of home.ts may be read while this file loads.
+import { noteUse } from './stats';
 import type { Meta, Mon } from './types';
 import { Rng } from './rng';
 import { species } from './dex';
@@ -122,6 +123,7 @@ export function gatherBarn(meta: Meta, uid?: string): [AnimalGood, number, numbe
     const t = out.get(o.g) ?? [0, 0, 0];
     out.set(o.g, [t[0] + o.q[0], t[1] + o.q[1], t[2] + o.q[2]]);
   }
+  noteUse(meta, 'barn', [...out.values()].reduce((a, q) => a + q[0] + q[1] + q[2], 0));
   return [...out].map(([g, q]) => [g, ...q]);
 }
 /** 쓰다듬기 in the barn: friendship once a day each (the farm Pokemon's own day mark). How many were glad. */

@@ -6,6 +6,7 @@
 // they leave a spore (Scarlet / Violet's materials) that makes a log's next picking a gold one.
 // Time is settled on a fixed 10-minute grid, so however often (or on whichever device) it is settled the result is the same.
 // home.ts and this file import each other: nothing of home.ts may be read while this file loads.
+import { noteUse } from './stats';
 import type { Meta, Mon } from './types';
 import { species } from './dex';
 import { addLog, EXTRA_TEXT } from './farmLog';
@@ -126,6 +127,7 @@ export function pickLog(meta: Meta, i: number, r: () => number = Math.random): P
   for (const m of keep) if (!spore && r() < SPORE_CHANCE) { const k = keeperOf(m); spore = k === 'any' || !k ? (r() < 0.5 ? 'shroomspore' : 'foongspore') : k; }
   if (spore) h.goods[spore] = (h.goods[spore] ?? 0) + 1;
   h.xp += Math.max(1, Math.round(CROPS[x.c].xp / 2));
+  noteUse(meta, 'mush');
   const done = x.n + 1;
   // A used-up log leaves its place with its last picking noted: the same picking on two devices counts once.
   h.logs = l;

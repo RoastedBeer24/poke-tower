@@ -8,8 +8,10 @@ export function timePay(par: number, secs: number, bonus = 1): number {
   const f = Math.max(SLOWEST, FASTEST - (FASTEST - 1) * (Math.max(0, secs) / par));
   return Math.round(((PUZZLE_RATE * par) / 60) * f * bonus);
 }
+/** 「3분 20초」 */
+export const minText = (s: number) => `${Math.floor(s / 60)}분${s % 60 ? ` ${Math.round(s % 60)}초` : ''}`;
 /** What a menu says about it. */
-export const timePayText = (par: number, bonus = 1) => `기준 ${Math.round(par / 60)}분에 ${Math.round(parPay(par) * bonus).toLocaleString()} TP · 1분 빠르거나 늦을 때마다 ±${Math.round(PUZZLE_RATE * (FASTEST - 1) * bonus)} TP (적어도 절반)`;
+export const timePayText = (par: number, bonus = 1) => `기준 ${minText(par)}에 ${Math.round(parPay(par) * bonus).toLocaleString()} TP · 1분 빠르거나 늦을 때마다 ±${Math.round(PUZZLE_RATE * (FASTEST - 1) * bonus)} TP (적어도 절반)`;
 /** TP on straight lines between [score, TP] points (scores rising). */
 export function scorePay(points: readonly (readonly [number, number])[], x: number): number {
   if (x <= points[0]![0]) return points[0]![1];

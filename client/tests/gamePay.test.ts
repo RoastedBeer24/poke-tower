@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parPay, scorePay, timePay } from '../src/game/games/pay';
+import { minText, parPay, scorePay, timePay } from '../src/game/games/pay';
 import { DOKU_PAR, dokuPay } from '../src/game/games/pokedoku';
 import { PIPS_LEVELS, pipsPay } from '../src/game/games/pokepips';
 import { PIC_SIZES, picrossPay } from '../src/game/games/picross';
@@ -46,7 +46,7 @@ describe('what the machines pay follows the time or the score', () => {
     for (const n of [3, 6, 9] as const) expect(text('pokedoku')).toContain(`${DOKU_PAR[n] / 60}분에 ${parPay(DOKU_PAR[n]).toLocaleString()}`);
     for (const l of ['normal', 'hard'] as const) expect(text('pokepips')).toContain(`${PIPS_LEVELS[l].par / 60}분에 ${parPay(PIPS_LEVELS[l].par).toLocaleString()}`);
     for (const z of ['s', 'm', 'l'] as const) expect(text('picross')).toContain(`${PIC_SIZES[z].par / 60}분에 ${parPay(PIC_SIZES[z].par).toLocaleString()}`);
-    expect(text('shisen')).toContain(`${SHISEN_PAR / 60}분에 ${parPay(SHISEN_PAR)}`);
+    expect(text('shisen')).toContain(`${minText(SHISEN_PAR)}에 ${parPay(SHISEN_PAR)}`);
     for (const t of CHO_TIMES) expect(text('worddict')).toContain(t ? `${t}초 ${Math.round(choAnswerPay(t, t, false))}~${Math.round(choAnswerPay(t, 0, false))}` : `문항마다 ${choAnswerPay(0, 0, false)}`);
     for (const [x, y] of PEDIA_PAY.slice(1)) expect(text('pokepedia')).toMatch(new RegExp(`${x}점(부터)? ${y}`));
     for (const [x, y] of TS_PAY.slice(1)) expect(text('typespeed')).toContain(`${Math.round(x * 100)}%면 ${y}`);

@@ -373,7 +373,7 @@ export function dailySeed(day: number): number {
 }
 export const freeSeed = () => Math.floor(Math.random() * 2 ** 31);
 /** The usual time for a board (26 lines on average), seconds. */
-export const SHISEN_PAR = 6 * 60;
+export const SHISEN_PAR = 200;   // seconds (owner's call, 2026-12: it was 6 minutes, cleared in under 3)
 export const shisenPay = (ms: number, daily: boolean) => timePay(SHISEN_PAR, ms / 1000, daily ? 1.5 : 1);
 export const mmss = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 

@@ -1,5 +1,5 @@
 // 스마트로토무 지도 앱 (owner's pick 19): the outdoor places as a schematic (game/worldMap.ts WORLD), where you are, each
-// place's weather and the wild Pokemon out there right now, with alerts for legends, shinies and 우두머리.
+// place's weather and the wild Pokemon out there right now, with alerts for legends and shinies near you (worldMap.ts toldWild) and 우두머리.
 import { useState } from 'react';
 import { Modal } from './bits';
 import { koSpecies, species } from '../../game/dex';
@@ -33,7 +33,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
       <div className="col" style={{ gap: 10 }}>
         {alerts.length > 0 && (
           <div className="box" style={{ fontSize: 13, borderColor: '#e8574a' }}>
-            <b>로토! 출몰 알림</b>
+            <b>로토! 출몰 알림</b> <span className="muted">이로치와 전설은 지금 있는 곳과 이웃한 지역만</span>
             {alerts.map((w, i) => <div key={i}>{tag(w)} {w.alpha ? '우두머리 ' : w.legend ? '전설의 포켓몬 ' : '빛나는 '}{koSpecies(w.sp)} — {WORLD.find(n => n.key === w.map)?.name}</div>)}
           </div>
         )}

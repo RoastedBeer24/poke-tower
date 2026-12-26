@@ -1,5 +1,6 @@
 // 우두머리 with a friend (ui/multi/alphaMulti.ts): each player picks two box Pokemon, the host starts the doubles battle,
 // and a win sends both back to town with their own catch throw (AlphaBattle.tsx setAlphaWon → TownLobby takeAlphaCatch).
+import { noteUse } from '../../game/stats';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
@@ -36,7 +37,7 @@ export function AlphaRoomScreen() {
   useEffect(() => {
     if (st?.phase !== 'won' || !st.players.includes(me) || wonKept.current === st.foe.id) return;
     wonKept.current = st.foe.id;
-    updateSlot(s => beatAlpha(s.meta, st.foe.id, st.foe.w));
+    updateSlot(s => { beatAlpha(s.meta, st.foe.id, st.foe.w); noteUse(s.meta, 'alphaMultiWin'); });
   }, [st?.phase, st?.foe.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!code) go('lobby'); }, [code]);
   const box = (meta.storage?.mons ?? []).filter(m => !m.trialDay);

@@ -5,7 +5,7 @@
 import { addBalls } from './catch';
 import type { Meta } from './types';
 import { addTp, today } from './tp';
-import { noteStat } from './stats';
+import { noteStat, noteUse } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
@@ -622,6 +622,7 @@ export function collectSmelt(meta: Meta, now = Date.now()): [Ore, number][] {
     return false;
   });
   if (!f.smelt.length) delete f.smelt;
+  noteUse(meta, 'smelt', out.length);
   return out;
 }
 

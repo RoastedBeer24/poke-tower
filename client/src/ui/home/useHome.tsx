@@ -14,7 +14,7 @@ import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { loadFollowers } from '../follow';
-import { noteStat } from '../../game/stats';
+import { noteStat, noteUse } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { wildShiny } from '../../game/sandwich';
 import { eun, eul, iga, ida } from '../../game/battle/josa';
@@ -509,7 +509,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         return { name: '숙성통', text: `${GOOD_KO[a.g]} ${a.n}개가 익어 가고 있다. 지금: ${STAR_KO[st]}${left > 0 ? `\n다음 단계까지 약 ${left >= 1 ? `${Math.ceil(left)}일` : `${Math.max(1, Math.ceil(left * 24))}시간`}` : '\n더 익지 않는다. 꺼낼 때다!'}`,
           choices: [{ label: '꺼내기', run: () => {
             let got: ReturnType<typeof emptyCask> = null;
-            updateSlot(s => { got = emptyCask(homeOf(s.meta), i, Date.now()); });
+            updateSlot(s => { got = emptyCask(homeOf(s.meta), i, Date.now()); if (got) noteUse(s.meta, 'cask'); });
             const g = got as ReturnType<typeof emptyCask>;
             if (g) { sfx(g[2] ? 'level' : 'confirm'); toast(`${GOOD_KO[g[0]]} ${g[1]}개를 꺼냈어요 (${STAR_KO[g[2]]}). 창고에 들어갔어요.`); }
           } }, ...moveChoice(`cask${i}` as BuildingId), stop] };

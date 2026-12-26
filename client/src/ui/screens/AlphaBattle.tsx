@@ -1,6 +1,7 @@
 // 우두머리 포켓몬 (game/catch.ts isAlpha): three box Pokemon (Lv.50 healed copies, like a practice battle) against the
 // 우두머리 at Lv.ALPHA_LEVEL. A win marks it beaten for the window (beatAlpha) and hands the catch back to the town, which
 // opens the catch window at once (takeAlphaCatch). A loss leaves it where it was; it can be tried again in its window.
+import { noteUse } from '../../game/stats';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go } from '../store';
 import { updateSlot } from '../save';
@@ -38,6 +39,7 @@ export function AlphaScreen() {
   const back = () => { music('town'); go('lobby'); };
   const end = (o: ControllerOutcome) => {
     setFight(false);
+    updateSlot(s => noteUse(s.meta, o.winner === 'p1' ? 'alphaWin' : 'alphaLose'));
     if (o.winner === 'p1') {
       updateSlot(s => beatAlpha(s.meta, foe.id, foe.w));
       alpha.won = { ...foe, alpha: true };

@@ -190,6 +190,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (`typespeed.ts`: 20 defenders, the strongest of four types in 2.5 s), 포케도쿠 (`pokedoku.ts`), 포케핍스 (`pokepips.ts`), 진화 사천성 (`shisen.ts`: evolution lines joined by paths with at most
   two turns, waypoints = trade / items, boards built backwards so every one is clearable, a daily board + free play, progress per device in
   localStorage `pt:shisen:*`), 포켓몬 사전 (`worddict.ts`: CrossWord Rush's rules on two dictionaries, 포켓몬 이름 / 기술명: 러시 (cross the last word), 크러시 (drag words off a syllable board), 초성퀴즈). Original Pokemon only.
+  Chosen in one window (owner's call, 2026-12: `ui/components/games/GamePick.tsx`, corners 'cards' / 'puzzles'): `CARD_GAMES` (블랙잭 / 홀덤 / 마작; the counter, its dealer and the mahjong machines all open it) and
+  `PUZZLE_GAMES` (피크로스 / 포케도쿠 / 포케핍스 = the 퍼즐 게임기's 「퍼즐」 row); `inPick` leaves them out of the machines' own lists.
   포켓몬 피크로스 (`games/picross.ts`, `Picross.tsx`; colour nonograms (owner's call: no silhouettes)
   from `tools/picross.py`: each Gen 7 menu icon pixel for pixel (cropped, never scaled, 12-30 cells a side), colours merged
   to five (outline kept; close ones pulled apart, `spread`), kept only when a colour line solver finishes it;
@@ -621,7 +623,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   rewards `PLACE_STEPS` 25 / 50 / 75 / 100% via the inbox `placedex:<place>:<pct>`, paid by `noteSighting`) / 목격 · 포획 / 낚시 / 출하 (the
   old windows with `bare`, `bits.tsx` `MaybeModal`). 지도 app (`ui/components/RotomMap.tsx`, the phone): `game/worldMap.ts` `WORLD` (a new
   outdoor map = one entry: col / row / links), where you are (`placeOfMap`), each place's weather and the visitors out now (useTownLife `WildSeen`
-  incl. shiny / legend / alpha) with alerts. Minimap: `Town` `miniCv` on outdoor maps (walk / grass / water from the map JSON, doors, wild
+  incl. shiny / legend / alpha) with alerts; the phone tells shinies and legends only of the place you are in and its neighbours (`toldWild`, owner's call: it used to tell the whole world's). Minimap: `Town` `miniCv` on outdoor maps (walk / grass / water from the map JSON, doors, wild
   Pokemon, other players, you), 설정 「야외 미니맵 보이기」 (`settings.minimap`, default on; hidden on the home maps). Tests `tests/explore.test.ts`.
   더 깊은 야외 (2026-12): 초록 숲길's south path (x16-17, forest warps 6-7) → 안개 늪지 `asdal/swamp` (`maps/swamp.py`, Route 120's pieces:
   its 3x3 marsh set meets only grass (build check) in stepped shapes (inner corners = the middle piece, as Route 120), pools in the marsh and puddles on the grass as unions of 2x2 squares joined diagonally (Route 120's corner pieces + General's puddle sides / middle, `swamp.py` `wet`), no deep water (one water style), long grass; the town's rain / snow, else morning / evening

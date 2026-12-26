@@ -39,4 +39,14 @@ export function placeOfMap(key: string): MapNode | undefined {
   if (key === 'asdal/sunkship') return nodeOf('asdal/seafloor');
   return undefined;
 }
+/** 출몰 알림's reach (owner's call, 2026-12: it told every shiny and legend of the whole world): where you are and the places joined to it. */
+export function nearPlaces(here: string): Set<string> {
+  const n = placeOfMap(here) ?? nodeOf('mauville')!;
+  return new Set([n.key, ...n.links]);
+}
+/** What the phone knows about the visitors out now: farther than that, a legend is not told at all and a shiny one looks like any other. */
+export function toldWild<T extends { map: string; shiny?: boolean; legend?: boolean }>(here: string, wild: T[]): T[] {
+  const near = nearPlaces(here);
+  return wild.filter(w => near.has(w.map) || !w.legend).map(w => (near.has(w.map) || !w.shiny ? w : { ...w, shiny: false }));
+}
 export const placeName = (w: WildPlace) => WILD_PLACE_NAME[w];
