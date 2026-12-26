@@ -763,6 +763,12 @@ right away (then reported). Ask only real design decisions with no clear answer.
   X menu 「자전거」 (`TownLobby` `bikeKey` / `bikeOn` → `Town` props `bike` / `onBikeKey`); 자전거 가게 = Mauville's own bike shop, stamped back into
   the plaza (`plaza.py` 'B' at x38-42 y30-33, its door on a 2-wide road joined to the mine road, warp 2 → `MAP_MAUVILLE_CITY_BIKE_SHOP` = map `bikeshop`, owner `b0` → `BikeShop.tsx`); riding sprite = HGSS's
   CYCLEHERO / CYCLEHEROINE dressed by PixelLab outfit transfer (`hero_pl.py` `bike`) → `hero.py` `bike_sheet` → `chars/hero_<g>_bike.png`).
+  포켓몬 퍼즐리그 (owner's pick 13, 2026-12; 게임기 game 'pleague'): Pokemon Puzzle League. Rules `game/games/pleague.ts` (6x12, 60 steps a second, deterministic; `tickPl(board, input)` →
+  events, blocks sent in `b.out`, `sendTo` puts them on the other board; CPU `newCpu` / `cpuInput`; `RIVALS` = the ten stadium matches, 마라톤 by score), panels = the games' type icons
+  (`tools/pleague.py` → `public/pleague`). `viewOf(board)` = what is drawn AND what goes over the wire (`cleanView` checks it). UI `ui/components/games/PuzzleLeague.tsx`, drawing / keys / drag
+  `plDraw.ts`, notes `ui/plSound.ts`; `meta.pleague` {stage, score, chain: max, mon}. Friend match: `ui/multi/pleague.ts` (room kind 'pleague'; `leagueStep` = the host's lobby / result
+  rules) + `ui/screens/LeagueRoom.tsx` (screen 'leagueroom'): each player runs their OWN board from the same seed, sends its view 10 times a second and its blocks numbered; no TP,
+  stats 'pleague:online' / ':win'. Tests `tests/pleague.test.ts`, `tests/pleagueOnline.test.ts`.
   Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Online blackjack actions carry the hand index and card
   count they were pressed on (`ct-act` `h` / `k`); the host drops stale ones, so a double click never hits twice.
   Town movement rules (2026-12 audit): no diagonal steps anywhere (owner's call: `Town` `tryStepV` walks the facing direction only; the stick takes its stronger axis, two held keys the latest); walking on into a wandering Pokemon or person for `PUSH_MS` (450 ms) swaps places with it (a single bump still stops; not pond Pokemon or ones with `onTouch`);

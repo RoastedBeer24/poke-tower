@@ -290,6 +290,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['picross-200', 200, '피크로스 마스터', '포켓몬 피크로스를 200개 완성한다.'],
   ]),
   goal('shuffle-30', '셔플 고수', '포켓몬 셔플을 30번 클리어한다.', 'machine', '🔷', m => statOf(m, 'clear:shuffle'), 30),
+  goal('pleague-5', '퍼즐 도전자', '포켓몬 퍼즐리그 스타디움에서 독수까지 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 5),
+  goal('pleague-10', '퍼즐리그 챔피언', '포켓몬 퍼즐리그 스타디움에서 뮤츠를 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 10),
+  goal('pleague-chain', '연쇄의 달인', '포켓몬 퍼즐리그에서 5연쇄를 만든다.', 'machine', '🧩', m => m.pleague?.chain ?? 0, 5),
   goal('volley-10', '배구왕 피카츄', '피카츄 배구에서 10번 이긴다.', 'machine', '🏐', m => statOf(m, 'clear:volley'), 10),
   goal('athlon-30', '포켓슬론 선수', '포켓슬론에 30번 나간다.', 'machine', '🏅', m => statOf(m, 'play:athlon'), 30),
 

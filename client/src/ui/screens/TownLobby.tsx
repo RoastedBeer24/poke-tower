@@ -57,6 +57,8 @@ import { useTownLife, type CatchTarget } from './useTownLife';
 import { pendingForms, pickCatchForm } from '../../game/catch';
 import { enterAlphaRoom, isCatchTarget } from '../multi/alphaMulti';
 import { createVolleyRoom, enterVolleyRoom } from '../multi/volley';
+import { createLeagueRoom, enterLeagueRoom } from '../multi/pleague';
+import { partnerOf } from '../../game/games/pleague';
 import { createCardRoom } from '../multi/cards';
 import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
@@ -102,6 +104,7 @@ const PokepipsGame = lazyOf<Close>(() => import('../components/games/Pokepips'),
 const SpaWindow = lazyOf<Close>(() => import('../components/Spa'), 'SpaWindow');
 const SandwichWindow = lazyOf<Close>(() => import('../components/Sandwich'), 'SandwichWindow');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
+const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
 const AthlonGame = lazyOf<Close>(() => import('../components/games/Athlon'), 'AthlonGame');
 const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), 'BallRoulette');
@@ -159,7 +162,7 @@ const TRAVEL: [string, string, string][] = [
   ['house1', '도감 연구소', '퀴즈, 도감 평가'], [SMITHY, '타워 대장간', '대장일 → TP'], [UNDERGROUND, '지하 발굴장 (광산)', '대장간 앞 남쪽 길 아래 · 발굴, 광맥 채굴'],
 ];
 
-interface Ask { kind: 'pvp' | 'trade' | 'alpha' | 'volley'; code: string; name: string; foe?: CatchTarget }
+interface Ask { kind: 'pvp' | 'trade' | 'alpha' | 'volley' | 'pleague'; code: string; name: string; foe?: CatchTarget }
 interface RegionNpc { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face']; ore?: string[]; dig?: boolean }
 type RegionIndex = Record<string, { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[] }>;
 let regionCache: RegionIndex | null = null;
@@ -341,11 +344,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
-  const openRoom = (kind: 'volley' | 'blackjack' | 'holdem') => {
+  const openRoom = (kind: 'volley' | 'pleague' | 'blackjack' | 'holdem') => {
     const acc = getState().account;
     if (!acc || acc.offline) return;
-    const made = kind === 'volley' ? createVolleyRoom(acc.username, slot.character.name) : createCardRoom(acc.username, slot.character.name, kind);
-    void made.then(() => go(kind === 'volley' ? 'volleyroom' : 'cardroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.'));
+    const made = kind === 'volley' ? createVolleyRoom(acc.username, slot.character.name) : kind === 'pleague' ? createLeagueRoom(acc.username, slot.character.name, partnerOf(currentSlot().meta)) : createCardRoom(acc.username, slot.character.name, kind);
+    void made.then(() => go(kind === 'volley' ? 'volleyroom' : kind === 'pleague' ? 'leagueroom' : 'cardroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.'));
   };
   const withFriends = (t: ReturnType<typeof gameMenu>, extra: { label: string; run: () => void }[]) =>
     getState().account?.offline !== false ? t : { ...t, choices: [...t.choices.slice(0, -1), ...extra, t.choices[t.choices.length - 1]!] };
@@ -617,7 +620,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('d4', 20, 7, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']).choices, { face: 'left' }),
         ...[18, 19, 20, 21].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
         // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
-        { id: 'machine0', kind: 'sign' as const, x: 0, y: 2, talk: () => withFriends(gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES), [{ label: '피카츄 배구 · 친구와 대전', run: () => openRoom('volley') }]) },
+        { id: 'machine0', kind: 'sign' as const, x: 0, y: 2, talk: () => withFriends(gameMenu('게임기', '포켓몬 게임이 잔뜩 들어 있는 게임기다. 무엇을 할까?', MACHINE_GAMES), [{ label: '피카츄 배구 · 친구와 대전', run: () => openRoom('volley') }, { label: '퍼즐리그 · 친구와 대전', run: () => openRoom('pleague') }]) },
         // the right console = 퍼즐 게임기 (pokequiz.app / cwrush.com style quiz and puzzle games)
         { id: 'machine1', kind: 'sign' as const, x: 1, y: 2, talk: () => gameMenu('퍼즐 게임기', '포켓몬 퀴즈와 퍼즐이 들어 있는 게임기다. 무엇을 할까?', QUIZ_GAMES) },
         ...(rain ? [npc('rain1', 12, 9, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
@@ -859,8 +862,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // Get a room code first and send the request over the town room, then move into the new room.
     void api.createRoom('versus').then(({ room: code }) => {
       r.send({ t: 'ask', to: v.id, kind, code, name: myName } satisfies Ask & { t: string; to: string });
-      if (kind === 'pvp') enterPvp(code, account.username, myName, 'singles'); else if (kind === 'volley') enterVolleyRoom(code, account.username, myName); else enterTrade(code, account.username, myName);
-      go(kind === 'pvp' ? 'pvp' : kind === 'volley' ? 'volleyroom' : 'trade');
+      if (kind === 'pvp') enterPvp(code, account.username, myName, 'singles'); else if (kind === 'volley') enterVolleyRoom(code, account.username, myName); else if (kind === 'pleague') enterLeagueRoom(code, account.username, myName, partnerOf(currentSlot().meta)); else enterTrade(code, account.username, myName);
+      go(kind === 'pvp' ? 'pvp' : kind === 'volley' ? 'volleyroom' : kind === 'pleague' ? 'leagueroom' : 'trade');
     }, () => toast('방을 만들 수 없어요.'));
   };
   const offline = !account || account.offline;
@@ -894,6 +897,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     { label: '대전 신청', run: () => ask(v, 'pvp'), disabled: offline },
     { label: '교환 신청', run: () => ask(v, 'trade'), disabled: offline },
     { label: '피카츄 배구 신청', run: () => ask(v, 'volley'), disabled: offline },
+    { label: '퍼즐리그 신청', run: () => ask(v, 'pleague'), disabled: offline },
     { label: '친구 신청', run: () => void api.addFriend(v.id).then(() => toast(`${v.name}에게 친구 신청을 보냈어요.`), e => toast((e as Error).message)), disabled: offline },
   ];
   const onAsk = (a: Ask) => {
@@ -908,9 +912,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ] });
       return;
     }
-    if (a.kind === 'volley') {
-      setNotice({ name: a.name, text: `${a.name}에게서 피카츄 배구 대전 신청이 왔다!\n\n받을까?`, choices: [
-        { label: '받는다', run: () => { if (!joinRoomOf('volley', a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
+    if (a.kind === 'volley' || a.kind === 'pleague') {
+      setNotice({ name: a.name, text: `${a.name}에게서 ${a.kind === 'volley' ? '피카츄 배구' : '퍼즐리그'} 대전 신청이 왔다!\n\n받을까?`, choices: [
+        { label: '받는다', run: () => { if (!joinRoomOf(a.kind, a.code)) toast('지금은 방에 들어갈 수 없어요.'); } },
         { label: '거절한다', run: () => undefined },
       ] });
       return;
@@ -1021,6 +1025,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sandwich' && <SandwichWindow onClose={() => setCorner(null)} />}
       {corner === 'poffin' && <PoffinWindow onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
+      {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
       {corner === 'athlon' && <AthlonGame onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}

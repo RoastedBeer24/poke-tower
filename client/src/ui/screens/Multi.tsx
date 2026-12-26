@@ -13,6 +13,8 @@ import { updateSlot } from '../save';
 import { newRun } from '../../game/run';
 import { wireVersus } from '../multi/versusClient';
 import { createVolleyRoom } from '../multi/volley';
+import { createLeagueRoom } from '../multi/pleague';
+import { partnerOf } from '../../game/games/pleague';
 import { createCardRoom } from '../multi/cards';
 
 const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
@@ -49,10 +51,11 @@ export function Multi() {
     }
   }
 
-  async function makeCorner(kind: 'volley' | 'blackjack' | 'holdem') {
+  async function makeCorner(kind: 'volley' | 'pleague' | 'blackjack' | 'holdem') {
     setBusy(true);
     try {
       if (kind === 'volley') { await createVolleyRoom(me, profile.name); go('volleyroom'); }
+      else if (kind === 'pleague') { await createLeagueRoom(me, profile.name, partnerOf(currentSlot().meta)); go('leagueroom'); }
       else { await createCardRoom(me, profile.name, kind); go('cardroom'); }
     } catch {
       toast('방을 만들 수 없어요. 서버 연결을 확인하세요.');
@@ -77,10 +80,11 @@ export function Multi() {
           <h2>게임 코너 · 친구와 함께</h2>
           <div className="row">
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('volley')}>🏐 피카츄 배구 대전 (2인)</button>
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('pleague')}>🧩 퍼즐리그 대전 (2인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('blackjack')}>🂡 블랙잭 테이블 (~4인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('holdem')}>♠ 홀덤 테이블 (2~4인)</button>
           </div>
-          <p className="muted" style={{ fontSize: 12 }}>방을 연 뒤 「친구 초대」로 온라인 친구를 불러요. 카드 테이블의 판돈과 칩은 각자 자기 TP로 오가고, 피카츄 배구는 TP 없이 겨뤄요.</p>
+          <p className="muted" style={{ fontSize: 12 }}>방을 연 뒤 「친구 초대」로 온라인 친구를 불러요. 카드 테이블의 판돈과 칩은 각자 자기 TP로 오가고, 피카츄 배구와 퍼즐리그는 TP 없이 겨뤄요.</p>
         </div>
         <div className="box col" style={{ gap: 10 }}>
           <h2>방 참가</h2>

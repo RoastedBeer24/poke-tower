@@ -6,7 +6,7 @@ export type HowToId =
   | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle' | 'bike'
   | 'refresh' | 'spa'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
-  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
+  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict'
   | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch';
 
@@ -340,6 +340,13 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
     { h: '데미지', lines: ['서포트의 공격력 × 상대에 대한 타입 상성 × 줄 길이 × 콤보로 정해져요. 상대 타입에 강한 포켓몬을 골라요.'] },
     { h: '방해', lines: ['몇 번 움직일 때마다 상대가 바위를 떨어뜨려요. 바위 옆 줄을 없애면 바위도 부서져요.'] },
     { h: 'TP', lines: ['정해진 횟수 안에 쓰러뜨리면 클리어! 남은 횟수가 많을수록 더 받아요.', CAP] },
+  ],
+  pleague: [
+    { h: '규칙', lines: ['아래에서 패널이 계속 올라와요. 두 칸짜리 커서로 옆에 있는 두 패널을 바꿔, 같은 타입 셋 이상을 가로나 세로로 줄 세우면 사라져요.', '맨 위까지 쌓인 채 잠시 버티지 못하면 져요. 패널이 사라지는 동안과 콤보 · 연쇄 뒤 잠깐은 더 올라오지 않아요.'] },
+    { h: '콤보와 연쇄', lines: ['한 번에 4개 이상을 없애면 콤보, 없어진 자리로 떨어진 패널이 또 줄을 만들면 연쇄예요.', '대결에서는 콤보와 연쇄가 상대에게 방해 블록을 보내요. 연쇄가 길수록 두꺼운 블록이 가요.', '방해 블록 바로 옆에서 패널을 없애면 블록의 맨 아랫줄이 패널로 바뀌어요. 이때 이어지는 줄도 연쇄로 쳐요.'] },
+    { h: '조작', lines: ['방향키 / WASD로 커서를 옮기고 Space(Enter · U · Z)로 바꿔요. Shift(X · Q)를 누르고 있으면 줄을 빨리 올려요.', '마우스나 손가락으로 패널을 잡아 옆으로 끌어도 돼요.'] },
+    { h: '스타디움 · 마라톤', lines: ['스타디움은 웅부터 뮤츠까지 열 명과 차례로 겨뤄요. 이기면 다음 상대가 열리고, 뒤로 갈수록 빠르고 상금이 커요. 연쇄를 길게 하면 상금이 조금 더 붙어요.', '마라톤은 혼자 오래 버티며 점수를 쌓아요. 없앤 패널이 늘수록 빨라져요. 점수만큼 TP를 받아요.'] },
+    { h: '친구와 대전', lines: ['게임기의 「퍼즐리그 · 친구와 대전」, Y 메뉴 「협동 · 대전 방」, 광장에서 만난 사람에게 「퍼즐리그 신청」으로 방을 열어요. 두 사람은 같은 패널로 시작해요.', '기권하거나 연결이 8초 넘게 끊기면 상대가 이겨요. TP는 걸지도 받지도 않아요.'] },
   ],
   volley: [
     { h: '규칙', lines: ['피카츄끼리 배구 한 판. 공을 상대 코트 바닥에 떨어뜨리면 1점, 먼저 10점이면 이겨요.'] },
