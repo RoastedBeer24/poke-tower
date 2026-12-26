@@ -77,7 +77,7 @@ export const RULES: Tree = {
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
     auto: { best: 'max', wins: 'count', plays: 'count' },
-    td: { normal: 'max', hard: 'max', endless: 'max', team: 'newer' },
+    td: { normal: 'max', hard: 'max', endless: 'max', clears: 'count', top: 'max', best: 'max', team: 'newer' },
     pleague: { stage: 'max', score: 'max', chain: 'max', mon: 'newer' },
     gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, bike: { own: 'set', on: 'newer', last: 'newer' }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)
     // Today's list and rerolls from the newer copy; signed / tried from both (each signing was paid on its device).

@@ -9,7 +9,6 @@ import { TS_PAY } from '../src/game/games/typespeed';
 import { CHO_TIMES, choAnswerPay } from '../src/game/games/worddict';
 import { RIVALS, rivalPay } from '../src/game/games/pleague';
 import { SH_LEVELS, makeStage, shuffleLoss, shufflePay } from '../src/game/games/shuffle';
-import { LEVELS, STAGES } from '../src/game/games/defense';
 import { GRADES } from '../src/game/games/autobattle';
 import { HOWTO } from '../src/game/games/howto';
 
@@ -35,12 +34,11 @@ describe('what the machines pay follows the time or the score', () => {
     for (const t of CHO_TIMES) if (t) expect(choAnswerPay(t, 1, false)).toBeGreaterThan(choAnswerPay(t, 2, false));
     const st = makeStage('hard'); expect(shuffleLoss(st, st.hp)).toBe(0); expect(shuffleLoss(st, 1)).toBeLessThan(shufflePay(st, 0)); expect(shuffleLoss(st, st.hp / 2)).toBe(Math.round(SH_LEVELS.hard.pay * 0.2));
   });
-  it('the owner\'s numbers: stadium rematches pay less, the later the more; defense; auto battle', () => {
+  it('the owner\'s numbers: stadium rematches pay less, the later the more; auto battle', () => {
     const by = (id: string) => RIVALS.find(r => r.id === id)!;
     expect([by('blaine').again, by('blue').again, by('mewtwo').again]).toEqual([700, 850, 1100]);
     RIVALS.forEach((r, i) => { expect(r.again).toBeLessThanOrEqual(r.pay); if (i) expect(r.again).toBeGreaterThan(RIVALS[i - 1]!.again); });
     expect(rivalPay(by('mewtwo'), true, 200, 3, true) - rivalPay(by('mewtwo'), true, 200, 3, false)).toBe(1100);
-    expect(STAGES.find(s => s.id === 'forest')!.pay).toBe(980); expect(STAGES.find(s => s.id === 'moonwood')!.pay).toBe(1015); expect(LEVELS.normal.pay).toBe(1);
     for (const g of Object.values(GRADES)) for (let i = 1; i < 8; i++) expect(g.pay[i]).toBeLessThan(g.pay[i - 1]!);
   });
   it('the explanations say the same numbers', () => {

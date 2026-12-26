@@ -1,32 +1,32 @@
-// 포켓몬 타워 디펜스 (게임기, owner's pick 15): wild Pokemon come along the road of an outdoor map in waves; up to six box
+// 포켓몬 타워 디펜스 (게임기, owner's pick 15), one battle: wild Pokemon come along the road of an outdoor map in waves; up to six
 // Pokemon stand beside it and stop them. No UI here. A Pokemon attacks with ONE of its own moves (the player picks): the move's
-// type, power, contact / reach, spread and extra effects decide what it is good for, its real stats (nature, points) how hard
-// and how fast, its ability a twist (ABILITY). `tick(g)` = one step of 1/30 s, deterministic for a seed.
-import type { Meta, Mon } from '../types';
+// type, power, contact / reach, spread and extra effects decide what it is good for, its real stats how hard and how fast, its
+// ability (ABILITY), held item and the run's relics (`Perk`) a twist. `tick(g)` = one step of 1/30 s, deterministic for a seed.
+// The roguelite run around the battles (team, map, rewards, records, pay) = tdRun.ts.
+import type { Mon } from '../types';
 import { bst, Dex, koType, moveType, species } from '../dex';
-import { calcStats, createMon } from '../mon';
+import { calcStats } from '../mon';
 import { Rng } from '../rng';
 
 export const FPS = 30, TD_W = 26, TD_H = 16, TEAM = 6, LIVES = 20, MAX_LV = 5;
 type XY = [number, number];
 export type Weather = 'sun' | 'rain' | 'sand' | 'snow' | '';
-export interface Stage { id: string; name: string; map: string; bgm: string; at: XY; path: XY[]; weather: Weather; night?: boolean; pay: number; tough: number; small: string[]; mid: string[]; big: string[]; bosses: [string, string] }
+export interface Stage { id: string; name: string; map: string; bgm: string; at: XY; path: XY[]; weather: Weather; night?: boolean; small: string[]; mid: string[]; big: string[]; bosses: [string, string] }
 /** Paths follow open ground of the real maps (map tiles; checked by tests/defense.test.ts). Pools = who lives there. */
 export const STAGES: Stage[] = [
-  { id: 'forest', name: '초록 숲길', map: 'forest', bgm: 'forest', at: [0, 7], weather: '', pay: 980, tough: 1, path: [[0, 15], [8, 15], [8, 11], [16, 11], [16, 8], [24, 8], [24, 16], [10, 16], [10, 21], [25, 21]], small: ['caterpie', 'weedle', 'sentret', 'oddish', 'wurmple', 'hoothoot'], mid: ['butterfree', 'beedrill', 'furret', 'gloom', 'noctowl', 'pidgeotto'], big: ['vileplume', 'pinsir', 'breloom', 'leavanny'], bosses: ['heracross', 'sceptile'] },
-  { id: 'beach', name: '물빛 해변', map: 'beach', bgm: 'beach', at: [18, 6], weather: 'sun', pay: 1050, tough: 1.2, path: [[43, 11], [34, 11], [34, 15], [26, 15], [26, 9], [20, 9], [20, 18], [43, 18]], small: ['krabby', 'wingull', 'staryu', 'shellder', 'wooper', 'psyduck'], mid: ['kingler', 'pelipper', 'starmie', 'golduck', 'quagsire', 'tentacruel'], big: ['cloyster', 'crawdaunt', 'poliwrath', 'azumarill'], bosses: ['walrein', 'gyarados'] },
-  { id: 'desert', name: '모래바람 사막', map: 'desert', bgm: 'desert', at: [0, 8], weather: 'sand', pay: 900, tough: 1.42, path: [[0, 15], [7, 15], [7, 10], [18, 10], [18, 14], [11, 14], [11, 19], [21, 19], [21, 14], [25, 14]], small: ['sandshrew', 'trapinch', 'cacnea', 'baltoy', 'sandile', 'hippopotas'], mid: ['sandslash', 'vibrava', 'cacturne', 'claydol', 'krokorok', 'maractus'], big: ['hippowdon', 'krookodile', 'steelix', 'rhydon'], bosses: ['garchomp', 'tyranitar'] },
-  { id: 'swamp', name: '안개 늪지', map: 'swamp', bgm: 'swamp', at: [4, 4], weather: 'rain', pay: 1000, tough: 1.4, path: [[16, 4], [16, 6], [14, 6], [14, 9], [23, 9], [23, 14], [9, 14], [9, 9], [4, 9]], small: ['ekans', 'grimer', 'gulpin', 'lotad', 'croagunk', 'wooperpaldea'], mid: ['arbok', 'muk', 'swalot', 'lombre', 'toxicroak', 'carnivine'], big: ['ludicolo', 'clodsire', 'drapion', 'whiscash'], bosses: ['swampert', 'goodra'] },
-  { id: 'volcano', name: '불꽃산 기슭', map: 'volcano', bgm: 'volcano', at: [2, 8], weather: 'sun', pay: 1150, tough: 1.65, path: [[27, 17], [21, 17], [21, 13], [20, 13], [20, 10], [15, 10], [15, 8], [9, 8], [9, 18], [8, 18], [8, 22], [15, 22], [15, 23]], small: ['slugma', 'numel', 'houndour', 'growlithe', 'magby', 'larvesta'], mid: ['magcargo', 'camerupt', 'houndoom', 'magmar', 'salandit', 'turtonator'], big: ['arcanine', 'magmortar', 'salazzle', 'rapidash'], bosses: ['volcarona', 'charizard'] },
-  { id: 'snowfield', name: '은빛 설원', map: 'snowfield', bgm: 'snowy_forest', at: [8, 2], weather: 'snow', pay: 1300, tough: 1.85, path: [[33, 16], [27, 16], [27, 10], [22, 10], [22, 15], [18, 15], [18, 10], [11, 10], [11, 2]], small: ['snorunt', 'swinub', 'vanillite', 'snover', 'spheal', 'cubchoo'], mid: ['glalie', 'piloswine', 'vanillish', 'sealeo', 'delibird', 'sneasel'], big: ['beartic', 'froslass', 'weavile', 'abomasnow'], bosses: ['mamoswine', 'baxcalibur'] },
-  { id: 'moonwood', name: '달빛 숲', map: 'moonwood', bgm: 'grass', at: [6, 6], weather: '', night: true, pay: 1015, tough: 1.75, path: [[19, 21], [19, 18], [25, 18], [25, 13], [17, 13], [17, 9], [10, 9], [10, 12], [8, 12], [8, 15], [6, 15]], small: ['gastly', 'misdreavus', 'shuppet', 'duskull', 'litwick', 'phantump'], mid: ['haunter', 'dusclops', 'banette', 'lampent', 'mismagius', 'sableye'], big: ['trevenant', 'umbreon', 'absol', 'dusknoir'], bosses: ['chandelure', 'dragapult'] },
-  { id: 'skypillar', name: '하늘기둥 정상', map: 'skypillar', bgm: 'space', at: [2, 3], weather: '', pay: 1700, tough: 2.2, path: [[27, 9], [23, 9], [23, 5], [17, 5], [17, 9], [8, 9], [8, 12], [15, 12], [15, 13], [17, 13], [17, 16], [21, 16], [21, 15]], small: ['swablu', 'dratini', 'bagon', 'noibat', 'axew', 'gible'], mid: ['altaria', 'dragonair', 'shelgon', 'fraxure', 'gabite', 'skarmory'], big: ['flygon', 'noivern', 'aerodactyl', 'haxorus'], bosses: ['dragonite', 'rayquaza'] },
+  { id: 'forest', name: '초록 숲길', map: 'forest', bgm: 'forest', at: [0, 7], weather: '', path: [[0, 15], [8, 15], [8, 11], [16, 11], [16, 8], [24, 8], [24, 16], [10, 16], [10, 21], [25, 21]], small: ['caterpie', 'weedle', 'sentret', 'oddish', 'wurmple', 'hoothoot'], mid: ['butterfree', 'beedrill', 'furret', 'gloom', 'noctowl', 'pidgeotto'], big: ['vileplume', 'pinsir', 'breloom', 'leavanny'], bosses: ['heracross', 'sceptile'] },
+  { id: 'beach', name: '물빛 해변', map: 'beach', bgm: 'beach', at: [18, 6], weather: 'sun', path: [[43, 11], [34, 11], [34, 15], [26, 15], [26, 9], [20, 9], [20, 18], [43, 18]], small: ['krabby', 'wingull', 'staryu', 'shellder', 'wooper', 'psyduck'], mid: ['kingler', 'pelipper', 'starmie', 'golduck', 'quagsire', 'tentacruel'], big: ['cloyster', 'crawdaunt', 'poliwrath', 'azumarill'], bosses: ['walrein', 'gyarados'] },
+  { id: 'desert', name: '모래바람 사막', map: 'desert', bgm: 'desert', at: [0, 8], weather: 'sand', path: [[0, 15], [7, 15], [7, 10], [18, 10], [18, 14], [11, 14], [11, 19], [21, 19], [21, 14], [25, 14]], small: ['sandshrew', 'trapinch', 'cacnea', 'baltoy', 'sandile', 'hippopotas'], mid: ['sandslash', 'vibrava', 'cacturne', 'claydol', 'krokorok', 'maractus'], big: ['hippowdon', 'krookodile', 'steelix', 'rhydon'], bosses: ['garchomp', 'tyranitar'] },
+  { id: 'swamp', name: '안개 늪지', map: 'swamp', bgm: 'swamp', at: [4, 4], weather: 'rain', path: [[16, 4], [16, 6], [14, 6], [14, 9], [23, 9], [23, 14], [9, 14], [9, 9], [4, 9]], small: ['ekans', 'grimer', 'gulpin', 'lotad', 'croagunk', 'wooperpaldea'], mid: ['arbok', 'muk', 'swalot', 'lombre', 'toxicroak', 'carnivine'], big: ['ludicolo', 'clodsire', 'drapion', 'whiscash'], bosses: ['swampert', 'goodra'] },
+  { id: 'volcano', name: '불꽃산 기슭', map: 'volcano', bgm: 'volcano', at: [2, 8], weather: 'sun', path: [[27, 17], [21, 17], [21, 13], [20, 13], [20, 10], [15, 10], [15, 8], [9, 8], [9, 18], [8, 18], [8, 22], [15, 22], [15, 23]], small: ['slugma', 'numel', 'houndour', 'growlithe', 'magby', 'larvesta'], mid: ['magcargo', 'camerupt', 'houndoom', 'magmar', 'salandit', 'turtonator'], big: ['arcanine', 'magmortar', 'salazzle', 'rapidash'], bosses: ['volcarona', 'charizard'] },
+  { id: 'snowfield', name: '은빛 설원', map: 'snowfield', bgm: 'snowy_forest', at: [8, 2], weather: 'snow', path: [[33, 16], [27, 16], [27, 10], [22, 10], [22, 15], [18, 15], [18, 10], [11, 10], [11, 2]], small: ['snorunt', 'swinub', 'vanillite', 'snover', 'spheal', 'cubchoo'], mid: ['glalie', 'piloswine', 'vanillish', 'sealeo', 'delibird', 'sneasel'], big: ['beartic', 'froslass', 'weavile', 'abomasnow'], bosses: ['mamoswine', 'baxcalibur'] },
+  { id: 'moonwood', name: '달빛 숲', map: 'moonwood', bgm: 'grass', at: [6, 6], weather: '', night: true, path: [[19, 21], [19, 18], [25, 18], [25, 13], [17, 13], [17, 9], [10, 9], [10, 12], [8, 12], [8, 15], [6, 15]], small: ['gastly', 'misdreavus', 'shuppet', 'duskull', 'litwick', 'phantump'], mid: ['haunter', 'dusclops', 'banette', 'lampent', 'mismagius', 'sableye'], big: ['trevenant', 'umbreon', 'absol', 'dusknoir'], bosses: ['chandelure', 'dragapult'] },
+  { id: 'skypillar', name: '하늘기둥 정상', map: 'skypillar', bgm: 'space', at: [2, 3], weather: '', path: [[27, 9], [23, 9], [23, 5], [17, 5], [17, 9], [8, 9], [8, 12], [15, 12], [15, 13], [17, 13], [17, 16], [21, 16], [21, 15]], small: ['swablu', 'dratini', 'bagon', 'noibat', 'axew', 'gible'], mid: ['altaria', 'dragonair', 'shelgon', 'fraxure', 'gabite', 'skarmory'], big: ['flygon', 'noivern', 'aerodactyl', 'haxorus'], bosses: ['dragonite', 'rayquaza'] },
 ];
 export const stageOf = (id: string) => STAGES.find(s => s.id === id)!;
-export type Level = 'normal' | 'hard' | 'endless';
-export const LEVELS: Record<Level, { name: string; waves: number; hp: number; pay: number }> = {
-  normal: { name: '보통', waves: 12, hp: 1, pay: 1 }, hard: { name: '어려움', waves: 16, hp: 1.3, pay: 1.8 }, endless: { name: '끝없는 물결', waves: 999, hp: 1, pay: 0 },
-};
+/** One battle of a run: where, what kind, how far along the way (row 0-10) and the run's 난이도 (0-5). */
+export interface Fight { stage: string; kind: 'battle' | 'elite' | 'boss' | 'endless'; row: number; asc: number }
+export const wavesOf = (f: Fight) => (f.kind === 'endless' ? 9999 : f.kind === 'boss' ? 8 : f.kind === 'elite' ? 6 : f.row < 3 ? 4 : 5);
 /** Every cell of the road, in order (map tiles). */
 export function roadOf(s: Stage): XY[] {
   const out: XY[] = [s.path[0]!];
@@ -65,7 +65,13 @@ export function moveNotes(t: TdMove): string[] {
   if (t.area) n.push('범위'); if (t.brn) n.push('화상'); if (t.psn) n.push('독'); if (t.slow) n.push('느려짐'); if (t.stun) n.push('멈칫'); if (t.def) n.push('방어 하락'); if (t.crit >= 0.14) n.push('급소'); if (t.drain) n.push('기운 회복');
   return n;
 }
-interface Knobs { dmg: number; spd: number; range: number; stab: number; weak: number; crit: number; chance: number; brn: number; psn: number; slow: number; stun: number; pierce: number; energy: number; steady: boolean; ramp: number; moxie: number; aura: number; auraRange: number; field: number; heat: number }
+interface Knobs { dmg: number; spd: number; range: number; stab: number; weak: number; crit: number; chance: number; brn: number; psn: number; slow: number; stun: number; pierce: number; energy: number; steady: boolean; ramp: number; moxie: number; aura: number; auraRange: number; field: number; heat: number; critP: number; koE: number }
+/** A held item's or relic's twist (tdRun.ts `ITEMS` / `RELICS`). `proc` = a chance of its own on every hit. */
+export interface Perk { ko?: string; type?: string; young?: boolean; k?: Partial<Knobs>; when?: (m: TdMove, w: Weather) => boolean; proc?: { stun?: number; psn?: number; brn?: number } }
+/** What the run changes in every battle. */
+export interface TdMods { energy: number; koE: number; waveE: number; upK: number; slow: number; bossSlow: number; startLv: number; steady: boolean; refund: number; weather: Weather; perks: Perk[] }
+export const NO_MODS: TdMods = { energy: 0, koE: 0, waveE: 0, upK: 1, slow: 0, bossSlow: 0, startLv: 1, steady: false, refund: 0.7, weather: '', perks: [] };
+export type TdMonster = Mon & { perks?: Perk[] };
 type Ab = { ko: string; k?: Partial<Knobs>; when?: (m: TdMove, w: Weather) => boolean; weather?: Weather; type?: string; pinch?: string };
 const T = (t: string) => (m: TdMove) => m.type === t;
 const flag = (f: 'punch' | 'bite' | 'slicing' | 'pulse' | 'sound' | 'bullet') => (m: TdMove) => !!Dex.moves.get(m.id).flags[f];
@@ -93,40 +99,52 @@ for (const [id, t] of [['aerilate', 'Flying'], ['pixilate', 'Fairy'], ['refriger
 
 // ---------------- the state ----------------
 export interface Foe { id: number; sp: string; types: string[]; hp: number; max: number; def: number; spd: number; v: number; d: number; kind: 0 | 1 | 2 | 3; brn: number; psn: number; psnN: number; slow: number; stun: number; armor: number; act: number; dead?: boolean; hit?: number }
-export interface Tower { id: number; mon: Mon; x: number; y: number; lv: number; move: TdMove; moves: TdMove[]; ab: string; A: { atk: number; spa: number }; haste: number; bulk: number; cd: number; stun: number; kos: number; run: number; paid: number; wave: number; dir: number; lunge: number; dmg: number }
+export interface Tower { id: number; mon: Mon; perks: Perk[]; x: number; y: number; lv: number; move: TdMove; moves: TdMove[]; ab: string; A: { atk: number; spa: number }; haste: number; bulk: number; cd: number; stun: number; kos: number; run: number; paid: number; wave: number; dir: number; lunge: number; dmg: number }
 export interface Shot { from: number; to: number; x: number; y: number; t: number; len: number; type: string; dmg: number; m: TdMove; crit: boolean; mult: number; x0: number; y0: number }
 export type TdEvent = { k: 'hit'; x: number; y: number; type: string; dmg: number; mult: number; crit: boolean; area?: boolean } | { k: 'ko'; x: number; y: number; boss: boolean; sp: string } | { k: 'leak'; n: number } | { k: 'wave'; n: number } | { k: 'cleared'; n: number; gain: number } | { k: 'roar'; x: number; y: number; sp: string } | { k: 'shot'; id: number } | { k: 'win' } | { k: 'lose' };
-export interface TdGame { stage: Stage; level: Level; road: XY[]; len: number; energy: number; lives: number; wave: number; t: number; foes: Foe[]; towers: Tower[]; shots: Shot[]; queue: { at: number; f: Foe }[]; waveT: number; running: boolean; over: '' | 'win' | 'lose'; id: number; ev: TdEvent[]; r: () => number; ko: number; seed: number; auto: boolean; rest: number }
+export interface TdGame { stage: Stage; fight: Fight; waves: number; mods: TdMods; road: XY[]; len: number; energy: number; lives: number; wave: number; t: number; foes: Foe[]; towers: Tower[]; shots: Shot[]; queue: { at: number; f: Foe }[]; waveT: number; running: boolean; over: '' | 'win' | 'lose'; id: number; ev: TdEvent[]; r: () => number; ko: number; seed: number; auto: boolean; rest: number }
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 const mkRng = (seed: number) => { const r = new Rng(seed); return () => r.next(); };
-export function newTd(stage: Stage, level: Level, seed: number): TdGame {
-  const road = roadOf(stage);
-  return { stage, level, road, len: road.length - 1, energy: 260, lives: LIVES, wave: 0, t: 0, foes: [], towers: [], shots: [], queue: [], waveT: 0, running: false, over: '', id: 1, ev: [], r: mkRng(seed), ko: 0, seed, auto: false, rest: 0 };
+export const START_ENERGY = (f: Fight) => 230 + 34 * (f.kind === 'endless' ? 10 : f.row);
+export function newTd(f: Fight, seed: number, mods: TdMods = NO_MODS): TdGame {
+  const stage = stageOf(f.stage), road = roadOf(stage);
+  return { stage, fight: f, waves: wavesOf(f), mods, road, len: road.length - 1, energy: START_ENERGY(f) + mods.energy, lives: LIVES, wave: 0, t: 0, foes: [], towers: [], shots: [], queue: [], waveT: 0, running: false, over: '', id: 1, ev: [], r: mkRng(seed), ko: 0, seed, auto: false, rest: 0 };
 }
-export const isLastWave = (g: TdGame) => g.wave >= LEVELS[g.level].waves;
-/** Who comes in wave n: [species, count, kind] (kind 0 small, 1 middle, 2 big, 3 boss). The same for the preview and the wave. */
-export function waveOf(stage: Stage, level: Level, n: number, seed = 0): [string, number, 0 | 1 | 2 | 3][] {
-  const pick = (l: string[], k: number) => l[Math.floor(new Rng(hash(`w:${stage.id}:${level === 'endless' ? seed : 0}:${n}:${k}`)).next() * l.length)]!;
-  const last = LEVELS[level].waves, out: [string, number, 0 | 1 | 2 | 3][] = [];
-  if (n <= 3) { out.push([pick(stage.small, 0), 5 + n * 2, 0]); if (n > 1) out.push([pick(stage.small, 1), 2 + n, 0]); }
-  else if (n % 6 === 0) { out.push([pick(stage.mid, 0), 6, 1], [stage.bosses[n === last || n % 12 === 0 ? 1 : 0], 1 + Math.floor(n / 18), 3]); }
-  else { out.push([pick(stage.small, 0), 4 + (n % 3) * 3, 0], [pick(stage.mid, 1), 3 + Math.floor(n / 2.5), 1]); if (n >= 7) out.push([pick(stage.big, 2), Math.floor((n - 4) / 3), 2]); }
-  if (level === 'hard' && n === last) out.push([stage.bosses[1], 1, 3], [stage.bosses[0], 1, 3]);
-  const seen = new Map<string, [string, number, 0 | 1 | 2 | 3]>();
-  for (const e of out) { const s = seen.get(e[0]); if (s) s[1] += e[1]; else seen.set(e[0], [...e]); }
+export const isLastWave = (g: TdGame) => g.wave >= g.waves;
+type Kind = 0 | 1 | 2 | 3;
+/** Who comes in wave n: [species, count, kind] (kind 0 small, 1 middle, 2 big, 3 우두머리). The same for the preview and the wave. */
+export function waveOf(f: Fight, n: number, seed = 0): [string, number, Kind][] {
+  const s = stageOf(f.stage), pick = (l: string[], k: number) => l[Math.floor(new Rng(hash(`w:${s.id}:${seed}:${n}:${k}`)).next() * l.length)]!;
+  const last = wavesOf(f), out: [string, number, Kind][] = [], v = f.row + n; // v = how far along: 1 at the very start, 18 in the boss's last wave
+  if (f.kind === 'endless') {
+    if (n % 5 === 0) out.push([pick(s.big, 0), 4 + Math.floor(n / 5), 2], [s.bosses[n % 10 ? 0 : 1], 1 + Math.floor(n / 15), 3]);
+    else out.push([pick(s.mid, 0), 7 + (n % 3) * 2, 1], [pick(s.big, 1), 2 + Math.floor(n / 3), 2]);
+  } else if (v <= 4) { out.push([pick(s.small, 0), 5 + n * 2, 0]); if (n > 1) out.push([pick(s.small, 1), 2 + n, 0]); }
+  else if (v <= 8) out.push([pick(s.small, 0), 7 + (n % 2) * 3, 0], [pick(s.mid, 1), 2 + Math.floor(v / 2.5), 1]);
+  else out.push([pick(s.mid, 0), 6 + (n % 2) * 3, 1], [pick(s.small, 1), 6, 0], [pick(s.big, 2), Math.floor((v - 5) / 3), 2]);
+  if (f.kind === 'elite' && n === last) out.push([s.bosses[0], 1, 3]);
+  if (f.kind === 'boss' && n === 4) out.push([s.bosses[0], 1, 3]);
+  if (f.kind === 'boss' && n === last) out.push([s.bosses[1], 1, 3], ...(f.asc >= 3 ? [[s.bosses[0], 1, 3] as [string, number, Kind]] : []));
+  const seen = new Map<string, [string, number, Kind]>();
+  for (const e of out) { const o = seen.get(e[0]); if (o) o[1] += e[1]; else seen.set(e[0], [...e]); }
   return [...seen.values()];
 }
-const KIND_HP = [1, 1.35, 2.1, 11];
-export function makeFoe(g: TdGame, sp: string, kind: 0 | 1 | 2 | 3, n: number): Foe {
-  const s = species(sp), b = s.baseStats, grow = 1 + 0.17 * (n - 1) + 0.016 * (n - 1) ** 2 + (n > 16 ? 0.012 * (n - 16) ** 2.4 : 0);
-  const hp = Math.round((70 + b.hp) * 0.62 * KIND_HP[kind]! * grow * g.stage.tough * LEVELS[g.level].hp);
-  return { id: g.id++, sp, types: [...s.types], hp, max: hp, def: 45 + b.def, spd: 45 + b.spd, v: (kind === 3 ? 0.72 : 0.95) + (Math.min(130, b.spe) / 130) * (kind === 3 ? 0.35 : 0.75), d: 0, kind, brn: 0, psn: 0, psnN: 0, slow: 0, stun: 0, armor: 0, act: kind === 3 ? FPS * 5 : 0 };
+const KIND_HP = [1, 1.35, 2.1, 9];
+/** How much tougher the same Pokemon is by how far along the run is, the wave, the kind of battle and the 난이도. */
+export function toughOf(f: Fight, n: number): number {
+  const row = f.kind === 'endless' ? 10 : f.row;
+  return (1 + 0.3 * row + 0.012 * row * row) * (1 + (f.kind === 'boss' ? 0.1 : 0.15) * (n - 1) + (f.kind === 'endless' ? 0.011 * (n - 1) ** 2 + (n > 14 ? 0.01 * (n - 14) ** 2.5 : 0) : 0)) * (f.kind === 'elite' ? 1.12 : 1) * (1 + 0.11 * f.asc);
+}
+export function makeFoe(g: TdGame, sp: string, kind: Kind, n: number): Foe {
+  const s = species(sp), b = s.baseStats, hp = Math.round((70 + b.hp) * 0.62 * KIND_HP[kind]! * toughOf(g.fight, n));
+  const v = (kind === 3 ? 0.72 : 0.95) + (Math.min(130, b.spe) / 130) * (kind === 3 ? 0.35 : 0.75);
+  return { id: g.id++, sp, types: [...s.types], hp, max: hp, def: 45 + b.def, spd: 45 + b.spd, v: v * (1 - g.mods.slow) * (kind === 3 ? 1 - g.mods.bossSlow : 1), d: 0, kind, brn: 0, psn: 0, psnN: 0, slow: 0, stun: 0, armor: 0, act: kind === 3 ? FPS * 5 : 0 };
 }
 export function startWave(g: TdGame): boolean {
   if (g.running || g.over || isLastWave(g)) return false;
   g.wave++; g.running = true; g.waveT = 0; g.rest = 0;
-  const groups = waveOf(g.stage, g.level, g.wave, g.seed);
+  const groups = waveOf(g.fight, g.wave, g.seed);
   let at = 0;
   for (const [sp, n, kind] of groups) { const gap = kind === 3 ? 90 : kind === 2 ? 34 : Math.max(12, 24 - g.wave * 0.6); for (let i = 0; i < n; i++) { g.queue.push({ at, f: makeFoe(g, sp, kind, g.wave) }); at += gap; } at += 30; }
   for (const t of g.towers) t.run = 0;
@@ -141,36 +159,47 @@ export function posAt(g: Pick<TdGame, 'road'>, d: number): { x: number; y: numbe
 
 // ---------------- your Pokemon ----------------
 export const placeCost = (sp: string) => Math.round((40 + Math.max(0, bst(sp) - 250) * 0.3) / 5) * 5;
-export const upCost = (t: Tower) => Math.round((placeCost(t.mon.species) * (0.55 + 0.4 * t.lv)) / 5) * 5;
-export const refund = (t: Tower) => Math.floor(t.paid * 0.7);
+export const upCost = (t: Tower, g?: Pick<TdGame, 'mods'>) => Math.round((placeCost(t.mon.species) * (0.55 + 0.4 * t.lv) * (g?.mods.upK ?? 1)) / 5) * 5;
+export const refund = (t: Tower, g?: Pick<TdGame, 'mods'>) => Math.floor(t.paid * (g?.mods.refund ?? 0.7));
 export const movesOf = (m: Mon): TdMove[] => { const l = m.moves.map(x => tdMove(x.id)).filter((x): x is TdMove => !!x); return l.length ? l : [tdMove('struggle')!]; };
-export function weatherOf(g: TdGame): Weather { let w = g.stage.weather, id = 0; for (const t of g.towers) { const a = ABILITY[t.ab]?.weather; if (a && t.id > id) { w = a; id = t.id; } } return w; }
+export function weatherOf(g: TdGame): Weather { let w = g.mods.weather || g.stage.weather, id = 0; for (const t of g.towers) { const a = ABILITY[t.ab]?.weather; if (a && t.id > id) { w = a; id = t.id; } } return w; }
 export function canPlace(g: TdGame, open: (x: number, y: number) => boolean, x: number, y: number, skip?: number): boolean {
   const [ox, oy] = g.stage.at;
   return x >= ox && y >= oy && x < ox + TD_W && y < oy + TD_H && open(x, y) && !g.road.some(([a, b]) => a === x && b === y) && !g.towers.some(t => t.x === x && t.y === y && t.id !== skip);
 }
-export function place(g: TdGame, mon: Mon, x: number, y: number, move?: string): Tower | null {
+export function place(g: TdGame, mon: TdMonster, x: number, y: number, move?: string): Tower | null {
   const cost = placeCost(mon.species);
   if (g.over || g.energy < cost || g.towers.length >= TEAM || g.towers.some(t => t.mon.uid === mon.uid)) return null;
   g.energy -= cost;
   const s = calcStats({ ...mon, level: 50 }), moves = movesOf(mon);
-  const t: Tower = { id: g.id++, mon, x, y, lv: 1, moves, move: moves.find(m => m.id === move) ?? moves[0]!, ab: mon.ability, A: { atk: s.atk, spa: s.spa }, haste: 0.72 + s.spe / 260, bulk: s.hp + s.def + s.spd, cd: 8, stun: 0, kos: 0, run: 0, paid: cost, wave: 0, dir: 0, lunge: 0, dmg: 0 };
+  const t: Tower = { id: g.id++, mon, perks: mon.perks ?? [], x, y, lv: g.mods.startLv, moves, move: moves.find(m => m.id === move) ?? moves[0]!, ab: mon.ability, A: { atk: s.atk, spa: s.spa }, haste: 0.72 + s.spe / 260, bulk: s.hp + s.def + s.spd, cd: 8, stun: 0, kos: 0, run: 0, paid: cost, wave: 0, dir: 0, lunge: 0, dmg: 0 };
   if (!move) t.move = [...moves].sort((a, b) => dps(g, t, b) - dps(g, t, a))[0]!;
   g.towers.push(t);
   return t;
 }
-export function upgrade(g: TdGame, t: Tower): boolean { const c = upCost(t); if (t.lv >= MAX_LV || g.energy < c) return false; g.energy -= c; t.paid += c; t.lv++; return true; }
-export function recall(g: TdGame, t: Tower) { g.energy += refund(t); g.towers = g.towers.filter(x => x !== t); }
+export function upgrade(g: TdGame, t: Tower): boolean { const c = upCost(t, g); if (t.lv >= MAX_LV || g.energy < c) return false; g.energy -= c; t.paid += c; t.lv++; return true; }
+export function recall(g: TdGame, t: Tower) { g.energy += refund(t, g); g.towers = g.towers.filter(x => x !== t); }
 export function setMove(t: Tower, id: string) { const m = t.moves.find(x => x.id === id); if (m && m !== t.move) { t.move = m; t.cd = Math.max(t.cd, FPS); } }
-const NONE: Knobs = { dmg: 1, spd: 1, range: 1, stab: 1.5, weak: 1, crit: 1.5, chance: 1, brn: 0, psn: 0, slow: 0, stun: 0, pierce: 0, energy: 0, steady: false, ramp: 0, moxie: 0, aura: 0, auraRange: 0, field: 0, heat: 1 };
-const knobs = (t: Tower, m: TdMove, w: Weather): Knobs => { const a = ABILITY[t.ab]; return a?.k && (!a.when || a.when(m, w)) ? { ...NONE, ...a.k } : NONE; };
+const NONE: Knobs = { dmg: 1, spd: 1, range: 1, stab: 1.5, weak: 1, crit: 1.5, chance: 1, brn: 0, psn: 0, slow: 0, stun: 0, pierce: 0, energy: 0, steady: false, ramp: 0, moxie: 0, aura: 0, auraRange: 0, field: 0, heat: 1, critP: 0, koE: 0 };
+const MUL = ['dmg', 'spd', 'range', 'heat', 'chance'] as const, TOP = ['stab', 'weak', 'crit', 'ramp', 'auraRange', 'aura', 'slow'] as const, ADD = ['pierce', 'moxie', 'critP', 'koE', 'energy', 'field'] as const;
+/** The ability, the held item and the relics together, for one move. */
+export function knobs(g: Pick<TdGame, 'mods'>, t: Tower, m: TdMove, w: Weather): Knobs {
+  const l: Partial<Knobs>[] = [], a = ABILITY[t.ab];
+  if (a?.k && (!a.when || a.when(m, w))) l.push(a.k);
+  for (const p of [...t.perks, ...g.mods.perks]) if (p.k && (!p.when || p.when(m, w))) l.push(p.k);
+  if (!l.length) return NONE;
+  const k = { ...NONE };
+  for (const x of l) { for (const q of MUL) k[q] *= x[q] ?? 1; for (const q of TOP) k[q] = Math.max(k[q], x[q] ?? 0); for (const q of ADD) k[q] += x[q] ?? 0; k.steady ||= !!x.steady; }
+  return k;
+}
+const procOf = (t: Tower | undefined, q: 'stun' | 'psn' | 'brn') => (t ? t.perks.reduce((a, p) => a + (p.proc?.[q] ?? 0), 0) : 0);
 const ateType = (t: Tower, m: TdMove) => { const a = ABILITY[t.ab]?.type; return a?.startsWith('ate') && m.type === 'Normal' ? a.slice(3) : m.type; };
 export const lvMult = (lv: number) => 1 + 0.42 * (lv - 1);
-export function rangeOf(t: Tower, m = t.move, w: Weather = ''): number { return (m.contact && ABILITY[t.ab]?.type === 'long' ? 3.4 : m.range) * knobs(t, m, w).range * (1 + 0.05 * (t.lv - 1)); }
+export function rangeOf(t: Tower, m = t.move, w: Weather = '', g: Pick<TdGame, 'mods'> = { mods: NO_MODS }): number { return (m.contact && ABILITY[t.ab]?.type === 'long' ? 3.4 : m.range) * knobs(g, t, m, w).range * (1 + 0.05 * (t.lv - 1)); }
 const wxMult = (type: string, w: Weather) => (w === 'sun' ? (type === 'Fire' ? 1.25 : type === 'Water' ? 0.75 : 1) : w === 'rain' ? (type === 'Water' ? 1.25 : type === 'Fire' ? 0.75 : 1) : w === 'sand' ? (type === 'Rock' || type === 'Ground' ? 1.12 : 1) : w === 'snow' && type === 'Ice' ? 1.15 : 1);
 /** Damage before the target's defences and type. */
 export function powerOf(g: TdGame, t: Tower, m = t.move, w = weatherOf(g)): number {
-  const k = knobs(t, m, w), type = ateType(t, m), own = species(t.mon.species).types.includes(type as never), a = ABILITY[t.ab];
+  const k = knobs(g, t, m, w), type = ateType(t, m), own = species(t.mon.species).types.includes(type as never), a = ABILITY[t.ab];
   let p = m.bp * (m.phys ? t.A.atk : t.A.spa) * lvMult(t.lv) * k.dmg * wxMult(type, w) * (own || k.field ? k.stab : 1) * (type !== m.type ? 1.2 : 1) * (m.contact ? 1.25 : 1) * (1 + Math.min(0.6, t.run * k.moxie));
   if (a?.pinch === type && g.lives <= LIVES / 2) p *= 1.4;
   if (a?.type === 'defeat' && g.lives <= LIVES / 2) p *= 0.6;
@@ -178,7 +207,7 @@ export function powerOf(g: TdGame, t: Tower, m = t.move, w = weatherOf(g)): numb
   for (const o of g.towers) { const b = ABILITY[o.ab], bk = b?.k; if (!bk?.aura || (o === t && !['Dark', 'Fairy', 'Steel'].includes(b!.type ?? ''))) continue; if (b!.type === 'special' ? m.phys : b!.type === 'sun' ? w !== 'sun' : b!.type && b!.type !== type) continue; if (Math.hypot(o.x - t.x, o.y - t.y) <= bk.auraRange! + 0.01) aura += bk.aura; }
   return p * (1 + aura);
 }
-export const cooldown = (g: TdGame, t: Tower, m = t.move, w = weatherOf(g)) => { const k = knobs(t, m, w); return (m.cd * FPS) / (t.haste * k.spd * (1 + (k.ramp ? Math.min(k.ramp, (g.waveT / FPS / 40) * k.ramp * 2) : 0))); };
+export const cooldown = (g: TdGame, t: Tower, m = t.move, w = weatherOf(g)) => { const k = knobs(g, t, m, w); return (m.cd * FPS) / (t.haste * k.spd * (1 + (k.ramp ? Math.min(k.ramp, (g.waveT / FPS / 40) * k.ramp * 2) : 0))); };
 export const typeMult = (type: string, foe: string[]) => (Dex.getImmunity(type, foe) ? 2 ** Dex.getEffectiveness(type, foe) : 0);
 const SCALE = 0.0072;
 /** Roughly how much a second it deals to an ordinary target (shown and used to pick the first move). */
@@ -189,12 +218,12 @@ function hurt(g: TdGame, f: Foe, t: Tower | undefined, dmg: number) {
   f.hp -= dmg; f.hit = 5; if (t) t.dmg += dmg;
   if (f.hp > 0) return;
   f.dead = true; g.ko++;
-  const gain = [5, 8, 15, 70][f.kind]! + Math.floor(g.wave / 3); g.energy += gain;
+  const gain = [5, 8, 15, 70][f.kind]! + Math.floor((g.fight.kind === 'endless' ? 10 + g.wave : g.fight.row + g.wave) / 3) + g.mods.koE + (t ? knobs(g, t, t.move, '').koE : 0); g.energy += gain;
   if (t) { t.kos++; t.run++; }
   const p = posAt(g, f.d); g.ev.push({ k: 'ko', x: p.x, y: p.y, boss: f.kind === 3, sp: f.sp });
 }
 function land(g: TdGame, s: Shot) {
-  const t = g.towers.find(x => x.id === s.from), m = s.m, w = weatherOf(g), k = t ? knobs(t, m, w) : NONE, a = t && ABILITY[t.ab]?.type;
+  const t = g.towers.find(x => x.id === s.from), m = s.m, w = weatherOf(g), k = t ? knobs(g, t, m, w) : NONE, a = t && ABILITY[t.ab]?.type;
   const main = g.foes.find(f => f.id === s.to && !f.dead), at = main ? posAt(g, main.d) : { x: s.x, y: s.y };
   const list = m.area ? g.foes.filter(f => { if (f.dead) return false; const p = posAt(g, f.d); return Math.hypot(p.x - at.x, p.y - at.y) <= m.area; }) : main ? [main] : [];
   let top = 0;
@@ -206,10 +235,10 @@ function land(g: TdGame, s: Shot) {
     top = Math.max(top, dmg); hurt(g, f, t, dmg);
     if (f.dead) continue;
     const boss = f.kind === 3 ? 0.45 : 1, roll = (c: number) => c > 0 && g.r() < c * k.chance;
-    if ((roll(m.brn) || (a === 'brn' && g.r() < 0.2)) && !f.types.includes('Fire')) f.brn = FPS * 4;
-    if ((roll(m.psn) || (a === 'psn' && g.r() < 0.25)) && !f.types.includes('Poison') && !f.types.includes('Steel')) { f.psn = FPS * 5; f.psnN = Math.min(4, f.psnN + 1); }
+    if ((roll(m.brn) || (a === 'brn' && g.r() < 0.2) || (procOf(t, 'brn') && g.r() < procOf(t, 'brn'))) && !f.types.includes('Fire')) f.brn = FPS * 4;
+    if ((roll(m.psn) || (a === 'psn' && g.r() < 0.25) || (procOf(t, 'psn') && g.r() < procOf(t, 'psn'))) && !f.types.includes('Poison') && !f.types.includes('Steel')) { f.psn = FPS * 5; f.psnN = Math.min(4, f.psnN + 1); }
     if (roll(m.slow) || (a === 'par' && g.r() < 0.2)) f.slow = Math.max(f.slow, FPS * 1.6 * boss);
-    if (roll(m.stun) || (a === 'fln' && g.r() < 0.1)) f.stun = Math.max(f.stun, FPS * 0.6 * boss);
+    if (roll(m.stun) || (a === 'fln' && g.r() < 0.1) || (procOf(t, 'stun') && g.r() < procOf(t, 'stun'))) f.stun = Math.max(f.stun, FPS * 0.6 * boss);
     if (roll(m.def)) f.armor = FPS * 5;
     if (f === main) g.ev.push({ k: 'hit', x: at.x, y: at.y, type: s.type, dmg, mult, crit: s.crit, area: m.area > 0 });
   }
@@ -225,7 +254,7 @@ export function tick(g: TdGame): TdEvent[] {
     g.waveT++;
     while (g.queue.length && g.queue[0]!.at <= g.waveT) g.foes.push(g.queue.shift()!.f);
   }
-  const slows = g.towers.map(t => ({ t, a: ABILITY[t.ab] })).filter(x => x.a?.k?.slow);
+  const slows = g.towers.flatMap(t => [ABILITY[t.ab], ...t.perks].filter(a => a?.k?.slow).map(a => ({ t, a: a as Pick<Ab, 'k' | 'type'> })));
   for (const f of g.foes) {
     if (f.hit) f.hit--;
     if (f.brn > 0 && f.brn-- % 15 === 0) hurt(g, f, undefined, Math.max(1, Math.round(f.max * (f.kind === 3 ? 0.004 : 0.018))));
@@ -237,13 +266,13 @@ export function tick(g: TdGame): TdEvent[] {
     let v = f.v;
     if (f.slow > 0) { f.slow--; v *= 0.6; }
     let drag = 0;
-    for (const { t, a } of slows) if (Math.hypot(t.x - p.x, t.y - p.y) <= a!.k!.auraRange! && (a!.type === 'ground' ? !f.types.includes('Flying') : a!.type === 'steel' ? f.types.includes('Steel') : true)) drag = Math.max(drag, a!.k!.slow!);
+    for (const { t, a } of slows) if (Math.hypot(t.x - p.x, t.y - p.y) <= a.k!.auraRange! && (a.type === 'ground' ? !f.types.includes('Flying') : a.type === 'steel' ? f.types.includes('Steel') : true)) drag = Math.max(drag, a.k!.slow!);
     f.d += (v * (1 - drag)) / FPS;
     if (f.kind === 3 && --f.act <= 0) { // a boss roars: your nearest ones freeze for a moment (sturdy ones shorter)
       f.act = FPS * 7; g.ev.push({ k: 'roar', x: p.x, y: p.y, sp: f.sp });
-      for (const t of g.towers) if (Math.hypot(t.x - p.x, t.y - p.y) <= 3.2 && !knobs(t, t.move, w).steady && !ABILITY[t.ab]?.k?.steady) t.stun = Math.max(t.stun, Math.round(FPS * Math.max(0.8, 3.2 - t.bulk / 220)));
+      for (const t of g.towers) if (Math.hypot(t.x - p.x, t.y - p.y) <= 3.2 && !knobs(g, t, t.move, w).steady && !ABILITY[t.ab]?.k?.steady && !g.mods.steady) t.stun = Math.max(t.stun, Math.round(FPS * Math.max(0.8, 3.2 - t.bulk / 220)));
     }
-    if (f.d >= g.len) { f.dead = true; const n = [1, 1, 2, 10][f.kind]!; g.lives = Math.max(0, g.lives - n); g.ev.push({ k: 'leak', n }); }
+    if (f.d >= g.len) { f.dead = true; const n = [1, 1, 2, 8][f.kind]!; g.lives = Math.max(0, g.lives - n); g.ev.push({ k: 'leak', n }); }
   }
   for (const s of g.shots) if (++s.t >= s.len) land(g, s); else { const f = g.foes.find(x => x.id === s.to); if (f && !f.dead) { const p = posAt(g, f.d); s.x = p.x; s.y = p.y; } }
   g.shots = g.shots.filter(s => s.t < s.len);
@@ -252,57 +281,22 @@ export function tick(g: TdGame): TdEvent[] {
     if (t.lunge > 0) t.lunge--;
     if (t.stun > 0) { t.stun--; continue; }
     if (t.cd > 0) { t.cd--; continue; }
-    const R = rangeOf(t, t.move, w), type = ateType(t, t.move);
+    const R = rangeOf(t, t.move, w, g), type = ateType(t, t.move);
     let best: Foe | null = null, bp = { x: 0, y: 0 }, score = -1;
     for (const f of g.foes) { const p = posAt(g, f.d); if (Math.hypot(p.x - t.x, p.y - t.y) > R) continue; const m = typeMult(type, f.types), sc = m ? 1000 + f.d : f.d; if (m && sc > score) { score = sc; best = f; bp = p; } }
     if (!best) continue;
     t.cd = cooldown(g, t, t.move, w); t.lunge = 8;
     const dx = bp.x - t.x, dy = bp.y - t.y; t.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : dy < 0 ? 1 : 0;
-    g.shots.push({ from: t.id, to: best.id, x: bp.x, y: bp.y, x0: t.x, y0: t.y, t: 0, len: t.move.contact ? 4 : 7, type, dmg: powerOf(g, t, t.move, w), m: t.move, crit: g.r() < t.move.crit, mult: 1 });
+    g.shots.push({ from: t.id, to: best.id, x: bp.x, y: bp.y, x0: t.x, y0: t.y, t: 0, len: t.move.contact ? 4 : 7, type, dmg: powerOf(g, t, t.move, w), m: t.move, crit: g.r() < t.move.crit + knobs(g, t, t.move, w).critP, mult: 1 });
     g.ev.push({ k: 'shot', id: t.id });
   }
   if (g.lives <= 0) { g.over = 'lose'; g.running = false; g.ev.push({ k: 'lose' }); }
   else if (g.running && !g.queue.length && !g.foes.length) {
     g.running = false;
-    const gain = 45 + g.wave * 9 + g.towers.reduce((a, t) => a + (ABILITY[t.ab]?.k?.energy ?? 0), 0);
+    const gain = 60 + (g.fight.kind === 'endless' ? 10 + g.wave : g.fight.row + g.wave) * 8 + g.mods.waveE + g.towers.reduce((a, t) => a + (ABILITY[t.ab]?.k?.energy ?? 0) + t.perks.reduce((b, p) => b + (p.k?.energy ?? 0), 0), 0);
     g.energy += gain; g.ev.push({ k: 'cleared', n: g.wave, gain });
     if (isLastWave(g)) { g.over = 'win'; g.ev.push({ k: 'win' }); }
   } else if (!g.running && g.auto && g.wave > 0 && ++g.rest > FPS * 3) startWave(g);
   const ev = g.ev; g.ev = [];
   return ev;
-}
-
-// ---------------- records and pay ----------------
-export interface TdSave { normal?: Record<string, number>; hard?: Record<string, number>; endless?: Record<string, number>; team?: string[] }
-/** Stars by the strength left: 3 with 18+, 2 with 10+, else 1. */
-export const starsOf = (lives: number) => (lives >= LIVES - 2 ? 3 : lives >= LIVES / 2 ? 2 : lives > 0 ? 1 : 0);
-export const stageOpen = (meta: Meta, i: number) => i === 0 || (meta.td?.normal?.[STAGES[i - 1]!.id] ?? 0) > 0;
-export const levelOpen = (meta: Meta, s: Stage, l: Level) => l === 'normal' || (meta.td?.normal?.[s.id] ?? 0) > 0;
-export function tdPay(g: TdGame): number {
-  const p = g.stage.pay, L = LEVELS[g.level], done = g.wave - (g.over === 'win' || !g.running ? 0 : 1);
-  if (g.level === 'endless') return Math.round((p * 0.075 * Math.max(0, done)) / 10) * 10;
-  return Math.round((g.over === 'win' ? p * L.pay * (0.7 + 0.1 * starsOf(g.lives)) : p * L.pay * 0.25 * (done / L.waves)) / 10) * 10;
-}
-export function noteTd(meta: Meta, g: TdGame): void {
-  const s = (meta.td ??= {}), id = g.stage.id, up = (k: 'normal' | 'hard' | 'endless', n: number) => { const r = (s[k] ??= {}); r[id] = Math.max(r[id] ?? 0, n); };
-  if (g.level === 'endless') up('endless', g.wave - (g.running || g.over === 'lose' ? 1 : 0)); else if (g.over === 'win') up(g.level, starsOf(g.lives));
-}
-/** Pokemon lent to whoever has fewer than six in the box. */
-const LEND: [string, string, string[]][] = [['ivysaur', 'overgrow', ['razorleaf', 'sludgebomb']], ['charmeleon', 'blaze', ['flamethrower', 'slash']], ['wartortle', 'torrent', ['waterpulse', 'icebeam']], ['pikachu', 'static', ['thunderbolt', 'ironhead']], ['machoke', 'noguard', ['karatechop', 'rockslide']], ['kadabra', 'innerfocus', ['psybeam', 'shadowball']]];
-export const lentTeam = (): Mon[] => LEND.map(([sp, ab, moves]) => { const m = createMon(sp, { level: 50, ability: ab, moves }); return { ...m, uid: `lent:${sp}`, shiny: false, nature: 'hardy' }; });
-/** The six of `mons` that answer this stage best (types against who comes, strength, one kind each), lent ones filling the gaps. */
-export function suggestTeam(stage: Stage, level: Level, mons: Mon[]): Mon[] {
-  const g = newTd(stage, level, 1), last = Math.min(16, LEVELS[level].waves);
-  const foes = Array.from({ length: last }, (_, i) => waveOf(stage, level, i + 1)).flat().map(([sp, n, k]) => ({ t: species(sp).types as string[], w: n * [1, 2, 4, 14][k]! }));
-  const rate = (m: Mon) => { g.energy = 1e6; g.towers = []; const t = place(g, m, 0, 0)!; return foes.map(f => Math.max(...t.moves.map(x => dps(g, t, x) * typeMult(x.type, f.t))) * f.w); };
-  const left = [...mons, ...lentTeam().map(m => m)].map(m => ({ m, r: rate(m) })), out: Mon[] = [], have = foes.map(() => 0);
-  while (out.length < TEAM && left.length) {
-    // what it adds where the team is still weak: a second answer to the same foe counts less
-    const gain = (r: number[]) => r.reduce((a, x, i) => a + x * x / (x + have[i]! * 0.6 + 1e-9), 0);
-    left.sort((a, b) => gain(b.r) - gain(a.r));
-    const b = left.shift()!;
-    if (out.some(m => m.species === b.m.species)) continue;
-    out.push(b.m); b.r.forEach((x, i) => { have[i]! += x; });
-  }
-  return out;
 }

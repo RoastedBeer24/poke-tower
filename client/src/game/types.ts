@@ -196,7 +196,7 @@ export interface Meta {
   /** 포켓몬 퍼즐리그: rivals beaten in a row, the marathon's best score, the longest chain, the Pokemon beside the board */
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
   /** 포켓몬 타워 디펜스 (game/games/defense.ts): stars per stage, the farthest endless wave, the last team */
-  td?: import('./games/defense').TdSave;
+  td?: import('./games/tdRun').TdSave;
   /** 포켓몬 오토배틀 (game/games/autobattle.ts): 9 - best place, wins per grade, games played */
   auto?: import('./games/autobattle').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */

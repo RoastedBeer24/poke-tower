@@ -825,10 +825,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `plDraw.ts`, notes `ui/plSound.ts`; `meta.pleague` {stage, score, chain: max, mon}. Friend match: `ui/multi/pleague.ts` (room kind 'pleague'; `leagueStep` = the host's lobby / result
   rules) + `ui/screens/LeagueRoom.tsx` (screen 'leagueroom'): each player runs their OWN board from the same seed, sends its view 10 times a second and its blocks numbered; no TP,
   stats 'pleague:online' / ':win'. Tests `tests/pleague.test.ts`, `tests/pleagueOnline.test.ts`.
-  포켓몬 타워 디펜스 (owner's pick 15, 2026-12; 게임기 game 'defense', `game/games/defense.ts`, `ui/components/games/Defense.tsx`): `STAGES` = eight real outdoor maps (a 26x16 view `at`,
-  a hand-laid `path` over open ground, weather, who lives there; a test checks every road cell, picture and ability); levels 보통 / 어려움 / 끝없는 물결. Up to six box Pokemon (lent ones fill in)
-  stand off the road and use ONE of their own moves (`tdMove`: contact = near, special = far, spread / sound = area, effects from the move's data; real stats at Lv.50); `ABILITY` = what each
-  ability does here. `tick(g)` = 1/30 s, deterministic. Balance: `TDBAL=normal,hard,endless [CASUAL=1] npx vitest run tests/defense.test.ts` (a careful and a casual bot). `meta.td` stars / waves 'max'.
+  포켓몬 타워 디펜스 (owner's pick 15; a roguelite since 2026-12, owner's call: no box Pokemon; 게임기 game 'defense'). One battle = `game/games/defense.ts` + `ui/components/games/DefenseField.tsx`: `STAGES` = eight real outdoor
+  maps (a 26x16 view `at`, a hand-laid `path` over open ground, weather, who lives there; a test checks every road cell, picture and ability), a `Fight` (stage, kind battle / elite / boss / endless, row, 난이도 `asc`) → `wavesOf`, `waveOf`,
+  `toughOf`; Pokemon stand off the road and use ONE of their own moves (`tdMove`: contact = near, special = far, spread / sound = area; real stats at Lv.50); `ABILITY` = what each ability does here; held items and relics = `Perk`s / `TdMods`
+  read by `knobs`. `tick(g)` = 1/30 s, deterministic. The run = `game/games/tdRun.ts` + `Defense.tsx`: two of four lines (autobattle's `LINES`: a new line there is one here too), a branching map of `ROWS` 11 (battle / elite / shop / rest /
+  event / boss), one of three offers after a battle (the same Pokemon again = `growMon`: evolves and learns, a last stage +14%), `ITEMS`, `RELICS`, `EVENTS`, one stock of 20 lives for the run, `goEndless` with the winning team,
+  난이도 0-5 (`ascOpen`). Kept per device after every step (`pt:td:<account>:<slot>`, `cleanRun`; `snap` = the field between two waves, lives are written as they are lost), paid battle by battle (`PAY`, `ENDLESS_PAY`); `meta.td` normal = battle
+  stars, hard = elite / boss stars, endless waves, clears 'count', top / best 'max'. Balance: `TDBAL=1 [N=40] [CASUAL=1] [ASC=3] npx vitest run tests/defense.test.ts -t balance` (a careful bot clears ~70%, a casual one ~8%).
   포켓몬 오토배틀 (owner's pick 14, 2026-12; 게임기 game 'auto', `game/games/autobattle.ts`, `ui/components/games/AutoBattle.tsx`): eight trainers (seven leaders with a bust in `portraits/npc`, each
   collecting their own type) at HP 100; `LINES` = three-stage evolution lines by price 1-5 (three of a stage evolve, `evolve`), types counted by the last stage (`SYNERGY`), held `ITEMS` after wild rounds, level = how
   many stand on the 8x3 field, interest / streak `income`. The bots shop with the player's rules (`botShop`; `GRADES` skill + `coins` a round). Fights are seeded and run by themselves (`newFight`, `stepFight`, 20 steps a

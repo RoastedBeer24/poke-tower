@@ -1328,8 +1328,8 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 @media (max-width: 700px) { .pl-match { display: grid; grid-template-columns: auto 88px; grid-template-rows: auto 1fr; gap: 6px; } .pl-match > :first-child { grid-row: 1 / 3; } .pl-match > .pl-board:last-child { grid-column: 2; } .pl-mid { width: 88px; font-size: 11px; gap: 3px; } .pl-face { display: none; } .pl-mid .btn { order: 9; } }
 @media (prefers-reduced-motion: reduce) { .pl-mon[data-hop="1"] { animation: none; } }
 /* 포켓몬 타워 디펜스 (Defense.tsx) */
-.game-win:has(.td-wrap) { max-width: 1090px; }
-.modal:has(.td-wrap) { max-width: 1140px; width: min(1140px, 100%); }
+.game-win:is(:has(.td-wrap), :has(.td-map), :has(.td-cards), :has(.td-stages)) { max-width: 1090px; }
+.modal:is(:has(.td-wrap), :has(.td-map), :has(.td-cards), :has(.td-stages)) { max-width: 1140px; width: min(1140px, 100%); }
 .td-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; }
 .td-field { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; border: 3px solid #3d4a72; max-width: calc((100vh - 250px) * 1.625); width: 100%; margin: 0 auto; }
 .td-field canvas { width: 100%; height: auto; touch-action: none; cursor: pointer; }
@@ -1338,19 +1338,34 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .td-side { display: flex; flex-direction: column; gap: 8px; font-size: 12px; min-width: 0; }
 .td-next { display: flex; flex-direction: column; gap: 2px; }
 .td-team { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-.td-slot, .td-mon, .td-stage, .td-move { border: 2px solid rgba(128, 128, 128, 0.4); border-radius: 8px; background: rgba(255, 255, 255, 0.55); color: inherit; cursor: pointer; font-size: 12px; }
+.td-slot, .td-stage, .td-move { border: 2px solid rgba(128, 128, 128, 0.4); border-radius: 8px; background: rgba(255, 255, 255, 0.55); color: inherit; cursor: pointer; font-size: 12px; }
 .td-slot { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4px 2px; }
 .td-slot.placed { background: rgba(90, 180, 110, 0.25); } .td-slot.poor { opacity: 0.55; }
 .td-key { position: absolute; left: 4px; top: 2px; font-size: 10px; opacity: 0.7; }
-.td-slot.on, .td-mon.on, .td-stage.on, .td-move.on { border-color: #e0523c; background: rgba(255, 220, 160, 0.6); }
+.td-slot.on, .td-move.on { border-color: #e0523c; background: rgba(255, 220, 160, 0.6); }
 .td-info { display: flex; flex-direction: column; gap: 4px; }
 .td-move { text-align: left; padding: 4px 6px; border-left-width: 6px; display: block; } .td-move > span:last-child { display: block; }
 .td-stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .td-stage { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; }
-.td-stage:disabled { opacity: 0.5; cursor: default; }
 .td-shot { width: 100%; height: 64px; border-radius: 6px; display: grid; place-items: center; font-size: 22px; image-rendering: pixelated; }
-.td-box { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 250px; overflow: auto; }
-.td-mon { display: flex; gap: 6px; align-items: center; text-align: left; padding: 4px 6px; font-size: 11px; }
+.td-stage { cursor: default; }
+.td-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.td-cards.slim { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.td-pick, .td-card, .td-mini { border: 2px solid rgba(128, 128, 128, 0.4); border-radius: 10px; background: rgba(255, 255, 255, 0.55); color: inherit; font-size: 12px; }
+.td-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 8px; cursor: pointer; min-height: 130px; text-align: center; }
+.td-pick:hover:not(:disabled), .td-pick:focus-visible { border-color: #e0523c; background: rgba(255, 235, 190, 0.8); } .td-pick:disabled { opacity: 0.5; cursor: default; }
+.td-pick > .td-card { border: 0; background: none; padding: 0; width: 100%; }
+.td-pick b { font-size: 14px; }
+.td-card { display: flex; flex-direction: column; gap: 5px; padding: 7px 8px; text-align: left; height: 100%; box-sizing: border-box; } .td-card.on { cursor: pointer; border-color: #e0a03c; } .td-card.on:hover { background: rgba(255, 235, 190, 0.8); }
+.td-mini { padding: 3px 8px; }
+.td-chip { border-left: 5px solid #888; border-radius: 4px; background: rgba(128, 128, 128, 0.16); padding: 1px 6px; font-size: 11px; }
+.td-relic { display: inline-grid; place-items: center; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 6px; background: rgba(255, 255, 255, 0.5); padding: 2px; } button.td-relic { cursor: pointer; } .td-relic.on { border-color: #e0523c; background: rgba(255, 220, 160, 0.8); }
+.td-event { max-width: 620px; margin: 0 auto; width: 100%; }
+.td-map { overflow-x: auto; border-radius: 10px; background: linear-gradient(#2c4a3a, #223a4a); padding: 8px 0; display: flex; } .td-map > div { margin: 0 auto; flex: none; }
+.td-node { position: absolute; width: 42px; height: 42px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.45); display: grid; place-items: center; padding: 0; opacity: 0.8; }
+.td-node.past { opacity: 0.35; } .td-node.here { border-color: #ffd45a; opacity: 1; } .td-node.can { opacity: 1; border-color: #fff; cursor: pointer; animation: td-glow 1.4s infinite; } .td-node.can:hover, .td-node.can:focus-visible { transform: scale(1.12); }
+.td-num { position: absolute; right: -10px; top: -10px; }
+@keyframes td-glow { 50% { box-shadow: 0 0 0 6px rgba(255, 212, 90, 0.45); } }
 @media (max-width: 760px) { .td-wrap { grid-template-columns: 1fr; } .td-stages { grid-template-columns: repeat(2, 1fr); } .td-team { grid-template-columns: repeat(6, 1fr); } .td-field { max-width: none; } }
 /* 포켓몬 오토배틀 (AutoBattle.tsx) */
 .game-win:has(.ab-wrap) { max-width: 1090px; }

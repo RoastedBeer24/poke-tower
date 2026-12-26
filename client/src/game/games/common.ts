@@ -31,7 +31,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   picross: { id: 'picross', name: '포켓몬 피크로스', icon: '🧩', cap: 15000, machine: true, note: '줄마다 적힌 숫자대로 칸을 칠해 숨은 포켓몬을 찾는다. 틀리게 칠하면 시간이 깎인다.' },
   shuffle: { id: 'shuffle', name: '포켓몬 셔플', icon: '🔷', cap: 15000, machine: true, note: '같은 포켓몬 3마리 이상을 줄 세워 상대를 공격한다. 남은 횟수 안에 쓰러뜨리면 클리어.' },
   pleague: { id: 'pleague', name: '포켓몬 퍼즐리그', icon: '🧩', cap: 0, machine: true, note: '올라오는 패널을 옆으로 바꿔 같은 타입 셋을 줄 세운다. 연쇄와 콤보로 상대에게 방해 블록을 보내자.' },
-  defense: { id: 'defense', name: '포켓몬 타워 디펜스', icon: '🏰', cap: 0, machine: true, note: '박스 포켓몬을 길 옆에 세워 몰려오는 야생 포켓몬을 막는다. 기술의 타입과 거리, 특성을 살리자.' },
+  defense: { id: 'defense', name: '포켓몬 타워 디펜스', icon: '🏰', cap: 0, machine: true, note: '포켓몬 두 마리로 시작해 갈림길을 따라 야외 지도를 지켜 나가는 로그라이트. 진화시키고 기술과 도구를 모으자.' },
   auto: { id: 'auto', name: '포켓몬 오토배틀', icon: '♟️', cap: 0, machine: true, note: '포켓몬을 사서 셋씩 모아 진화시키고 타입 보너스를 맞춘다. 싸움은 저절로, 여덟 명 중 마지막까지 남자.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
